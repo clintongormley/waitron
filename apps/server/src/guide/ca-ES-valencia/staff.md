@@ -82,7 +82,7 @@ Escriu dos vegades la contrasenya nova i tria **Guarda la contrasenya** abans qu
 L’anterior funciona fins que guardes la nova. Des de fora, quan la guardes inicies la sessió.
 Al local, inicia la sessió amb la contrasenya nova i el codi de l’aplicació si la uses.
 
-Després de cinc intents fallits amb una contrasenya temporal, espera 15 minuts des de fora o 30 al local.
+Al local, després de cinc intents fallits amb una contrasenya temporal, has d’esperar 30 minuts.
 Si feies servir una invitació, demana’n una altra quan acabe l’espera.
 
 Si oblides el PIN de la caixa, tria el teu nom i després **Has oblidat el PIN?** sota el teclat.

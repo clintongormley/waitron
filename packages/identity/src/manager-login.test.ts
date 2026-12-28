@@ -820,6 +820,29 @@ describe("outside password sign-in", () => {
     expect((await outside({ ...input, recoveryCode }))?.personId).toBe(personId);
   });
 
+  it("does the same write work on refused code submissions but counts only second-proof failures", async () => {
+    const email = "code-writes@x.com";
+    const personId = await seedManager(suite.db, { email });
+    const writes = () => suite.db.all<{ n: number }>(sql`select total_changes() as n`)[0]!.n;
+    const changes: number[] = [];
+    for (const attempt of [
+      { email, password: "wrong" },
+      { email: "missing-writes@x.com", password: "wrong" },
+      { email, password: "correct horse" },
+    ]) {
+      const before = writes();
+      expect(await outside({ ...attempt, totp: "123456" })).toBeNull();
+      changes.push(writes() - before);
+    }
+    expect(changes[2]).toBeGreaterThan(0);
+    expect(changes).toEqual([changes[2], changes[2], changes[2]]);
+    const [row] = await suite.db
+      .select({ failures: persons.outsideFailures })
+      .from(persons)
+      .where(eq(persons.id, personId));
+    expect(row?.failures).toHaveLength(1);
+  });
+
   it("counts only recent second-proof failures across spellings and never prolongs a block", async () => {
     const email = "limit@x.com";
     const personId = await seedManager(suite.db, { email });
@@ -921,6 +944,23 @@ it("allows an outside reset without an app only in the browser that checked the 
   });
 });
 
+it("refuses the temporary password at Save outside without spending the reset", async () => {
+  const { personId, recoveryCode, input, save } = await temporary("reuse@x.com");
+  await withOutsideDashboard("staff.example", async () => {
+    expect(await checkTemporaryPassword(suite.db, { ...input, recoveryCode })).toBe(
+      "password_reset",
+    );
+    await expect(
+      completeDashboardPasswordReset(suite.db, {
+        ...input,
+        resetCookie: input.issueCookie.mock.calls[0]![0],
+        password: input.code,
+      }),
+    ).rejects.toMatchObject({ code: "password.temporary" });
+    expect((await save())?.personId).toBe(personId);
+  });
+});
+
 it("commits the factor before issuing a reset cookie", async () => {
   const { input, recoveryCode, personId, save } = await temporary("commit@x.com");
   input.issueCookie.mockImplementationOnce(() => {
@@ -959,7 +999,7 @@ it.each(["totp", "recovery"])("spends %s once and binds Save to the address", as
   ).toBeNull();
 });
 
-it("counts outside temporary password failures through Save without blocking local resets or ordinary login", async () => {
+it("keeps Save, local reset and ordinary login available after five outside mistakes", async () => {
   const { personId, recoveryCode, input, save, secret } = await temporary("save-limit@x.com");
   const check = (code: string, recovery?: string) =>
     withOutsideDashboard("staff.example", () =>
@@ -972,10 +1012,10 @@ it("counts outside temporary password failures through Save without blocking loc
   input.code = wrong;
   expect(await save()).toBeNull();
   input.code = original;
-  expect(await checkedWork(() => save())).toBeNull();
   expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
   const login = { email: input.email, password: "correct horse", totp: generateSync({ secret }) };
   expect((await outside(login))?.personId).toBe(personId);
+  expect((await checkedWork(() => save()))?.personId).toBe(personId);
 });
 
 it("accepts an outside reset after five misses without a pending reset", async () => {
@@ -992,7 +1032,7 @@ it("accepts an outside reset after five misses without a pending reset", async (
   });
 });
 
-it("keeps outside failures through reset and reissue and unblocks 15 minutes after the fifth", async () => {
+it("accepts a reissued temporary password immediately after five outside mistakes", async () => {
   const { personId, input, recoveryCode, save } = await temporary("reissue-limit@x.com");
   const check = (code: string, now: Date, recovery?: string) =>
     withOutsideDashboard("staff.example", () =>
@@ -1013,18 +1053,8 @@ it("keeps outside failures through reset and reissue and unblocks 15 minutes aft
     }),
   );
   expect(await check(replacement.code === wrong ? input.code : wrong, fifth)).toBeNull();
-  const end = fifth.getTime() + 900_000;
-  const next = await run((tx) =>
-    issueAccountAction(tx, {
-      personId,
-      keyRing: input.keyRing,
-      purpose: "password_reset",
-      now: new Date(end - 1000),
-    }),
-  );
   const [fresh] = await run((tx) => replaceRecoveryCodes(tx, personId));
-  expect(await checkedWork(() => check(next.code, new Date(end - 1), fresh))).toBeNull();
-  expect(await check(next.code, new Date(end), fresh)).toBe("password_reset");
+  expect(await checkedWork(() => check(replacement.code, fifth, fresh))).toBe("password_reset");
 });
 
 it("shares the outside limit across checks and login, enforcing it at Save without blocking local reset", async () => {

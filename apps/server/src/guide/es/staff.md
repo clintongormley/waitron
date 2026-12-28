@@ -82,7 +82,7 @@ Escribe dos veces la contraseña nueva y pulsa **Guardar contraseña** antes de 
 La anterior funciona hasta que guardes la nueva. Desde fuera, al guardarla se inicia la sesión.
 En el local, inicia sesión con la contraseña nueva y el código de la aplicación si la usas.
 
-Tras cinco intentos fallidos con una contraseña temporal, espera 15 minutos desde fuera o 30 en el local.
+En el local, tras cinco intentos fallidos con una contraseña temporal, tienes que esperar 30 minutos.
 Si usabas una invitación, solicita otra cuando termine la espera.
 
 Si olvidas el PIN de la caja, elige tu nombre y pulsa **¿Has olvidado el PIN?** debajo del teclado.

@@ -62,7 +62,10 @@ import type { exchangeGoogleCode } from "./google-oidc.js";
 import { mountManagementApi, type MountedManagementApi } from "./management-api.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { ALL_MODULES } from "./modules.js";
-import { createAccountActionRateLimiter } from "./account-rate-limit.js";
+import {
+  ACCOUNT_ACTION_GLOBAL_RATE_MAX,
+  createAccountActionRateLimiter,
+} from "./account-rate-limit.js";
 import { createPasswordThrottle, type PasswordThrottle } from "./password-throttle.js";
 type MailSink = (message: AccountEmail) => Promise<"sent" | "captured">;
 
@@ -3788,15 +3791,8 @@ it("keeps local reset requests available when the outside allowance runs out", a
   expect(sent).toHaveLength(2);
 });
 
-it("acknowledges an outside reset during its wait without queueing mail", async () => {
+it("keeps the outside reset allowance for accounts and answers every address alike", async () => {
   await setupVenue();
-  const until = new Date(Date.now() + 14 * 60_000).toISOString();
-  const digest = createHash("sha256")
-    .update("outside_reset\0" + STAFF_EMAIL)
-    .digest("hex");
-  await suite.db.execute(
-    sql`insert into password_reset_attempts(email_digest,count,expires_at) values(${digest},5,${until})`,
-  );
   const local = mountApp(async () => "sent");
   const origin = "https://staff.example.test";
   const staff = createStaffApp(local, async () => origin);
@@ -3810,9 +3806,13 @@ it("acknowledges an outside reset during its wait without queueing mail", async 
   };
   const unknown = await request("unknown@example.test");
   expect(unknown).toMatchObject({ status: 202, body: "" });
+  for (let i = 1; i < ACCOUNT_ACTION_GLOBAL_RATE_MAX; i++) {
+    expect(await request("unknown" + i + "@example.test")).toEqual(unknown);
+    if (i % 25 === 0) await local.settle();
+  }
   expect(await request(STAFF_EMAIL)).toEqual(unknown);
   await local.settle();
-  expect(await suite.db.select().from(outgoingMail)).toEqual([]);
+  expect(await suite.db.select().from(outgoingMail)).toHaveLength(1);
 });
 
 it("sends a password-reset code for a request on the remote staff site", async () => {
@@ -4218,7 +4218,11 @@ it.each(["expired", "blocked", "suspended", "unenrolled"])("outside reset: %s", 
 
 it("shares the outside refusal queue across addresses and closes only the overflow reply", async () => {
   await setupVenue();
-  const local = mountApp();
+  const sent: AccountEmail[] = [];
+  const local = mountApp(async (message) => {
+    sent.push(message);
+    return "sent";
+  });
   const origin = "https://staff.example.test";
   const staff = createStaffApp(local, async () => origin);
   vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -4234,6 +4238,16 @@ it("shares the outside refusal queue across addresses and closes only the overfl
     expect(overflow.status).toBe(401);
     expect(overflow.headers.get("connection")).toBe("close");
     expect(await overflow.json()).toEqual({ error: { code: "password.invalid", params: {} } });
+    const login = await staff.request(origin + "/management-api/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: MANAGER_EMAIL, password: PASSWORD, codeRequest: "login" }),
+    });
+    expect(login.status).toBe(202);
+    expect(login.headers.get("connection")).toBe("close");
+    await local.settle();
+    await local.flushMail();
+    expect(sent).toMatchObject([{ purpose: "sign_in" }]);
     const options = await staff.request(origin + "/management-api/passkey/auth/options", {
       method: "POST",
     });

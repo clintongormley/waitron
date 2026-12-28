@@ -78,7 +78,7 @@ Type your new password twice and choose **Save password** within ten minutes. Yo
 works until you save the new one. Outside, saving signs you in. At the venue, sign in with
 your new password and your authenticator code if you use one.
 
-After five failed attempts with a temporary password, wait 15 minutes outside or 30 minutes at the venue.
+At the venue, five failed attempts with a temporary password start a 30-minute wait.
 If you were using an invitation, request a new one after the wait.
 
 If you forget your till PIN, choose your name, then **Forgot PIN?** under the keypad. Enter the

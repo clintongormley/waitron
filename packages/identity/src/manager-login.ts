@@ -5,7 +5,7 @@ import { AppError } from "@waitron/shared";
 import type { Database, Transaction } from "@waitron/db";
 import { and, eq, isNull } from "drizzle-orm";
 import { liveRecoveryCode, matchesCode } from "./account-action-code.js";
-import { accountActions, loginEmailKey, persons } from "@waitron/db";
+import { accountActions, loginEmailKey, persons, withRecoverableWrite } from "@waitron/db";
 import { normalizeEmail } from "./email.js";
 import { foldForUniqueness } from "./fold.js";
 import { hashPassword, verifyPassword } from "./verify-password.js";
@@ -325,6 +325,27 @@ async function outsideProof(
   function refuse(reason: string) {
     input.onRefusal?.(reason);
     return false;
+  }
+  // Match the second-proof write even without an account. Always undo this update
+  // so a failed password cannot spend anyone's code allowance.
+  if (
+    (token || input.recoveryCode) &&
+    (!matches || person?.status !== "active" || outsideLoginBlocked(person.outsideFailures, now))
+  ) {
+    const discard = Symbol();
+    await withRecoverableWrite(
+      tx,
+      async () => {
+        await tx
+          .update(persons)
+          .set({ outsideFailures: [now] })
+          .where(eq(persons.id, tx.select({ id: persons.id }).from(persons).limit(1)));
+        throw discard;
+      },
+      (error) => {
+        if (error !== discard) throw error;
+      },
+    );
   }
   if (!person) return refuse("unknown_account");
   if (person.status !== "active") return refuse(person.status);

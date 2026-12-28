@@ -500,6 +500,17 @@ describe("management account actions", () => {
       expect(
         await checkTemporaryPassword(suite.db, { email, code: typed, keyRing, now: later(1) }),
       ).toBe("password_reset");
+      await expect(
+        run((tx) =>
+          completePasswordResetByCode(tx, {
+            email,
+            code: typed,
+            password: newest.code!,
+            keyRing,
+            now: later(1),
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "password.temporary" });
       expect(await redeem("code-other@x.com", newest.code!, later(1))).toBeNull();
       for (let attempt = 0; attempt < 4; attempt++) {
         expect(await redeem(email, older.code!, later(1))).toBeNull();

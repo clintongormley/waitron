@@ -1,4 +1,9 @@
-import { hashCode, matchesCode, liveRecoveryCode } from "./account-action-code.js";
+import {
+  hashCode,
+  matchesCode,
+  liveRecoveryCode,
+  normalizeTemporaryPassword,
+} from "./account-action-code.js";
 import { purposeKeys, type KeyRing } from "@waitron/credentials";
 import { checkManagerPassword, outsideCodeRecipient, outsideResetProof } from "./manager-login.js";
 import { shouldOfferPasskey } from "./passkey-offer.js";
@@ -334,13 +339,10 @@ async function finishClaimedAction(
 type RecoveryPurpose = "invitation" | "password_reset" | "pin_recovery";
 type TillPinAction = Exclude<RecoveryPurpose, "password_reset">;
 
-function recoveryEmailDigest(email: string, purpose: RecoveryPurpose | "outside_reset"): string {
+function recoveryEmailDigest(email: string, purpose: RecoveryPurpose): string {
   const folded = foldForUniqueness(email);
   return createHash("sha256")
-    .update(
-      purpose === "pin_recovery" || purpose === "outside_reset" ? `${purpose}\0${folded}` : folded,
-      "utf8",
-    )
+    .update(purpose === "pin_recovery" ? `${purpose}\0${folded}` : folded, "utf8")
     .digest("hex");
 }
 
@@ -349,11 +351,8 @@ async function readAvailableResetAttempts(
   emailDigest: string,
   nowIso: string,
   includeRetryAfter: boolean,
-  outside = false,
 ) {
-  const expiresAt = outside
-    ? new Date(Date.parse(nowIso) + 15 * 60_000).toISOString()
-    : latestLiveExpiry(nowIso, "password_reset");
+  const expiresAt = latestLiveExpiry(nowIso, "password_reset");
   const [attempts] = await tx
     .select({ count: passwordResetAttempts.count, expiresAt: passwordResetAttempts.expiresAt })
     .from(passwordResetAttempts)
@@ -364,7 +363,7 @@ async function readAvailableResetAttempts(
         lte(passwordResetAttempts.expiresAt, expiresAt),
       ),
     );
-  if (!outside && attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
+  if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
     throw new AppError(
       "account_action.rate_limited",
       includeRetryAfter
@@ -400,17 +399,6 @@ export async function assertPasswordResetAttemptAvailable(
 ) {
   email = normalizeEmail(email);
   await assertRecoveryAttemptAvailable(db, email, "password_reset", now);
-  if (dashboardAddress() !== null && isValidEmail(email)) {
-    const { attempts } = await readAvailableResetAttempts(
-      db,
-      recoveryEmailDigest(email, "outside_reset"),
-      now.toISOString(),
-      false,
-      true,
-    );
-    if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
-      throw new AppError("account_action.rate_limited", {});
-  }
 }
 
 const MISSING_RESET_CODE_HASH = "0".repeat(64);
@@ -433,25 +421,20 @@ async function findRecoveryCode(
   if (!isValidEmail(email) || !recoveryInput(input.code, purpose)) return null;
   const nowIso = (input.now ?? new Date()).toISOString();
   const outside = purpose === "password_reset" && dashboardAddress() !== null;
-  const emailDigest = recoveryEmailDigest(
-    email,
-    outside ? "outside_reset" : (purpose ?? "password_reset"),
-  );
-  const { attempts, expiresAt } = await readAvailableResetAttempts(
-    tx,
-    emailDigest,
-    nowIso,
-    includeRetryAfter,
-    outside,
-  );
-  await tx
-    .delete(passwordResetAttempts)
-    .where(
-      or(
-        lte(passwordResetAttempts.expiresAt, nowIso),
-        gt(passwordResetAttempts.expiresAt, latestLiveExpiry(nowIso, "password_reset")),
-      ),
-    );
+  const emailDigest = recoveryEmailDigest(email, purpose ?? "password_reset");
+  const limit = outside
+    ? null
+    : await readAvailableResetAttempts(tx, emailDigest, nowIso, includeRetryAfter);
+  if (limit) {
+    await tx
+      .delete(passwordResetAttempts)
+      .where(
+        or(
+          lte(passwordResetAttempts.expiresAt, nowIso),
+          gt(passwordResetAttempts.expiresAt, latestLiveExpiry(nowIso, "password_reset")),
+        ),
+      );
+  }
   const [action] = await tx
     .select({
       id: accountActions.id,
@@ -491,8 +474,9 @@ async function findRecoveryCode(
     input.code,
     action?.codeHash ?? MISSING_RESET_CODE_HASH,
   );
-  if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS) return null;
   if (action === undefined || !valid) {
+    if (!limit) return null;
+    const { attempts, expiresAt } = limit;
     const count = (attempts?.count ?? 0) + 1;
     const discard = Symbol();
     const target = passwordResetAttempts.emailDigest;
@@ -522,7 +506,7 @@ async function findRecoveryCode(
     action,
     nowIso,
     emailDigest,
-    clearAttempts: !outside && attempts !== undefined,
+    clearAttempts: limit?.attempts !== undefined,
     dashboardPurpose,
   };
 }
@@ -559,6 +543,11 @@ async function completeCredentialActionByCode(
     ? await outsideTemporaryPassword(tx, input, true)
     : await findRecoveryCode(tx, input, input.purpose);
   if (proof === null) return null;
+  if (
+    input.purpose === "password_reset" &&
+    normalizeTemporaryPassword(input.password) === normalizeTemporaryPassword(input.code)
+  )
+    throw new AppError("password.temporary", {});
   await consumeRecoveryCode(tx, proof);
   return finishClaimedAction(tx, input, proof.action.personId, proof.nowIso, preparedHash);
 }
@@ -572,7 +561,7 @@ type ResetInput = RecoveryCode & {
 };
 
 async function outsideTemporaryPassword(tx: Transaction, input: ResetInput, saving: boolean) {
-  const proof = await findRecoveryCode(tx, input, "password_reset", false, !saving);
+  const proof = await findRecoveryCode(tx, input, "password_reset");
   const expected = createHmac("sha256", purposeKeys(input.keyRing, "account-action-code")[0]!)
     .update(
       JSON.stringify([
@@ -757,6 +746,7 @@ export async function queueAccountRecovery(
     purpose?: RecoveryPurpose;
     now?: Date;
   },
+  acceptAccount?: (email: string) => boolean,
 ): Promise<boolean> {
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email)) return false;
@@ -775,6 +765,7 @@ export async function queueAccountRecovery(
             : inArray(persons.status, ["active", "pending"]),
       ),
     );
+  if (acceptAccount && (!person || !acceptAccount(email))) return false;
   if (person === undefined) {
     // The unknown address writes and removes one mail under deferred foreign keys. Its two
     // change-feed rows differ from the known address's single row.

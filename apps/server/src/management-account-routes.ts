@@ -203,7 +203,7 @@ export function mountManagementAccountRoutes(
       ) {
         const emailAvailable = await signInEmailAvailable(deps);
         if (!(await outside.refuse())) c.header("Connection", "close");
-        else if (emailAvailable && checkedPassword.matches) {
+        if (emailAvailable && checkedPassword.matches) {
           const checked = checkedPassword;
           const origin = passkeySite(c).origin;
           afterReply(async () => {
@@ -236,20 +236,14 @@ export function mountManagementAccountRoutes(
       await deps.assertAccountMailPrimary?.();
       const body = await readJsonBody<{ email?: unknown }>(c);
       const remote = isRemoteStaffRequest(c);
-      try {
-        (remote ? outsideReset : passwordResetRateLimiter).check(
+      if (!remote)
+        passwordResetRateLimiter.check(
           typeof body.email === "string" ? body.email.trim().toLowerCase() : "invalid-email",
         );
-        if (((await deps.accountMailMode?.(deps.db)) ?? "unconfigured") === "unconfigured")
-          throw new AppError("account_action.delivery_unavailable", {});
-      } catch (error) {
-        if (remote && isAppError(error) && error.code === "account_action.rate_limited")
-          return c.body(null, 202);
-        throw error;
-      }
+      if (((await deps.accountMailMode?.(deps.db)) ?? "unconfigured") === "unconfigured")
+        throw new AppError("account_action.delivery_unavailable", {});
       if (typeof body.email === "string") {
-        const accept = remote ? acceptOutsideReset : acceptPasswordReset;
-        if (!accept(body.email)) return c.body(null, 202);
+        if (!remote && !acceptPasswordReset(body.email)) return c.body(null, 202);
         // Answered before the lookup, so a known address answers as fast as an unknown one.
         // Shutdown waits for the write through `settle`, not for the email.
         const email = body.email;
@@ -262,11 +256,20 @@ export function mountManagementAccountRoutes(
             }
             try {
               await assertPasswordResetAttemptAvailable(tx, email);
+              await queueAccountRecovery(
+                tx,
+                { email, origin: passkeySite(c).origin },
+                remote
+                  ? (address) => {
+                      outsideReset.check(address.toLowerCase());
+                      return acceptOutsideReset(address);
+                    }
+                  : undefined,
+              );
             } catch (error) {
               if (isAppError(error) && error.code === "account_action.rate_limited") return;
               throw error;
             }
-            await queueAccountRecovery(tx, { email, origin: passkeySite(c).origin });
           }),
         );
       }

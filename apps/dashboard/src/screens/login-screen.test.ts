@@ -2251,6 +2251,18 @@ describe("login-screen: password reset by email", () => {
     },
   );
 
+  it("marks the new password and keeps Save available when the temporary password is reused", async () => {
+    setLocale("en-GB");
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi({
+        completePasswordResetByCode: vi.fn().mockRejectedValue({ code: "password.temporary" }),
+      }),
+    });
+    await saveResetPassword(el, "owner@x.com", "K7MQ-4XPD-9RTW");
+    expect(field(el, "new-password").error).toBe(codeMessage("password.temporary"));
+    expect(el.shadowRoot!.querySelector("[data-test=save-reset-password]")).not.toBeNull();
+  });
+
   it("returns to sign-in if the temporary password expires during the change", async () => {
     setLocale("en-GB");
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {

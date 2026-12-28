@@ -53,7 +53,7 @@ introduce tamén o seu código ou un de recuperación. Escribe dúas veces o con
 **Garda o contrasinal** antes de que pasen dez minutos. O anterior vale ata que gardes o novo.
 Desde fóra, ao gardalo inicias sesión. No local, inicia sesión co contrasinal novo e o código da aplicación se a usas.
 
-Tras cinco intentos fallidos cun contrasinal temporal, agarda 15 minutos desde fóra ou 30 no local.
+No local, tras cinco intentos fallidos cun contrasinal temporal, tes que agardar 30 minutos.
 Se usabas unha invitación, solicita outra ao rematar a espera.
 
 Se esqueces o PIN do punto de venda, escolle o teu nome e preme **Esqueciches o PIN?** debaixo do teclado. Introduce o código de seis díxitos do correo, escolle un PIN novo e repíteo para gardalo. Inicia sesión co PIN novo. Se solicitas outro código, usa o máis recente.

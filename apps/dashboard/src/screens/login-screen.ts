@@ -825,7 +825,8 @@ export class LoginScreen extends LitElement {
         this.#showPasswordStep();
         this.recovery ??= "resend";
         this.#loginFailed();
-      } else if (code === "password.too_short") this.#refuse(code, "new-password");
+      } else if (code === "password.too_short" || code === "password.temporary")
+        this.#refuse(code, "new-password");
       else if (code === "pin.too_short") this.#refuse(code, "new-pin");
       else this.errorKey = code;
     } finally {

@@ -5,8 +5,12 @@ import { and, gt, isNull, lte } from "drizzle-orm";
 import type { AccountActionPurpose } from "./account-action.js";
 import { normalizeEmail } from "./email.js";
 
+export function normalizeTemporaryPassword(value: string): string {
+  return value.replaceAll("-", "").toUpperCase();
+}
+
 export function hashCode(key: Buffer, email: string, purpose: string, code: string): string {
-  if (purpose === "password_reset") code = code.replaceAll("-", "").toUpperCase();
+  if (purpose === "password_reset") code = normalizeTemporaryPassword(code);
   return createHmac("sha256", key)
     .update(`${normalizeEmail(email)}\0${purpose}\0${code}`, "utf8")
     .digest("hex");
