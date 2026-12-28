@@ -1,5 +1,6 @@
 import type { AeatCertDraft, ProvisionBody, SetupApi, EmailSettingsDraft } from "./api/client.js";
 import type {
+  FirstSetupStatus,
   FirstSetupOwner,
   FirstSetupOwnership,
   FirstSetupProvisionBody,
@@ -152,6 +153,7 @@ export class FirstSetupSession {
   #needsRefresh = false;
   #keyRefused = false;
   #mayHaveSales?: boolean;
+  settings?: FirstSetupStatus["settings"];
   salesReadable?: boolean;
   unsentRecords?: number;
   moveUnavailable = false;
@@ -416,6 +418,7 @@ export class FirstSetupSession {
             return undefined;
           });
         current();
+        this.settings = result?.settings;
         this.salesReadable = result?.salesReadable;
         this.unsentRecords = result?.unsentRecords;
         this.diskFull = result?.diskFull === true;
@@ -437,6 +440,7 @@ export class FirstSetupSession {
       }
       const result = await this.#api.firstSetupStatus();
       current();
+      this.settings = result.settings;
       this.salesReadable = result.salesReadable;
       this.unsentRecords = result.unsentRecords;
       this.diskFull = result.diskFull === true;

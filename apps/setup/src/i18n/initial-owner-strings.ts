@@ -5,6 +5,16 @@ export const initialOwnerStrings = {
     cannotContinue: "Waitron cannot use what was entered so far, so setup cannot carry on.",
     startOptions:
       "Start again. You can then set up a new restaurant, or recover yours from a backup.",
+    settingsUnusable: "This box's settings are damaged or missing, and could not be restored.",
+    settingsFault: "This box's settings are damaged or missing.",
+    settingsUntil: "This box cannot be used until they are restored.",
+    settingsNothingLost: "No sales, menu or invoices are lost by restoring the settings.",
+    settingsRestoreHeading: "Restore the settings",
+    settingsNeedKey: "You need the master key. It is on the first page of the recovery pack.",
+    settingsUntilChoice:
+      "This box cannot be used until you recover from backup or set it up again.",
+    settingsNoOther: "No other box is taking sales for this restaurant.",
+    settingsRestore: "Restore settings",
     didNotStart: "Waitron did not start",
     restaurantClosed: "Waitron cannot open this restaurant's data",
     spareOne: "A spare will not send it. The old files stay on this box if there is room.",
@@ -99,6 +109,19 @@ export const initialOwnerStrings = {
       "Waitron no puede usar los datos introducidos hasta ahora y la configuración no puede continuar.",
     startOptions:
       "Empieza de nuevo. Podrás configurar un restaurante nuevo o recuperar el tuyo desde una copia de seguridad.",
+    settingsUnusable:
+      "Los ajustes de este servidor están dañados o faltan, y no se han podido restaurar.",
+    settingsFault: "Los ajustes de este servidor están dañados o faltan.",
+    settingsUntil: "Este servidor no se puede usar hasta que se restauren.",
+    settingsNothingLost:
+      "No se pierden las ventas, la carta ni las facturas al restaurar los ajustes.",
+    settingsRestoreHeading: "Restaura los ajustes",
+    settingsNeedKey:
+      "Necesitas la clave maestra. Está en la primera página del paquete de recuperación.",
+    settingsUntilChoice:
+      "Este servidor no se puede usar hasta que recuperes desde una copia de seguridad o lo configures de nuevo.",
+    settingsNoOther: "Ningún otro servidor registra ventas de este restaurante.",
+    settingsRestore: "Restaurar los ajustes",
     didNotStart: "Waitron no ha arrancado",
     restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
     spareOne:
@@ -201,6 +224,18 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "Waitron no pot fer servir les dades introduïdes fins ara i la configuració no pot continuar.",
   startOptions:
     "Torna a començar. Podràs configurar un restaurant nou o recuperar el teu des d’una còpia de seguretat.",
+  settingsUnusable:
+    "La configuració d’aquest servidor està malmesa o falta i no s’ha pogut restaurar.",
+  settingsFault: "La configuració d’aquest servidor està malmesa o falta.",
+  settingsUntil: "Aquest servidor no es pot fer servir fins que es restauri la configuració.",
+  settingsNothingLost:
+    "En restaurar la configuració no es perden les vendes, la carta ni les factures.",
+  settingsRestoreHeading: "Restaura la configuració",
+  settingsNeedKey: "Necessites la clau mestra. És a la primera pàgina del paquet de recuperació.",
+  settingsUntilChoice:
+    "Aquest servidor no es pot fer servir fins que el recuperis des d’una còpia de seguretat o el tornis a configurar.",
+  settingsNoOther: "Cap altre servidor registra vendes d’aquest restaurant.",
+  settingsRestore: "Restaura la configuració",
   didNotStart: "Waitron no s’ha iniciat",
   restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
   spareOne:
@@ -296,6 +331,13 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 };
 
 export const initialOwnerValencia = {
+  settingsUnusable:
+    "La configuració d’este servidor està malmesa o falta i no s’ha pogut restaurar.",
+  settingsFault: "La configuració d’este servidor està malmesa o falta.",
+  settingsUntil: "Este servidor no es pot fer servir fins que es restaure la configuració.",
+  settingsUntilChoice:
+    "Este servidor no es pot fer servir fins que el recuperes des d’una còpia de seguretat o el tornes a configurar.",
+  settingsNoOther: "Cap altre servidor registra vendes d’este restaurant.",
   didNotStart: "Waitron no s’ha iniciat",
   restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
   spareOne:
@@ -365,6 +407,17 @@ const galicianOwnerWords: typeof initialOwnerCa = {
     "Waitron non pode usar os datos introducidos ata agora e a configuración non pode continuar.",
   startOptions:
     "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
+  settingsUnusable: "Falta a configuración deste servidor ou está danada e non se puido restaurar.",
+  settingsFault: "Falta a configuración deste servidor ou está danada.",
+  settingsUntil: "Este servidor non se pode usar ata que se restaure a configuración.",
+  settingsNothingLost:
+    "Ao restaurar a configuración non se perden as vendas, a carta nin as facturas.",
+  settingsRestoreHeading: "Restaura a configuración",
+  settingsNeedKey: "Precisas a clave mestra. Está na primeira páxina do paquete de recuperación.",
+  settingsUntilChoice:
+    "Este servidor non se pode usar ata que o recuperes desde unha copia de seguridade ou o configures de novo.",
+  settingsNoOther: "Ningún outro servidor rexistra vendas deste restaurante.",
+  settingsRestore: "Restaurar a configuración",
   didNotStart: "Waitron non se iniciou",
   restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
   spareOne:
@@ -474,6 +527,18 @@ const basqueOwnerWords: typeof initialOwnerCa = {
     "Waitronek ezin ditu orain arte sartutako datuak erabili eta konfigurazioak ezin du aurrera egin.",
   startOptions:
     "Hasi berriro. Jatetxe berri bat konfiguratu edo zurea segurtasun-kopia batetik leheneratu ahal izango duzu.",
+  settingsUnusable:
+    "Zerbitzari honen ezarpenak hondatuta daude edo falta dira, eta ezin izan dira leheneratu.",
+  settingsFault: "Zerbitzari honen ezarpenak hondatuta daude edo falta dira.",
+  settingsUntil: "Ezin da zerbitzari hau erabili ezarpenak leheneratu arte.",
+  settingsNothingLost:
+    "Ezarpenak leheneratzean ez da salmentarik, kartarik edo fakturarik galtzen.",
+  settingsRestoreHeading: "Leheneratu ezarpenak",
+  settingsNeedKey: "Gako nagusia behar duzu. Berreskuratze-paketearen lehen orrian dago.",
+  settingsUntilChoice:
+    "Ezin da zerbitzari hau erabili segurtasun-kopiatik berreskuratu edo berriro konfiguratu arte.",
+  settingsNoOther: "Beste zerbitzaririk ez da jatetxe honetako salmentak erregistratzen ari.",
+  settingsRestore: "Leheneratu ezarpenak",
   didNotStart: "Waitron ez da abiarazi",
   restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
   spareOne:

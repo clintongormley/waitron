@@ -566,3 +566,110 @@ it.each([true, false])(
     expect(q(el, name)).not.toBeNull();
   },
 );
+
+import { encodeMasterKeyCode } from "@waitron/shared";
+import { typeMasterKey } from "./widgets/test-helpers.js";
+
+async function damaged(copy = true, protocol = "https:") {
+  const replies: Promise<Response>[] = [];
+  const page = { protocol, assign: vi.fn() };
+  const { api, requests } = wizardApi({
+    claimed: true,
+    intercept(path) {
+      if (path.endsWith("/first-setup/status"))
+        return Response.json({
+          claimed: true,
+          resolution: true,
+          mayHaveSales: true,
+          salesReadable: true,
+          unsentRecords: 1,
+          settings: { copy, spare: false },
+        });
+      if (path.endsWith("/settings")) return replies.shift();
+      if (path === "/health") return Response.json({ ok: true, tradingAvailable: false });
+    },
+  });
+  const { el } = await mountWidget<SetupApp>("setup-app", {
+    api,
+    browserLanguages: ["en-GB"],
+    page,
+  });
+  await expect.poll(() => q(el, "recovery-title")).not.toBeNull();
+  return { el, page, replies, posts: () => requests.filter((r) => r.path.endsWith("/settings")) };
+}
+
+it("shows the count and recovery choices without asking for a key when there is no copy", async () => {
+  const { el } = await damaged(false);
+  expect(shown(el)).toContain("settings are damaged or missing.");
+  expect(shown(el)).toContain("1 invoice record");
+  expect(q(el, "recover-backup")).toBeTruthy();
+  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
+});
+
+it("offers the secure connection instead of a key field on HTTP", async () => {
+  const { el } = await damaged(true, "http:");
+  expect(q(el, "secure-connection")?.getAttribute("href")).toBe("/setup/connection");
+  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
+});
+
+it("restores only after key and confirmation, keeps the tick across a wrong key and follows the restarted box", async () => {
+  const { el, page, replies, posts } = await damaged();
+  const root = el.shadowRoot!;
+  expect(root.activeElement).toBe(q(el, "recovery-title"));
+  expect(q(el, "start-again")).toBeNull();
+  const key = root.querySelector("wt-master-key-input")!;
+  const tick = root.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  await click(el, "restore-settings");
+  expect(posts()).toHaveLength(0);
+  expect(root.activeElement).toBe(key);
+  expect(tick.getAttribute("aria-invalid")).toBe("true");
+  expect(root.querySelector("small.error")).toBeNull();
+  const masterKey = encodeMasterKeyCode(new Uint8Array(16).fill(7));
+  await typeMasterKey(el, masterKey);
+  await click(el, "restore-settings");
+  expect(root.activeElement).toBe(tick);
+  await userEvent.click(tick);
+  let answer!: (response: Response) => void;
+  replies.push(
+    new Promise<Response>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  key.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(posts().map((r) => r.body)).toEqual([
+    { inspectionId: "a".repeat(64), revision: 1, ownerGeneration: 1, masterKey, confirmed: true },
+  ]);
+  expect(key.disabled && tick.disabled).toBe(true);
+  answer(
+    Response.json(
+      { error: { code: "promotion.break_glass_invalid", params: { keyName: "April" } } },
+      { status: 409 },
+    ),
+  );
+  await expect.poll(() => key.error).toContain("April");
+  expect(root.activeElement).toBe(key);
+  expect(tick.checked).toBe(true);
+  expect(key.shadowRoot!.querySelector("wt-input")!.value).toBe("");
+  await typeMasterKey(el, masterKey);
+  replies.push(Promise.resolve(Response.json({ error: { code: "unknown" } }, { status: 500 })));
+  await click(el, "restore-settings");
+  await expect.poll(() => shown(el)).toContain("Request unsuccessful");
+  replies.push(Promise.resolve(Response.json({ restarting: true })));
+  await click(el, "restore-settings");
+  await expect.poll(() => page.assign.mock.calls).toEqual([["/"]]);
+  expect(posts()).toHaveLength(3);
+});
+
+it("offers the existing backup choices for an unusable copy after the right key", async () => {
+  const { el, replies } = await damaged();
+  await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+  replies.push(
+    Promise.resolve(Response.json({ error: { code: "backup.artifact_invalid" } }, { status: 409 })),
+  );
+  await click(el, "restore-settings");
+  await expect.poll(() => shown(el)).toContain("could not be restored.");
+  expect(q(el, "recover-backup")).toBeTruthy();
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
+});

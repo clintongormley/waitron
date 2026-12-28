@@ -50,7 +50,8 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean) {
   return stopped && current() ? "stopped" : false;
 }
 
-import { css, html, nothing, type LitElement } from "lit";
+import { RestoreSettings, type RecoveryHost } from "./restore-settings.js";
+import { css, html, nothing } from "lit";
 import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
@@ -85,6 +86,7 @@ export class SetupRecovery {
   constructor(initial: "ready" | "changed" | "failed" = "ready") {
     this.phase = initial;
   }
+  private repair = new RestoreSettings();
   successor?: string | null;
   private checked = false;
   private invalid = false;
@@ -92,10 +94,10 @@ export class SetupRecovery {
   private destination: Destination = "mode";
 
   render(
-    host: LitElement & { api: SetupApi },
+    host: RecoveryHost,
     inspection: FirstSetupResolutionSnapshot,
     sales: boolean,
-    status: Pick<FirstSetupStatus, "salesReadable" | "unsentRecords">,
+    status: Pick<FirstSetupStatus, "salesReadable" | "unsentRecords" | "settings">,
     focus: (name: string) => Promise<void>,
     arrive: (
       screen: Destination | "connection" | "retry" | "changed",
@@ -211,9 +213,21 @@ export class SetupRecovery {
             count && count + " " + (unsent === 1 ? words.spareOne : words.spareMany),
           )}
         </section>`;
+      const settings = status.settings;
+      const canRepair = settings?.copy && !this.repair.unusable;
+      const heading = html`<h1 data-test="recovery-title" tabindex="-1">${title}</h1>
+        ${
+          settings
+            ? html`${formMessage(this.repair.unusable ? words.settingsUnusable : words.settingsFault)}
+                <p>${canRepair ? words.settingsUntil : words.settingsUntilChoice}</p>`
+            : nothing
+        }`;
+      if (canRepair)
+        return html`<section data-test="screen-first-owner">
+          ${this.repair.waiting ? nothing : heading} ${this.repair.render(host, inspection, focus)}
+        </section>`;
       return html`<section data-test="screen-first-owner">
-        <h1 data-test="recovery-title" tabindex="-1">${title}</h1>
-        ${count ? html`<p>${count}</p>` : nothing} ${formMessage(error)}
+        ${heading} ${count ? html`<p>${count}</p>` : nothing} ${formMessage(error)}
         <div class="recovery-choices" ?inert=${sending}>
           <wt-choice-row
             data-test="recover-backup"
