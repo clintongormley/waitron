@@ -466,7 +466,7 @@ export class StreamHost {
     await this.#start();
   }
 
-  async #start(freshCloud = false, retry = false): Promise<void> {
+  async #start(freshCloud = false, retry = false, grant?: StreamSettings): Promise<void> {
     const reloadCount = this.#reloadCount;
     if (this.#stopped || this.#supervisor !== undefined) return;
     if (!retry) this.#notStarted = undefined;
@@ -593,10 +593,14 @@ export class StreamHost {
       };
       if (target === null) {
         // Waiting for Cloud here would hold up the other services during startup.
-        void configure!({
-          sourceNodeId: this.#deps.nodeId,
-          pointerSignerPublicKey: nodeSigningPublicKey(bucketSigningKey!),
-        })
+        void (
+          grant
+            ? Promise.resolve(grant)
+            : configure!({
+                sourceNodeId: this.#deps.nodeId,
+                pointerSignerPublicKey: nodeSigningPublicKey(bucketSigningKey!),
+              })
+        )
           .then(async ({ bucket, streamId }) => {
             if (superseded() || !this.#deps.isPrimary()) return;
             this.#place = JSON.stringify({ ...bucket, accessKeyId: "", secretAccessKey: "" });
@@ -794,16 +798,31 @@ export class StreamHost {
    * Stop before a key write so the old generation retains secrets its recovery pack opens.
    * A failed write still restarts under the effective key. The reload gate covers both steps.
    */
-  async reload(write?: () => Promise<void>): Promise<void> {
+  async reload(write?: () => Promise<void>, destination?: "cloud"): Promise<void> {
     if (this.#reloading) throw new AppError("backup.reload_in_progress", {});
     this.#reloading = true;
-    this.#reloadCount += 1;
     try {
+      let grant: StreamSettings | undefined;
+      if (destination === "cloud") {
+        const { node, ring, nodeId, configureCloud } = this.#deps;
+        const turn = this.#reloadCount;
+        if (!configureCloud || !(await this.cloudAvailable()))
+          throw new AppError("cloud.unavailable", {});
+        grant = await configureCloud({
+          sourceNodeId: nodeId,
+          pointerSignerPublicKey: nodeSigningPublicKey(
+            await readNodeIdentityKey(node, ring, nodeId),
+          ),
+        });
+        if (this.#stopped || turn !== this.#reloadCount || !(await this.cloudAvailable()))
+          throw new AppError("cloud.unavailable", {});
+      }
+      this.#reloadCount += 1;
       await this.#retire();
       try {
         await write?.();
       } finally {
-        await this.#start(true);
+        await this.#start(true, false, grant);
       }
     } finally {
       this.#reloading = false;

@@ -268,6 +268,7 @@ it("switches from personal storage to Cloud without testing or resubmitting cred
   expect(q(el, "wt-input, [data-test=test], [data-test=encryption-setting]")).toBeNull();
   await press(el);
   expect(api.turnOffStream).toHaveBeenCalledOnce();
+  expect(api.turnOffStream).toHaveBeenCalledWith("cloud");
   expect(api.saveStreamSettings).not.toHaveBeenCalled();
   expect(q(el, "[data-test=location]")?.textContent?.trim()).toBe("Waitron Cloud");
   expect(q(el, "[data-test=settings-incomplete], [data-test=turn-off]")).toBeNull();

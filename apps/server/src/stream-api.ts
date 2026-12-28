@@ -318,8 +318,12 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
       await requireFreshManagementSignIn(deps.db, requireManagementSession(c));
       return deps.turns(async () => {
         guardPrimary();
-        await withTransaction(deps.db, (tx) => deleteStreamSettings(tx, personId));
-        await deps.stream.reload();
+        const remove = () => withTransaction(deps.db, (tx) => deleteStreamSettings(tx, personId));
+        if (c.req.query("destination") === "cloud") await deps.stream.reload(remove, "cloud");
+        else {
+          await remove();
+          await deps.stream.reload();
+        }
         return c.json(await view());
       });
     }),

@@ -1463,6 +1463,28 @@ describe("stream settings routes", () => {
       }
     });
 
+    it("keeps the saved location until the writer accepts a switch to Cloud", async () => {
+      await storeBucketSettings();
+      try {
+        const reload = vi.fn(async (write?: () => Promise<void>, destination?: "cloud") => {
+          expect(destination).toBe("cloud");
+          expect((await readStreamSettings(suite.db, RING))?.bucket.bucket).toBe(BUCKET.bucket);
+          await write!();
+        });
+        const { app } = harness({ stream: { reload, status: () => STREAMING } });
+        const cookie = await login(app);
+        const res = await app.request("/api/backup/stream?destination=cloud", {
+          method: "DELETE",
+          headers: { cookie },
+        });
+        expect(res.status).toBe(200);
+        expect(reload).toHaveBeenCalledOnce();
+        expect(await readStreamSettings(suite.db, RING)).toBeNull();
+      } finally {
+        await clearBucket();
+      }
+    });
+
     it("offers Cloud while the current copy still uses personal storage", async () => {
       await storeBucketSettings();
       try {

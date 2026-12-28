@@ -969,6 +969,14 @@ describe("DashboardApi routes", () => {
     expect(callsOf(fetchImpl)).toEqual([["/api/backup/disable", "POST", undefined]]);
   });
 
+  it("names Cloud explicitly when removing personal storage to switch location", async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({}));
+    await new DashboardApi("", fetchImpl).turnOffStream("cloud");
+    expect(callsOf(fetchImpl)).toEqual([
+      ["/api/backup/stream?destination=cloud", "DELETE", undefined],
+    ]);
+  });
+
   it("drives the bucket copy's settings, test and switch-off routes", async () => {
     const view = { isPrimary: true, configured: false, bucket: null, status: { state: "off" } };
     const bucket = {

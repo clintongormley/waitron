@@ -446,7 +446,7 @@ export class StreamSettingsPanel extends LitElement {
     try {
       const settings =
         submitted === "cloud"
-          ? await this.api.turnOffStream()
+          ? await this.api.turnOffStream("cloud")
           : await this.api.saveStreamSettings(submitted);
       if (!current()) return;
       this.settings = settings;

@@ -974,6 +974,35 @@ describe("the live copy's wiring", () => {
         }
       });
 
+      it.each(["disabled", "refused"])(
+        "keeps personal storage running when Cloud is %s",
+        async (why) => {
+          if (why === "refused") await enableCloud();
+          const litestream = new FakeLitestream();
+          const configureCloud = vi.fn(async () => {
+            throw new AppError("cloud.unavailable", {});
+          });
+          const rt = runtime({
+            spawn: litestream.spawn,
+            store: new SwitchableStore(() => new Date()),
+            configureCloud,
+          });
+          try {
+            await rt.start();
+            await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+            const writer = litestream.running();
+            await expect(
+              rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)), "cloud"),
+            ).rejects.toMatchObject({ code: "cloud.unavailable" });
+            expect(litestream.running()).toBe(writer);
+            expect((await readStreamSettings(db, RING))?.bucket.bucket).toBe("venue-copies");
+            expect(configureCloud).toHaveBeenCalledTimes(why === "disabled" ? 0 : 1);
+          } finally {
+            await rt.stop();
+          }
+        },
+      );
+
       it("uses Cloud only after personal storage is removed and signs for the Cloud venue", async () => {
         await enableCloud();
         const store = new SwitchableStore(() => new Date());
@@ -1003,8 +1032,12 @@ describe("the live copy's wiring", () => {
           expect(await rt.cloudAvailable()).toBe(true);
           expect(configureCloud).not.toHaveBeenCalled();
           now += 2000;
-          await rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)));
+          await rt.reload(
+            () => withTransaction(db, (tx) => deleteStreamSettings(tx, null)),
+            "cloud",
+          );
           await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(configureCloud).toHaveBeenCalledOnce();
           expect(configureCloud).toHaveBeenCalledWith({
             sourceNodeId: NODE_ID,
             pointerSignerPublicKey: keys.publicKey,

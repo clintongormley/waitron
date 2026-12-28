@@ -412,8 +412,11 @@ export class BackupApi extends CloudApi {
     return this.#request<{ ok: true }>("/api/backup/stream/test", "POST", body);
   }
   /** What is already in the bucket stays there. */
-  turnOffStream(): Promise<StreamSettingsView> {
-    return this.#request<StreamSettingsView>("/api/backup/stream", "DELETE");
+  turnOffStream(destination?: "cloud"): Promise<StreamSettingsView> {
+    return this.#request<StreamSettingsView>(
+      destination === "cloud" ? "/api/backup/stream?destination=cloud" : "/api/backup/stream",
+      "DELETE",
+    );
   }
   /** Starts a copy that stopped by itself with the settings it already holds. */
   restartStream(): Promise<StreamSettingsView> {
