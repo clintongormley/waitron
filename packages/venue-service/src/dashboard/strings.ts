@@ -2202,7 +2202,7 @@ const ca = {
     "Es treuen {count} rutes de traspàs amb origen o destinació a {names}.",
   "venue.delete_item_default_department": "Es defineix com a departament predeterminat: {names}.",
   "venue.collection_table_service":
-    "La recollida en línia s’atura mentre aquesta zona tingui servei de taula.",
+    "La recollida en línia s’atura mentre aquesta zona tingui servei a taula.",
   "venue.delete_item_collection_off": "Es desactiven les comandes en línia per recollir.",
   "venue.delete_item_counter_default":
     "Es defineix com a zona predeterminada del Taulell: {names}.",
@@ -3264,7 +3264,7 @@ const valencian = {
     "Es trauen {count} rutes de traspàs amb origen o destinació a {names}.",
   "venue.delete_item_default_department": "Es definix com a departament predeterminat: {names}.",
   "venue.collection_table_service":
-    "La recollida en línia es para mentre esta zona tinga servici de taula.",
+    "La recollida en línia es para mentre esta zona tinga servei a taula.",
   "venue.delete_item_collection_off": "Es desactiven les comandes en línia per a recollir.",
   "venue.delete_item_counter_default": "Es definix com a zona predeterminada del Taulell: {names}.",
   "venue.delete_refusal_department_last_active": "Cal que quede almenys un departament.",
@@ -5214,7 +5214,7 @@ const eu = {
     "Jatorri edo helmuga hauek dituzten {count} eskualdaketa-bide kenduko dira: {names}.",
   "venue.delete_item_default_department": "Hau izango da sail lehenetsia: {names}.",
   "venue.collection_table_service":
-    "Eremu honetan mahai-zerbitzua dagoen bitartean, lineako bilketa etengo da.",
+    "Eremu honetan mahaiko zerbitzua dagoen bitartean, lineako bilketa etengo da.",
   "venue.delete_item_collection_off": "Bertan jasotzeko lineako eskaerak desaktibatuko dira.",
   "venue.delete_item_counter_default": "Hau izango da Mostradoreko eremu lehenetsia: {names}.",
   "venue.delete_refusal_department_last_active": "Hau da aktibo dagoen azken saila.",

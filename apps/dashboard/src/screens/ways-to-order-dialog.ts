@@ -348,6 +348,8 @@ export class CollectionDialog extends LitElement {
         ? this.orderPrefix + saved.address
         : undefined;
     this.#sharing.setPublicUrl(url);
+    const periods = this.#view.periods;
+    const [before, after] = t("collection.as_set").split("{calendar}");
     const fields = html`
       <div
         class="fields"
@@ -417,8 +419,11 @@ export class CollectionDialog extends LitElement {
             ? html`
                 <div class="schedule">
                   ${t("collection.paid")}
-                  ${this.#view.periods.length ? html`${t("hours.today")}: ${this.#view.periods.map((p) => `${p.menu} ${formatTimeRange(p.startsAt, p.endsAt)}`).join(", ")}, ${t("collection.as_set")}` : nothing}
-                  <a class="online-live-link" href="/opening-hours">${t("collection.calendar")}</a>.
+                  ${periods.length ? html`${t("hours.today")}: ${periods.map((p) => `${p.menu} ${formatTimeRange(p.startsAt, p.endsAt)}`).join(", ")}, ${before}` : nothing}<a
+                    class="online-live-link"
+                    href="/opening-hours"
+                    >${t(periods.length ? "collection.calendar" : "collection.calendar_times")}</a
+                  >${periods.length ? after : "."}
                 </div>
                 <h3>${t("collection.sharing")}</h3>
               `

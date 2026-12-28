@@ -621,7 +621,9 @@ it("shows today's collection times and preserves the pending address through a r
   expect.soft(root.querySelector("a[href='/opening-hours']")?.textContent).toBe("Calendar");
   expect.soft(root.textContent).toContain("Paid when ordering.");
   expect.soft(root.textContent).toContain("Link and QR code");
-  expect.soft(root.textContent).toContain("Lunch 12:00–15:00");
+  expect(root.textContent?.replace(/\s+/g, " ")).toContain(
+    "Today: Lunch 12:00–15:00, as set on the Calendar.",
+  );
   const input = () => root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
   await userEvent.fill(input(), "terrace");
   publish(null, new Error("offline"));
@@ -706,6 +708,9 @@ it("shares only the saved collection link in the venue language without Embed", 
     },
   });
   const root = el.shadowRoot!;
+  expect(root.querySelector("a[href='/opening-hours']")?.textContent).toBe(
+    "Collection times on the Calendar",
+  );
   const link = "https://cafe.example/pedir/deli";
   await expect
     .poll(() => root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")?.href)
