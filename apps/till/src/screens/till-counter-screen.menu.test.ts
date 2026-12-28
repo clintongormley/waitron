@@ -455,7 +455,11 @@ it("adds a chosen variant at the entered litre amount while payment is held", as
     expect(amount().error).toBe("");
     add()!.click();
     await panel.updateComplete;
-    expect(amount().error).toBe(t("line.quantity_invalid"));
+    await amount().updateComplete;
+    expect(input().required).toBe(true);
+    expect(input().getAttribute("aria-invalid")).toBe("true");
+    expect(amount().shadowRoot!.querySelector('[part="error"]')).toBeNull();
+    await expect.poll(() => input().matches(":focus")).toBe(true);
     expect(add()?.disabled).toBe(true);
     expect(add()?.variant).toBe("secondary");
     expect(amount()?.label).toBe(product.name);

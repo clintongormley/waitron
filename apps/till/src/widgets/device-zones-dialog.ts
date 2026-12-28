@@ -6,6 +6,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   fieldStyles,
   FormFeedback,
   saveActionState,
@@ -69,6 +70,9 @@ export class DeviceZonesDialog extends LitElement {
         text-align: start;
         padding: var(--wt-space-2);
         border-bottom: 1px solid var(--wt-color-border);
+      }
+      th[data-invalid] {
+        color: var(--wt-color-danger);
       }
       label {
         display: inline-flex;
@@ -276,11 +280,18 @@ export class DeviceZonesDialog extends LitElement {
     const attempted = this.#feedback.attempted;
     const errors: Record<string, string> = {
       ...this.#feedback.remaining(refusals),
-      ...(attempted && this.#badZones() ? { selectedZoneIds: t("device_zones.choose_zones") } : {}),
-      ...(attempted && this.#badStart() ? { startingZoneId: t("device_zones.choose_start") } : {}),
     };
+    if (attempted && this.#badZones())
+      errors.selectedZoneIds = this.draft.selectedZoneIds.length
+        ? t("device_zones.choose_zones")
+        : EMPTY_REQUIRED;
+    if (attempted && this.#badStart())
+      errors.startingZoneId =
+        this.draft.startingZoneId === null ? EMPTY_REQUIRED : t("device_zones.choose_start");
     const zonesError = errors.selectedZoneIds ?? "";
     const startError = errors.startingZoneId ?? "";
+    const zonesText = zonesError === EMPTY_REQUIRED ? "" : zonesError;
+    const startText = startError === EMPTY_REQUIRED ? "" : startError;
     const marked = new Set(Object.keys(errors).filter((key) => FIELDS.has(key)));
     const correction = attempted && this.#invalid();
     const empty = !this.readError && this.selection?.zones.length === 0;
@@ -302,10 +313,16 @@ export class DeviceZonesDialog extends LitElement {
             ? html`<table class="choices">
                 <thead>
                   <tr>
-                    <th id="shown-heading" scope="col">${t("device_zones.show")}&nbsp;*</th>
+                    <th id="shown-heading" scope="col" ?data-invalid=${Boolean(zonesError)}>
+                      ${t("device_zones.show")}<span class="required" aria-hidden="true">*</span>
+                    </th>
                     <th scope="col">${t("device_zones.zone")}</th>
                     <th scope="col">${t("device_zones.kind")}</th>
-                    <th id="start-heading" scope="col">${t("device_zones.opens_first")}&nbsp;*</th>
+                    <th id="start-heading" scope="col" ?data-invalid=${Boolean(startError)}>
+                      ${t("device_zones.opens_first")}<span class="required" aria-hidden="true"
+                        >*</span
+                      >
+                    </th>
                   </tr>
                 </thead>
                 <tbody>
@@ -317,10 +334,11 @@ export class DeviceZonesDialog extends LitElement {
                           ><input
                             type="checkbox"
                             name="shown-zone"
+                            aria-description=${t("form.required")}
                             value=${zone.id}
                             aria-label=${`${t("device_zones.show")} ${zone.name}`}
                             aria-invalid=${zonesError ? "true" : "false"}
-                            aria-describedby=${zonesError ? "zones-error" : nothing}
+                            aria-describedby=${zonesText ? "zones-error" : nothing}
                             .checked=${live(this.draft.selectedZoneIds.includes(zone.id))}
                             ?disabled=${this.busy || (!allowed && !this.draft.selectedZoneIds.includes(zone.id))}
                             @change=${(e: Event) => this.#edit(zone.id, (e.target as HTMLInputElement).checked)}
@@ -335,10 +353,11 @@ export class DeviceZonesDialog extends LitElement {
                           ><input
                             type="radio"
                             name="starting-zone"
+                            required
                             value=${zone.id}
                             aria-label=${`${t("device_zones.opens_first")} ${zone.name}`}
                             aria-invalid=${startError ? "true" : "false"}
-                            aria-describedby=${startError ? "start-error" : nothing}
+                            aria-describedby=${startText ? "start-error" : nothing}
                             .checked=${live(this.draft.startingZoneId === zone.id)}
                             ?disabled=${this.busy || !allowed || !this.draft.selectedZoneIds.includes(zone.id)}
                             @change=${() => this.#start(zone.id)}
@@ -350,8 +369,8 @@ export class DeviceZonesDialog extends LitElement {
               </table>`
             : nothing
         }
-        <p class="error" data-zones-error id="zones-error" ?hidden=${!zonesError}>${zonesError}</p>
-        <p class="error" data-start-error id="start-error" ?hidden=${!startError}>${startError}</p>
+        <p class="error" data-zones-error id="zones-error" ?hidden=${!zonesText}>${zonesText}</p>
+        <p class="error" data-start-error id="start-error" ?hidden=${!startText}>${startText}</p>
         ${
           empty
             ? html`<wt-button

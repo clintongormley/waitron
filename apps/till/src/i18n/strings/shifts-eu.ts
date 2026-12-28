@@ -106,6 +106,7 @@ export const basqueShifts = {
   "schedule.absences_empty": basqueScheduleWords.absences_empty,
   "schedule.absence_title": basqueScheduleWords.absence_title,
   "schedule.absence_kind": basqueScheduleWords.absence_kind,
+  "schedule.invalid_date": "Data ez da baliozkoa.",
   "schedule.absence_from": basqueScheduleWords.absence_from,
   "schedule.absence_to": basqueScheduleWords.absence_to,
   "schedule.absence_note": basqueScheduleWords.absence_note,

@@ -822,6 +822,7 @@ export class TillScheduleScreen extends LitElement {
           class="abs-from"
           name="abs-from"
           type="date"
+          .badInputMessage=${t("schedule.invalid_date")}
           required
           .error=${errors.startsOn ?? ""}
           .label=${t("schedule.absence_from")}
@@ -839,6 +840,7 @@ export class TillScheduleScreen extends LitElement {
           class="abs-to"
           name="abs-to"
           type="date"
+          .badInputMessage=${t("schedule.invalid_date")}
           required
           .error=${errors.endsOn ?? ""}
           .label=${t("schedule.absence_to")}
