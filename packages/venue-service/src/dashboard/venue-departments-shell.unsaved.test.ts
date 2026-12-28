@@ -265,7 +265,7 @@ it("leaving a dirty zone editor for another page waits for the draft decision be
   await choose("discard");
   await expect.poll(() => location.pathname).toBe(away);
   expect(fields.value).toMatchObject({
-    orderStart: null,
+    orderStart: "table",
     paidWhen: null,
     collectionNumber: null,
   });

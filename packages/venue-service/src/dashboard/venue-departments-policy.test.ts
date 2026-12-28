@@ -39,7 +39,6 @@ async function mount(orderStart: "table" | "counter") {
   stored.departments = [stored.departments[0]!];
   stored.zones = [stored.zones[0]!, stored.zones[1]!];
   stored.salePolicies.zones = [stored.salePolicies.zones[0]!, stored.salePolicies.zones[1]!];
-  stored.salePolicies.zones[0]!.orderStart = null;
   stored.salePolicies.departments[0]!.orderStart = orderStart;
   const writes: { path: string; method: string; body: unknown }[] = [];
   const api = new VenueServiceApi((async (path, method = "GET", body) => {
@@ -95,13 +94,12 @@ async function pick(
 }
 
 it.each([
-  ["orderStart", "counter", "Counter service", "table", "Table service"],
   ["paidWhen", "ticket_then_pay", "Paid at collection", "prepay", "Paid before preparation"],
   ["collectionNumber", "numbered", "Print", "none", "Don't print"],
 ] as const)(
   "a saved department %s reaches a following zone, while a saved override stays explicit",
   async (field, changed, changedLabel, override, overrideLabel) => {
-    const orderStart = field === "orderStart" ? "table" : "counter";
+    const orderStart = "counter";
     const { shell, settings, writes } = await mount(orderStart);
     const service = settings.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
     await selectDepartmentTab(settings, "service");
@@ -145,6 +143,13 @@ it.each([
     )!;
     const ring = () => combo.shadowRoot!.querySelector("[data-followed]");
     await combo.updateComplete;
+    expect(
+      fields
+        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+          "wt-segmented-control[name=orderStart]",
+        )!
+        .options.map((option) => option.value),
+    ).toEqual(["table", "counter"]);
     expect(ring()?.textContent?.trim()).toBe(changedLabel);
     expect(combo.value).toBe("");
     expect(departmentSave(zones).disabled).toBe(true);
@@ -158,7 +163,7 @@ it.each([
       method: "PUT",
       body: {
         name: "Terrace",
-        orderStart: null,
+        orderStart: "counter",
         paidWhen: null,
         collectionNumber: null,
         [field]: override,
@@ -192,7 +197,7 @@ it.each([
       method: "PUT",
       body: {
         name: "Terrace",
-        orderStart: null,
+        orderStart: "counter",
         paidWhen: null,
         collectionNumber: null,
       },
