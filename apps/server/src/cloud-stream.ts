@@ -49,11 +49,19 @@ export function streamConfigurator(
   run: <T>(work: () => Promise<T>, wait: boolean, signal: AbortSignal) => Promise<T>,
   refresh: (signal: AbortSignal) => Promise<SavedCloudState>,
 ) {
-  return async (source: Source) => {
+  let configured: string | undefined;
+  function changed(installation: string | undefined) {
+    if (!configured || !installation || configured === installation) return false;
+    configured = undefined;
+    return true;
+  }
+  async function configureStream(source: Source) {
     let installation: string | undefined;
     let temporary = false;
+    let refused: number | undefined;
     async function issue() {
       temporary = false;
+      refused = undefined;
       const signal = AbortSignal.timeout(30000);
       return run(
         async () => {
@@ -84,6 +92,7 @@ export function streamConfigurator(
               return unavailable();
             });
             temporary = response.status >= 500;
+            if (response.status === 401 || response.status === 403) refused = response.status;
             const reply = (await readInstallationReply(response)) as Record<string, unknown>;
             if (attempt === 0 && response.status === 409 && reply?.error === "conflict") continue;
             if (!response.ok) unavailable();
@@ -95,11 +104,17 @@ export function streamConfigurator(
       ).catch(unavailable);
     }
     const { streamId, location, access } = await issue();
+    configured = installation;
     let current = access;
     let retryAt = 0;
     let pending: Promise<typeof access> | undefined;
     function duringBackoff() {
       if (temporary && current.expiration.getTime() > Date.now()) return current;
+      // The store reads HTTP status from SDK errors to distinguish refusal from silence.
+      if (refused)
+        throw Object.assign(new AppError("cloud.unavailable", {}), {
+          $metadata: { httpStatusCode: refused },
+        });
       return unavailable();
     }
     const bucket: BucketConfig = {
@@ -126,5 +141,6 @@ export function streamConfigurator(
       },
     };
     return { streamId, bucket };
-  };
+  }
+  return { configureStream, changed };
 }

@@ -898,6 +898,7 @@ describe("the live copy's wiring", () => {
             "s3://venue-copies/",
           );
           expect(rt.copyingToCloud()).toBe(false);
+          await rt.reconnectCloud();
           expect(configureCloud).not.toHaveBeenCalled();
           now += 2000;
           await rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)));
@@ -918,6 +919,13 @@ describe("the live copy's wiring", () => {
           const meta = join(stateDir!, ".venue.db-litestream", "ltx", "0");
           await mkdir(meta, { recursive: true });
           await writeFile(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+          now += 2000;
+          const previous = litestream.running();
+          await rt.reconnectCloud();
+          await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(litestream.running()).not.toBe(previous);
+          expect(configureCloud).toHaveBeenCalledTimes(2);
+          expect(generationOf(rt.status())).toBe(signed.body.generation);
           now += 2000;
           await rt.reload();
           await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });

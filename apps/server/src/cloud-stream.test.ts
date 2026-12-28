@@ -1,4 +1,6 @@
 import { generateNodeKeyPair } from "@waitron/membership";
+import { createS3ObjectStore, probeBucket } from "@waitron/stream";
+import { createCloudConnection } from "./cloud-client.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -86,6 +88,10 @@ it("re-reads a conflicting revision and shares fresh access only for the origina
     refusal = 403;
     await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
     await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    await expect(probeBucket(createS3ObjectStore(target.bucket))).resolves.toMatchObject({
+      ok: false,
+      reason: "access_denied",
+    });
     expect(attempts).toBe(5);
     vi.setSystemTime(Date.now() + 60000);
     expect((await credentials()).sessionToken).toBe("session-6");
@@ -94,6 +100,10 @@ it("re-reads a conflicting revision and shares fresh access only for the origina
     expect((await credentials()).sessionToken).toBe("session-6");
     vi.setSystemTime(Date.now() + 31000);
     await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    await expect(probeBucket(createS3ObjectStore(target.bucket))).rejects.toMatchObject({
+      code: "backup.stream_request_failed",
+      params: { status: null },
+    });
     expect(attempts).toBe(7);
   } finally {
     vi.useRealTimers();
@@ -137,33 +147,44 @@ it("keeps a valid fifteen-minute grant in memory and rejects a different venue o
 it("resumes the running copy after the same venue reconnects", async () => {
   let token = "first";
   const f = await installationFixture(async (_v, saved, _req, res) => {
-    const { registration } = saved.view as { registration: typeof f };
+    const { registration } = saved.view as { registration: Parameters<typeof grant>[0] };
     res.end(
       JSON.stringify(
         grant(registration, 0, "venue-one", token, new Date(Date.now() + 30000).toISOString()),
       ),
     );
   });
+  let running: ReturnType<typeof f.client.configureStream>;
+  const client = createCloudConnection({
+    ...f.options,
+    onStreamReconnect: () => {
+      running = client.configureStream(source);
+    },
+  });
   try {
-    const running = await f.client.configureStream(source);
-    expect((await running.bucket.credentials!()).sessionToken).toBe("first");
+    running = client.configureStream(source);
+    const original = await running;
+    expect((await original.bucket.credentials!()).sessionToken).toBe("first");
     f.revoke();
-    expect((await f.client.refresh()).installation?.state).toBe("revoked");
+    expect((await client.refresh()).installation?.state).toBe("revoked");
     f.acceptAgain();
-    const request = await f.client.start(false, async () => {});
+    const request = await client.start(false, async () => {});
     f.approve();
-    await f.client.check();
+    await client.check();
     const { venueId, organisationId, legalBusinessId } = f;
     const installationId = randomUUID();
     f.patchReply({ registration: { venueId, installationId, organisationId, legalBusinessId } });
-    await f.client.complete(
+    expect(await running).toBe(original);
+    token = "reconnected";
+    await client.complete(
       { requestId: request.requestId!, organisationId, legalBusinessId },
       async () => {},
     );
-    token = "reconnected";
-    const fresh = await f.client.configureStream(source);
-    expect((await fresh.bucket.credentials!()).sessionToken).toBe(token);
-    await expect(running.bucket.credentials!()).resolves.toMatchObject({ sessionToken: token });
+    const resumed = await running;
+    await expect(resumed.bucket.credentials!()).resolves.toMatchObject({ sessionToken: token });
+    await expect(original.bucket.credentials!()).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
   } finally {
     await f.close();
   }

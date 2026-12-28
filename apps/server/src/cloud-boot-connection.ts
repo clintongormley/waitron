@@ -57,6 +57,7 @@ export function createCloudBootConnection(
   isPrimary: () => boolean,
   backup?: {
     stopReplaced?: (evidence: Replacement) => Promise<void>;
+    onStreamReconnect?: () => void;
     turns: Turns;
     reload: () => Promise<void>;
   },
@@ -65,6 +66,7 @@ export function createCloudBootConnection(
   const { log } = peer;
   return createCloudConnection({
     ...venue,
+    onStreamReconnect: backup?.onStreamReconnect,
     preparation:
       config.environment === "production" && backup
         ? preparationGoLive(peer, backup.turns, backup.reload)

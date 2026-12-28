@@ -732,6 +732,12 @@ export class StreamHost {
     return this.#stopping;
   }
 
+  async reconnectCloud(): Promise<void> {
+    if (!this.copyingToCloud()) return;
+    await this.suspend();
+    await this.start();
+  }
+
   async suspend(): Promise<void> {
     this.#reloadCount += 1;
     await this.#retire();

@@ -75,7 +75,6 @@ export interface CloudChoice {
   organisationId: string;
   legalBusinessId: string;
 }
-
 const uuid = (v: unknown): v is string =>
   typeof v === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(v);
 const name = (v: unknown): v is string =>
@@ -170,6 +169,7 @@ const connectionTurns = new Map<string | symbol, Promise<void>>();
 /** One server process owns a node state directory. */
 export function createCloudConnection(input: CloudConnectionOptions) {
   const options = checkedCloudOptions(input, read);
+  const stream = streamConfigurator(run, captureState);
   const path = join(resolve(options.stateDir), CLOUD_CONNECTION_FILE);
   let heldEmergencyHints: SavedEmergencyHints | undefined;
   function readHints(state: SavedCloudState): SavedEmergencyHints | undefined {
@@ -326,6 +326,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       input.onEmergencyHintsError?.(error);
       return;
     }
+    if (stream.changed(state.view?.registration?.installationId)) input.onStreamReconnect?.();
     heldEmergencyHints = state.emergencyHints;
   }
   async function savePairing(state: SavedCloudState) {
@@ -749,7 +750,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         return project(state);
       });
     },
-    configureStream: streamConfigurator(run, captureState),
+    configureStream: stream.configureStream,
     async reserveCapture(id: string, signal?: AbortSignal) {
       return run(
         async () => reserveCloudCapture(await captureState(signal), id, signal),

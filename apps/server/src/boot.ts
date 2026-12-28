@@ -1856,6 +1856,12 @@ async function bootServer(
         ? { stopReplaced: (evidence: Replacement) => stopReplaced(evidence) }
         : {}),
       turns: backupTurns,
+      onStreamReconnect: () => {
+        // Release the connection turn before the writer asks for fresh access.
+        void backupTurns(() => streamHost.reconnectCloud()).catch((error: unknown) =>
+          log("error", "stream.start_failed", { errorCode: codeOf(error) }),
+        );
+      },
       reload: async () => {
         await sealedState.refresh();
         await backupSupervisor.reload();
