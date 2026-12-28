@@ -322,7 +322,7 @@ The table code always prints with **Order from your phone**, in the menu languag
 
 **28 December 2026 · A2277.** When the table chose a tip, each guest who has not answered yet sees their part of it with **Change**,
 which opens **Pay** and **Tip included**. When it chose none, or nothing is left of it, and the venue takes tips, the page asks "Add a
-tip?" (owner, 27 December 21:41 and 28 December 00:35). That answer stays if the table chooses a tip later (my call). On the phone, a
+tip?" (owner, 27 December 21:41 and 28 December 00:35). That answer stays if the table chooses a tip later (my call). A
 guest's part of a typed tip never starts above their equal part. The link that corrects the split is now **Change split**. A share
 refunded in full puts its people back among those left to pay (my call).
 

@@ -1114,8 +1114,11 @@ describe.each(["light", "dark"] as const)("till-bill-pay-dialog a11y (%s theme)"
     return mounted;
   }
 
-  it("has no violations on a handheld's share Pay with one guest paid and one card in progress", async () => {
-    const { host } = await sharePayMidSplit();
+  it("has no violations on a handheld's share Pay with one guest paid, one card in progress and a tip", async () => {
+    const { el, host } = await sharePayMidSplit();
+    Object.assign(el, { tipsEnabled: true, cardTip: "2.08" });
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector("[data-share-tip-change]")).not.toBeNull();
     await expectNoA11yViolations(host);
   });
 

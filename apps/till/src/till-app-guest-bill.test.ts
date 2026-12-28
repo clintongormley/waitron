@@ -779,7 +779,7 @@ describe("the guest's tip, charged once with the card", () => {
         };
       });
 
-    it(`on Split equally: ${agreed === null ? "the share opens with no tip, and its card payment carries none" : `the share opens on ${agreed}% of itself, which its card payment carries`}`, async () => {
+    it(`on Split equally: ${agreed === null ? "the share opens with no tip, and its card payment carries none" : `the share takes ${agreed}% of itself, which its card payment carries`}`, async () => {
       const { el, api } = await mountApp({
         ...handKeyed,
         previewBillPayment: shares(),
@@ -796,20 +796,19 @@ describe("the guest's tip, charged once with the card", () => {
       await tip(el);
       await expect.poll(() => asked(api).at(-1)).toHaveProperty("addedTip");
       await splitAmong(el, 2, { guestAsked: true });
-      await expect.poll(() => guestBill(el)?.share).toMatchObject({ amount: "60.00", guest: 1 });
-      await guestBill(el)!.updateComplete;
-      const chosen = [...guestBill(el)!.shadowRoot!.querySelectorAll("[data-guest-tip]")].filter(
-        (tile) => tile.shadowRoot!.querySelector("button")!.ariaPressed === "true",
-      );
-      expect(chosen.map((tile) => tile.getAttribute("data-guest-tip"))).toEqual(
-        agreed === null ? [] : [agreed],
-      );
-      guestBill(el)!
-        .shadowRoot!.querySelector<HTMLElement>(
-          agreed === null ? "[data-guest-done]" : `[data-guest-tip="${agreed}"]`,
-        )!
-        .click();
-      await flush(el);
+      if (agreed === null) {
+        await expect.poll(() => guestBill(el)?.share).toMatchObject({ amount: "60.00", guest: 1 });
+        await guestBill(el)!.updateComplete;
+        const chosen = [...guestBill(el)!.shadowRoot!.querySelectorAll("[data-guest-tip]")].filter(
+          (tile) => tile.shadowRoot!.querySelector("button")!.ariaPressed === "true",
+        );
+        expect(chosen).toEqual([]);
+        guestBill(el)!.shadowRoot!.querySelector<HTMLElement>("[data-guest-done]")!.click();
+        await flush(el);
+      } else {
+        await expect.poll(() => text(inDialog(el, "[data-share-tip] span + span"))).toBe("€6.00");
+        expect(guestBill(el)).toBeNull();
+      }
       await expect
         .poll(() => inDialog(el, "[data-pay-own-receipt] wt-segmented-control"))
         .not.toBeNull();

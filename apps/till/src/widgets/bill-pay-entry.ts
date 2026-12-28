@@ -33,7 +33,7 @@ import { renderPayInvoiceChoice } from "./pay-items-invoice-line.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { submitOnEnter } from "@waitron/ui";
 import { pressIfEnabled } from "../state/pad-keys.js";
-import type { ShareGuests } from "./bill-pay-share-guest.js";
+import type { HowAsked, ShareGuests } from "./bill-pay-share-guest.js";
 import { payTipEditor, shownCardTip } from "./bill-pay-tip.js";
 import { deferredButton } from "./bill-pay-deferred.js";
 import { billPayForm, payMethodChoices } from "./bill-pay-form.js";
@@ -58,7 +58,7 @@ import type { BillPayCharge, ChargeOptions } from "./bill-pay-charge.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 
 export interface EntryOptions extends ChargeOptions {
-  askGuest(): void;
+  askGuest(how?: HowAsked): void;
   chooseWay(way: PayWay): void;
   compactKeys(): ReturnType<typeof compactKeys>;
   dropTip(): void;
@@ -197,14 +197,15 @@ export class BillPayEntry {
         this.opts.retireGuestTip();
         if (share === null)
           this.opts.guests().agree(tip, percent, this.pay.balance?.payments ?? []);
-        else this.opts.guests().handedBack(tip, share.amount);
+        else this.opts.guests().handedBack(tip, percent, share.amount);
         if (tip !== null) {
           this.opts.setCardTip(tip);
           this.opts.changedDraft();
         }
         if (share === null) return this.opts.emit("bill-pay-guest-done");
         this.pay.requestUpdate();
-        void this.opts.focusButton("wt-top-bar");
+        const first = share.changes ? "[data-share-tip-change]" : "wt-top-bar";
+        void focusIn(this.pay, [first, "wt-top-bar"]);
       },
     };
     return guestBillPanel(
@@ -422,6 +423,13 @@ export class BillPayEntry {
       this.#readingBalance() &&
       !reviewItems &&
       !emptyItems;
+    const showTip = !waiting && this.charge.tipsOnCard && (base !== null || items || loadingAmount);
+    const tipBusy = loadingAmount || this.pay.busy || itemsUnpriced || own.has("cardTip");
+    // Where guests are asked, their tip stands on their own row of the list.
+    const guestAsked = sharePay && this.opts.tipByCard();
+    const change = () => this.opts.askGuest("change");
+    const shareTip =
+      showTip && guestAsked && tip !== null ? { amount: tip, busy: tipBusy, change } : undefined;
     const besideGuests = sharePay && ownReceipt && this.opts.landscape().matches;
     const beside =
       this.opts.landscape().matches && this.pay.delivery.visible && !this.pay.delivery.separate();
@@ -467,7 +475,7 @@ export class BillPayEntry {
                 : amount,
       amountMuted: emptyItems || previous !== null,
       breakdown: quietTipBreakdown({
-        showTip: !waiting && this.charge.tipsOnCard && (base !== null || items || loadingAmount),
+        showTip: showTip && !guestAsked,
         amount: base === null ? "" : this.opts.money(base),
         wording: partItems
           ? "bill_pay.items_breakdown"
@@ -475,7 +483,7 @@ export class BillPayEntry {
             ? "bill_pay.quiet_breakdown_share"
             : "bill_pay.quiet_breakdown",
         tip: tip === null || base === null ? undefined : this.opts.money(tip),
-        busy: loadingAmount || this.pay.busy || itemsUnpriced || own.has("cardTip"),
+        busy: tipBusy,
         expanded: this.opts.quietTip(),
         edit: () => {
           if (!removeTip) {
@@ -487,7 +495,7 @@ export class BillPayEntry {
       }),
       shares:
         sharePay && base !== null && this.pay.balance !== null
-          ? shareList(this.opts.run(), stillToPay, base, this.pay.balance.outstanding)
+          ? shareList(this.opts.run(), stillToPay, base, this.pay.balance.outstanding, shareTip)
           : undefined,
       body: html`${this.opts.notices(this.pay.checkPending && cardInProgress(this.pay.balance) ? (separateRow(this.pay) ?? nothing) : this.opts.held(), !this.opts.rowOpen())}
       ${

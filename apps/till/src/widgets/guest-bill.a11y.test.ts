@@ -292,7 +292,7 @@ describe.each(["light", "dark"] as const)("a guest's share a11y (%s theme)", (th
     async (_, opens, pressed) => {
       const { el, host } = await mountWidget<TillGuestBill>(
         "till-guest-bill",
-        { view: splitBill, share: { ...share, opens } },
+        { view: splitBill, share: { ...share, opens, changes: opens !== null } },
         theme,
       );
       await expectNoA11yViolations(host);

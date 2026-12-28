@@ -2068,9 +2068,10 @@ If this device has no receipt printer, choose **Email receipt** when offered and
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for
 a contribution. For an equal share on a table, set the number of guests with − and +, then press
 **Start** for the next guest's share. At a venue that takes tips, on a device that can take a card,
-turn the screen to each guest first: they see their own share and can leave a tip on it. If the table already chose a tip on the whole bill, that guest's part is highlighted. They can tap the agreed
-rate or choose a different rate. If the agreed tip was typed, **Other amount** opens with their
-total filled in. **No tip** goes on to Pay without a tip.
+the tip works like this. If the table already chose a tip on the whole bill, each guest's part shows
+under their share: press **Change** to change it. If it chose none, or nothing is left of it, turn
+the screen to each guest first: they can leave a tip on their share. **No tip** goes on to Pay
+without a tip.
 Their Pay screen lists every guest and shows who has paid.
 To pay another way or refund a payment, go back to **Split equally**, then back to **Pay**. At the
 Counter, enter how many people are still to pay, including this guest.
@@ -2211,7 +2212,9 @@ On a handheld, if **Charge** is grey because no reader is ready, tap it to see w
 
 If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
 **Other card machine**. To take a tip off before starting the payment, whether you or the guest
-chose it, choose **Remove tip** beside it.
+chose it, choose **Remove tip** beside it. On a guest's equal share, where the till asks guests for a
+tip, press **Change** under their tip instead. If they left none, go back to **Split equally** and
+press **Start**: the till asks them again, or shows their part of the table's tip.
 For ordinary Counter payments, enter the tip with the other payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10

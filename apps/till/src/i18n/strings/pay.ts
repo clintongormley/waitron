@@ -141,6 +141,8 @@ export const catalanPay = {
   "bill_pay.quiet_breakdown": "Compte {amount} + propina {tip}",
   "bill_pay.quiet_breakdown_share": "Part {amount} + propina {tip}",
   "bill_pay.quiet_edit_tip": "Edita la propina",
+  "bill_pay.tip": "Propina",
+  "bill_pay.change_tip": "Canvia la propina",
   "bill_pay.quiet_tip": "Indica la propina",
   "bill_pay.read_failed": "No s’han pogut tornar a llegir els pagaments del compte.",
   "bill_pay.reader_not_held":

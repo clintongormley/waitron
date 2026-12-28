@@ -2168,11 +2168,12 @@ Si el dispositivo no tiene impresora de tickets, elige **Enviar por correo** cua
 queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artículos** para platos
 concretos o **Una cantidad** para aportar un importe. Para una parte igual en una mesa, indica el
 número de comensales con − y + y pulsa **Empezar** para la parte del siguiente comensal. En un
-local que acepta propinas, en un dispositivo que puede cobrar con tarjeta, gira antes la pantalla
-hacia cada comensal: ve su parte y puede dejar propina sobre ella. Si la mesa ya eligió una propina
-para toda la cuenta, se destaca la parte de ese comensal. Puede tocar el porcentaje acordado o
-elegir otro. Si la propina se escribió, **Otro importe** muestra su total ya rellenado. **Sin propina**
-pasa a Cobrar sin propina. Su pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para cobrar de otra forma o
+local que acepta propinas, en un dispositivo que puede cobrar con tarjeta, la propina funciona así.
+Si la mesa ya eligió una propina para toda la cuenta, la propina de cada comensal aparece debajo de
+su parte: pulsa **Cambiar** para cambiarla. Si no eligió ninguna, o ya no queda nada de ella, gira
+antes la pantalla hacia cada comensal: puede dejar propina sobre su parte. **Sin propina** pasa a
+Cobrar sin propina.
+Su pantalla de Cobrar lista a todos los comensales y muestra quién ha pagado. Para cobrar de otra forma o
 devolver un pago, vuelve a **Dividir a partes iguales** y después a **Cobrar**. En Mostrador,
 indica cuántas personas quedan por pagar, incluida esta.
 En una cuenta de mesa impresa, **Dividir a partes iguales** y **Una cantidad** te piden que
@@ -2319,7 +2320,10 @@ Si **Cobrar** aparece en gris en el dispositivo de mano porque no hay ningún le
 
 Si el local acepta propinas, pulsa **Introducir propina** en Cobrar antes de iniciar el lector
 o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, la hayas elegido tú o el
-cliente, pulsa **Quitar propina** a su lado.
+cliente, pulsa **Quitar propina** a su lado. En la parte igual de un comensal, donde la caja pregunta
+a los comensales por la propina, pulsa **Cambiar** debajo de su propina. Si no dejó ninguna, vuelve a
+**Dividir a partes iguales** y pulsa **Empezar**: la caja le pregunta otra vez o muestra su parte de la
+propina de la mesa.
 En un cobro directo en el mostrador, introduce la propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
 cuenta, la propina y el cargo en la tarjeta.
 Una cantidad superior a lo que queda se convierte en propina: confirma con el cliente el cargo

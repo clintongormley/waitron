@@ -747,7 +747,7 @@ The guest's **Your bill** tip step and **Your share** both use `guestShareBody` 
 amount belongs to a guest's part. Both steps use `PanelKeysFit` to fit their tiles above the foot.
 Each rate shows its amount below the percentage. In the crowded upright layout, place them on
 one line so every choice stays above the foot. Percentages hand the tip back immediately.
-The agreed tile on a share stays marked as pressed.
+The tile for the tip a share opens with stays marked as pressed.
 **Other amount** opens the keypad, where **Done** hands back the typed tip.
 
 Use `wt-full-screen-panel` when your actions need to stay visible while the details scroll. Give
@@ -1199,7 +1199,8 @@ What each element sends, and what its code does not show at a glance:
   `wt-number-stepper`. `wt-change` — `{ value }` (`null` when `clearable` empties it); `wt-remove` —
   `{ value }` (a bin press; the count is unchanged).
 - `wt-share-list`: the marker is hidden from screen readers, so `detail` carries anything it alone
-  would show.
+  would show. Content in the `current` slot shows under the share whose `state` is `current`, starting
+  in line with its name, and is not shown while no share is current.
 - `wt-switch` draws a 32 × 16 px track by default. For **Bill requested**, set `size="menu"`
   for a 44 × 26 px track with a 20 px thumb inset by 3 px. Both sizes keep a 44 px tap target.
   `description` is read, not drawn; mark a visible hint that repeats it

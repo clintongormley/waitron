@@ -259,7 +259,7 @@ describe("a share handed back with a tip", () => {
     const table = new TableTip();
     const guests = new ShareGuests(() => table);
     guests.ask("share");
-    guests.handedBack(tip, "24.44");
+    guests.handedBack(tip, null, "24.44");
     return guests;
   };
 
@@ -287,7 +287,7 @@ describe("a share handed back with a tip", () => {
     const table = new TableTip();
     const guests = new ShareGuests(() => table);
     guests.ask("items");
-    guests.handedBack("1.77", "17.70");
+    guests.handedBack("1.77", 10, "17.70");
     expect(guests.tippedOn).toBe("items");
     expect(guests.repriced("15.00")).toBe(true);
   });

@@ -299,6 +299,23 @@ describe("a guest's share that opens with a part of the table's tip", () => {
     expect(tiles(el)).toEqual(PLAIN);
   });
 
+  it("opened with Change, offers No tip and Back in place of Skip, and Back hands back what it opened with", async () => {
+    const { el, heard } = await mount({ opens: { tip: "2.24" }, changes: true });
+    expect(root(el).querySelector("[data-guest-skip]")).toBeNull();
+    expect(foot(el)).toEqual([
+      [NO_TIP, "secondary", false],
+      ["Back", "ghost", false],
+    ]);
+    await press(el, "[data-guest-tip-back]");
+    expect(heard).toEqual([{ amount: "2.24", percent: null }]);
+    await setShare(el, { amount: null });
+    expect(foot(el)[1]).toEqual(["Back", "ghost", true]);
+
+    await pageAt(844, 390);
+    onTestFinished(resetPage);
+    await expect.poll(() => foot(el).map(([label]) => label)).toEqual(["Back", NO_TIP]);
+  });
+
   it("gives up the typed tip for a percentage", async () => {
     const { el, heard } = await mount({ opens: { tip: "2.24" } });
     await press(el, '[data-guest-tip="5"]');

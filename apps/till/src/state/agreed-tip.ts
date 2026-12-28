@@ -37,7 +37,7 @@ function percentPart(percent: number, amount: string | null): GuestTipPart | nul
 
 /** One guest's part of the agreed tip, null where there is none. A typed total's is an equal share
  * of what the tips of the bill's payments since, and `itemsTips` (see `agreedItemsTip`), have left of
- * it; `guestsLeft` counts this guest. */
+ * it, never above their own equal part (see `agreedTipShare`); `guestsLeft` counts this guest. */
 export function agreedShareTip(
   agreed: AgreedTip | null,
   on: {
@@ -50,18 +50,40 @@ export function agreedShareTip(
   if (agreed === null) return null;
   if (agreed.kind === "percent") return percentPart(agreed.percent, on.share);
   const paid = paidOf(agreed, on.payments, decimal(on.itemsTips));
-  const tip = agreedTipShare(decimal(agreed.tip), paid, on.guestsLeft);
+  const shares = sharesPaid(agreed, on.payments);
+  const tip = agreedTipShare(decimal(agreed.tip), paid, on.guestsLeft, shares);
   return tip === null ? null : { tip };
+}
+
+type AgreedTotal = Extract<AgreedTip, { kind: "total" }>;
+
+const paidSince = ({ before }: AgreedTotal, payments: readonly BillPaymentView[]) =>
+  payments.filter((payment) => live(payment) && !before.includes(payment.id));
+
+const paysBill = (payment: BillPaymentView) =>
+  compareDecimal(decimal(refundableOf(payment).applied), ZERO) > 0;
+
+/** Guests who have paid an equal share since; one given back whole is to pay again. */
+const sharesPaid = (agreed: AgreedTotal, payments: readonly BillPaymentView[]): number =>
+  paidSince(agreed, payments).filter((paid) => paid.kind === "share" && paysBill(paid)).length;
+
+/** Whether somebody has paid by phone since a typed total was agreed. The till cannot tell how many
+ * guests such a payment covers, so what it works out as the next guest's part may be too much. */
+export function paidByPhoneSince(
+  agreed: AgreedTip | null,
+  payments: readonly BillPaymentView[],
+): boolean {
+  if (agreed?.kind !== "total") return false;
+  return paidSince(agreed, payments).some((paid) => paid.entry === "online" && paysBill(paid));
 }
 
 /** The tips of the bill's payments since a typed total was agreed, and `elsewhere`. */
 function paidOf(
-  agreed: Extract<AgreedTip, { kind: "total" }>,
+  agreed: AgreedTotal,
   payments: readonly BillPaymentView[],
   elsewhere: Decimal,
 ): Decimal {
-  const since = payments.filter(({ id }) => !agreed.before.includes(id));
-  return addDecimal(tipsOn(since), elsewhere);
+  return addDecimal(tipsOn(paidSince(agreed, payments)), elsewhere);
 }
 
 /** The part of the agreed tip on the dishes one guest pays for, priced `dishes`, null where there is

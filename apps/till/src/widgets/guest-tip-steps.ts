@@ -233,9 +233,15 @@ export function guestTipBack(
   step: "tip" | "custom",
   back: () => void,
   sideways = false,
+  disabled = false,
 ) {
   return step === "tip"
-    ? html`<wt-button slot="link" variant="ghost" data-guest-tip-back @click=${back}
+    ? html`<wt-button
+        slot=${sideways ? nothing : "link"}
+        variant="ghost"
+        data-guest-tip-back
+        ?disabled=${disabled}
+        @click=${back}
         >${labels.back}</wt-button
       >`
     : html`<wt-button

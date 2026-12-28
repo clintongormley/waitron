@@ -2208,11 +2208,10 @@ Si el dispositiu no té impressora de tiquets, tria **Envia per correu** quan ap
 **Dividix a parts iguals** per a una part igual, **Plats** per a uns plats concrets o **Un import**
 per a una aportació. Per a una part igual en una taula, indica el nombre de comensals amb − i +, i
 després prem **Comença** per a la part del comensal següent. En un local que accepta propines, en un
-dispositiu que pot cobrar amb targeta, gira primer la pantalla cap a cada comensal: veu la seua part
-i hi pot deixar propina. Si la taula ja ha triat una propina sobre tot el compte, la part d’eixe
-comensal apareix ressaltada. Pot tocar el percentatge acordat o triar-ne un altre. Si la propina
-acordada es va escriure, **Un altre import** s’obri amb el seu total ja omplit. **Sense propina** passa
-a **Cobra** sense propina.
+dispositiu que pot cobrar amb targeta, la propina funciona així. Si la taula ja ha triat una propina
+sobre tot el compte, la propina de cada comensal apareix davall de la seua part: prem **Canvia** per a
+canviar-la. Si no n’ha triat cap, o ja no en queda res, gira primer la pantalla cap a cada comensal:
+pot deixar propina sobre la seua part. **Sense propina** passa a **Cobra** sense propina.
 La seua pantalla **Cobra** mostra tots els comensals i qui ha pagat.
 Per a cobrar d’una altra manera o retornar un pagament, torna arrere a **Dividix a parts iguals** i
 després a **Cobra**. En el **Taulell**, indica quantes persones queden per pagar, este comensal
@@ -2367,7 +2366,10 @@ Si **Cobra** apareix en gris en el dispositiu de mà perquè no hi ha cap lector
 
 Si el local accepta propines, tria **Indica la propina** en **Cobra** abans d’iniciar el lector o
 d’obrir **Un altre datàfon**. Per a llevar una propina abans d’iniciar el pagament, tant si l’has
-triada tu com si l’ha triada el client, tria **Trau la propina** al seu costat.
+triada tu com si l’ha triada el client, tria **Trau la propina** al seu costat. En la part igual d’un
+comensal, on la caixa pregunta als comensals per la propina, prem **Canvia** davall de la seua
+propina. Si no n’ha deixat, torna a **Dividix a parts iguals** i prem **Comença**: la caixa li ho torna a
+preguntar o mostra la seua part de la propina de la taula.
 En els pagaments normals de **Taulell**, introduïx la propina amb les altres dades del pagament. La
 confirmació mostra **Descomptat del compte**, **Propina** i **Cobrat amb targeta**.
 Un import superior al que queda pendent es convertix en propina, així que comprova amb el client
