@@ -7,7 +7,7 @@ describe("the node-local manifest", () => {
     expect(new Set(items).size).toBe(items.length);
   });
 
-  it("reports the listed items in their agreed locations and classes", () => {
+  it("lists exactly the agreed items, each in its agreed place and class", () => {
     const decisions = [
       "box|node.db|destination-owned",
       "node_pair_link|node.db|destination-owned",
@@ -38,9 +38,40 @@ describe("the node-local manifest", () => {
       "replaced-reset.json|state|destination-owned",
       "identity-change.json|state|destination-owned",
       ".venue.db-litestream/|venue-folder|rebuildable",
+      "node_take_failures|node.db|destination-owned",
+      "fiscal-readiness-db-*|state|source-only",
+      "flows/|state|destination-owned",
+      "go-live/|state|destination-owned",
+      "environment-recovery-move.json|state|destination-owned",
+      "spare-space|state|destination-owned",
+      "spare-space.released|state|destination-owned",
+      "admin-shutdown.json|state|destination-owned",
+      "backup-download.json|state|destination-owned",
+      "backup-room-note.json|state|source-only",
+      "backup-room-start-deleted.json|state|destination-owned",
+      "reset-request.json|state|destination-owned",
+      "pending-adoption.json|state|destination-owned",
+      "recovery.lock|state|destination-owned",
+      "scratch/|state|destination-owned",
+      "setup-clock-step.json|state|destination-owned",
+      "setup-box-name|state|destination-owned",
+      "checked-addresses.json|state|destination-owned",
+      "recovery.json|state|destination-owned",
+      "module-records/|state|source-only",
+      "stream/|state|rebuildable",
+      "handover/|state|destination-owned",
+      "pair-store/|state|destination-owned",
+      "pair-copy/|state|destination-owned",
+      "tls/|state|destination-owned",
+      "venue/|state|destination-owned",
+      "records/|state|source-only",
+      "cloud/|state|destination-owned",
+      "problem-reports/|state|source-only",
+      "logs/|state|source-only",
+      "trading.env.replaced|state|source-only",
     ];
     const actual = NODE_LOCAL_MANIFEST.map((row) => `${row.item}|${row.where}|${row.class}`);
-    for (const decision of decisions) expect(actual).toContain(decision);
+    expect(actual.sort()).toEqual(decisions.sort());
   });
 
   it("names the readiness prefix and the module history template explicitly", () => {

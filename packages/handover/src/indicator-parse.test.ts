@@ -238,6 +238,8 @@ const CASES: readonly [string, string, (body: Mutable) => void][] = [
     ],
     ["a capital fingerprint", [{ version: 2, sha256: "A".repeat(64) }]],
     ["a short fingerprint", [{ version: 2, sha256: "a".repeat(63) }]],
+    ["a null ring key", [null]],
+    ["an unknown ring key field", [{ version: 2, sha256: "a".repeat(64), extra: 1 }]],
   ].map(
     ([name, keys]) =>
       [
@@ -345,6 +347,13 @@ describe("parseIndicator", () => {
     }) as FinalStateIndicator;
     const signed = JSON.parse(JSON.stringify(signIndicator(body, m1))) as { body: unknown };
     expect(refusal(signed.body)).toBeNull();
+  });
+
+  it("accepts key version 1", () => {
+    const body = altered((b) => {
+      rowNamed(b, "secrets.env").ringKeys = [{ version: 1, sha256: "a".repeat(64) }];
+    });
+    expect(refusal(body)).toBeNull();
   });
 
   it("accepts a retained selection whose value is null, and a summary of any JSON value", () => {
