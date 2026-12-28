@@ -790,7 +790,7 @@ The amount column shows money received and subtracts completed refunds.
 Keeping a tip moves money already received, so its amount appears only in the label.
 Use [`amountRemainder()`](../../packages/ui/src/bill-money/balance.ts) with a label, the amount and your money formatter. It shows a dash for an unknown balance and zero for a negative one.
 
-Use [`guestTipChoices()`](../../packages/ui/src/bill-money/guest-tip.ts) with the guest’s wording for Other, the amount before tip, the venue’s rates, the selected percentage, the language and callbacks for a rate and Other. Pass a tip amount object when Other is selected. Supply a No label and callback for phone pills without amounts. No starts selected when neither a percentage nor Other is selected.
+Use [`guestTipChoices()`](../../packages/ui/src/bill-money/guest-tip.ts) with the guest’s wording for Other, the amount before tip, the venue’s rates, the selected percentage, the language and callbacks for a rate and Other. Pass a tip amount object when Other is selected. Supply a No label and callback for phone pills without amounts. No starts selected when neither a percentage nor Other is selected. Set `unanswered: true` beside the No label until the guest answers, so that No does not look chosen.
 
 Use [`typedMoney()`](../../packages/ui/src/bill-money/amount-field.ts) for amounts entered on the till or phone. It accepts up to nine whole digits and two decimal places and returns the amount with two decimal places or `null` for invalid input.
 

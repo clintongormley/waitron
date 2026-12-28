@@ -2286,9 +2286,10 @@ l’import de **Continua**.
 
 Per repartir a parts iguals el que queda, un client prem **Divideix a parts iguals** al seu mòbil i
 tria quantes persones són i quina propina deixar. Qui premi després **Divideix a parts iguals** a la
-taula veu la seva part i quantes persones falten per pagar. Si algú arriba o se’n va, o la propina
-està malament, prem **Canvia** en un mòbil. Una part cobrada a la caixa compta com una persona que
-ja ha pagat.
+taula veu la seva part i quantes persones falten per pagar. Si la taula no ha triat propina, cada
+client pot afegir la seva. Si algú arriba o se’n va, o la propina de la taula està malament, prem
+**Canvia la divisió** en un mòbil. Una part cobrada a la caixa compta com una persona que ja ha
+pagat.
 
 ## Tanca un compte sense res per pagar {#close-paid-bill}
 
