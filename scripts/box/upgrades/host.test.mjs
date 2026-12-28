@@ -2407,7 +2407,7 @@ describe("a chosen version that does not open", () => {
   const SALE = "insert into sales values ('2026-11-21T03:46:00.000Z')";
 
   /** A box at night, with real databases. `docker` is the stand-in's containers and behaviour. */
-  async function night() {
+  async function night({ setup = false } = {}) {
     vi.useFakeTimers({ toFake: ["Date"] });
     onTestFinished(() => vi.useRealTimers());
     vi.setSystemTime(start);
@@ -2444,7 +2444,7 @@ describe("a chosen version that does not open", () => {
       create table working_orders (status, opened_at, settled_at);
       create table sales (issued_at);
       create table sale_voids (sale_id);
-      insert into sales values ('2026-11-20T19:00:00.000Z');
+      ${setup ? "" : "insert into sales values ('2026-11-20T19:00:00.000Z');"}
       create table bill_payments (state, created_at, received_at);
       create table refunds (state, created_at, completed_at);
       create table incidents (code);`);
@@ -2559,8 +2559,10 @@ describe("a chosen version that does not open", () => {
         docker.spaceCheck?.();
         if (docker.full) return { stdout: "999999999999 /fixture" };
       }
-      if (args.includes("release-held"))
+      if (args.includes("release-held")) {
+        docker.releaseCheck?.();
         return { stdout: `[{"name":"release-held","ok":true,"details":${docker.held}}]` };
+      }
       if (["run", "exec"].includes(args[0]) && !args.includes("capture") && !args.includes("trial"))
         return { stdout: "" };
       return box.run(file, args, ...rest);
@@ -2653,14 +2655,28 @@ describe("a chosen version that does not open", () => {
     expect(box.docker.app).toMatchObject(oldAgain);
   });
 
-  it("skips the backup during setup but refuses a missing venue database after setup", async () => {
+  it("includes a sale made during the release check in the backup", async () => {
+    const box = await night();
+    box.docker.releaseCheck = () => box.sql(SALE);
+    const confirm = vi.fn(() => false);
+    expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
+    expect(box.count("sales")).toBe(2);
+    expect(confirm).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing venue database after setup", async () => {
     const box = await night();
     await rm(join(box.root, "state/venue/venue.db"));
-    const confirm = vi.fn(() => false);
-    await expect(box.applyByHand(confirm)).rejects.toThrow("could not confirm");
+    await expect(box.applyByHand(() => false)).rejects.toThrow("could not confirm");
     expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+  });
+
+  it.each([true, false])("skips backup in setup with a migrated database: %s", async (migrated) => {
+    const box = await night({ setup: true });
     await rm(join(box.root, "state/trading.env"));
-    confirm.mockClear();
+    if (!migrated) await rm(join(box.root, "state/venue/venue.db"));
+    box.docker.backup = () => "failed";
+    const confirm = vi.fn(() => false);
     expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
     expect(confirm).not.toHaveBeenCalled();
     expect(box.calls.some((args) => args.includes("exec") && args.includes("app"))).toBe(false);

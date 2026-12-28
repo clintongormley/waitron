@@ -729,7 +729,6 @@ async function readBoxId(stateDirectory) {
 async function assertSingleBox(stateDirectory) {
   const nodeId = await readBoxId(stateDirectory);
   let sole = false;
-  let hasVenue = true;
   try {
     await fs.access(join(stateDirectory, "venue", "venue.db"));
     const db = new DatabaseSync(join(stateDirectory, "venue", "venue.db"), { readOnly: true });
@@ -757,7 +756,6 @@ async function assertSingleBox(stateDirectory) {
     }
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
-    hasVenue = nodeId !== undefined;
   }
   if (nodeId) {
     try {
@@ -789,7 +787,7 @@ async function assertSingleBox(stateDirectory) {
       if (error.code !== "ENOENT") throw error;
     }
   }
-  return { hasVenue };
+  return { hasVenue: nodeId !== undefined };
 }
 
 async function pinImages(boxDirectory, images, raw) {

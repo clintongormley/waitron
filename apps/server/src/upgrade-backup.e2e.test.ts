@@ -1,5 +1,6 @@
-import { mkdtemp, rmdir, stat } from "node:fs/promises";
-import { createConnection } from "node:net";
+import { mkdtemp, rename, rmdir, stat } from "node:fs/promises";
+import { once } from "node:events";
+import { createConnection, createServer } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { expect, it, vi } from "vitest";
@@ -19,6 +20,12 @@ it("distinguishes no remote copy, broken settings, live catch-up and a fresh arc
   let scheduled = false;
   const level = vi.fn(async () => true).mockResolvedValueOnce(false);
   const upload = vi.fn(async () => false);
+  const previous = createServer().listen(join(dir, "old"));
+  await once(previous, "listening");
+  await rename(join(dir, "old"), path);
+  previous.close();
+  await once(previous, "close");
+  expect((await stat(path)).isSocket()).toBe(true);
   const close = await listenForUpgradeBackup(path, async () => {
     if (broken) throw new Error("settings unreadable");
     return {
