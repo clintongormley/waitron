@@ -92,6 +92,12 @@ export class DeviceZonesDialog extends LitElement {
         border-radius: var(--wt-radius-full);
         box-shadow: 0 0 0 var(--wt-field-line-width) var(--wt-color-danger);
       }
+      @media (forced-colors: active) {
+        input[type="radio"][aria-invalid="true"]:not(:checked) {
+          appearance: none;
+          border: var(--wt-field-line-width-active) dashed CanvasText;
+        }
+      }
       input:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);

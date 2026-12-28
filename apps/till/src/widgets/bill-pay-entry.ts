@@ -549,6 +549,7 @@ export class BillPayEntry {
                   return;
                 }
                 this.opts.chooseWay(way);
+                if (way === "items") this.opts.feedback().attempted = false;
                 this.opts.setItemsReview(false);
                 if (way === "items" && this.opts.itemsOnScreen())
                   void this.opts.focusButton("wt-top-bar");

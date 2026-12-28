@@ -1326,13 +1326,13 @@ export class TillBillPayDialog extends LitElement {
       return;
     }
     if (phase === "items" || phase === "items-review") {
+      this.#feedback.attempted = false;
       this.itemsReview = false;
       if (phase === "items-review") {
         this.delivery.clear();
         void this.#focusButton("wt-top-bar");
         return;
       }
-      this.#feedback.attempted = false;
       this.#chooseWay("whole");
       if (this.#entryBaseline?.way === "items")
         this.#entry?.commit((this.#entryBaseline = { ...this.#entryBaseline, way: "whole" }));
