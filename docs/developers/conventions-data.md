@@ -6660,6 +6660,20 @@ box installed without `WAITRON_ENV` could not join a production venue. Cases:
 `apps/server/src/spare-join-environment.e2e.test.ts`, and `apps/server/src/adopt.test.ts` for the
 unset case.
 
+First setup also saves whether a practice restaurant is Demo or Preparation, in the same row
+(`deployment.practice`), and the database refuses either in a production one. A box that is set up
+reads it as soon as its database is open (`resolveMode`, `apps/server/src/deployment-guard.ts`). If
+its settings file names another mode, the start is refused with `server.config_invalid`, reason
+`intent_database_mismatch`; if only one of the two names a mode, that one counts. A spare's own
+`trading.env` names none, so its mode comes from its copy of the database. If neither names one and
+the box is not live, it logs `server.mode_unknown` once at its start, refuses connected cards with
+`module.disabled` and marks its receipts as practice; cash, hand-keyed cards and refunds of a real
+card payment still work. Only a live box starts an online payment (`onlinePaymentsIn`,
+`apps/server/src/online-payment-mode.ts`): any other refuses it with `payment.not_offered` before saving
+anything. Cost: until 2026-12-28 the mode was only in the main box's `trading.env`, so a spare that
+took over a practice restaurant printed receipts without the practice mark and asked the
+restaurant's real SumUp reader to charge the card (A2582).
+
 A guest's table pass and collection order key are signed with the `ordering.table` secret and the
 database's own stamp, `preproduction` or `production` (`signature` in
 `apps/server/src/guest-visit.ts`). A copy of the database, as a restore or a spare box makes, still

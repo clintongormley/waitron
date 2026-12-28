@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
-import { deviceProfiles, devices, nodes, stampDeployment } from "@waitron/db";
+import { deviceProfiles, devices, nodes, stampDeployment, withTransaction } from "@waitron/db";
 import { readNodeMode } from "@waitron/node-db";
 import { cardReaders } from "@waitron/payments";
 import type { VenueRequest } from "@waitron/provisioning";
@@ -126,27 +126,29 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
   async function giveTillARealReader(dirs: BoxDirs) {
     const ring = loadKeyRing(await loadBoxEnv({}, dirs.state));
     await readOutside(dirs.venue, async ({ venue }) => {
-      const [device] = await venue.select().from(devices);
-      const [profile] = await venue
-        .select()
-        .from(deviceProfiles)
-        .where(eq(deviceProfiles.id, device!.deviceProfileId));
-      const [reader] = await venue
-        .insert(cardReaders)
-        .values({
-          provider: "sumup",
-          providerRef: "not-a-reader",
-          name: "Bar reader",
-          heldByDeviceId: device!.id,
-        })
-        .returning({ id: cardReaders.id });
-      await venue
-        .update(deviceProfiles)
-        .set({
-          cardReaders: { ids: [reader!.id], defaultId: reader!.id },
-          capabilities: [...profile!.capabilities, "integrated-card-payment"],
-        })
-        .where(eq(deviceProfiles.id, profile!.id));
+      await withTransaction(venue, async (tx) => {
+        const [device] = await tx.select().from(devices);
+        const [profile] = await tx
+          .select()
+          .from(deviceProfiles)
+          .where(eq(deviceProfiles.id, device!.deviceProfileId));
+        const [reader] = await tx
+          .insert(cardReaders)
+          .values({
+            provider: "sumup",
+            providerRef: "not-a-reader",
+            name: "Bar reader",
+            heldByDeviceId: device!.id,
+          })
+          .returning({ id: cardReaders.id });
+        await tx
+          .update(deviceProfiles)
+          .set({
+            cardReaders: { ids: [reader!.id], defaultId: reader!.id },
+            capabilities: [...(profile!.capabilities as string[]), "integrated-card-payment"],
+          })
+          .where(eq(deviceProfiles.id, profile!.id));
+      });
       await connectSumUp(venue, ring);
     });
   }

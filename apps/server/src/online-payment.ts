@@ -10,7 +10,6 @@ import type { KeyRing } from "@waitron/credentials";
 import { verifyVisit } from "./guest-visit.js";
 import { authenticateOrderKey } from "./collection-key.js";
 import { answer } from "./collection-send.js";
-import type { OnboardingIntent } from "./trading-config.js";
 import type { PaymentPress, PaymentReply, PaymentStatus } from "./customer-menu-public.js";
 import { clockUnconfirmedRefusal } from "./bill-payment-failures.js";
 import {
@@ -618,27 +617,6 @@ export async function refreshOnlinePayment(
       deps.log,
     );
   }
-}
-
-/**
- * The online payment dependencies of a box in `mode`. Only a live box starts a checkout, because
- * practice has no pretend one; a checkout already started is still looked up and cancelled.
- */
-export function onlinePaymentsIn(
-  mode: OnboardingIntent | undefined,
-  paymentsEnabled: boolean,
-  provider: () => Promise<PolledPaymentProvider>,
-) {
-  if (mode === "live") return { paymentsEnabled, onlineProvider: provider };
-  return {
-    paymentsEnabled: false,
-    onlineProvider: async (): Promise<PolledPaymentProvider> => ({
-      ...(await provider()),
-      initiate: async () => {
-        throw new AppError("module.disabled", { module: "payments" });
-      },
-    }),
-  };
 }
 
 export function guestPaymentRoutes(

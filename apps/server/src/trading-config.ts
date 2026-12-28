@@ -21,7 +21,7 @@ export interface TradingConfig {
   environment: "production" | "preproduction";
   /** Persist WAITRON_ENV=dev while exercising a Live-shaped onboarding in development. */
   developmentMode?: boolean;
-  /** Absent for a mirror or a restored configuration which did not create a fresh primary. */
+  /** Absent where this box did not set the venue up; a practice mode is then in its database. */
   onboardingIntent?: OnboardingIntent;
 }
 

@@ -73,7 +73,6 @@ import {
   collectionPaymentRoutes,
   collectionPaymentWriter,
   collectionPaymentReader,
-  onlinePaymentsIn,
   reserveOnlinePayment,
   startOnlinePayment,
 } from "./online-payment.js";
@@ -85,6 +84,7 @@ import { testCardFollowUp } from "./testing/card-follow-up.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { seedCashWithTip } from "./testing/bill-payment-fixture.js";
 import { abandonExpiredOrders, requestCheckoutCancellation } from "./online-payment-result.js";
+import { onlinePaymentsIn } from "./online-payment-mode.js";
 import type { OnboardingIntent } from "./trading-config.js";
 import "./errors.js";
 
