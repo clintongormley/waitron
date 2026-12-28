@@ -10,6 +10,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { readDeferredCloseOffer } from "./deferred-close.js";
 import { readFindBill, readFindBills } from "./find-bill-bills.js";
 import {
+  amountSearchCents,
   findTransactionsRelation,
   keptTipRelation,
   readFindTransactions,
@@ -146,11 +147,16 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
         query.staffId === undefined
           ? deps.customerBookings
           : undefined;
+      const directCents =
+        (query.type === "paid" || query.type === "all") &&
+        (query.dates.preset === "any" || query.dates.preset === "unchosen")
+          ? amountSearchCents(query.q)?.cents
+          : undefined;
       const hits =
         query.q === "" || isTimeSearch(query.q) || query.type === "overpaid"
           ? undefined
-          : query.type === "payments"
-            ? await deps.customerSearch?.find(query.q, undefined, true)
+          : query.type === "payments" || directCents !== undefined
+            ? await deps.customerSearch?.find(query.q, seat && "own_ids_too", true)
             : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
       const result = await deps.db.withReadTransaction(async (tx) => {
         const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
@@ -158,7 +164,10 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           (query.type === "payments" || query.type === "all") && hits?.withoutCard
             ? { ...hits, withoutAmount: hits.withoutCard }
             : hits;
-        const found = hits && (await salesFound(tx, hits, query.q, inZones));
+        const found = hits && {
+          ...(await salesFound(tx, hits, query.q, inZones)),
+          directCents,
+        };
         const now = deps.clock.now().instant;
         const results =
           query.type === "refund" ||
