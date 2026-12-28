@@ -745,6 +745,7 @@ it.each([true, false])(
     const headings = () => [...root.querySelectorAll("h2")].map((h) => h.textContent?.trim());
     if (copy) {
       expect(headings()).toEqual(["Switch to the spare box", "Or restore the settings"]);
+      expect(shown(el)).toContain(settingsSpare("en-GB").unsentOne);
       const key = root.querySelector("wt-master-key-input")!;
       await key.updateComplete;
       const tickList = root.querySelector(".tick-list")!;
@@ -790,4 +791,9 @@ it("explains which records the spare can send when settings cannot be restored",
   expect(shown(el)).toContain(
     "This box has no confirmation from the tax agency for 1,250 invoice records. After the switch, the spare box sends those it already has a copy of. Any others are only on this box and are not sent.",
   );
+});
+
+it("omits the spare warning when all invoice records are confirmed", async () => {
+  const { el } = await damaged(true, "https:", true, false, 0);
+  expect(shown(el)).not.toContain("After the switch");
 });

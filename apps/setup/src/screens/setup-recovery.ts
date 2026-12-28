@@ -250,16 +250,16 @@ export class SetupRecovery {
                 </p>`
             : nothing
         }`;
+      const summary = html`${heading} ${count ? html`<p>${count}</p>` : nothing}`;
       if (canRepair)
         return html`<section data-test="screen-first-owner">
           ${
             this.repair.waiting
               ? html`<h1 data-test="restart-title" tabindex="-1">${words.restartTitle}</h1>`
-              : html`${heading}${steps}`
+              : html`${spare ? summary : heading}${steps}`
           }
           ${this.repair.render(host, inspection, focus, () => arrive("retry"), spare?.alternative)}
         </section>`;
-      const summary = html`${heading} ${count ? html`<p>${count}</p>` : nothing}`;
       if (spare) return html`<section data-test="screen-first-owner">${summary}${steps}</section>`;
       return html`<section data-test="screen-first-owner">
         ${summary} ${formMessage(error)}
