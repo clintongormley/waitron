@@ -472,10 +472,6 @@ function waysOf(
   });
 }
 
-/** The refusal for Dishes that would be corrected while the receipt's closed bill is `overpaid`
- * cents over what it owes. The window shows it on Dishes unless a line's cancel still owes money, which
- * goes back with no correction, and on goodwill when no way holds all of it or when goodwill's
- * payment of a cancel still owed has no room beside it. */
 export function overpaidFirstReason(overpaid: number): WaitReason {
   return { code: "give_back.overpaid_first", params: { money: centsToDecimal(overpaid) } };
 }
@@ -483,17 +479,14 @@ export function overpaidFirstReason(overpaid: number): WaitReason {
 function overpaidFirst(
   choices: Record<GiveBackPurpose, Availability>,
   overpaid: number,
-  { owes, offered, goodwillBeside }: { owes: boolean; offered: number; goodwillBeside: boolean },
+  { owes, offered }: { owes: boolean; offered: number },
 ): Record<GiveBackPurpose, Availability> {
   if (overpaid === 0) return choices;
   const refused = { available: false, reason: overpaidFirstReason(overpaid) };
   return {
     ...choices,
     dishes: choices.dishes.available && !owes ? refused : choices.dishes,
-    goodwill:
-      choices.goodwill.available && (offered < overpaid || !goodwillBeside)
-        ? refused
-        : choices.goodwill,
+    goodwill: choices.goodwill.available && offered < overpaid ? refused : choices.goodwill,
   };
 }
 
@@ -808,10 +801,6 @@ export async function readFacts(
     0,
   );
   const owes = owed > 0;
-  // Goodwill on a simplified invoice first pays a cancel still owed, plainly: beside the whole
-  // overpayment, that is more than the payments hold over what Correct invoice can take (the plan's
-  // check on the extra).
-  const goodwillBeside = overpaid === 0 || !owes || correctable.fullInvoice || plainRoom > overpaid;
   const payouts = eitherPayout
     ? [...waysOf(cashInputs, ...inputs, true), ...waysHere.filter(({ way }) => way.way !== "cash")]
     : [];
@@ -825,7 +814,6 @@ export async function readFacts(
       const state = overpaidFirst(choices, overpaid, {
         owes,
         offered: overpaidHere,
-        goodwillBeside,
       })[purpose];
       let maximum = room;
       if (purpose === "goodwill" && overpaid > 0) {
@@ -872,7 +860,6 @@ export async function readFacts(
       choices: overpaidFirst(choiceAvailability(lines, usableHere, waits), overpaid, {
         owes,
         offered: Math.max(0, ...waysHere.map((row) => row.overpaidHere)),
-        goodwillBeside,
       }),
     },
     paying: correctable.paying,

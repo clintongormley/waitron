@@ -1,10 +1,6 @@
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import { and, eq, or, sql } from "drizzle-orm";
-import {
-  linkRefundToCancels,
-  readCancelsForRefund,
-  readCancelsStillOwed,
-} from "@waitron/adjustments";
+import { linkRefundToCancels, readCancelsForRefund } from "@waitron/adjustments";
 import {
   admittedAsFullInvoice,
   correctionTargetNamesACustomer,
@@ -246,14 +242,6 @@ export interface RefundFiscal {
   collectionCancellation?: boolean;
   backend: FiscalBackend;
   reading: TrustedReading;
-}
-
-export async function cancelsStillOwedBy(tx: Transaction, saleId: string): Promise<string[]> {
-  const [sale] = await tx
-    .select({ workingOrderId: sales.workingOrderId })
-    .from(sales)
-    .where(eq(sales.id, saleId));
-  return sale?.workingOrderId == null ? [] : readCancelsStillOwed(tx, sale.workingOrderId);
 }
 
 /** The correction the refund `refundId` is a leg of, if any. */
@@ -564,11 +552,6 @@ export async function reserveTenderRefund(
     cancellationIds === undefined
       ? undefined
       : await allocateToCancels(tx, saleId, cancellationIds, appliedAmount);
-  // Unnamed cancels still owed are paid first and linked, but never cover the refund's authority.
-  const owedIds =
-    plain && cancellationIds === undefined ? await cancelsStillOwedBy(tx, saleId) : [];
-  const unnamed =
-    owedIds.length === 0 ? undefined : await allocateToCancels(tx, saleId, owedIds, appliedAmount);
   if (plain && !mayLeaveOwing)
     await refuseBeyondPlainRoom(
       tx,
@@ -577,7 +560,7 @@ export async function reserveTenderRefund(
       saleId,
       tenderId,
       appliedAmount,
-      (allocation ?? unnamed)?.canStillTake ?? 0,
+      allocation?.canStillTake ?? 0,
     );
   const covered =
     allocation !== undefined && tipAmount === 0 && appliedAmount <= allocation.canStillTake;
@@ -617,7 +600,7 @@ export async function reserveTenderRefund(
     providerPaymentRef,
     createdAt,
   });
-  const links = (allocation ?? unnamed)?.links;
+  const links = allocation?.links;
   if (links !== undefined) await linkRefundToCancels(tx, { tenderRefundId: refund.id, links });
   if (correctionLink !== undefined)
     await linkRefundToCorrection(tx, {

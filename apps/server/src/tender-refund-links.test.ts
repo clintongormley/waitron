@@ -303,6 +303,13 @@ async function creditNamingNoLine(saleId: string) {
 
 const filed = () => venue.db.all(sql`select * from verifactu_records order by id`);
 
+function correctionUnavailable() {
+  const admission = vi
+    .spyOn(venue.backend, "correctionAdmissionFor")
+    .mockResolvedValue({ eligible: false, reason: "voided" });
+  onTestFinished(() => admission.mockRestore());
+}
+
 describe("a refund names the cancels it pays back", () => {
   it("splits a refund across the cancels it names, in the order sent", async () => {
     const { paid, burger, ham } = await twoCancels();
@@ -628,13 +635,14 @@ describe("a refund names the cancels it pays back", () => {
     expect(await ledgers()).toEqual(before);
   });
 
-  it("a refund naming no cancels links to the cancels still owed and fingerprints as before", async () => {
-    const { paid, burger } = await twoCancels();
+  it("a refund naming no cancels keeps its fingerprint without paying a cancellation", async () => {
+    const { paid } = await twoCancels();
+    correctionUnavailable();
     const body = refundBody(paid, "10.00");
     const answer = await refund(paid, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     const id = (answer.json as { id: string }).id;
-    expect(await linksOf(id)).toEqual([{ adjustmentId: burger, amount: 1000 }]);
+    expect(await linksOf(id)).toEqual([]);
     const [row] = await venue.db.select().from(refunds).where(eq(refunds.id, id));
     expect(row!.fingerprint).toBe(
       fingerprint({
@@ -752,10 +760,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
     await inTx(venue, (tx) => refusedByAeat(tx, paid.saleId));
     await refusedNeedsCorrection(paid, refundBody(paid, "6.00", [burger]), staffRefund);
     await refusedNeedsCorrection(paid, refundBody(paid, "8.00", [burger]), staffRefund);
-    const never = vi
-      .spyOn(venue.backend, "correctionAdmissionFor")
-      .mockResolvedValue({ eligible: false, reason: "voided" });
-    onTestFinished(() => never.mockRestore());
+    correctionUnavailable();
     const first = await staffRefund(paid, refundBody(paid, "6.00", [burger]));
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     expect(await refusedOver(paid, refundBody(paid, "8.00", [burger]))).toBe("6.00");
@@ -1011,6 +1016,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
 
   it("omitting the cancellation IDs grants no saved approval", async () => {
     const { paid } = await oneCancel();
+    correctionUnavailable();
     const before = await ledgers();
     const answer = await staffRefund(paid, refundBody(paid, "12.00"));
     expect(answer.status).toBe(403);
@@ -1233,14 +1239,10 @@ describe("Refund a payment naming no cancels", () => {
     await refusedNeedsCorrection(paid, refundBody(paid, "10.00"));
   });
 
-  it("takes what the cancels still owe, linked to them, refuses more, and a paid-back cancel adds nothing", async () => {
-    const { paid, burger } = await owingSix();
+  it("requires correction even within the remaining €6 of a cancelled dish", async () => {
+    const { paid } = await owingSix();
     await refusedNeedsCorrection(paid, refundBody(paid, "7.00"));
-    const answer = await refund(paid, refundBody(paid, "6.00"));
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await linksOf((answer.json as { id: string }).id)).toEqual([
-      { adjustmentId: burger, amount: 600 },
-    ]);
+    await refusedNeedsCorrection(paid, refundBody(paid, "6.00"));
     await refusedNeedsCorrection(paid, refundBody(paid, "0.01"));
   });
 
@@ -1251,10 +1253,10 @@ describe("Refund a payment naming no cancels", () => {
     await refusedNeedsCorrection(paid, refundBody(paid, "10.00"));
   });
 
-  it("after Correct invoice gave back part, still takes no more than the cancels owe", async () => {
+  it("after Correct invoice gave back part, still requires correction for the cancelled dish", async () => {
     const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     const paid = await pay(b, "37.00");
-    const burger = await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+    await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
     const correctionId = await correctionOf(paid.saleId, "5.00");
     const given = await send(
       venue.app,
@@ -1266,22 +1268,19 @@ describe("Refund a payment naming no cancels", () => {
     expect(given).toMatchObject({ status: 200, json: { correction: { state: "filed" } } });
 
     await refusedNeedsCorrection(paid, refundBody(paid, "12.01"));
-    const answer = await refund(paid, refundBody(paid, "12.00"));
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(await linksOf((answer.json as { id: string }).id)).toEqual([
-      { adjustmentId: burger, amount: 1200 },
-    ]);
+    await refusedNeedsCorrection(paid, refundBody(paid, "12.00"));
   });
 
-  it("linked to a cancel, grants no saved authority to a replay or a retry", async () => {
+  it("a cancellation grants no saved authority to a replay or a retry", async () => {
     const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     const paid = await pay(b, "37.00");
-    const burger = await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+    await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+    correctionUnavailable();
     const ask = refundBody(paid, "12.00");
     const approved = await staffRefund(paid, { ...ask, override: managerPin() });
     expect(approved.status, JSON.stringify(approved.json)).toBe(200);
     const id = (approved.json as { id: string }).id;
-    expect(await linksOf(id)).toEqual([{ adjustmentId: burger, amount: 1200 }]);
+    expect(await linksOf(id)).toEqual([]);
     const before = await written();
     expect((await staffRefund(paid, ask)).json).toMatchObject({
       code: "authorization.not_permitted",
