@@ -2,14 +2,12 @@ import { inArray, sql } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import { persons, listActivePersonsWithPermission } from "@waitron/identity";
 
-const hasAuthenticator = sql<boolean>`${persons.totpSecret} is not null`.mapWith(Boolean);
-
 export async function readEmergencyPeople(tx: Transaction) {
   const admitted = await listActivePersonsWithPermission(tx, "node.manage");
   const people = await tx
     .select({
       personId: persons.id,
-      hasAuthenticator,
+      hasAuthenticator: sql<boolean>`${persons.totpSecret} is not null`.mapWith(Boolean),
     })
     .from(persons)
     .where(

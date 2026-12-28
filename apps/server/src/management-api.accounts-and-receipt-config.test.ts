@@ -782,6 +782,27 @@ describe("Management API staff + session routes", () => {
     expect(person?.pinHash).toBe(pinHash);
   });
 
+  it("keeps ordinary failures when a temporary password opens New password", async () => {
+    await setupVenue();
+    const sent: AccountEmail[] = [];
+    const app = mountApp(
+      async (message) => {
+        sent.push(message);
+        return "sent";
+      },
+      createPasswordThrottle(() => 0),
+    );
+    await requestReset(app, STAFF_EMAIL);
+    await app.flushMail();
+    for (let i = 0; i < 3; i++)
+      expect((await submitPassword(app, STAFF_EMAIL, "wrong")).status).toBe(401);
+    expect(await (await submitPassword(app, STAFF_EMAIL, sent[0]!.code)).json()).toEqual({
+      changeRequired: "password_reset",
+    });
+    expect((await submitPassword(app, STAFF_EMAIL, "wrong")).status).toBe(401);
+    expect((await submitPassword(app, STAFF_EMAIL, "wrong")).status).toBe(429);
+  });
+
   it("keeps the ordinary wait separate from a pending reset and its own limit", async () => {
     await setupVenue();
     const sent: AccountEmail[] = [];
@@ -4264,6 +4285,10 @@ it("times outside code requests from login and resend even when mail leaves late
     const opened = await post({ totp: sent[2]!.code });
     expect(opened.headers.get("set-cookie")).toContain("waitron_management_session=");
     await request(362);
+    await request(422, "resend");
+    const queued = await suite.db.select().from(outgoingMail);
+    expect(queued.filter((mail) => mail.status === "pending")).toHaveLength(1);
+    expect(queued.filter((mail) => mail.status === "cancelled")).toHaveLength(1);
     await local.flushMail();
     expect(sent).toHaveLength(4);
     await enrolAuthenticator(suite.db, managerId, { current: { version: 1, key: TOTP_KEY } });
