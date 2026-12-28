@@ -42,6 +42,7 @@ export type { RecordReissueInput, ReissueRefusal } from "./record-reissue.js";
 export { previewCustomerReissue, recordCustomerReissue } from "./record-customer-reissue.js";
 export type { RecordCustomerReissueInput } from "./record-customer-reissue.js";
 export {
+  namesAlready,
   namesWaitingCustomer,
   readWaitingCustomers,
   WAITING_CUSTOMER_KEY,

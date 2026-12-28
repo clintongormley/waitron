@@ -983,7 +983,7 @@ declare module "@waitron/shared" {
     "bill.pay_before_send": Record<string, never>;
     "bill.pay_or_remove_before_move": Record<string, never>;
     "bill.not_at_table": { workingOrderId: string };
-    /** Close without paying: the bill is no longer as the till showed it. */
+    /** The bill is no longer as the till showed it. */
     "bill.changed": { workingOrderId: string };
     /** Close without paying: the payments already cover the served dishes. */
     "bill.served_dishes_paid": { workingOrderId: string };

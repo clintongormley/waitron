@@ -39,12 +39,14 @@ export type TableSignal =
   /**
    * A bill of the party reopened after its receipt or full invoice was issued and not closed since:
    * the person who reopened it, by id, or null for the box's own day close, and when. One for each
-   * such bill, oldest reopening first.
+   * such bill, oldest reopening first. `files` is there while a new customer waits for the bill to
+   * close: whether that issues a new invoice or corrects the document there is.
    */
   | {
       kind: "to_correct";
       billId: string;
       document: "receipt" | "invoice";
+      files?: "new" | "corrected";
       reopenedBy: string | null;
       reopenedAt: string;
     }

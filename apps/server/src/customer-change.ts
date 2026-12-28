@@ -4,13 +4,14 @@ import {
   customerColumns,
   customerOfVersion,
   latestVersionOf,
+  namesAlready,
   previewCustomerReissue,
   requireCustomerCorrectable,
   requireTaxpayerDomicile,
   type CustomerCorrectable,
 } from "@waitron/core";
 import { sales, type Transaction } from "@waitron/db";
-import type { AuthzInput } from "@waitron/identity";
+import { authorize, type AuthzInput } from "@waitron/identity";
 import { AppError, type SaleId } from "@waitron/shared";
 import {
   checkCorrectiveDelivery,
@@ -30,7 +31,15 @@ import { fileCustomer, heldOf, moves } from "./customer-reissue.js";
 import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
-import { closeReopenedBillsFirst } from "./bill-reopen-close.js";
+import { refuseClosingFirst } from "./bill-reopen-close.js";
+import {
+  changeBack,
+  leaveWaiting,
+  reopenedBillOf,
+  waitingViewOf,
+  type WaitingChange,
+  type WaitingView,
+} from "./waiting-customer-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { pendingRefundRefusal, readRefundableTenders } from "./tender-refund-balance.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
@@ -69,6 +78,10 @@ export interface CustomerChangeView {
   alwaysMoves: boolean;
   /** Whether any press keeps the invoice ({@link heldOf}); it is sent as `moveDelivery` says. */
   neverMoves?: true;
+  /** The invoice's bill is reopened, so a change waits for its close. */
+  reopened?: true;
+  /** The customer waiting for that close, whom the form opens with. */
+  waiting?: WaitingView;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move: as `delivery`, but by default never to
    * the address the original went to, which is the old customer's ({@link fileCustomer}). */
@@ -82,10 +95,12 @@ interface FiledDocument {
   sent: (InvoiceDeliveryAttempt & { emailFailure?: EmailFailure }) | null;
 }
 
-/** What a change filed, as its answer shows it: a details fix, or a credit and a new invoice. */
+/** What a change filed, as its answer shows it: a details fix, or a credit and a new invoice; or, on
+ * a reopened bill, that nothing is filed yet ({@link WaitingChange}). */
 export type CustomerChangeOutcome =
   | { kind: "details"; corrective: FiledDocument }
-  | { kind: "reissued"; corrective: FiledDocument; invoice: FiledDocument };
+  | { kind: "reissued"; corrective: FiledDocument; invoice: FiledDocument }
+  | Pick<WaitingChange, "kind">;
 
 /** What a change records, so its answer can be read again; a move names its new invoice. */
 export interface CustomerChangeFiled {
@@ -197,15 +212,11 @@ export async function readCustomerChange(
   const latest = checked.correctable?.latestId ?? (await latestVersionOf(tx, target));
   const latestRow = checked.correctable?.latest ?? (await customerOfVersion(tx, latest));
   const offered = checked.offered;
+  const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
   const refusal = offered
-    ? await standingRefusal(
-        tx,
-        deps,
-        cfg,
-        ids,
-        (await resolveTransactionScope(tx, ids.saleId)).workingOrderIds,
-      )
+    ? await standingRefusal(tx, deps, cfg, ids, workingOrderIds)
     : checked.refusal;
+  const reopened = await reopenedBillOf(tx, ids.saleId, workingOrderIds);
   return {
     customer: storedInvoiceRecipient(latestRow),
     latestNumber: await readInvoiceNumber(tx, latest),
@@ -214,16 +225,19 @@ export async function readCustomerChange(
     alwaysMoves: checked.moves,
     ...(!checked.moves &&
       (await heldOf(tx, deps, cfg, ids.saleId)) === "nothing" && { neverMoves: true as const }),
+    ...(reopened && { reopened: true, ...waitingViewOf(reopened.waiting) }),
     delivery,
     moveDelivery,
   };
 }
 
 /**
- * Files the customer `ask.recipient` on `ids.saleId` ({@link fileCustomer}). A bill of the invoice
- * still reopened is closed first
- * ({@link closeReopenedBillsFirst}). Refused before anything is written on a bill copied from the old box whose
- * table's payment is unanswered (`copied_bill.unanswered`), while a give-back is open or a card
+ * Files the customer `ask.recipient` on `ids.saleId` ({@link fileCustomer}). While the invoice's bill
+ * is reopened nothing is filed: the customer waits for its close ({@link leaveWaiting}), or, changed
+ * back to the one the invoice names, stops waiting. A payment on account's own invoice is filed now,
+ * leaving such a bill as it is. Refused before anything is written on a bill copied from the old box whose
+ * table's payment is unanswered (`copied_bill.unanswered`), when the till showed the bill reopened and
+ * it no longer is (`bill.changed`), while a give-back is open or a card
  * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
  * change nothing. On an invoice the authority refused, {@link standingRefusal} refuses first.
  */
@@ -232,17 +246,45 @@ export async function changeCustomer(
   deps: CustomerChangeDeps,
   cfg: DeviceRequestConfig,
   ids: CustomerChangeIds,
-  ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery },
+  ask: { recipient: InvoiceRecipient; delivery?: CorrectiveDelivery; shownReopened?: boolean },
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
-): Promise<CustomerChangeFiled> {
+): Promise<CustomerChangeFiled | WaitingChange> {
   const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
   const refusal = await standingRefusal(tx, deps, cfg, ids, workingOrderIds);
   if (refusal !== null) throw refusal;
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
-  // The change then corrects, or credits, the invoice as the close leaves it standing.
-  await closeReopenedBillsFirst(tx, deps, cfg, workingOrderIds, actor.personId);
+  const reopened = await reopenedBillOf(tx, ids.saleId, workingOrderIds);
+  if (reopened === undefined && ask.shownReopened)
+    throw new AppError("bill.changed", { workingOrderId: workingOrderIds[0]! });
+  if (reopened !== undefined) {
+    const { billId, invoiceSaleId } = reopened;
+    const { personId, authz } = actor;
+    await refuseClosingFirst(tx, [billId], personId);
+    if (
+      reopened.waiting !== undefined &&
+      (await namesAlready(tx, deps.backend, invoiceSaleId, ask.recipient))
+    )
+      return changeBack(tx, billId);
+    const { authorizedBy } = await authorize(tx, { ...authz, permission: "sale.rectify" });
+    const waiting = {
+      billId,
+      invoiceSaleId,
+      customer: ask.recipient,
+      askedBy: personId,
+      approvedBy: authorizedBy,
+      // A way nobody chose is worked out again at the close, which may be on another till.
+      delivery:
+        ask.delivery === undefined || ask.delivery.byDefault === true
+          ? null
+          : ({ by: "customer_change", way: ask.delivery } as const),
+    };
+    return leaveWaiting(tx, deps, cfg, waiting, async (trying) => {
+      const filed = await fileCustomer(tx, trying, cfg, ids, { recipient: ask.recipient }, actor);
+      return filed.invoiceSaleId === undefined ? "corrected" : "new";
+    });
+  }
   return fileCustomer(tx, deps, cfg, ids, ask, actor);
 }
 
@@ -251,8 +293,9 @@ export async function readCustomerChangeOutcome(
   tx: Transaction,
   deps: Pick<CustomerChangeDeps, "invoiceEmailAvailable">,
   cfg: DeviceRequestConfig,
-  filed: CustomerChangeFiled,
+  filed: CustomerChangeFiled | WaitingChange,
 ): Promise<CustomerChangeOutcome> {
+  if ("kind" in filed) return { kind: filed.kind };
   const sent = await readSentCorrective(
     tx,
     cfg,

@@ -372,7 +372,7 @@ async function deliverSplitCorrection(
 }
 
 /**
- * Refuses what would stop {@link closeReopenedBillsFirst} closing whichever of `billIds` is still
+ * Refuses what would stop {@link closeReopenedBillFirst} closing whichever of `billIds` is still
  * reopened, writing nothing: `draft.taken_over` while someone other than `personId` edits it and
  * `bill.unsent_dishes` while a dish waits to be sent, which the close would strand; then
  * `bill.refund_in_progress` or `order.payment_in_flight` while its money is moving, which the close
@@ -391,22 +391,6 @@ async function refuseClosing(tx: Transaction, billId: string, personId: string):
   await refuseOtherEditor(tx, billId, personId);
   await assertBillHasNoUnsent(tx, billId);
   await refusePaymentInFlight(tx, [billId]);
-}
-
-/**
- * Closes each of `billIds` still reopened as {@link closeReopenedBillFirst} does, before a press
- * that files on its invoice.
- */
-export async function closeReopenedBillsFirst(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
-  billIds: readonly string[],
-  personId: string,
-): Promise<void> {
-  for (const billId of billIds)
-    if (await isReopenedIn(tx, null, billId))
-      await closeReopenedBillFirst(tx, deps, cfg, billId, personId);
 }
 
 /**
@@ -440,15 +424,18 @@ async function readEmailTo(
 
 /** The correction closing a reopened bill now would file, whether or not it was paid before. */
 export interface CorrectionDue {
-  /** It corrects a full invoice. */
+  /** The document there is now is a full invoice. */
   fullInvoice: boolean;
+  /** While a customer waits: whether the close issues a new invoice or corrects the one there is. */
+  files?: WaitingCustomer["files"];
   /** The address {@link closeSettledReopenedBill} would email it to with no choice. */
   emailedTo?: string;
 }
 
 /**
  * The correction due on `billId`, its address only with `showAddress`, or `nothingToCorrect` when
- * the reopened bill is as it was last closed. Neither for a bill not reopened, nor for one whose
+ * the reopened bill is as it was last closed and nobody waits on it. Another customer who waits is
+ * offered only the address chosen at the change, never the old customer's. Neither for a bill not reopened, nor for one whose
  * change cannot be worked out. A discount that no longer holds is not refused: the refund this is
  * read for closes the bill with it as it stands.
  * Working it out writes the bill's discounts, so all of it is undone.
@@ -464,17 +451,35 @@ export async function readCorrectionDue(
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
       if (!(await isReopenedIn(tx, null, billId))) return {};
+      let waiting = (await readWaitingCustomers(tx, [billId])).get(billId);
       // The close files an advance's waiting correction before it compares the bill.
       if (
+        waiting === undefined &&
         (await waitingAdvanceCorrections(tx, billId)).length === 0 &&
         (await holdsADish(tx, billId)) &&
         !(await changeSinceLastClose(tx, deps, cfg, billId, { asked: false })).changed
       )
         return { nothingToCorrect: true };
+      if (waiting !== undefined) {
+        const { advances } = await readHeld(tx, [billId]);
+        // A bill left at nothing takes no customer. Its payments on account do not count: one may
+        // still be refunded first, which leaves an invoice to issue.
+        if (decimalToCents((await readBillFigures(tx, billId, advances)).meal) === 0)
+          waiting = undefined;
+      }
       const { id } = (await readOrderInvoice(tx, billId))!;
       const fullInvoice = await correctionTargetNamesACustomer(tx, id);
-      const emailedTo = showAddress ? await readEmailTo(tx, deps, billId) : null;
-      return { correctionDue: { fullInvoice, ...(emailedTo === null ? {} : { emailedTo }) } };
+      const way = waiting?.delivery?.way;
+      const email = way?.medium === "email" ? way.recipient : null;
+      const chosen = email !== null || waiting?.files === "new" ? { email } : undefined;
+      const emailedTo = showAddress ? await readEmailTo(tx, deps, billId, chosen) : null;
+      return {
+        correctionDue: {
+          fullInvoice,
+          ...(waiting && { files: waiting.files }),
+          ...(emailedTo === null ? {} : { emailedTo }),
+        },
+      };
     });
   } catch (error) {
     if (isAppError(error)) return {};

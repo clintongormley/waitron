@@ -16,7 +16,7 @@ import {
 import { saleId as brandSaleId } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { dishLinesOfRows } from "./copied-row-dishes.js";
-import { inTx, seatedWith, send, type Answer } from "./testing/bill-venue.js";
+import { inTx, seatedWith, send, statusOf, type Answer } from "./testing/bill-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { GIVE_AWAY_REASON, reasonIdOf } from "./testing/cancel-line.js";
 import { changeThenPress } from "./testing/exactly-paid-fixture.js";
@@ -631,13 +631,32 @@ describe("closing a reopened full invoice Change customer moved after a middle d
   });
 });
 
+/** Moves the reopened bill's invoice to Lighthouse, which files nothing, then closes it with Print;
+ * the new invoice's id. */
+async function moveThenPrint(billId: string, invoiceId: string): Promise<string> {
+  const before = lastSaleRowid();
+  const cookie = await inTx(venue, (tx) => fixture.adminTillCookie(tx, venue));
+  const path = `/api/transactions/${invoiceId}/customer-change`;
+  const body = { submissionId: randomUUID(), recipient: LIGHTHOUSE };
+  expect(await send(venue.app, cookie, "POST", path, body)).toMatchObject({
+    status: 200,
+    json: { kind: "waiting" },
+  });
+  expect(filedSince(before)).toEqual([]);
+  expect(await statusOf(venue, billId)).toBe("open");
+  ok(await closeReopened(billId));
+  return venue.db.get<{ id: string }>(
+    sql`select invoice_sale_id as id from sale_reissues where original_sale_id = ${invoiceId}`,
+  )!.id;
+}
+
 describe("Change customer on a reopened full invoice whose dishes changed", () => {
-  it("files the R4 for the dish moved off first, then credits what is left and invoices it to the new customer", async () => {
+  it("files, once the bill closes, the R4 for the dish moved off first, then credits what is left and invoices it to the new customer", async () => {
     const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", TORTE);
     const other = await moveToNewBill(party, TORTE);
     const before = lastSaleRowid();
 
-    const newInvoiceId = await moveTo({ venue }, invoiceId);
+    const newInvoiceId = await moveThenPrint(billId, invoiceId);
 
     const filed = filedSince(before);
     expect(filed).toEqual([
@@ -677,12 +696,12 @@ describe("Change customer on a reopened full invoice whose dishes changed", () =
     expect(await dishesOnTwoLiveDocuments(billId, other)).toEqual([]);
   });
 
-  it("files the R1 for the dish given away first, then credits what is left and invoices it to the new customer", async () => {
+  it("files, once the bill closes, the R1 for the dish given away first, then credits what is left and invoices it to the new customer", async () => {
     const { billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad");
     await giveAway(billId, "House salad");
     const before = lastSaleRowid();
 
-    const newInvoiceId = await moveTo({ venue }, invoiceId);
+    const newInvoiceId = await moveThenPrint(billId, invoiceId);
 
     const filed = filedSince(before);
     expect(filed).toEqual([

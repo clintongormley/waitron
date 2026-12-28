@@ -382,7 +382,8 @@ export type MoveConfig = TradingContext & { origin: OrderOrigin };
  * Move the chosen dishes, whole and with their extras, from an open bill to another bill of its
  * party, or to a new bill (a new counter order when the bill has none). Both bills must still cover
  * their advances, and a source that holds money must keep a dish.
- * `tellKitchen: false` leaves out the MOVED slips and station notices.
+ * `tellKitchen: false` leaves out the MOVED slips and station notices. `startsAsReceipt`
+ * starts a new bill as a receipt, not a full invoice to the customer of a bill reopened in place.
  */
 export async function moveOrderDishes<C extends MoveConfig, M extends MoveCommand>(
   tx: Transaction,
@@ -396,7 +397,7 @@ export async function moveOrderDishes<C extends MoveConfig, M extends MoveComman
     invoiceChoice?: unknown;
     originalDiscounts?: OriginalDiscounts;
   },
-  options: { tellKitchen?: boolean } = {},
+  options: { tellKitchen?: boolean; startsAsReceipt?: boolean } = {},
 ): Promise<{ billId: string }> {
   await requireEconomicWrite(tx, cfg, command.admission);
   if (lineIds.length === 0) throw new AppError("sale.empty_basket", {});
@@ -456,8 +457,13 @@ export async function moveOrderDishes<C extends MoveConfig, M extends MoveComman
         .where(eq(workingOrders.id, fromBillId));
       await tx.update(workingOrders).set(delivery!).where(eq(workingOrders.id, destinationId));
     }
+    const [source] = await tx
+      .select({ reopenedFrom: workingOrders.reopenedFrom, invoiceType: workingOrders.invoiceType })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, fromBillId));
     // Before the check: a move emptying the bill asks no choice when both bills name one customer.
-    await carryReopenedInvoiceCustomer(tx, fromBillId, destinationId);
+    if (!options.startsAsReceipt || source!.reopenedFrom !== null)
+      await carryReopenedInvoiceCustomer(tx, fromBillId, destinationId);
     invoices = await checkMoveInvoice(
       tx,
       destinationId,
@@ -465,10 +471,6 @@ export async function moveOrderDishes<C extends MoveConfig, M extends MoveComman
       empties,
       command.invoiceChoice,
     );
-    const [source] = await tx
-      .select({ reopenedFrom: workingOrders.reopenedFrom, invoiceType: workingOrders.invoiceType })
-      .from(workingOrders)
-      .where(eq(workingOrders.id, fromBillId));
     if (source!.reopenedFrom !== null && source!.invoiceType === "F1")
       await copyInvoiceChoice(tx, fromBillId, destinationId);
   }

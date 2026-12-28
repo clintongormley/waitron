@@ -62,6 +62,7 @@ import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { TradingAdmission } from "./trading-admission.js";
 
@@ -1153,7 +1154,7 @@ describe("POST /api/transactions/:saleId/customer-change", () => {
 });
 
 describe("Change customer on a settled full invoice whose bill is reopened in place", () => {
-  it("is offered with no refusal, and the press closes the bill unchanged, then files only the details fix", async () => {
+  it("is offered with no refusal, and leaves the bill open, whose press files only the details fix", async () => {
     const { saleId, billId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     const reopened = await reopenInPlace(venue, billId);
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
@@ -1162,19 +1163,21 @@ describe("Change customer on a settled full invoice whose bill is reopened in pl
     const view = (await read(saleId)).json;
     expect(view).toMatchObject({ offered: true });
     expect(view).not.toHaveProperty("refusal");
-    const answer = await change(saleId, renamed("Harbour Foods Ltd"));
+    const answer = await changeThenPress(venue, billId, () =>
+      change(saleId, renamed("Harbour Foods Ltd")),
+    );
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json).toMatchObject({
-      kind: "details",
-      corrective: { saleId: await onlyCorrectiveOf(saleId), customer: "Harbour Foods Ltd" },
-    });
+    expect(answer).toEqual({ status: 200, json: { kind: "waiting" } });
+    expect(
+      venue.db.get(sql`select counterparty_legal_name as customer, restated_total as total
+        from sales where id = ${await onlyCorrectiveOf(saleId)}`),
+    ).toEqual({ customer: "Harbour Foods Ltd", total: 3700 });
     expect({ sales: await saleCount(), records: fiscalRecordCount(venue) }).toEqual({
       sales: filed.sales + 1,
       records: filed.records + 1,
     });
     expect(reopeningsOf(venue.db, billId)).toEqual([
-      { closedHow: "unchanged", correctiveSaleId: null },
+      { closedHow: "printed", correctiveSaleId: null },
     ]);
   });
 });
@@ -1184,18 +1187,26 @@ it.each([false, true])(
   async (reopened) => {
     const { saleId, billId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     if (reopened) expect((await reopenInPlace(venue, billId)).status).toBe(200);
-    const answer = await change(
-      saleId,
-      {
-        ...renamed("Harbour Foods Ltd"),
-        correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
-      },
-      { app: mailApp },
-    );
-    expect(answer.json).toMatchObject({ kind: "details" });
-    const { corrective } = answer.json as { corrective: { sent: { id: string } } };
+    const press = () =>
+      change(
+        saleId,
+        {
+          ...renamed("Harbour Foods Ltd"),
+          correctiveDelivery: { medium: "email", recipient: "accounts@harbour.test" },
+        },
+        { app: mailApp },
+      );
+    const answer = reopened
+      ? await changeThenPress({ ...venue, app: mailApp }, billId, press)
+      : await press();
+    expect(answer.json).toMatchObject({ kind: reopened ? "waiting" : "details" });
+    const [sentFix] = await venue.db
+      .select({ id: invoiceDeliveries.id, recipient: invoiceDeliveries.recipient })
+      .from(invoiceDeliveries)
+      .where(eq(invoiceDeliveries.saleId, await onlyCorrectiveOf(saleId)));
+    expect(sentFix!.recipient).toBe("accounts@harbour.test");
     await inTx(venue, async (tx) => {
-      const queued = await startInvoiceEmail(tx, corrective.sent.id);
+      const queued = await startInvoiceEmail(tx, sentFix!.id);
       await settleInvoiceEmail(tx, queued!, 1, { status: "sent" }, new Date());
     });
     const corrected = await onlyCorrectiveOf(saleId);
@@ -1219,7 +1230,7 @@ it.each([false, true])(
 );
 
 describe("Change customer on a full invoice whose reopened bill is now paid over", () => {
-  it("closes the bill listed €10 overpaid, and Finish table refuses while the table holds it", async () => {
+  it("leaves the bill open, whose Print closes it listed €10 overpaid, and Finish table refuses while the table holds it", async () => {
     const { saleId, billId } = await fixture.fullInvoice(venue, { cash: "37.00" });
     expect((await reopenInPlace(venue, billId)).status).toBe(200);
     await inTx(venue, (tx) =>
@@ -1228,12 +1239,18 @@ describe("Change customer on a full invoice whose reopened bill is now paid over
     await fixture.payPart(venue, billId, { card: "10.00" });
     const cancelled = await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 3);
     expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    const before = await saleCount();
 
     const answer = await change(saleId, renamed("Harbour Foods Ltd"));
 
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer).toEqual({ status: 200, json: { kind: "waiting" } });
+    expect(await saleCount()).toBe(before);
+    expect(reopeningsOf(venue.db, billId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
+    await settled.closeReopenedByPrint(billId);
+
+    expect(await saleCount()).toBe(before + 1);
     expect(reopeningsOf(venue.db, billId)).toEqual([
-      { closedHow: "unchanged", correctiveSaleId: null },
+      { closedHow: "printed", correctiveSaleId: null },
     ]);
     await settled.expectHeldOverpaid(billId, "10.00");
   });

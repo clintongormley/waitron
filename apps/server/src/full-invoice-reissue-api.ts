@@ -1,10 +1,10 @@
 import type { Hono } from "hono";
-import { previewReissue } from "@waitron/core";
+import { correctionTargetNamesACustomer, previewReissue } from "@waitron/core";
 import { withTransaction, type Transaction } from "@waitron/db";
 import { createErrorBoundary, readRawJsonBody } from "@waitron/server-kit";
-import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
+import { AppError, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { asObject } from "./bill-payments-api.js";
-import { closeReopenedBillsFirst, refuseClosingFirst } from "./bill-reopen-close.js";
+import { refuseClosingFirst } from "./bill-reopen-close.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { makeFullInvoice } from "./customer-reissue.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
@@ -21,6 +21,12 @@ import { recheckFireSession } from "./till-order-commands.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { requireEconomicWrite } from "./trading-admission.js";
+import {
+  changeBack,
+  leaveWaiting,
+  reopenedBillOf,
+  waitingViewOf,
+} from "./waiting-customer-change.js";
 import { saleDepsOf } from "./working-order-context.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
@@ -36,7 +42,8 @@ export interface FullInvoiceReissueAnswer {
 
 type Session = Awaited<ReturnType<typeof requireSession>>;
 
-/** Make it a full invoice: its preview, which files nothing, and its write. */
+/** Make it a full invoice: its preview, which files nothing, and its write, which with no recipient
+ * takes back one still waiting for its bill to close. */
 export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Logger): void {
   const run = createErrorBoundary(
     {
@@ -51,8 +58,8 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
 
   /** The clock first, so a box waiting for its time reads no sale; then the session, read again
    * inside this transaction; then the receipt's orders, which it answers; then, writing nothing,
-   * what would stop a reopened bill closing first ({@link refuseClosingFirst}). The receipt itself is
-   * judged after: the write's close can change what it stands at. */
+   * what would stop a reopened bill closing ({@link refuseClosingFirst}). The receipt itself is
+   * judged after: the close that a waiting customer is tried on can change what it stands at. */
   async function admit(tx: Transaction, session: Session, id: SaleId) {
     await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
     const current = await recheckFireSession(tx, session);
@@ -72,13 +79,14 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       const session = await requireSession(deps, c, { action: "take-orders" });
       const id = brandSaleId(pathId(c.req.param("saleId"), "sale"));
       const result = await withTransaction(deps.db, async (tx) => {
-        await admit(tx, session, id);
+        const reopened = await reopenedBillOf(tx, id, await admit(tx, session, id));
         const { standing } = await previewReissue(tx, deps.backend, id);
         return {
           number: standing.number,
           total: standing.total,
           lines: standing.lines,
           operationDay: standing.operationDay,
+          ...(reopened && { reopened: true, ...waitingViewOf(reopened.waiting) }),
         };
       });
       return c.json(result);
@@ -94,6 +102,19 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
       const result = await withTransaction(deps.db, async (tx) => {
         const workingOrderIds = await admit(tx, session, id);
         await requireEconomicWrite(tx, cfg, deps.admission);
+        const reopened = await reopenedBillOf(tx, id, workingOrderIds);
+        if (reopened === undefined && body.reopened === true) {
+          // Refuses a receipt already made a full invoice first, naming that invoice, which a till
+          // that lost its answer needs.
+          await previewReissue(tx, deps.backend, id);
+          throw new AppError("bill.changed", { workingOrderId: workingOrderIds[0]! });
+        }
+        if (
+          body.recipient === null &&
+          reopened !== undefined &&
+          !(await correctionTargetNamesACustomer(tx, reopened.invoiceSaleId))
+        )
+          return changeBack(tx, reopened.billId);
         const recipient = checkedInvoiceRecipient(deps.backend, body.recipient);
         const delivery = await checkedInvoiceChoiceDelivery(tx, {
           delivery: body.delivery,
@@ -106,14 +127,21 @@ export function mountFullInvoiceReissueApi(app: Hono, deps: TillApiDeps, log: Lo
           printers: async () =>
             (await readInvoicePrinterChoices(tx, cfg.origin)).filter(({ kind }) => kind === "a4"),
         });
-        // The credit then credits the receipt as the close leaves it standing.
-        await closeReopenedBillsFirst(
-          tx,
-          saleDepsOf(deps, log),
-          cfg,
-          workingOrderIds,
-          session.personId,
-        );
+        if (reopened !== undefined) {
+          const waiting = {
+            billId: reopened.billId,
+            invoiceSaleId: reopened.invoiceSaleId,
+            customer: recipient,
+            askedBy: session.personId,
+            approvedBy: null,
+            delivery: delivery === null ? null : ({ by: "full_invoice", way: delivery } as const),
+          };
+          return leaveWaiting(tx, saleDepsOf(deps, log), cfg, waiting, async (trying) => {
+            const ask = { recipient, delivery: null };
+            await makeFullInvoice(tx, trying, cfg, id, ask, session.personId);
+            return "new";
+          });
+        }
         const { creditSaleId, invoiceSaleId, sent } = await makeFullInvoice(
           tx,
           deps,
