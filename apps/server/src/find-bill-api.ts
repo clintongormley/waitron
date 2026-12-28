@@ -143,10 +143,18 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
       const result = await deps.db.withReadTransaction(async (tx) => {
         const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
-        const found = hits && (await salesFound(tx, hits, query.q, inZones));
+        const matches =
+          query.type === "payments" && hits?.withoutCard
+            ? { ...hits, withoutAmount: hits.withoutCard }
+            : hits;
+        const found = matches && (await salesFound(tx, matches, query.q, inZones));
         const now = deps.clock.now().instant;
         const page =
-          query.type === "open" || query.type === "all" || query.type === "bills"
+          query.type === "refund" ||
+          query.type === "payments" ||
+          query.type === "open" ||
+          query.type === "all" ||
+          query.type === "bills"
             ? await readOpenPage(
                 tx,
                 deps.cfg,
@@ -157,7 +165,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
                 !session.visit &&
                   profileAllows(session.device, "integrated-card-payment") &&
                   holds(await readPersonAuthority(tx, session.personId), "payment.take"),
-                hits,
+                matches,
                 found,
               )
             : await readFindTransactions(tx, query, inZones, found, now);

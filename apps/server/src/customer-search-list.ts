@@ -29,6 +29,7 @@ export interface CustomerSearchHits {
   readonly amount: string[];
   /** Whether or not an amount matches too: by words, a phone, a card's digits or a number. */
   readonly withoutAmount: string[];
+  readonly withoutCard?: string[];
 }
 
 export interface CustomerSearchList {
@@ -343,12 +344,14 @@ export function createCustomerSearchList(deps: {
     const byWords = inAll(
       together.map((held) => visitsWith(linesWith(list, held, modules), modules)),
     );
-    const others = visitsWith([...phone, ...card], modules, startingWith);
+    const others = visitsWith(phone, modules, startingWith);
+    const withoutCard = [...new Set([...orderNumber, ...invoiceNumber, ...byWords, ...others])];
     return {
       orderNumber,
       invoiceNumber,
       amount: cents === undefined ? [] : visitsAt(list, cents),
-      withoutAmount: [...new Set([...orderNumber, ...invoiceNumber, ...byWords, ...others])],
+      withoutAmount: card.length ? [...new Set([...withoutCard, ...visits(card)])] : withoutCard,
+      ...(card.length ? { withoutCard } : {}),
     };
   }
 
@@ -379,6 +382,7 @@ export function createCustomerSearchList(deps: {
         withoutAmount: [...new Set([...apart.withoutAmount, ...visitsWith(held, modules)])],
       };
     });
+    if (parts.length === 1 && /^\d{4}$/.test(text)) return parts[0]!;
     const hits = allOf(parts);
     // "1 234,50" is one amount, though its pieces are two. What holds each piece, "1187 43.21" say,
     // was found by more than that amount.

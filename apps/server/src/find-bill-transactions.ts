@@ -538,6 +538,7 @@ export async function readMixedTransactions<
     issuedAt: string;
     exact?: boolean;
     bill?: { saleId?: string };
+    replacesSale?: string | undefined;
   },
 >(
   tx: Transaction,
@@ -654,7 +655,7 @@ export async function readMixedTransactions<
             i,
             at: row.issuedAt,
             key: row.transactionId,
-            sale: row.bill?.saleId,
+            sale: row.bill?.saleId ?? row.replacesSale,
             rank: row.exact ? 0 : 1,
           },
         ],

@@ -5,6 +5,7 @@ import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
 import {
+  billPayments,
   devices,
   floorZones,
   refunds,
@@ -21,7 +22,7 @@ import { salesFound } from "./find-bill-word-search.js";
 import type { TransactionRow, TransactionsPage } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
-import { inTx, send } from "./testing/bill-venue.js";
+import { inTx, send, takeContribution } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import {
   CUSTOMER_SEARCH_VENUE,
@@ -92,7 +93,11 @@ async function sale(
 }
 
 /** An order with its receipt. */
-async function receipt(order: Partial<typeof workingOrders.$inferInsert> = {}, values: Sale = {}) {
+async function receipt(
+  order: Partial<typeof workingOrders.$inferInsert> = {},
+  values: Sale = {},
+  paid?: number[],
+) {
   const { id: orderId } = await inTx(venue, async (tx) => {
     const zoneId = order.zoneId ?? venue.counterZone;
     const [zone] = await tx.select().from(floorZones).where(eq(floorZones.id, zoneId));
@@ -104,7 +109,7 @@ async function receipt(order: Partial<typeof workingOrders.$inferInsert> = {}, v
       ...order,
     });
   });
-  return { orderId, saleId: await sale({ workingOrderId: orderId, ...values }) };
+  return { orderId, saleId: await sale({ workingOrderId: orderId, ...values }, paid) };
 }
 
 const guest = (orderId: string, name: string, email?: string) =>
@@ -172,6 +177,201 @@ async function tillWithList() {
 }
 
 const idsOf = ({ rows }: Page) => rows.map(({ transactionId }) => transactionId);
+
+describe("payment rows", () => {
+  const filter = { type: "payments", preset: "any" };
+  it("finds each original charge on a split receipt even after a refund", async () => {
+    const saleId = await sale({}, [700, 510]);
+    const refund = await refundOf(saleId, "2026-10-15T12:15:00.000Z");
+    const { search } = await tillWithList();
+    expect((await search("", { ...filter, status: "received" })).total).toBe(2);
+    expect(await search("", filter)).toMatchObject({ total: 3 });
+    expect(idsOf(await search("", filter))[0]).toBe("refund:" + refund);
+    for (const amount of ["7.00", "5.10"]) {
+      expect(await search(amount, filter)).toMatchObject({
+        total: 1,
+        rows: [
+          {
+            issuedAt: OLD,
+            payment: { saleId, amount, total: "12.10", method: "cash", state: "received" },
+          },
+        ],
+      });
+    }
+    expect((await search("12.10", { ...filter, status: "outside" })).total).toBe(0);
+    expect(
+      (await search("", { ...filter, status: "received", staffId: venue.supervisorId })).total,
+    ).toBe(0);
+    expect(idsOf(await search("", { ...filter, staffId: venue.supervisorId }))).toEqual([
+      "refund:" + refund,
+    ]);
+  });
+
+  it("separates attempts on an open bill and includes the tip in the amount", async () => {
+    const workingOrderId = await parked(venue, TORTE);
+    const at = "2026-10-15T19:15:00.000Z";
+    const states = ["received", "failed", "pending", "declined"] as const;
+    await inTx(venue, (tx) =>
+      tx.insert(billPayments).values(
+        states.map((state, i) => ({
+          ...venue.cfg.origin,
+          workingOrderId,
+          submissionId: randomUUID(),
+          fingerprint: "f",
+          kind: "contribution" as const,
+          method: "card" as const,
+          requestedBy: venue.operatorId,
+          applied: 700 + i,
+          tip: 50,
+          state,
+          createdAt: OLD,
+          receivedAt: state === "received" || state === "declined" ? at : null,
+          failedAt: state === "failed" ? at : null,
+        })),
+      ),
+    );
+    const { search } = await tillWithList();
+    for (const state of states)
+      expect(await search("", { ...filter, status: state })).toMatchObject({
+        total: 1,
+        rows: [{ payment: { workingOrderId, state, total: "18.00" } }],
+      });
+    expect(await search("7.50", filter)).toMatchObject({
+      total: 1,
+      rows: [
+        {
+          issuedAt: at,
+          payment: { amount: "7.50", tip: "0.50", state: "received" },
+        },
+      ],
+    });
+    expect((await search("21:15", { ...OLD_DAY, type: "payments" })).total).toBe(2);
+    expect(
+      (
+        await search("21:15", {
+          ...OLD_DAY,
+          from: "2026-10-14",
+          to: "2026-10-14",
+          type: "payments",
+        })
+      ).total,
+    ).toBe(0);
+  });
+
+  it("keeps a card match on its own charge and counts an advance only once", async () => {
+    const id = await parked(venue, TORTE);
+    const advance = await takeContribution(venue, id, "4.00", { ownReceipt: true });
+    const result = await send(
+      venue.app,
+      venue.cookie,
+      "POST",
+      `/api/working-orders/${id}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        method: "card",
+        entry: "manual",
+        amount: "5.00",
+        applied: "5.00",
+        tip: "0.00",
+      },
+    );
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    await inTx(venue, (tx) =>
+      tx.update(payments).set({ cardLast4: "0091" }).where(eq(payments.workingOrderId, id)),
+    );
+    const { search } = await tillWithList();
+    expect((await search("", filter)).total).toBe(2);
+    expect(await search("4.00", filter)).toMatchObject({
+      total: 1,
+      rows: [{ payment: { id: advance, total: "18.00" } }],
+    });
+    for (const page of [
+      await search("", { ...filter, status: "outside" }),
+      await search("0091", filter),
+    ])
+      expect(page).toMatchObject({
+        total: 1,
+        rows: [{ payment: { last4: "0091", amount: "5.00" } }],
+      });
+  });
+
+  it("lists an unfinished refund under both Payments and Refunds", async () => {
+    const { orderId, saleId } = await receipt();
+    await inTx(venue, (tx) =>
+      seedReturnedCardSale(tx, {
+        billId: orderId,
+        nodeId: venue.cfg.nodeId,
+        templateSaleId: saleId,
+        deviceId: venue.deviceId,
+        personId: venue.supervisorId,
+      }),
+    );
+    const [refund] = await suite.db.select().from(refunds);
+    const { search } = await tillWithList();
+    const pending = "pending:" + refund!.id;
+    expect(idsOf(await search("", { ...filter, type: "refund" }))).toEqual([pending]);
+    expect(idsOf(await search("", filter))).toContain(pending);
+    expect(idsOf(await search("", { ...filter, status: "received" }))).not.toContain(pending);
+  });
+
+  it("shows matching parts in Any kind and keeps a bill that matches in its own right", async () => {
+    const split = await sale({ invoiceNumber: 112233 }, [700, 510]);
+    const whole = await sale({ total: 700 });
+    const same = await sale({ total: 1400 }, [700, 700]);
+    const independent = await sale({ total: 200000, invoiceNumber: 1187 }, [118700, 81300]);
+    const { search } = await tillWithList();
+    const any = { type: "all", preset: "any" };
+    const page = await search("7.00", any);
+    expect(page.total).toBe(4);
+    expect(idsOf(page)).toContain("sale:" + whole);
+    expect(page.rows).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          payment: expect.objectContaining({ saleId: split, amount: "7.00" }),
+        }),
+        expect.objectContaining({
+          payment: expect.objectContaining({ saleId: same, amount: "7.00" }),
+        }),
+      ]),
+    );
+    expect(new Set(idsOf(page)).size).toBe(4);
+    expect(await search("1187", any)).toMatchObject({
+      total: 2,
+      rows: [
+        { transactionId: "sale:" + independent },
+        { payment: { saleId: independent, amount: "1187.00" } },
+      ],
+    });
+    expect((await search("14:00", any)).total).toBe(10);
+    expect((await search("", any)).total).toBe(4);
+  });
+
+  it("applies the device zone to a split payment found by amount", async () => {
+    await receipt({ zoneId: venue.zoneId }, {}, [700, 510]);
+    const { search } = await tillWithList();
+    const any = { type: "all", preset: "any" };
+    expect(await search("7.00", any)).toMatchObject({
+      total: 1,
+      rows: [{ payment: { amount: "7.00" } }],
+    });
+    await onlyCounter(venue);
+    expect((await search("7.00", any)).total).toBe(0);
+  });
+
+  it("shows a collected payment once and hides it outside the device zones", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    await collect(venue, id, "18.00");
+    await receipt({ zoneId: venue.zoneId });
+    const { search } = await tillWithList();
+    expect((await search("", filter)).total).toBe(2);
+    await onlyCounter(venue);
+    expect(await search("", filter)).toMatchObject({
+      total: 1,
+      rows: [{ payment: { workingOrderId: id, amount: "18.00" } }],
+    });
+  });
+});
 
 describe("with the list ready", () => {
   it("searches venue minutes either side of a colon time, separately from money and visit matches", async () => {
@@ -519,7 +719,7 @@ describe("with the list ready", () => {
 describe("with more than a thousand matches", () => {
   /** `count` receipts at a table named Terrace 1187, the first the newest; the two newest are in a
    * zone the counter's device may not see. */
-  async function terrace(count: number, oldestSettledAt = OLD) {
+  async function terrace(count: number, oldestSettledAt = OLD, varied = false) {
     const [{ orderId, saleId }] = [await receipt({ label: "Terrace 1187", zoneId: venue.zoneId })];
     const made = await inTx(venue, async (tx) => {
       const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, orderId));
@@ -541,7 +741,11 @@ describe("with more than a thousand matches", () => {
           // Two at a time share their moment, so that a page must also keep to one order of ids.
           issuedAt: new Date(Date.parse(OLD) - (1 + Math.floor(i / 2)) * 60_000).toISOString(),
         });
-        const settledAt = i === count - 2 ? oldestSettledAt : OLD;
+        const settledAt = varied
+          ? new Date(Date.parse(OLD) - (i + 1) * 60000).toISOString()
+          : i === count - 2
+            ? oldestSettledAt
+            : OLD;
         await tx.insert(tenders).values({ saleId: id, method: "cash", amount: 1210, settledAt });
         await tx.insert(saleSettlements).values({ saleId: id, settledAt });
         ids.push(id);
@@ -556,6 +760,15 @@ describe("with more than a thousand matches", () => {
     for (let page = 0; page * 50 < total; page++) ids.push(...idsOf(await read(String(page))));
     return ids;
   };
+
+  it("finds payments around a venue minute across a thousand distinct times", async () => {
+    const made = await terrace(1003, OLD, true);
+    const { search } = await tillWithList();
+    const page = await search("13:00", { type: "payments", preset: "any" });
+    expect(page.total).toBe(21);
+    expect(page.rows.at(0)).toMatchObject({ payment: { saleId: made[50] } });
+    expect(page.rows.at(-1)).toMatchObject({ payment: { saleId: made[70] } });
+  });
 
   it("limits Paid after zone filtering and puts an exact order before a thousand newer settlements", async () => {
     const made = await terrace(1_003, "2026-10-15T11:59:00.000Z");

@@ -1,3 +1,4 @@
+import { paymentRows } from "./find-bill-payments.js";
 import { timeSearch } from "./find-bill-time.js";
 import { groupBy } from "./group-by.js";
 import { readVenueClock, type Transaction } from "@waitron/db";
@@ -81,7 +82,19 @@ export async function readOpenPage(
   const near = timeSearch(query.q, clock.timeZone);
   const words = textSearch(near ? "" : query.q);
   const matches = (parts: string[]) => !words || words.rank(parts.map(foldForSearch)) !== undefined;
-  const visits = new Set(hits?.withoutAmount);
+  const byBill = new Map(bills.map((b) => [b.workingOrderId, b]));
+  const visits = new Set(
+    query.type === "all" ? (hits?.withoutCard ?? hits?.withoutAmount) : hits?.withoutAmount,
+  );
+  const payments =
+    query.type === "payments" || query.type === "all"
+      ? await paymentRows(tx, query, inZones, byBill, near, found, [...visits])
+      : [];
+  const parts = payments.filter(({ payment }) => {
+    if (query.type !== "all" || payment.amount !== payment.total) return true;
+    if (payment.workingOrderId && !near) visits.add(payment.workingOrderId);
+    return false;
+  });
   const amount = amountSearchCents(query.q)?.cents;
   const progress =
     query.status === "preparing" || query.status === "ready" || query.status === "parked"
@@ -158,7 +171,6 @@ export async function readOpenPage(
       { transactionId: "bill:" + key, issuedAt: bill.settledAt ?? bill.openedAt, bill, exact },
     ];
   });
-  const byBill = new Map(bills.map((b) => [b.workingOrderId, b]));
   const refunds = pending
     .map((row) =>
       "refundBillId" in row ? { ...row, tables: byBill.get(row.refundBillId)?.tables ?? [] } : row,
@@ -177,9 +189,19 @@ export async function readOpenPage(
           ]))
       );
     });
-  const candidates = [...listed, ...refunds].filter((row) => !near || near(row.issuedAt));
-  if (query.type === "all" || query.type === "bills") {
-    return readMixedTransactions(tx, query, inZones, found, now, candidates);
+  const chargesOnly = query.type === "payments" || query.type === "refund";
+  const candidates = [...(chargesOnly ? [] : listed), ...parts, ...refunds].filter(
+    (row) => !near || near(row.issuedAt),
+  );
+  if (query.type === "all" || query.type === "bills" || (chargesOnly && !query.status)) {
+    return readMixedTransactions(
+      tx,
+      chargesOnly ? { ...query, type: "refund" } : query,
+      inZones,
+      found,
+      now,
+      candidates,
+    );
   }
   const dates =
     query.dates.preset !== "unchosen" ? resolveFindBillDates(clock, query.dates, now) : null;

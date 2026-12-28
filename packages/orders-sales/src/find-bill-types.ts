@@ -32,7 +32,18 @@ export type BillsQuery = FindBillQuery & {
 export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;
-  type?: TransactionKind | "paid" | "cancelled" | "deferred" | "open" | "all" | "bills";
-  status?: "parked" | "reopened" | "to-pay" | "preparing" | "ready";
+  type?:
+    TransactionKind | "paid" | "cancelled" | "deferred" | "open" | "all" | "bills" | "payments";
+  status?:
+    | "parked"
+    | "reopened"
+    | "to-pay"
+    | "preparing"
+    | "ready"
+    | "received"
+    | "pending"
+    | "failed"
+    | "declined"
+    | "outside";
 };
 export type DateWindow = { startAt: string; endAt: string; from: string; to: string } | null;

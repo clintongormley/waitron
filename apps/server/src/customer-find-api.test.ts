@@ -4,6 +4,7 @@ import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_CUSTOMERS, BOOKINGS_FLOOR_ANNOTATIONS, bookings } from "@waitron/bookings";
+import { payments } from "@waitron/payments";
 import { taxpayer, workingOrders } from "@waitron/db";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -26,7 +27,13 @@ import {
   running,
 } from "./testing/customer-search.js";
 import { markDelivered } from "./testing/full-invoice-give-back.js";
-import { placedIssuedBill, provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
+import {
+  parked,
+  contribute,
+  placedIssuedBill,
+  provisionOrderVenue,
+  type OrderVenue,
+} from "./testing/order-venue.js";
 import { REISSUE_CUSTOMER, seedReissuedReceipt } from "./testing/reissued-receipt.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
@@ -127,6 +134,26 @@ const deposit = (bookingId: string, tableId: string, invoice: "ticket" | "full" 
   );
 
 describe("one row for each visit", () => {
+  it("does not find a visit by a contribution on an open bill or by a failed card", async () => {
+    const workingOrderId = await parked(venue, TORTE);
+    await contribute(venue, workingOrderId, "7.43");
+    await inTx(venue, async (tx) => {
+      await guestOf(tx, workingOrderId, "Taylor");
+      await tx.insert(payments).values({
+        ...venue.cfg.origin,
+        workingOrderId,
+        provider: "fake",
+        paymentRef: randomUUID(),
+        amount: 710,
+        state: "failed",
+        cardLast4: "7743",
+      });
+    });
+    const find = await finder();
+    expect(idsOf(await find("Taylor"))).toContain(workingOrderId);
+    for (const text of ["7.43", "7743"]) expect(idsOf(await find(text))).toEqual([]);
+  });
+
   it("one order is one row, whatever invoices it has, and a customer with a tax number shows it", async () => {
     const find = await finder();
     const other = await inTx(venue, async (tx) => (await seedWorkingOrder(tx)).id);
