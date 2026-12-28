@@ -9,6 +9,7 @@ import type { EntryOptions } from "./bill-pay-entry.js";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
 import type { TillNavigation } from "../till-navigation.js";
+import { refusalText, type PayRefusal } from "./pay-refusal.js";
 import { PEOPLE } from "./share-pay.js";
 import { focusIn } from "./focus-in.js";
 
@@ -21,6 +22,10 @@ export type PayHistory = Pick<
   | "backFromPayChild"
   | "retirePayChild"
 >;
+
+/** Changes how many are still to pay in the phones' split, `paid` being how many the till showed as
+ * paid. Answers how many now are, null with nothing owed, or why it was refused. */
+export type ChangeSplit = (people: number, paid: number) => Promise<number | PayRefusal | null>;
 
 /** What Split equally shows is read from these afresh at every render: the run is the one record
  * of who has paid. */
@@ -60,6 +65,8 @@ export class SplitOpening {
   readonly #source: () => SplitSource;
   #kept: number | null;
   readonly #from: string;
+  busy = false;
+  refusal: PayRefusal | null = null;
 
   constructor(source: () => SplitSource, keptPeople: string) {
     this.#source = source;
@@ -72,6 +79,19 @@ export class SplitOpening {
     const now = shown(this.#source());
     if (startsFrom(now) !== this.#from) this.#kept = null;
     return { ...now, keptCount: this.#kept };
+  }
+
+  /** Starts among `guests`, once the box has taken a number changed on the phones' split. */
+  async start(pay: TillBillPayDialog, guests: number, start: (guests: number) => void) {
+    const { byPhone, startCount, paid } = this.now();
+    if (!byPhone || guests === startCount || !pay.changeSplit) return start(guests);
+    [this.busy, this.refusal] = [true, null];
+    pay.requestUpdate();
+    const left = await pay.changeSplit(guests - paid.length, pay.balance!.split!.paid);
+    this.busy = false;
+    if (typeof left !== "number") this.refusal = left;
+    else if (pay.splitShown === this) start(this.now().paid.length + left);
+    pay.requestUpdate();
   }
 }
 
@@ -104,11 +124,11 @@ const SHARE_WAY = '[data-quiet-pay-way="share"], input[name="way"][value="share"
 export const focusPayWay = (host: ReactiveElement): void => void focusIn(host, SHARE_WAY);
 
 export function splitEquallyScreen(
-  host: ReactiveElement,
+  host: TillBillPayDialog,
   opening: SplitOpening,
   billName: string,
   back: () => void,
-  start: (detail: SplitEquallyStartDetail) => void,
+  start: (guests: number) => void,
   history?: PayHistory,
 ): TemplateResult {
   const now = opening.now();
@@ -120,6 +140,8 @@ export function splitEquallyScreen(
     .keptCount=${now.keptCount}
     .paid=${now.paid}
     .byPhone=${now.byPhone}
+    .busy=${opening.busy}
+    .failed=${opening.refusal === null ? "" : refusalText(opening.refusal)}
     @split-equally-back=${(event: Event) => {
       event.stopPropagation();
       if (history) history.leaveSplit(back);
@@ -127,9 +149,11 @@ export function splitEquallyScreen(
     }}
     @split-equally-start=${(event: CustomEvent<SplitEquallyStartDetail>) => {
       event.stopPropagation();
-      history?.startShare();
-      start(event.detail);
-      void focusIn(host, ["[data-quiet-pay] wt-top-bar", SHARE_WAY]);
+      void opening.start(host, event.detail.guests, (guests) => {
+        history?.startShare();
+        start(guests);
+        void focusIn(host, ["[data-quiet-pay] wt-top-bar", SHARE_WAY]);
+      });
     }}
   ></till-split-equally>`;
 }

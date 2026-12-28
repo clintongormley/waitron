@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import type { WtStepper } from "@waitron/ui";
+import type { WtButton, WtStepper } from "@waitron/ui";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import "./split-equally.js";
@@ -39,6 +39,9 @@ const states: [string, Partial<TillSplitEqually>][] = [
       paid: [{ amount: "25.00", method: "card", tip: "2.50", state: "received" }],
     },
   ],
+  ["at one left", { left: "25.00", taken: true, byPhone: true, startCount: 1 }],
+  ["sending the count", { left: "75.00", taken: true, byPhone: true, startCount: 3, busy: true }],
+  ["after a failure", { left: "75.00", byPhone: true, startCount: 3, failed: "Not taken." }],
   ["at a limit", { left: "0.02", startCount: 2 }],
 ];
 
@@ -49,6 +52,11 @@ describe.each(["light", "dark"] as const)("till-split-equally a11y (%s theme)", 
       { billName: "Bill 1", ...props },
       theme,
     );
+    const root = el.shadowRoot!;
+    const minus = root.querySelector("wt-stepper")!.shadowRoot!.querySelector("[data-step='-1']")!;
+    if (props.startCount === 1) expect(minus.matches(":disabled")).toBe(true);
+    if (props.busy) expect(root.querySelector<WtButton>("[data-split-start]")!.disabled).toBe(true);
+    if (props.failed) expect(root.querySelector("[data-error]")!.textContent).toBe(props.failed);
     if (props.left === "0.02") {
       const stepper = el.shadowRoot!.querySelector<WtStepper>("wt-stepper")!;
       const increase =

@@ -153,14 +153,13 @@ export class ShareGuests {
       amount,
       guest: run.paidCount + 1,
       guests: run.paidCount + guestsLeft,
-      opens: split?.tip
-        ? splitTip(split, amount)
-        : agreedShareTip(table.on(balance?.workingOrderId), {
-            share: amount,
-            payments: balance?.payments ?? [],
-            guestsLeft,
-            itemsTips: table.itemsTips,
-          }),
+      opens: agreedShareTip(table.on(balance?.workingOrderId), {
+        share: amount,
+        payments: balance?.payments ?? [],
+        guestsLeft,
+        itemsTips: table.itemsTips,
+      }),
+      ...(split?.tip && { opens: splitTip(split, amount) }),
     };
   }
 

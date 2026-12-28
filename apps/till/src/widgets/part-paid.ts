@@ -45,9 +45,8 @@ export function partPaidOn(
 ): BillPaymentView | undefined {
   if (!pay.quiet || !pay.showsTaken) return undefined;
   const share = pay.foundBill && !sharesLeft ? recoveredShare(pay.balance, pay.taken) : undefined;
-  return (
-    share ?? (takenWay === "contribution" ? paidContribution(pay.balance, pay.taken) : undefined)
-  );
+  if (share || takenWay !== "contribution") return share;
+  return paidContribution(pay.balance, pay.taken);
 }
 
 export function partPaidScreen(paid: PartPaid): TemplateResult | null {

@@ -9,6 +9,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { baseStyles, type WtButton, type WtTopBar } from "@waitron/ui";
+import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -34,6 +35,7 @@ const cents = (amount: string): number => Number(multiplyDecimal(decimal(amount)
 export class TillSplitEqually extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       .question {
         margin: 0;
@@ -67,15 +69,17 @@ export class TillSplitEqually extends LitElement {
   /** The guests the record counts as paid, in order. */
   @property({ attribute: false }) paid: readonly PaidShare[] = [];
 
-  /** Whether guests are splitting the bill on their phones: the count is then of those still to pay,
-   * wherever the others paid. */
+  /** Guests are splitting on their phones: the count is of those still to pay, wherever others paid. */
   @property({ type: Boolean }) byPhone = false;
+
+  /** The number is being sent; `failed` is why the last one sent was not taken. */
+  @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) failed = "";
 
   /** The count chosen; the count shown and started is this held inside the limits. */
   @state() private count = 2;
 
-  /** Guests are splitting by phone, or money is on the bill and no record says whose, so the count is
-   * of the guests still to pay. */
+  /** Whether the count is of the guests still to pay, not of all of them. */
   get #asksLeft(): boolean {
     return this.byPhone || (this.taken && this.paid.length === 0);
   }
@@ -173,6 +177,7 @@ export class TillSplitEqually extends LitElement {
       <div class="count">
         <wt-stepper
           variant="round"
+          .disabled=${this.busy}
           .value=${count - this.#uncounted}
           .min=${this.#min - this.#uncounted}
           .max=${this.#max - this.#uncounted}
@@ -184,10 +189,11 @@ export class TillSplitEqually extends LitElement {
       </div>
       <wt-share-list .label=${t("split_equally.shares")} .shares=${rows}></wt-share-list>
       <wt-foot-button-bar slot="footer">
+        ${formMessage(this.failed, "message")}
         <wt-button
           data-split-start
           variant="primary"
-          .disabled=${shares.length === 0}
+          .disabled=${this.busy || shares.length === 0}
           @click=${() => this.#start(shares)}
           >${fill(t("split_equally.start"), {
             guest: guest(paid + 1),

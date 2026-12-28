@@ -1,13 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
+  billOf,
+  cardPaymentOf,
+  closeBillPay,
   dialog,
+  emit,
   flush,
   inDialog,
   money,
   paidScreen,
   readyBillCharge,
   resetBillPayDrafts,
+  showBillFooter,
   splitAmong,
+  tableOrder,
   text,
 } from "../test/bill-pay-app.js";
 import {
@@ -25,6 +31,7 @@ import {
   tipTaken,
   wholeBillTip,
 } from "../test/guest-share-app.js";
+import { codeMessage } from "./i18n/codes.js";
 import { setLocale, t } from "./i18n/t.js";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -81,6 +88,31 @@ async function reread(el: TillApp): Promise<void> {
   await flush(el);
 }
 
+/** Split equally's Start pressed on 4 guests still to pay, `first` having run once it was open. */
+async function startAmong4(box: Box, options = {}, first = () => {}): Promise<TillApp> {
+  const el = await openPay(box, options);
+  await openSplit(el);
+  first();
+  await splitAmong(el, 4, { guestAsked: true });
+  return el;
+}
+
+/** The box takes the next count at once; its answer waits for the function returned. */
+function holdCount(box: Box): () => void {
+  const change = box.api.changeGuestSplit.getMockImplementation()!;
+  let answer = () => {};
+  const held = new Promise<void>((resolve) => (answer = resolve));
+  box.api.changeGuestSplit.mockImplementationOnce(async (...asked) => {
+    const bill = await change(...asked);
+    return held.then(() => bill);
+  });
+  return answer;
+}
+
+const countsSent = (box: Box) => box.api.changeGuestSplit.mock.calls.map(([, , asked]) => asked);
+const startOff = (el: TillApp) =>
+  (inSplit(el, "[data-split-start]") as HTMLElementTagNameMap["wt-button"]).disabled;
+
 const paid = (el: TillApp) => expect.poll(() => paidScreen(el)).not.toBeNull();
 
 describe("the split guests started on their phones, opened on the till", () => {
@@ -101,6 +133,7 @@ describe("the split guests started on their phones, opened on the till", () => {
 
       await start(el);
       await tipTaken(el, 1, 3, "2.50");
+      expect(box.api.changeGuestSplit).not.toHaveBeenCalled();
       expect(amount(el)).toBe(money("27.50"));
       await charge(el);
       await paid(el);
@@ -267,6 +300,121 @@ describe("the split guests started on their phones, opened on the till", () => {
     await expect.poll(() => amount(el)).toBe(money("15.00"));
     expect(dialog(el)!.shadowRoot!.querySelector("wt-share-list")!.shares[0]!.state).toBe("paid");
     expect(box.sent()).toHaveLength(1);
+  });
+
+  it("sends a changed count once, then takes the box's new share and tip", async () => {
+    const box = splitByPhone();
+    const el = await startAmong4(box);
+    await tipTaken(el, 1, 4, "1.88");
+    expect(countsSent(box)).toEqual([{ people: 4, paid: 1 }]);
+    await charge(el);
+    await paid(el);
+    expect(box.sent()).toMatchObject([{ shareOf: 4, applied: "18.75", addedTip: "1.88" }]);
+  });
+
+  it("sends only those still to pay beside a guest this till has taken", async () => {
+    const box = splitByPhone(0);
+    const el = await onGuest1(box);
+    await charge(el);
+    await paid(el);
+    inDialog(el, "[data-paid-change-count]")!.click();
+    await expect.poll(() => splitShown(el)).not.toBeNull();
+    box.phonePays();
+    await splitAmong(el, 4, { guestAsked: true });
+    // The box counts out the guest who paid by phone since the till's last read.
+    await tipTaken(el, 2, 4, "1.67");
+    expect(countsSent(box)).toEqual([{ people: 4, paid: 1 }]);
+  });
+
+  it.each([
+    ["refused", { code: "device.forbidden_action", action: "pay" }, "device.forbidden_action"],
+    ["not answered", new TypeError("Failed to fetch"), "server.internal"],
+  ])("keeps the screen and the number when the count is %s", async (_what, error, says) => {
+    const box = splitByPhone();
+    box.api.changeGuestSplit.mockRejectedValueOnce(error);
+    const el = await startAmong4(box);
+    await expect.poll(() => text(inSplit(el, "[data-error]"))).toBe(codeMessage(says));
+    expect(people(el).value).toBe(4);
+    const answer = holdCount(box);
+    await start(el);
+    expect(inSplit(el, "[data-error]")).toBeNull();
+    answer();
+    await tipTaken(el, 1, 4, "1.88");
+  });
+
+  it("keeps the new count when a read sent before its answer arrives after it", async () => {
+    const box = splitByPhone();
+    const el = await openPay(box);
+    await openSplit(el);
+    const old = await box.api.getBillBalance();
+    let answer = () => {};
+    box.api.getBillBalance.mockImplementationOnce(
+      () => new Promise((resolve) => (answer = () => resolve(old))),
+    );
+    const read = reread(el);
+    await splitAmong(el, 4, { guestAsked: true });
+    await tipTaken(el, 1, 4, "1.88");
+    const reads = box.api.getBillBalance.mock.calls.length;
+    answer();
+    await read;
+    await tipTaken(el, 1, 4, "1.88");
+    expect(box.api.getBillBalance.mock.calls.length).toBe(reads + 1);
+  });
+
+  it("stays closed when Back is pressed while the count is being sent", async () => {
+    const box = splitByPhone();
+    const answer = holdCount(box);
+    const el = await startAmong4(box);
+    expect(startOff(el)).toBe(true);
+    expect(people(el).disabled).toBe(true);
+    emit(splitShown(el)!, "split-equally-back");
+    await expect.poll(() => splitShown(el)).toBeNull();
+    answer();
+    await flush(el);
+    expect(splitShown(el)).toBeNull();
+    expect(dialog(el)!.balance!.split!.left).toBe(4);
+    await openSplit(el);
+    expect(people(el).value).toBe(4);
+    expect(startOff(el)).toBe(false);
+  });
+
+  it("leaves another bill opened meanwhile as it is", async () => {
+    const box = splitByPhone();
+    const answer = holdCount(box);
+    const other = boxOf();
+    other.bill.id = "wo-5";
+    const el = await startAmong4(box, {
+      api: {
+        getBillBalance: (id: string) => (id === "wo-5" ? other : box).api.getBillBalance(),
+        getPartyBills: async () => [billOf(), billOf({ workingOrderId: "wo-5", billNumber: 2 })],
+      },
+    });
+    await closeBillPay(el);
+    emit(tableOrder(el)!, "switch-bill", { workingOrderId: "wo-5" });
+    await flush(el);
+    await showBillFooter(tableOrder(el)!);
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-pay-sheet]")!.click();
+    await expect.poll(() => dialog(el)?.balance?.workingOrderId).toBe("wo-5");
+    await openSplit(el);
+    answer();
+    await flush(el);
+    expect(splitShown(el)!.left).toBe("73.30");
+  });
+
+  it("goes on with the waiter's number when the phones' split has ended, while money is owed", async () => {
+    const box = splitByPhone();
+    const el = await startAmong4(box, {}, () => (box.phones.split = null));
+    await guestAsked(el, 1, 4);
+  });
+
+  it("does not go on when nothing is owed any more", async () => {
+    const box = splitByPhone();
+    const rest = cardPaymentOf({ id: "rest", applied: "75.00", state: "pending" });
+    const el = await startAmong4(box, {}, () => box.payments.push(rest));
+    await expect.poll(() => dialog(el)!.balance!.outstanding).toBe("0.00");
+    await flush(el);
+    expect(splitShown(el)).not.toBeNull();
+    expect(startOff(el)).toBe(true);
   });
 
   it("asks each guest, with nothing chosen, when no tip was chosen anywhere", async () => {

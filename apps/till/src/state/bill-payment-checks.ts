@@ -349,16 +349,13 @@ export class BillPaymentChecks {
       const now = this.actions.billPayingNow(open.id);
       if (now === null) return;
       const changed = changedRefusal(asked.card?.entry === "manual");
+      const refusal = moved ? (now.refusal ?? changed) : now.refusal;
       const busy = quote !== undefined;
       if (
         ((quote !== undefined || counterContext !== undefined) && !current()) ||
         (quote !== undefined && quote.request.context !== this.billPayQuoteContext(now))
       )
-        this.billPaying = {
-          ...now,
-          refusal: moved ? (now.refusal ?? changed) : now.refusal,
-          busy: false,
-        };
+        this.billPaying = { ...now, refusal, busy: false };
       else if (quote !== undefined && !sameAllocation(quote, preview))
         this.billPaying = {
           ...now,

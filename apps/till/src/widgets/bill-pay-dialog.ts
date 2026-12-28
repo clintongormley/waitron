@@ -68,7 +68,7 @@ import {
   splitEquallyScreen,
 } from "./split-equally-pay.js";
 import type { PayChild } from "../till-history-steps.js";
-import type { PayHistory } from "./split-equally-pay.js";
+import type { ChangeSplit, PayHistory } from "./split-equally-pay.js";
 import {
   paymentResult,
   payCaptureWarning,
@@ -269,8 +269,9 @@ export class TillBillPayDialog extends LitElement {
   @state() private amountStep: "amount" | "amount-review" | null = null;
   @state() private scanning: false | "untracked" | "qr" = false;
   @state() private nextOffered = false;
-  @state() private splitShown: SplitOpening | null = null;
+  @state() splitShown: SplitOpening | null = null;
   @property({ attribute: false }) payHistory?: PayHistory;
+  @property({ attribute: false }) changeSplit?: ChangeSplit;
   @property({ attribute: false }) qrHistory?: SeparatePayHistory;
   @state() private shareWays = false;
   #rowWanted = false;
@@ -1141,7 +1142,7 @@ export class TillBillPayDialog extends LitElement {
       opening,
       this.billName,
       () => this.showSplit(false),
-      ({ guests }) => this.#startSplit(guests),
+      (guests) => this.#startSplit(guests),
       this.payHistory,
     );
   }

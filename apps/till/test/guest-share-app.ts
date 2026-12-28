@@ -148,6 +148,13 @@ export function boxOf(outcomes: Outcome[] = [], before: BillPaymentView[] = []) 
     tips: () => takeBillPayment.mock.calls.map(([, request]) => request.addedTip ?? null),
     api: {
       getBillBalance: vi.fn(async () => balance()),
+      changeGuestSplit: vi.fn(
+        async (_id: string, _submission: string, asked: { people: number; paid: number }) => {
+          const { split } = balance();
+          if (split) phones.split!.people = Math.max(split.paid + 1, asked.people + asked.paid);
+          return balance();
+        },
+      ),
       getPartyBills: vi.fn(async () => [
         billOf({
           total: bill.total,
