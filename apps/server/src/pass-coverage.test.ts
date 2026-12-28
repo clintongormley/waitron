@@ -1,7 +1,8 @@
+import { compareNamedLabels } from "@waitron/shared";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { randomUUID } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { beforeAll, describe, expect, it } from "vitest";
 import {
   devices,
@@ -100,7 +101,7 @@ async function zonesInOrder(): Promise<{ id: string; name: string }[]> {
     .select({ id: floorZones.id, name: floorZones.name })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(asc(floorZones.name), asc(floorZones.id));
+    .then((rows) => rows.sort(compareNamedLabels));
 }
 
 /** The expected gaps for `pairs`, in D102's order: by zone, then station name. */

@@ -5882,7 +5882,8 @@ they did not test every migration caller.
 
 Choose Table or Counter for each zone. The Dashboard and configuration import require
 `floor_zones.order_start` to be `table` or `counter`. If a stored value is null,
-`effectiveOrderStart` uses Table. A counter can inherit when customers pay and whether to
+`effectiveOrderStart` uses Table. Floor plans and table ordering list only zones with
+an explicit Table choice. A counter can inherit when customers pay and whether to
 print a numbered collection ticket from its department.
 `departments.dining` holds `eat_in`, `takeaway` or `till_choice`, and `dining_starts_as`
 the way a till-choice counter order starts. A new table bill starts as eat-in.

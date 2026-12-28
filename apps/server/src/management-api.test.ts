@@ -4,9 +4,9 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { createZone as createTableZone } from "./testing/service-zone.js";
 import type { ModuleRouteContext, TableRemoval } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import { AppError, compareNamedLabels } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -2109,17 +2109,22 @@ describe("/management-api/stations (KDS-1 config)", () => {
     onTestFinished(() =>
       withTransaction(suite.db, (tx) => setStationsWaitForPass(tx, false, [grill])),
     );
-    const ownZone = await createZone(unique("Pass coverage"));
-    onTestFinished(async () => {
-      const removed = await req(`/zones/${ownZone}`, { method: "DELETE" }, managerCookie);
-      expect(removed.status).toBe(200);
-    });
+    for (const name of ["Pass coverage 10", "Pass coverage 2"]) {
+      const ownZone = await createZone(name);
+      onTestFinished(async () => {
+        const removed = await req(`/zones/${ownZone}`, { method: "DELETE" }, managerCookie);
+        expect(removed.status).toBe(200);
+      });
+    }
     const zones = await suite.db
       .select({ id: floorZones.id, name: floorZones.name })
       .from(floorZones)
       .where(eq(floorZones.active, true))
-      .orderBy(asc(floorZones.name), asc(floorZones.id));
+      .then((rows) => rows.sort(compareNamedLabels));
     expect(zones.length).toBeGreaterThan(1);
+    expect(
+      zones.filter((zone) => zone.name.startsWith("Pass coverage ")).map((zone) => zone.name),
+    ).toEqual(["Pass coverage 2", "Pass coverage 10"]);
     const res = await req("/stations/pass-coverage", { method: "GET" }, managerCookie);
     expect(res.status).toBe(200);
     const gaps = (await res.json()) as { stationId: string }[];

@@ -47,8 +47,8 @@ async function venue() {
         await db.update(floorZones).set({ active: false }).where(eq(floorZones.id, z!.id));
       return z!.id;
     };
-    const terrace = await zone("Terrace", 0);
-    const bar = await zone("Bar", 1);
+    const terrace = await zone("Room 10", 0);
+    const bar = await zone("Room 2", 1);
     const disabled = await zone("Disabled", 0, false);
     return { cfg, departmentId, terrace, bar, disabled };
   });
@@ -93,12 +93,12 @@ describe("zone closed times", () => {
     expect(model.departments.find((d) => d.id === v.departmentId)!.zones).toEqual([
       {
         id: v.bar,
-        name: "Bar",
+        name: "Room 2",
         seasonWeeks: inEverySeason(week([{ startsAt: "06:00", endsAt: "06:00" }])),
       },
       {
         id: v.terrace,
-        name: "Terrace",
+        name: "Room 10",
         seasonWeeks: inEverySeason(week([])),
       },
     ]);
