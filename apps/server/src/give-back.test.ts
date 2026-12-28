@@ -4008,47 +4008,7 @@ describe("POST …/give-back on a card reader", () => {
     expect(cardCallsSince(calls)).toEqual({ refunds: [], lookups: 0 });
   });
 
-  it("keeps the reader refund and leaves the correction open when that card is empty", async () => {
-    const b = await tab(FIVE);
-    const saleId = await pay(b, [{ reader: "18.50" }, { cash: "15.50" }]);
-    const reader = await tenderOf(saleId, "card");
-    const cancelId = await cancel(b, "Paella", "1", true);
-    const view = await read(saleId);
-    const lineIds = [lineOf(view, "Paella").id, lineOf(view, "Cheesecake").id];
-    const body = await giveBody(
-      saleId,
-      ask("dishes", "25.00", { way: reader, lineIds, fromCancel: [cancelId] }),
-    );
-    const calls = cardCallsNow();
-
-    const answer = await give(saleId, body);
-
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    expect(answer.json).toMatchObject({
-      parts: [
-        { kind: "refund", amount: "18.50", state: "completed" },
-        { kind: "correction", amount: "6.50", state: "pending" },
-      ],
-      underWay: { state: "open", moneyBack: "0.00", left: "6.50" },
-      refusal: null,
-      rest: null,
-      replayed: false,
-    });
-    expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
-    expect(await refundRowsOf(saleId)).toMatchObject([
-      { tenderId: reader, appliedAmount: 1850, state: "completed" },
-    ]);
-    const [correction] = await correctionsOn(saleId);
-    expect(correction).toMatchObject({ gross: 650, state: "open", correctiveSaleId: null });
-    expect(
-      await venue.db
-        .select()
-        .from(invoiceCorrectionRefunds)
-        .where(eq(invoiceCorrectionRefunds.invoiceCorrectionId, correction!.id)),
-    ).toEqual([]);
-  });
-
-  it("says a first press only opened the correction when that card is empty, and its resend only repeated it", async () => {
+  async function readerWithOnlyTipLeft() {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ reader: "18.50" }, { cash: "15.50" }], "3.00");
     const reader = await tenderOf(saleId, "card");
@@ -4059,6 +4019,51 @@ describe("POST …/give-back on a card reader", () => {
     expect(emptied.json).toMatchObject({
       parts: [{ kind: "correction", amount: "18.50", state: "completed" }],
     });
+    return { saleId, reader };
+  }
+
+  it("keeps the reader refund and leaves the correction open when that card is empty", async () => {
+    const { saleId, reader } = await readerWithOnlyTipLeft();
+    const body = await giveBody(
+      saleId,
+      ask("dishes", "6.50", {
+        way: reader,
+        lineIds: [lineOf(await read(saleId), "Cheesecake").id],
+        extra: "3.00",
+      }),
+    );
+    const calls = cardCallsNow();
+
+    const answer = await give(saleId, body);
+
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(answer.json).toMatchObject({
+      parts: [
+        { kind: "extra", amount: "3.00", state: "completed" },
+        { kind: "correction", amount: "6.50", state: "pending" },
+      ],
+      underWay: { state: "open", moneyBack: "0.00", left: "6.50" },
+      refusal: null,
+      rest: null,
+      replayed: false,
+    });
+    expect(cardCallsSince(calls).refunds).toEqual(["3.00"]);
+    expect(await refundRowsOf(saleId)).toMatchObject([
+      { tenderId: reader, appliedAmount: 1850, state: "completed" },
+      { tenderId: reader, appliedAmount: 0, tipAmount: 300, state: "completed" },
+    ]);
+    const correction = (await correctionsOn(saleId)).find((row) => row.state === "open");
+    expect(correction).toMatchObject({ gross: 650, state: "open", correctiveSaleId: null });
+    expect(
+      await venue.db
+        .select()
+        .from(invoiceCorrectionRefunds)
+        .where(eq(invoiceCorrectionRefunds.invoiceCorrectionId, correction!.id)),
+    ).toEqual([]);
+  });
+
+  it("says a first press only opened the correction when that card is empty, and its resend only repeated it", async () => {
+    const { saleId, reader } = await readerWithOnlyTipLeft();
     const body = await giveBody(saleId, ask("goodwill", "5.00", { way: reader }));
     const calls = cardCallsNow();
     const before = effects();
@@ -4659,27 +4664,26 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
   });
 
   it.each([{ counted: false }, { counted: true }])(
-    "keeps the correction as rest while the cancelled dish refund is pending (counted: $counted)",
+    "keeps the correction as rest while the extra is pending (counted: $counted)",
     async ({ counted }) => {
       const b = await tab(FIVE);
-      const saleId = await pay(b, [{ reader: "34.00" }]);
+      const saleId = await pay(b, [{ reader: "34.00" }], "3.00");
       const reader = await tenderOf(saleId, "card");
-      const cancelId = await cancel(b, "Paella", "1", true);
       const view = await read(saleId);
-      const ticked = [lineOf(view, "Paella").id, lineOf(view, "Cheesecake").id];
-      const portionCounts = counted ? { [ticked[1]!]: 1 } : undefined;
-      const allocation = counted ? { [ticked[1]!]: { count: 1, cents: 600 } } : undefined;
+      const dish = lineOf(view, "Cheesecake").id;
+      const portionCounts = counted ? { [dish]: 1 } : undefined;
+      const allocation = counted ? { [dish]: { count: 1, cents: 600 } } : undefined;
       const body = await giveBody(
         saleId,
-        ask("dishes", "24.50", { lineIds: ticked, way: reader, portionCounts }),
+        ask("dishes", "6.00", { extra: "3.00", lineIds: [dish], way: reader, portionCounts }),
       );
       expect(body.expected).toEqual([
-        { kind: "refund", amount: "18.50", way: reader, cancellationIds: [cancelId] },
+        { kind: "extra", amount: "3.00", way: reader },
         {
           kind: "correction",
           amount: "6.00",
           way: reader,
-          lineIds: [ticked[1]],
+          lineIds: [dish],
           ...(allocation === undefined ? {} : { allocation }),
         },
       ]);
@@ -4692,20 +4696,20 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
       expect(answer.json).toMatchObject({
         parts: [
-          { kind: "refund", amount: "18.50", state: "pending" },
+          { kind: "extra", amount: "3.00", state: "pending" },
           { kind: "correction", amount: "6.00", state: "not_started" },
         ],
         refusal: null,
         rest: {
           purpose: "dishes",
-          lineIds: ticked,
+          lineIds: [dish],
           amount: "6.00",
           extra: "0.00",
           way: reader,
           ...(allocation === undefined ? {} : { allocation, portionCounts }),
         },
       });
-      expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
+      expect(cardCallsSince(calls).refunds).toEqual(["3.00"]);
       const refundId = (answer.json as { parts: { refundId: string }[] }).parts[0]!.refundId;
       const retried = await send(
         venue.app,
@@ -4719,7 +4723,7 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
       if (counted) {
         const changed = await routePreview(saleId, {
           ...rest,
-          allocation: { [ticked[1]!]: { count: 1, cents: 599 } },
+          allocation: { [dish]: { count: 1, cents: 599 } },
         });
         expect(changed).toMatchObject({ status: 409, json: { code: "give_back.changed" } });
       }
@@ -4728,7 +4732,7 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
         parts: [{ kind: "correction", amount: "6.00", state: "completed" }],
         rest: null,
       });
-      expect(cardCallsSince(calls).refunds).toEqual(["18.50", "18.50", "6.00"]);
+      expect(cardCallsSince(calls).refunds).toEqual(["3.00", "3.00", "6.00"]);
     },
   );
 });
@@ -4778,19 +4782,11 @@ describe("POST …/give-back on a card reader: fix round 2", () => {
     ]);
   });
 
-  it("leaves a goodwill refund that pays an unnamed cancel needing payment.take on its retry (P6)", async () => {
-    const b = await tab(FIVE);
-    const saleId = await pay(b, [{ reader: "34.00" }]);
-    await cancel(b, "Paella", "1", true);
-    const reader = await tenderOf(saleId, "card");
-    const body = await giveBody(saleId, ask("goodwill", "20.00", { way: reader }));
-    expect(body.expected).toEqual([
-      { kind: "refund", amount: "18.50", way: reader },
-      { kind: "correction", amount: "1.50", way: reader, lineIds: [] },
-    ]);
+  it("requires payment.take for a plain reader refund on its retry (P6)", async () => {
+    const { saleId, body } = await plainRefundBody("reader");
     venue.card.scriptNextRefund({ made: false, answer: { kind: "uncertain", reason: "network" } });
     const answer = await give(saleId, body);
-    expect(answer.json).toMatchObject({ parts: [{ state: "pending" }, { state: "not_started" }] });
+    expect(answer.json).toMatchObject({ parts: [{ kind: "refund", state: "pending" }] });
     const refundId = (answer.json as { parts: { refundId: string }[] }).parts[0]!.refundId;
     const clerk = await signedInHolding([], "4826");
     const retried = await send(
