@@ -54,6 +54,7 @@ type Screen = HTMLElement & {
   updateComplete: Promise<unknown>;
   requestUpdate(): void;
   readAgain(): void;
+  startAgain(): void;
 };
 const locale = currentLocale();
 afterEach(() => {
