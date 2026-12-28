@@ -2203,9 +2203,11 @@ setInterval(() => {}, 1000);`;
       });
       const page = await recoveryPage(stateDir, venueDir);
       const choices = (html: string) =>
-        [...html.matchAll(/<form[^>]*action="([^"]*)"[^>]*>|<button[^>]*>([^<]*)<\/button>/g)].map(
-          (match) => match[1] ?? match[2],
-        );
+        [
+          ...html
+            .slice(html.indexOf("</header>"))
+            .matchAll(/<form[^>]*action="([^"]*)"[^>]*>|<button[^>]*>([^<]*)<\/button>/g),
+        ].map((match) => match[1] ?? match[2]);
       expect(choices(page.english)).toEqual(["/recovery-api/retry", "Retry a normal boot"]);
       expect(choices(page.spanish)).toEqual([
         "/recovery-api/retry",

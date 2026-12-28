@@ -1,0 +1,174 @@
+import { Socket } from "node:net";
+import { TLSSocket } from "node:tls";
+import { chromium, type BrowserContextOptions } from "playwright";
+import { expect, it, onTestFinished, vi } from "vitest";
+import { AppError } from "@waitron/shared";
+import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { FRESH, refusedAtStart } from "./recovery-state.js";
+import { recoveryApp, type RecoveryDeps } from "./recovery-surface.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
+
+const roots = { stateDir: "/nonexistent/state", venueDir: "/nonexistent/venue" };
+const onFinished = async () => {};
+const failedStart = { roots, baseEnv: {}, onFinished };
+const MOVED = { state: "records/set-aside/s1/state", venue: "records/set-aside/s1/venue" };
+
+async function open(path = "/", deps: Partial<RecoveryDeps> = {}, more?: BrowserContextOptions) {
+  const app = recoveryApp({
+    state: { ...FRESH, level: "recovery", failures: 3 },
+    logDir: "/nonexistent",
+    knownSecrets: NO_SECRETS,
+    onRetry: onFinished,
+    ...deps,
+  });
+  const browser = await chromium.launch();
+  onTestFinished(() => browser.close());
+  const page = await browser.newPage({ locale: "en-GB", ...more });
+  page.setDefaultTimeout(3000);
+  await page.route("https://box.example/**", async (route) => {
+    const request = route.request();
+    const [method, body, headers] = [request.method(), request.postData(), request.headers()];
+    const socket = new TLSSocket(new Socket());
+    const init = { method, headers, body };
+    const answer = await app.request(request.url(), init, { incoming: { socket } });
+    socket.destroy();
+    const answered = Object.fromEntries(answer.headers);
+    await route.fulfill({ status: answer.status, headers: answered, body: await answer.text() });
+  });
+  await page.goto(`https://box.example${path}`);
+  const language = () => page.locator(".box-languages summary");
+  const theme = () => page.locator(".theme-menu summary");
+  const root = page.locator("html");
+  return { page, language, theme, root };
+}
+
+it.each([
+  [390, "light", "EN"],
+  [390, "dark", "EN"],
+  [1280, "light", "English"],
+  [1280, "dark", "English"],
+] as const)("fits a window %i wide in %s, menus open or closed", async (width, scheme, shown) => {
+  const { page, language, theme, root } = await open(
+    "/",
+    {},
+    {
+      viewport: { width, height: 844 },
+      colorScheme: scheme,
+    },
+  );
+  const fits = async () => {
+    expect(await root.evaluate((el) => el.scrollWidth)).toBe(width);
+    const outside = page
+      .locator("header :is(a, summary, button)")
+      .evaluateAll((all) =>
+        all
+          .map((el) => el.getBoundingClientRect())
+          .filter(({ width, left, right }) => width > 0 && (left < 0 || right > innerWidth)),
+      );
+    expect(await outside).toEqual([]);
+  };
+  await fits();
+  expect(await language().innerText()).toBe(shown);
+  const background = page.locator("main").evaluate((el) => getComputedStyle(el).backgroundColor);
+  expect(await background).toBe(scheme === "light" ? "rgb(255, 255, 255)" : "rgb(34, 38, 46)");
+  await language().click();
+  expect(await page.locator(".box-languages details > div > *").allInnerTexts()).toEqual([
+    "Català",
+    "Valencià",
+    "English",
+    "Español",
+    "Galego",
+  ]);
+  await fits();
+  await theme().click();
+  expect(await page.getByRole("link", { name: "Galego" }).isVisible()).toBe(false);
+  await fits();
+  await page.keyboard.press("Escape");
+  expect(await page.getByRole("button", { name: "Dark" }).isVisible()).toBe(false);
+  const about = page.getByRole("link", { name: "About Waitron" });
+  expect(await about.getAttribute("href")).toBe("/legal/declaration");
+});
+
+it("keeps the open address when a language is chosen", async () => {
+  const { page, language, root } = await open("/?go-back", { failedStart });
+  await language().click();
+  await page.getByRole("link", { name: "Español" }).click();
+  expect(await root.getAttribute("lang")).toBe("es-ES");
+  const { pathname, searchParams } = new URL(page.url());
+  expect([pathname, searchParams.has("go-back")]).toEqual(["/", true]);
+  expect(await page.getByRole("link", { name: "Acerca de Waitron" }).count()).toBe(1);
+});
+
+it("keeps Dark after a reload, until Follow device", async () => {
+  const { page, theme, root } = await open();
+  const choose = async (name: string) => {
+    await theme().click();
+    await page.getByRole("button", { name }).click();
+    expect(await page.getByRole("button", { name }).isVisible()).toBe(false);
+  };
+  const scheme = () => root.evaluate((el) => getComputedStyle(el).colorScheme);
+  const saved = () => page.evaluate(() => localStorage.getItem("waitron-theme"));
+  await choose("Dark");
+  expect(await scheme()).toBe("dark");
+  await page.reload();
+  expect([await scheme(), await saved()]).toEqual(["dark", "dark"]);
+  await theme().click();
+  expect(await page.locator(".theme-menu [aria-pressed=true]").innerText()).toBe("Dark");
+  await theme().click();
+  await choose("Follow device");
+  expect([await scheme(), await saved()]).toEqual(["light dark", null]);
+});
+
+it("changes language without scripts, and then offers no theme", async () => {
+  const { page, language, theme, root } = await open("/", {}, { javaScriptEnabled: false });
+  expect(await theme().isVisible()).toBe(false);
+  await language().click();
+  await page.getByRole("link", { name: "Galego" }).click();
+  expect(await root.getAttribute("lang")).toBe("gl-ES");
+});
+
+it("changes language after a wrong password and after the choice is done", async () => {
+  const unit = { root: "venue" as const, path: "venue.db", why: "not-created" as const };
+  const entry = { path: "venue.db", type: "file" as const, ino: "1", size: "10", mtimeNs: "1" };
+  const survey = {
+    ...{ kind: "choice" as const, attemptId: "a", frozenDigest: "f", markerSha256: "m" },
+    ...{ digest: "d".repeat(64), units: [{ ...unit, pieces: ["venue.db"], entries: [entry] }] },
+  };
+  const choose = vi
+    .fn()
+    .mockRejectedValueOnce(new AppError("setup.owner_required", {}))
+    .mockResolvedValue({ choice: "move", setAside: MOVED });
+  const { page, language, theme, root } = await open("/", {
+    state: refusedAtStart(FRESH, "setup.start_again_files_found", new Date()),
+    refusedAtStart: true,
+    startAgain: { roots, survey, environmentKeys: {}, onFinished, choose },
+  });
+  const [en, es] = [START_AGAIN_PAGE_WORDS["en-GB"], START_AGAIN_PAGE_WORDS["es-ES"]];
+  const send = async (words: typeof en | typeof es) => {
+    await page.getByRole("radio", { name: words.moveTitle }).check();
+    await page.getByLabel(words.password).fill("pw");
+    await page.getByRole("button", { name: words.continue }).click();
+  };
+  const pick = async (name: string) => {
+    await language().click();
+    await page.getByRole("button", { name }).click();
+    expect(await page.getByRole("button", { name }).isVisible()).toBe(false);
+  };
+  await send(en);
+  expect(await page.getByText(en.wrongPassword, { exact: true }).isVisible()).toBe(true);
+  await theme().click();
+  await page.getByRole("button", { name: "Dark" }).click();
+  await pick("Español");
+  expect(await root.getAttribute("lang")).toBe("es-ES");
+  expect(await page.getByText(es.wrongPassword, { exact: true }).isVisible()).toBe(true);
+  expect(await language().innerText()).toBe("Español");
+  expect(await language().evaluate((el) => el === document.activeElement)).toBe(true);
+  await theme().click();
+  expect(await page.locator(".theme-menu [aria-pressed=true]").innerText()).toBe("Oscuro");
+  await send(es);
+  const folder = "state/records/set-aside/s1";
+  expect(await page.getByText(es.moved(folder), { exact: true }).isVisible()).toBe(true);
+  await pick("English");
+  expect(await page.getByText(en.moved(folder), { exact: true }).isVisible()).toBe(true);
+  expect(choose).toHaveBeenCalledTimes(2);
+});

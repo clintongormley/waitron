@@ -22,7 +22,8 @@ import {
   updateRecoveryState,
   writeRecoveryState,
 } from "./recovery-state.js";
-import { finishedPage, formLine } from "./guide-pages.js";
+import { formLine } from "./guide-pages.js";
+import { finishedPage } from "./start-failure-page.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import {
   mountAdministratorChoice,

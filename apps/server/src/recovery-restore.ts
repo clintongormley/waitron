@@ -33,7 +33,7 @@ import {
   type AdministratorView,
 } from "./recovery-administrator.js";
 import { escapeHtml } from "./html-page.js";
-import { finishedPage } from "./guide-pages.js";
+import { finishedPage } from "./start-failure-page.js";
 import "./errors.js";
 
 export interface RestoreRecoveryDeps {

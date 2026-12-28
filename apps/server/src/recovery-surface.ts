@@ -38,17 +38,11 @@ import {
   type OperatorWords,
   type RecoveryDetail,
 } from "./i18n/recovery-page.js";
-import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 import { errnoOf } from "./errno.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
-import {
-  BOX_FORM_STYLE,
-  boxMessageLocale,
-  renderBoxFormAnswer,
-  renderBoxMessage,
-  type BoxMessage,
-} from "./guide-pages.js";
+import { boxMessageLocale, type BoxMessage } from "./guide-pages.js";
+import { renderBoxFormAnswer, renderStartFailurePage } from "./start-failure-page.js";
 import { redactSecrets } from "./redact-secrets.js";
 import { secretMask } from "./recovery-secrets.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
@@ -333,9 +327,8 @@ ${section}${RETRY_FORM}
 ${detailRow(status)}${freeSpaceRow(freeBytes, locale)}${triggerRows(state, page)}${detailRow(lastError)}</dl>
 </section>
 ${lastFailure}<h2>${escapeHtml(page.logTail)}</h2>
-${tail}
-<p><a href="/legal/declaration">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>`,
-    style: BOX_FORM_STYLE + RECOVERY_STYLE,
+${tail}`,
+    style: RECOVERY_STYLE,
   };
 }
 
@@ -563,7 +556,7 @@ export function recoveryApp(deps: RecoveryDeps) {
       page.body += leaveWhenDone("/box-screen", true);
     }
     const links = new URLSearchParams(goingBack ? { [GO_BACK_QUERY]: "" } : {});
-    return c.html(renderBoxMessage(locale, page, links));
+    return c.html(renderStartFailurePage(locale, page, links));
   });
 
   if (startAgain !== undefined)

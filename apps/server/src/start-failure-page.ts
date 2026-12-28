@@ -1,0 +1,219 @@
+import type { SupportedLocale } from "@waitron/shared";
+import {
+  BOX_FORM_STYLE,
+  BOX_LANGUAGES,
+  POST_LANGUAGE,
+  boxLanguageChoices,
+  languageLabel,
+  messageBody,
+  renderBoxPage,
+  type BoxMessage,
+} from "./guide-pages.js";
+import { escapeHtml } from "./html-page.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import { GUIDE_THEME_KEY } from "./page-theme.js";
+
+const icon = (path: string) =>
+  `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='${path}'/></svg>")`;
+const THEME_ICON = icon(
+  "M8 1a7 7 0 1 1 0 14A7 7 0 1 1 8 1Z M8 2.5a5.5 5.5 0 1 0 0 11a5.5 5.5 0 1 0 0-11Z M8 2.5v11a5.5 5.5 0 0 1 0-11Z",
+);
+const CHEVRON_ICON = icon("M2 4L8 10L14 4L14 6.8L8 12.8L2 6.8Z");
+
+/** The card and header of setup's own pages (`apps/setup/src/setup-app.ts`), for this page alone. */
+const FRAME_STYLE = `
+*, *::before, *::after { box-sizing: border-box; }
+body { display: flow-root; padding: 0; line-height: normal; }
+main {
+width: min(704px, calc(100% - 2 * clamp(var(--wt-space-1), 5vw - var(--wt-space-4), var(--wt-space-5))));
+max-inline-size: none;
+margin: var(--wt-space-5) auto;
+padding: var(--wt-space-5) clamp(var(--wt-space-3), 3vw, var(--wt-space-5));
+border-radius: var(--wt-radius-lg);
+background: var(--wt-color-surface-raised);
+}
+h1 { margin: 15px 0; }
+.box-page-header:has(.controls) { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--wt-space-3); margin: 0; padding: 0; border: 0; }
+.logo { flex: 1 0 160px; max-width: 216px; }
+.box-page-header .logo svg { width: 100%; }
+.controls { margin-inline-start: auto; display: flex; align-items: center; gap: var(--wt-space-1); }
+.quiet, .menu > summary {
+display: inline-flex;
+align-items: center;
+justify-content: center;
+gap: var(--wt-space-2);
+min-width: var(--wt-tap-min);
+min-height: var(--wt-tap-min);
+padding: var(--wt-space-2) var(--wt-space-4);
+border: 1px solid transparent;
+border-radius: var(--wt-radius-md);
+color: var(--wt-color-text);
+font-weight: var(--wt-font-weight-bold);
+text-decoration: none;
+cursor: pointer;
+}
+.quiet:hover, .menu > summary:hover { border-color: var(--wt-color-primary-text); }
+.box-languages { font-size: inherit; }
+.menu { position: relative; }
+.menu > summary { list-style: none; border-color: var(--wt-color-border); background: var(--wt-color-surface); }
+.menu > summary::-webkit-details-marker { display: none; }
+.menu > summary:focus-visible { outline: var(--wt-focus-ring); outline-offset: var(--wt-focus-offset); }
+.menu > div {
+position: absolute;
+inset-inline-end: 0;
+top: calc(100% + var(--wt-space-1));
+z-index: 1;
+min-width: 160px;
+border: 1px solid var(--wt-color-border);
+border-radius: var(--wt-radius-md);
+background: var(--wt-color-surface);
+overflow: hidden;
+}
+.menu > div > * {
+display: flex;
+align-items: center;
+gap: var(--wt-space-2);
+width: 100%;
+min-height: var(--wt-tap-min);
+padding: 0 var(--wt-space-4) 0 var(--wt-space-3);
+border: 0;
+background: transparent;
+color: var(--wt-color-text);
+font: inherit;
+text-decoration: none;
+white-space: nowrap;
+cursor: pointer;
+}
+.menu > div > *::before { content: "✓" / ""; visibility: hidden; }
+.menu > div > :is(span, [aria-pressed="true"])::before { visibility: visible; }
+.menu > div > *:hover { background: var(--wt-color-surface-lifted); }
+.menu > div > *:focus-visible { outline: var(--wt-focus-ring); outline-offset: calc(-1 * var(--wt-focus-offset)); }
+.icon { inline-size: 18px; block-size: 18px; background: currentColor; mask: ${THEME_ICON} center / contain no-repeat; }
+.icon.chevron { inline-size: 12px; block-size: 12px; mask-image: ${CHEVRON_ICON}; }
+.code { display: none; }
+@media (max-width: 640px) {
+.logo { flex-grow: 0; }
+.name { display: none; }
+.code { display: inline; }
+}
+@media (forced-colors: active) {
+.icon { forced-color-adjust: none; background: CanvasText; }
+}`;
+
+const HEAD = "<noscript><style>.theme-menu { display: none; }</style></noscript>";
+
+// Changing the language of a form's answer stays in this document: asking for it again would send
+// the form again.
+const MENU_SCRIPT = `<script>(() => {
+const root = document.documentElement;
+const mark = () => {
+  for (const button of document.querySelectorAll("[data-theme-choice]"))
+    button.setAttribute("aria-pressed", String(button.dataset.themeChoice === (root.dataset.theme ?? "device")));
+};
+const close = menu => {
+  menu.open = false;
+  menu.querySelector("summary").focus();
+};
+const chooseTheme = choice => {
+  if (choice === "device") delete root.dataset.theme;
+  else root.dataset.theme = choice;
+  try {
+    if (choice === "device") localStorage.removeItem("${GUIDE_THEME_KEY}");
+    else localStorage.setItem("${GUIDE_THEME_KEY}", choice);
+  } catch {}
+};
+const chooseLanguage = lang => {
+  const answer = lang => document.getElementById("answer-" + lang).content;
+  const previous = document.querySelector('.box-languages [aria-pressed="true"]').lang;
+  if (lang === previous) return;
+  for (const part of [".controls", "#box-answer"]) {
+    const shown = document.querySelector(part);
+    shown.replaceWith(answer(lang).querySelector(part));
+    answer(previous).append(shown);
+  }
+  root.lang = lang;
+  document.title = document.querySelector("h1").textContent;
+  document.querySelector(".box-languages summary").focus();
+};
+document.addEventListener("click", ({ target }) => {
+  for (const menu of document.querySelectorAll(".menu[open]"))
+    if (!menu.contains(target)) menu.open = false;
+  const choice = target.closest(".menu button");
+  if (!choice) return;
+  close(choice.closest(".menu"));
+  if (choice.dataset.themeChoice) chooseTheme(choice.dataset.themeChoice);
+  else chooseLanguage(choice.lang);
+  mark();
+});
+document.addEventListener("keydown", ({ key }) => {
+  const menu = key === "Escape" && document.querySelector(".menu[open]");
+  if (menu) close(menu);
+});
+mark();
+})();</script>`;
+
+/** `links`: the open address, when it can be asked for again in another language. */
+function controls(locale: SupportedLocale, links?: URLSearchParams): string {
+  const words = START_FAILURE_FRAME_WORDS[locale];
+  const name = BOX_LANGUAGES.find(({ code }) => code === locale)!.label;
+  const code = locale.split("-")[0]!.toUpperCase();
+  const themes = (["light", "dark", "device"] as const).map(
+    (choice) =>
+      `<button type="button" data-theme-choice="${choice}">${escapeHtml(words[choice])}</button>`,
+  );
+  return `<div class="controls"><a class="quiet" href="/legal/declaration" aria-label="${escapeHtml(words.about)}"><span aria-hidden="true">ⓘ</span></a>
+<details class="menu theme-menu"><summary aria-label="${escapeHtml(words.theme)}"><span class="icon"></span></summary><div>${themes.join("")}</div></details>
+<nav class="box-languages" aria-label="${languageLabel(locale)}"><details class="menu"><summary aria-label="${code} ${name}"><span class="name">${name}</span><span class="code">${code}</span><span class="icon chevron"></span></summary><div>${boxLanguageChoices(locale, links)}</div></details></nav></div>`;
+}
+
+function renderFrame(
+  locale: SupportedLocale,
+  { title, style = "" }: BoxMessage,
+  body: string,
+  links?: URLSearchParams,
+  head = "",
+): string {
+  return renderBoxPage(locale, title, body, BOX_FORM_STYLE + FRAME_STYLE + style, {
+    head: HEAD + POST_LANGUAGE + head,
+    documentTitle: title,
+    header: controls(locale, links),
+    bodyEnd: MENU_SCRIPT,
+  });
+}
+
+/** The page a box shows when Waitron did not start; `links` keeps its address across languages. */
+export function renderStartFailurePage(
+  locale: SupportedLocale,
+  message: BoxMessage,
+  links: URLSearchParams,
+): string {
+  return renderFrame(locale, message, messageBody(message), links);
+}
+
+const OWN_ADDRESS = `<script>history.replaceState(null, "", "/")</script>`;
+
+/** The answer to one of the page's forms. Once `finished`, a reload opens "/" instead of sending
+ * the form again. */
+export async function renderBoxFormAnswer(
+  locale: SupportedLocale,
+  message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
+  finished = false,
+): Promise<string> {
+  const answer = (shown: BoxMessage) => `<div id="box-answer">${messageBody(shown)}</div>`;
+  const current = await message(locale);
+  let body = answer(current);
+  for (const { code } of BOX_LANGUAGES) {
+    const other = code === locale ? "" : controls(code) + answer(await message(code));
+    body += `<template id="answer-${code}">${other}</template>`;
+  }
+  return renderFrame(locale, current, body, undefined, finished ? OWN_ADDRESS : "");
+}
+
+/** The answer to a finished form, naming what was asked for and that it is done. */
+export const finishedPage =
+  (words: Record<SupportedLocale, { move: string; done: string }>) => (locale: SupportedLocale) =>
+    renderBoxFormAnswer(
+      locale,
+      (lang) => ({ title: words[lang].move, body: `<p>${escapeHtml(words[lang].done)}</p>` }),
+      true,
+    );

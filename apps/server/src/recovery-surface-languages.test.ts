@@ -102,7 +102,10 @@ it("switches the Move refusal and the recorded folder without replaying either s
           "ca-ES-valencia",
         ] as const)) {
       const button = page.locator('button[lang="' + tag + '"]');
-      if (!initial) await button.click();
+      if (!initial) {
+        await page.locator(".box-languages summary").click();
+        await button.click();
+      }
       initial = false;
       expect(await page.locator("html").getAttribute("lang")).toBe(tag);
       expect(await button.getAttribute("aria-pressed")).toBe("true");

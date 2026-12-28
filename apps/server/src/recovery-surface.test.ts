@@ -25,7 +25,7 @@ import { NO_SECRETS } from "./testing/no-secrets.js";
 import { GENERIC_WORDS, OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 
 const state = afterFailure(
   afterFailure(afterFailure(FRESH, "module.config_invalid", new Date()), "x", new Date()),
@@ -414,11 +414,13 @@ describe("the page's language", () => {
     });
     await page.goto("https://box.example/");
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
+    await page.locator(".box-languages summary").click();
     await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
     expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe(
       "Waitron no ha arrancado",
     );
+    await page.locator(".box-languages summary").click();
     await page.getByRole("link", { name: "English" }).click({ timeout: 1_000 });
     expect(await page.locator("html").getAttribute("lang")).toBe("en-GB");
     expect(await page.getByRole("heading", { level: 1 }).innerText()).toBe("Waitron did not start");
@@ -482,7 +484,7 @@ describe("the page's language", () => {
     expect(spanish).toContain("Nivel: normal. Intentos fallidos: 0.");
   });
 
-  it("links the declaration, under its Spanish name, in both languages", async () => {
+  it("links the declaration from About Waitron, in both languages", async () => {
     const app = recoveryApp({
       knownSecrets: NO_SECRETS,
       state,
@@ -495,7 +497,7 @@ describe("the page's language", () => {
       ).text();
       expect(body).toContain(`<html lang="${lang}">`);
       expect(body).toContain(
-        `<p><a href="/legal/declaration">${escapeHtml(DECLARATION_LINK_WORDS.title)}</a></p>\n</main>\n</body>`,
+        `<a class="quiet" href="/legal/declaration" aria-label="${START_FAILURE_FRAME_WORDS[lang].about}">`,
       );
     }
   });
@@ -1883,6 +1885,7 @@ describe("recoveryApp's Start again choice", () => {
       });
     });
     await page.goto("https://box.example/");
+    await page.locator(".box-languages summary").click();
     await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
     const spanish = START_AGAIN_PAGE_WORDS["es-ES"];
     await page.getByRole("button", { name: spanish.continue }).click();
@@ -1907,6 +1910,7 @@ describe("recoveryApp's Start again choice", () => {
     await page.getByRole("button", { name: spanish.continue }).click();
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
     expect(await page.getByText(spanish.wrongPassword, { exact: true }).isVisible()).toBe(true);
+    await page.locator(".box-languages summary").click();
     await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
     expect(await page.getByText(WORDS.wrongPassword, { exact: true }).isVisible()).toBe(true);
     expect(await page.getByText(WORDS.forgotten, { exact: true }).isVisible()).toBe(true);
@@ -1920,10 +1924,13 @@ describe("recoveryApp's Start again choice", () => {
     // A reload then asks for the page, and does not send the form again.
     expect(page.url()).toBe("https://box.example/");
     expect(await page.getByText(WORDS.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.locator(".box-languages summary").click();
     await page.getByRole("button", { name: "Español" }).click({ timeout: 1_000 });
     expect(await page.getByText(spanish.moved(folder), { exact: true }).isVisible()).toBe(true);
+    await page.locator(".box-languages summary").click();
     await page.getByRole("button", { name: "English" }).click({ timeout: 1_000 });
     expect(await page.title()).toBe(await page.getByRole("heading", { level: 1 }).innerText());
+    await page.locator(".box-languages summary").click();
     expect(await page.getByRole("button", { name: "English", pressed: true }).isVisible()).toBe(
       true,
     );

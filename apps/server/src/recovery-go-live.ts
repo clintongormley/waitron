@@ -11,7 +11,8 @@ import {
 } from "@waitron/store";
 import { soldIn } from "./go-live-check.js";
 import { readStopped } from "./go-live-swap-start.js";
-import { BOX_LANGUAGE, finishedPage, formLine } from "./guide-pages.js";
+import { BOX_LANGUAGE, formLine } from "./guide-pages.js";
+import { finishedPage } from "./start-failure-page.js";
 import { escapeHtml } from "./html-page.js";
 import {
   BOOKINGS_RECOVERY_WORDS,
