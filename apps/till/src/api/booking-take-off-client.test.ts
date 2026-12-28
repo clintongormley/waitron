@@ -17,7 +17,7 @@ it("takes a booking's payment off the bill with no keepDifference", async () => 
   expect(bodyOf(fetcher)).toEqual({ submissionId: "sub-1", advanceSaleId: "sale-f3" });
 });
 
-it("keeps the difference with keepDifference, the amount shown staying and, when given, the holder's PIN", async () => {
+it("keeps the difference with keepDifference, the difference and, when given, the holder's PIN", async () => {
   const fetcher = vi.fn().mockResolvedValue(response({}));
   await new TillApi("", fetcher).takeOffBookingPayment("wo-4", "sub-1", "sale-f3", {
     expectedKept: "200.00",
