@@ -417,8 +417,7 @@ declare module "@waitron/shared" {
     "fiscal.submission_delayed": { count: number; hours: number; faulted?: true; codigo?: string };
 
     /**
-     * An ongoing-alert code from ./submission-alerts.ts, never thrown: `count` filing cases
-     * (./filing-cases.ts) have no resolution yet.
+     * An ongoing alert, never thrown: `count` filing cases (./filing-cases.ts) are unresolved.
      */
     "fiscal.filing_cases_open": {
       count: number;

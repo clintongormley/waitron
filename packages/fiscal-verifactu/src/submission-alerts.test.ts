@@ -4,7 +4,8 @@ import { newId, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
-import { openAcceptedWithErrorsCase, openFilingCase } from "./filing-cases.js";
+import { refuseWithCase } from "../test/invoice-records.js";
+import { openAcceptedWithErrorsCase } from "./filing-cases.js";
 import { nodeId } from "@waitron/shared";
 import {
   needsAttention,
@@ -179,14 +180,6 @@ it("warns managers for a refused record but not delays or accepted records with 
     }),
   );
   expect(await warning()).toBe(false);
-  const refused = await seedWaiting(suite.db, id, hoursAgo(1), "rechazado");
-  await withTransaction(suite.db, (tx) =>
-    openFilingCase(tx, {
-      registroId: refused,
-      cause: "fiscal.registro_rechazado",
-      evidence: { codigo: 1239, mensaje: null, csv: null },
-      now: NOW,
-    }),
-  );
+  await refuseWithCase(suite.db, await seedWaiting(suite.db, id, hoursAgo(1), "pendiente"));
   expect(await warning()).toBe(true);
 });

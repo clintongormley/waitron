@@ -66,7 +66,6 @@ export const DEFAULT_SKIP_RETRY_MS = 5 * 60 * 1000;
 const MAX_CONSULTA_PAGES = 10;
 const deferredBatch = new Error("Wait for a full sending batch");
 
-/** AEAT's future-date refusal. */
 export const FUTURE_DATE_REFUSAL = 1112;
 
 /** The first retry's wait, and the per-attempt doubling unit `backoffMs` scales from. */
@@ -124,7 +123,6 @@ export interface DrainDeps {
   signal?: AbortSignal;
 }
 
-/** A due `verifactu_submissions` row joined to enough of its registro to rebuild and order it. */
 type DueRow = RegistroRow & {
   technical_incidence: number;
   intentos: number;
@@ -391,8 +389,7 @@ async function drainDue(
       if (dueCount < maxPorEnvio) break;
     } catch (error) {
       // The claim is committed, so back the batch off rather than leave it stuck `enviando`, and
-      // stop. The batch stays counted, so the next sending slot is still reported unless a retry
-      // instant `backoffBatch` recorded is earlier.
+      // stop. The batch stays counted, so the next sending slot is still reported.
       if (certificateNotAccepted(error)) {
         refused = client.certificateFingerprint?.() ?? null;
         sample?.refused("fiscal.certificate_not_accepted", null);
@@ -782,8 +779,7 @@ async function pendingWasSendable(
 /**
  * Sets aside, in the claim's own transaction so it never reaches `client.submit`, each claimed
  * ordinary cancellation whose current alta (same invoice identity, on any chain) is `rechazado`
- * (`setAside`), and returns the rest. It holds nothing behind it, and nor does a `rechazado` row,
- * however many come in a row and whatever their code.
+ * (`setAside`), and returns the rest. A cancellation set aside holds nothing behind it.
  */
 async function setAsideRefusedCancellations(
   tx: Transaction,
@@ -805,8 +801,7 @@ async function setAsideRefusedCancellations(
   return claimed.filter((row) => !setAsideIds.has(row.id));
 }
 
-/** True when the current alta the cancellation `record` cites is answered. `original` is the
- * subquery's own alias. */
+/** True when the current alta the cancellation `record` cites is answered. */
 export function originalSettled(
   record: "r" | "prior",
   original: "original" | "prior_original",
@@ -1345,8 +1340,7 @@ function answerOf(linea: RespuestaLinea): Pick<UnknownAnswer, "estado" | "codigo
 
 /**
  * An unreadable reply, a duplicate lookup that failed or did not settle whose record AEAT holds,
- * or a reply with no line to trust for this record, stays pending for a later send. The incident
- * keeps the envío's CSV.
+ * or a reply with no line to trust for this record, stays pending for a later send.
  */
 async function awaitReadableAnswer(
   tx: Transaction,

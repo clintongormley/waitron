@@ -397,7 +397,7 @@ export async function seedWaitingRecords(
   return { recordIds: seeded.registroIds };
 }
 
-/** Refuses one record and opens the case a person decides, as a filing pass does. */
+/** Refuses one record and opens its case; raises no incident. */
 export async function refuseWithCase(db: Database, recordId: string): Promise<void> {
   await refuseRecord(db, recordId, "1239");
   await withTransaction(db, (tx) =>

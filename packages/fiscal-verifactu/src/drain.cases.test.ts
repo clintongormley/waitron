@@ -182,7 +182,7 @@ describe("drain — a lone rejection is kept and does not hold its chain", () =>
   });
 });
 
-describe("drain — records behind three refusals with one code, one of them unanswered", () => {
+describe("drain — a record left unanswered after three refusals, and the records after it", () => {
   async function estados(ids: string[]): Promise<string[]> {
     return Promise.all(ids.map(async (id) => (await envioOf(id)).estado));
   }

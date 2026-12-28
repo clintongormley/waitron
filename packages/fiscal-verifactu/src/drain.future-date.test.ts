@@ -8,8 +8,7 @@ import { appendPendingAlta, openSendingGate, seedPendingEnvios } from "../test/d
 import { staticResolver } from "../test/write-path-fixtures.js";
 import { BACKOFF_MAX_MS, DEFAULT_SKIP_RETRY_MS, drain, type DrainDeps } from "./drain.js";
 
-// AEAT's 1112 refuses a record dated in the future. A run of them starts no hold, so correctly
-// dated records behind it keep filing (A1420, D11); a run of any other code still holds.
+// AEAT's 1112 refuses a record dated in the future; the records behind it keep filing.
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 
 const FUTURE_DATE = 1112;
