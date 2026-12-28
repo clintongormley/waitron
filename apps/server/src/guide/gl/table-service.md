@@ -1775,8 +1775,9 @@ escolle alí **Téntao de novo**. Consérvanse os cambios das demais lapelas.
 
 ## Vender comida para comer aquí ou para levar {#eat-here-or-take-away}
 
-Se a comida para levar ten un IVE distinto, abre **Servizo de mostrador** no departamento.
-Se non hai mostrador, abre **Detalles**. En **Os pedidos son**, escolle **Para tomar no local**, **Para levar** ou **Preguntar**. Con
+Se a comida para levar ten un IVE distinto, abre **Servizo de mostrador** no departamento
+e busca **Os pedidos son**. Se non hai mostrador, abre **Detalles**, onde a opción se chama
+**Os pedidos sen mesa son**. Escolle **Para tomar no local**, **Para levar** ou **Preguntar**. Con
 **Preguntar**, o persoal escolle en cada pedido. En **Opción inicial**, indica a opción habitual
 do mostrador. Os pedidos abertos conservan a súa opción.
 

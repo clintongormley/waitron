@@ -1651,9 +1651,10 @@ there. You keep your edits on the other tabs.
 
 ## Sell food eaten here or taken away {#eat-here-or-take-away}
 
-Where takeaway food is charged a different VAT, open **Counter service** in the department.
-If the department has no counter, open **Details** instead.
-Under **Orders are for**, choose **Eat-in**, **Take-away** or **Ask**. With **Ask**, staff
+Where takeaway food is charged a different VAT, open **Counter service** in the department
+and look for **Orders are for**. If the department has no counter, open **Details**,
+where it is called **Orders without a table are for**.
+Choose **Eat-in**, **Take-away** or **Ask**. With **Ask**, staff
 choose for each order. Set **Starts as** to the usual choice for counter orders. Open orders
 keep their original choice.
 

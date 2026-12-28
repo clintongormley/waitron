@@ -1952,7 +1952,7 @@ it("draws a department's stored way of selling", async () => {
   expect(diningBox(el, "diningStartsAs")).toBeNull();
 });
 
-it("shows only Orders are for when the only counter belongs to another department", async () => {
+it("names orders without a table when the only counter belongs to another department", async () => {
   const view = structuredClone(model);
   view.takeawayVat = true;
   view.zones = view.zones.filter((zone) => zone.id !== "z1");
@@ -1966,6 +1966,7 @@ it("shows only Orders are for when the only counter belongs to another departmen
   expect(
     el.shadowRoot!.querySelector("[slot=details] dashboard-service-settings-fields"),
   ).toBeTruthy();
+  expect(diningBox(el, "dining")?.label).toBe("Orders without a table are for");
   expect.soft(diningBox(el, "dining")?.value).toBe("till_choice");
   expect.soft(diningBox(el, "diningStartsAs")).toBeNull();
   await change(el, "tradingName", "Casa revised");

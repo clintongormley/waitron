@@ -1738,8 +1738,9 @@ Si la pestanya **Traspassos** del tauler no pot carregar la configuració d’un
 
 ## Ven menjar per a menjar ací o per a emportar {#eat-here-or-take-away}
 
-Si el menjar per emportar té un IVA diferent, obri **Servei de taulell** en el departament.
-Si no hi ha taulell, obri **Detalls**. A **Les comandes són**, tria **Per menjar ací**, **Per emportar** o **Pregunta**. Amb
+Si el menjar per emportar té un IVA diferent, obri **Servei de taulell** en el departament
+i busca **Les comandes són**. Si no hi ha taulell, obri **Detalls**, on l’opció es diu
+**Les comandes sense taula són**. Tria **Per menjar ací**, **Per emportar** o **Pregunta**. Amb
 **Pregunta**, el personal tria a cada comanda. A **Opció inicial**, indica l’opció habitual del
 taulell. Les comandes obertes conserven la seua opció.
 

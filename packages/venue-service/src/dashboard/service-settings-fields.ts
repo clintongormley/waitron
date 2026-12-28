@@ -85,7 +85,8 @@ export class ServiceSettingsFields extends LitElement {
 
   #selling() {
     if (!this.takeawayVat || this.follows !== undefined) return nothing;
-    return html`${this.#choice("dining", t("venue.dining"), [
+    const label = this.only === "dining" ? t("venue.dining_without_table") : t("venue.dining");
+    return html`${this.#choice("dining", label, [
       { value: "eat_in", label: t("venue.dining_eat_in") },
       { value: "takeaway", label: t("venue.dining_takeaway") },
       { value: "till_choice", label: t("venue.dining_till_choice") },
