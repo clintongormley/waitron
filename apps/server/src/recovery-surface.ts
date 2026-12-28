@@ -86,7 +86,7 @@ export interface RecoveryDeps {
   /** The values masked out of the log tail and the last failure's detail; a rejection hides the log. */
   knownSecrets: () => Promise<readonly string[]>;
   onRetry: (level: RecoveryLevel) => Promise<void>;
-  /** Bytes free on the box's disk, read on every request; null when it cannot be read. */
+  /** Bytes free on the box's disk, read for each report; null when it cannot be read. */
   freeSpace?: () => Promise<number | null>;
   /** This start could not record its failure, so `failures` does not count it. */
   uncounted?: true;

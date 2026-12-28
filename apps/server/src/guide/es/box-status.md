@@ -22,13 +22,13 @@ Si en **Detalles técnicos** aparece **Informe adjunto para Cloud**, revísalo a
 Durante la configuración, elige **Informar de un problema** en la cabecera de la página. Puedes
 guardar un informe aunque el servidor no responda o esta página ya abierta pierda la conexión.
 
-Si un servidor muestra **Waitron no ha arrancado** o **Waitron se ha detenido**, elige **Informar de un problema** en la parte superior de esa página y después **Descargar informe**. El archivo, en inglés, incluye el código de error, la versión de Waitron y las últimas líneas del registro del servidor, o indica por qué se ha omitido el registro.
-
 En otro dispositivo, describe qué ha pasado, revisa la vista previa de la descarga y elige
 **Descargar informe**. El archivo incluye tu descripción y la actividad reciente de este navegador.
 No incluyas contraseñas, datos de pago ni información personal en tu descripción.
 
 En un móvil, usa el botón con un bocadillo de diálogo y una exclamación.
+
+Si un servidor muestra **Waitron no ha arrancado** o **Waitron se ha detenido**, elige **Informar de un problema** en la parte superior de esa página y después **Descargar informe**. El archivo, en inglés, incluye el código de error, la versión de Waitron y las últimas líneas del registro del servidor, o indica por qué se ha omitido el registro.
 
 Abre **Sistema → Estado del servidor**, justo encima de **Diagnóstico**. Solo la ven las personas
 que pueden gestionar el sistema.

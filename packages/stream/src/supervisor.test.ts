@@ -2242,7 +2242,7 @@ describe("generation housekeeping", () => {
 });
 
 // #590: the recovery page's report gives the log's tail to anyone on the box's network
-// (`apps/server/src/recovery-surface.ts`), and Litestream's output can name the bucket, the
+// (`apps/server/src/start-failure-report.ts`), and Litestream's output can name the bucket, the
 // endpoint and the access key id. Only the exit code and a fixed word are logged.
 describe("what the supervisor logs about Litestream", () => {
   it("logs an exit by its code and a fixed category, never the output", async () => {

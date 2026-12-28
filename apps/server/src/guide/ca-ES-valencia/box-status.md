@@ -28,11 +28,11 @@ Si en **Detalls tècnics** hi ha **Annex per a Waitron Cloud**, revisa’l abans
 Durant la configuració, tria **Informa d’un problema** a la capçalera. Pots conservar l’informe
 encara que el servidor no responga o la pàgina oberta perda la connexió.
 
-Si un servidor mostra **Waitron no s’ha iniciat** o **Waitron s’ha parat**, tria **Informa d’un problema** a la part superior d’eixa pàgina i després **Descarrega l’informe**. El fitxer, en anglés, conté el codi d’error, la versió de Waitron i les últimes línies del registre del servidor, o indica per què s’ha omés el registre.
-
 En un altre dispositiu, descriu què ha passat, revisa la previsualització i tria **Descarrega
 l’informe**. El fitxer conté la descripció i l’activitat recent del navegador. Evita incloure-hi
 contrasenyes, dades de pagament o informació personal.
+
+Si un servidor mostra **Waitron no s’ha iniciat** o **Waitron s’ha parat**, tria **Informa d’un problema** a la part superior d’eixa pàgina i després **Descarrega l’informe**. El fitxer, en anglés, conté el codi d’error, la versió de Waitron i les últimes línies del registre del servidor, o indica per què s’ha omés el registre.
 
 ## Com llegir el registre del servidor {#diagnostics}
 

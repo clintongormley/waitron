@@ -1374,7 +1374,7 @@ describe("runEntry", () => {
     expect(report).toContain("https://waitron:***@bucket.example:9000/waitron");
 
     // The CONTROL, in the other direction: the same failure DOES reach the installer, scrubbed.
-    // Without it, a page that rendered nothing at all would pass the assertions above.
+    // Without it, a report that held nothing at all would pass the assertions above.
     const reported = reportFailure.mock.calls.map((call) => String(call[0])).join("\n");
     expect(reported).toContain("https://waitron:***@bucket.example:9000/waitron");
     expect(reported).not.toContain("hunter2");

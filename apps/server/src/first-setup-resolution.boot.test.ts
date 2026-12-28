@@ -613,8 +613,6 @@ const REFUSED_TEXT = {
 const DISK_LINES = [
   "Free space on the box's disk",
   "recovery. This start was not counted: the disk is full.",
-  "Espacio libre en el disco del servidor",
-  "recuperación. Este arranque no se ha contado: el disco está lleno.",
 ];
 const reportOver = async (port: number, language = "en-GB") =>
   (await overHttps(port, "/recovery-api/report", language)).body;

@@ -614,7 +614,7 @@ async function runAdmittedEntry(
   const takeBackAttempt = () =>
     persistState(deps, (current) => withoutAttempt(current, attempt.before, attempt.after));
   const page = pageLog(logDir, now, deps.log);
-  // Marks where this attempt's lines begin, so the page never presents an earlier run's as its own.
+  // Marks where this attempt's lines begin, so the report never presents an earlier run's as its own.
   page("info", "server.boot_started");
 
   const failStart = async (error: unknown): Promise<void> => {

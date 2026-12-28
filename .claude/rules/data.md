@@ -87,7 +87,7 @@ are relative to this file.
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a
   password in a URL; the report also masks the set values of the variables the environment inventory
   marks secret, from the environment and the box files that own them, including a value a file
-  held when the page was built or at an earlier request (`apps/server/src/recovery-secrets.ts`). In place of
+  held when the page was built or for an earlier report (`apps/server/src/recovery-secrets.ts`). In place of
   the log it says that the log is hidden when a box file exists but cannot be read, or
   when a set secret is shorter than eight characters.
   A secret outside that inventory, one the box never loaded as a variable or wrote in a file that
@@ -104,6 +104,7 @@ are relative to this file.
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
   the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
+  for what stays off the page, "keeps what only the report says off the page of" in the same file;
   after an unfinished swap, `apps/server/src/go-live-swap-start.test.ts`; for the way back, "does not
   go back to practice when" in `packages/provisioning/src/go-live-swap-move.test.ts` and "offers the
   way back only for a live restaurant that never sold" in `apps/server/src/go-live-swap.boot.test.ts`;

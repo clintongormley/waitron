@@ -2997,6 +2997,10 @@ tail's span was kept by the watcher, not asked.
 inventory marks secret, within the limits stated above beside the strings that reach the page; the
 rule's current wording is in `.claude/rules/data.md`.
 
+2026-12-28 (A2555): the code, times, free space, trigger names, last failure and log tail are now in
+the text file the page's **Report a problem** saves, not on the page, and are not HTML-escaped there;
+the masks above apply to that file.
+
 ### Which drawer opens, and who may open it
 
 - **Printing never opens the drawer. Cash and hand-keyed card enqueue separate audited `drawer`

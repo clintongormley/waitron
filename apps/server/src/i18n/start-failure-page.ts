@@ -13,7 +13,7 @@ const catalan = {
   device: "Segons el dispositiu",
 };
 
-/** The words around the page `../start-failure-page.ts` draws, the same as setup's pages use. */
+/** The words around the page `../start-failure-page.ts` draws. */
 export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> = {
   "en-GB": {
     report: "Report a problem",

@@ -113,9 +113,6 @@ describe("neither the page nor the report ever shows a value the box knows is se
     const missing = await page(empty, await boxSecrets(env, stateDir));
     expect(missing.body).toContain(NO_LOG);
     expect(missing.both).not.toContain(LOG_HIDDEN);
-    const missingEs = await page(empty, await boxSecrets(env, stateDir), "es-ES");
-    expect(missingEs.body).toContain(NO_LOG);
-    expect(missingEs.both).not.toContain(LOG_HIDDEN);
   });
 
   it("hides the log when a box file exists but cannot be read, and shows it when the file is missing", async () => {

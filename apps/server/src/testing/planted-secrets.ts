@@ -13,7 +13,7 @@ export const PLANTED_SECRETS = {
   masterKey: "mk-token_9QzXyW",
 } as const;
 
-/** A value the inventory does not mark secret, which the page must still show. */
+/** A value the inventory does not mark secret, which the report must still show. */
 export const VISIBLE_NODE_ID = "node-visible-5a7c";
 
 /**
