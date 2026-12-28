@@ -442,7 +442,7 @@ export const bookingPaymentsStyles = [
       margin: 0;
       border-block-start: var(--wt-field-line-width) solid var(--wt-color-border);
     }
-    .take-off-facts + [data-way],
+    .take-off-facts + div,
     .take-off-facts + [data-how] {
       margin-block-start: var(--wt-space-4);
     }

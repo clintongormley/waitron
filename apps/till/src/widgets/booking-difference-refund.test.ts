@@ -98,6 +98,23 @@ describe("Refund the difference", () => {
     },
   );
 
+  it.each([
+    ["14px", false],
+    ["19.5px", false],
+    ["14px", true],
+    ["19.5px", true],
+  ])(
+    "leaves 16 px above how it is refunded, in %s text, takes cash %s",
+    async (size, takesCash) => {
+      const { el, find } = await openStep({ takesCash });
+      if (size !== "14px") el.style.setProperty("--wt-font-size-md", size);
+      const ways = find(takesCash ? "[data-how]" : "p[data-way]")!;
+      expect(getComputedStyle(ways).fontSize).toBe(size);
+      const line = find("[data-take-off-facts]")!.getBoundingClientRect().bottom;
+      expect(ways.getBoundingClientRect().top - line).toBe(16);
+    },
+  );
+
   it("names the 2.00 the guests have paid as what the bill comes to", async () => {
     const guest = paymentOf({ applied: "2.00" });
     const balance = { ...billAt("4.00"), received: "2.00", payments: [guest] };
