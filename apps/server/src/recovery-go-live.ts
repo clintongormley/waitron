@@ -19,7 +19,7 @@ import {
   ENVIRONMENT_RECOVERY_WORDS,
   GO_BACK_WORDS,
 } from "./i18n/recovery-actions.js";
-import { GENERIC_WORDS } from "./i18n/recovery-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import type { Logger } from "./logger.js";
 import {
   mountAdministratorChoice,
@@ -58,7 +58,7 @@ export async function renderGoBack(
   if (message?.kind !== "moved" && !(await offered())) {
     if (message === undefined) return { above: "" };
     const said = message.kind === "notOffered" ? text.opened : bottomText(message, locale);
-    return { above: formLine(said || GENERIC_WORDS[locale].action) };
+    return { above: formLine(said || WAITING_PAGE_WORDS[locale].carryOn.failed) };
   }
   // The note says that nobody was given the new pack.
   const packGiven = !existsSync(join(roots.stateDir, GO_LIVE_PACK_NOTE_FILE));

@@ -72,6 +72,7 @@ vi.mock("@hono/node-server", async () => {
 });
 import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
+import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { mintSelfSignedServerCert, type SelfSignedMaterial } from "./self-signed-cert.js";
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS] });
 
@@ -599,10 +600,8 @@ function overHttps(
 const STATUS = "\nLevel: recovery. This start was refused before it began, and was not counted.\n";
 const REFUSED_TEXT = {
   "setup.start_again_incomplete": {
-    title:
-      "Start again did not finish: the box found files it did not expect, or could not read or delete one.",
-    action:
-      "The box has not changed files it did not expect, because they may be a venue restored from a backup. If you reinstall Waitron, the box starts fresh, but everything on it is lost.",
+    en: "<h1>Setting up this box again did not finish</h1>",
+    es: `<h1>${START_FAILURE_CAUSE_WORDS["es-ES"].again}</h1>`,
   },
 } as const;
 
@@ -621,12 +620,10 @@ const reportOver = async (port: number, language = "en-GB") =>
 async function expectRefusedPage(port: number, code: keyof typeof REFUSED_TEXT) {
   const en = await overHttps(port, "/", "en-GB");
   expect(en.status).toBe(200);
-  for (const text of [REFUSED_TEXT[code].title, REFUSED_TEXT[code].action])
-    expect(en.body).toContain(escapeHtml(text));
+  expect(en.body).toContain(REFUSED_TEXT[code].en);
   const es = await overHttps(port, "/", "es-ES");
   expect(es.status).toBe(200);
-  const spanish = OPERATOR_WORDS[code]!["es-ES"];
-  for (const text of [spanish.title, spanish.action]) expect(es.body).toContain(escapeHtml(text));
+  expect(es.body).toContain(REFUSED_TEXT[code].es);
   const report = await reportOver(port);
   expect(report).toContain(STATUS);
   for (const line of DISK_LINES)
@@ -682,7 +679,7 @@ it.each(MODES)(
     const started = await startIn(mode, f, env);
     const { status, body } = await overHttps(started.port, "/", "en-GB");
     expect(status).toBe(200);
-    expect(body).toContain(escapeHtml(REFUSED_TEXT["setup.start_again_incomplete"].title));
+    expect(body).toContain(REFUSED_TEXT["setup.start_again_incomplete"].en);
     const report = await reportOver(started.port);
     for (const spelling of plantedSpellings()) expect(body + report).not.toContain(spelling);
     for (const words of MASKED_NOTES) expect(report).toContain(words);
@@ -901,8 +898,13 @@ it.each(MODES)(
 const FOUND_FILES = "setup.start_again_files_found" as const;
 const KEPT = "setup.start_again_kept" as const;
 const CHOICE_FORM = 'action="/recovery-api/start-again?';
+/** The words only this cause's page has. */
 const titleOf = (code: typeof FOUND_FILES | typeof KEPT, locale: "en-GB" | "es-ES") =>
-  escapeHtml(OPERATOR_WORDS[code]![locale].title);
+  escapeHtml(
+    code === KEPT
+      ? OPERATOR_WORDS[KEPT]![locale].title
+      : START_FAILURE_CAUSE_WORDS[locale].mayBelong,
+  );
 
 /** The digest the page's form carries for the files it lists. */
 async function listedOn(port: number) {
@@ -935,7 +937,6 @@ it.each(MODES)(
       const page = await overHttps(started.port, "/", locale);
       expect(page.status).toBe(200);
       expect(page.body).toContain(titleOf(FOUND_FILES, locale));
-      expect(page.body).toContain(escapeHtml(OPERATOR_WORDS[FOUND_FILES]![locale].action));
       expect(page.body).toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].filesFound));
       expect(page.body).toContain("<li>venue/venue.db</li>");
       expect(page.body).toContain(CHOICE_FORM);

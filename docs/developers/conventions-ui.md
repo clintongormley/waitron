@@ -1933,7 +1933,7 @@ Each guard below reads named string tables or rendered pages, and each is weaker
 - `apps/server/src/i18n/box-word.test.ts` reads English and Spanish: every export of every file in
   `apps/server/src/i18n/` and `packages/ui-core/src/email/i18n/`, walking nested objects and arrays and calling each function export once
   with placeholder arguments (a function that throws on them is skipped unread, and only the branch
-  those arguments reach is read); `holderStalledText` for each holder kind; and the visible text
+  those arguments reach is read); and the visible text
   of the trust page (`renderTrustPage`, eight combinations of its inputs) and of the setup
   placeholder page in `setup-api.ts`. A value shaped like an error code is skipped. In English it allows "mail
   server", "SMTP server" and "time server" (singular or plural, spaced or hyphenated), "the Servers

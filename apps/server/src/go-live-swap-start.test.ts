@@ -124,7 +124,7 @@ it.each([
   { found: "no swap file and all of practice out", out: PIECES, full: false },
   { found: "no swap file and only the last sales out", out: ["venue/venue.db-wal"], full: false },
   { found: "the same on a full disk", out: ["venue/venue.db-wal"], full: true },
-])("offers only another try for $found, and moves nothing", async ({ out, swap, full }) => {
+])("offers at most another try for $found, and moves nothing", async ({ out, swap, full }) => {
   const { start, at, put, files } = await box();
   await put("venue/venue.db-wal");
   await put("flows/restore/admin-verifiers", '["a hash"]');
@@ -140,7 +140,8 @@ it.each([
 
   expect(started).toEqual([]);
   expect(report).toContain(full ? "storage.disk_full" : "go_live.swap_unfinished");
-  expect(html!.match(/<form[^>]*>/g)).toEqual([expect.stringContaining("/recovery-api/retry")]);
+  const forms = html!.match(/<form[^>]*>/g);
+  expect(forms).toEqual(full ? null : [expect.stringContaining("/recovery-api/retry")]);
   for (const path of ["reset", "restore/discard", "environment/start-again"])
     expect((await page!.request(`/recovery-api/${path}`, { method: "POST" })).status).toBe(404);
   expect(options).toMatchObject({ notSetUp: false });

@@ -1,13 +1,20 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { LOG_FILE_NAME } from "@waitron/db";
+import { LOG_FILE_NAME, type VenueHolderKind } from "@waitron/db";
 import { builtRelease, formatAbsoluteTime, formatBytes } from "@waitron/shared";
 import { errnoOf } from "./errno.js";
 import { maskEmail } from "./log-personal-data.js";
-import { HOLDER_NAMES } from "./i18n/recovery-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { redactSecrets } from "./redact-secrets.js";
 import { secretMask } from "./recovery-secrets.js";
+
+const HOLDER_NAMES: Record<VenueHolderKind, string> = {
+  server: "the main Waitron program",
+  restore: "a restore from a backup",
+  rejoin: "a rejoin of this box to its venue",
+  provisioning: "the Waitron setup command",
+  script: "another Waitron program",
+};
 
 const MAX_LOG_LINES = 200;
 // Starts only where a run of address characters starts, so a long run is read once. A version after
@@ -131,7 +138,7 @@ function* detailLines(deps: RecoveryDeps, freeBytes: FreeSpaceReading): Generato
   const { missing, altered } = (refused && refusedTriggers) || { missing: [], altered: [] };
   if (missing.length > 0) yield `Missing triggers: ${missing.map(redactSecrets).join(", ")}`;
   if (altered.length > 0) yield `Changed triggers: ${altered.map(redactSecrets).join(", ")}`;
-  if (holderKind !== undefined) yield `Stuck program: ${HOLDER_NAMES[holderKind]["en-GB"]}`;
+  if (holderKind !== undefined) yield `Stuck program: ${HOLDER_NAMES[holderKind]}`;
   const at = lastFailureAt === null ? "never" : shownTime(lastFailureAt);
   yield `Last error: ${lastErrorCode ?? "none"} at ${at}`;
   const release = builtRelease();

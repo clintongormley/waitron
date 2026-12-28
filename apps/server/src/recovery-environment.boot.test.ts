@@ -62,7 +62,10 @@ it.each([
   expect(f.startServer).not.toHaveBeenCalled();
   const html = await (await surface.request("/")).text();
   expect((await reportAndPage(surface)).report).toContain("deployment.environment_mismatch");
-  expect(html).toContain("<p>This box did not start selling.</p>");
+  expect(html).toContain("<h1>This box cannot use this restaurant&#39;s data</h1>");
+  expect(html).toContain(
+    `this box is set up for ${host === "production" ? "real sales" : "practice"}.`,
+  );
   expect(html).toContain("This choice cannot be made over HTTP.");
   expect(html).not.toContain('action="/recovery-api/environment/start-again');
   const socket = new TLSSocket(new Socket());

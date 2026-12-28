@@ -178,10 +178,8 @@ async function orderlessInvoice(venue: BillVenue): Promise<string> {
 
 const MiB = 1024 * 1024;
 const FLOOR = 8 * MiB;
-const TITLE = escapeHtml("The box's disk is full, so Waitron cannot save anything.");
-const DELETED = escapeHtml(
-  "The box has deleted the files it no longer needs, and the disk is still full.",
-);
+const TITLE = "<h1>The box&#39;s disk is full</h1>";
+const UNUSABLE = "This box cannot be used.";
 
 let opened: ReturnType<typeof openSmallDisk> | undefined;
 let disk: SmallDisk | undefined;
@@ -1180,7 +1178,7 @@ describe("a start on a real full disk", () => {
       const page = await pageOver(port!, ca);
       expect(page.status).toBe(200);
       expect(page.body).toContain(TITLE);
-      expect(page.body).toContain(DELETED);
+      expect(page.body).toContain(UNUSABLE);
       const report = await pageOver(port!, ca, "/recovery-api/report");
       expect(report.body).toContain("\nFree space on the box's disk: 0 MB.\n");
       expect(readFileSync(join(stateDir, "recovery.json"))).toEqual(stateBytes);

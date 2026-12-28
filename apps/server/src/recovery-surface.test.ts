@@ -23,10 +23,11 @@ import {
 import { recoveryApp, startAgainDraw, type RecoveryDeps } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { reportAndPage, reportAndPageOf } from "./testing/start-failure-report.js";
-import { GENERIC_WORDS, OPERATOR_WORDS } from "./i18n/recovery-page.js";
+import { OPERATOR_WORDS } from "./i18n/recovery-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import { START_FAILURE_CAUSE_WORDS, START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 
 const state = afterFailure(
   afterFailure(afterFailure(FRESH, "module.config_invalid", new Date()), "x", new Date()),
@@ -107,19 +108,6 @@ describe("recoveryApp", () => {
     expect(body).toMatch(/failed 3 times|3 consecutive/i);
   });
 
-  it("says the backup manifest is invalid or unreadable by this version", async () => {
-    const app = recoveryApp({
-      knownSecrets: NO_SECRETS,
-      state: afterFailure(FRESH, "restore.manifest_invalid", new Date()),
-      logDir: await mkdtemp(join(tmpdir(), "manifest-page-")),
-      onRetry: vi.fn(),
-    });
-    const body = await (await app.request("/")).text();
-    expect(body).toContain("Waitron could not read this backup&#39;s manifest.");
-    expect(body).toContain(
-      "<p>The backup’s manifest is invalid or uses a format this version cannot read.</p>",
-    );
-  });
   it("serves exactly the same facts as JSON — no extra field leaks", async () => {
     const app = recoveryApp({
       knownSecrets: NO_SECRETS,
@@ -313,19 +301,6 @@ async function pageResponse(
   );
 }
 
-async function pageFor(
-  lastErrorCode: string | null,
-  holderKind?: RecoveryState["holderKind"],
-  acceptLanguage?: string,
-): Promise<string> {
-  return await (
-    await pageResponse(lastErrorCode, {
-      ...(holderKind === undefined ? {} : { holderKind }),
-      ...(acceptLanguage === undefined ? {} : { acceptLanguage }),
-    })
-  ).text();
-}
-
 const SPANISH = "es-ES,es;q=0.9";
 const LOCALES = [
   ["en-GB", "en-GB"],
@@ -336,18 +311,18 @@ const LOCALES = [
 const ENGLISH_CHROME = [
   "<title>Waitron did not start</title>",
   "<h1>Waitron did not start</h1>",
-  '<button type="submit">Retry a normal boot</button>',
+  '<button type="submit">Try again</button>',
 ];
 const SPANISH_CHROME = [
   "<title>Waitron no ha arrancado</title>",
   "<h1>Waitron no ha arrancado</h1>",
-  '<button type="submit">Reintentar un arranque normal</button>',
+  '<button type="submit">Reintentar</button>',
 ];
 
 describe("the page's language", () => {
-  const code = "migrations.set_missing";
-  const english = OPERATOR_WORDS[code]!["en-GB"];
-  const spanish = OPERATOR_WORDS[code]!["es-ES"];
+  const code = "provisioning.database_holder_stalled";
+  const english = "Part of Waitron is stuck.";
+  const spanish = "Una parte de Waitron se ha quedado bloqueada.";
 
   it("switches a recovery card in both directions without signing in", async () => {
     const app = recoveryApp({
@@ -387,14 +362,9 @@ describe("the page's language", () => {
     const body = await res.text();
     expect(body).toContain('<html lang="es-ES">');
     for (const line of SPANISH_CHROME) expect(body).toContain(line);
-    expect(body).toContain(escapeHtml(spanish.title));
-    expect(body).toContain(
-      "<p>Es un fallo de la instalación de Waitron en este servidor: faltan las actualizaciones de la base de datos.</p>",
-    );
-    expect(body).not.toContain("Reinstala Waitron en este servidor.");
+    expect(body).toContain(spanish);
     for (const line of ENGLISH_CHROME) expect(body).not.toContain(line);
-    expect(body).not.toContain(escapeHtml(english.title));
-    expect(body).not.toContain(escapeHtml(english.action));
+    expect(body).not.toContain(english);
     expect(res.headers.get("Vary")).toBe("Accept-Language");
     expect(res.headers.get("Cache-Control")).toBe("no-store");
   });
@@ -410,14 +380,9 @@ describe("the page's language", () => {
       const body = await res.text();
       expect(body).toContain('<html lang="en-GB">');
       for (const line of ENGLISH_CHROME) expect(body).toContain(line);
-      expect(body).toContain(escapeHtml(english.title));
-      expect(body).toContain(
-        `<p>${escapeHtml("This is a fault in Waitron's installation on this box: its database updates are missing.")}</p>`,
-      );
-      expect(body).not.toContain("Reinstall Waitron on this box.");
+      expect(body).toContain(english);
       for (const line of SPANISH_CHROME) expect(body).not.toContain(line);
-      expect(body).not.toContain(escapeHtml(spanish.title));
-      expect(body).not.toContain(escapeHtml(spanish.action));
+      expect(body).not.toContain(spanish);
       expect(res.headers.get("Vary")).toBe("Accept-Language");
       expect(res.headers.get("Cache-Control")).toBe("no-store");
     });
@@ -473,510 +438,43 @@ describe("the page's language", () => {
   });
 });
 
-describe("the producer the build does not name, or names wrongly", () => {
-  const action = {
-    "en-GB": "This box did not start selling.",
-    "es-ES": "Este servidor no ha empezado a vender.",
-  };
-  const unset = {
-    "en-GB":
-      "This copy of Waitron was built without the name, tax number and address of its producer, so it cannot be used for real sales.",
-    "es-ES":
-      "Esta copia de Waitron se creó sin el nombre, el NIF y la dirección de quien la produce, así que no puede usarse para ventas reales.",
-  };
-  const malformed = {
-    "en-GB":
-      "This copy of Waitron was built with its producer's details incomplete or in the wrong form, so it cannot be used.",
-    "es-ES":
-      "Esta copia de Waitron se creó con los datos de quien la produce incompletos o mal escritos, así que no puede usarse.",
-  };
-
-  for (const [code, title] of [
-    ["sif.producer_unset", unset],
-    ["software_producer.invalid", malformed],
-    ["sif.producer_invalid", malformed],
-  ] as const) {
-    it(`names ${code}, in each language`, async () => {
-      const english = await pageFor(code, undefined, "en-GB");
-      expect(english).toContain(escapeHtml(title["en-GB"]));
-      expect(english).toContain(escapeHtml(action["en-GB"]));
-      const spanish = await pageFor(code, undefined, SPANISH);
-      expect(spanish).toContain(escapeHtml(title["es-ES"]));
-      expect(spanish).toContain(escapeHtml(action["es-ES"]));
-    });
-  }
-});
-
-describe("a chain recorded under another producer", () => {
-  it("names sif.producer_changed, in each language", async () => {
-    const english = await pageFor("sif.producer_changed", undefined, "en-GB");
-    expect(english).toContain(
-      escapeHtml(
-        "This box has been given a different software producer from the one its invoices were recorded under, without the upgrade that opens a new fiscal installation for it, so the box will not sell.",
-      ),
-    );
-    expect(english).toContain(
-      escapeHtml(
-        "A version with a new producer opens its new fiscal installation when it is installed as an upgrade.",
-      ),
-    );
-    const spanish = await pageFor("sif.producer_changed", undefined, SPANISH);
-    expect(spanish).toContain(
-      escapeHtml(
-        "Este servidor tiene un productor del software distinto del de sus facturas registradas, sin la actualización que le abre una nueva instalación fiscal, así que el servidor no venderá.",
-      ),
-    );
-    expect(spanish).toContain(
-      escapeHtml(
-        "Una versión con un productor nuevo abre su nueva instalación fiscal cuando se instala como actualización.",
-      ),
-    );
-  });
-});
-
-describe("a box that lost its own record", () => {
-  it("the recovery page shows the title, the action and Retry a normal boot in both languages, and no Start again", async () => {
-    const english = await pageFor("node.state_missing", undefined, "en-GB");
-    expect(english).toContain(escapeHtml("This box has lost its record of which box it is"));
-    expect(english).toContain(
-      escapeHtml(
-        "This box has the venue's data but has lost its role. It cannot sell or send records to the tax agency.",
-      ),
-    );
-    expect(english).toContain('<button type="submit">Retry a normal boot</button>');
-    const spanish = await pageFor("node.state_missing", undefined, SPANISH);
-    expect(spanish).toContain(
-      escapeHtml("Este servidor ha perdido el registro de qué servidor es"),
-    );
-    expect(spanish).toContain(
-      escapeHtml(
-        "Este servidor tiene los datos del local, pero ha perdido su función. No puede vender ni enviar registros a Hacienda.",
-      ),
-    );
-    expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
-    for (const page of [english, spanish]) {
-      expect(page).not.toContain("/recovery-api/start-again");
-      expect(page).not.toContain("/recovery-api/environment/start-again");
-    }
-  });
-});
-
-it.each([
-  [
-    "en-GB",
-    "This box has lost its list of boxes",
-    "Retry a normal boot",
-    "This box stays out of sales and tax filing while the list is missing.",
-    "points to a fault in Waitron or this box’s storage",
-  ],
-  [
-    SPANISH,
-    "Este servidor ha perdido su lista de servidores",
-    "Reintentar un arranque normal",
-    "Mientras falte, este servidor no tramita ventas ni envía registros a Hacienda.",
-    "indica un fallo en Waitron o en el almacenamiento de este servidor",
-  ],
-] as const)(
-  "explains missing membership and offers Retry in %s",
-  async (locale, title, retry, effect, fault) => {
-    const page = await pageFor("node.membership_missing", undefined, locale);
-    expect(page).toContain(title);
-    expect(page).toContain(effect);
-    expect(page).toContain(fault);
-    expect(page).toContain(`<button type="submit">${retry}</button>`);
-    expect(page).not.toContain("/recovery-api/start-again");
-  },
-);
-
-describe("a box holding an emergency copy that is not activated", () => {
-  it("the recovery page shows the title, the action and Retry a normal boot in both languages, and no Start again", async () => {
-    const english = await pageFor("node.emergency_copy_unactivated", undefined, "en-GB");
-    expect(english).toContain(
-      escapeHtml("This box holds an emergency copy of the venue that this start cannot use"),
-    );
-    expect(english).toContain(
-      escapeHtml(
-        "The copy has not been activated yet, or this start does not use the copy's own identity. This box does not sell or send anything to the tax agency. “Retry a normal boot” starts this box once more, and stops here again until the copy is activated and started under its own identity.",
-      ),
-    );
-    expect(english).toContain('<button type="submit">Retry a normal boot</button>');
-    const spanish = await pageFor("node.emergency_copy_unactivated", undefined, SPANISH);
-    expect(spanish).toContain(
-      escapeHtml(
-        "Este servidor guarda una copia de emergencia del local que este arranque no puede usar",
-      ),
-    );
-    expect(spanish).toContain(
-      escapeHtml(
-        "La copia aún no se ha activado, o este arranque no usa la identidad propia de la copia. Este servidor no vende ni envía nada a Hacienda. «Reintentar un arranque normal» vuelve a arrancar este servidor y se detiene aquí de nuevo hasta que la copia se active y arranque con su propia identidad.",
-      ),
-    );
-    expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
-    for (const page of [english, spanish]) {
-      expect(page).not.toContain("/recovery-api/start-again");
-      expect(page).not.toContain("/recovery-api/environment/start-again");
-    }
-  });
-});
-
 describe("curated operator text", () => {
-  // Through `escapeHtml`: curated strings are escaped too, so an apostrophe renders as `&#39;`.
-  it("renders the title and action for every code in the table, in each language", async () => {
-    for (const [code, text] of Object.entries(OPERATOR_WORDS)) {
-      for (const [lang, acceptLanguage] of LOCALES) {
-        const body = await pageFor(code, undefined, acceptLanguage);
-        expect(body, `${code} in ${lang}`).toContain(escapeHtml(text[lang].title));
-        expect(body, `${code} in ${lang}`).toContain(escapeHtml(text[lang].action));
-      }
-    }
-  });
-
-  // A Spanish half copied from the English would render and pass every other case.
-  it("has a Spanish title and action for every entry that differ from the English", () => {
-    for (const [code, text] of [
-      ...Object.entries(OPERATOR_WORDS),
-      ["generic", GENERIC_WORDS] as const,
-    ]) {
-      expect(text["es-ES"].title, code).not.toBe(text["en-GB"].title);
-      expect(text["es-ES"].action, code).not.toBe(text["en-GB"].action);
-    }
-  });
-
-  it("names the version mismatch and keeps the reinstall warning", async () => {
-    const body = await pageFor("provisioning.database_ahead");
-    expect(body).toContain(
-      escapeHtml(
-        "This box's database was set up by a different version of Waitron than the one installed.",
-      ),
-    );
-    expect(body).toContain("sales included, unless a backup is restored afterwards.");
-    expect(body).not.toMatch(/restore it from a backup, or reinstall/i);
-    expect(body).not.toMatch(/\bwipe\b|\berase\b|\bdelete the database\b/i);
-    const spanish = await pageFor("provisioning.database_ahead", undefined, SPANISH);
-    expect(spanish).toContain(
-      "La base de datos de este servidor la configuró una versión de Waitron distinta de la instalada.",
-    );
-    expect(spanish).toContain(
-      "ventas incluidas, salvo que después se restaure una copia de seguridad.",
-    );
-    expect(spanish).not.toMatch(/restáurala desde una copia de seguridad, o reinstala/i);
-    expect(spanish).not.toMatch(NEVER_WIPE_ES);
-  });
-
   it("never suggests wiping anything in any language", () => {
-    for (const [code, text] of [
-      ...Object.entries(OPERATOR_WORDS),
-      ["generic", GENERIC_WORDS] as const,
-    ]) {
-      expect(text["en-GB"].action, code).not.toMatch(/\bwipe\b|\berase\b|\bdelete\b|\breset\b/i);
-      expect(text["es-ES"].action, code).not.toMatch(NEVER_WIPE_ES);
-      for (const lang of ["ca-ES", "ca-ES-valencia"] as const)
-        expect(text[lang].action, code).not.toMatch(NEVER_WIPE_CA);
-    }
-  });
-
-  it("keeps what reinstalling loses in both versions of the database mismatch refusal", () => {
-    for (const code of ["provisioning.database_ahead", "provisioning.schema_mismatch"] as const) {
-      const text = OPERATOR_WORDS[code]!;
-      expect(text["en-GB"].action, code).toBe(
-        "If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
-      );
-      expect(text["es-ES"].action, code).toBe(
-        "Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
-      );
-    }
-  });
-
-  // A hand-kept list, and NOT every code that can reach the page: a code with no entry falls to the
-  // generic line. `deployment.environment_mismatch` is listed because the generic line fails it
-  // worst (CLAUDE.md §5); `restore.membership_invalid` because the page's Retry reads the same list
-  // again, which the generic line does not say; `append_only.triggers_changed` because a box that
-  // stopped itself reaches the page at once, and the generic line says only that Waitron could not
-  // start; `sif.producer_unset`, `software_producer.invalid`, `sif.producer_invalid` and
-  // `sif.producer_changed` because a retry of the same version and settings refuses again, and the
-  // generic line does not name the producer mismatch; `sif.allocation_invalid` because, though three of a
-  // restore's clock refusals wait in `runEntry` (`CLOCK_WAIT_REASONS`), its other refusals reach the
-  // page, and the generic line does not name the failed series allocation;
-  // `node.state_missing` and `node.membership_missing` because Retry refuses again while the record is missing;
-  // `node.emergency_copy_unactivated` because Retry refuses again until the copy is activated and
-  // started under its own id.
-  it("has an entry for every code classifyBootFailure produces and each persisted code listed here", () => {
-    const classified = [
-      "provisioning.database_unreachable",
-      "provisioning.schema_mismatch",
-      "storage.disk_full",
-      "unknown",
-    ];
-    const persistedByRunEntry = [
-      "server.config_missing",
-      "server.unreleased_build",
-      "migrations.apply_failed",
-      "provisioning.database_ahead",
-      "restore.database_set_aside",
-      "migrations.set_missing",
-      "migrations.incomplete",
-      "server.boot_incomplete",
-      "provisioning.database_holder_stalled",
-    ];
-    const fromBootByHand = [
-      "deployment.environment_mismatch",
-      "restore.membership_invalid",
-      "append_only.triggers_changed",
-      "sif.producer_unset",
-      "software_producer.invalid",
-      "sif.producer_invalid",
-      "sif.producer_changed",
-      "sif.allocation_invalid",
-      "node.state_missing",
-      "node.membership_missing",
-      "node.emergency_copy_unactivated",
-    ];
-    const missing = [...classified, ...persistedByRunEntry, ...fromBootByHand].filter(
-      (code) => code !== "unknown" && !(code in OPERATOR_WORDS),
-    );
-    expect(missing).toEqual([]);
-  });
-
-  // Fixed strings, not the table: a page rendering another row would pass a comparison with it.
-  it("explains a damaged or invalidly signed list of boxes in both languages", async () => {
-    const english = await pageFor("restore.membership_invalid");
-    expect(english).toContain("The saved list of boxes is damaged or has an invalid signature.");
-    expect(english).toContain(
-      escapeHtml(
-        "Retrying reads the same list. It may have changed after it was saved, or there may be a fault in Waitron or this box's disk.",
-      ),
-    );
-    const spanish = await pageFor("restore.membership_invalid", undefined, SPANISH);
-    expect(spanish).toContain(
-      "La lista de servidores guardada está dañada o tiene una firma no válida.",
-    );
-    expect(spanish).toContain(
-      "Si vuelves a intentarlo, el servidor leerá la misma lista. Puede que la lista haya cambiado después de guardarse o que haya un fallo en Waitron o en el disco de este servidor.",
-    );
-  });
-
-  it("says the restore needs more room even when the disk has space left", async () => {
-    expect(await pageFor("restore.archive_resource_limit")).toContain(
-      "It does not have enough free space, or could not measure its free space.",
-    );
-  });
-
-  it("names a full disk in both languages", async () => {
-    const english = await pageFor("storage.disk_full");
-    expect(english).toContain(
-      escapeHtml("The box's disk is full, so Waitron cannot save anything."),
-    );
-    expect(english).toContain(
-      escapeHtml(
-        "The box has deleted the files it no longer needs, and the disk is still full. Your sales and the venue's database are not touched. Waitron cannot free more space by itself: the rest of the disk holds the venue's data, the backups kept on this box and files that are not Waitron's. If you reinstall Waitron, the box starts fresh, but everything on it is lost, sales included, unless a backup is restored afterwards.",
-      ),
-    );
-    const spanish = await pageFor("storage.disk_full", undefined, SPANISH);
-    expect(spanish).toContain(
-      escapeHtml("El disco del servidor está lleno, así que Waitron no puede guardar nada."),
-    );
-    expect(spanish).toContain(
-      escapeHtml(
-        "El servidor ha quitado los archivos que ya no necesita, y el disco sigue lleno. Tus ventas y la base de datos del local no se tocan. Waitron no puede liberar más espacio por sí solo: el resto del disco guarda los datos del local, las copias de seguridad que se guardan en este servidor y archivos que no son de Waitron. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que contiene, ventas incluidas, salvo que después se restaure una copia de seguridad.",
-      ),
-    );
-  });
-
-  it("names the invoicing setup failure in both languages", async () => {
-    const english = await pageFor("sif.allocation_invalid");
-    expect(english).toContain(escapeHtml("The box could not set up invoicing."));
-    expect(english).toContain(escapeHtml("The box cannot finish starting."));
-    const spanish = await pageFor("sif.allocation_invalid", undefined, SPANISH);
-    expect(spanish).toContain(escapeHtml("El servidor no pudo configurar la facturación."));
-    expect(spanish).toContain(escapeHtml("El servidor no puede terminar de arrancar."));
-  });
-
-  it("names a test build refused in production, in both languages", async () => {
-    const english = await pageFor("server.unreleased_build");
-    expect(english).toContain(escapeHtml("This box is running a test build."));
-    expect(english).toContain(escapeHtml("A test build cannot run in production."));
-    const spanish = await pageFor("server.unreleased_build", undefined, SPANISH);
-    expect(spanish).toContain(escapeHtml("Este servidor ejecuta una versión de prueba."));
-    expect(spanish).toContain(
-      escapeHtml("Una versión de prueba no puede funcionar en producción."),
-    );
-  });
-
-  it("says the box has already deleted what it could, in both languages", async () => {
-    const english = await pageFor("storage.disk_full");
-    expect(english).toContain(
-      escapeHtml("The box has deleted the files it no longer needs, and the disk is still full."),
-    );
-    const spanish = await pageFor("storage.disk_full", undefined, SPANISH);
-    expect(spanish).toContain(
-      escapeHtml("El servidor ha quitado los archivos que ya no necesita, y el disco sigue lleno."),
-    );
-  });
-
-  it("the full-disk page names nobody to ask, in English and Spanish", () => {
-    const text = OPERATOR_WORDS["storage.disk_full"]!;
-    for (const lang of ["en-GB", "es-ES"] as const) {
-      expect(text[lang].title, lang).not.toMatch(/whoever installed|quien instaló/i);
-      expect(text[lang].action, lang).not.toMatch(/whoever installed|quien instaló/i);
-    }
-  });
-
-  it("names a removed or changed safeguard on the permanent records, in both languages", async () => {
-    const english = await pageFor("append_only.triggers_changed");
-    expect(english).toContain(
-      escapeHtml("A safeguard on the box's permanent records was removed or changed."),
-    );
-    expect(english).toContain(
-      escapeHtml(
-        "This is a fault in Waitron or this box's disk, or a program other than Waitron changed the box's database.",
-      ),
-    );
-    const spanish = await pageFor("append_only.triggers_changed", undefined, SPANISH);
-    expect(spanish).toContain(
-      "Se ha quitado o cambiado una protección de los registros permanentes del servidor.",
-    );
-    expect(spanish).toContain(
-      "Es un fallo de Waitron o del disco de este servidor, o un programa que no es Waitron ha cambiado la base de datos del servidor.",
-    );
-  });
-
-  it("says when Waitron cannot open the database file", () => {
-    const text = OPERATOR_WORDS["provisioning.database_unreachable"]!;
-    expect(text["en-GB"].action).toBe(
-      "Waitron could not open the database file on this box’s disk.",
-    );
-    expect(text["es-ES"].action).toBe(
-      "Waitron no ha podido abrir el archivo de la base de datos en el disco de este servidor.",
-    );
-  });
-
-  it("keeps instructions to press Retry out of failed-start text in both languages", () => {
-    for (const [code, text] of Object.entries(OPERATOR_WORDS)) {
-      expect(text["en-GB"].action, code).not.toMatch(/\bpress\b/i);
-      expect(text["es-ES"].action, code).not.toMatch(/\bpulsa\b/i);
-    }
-  });
-
-  // A cold restore runs the migrations itself, so it can raise `migrations.incomplete`.
-  it("does not answer a partly-updated database with the restore that can raise it", () => {
-    const text = OPERATOR_WORDS["migrations.incomplete"];
-    expect(text).toBeDefined();
-    expect(text!["en-GB"].action).not.toMatch(/restore it from a backup, or reinstall/i);
-    expect(text!["en-GB"].action).toMatch(/^This is a fault in Waitron\. /);
-    expect(text!["es-ES"].action).not.toMatch(
-      /restáurala desde una copia de seguridad, o reinstala/i,
-    );
-    expect(text!["es-ES"].action).toMatch(/^Es un fallo de Waitron\. /);
-  });
-
-  // A failure reading or counting the recovery state is logged with its code alone.
-  it("does not promise the generic failure's reason was written down anywhere", () => {
-    expect(GENERIC_WORDS["en-GB"].action).not.toMatch(/read the reason/i);
-    expect(GENERIC_WORDS["en-GB"].action).toBe("Request unsuccessful, please try again.");
-    expect(GENERIC_WORDS["es-ES"].action).not.toMatch(/registro|motivo/i);
-    expect(GENERIC_WORDS["es-ES"].action).toBe(
-      "No se pudo completar la solicitud. Inténtalo de nuevo.",
-    );
-  });
-
-  it("renders the generic line for a code it does not know, without throwing", async () => {
-    for (const [lang, acceptLanguage] of LOCALES) {
-      const body = await pageFor("some.code.invented.later", undefined, acceptLanguage);
-      expect(body).toContain(escapeHtml(GENERIC_WORDS[lang].title));
-      expect(body).toContain(escapeHtml(GENERIC_WORDS[lang].action));
-    }
-  });
-
-  it("renders the generic line when no failure has been recorded at all", async () => {
-    for (const [lang, acceptLanguage] of LOCALES) {
-      const body = await pageFor(null, undefined, acceptLanguage);
-      expect(body).toContain(escapeHtml(GENERIC_WORDS[lang].title));
-    }
-  });
-
-  // The code comes from a file on the box; a plain lookup of "toString" finds an inherited
-  // function.
-  it("renders the generic line for an inherited property name, not a prototype value", async () => {
-    for (const code of ["toString", "constructor", "__proto__", "valueOf"]) {
-      for (const [lang, acceptLanguage] of LOCALES) {
-        const body = await pageFor(code, undefined, acceptLanguage);
-        expect(body).toContain(escapeHtml(GENERIC_WORDS[lang].title));
-        expect(body).not.toContain("undefined");
-      }
-    }
+    // The title of a reset that did not happen.
+    const { notReset, ...english } = START_FAILURE_CAUSE_WORDS["en-GB"];
+    expect(notReset).toBe("This box has not been reset");
+    const kept = OPERATOR_WORDS["setup.start_again_kept"]!;
+    const text = (lang: keyof typeof START_FAILURE_CAUSE_WORDS, causes: object) =>
+      [
+        ...Object.values({ ...causes, ...START_FAILURE_FRAME_WORDS[lang] }),
+        kept[lang].action,
+        WAITING_PAGE_WORDS[lang].carryOn.failed,
+      ].join("\n");
+    expect(text("en-GB", english)).not.toMatch(/\bwipe\b|\berase\b|\bdelete\b|\breset\b/i);
+    expect(text("es-ES", START_FAILURE_CAUSE_WORDS["es-ES"])).not.toMatch(NEVER_WIPE_ES);
+    for (const lang of ["ca-ES", "ca-ES-valencia"] as const)
+      expect(text(lang, START_FAILURE_CAUSE_WORDS[lang])).not.toMatch(NEVER_WIPE_CA);
   });
 });
 
 describe("a start refused by a holder that stopped", () => {
   const code = "provisioning.database_holder_stalled";
-  const names: Record<string, [string, string]> = {
-    server: ["the main Waitron program", "el programa principal de Waitron"],
-    restore: ["a restore from a backup", "una restauración desde una copia de seguridad"],
-    rejoin: ["a rejoin of this box to its venue", "la reincorporación de este servidor a su local"],
-    provisioning: ["the Waitron setup command", "el comando de configuración de Waitron"],
-    script: ["another Waitron program", "otro programa de Waitron"],
+  const names: Record<string, string> = {
+    server: "the main Waitron program",
+    restore: "a restore from a backup",
+    rejoin: "a rejoin of this box to its venue",
+    provisioning: "the Waitron setup command",
+    script: "another Waitron program",
   };
 
-  it("names each kind of holder in English on an English page", async () => {
+  it("names each kind of holder in the report alone", async () => {
     expect(Object.keys(names).sort()).toEqual([...VENUE_HOLDER_KINDS].sort());
     for (const kind of VENUE_HOLDER_KINDS) {
-      const body = await pageFor(code, kind);
-      const [english] = names[kind]!;
-      expect(body).toContain(escapeHtml(`The box's database is held by ${english},`));
       const stopped = { ...state, lastErrorCode: code, holderKind: kind };
-      expect(await bodyFor("/nonexistent", undefined, stopped)).toContain(
-        `\nStuck program: ${english}\n`,
-      );
-      for (const [other, [otherEnglish]] of Object.entries(names)) {
-        if (other !== kind) expect(body).not.toContain(`held by ${otherEnglish},`);
-      }
+      const { page, report } = await reportAndPageOf(stopped, "/nonexistent");
+      expect(report).toContain(`\nStuck program: ${names[kind]}\n`);
+      expect(page.body).not.toContain(names[kind]);
     }
-  });
-
-  it("names each kind of holder in Spanish on a Spanish page", async () => {
-    for (const kind of VENUE_HOLDER_KINDS) {
-      const body = await pageFor(code, kind, SPANISH);
-      const [, spanish] = names[kind]!;
-      expect(body).toContain(
-        escapeHtml(`La base de datos de este servidor está ocupada por ${spanish},`),
-      );
-      for (const [other, [, otherSpanish]] of Object.entries(names)) {
-        if (other !== kind) expect(body).not.toContain(`ocupada por ${otherSpanish},`);
-      }
-    }
-  });
-
-  it("names no particular program when no kind was recorded", async () => {
-    expect(await pageFor(code)).toContain("held by another Waitron program,");
-    expect(await pageFor(code, undefined, SPANISH)).toContain(
-      "ocupada por otro programa de Waitron,",
-    );
-  });
-
-  it("shows one language per page: no Spanish line on the English page, no English on the Spanish", async () => {
-    const english = await pageFor(code, "server");
-    expect(english).not.toContain("está ocupada por");
-    expect(english).not.toContain("Espera dos minutos");
-    expect(english).toContain('<html lang="en-GB">');
-    const spanish = await pageFor(code, "server", SPANISH);
-    expect(spanish).not.toContain("held by");
-    expect(spanish).not.toMatch(/wait two minutes/i);
-    expect(spanish).toContain('<html lang="es-ES">');
-  });
-
-  it("explains the two-minute limit and what turning off the box does", async () => {
-    const body = await pageFor(code, "restore");
-    expect(body).toContain("Waitron normally ends it within two minutes.");
-    expect(body).toContain("Turning off the box ends any program holding the database.");
-    expect(body).not.toMatch(/wait two minutes|press Retry|switch the box off and on/i);
-    expect(body).not.toMatch(/\bwipe\b|\berase\b|\bdelete the database\b/i);
-    const spanish = await pageFor(code, "restore", SPANISH);
-    expect(spanish).toContain("en dos minutos");
-    expect(spanish).toContain(
-      "Al apagar el servidor se cierra cualquier programa que tenga ocupada la base de datos.",
-    );
-    expect(spanish).not.toMatch(/espera dos minutos|pulsa|apaga y enciende/i);
-    expect(spanish).not.toMatch(NEVER_WIPE_ES);
   });
 
   it("puts the recorded kind in the status JSON, which is from a closed set", async () => {
@@ -994,122 +492,6 @@ describe("a start refused by a holder that stopped", () => {
       holderKind: "rejoin",
       refused: false,
     });
-  });
-});
-
-describe("a spare's start refused while placing the copy it accepted", () => {
-  it.each([
-    [
-      "handover.accepted_copy_missing",
-      "The copy of the venue this box accepted is no longer on its disk.",
-      "La copia del local que este servidor aceptó ya no está en su disco.",
-    ],
-    [
-      "handover.copy_mismatch",
-      "The copy of the venue this box accepted has changed on its disk.",
-      "La copia del local que este servidor aceptó ha cambiado en su disco.",
-    ],
-    [
-      "handover.preparation_state_unusable",
-      "This box cannot record the old box's selections, so it did not take over.",
-      "Este servidor no puede guardar las selecciones del servidor antiguo, así que no se ha hecho cargo.",
-    ],
-    [
-      "handover.placement_failed",
-      "This box could not put the copy of the venue it accepted in place.",
-      "Este servidor no pudo poner en su sitio la copia del local que aceptó.",
-    ],
-    [
-      "handover.placement_no_room",
-      "This box's disk has no room for the copy of the venue it accepted.",
-      "El disco de este servidor no tiene sitio para la copia del local que aceptó.",
-    ],
-  ])("%s says what happened and offers the retry, in both languages", async (code, en, es) => {
-    const english = await pageFor(code);
-    expect(english).toContain(escapeHtml(en));
-    expect(english).toContain(escapeHtml("The old box has given up filing and stays stopped."));
-    expect(english).toContain("Retry a normal boot");
-    const spanish = await pageFor(code, undefined, SPANISH);
-    expect(spanish).toContain(escapeHtml(es));
-    expect(spanish).toContain("Reintentar un arranque normal");
-  });
-});
-
-describe("what brings a refused placing back", () => {
-  it.each([
-    [undefined, "Without those selections this box could reuse a name the old box already used."],
-    [
-      SPANISH,
-      "Sin esas selecciones, este servidor podría repetir un nombre que el servidor antiguo ya usó.",
-    ],
-  ])("explains the risk of missing preparation selections in %s", async (locale, reason) => {
-    const page = await pageFor("handover.preparation_state_unusable", undefined, locale);
-    expect(page).toContain(escapeHtml(reason));
-  });
-
-  it.each(["handover.placement_failed", "handover.placement_no_room"])(
-    "%s offers a Retry button without repeating it in the refusal",
-    async (code) => {
-      const english = await pageFor(code);
-      expect(english).toContain('<button type="submit">Retry a normal boot</button>');
-      expect(english).not.toContain(escapeHtml("Press “Retry a normal boot” to try again."));
-      expect(english).not.toContain("each start");
-      const spanish = await pageFor(code, undefined, SPANISH);
-      expect(spanish).toContain('<button type="submit">Reintentar un arranque normal</button>');
-      expect(spanish).not.toContain(
-        escapeHtml("Pulsa «Reintentar un arranque normal» para volver a intentarlo."),
-      );
-      expect(spanish).not.toContain("cada arranque");
-    },
-  );
-
-  it("a disk with no room says what to make room for", async () => {
-    const english = await pageFor("handover.placement_no_room");
-    expect(english).toContain(
-      "one more whole copy of the venue. Waitron cannot free more space by itself. The copy is kept. The old box has given up filing",
-    );
-    const spanish = await pageFor("handover.placement_no_room", undefined, SPANISH);
-    expect(spanish).toContain(
-      "otra copia entera del local. Waitron no puede liberar más espacio por sí solo. La copia se conserva. El servidor antiguo ha cedido el envío de registros",
-    );
-  });
-});
-
-describe("a restore whose database could not be put in place, if it is the last failure", () => {
-  it("names the fault, and no row points to details the page does not show", async () => {
-    const text = OPERATOR_WORDS["restore.placement_failed"];
-    expect(text).toBeDefined();
-    expect(text!["en-GB"].action).toBe("This is a fault in Waitron or this box's disk.");
-    expect(text!["es-ES"].action).toBe("Es un fallo de Waitron o del disco de este servidor.");
-    for (const { action } of Object.values(OPERATOR_WORDS).flatMap((row) => Object.values(row)))
-      expect(action).not.toMatch(/below|abajo|abaixo|beheko|detalls|«(Por|Per|Zergatik)/i);
-    const body = await pageFor("restore.placement_failed");
-    expect(body).toContain(escapeHtml(text!["en-GB"].action));
-    const spanish = await pageFor("restore.placement_failed", undefined, SPANISH);
-    expect(spanish).toContain(escapeHtml(text!["es-ES"].action));
-  });
-});
-
-describe("a start refused because the only copy of the database may be in a set-aside folder", () => {
-  it("says the database was moved aside by a restore and names the fault", async () => {
-    const text = OPERATOR_WORDS["restore.database_set_aside"];
-    expect(text).toBeDefined();
-    expect(text!["en-GB"].title).toMatch(/moved aside/i);
-    expect(text!["en-GB"].action).toMatch(/^This is a fault in Waitron or this box's disk\. /);
-    expect(text!["en-GB"].action).toContain(
-      "a folder inside the venue folder. The report you can download names it. ",
-    );
-    expect(text!["es-ES"].title).toMatch(/apartada/i);
-    expect(text!["es-ES"].action).toMatch(
-      /^Es un fallo de Waitron o del disco de este servidor\. /,
-    );
-    expect(text!["es-ES"].action).toContain(
-      "una carpeta dentro de la carpeta del local. El informe que puedes descargar indica su nombre. ",
-    );
-    const body = await pageFor("restore.database_set_aside");
-    expect(body).toContain(escapeHtml(text!["en-GB"].title));
-    const spanish = await pageFor("restore.database_set_aside", undefined, SPANISH);
-    expect(spanish).toContain(escapeHtml(text!["es-ES"].title));
   });
 });
 
@@ -1255,27 +637,6 @@ describe("the last failed start's detail", () => {
   });
 });
 
-describe("a migration the engine refused", () => {
-  const text = OPERATOR_WORDS["migrations.apply_failed"];
-
-  it("says the database could not be updated, and that this is a fault in Waitron", () => {
-    expect(text).toBeDefined();
-    expect(text!["en-GB"].title).toBe(
-      "The box's database could not be updated for the installed version of Waitron.",
-    );
-    expect(text!["en-GB"].action).toMatch(/^This is a fault in Waitron\. /);
-    expect(text!["es-ES"].action).toMatch(/^Es un fallo de Waitron\. /);
-  });
-
-  // A restore runs the same update, so it cannot be offered as the fix.
-  it("does not offer a restore as the fix", () => {
-    expect(text!["en-GB"].action).not.toMatch(/restore it from a backup, or reinstall/i);
-    expect(text!["es-ES"].action).not.toMatch(
-      /restáurala desde una copia de seguridad, o reinstala/i,
-    );
-  });
-});
-
 describe("a box the running server stopped", () => {
   const refused = refusedWhileRunning(
     afterFailure(FRESH, "x", new Date()),
@@ -1299,22 +660,6 @@ describe("a box the running server stopped", () => {
     expect(body).not.toMatch(/Failed \d+ times/);
   });
 
-  async function bodyOf(current: RecoveryState, language = "en-GB"): Promise<string> {
-    return await (
-      await appFor(current).request("/", { headers: { "Accept-Language": language } })
-    ).text();
-  }
-
-  it.each([
-    ["en-GB", "Waitron stopped", "Waitron did not start"],
-    [SPANISH, "Waitron se ha detenido", "Waitron no ha arrancado"],
-  ])("is headed as stopped, not as a failed start (%s)", async (language, heading, failed) => {
-    const body = await bodyOf(refused, language);
-    expect(body).toContain(`<title>${heading}</title>`);
-    expect(body).toContain(`<h1>${heading}</h1>`);
-    expect(body).not.toContain(failed);
-  });
-
   it("names the triggers that stopped it, under the status line", async () => {
     expect(await reportFor(refused)).toMatch(
       /\nLevel: .*\nMissing triggers: sales_append_only_update\nChanged triggers: x<y\n/,
@@ -1332,7 +677,9 @@ describe("a box the running server stopped", () => {
 
   it("shows no names line for a refusal that recorded none", async () => {
     const { page, both } = await reportAndPage(appFor({ ...refused, refusedTriggers: undefined }));
-    expect(page.body).toContain("<h1>Waitron stopped</h1>");
+    expect(page.body).toContain(
+      "<h1>Waitron stopped to protect this restaurant&#39;s invoices</h1>",
+    );
     expect(both).not.toContain("Missing triggers");
     expect(both).not.toContain("Changed triggers");
   });
@@ -1517,61 +864,11 @@ describe("the full-disk page's free space and uncounted start", () => {
 });
 
 describe("a start refused before it began", () => {
-  const ROWS = [
-    {
-      code: "setup.start_again_incomplete",
-      "en-GB": {
-        title:
-          "Start again did not finish: the box found files it did not expect, or could not read or delete one.",
-        action:
-          "The box has not changed files it did not expect, because they may be a venue restored from a backup. If you reinstall Waitron, the box starts fresh, but everything on it is lost.",
-      },
-      "es-ES": {
-        title:
-          "«Empezar de nuevo» no terminó: el servidor encontró archivos que no esperaba, o no pudo leer o borrar uno.",
-        action:
-          "El servidor no ha cambiado los archivos que no esperaba, porque pueden ser un local recuperado desde una copia de seguridad. Si reinstalas Waitron, el servidor empieza de cero, pero se pierde todo lo que hay en él.",
-      },
-    },
-    {
-      code: "setup.start_again_files_found",
-      "en-GB": {
-        title: "Start again did not finish, and the box found files it did not expect.",
-        action:
-          "An earlier Start again was cut off. Since then, files have appeared on this box that Start again did not create. They may be a venue restored from a backup. The box has not changed them.",
-      },
-      "es-ES": {
-        title: "«Empezar de nuevo» no terminó y el servidor encontró archivos que no esperaba.",
-        action:
-          "Un «Empezar de nuevo» anterior se interrumpió. Desde entonces han aparecido en este servidor archivos que «Empezar de nuevo» no creó. Pueden ser un local recuperado desde una copia de seguridad. El servidor no los ha cambiado.",
-      },
-    },
-    {
-      code: "setup.start_again_kept",
-      "en-GB": {
-        title: "Start again did not finish, and everything on this box was kept.",
-        action:
-          "Nothing was moved. This page stays until Waitron is reinstalled on this box. If Waitron is reinstalled, everything on this box is lost, the kept files included.",
-      },
-      "es-ES": {
-        title: "«Empezar de nuevo» no terminó y se ha conservado todo lo que hay en este servidor.",
-        action:
-          "No se ha movido nada. Esta página sigue hasta que se reinstale Waitron en este servidor. Si se reinstala Waitron, se pierde todo lo que hay en el servidor, también los archivos conservados.",
-      },
-    },
-    {
-      code: "setup.start_again_move_unfinished",
-      "en-GB": {
-        title: "Start again was moving files aside and has not finished.",
-        action:
-          "Some of the files may already be in the set-aside folder. None has been deleted. “Retry a normal boot” finishes moving the files and starts a new first setup. Reinstalling Waitron loses everything on the box, including the files moved aside.",
-      },
-      "es-ES": {
-        title: "«Empezar de nuevo» estaba apartando archivos y no ha terminado.",
-        action:
-          "Puede que algunos archivos ya estén en la carpeta apartada. Todos siguen en el servidor. «Reintentar un arranque normal» termina de mover los archivos e inicia una configuración inicial nueva. Si se reinstala Waitron, se pierde todo lo que hay en el servidor, también los archivos apartados.",
-      },
-    },
+  const CODES = [
+    "setup.start_again_incomplete",
+    "setup.start_again_files_found",
+    "setup.start_again_kept",
+    "setup.start_again_move_unfinished",
   ] as const;
 
   const refusedApp = (code: string) =>
@@ -1585,33 +882,25 @@ describe("a start refused before it began", () => {
   const refusedPage = async (code: string, language: string) =>
     (await reportAndPage(refusedApp(code), language)).page.body;
 
-  it.each(ROWS)("names $code in both languages", async (row) => {
-    for (const [lang, acceptLanguage] of LOCALES) {
-      const body = await pageFor(row.code, undefined, acceptLanguage);
-      expect(body, lang).toContain(escapeHtml(row[lang].title));
-      expect(body, lang).toContain(escapeHtml(row[lang].action));
-    }
-  });
-
-  it.each(ROWS)(
-    "says a refused $code start was not counted, and never mentions the disk",
-    async (row) => {
-      const { report, both: english } = await reportAndPage(refusedApp(row.code));
+  it.each(CODES)(
+    "says a refused %s start was not counted, and never mentions the disk",
+    async (code) => {
+      const { report, both: english } = await reportAndPage(refusedApp(code));
       expect(report).toContain(
         "\nLevel: recovery. This start was refused before it began, and was not counted.\n",
       );
       expect(english).not.toContain("Failed 0 times");
       expect(english).not.toMatch(/disk/i);
-      const spanish = await refusedPage(row.code, SPANISH);
+      const spanish = await refusedPage(code, SPANISH);
       expect(spanish).not.toMatch(/disco/i);
     },
   );
-  it("neither refused start sends the person to someone else, in either language", () => {
-    for (const row of ROWS) {
+  it("neither refused start sends the person to someone else, in either language", async () => {
+    for (const code of CODES) {
       for (const lang of ["en-GB", "es-ES"] as const) {
-        const action = OPERATOR_WORDS[row.code]![lang].action;
-        expect(action, `${row.code} ${lang}`).not.toMatch(/whoever installed/i);
-        expect(action, `${row.code} ${lang}`).not.toMatch(/quien instaló/i);
+        const page = await refusedPage(code, lang);
+        expect(page, `${code} ${lang}`).not.toMatch(/whoever installed/i);
+        expect(page, `${code} ${lang}`).not.toMatch(/quien instaló/i);
       }
     }
   });
@@ -1650,31 +939,6 @@ describe("a start refused before it began", () => {
       "Los archivos se mueven, sin cambios, a una carpeta nueva del servidor, y se quita el resto de la configuración interrumpida. Después el servidor empieza una configuración inicial nueva, donde puedes recuperar desde una copia de seguridad o configurar de nuevo.",
     );
   });
-
-  it("the unfinished Move names the Retry button the page draws, never tells the person to reinstall, and says reinstalling loses the moved files", async () => {
-    const text = OPERATOR_WORDS["setup.start_again_move_unfinished"]!;
-    for (const [lang, retry, moved] of [
-      ["en-GB", "Retry a normal boot", "the files moved aside"],
-      ["es-ES", "«Reintentar un arranque normal»", "los archivos apartados"],
-    ] as const) {
-      const button = retry.replace(/[«»]/g, "");
-      expect(await refusedPage("setup.start_again_move_unfinished", lang)).toContain(
-        `<button type="submit">${escapeHtml(button)}</button>`,
-      );
-      expect(text[lang].action, lang).toContain(retry);
-      expect(text[lang].action, lang).toContain(moved);
-      expect(text[lang].action, lang).not.toMatch(/\b(Press|Pulsa)\b/);
-      expect(text[lang].action, lang).not.toMatch(/(^|[.!?;]\s+)(Reinstall|Reinstala)\b/);
-    }
-  });
-
-  it("the unfinished Start again line never tells the person to reinstall, and says what reinstalling loses", () => {
-    const text = OPERATOR_WORDS["setup.start_again_incomplete"]!;
-    expect(text["en-GB"].action).not.toMatch(/(^|[.!?]\s+)Reinstall\b/);
-    expect(text["en-GB"].action).toContain("lost");
-    expect(text["es-ES"].action).not.toMatch(/(^|[.!?]\s+)Reinstala\b/);
-    expect(text["es-ES"].action).toContain("pierde");
-  });
 });
 
 describe("recoveryApp's Start again choice", () => {
@@ -1704,7 +968,14 @@ describe("recoveryApp's Start again choice", () => {
     ],
     digest: "d".repeat(64),
   };
-  const FOUND = OPERATOR_WORDS["setup.start_again_files_found"]!["en-GB"];
+  const FOUND = {
+    "en-GB": "There is data on this box that may belong to a restaurant.",
+    "es-ES": "En este servidor hay datos que pueden ser de un restaurante.",
+  };
+  const AGAIN = {
+    "en-GB": "<h1>Setting up this box again did not finish</h1>",
+    "es-ES": `<h1>${START_FAILURE_CAUSE_WORDS["es-ES"].again}</h1>`,
+  };
   const KEPT = OPERATOR_WORDS["setup.start_again_kept"]!["en-GB"];
   const WORDS = START_AGAIN_PAGE_WORDS["en-GB"];
   const FORM_ACTION = 'action="/recovery-api/start-again?';
@@ -1857,17 +1128,16 @@ describe("recoveryApp's Start again choice", () => {
     expect(await page.context().cookies()).toEqual([]);
   });
 
-  it("recoveryApp with startAgain draws the section between the action and Retry, and mounts the route", async () => {
+  it("recoveryApp with startAgain draws the section below the line, without Try again, and mounts the route", async () => {
     const { app: surface } = app();
     const body = await (await surface.request("/", {}, tls())).text();
-    const action = body.indexOf(escapeHtml(FOUND.action));
+    const action = body.indexOf(FOUND["en-GB"]);
     const found = body.indexOf(escapeHtml(WORDS.filesFound));
     const form = body.indexOf(FORM_ACTION);
-    const retry = body.indexOf(RETRY_ACTION);
     expect(action).toBeGreaterThan(-1);
     expect(found).toBeGreaterThan(action);
     expect(form).toBeGreaterThan(found);
-    expect(retry).toBeGreaterThan(form);
+    expect(body).not.toContain(RETRY_ACTION);
     expect(body).toContain("<li>venue/venue.db</li>");
 
     const plain = await (await surface.request("/")).text();
@@ -1879,9 +1149,9 @@ describe("recoveryApp's Start again choice", () => {
     const answer = await choose(refused.app, "keep");
     expect(answer.status).toBe(403);
     const page = await answer.text();
-    expect(page).toContain(escapeHtml(FOUND.title));
+    expect(page).toContain(AGAIN["en-GB"]);
     expect(page).toContain(escapeHtml(WORDS.wrongPassword));
-    expect(page.indexOf(FORM_ACTION)).toBeLessThan(page.indexOf(RETRY_ACTION));
+    expect(page).toContain(FORM_ACTION);
   });
 
   it("recoveryApp without startAgain answers the route 404 and draws no section", async () => {
@@ -1908,7 +1178,7 @@ describe("recoveryApp's Start again choice", () => {
     ]) {
       expect(page).toContain(escapeHtml(KEPT.title));
       expect(page).toContain(escapeHtml(KEPT.action));
-      expect(page).not.toContain(escapeHtml(FOUND.title));
+      expect(page).not.toContain(FOUND["en-GB"]);
       expect(page).not.toContain(escapeHtml(WORDS.filesFound));
       expect(page).not.toContain(FORM_ACTION);
       expect(page).not.toContain('type="password"');
@@ -1936,7 +1206,6 @@ describe("recoveryApp's Start again choice", () => {
 
   it("a Move that failed after its record answers 409 with the move-unfinished page in each language, no choice form, no restart, and GET / stays on it", async () => {
     for (const locale of ["en-GB", "es-ES"] as const) {
-      const text = OPERATOR_WORDS["setup.start_again_move_unfinished"]![locale];
       const { app: surface, onFinished } = app(() =>
         Promise.reject(new AppError("setup.start_again_move_unfinished", {})),
       );
@@ -1959,11 +1228,8 @@ describe("recoveryApp's Start again choice", () => {
       expect(answer.status, locale).toBe(409);
       const after = await surface.request("/", { headers: { "Accept-Language": locale } }, tls());
       for (const page of [await answer.text(), await after.text()]) {
-        expect(page, locale).toContain(escapeHtml(text.title));
-        expect(page, locale).toContain(escapeHtml(text.action));
-        expect(page, locale).not.toContain(
-          escapeHtml(OPERATOR_WORDS["setup.start_again_files_found"]![locale].title),
-        );
+        expect(page, locale).toContain(AGAIN[locale]);
+        expect(page, locale).not.toContain(FOUND[locale]);
         expect(page, locale).not.toContain(escapeHtml(START_AGAIN_PAGE_WORDS[locale].filesFound));
         expect(page, locale).not.toContain(FORM_ACTION);
         expect(page, locale).not.toContain("<fieldset");
@@ -1975,7 +1241,6 @@ describe("recoveryApp's Start again choice", () => {
   });
 
   it("a logger that throws on the failed-choice warning still leaves GET / on the move-unfinished page", async () => {
-    const unfinished = OPERATOR_WORDS["setup.start_again_move_unfinished"]!["en-GB"];
     const throwingOnFailure: RecoveryDeps["log"] = (_level, event) => {
       if (event === "recovery.start_again_choice_failed") throw new Error("log sink failed");
     };
@@ -1985,13 +1250,12 @@ describe("recoveryApp's Start again choice", () => {
     );
     await choose(surface, "move");
     const page = await (await surface.request("/", {}, tls())).text();
-    expect(page).toContain(escapeHtml(unfinished.title));
+    expect(page).toContain(AGAIN["en-GB"]);
     expect(page).not.toContain(FORM_ACTION);
     expect(page).not.toContain('type="password"');
   });
 
   it("after a Move that failed after its record, a later Keep or Move is answered with the move-unfinished page and chooses nothing", async () => {
-    const unfinished = OPERATOR_WORDS["setup.start_again_move_unfinished"]!["en-GB"];
     const chooser = vi
       .fn<NonNullable<StartAgain["choose"]>>()
       .mockRejectedValueOnce(new AppError("setup.start_again_move_unfinished", {}))
@@ -2002,7 +1266,7 @@ describe("recoveryApp's Start again choice", () => {
       const again = await choose(surface, choice);
       expect(again.status, choice).toBe(409);
       const page = await again.text();
-      expect(page, choice).toContain(escapeHtml(unfinished.title));
+      expect(page, choice).toContain(AGAIN["en-GB"]);
       expect(page, choice).not.toContain(escapeHtml(KEPT.title));
       expect(page, choice).not.toContain(FORM_ACTION);
     }
@@ -2027,13 +1291,13 @@ describe("recoveryApp's Start again choice", () => {
   it("a draw asked for the kept code draws the kept page even when nothing set the latch", async () => {
     const { startAgain } = startAgainOf();
     const draw = startAgainDraw(filesFoundDeps(startAgain), () => false);
-    const { body: page } = await draw({
+    const { title, body: page } = await draw({
       code: "setup.start_again_kept",
       locale: "en-GB",
       secure: true,
     });
-    expect(page).toContain(escapeHtml(KEPT.title));
-    expect(page).not.toContain(escapeHtml(FOUND.title));
+    expect(title).toBe(KEPT.title);
+    expect(page).not.toContain(FOUND["en-GB"]);
     expect(page).not.toContain(escapeHtml(WORDS.filesFound));
     expect(page).not.toContain(FORM_ACTION);
     expect(page).not.toContain('type="password"');
@@ -2041,7 +1305,6 @@ describe("recoveryApp's Start again choice", () => {
 
   it("after Move, the answer in each language says only that Start again finished: no files-found title or action, and no Retry", async () => {
     for (const locale of ["en-GB", "es-ES"] as const) {
-      const found = OPERATOR_WORDS["setup.start_again_files_found"]![locale];
       const words = START_AGAIN_PAGE_WORDS[locale];
       const { app: surface } = app(MOVED);
       const answer = await surface.request(
@@ -2065,8 +1328,8 @@ describe("recoveryApp's Start again choice", () => {
       const moved = page.indexOf(escapeHtml(words.moved("state/records/set-aside/s1")));
       expect(moved, locale).toBeGreaterThan(-1);
       expect(page.indexOf("<li>venue/venue.db</li>"), locale).toBeGreaterThan(moved);
-      expect(page, locale).not.toContain(escapeHtml(found.title));
-      expect(page, locale).not.toContain(escapeHtml(found.action));
+      expect(page, locale).not.toContain(AGAIN[locale]);
+      expect(page, locale).not.toContain(FOUND[locale]);
       expect(page, locale).not.toContain(RETRY_ACTION);
       expect(page, locale).not.toContain(FORM_ACTION);
     }
@@ -2074,15 +1337,14 @@ describe("recoveryApp's Start again choice", () => {
 
   it("after Move, GET / in each language draws the moved answer: no files-found title or action, no form, no Retry", async () => {
     for (const locale of ["en-GB", "es-ES"] as const) {
-      const found = OPERATOR_WORDS["setup.start_again_files_found"]![locale];
       const words = START_AGAIN_PAGE_WORDS[locale];
       const { app: surface } = app(MOVED);
       expect((await choose(surface, "move")).status, locale).toBe(200);
       const after = await surface.request("/", { headers: { "Accept-Language": locale } }, tls());
       const page = await after.text();
       expect(page, locale).toContain(escapeHtml(words.moved("state/records/set-aside/s1")));
-      expect(page, locale).not.toContain(escapeHtml(found.title));
-      expect(page, locale).not.toContain(escapeHtml(found.action));
+      expect(page, locale).not.toContain(AGAIN[locale]);
+      expect(page, locale).not.toContain(FOUND[locale]);
       expect(page, locale).not.toContain(RETRY_ACTION);
       expect(page, locale).not.toContain(FORM_ACTION);
       expect(page, locale).not.toContain('type="password"');
@@ -2108,7 +1370,7 @@ describe("recoveryApp's Start again choice", () => {
       const page = await again.text();
       expect(page, choice).toContain(escapeHtml(WORDS.moved("state/records/set-aside/s1")));
       expect(page, choice).not.toContain(escapeHtml(KEPT.title));
-      expect(page, choice).not.toContain(escapeHtml(FOUND.title));
+      expect(page, choice).not.toContain(FOUND["en-GB"]);
       expect(page, choice).not.toContain(FORM_ACTION);
       expect(page, choice).not.toContain(RETRY_ACTION);
     }
@@ -2147,6 +1409,6 @@ describe("recoveryApp's Start again choice", () => {
         .evaluateAll((buttons) =>
           buttons.map((button) => getComputedStyle(button).backgroundColor),
         ),
-    ).toEqual(["rgb(0, 115, 146)", "rgb(255, 255, 255)"]);
+    ).toEqual(["rgb(0, 115, 146)"]);
   });
 });

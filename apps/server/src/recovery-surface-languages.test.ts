@@ -4,6 +4,7 @@ import { chromium } from "playwright";
 import { expect, it, vi } from "vitest";
 import { AppError } from "@waitron/shared";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 import { FRESH, refusedAtStart } from "./recovery-state.js";
 import { recoveryApp } from "./recovery-surface.js";
@@ -112,7 +113,9 @@ it("switches the Move refusal and the recorded folder without replaying either s
       if (tag === "eu-ES")
         expect(await page.locator(".box-languages").getAttribute("aria-label")).toBe("Hizkuntza");
       const language = tag;
-      const heading = RECOVERY_PAGE_WORDS[language].heading;
+      const heading = moved
+        ? RECOVERY_PAGE_WORDS[language].heading
+        : START_FAILURE_CAUSE_WORDS[language].again;
       expect(await page.title()).toBe(heading);
       expect(await page.locator("h1").innerText()).toBe(heading);
       const words = START_AGAIN_PAGE_WORDS[language];

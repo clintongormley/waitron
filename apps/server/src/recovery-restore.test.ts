@@ -379,8 +379,9 @@ it("keeps the recovery page usable when the restore folder cannot be read", asyn
   expect(await (await f.request("/recovery-api/report")).text()).toContain(
     "restore.flow_unreadable",
   );
-  expect(body).toContain('action="/recovery-api/retry?');
-  expect(body).not.toContain('name="password"');
+  expect(body).toContain("<h1>Recovering from backup did not finish</h1>");
+  expect(body).toContain("This box cannot be used.");
+  expect(body).not.toContain("<form");
 });
 
 it("refuses to discard with a wrong password and keeps the database and request", async () => {

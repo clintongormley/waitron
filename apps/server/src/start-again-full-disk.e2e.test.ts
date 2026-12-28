@@ -241,7 +241,7 @@ describe("on a full disk, a restart", () => {
     expect(events).not.toContain("storage.spare_released");
     expect(events).toContain("recovery.serving_disk_full");
     const page = await (await app.request("/", {}, tls())).text();
-    expect(page).toContain("The box&#39;s disk is full, so Waitron cannot save anything.");
+    expect(page).toContain("<h1>The box&#39;s disk is full</h1>");
     expect((await app.request("/setup-api/status", {}, tls())).status).toBe(404);
     expect((await app.request(ROUTE, {}, tls())).status).toBe(404);
   });

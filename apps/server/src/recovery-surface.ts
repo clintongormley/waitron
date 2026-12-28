@@ -18,7 +18,9 @@ import {
   type RestoreRecoveryDeps,
 } from "./recovery-restore.js";
 import { Hono } from "hono";
-import type { SupportedLocale } from "@waitron/shared";
+import { deploymentEnvironmentFor } from "@waitron/db";
+import { readVariable, type SupportedLocale } from "@waitron/shared";
+import { loadBoxEnv } from "./box-env.js";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
 import {
@@ -27,15 +29,8 @@ import {
   RESTORE_DISCARD_WORDS,
 } from "./i18n/recovery-actions.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
-import {
-  BOOT_INCOMPLETE,
-  GENERIC_WORDS,
-  HOLDER_STALLED,
-  OPERATOR_WORDS,
-  RECOVERY_PAGE_WORDS,
-  holderStalledText,
-  type OperatorWords,
-} from "./i18n/recovery-page.js";
+import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
+import { causeUnknown, startFailureText } from "./start-failure-cause.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, type BoxMessage } from "./guide-pages.js";
@@ -96,31 +91,11 @@ export interface RecoveryDeps {
   };
 }
 
-/**
- * `Object.hasOwn`: the code comes from a file on the box, and a code of `toString` would otherwise
- * find an inherited function and crash the one page a failed box can still serve.
- */
-function operatorText(state: RecoveryState): OperatorWords {
-  const { lastErrorCode } = state;
-  if (lastErrorCode === HOLDER_STALLED) return holderStalledText(state.holderKind);
-  if (lastErrorCode === null) return GENERIC_WORDS;
-  if (!Object.hasOwn(OPERATOR_WORDS, lastErrorCode)) return GENERIC_WORDS;
-  const entries: Readonly<Record<string, OperatorWords | undefined>> = OPERATOR_WORDS;
-  return entries[lastErrorCode] ?? GENERIC_WORDS;
-}
-
-/** Whether the page names no cause, so that a start without bookings may help. */
-const causeUnknown = (state: RecoveryState) =>
-  operatorText(state) === GENERIC_WORDS ||
-  state.lastErrorCode === BOOT_INCOMPLETE ||
-  state.lastErrorCode === "sif.allocation_invalid";
-
-async function causeLines(deps: RecoveryDeps, state: RecoveryState, locale: SupportedLocale) {
-  const lines = [operatorText(state)[locale].title];
-  if (await deps.reports?.acceptedFor(state.lastErrorCode))
-    lines.push(RECOVERY_PAGE_WORDS[locale].reportSent);
-  return lines.map((line) => `<p>${escapeHtml(line)}</p>\n`).join("");
-}
+/** What the box is set up for, or undefined when its setting cannot be read. */
+const boxEnvironment = async ({ roots, baseEnv }: EnvironmentRecoveryDeps) => {
+  const env = await loadBoxEnv(baseEnv, roots.stateDir);
+  return deploymentEnvironmentFor(readVariable(env, "WAITRON_ENV")) ?? undefined;
+};
 
 interface PageParts {
   state?: RecoveryState;
@@ -130,7 +105,6 @@ interface PageParts {
   rows?: string;
   /** A finished choice's line, in place of everything below the title. */
   answer?: string;
-  secondaryRetry?: boolean;
 }
 
 async function renderPage(
@@ -138,20 +112,19 @@ async function renderPage(
   locale: SupportedLocale,
   parts: PageParts = {},
 ): Promise<BoxMessage> {
-  const { state = deps.state, section = "", above = "", rows = "" } = parts;
+  const { state = deps.state, section = "", above = "", rows = "", answer } = parts;
   const page = RECOVERY_PAGE_WORDS[locale];
-  const text = operatorText(state)[locale];
-  const body =
-    parts.answer ??
-    `${await causeLines(deps, state, locale)}<p>${escapeHtml(text.action)}</p>
-${section}${above}<form method="post" action="/recovery-api/retry" class="box-form">
-<button${parts.secondaryRetry ? ' class="secondary"' : ""} type="submit">${escapeHtml(page.retry)}</button>
-</form>
-${rows}`;
-  return {
-    title: state.refused === true ? page.stoppedHeading : page.heading,
-    body,
-  };
+  if (answer !== undefined) return { title: page.heading, body: answer };
+  const sent = (await deps.reports?.acceptedFor(state.lastErrorCode)) ?? false;
+  const box = deps.environment && (await boxEnvironment(deps.environment));
+  const text = startFailureText(state, locale, { sent, wayOut: rows !== "", box });
+  const lines = text.lines.map((line) => `<p class="line">${escapeHtml(line)}</p>\n`).join("");
+  const retry = text.retry
+    ? `<form method="post" action="/recovery-api/retry" class="box-form">
+<button type="submit">${escapeHtml(page.retry)}</button>
+</form>\n`
+    : "";
+  return { title: text.title, body: lines + section + above + retry + rows };
 }
 
 /**
@@ -192,7 +165,7 @@ export function startAgainDraw(
       ...(view.chosen === undefined ? {} : { chosen: view.chosen }),
     });
     if (view.message?.kind === "moved") return renderPage(deps, view.locale, { answer: section });
-    return renderPage(deps, view.locale, { ...around, section, secondaryRetry: view.secure });
+    return renderPage(deps, view.locale, { ...around, section });
   };
 }
 

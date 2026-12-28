@@ -361,7 +361,8 @@ describe("the program that starts Waitron", () => {
   const noSpace = async () => ({ bavail: 0, frsize: 4096 });
   const unwritable = () => Promise.reject(Object.assign(new Error("x"), { code: "ENOSPC" }));
   const diskFull = { statfs: noSpace, writeRecoveryState: unwritable };
-  const sentence = /<p>[^<]+<\/p>\n<p>A report has been sent to Waitron\.<\/p>\n<p>/;
+  const sentence =
+    /<p class="line">(This box cannot be used\. )?A report has been sent to Waitron\.<\/p>/;
   async function openPage(b: Awaited<ReturnType<typeof entryBox>>, over: Partial<EntryDeps> = {}) {
     vi.useFakeTimers({ toFake: ["setTimeout"] });
     onTestFinished(() => void vi.useRealTimers());
@@ -386,7 +387,7 @@ describe("the program that starts Waitron", () => {
     b.reply.status = 200;
     await vi.advanceTimersByTimeAsync(minute);
     await vi.waitFor(async () => expect(await page()).toMatch(sentence));
-    expect(await page("es")).toContain("<p>Se ha enviado un informe a Waitron.</p>");
+    expect(await page("es")).toContain("Se ha enviado un informe a Waitron.</p>");
     await b.choose({ enabled: false });
     expect(await page()).not.toContain("A report has been sent");
   });

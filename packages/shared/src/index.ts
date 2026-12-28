@@ -707,6 +707,7 @@ export {
 } from "./customer-menu-paths.js";
 export { guestMenuWords, reportContentUrl } from "./i18n/guest-menu.js";
 export { RESET_BOX, RECOVERY_RESET } from "./i18n/reset-box.js";
+export { BOX_CANNOT_START } from "./i18n/box-cannot-start.js";
 export { DASHBOARD_NAMES } from "./i18n/app-names.js";
 export { DOCUMENT_LABELS } from "./i18n/document-labels.js";
 export { NEW_TAB_LINK_LABELS } from "./i18n/link-labels.js";

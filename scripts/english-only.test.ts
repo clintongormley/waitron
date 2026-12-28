@@ -529,7 +529,6 @@ describe("kept files", () => {
       "apps/server/src/move-bill.dining.test.ts",
       "apps/server/src/move-merge.filing.test.ts",
       "apps/server/src/move-merge.test.ts",
-      "apps/server/src/node-entry.test.ts",
       "apps/server/src/operation-authentication.fiscal.test.ts",
       "apps/server/src/order-creation-zone.test.ts",
       "apps/server/src/orders-invoice-deliveries.test.ts",

@@ -5,7 +5,6 @@ import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
 import { FRESH, levelFor, type RecoveryState } from "./recovery-state.js";
-import { escapeHtml } from "./html-page.js";
 import { AppError } from "@waitron/shared";
 import { lockVenueDatabase } from "@waitron/db";
 import { VENUE_HOLDER_FILE } from "@waitron/store";
@@ -96,10 +95,8 @@ function servedApp(d: ReturnType<typeof deps>): Hono {
   return vi.mocked(d.serveRecovery).mock.calls[0]![0];
 }
 
-const TITLE = escapeHtml("The box's disk is full, so Waitron cannot save anything.");
-const DELETED = escapeHtml(
-  "The box has deleted the files it no longer needs, and the disk is still full.",
-);
+const TITLE = "<h1>The box&#39;s disk is full</h1>";
+const UNUSABLE = "This box cannot be used.";
 
 describe("a start below the free-space floor", () => {
   it("deletes the leftovers before it reads the count", async () => {
@@ -154,7 +151,7 @@ describe("a start below the free-space floor", () => {
     const app = servedApp(d);
     const { page, report } = await reportAndPage(app);
     expect(page.body).toContain(TITLE);
-    expect(page.body).toContain(DELETED);
+    expect(page.body).toContain(UNUSABLE);
     expect(report).toContain("\nFree space on the box's disk: 1 kB.\n");
     const status = (await (await app.request("/recovery-api/status")).json()) as Record<
       string,

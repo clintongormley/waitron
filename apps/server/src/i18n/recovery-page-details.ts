@@ -23,44 +23,35 @@ export const FREE_SPACE = {
 
 interface RecoveryPageWords {
   heading: string;
-  stoppedHeading: string;
   retry: string;
   reportSent: string;
 }
 const pageCa: RecoveryPageWords = {
   reportSent: "S’ha enviat un informe a Waitron.",
   heading: "Waitron no s’ha iniciat",
-  stoppedHeading: "Waitron s’ha aturat",
-  retry: "Torna a provar l’inici normal",
+  retry: "Torna-ho a provar",
 };
 export const RECOVERY_PAGE_WORDS: Readonly<Record<WaitingUiLocale, RecoveryPageWords>> = {
   "ca-ES": pageCa,
-  "ca-ES-valencia": {
-    ...pageCa,
-    stoppedHeading: "Waitron s’ha parat",
-  },
+  "ca-ES-valencia": pageCa,
   "eu-ES": {
     reportSent: "Txosten bat bidali da Waitronera.",
     heading: "Waitron ez da abiarazi",
-    stoppedHeading: "Waitron gelditu egin da",
-    retry: "Saiatu berriro normal abiarazten",
+    retry: "Saiatu berriro",
   },
   "gl-ES": {
     reportSent: "Enviouse un informe a Waitron.",
     heading: "Waitron non se iniciou",
-    stoppedHeading: "Waitron detívose",
-    retry: "Volve tentar un arranque normal",
+    retry: "Téntao de novo",
   },
   "en-GB": {
     reportSent: "A report has been sent to Waitron.",
     heading: "Waitron did not start",
-    stoppedHeading: "Waitron stopped",
-    retry: "Retry a normal boot",
+    retry: "Try again",
   },
   "es-ES": {
     reportSent: "Se ha enviado un informe a Waitron.",
     heading: "Waitron no ha arrancado",
-    stoppedHeading: "Waitron se ha detenido",
-    retry: "Reintentar un arranque normal",
+    retry: "Reintentar",
   },
 };

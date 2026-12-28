@@ -1,3 +1,5 @@
+import { BOX_CANNOT_START } from "@waitron/shared";
+
 export const initialOwnerStrings = {
   en: {
     secureSetup: "Setup needs a secure connection.",
@@ -19,7 +21,7 @@ export const initialOwnerStrings = {
     settingsNoOther: "No other box is taking sales for this restaurant.",
     settingsRestore: "Restore settings",
     didNotStart: "Waitron did not start",
-    restaurantClosed: "Waitron cannot open this restaurant's data",
+    restaurantClosed: BOX_CANNOT_START["en-GB"].dataClosed,
     spareOne: "A spare will not send it. The old files stay on this box if there is room.",
     spareMany: "A spare will not send them. The old files stay on this box if there is room.",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
@@ -129,7 +131,7 @@ export const initialOwnerStrings = {
     settingsNoOther: "Ningún otro servidor registra ventas de este restaurante.",
     settingsRestore: "Restaurar los ajustes",
     didNotStart: "Waitron no ha arrancado",
-    restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
+    restaurantClosed: BOX_CANNOT_START["es-ES"].dataClosed,
     spareOne:
       "Un servidor de reserva no lo enviará. Los archivos antiguos se conservan en este servidor si hay espacio.",
     spareMany:
@@ -246,7 +248,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   settingsNoOther: "Cap altre servidor registra vendes d’aquest restaurant.",
   settingsRestore: "Restaura la configuració",
   didNotStart: "Waitron no s’ha iniciat",
-  restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
+  restaurantClosed: BOX_CANNOT_START["ca-ES"].dataClosed,
   spareOne:
     "Un servidor de reserva no l’enviarà. Els fitxers antics es conserven en aquest servidor si hi ha espai.",
   spareMany:
@@ -353,7 +355,7 @@ export const initialOwnerValencia = {
   settingsSlow: "El reinici tarda més del previst.",
   settingsNoOther: "Cap altre servidor registra vendes d’este restaurant.",
   didNotStart: "Waitron no s’ha iniciat",
-  restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
+  restaurantClosed: BOX_CANNOT_START["ca-ES-valencia"].dataClosed,
   spareOne:
     "Un servidor de reserva no l’enviarà. Els fitxers antics es conserven en este servidor si hi ha espai.",
   spareMany:
@@ -436,7 +438,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   settingsNoOther: "Ningún outro servidor rexistra vendas deste restaurante.",
   settingsRestore: "Restaurar a configuración",
   didNotStart: "Waitron non se iniciou",
-  restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
+  restaurantClosed: BOX_CANNOT_START["gl-ES"].dataClosed,
   spareOne:
     "Un servidor de reserva non o enviará. Os ficheiros antigos consérvanse neste servidor se hai espazo.",
   spareMany:
@@ -560,7 +562,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   settingsNoOther: "Beste zerbitzaririk ez da ari jatetxe honetako salmentak erregistratzen.",
   settingsRestore: "Leheneratu ezarpenak",
   didNotStart: "Waitron ez da abiarazi",
-  restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
+  restaurantClosed: BOX_CANNOT_START["eu-ES"].dataClosed,
   spareOne:
     "Ordezko zerbitzari batek ez du bidaliko. Fitxategi zaharrak zerbitzari honetan gordetzen dira, lekurik badago.",
   spareMany:

@@ -139,7 +139,7 @@ async function failedLive() {
 }
 const BACK = "https://box.test/recovery-api/go-live/back";
 const right = { body: { choice: "move", password: PASSWORD } };
-const CAUSE = "<p>Waitron could not start.</p>";
+const CAUSE = 'action="/recovery-api/retry';
 const OWN_ADDRESS = 'history.replaceState(null, "", "/")';
 /** The value of the control that takes the focus. */
 const focused = (html: string) => / value="([^"]*)"[^>]* autofocus/.exec(html)?.[1];

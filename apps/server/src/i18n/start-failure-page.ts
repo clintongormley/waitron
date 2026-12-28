@@ -1,3 +1,4 @@
+import { BOX_CANNOT_START } from "@waitron/shared";
 import type { WaitingUiLocale } from "./waiting-page.js";
 
 const catalan = {
@@ -95,3 +96,114 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
     dataKept: "Waitron zerbitzari honek berreskuratu aurretik zituen datuak gordetzen ditu.",
   },
 };
+
+const causesCa = {
+  version: "Aquesta versió de Waitron no funciona en aquest servidor",
+  invoices: "Waitron s’ha aturat per protegir les factures d’aquest restaurant",
+  wrongData: "Aquest servidor no pot fer servir les dades d’aquest restaurant",
+  again: "La nova configuració d’aquest servidor no ha acabat",
+  recovery: "La recuperació des de la còpia de seguretat no ha acabat",
+  move: "El trasllat del restaurant a aquest servidor no ha acabat",
+  swap: "El canvi entre Preparació i En servei no ha acabat",
+  notReset: "Aquest servidor no s’ha restablert",
+  stuck:
+    "Una part de Waitron s’ha quedat bloquejada. Es desbloqueja en apagar i tornar a encendre el servidor.",
+  emergencyCopy: "La còpia d’emergència d’aquest servidor encara no s’ha activat.",
+  dataStill: "Les dades del restaurant continuen en aquest servidor.",
+  realData: "Les dades són de vendes reals i aquest servidor està configurat per practicar.",
+  practiceData: "Les dades són de pràctica i aquest servidor està configurat per a vendes reals.",
+  mayBelong: "En aquest servidor hi ha dades que poden ser d’un restaurant.",
+};
+
+/** The titles and lines `../start-failure-cause.ts` gives each cause. */
+export const START_FAILURE_CAUSE_WORDS = {
+  "en-GB": {
+    ...BOX_CANNOT_START["en-GB"],
+    version: "This version of Waitron does not work on this box",
+    invoices: "Waitron stopped to protect this restaurant's invoices",
+    wrongData: "This box cannot use this restaurant's data",
+    again: "Setting up this box again did not finish",
+    recovery: "Recovering from backup did not finish",
+    move: "Moving the restaurant to this box did not finish",
+    swap: "The change between Preparation and Live did not finish",
+    notReset: "This box has not been reset",
+    stuck: "Part of Waitron is stuck. Turning the box off and on again frees it.",
+    emergencyCopy: "The emergency copy on this box has not been activated yet.",
+    dataStill: "The restaurant's data is still on this box.",
+    realData: "The data is from real sales, and this box is set up for practice.",
+    practiceData: "The data is from practice, and this box is set up for real sales.",
+    mayBelong: "There is data on this box that may belong to a restaurant.",
+  },
+  "es-ES": {
+    ...BOX_CANNOT_START["es-ES"],
+    version: "Esta versión de Waitron no funciona en este servidor",
+    invoices: "Waitron se ha detenido para proteger las facturas de este restaurante",
+    wrongData: "Este servidor no puede usar los datos de este restaurante",
+    again: "La nueva configuración de este servidor no terminó",
+    recovery: "La recuperación desde la copia de seguridad no terminó",
+    move: "El cambio del restaurante a este servidor no terminó",
+    swap: "El cambio entre Preparación y En vivo no terminó",
+    notReset: "Este servidor no se ha restablecido",
+    stuck:
+      "Una parte de Waitron se ha quedado bloqueada. Se desbloquea al apagar y volver a encender el servidor.",
+    emergencyCopy: "La copia de emergencia de este servidor aún no se ha activado.",
+    dataStill: "Los datos del restaurante siguen en este servidor.",
+    realData: "Los datos son de ventas reales y este servidor está configurado para practicar.",
+    practiceData: "Los datos son de práctica y este servidor está configurado para ventas reales.",
+    mayBelong: "En este servidor hay datos que pueden ser de un restaurante.",
+  },
+  "ca-ES": { ...BOX_CANNOT_START["ca-ES"], ...causesCa },
+  "ca-ES-valencia": {
+    ...BOX_CANNOT_START["ca-ES-valencia"],
+    ...causesCa,
+    version: "Esta versió de Waitron no funciona en este servidor",
+    invoices: "Waitron s’ha parat per a protegir les factures d’este restaurant",
+    wrongData: "Este servidor no pot fer servir les dades d’este restaurant",
+    again: "La nova configuració d’este servidor no ha acabat",
+    move: "El trasllat del restaurant a este servidor no ha acabat",
+    notReset: "Este servidor no s’ha restablit",
+    emergencyCopy: "La còpia d’emergència d’este servidor encara no s’ha activat.",
+    dataStill: "Les dades del restaurant continuen en este servidor.",
+    realData: "Les dades són de vendes reals i este servidor està configurat per a practicar.",
+    practiceData: "Les dades són de pràctica i este servidor està configurat per a vendes reals.",
+    mayBelong: "En este servidor hi ha dades que poden ser d’un restaurant.",
+  },
+  "gl-ES": {
+    ...BOX_CANNOT_START["gl-ES"],
+    version: "Esta versión de Waitron non funciona neste servidor",
+    invoices: "Waitron detívose para protexer as facturas deste restaurante",
+    wrongData: "Este servidor non pode usar os datos deste restaurante",
+    again: "A nova configuración deste servidor non rematou",
+    recovery: "A recuperación desde a copia de seguridade non rematou",
+    move: "O traslado do restaurante a este servidor non rematou",
+    swap: "O cambio entre Preparación e En servizo non rematou",
+    notReset: "Este servidor non se restableceu",
+    stuck:
+      "Unha parte de Waitron quedou bloqueada. Desbloquéase ao apagar e volver acender o servidor.",
+    emergencyCopy: "A copia de emerxencia deste servidor aínda non se activou.",
+    dataStill: "Os datos do restaurante seguen neste servidor.",
+    realData: "Os datos son de vendas reais e este servidor está configurado para practicar.",
+    practiceData: "Os datos son de práctica e este servidor está configurado para vendas reais.",
+    mayBelong: "Neste servidor hai datos que poden ser dun restaurante.",
+  },
+  "eu-ES": {
+    ...BOX_CANNOT_START["eu-ES"],
+    version: "Waitronen bertsio honek ez du funtzionatzen zerbitzari honetan",
+    invoices: "Waitron gelditu egin da jatetxe honen fakturak babesteko",
+    wrongData: "Waitron zerbitzari honek ezin ditu jatetxe honen datuak erabili",
+    again: "Waitron zerbitzari honen konfigurazio berria ez da amaitu",
+    recovery: "Segurtasun-kopiatik berreskuratzea ez da amaitu",
+    move: "Jatetxea Waitron zerbitzari honetara aldatzea ez da amaitu",
+    swap: "«Prestaketa» eta «Zerbitzuan» moduen arteko aldaketa ez da amaitu",
+    notReset: "Waitron zerbitzari hau ez da berrezarri",
+    stuck:
+      "Waitronen zati bat blokeatuta geratu da. Zerbitzaria itzali eta berriro piztean desblokeatzen da.",
+    emergencyCopy: "Waitron zerbitzari honetako larrialdiko kopia oraindik ez da aktibatu.",
+    dataStill: "Jatetxearen datuek Waitron zerbitzari honetan jarraitzen dute.",
+    realData:
+      "Datuak benetako salmentenak dira, eta Waitron zerbitzari hau praktikatzeko konfiguratuta dago.",
+    practiceData:
+      "Datuak praktikakoak dira, eta Waitron zerbitzari hau benetako salmentetarako konfiguratuta dago.",
+    mayBelong: "Waitron zerbitzari honetan jatetxe batenak izan daitezkeen datuak daude.",
+  },
+} satisfies Record<WaitingUiLocale, Record<keyof typeof causesCa, string>>;
