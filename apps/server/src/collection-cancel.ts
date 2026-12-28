@@ -1,7 +1,7 @@
 import { correctionTargetFor } from "@waitron/core";
 import { AppError, decimal, decimalToCents, saleId, type SaleId } from "@waitron/shared";
-import type { Transaction } from "@waitron/db";
-import { sql, type SQL } from "drizzle-orm";
+import { serviceCommands, orderEvents, type Transaction } from "@waitron/db";
+import { and, eq, sql, type SQL } from "drizzle-orm";
 import { invalid } from "./bill-allocation.js";
 import { wouldCancel } from "./corrective-to-zero.js";
 import type { GiveBackRequest } from "./give-back-plan.js";
@@ -118,6 +118,31 @@ export async function guestCancellationCandidate(tx: Transaction, orderId: strin
   if (candidate.refunded + left !== candidate.total || !(await wouldCancel(tx, receipt, left)))
     return null;
   return { ...candidate, left };
+}
+
+export async function changeBasket(
+  tx: Transaction,
+  orderId: string,
+  candidate: { left: number; total: number },
+) {
+  if (candidate.left !== candidate.total) return null;
+  const [removed] = await tx
+    .select({ kind: orderEvents.kind })
+    .from(orderEvents)
+    .where(and(eq(orderEvents.fromOrderId, orderId), eq(orderEvents.kind, "dish.cancelled")))
+    .limit(1);
+  if (removed) return null;
+  const [saved] = await tx
+    .select({ result: serviceCommands.result })
+    .from(serviceCommands)
+    .where(
+      and(
+        eq(serviceCommands.scopeKind, "bill"),
+        eq(serviceCommands.scopeId, orderId),
+        eq(serviceCommands.submissionId, "collection:basket"),
+      ),
+    );
+  return saved?.result.value;
 }
 
 /** What stops any cancellation, for a query naming the schedule `c`, its order `o` and its sale `s`. */

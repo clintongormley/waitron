@@ -9,7 +9,9 @@ import { refuseUnlessProviderRefunds, type TenderRefundDeps } from "./tender-ref
 import { eq } from "drizzle-orm";
 import { withTransaction, collectionSchedule, type Transaction } from "@waitron/db";
 import { AppError, centsToDecimal, saleId } from "@waitron/shared";
-import { guestCancellationCandidate } from "./collection-cancel.js";
+import { readCollectionTimes } from "@waitron/venue-service";
+import { collectionClosed } from "./collection-send.js";
+import { changeBasket, guestCancellationCandidate } from "./collection-cancel.js";
 import { insertCorrection, previewInvoiceCorrection } from "./invoice-corrections.js";
 import { runServiceCommand, fingerprint } from "./parties.js";
 import { reserveTenderRefund, type RefundFiscal } from "./tender-refund-reservation.js";
@@ -21,15 +23,25 @@ export async function reserveGuestCancellation(
   fiscal: RefundFiscal,
   orderId: string,
   submissionId: string,
+  change = false,
 ) {
   const { backend, reading } = fiscal;
   const candidate = await guestCancellationCandidate(tx, orderId, reading.instant);
   if (!candidate) return null;
+  const basket = change ? await changeBasket(tx, orderId, candidate) : null;
+  if (change && !basket) return null;
   const createdAt = reading.instant.toISOString();
   await tx
     .update(collectionSchedule)
     .set({ cancelledAt: createdAt })
     .where(eq(collectionSchedule.orderId, orderId));
+  if (change) {
+    // Count places after releasing this one. A refusal rolls the cancellation back.
+    const closed = collectionClosed(
+      await readCollectionTimes(tx, reading.instant, { live: false }),
+    );
+    if (closed) throw new CancellationRefusal(409, "ordering.not_open", closed);
+  }
   if (candidate.left === 0) return { refund: null };
   const original = saleId(candidate.saleId);
   const gross = centsToDecimal(candidate.left);
@@ -63,7 +75,7 @@ export async function reserveGuestCancellation(
     createdAt,
     { ...fiscal, collectionCancellation: true },
   );
-  return { refund };
+  return { refund, basket };
 }
 
 class CancellationRefusal extends Error {
@@ -82,6 +94,7 @@ export async function cancelGuestCollection(
   key: string,
   submissionId: string,
   language?: string,
+  change = false,
 ) {
   const { db, cfg, backend } = deps;
   let claimed: { id: string; release: () => void } | undefined;
@@ -96,7 +109,7 @@ export async function cancelGuestCollection(
         tx,
         { kind: "guest" },
         submissionId,
-        "guest.cancel",
+        change ? "guest.change" : "guest.cancel",
         { key },
         async () => {
           if (auth.expired) throw new CancellationRefusal(410, "order.closed");
@@ -109,6 +122,7 @@ export async function cancelGuestCollection(
             { backend, reading },
             id,
             submissionId,
+            change,
           );
           const order = await collectionOrderView(tx, id, {
             now,
@@ -135,7 +149,7 @@ export async function cancelGuestCollection(
             },
           });
           claimed = { id: refund.id, release: claimTenderRefund(db, refund.id) };
-          return { order };
+          return { order, ...(reserved.basket ? { basket: reserved.basket } : {}) };
         },
       );
     });

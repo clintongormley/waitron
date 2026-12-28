@@ -2456,7 +2456,7 @@ it("serves the collection page for an emailed order without disclosing the key",
   expect(body).not.toContain(key);
 });
 
-it("accepts only a submission ID and the order key for a guest cancellation", async () => {
+it("returns a basket only for a guest cancellation marked Change", async () => {
   const { view } = await fixture();
   const root = await guestBuild();
   const origin = "https://guest.example.org";
@@ -2477,11 +2477,21 @@ it("accepts only a submission ID and the order key for a guest cancellation", as
   const post = (changes: RequestInit = {}) => app.request(url, { ...request, ...changes });
   expect((await post({ headers: { ...headers, origin: "null" } })).status).toBe(403);
   expect((await post({ headers: { ...headers, authorization: "" } })).status).toBe(401);
-  for (const body of [{ submissionId, amount: "12.30" }, { submissionId: "bad" }, {}])
+  for (const body of [
+    { submissionId, change: "true" },
+    { submissionId, amount: "12.30" },
+    { submissionId: "bad" },
+    {},
+  ])
     expect((await post({ body: JSON.stringify(body) })).status).toBe(400);
   expect(cancelOrder).not.toHaveBeenCalled();
   expect(await (await post()).json()).toEqual(order);
-  expect(cancelOrder).toHaveBeenCalledWith("key-123456789012", submissionId, undefined);
+  expect(cancelOrder).toHaveBeenCalledWith("key-123456789012", submissionId, undefined, false);
+  const changed = { order, basket: { wantedAt: "2026-10-05T11:00:00.000Z", lines: [] } };
+  cancelOrder.mockResolvedValueOnce(changed);
+  const response = await post({ body: JSON.stringify({ submissionId, change: true }) });
+  expect(await response.json()).toEqual(changed);
+  expect(cancelOrder).toHaveBeenLastCalledWith("key-123456789012", submissionId, undefined, true);
   const error = { code: "order.cannot_cancel", params: { state: "received" } };
   cancelOrder.mockResolvedValueOnce({ status: 409, error });
   const refused = await post();

@@ -51,6 +51,8 @@ import {
   invoiceSeries,
   invoiceCorrectionRefunds,
   refunds,
+  orderEvents,
+  serviceCommands,
   printers,
   printJobs,
   departments,
@@ -95,6 +97,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { decimal, formatNameWithQuantity, guestMenuWords } from "@waitron/shared";
 import {
+  COLLECTION_PAUSE,
   COLLECTION_SETTINGS,
   readBusinessDayScheduleRevision,
   replaceMenuWeek,
@@ -287,6 +290,84 @@ it.each(["before cancellation", "during refund"])(
     } finally {
       await copy.close();
     }
+  },
+);
+
+async function changeableOrder() {
+  const menuVersionId = await publish();
+  const id = await place(order(menuVersionId));
+  await pay(id);
+  const key = await withTransaction(suite.db, (tx) => createOrderKey(tx, ring, id));
+  const { deps, send } = uncertainRefund();
+  const submissionId = randomUUID();
+  const press = (change = true) =>
+    cancelGuestCollection(deps, ring, key, submissionId, "ca", change);
+  return { id, menuVersionId, send, press };
+}
+
+it("returns the original basket again on a Change retry with just one refund", async () => {
+  const { id, menuVersionId, send, press } = await changeableOrder();
+  expect(await view(id)).toMatchObject({ canChange: true, cancelUntil: at("12:49").toISOString() });
+  const reply = await press();
+  await waitForRefund();
+  expect(reply).toMatchObject({
+    order: { state: "cancelled" },
+    basket: {
+      menuVersionId,
+      wantedAt: one,
+      lines: [{ quantity: 1, setMenuId: null, picks: [{ menuItemId: steak().menuItemId }] }],
+    },
+  });
+  vi.setSystemTime(at("13:00"));
+  expect(await press()).toEqual(reply);
+  expect(await press(false)).toMatchObject({ error: { code: "submission.id_reused" } });
+  expect(await suite.db.select().from(refunds)).toMatchObject([{ appliedAmount: 2500 }]);
+  expect(send).toHaveBeenCalledTimes(1);
+});
+
+it.each(["pause", "closed", "cutoff", "no basket", "staff cancellation"])(
+  "keeps the paid order when Change loses eligibility at %s",
+  async (why) => {
+    const { id, press } = await changeableOrder();
+    if (why === "pause")
+      await withTransaction(suite.db, (tx) =>
+        saveSettings(tx, COLLECTION_PAUSE, {
+          doc: { paused: true, until: null },
+          expectedRevision: 0,
+          personId: null,
+        }),
+      );
+    if (why === "closed") await settings(false);
+    if (why === "cutoff") vi.setSystemTime(at("12:49"));
+    if (why === "staff cancellation") {
+      const [line] = await suite.db
+        .select()
+        .from(workingOrderLines)
+        .where(eq(workingOrderLines.workingOrderId, id));
+      await suite.db.insert(orderEvents).values({
+        kind: "dish.cancelled",
+        lineId: line!.id,
+        fromOrderId: id,
+        actorId: lunch.venue.adminId,
+      });
+    }
+    if (why === "no basket")
+      await suite.db.delete(serviceCommands).where(eq(serviceCommands.scopeId, id));
+    expect(await view(id)).not.toHaveProperty("canChange");
+    const result = await press();
+    if ("order" in result) await waitForRefund();
+    expect(result).toMatchObject({
+      status: 409,
+      error: {
+        code: why === "pause" || why === "closed" ? "ordering.not_open" : "order.cannot_cancel",
+      },
+    });
+    expect(await view(id)).toMatchObject({
+      state: "received",
+      cancelUntil: why === "cutoff" ? null : at("12:49").toISOString(),
+    });
+    expect(await suite.db.select().from(refunds)).toEqual([]);
+    expect(await suite.db.select().from(invoiceCorrections)).toEqual([]);
   },
 );
 
@@ -1046,6 +1127,7 @@ it("keeps a goodwill reduction separate from the price of a paid dish", async ()
       payments: [{ applied: "25.00", refunds: [{ state: "completed", appliedAmount: "5.00" }] }],
     },
   });
+  expect(await view(id)).not.toHaveProperty("canChange");
   await from.cancel();
   const cancelled = await view(id);
   expect(cancelled).toMatchObject({ state: "cancelled", history: { total: "0.00" } });

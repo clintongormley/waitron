@@ -34,7 +34,9 @@ import {
 import { paidOnOldBox } from "./copied-bill-mark.js";
 import { readOrderProgress } from "./order-state-counts.js";
 import { collectionRefundsOwed } from "./closed-bill-money.js";
-import { guestCancellationCandidate } from "./collection-cancel.js";
+import { readCollectionTimes } from "@waitron/venue-service";
+import { collectionClosed } from "./collection-send.js";
+import { changeBasket, guestCancellationCandidate } from "./collection-cancel.js";
 import { payByOf } from "./collection-key.js";
 import { guestLineNames, readGuestLanguage } from "./guest-line-names.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -123,6 +125,12 @@ export async function collectionOrderView<Payment>(
       )
     : undefined;
   if (money && state === "cancelled") delete money.history.reduction;
+  const candidate =
+    state === "received" ? await guestCancellationCandidate(tx, orderId, now) : null;
+  const canChange =
+    candidate &&
+    (await changeBasket(tx, orderId, candidate)) &&
+    !collectionClosed(await readCollectionTimes(tx, now, { live: false }));
   return {
     version: 1,
     at: now.toISOString(),
@@ -156,10 +164,8 @@ export async function collectionOrderView<Payment>(
       ? total
       : centsToDecimal(received.reduce((sum, { applied }) => sum + applied, 0)),
     payBy: state === "waiting_for_payment" ? payBy : null,
-    cancelUntil:
-      state === "received"
-        ? ((await guestCancellationCandidate(tx, orderId, now))?.prepareAt ?? null)
-        : null,
+    cancelUntil: candidate?.prepareAt ?? null,
+    ...(canChange ? { canChange: true } : {}),
     refundDeclined,
     ...(order.cancelledAt
       ? await confirmedRefunds(tx, orderId, owing)
