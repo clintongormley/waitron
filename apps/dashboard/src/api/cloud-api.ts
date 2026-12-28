@@ -238,11 +238,8 @@ export class CloudApi extends OrdersApi {
   setCloudErrorReports(enabled: boolean): Promise<{ enabled: boolean }> {
     return this.#request("/management-api/cloud/error-reports", "POST", { enabled });
   }
-  getOutsideDashboardPeople(): Promise<{
-    hasAuthenticator: boolean;
-    withoutAuthenticator: string[];
-  }> {
-    return this.#request("/management-api/cloud/outside-dashboard/people", "GET", undefined, {
+  getOutsideDashboardMail(): Promise<{ emailAvailable: boolean }> {
+    return this.#request("/management-api/cloud/outside-dashboard/mail", "GET", undefined, {
       passive: true,
     });
   }

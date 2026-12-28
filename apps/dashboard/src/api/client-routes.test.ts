@@ -3079,16 +3079,15 @@ it.each(["bookings", "payments", "workforce-es"])(
 it("retries only the outside Dashboard switch after fresh sign-in and distinguishes a lost Off reply", async () => {
   const fetchImpl = vi
     .fn()
-    .mockResolvedValueOnce(jsonResponse({ hasAuthenticator: true, withoutAuthenticator: ["Sam"] }))
+    .mockResolvedValueOnce(jsonResponse({ emailAvailable: true }))
     .mockResolvedValueOnce(refusal("management_session.proof_required", 400))
     .mockResolvedValueOnce(jsonResponse({ outsideDashboardEnabled: true, isRemote: false }))
     .mockResolvedValueOnce(new Response("Bad gateway", { status: 502 }));
   const prompt = vi.fn(async () => true);
   const freshSignIn = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
   const api = new DashboardApi("", fetchImpl, undefined, undefined, false, { freshSignIn });
-  await expect(api.getOutsideDashboardPeople()).resolves.toEqual({
-    hasAuthenticator: true,
-    withoutAuthenticator: ["Sam"],
+  await expect(api.getOutsideDashboardMail()).resolves.toEqual({
+    emailAvailable: true,
   });
   await expect(api.setOutsideDashboard(true)).resolves.toMatchObject({
     outsideDashboardEnabled: true,
@@ -3102,7 +3101,7 @@ it("retries only the outside Dashboard switch after fresh sign-in and distinguis
   ).toBe("1");
   const route = "/management-api/cloud/outside-dashboard";
   expect(callsOf(fetchImpl)).toEqual([
-    [route + "/people", "GET", undefined],
+    [route + "/mail", "GET", undefined],
     [route, "POST", { enabled: true }],
     [route, "POST", { enabled: true }],
     [route, "POST", { enabled: false }],

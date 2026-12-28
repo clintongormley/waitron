@@ -960,12 +960,12 @@ export const en = {
   "cloud.outside_heading": "Dashboard outside the restaurant",
   "cloud.outside_enable": "Turn on Dashboard from outside?",
   "cloud.outside_who":
-    "People with a Dashboard login and an authenticator app can then log in from any internet connection.",
+    "People with a Dashboard password can then log in from anywhere, with that password and a code from an authenticator app or an email.",
+  "cloud.outside_no_mail":
+    "People with a Dashboard password and an authenticator app can then log in from anywhere. This box cannot send a code by email.",
   "cloud.outside_address_unavailable": "The address for logging in from outside is not available.",
   "cloud.outside_admin":
     "Only an administrator can change this. Signing in as an administrator signs you out here first.",
-  "cloud.outside_missing": "No authenticator app yet:",
-  "cloud.outside_no_app": "Your authenticator app is not set up.",
   "cloud.outside_unavailable": "Remote access is off.",
   "cloud.outside_disable": "Turn off Dashboard from outside?",
   "cloud.outside_close": "You are using this address now. The Dashboard will close here.",
@@ -6523,13 +6523,13 @@ export const es: Record<StringKey, string> = {
   "cloud.outside_heading": "Panel fuera del restaurante",
   "cloud.outside_enable": "¿Activar el panel desde fuera?",
   "cloud.outside_who":
-    "Las personas con acceso al panel y una aplicación de autenticación podrán iniciar sesión desde cualquier conexión a internet.",
+    "Las personas con contraseña del panel podrán iniciar sesión desde cualquier lugar, con esa contraseña y un código de una aplicación de autenticación o de un correo.",
+  "cloud.outside_no_mail":
+    "Las personas con contraseña del panel y una aplicación de autenticación podrán iniciar sesión desde cualquier lugar. Este servidor no puede enviar un código por correo.",
   "cloud.outside_address_unavailable":
     "La dirección para iniciar sesión desde fuera no está disponible.",
   "cloud.outside_admin":
     "Solo un administrador puede cambiar esto. Al iniciar sesión como administrador, primero se cerrará tu sesión aquí.",
-  "cloud.outside_missing": "Aún sin aplicación de autenticación:",
-  "cloud.outside_no_app": "Tu aplicación de autenticación no está configurada.",
   "cloud.outside_unavailable": "El acceso remoto está desactivado.",
   "cloud.outside_disable": "¿Desactivar el panel desde fuera?",
   "cloud.outside_close": "Estás usando esta dirección ahora. El panel se cerrará aquí.",

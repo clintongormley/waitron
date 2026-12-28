@@ -38,7 +38,7 @@ import {
   createAccountActionRateLimiter,
   createPasswordResetCooldown,
 } from "./account-rate-limit.js";
-import type { ManagementApiDeps } from "./management-api-deps.js";
+import { signInEmailAvailable, type ManagementApiDeps } from "./management-api-deps.js";
 import { run } from "./management-api-errors.js";
 import { type managementSite, isRemoteStaffRequest } from "./request-from-box.js";
 
@@ -185,8 +185,7 @@ export function mountManagementAccountRoutes(
         checkedPassword &&
         (!session || ("changeRequired" in session && !session.changeRequired))
       ) {
-        const emailAvailable =
-          ((await deps.accountMailMode?.(deps.db, "sign_in")) ?? "unconfigured") !== "unconfigured";
+        const emailAvailable = await signInEmailAvailable(deps);
         if (!(await outside.refuse())) c.header("Connection", "close");
         else if (emailAvailable && checkedPassword.matches) {
           const checked = checkedPassword;

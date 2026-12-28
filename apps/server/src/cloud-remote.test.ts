@@ -279,7 +279,7 @@ it("forwards only listed management paths with their Dashboard methods", async (
   const origin = "https://staff.example.test";
   const staff = createStaffApp(app, async () => origin);
   for (const [method, operation, expected] of [
-    ["GET", "cloud/outside-dashboard/people", 200],
+    ["GET", "cloud/outside-dashboard/mail", 200],
     ["POST", "cloud/outside-dashboard", 200],
     ["GET", "cloud/outside-dashboard", 404],
     ["GET", "new-operation", 404],

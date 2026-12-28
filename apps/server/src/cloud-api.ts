@@ -31,8 +31,10 @@ import { sentFromThisOrigin } from "./own-page.js";
 import { cloudSignInId, readCloudSignInReturn } from "./cloud-sign-in.js";
 import type { CloudReplacement } from "./cloud-replacement.js";
 import "./errors.js";
-import { readEmergencyPeople, readOutsideDashboardPeople } from "./cloud-emergency-people.js";
+import { signInEmailAvailable, type ManagementApiDeps } from "./management-api-deps.js";
+import { readEmergencyPeople } from "./cloud-emergency-people.js";
 export interface CloudApiDeps {
+  accountMailMode?: ManagementApiDeps["accountMailMode"];
   db: Database;
   connection?: CloudConnection;
   closeOutsideStreams?: () => void;
@@ -319,20 +321,15 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
     });
     if (!actor.authority.admin)
       throw new AppError("authorization.not_permitted", { permission: "admin" });
-    return actor.authorizedBy;
   };
-  app.get("/management-api/cloud/outside-dashboard/people", (c) =>
+  app.get("/management-api/cloud/outside-dashboard/mail", (c) =>
     run(c, log, async () => {
       c.header("Cache-Control", "no-store");
       primary();
-      const people = await withPassiveManagementRead(() =>
-        withTransaction(deps.db, async (tx) => {
-          const id = await administrator(tx, c);
-          return readOutsideDashboardPeople(tx, id);
-        }),
-      );
+      await withPassiveManagementRead(() => withTransaction(deps.db, (tx) => administrator(tx, c)));
+      const emailAvailable = await signInEmailAvailable(deps);
       primary();
-      return c.json(people);
+      return c.json({ emailAvailable });
     }),
   );
   app.get("/management-api/cloud/emergency/people", (c) =>
@@ -430,12 +427,8 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
       if (!enabled) deps.closeOutsideStreams?.();
       const hostname = await client.setOutsideDashboard(enabled, () =>
         withTransaction(deps.db, async (tx) => {
-          const id = await administrator(tx, c);
-          if (enabled) {
-            await requireFreshManagementSignIn(tx, requireManagementSession(c));
-            if (!(await readOutsideDashboardPeople(tx, id)).hasAuthenticator)
-              throw new AppError("authorization.not_permitted", { permission: "admin" });
-          }
+          await administrator(tx, c);
+          if (enabled) await requireFreshManagementSignIn(tx, requireManagementSession(c));
           primary();
           await endOutsideManagementSessions(tx);
         }),

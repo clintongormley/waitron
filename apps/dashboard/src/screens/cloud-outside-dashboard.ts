@@ -1,7 +1,4 @@
 import { focusCancel } from "./cloud-stop-question.js";
-import { beginAuthenticator } from "../authenticator-enrolment.js";
-import type { ProfileScreen } from "./profile-screen.js";
-import "./profile-screen.js";
 import { html, nothing, type LitElement } from "lit";
 import { formMessage } from "@waitron/ui";
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
@@ -12,8 +9,7 @@ import { t } from "../i18n/t.js";
 import { switchRow } from "./cloud-service-rows.js";
 
 export class OutsideDashboard {
-  #setup: ProfileScreen["authenticatorOnly"];
-  #people?: Awaited<ReturnType<DashboardApi["getOutsideDashboardPeople"]>>;
+  #mail?: Awaited<ReturnType<DashboardApi["getOutsideDashboardMail"]>>;
   #askingOff = false;
   #enabling = false;
   #needsAdmin = false;
@@ -43,10 +39,9 @@ export class OutsideDashboard {
 
   private reset() {
     this.#generation++;
-    this.#setup = undefined;
     this.#askingOff = false;
     this.#needsAdmin = false;
-    this.#people = undefined;
+    this.#mail = undefined;
     this.#error = "";
     this.#enabling = false;
     this.#working = false;
@@ -71,7 +66,7 @@ export class OutsideDashboard {
       }
       const code = codeOf(error);
       this.#error =
-        this.#people && (code === "cloud.tunnel_unavailable" || code === "cloud.not_configured")
+        this.#mail && (code === "cloud.tunnel_unavailable" || code === "cloud.not_configured")
           ? t("cloud.outside_address_unavailable")
           : closing && (isUnreachableReadError(error) || error instanceof TypeError)
             ? t("cloud.connection_closed")
@@ -96,7 +91,7 @@ export class OutsideDashboard {
     void this.#run(async () => {
       const result = await this.host.api.setOutsideDashboard(enabled, s.isRemote);
       if (generation !== this.#generation) return;
-      this.#people = undefined;
+      this.#mail = undefined;
       this.#askingOff = false;
       this.apply({ ...s, ...result, outsideDashboardHostname: undefined });
       if (enabled) {
@@ -104,7 +99,7 @@ export class OutsideDashboard {
         if (generation === this.#generation) this.apply(fresh);
       }
     }, !enabled && s.isRemote).then(() => {
-      if (generation === this.#generation && !this.#people && !this.#askingOff)
+      if (generation === this.#generation && !this.#mail && !this.#askingOff)
         return this.#focusSwitch();
     });
   }
@@ -113,27 +108,9 @@ export class OutsideDashboard {
     const enabled = s.outsideDashboardEnabled;
     if (!s.isPrimary || enabled === undefined) return nothing;
     const address = s.remoteAccessEnabled && enabled && s.outsideDashboardHostname;
-    const people = this.#people;
+    const mail = this.#mail;
     const unavailable = t("cloud.outside_address_unavailable");
-    const setup = () => {
-      const generation = this.#generation;
-      void this.#run(async () => {
-        const profile = await this.host.api.getProfile();
-        if (generation !== this.#generation) return;
-        const result = await beginAuthenticator(this.host.api);
-        if (generation !== this.#generation) return;
-        this.#setup = {
-          ...result,
-          profile,
-          done: (saved) => {
-            this.#setup = undefined;
-            if (saved && people) people.hasAuthenticator = true;
-            this.host.requestUpdate();
-          },
-        };
-      });
-    };
-    const open = !this.#setup && (!!people || this.#askingOff);
+    const open = !!mail || this.#askingOff;
     const cancel = () => {
       this.reset();
       this.host.requestUpdate();
@@ -149,12 +126,12 @@ export class OutsideDashboard {
       } else {
         const generation = this.#generation;
         void this.#run(async () => {
-          const answer = await this.host.api.getOutsideDashboardPeople();
+          const answer = await this.host.api.getOutsideDashboardMail();
           if (generation !== this.#generation) return;
-          this.#people = answer;
+          this.#mail = answer;
         }).then(() => {
           if (generation === this.#generation)
-            return this.#people ? focusCancel(this.host, "#outside-question") : this.#focusSwitch();
+            return this.#mail ? focusCancel(this.host, "#outside-question") : this.#focusSwitch();
         });
       }
       this.host.requestUpdate();
@@ -198,8 +175,8 @@ export class OutsideDashboard {
         .open=${open}
         .opener=${this.host.renderRoot.querySelector("#outside-dashboard")}
         size="compact"
-        heading=${t(people ? "cloud.outside_enable" : "cloud.outside_disable")}
-        description=${t(people ? "cloud.outside_who" : "cloud.outside_close")}
+        heading=${t(mail ? "cloud.outside_enable" : "cloud.outside_disable")}
+        description=${t(!mail ? "cloud.outside_close" : mail.emailAvailable ? "cloud.outside_who" : "cloud.outside_no_mail")}
         .dismissible=${!busy}
         @wt-close=${(event: Event) => {
           event.stopPropagation();
@@ -207,31 +184,21 @@ export class OutsideDashboard {
         }}
       >
         ${
-          people?.withoutAuthenticator.length
-            ? html`<p>
-                ${t("cloud.outside_missing")}<br />${people.withoutAuthenticator.join(", ")}
-              </p>`
-            : nothing
-        }
-        ${people && !people.hasAuthenticator ? html`<p>${t("cloud.outside_no_app")}</p>` : nothing}
-        ${
           open
             ? html`<wt-form-actions slot="footer" .error=${this.#error}>
                 <wt-button slot="cancel" .disabled=${busy} @click=${cancel}
                   >${t("action.cancel")}</wt-button
                 >
-                ${!people || people.hasAuthenticator ? html`<wt-button id="outside-confirm" variant="primary" .loading=${this.#working} @click=${() => this.#save(s, !!people)}>${t(people ? "cloud.turn_on" : "cloud.turn_off")}</wt-button>` : html`<wt-button id="outside-setup" variant="primary" .loading=${this.#working} @click=${setup}>${t("profile.setup_authenticator")}</wt-button>`}
+                <wt-button
+                  id="outside-confirm"
+                  variant="primary"
+                  .loading=${this.#working}
+                  @click=${() => this.#save(s, !!mail)}
+                  >${t(mail ? "cloud.turn_on" : "cloud.turn_off")}</wt-button
+                >
               </wt-form-actions>`
             : nothing
         }</wt-modal
-      >
-      ${
-        this.#setup
-          ? html`<dashboard-profile-screen
-              .api=${this.host.api}
-              .authenticatorOnly=${this.#setup}
-            ></dashboard-profile-screen>`
-          : nothing
-      }`;
+      >`;
   }
 }

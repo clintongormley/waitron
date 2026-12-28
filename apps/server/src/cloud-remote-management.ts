@@ -16,7 +16,7 @@ adjustments/report adjustments/report/entries adjustments/settings alerts alerts
 attendance/commands/:commandId attendance/day attendance/export attendance/hours
 attendance/lookups attendance/queue bookings bookings/:id bookings/:id/payment-delivery categories
 categories/:id cloud/billing cloud/customer-menu cloud/emergency cloud/emergency/people
-cloud/outside-dashboard/people cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
+cloud/outside-dashboard/mail cloud/status content-language-rules content-languages content-suggestions content-translation-gaps
 content-translations content-translations/cells courses courses/:id/delete-impact
 device-profile-kitchen-screens device-profiles device-profiles/:id devices
 devices/:id/delete-impact diagnostics/recent diagnostics/verbosity disk-stop email email/failures

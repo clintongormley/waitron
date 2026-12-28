@@ -100,12 +100,12 @@ export const basqueCloudServices = {
   "cloud.outside_heading": "Kontrol-panela jatetxetik kanpo",
   "cloud.outside_enable": "Kontrol-panela kanpotik aktibatu?",
   "cloud.outside_who":
-    "Kontrol-panelerako sarbidea eta autentifikazio-aplikazioa dituztenek edozein Interneteko konexiotatik hasi ahal izango dute saioa.",
+    "Kontrol-paneleko pasahitza dutenek edozein lekutatik hasi ahal izango dute saioa pasahitz horrekin eta autentifikazio-aplikazio bateko edo mezu elektroniko bateko kode batekin.",
+  "cloud.outside_no_mail":
+    "Kontrol-paneleko pasahitza eta autentifikazio-aplikazio bat dituztenek edozein lekutatik hasi ahal izango dute saioa. Zerbitzari honek ezin du koderik bidali posta elektronikoz.",
   "cloud.outside_address_unavailable": "Kanpotik saioa hasteko helbidea ez dago erabilgarri.",
   "cloud.outside_admin":
     "Administratzaile batek bakarrik alda dezake hau. Administratzaile gisa saioa hasteko, lehenik zure saioa itxiko da hemen.",
-  "cloud.outside_missing": "Oraindik autentifikazio-aplikaziorik gabe:",
-  "cloud.outside_no_app": "Zure autentifikazio-aplikazioa ez dago konfiguratuta.",
   "cloud.outside_unavailable": "Urruneko sarbidea desaktibatuta dago.",
   "cloud.outside_disable": "Kontrol-panela kanpotik desaktibatu?",
   "cloud.outside_close": "Helbide hau erabiltzen ari zara. Kontrol-panela hemen itxiko da.",

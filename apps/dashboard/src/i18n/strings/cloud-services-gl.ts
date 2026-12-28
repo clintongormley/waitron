@@ -100,13 +100,13 @@ export const galicianCloudServices = {
   "cloud.outside_heading": "Panel fóra do restaurante",
   "cloud.outside_enable": "Activar o panel desde fóra?",
   "cloud.outside_who":
-    "As persoas con acceso ao panel e unha aplicación de autenticación poderán iniciar sesión desde calquera conexión a internet.",
+    "As persoas con contrasinal do panel poderán iniciar sesión desde calquera lugar con ese contrasinal e un código dunha aplicación de autenticación ou dun correo electrónico.",
+  "cloud.outside_no_mail":
+    "As persoas con contrasinal do panel e unha aplicación de autenticación poderán iniciar sesión desde calquera lugar. Este servidor non pode enviar un código por correo electrónico.",
   "cloud.outside_address_unavailable":
     "O enderezo para iniciar sesión desde fóra non está dispoñible.",
   "cloud.outside_admin":
     "Só un administrador pode cambiar isto. Ao iniciar sesión como administrador, primeiro pecharase a túa sesión aquí.",
-  "cloud.outside_missing": "Aínda sen aplicación de autenticación:",
-  "cloud.outside_no_app": "A túa aplicación de autenticación non está configurada.",
   "cloud.outside_unavailable": "O acceso remoto está desactivado.",
   "cloud.outside_disable": "Desactivar o panel desde fóra?",
   "cloud.outside_close": "Estás usando este enderezo agora. O panel pecharase aquí.",

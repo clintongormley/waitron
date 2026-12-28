@@ -1,11 +1,10 @@
 import { seedPersons, setBuiltInRoleForTest } from "@waitron/identity/test/person-rows.js";
-import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { expect, it } from "vitest";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { startManagementSession, persons, webauthnCredentials } from "@waitron/identity";
+import { startManagementSession } from "@waitron/identity";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountCloudApi } from "./cloud-api.js";
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -70,39 +69,32 @@ it("no route answers /management-api/cloud/emergency/code", async () => {
     ).toBe(404);
 });
 
-it("shows only administrators which other Dashboard users lack an authenticator", async () => {
+it("reports sign-in mail availability only to administrators", async () => {
   const who = await actor();
-  const login = { passwordHash: "hash" };
-  const [key] = await seedPersons(suite.db, [
-    { displayName: "Key" },
-    { displayName: "Staff", email: "staff@example.test", ...login },
-    { displayName: "PIN only" },
-    { displayName: "Ready", email: "ready@example.test", ...login, totpSecret: "sealed" },
-    { displayName: "Away", email: "away@example.test", ...login, status: "suspended" },
-  ]);
-  await suite.db
-    .insert(webauthnCredentials)
-    .values({ personId: key!.id, credentialId: "key", publicKey: "AQID" });
+  let configured = false;
   const app = new Hono();
   let primary = true;
   mountCloudApi(
     app,
-    { db: suite.db, managementOrigin: "https://venue.test", isPrimary: () => primary },
+    {
+      db: suite.db,
+      managementOrigin: "https://venue.test",
+      isPrimary: () => primary,
+      accountMailMode: async (_, purpose) =>
+        configured && purpose === "sign_in" ? "smtp" : "unconfigured",
+    },
     () => {},
   );
   const read = () =>
-    app.request("/management-api/cloud/outside-dashboard/people", {
+    app.request("/management-api/cloud/outside-dashboard/mail", {
       headers: { cookie: who.cookie },
     });
   const response = await read();
   expect(response.status).toBe(200);
   expect(response.headers.get("cache-control")).toBe("no-store");
-  expect(await response.json()).toEqual({
-    hasAuthenticator: false,
-    withoutAuthenticator: ["Key", "Staff"],
-  });
-  await suite.db.update(persons).set({ totpSecret: "sealed" }).where(eq(persons.id, who.id));
-  expect(await (await read()).json()).toMatchObject({ hasAuthenticator: true });
+  expect(await response.json()).toEqual({ emailAvailable: false });
+  configured = true;
+  expect(await (await read()).json()).toEqual({ emailAvailable: true });
   primary = false;
   expect((await read()).status).toBe(409);
   primary = true;

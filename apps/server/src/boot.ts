@@ -3855,6 +3855,7 @@ async function bootServer(
     app,
     {
       db,
+      accountMailMode,
       managementOrigin: config.managementOrigin,
       signInCallback: installedCloudSignIn !== undefined && cloudConnection !== undefined,
       // Roles can change live; fencing takes effect through a server restart.

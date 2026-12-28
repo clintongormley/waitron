@@ -66,13 +66,7 @@ it.each([
 async function outside(
   enabled: boolean,
   remoteAccessEnabled: boolean,
-  {
-    isRemote = false,
-    hasAuthenticator = true,
-    admin = true,
-    failSave = false,
-    assigned = true,
-  } = {},
+  { isRemote = false, emailAvailable = true, admin = true, failSave = false, assigned = true } = {},
 ) {
   const previous = currentLocale();
   onTestFinished(() => setLocale(previous));
@@ -91,30 +85,13 @@ async function outside(
         outsideDashboardHostname: enabled && assigned ? "staff.example.test" : undefined,
         installation: { state: "active", revision: 1, services: [] },
       });
-    if (url.endsWith("/outside-dashboard/people"))
+    if (url.endsWith("/outside-dashboard/mail"))
       return admin
-        ? Response.json({ hasAuthenticator, withoutAuthenticator: ["Alex", "Sam"] })
+        ? Response.json({ emailAvailable })
         : Response.json(
             { error: { code: "authorization.not_permitted", params: { permission: "admin" } } },
             { status: 403 },
           );
-    if (url.endsWith("/profile"))
-      return Response.json({
-        displayName: "Ana",
-        email: "ana@example.test",
-        hasTotp: false,
-        passkeys: [],
-      });
-    if (url.endsWith("/totp/begin"))
-      return Response.json({
-        enrollmentId: "setup",
-        secret: "SECRET",
-        uri: "otpauth://totp/Waitron:test",
-      });
-    if (url.endsWith("/totp/finish")) {
-      hasAuthenticator = true;
-      return Response.json({ codes: ["RECOVERY"] });
-    }
     if (url.endsWith("/outside-dashboard")) {
       if (failSave && isRemote) throw new TypeError("Connection closed");
       if (failSave)
@@ -164,15 +141,14 @@ it.each([true, false])(
   },
 );
 
-it("shows people without an app before enabling, links the address and turns off locally without a question", async () => {
+it("explains both code options before enabling, links the address and turns off locally without a question", async () => {
   const { root, button, writes } = await outside(false, true);
   const input = button.shadowRoot!.querySelector<HTMLInputElement>('[role="switch"]')!;
   expect(input?.ariaLabel).toBe("Dashboard outside the restaurant");
   input.click();
   await expect.poll(() => root.querySelector("#outside-confirm")).not.toBeNull();
   const confirm = root.getElementById("outside-confirm")!;
-  expect(confirm.closest("wt-modal")!.textContent).toContain("No authenticator app yet:");
-  expect(confirm.closest("wt-modal")!.textContent).toContain("Alex, Sam");
+  expect(confirm.closest("wt-modal")!.description).toContain("an authenticator app or an email");
   expect(writes).toEqual([]);
   expect(input.checked).toBe(false);
   confirm.click();
@@ -228,7 +204,7 @@ it("asks before closing the Dashboard used from outside", async () => {
   await expect.poll(() => writes).toEqual([false]);
 });
 
-it("requests administrator sign-in here before revealing names", async () => {
+it("requests administrator sign-in here before opening the question", async () => {
   const { root, button, el, writes } = await outside(false, true, { admin: false });
   let asked = false;
   el.addEventListener("admin-sign-in", () => {
@@ -242,34 +218,18 @@ it("requests administrator sign-in here before revealing names", async () => {
   expect(root.textContent).toContain("Signing in as an administrator signs you out here first.");
   signIn()!.click();
   await expect.poll(() => asked).toBe(true);
-  expect(root.textContent).not.toContain("Alex");
+  expect(root.getElementById("outside-confirm")).toBeNull();
   expect(writes).toEqual([]);
 });
 
-it("returns from authenticator setup on cancel and after recovery codes without enabling automatically", async () => {
-  const { root, button, writes } = await outside(false, true, { hasAuthenticator: false });
+it("explains when codes cannot be emailed and still offers Turn on", async () => {
+  const { root, button, writes } = await outside(false, true, { emailAvailable: false });
   button.click();
-  const setup = () => root.getElementById("outside-setup");
-  const account = () => root.querySelector("dashboard-profile-screen")?.shadowRoot;
-  for (const save of [false, true]) {
-    await expect.poll(setup).not.toBeNull();
-    expect(root.getElementById("outside-confirm")).toBeNull();
-    setup()!.click();
-    const code = () => account()?.querySelector("wt-input[name=setupCode]");
-    await expect.poll(code).toBeTruthy();
-    expect(root.getElementById("outside-dashboard")).toBe(button);
-    if (save) {
-      code()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "123456" } }));
-      await root.querySelector("dashboard-profile-screen")!.updateComplete;
-      account()!.querySelector<HTMLElement>("[data-test=save]")!.click();
-      await expect
-        .poll(() => account()?.querySelector("[data-test=recovery-code-list]")?.textContent)
-        .toContain("RECOVERY");
-    }
-    account()!.querySelector<HTMLElement>("[data-test=cancel]")!.click();
-    await expect.poll(account).toBeUndefined();
-  }
-  await expect.poll(() => root.getElementById("outside-confirm")).not.toBeNull();
+  const confirm = () => root.getElementById("outside-confirm");
+  await expect.poll(confirm).not.toBeNull();
+  expect(confirm()!.closest("wt-modal")!.description).toContain(
+    "This box cannot send a code by email.",
+  );
   expect(writes).toEqual([]);
 });
 

@@ -49,3 +49,9 @@ export interface ManagementApiDeps {
   /** Each enabled module's part in removing a live table a floor-plan save deletes. */
   tableRemovals?: readonly TableRemoval[];
 }
+
+export async function signInEmailAvailable(
+  deps: Pick<ManagementApiDeps, "db" | "accountMailMode">,
+) {
+  return ((await deps.accountMailMode?.(deps.db, "sign_in")) ?? "unconfigured") !== "unconfigured";
+}

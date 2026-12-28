@@ -840,7 +840,7 @@ it.each(["prepare", "check", "reissue"] as const)(
     });
   },
 );
-it("requires an administrator for both outside Dashboard changes and fresh proof and an app to enable", async () => {
+it("requires an administrator for both outside Dashboard changes and fresh proof to enable even without an app", async () => {
   const hostname = "staff.example.test";
   const f = await outsideInstallation(hostname);
   try {
@@ -893,8 +893,6 @@ it("requires an administrator for both outside Dashboard changes and fresh proof
     primary = true;
     expect((await send(false, "https://other.test")).status).toBe(403);
     expect((await send("false")).status).toBe(400);
-    expect((await send(true)).status).toBe(403);
-    await suite.db.update(persons).set({ totpSecret: "sealed" }).where(eq(persons.id, who.id));
     await withTransaction(suite.db, (tx) => setFreshManagementSignIn(tx, who.session, false));
     expect((await (await send(true)).json()).error.code).toBe("management_session.proof_required");
     expect(await connection.outsideHostname()).toBeUndefined();
