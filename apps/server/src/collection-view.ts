@@ -34,7 +34,7 @@ import {
 import { paidOnOldBox } from "./copied-bill-mark.js";
 import { readOrderProgress } from "./order-state-counts.js";
 import { collectionRefundsOwed } from "./closed-bill-money.js";
-import { readCollectionTimes } from "@waitron/venue-service";
+import { collectionDepartments, readCollectionTimes } from "@waitron/venue-service";
 import { collectionClosed } from "./collection-send.js";
 import { changeBasket, guestCancellationCandidate } from "./collection-cancel.js";
 import { payByOf } from "./collection-key.js";
@@ -130,6 +130,7 @@ export async function collectionOrderView<Payment>(
   const basket = candidate && (await changeBasket(tx, orderId, candidate));
   const open =
     basket &&
+    (await collectionDepartments(tx)).length <= 1 &&
     !collectionClosed(
       await readCollectionTimes(tx, now, { live: false, departmentId: candidate!.departmentId }),
     );

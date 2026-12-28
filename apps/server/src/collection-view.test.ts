@@ -369,7 +369,9 @@ it.each(["second department", "pause", "closed", "cutoff", "no basket", "staff c
     expect(result).toMatchObject({
       status: 409,
       error: {
-        code: why === "pause" || why === "closed" ? "ordering.not_open" : "order.cannot_cancel",
+        code: ["pause", "closed", "second department"].includes(why)
+          ? "ordering.not_open"
+          : "order.cannot_cancel",
       },
     });
     expect(await view(id)).toMatchObject({

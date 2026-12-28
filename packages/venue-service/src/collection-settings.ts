@@ -87,11 +87,6 @@ export async function collectionChoice(tx: Transaction, departmentId?: string) {
   };
 }
 
-export async function readCollectionSettings(tx: Transaction, departmentId?: string) {
-  const { revision, doc } = await collectionChoice(tx, departmentId);
-  return { revision, doc };
-}
-
 // A pause is working state, so an open configuration form must keep its own revision.
 type Pause = { paused: boolean; until: number | null };
 export const COLLECTION_PAUSE = defineSettingsDocument<Record<string, Pause>>({
