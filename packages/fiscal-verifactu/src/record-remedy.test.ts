@@ -377,26 +377,6 @@ it.each(["actionKey", "reason"] as const)(
   },
 );
 
-it.each([1239, 1241, 1243, 1256, 1288])(
-  "files a record refused %i again, unless that is AEAT's own fault",
-  async (codigo) => {
-    const { registroId } = await apply();
-    await suite.db
-      .update(verifactuSubmissions)
-      .set({ estado: "rechazado", codigoError: String(codigo) })
-      .where(eq(verifactuSubmissions.registroId, registroId));
-    const evidence = { codigo, mensaje: null, csv: null };
-    await withTransaction(suite.db, (tx) =>
-      openFilingCase(tx, { registroId, cause: "fiscal.registro_rechazado", evidence, now: NOW }),
-    );
-    const pending = { ...request.pending, correctsRegistroId: registroId };
-    const ids = { caseRegistroId: registroId, registroId, actionKey: "again" };
-    const again = apply(true, { ...request, ...ids, pending });
-    if (codigo === 1239) await again;
-    else await expect(again).rejects.toMatchObject({ code: "fiscal.remedy_invalid" });
-  },
-);
-
 it("resolves successive version cases without rewriting the earlier case, events or records", async () => {
   const first = await apply();
   await suite.db

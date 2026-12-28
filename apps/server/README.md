@@ -744,7 +744,7 @@ period is queued for a day later (`retryParkedAfterMs`, `src/reconcile-duty.ts`)
 `DEFAULT_DUTY_TIMINGS.skipRetryMs` interval, folded as a minimum against an earlier gate) or a `failed` one (which retries on its own backoff and does NOT flip this field —
 see `src/pass.ts`'s own comment on why). `fiscal.drain` has no equivalent terminal outcome at
 all — a rejected or held fiscal record is a different, already-persisted signal, deliberately not
-fed into `/health`: a record AEAT rejected, or a cancellation set aside because AEAT rejected its original, gets a row in the
+fed into `/health`: a record AEAT rejected (not one it answered with a technical error of its own, which waits and is sent again), or a cancellation set aside because AEAT rejected its original, gets a row in the
 `incidents` table and a filing case on the submission row (open ones raise the `fiscal.filing_cases_open`
 alert), except that the hourly retry of a chain held by a run of rejections, rejected again with
 the run's code, gets the filing case and no incident; a record held behind it gets neither, and shows in the `fiscal.submission_stopped` alert

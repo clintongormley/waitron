@@ -88,11 +88,8 @@ mensaje dice que un NIF «no está identificado en el censo», enviar de nuevo s
 AEAT ya tiene ese número; si el NIF del cliente es incorrecto, la AEAT vuelve a rechazar la factura.
 Usa **Cambiar cliente** en la caja.
 
-Si la AEAT responde con un error técnico propio (código 1241, 1243, 1256 o 1288), no se abre ningún
-caso. El registro espera y el servidor vuelve a enviar el mismo por sí solo: al cabo de un minuto y
-después cada vez más espaciado, hasta una hora, hasta que la AEAT dé otra respuesta. Los registros
-posteriores se siguen enviando. Si es el registro en espera más antiguo y tiene más de 4 horas,
-una alerta de la campana muestra el código.
+Si la AEAT responde con un error técnico propio, no se abre ningún caso y no hay que hacer nada: el
+servidor vuelve a enviar el registro por sí solo.
 
 Si la AEAT rechaza un ticket ya anulado en Waitron, su caso sigue abierto junto a un caso
 **Anulación apartada**, y Remisión a la AEAT no ofrece ninguna corrección para ninguno de los dos.

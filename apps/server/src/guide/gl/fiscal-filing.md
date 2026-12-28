@@ -84,11 +84,8 @@ está identificado en el censo», enviar de novo só serve cando a AEAT xa ten e
 cliente é incorrecto, a AEAT volve rexeitar a factura. Usa **Cambia o cliente** no punto
 de venda.
 
-Se a AEAT responde cun erro técnico propio (código 1241, 1243, 1256 ou 1288), non se abre ningún
-caso. O rexistro agarda e o servidor volve enviar o mesmo por si só: ao cabo dun minuto e despois
-cada vez máis espazado, ata unha hora, ata que a AEAT dea outra resposta. Os rexistros posteriores
-séguense enviando. Se é o rexistro pendente máis antigo e ten máis de 4 horas, unha alerta da
-campá amosa o código.
+Se a AEAT responde cun erro técnico propio, non se abre ningún caso e non hai que facer nada: o
+servidor volve enviar o rexistro por si só.
 
 Se a AEAT rexeita un tícket xa anulado en Waitron, o caso segue aberto xunto a outro de
 **Anulación apartada**. Envío á AEAT non ofrece unha corrección para ningún dos dous.

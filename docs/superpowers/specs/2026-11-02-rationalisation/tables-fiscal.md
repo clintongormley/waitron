@@ -614,7 +614,8 @@ Its kinds, and what each one's `data` holds:
 
   Today those values are overwritten and lost, yet AEAT says the CSV "no podrá ser recuperado a
   través de consultas posteriores": it cannot be fetched again later (`schema/envios.ts`, the
-  comment on `csv`). It writes a few rows a year at most.
+  comment on `csv`). It writes a few rows a year at most. _(2026-12-28, A2571: also one when a later
+  answer changes what is kept for a record waiting after a technical error of AEAT's own.)_
 
 **The other typed tables read back:**
 

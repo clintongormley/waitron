@@ -149,7 +149,7 @@ describe("final fiscal builder conflict check", () => {
       const [series] = await suite.db.insert(invoiceSeries).values(ownSeries).returning();
       box.seriesId = seriesId(series!.id);
     }
-    await fixedVersionOf(suite.db, box.nodeId, original.saleId, "rechazado", "1243");
+    await fixedVersionOf(suite.db, box.nodeId, original.saleId, "rechazado", "1239");
     await suite.db.execute(sql`update verifactu_submissions set
       proximo_intento_en = ${now.toISOString()}, estado = iif(registro_id = ${recordId}, 'rechazado', 'pendiente')`);
     const aeat = createFakeAeat({ serverNow: now });

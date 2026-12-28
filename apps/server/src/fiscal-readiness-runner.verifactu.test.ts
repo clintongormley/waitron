@@ -46,7 +46,7 @@ const venue: VenueRequest = {
   admin: { displayName: "Admin", email: "admin@example.test", pinHash: "pin", passwordHash: "pw" },
 };
 
-async function sampleRunner(refusals = 0, timeoutFirst = false) {
+async function sampleRunner(refusals = 0, timeoutFirst = false, code = 1161) {
   vi.mocked(delay).mockClear();
   const stateDir = await mkdtemp(join(tmpdir(), "waitron-readiness-runner-verifactu-"));
   dirs.push(stateDir);
@@ -65,7 +65,7 @@ async function sampleRunner(refusals = 0, timeoutFirst = false) {
       for (const entry of records) {
         const record = "RegistroAlta" in entry ? entry.RegistroAlta : entry.RegistroAnulacion;
         keys.push(keyOf(record));
-        if (sent <= refusals) aeat.reject(keyOf(record), 1161, "Valor incorrecto");
+        if (sent <= refusals) aeat.reject(keyOf(record), code, "Valor incorrecto");
       }
       if (timeoutFirst && sent === 1) throw new Error("timeout");
       return { ...(await real.submit(header, records)), TiempoEsperaEnvio: 17 };
@@ -242,6 +242,15 @@ it("keeps the command refusal on immediate and later retries without another sen
       rejections: [{ code: "1161" }],
     });
     expect(sent()).toBe(1);
+  }
+});
+
+it("names an error of AEAT's own, and sends the same sample again", async () => {
+  const { args, keys } = await sampleRunner(1, false, 1243);
+  const rejections = [{ code: "1243", message: "Valor incorrecto" }];
+  for (const press of [0, 1]) {
+    expect(await submitFiscalReadiness(args)).toEqual({ status: "rejected", rejections });
+    expect(keys[press]).toBe(keys[0]);
   }
 });
 

@@ -319,9 +319,6 @@ describe("putRightFor, cases no fix applies to", () => {
       putRightFor({ ...description, record: { ...description.record, tipoRegistro: "anulacion" } }),
     ).toEqual({ kind: "none", why: "not-yet" });
   });
-  it.each([1241, 1243, 1256, 1288])("offers nothing for AEAT's own fault %i", (code) => {
-    expect(putRightFor(refused(code))).toEqual({ kind: "none", why: "not-yet" });
-  });
   it("offers nothing for a duplicate (3000)", () => {
     expect(putRightFor(refused(3000, { mensajeError: DESCRIPTION_MESSAGE }))).toEqual({
       kind: "none",

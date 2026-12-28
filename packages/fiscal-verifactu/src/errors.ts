@@ -414,12 +414,7 @@ declare module "@waitron/shared" {
      * An ongoing-alert code from ./submission-alerts.ts, never thrown: `count` records are still
      * waiting to reach AEAT and `hours` is the oldest one's age. `codigo` is AEAT's own fault with it.
      */
-    "fiscal.submission_delayed": {
-      count: number;
-      hours: number;
-      agencyFault?: true;
-      codigo?: string;
-    };
+    "fiscal.submission_delayed": { count: number; hours: number; faulted?: true; codigo?: string };
 
     /**
      * An ongoing-alert code from ./submission-alerts.ts, never thrown: `count` records have stopped

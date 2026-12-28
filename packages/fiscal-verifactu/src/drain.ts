@@ -35,11 +35,10 @@ import {
   type FilingCaseCause,
 } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
-import { AGENCY_FAULT_CODES } from "./put-right.js";
 import { altasOfIdentity, currentAltaRefused, identityOf } from "./refused-current-alta.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";
 import type { Entorno, RegistroRow } from "./registro-row.js";
-import { letsLaterRecordsGo, waitsAfterAgencyFault } from "./sent-again.js";
+import { AGENCY_FAULT_CODES, letsLaterRecordsGo, waitsAfterAgencyFault } from "./sent-again.js";
 
 /**
  * The fake AEAT's own default (`FakeAeatOptions.tiempoEsperaInicial`, `@waitron/verifactu`): the
@@ -644,7 +643,7 @@ async function requeueClaims(
  *
  * **One taxpayer name per envío.** `drainDue` builds the envío's `Cabecera` from its first row, and
  * a rename leaves rows of the old and the new name due together. A row "leads its name" when no
- * earlier row of its chain is still waiting under another name. The call claims one name, that of
+ * earlier row that holds it back waits under another name. The call claims one name, that of
  * the earliest-generated candidate row that leads its name (`fecha_hora_huso_gen_registro`, a `ts`
  * column, so one ISO spelling and text order is time order), and from every chain only the rows of
  * that name that lead it. Those rows sort first, so the limit fills with them before any other row;
@@ -671,8 +670,6 @@ async function claimBatch(
   const claimed = (
     await tx.execute<Record<string, unknown>>(sql`
     with waiting as materialized (
-      -- True when no earlier row of its chain is still waiting under another name: the names of
-      -- the chain's waiting rows up to this one are all this row's name.
       select r.id,
         min(r.nombre_razon_emisor) over chain = r.nombre_razon_emisor
           and max(r.nombre_razon_emisor) over chain = r.nombre_razon_emisor as leads_its_name
@@ -688,10 +685,10 @@ async function claimBatch(
       from verifactu_submissions earlier
       join verifactu_records prior on prior.id = earlier.registro_id
       where earlier.estado = 'enviando'
-        or (earlier.estado = 'pendiente'
-          and not ${letsLaterRecordsGo("earlier", "prior", retryDue(sql`earlier.proximo_intento_en`, now))}
-          and (not ${retryDue(sql`earlier.proximo_intento_en`, now)}
-          or (prior.tipo_registro = 'anulacion' and not ${originalSettled("prior", "prior_original")})))
+        or (earlier.estado = 'pendiente' and (
+          not ${retryDue(sql`earlier.proximo_intento_en`, now)}
+          or (prior.tipo_registro = 'anulacion' and not ${originalSettled("prior", "prior_original")}))
+          and not ${letsLaterRecordsGo("earlier", "prior", retryDue(sql`earlier.proximo_intento_en`, now))})
       group by prior.sif_id
     ),
     candidate as materialized (
@@ -1048,7 +1045,7 @@ const HELD_HEADS = sql`
  * The first held record of each chain the same-code run still holds, for this host's environment,
  * with the instant of the chain's last send: when it was held or last probed, or when the record
  * before it was sent, whichever is later. After a refused probe, the record before it is that probe.
- * A chain with an earlier record still awaiting its answer (`pendiente` or `enviando`) is left out;
+ * A chain with an earlier record that holds it back (`pendiente` or `enviando`) is left out;
  * a record `claimBatch` claimed in the same transaction already reads `enviando`.
  */
 function brakeHeldHeads(environment: Entorno): SQL {
@@ -1063,7 +1060,7 @@ function brakeHeldHeads(environment: Entorno): SQL {
         join verifactu_records awaited on awaited.id = awaited_envio.registro_id
         where awaited.sif_id = d.sif_id and awaited.secuencia < d.secuencia
           and awaited_envio.estado in ('pendiente', 'enviando')
-          and not ${waitsAfterAgencyFault("awaited_envio")}
+          and not ${letsLaterRecordsGo("awaited_envio", "awaited", sql`0`)}
       )
   `;
 }
@@ -1166,7 +1163,7 @@ async function claimProbes(
 
 /**
  * The held heads the records before them on their chain no longer hold: the ones before the head
- * are not a same-code run, and the record before it is settled with a same-code run before THAT
+ * are not a same-code run, and the record before it is answered with a same-code run before THAT
  * record.
  */
 function releasableHeads(): SQL {
@@ -1742,10 +1739,9 @@ async function awaitReadableAnswer(
 }
 
 /**
- * Writes one row's estado transition. `csv` is REQUIRED: every branch has the envío's own CSV in
- * hand, since AEAT's CSV is per submission, not per line. `codigoError` is converted to text here
+ * Writes one row's estado transition. `csv` is the envío's own (AEAT gives one per submission), or
+ * `undefined` to keep the earlier CSV and confirmation. `codigoError` is converted to text here
  * because `codigo_error` is a text column.
- * With `csv: undefined`, when the answer is unknown, the earlier CSV and confirmation stay.
  */
 async function setEstado(
   tx: Transaction,

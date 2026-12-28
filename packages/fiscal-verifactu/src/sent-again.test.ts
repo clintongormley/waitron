@@ -155,18 +155,21 @@ it.each([
 );
 
 it("neither keeps a held chain from its hourly try nor holds it when it is the answer", async () => {
-  const { seeded, well } = await fault(1243, 4);
-  const [waiting, ...refused] = seeded.registroIds;
-  const faults = [waiting!];
+  const { seeded, well } = await fault(1243);
+  const append = async (position: number) =>
+    (await appendPendingAlta(suite.db, seeded, position)).registroId;
+  const faults = [...seeded.registroIds];
+  await appendCancellation(suite.db, faults[0]!, 2);
+  const refused = [await append(3), await append(4), await append(5)];
   const both = answering(answering(well, faults, 1243), refused, 1239);
   for (const minute of [0, 1, 3, 7, 15, 31]) await pass(both, minute * MINUTE);
-  faults.push((await appendPendingAlta(suite.db, seeded, 5)).registroId);
-  await appendPendingAlta(suite.db, seeded, 6);
+  faults.push(await append(6));
+  await append(7);
   await pass(both, 32 * MINUTE);
-  expect((await deliveries()).slice(4)).toEqual(["detenido", "detenido"]);
+  expect((await deliveries()).slice(5)).toEqual(["detenido", "detenido"]);
   // The waiting record's own try, the held chain's, then the record behind it.
   for (const ms of [0, 1, 2]) await pass(both, 92 * MINUTE + ms);
-  expect((await deliveries()).slice(4)).toEqual(["pendiente 1243", "aceptado"]);
+  expect((await deliveries()).slice(5)).toEqual(["pendiente 1243", "aceptado"]);
 });
 
 it("after 4 hours the warning names the code", async () => {
@@ -174,7 +177,7 @@ it("after 4 hours the warning names the code", async () => {
   const read = async (ms: number) =>
     withTransaction(suite.db, (tx) => fiscalSubmissionDelayedSource.read({ tx, now: at(ms) }));
   await pass(faulty, 0);
-  const params = { count: 1, agencyFault: true, codigo: "1243" };
+  const params = { count: 1, faulted: true, codigo: "1243" };
   expect(await read(4 * HOUR)).toMatchObject([{ severity: "warning", params }]);
   await pass(unreachable, 4 * HOUR);
   expect((await read(5 * HOUR))[0]!.params).not.toHaveProperty("codigo");

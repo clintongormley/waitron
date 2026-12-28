@@ -43,7 +43,7 @@ export const fiscalSubmissionDelayedSource: AlertSource = {
         params: {
           count: Number(waiting.n),
           hours: Math.floor(ageMs / 3_600_000),
-          ...(waiting.codigo !== null && { agencyFault: true, codigo: waiting.codigo }),
+          ...(waiting.codigo !== null && { faulted: true, codigo: waiting.codigo }),
         },
         severity: ageMs >= SUBMISSION_DELAYED_ERROR_MS ? "error" : "warning",
         since: new Date(waiting.oldest).toISOString(),

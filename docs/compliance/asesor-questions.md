@@ -445,7 +445,8 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
   must they be sent? If we may, until when, and what must we keep?
   *(2026-11-14: since A1420 PR 2, a run of `1112` refusals, a date in the future, holds nothing.)*
   *(2026-12-28, A2571: a technical error of AEAT's own (1241, 1243, 1256, 1288) holds nothing either:
-  the same record is sent again by itself and may arrive after its successors.)*
+  the same record is sent again by itself and may arrive after its successors, which has not been
+  tried at AEAT. Not in the Spanish text, which was already sent.)*
 
 **Review list: read, and correct only where we are wrong.**
 
@@ -597,9 +598,7 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
 > reintentando cada hora el primero retenido. Tras un rechazo aislado, también por duplicado (error
 > 3000) cuando la AEAT conserva con ese número y fecha otro registro distinto o uno anulado,
 > seguimos remitiendo; una anulación de una factura rechazada se retiene sola y no retiene nada
-> detrás. Tampoco retiene nada un error técnico de la propia AEAT (1241, 1243, 1256 o 1288): volvemos
-> a enviar el mismo registro, que puede llegar después de los que le siguen.
-> En el entorno de pruebas, la AEAT aceptó sin avisos registros encadenados a uno rechazado,
+> detrás. En el entorno de pruebas, la AEAT aceptó sin avisos registros encadenados a uno rechazado,
 > a uno rechazado por duplicado y a una anulación que nunca recibió. Dado que «no pueden quedar RF
 > generados sin remitir a la AEAT» (FAQ de desarrolladores §5) y que hay que reintentar el envío al
 > menos cada hora (OM art. 16.4), ¿podemos retenerlos o debemos remitirlos? Si podemos, ¿hasta
@@ -3893,16 +3892,17 @@ Waitron sets `SinRegistroPrevio` yet (Q40(c)).
 > **(b)** Si deben remitirse, ¿es correcto hacerlo en su orden, encadenados a un registro que la
 > AEAT rechazó o no recibió, o debe tratarse la cadena de otra forma?
 >
-> Cuando la AEAT responde con un error técnico propio (1241, 1243, 1256 o 1288), volvemos a enviar el
-> mismo registro sin cambios y seguimos remitiendo los posteriores. ¿Puede un registro llegar a la
-> AEAT después de los que le siguen?
->
 > **(c)** Si la retención es admisible, ¿hay un plazo a partir del cual deben remitirse en todo caso?
 > ¿Qué debemos conservar para justificarla si la AEAT lo requiere?
+>
+> **(d)** Cuando la AEAT responde con un error técnico propio (1241, 1243, 1256 o 1288), volvemos a
+> enviar el mismo registro sin cambios y seguimos remitiendo los posteriores. ¿Puede un registro
+> llegar a la AEAT después de los que le siguen?
 
 **Proposed interim treatment (owner, 2026-10-06; revised 2026-10-12):** keep the two holds as
 built; keep sending after a duplicate conflict and after a cancellation of a refused invoice, which
-is set aside with its own case. Each held record stays unchanged.
+is set aside with its own case. Each held record stays unchanged. A technical error of AEAT's own
+holds nothing (2026-12-28, A2571).
 
 **Observed in AEAT's preproduction environment (W41s-1, 2026-10-05; W41s-1c, 2026-10-12).** Records
 chained to a record refused with 1161 were `Correcto` in the same envío, in a later envío and as

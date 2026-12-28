@@ -1339,10 +1339,10 @@ export const ALERT_MESSAGES: Readonly<
         "Fa {hours} hores que hi ha {count} registre fiscal pendent d’arribar a l’Agència Tributària. Si l’espera continua, comprova la validesa del certificat fiscal.",
     },
     variants: {
-      agencyFault: {
+      faulted: {
         mode: "replace",
         en: "The tax agency (AEAT) answered the oldest waiting fiscal record with a technical error of its own (code {codigo}). It has waited {hours} hours, and the box keeps sending it again. Fiscal records waiting: {count}.",
-        es: "La AEAT ha respondido al registro fiscal en espera más antiguo con un error técnico propio (código {codigo}). Lleva {hours} horas en espera y el servidor lo sigue enviando. Registros fiscales en espera: {count}.",
+        es: "La AEAT ha respondido al registro fiscal pendiente más antiguo con un error técnico propio (código {codigo}). Lleva {hours} horas pendiente y el servidor lo sigue enviando. Registros fiscales pendientes: {count}.",
         "ca-ES":
           "L’Agència Tributària (AEAT) ha respost al registre fiscal pendent més antic amb un error tècnic propi (codi {codigo}). Fa {hours} hores que espera i el servidor el continua enviant. Registres fiscals pendents: {count}.",
         "eu-ES":

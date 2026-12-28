@@ -570,9 +570,11 @@ async function correct(
 ): Promise<void> {
   const target = CORRECTION[reported.estado];
   if (target === undefined) return; // Anulado / no clean local estado — incident-only.
-  await keepAnswerBeforeClearing(tx, row.id, "reconcile", { confirmadoEn: now }, now);
+  const answer = { codigoError: null, mensajeError: null, confirmadoEn: now };
+  await keepAnswerBeforeClearing(tx, row.id, "reconcile", answer, now);
   await tx.execute(sql`
-    update verifactu_submissions set estado = ${target}, confirmado_en = ${now.toISOString()}
+    update verifactu_submissions set estado = ${target}, confirmado_en = ${now.toISOString()},
+      codigo_error = null, mensaje_error = null
     where registro_id = ${row.id}
   `);
   if (target === "aceptado_con_errores") {

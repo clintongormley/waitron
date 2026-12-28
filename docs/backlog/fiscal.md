@@ -2034,8 +2034,8 @@ receipt with `3000`, and refused a full invoice to an unregistered Spanish numbe
 customer's number that is really wrong would be refused again; Change customer puts that right (A2559)._
 _2026-12-28 (A2571): except AEAT's own technical faults (1241, 1243, 1256, 1288). They are no refusal:
 the same record waits and is sent again by itself, after a minute and then up to hourly, and later
-records go meanwhile. The page and the server refuse Send again for them, since a new record would
-clash with the first if AEAT had kept it. Shown against the stand-in agency only._
+records go meanwhile. No case opens, so Send again is never offered for them: a new record would clash
+with the first if AEAT had kept it. Shown against the stand-in agency only._
 
 A simplified invoice AEAT refused for a future date is put right by a replacement corrective
 invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09, same

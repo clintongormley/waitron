@@ -1,9 +1,12 @@
 import { sql, type SQL } from "drizzle-orm";
-import { AGENCY_FAULT_CODES } from "./put-right.js";
 import { altasOfIdentity, identityOf } from "./refused-current-alta.js";
 
+/** AEAT's own technical faults with one record. The same record is sent again by itself (./drain.ts),
+ * never a new one: AEAT may hold it, and would then hold a different one under its number. */
+export const AGENCY_FAULT_CODES: readonly string[] = ["1241", "1243", "1256", "1288"];
+
 /** True when AEAT's last answer to the delivery `envio` was a fault of its own, and it waits to be
- * sent again. `waitAndSendAgain` (./drain.ts) clears the code once an answer is unknown. */
+ * sent again: `./drain.ts` clears the code once an answer is unknown. */
 export function waitsAfterAgencyFault(envio: string): SQL {
   const e = sql.raw(envio);
   return sql`(${e}.estado = 'pendiente' and coalesce(${e}.codigo_error, '') in ${AGENCY_FAULT_CODES})`;
