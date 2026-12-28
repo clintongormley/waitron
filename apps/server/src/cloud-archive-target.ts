@@ -251,7 +251,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
       let status = await deps.connection?.status();
       const offline = status?.installation?.weekly && status.installation.state === "unavailable";
       if (offline && signal) {
-        status = await deps.connection?.refresh?.(signal).catch(() => undefined);
+        status = await deps.connection?.refresh?.(signal).catch(() => deps.connection?.status());
         if (!cloudArchiveAvailable(status)) return null;
       }
       const registration = status?.registration;

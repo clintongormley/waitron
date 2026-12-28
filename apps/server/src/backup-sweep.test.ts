@@ -785,10 +785,12 @@ describe("runOnce (fan-out)", () => {
       saved.pending = false;
       return { stored: true, errorCode: null };
     });
+    const stagingTurn = createStagingTurn();
     const restart = (backends: StorageBackend[], resumeCloudDeadline = true) =>
       createBackupSchedule({
         ...base,
         archive,
+        stagingTurn,
         backends,
         outcomes,
         resumeCloudDeadline,
@@ -838,7 +840,9 @@ describe("runOnce (fan-out)", () => {
     reconcile.mockClear();
     const waiting = new FakeBackend("local");
     let delivered = 0;
+    let stagingDuringRetry;
     reconcile.mockImplementationOnce(async () => {
+      stagingDuringRetry = stagingTurn.backupRunning();
       delivered = waiting.objects.size;
       saved.pending = false;
       return { stored: true, errorCode: null };
@@ -846,6 +850,11 @@ describe("runOnce (fan-out)", () => {
     await pass([waiting]);
     expect(reconcile).toHaveBeenCalledOnce();
     expect(delivered).toBe(1);
+    expect.soft(stagingDuringRetry).toBe(false);
+    saved.pending = true;
+    archive.mockRejectedValueOnce(Error("no space"));
+    await pass([waiting]);
+    expect(reconcile).toHaveBeenCalledTimes(2);
     archive.mockClear();
     readCaptureState.mockRejectedValueOnce(Error("state unreadable"));
     await pass([], false);

@@ -507,30 +507,8 @@ async function stageBackup(
           await deps.onConfirmed?.(backend.id, stamp.toISOString());
       };
     }
-    if (!deps.cloud || deps.signal.aborted || (deps.cloudDue && !(await deps.cloudDue()))) return;
+    if (!deps.cloud || deps.signal.aborted) return;
     const { target, readClock } = deps.cloud;
-    let cloudEntries: ArchiveInputEntry[];
-    let cloudBytes: number;
-    const report = (result: CloudArchiveOutcome) => reportCloud(deps, stamp, result);
-    if (encryptedDir) {
-      await rm(encryptedDir, { recursive: true, force: true });
-      encryptedDir = undefined;
-    }
-    try {
-      cloudEntries = [...entries, { kind: "bytes", entry: cloudCopyKeyEntry(backupKey) }];
-      cloudBytes = packedBytes(cloudEntries);
-      if (room) {
-        const neededBytes = await target.roomNeeded(cloudBytes);
-        if (neededBytes > 0)
-          await checkStagingSpace(
-            deps,
-            neededBytes + (deps.spaceFloorBytes ?? START_FREE_SPACE_FLOOR),
-          );
-      }
-    } catch (error) {
-      report({ stored: false, errorCode: codeOf(error) });
-      return;
-    }
     const discardCopy = async () => {
       if (!cloudCopyDir) return;
       await rm(cloudCopyDir, { recursive: true, force: true });
@@ -540,8 +518,22 @@ async function stageBackup(
     return async () => {
       try {
         if (deps.signal.aborted) return;
+        if (deps.cloudDue && !(await deps.cloudDue())) return;
         let result: CloudArchiveOutcome;
         try {
+          const cloudEntries = [
+            ...entries,
+            { kind: "bytes" as const, entry: cloudCopyKeyEntry(backupKey) },
+          ];
+          const cloudBytes = packedBytes(cloudEntries);
+          if (room) {
+            const neededBytes = await target.roomNeeded(cloudBytes);
+            if (neededBytes > 0)
+              await checkStagingSpace(
+                deps,
+                neededBytes + (deps.spaceFloorBytes ?? START_FREE_SPACE_FLOOR),
+              );
+          }
           result = await target.store({
             async *entries() {
               try {
@@ -559,7 +551,7 @@ async function stageBackup(
         } catch (error) {
           result = { stored: false, errorCode: codeOf(error) };
         }
-        report(result);
+        reportCloud(deps, stamp, result);
       } finally {
         await discardCopy();
       }
@@ -876,6 +868,7 @@ function reportCloud(deps: BackupRunDeps, stamp: Date, result: CloudArchiveOutco
 async function weeklyUploadDue(
   deps: Omit<BackupSweepDeps, "sleep">,
   cloud: NonNullable<BackupSweepDeps["cloud"]>,
+  retryOnly = false,
 ): Promise<boolean> {
   const now = () => deps.now?.() ?? new Date();
   const failed = deps.outcomes?.failed;
@@ -895,6 +888,7 @@ async function weeklyUploadDue(
       if (!result.stored) return false;
       saved = await cloud.target.readCaptureState?.();
     }
+    if (retryOnly) return false;
     if (!saved?.weeklyVenueId || saved.storedAt == null || saved.pending) return true;
     const clock = await cloud.readClock();
     if (await cloud.target.checkWeekly?.(clock, deps.signal)) return true;
@@ -934,5 +928,7 @@ async function tick(
   } catch (err) {
     if (deps.signal.aborted) return;
     deps.log("warn", "backup.failed", { errorCode: codeOf(err) });
+    if (kind === "scheduled" && deps.cloud?.liveCopy && deps.backends.length)
+      await weeklyUploadDue(deps, deps.cloud, true);
   }
 }

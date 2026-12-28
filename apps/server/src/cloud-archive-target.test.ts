@@ -654,6 +654,14 @@ it("uses the registered venue for a weekly file after restart", async () => {
     weeklyVenueId: f.status.registration!.venueId,
   });
   expect(refresh).toHaveBeenCalledTimes(2);
+  f.status.installation!.state = "unavailable";
+  refresh.mockImplementationOnce(async () => {
+    f.status.installation!.state = "active";
+    throw Error("tunnel configuration failed after renewal");
+  });
+  expect(await target.readCaptureState?.(signal)).toMatchObject({
+    weeklyVenueId: f.status.registration!.venueId,
+  });
 });
 
 it("reconciles weekly publication across restart and requests fresh bytes only after expiry", async () => {
