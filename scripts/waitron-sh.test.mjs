@@ -508,7 +508,7 @@ case "$2" in
     printf '{"status":"upgraded"}\n'; exit 0 ;;
   apply)
     if [ "\${WT_CANCELLED:-0}" = 1 ]; then
-      echo '{"phase":"committed","target":"old","failure":"A receipt or invoice was issued during the upgrade, so the backup outside this box may not include it."}'
+      echo '{"phase":"committed","target":"old","failure":"A receipt, invoice or tax agency record was made or cancelled during the upgrade, so the backup outside this box may not include that change."}'
       exit 0
     fi
     if [ -n "\${WT_LEAVES:-}" ]; then
@@ -1129,8 +1129,12 @@ describe("waitron.sh manual upgrade invocation", () => {
       WT_CANCELLED: "1",
     });
     expect(result.status).toBe(1);
-    expect(result.stderr).toContain("A receipt or invoice was issued");
-    expect(result.stdout).not.toContain("A receipt or invoice was issued");
+    expect(result.stderr).toContain(
+      "A receipt, invoice or tax agency record was made or cancelled",
+    );
+    expect(result.stdout).not.toContain(
+      "A receipt, invoice or tax agency record was made or cancelled",
+    );
     expect(result.stderr).toContain("Waitron was not upgraded. The old version is running again.");
     expect(result.stdout).not.toContain("Waitron is ready");
   });

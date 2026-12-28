@@ -226,13 +226,21 @@ async function appIsRunning(compose, run) {
   );
 }
 
-const saleDuringBackup =
-  "A receipt or invoice was issued during the upgrade, so the backup outside this box may not include it.";
+const changeDuringBackup =
+  "A receipt, invoice or tax agency record was made or cancelled during the upgrade, so the backup outside this box may not include that change.";
 
-function saleCount(state) {
+function recordCount(state) {
   const db = new DatabaseSync(join(state, "venue", "venue.db"), { readOnly: true });
   try {
-    return db.prepare("select count(*) as total from sales").get().total;
+    // A filing repair can add a record without a sale. Boxes without filing still issue receipts.
+    const filings = hasTable(db, "verifactu_records")
+      ? "(select count(*) from verifactu_records)"
+      : "0";
+    return db
+      .prepare(
+        `select (select count(*) from sales) + (select count(*) from sale_voids) + ${filings} as total`,
+      )
+      .get().total;
   } finally {
     db.close();
   }
@@ -248,7 +256,7 @@ async function manualBackup(state, compose, run, confirm) {
   );
   const reason = "Waitron could not confirm an up-to-date backup outside this box.";
   try {
-    const before = saleCount(state);
+    const before = recordCount(state);
     const client =
       'require("node:net").connect("/tmp/waitron-upgrade-backup.sock").pipe(process.stdout)';
     const { stdout } = await run(
@@ -420,7 +428,7 @@ export async function createUpgradeHost({
     if (error.code !== "ENOENT") throw error;
   }
   const tags = [];
-  let backedUpSales;
+  let backedUpCount;
   let releaseState;
   const release = () => {
     releaseState?.();
@@ -498,13 +506,15 @@ export async function createUpgradeHost({
           await beforeAutomaticStop?.();
           await beforeManualStop?.();
           if (confirmBackupRisk && (await appIsRunning(compose, run))) {
-            await assertSingleBox(paths[0]);
-            backedUpSales = await manualBackup(paths[0], compose, run, confirmBackupRisk);
-            await assertCopyRoom(paths, dirname(directory), { run });
+            const { hasVenue } = await assertSingleBox(paths[0]);
+            if (hasVenue) {
+              backedUpCount = await manualBackup(paths[0], compose, run, confirmBackupRisk);
+              await assertCopyRoom(paths, dirname(directory), { run });
+            }
           }
-          if (backedUpSales !== undefined && backedUpSales !== saleCount(paths[0])) {
-            if (!(await confirmBackupRisk(saleDuringBackup))) throw new Error(saleDuringBackup);
-            backedUpSales = undefined;
+          if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0])) {
+            if (!(await confirmBackupRisk(changeDuringBackup))) throw new Error(changeDuringBackup);
+            backedUpCount = undefined;
           }
           const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
@@ -536,8 +546,8 @@ export async function createUpgradeHost({
         if (!releaseState) {
           releaseState = await holdUpgradeState(paths[0]);
           await assertNoGoLive(paths[0]); // One may have begun during the download.
-          if (backedUpSales !== undefined && backedUpSales !== saleCount(paths[0]))
-            throw new Error(saleDuringBackup);
+          if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0]))
+            throw new Error(changeDuringBackup);
           if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], Date.now());
         }
       },
@@ -719,6 +729,7 @@ async function readBoxId(stateDirectory) {
 async function assertSingleBox(stateDirectory) {
   const nodeId = await readBoxId(stateDirectory);
   let sole = false;
+  let hasVenue = true;
   try {
     await fs.access(join(stateDirectory, "venue", "venue.db"));
     const db = new DatabaseSync(join(stateDirectory, "venue", "venue.db"), { readOnly: true });
@@ -746,6 +757,7 @@ async function assertSingleBox(stateDirectory) {
     }
   } catch (error) {
     if (error.code !== "ENOENT") throw error;
+    hasVenue = nodeId !== undefined;
   }
   if (nodeId) {
     try {
@@ -777,6 +789,7 @@ async function assertSingleBox(stateDirectory) {
       if (error.code !== "ENOENT") throw error;
     }
   }
+  return { hasVenue };
 }
 
 async function pinImages(boxDirectory, images, raw) {

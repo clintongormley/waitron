@@ -321,14 +321,15 @@ trial ends the attempt before selling stops and names the failed check.
 
 If you keep a backup outside the box, the installer allows up to 20 minutes for the live copy
 to catch up or for a fresh scheduled backup to reach S3 or Waitron Cloud. Waitron can still take
-sales. If the check fails or Waitron issues another receipt or invoice during the check, the
-installer asks whether to proceed. Only type `upgrade` if you accept that the latest receipts
-could be lost if the box fails. Without a terminal or confirmation within 60 seconds, the
+sales. The installer asks whether to proceed if the check fails, someone issues or cancels a
+receipt or invoice, or Waitron adds a tax agency record while you wait. Only type `upgrade`
+if you accept that you could lose those changes if the box fails. Without a terminal or confirmation within 60 seconds, the
 upgrade stops. An older server that cannot answer the check also needs confirmation.
 
-If a receipt arrives between a successful check and shutdown, the installer reopens the old
-version. With no remote backup configured, or if the server is already stopped, the installer
-skips this check. The copy on the box cannot protect you if its disk fails.
+If the installer detects one of these changes after stopping Waitron, it reopens the old
+version. The installer skips the backup during setup before you have a venue,
+when you have no remote backup configured or when the server is already stopped.
+The copy on the box cannot protect you if its disk fails.
 
 Once the upgrade goes ahead, the command stops the writers and keeps
 a copy of their data and configuration. It checks a disposable copy, including a real primary

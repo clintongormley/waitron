@@ -2443,6 +2443,7 @@ describe("a chosen version that does not open", () => {
       create table payments (state, created_at, updated_at);
       create table working_orders (status, opened_at, settled_at);
       create table sales (issued_at);
+      create table sale_voids (sale_id);
       insert into sales values ('2026-11-20T19:00:00.000Z');
       create table bill_payments (state, created_at, received_at);
       create table refunds (state, created_at, completed_at);
@@ -2611,19 +2612,59 @@ describe("a chosen version that does not open", () => {
       };
       if (when !== "stopping") {
         await expect(box.applyByHand(() => false)).rejects.toThrow(
-          "A receipt or invoice was issued",
+          "A receipt, invoice or tax agency record was made or cancelled",
         );
         expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
       } else {
         expect(await box.applyByHand()).toMatchObject({
           target: "old",
-          failure: expect.stringContaining("A receipt or invoice was issued"),
+          failure: expect.stringContaining(
+            "A receipt, invoice or tax agency record was made or cancelled",
+          ),
         });
       }
       expect(box.docker.app).toMatchObject(oldAgain);
       expect(box.count("sales")).toBe(2);
     },
   );
+
+  it("keeps serving if a receipt is cancelled while backing up", async () => {
+    const box = await night();
+    box.docker.backup = () => {
+      box.sql("insert into sale_voids values (1)");
+      return "current";
+    };
+    await expect(box.applyByHand(() => false)).rejects.toThrow(
+      "A receipt, invoice or tax agency record was made or cancelled",
+    );
+    expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+    expect(box.count("sale_voids")).toBe(1);
+  });
+
+  it("reopens the old version for a filing repair during shutdown with no new sale", async () => {
+    const box = await night();
+    box.sql("create table verifactu_records (sale_id)");
+    box.docker.stopping = () => box.sql("insert into verifactu_records values (1)");
+    expect(await box.applyByHand()).toMatchObject({
+      target: "old",
+      failure: expect.stringContaining("tax agency record"),
+    });
+    expect(box.count("verifactu_records")).toBe(1);
+    expect(box.docker.app).toMatchObject(oldAgain);
+  });
+
+  it("skips the backup during setup but refuses a missing venue database after setup", async () => {
+    const box = await night();
+    await rm(join(box.root, "state/venue/venue.db"));
+    const confirm = vi.fn(() => false);
+    await expect(box.applyByHand(confirm)).rejects.toThrow("could not confirm");
+    expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+    await rm(join(box.root, "state/trading.env"));
+    confirm.mockClear();
+    expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
+    expect(confirm).not.toHaveBeenCalled();
+    expect(box.calls.some((args) => args.includes("exec") && args.includes("app"))).toBe(false);
+  });
 
   it("refuses a paired box before waiting for a backup", async () => {
     const box = await night();
