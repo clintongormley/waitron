@@ -100,6 +100,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   /** The field `errorMessage` is about. */
   @property() invalidField?: CloudField;
   @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) mainFor?: string | null;
   /** When the old box last wrote to its backup location, from the send's refusal. */
   @property() liveSince?: string;
   /** Whether the old box still writes could not be checked at the send. */
@@ -290,6 +291,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       .kept=${this.#return.returned && this.#refusedSourceId !== undefined}
       .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
       .refusal=${this.refusal}
+      .mainFor=${this.mainFor}
       .liveSince=${this.liveSince}
       .liveUnknown=${this.liveUnknown}
       .successorRefused=${this.successorRefused}

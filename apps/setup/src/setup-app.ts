@@ -3163,6 +3163,7 @@ export class SetupApp extends LitElement {
       case "restore":
         return html`<setup-restore-screen
           data-test="screen-restore"
+          .mainFor=${this.#mainFor}
           .api=${this.api}
           .boxAddress=${this.boxAddress}
           .errorMessage=${this.restoreError?.()}
@@ -3194,6 +3195,7 @@ export class SetupApp extends LitElement {
       case "cloud-restore":
         return html`<setup-cloud-restore-screen
           data-test="screen-cloud-restore"
+          .mainFor=${this.#mainFor}
           .api=${this.api}
           .boxAddress=${this.boxAddress}
           .view=${this.cloudRecoveryView}

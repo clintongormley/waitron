@@ -177,14 +177,16 @@ export function focusOldBoxQuestion(root: ShadowRoot, prefix = "old-box"): void 
  */
 export class OldBoxPrompt {
   #preview?: RecoveryBackupPreview;
+  #main = false;
   #confirmed = false;
   #attempted = false;
   #focusSuccessor = false;
 
   /** With `focusQuestion: false`, the page places the focus itself. */
-  review(preview?: RecoveryBackupPreview, { focusQuestion = true } = {}): void {
+  review(preview?: RecoveryBackupPreview, { focusQuestion = true, main = false } = {}): void {
     if (this.#preview === preview) return;
     this.#preview = preview;
+    this.#main = main;
     this.forgetSuccessor();
     this.#focusSuccessor = focusQuestion && this.#unconfirmed;
   }
@@ -200,7 +202,7 @@ export class OldBoxPrompt {
   }
 
   get #unconfirmed(): boolean {
-    return this.#preview?.successorNodeId !== undefined && !this.#confirmed;
+    return this.#preview?.successorNodeId !== undefined && !this.#main && !this.#confirmed;
   }
 
   get successorInvalid(): boolean {
@@ -208,6 +210,7 @@ export class OldBoxPrompt {
   }
 
   successorQuestion(update: () => void) {
+    if (this.#main) return nothing;
     return oldBoxQuestion({
       successorNodeId: this.#preview?.successorNodeId,
       liveSince: undefined,
@@ -222,7 +225,8 @@ export class OldBoxPrompt {
   }
 
   credentials(credentials: ModuleRecoveryCredentials): RecoveryRestoreCredentials {
-    if (!this.#confirmed || !this.#preview) return credentials;
+    if ((!this.#confirmed && !this.#main) || this.#preview?.successorNodeId === undefined)
+      return credentials;
     return {
       ...credentials,
       recoveryContext: { ...credentials.recoveryContext, successorGone: true },

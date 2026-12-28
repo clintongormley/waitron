@@ -38,7 +38,11 @@ afterEach(() => {
   cleanupWidgets();
   vi.restoreAllMocks();
 });
-async function mounted(kind: "archive" | "bucket" | "cloud") {
+async function mounted(
+  kind: "archive" | "bucket" | "cloud",
+  mainFor?: string,
+  successorNodeId?: string | null,
+) {
   const requests: Array<{
     source: Record<string, unknown>;
     preparation: Record<string, unknown>;
@@ -48,7 +52,7 @@ async function mounted(kind: "archive" | "bucket" | "cloud") {
   const prepare = fakeRecoveryBox();
   const transport = vi.fn<typeof fetch>(async (url, init) => {
     if (String(url).endsWith("/source-check")) return Response.json({ status: "clear" });
-    if (String(url).endsWith("/preview")) return Response.json(preview);
+    if (String(url).endsWith("/preview")) return Response.json({ ...preview, successorNodeId });
     if (String(url).endsWith("/recovery/stage")) {
       const { request, file } = JSON.parse(String(init!.body));
       stages.push({ request, file });
@@ -80,6 +84,7 @@ async function mounted(kind: "archive" | "bucket" | "cloud") {
   const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
     api: new SetupApi("", transport),
     ...source,
+    mainFor,
   });
   await el.review();
   await el.updateComplete;
@@ -155,4 +160,33 @@ it("shows a filing backup's mode once in the facts on the check page", async () 
   );
   expect(rows).toHaveLength(1);
   expect(rows[0]!.nextElementSibling!.textContent!.trim()).toBe("Live");
+});
+
+const replacement = "b1111111-0000-4000-8000-000000000002";
+it.each([
+  ["archive", replacement],
+  ["cloud", null],
+] as const)(
+  "carries Main through %s when the preview names no different replacement",
+  async (kind, successor) => {
+    const { el, check } = await mounted(kind, replacement, successor);
+    expect(check.shadowRoot!.querySelector("[data-test=successor-heading]")).toBeNull();
+    vi.spyOn(el.api, "checkRecoverySource").mockRejectedValue({
+      code: "restore.stream_source_unchecked",
+    });
+    const confirmed = vi.fn();
+    el.addEventListener("restore-check-confirmed", confirmed);
+    await confirmRestore(check);
+    await vi.waitFor(() => expect(confirmed).toHaveBeenCalledOnce());
+    expect(confirmed.mock.calls[0]![0].detail).toMatchObject({
+      oldBoxGone: true,
+      credentials: {
+        recoveryContext: { successorGone: true, soleRecovery: true, oldBoxGone: true },
+      },
+    });
+  },
+);
+it("asks again for another replacement with the same displayed number", async () => {
+  const { check } = await mounted("archive", replacement, replacement.slice(0, -1) + "3");
+  expect(check.shadowRoot!.querySelector("[data-test=successor-heading]")).not.toBeNull();
 });

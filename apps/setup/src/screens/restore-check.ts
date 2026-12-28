@@ -155,6 +155,7 @@ export class SetupRestoreCheck extends LitElement {
     eventId: string,
     pressCurrent: () => boolean,
   ) => Promise<void>;
+  @property({ type: Boolean }) main = false;
   /** When the old box last wrote to its backup location, from the box's refusal. */
   @property() liveSince?: string;
   /** The last write reported when the box refused Review or the restore itself. */
@@ -253,8 +254,12 @@ export class SetupRestoreCheck extends LitElement {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
     }
     if (changed.has("preview")) {
-      const opensOnSuccessor = this.successorRefused && this.preview?.successorNodeId !== undefined;
-      this.#oldBoxPrompt.review(this.preview, { focusQuestion: opensOnSuccessor });
+      const opensOnSuccessor =
+        !this.main && this.successorRefused && this.preview?.successorNodeId !== undefined;
+      this.#oldBoxPrompt.review(this.preview, {
+        main: this.main,
+        focusQuestion: opensOnSuccessor,
+      });
       if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
       // The old-box question takes the focus only when no message came with it.
       else if (!opensOnSuccessor && (!this.#askingOldBox || this.errorMessage !== undefined))
@@ -358,7 +363,7 @@ export class SetupRestoreCheck extends LitElement {
     const binding = recoveryBinding(preview);
     const press = ++this.#press;
     const current = () => this.isConnected && press === this.#press;
-    const oldBoxGone = this.#askingOldBox && this.draft.oldBoxGone;
+    const oldBoxGone = this.#askingOldBox ? this.draft.oldBoxGone : this.main;
     const { draft } = this;
     const unchanged = () => current() && this.draft === draft;
     this.checking = true;
@@ -526,7 +531,8 @@ export class SetupRestoreCheck extends LitElement {
    * While a question below the ticks shows its own red sentence, the continuous copy's stays away.
    */
   #redLine(answer: string): string {
-    const questioned = this.#askingOldBox || this.preview?.successorNodeId !== undefined;
+    const questioned =
+      this.#askingOldBox || (!this.main && this.preview?.successorNodeId !== undefined);
     if (this.#liveBackup === undefined || questioned) return answer;
     if (answer && !this.answeredSince) return answer;
     return t(

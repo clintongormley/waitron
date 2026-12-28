@@ -70,6 +70,7 @@ export class SetupRestoreScreen extends LitElement {
   @property({ attribute: false }) boxAddress?: string;
   /** The field `errorMessage` is about. */
   @property() invalidField?: RestoreField;
+  @property({ attribute: false }) mainFor?: string | null;
   /** Set by the shell from `restore.stream_source_live`: when the old server last wrote to its bucket. */
   @property() liveSince?: string;
   /** Whether the old server is still writing could not be checked (`restore.stream_source_unchecked`, or `restore.stream_source_live` without a time). */
@@ -381,6 +382,7 @@ export class SetupRestoreScreen extends LitElement {
         .kept=${this.#return.returned && this.request?.selectedSourceId !== undefined}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
+        .mainFor=${this.mainFor}
         .liveSince=${this.liveSince}
         .liveUnknown=${this.liveUnknown}
         .otherKey=${this.otherKey}
