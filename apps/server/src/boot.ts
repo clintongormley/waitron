@@ -3146,7 +3146,7 @@ async function bootServer(
     reading.settle(read.unavailable);
     return read;
   };
-  const upgradeReading = sharedUpgradeReading(hostClient, now);
+  const upgrades = sharedUpgradeReading(hostClient, now);
   const fiscalOutbox = enabledFiscal.outbox;
   const boxEmails = createBoxEmailDuty({
     filingWarning: filingWarning(db, node.nodeId, filesRecords, fiscalOutbox, returnStops),
@@ -3158,7 +3158,7 @@ async function bootServer(
     emailedIncidents: () => readOpenEmailedIncidents(db),
     backupStopped: () => backupOutcomes.runStopped,
     backupReads: { ...backupReads, ...backupRoom, ...tradingContext, supervisor: backupSupervisor },
-    lastOfferedUpgrade: upgradeReading.lastOffered,
+    lastOfferedUpgrade: upgrades.lastOffered,
     context: () =>
       readBoxEmailContext(db, {
         log,
@@ -3293,7 +3293,7 @@ async function bootServer(
       status: readClockService,
       production: config.environment === "production",
     }),
-    upgradeAlertSource({ status: upgradeReading.status, release }),
+    upgradeAlertSource({ status: upgrades.status, release }),
     backupSource,
     recoveryPackAlertSource(config.stateDir),
     storageAlertSource({ space: freeSpace, disk: diskFull }),
@@ -3450,7 +3450,7 @@ async function bootServer(
     app,
     {
       db,
-      upgradeSettings: hostClient,
+      upgradeSettings: { ...hostClient, nodeId: tradingContext.nodeId, clear: upgrades.clear },
       readHealth: () =>
         collectBoxHealth(db, {
           now,
@@ -3473,9 +3473,9 @@ async function bootServer(
           authorityClock: authorityClock.read,
           startClock: startClockWaits,
           timeHealth: readTimeHealth,
-          lastOfferedUpgrade: upgradeReading.lastOffered,
+          lastOfferedUpgrade: upgrades.lastOffered,
           upgradeBackup: {
-            status: upgradeReading.status,
+            status: upgrades.status,
             settings: () => hostClient.readUpgradeSettings?.(),
             last: () => backupSupervisor.lastOutsideBackup(),
           },

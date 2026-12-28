@@ -40,6 +40,8 @@ export interface ActivityKindData {
   /** A person's first save of a prepared backup file from the Dashboard: its size only, never its
    * name. */
   readonly "backup.downloaded": { readonly bytes: number };
+  readonly "upgrade.allow_requested": { readonly version: string };
+  readonly "upgrade.withdrawn": { readonly version: string };
   /** Who turned this box from practice into the live restaurant, written in live's own log. */
   readonly "venue.live_started": Record<string, never>;
   readonly "credentials.saved": { readonly keyVersion: number };
@@ -237,6 +239,8 @@ export const ACTIVITY_KINDS = {
   "product.deleted": { subject: "product" },
   "product.takeaway_vat_corrected": { subject: "product" },
   "backup.master_key_checked": { subject: "node" },
+  "upgrade.allow_requested": { subject: "node" },
+  "upgrade.withdrawn": { subject: "node" },
   "backup.downloaded": { subject: "node" },
   "venue.live_started": { subject: "node" },
   "credentials.saved": { subject: "credential" },

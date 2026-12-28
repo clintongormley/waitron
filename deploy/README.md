@@ -673,7 +673,7 @@ sudo journalctl -u waitron-upgrade.service
 The timer wakes every half hour. While Waitron is running and the time is within the saved hours, it
 runs [`install-offered-upgrade`](#rehearsing-an-offered-install), which may take up to 60 minutes. A
 deferred attempt exits with status 75, which the service does not count as a failure. The timer
-tries again in half an hour unless the backup failed. In that case it waits until the next night. In **System → Box status → Automatic upgrades**, set the hours in the venue’s
+tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night. In **System → Box status → Automatic upgrades**, set the hours in the venue’s
 local time. The default is 03:00–05:00. Turning off **Allow automatic installation** keeps the saved
 hours and installs nothing. Clearing both hours also stops installation.
 
@@ -712,8 +712,17 @@ An open order or unresolved payment or refund puts off the attempt. The installe
 offer again after the migration trial. It asks the running server to confirm a current backup
 outside the box, as for a manual upgrade. With no remote backup configured, it carries on.
 It allows up to 20 minutes for the backup, reserving the last half hour of the venue’s window
-and the installation service’s hour. If it cannot confirm the backup, the old version keeps
-running and the bell warns managers. The installer checks the offer, time and trading activity
+and the installation service’s hour. If it cannot confirm the backup, the old version normally keeps
+running and the bell warns managers.
+
+For an urgent upgrade, open **System → Box status** and choose **Upgrade without a new backup**.
+Check the version and hours, then choose **Allow upgrade**. The installer still tries the backup
+during the allowed hours. If that fails, it can install this version anyway. If the disk fails,
+you could lose sales made since the last backup outside the box. Choose **Wait for a backup**
+to withdraw permission before installation starts. Turning off automatic installation or clearing
+both hours also cancels permission.
+
+The installer checks the offer, time and trading activity
 again before stopping. If trading resumes during shutdown, the old version
 reopens before Waitron copies any data. The old version has up to 25 seconds to close, or 8 if it
 is a release from before this longer limit. If the old version does not confirm that it closed,
@@ -749,7 +758,8 @@ that failed gets one more attempt if you offer it again. It keeps that result in
 `/opt/waitron.upgrade-result.json`. Beside it, `/opt/waitron.upgrade-waiting.json` holds the offered
 version the box has not installed, the first night it saw one, why it is waiting and, for an unconfirmed
 backup, the time of the failure. Removing the file loses that warning and restarts the 14-day
-wait for other reasons.
+wait for other reasons. The box keeps the version a manager allowed, their person ID and the
+time they agreed in `/opt/waitron.upgrade-permission.json`.
 
 ### Trying a branch before it merges
 

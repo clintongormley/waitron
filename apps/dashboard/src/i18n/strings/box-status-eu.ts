@@ -97,6 +97,22 @@ export const basqueBoxStatus = {
   "box_status.upgrade_settings.save_busy": "Beste aldaketa bat gordetzen ari da.",
   "box_status.upgrade_settings.read_only":
     "Zerbitzari honetan eguneratzeen ezarpenak irakurri besterik ezin da egin.",
+  "box_status.upgrade.allowed":
+    "Baimena eman da {version} bertsiora eguneratzeko segurtasun-kopia berririk gabe",
+  "box_status.upgrade.by": "{name} erabiltzaileak baimenduta, {time}",
+  "box_status.upgrade.allow": "Eguneratu segurtasun-kopia berririk gabe",
+  "box_status.upgrade.question": "Segurtasun-kopia berririk gabe eguneratu nahi duzu?",
+  "box_status.upgrade.wait": "Itxaron segurtasun-kopiari",
+  "box_status.upgrade.confirm": "Baimendu eguneratzea",
+  "box_status.upgrade.not_recorded":
+    "Ezin izan da zure eskaera erregistratu eta ez da ezer aldatu.",
+  "box_status.upgrade.replaced": "{version} bertsioa dagoeneko ez da eskaintzen.",
+  "box_status.upgrade.when":
+    "Zerbitzaria {version} bertsiora eguneratuko da baimendutako hurrengo tartean, {start} eta {end} artean.",
+  "box_status.upgrade.risk":
+    "Eguneratzean zerbitzaria hondatzen bada, zerbitzaritik kanpoko azken segurtasun-kopiaz geroztik egindako salmentak gal daitezke.",
+  "box_status.upgrade.risk_time":
+    "Eguneratzean zerbitzaria hondatzen bada, zerbitzaritik kanpoko azken segurtasun-kopiaz ({time}) geroztik egindako salmentak gal daitezke.",
   "box_status.upgrade.version": "{version} bertsioa",
   "box_status.upgrade.last": "Zerbitzari honetatik kanpoko azken kopia · {time}",
   "box_status.upgrade.upgraded": "{fromVersion} bertsiotik {toVersion} bertsiora eguneratu da",

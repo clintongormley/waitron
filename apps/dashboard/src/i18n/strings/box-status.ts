@@ -99,6 +99,21 @@ export const catalanBoxStatus = {
   "box_status.upgrade_settings.save_busy": "Ja hi ha un desament en curs.",
   "box_status.upgrade_settings.read_only":
     "En aquest servidor, la configuració de les actualitzacions és de només lectura.",
+  "box_status.upgrade.allowed": "Actualització a la versió {version} permesa sense una còpia nova",
+  "box_status.upgrade.by": "Permesa per {name}, {time}",
+  "box_status.upgrade.allow": "Actualitza sense una còpia nova",
+  "box_status.upgrade.question": "Vols actualitzar sense una còpia nova?",
+  "box_status.upgrade.wait": "Espera una còpia",
+  "box_status.upgrade.confirm": "Permet l’actualització",
+  "box_status.upgrade.not_recorded":
+    "No s’ha pogut registrar la teva sol·licitud i no s’ha canviat res.",
+  "box_status.upgrade.replaced": "La versió {version} ja no s’ofereix.",
+  "box_status.upgrade.when":
+    "El servidor s’actualitzarà a la versió {version} a la pròxima hora permesa, entre les {start} i les {end}.",
+  "box_status.upgrade.risk":
+    "Si el servidor s’espatlla durant l’actualització, es poden perdre les vendes posteriors a l’última còpia fora d’aquest servidor.",
+  "box_status.upgrade.risk_time":
+    "Si el servidor s’espatlla durant l’actualització, es poden perdre les vendes posteriors a l’última còpia fora d’aquest servidor ({time}).",
   "box_status.upgrade.version": "Versió {version}",
   "box_status.upgrade.last": "Última còpia fora d’aquest servidor · {time}",
   "box_status.upgrade.upgraded": "S’ha passat de la versió {fromVersion} a la {toVersion}",
@@ -316,6 +331,12 @@ export const catalanBoxStatus = {
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
+  "box_status.upgrade.not_recorded":
+    "No s’ha pogut registrar la teua sol·licitud i no s’ha canviat res.",
+  "box_status.upgrade.risk":
+    "Si el servidor s’espatlla durant l’actualització, es poden perdre les vendes posteriors a l’última còpia fora d’este servidor.",
+  "box_status.upgrade.risk_time":
+    "Si el servidor s’espatlla durant l’actualització, es poden perdre les vendes posteriors a l’última còpia fora d’este servidor ({time}).",
   "box_status.upgrade.last": "Última còpia fora d’este servidor · {time}",
   "box_status.network.password_wpa":
     "La contrasenya ha de tindre entre 8 i 63 caràcters ASCII imprimibles (lletres sense accents, xifres, espais i signes de puntuació) o ser una clau hexadecimal de 64 dígits.",

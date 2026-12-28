@@ -50,12 +50,14 @@ export interface LastOfferedUpgrade {
 
 /** An offered version this box has not installed, and the time it first saw one. */
 export interface WaitingUpgrade {
+  permission?: { personId: string; at: string };
   version: string;
   since: string;
   reason: ErrorParams["upgrade.waiting"]["reason"];
 }
 
 export interface UpgradeStatus {
+  installing?: boolean;
   result: LastOfferedUpgrade | null;
   waiting: WaitingUpgrade | null;
 }
@@ -94,6 +96,11 @@ export interface BoxHostClient {
   readUpgradeSettings?(): Promise<UpgradeSettingsAnswer>;
   saveUpgradeSettings?(edit: UpgradeSettingsEdit): Promise<UpgradeSettingsAnswer>;
   diskNotLocked?(): Promise<boolean>;
+  setUpgradePermission?(
+    version: string,
+    personId: string,
+    allow: boolean,
+  ): Promise<"saved" | "unchanged" | "replaced" | "unavailable">;
   upgradeStatus?(): Promise<UpgradeStatus>;
   clockStatus(): Promise<ClockServiceStatus>;
   /** Switches the host's automatic time back on (`clock.sync-on`); test fakes may leave it out. */
@@ -213,7 +220,7 @@ const isMs = (value: unknown): value is number =>
   Number.isSafeInteger(value) && (value as number) >= 0 && (value as number) <= MAX_DATE_MS;
 const SERVICES: ReadonlySet<unknown> = new Set(["on", "off", "stopped"]);
 
-function waitingUpgrade(value: unknown): WaitingUpgrade | null {
+function waitingUpgrade(value: unknown, decision: unknown): WaitingUpgrade | null {
   const { version, since, reason, failedAt } = (value ?? {}) as Record<string, unknown>;
   if (
     typeof version !== "string" ||
@@ -222,10 +229,25 @@ function waitingUpgrade(value: unknown): WaitingUpgrade | null {
     !isIsoTime(since)
   )
     return null;
-  if (reason === "backup" && isIsoTime(failedAt)) return { version, since: failedAt, reason };
+  const held = (decision ?? {}) as Record<string, unknown>;
+  if (
+    held.version === version &&
+    isIsoTime(held.at) &&
+    typeof held.personId === "string" &&
+    held.personId
+  ) {
+    const permission = { personId: held.personId, at: held.at };
+    if (reason === "backup") return { version, since, reason, permission };
+    return { version, since, reason: obstacle(reason), permission };
+  }
+  if (isIsoTime(failedAt)) return { version, since: failedAt, reason: "backup" };
+  return { version, since, reason: obstacle(reason) };
+}
+
+function obstacle(reason: unknown): WaitingUpgrade["reason"] {
   const reasons = ["busy", "off", "space", "checks", "cloud"] as const;
   const known = reasons.find((name) => name === reason);
-  return { version, since, reason: known ?? "other" };
+  return known ?? "other";
 }
 
 function requesterJson(requester: Record<string, string | null>): string {
@@ -320,6 +342,16 @@ export function boxHostClient(
         lastSyncAt: lastSyncAt === null ? null : new Date(lastSyncAt).toISOString(),
       };
     },
+    async setUpgradePermission(version, personId, allow) {
+      const response = await exchange(
+        socketPath,
+        `upgrade.permission ${JSON.stringify({ version, personId, allow })}`,
+        deps.setMs ?? DEFAULT_SET_MS,
+      );
+      if (!response.ok) return response.refusal === "offer_changed" ? "replaced" : "unavailable";
+      const changed = response.reply.changed;
+      return changed === true ? "saved" : changed === false ? "unchanged" : "unavailable";
+    },
     async upgradeStatus() {
       const response = await exchange(
         socketPath,
@@ -327,10 +359,11 @@ export function boxHostClient(
         deps.statusMs ?? DEFAULT_STATUS_MS,
       );
       if (!response.ok) return { result: null, waiting: null };
-      const waiting = waitingUpgrade(response.reply.waiting);
+      const waiting = waitingUpgrade(response.reply.waiting, response.reply.permission);
+      const progress = response.reply.installing === true ? { installing: true } : {};
       const value = response.reply.result;
       if (value === null || typeof value !== "object" || Array.isArray(value))
-        return { result: null, waiting };
+        return { result: null, waiting, ...progress };
       const { attemptId, finishedAt, fromVersion, toVersion, status, notOpened } = value as Record<
         string,
         unknown
@@ -348,9 +381,13 @@ export function boxHostClient(
         toVersion.includes("-") ||
         (status !== "upgraded" && status !== "rolled-back")
       )
-        return { result: null, waiting };
+        return { result: null, waiting, ...progress };
       const offered: LastOfferedUpgrade = { attemptId, finishedAt, fromVersion, toVersion, status };
-      return { result: notOpened === true ? { ...offered, notOpened } : offered, waiting };
+      return {
+        result: notOpened === true ? { ...offered, notOpened } : offered,
+        waiting,
+        ...progress,
+      };
     },
     async setClock({ targetMs, requester }) {
       const json = requesterJson(requester);

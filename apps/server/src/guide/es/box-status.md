@@ -110,7 +110,7 @@ Cuando no pasa nada, cada fila dice:
 
 Consulta **Última actualización ofrecida** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior.
-Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una.
+Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una o el permiso sigue vigente.
 Si recibes un correo sobre una actualización revertida,
 abre **Sistema → Estado del servidor** y consulta esta fila.
 
@@ -118,6 +118,15 @@ Si una actualización espera una copia, comprueba la versión y la hora de la ú
 confirmada fuera de este servidor. Si solo ves la versión, se desconoce la hora de la copia.
 Elige **Ir a Copias de seguridad** para revisar el almacenamiento.
 Una copia nueva por sí sola no quita el aviso. Se refiere al último intento de actualización.
+
+Si la actualización no puede esperar, elige **Actualizar sin una copia nueva**. Comprueba la
+versión y el horario antes de pulsar **Permitir la actualización**. Si el servidor se estropea
+durante la instalación, podrías perder las ventas posteriores a la última copia fuera del
+servidor. El permiso solo vale para esa versión.
+El servidor intenta antes hacer una copia. Si desactivas la instalación automática o borras
+el horario, también se retira el permiso.
+Para retirarlo antes de que empiece la
+instalación, elige **Esperar a una copia**.
 
 Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos registros esperan, y si
 el servidor los reintenta solo o al menos uno está retenido. También dice **Sin enviar desde**
@@ -137,7 +146,7 @@ hora de fin puede ser después de medianoche.
 servidor instala las versiones nuevas por sí solo durante ese horario, pero solo si nadie ha vendido
 ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Si hay copias de seguridad
 configuradas fuera del servidor, primero comprueba que haya una al día. Si no puede confirmarlo,
-mantiene su versión y vuelve a intentarlo la noche siguiente. Un servidor que tiene otro de
+normalmente mantiene su versión y vuelve a intentarlo la noche siguiente. Un servidor que tiene otro de
 reserva todavía no instala versiones nuevas por sí solo.
 
 La campana avisa a los encargados y administradores cuando una actualización automática no ha

@@ -99,7 +99,7 @@ When nothing is wrong, each row says:
 
 Check **Last offered upgrade** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one.
-Before the first automatic upgrade, this row shows only while there is a warning about one.
+Before the first automatic upgrade, this row shows only while there is a warning about one or your permission is in effect.
 If you receive an email about an upgrade
 that rolled back, open **System → Box status** and check this row.
 
@@ -107,6 +107,13 @@ If an upgrade is waiting for a backup, check the version and when the last backu
 this box was made. If you see only the version, the backup time is unknown. Choose **Go to Backups**
 to check your storage.
 A new backup alone doesn’t clear the warning. It refers to the last upgrade attempt.
+
+If the upgrade can’t wait, choose **Upgrade without a new backup**. Check the version and
+hours before you choose **Allow upgrade**. If the box fails during installation, you could lose
+sales made since the last backup outside the box. Your permission covers only this version.
+The box still tries a backup first. Turning off automatic installation or clearing the hours
+also withdraws your permission.
+To withdraw it before installation starts, choose **Wait for a backup**.
 
 After a send to the tax agency has failed, the **Tax agency** row says how many records are
 waiting, and whether the box is retrying them by itself or at least one is on hold. It also says
@@ -124,7 +131,7 @@ local time, with at least 60 minutes between them. You can end after midnight.
 **Allow automatic installation** is on by default. While it is on, the box installs new versions by
 itself during these hours, but only when nobody has sold or paid for ten minutes and no bill is
 open. If backups outside the box are set up, it first makes sure that one is up to date. If it
-cannot, it keeps its version and tries again the next night. A box with a spare does not install new versions by itself yet.
+cannot, it normally keeps its version and tries again the next night. A box with a spare does not install new versions by itself yet.
 
 The bell warns managers and administrators when an automatic upgrade did not finish and the box went
 back to the previous version, when an automatic upgrade installed a new version that did not start

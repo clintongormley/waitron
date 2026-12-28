@@ -104,7 +104,7 @@ Cando todo vai ben, ves o seguinte.
 
 En **Última actualización ofrecida** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior.
-Antes da primeira actualización automática, esta fila só aparece mentres hai un aviso sobre unha.
+Antes da primeira actualización automática, esta fila só aparece mentres hai un aviso sobre unha ou o permiso segue vixente.
 Se recibes un correo sobre unha actualización que se desfixo,
 abre **Sistema → Estado do servidor** e consulta esta fila.
 
@@ -112,6 +112,15 @@ Se unha actualización agarda por unha copia, comproba a versión e a hora da ú
 confirmada fóra deste servidor. Se só ves a versión, descoñécese a hora da copia.
 Escolle **Vai a Copias de seguridade** para revisar o almacenamento.
 Unha copia nova por si soa non quita o aviso. Refírese ao último intento de actualización.
+
+Se a actualización non pode agardar, escolle **Actualiza sen unha copia nova**. Comproba a
+versión e o horario antes de premer **Permite a actualización**. Se o servidor se avaría
+durante a instalación, podes perder as vendas posteriores á última copia fóra do servidor.
+O permiso só vale para esa versión.
+O servidor tenta antes facer unha copia. Se desactivas a instalación automática ou borras
+o horario, tamén se retira o permiso.
+Para retiralo antes de que comece a instalación,
+escolle **Agarda por unha copia**.
 
 Se falla un envío, **Axencia Tributaria** indica cantos rexistros agardan e se o servidor
 volve tentalo automaticamente ou hai algún retido. **Pendentes de enviar desde** indica
@@ -129,7 +138,7 @@ e a de remate na hora do local, cun mínimo de 60 minutos entre elas. Podes rema
 **Permite a instalación automática** está activado de xeito predeterminado. Mentres o estea, o servidor
 instala as versións novas por si só durante ese horario, pero só se ninguén vendeu nin pagou nos
 últimos dez minutos e non hai ningunha conta aberta. Se hai copias de seguridade configuradas
-fóra do servidor, primeiro comproba que haxa unha actualizada. Se non o pode confirmar, mantén a
+fóra do servidor, primeiro comproba que haxa unha actualizada. Se non o pode confirmar, normalmente mantén a
 súa versión e volve tentalo a noite seguinte. Un servidor
 que ten outro de reserva aínda non instala versións novas por si só.
 

@@ -20,6 +20,7 @@ import type {
   LastOfferedUpgrade,
   UpgradeSettingsAnswer,
   UpgradeStatus,
+  WaitingUpgrade,
 } from "./box-host-client.js";
 import type { AuthorityClockStatus, TimeHealth } from "./time-health.js";
 import type { StartClockWaiting } from "./clock-unconfirmed-alert.js";
@@ -40,7 +41,14 @@ export interface BoxHealth {
   stream: StreamView;
   spare?: SpareFollowView | null;
   lastOfferedUpgrade?: LastOfferedUpgrade;
-  upgradeBackup?: { version: string; lastAt?: string };
+  upgradeBackup?: {
+    version: string;
+    start: string;
+    end: string;
+    lastAt?: string;
+    installing?: boolean;
+    permission?: { name: string | null; at: string; reason: WaitingUpgrade["reason"] };
+  };
   shutdown?: ShutdownView & { available: boolean };
   clock: {
     authority: AuthorityClockStatus;
@@ -122,16 +130,22 @@ export async function lastSaleAt(db: Database, includeCorrections = true) {
 
 const OUTBOX_WROTE = new Error("the fiscal outbox read changed rows");
 
-async function readUpgradeBackup(read: BoxHealthReaders["upgradeBackup"]) {
+async function readUpgradeBackup(db: Database, read: BoxHealthReaders["upgradeBackup"]) {
   if (!read) return;
-  const { waiting } = await read.status();
-  if (waiting?.reason !== "backup") return;
+  const { waiting, installing } = await read.status();
+  if (!waiting || (!waiting.permission && waiting.reason !== "backup")) return;
   const answer = await read.settings();
   if (!answer?.ok) return;
   const { automatic, start, end } = answer.settings;
   if (!automatic || !start || !end) return;
+  const facts = { version: waiting.version, start, end, ...(installing ? { installing } : {}) };
+  if (waiting.permission) {
+    const { personId, at } = waiting.permission;
+    const name = await displayNameOf(db, personId);
+    return { ...facts, permission: { name, at, reason: waiting.reason } };
+  }
   const lastAt = await read.last().catch(() => undefined);
-  return { version: waiting.version, ...(lastAt === undefined ? {} : { lastAt }) };
+  return { ...facts, ...(lastAt === undefined ? {} : { lastAt }) };
 }
 
 export async function collectBoxHealth(
@@ -210,7 +224,7 @@ export async function collectBoxHealth(
       readers.lastOfferedUpgrade?.().catch(() => null),
       readers.shutdown?.(),
       readers.diskNotLocked?.().catch(() => false),
-      readUpgradeBackup(readers.upgradeBackup).catch(() => undefined),
+      readUpgradeBackup(db, readers.upgradeBackup).catch(() => undefined),
     ]);
 
   const stream: StreamView & { pruneBlockedSince?: string } = { ...readers.stream() };

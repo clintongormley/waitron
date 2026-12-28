@@ -1,7 +1,7 @@
 import { formatAbsoluteTime } from "@waitron/shared";
 import type { AlertView, BoxHealth, BoxNetwork, SpareFollowView } from "../api/servers-api.js";
 import { formatRecentMinute } from "../date-utils.js";
-import { alertMessage } from "../i18n/alerts.js";
+import { alertMessage, upgradeObstacle } from "../i18n/alerts.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import { fileSize } from "../tax-office-download.js";
@@ -87,6 +87,8 @@ export interface PartRow {
   /** Facts under the headline, worded; empty when there are none. */
   details: string[];
   backupFacts?: string;
+  allowed?: string;
+  obstacle?: string;
   /** The bell's alerts on this row, in the bell's order. */
   alerts: AlertView[];
   /** The screen the row's action opens; null when the row has none. */
@@ -187,6 +189,7 @@ export function boxStatusRows(
       (id !== "readers" || health.readers !== null) &&
       (id !== "upgrade" ||
         health.lastOfferedUpgrade !== undefined ||
+        health.upgradeBackup?.permission !== undefined ||
         alerts.some((alert) => partOfAlert(alert, health.stream.state) === "upgrade")) &&
       (id !== "spare" || health.spare != null) &&
       (id !== "bucket" || health.spare == null || health.stream.toSpare !== true),
@@ -228,16 +231,42 @@ export function boxStatusRows(
             (id === "bucket" && bucketFailure !== undefined)
           ? "attention"
           : "ok";
+    const offer = id === "upgrade" ? health.upgradeBackup : undefined;
+    if (offer?.permission) {
+      const { name, at, reason } = offer.permission;
+      const time = boxStatusRecentTime(at);
+      const who = name ? fill("box_status.upgrade.by", { name, time }) : time;
+      const backupFacts = `${offer.start}–${offer.end} · ${who}`;
+      const allowed = fill("box_status.upgrade.allowed", { version: offer.version });
+      const first = !health.lastOfferedUpgrade && !rowAlerts.length;
+      return {
+        id,
+        state,
+        alerts: rowAlerts,
+        screen: null,
+        ...(first
+          ? { line: allowed, details: [backupFacts] }
+          : {
+              line: lineOf(id, health, notices, stopped, rowAlerts, blocked, bucketFailure),
+              details: detailsOf(id, health, notices),
+              allowed,
+              backupFacts,
+            }),
+        ...(reason !== "backup" &&
+        !rowAlerts.some((a) => a.code === "upgrade.waiting" && a.params.reason === reason)
+          ? { obstacle: upgradeObstacle(reason) }
+          : {}),
+      };
+    }
     return {
       id,
       state,
       line: lineOf(id, health, notices, stopped, rowAlerts, blocked, bucketFailure),
       details: detailsOf(id, health, notices),
       alerts: rowAlerts,
-      ...(id === "upgrade" &&
-      health.upgradeBackup &&
+      ...(offer &&
       rowAlerts.some((a) => a.code === "upgrade.waiting" && a.params.reason === "backup")
-        ? { screen: "backup", backupFacts: upgradeFacts(health.upgradeBackup) }
+        ? { screen: "backup", backupFacts: upgradeFacts(offer) }
         : { screen: SCREENS[id] }),
     };
   });

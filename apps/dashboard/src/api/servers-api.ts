@@ -231,7 +231,14 @@ export interface BoxHealth {
     goLive?: true;
   };
   spare?: SpareFollowView | null;
-  upgradeBackup?: { version: string; lastAt?: string };
+  upgradeBackup?: {
+    version: string;
+    start: string;
+    end: string;
+    lastAt?: string;
+    installing?: boolean;
+    permission?: { name: string | null; at: string; reason: string };
+  };
   lastOfferedUpgrade?: {
     attemptId: string;
     finishedAt: string;
@@ -459,6 +466,12 @@ export class ServersApi extends PrintingApi {
   }
   forgetBoxNetwork(input: { ssidHex: string }): Promise<Record<string, never>> {
     return this.#request("/api/box/network/forget", "POST", input);
+  }
+  setBoxUpgradePermission(input: {
+    version: string;
+    allow: boolean;
+  }): Promise<{ result: "saved" | "unchanged" | "replaced" }> {
+    return this.#request("/api/box/upgrade-permission", "POST", input);
   }
   getBoxUpgradeSettings(): Promise<BoxUpgradeSettings> {
     return this.#request("/api/box/upgrade-settings", "GET");

@@ -5449,6 +5449,20 @@ export const en = {
   "box_status.upgrade_settings.save_stale": "Someone saved different upgrade settings.",
   "box_status.upgrade_settings.save_busy": "Another save is in progress.",
   "box_status.upgrade_settings.read_only": "Upgrade settings are read-only on this box.",
+  "box_status.upgrade.allowed": "Upgrade to {version} allowed without a new backup",
+  "box_status.upgrade.by": "Allowed by {name}, {time}",
+  "box_status.upgrade.allow": "Upgrade without a new backup",
+  "box_status.upgrade.question": "Upgrade without a new backup?",
+  "box_status.upgrade.wait": "Wait for a backup",
+  "box_status.upgrade.confirm": "Allow upgrade",
+  "box_status.upgrade.not_recorded": "Your request could not be recorded, so nothing was changed.",
+  "box_status.upgrade.replaced": "Version {version} is no longer offered.",
+  "box_status.upgrade.when":
+    "The box upgrades to {version} at the next allowed time, between {start} and {end}.",
+  "box_status.upgrade.risk":
+    "If the box breaks during the upgrade, sales made since the last backup outside it may be lost.",
+  "box_status.upgrade.risk_time":
+    "If the box breaks during the upgrade, sales made since the last backup outside it ({time}) may be lost.",
   "box_status.upgrade.version": "Version {version}",
   "box_status.upgrade.last": "Last backup outside this box · {time}",
   "box_status.upgrade.upgraded": "Upgraded from {fromVersion} to {toVersion}",
@@ -11117,6 +11131,22 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.save_busy": "Ya hay un guardado en curso.",
   "box_status.upgrade_settings.read_only":
     "Los ajustes de actualización son de solo lectura en este servidor.",
+  "box_status.upgrade.allowed":
+    "Actualización a la versión {version} permitida sin una copia nueva",
+  "box_status.upgrade.by": "Permitida por {name}, {time}",
+  "box_status.upgrade.allow": "Actualizar sin una copia nueva",
+  "box_status.upgrade.question": "¿Actualizar sin una copia nueva?",
+  "box_status.upgrade.wait": "Esperar a una copia",
+  "box_status.upgrade.confirm": "Permitir la actualización",
+  "box_status.upgrade.not_recorded":
+    "No se ha podido registrar tu solicitud, así que no se ha cambiado nada.",
+  "box_status.upgrade.replaced": "La versión {version} ya no se ofrece.",
+  "box_status.upgrade.when":
+    "El servidor se actualizará a la versión {version} a la próxima hora permitida, entre las {start} y las {end}.",
+  "box_status.upgrade.risk":
+    "Si el servidor se estropea durante la actualización, se pueden perder las ventas posteriores a la última copia fuera de este servidor.",
+  "box_status.upgrade.risk_time":
+    "Si el servidor se estropea durante la actualización, se pueden perder las ventas posteriores a la última copia fuera de este servidor ({time}).",
   "box_status.upgrade.version": "Versión {version}",
   "box_status.upgrade.last": "Última copia fuera de este servidor · {time}",
   "box_status.upgrade.upgraded": "Se actualizó de la versión {fromVersion} a la {toVersion}",

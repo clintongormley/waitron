@@ -108,6 +108,59 @@ afterEach(() => {
   setLocale("en");
 });
 
+it("announces both upgrade decisions and focuses the opposite action", async () => {
+  setLocale("en");
+  const offer = { version: "1.5.0", start: "02:00", end: "04:00" };
+  const waiting = {
+    key: "upgrade.waiting",
+    area: "box",
+    kind: "ongoing",
+    severity: "warning",
+    since: null,
+    code: "upgrade.waiting",
+    params: { reason: "backup" },
+  };
+  let allowed = false;
+  const api = Object.assign(stubApi(health()), {
+    getBoxHealth: async () => {
+      if (allowed) await new Promise((resolve) => setTimeout(resolve, 150));
+      return health({
+        upgradeBackup: allowed
+          ? { ...offer, permission: { name: "Sam", at: "2026-10-21T03:45:00Z", reason: "backup" } }
+          : offer,
+      });
+    },
+    listAlerts: async () => {
+      if (!allowed && api.setBoxUpgradePermission.mock.calls.length)
+        await new Promise((resolve) => setTimeout(resolve, 150));
+      return { visible: true, alerts: allowed ? [] : [waiting] };
+    },
+    setBoxUpgradePermission: vi.fn(async ({ allow }: { allow: boolean }) => {
+      allowed = allow;
+      return { result: allow ? "unchanged" : "saved" };
+    }),
+  });
+  const { el } = await mountWidget<BoxStatusScreen>("dashboard-box-status-screen", {
+    api,
+    canManageUpgrades: true,
+  });
+  await flush(el);
+  const button = (key: string) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=upgrade-" + key + "]");
+  expect(button("allow")).not.toBeNull();
+  await userEvent.click(button("allow")!);
+  expect(button("question")!.textContent).toContain("outside it may be lost.");
+  await userEvent.click(button("question")!.querySelector("[variant=danger]")!);
+  const announcement = () =>
+    el.shadowRoot!.querySelector("[data-test=row-upgrade] [role=status]")?.textContent;
+  await expect.poll(announcement).toContain("Upgrade to 1.5.0 allowed");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(button("wait"));
+  await userEvent.click(button("wait")!);
+  expect(api.setBoxUpgradePermission).toHaveBeenLastCalledWith({ version: "1.5.0", allow: false });
+  await expect.poll(announcement).toContain("could not be confirmed");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(button("allow"));
+});
+
 describe.each(["light", "dark"] as const)("box-status-screen a11y (%s theme)", (theme) => {
   const cases: [string, () => DashboardApi][] = [
     ["a quiet box", () => stubApi(health())],

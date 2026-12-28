@@ -28,6 +28,11 @@ export { hasAlertMessage } from "@waitron/dashboard-kit";
 registerAlertMessages(ALERT_MESSAGES);
 registerAlertWords(ALERT_WORDS);
 
+export function upgradeObstacle(reason: string): string {
+  const list = ALERT_WORDS.upgrade_waiting!;
+  return alertWords(list.words[reason] ?? list.otherwise, {}, currentLocale());
+}
+
 export function alertMessage(
   code: string,
   params: Readonly<Record<string, unknown>>,

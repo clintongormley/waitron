@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { BuiltRelease } from "@waitron/shared";
 import type { UpgradeStatus, WaitingUpgrade } from "./box-host-client.js";
-import { upgradeAlertSource } from "./upgrade-alert.js";
+import { sharedUpgradeReading, upgradeAlertSource } from "./upgrade-alert.js";
 
 const NOW = new Date("2026-12-27T10:00:00.000Z");
 const DAY_MS = 86_400_000;
@@ -33,6 +33,28 @@ async function raised(
 }
 const codes = async (...args: Parameters<typeof raised>) =>
   (await raised(...args)).map((alert) => alert.code);
+
+it("counts fourteen days from permission and then reports the latest obstacle", async () => {
+  const permission = { personId: "manager", at: waitingFor(13).since };
+  const waiting = { ...waitingFor(30), permission };
+  expect(await raised({ waiting: { ...waiting, reason: "backup" } })).toEqual([]);
+  expect(await raised({ waiting })).toEqual([]);
+  expect(await raised({ waiting }, undefined, new Date(NOW.getTime() + DAY_MS))).toMatchObject([
+    { code: "upgrade.waiting", since: permission.at, params: { reason: "busy" } },
+  ]);
+});
+
+it("refreshes the shared reading immediately after a decision", async () => {
+  let waiting: WaitingUpgrade | null = waitingFor(20);
+  const reading = sharedUpgradeReading(
+    { upgradeStatus: async () => ({ waiting, result: null }) },
+    () => NOW,
+  );
+  expect((await reading.status()).waiting).toEqual(waiting);
+  waiting = null;
+  reading.clear();
+  expect((await reading.status()).waiting).toBeNull();
+});
 
 describe("upgradeAlertSource", () => {
   it.each([0, 15])("warns once about an unconfirmed backup after %i days", async (days) => {

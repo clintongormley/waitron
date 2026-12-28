@@ -265,6 +265,7 @@ declare module "@waitron/shared" {
     "node.read_only": Record<string, never>;
     "upgrade.settings_stale": Record<string, never>;
     "upgrade.settings_busy": Record<string, never>;
+    "upgrade.request_not_recorded": Record<string, never>;
     "upgrade.settings_unavailable": Record<string, never>;
     "node.spare": Record<string, never>;
     /**

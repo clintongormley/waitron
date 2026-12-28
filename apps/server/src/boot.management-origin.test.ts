@@ -497,6 +497,7 @@ describe("a management change in the running server", () => {
                     "free-space",
                     "restart",
                     "upgrade-settings",
+                    "upgrade-permission",
                     "shutdown",
                   ].includes(path.slice(9))) ||
                 ["/api/theme", "/api/content-languages"].includes(path)

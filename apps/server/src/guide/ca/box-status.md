@@ -111,7 +111,7 @@ Quan tot va bé, veuràs aquestes dades.
 
 Consulta **Última actualització oferta** per saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.
-Abans de la primera actualització automàtica, aquesta fila només apareix mentre hi ha un avís sobre una actualització.
+Abans de la primera actualització automàtica, aquesta fila només apareix mentre hi ha un avís sobre una actualització o el permís continua vigent.
 Si reps un correu que t’avisa que s’ha
 tornat a la versió anterior, obre **Sistema → Estat del servidor** i comprova aquesta fila.
 
@@ -119,6 +119,15 @@ Si una actualització espera una còpia, comprova la versió i l’hora de l’�
 confirmada fora d’aquest servidor. Si només veus la versió, no se sap l’hora de la còpia.
 Tria **Ves a Còpies de seguretat** per revisar l’emmagatzematge.
 Una còpia nova per si sola no treu l’avís. Fa referència a l’últim intent d’actualització.
+
+Si l’actualització no pot esperar, tria **Actualitza sense una còpia nova**. Comprova la
+versió i l’horari abans de prémer **Permet l’actualització**. Si el servidor s’espatlla
+durant la instal·lació, pots perdre les vendes posteriors a l’última còpia fora del servidor.
+El permís només val per a aquesta versió.
+El servidor intenta abans fer una còpia. Si desactives la instal·lació automàtica o esborres
+l’horari, també es retira el permís.
+Per retirar-lo abans que comenci la instal·lació,
+tria **Espera una còpia**.
 
 Si falla un enviament, **Hisenda** indica quants registres esperen i si el servidor ho torna
 a provar tot sol o n’hi ha algun d’aturat. **Pendents d’enviar des de** indica quan es va
@@ -138,7 +147,7 @@ les dues hores. Pots acabar després de mitjanit.
 instal·la les versions noves tot sol durant aquest horari, però només si ningú no ha venut ni pagat
 en els últims deu minuts i no hi ha cap compte obert. Si hi ha còpies de seguretat
 configurades fora del servidor, primer comprova que n’hi hagi una al dia. Si no ho pot confirmar,
-manté la versió i ho torna a intentar la nit següent.
+normalment manté la versió i ho torna a intentar la nit següent.
 Un servidor que en té un altre de reserva encara no instal·la versions noves tot sol.
 
 La campana avisa els responsables i administradors quan una actualització automàtica no s’ha

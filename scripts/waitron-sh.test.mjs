@@ -3681,10 +3681,13 @@ describe("waitron.sh reset", () => {
     ["reset", "--all", "--yes"],
     ["--reset", "--yes", "install", "my-branch"],
     ["--reset", "--all", "--yes", "install", "my-branch"],
-  ])("removes both old tunnel connection volumes on reset: %j", (...args) => {
+  ])("removes the old tunnel connections and upgrade permission on reset: %j", (...args) => {
     const sb = sandbox();
     installedBox(sb);
+    const permission = sb.boxDir + ".upgrade-permission.json";
+    writeFileSync(permission, JSON.stringify({ version: "1.2.3" }));
     const r = run(sb, args);
+    expect(existsSync(permission)).toBe(false);
     expect(r.status).toBe(0);
     const calls = readFileSync(sb.log, "utf8");
     expect(calls).toMatch(/docker volume rm .*waitron_tunnel_control\b/);
