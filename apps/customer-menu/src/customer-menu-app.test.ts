@@ -3723,6 +3723,21 @@ it("shows a paid order with Cancel only when two departments collect", async () 
   expect(main.querySelector("#collection-number strong")?.textContent).toBe("24");
   expect(main.textContent).toContain("12:30");
   expect(page.getByRole("button", { name: "Change order", exact: true }).query()).toBeNull();
+  await page.getByRole("button", { name: "Back to menu" }).click();
+  await expect.element(page.getByText("Online orders are closed"), { timeout: 1500 }).toBeVisible();
+});
+
+it("withdraws Pay and the chosen time when a second department starts collecting", async () => {
+  const { read, main } = await collectionBasket(null);
+  const live = { timeZone: "Asia/Tokyo" };
+  read.mockImplementation(async () => Response.json([live, live]));
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect
+    .element(page.getByRole("status").getByText("Online orders are closed"), { timeout: 1500 })
+    .toBeVisible();
+  expect(page.getByRole("button", { name: /Pay/ }).query()).toBeNull();
+  expect(main.querySelector("customer-menu-page")!.shadowRoot!.textContent).not.toContain("20:45");
+  expect(sessionStorage.getItem("collection-time")).toBeNull();
 });
 
 function collectionCancellation(
@@ -3823,7 +3838,15 @@ function collectionCancellation(
   const main = openMenu(
     "none",
     {},
-    { ...menu, language: "en", ordering: { edition: "lunch", maxQuantity: 4 } },
+    several
+      ? {
+          ...menu,
+          name: "Cafe",
+          language: "en",
+          members: [],
+          ordering: { edition: "", maxQuantity: 0 },
+        }
+      : { ...menu, language: "en", ordering: { edition: "lunch", maxQuantity: 4 } },
     undefined,
     undefined,
     { order: { place: "collect", label: "Collection" } },

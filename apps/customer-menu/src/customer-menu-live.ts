@@ -155,7 +155,7 @@ export function watchAvailability(
   const [saved, savedEdition] = collecting
     ? (collectionValue("collection-time")?.split("|") ?? [])
     : [];
-  let chosen = saved === "now" ? null : saved;
+  let chosen: string | null | undefined = saved === "now" ? null : saved;
   if (collecting)
     page.chooseTime = (at) => {
       applied = issued;
@@ -186,6 +186,18 @@ export function watchAvailability(
       menuVersionId: string | null;
       soldOut: MenuUnavailable;
     };
+    if (signal.aborted || page.inert || page.sendingCollection || sequence <= applied) return;
+    if (collecting && Array.isArray(live)) {
+      applied = sequence;
+      chosen = undefined;
+      page.collection = undefined;
+      page.collectionAt = undefined;
+      page.lostTime = undefined;
+      page.choosingTime = false;
+      page.orderState = "closed";
+      if (collectionValue("collection-time")) sessionStorage.removeItem("collection-time");
+      return;
+    }
     const at =
       collecting && chosen === undefined ? (live.now ? null : live.times?.[0]?.at) : chosen;
     const slot =
@@ -200,7 +212,6 @@ export function watchAvailability(
       : slot
         ? slot.menuVersionId
         : live.menuVersionId;
-    if (signal.aborted || page.inert || page.sendingCollection || sequence <= applied) return;
     if (edition && edition !== page.menu?.ordering?.edition) {
       const response = await fetch(
         "/_order/api/menu/" + edition + "/" + encodeURIComponent(page.menu!.language),
