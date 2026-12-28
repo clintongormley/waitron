@@ -69,6 +69,13 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
     const api = new VenueServiceApi(ctx.request, ctx.liveData);
     const screen = createRef<VenueOperationsScreen>();
     return {
+      blocksNavigation: () =>
+        screen.value?.shadowRoot
+          ?.querySelector("venue-departments-shell")
+          ?.shadowRoot?.querySelector("department-page")
+          ?.shadowRoot?.querySelector("department-settings")
+          ?.shadowRoot?.querySelector("dashboard-floor-plans-screen")
+          ?.blocksNavigation() ?? false,
       navigationScopes: (destination) => screen.value?.navigationScopes(destination),
       render: () =>
         html`<dashboard-venue-operations-screen

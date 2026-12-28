@@ -37,9 +37,10 @@ import type { DepartmentDialog } from "./department-dialogs.js";
 
 type EditorTarget = { departmentId?: string; zoneId?: string };
 type EditorOrigin = { kind: "department" | "zone"; id: string; row?: boolean };
-const editorWords = ["view", "zone", "period"] as const;
+const editorWords = ["view", "zone", "period", "rename"] as const;
 
-type View = "settings" | "service" | "tables" | "transfers" | "zones" | "periods" | "receipt";
+type View =
+  "settings" | "service" | "tables" | "transfers" | "zones" | "periods" | "floor-plans" | "receipt";
 type EditorAddressChange = {
   period?: string | null;
   department?: string;
@@ -49,7 +50,8 @@ type EditorAddressChange = {
 const tabOf = (view: View | null): DepartmentTab | undefined =>
   view === "settings" || view === null
     ? "details"
-    : view === "periods" ||
+    : view === "floor-plans" ||
+        view === "periods" ||
         view === "service" ||
         view === "tables" ||
         view === "transfers" ||
@@ -264,6 +266,7 @@ export class VenueDepartmentsShell extends LitElement {
     pairs.delete("view");
     const next = tabOf(view as View | null);
     const period = pairs.get("period") ?? null;
+    if (next === "floor-plans") pairs.delete("rename");
     if (next === "periods") pairs.delete("period");
     if (!(
       pairs.size === 1 &&
@@ -471,6 +474,7 @@ export class VenueDepartmentsShell extends LitElement {
         view: "view",
         zone: "zone",
         period: "period",
+        rename: "rename",
       },
     },
   });
@@ -486,6 +490,7 @@ export class VenueDepartmentsShell extends LitElement {
       view === "zones" ||
       view === "receipt" ||
       view === "service" ||
+      view === "floor-plans" ||
       view === "periods" ||
       view === "tables" ||
       view === "transfers"
@@ -507,7 +512,7 @@ export class VenueDepartmentsShell extends LitElement {
       if (this.departmentId !== previous) this.#editorOrigin = undefined;
     } else {
       if (this.#url.read("view") || this.#url.read("zone"))
-        void this.#url.write({ view: null, zone: null, period: null }, true);
+        void this.#url.write({ view: null, zone: null, period: null, rename: null }, true);
       if (previous) {
         const origin = this.#editorOrigin;
         const refresh = this.#refreshOnClose;
@@ -522,7 +527,7 @@ export class VenueDepartmentsShell extends LitElement {
     if (id)
       await this.#history.writeStep(
         id,
-        { period: null, ...changes },
+        { period: null, rename: null, ...changes },
         { start: !this.departmentId, replace },
       );
     else await this.#url.write(changes, replace);
@@ -609,9 +614,11 @@ export class VenueDepartmentsShell extends LitElement {
       await this.#history.close(this.departmentId, editorWords);
     } else if (toOpener && this.#closeToOpener()) return;
     else if (this.#url.read("department") === this.departmentId)
-      await this.#url.write({ department: null, view: null, zone: null, period: null }, true, [
-        "back",
-      ]);
+      await this.#url.write(
+        { department: null, view: null, zone: null, period: null, rename: null },
+        true,
+        ["back"],
+      );
     if (this.isConnected && !navigationGuardFor(window)) this.#restore();
   }
   #awaitBack() {

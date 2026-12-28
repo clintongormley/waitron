@@ -1,3 +1,4 @@
+import { casaMarina } from "./floor-plans-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
 import { LiveData, createRequest, currentLocale, setLocale } from "@waitron/dashboard-kit";
@@ -89,7 +90,9 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
   it("create() answers navigationScopes from the open department page", async () => {
     const view = {
       departments: [{ id: "d1", name: "Restaurant", tradingName: "Casa", active: true }],
-      zones: [],
+      zones: [
+        { id: "bar-zone", departmentId: "d1", name: "Bar", active: true, serviceMode: "table_tab" },
+      ],
       floorZones: [],
       salePolicies: { departments: [], zones: [] },
       readiness: [],
@@ -99,21 +102,36 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       warningMinutesByDepartment: {},
       estimatedMarginByDepartment: {},
     };
+    let finish!: () => void;
+    const save = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
     const fetchImpl = vi.fn((path: string) =>
       Promise.resolve({
         ok: true,
         status: 200,
-        text: async () =>
-          JSON.stringify(
+        text: async () => {
+          if (path.endsWith("/floor-plan-sets/bar-standard")) await save;
+          if (path.endsWith("/floor-plan-sets")) {
+            const sets = casaMarina();
+            sets.departments[1]!.id = "d1";
+            return JSON.stringify(sets);
+          }
+          return JSON.stringify(
             path === "/management-api/venue-service"
               ? view
               : path.endsWith("/transfers")
                 ? { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] }
                 : [],
-          ),
+          );
+        },
       } as Response),
     );
-    history.replaceState(null, "", "/venue-operations/department/d1");
+    history.replaceState(
+      null,
+      "",
+      "/venue-operations/department/d1/view/floor-plans/rename/bar-standard",
+    );
     const handle = VENUE_SERVICE_DASHBOARD.create({
       request: createRequest({ fetchImpl: fetchImpl as unknown as typeof fetch }),
       liveData: new LiveData(),
@@ -140,6 +158,32 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       [],
     );
     expect(handle.navigationScopes!(at("/venue-operations/department/d2"))).toBe(undefined);
+    const dialog = () =>
+      screen
+        .shadowRoot!.querySelector("venue-departments-shell")
+        ?.shadowRoot?.querySelector("department-page")
+        ?.shadowRoot?.querySelector("department-settings")
+        ?.shadowRoot?.querySelector("dashboard-floor-plans-screen")
+        ?.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog");
+    await expect.poll(() => dialog()?.set?.id).toBe("bar-standard");
+    const form = dialog()!;
+    form.shadowRoot!.querySelector("[name=name]")!.dispatchEvent(
+      new CustomEvent("wt-change", {
+        detail: { value: "Weekend" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
+    await form.updateComplete;
+    form.shadowRoot!.querySelector<HTMLElement>("[data-test=save-set]")!.click();
+    const pending = handle.blocksNavigation?.();
+    finish();
+    expect(pending).toBeInstanceOf(Promise);
+    await pending;
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/venue-operations/department/d1/view/floor-plans");
+    expect(handle.blocksNavigation?.()).toBe(false);
   });
 
   it("opens Prep stations with the same request and live-data context", async () => {

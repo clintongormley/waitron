@@ -246,6 +246,7 @@ it("a receipt refusal naming a field that lands while Details shows returns to R
       ["service", undefined],
       ["tables", undefined],
       ["periods", undefined],
+      ["floor-plans", undefined],
       ["receipt", "needs fixing"],
     ]);
     const email = receiptField(editor, "email");

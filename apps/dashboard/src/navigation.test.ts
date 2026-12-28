@@ -71,6 +71,12 @@ it.each([
 
 it.each([
   {
+    path: "/venue-operations/department/bar/view/floor-plans/rename/bar-standard",
+    department: "bar",
+    view: "floor-plans",
+    zone: null,
+  },
+  {
     path: "/venue-operations/department/deli/view/periods/period/lunch",
     department: "deli",
     view: "periods",

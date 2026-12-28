@@ -199,6 +199,7 @@ it("offers Tables after Service and keeps its clearing change in the shared Save
     "service",
     "tables",
     "periods",
+    "floor-plans",
     "transfers",
   ]);
   const tablesTab = tabs.shadowRoot!.querySelector("[role=tab][data-key=tables]")!;
@@ -1361,6 +1362,7 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
     "service",
     "tables",
     "periods",
+    "floor-plans",
     "transfers",
   ]);
   expect(strip(el).items.map((item) => item.label)).toEqual([
@@ -1368,11 +1370,19 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
     "Service",
     "Tables",
     "Periods",
+    "Floor plans",
     "Transfers",
   ]);
   expect(strip(el).label).toBe("Department");
   expect(el.tab).toBe("details");
-  expect(el.offeredTabs).toEqual(["details", "service", "tables", "periods", "transfers"]);
+  expect(el.offeredTabs).toEqual([
+    "details",
+    "service",
+    "tables",
+    "periods",
+    "floor-plans",
+    "transfers",
+  ]);
   const panel = shownPanel(el);
   expect(panel.querySelector("[name=name]")).not.toBeNull();
   expect(panel.querySelector("[name=tradingName]")).not.toBeNull();
@@ -1403,6 +1413,7 @@ it("names the tabs and the Orders and payment heading in Spanish", async () => {
     VENUE_SERVICE_STRINGS.es["venue.department_tab.service"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.tables"],
     VENUE_SERVICE_STRINGS.es["period.title"],
+    VENUE_SERVICE_STRINGS.es["floor_plans.title"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.transfers"],
   ]);
   expect(el.shadowRoot!.querySelector("[slot=service] h2")!.textContent!.trim()).toBe(
@@ -1419,8 +1430,9 @@ it("offers no Transfers tab with one active department", async () => {
     "service",
     "tables",
     "periods",
+    "floor-plans",
   ]);
-  expect(el.offeredTabs).toEqual(["details", "service", "tables", "periods"]);
+  expect(el.offeredTabs).toEqual(["details", "service", "tables", "periods", "floor-plans"]);
 });
 it("a draft typed on two tabs is sent by one Save", async () => {
   const { el, writes } = await mount();
@@ -1462,6 +1474,7 @@ it("Save with a blank name from the Service tab shows Details, marks it and focu
     undefined,
     undefined,
     undefined,
+    undefined,
   ]);
   expect(shownPanel(el).querySelector("[name=name]")).not.toBeNull();
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el, "name"));
@@ -1482,6 +1495,7 @@ it("a refusal naming a Transfers field shows the Transfers tab and marks it", as
   expect(events).toEqual([{ tab: "transfers", replace: true }]);
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.marked)).toEqual([
+    undefined,
     undefined,
     undefined,
     undefined,
@@ -1507,6 +1521,7 @@ it("a refusal naming a Service field shows the Service tab, marks it and focuses
   expect(strip(el).items.map((item) => item.marked)).toEqual([
     undefined,
     "needs fixing",
+    undefined,
     undefined,
     undefined,
     undefined,
@@ -1556,6 +1571,7 @@ it("a refusal landing while the name is blank marks Details and Transfers and sh
     undefined,
     undefined,
     undefined,
+    undefined,
     "needs fixing",
   ]);
   expect(shownPanel(el).querySelector("[name=name]")).not.toBeNull();
@@ -1577,6 +1593,7 @@ it("losing the second department while Transfers shows returns to Details and ke
     "service",
     "tables",
     "periods",
+    "floor-plans",
   ]);
   expect(shownPanel(el).querySelector("[name=name]")).not.toBeNull();
   expect(field(el, "name").value).toBe("Draft");
@@ -1660,6 +1677,7 @@ it("a refusal naming the switch, sent while Details shows, brings back Tables an
     undefined,
     undefined,
     "needs fixing",
+    undefined,
     undefined,
     undefined,
   ]);
@@ -1770,6 +1788,7 @@ it("a refusal naming the late-send switch, sent while Service shows, brings back
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.marked)).toEqual([
     "needs fixing",
+    undefined,
     undefined,
     undefined,
     undefined,

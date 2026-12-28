@@ -1,3 +1,5 @@
+import "./floor-plans-screen.js";
+import { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 import "./periods-list.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
@@ -48,28 +50,7 @@ import type {
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
 import { zonePath } from "./zone-paths.js";
-export type DepartmentTab = "details" | "service" | "tables" | "periods" | "receipt" | "transfers";
-export function offeredDepartmentTabs(
-  model: VenueServiceView | undefined,
-  departmentId: string,
-  receipts = false,
-): DepartmentTab[] {
-  const tables = model?.zones.some(
-    (zone) =>
-      zone.departmentId === departmentId &&
-      zone.active !== false &&
-      zone.serviceMode === "table_tab",
-  );
-  const transfers = (model?.departments.filter((d) => d.active).length ?? 0) >= 2;
-  return [
-    "details",
-    "service",
-    ...(tables ? (["tables"] as const) : []),
-    "periods",
-    ...(receipts ? (["receipt"] as const) : []),
-    ...(transfers ? (["transfers"] as const) : []),
-  ];
-}
+export { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 export type ReceiptEditorPanel = ReturnType<DashboardPanelRenderer> | undefined;
 export const offersReceiptEditor = (editor: ReceiptEditorPanel) => editor != null;
 interface ReceiptEditor {
@@ -902,7 +883,7 @@ export class DepartmentSettings extends LitElement {
   }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
-    if (this.tab === "periods") return nothing;
+    if (this.tab === "periods" || this.tab === "floor-plans") return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
     const count = slot === "footer" ? 0 : Object.keys(this.shownErrors).length;
@@ -976,7 +957,12 @@ export class DepartmentSettings extends LitElement {
     const offered = this.offeredTabs;
     const tabs: TabItem[] = offered.map((key) => ({
       key,
-      label: key === "periods" ? t("period.title") : t(`venue.department_tab.${key}`),
+      label:
+        key === "floor-plans"
+          ? t("floor_plans.title")
+          : key === "periods"
+            ? t("period.title")
+            : t(`venue.department_tab.${key}`),
       ...(marked.has(key) ? { marked: t("venue.tab_needs_fixing") } : {}),
     }));
     return html`<div class="form wide">
@@ -1157,6 +1143,15 @@ export class DepartmentSettings extends LitElement {
                 .api=${this.api.openingHours}
                 .departmentId=${this.departmentId}
               ></periods-list>`
+            : nothing
+        }
+        ${
+          this.api && this.tab === "floor-plans"
+            ? html`<dashboard-floor-plans-screen
+                slot="floor-plans"
+                .api=${this.api}
+                .departmentId=${this.departmentId}
+              ></dashboard-floor-plans-screen>`
             : nothing
         }
         ${

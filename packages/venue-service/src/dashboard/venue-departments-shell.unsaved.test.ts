@@ -1,3 +1,4 @@
+import { casaMarina } from "./floor-plans-fixture.js";
 import { selectDepartmentTab } from "../testing/department-edit-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -65,13 +66,15 @@ class App extends LitElement {
   });
   readonly api = new VenueServiceApi(
     vi.fn(async (path: string) =>
-      path.endsWith("/period-choices")
-        ? { departments: [] }
-        : path.endsWith("/profiles") || path.endsWith("/painted-in")
-          ? []
-          : path.endsWith("/opening-hours")
-            ? departmentHoursModel()
-            : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
+      path.endsWith("/floor-plan-sets")
+        ? casaMarina()
+        : path.endsWith("/period-choices")
+          ? { departments: [] }
+          : path.endsWith("/profiles") || path.endsWith("/painted-in")
+            ? []
+            : path.endsWith("/opening-hours")
+              ? departmentHoursModel()
+              : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
     ) as DashboardRequest,
   );
   private releaseLinks?: () => void;
@@ -100,10 +103,11 @@ afterEach(() => {
   history.replaceState(null, "", initialUrl);
   setLocale("en");
 });
-async function mount(path = "/venue-operations/department/d1") {
+async function mount(path = "/venue-operations/department/d1", view = model) {
   setLocale("en");
   history.replaceState(null, "", path);
   app = document.createElement("a10-shell-leave-app") as App;
+  app.model = view;
   applyTokens(app);
   document.body.append(app);
   await app.updateComplete;
@@ -453,4 +457,41 @@ it("keeps an unfinished period across tabs and asks before leaving the departmen
   await choose("discard");
   await expect.poll(() => location.pathname).toBe(tab);
   expect(dialog()).toBeNull();
+});
+
+it("opens only Bar’s sets and returns to its Floor plans tab from the editor", async () => {
+  const view = structuredClone(model);
+  Object.assign(view.departments[0]!, { id: "bar", name: "Bar" });
+  Object.assign(view.zones[0]!, { departmentId: "bar", serviceMode: "table_tab" });
+  await page.viewport(1280, 900);
+  const tab = "/venue-operations/department/bar/view/floor-plans";
+  const { settings, page: editor } = await mount(tab, view);
+  expect(settings.tab).toBe("floor-plans");
+  expect(editor.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
+  const root = settings.shadowRoot!.querySelector("dashboard-floor-plans-screen")!.shadowRoot!;
+  await expect
+    .poll(() => root.querySelector(".zone-row")?.getAttribute("href"))
+    .toBe(
+      "/floor-plan/set/bar-standard/zone/bar-zone?back=%2Fvenue-operations%2Fdepartment%2Fbar%2Fview%2Ffloor-plans",
+    );
+  expect(root.querySelector("wt-help-tooltip")?.getAttribute("guide-href")).toBe(
+    "/help/en/table-service#floor-plan-sets",
+  );
+  expect(root.querySelectorAll("[data-test=add-set]")).toHaveLength(1);
+  expect(root.querySelector(".lead a")?.getAttribute("href")).toBe(
+    "/venue-operations/department/bar/view/periods",
+  );
+  expect(root.querySelector("[data-test=rename-set]")?.getAttribute("href")).toBe(
+    tab + "/rename/bar-standard",
+  );
+  await page.viewport(390, 844);
+  const add = root.querySelector<HTMLElement>("[data-test=add-set]")!;
+  await expect
+    .poll(
+      () =>
+        add.getBoundingClientRect().top >=
+        root.querySelector(".lead")!.getBoundingClientRect().bottom,
+    )
+    .toBe(true);
+  expect(add.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
 });
