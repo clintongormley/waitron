@@ -1,3 +1,4 @@
+import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -61,6 +62,7 @@ beforeEach(async () => {
       clock: v.clock,
       cfg: v.cfg,
       guestRing: ring,
+      invoiceEmailAvailable: async () => true,
       customerMenuOrigin: publicOrigin,
       secureCookies: false,
       venueLocale: v.cfg.locale,
@@ -165,6 +167,19 @@ it("refuses without a sign-in", async () => {
   const answer = await ask(partyId, billId, device);
   expect(answer.status).toBe(401);
   expect(await answer.json()).toMatchObject({ error: { code: "session.required" } });
+});
+
+it("withholds the bill code when a pay-first room can only show the menu", async () => {
+  const { partyId, billId } = await eating();
+  await v.db
+    .update(floorZones)
+    .set({ tablePayFirst: true })
+    .where(eq(floorZones.id, v.tables.zoneId));
+  expect.soft(await rooms()).toEqual([]);
+  expect(await (await ask(partyId, billId)).json()).toEqual(refused);
+  await setPhonePaymentForTest(v.db, true, ring);
+  expect(await rooms()).toMatchObject([{ id: v.tables.zoneId, showsBillCodes: true }]);
+  expect((await ask(partyId, billId)).status).toBe(200);
 });
 
 it("marks a room only while its table ordering is on and the restaurant has its online address", async () => {

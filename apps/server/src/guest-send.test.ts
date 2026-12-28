@@ -1841,8 +1841,9 @@ it("withdraws an approved order only when the sender changes it from the current
   const { app, headers } = await fixture;
   const pay = await accept(deps, table.id, id);
   expect(pay).toMatchObject({ state: "pay" });
-  const change = (pass: string, approved = false) =>
-    app.request("/_order/api/orders/" + id + "/withdraw" + (approved ? "?approved=true" : ""), {
+  const change = (pass: string, approved?: boolean) =>
+    app.request("/_order/api/orders/" + id + "/withdraw", {
+      body: JSON.stringify({ approved }),
       method: "POST",
       headers: headers(pass),
     });

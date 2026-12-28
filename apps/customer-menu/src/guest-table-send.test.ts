@@ -299,9 +299,8 @@ it.each(["pay", "waiting"])(
       state: "withdrawn",
       submissionId,
     });
-    expect(request.mock.calls[2]![0]).toBe(
-      "/_order/api/orders/" + submissionId + "/withdraw?approved=true",
-    );
+    expect(request.mock.calls[2]![0]).toBe("/_order/api/orders/" + submissionId + "/withdraw");
+    expect(JSON.parse(String(request.mock.calls[2]![1]?.body))).toEqual({ approved: true });
     expect(orders.pendingTableOrder()).toBeNull();
   },
 );

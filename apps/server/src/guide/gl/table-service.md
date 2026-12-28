@@ -982,8 +982,11 @@ Toca **Xa vou** ao lado de **Chamando** para avisar os clientes.
 
 Se aínda non sentastes o grupo ou a mesa supera o límite de pratos ou de importe en dez minutos,
 o pedido en liña agarda a túa confirmación. Toca **Revisa** no aviso ou na lista de **Mesas**.
-Comproba a mesa, os pratos, as alerxias e o total. Toca **Acepta** para enviar o pedido
-á cociña. Se a mesa estaba libre, o grupo xa queda sentado.
+Comproba a mesa, os pratos, as alerxias e o total. Toca **Acepta** para aprobar o pedido.
+Nunha zona onde se cobra antes de enviar, o pedido só chega á cociña tras o pagamento.
+Para cobrares ti, abre o pedido e toca **Cobra**. Se o cliente empezou a pagar
+en liña, toca **Cancela o pagamento** e agarda a confirmación antes de cobrar.
+Nas demais zonas, **Acepta** envía o pedido directamente á cociña. Se a mesa estaba libre, o grupo xa queda sentado.
 Se o grupo xa pagou pero aínda agarda pola comida, o pedido dun móbil que escanee o código despois tamén agarda a túa confirmación.
 
 Toca **Rexeita** para rexeitar o pedido. Os móbiles desa mesa non poderán volver pedir

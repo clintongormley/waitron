@@ -94,7 +94,7 @@ async function openPage(
     readPrinters: vi.fn(),
     printOn: vi.fn(),
     replace: vi.fn(),
-    watchSettings: () => () => {},
+    ...holding(),
     readSettings: vi.fn(),
     saveLimits: vi.fn(),
     savePayment: vi.fn(),
@@ -156,7 +156,7 @@ const view = (zones: TableCodesZone[], address: TableCodesAddress = "ready"): Ta
 it.each([
   ["Off", off, "Off", "muted", `${PAGE}/zone/terrace`],
   ["on", on, "On", "success", `${PAGE}/zone/dining-room`],
-  ["paid before sending", paidFirst, "Paid before sending", "hollow", `${PAGE}/zone/bar`],
+  ["paid before sending", paidFirst, "Needs phone payment", "hollow", `${PAGE}/zone/bar`],
   ["without tables", noTables, "No tables", "hollow", noTables.floorPlanHref],
   ["on with no planned tables", addedToday, "On", "success", `${PAGE}/zone/marquee`],
 ])(
@@ -183,7 +183,7 @@ it("a phone's row ends in On, Off or what is missing, with the receiving till be
     });
   await expect
     .poll(() => parts("end"))
-    .toEqual(["On", "On", "Off", "Paid before sending", "No tables"]);
+    .toEqual(["On", "On", "Off", "Needs phone payment", "No tables"]);
   expect(parts("detail")).toEqual([
     "First orders: Any till, alert after 90 seconds",
     "First orders: Counter till",
@@ -250,6 +250,47 @@ it.each<[string, TableCodesView, string | null, string | null]>([
   );
   const toPrint = root.querySelector(".heading")!.textContent!.includes("To let guests order");
   expect(toPrint).toBe(title === "Connect to Cloud" || title === "Cloud services");
+});
+
+it("resumes the saved zone and printing when receipt email comes back", async () => {
+  const listeners = new Set<Parameters<TableCodesProvider["watchSettings"]>[0]>();
+  const { row, text, send, save } = await openPage(view([{ ...paidFirst, mode: "on" }]), {
+    watchSettings(publish) {
+      listeners.add(publish);
+      return () => listeners.delete(publish);
+    },
+  });
+  const state = () => words(row("Bar").querySelectorAll("td")[1]!);
+  const print = () => text(".heading wt-button");
+  const payment = (email: boolean) => {
+    for (const publish of listeners) publish(settings({ phonePayment: true, email }));
+  };
+  payment(true);
+  await expect.poll(state).toBe("On");
+  expect(print()).toBe("Print codes…");
+  for (const publish of listeners) publish(null, { code: "connection.failed" });
+  await expect.element(page.getByText("Can't reach the box.")).toBeVisible();
+  expect(state()).toBe("On");
+  payment(false);
+  await expect.poll(state).toBe("Needs phone payment");
+  expect(print()).toBeUndefined();
+  payment(true);
+  await expect.poll(state).toBe("On");
+  expect(print()).toBe("Print codes…");
+  expect(save).not.toHaveBeenCalled();
+  await send(view([{ ...paidFirst, mode: "on" }], "disconnected"));
+  expect(print()).toBe("Connect to Cloud");
+});
+
+it("keeps off zones visible when the first payment read fails", async () => {
+  const { row } = await openPage(view([paidFirst, off]), {
+    watchSettings(publish) {
+      publish(null, { code: "connection.failed" });
+      return () => {};
+    },
+  });
+  expect(words(row("Terrace"))).toContain("Off");
+  expect(words(row("Bar"))).not.toContain("Needs phone payment");
 });
 
 it("shows the card only when a zone is on, also without Cloud", async () => {
@@ -330,7 +371,7 @@ it("shows the page's panel when only the card cannot reach the box, reads only t
     publish = send;
     return () => {};
   });
-  const { root, table, watch, send } = await openPage(view([on]), { watchSettings });
+  const { root, table, watch, send } = await openPage(view([on, paidFirst]), { watchSettings });
   const card = () => root.querySelector("dashboard-table-codes-limits-card");
   const panel = page.getByText("Can't reach the box.");
   const again = page.getByRole("button", { name: "Try again" });
@@ -342,6 +383,8 @@ it("shows the page's panel when only the card cannot reach the box, reads only t
   expect(card()!.shadowRoot!.textContent).not.toContain("Can't reach the box.");
   expect(table.readError).toBeUndefined();
   await expect.element(dishes).toHaveValue("30");
+  await send(view([on, paidFirst, off]));
+  await expect.element(page.getByText("Terrace", { exact: true })).toBeVisible();
   await again.click();
   expect(watchSettings).toHaveBeenCalledTimes(2);
   expect(watch).toHaveBeenCalledOnce();
@@ -596,15 +639,69 @@ it.each(["Cancel", "Save", "the browser's Back"])(
   },
 );
 
+it("turns on payment from the first zone and leaves its order choice to the person", async () => {
+  const savePayment = vi.fn<TableCodesProvider["savePayment"]>(
+    async (choice) => settings({ ...choice, revision: 8 }).payment,
+  );
+  const { button, choice, save } = await openZone(paidFirst, {
+    ...holding({ revision: 7 }),
+    savePayment,
+  });
+  await userEvent.click(button("Turn on phone payment in every zone"));
+  await expect.poll(() => choice()?.value).toBe("off");
+  expect(savePayment).toHaveBeenCalledWith({ phonePayment: true, revision: 7 });
+  expect(save).not.toHaveBeenCalled();
+});
+
+it("names a changed payment setting without offering a nonexistent Save button", async () => {
+  const { button, modal } = await openZone(paidFirst, {
+    savePayment: vi.fn().mockRejectedValue({ code: "settings.out_of_date" }),
+  });
+  await userEvent.click(button("Turn on phone payment in every zone"));
+  await expect
+    .poll(() => modal()?.querySelector("wt-form-actions")?.error)
+    .toBe("These settings changed elsewhere.");
+});
+
+it("offers the missing setup in a pay-first zone", async () => {
+  const { buttons, button, modal } = await openZone(paidFirst, holding({ email: false }));
+  expect(modal()!.querySelector(".alternative-divider")?.textContent).toBe("or");
+  expect(buttons().map(words)).toContain("Set up email");
+  expect(button("Set up email").getAttribute("href")).toBe("/email");
+  expect(button("Connect SumUp")).toBeUndefined();
+  expect(button("Turn on phone payment in every zone")).toBeUndefined();
+});
+
+it("warns only about zones that will stop taking orders", async () => {
+  const { root } = await openPage(
+    view([on, paidFirst, zone("Patio", { paidBeforeSending: true })]),
+    holding({ phonePayment: true }),
+  );
+  const card = root.querySelector("dashboard-table-codes-limits-card")!.shadowRoot!;
+  const live = card.querySelector('[role="status"]')!;
+  expect(live).toBeTruthy();
+  const warning = () => live.textContent!.includes("Patio will stop taking orders from phones.");
+  expect(warning()).toBe(false);
+  await page.getByRole("switch", { name: "Guests can pay from their phones" }).click();
+  await expect.poll(warning).toBe(true);
+  expect(card.textContent).not.toMatch(/(Bar|Dining room) will stop/);
+});
+
 it("a zone paid first says why, and offers Back and its settings", async () => {
   const opened = await openZone(paidFirst);
   const { modal, buttons, button, save } = opened;
   expect(modal()!.heading).toBe("Bar");
-  expect(words(modal()!.querySelector("p")!)).toBe("Bar is paid before the order is sent.");
+  expect(words(modal()!.querySelector("p")!)).toBe(
+    "Bar is paid before the order is sent. Guests cannot pay from their phones.",
+  );
   expect(modal()!.querySelector("wt-segmented-control")).toBeNull();
-  expect(buttons().map(words)).toEqual(["Back", "Change how Bar is paid"]);
+  expect(buttons().map(words)).toEqual([
+    "Turn on phone payment in every zone",
+    "Change how Bar is paid",
+    "Back",
+  ]);
   const settings = button("Change how Bar is paid");
-  expect(settings.variant).toBe("primary");
+  expect(settings.variant).toBe("secondary");
   expect(settings.shadowRoot!.querySelector("a")!.getAttribute("href")).toBe(
     paidFirst.settingsHref,
   );

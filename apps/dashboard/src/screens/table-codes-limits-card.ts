@@ -58,7 +58,7 @@ const draftOf = ({ limits, payment }: TableCodesSettings): Draft => ({
   phonePayment: payment.phonePayment,
 });
 
-const canOffer = ({ card, email }: TableCodesPayment) => card && email;
+export const canOffer = ({ card, email }: TableCodesPayment) => card && email;
 
 const wholeDishes = (text: string) => wholeWithin(text, 1, Number.MAX_SAFE_INTEGER);
 
@@ -77,6 +77,36 @@ const changes = (from: Draft, to: Draft): Partial<Draft> => ({
 
 /** Payments-sumup names its own connection; its words are registered with its panel. */
 const sumUpWord = makeT<"payments.sumup.connect_heading">();
+
+export function missingPayment(
+  payment: TableCodesPayment,
+  openPage: TableCodesLimitsCard["openPage"],
+) {
+  function missing(label: string, path: string, ...permissions: string[]) {
+    return html`<wt-button
+      variant="secondary"
+      href=${path}
+      data-own-click
+      @click=${(event: MouseEvent) => openPage(event, path, ...permissions)}
+      >${label}</wt-button
+    >`;
+  }
+
+  return html`<div class="group" role="group" aria-labelledby="payment">
+    <span id="payment">${t("table_codes.phone_payment_needs")}</span>
+    <div class="buttons">
+      ${
+        payment.card
+          ? nothing
+          : missing(
+              sumUpWord("payments.sumup.connect_heading"),
+              CARD_PROVIDERS_PATH,
+              "hardware.manage",
+            )
+      }${payment.email ? nothing : missing(t("table_codes.set_up_email"), "/email", "person.manage", "system.manage")}
+    </div>
+  </div>`;
+}
 
 /** What holds in every zone. It reads and saves apart from the zones, so either may fail alone. */
 @customElement("dashboard-table-codes-limits-card")
@@ -104,6 +134,10 @@ export class TableCodesLimitsCard extends LitElement {
         flex-wrap: wrap;
         gap: var(--wt-space-3);
       }
+      .warnings span {
+        display: block;
+        margin-block: var(--wt-space-3);
+      }
       .pair {
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -117,6 +151,8 @@ export class TableCodesLimitsCard extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) onPayment?: (payment: TableCodesPayment) => void;
+  @property({ attribute: false }) payFirstZones: string[] = [];
   @property({ attribute: false }) provider!: TableCodesProvider;
   /** Opens another page, after a sign-in for each of its permissions this person lacks. */
   @property({ attribute: false }) openPage!: (
@@ -212,6 +248,7 @@ export class TableCodesLimitsCard extends LitElement {
       // The same revision again may carry a new `card` or `email`.
       payment: last && payment.revision < last.payment.revision ? last.payment : payment,
     };
+    this.onPayment?.(this.latest.payment);
     if (!canOffer(this.latest.payment)) this.#take("payment");
     if (!this.saving && !this.#scope?.isDirty()) this.#showLatest();
     if (!last) this.#takeCarried();
@@ -354,39 +391,27 @@ export class TableCodesLimitsCard extends LitElement {
     }
   }
 
-  #missing(label: string, path: string, ...permissions: string[]) {
-    return html`<wt-button
-      variant="secondary"
-      href=${path}
-      data-own-click
-      @click=${(event: MouseEvent) => this.openPage(event, path, ...permissions)}
-      >${label}</wt-button
-    >`;
-  }
-
   #payment(draft: Draft, payment: TableCodesPayment, context: FieldContext) {
     if (canOffer(payment))
-      return switchField(
-        context,
-        "phonePayment",
-        t("table_codes.phone_payment"),
-        draft.phonePayment,
-        (phonePayment) => this.#edit({ phonePayment }),
-      );
-    return html`<div class="group" role="group" aria-labelledby="payment">
-      <span id="payment">${t("table_codes.phone_payment_needs")}</span>
-      <div class="buttons">
-        ${
-          payment.card
-            ? nothing
-            : this.#missing(
-                sumUpWord("payments.sumup.connect_heading"),
-                CARD_PROVIDERS_PATH,
-                "hardware.manage",
-              )
-        }${payment.email ? nothing : this.#missing(t("table_codes.set_up_email"), "/email", "person.manage", "system.manage")}
-      </div>
-    </div>`;
+      return html`<div>
+        ${switchField(
+          context,
+          "phonePayment",
+          t("table_codes.phone_payment"),
+          draft.phonePayment,
+          (phonePayment) => this.#edit({ phonePayment }),
+        )}
+        <div class="warnings" role="status">
+          ${
+            payment.phonePayment && !draft.phonePayment
+              ? this.payFirstZones.map(
+                  (zone) => html`<span>${fill("table_codes.stop_orders", { zone })}</span>`,
+                )
+              : nothing
+          }
+        </div>
+      </div>`;
+    return missingPayment(payment, this.openPage);
   }
 
   #limits(draft: Draft, context: FieldContext) {

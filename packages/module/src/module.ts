@@ -133,6 +133,7 @@ export interface FloorPlanSets {
 }
 
 export interface ModuleRouteContext {
+  phonePaymentAvailable?: (tx: Transaction) => Promise<boolean>;
   recordGeneration?: {
     nodeId: NodeId;
     environment: "production" | "preproduction";

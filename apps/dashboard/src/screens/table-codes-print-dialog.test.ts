@@ -4,6 +4,7 @@ import type { TableCodesProvider } from "@waitron/dashboard-kit";
 import { cleanupWidgets } from "../widgets/test-helpers.js";
 import {
   live,
+  settings,
   lostRight,
   NOT_PERMITTED,
   openPaper,
@@ -202,6 +203,28 @@ it("prints the new codes when they change between opening and printing", async (
   expect(button("Print codes")!.disabled).toBe(true);
   await pick("All");
   await expect.poll(buttons).toContain("Print 1 code");
+});
+
+it("restores Print after sign-in when payment settings arrive after the pay-first zone", async () => {
+  let answer!: Parameters<TableCodesProvider["watchSettings"]>[0];
+  const opened = await openPaper({
+    ...live(zone("Bar", { paidBeforeSending: true })),
+    watchSettings(publish) {
+      answer ??= publish;
+      return () => {};
+    },
+    permissionContinuation: {
+      ...lostRight(false).continuation,
+      takeHandOver: (key) =>
+        key === "table-codes.paper"
+          ? { use: "print", zoneId: "bar", tables: ["bar-2"] }
+          : undefined,
+    },
+  });
+  answer(null, { code: "connection.failed" });
+  await opened.el.updateComplete;
+  answer(settings({ phonePayment: true }));
+  await expect.poll(paperWindow(opened).pills).toEqual(["All", "1", "2*", "3"]);
 });
 
 it.each([

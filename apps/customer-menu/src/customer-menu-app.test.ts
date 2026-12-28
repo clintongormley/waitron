@@ -5209,7 +5209,8 @@ for (const exit of ["Back", "Decline", "Reload", "offline withdrawal"]) {
         return Response.json({ version: 1, state: "waiting", declined });
       if (url === "/_order/api/payments/abc/stop")
         return Response.json({ payment: { paymentId: "abc", state: "stopped" } });
-      const withdraw = "/_order/api/orders/" + order.submissionId + "/withdraw?approved=true";
+      const withdraw = "/_order/api/orders/" + order.submissionId + "/withdraw";
+      if (url === withdraw) expect(JSON.parse(String(init?.body))).toEqual({ approved: true });
       if (url === withdraw && exit === "offline withdrawal") throw new TypeError();
       if (url === withdraw) return Response.json({ ...order, state: "withdrawn" });
       return respond(url, init);

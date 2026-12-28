@@ -683,8 +683,7 @@ function validateVenueServiceConfiguration(
   for (const { table_pay_first: payFirst, table_ordering: mode } of tables.floor_zones ?? []) {
     if (payFirst !== undefined && payFirst !== 0 && payFirst !== 1)
       refuse("floor_zones.table_pay_first");
-    if (mode !== undefined && mode !== "off" && (payFirst === 1 || mode !== "on"))
-      refuse("floor_zones.table_ordering");
+    if (mode !== undefined && mode !== "off" && mode !== "on") refuse("floor_zones.table_ordering");
   }
   validateDepartmentSettings(tables);
   validateServiceHierarchy(tables);
