@@ -5,8 +5,11 @@ import {
   cameBackSql,
   closedReopeningSql,
   correctivesOf,
+  documentCancelledBy,
   earliestOfRepeats,
   firstOfRepeatsSql,
+  linkFromReceipt,
+  movedOn,
   originalIsReceipt,
   ownCorrectivesOf,
 } from "./correctives-of.js";
@@ -338,6 +341,92 @@ describe("originalIsReceipt", () => {
       [fromReceipt]: 1,
       [moved]: 0,
     });
+  });
+});
+
+describe("a receipt made a full invoice, replaced, and moved to another customer twice", () => {
+  async function movedTwice() {
+    const sell = await seller();
+    const cancel = (correctsSaleId: string, customer: typeof CUSTOMER) =>
+      sell(-900, { ...customer, correctsSaleId, correctionReason: "other" });
+    const receipt = await sell(900);
+    const receiptCredit = await sell(-900, { creditsSaleId: receipt });
+    const first = await sell(900, CUSTOMER);
+    await reissue(receipt, receiptCredit, first);
+    const replacement = await sell(900, {
+      ...CUSTOMER,
+      correctsSaleId: first,
+      replacesOriginal: true,
+    });
+    const firstCredit = await cancel(replacement, CUSTOMER);
+    const second = await sell(900, OTHER_CUSTOMER);
+    await reissue(receipt, firstCredit, second);
+    const secondCredit = await cancel(second, OTHER_CUSTOMER);
+    const third = await sell(900, CUSTOMER);
+    await reissue(receipt, secondCredit, third);
+    const credits = { receiptCredit, firstCredit, secondCredit };
+    return { sell, receipt, first, second, third, ...credits };
+  }
+
+  it("names the document each credit cancelled, the invoice where the credit names its replacement", async () => {
+    const bill = await movedTwice();
+
+    const { rows } = await suite.db.execute<{ id: string; cancelled: string }>(
+      sql`select k.id, ${documentCancelledBy(sql`k.id`)} as cancelled
+          from sales k join sale_reissues link on link.credit_sale_id = k.id`,
+    );
+
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.cancelled]))).toEqual({
+      [bill.receiptCredit]: bill.receipt,
+      [bill.firstCredit]: bill.first,
+      [bill.secondCredit]: bill.second,
+    });
+  });
+
+  it("says only the first link was made from the receipt", async () => {
+    const bill = await movedTwice();
+
+    const { rows } = await suite.db.execute<{ id: string; fromReceipt: number }>(
+      sql`select link.invoice_sale_id as id, ${linkFromReceipt(sql`link.credit_sale_id`)} as fromReceipt
+          from sale_reissues link`,
+    );
+
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.fromReceipt]))).toEqual({
+      [bill.first]: 1,
+      [bill.second]: 0,
+      [bill.third]: 0,
+    });
+  });
+
+  it("says every document but the last was moved on, and none of an unmoved, corrected bill", async () => {
+    const bill = await movedTwice();
+    const unmoved = await bill.sell(900, CUSTOMER);
+    await bill.sell(-900, {
+      ...CUSTOMER,
+      correctsSaleId: unmoved,
+      correctionReason: "other",
+    });
+
+    const { rows } = await suite.db.execute<{ id: string; moved: number }>(
+      sql`select s.id, ${movedOn(sql`s.id`)} as moved from sales s
+          where s.corrects_sale_id is null and s.credits_sale_id is null`,
+    );
+
+    expect(Object.fromEntries(rows.map((row) => [row.id, row.moved]))).toEqual({
+      [bill.receipt]: 1,
+      [bill.first]: 1,
+      [bill.second]: 1,
+      [bill.third]: 0,
+      [unmoved]: 0,
+    });
+  });
+
+  it("counts a give-back on each invoice against the receipt, and none of the credits", async () => {
+    const bill = await movedTwice();
+    const middle = await bill.sell(-200, { ...OTHER_CUSTOMER, correctsSaleId: bill.second });
+    const last = await bill.sell(-300, { ...CUSTOMER, correctsSaleId: bill.third });
+
+    expect(await correctives(bill.receipt)).toEqual([middle, last]);
   });
 });
 

@@ -43,6 +43,13 @@ const ALLOWED: readonly { file: string; fragment: string; lines: number; reason:
     reason: "the helper itself: a full invoice's replacement",
   },
   {
+    file: "packages/db/src/correctives-of.ts",
+    fragment: "on cancelled_r.id = cancelled_k.corrects_sale_id",
+    lines: 1,
+    reason:
+      "finds the replacement a link's credit corrects, to name the invoice it cancelled; it sums nothing",
+  },
+  {
     file: "apps/server/src/orders-list.ts",
     fragment: "where (x.id = r.sale_id or x.corrects_sale_id = r.sale_id",
     lines: 1,
