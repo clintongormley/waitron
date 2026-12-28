@@ -803,7 +803,8 @@ describe("with the list ready", () => {
   });
 
   it("finds totals and part payments without expanding their visits in Paid and Any kind", async () => {
-    const whole = await sale({ total: 700 });
+    const whole = await sale({ total: 700 }, [300, 400]);
+    const large = await sale({ total: 123_450 });
     const split = await sale({}, [700, 510]);
     const hidden = await receipt({ zoneId: venue.zoneId }, { total: 700 });
     const other = await sale();
@@ -824,6 +825,11 @@ describe("with the list ready", () => {
             : { payment: expect.objectContaining({ saleId: split, amount: "7.00" }) },
         ),
       );
+      expect(idsOf(await ask(app, { type, ...OLD_DAY, q: "7.00" }))).toContain("sale:" + whole);
+      expect(idsOf(await ask(app, { type, preset: "any", q: "1 234,50" }))).toEqual([
+        "sale:" + large,
+      ]);
+      expect.soft(await find.mock.results.at(-1)!.value).toMatchObject({ amount: [] });
       expect(page.total).toBe(2);
     }
     expect(idsOf(await ask(app, { type: "all", preset: "any", q: "2.00" }))).toEqual([
