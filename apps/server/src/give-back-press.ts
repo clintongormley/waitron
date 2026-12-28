@@ -191,8 +191,6 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
     (typeof body.drawer !== "string" || (request.way !== "cash" && !request.cashInstead))
   )
     throw invalid("drawer");
-  const expected = comparablePartsOf(body.expected);
-  if (expected.some((part) => part.cancellationIds !== null)) throw invalid("expected");
   return {
     ...(body.drawer === undefined ? {} : { drawer: body.drawer }),
     manualConfirmed: body.manualConfirmed === true,
@@ -200,7 +198,7 @@ export function parseGiveBackWrite(body: Record<string, unknown>): GiveBackWrite
     reasonId,
     note: note === null || note.trim() === "" ? null : note.trim(),
     ids,
-    expected,
+    expected: comparablePartsOf(body.expected),
     refundsSeen: sortedIds(body.refundsSeen, "refundsSeen"),
   };
 }

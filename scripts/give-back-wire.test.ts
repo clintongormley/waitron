@@ -21,6 +21,7 @@ const request: GiveBackRequest = {
   amount: "20.00",
   extra: "1.50",
   way: CARD,
+  fromCancel: [CANCEL],
 };
 
 function capturing(): { client: TillApi; bodies: { url: string; body: unknown }[] } {
@@ -61,7 +62,7 @@ it("a press the till sends parses on the server as the same request, ids and ove
     reasonId: REASON,
     note: "  wrong dish  ",
     expected: [
-      { kind: "refund", amount: "8.00", way: CARD },
+      { kind: "refund", amount: "8.00", way: CARD, cancellationIds: [CANCEL] },
       { kind: "extra", amount: "1.50", way: CARD },
       { kind: "correction", amount: "12.00", way: CARD, lineIds: [LINE_2, LINE_1] },
     ],
@@ -73,14 +74,6 @@ it("a press the till sends parses on the server as the same request, ids and ove
   expect(bodies).toHaveLength(1);
   expect(bodies[0]!.url).toBe(`/api/transactions/${SALE}/give-back`);
   const body = bodies[0]!.body as Record<string, unknown>;
-  expect(() =>
-    parseGiveBackWrite({
-      ...body,
-      expected: [{ ...ask.expected[0], cancellationIds: [CANCEL] }, ...ask.expected.slice(1)],
-    }),
-  ).toThrow(
-    expect.objectContaining({ code: "management.request_invalid", params: { field: "expected" } }),
-  );
   const parsed = parseGiveBackWrite(body);
   const sentIds = body.submissionIds as Record<string, string>;
   expect(parsed).toEqual({
@@ -89,7 +82,7 @@ it("a press the till sends parses on the server as the same request, ids and ove
     note: "wrong dish",
     ids: sentIds,
     expected: [
-      { kind: "refund", amount: 800, way: CARD, cancellationIds: null, lineIds: null },
+      { kind: "refund", amount: 800, way: CARD, cancellationIds: [CANCEL], lineIds: null },
       { kind: "extra", amount: 150, way: CARD, cancellationIds: null, lineIds: null },
       {
         kind: "correction",
@@ -110,12 +103,5 @@ it("a preview the till sends parses on the server as the same request", async ()
   const { client, bodies } = capturing();
   await client.previewGiveBack(SALE, request);
   expect(bodies[0]!.url).toBe(`/api/transactions/${SALE}/give-back/preview`);
-  const body = bodies[0]!.body as Record<string, unknown>;
-  expect(parseGiveBackRequest(body)).toEqual(request);
-  expect(() => parseGiveBackRequest({ ...body, fromCancel: [CANCEL] })).toThrow(
-    expect.objectContaining({
-      code: "management.request_invalid",
-      params: { field: "fromCancel" },
-    }),
-  );
+  expect(parseGiveBackRequest(bodies[0]!.body as Record<string, unknown>)).toEqual(request);
 });
