@@ -391,6 +391,20 @@ it("asks again when a dressing sells out and flags the serving already in the or
   expect(lines[1]!.textContent).not.toContain("Sold out");
 });
 
+it("keeps the divider between option groups above the set menu warning", async () => {
+  await open(1, [], true, [dressing, toppings]);
+  const set = customer.menu!.members[0]!;
+  if (set.kind !== "set_menu") throw new Error("Expected Lunch");
+  set.lines.pop();
+  set.lines[0]!.choices.shift();
+  customer.menu = { ...customer.menu! };
+  await customer.updateComplete;
+  await radio("Salad").click();
+  const row = (name: string) => getComputedStyle(radio(name).element().closest("li")!);
+  expect(row("Lemon").borderBlockEndWidth).toBe("1px");
+  expect(row("Bread +€1.50").borderBlockEndWidth).toBe("0px");
+});
+
 it("asks separately for each serving and adds each serving’s extras once", async () => {
   await open(2, [], true, [dressing, toppings]);
   await radio("Pasta").click();

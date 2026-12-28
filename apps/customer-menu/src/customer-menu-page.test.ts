@@ -856,6 +856,32 @@ describe("Customer menu page", () => {
     expect(withPhotos).toBeCloseTo(rowGap(), 0);
   });
 
+  it.each([true, false])(
+    "shows the dish allergy warning once on an unfiltered set menu (declared allergens: %s)",
+    async (declared) => {
+      const menu = published().menu;
+      const set = menu.members[0];
+      if (set?.kind !== "set_menu") throw new Error("Expected a set menu");
+      if (!declared)
+        for (const line of set.lines) for (const choice of line.choices) choice.allergens = {};
+      const { customer } = await openMenu(menu);
+      await page.getByRole("button", { name: "Two courses", exact: true }).click();
+      const detail = customer.shadowRoot!.querySelector(".detail")!;
+      const notices = detail.querySelectorAll(".allergen-notice");
+      expect(notices).toHaveLength(1);
+      const notice = notices[0]!;
+      expect(notice).toBeVisible();
+      expect(notice.textContent?.trim()).toBe(guestMenuWords("en", "en").text.askAboutAllergens);
+      expect(parseFloat(getComputedStyle(notice).borderBlockStartWidth)).toBeGreaterThan(0);
+      const heading = page.getByRole("heading", { name: "Allergens", exact: true }).query();
+      expect(Boolean(heading)).toBe(declared);
+      const list = heading?.nextElementSibling ?? [...detail.querySelectorAll(".choices")].at(-1)!;
+      expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        notice.getBoundingClientRect().y,
+      );
+    },
+  );
+
   it("shows the declared-allergen notice below a divider on a dish without a photo", async () => {
     const { customer } = await openMenu(published().menu);
     await page.getByRole("button", { name: "House bread", exact: true }).click();

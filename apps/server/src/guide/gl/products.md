@@ -561,6 +561,7 @@ Abre **Alerxias e dietas** para indicar os alérxenos que queres excluír ou esc
 Abre un prato ou menú pechado para ver que opcións están marcadas. A lenda dos alérxenos
 está debaixo dos pratos.
 
+Comproba que o aviso sobre alerxias apareza debaixo das opcións tanto nos pratos como nos menús pechados.
 Abre un prato para comprobar as variantes, opcións e extras. Revisa os alérxenos e as declaracións
 de dieta do prato. Mira as iconas xunto ao nome de cada extra e búscao en **Alérxenos**.
 Baixo cada variante verás as súas declaracións. Comproba as cantidades dos extras medidos

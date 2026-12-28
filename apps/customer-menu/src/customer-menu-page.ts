@@ -240,9 +240,6 @@ function detailContent(
     ${choices?.courses ? html`${subheading(tag, words.text.bringWith!, words.language)}${choices.courses}` : nothing}
     ${detailDeclarations(tag, words.text.allergens!, [...allergens, ...extraAllergens(member.modifiers)], words.language)}
     ${detailDeclarations(tag, words.text.diet!, diets, words.language)}
-    <p class="description allergen-notice" lang=${words.language}>
-      ${words.text.askAboutAllergens}
-    </p>
   `;
 }
 
@@ -933,6 +930,9 @@ export class CustomerMenuPage extends LitElement {
       </div>
       ${members(visible, this.standalone ? 2 : 3)} ${legend(subtitleTag, words)}
       ${this.#reportLink(words)} ${this.#filterDialog(words)}`;
+    const allergenNotice = html`<p class="description allergen-notice" lang=${words.language}>
+      ${words.text.askAboutAllergens}
+    </p>`;
     return html`<article
       lang=${menu.language}
       data-theme=${this.appearance?.scheme ?? "light"}
@@ -964,7 +964,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img @error=${this.standalone ? retryPhoto : nothing} src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${allergenNotice}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}${choices?.warning}
             </div>`
           : nothing
