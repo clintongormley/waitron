@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import type { DeleteImpact } from "@waitron/shared";
-import { LeaveController, UrlStateController } from "@waitron/ui";
+import { EMPTY_REQUIRED, LeaveController, UrlStateController } from "@waitron/ui";
 import { dashboardPath } from "../navigation.js";
 import { registerCatalogue, type CardProviderPanel } from "@waitron/dashboard-kit";
 import {
@@ -2924,7 +2924,7 @@ describe("the Edit dialog", () => {
     await save(el);
 
     expect(api.updateDevice).not.toHaveBeenCalled();
-    expect(field(el, "edit-name").error).toBe(t("form.name_required"));
+    expect(field(el, "edit-name").error).toBe(EMPTY_REQUIRED);
     const name = q(el, "[data-test=edit-name]")!;
     await expect
       .poll(() => name.shadowRoot!.activeElement)
@@ -5221,7 +5221,7 @@ describe("add a device", () => {
     );
     const group = q(el, "[data-test=pair-profile]")!;
     expect(group.querySelector("legend")?.textContent?.trim()).toBe(
-      t("devices.join_profile_question"),
+      t("devices.join_profile_question") + "*",
     );
     expect(
       Array.from(group.querySelectorAll("label"), (row) =>
@@ -5916,7 +5916,7 @@ describe("add a device", () => {
     await flush(el);
 
     expect(api.acceptDeviceJoinRequest).not.toHaveBeenCalled();
-    expect((q(el, "[data-test=pair-name]") as Field).error).toBe(t("form.name_required"));
+    expect((q(el, "[data-test=pair-name]") as Field).error).toBe(EMPTY_REQUIRED);
     const name = q(el, "[data-test=pair-name]")!;
     await expect
       .poll(() => name.shadowRoot!.activeElement)
@@ -5935,15 +5935,25 @@ describe("add a device", () => {
 
     q(el, "[data-test=pair-submit]")!.click();
     await flush(el);
-    const error = q(el, "[data-test=pair-profile-error]")!;
-    expect(error.textContent?.trim()).toBe(t("devices.join_profile_required"));
-    expect(getComputedStyle(error).overflowWrap).toBe("anywhere");
+    const group = q(el, "[data-test=pair-profile]")!;
+    expect(q(el, "[data-test=pair-profile-error]")).toBeNull();
+    const red = getComputedStyle(group.querySelector("[data-required]")!).color;
+    expect(getComputedStyle(group.querySelector("legend")!).color).toBe(red);
+    for (const row of group.querySelectorAll("label")) {
+      expect(getComputedStyle(row).borderColor).toBe(red);
+    }
     const first = q(el, 'input[name="profileId"][value="dp1"]')!;
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(first);
-    expect(error.getBoundingClientRect().bottom).toBeLessThan(first.getBoundingClientRect().top);
+    expect(first.getAttribute("aria-invalid")).toBe("true");
+    expect(first.getAttribute("aria-describedby")).toBe(
+      first.parentElement!.querySelector(".hint")!.id,
+    );
+    expect((q(el, "[data-test=pair-submit]") as Button).disabled).toBe(true);
     expect(api.acceptDeviceJoinRequest).not.toHaveBeenCalled();
 
     await choosePairProfile(el, "dp3");
+    expect(first.hasAttribute("aria-invalid")).toBe(false);
+    expect(getComputedStyle(group.querySelector("legend")!).color).not.toBe(red);
     expect(q(el, "[data-test=pair-profile-error]")).toBeNull();
   });
 
@@ -5961,7 +5971,8 @@ describe("add a device", () => {
     q(el, "[data-test=pair-submit]")!.click();
     await flush(el);
     expect(api.acceptDeviceJoinRequest).not.toHaveBeenCalled();
-    expect(text(el, "[data-test=pair-profile-error]")).toBe(t("devices.join_profile_required"));
+    expect(q(el, 'input[name="profileId"]')!.getAttribute("aria-invalid")).toBe("true");
+    expect(q(el, "[data-test=pair-profile-error]")).toBeNull();
   });
 
   it("puts a request-invalid refusal under the field its params name", async () => {
@@ -5982,6 +5993,10 @@ describe("add a device", () => {
         codeMessage("management.request_invalid"),
       ),
     );
+    const error = q(el, "[data-test=pair-profile-error]")!;
+    expect(getComputedStyle(error).overflowWrap).toBe("anywhere");
+    const first = q(el, 'input[name="profileId"][value="dp1"]')!;
+    expect(error.getBoundingClientRect().bottom).toBeLessThan(first.getBoundingClientRect().top);
     expect((q(el, "[data-test=pair-name]") as Field).error).toBe("");
   });
 
@@ -6714,7 +6729,8 @@ describe("add a device", () => {
       expect(q(el, 'input[name="profileId"]:checked')).toBeNull();
       q(el, "[data-test=pair-submit]")!.click();
       await flush(el);
-      expect(text(el, "[data-test=pair-profile-error]")).toBe(t("devices.join_profile_required"));
+      expect(q(el, 'input[name="profileId"]')!.getAttribute("aria-invalid")).toBe("true");
+      expect(q(el, "[data-test=pair-profile-error]")).toBeNull();
       expect((q(el, "[data-test=pair-submit]") as Button).disabled).toBe(true);
       expect(api.acceptDeviceJoinRequest).not.toHaveBeenCalled();
 

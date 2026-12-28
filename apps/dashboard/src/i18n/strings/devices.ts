@@ -81,7 +81,6 @@ export const catalanDevices = {
   "devices.join_match_prompt": "Toca el número que mostra {name}.",
   "devices.join_match_confirmed": "El número {number} coincideix.",
   "devices.join_profile_question": "Per a què es farà servir?",
-  "devices.join_profile_required": "No s’ha triat cap perfil.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "Vols eliminar {name}?",
   "devices.delete_refusals": "Per què no es pot eliminar",

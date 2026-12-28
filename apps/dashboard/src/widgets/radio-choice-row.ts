@@ -62,6 +62,7 @@ export function renderRadioChoices({
   selected,
   choices,
   errorId,
+  invalid: groupInvalid = errorId !== undefined,
   boxed = false,
   disabled = false,
   required = false,
@@ -71,6 +72,7 @@ export function renderRadioChoices({
   selected: string;
   choices: readonly RadioChoice[];
   errorId?: string;
+  invalid?: boolean;
   boxed?: boolean;
   disabled?: boolean;
   required?: boolean;
@@ -79,7 +81,7 @@ export function renderRadioChoices({
   const selectedIndex = choices.findIndex(({ value }) => value === selected);
   return choices.map(({ value, label, hint, test }, index) => {
     const checked = index === selectedIndex;
-    const invalid = errorId !== undefined && index === Math.max(0, selectedIndex);
+    const invalid = groupInvalid && index === Math.max(0, selectedIndex);
     const hintId = `${name}-${index}-hint`;
     return html`<label class=${boxed ? "radio-choice boxed" : "radio-choice"}>
       <input
@@ -91,7 +93,7 @@ export function renderRadioChoices({
         ?disabled=${disabled}
         ?required=${required}
         aria-invalid=${invalid ? "true" : nothing}
-        aria-describedby=${invalid ? `${hintId} ${errorId}` : hintId}
+        aria-describedby=${invalid && errorId ? `${hintId} ${errorId}` : hintId}
         @change=${checked ? nothing : () => onChoice(value)}
       />
       <span>${label} <span class="hint" id=${hintId}>${hint}</span></span>

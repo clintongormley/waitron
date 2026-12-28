@@ -78,7 +78,6 @@ export const galicianDevices = {
   "devices.join_match_prompt": "Toca o número que amosa {name}.",
   "devices.join_match_confirmed": "O número {number} coincide.",
   "devices.join_profile_question": "Para que se usará?",
-  "devices.join_profile_required": "Non se seleccionou ningún perfil.",
   "devices.join_choice_label": "Número {number}",
   "devices.delete_heading": "Queres eliminar {name}?",
   "devices.delete_refusals": "Por que non se pode eliminar",

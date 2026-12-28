@@ -9,6 +9,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { qrPngDataUrl } from "@waitron/shared/src/qr.js";
 import {
+  EMPTY_REQUIRED,
   DialogEntryHistory,
   ChangeObserver,
   itemEditLink,
@@ -1080,14 +1081,10 @@ export class DevicesScreen extends LitElement {
   }
 
   /** The checks Pair and Edit share, which hold the action disabled once a submission was tried. */
-  #identityErrors(
-    attempted: boolean,
-    values: { name: string; profileId: string },
-    missingProfile = t("devices.join_pick_profile"),
-  ): IdentityErrors {
+  #identityErrors(attempted: boolean, values: { name: string; profileId: string }): IdentityErrors {
     return {
-      name: attempted && values.name.trim() === "" ? t("form.name_required") : "",
-      profile: attempted && values.profileId === "" ? missingProfile : "",
+      name: attempted && values.name.trim() === "" ? EMPTY_REQUIRED : "",
+      profile: attempted && values.profileId === "" ? EMPTY_REQUIRED : "",
     };
   }
 
@@ -1100,16 +1097,12 @@ export class DevicesScreen extends LitElement {
   }
 
   #ownErrors(): IdentityErrors {
-    return this.#identityErrors(
-      this.#pairFeedback.attempted,
-      {
-        name: this.pairName,
-        profileId: this.deviceProfiles.some(({ id }) => id === this.chosenProfileId)
-          ? this.chosenProfileId
-          : "",
-      },
-      t("devices.join_profile_required"),
-    );
+    return this.#identityErrors(this.#pairFeedback.attempted, {
+      name: this.pairName,
+      profileId: this.deviceProfiles.some(({ id }) => id === this.chosenProfileId)
+        ? this.chosenProfileId
+        : "",
+    });
   }
 
   #pairErrors(): IdentityErrors {

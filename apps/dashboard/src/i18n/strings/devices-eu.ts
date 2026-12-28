@@ -73,7 +73,6 @@ export const basqueDevices = {
   "devices.join_match_prompt": "Sakatu {name} gailuan ageri den zenbakia.",
   "devices.join_match_confirmed": "{number} zenbakia bat dator.",
   "devices.join_profile_question": "Zertarako erabiliko da?",
-  "devices.join_profile_required": "Ez da profilik hautatu.",
   "devices.join_choice_label": "{number} zenbakia",
   "devices.delete_heading": "{name} ezabatu nahi duzu?",
   "devices.delete_refusals": "Zergatik ezin den ezabatu",
