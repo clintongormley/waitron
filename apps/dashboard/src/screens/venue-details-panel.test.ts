@@ -1,7 +1,13 @@
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { setHelpMode, type WtInput, type WtButton, type WtFormActions } from "@waitron/ui";
+import {
+  EMPTY_REQUIRED,
+  setHelpMode,
+  type WtInput,
+  type WtButton,
+  type WtFormActions,
+} from "@waitron/ui";
 import {
   cleanupWidgets,
   mountWidget,
@@ -251,8 +257,8 @@ it("marks every bad changed field, focuses the first and disables only until fix
   change(el, "city", " ");
   await flush(el);
   await click(el, "[data-test=save]");
-  expect(field(el, "addressLine1").error).toBe("Enter a value.");
-  expect(field(el, "city").error).toBe("Enter a value.");
+  expect(field(el, "addressLine1").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "city").error).toBe(EMPTY_REQUIRED);
   expect(el.shadowRoot!.activeElement).toBe(field(el, "addressLine1"));
   expect(field(el, "addressLine1").shadowRoot!.activeElement?.getAttribute("name")).toBe(
     "addressLine1",
@@ -267,17 +273,24 @@ it("marks every bad changed field, focuses the first and disables only until fix
   await click(el, "[data-test=save]");
   expect(api.patchVenueDetails).toHaveBeenCalledOnce();
 });
-it.each([
-  ["ca-ES", "Aquest camp és obligatori."],
-  ["ca-ES-valencia", "Este camp és obligatori."],
-])("shows the required venue name beside its field in %s", async (locale, message) => {
-  setLocale(locale);
-  const el = await editing(rig().api);
-  change(el, "venueName", " ");
-  await flush(el);
-  await click(el, "[data-test=save]");
-  expect(field(el, "venueName").error).toBe(message);
-});
+it.each(["ca-ES", "ca-ES-valencia"])(
+  "marks a blank venue name without a sentence in %s",
+  async (locale) => {
+    setLocale(locale);
+    const el = await editing(rig().api);
+    change(el, "venueName", " ");
+    await flush(el);
+    await click(el, "[data-test=save]");
+    const root = field(el, "venueName").shadowRoot!;
+    const input = root.querySelector("input")!;
+    expect(input.required).toBe(true);
+    expect(input.getAttribute("aria-invalid")).toBe("true");
+    expect(root.querySelector("[data-error]")).toBeNull();
+    change(el, "venueName", "");
+    await flush(el);
+    expect(field(el, "venueName").error).toBe(EMPTY_REQUIRED);
+  },
+);
 
 it("maps a server name refusal to venueName with a retryable Save", async () => {
   setLocale("en-GB");
@@ -509,7 +522,7 @@ it("keeps field messages quiet until Save is pressed, and marks only the field a
   change(el, "addressLine1", " ");
   await flush(el);
   await click(el, "[data-test=save]");
-  expect(field(el, "addressLine1").error).toBe("Enter a value.");
+  expect(field(el, "addressLine1").error).toBe(EMPTY_REQUIRED);
   for (const name of ["venueName", "city"]) {
     expect(field(el, name).nextElementSibling).toBeNull();
     expect(field(el, name).shadowRoot!.querySelector("[data-hint]")).toBeNull();
