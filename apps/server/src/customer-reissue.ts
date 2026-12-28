@@ -110,7 +110,11 @@ export async function fileCustomer(
     tx,
     cfg,
     ids.contactId,
-    chosen ?? (await readShownCorrectiveDelivery(tx, keeps ? {} : deps, cfg, ids.contactId)),
+    // With no till that way may be an email whatever `deps` say.
+    chosen ??
+      (keeps && !isDeviceConfig(cfg)
+        ? null
+        : await readShownCorrectiveDelivery(tx, keeps ? {} : deps, cfg, ids.contactId)),
   );
   const fixed = await recordCustomerCorrection(tx, deps.backend, {
     origin: cfg.origin,

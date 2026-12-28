@@ -18,9 +18,11 @@ import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import * as gb from "./testing/full-invoice-give-back.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { adminSessionOf, fileCorrectiveOf } from "./testing/invoice-correction.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 import * as fixture from "./testing/split-after-print-fixture.js";
+import { storeWaitingCustomer } from "./waiting-customer.js";
 
 let venue: OrderVenue;
 let sessionId: string;
@@ -58,6 +60,7 @@ type Document = { id: string; taxId: string | null; name: string | null };
 /** AEAT's answer 1239 to a customer it does not know, by tax number or by name. */
 const unknownNumber = ({ taxId }: Document) =>
   taxId === WRONG.taxId || taxId === SECOND_WRONG.taxId ? 1239 : undefined;
+const OLD_ADDRESS = { medium: "email" as const, recipient: "wrong@example.test" };
 const unknownName = ({ name }: Document) => (name === WRONG.legalName ? 1239 : undefined);
 
 const post = (path: string, body: object, cookie = admin, app = venue.app) =>
@@ -253,10 +256,52 @@ it.each([
   ["accepted", () => undefined, RIGHT_NAME, undefined, "email"],
 ])("an emailed invoice AEAT %s: its update's default way", async (_, refuses, to, kept, medium) => {
   const bill = await invoiced(true, refuses);
-  const emailed = { medium: "email" as const, recipient: "accounts@wrong.test" };
-  await gb.markDelivered(venue, bill.saleId, emailed);
+  await gb.markDelivered(venue, bill.saleId, OLD_ADDRESS);
   await bill.answer();
-  await bill.change(to, kept ? { ...emailed, byDefault: true } : undefined);
+  await bill.change(to, kept ? { ...OLD_ADDRESS, byDefault: true } : undefined);
   const sentTo = sql`select medium from invoice_deliveries where sale_id = ${bill.newest()}`;
   expect(venue.db.all(sentTo)).toEqual([{ medium }]);
+});
+
+it.each([
+  ["refused, its update not sent", unknownNumber, RIGHT, undefined, "receipt", null],
+  ["refused, an earlier refund emailed too", unknownNumber, RIGHT, "", "receipt", null],
+  ["refused, its update emailed", unknownNumber, RIGHT, "right", "email", "right@example.test"],
+  ["accepted", () => undefined, RIGHT_NAME, undefined, "email", "wrong@example.test"],
+])(
+  "an invoice emailed to the wrong customer, %s: how a later refund of 12.00 goes",
+  async (_, refuses, to, name, medium, recipient) => {
+    const bill = await invoiced(true, refuses);
+    await gb.markDelivered(venue, bill.saleId, OLD_ADDRESS);
+    await bill.answer();
+    const app = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+    const [reason, ask] = [await inTx(venue, cancelReasonId), gb.ask("goodwill", "12.00")];
+    const refund = async () => {
+      const body = await gb.giveBackBody(venue, admin, bill.saleId, ask, reason, app);
+      await post(`/api/transactions/${bill.saleId}/give-back`, body, admin, app);
+      return bill.answer().then(bill.newest);
+    };
+    if (name === "") await refund();
+    const printersOn = (on: number) => venue.db.run(sql`update printers set active = ${on}`);
+    printersOn(0);
+    await bill.change(to, name ? { medium: "email", recipient } : undefined);
+    printersOn(1);
+    expect(records.filedRecipientsOf(venue.db, await refund())[0]!.taxId).toBe(to.taxId);
+    const sent = sql`select medium, recipient from invoice_deliveries where sale_id = ${bill.newest()}`;
+    expect(venue.db.all(sent)).toEqual([{ medium, recipient }]);
+  },
+);
+
+it("prints the update when the day close files it for a customer who waits", async () => {
+  const bill = await invoiced(true, unknownNumber);
+  await gb.markDelivered(venue, bill.saleId, OLD_ADDRESS);
+  await bill.answer();
+  await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
+  const by = { askedBy: venue.adminId, approvedBy: venue.adminId, files: "new" as const };
+  const asked = { ...by, invoiceSaleId: brandSaleId(bill.saleId), customer: RIGHT, delivery: null };
+  await inTx(venue, (tx) => storeWaitingCustomer(tx, bill.tabId, asked));
+  const at = new Date(Date.now() + 86_400_000);
+  expect(await newDayCloseJob(venue, { at, emailing: true }).pass()).toBeNull();
+  const sent = sql`select medium from invoice_deliveries where sale_id = ${bill.newest()}`;
+  expect(venue.db.all(sent)).toEqual([{ medium: "receipt" }]);
 });

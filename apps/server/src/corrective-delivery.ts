@@ -62,15 +62,17 @@ export const reissueCreditRequestKey = (invoiceSaleId: string) => `reissue-credi
  * The way the newest corrective full invoice of the correction target `targetId` that has a way
  * went, or was meant to go. Walking them newest first, a corrective's way is how it went under a
  * request other than its filing's own, else the way its correction stored; one with neither is
- * passed over. Null when none has a way.
+ * passed over, as is one emailed to a customer other than `taxId`. Null when none has a way.
  */
 async function readPreviousCorrectiveWay(
   tx: Transaction,
   targetId: string,
+  taxId: string | null,
 ): Promise<OriginalWay | null> {
   const correctives = await tx
     .select({
       saleId: sales.id,
+      taxId: sales.counterpartyTaxId,
       correctionId: invoiceCorrections.id,
       stored: invoiceCorrections.delivery,
     })
@@ -116,8 +118,9 @@ async function readPreviousCorrectiveWay(
       ).map((printer) => [printer.id, printer.kind]),
     );
   let kinds: Awaited<ReturnType<typeof readKinds>> | undefined;
-  for (const { saleId, stored } of correctives) {
+  for (const { saleId, stored, taxId: named } of correctives) {
     const sent = went.get(saleId);
+    if ((sent ?? stored)?.medium === "email" && named !== taxId) continue;
     if (sent != null) return sent;
     if (stored?.medium === "email")
       return { medium: "email", recipient: stored.recipient, printerId: null };
@@ -131,7 +134,8 @@ async function readPreviousCorrectiveWay(
 
 /** The way of the corrective full invoices filed against the invoice `targetId` when one has a way
  * ({@link readPreviousCorrectiveWay}), else how that invoice went, else, for a replacement, the same
- * of the invoice it replaced; and the customer the latest version of `targetId` names. */
+ * of the invoice it replaced; and the customer the latest version of `targetId` names. An email of a
+ * document naming another customer is no way. */
 export async function readWayOf(
   tx: Transaction,
   targetId: string,
@@ -142,13 +146,18 @@ export async function readWayOf(
     .where(eq(sales.id, targetId));
   // A correction of the customer's details restates the invoice: its latest version names them.
   const [latest] = await tx
-    .select({ customerName: sales.counterpartyLegalName })
+    .select({ customerName: sales.counterpartyLegalName, taxId: sales.counterpartyTaxId })
     .from(sales)
     .where(eq(sales.id, await latestVersionOf(tx, brandSaleId(targetId))));
   // A replacement is never itself replaced (packages/core/src/record-replacement.ts), so one
   // step back reaches the invoice it replaced.
-  const wayOf = async (id: string) =>
-    (await readPreviousCorrectiveWay(tx, id)) ?? (await readOriginalWay(tx, id));
+  const wayOf = async (id: string) => {
+    const previous = await readPreviousCorrectiveWay(tx, id, latest!.taxId);
+    const way = previous ?? (await readOriginalWay(tx, id));
+    if (previous !== null || way?.medium !== "email") return way;
+    const named = and(eq(sales.id, id), sql`${sales.counterpartyTaxId} is ${latest!.taxId}`);
+    return (await tx.$count(sales, named)) === 0 ? null : way;
+  };
   const way = (await wayOf(targetId)) ?? (target!.replaces ? await wayOf(target!.corrects!) : null);
   return { way, customerName: latest!.customerName };
 }
