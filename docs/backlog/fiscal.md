@@ -997,7 +997,7 @@ stands at._
     unpaid can be cancelled with a credit note at the till.**
     _2026-12-16: the box cancels a Counter order through Close without paying
     (`apps/server/src/close-without-paying-counter.test.ts`, "the cancel ending on a Counter order");
-    the till opens that screen for a table's bill, a sent Counter order and, from Find a bill, one the day close
+    the till opens that screen for a table's bill, a sent Counter order and, from Bills, one the day close
     left unpaid (`apps/till/src/screens/close-without-paying.ts`)._
   - **A fully credited bill's original invoice can still be reprinted**, from the till and from
     the dashboard; the server allows it. Whether a reprint should say the invoice was credited is
@@ -1343,7 +1343,7 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
 - A correction the day close files does not go to the A4 printer its full invoice was printed on. For a bill a guest
   paid by phone it is emailed only when the department has a receipt contact address. Otherwise it prints on the
   department's receipt printer, or is listed as not delivered when there is none.
-- Staff can cancel a bill left unpaid this way, with its receipt: **Cancel bill** in **Find a bill**, at a table or on the
+- Staff can cancel a bill left unpaid this way, with its receipt: **Cancel bill** in **Bills**, at a table or on the
   Counter, while it holds no money and no dish is marked served. It counts on the day it is made. It is not offered when
   the receipt is from before a restore, a takeover by the spare or a change of producer, as the old box may have
   cancelled or credited it already.
