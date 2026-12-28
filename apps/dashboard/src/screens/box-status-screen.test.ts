@@ -1327,6 +1327,27 @@ describe("dashboard-box-status-screen", () => {
     );
   });
 
+  it.each([true, false])(
+    "links an ended connection only to a Cloud copy (Cloud %s)",
+    async (cloud) => {
+      const ended = alert("backup.destination_overdue", "backup", {
+        params: { destination: "cloud", cloudEnded: true },
+        screen: "cloud",
+      });
+      const stream = {
+        state: "off" as const,
+        reason: "start_failed",
+        stateSince: health().at,
+        ...(cloud && { toCloud: true as const }),
+      };
+      const { el } = await mount(stubApi({}, health({ stream }), [ended]), () => true);
+      const bucket = q(el, "[data-test=row-bucket]")!;
+      expect(text(bucket).includes("no longer connected to Waitron Cloud")).toBe(cloud);
+      expect(text(bucket).includes("Go to Diagnostics")).toBe(!cloud);
+      expect(text(bucket).includes(goToLabel("cloud"))).toBe(cloud);
+    },
+  );
+
   it("offers Diagnostics for a bucket problem reported by health before the alert arrives", async () => {
     const stream = {
       state: "off" as const,

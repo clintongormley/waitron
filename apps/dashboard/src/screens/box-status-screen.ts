@@ -62,6 +62,7 @@ import {
   boxStatusAbsoluteTime,
   boxStatusRecentTime,
   boxStatusRows,
+  cloudConnectionEnded,
   ssidName,
   networkOutcome,
   type PartRow,
@@ -575,6 +576,8 @@ export class BoxStatusScreen extends LitElement {
 
   /** The row's own screen, then its alerts' screens, each once; never this page. */
   #screensOf(row: PartRow, health: BoxHealth): string[] {
+    const ended = row.alerts.find(cloudConnectionEnded);
+    if (ended?.screen) return this.canOpen(ended.screen) ? [ended.screen] : [];
     const screens = [row.screen, ...row.alerts.map((alert) => alert.screen ?? null)];
     const failure = row.id === "bucket" ? streamFailureAlert(health.stream) : undefined;
     if (

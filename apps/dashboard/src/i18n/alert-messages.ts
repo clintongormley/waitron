@@ -550,6 +550,17 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "Es conserven les còpies antigues a la ubicació de la còpia de seguretat perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
     variants: {
+      toCloud: {
+        mode: "replace",
+        en: "Old copies in Waitron Cloud are being kept because their marker could not be found. Waitron tries again daily while the copy is running normally.",
+        es: "Se conservan las copias antiguas en Waitron Cloud porque no se ha encontrado su marcador. Waitron lo intenta de nuevo cada día mientras la copia funciona con normalidad.",
+        "eu-ES":
+          "Waitron Cloud zerbitzuko kopia zaharrak ez dira ezabatzen, markatzailea ez delako aurkitu. Kopiak behar bezala funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
+        "gl-ES":
+          "Consérvanse as copias antigas en Waitron Cloud porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
+        "ca-ES":
+          "Es conserven les còpies antigues a Waitron Cloud perquè no se n’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
+      },
       toSpare: {
         mode: "replace",
         en: "Old copies on the spare box are not being tidied because their marker could not be found. Waitron tries again daily while the copy is running normally.",
@@ -573,6 +584,17 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES":
       "La còpia contínua està en pausa: ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
     variants: {
+      toCloud: {
+        mode: "replace",
+        en: "The continuous copy is paused. Waitron Cloud could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
+        es: "La copia continua está en pausa. No se ha podido contactar con Waitron Cloud durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        "eu-ES":
+          "Etengabeko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du Waitron Cloud zerbitzura konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+        "gl-ES":
+          "A copia continua está en pausa. O servidor leva tanto tempo sen poder acceder a Waitron Cloud que deixou de copiar para protexer o seu disco. As vendas continúan.",
+        "ca-ES":
+          "La còpia contínua està en pausa. Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
+      },
       toSpare: {
         mode: "replace",
         en: "The copy to the spare box is paused: this box could not reach the spare for so long that it stopped copying to protect its disk. Sales continue.",
@@ -600,6 +622,19 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "S’ha rebutjat la còpia contínua. {reason:bucket_copy_refusal} Si un altre servidor ha substituït este servidor, apaga este servidor.",
     variants: {
+      toCloud: {
+        mode: "replace",
+        en: "The continuous copy was refused. Another box may be writing this venue's copy to Waitron Cloud.",
+        es: "Se ha rechazado la copia continua. Puede que otro servidor esté guardando la copia de este local en Waitron Cloud.",
+        "eu-ES":
+          "Etengabeko kopia ukatu da. Agian beste zerbitzari bat ari da lokal honen kopia Waitron Cloud zerbitzuan gordetzen.",
+        "gl-ES":
+          "Rexeitouse a copia continua. Pode que outro servidor estea a gardar a copia deste local en Waitron Cloud.",
+        "ca-ES":
+          "S’ha rebutjat la còpia contínua. Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
+        "ca-ES-valencia":
+          "S’ha rebutjat la còpia contínua. Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
+      },
       toSpare: {
         mode: "replace",
         en: "The copy to the spare box was refused. {reason:standby_copy_refusal}",
@@ -617,6 +652,19 @@ export const ALERT_MESSAGES: Readonly<
     "gl-ES": "{reason:bucket_copy_settings}",
     "ca-ES": "{reason:bucket_copy_settings}",
     variants: {
+      toCloud: {
+        mode: "replace",
+        en: "The continuous copy has not started because the box could not use its Waitron Cloud copy settings.",
+        es: "La copia continua no se ha iniciado porque el servidor no ha podido usar los ajustes de la copia en Waitron Cloud.",
+        "eu-ES":
+          "Etengabeko kopia ez da hasi, zerbitzariak ezin izan dituelako Waitron Cloud zerbitzuko kopiaren ezarpenak erabili.",
+        "gl-ES":
+          "A copia continua non se iniciou porque o servidor non puido usar os axustes da copia en Waitron Cloud.",
+        "ca-ES":
+          "La còpia contínua no s’ha iniciat perquè el servidor no ha pogut fer servir els ajustos de la còpia a Waitron Cloud.",
+        "ca-ES-valencia":
+          "La còpia contínua no s’ha iniciat perquè el servidor no ha pogut usar els ajustos de la còpia en Waitron Cloud.",
+      },
       toSpare: {
         mode: "replace",
         en: "The copy to the spare box has not started because this box's own configuration could not be used safely. Sales continue. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
@@ -644,6 +692,19 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia":
       "La ubicació de la còpia de seguretat rebutja este servidor. Pot ser que la clau d’accés ja no funcione o que la ubicació ja no admeta la comprovació amb què Waitron evita que dos servidors sobreescriguen la còpia de l’altre.",
     variants: {
+      toCloud: {
+        mode: "replace",
+        en: "Waitron Cloud is refusing this box. New changes are not reaching it.",
+        es: "Waitron Cloud está rechazando este servidor. Los cambios nuevos no llegan a Waitron Cloud.",
+        "eu-ES":
+          "Waitron Cloud zerbitzuak ez du zerbitzari hau onartzen. Aldaketa berriak ez dira iristen.",
+        "gl-ES":
+          "Waitron Cloud está a rexeitar este servidor. Os cambios novos non chegan a Waitron Cloud.",
+        "ca-ES":
+          "Waitron Cloud està rebutjant aquest servidor. Els canvis nous no arriben a Waitron Cloud.",
+        "ca-ES-valencia":
+          "Waitron Cloud està rebutjant este servidor. Els canvis nous no arriben a Waitron Cloud.",
+      },
       toSpare: {
         mode: "replace",
         en: "The spare box is not receiving the restaurant's data: this box cannot reach it, or the spare is refusing this box. Sales continue.",
@@ -678,6 +739,19 @@ export const ALERT_MESSAGES: Readonly<
         "eu-ES": "Etengabeko kopiak segurtasun-kopietarako gako berri bat behar du.",
         "gl-ES": "A copia continua precisa unha nova chave de copia de seguridade.",
         "ca-ES": "La còpia contínua necessita una clau nova de les còpies.",
+      },
+      toCloud: {
+        mode: "replace",
+        en: "The continuous copy is stopped. New changes are not reaching Waitron Cloud. Sales continue.{reason:bucket_copy_stop}",
+        es: "La copia continua está detenida. Los cambios nuevos no llegan a Waitron Cloud. Las ventas continúan.{reason:bucket_copy_stop}",
+        "eu-ES":
+          "Etengabeko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzura iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
+        "gl-ES":
+          "A copia continua está detida. Os cambios novos non chegan a Waitron Cloud. As vendas continúan.{reason:bucket_copy_stop}",
+        "ca-ES":
+          "La còpia contínua està aturada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
+        "ca-ES-valencia":
+          "La còpia contínua està parada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
       },
       toSpare: {
         mode: "replace",

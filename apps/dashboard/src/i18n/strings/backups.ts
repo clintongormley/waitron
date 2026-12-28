@@ -57,6 +57,8 @@ export const catalanBackups = {
   "backup.destination.nothing_chosen": "Tria una destinació per a les còpies de seguretat.",
   "backup.destination.choice_local": "Una carpeta d’aquest servidor",
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
+  "backup.destination.stop_cloud_copy":
+    "En desar, també s’atura la còpia contínua a Waitron Cloud.",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Emmagatzematge compatible amb S3",
   "backup.destination.secret_keep": "Deixa-la buida per no canviar-la.",
@@ -108,6 +110,7 @@ export const catalanBackups = {
   "backup.fault.overdue.first": "Les còpies de seguretat {place} van amb retard",
   "backup.fault.not_checked.first": "No s’han pogut comprovar les còpies de seguretat {place}",
   "backup.fault.none_yet_place.first": "Encara no hi ha còpies de seguretat {place}",
+  "backup.fault.cloud_not_reached.first": "Les còpies no arriben a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Aquest servidor ja no està connectat a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats",
@@ -137,6 +140,10 @@ export const catalanBackups = {
   "backup.fault.stream_settings_spare.first": "La còpia al servidor de reserva no s’ha iniciat",
   "backup.fault.stream_settings_spare.reason":
     "No s’ha pogut fer servir amb seguretat la configuració d’aquest servidor. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant aquest servidor",
+  "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja aquest servidor",
   "backup.fault.location_refused.reason":
@@ -148,6 +155,8 @@ export const catalanBackups = {
   "backup.fault.stream_paused.first": "La còpia contínua està en pausa",
   "backup.fault.stream_paused.reason":
     "Ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc.",
+  "backup.fault.stream_paused_cloud.reason":
+    "Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc.",
   "backup.fault.stream_paused_spare.first": "La còpia al servidor de reserva està en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc.",
@@ -189,6 +198,8 @@ export const catalanBackups = {
   "backup.turn_off.confirm": "Vols desactivar les còpies programades?",
   "backup.turn_off.explain":
     "Les còpies programades s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
+  "backup.turn_off.explain_cloud":
+    "Les còpies programades i la còpia contínua a Waitron Cloud s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
   "backup.turn_off.cancel": "Cancel·la",
   "backup.weekday.mon": "dl.",
   "backup.weekday.tue": "dt.",
@@ -322,6 +333,8 @@ export const valencianBackups = {
   "backup.destination.title": "On",
   "backup.destination.choice_local": "Una carpeta d’este servidor",
   "backup.destination.remove_cloud": "Trau Waitron Cloud",
+  "backup.destination.stop_cloud_copy":
+    "En guardar, també es para la còpia contínua a Waitron Cloud.",
   "backup.destination.secret_keep": "Deixa-la buida per a no canviar-la.",
   "backup.destination.folder_required": "Escriu la carpeta on vols guardar les còpies.",
   "backup.destination.folder_scratch_refused":
@@ -343,6 +356,10 @@ export const valencianBackups = {
     "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",
   "backup.fault.stream_settings_spare.reason":
     "No s’ha pogut fer servir amb seguretat la configuració d’este servidor. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant este servidor",
+  "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja este servidor",
   "backup.fault.location_refused.reason":
@@ -362,6 +379,8 @@ export const valencianBackups = {
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":
     "Les còpies programades es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
+  "backup.turn_off.explain_cloud":
+    "Les còpies programades i la còpia contínua a Waitron Cloud es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":

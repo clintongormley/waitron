@@ -16,6 +16,7 @@ import {
 } from "@waitron/credentials";
 import {
   ensureStreamId,
+  readCloudVenueId,
   readSettings,
   saveSettings,
   readNodeMembership,
@@ -285,7 +286,9 @@ async function readBucketReplacement(
 
 /** The copy's status; `toSpare` is set while it goes, or was to go, to the standby's store, which
  * is not the owner's bucket. */
-export type HostStreamView = StreamView | ((StreamStatus | StreamNotStarted) & { toSpare: true });
+export type HostStreamView = (
+  StreamView | ((StreamStatus | StreamNotStarted) & { toSpare: true })
+) & { toCloud?: true };
 
 interface PairTarget {
   streamId: string;
@@ -348,7 +351,7 @@ export class StreamHost {
   #reloadCount = 0;
   #stopped = false;
   #cloudRetry?: Timer;
-  #cloud = false;
+  #cloudSince: string | undefined;
 
   keepVenueLog(): boolean {
     const view = this.status();
@@ -360,8 +363,20 @@ export class StreamHost {
     );
   }
 
+  async cloudAvailable(): Promise<boolean> {
+    const { db, nodeId, configureCloud, isPrimary } = this.#deps;
+    if (
+      !configureCloud ||
+      !isPrimary() ||
+      !cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc)
+    )
+      return false;
+    const membership = await readNodeMembership(db);
+    return membership !== null && hasOnlyPrimary(membership, nodeId);
+  }
+
   copyingToCloud(): boolean {
-    return this.#cloud;
+    return this.#cloudSince !== undefined;
   }
   #stopping: Promise<void> | undefined;
   #observerAbort: AbortController | undefined;
@@ -452,7 +467,24 @@ export class StreamHost {
     await this.#start();
   }
 
-  async #start(freshCloud = false, retry = false): Promise<void> {
+  #cloudTimeFile(): string {
+    return join(this.#deps.stateDir, STREAM_DIR, "cloud-upload.json");
+  }
+
+  async #savedCloudTime(place: string): Promise<string | undefined> {
+    try {
+      const saved = JSON.parse(await readFile(this.#cloudTimeFile(), "utf8")) as {
+        place: string;
+        at: string;
+      };
+      if (saved.place === place && new Date(saved.at).toISOString() === saved.at) return saved.at;
+    } catch {
+      // A missing or unreadable display time must never prevent copying.
+    }
+    return undefined;
+  }
+
+  async #start(freshCloud = false, retry = false, grant?: StreamSettings): Promise<void> {
     const reloadCount = this.#reloadCount;
     if (this.#stopped || this.#supervisor !== undefined) return;
     if (!retry) this.#notStarted = undefined;
@@ -471,17 +503,24 @@ export class StreamHost {
       const target =
         link === null ? await readStreamSettings(db, ring) : await this.#pairTarget(link);
       const configure = this.#deps.configureCloud;
-      if (
+      const cloud =
         target === null &&
-        (!configure || !cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc))
-      ) {
+        configure &&
+        cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc);
+      const venue = cloud && (await readCloudVenueId(db));
+      const place = venue ? JSON.stringify([this.#deps.nodeId, venue]) : undefined;
+      const saved = place && (await this.#savedCloudTime(place));
+      if (this.#stopped || this.#reloadCount !== reloadCount) return;
+      if (saved && this.#lastCopy?.place !== place) this.#lastCopy = { place, at: saved };
+      this.#cloudSince = cloud ? this.#deps.now().toISOString() : undefined;
+      if (target === null && !cloud) {
         this.#notStarted = undefined;
         log("info", "stream.not_configured", {});
         return;
       }
       this.#place =
         target === null
-          ? undefined
+          ? place
           : "pair" in target
             ? target.pair.storeUrl
             : JSON.stringify({ ...target.bucket, accessKeyId: "", secretAccessKey: "" });
@@ -496,7 +535,9 @@ export class StreamHost {
         this.#notStartedFor("no_membership");
         return;
       }
+      if (this.#stopped || this.#reloadCount !== reloadCount) return;
       if (target === null && !hasOnlyPrimary(membership, this.#deps.nodeId)) {
+        this.#cloudSince = undefined;
         this.#notStarted = undefined;
         return;
       }
@@ -571,20 +612,23 @@ export class StreamHost {
           onStateChange: () => this.#publish(),
         });
         this.#notStarted = undefined;
-        this.#cloud = cloud;
         this.#supervisor = supervisor;
         await supervisor.start();
         return supervisor;
       };
       if (target === null) {
         // Waiting for Cloud here would hold up the other services during startup.
-        void configure!({
-          sourceNodeId: this.#deps.nodeId,
-          pointerSignerPublicKey: nodeSigningPublicKey(bucketSigningKey!),
-        })
+        void (
+          grant
+            ? Promise.resolve(grant)
+            : configure!({
+                sourceNodeId: this.#deps.nodeId,
+                pointerSignerPublicKey: nodeSigningPublicKey(bucketSigningKey!),
+              })
+        )
           .then(async ({ bucket, streamId }) => {
             if (superseded() || !this.#deps.isPrimary()) return;
-            this.#place = JSON.stringify({ ...bucket, accessKeyId: "", secretAccessKey: "" });
+            this.#place = JSON.stringify([this.#deps.nodeId, streamId]);
             await launch(bucket, streamId, true);
           })
           .catch((error: unknown) => {
@@ -753,8 +797,19 @@ export class StreamHost {
     const pipe = this.#pipe;
     const at = supervisor?.status().lastConfirmedUploadAt;
     if (at) this.#lastCopy = { place: this.#place, at };
+    if (at && this.copyingToCloud() && this.#place) {
+      const save = writeFileDurable(
+        this.#cloudTimeFile(),
+        JSON.stringify(this.#lastCopy),
+        0o600,
+      ).catch(() => this.#deps.log("warn", "stream.cloud_time_unsaved", {}));
+      this.#retiring = Promise.all([this.#retiring, save]).then(() => undefined);
+    }
     this.#cloudRetry?.cancel();
-    this.#cloud = false;
+    if (this.#reloading && !this.#stopped && this.copyingToCloud()) {
+      this.#cloudSince = this.#deps.now().toISOString();
+      this.#notStarted = undefined;
+    } else this.#cloudSince = undefined;
     this.#supervisor = undefined;
     this.#pipe = undefined;
     this.#pairedTarget = undefined;
@@ -779,16 +834,31 @@ export class StreamHost {
    * Stop before a key write so the old generation retains secrets its recovery pack opens.
    * A failed write still restarts under the effective key. The reload gate covers both steps.
    */
-  async reload(write?: () => Promise<void>): Promise<void> {
+  async reload(write?: () => Promise<void>, destination?: "cloud"): Promise<void> {
     if (this.#reloading) throw new AppError("backup.reload_in_progress", {});
     this.#reloading = true;
-    this.#reloadCount += 1;
     try {
+      let grant: StreamSettings | undefined;
+      if (destination === "cloud") {
+        const { node, ring, nodeId, configureCloud } = this.#deps;
+        const turn = this.#reloadCount;
+        if (!configureCloud || !(await this.cloudAvailable()))
+          throw new AppError("cloud.unavailable", {});
+        grant = await configureCloud({
+          sourceNodeId: nodeId,
+          pointerSignerPublicKey: nodeSigningPublicKey(
+            await readNodeIdentityKey(node, ring, nodeId),
+          ),
+        });
+        if (this.#stopped || turn !== this.#reloadCount || !(await this.cloudAvailable()))
+          throw new AppError("cloud.unavailable", {});
+      }
+      this.#reloadCount += 1;
       await this.#retire();
       try {
         await write?.();
       } finally {
-        await this.#start(true);
+        await this.#start(true, false, grant);
       }
     } finally {
       this.#reloading = false;
@@ -797,20 +867,40 @@ export class StreamHost {
 
   status(): HostStreamView {
     const view = this.#supervisor?.status();
+    const since = this.#cloudSince;
+    const cloud = since !== undefined && this.#deps.isPrimary();
+    const notStarted = this.#notStarted;
+    if (!view && notStarted?.reason === "access_denied") {
+      return {
+        state: "off",
+        ...(cloud ? { toCloud: true as const } : {}),
+        generation: null,
+        reason: notStarted.reason,
+        stateSince: notStarted.stateSince,
+        bucketProblem: { reason: notStarted.reason, since: notStarted.stateSince },
+        lagMs: 0,
+        lastConfirmedUploadAt: notStarted.lastConfirmedUploadAt ?? null,
+      };
+    }
+    if (cloud) {
+      const last = this.#lastCopy;
+      return {
+        ...(view ??
+          notStarted ?? {
+            state: "opening",
+            stateSince: since,
+            generation: null,
+            reason: null,
+            bucketProblem: null,
+            lagMs: 0,
+            lastConfirmedUploadAt: null,
+          }),
+        ...(last && last.place === this.#place && !view ? { lastConfirmedUploadAt: last.at } : {}),
+        toCloud: true,
+      };
+    }
     if (view === undefined) {
-      const notStarted = this.#notStarted;
       if (notStarted === undefined) return { state: "off" };
-      if (notStarted.reason === "access_denied") {
-        return {
-          state: "off",
-          generation: null,
-          reason: notStarted.reason,
-          stateSince: notStarted.stateSince,
-          bucketProblem: { reason: notStarted.reason, since: notStarted.stateSince },
-          lagMs: 0,
-          lastConfirmedUploadAt: notStarted.lastConfirmedUploadAt ?? null,
-        };
-      }
       return this.#notStartedToSpare ? { ...notStarted, toSpare: true } : notStarted;
     }
     const pipe = this.#pipe;

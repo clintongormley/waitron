@@ -19,7 +19,6 @@ import {
   readBucketConfig,
   type BucketConfig,
   type ProbeResult,
-  type StreamView,
 } from "@waitron/stream";
 import {
   archivePlace,
@@ -38,6 +37,7 @@ import {
   writeStreamSettings,
   deleteStreamSettings,
   type StreamHost,
+  type HostStreamView,
 } from "./stream-host.js";
 import { UNREADABLE_CREDENTIAL } from "./credentials.js";
 import "./errors.js";
@@ -48,7 +48,7 @@ export interface StreamApiDeps {
   /** Test and Save are refused while this box has a pair link. */
   nodeId: string;
   ring: KeyRing;
-  stream: Pick<StreamHost, "reload" | "status">;
+  stream: Pick<StreamHost, "reload" | "status"> & Partial<Pick<StreamHost, "cloudAvailable">>;
   isPrimary: () => boolean;
 
   readRecoveryKey: () => Promise<string | undefined>;
@@ -73,6 +73,7 @@ export interface StreamApiDeps {
 
 /** What `GET /api/backup/stream` answers. Never the secret access key. */
 export interface StreamSettingsView {
+  cloudAvailable?: true;
   isPrimary: boolean;
   configured: boolean;
   bucket: {
@@ -82,7 +83,7 @@ export interface StreamSettingsView {
     prefix: string;
     accessKeyId: string;
   } | null;
-  status: StreamView;
+  status: HostStreamView;
   /** True for a key under the length floor too, which has no fingerprint here. */
   recoveryKeySet: boolean;
   keyFingerprint: string | null;
@@ -96,6 +97,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "person.suspended": 403,
   "authorization.not_permitted": 403,
   "backup.request_invalid": 400,
+  "cloud.unavailable": 503,
   "backup.stream_config_unsafe": 400,
   "backup.recovery_key_too_short": 409,
   "backup.recovery_key_missing": 409,
@@ -197,11 +199,14 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
   const view = async (): Promise<StreamSettingsView> => {
     const { bucket, configured, revision } = await readStored();
     const { held: recoveryKeySet, key } = await readHeldKey(deps.readRecoveryKey);
-    const status: StreamView & { pruneBlockedSince?: string } = { ...deps.stream.status() };
+    const status: HostStreamView & { pruneBlockedSince?: string } = { ...deps.stream.status() };
     delete status.pruneBlockedSince;
     return {
       isPrimary: deps.isPrimary(),
-      configured,
+      configured: configured || !!status.toCloud,
+      ...(configured && !("toSpare" in status) && (await deps.stream.cloudAvailable?.())
+        ? { cloudAvailable: true }
+        : {}),
       bucket:
         bucket === null
           ? null
@@ -288,12 +293,12 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
       guardPrimary();
       return deps.turns(async () => {
         guardPrimary();
-        // No stored row is what `view()` answers as `configured: false`.
         const revision = await withTransaction(deps.db, (tx) =>
           credentialRevision(tx, { purpose: STREAM_PURPOSE }),
         );
-        if (revision === null) throw new AppError("backup.stream_not_configured", {});
         const status = deps.stream.status();
+        if (revision === null && !status.toCloud)
+          throw new AppError("backup.stream_not_configured", {});
         if (
           status.state === "refused" &&
           (status.reason === "pointer_changed" || status.reason === "pointer_newer_term")
@@ -314,8 +319,12 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
       await requireFreshManagementSignIn(deps.db, requireManagementSession(c));
       return deps.turns(async () => {
         guardPrimary();
-        await withTransaction(deps.db, (tx) => deleteStreamSettings(tx, personId));
-        await deps.stream.reload();
+        const remove = () => withTransaction(deps.db, (tx) => deleteStreamSettings(tx, personId));
+        if (c.req.query("destination") === "cloud") await deps.stream.reload(remove, "cloud");
+        else {
+          await remove();
+          await deps.stream.reload();
+        }
         return c.json(await view());
       });
     }),

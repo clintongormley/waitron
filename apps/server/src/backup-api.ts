@@ -79,6 +79,7 @@ export interface BackupApiDeps {
   /** Rewrites this node's sealed state row, which carries `backup.env`. */
   sealedState: Pick<SealedStateRefresher, "refresh">;
   readStream: () => StreamView;
+  changeCloudCopy?: (enabled: boolean) => Promise<void>;
   readCloudStatus?: () => Promise<CloudConnectionStatus>;
   stream: Pick<StreamHost, "reload">;
   /** Shared with the stream settings routes, which also read and then write the key in
@@ -479,6 +480,8 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
         }
 
         await storeSettings(settings, personId);
+        if ("unreadable" in read || cloud !== Boolean(heldSettings?.enabled && heldSettings.cloud))
+          await deps.changeCloudCopy?.(cloud);
         const reloadErrorCode = await reloadOutcome();
         assertEffectiveKey(reloadErrorCode, recoveryKey);
         return writeAnswer(c, reloadErrorCode);
@@ -509,6 +512,7 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
         const held = read.settings;
         if (held === null) throw new AppError("backup.not_configured", {});
         await storeSettings({ ...withoutRevision(held), enabled: false }, personId);
+        if (held.enabled && held.cloud) await deps.changeCloudCopy?.(false);
         return writeAnswer(c, await reloadAfterWrite());
       });
     }),

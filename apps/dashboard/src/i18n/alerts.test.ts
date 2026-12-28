@@ -901,6 +901,28 @@ it.each([
   );
 });
 
+it.each(["en", "es", "gl-ES", "ca-ES", "ca-ES-valencia", "eu-ES"])(
+  "identifies Cloud without blaming personal storage or its key (%s)",
+  (locale) => {
+    for (const [code, params] of [
+      ["backup.stream_paused", {}],
+      ["backup.stream_bucket_unusable", {}],
+      ["backup.stream_settings_unusable", { reason: "folder_in_use" }],
+      ["backup.stream_refused", { reason: "pointer_changed" }],
+      ["backup.stream_retention_blocked", {}],
+      ["backup.stream_stopped", { reason: "start_failed" }],
+    ] as const) {
+      const message = alertMessage(code, { ...params, toCloud: true }, locale);
+      expect(message).toContain("Waitron Cloud");
+      expect(message).not.toContain("access key");
+    }
+    const stopped = { toCloud: true, numberedKeyRequired: true };
+    expect(alertMessage("backup.stream_stopped", stopped, locale)).toBe(
+      alertMessage("backup.stream_stopped", { numberedKeyRequired: true }, locale),
+    );
+  },
+);
+
 describe("the copy when it goes to the spare box, not the owner's bucket", () => {
   it.each([
     [

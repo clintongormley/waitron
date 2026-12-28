@@ -61,6 +61,7 @@ export type BackupDestinationView =
 /** Never carries the recovery key: the server strips it (`projectStatus`,
  * `apps/server/src/backup-api.ts`). */
 export interface BackupStatusView {
+  stream?: StreamStatusView;
   venueName?: string;
   enabled: boolean;
   isPrimary: boolean;
@@ -125,7 +126,7 @@ export type StreamStatusView = (
   | StreamSupervisorStatus
   | { state: "off"; reason: string; stateSince: string; lastConfirmedUploadAt?: string }
   | { state: "off" }
-) & { toSpare?: true };
+) & { toSpare?: true; toCloud?: true };
 /** LOCAL copy of `LoadFailureDetail` (`apps/server/src/backup-settings-evidence.ts`). */
 export type BackupLoadFailureDetail = { reason: string } | { keyVersion: number } | { min: number };
 /** One failure to load the saved backup settings, as the box kept it. */
@@ -172,6 +173,7 @@ export { isInstant, type MadeRecoveryPack, type RecoveryPackStatus } from "@wait
 /** `GET /api/backup/stream` — LOCAL copy of `apps/server/src/stream-api.ts`'s `StreamSettingsView`.
  * Never carries the secret access key. */
 export interface StreamSettingsView {
+  cloudAvailable?: true;
   isPrimary: boolean;
   configured: boolean;
   bucket: {
@@ -411,8 +413,11 @@ export class BackupApi extends CloudApi {
     return this.#request<{ ok: true }>("/api/backup/stream/test", "POST", body);
   }
   /** What is already in the bucket stays there. */
-  turnOffStream(): Promise<StreamSettingsView> {
-    return this.#request<StreamSettingsView>("/api/backup/stream", "DELETE");
+  turnOffStream(destination?: "cloud"): Promise<StreamSettingsView> {
+    return this.#request<StreamSettingsView>(
+      destination === "cloud" ? "/api/backup/stream?destination=cloud" : "/api/backup/stream",
+      "DELETE",
+    );
   }
   /** Starts a copy that stopped by itself with the settings it already holds. */
   restartStream(): Promise<StreamSettingsView> {

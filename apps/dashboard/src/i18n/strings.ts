@@ -3176,6 +3176,7 @@ export const en = {
   "backup.destination.nothing_chosen": "Choose a backup destination.",
   "backup.destination.choice_local": "A folder on this box",
   "backup.destination.remove_cloud": "Remove Waitron Cloud",
+  "backup.destination.stop_cloud_copy": "Saving also stops the continuous copy to Waitron Cloud.",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3-compatible storage",
   "backup.destination.secret_keep": "Leave empty to keep it.",
@@ -3223,6 +3224,7 @@ export const en = {
   "backup.fault.overdue.first": "Backups {place} are overdue",
   "backup.fault.not_checked.first": "Backups {place} could not be checked",
   "backup.fault.none_yet_place.first": "No backup {place} yet",
+  "backup.fault.cloud_not_reached.first": "Backups are not reaching Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "This box is no longer connected to Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Scheduled backups are off because their saved settings could not be used",
@@ -3250,6 +3252,10 @@ export const en = {
   "backup.fault.stream_settings_spare.first": "The copy to the spare box has not started",
   "backup.fault.stream_settings_spare.reason":
     "This box's own configuration could not be used safely. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud is refusing this box",
+  "backup.fault.location_refused_cloud.reason": "New changes are not reaching it.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Another box may be writing this venue's copy to Waitron Cloud.",
   "backup.fault.location_refused.first": "Your backup location is refusing this box",
   "backup.fault.location_refused.reason":
     "Its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
@@ -3260,6 +3266,8 @@ export const en = {
   "backup.fault.stream_paused.first": "The continuous copy is paused",
   "backup.fault.stream_paused.reason":
     "Your backup location could not be reached for so long that the box stopped copying to protect its disk.",
+  "backup.fault.stream_paused_cloud.reason":
+    "Waitron Cloud could not be reached for so long that the box stopped copying to protect its disk.",
   "backup.fault.stream_paused_spare.first": "The copy to the spare box is paused",
   "backup.fault.stream_paused_spare.reason":
     "This box could not reach the spare for so long that it stopped copying to protect its disk.",
@@ -3298,6 +3306,8 @@ export const en = {
   "backup.turn_off.confirm": "Turn off scheduled backups?",
   "backup.turn_off.explain":
     "Scheduled backups stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
+  "backup.turn_off.explain_cloud":
+    "Scheduled backups and the continuous copy to Waitron Cloud stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
   "backup.turn_off.cancel": "Cancel",
   "backup.weekday.mon": "Mon",
   "backup.weekday.tue": "Tue",
@@ -8806,6 +8816,8 @@ export const es: Record<StringKey, string> = {
   "backup.destination.nothing_chosen": "Elige un destino para las copias.",
   "backup.destination.choice_local": "Una carpeta de este servidor",
   "backup.destination.remove_cloud": "Quitar Waitron Cloud",
+  "backup.destination.stop_cloud_copy":
+    "Al guardar, también se detiene la copia continua en Waitron Cloud.",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamiento compatible con S3",
   "backup.destination.secret_keep": "Déjala vacía para no cambiarla.",
@@ -8855,6 +8867,7 @@ export const es: Record<StringKey, string> = {
   "backup.fault.overdue.first": "Las copias de seguridad {place} están atrasadas",
   "backup.fault.not_checked.first": "No se han podido comprobar las copias de seguridad {place}",
   "backup.fault.none_yet_place.first": "Todavía no hay copias de seguridad {place}",
+  "backup.fault.cloud_not_reached.first": "Las copias no llegan a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Este servidor ya no está conectado a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados",
@@ -8887,6 +8900,10 @@ export const es: Record<StringKey, string> = {
     "La copia en el servidor de reserva no se ha iniciado",
   "backup.fault.stream_settings_spare.reason":
     "No se ha podido usar de forma segura la configuración de este servidor. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud está rechazando este servidor",
+  "backup.fault.location_refused_cloud.reason": "Los cambios nuevos no llegan a Waitron Cloud.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Puede que otro servidor esté guardando la copia de este local en Waitron Cloud.",
   "backup.fault.location_refused.first":
     "Tu ubicación de la copia de seguridad está rechazando este servidor",
   "backup.fault.location_refused.reason":
@@ -8898,6 +8915,8 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_paused.first": "La copia continua está en pausa",
   "backup.fault.stream_paused.reason":
     "No se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco.",
+  "backup.fault.stream_paused_cloud.reason":
+    "No se ha podido contactar con Waitron Cloud durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco.",
   "backup.fault.stream_paused_spare.first": "La copia en el servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco.",
@@ -8939,6 +8958,8 @@ export const es: Record<StringKey, string> = {
   "backup.turn_off.confirm": "¿Desactivar las copias programadas?",
   "backup.turn_off.explain":
     "Las copias programadas se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
+  "backup.turn_off.explain_cloud":
+    "Las copias programadas y la copia continua en Waitron Cloud se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
   "backup.turn_off.cancel": "Cancelar",
   "backup.weekday.mon": "Lun",
   "backup.weekday.tue": "Mar",

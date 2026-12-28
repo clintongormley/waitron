@@ -484,6 +484,24 @@ describe("backupAlertSource", () => {
       expect(await alertFor({})).toEqual({ params, severity: "error", screen: "backup" });
     });
 
+    it("reports the ended connection once and keeps unrelated storage alerts", async () => {
+      const ended = place({ readErrorCode: "backup.cloud_disconnected" });
+      const paused = stream({ state: "paused", reason: "side_file_limit", lagMs: 16 * 60_000 });
+      const codes = async (view: HostStreamView) =>
+        (await src(ended, { failed: new Map() }, () => view).read(ctx)).map((a) => a.code);
+      paused.bucketProblem = { reason: "access_denied", since: paused.stateSince };
+      expect(await codes({ ...paused, toCloud: true })).toEqual(["backup.destination_overdue"]);
+      expect(
+        await codes({ ...stream({ state: "off", reason: "supervisor_failed" }), toCloud: true }),
+      ).toEqual(["backup.destination_overdue"]);
+      expect(await codes(paused)).toEqual([
+        "backup.stream_behind",
+        "backup.stream_paused",
+        "backup.stream_bucket_unusable",
+        "backup.destination_overdue",
+      ]);
+    });
+
     it("sends a disconnected Cloud to Cloud services, and to Backups when the restaurant went live elsewhere", async () => {
       const ended = {
         readErrorCode: "backup.cloud_disconnected",
@@ -688,6 +706,23 @@ describe("backupAlertSource and the bucket copy", () => {
       since: new Date(NOW.getTime() - lagMs).toISOString(),
       screen: "backup",
     });
+  });
+
+  it("identifies Cloud on concurrent delay, pause and access alerts", async () => {
+    const alerts = await src(configured, none, () => ({
+      ...stream({
+        state: "paused",
+        reason: "side_file_limit",
+        lagMs: 16 * 60_000,
+        bucketProblem: { reason: "access_denied", since: "2026-09-15T11:50:00.000Z" },
+      }),
+      toCloud: true,
+    })).read(ctx);
+    expect(alerts.map((a) => [a.code, a.params])).toEqual([
+      ["backup.stream_behind", { minutes: 16, toCloud: true }],
+      ["backup.stream_paused", { toCloud: true }],
+      ["backup.stream_bucket_unusable", { toCloud: true }],
+    ]);
   });
 
   it("raises backup.stream_behind at exactly fifteen minutes", async () => {

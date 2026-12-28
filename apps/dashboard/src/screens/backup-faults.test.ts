@@ -283,6 +283,68 @@ describe("each block's first line and its button", () => {
     expect(placeOf(found, "bucket")?.reason).toBe("The storage refused the access key.");
   });
 
+  it.each(LANGUAGES)("names Cloud when paused in %s", (locale) => {
+    setLocale(locale);
+    const paused = stream({
+      ...running({ toCloud: true }),
+      state: "paused",
+      reason: "side_file_limit",
+    });
+    expect(front({ stream: paused }).continuous?.reason).toContain("Waitron Cloud");
+  });
+
+  it.each(["es-ES", "gl-ES"])("keeps a failed Cloud start retryable in %s", (locale) => {
+    setLocale(locale);
+    const failed = front({
+      stream: stream({ state: "off", reason: "start_failed", stateSince: BEFORE, toCloud: true }),
+    });
+    expect(failed.copy?.button?.action).toBe("restart_copy");
+    expect(failed.continuous?.reason).toContain("Waitron Cloud");
+  });
+
+  it("gives the cause without repeating the failed start", () => {
+    const alerts = [alert("backup.stream_settings_unusable", { toCloud: true })];
+    expect(front({ alerts }).continuous?.reason).toBe("Its settings could not be used safely.");
+  });
+
+  it("opens Cloud services for a refused Cloud copy without offering personal storage repairs", () => {
+    const cloud = running({ toCloud: true });
+    const refused = front({
+      stream: stream({ ...cloud, bucketProblem: { reason: "access_denied", since: BEFORE } }),
+    });
+    expect(refused.copy?.button).toEqual({ action: "open_cloud", filled: false });
+    expect(refused.copy?.line).toBe("Waitron Cloud is refusing this box");
+    const other = front({
+      stream: stream({ ...cloud, state: "refused", reason: "pointer_changed" }),
+    });
+    expect(other.copy?.button).toEqual(refused.copy?.button);
+    expect(other.continuous?.reason).toContain("Waitron Cloud");
+  });
+
+  it.each([false, true])(
+    "gives only the Cloud copy the connection action (elsewhere %s)",
+    (elsewhere) => {
+      const status = scheduled([
+        place("cloud", { ...CLOUD_ENDED, ...(elsewhere ? { cloudElsewhere: true } : {}) }),
+      ]);
+      const found = front({
+        status,
+        stream: stream({ state: "off", reason: "start_failed", stateSince: BEFORE, toCloud: true }),
+      });
+      expect(line(found)).toEqual(["danger", "Backups are not reaching Waitron Cloud", null]);
+      expect(found.copy?.line).toBe("This box is no longer connected to Waitron Cloud");
+      expect(found.copy?.button).toEqual(
+        elsewhere
+          ? { action: "open_cloud", filled: false }
+          : { action: "connect_cloud", filled: true },
+      );
+      expect(found.continuous?.reason).toBe("New changes are not reaching it.");
+      expect(front({ status, stream: stream(running()) }).button?.action).toBe(
+        elsewhere ? "change_destination" : "connect_cloud",
+      );
+    },
+  );
+
   it("a Cloud gone live on another box offers Change destination, not Connect again", () => {
     const elsewhere = [place("cloud", { ...CLOUD_ENDED, cloudElsewhere: true })];
     expect(front({ status: scheduled(elsewhere) }).button?.action).toBe("change_destination");

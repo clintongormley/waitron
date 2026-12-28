@@ -1463,6 +1463,60 @@ describe("stream settings routes", () => {
       }
     });
 
+    it("offers Cloud and keeps the saved location until the writer accepts a switch to Cloud", async () => {
+      await storeBucketSettings();
+      try {
+        const reload = vi.fn(async (write?: () => Promise<void>, destination?: "cloud") => {
+          expect(destination).toBe("cloud");
+          expect((await readStreamSettings(suite.db, RING))?.bucket.bucket).toBe(BUCKET.bucket);
+          await write!();
+        });
+        const { app } = harness({
+          stream: { reload, status: () => STREAMING, cloudAvailable: async () => true },
+        });
+        const cookie = await login(app);
+        const res = await app.request("/api/backup/stream", { headers: { cookie } });
+        expect(await res.json()).toMatchObject({
+          cloudAvailable: true,
+          bucket: { bucket: BUCKET.bucket },
+        });
+        const save = () =>
+          app.request("/api/backup/stream?destination=cloud", {
+            method: "DELETE",
+            headers: { cookie },
+          });
+        reload.mockRejectedValueOnce(new AppError("cloud.unavailable", {}));
+        expect((await save()).status).toBe(503);
+        reload.mockClear();
+        expect((await save()).status).toBe(200);
+        expect(reload).toHaveBeenCalledOnce();
+        expect(await readStreamSettings(suite.db, RING)).toBeNull();
+      } finally {
+        await clearBucket();
+      }
+    });
+
+    it("restarts the Cloud copy without personal storage credentials", async () => {
+      await clearBucket();
+      const reload = vi.fn(async () => {});
+      const { app } = harness({
+        stream: { reload, status: () => ({ ...STOPPED, toCloud: true as const }) },
+      });
+      const cookie = await login(app);
+      const response = await app.request("/api/backup/stream/restart", {
+        method: "POST",
+        headers: { cookie },
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toMatchObject({
+        configured: true,
+        bucket: null,
+        revision: null,
+        status: { toCloud: true },
+      });
+      expect(reload).toHaveBeenCalledOnce();
+    });
+
     it("is refused when no bucket copy is set up", async () => {
       await clearBucket();
       const reload = vi.fn(async () => {});

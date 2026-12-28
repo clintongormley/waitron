@@ -138,6 +138,10 @@ export function identityChangeBlocked(alerts: readonly AlertView[]): AlertView |
   return alerts.find((alert) => alert.code === IDENTITY_CHANGE_BLOCKED);
 }
 
+export function cloudConnectionEnded(alert: AlertView): boolean {
+  return alert.code === "backup.destination_overdue" && alert.params.cloudEnded === true;
+}
+
 export function partOfAlert(
   alert: Pick<AlertView, "area" | "code">,
   streamState?: BoxHealth["stream"]["state"],
@@ -195,7 +199,10 @@ export function boxStatusRows(
   for (const alert of alerts) {
     // The Clock row already shows as stopped while the box waits.
     if (alert.code === "clock.unconfirmed") continue;
-    const part = partOfAlert(alert, health.stream.state);
+    const part =
+      health.stream.toCloud && cloudConnectionEnded(alert)
+        ? "bucket"
+        : partOfAlert(alert, health.stream.state);
     const id =
       part === "bucket" && health.spare != null && health.stream.toSpare === true ? "spare" : part;
     const list = id === null ? undefined : alertsOn.get(id);

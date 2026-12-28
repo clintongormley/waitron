@@ -114,7 +114,7 @@ function streamAlerts(
   follow: Pick<SpareFollowFacts, "lagMs" | "phase"> | null,
 ): OngoingAlert[] {
   if (!("reason" in stream)) return [];
-  const spare = spareParam(stream);
+  const destination = stream.toCloud ? { toCloud: true } : spareParam(stream);
   // A failed first start raises its own alert ({@link firstStartAlertSource}); a deferred one raises
   // none.
   if (stream.reason === FIRST_START_PENDING) return [];
@@ -122,7 +122,7 @@ function streamAlerts(
     code: "backup.stream_stopped",
     params: {
       reason: stream.reason,
-      ...spare,
+      ...destination,
       ...(stream.reason === "numbered_key_required" ? { numberedKeyRequired: true } : {}),
     },
     since: stream.stateSince,
@@ -133,13 +133,13 @@ function streamAlerts(
   if (refused && (stream.reason === "pointer_changed" || stream.reason === "pointer_newer_term")) {
     explained = streamAlert({
       code: "backup.stream_refused",
-      params: { reason: stream.reason, ...spare },
+      params: { reason: stream.reason, ...destination },
       since: stream.stateSince,
     });
   } else if (refused && (stream.reason === "config_unsafe" || stream.reason === "folder_in_use")) {
     explained = streamAlert({
       code: "backup.stream_settings_unusable",
-      params: { reason: stream.reason, ...spare },
+      params: { reason: stream.reason, ...destination },
       since: stream.stateSince,
     });
   } else if (refused || (stream.state === "off" && STOPPED_BY_ITSELF.has(stream.reason))) {
@@ -157,9 +157,9 @@ function streamAlerts(
               seconds: Math.ceil(lag / 1000),
               phase:
                 follow !== null && (follow.lagMs ?? 0) >= stream.lagMs ? follow.phase : "upload",
-              ...spare,
+              ...destination,
             }
-          : { minutes: Math.floor(lag / 60_000) },
+          : { minutes: Math.floor(lag / 60_000), ...destination },
         since: new Date(now.getTime() - lag).toISOString(),
       }),
     );
@@ -170,14 +170,18 @@ function streamAlerts(
   ) {
     alerts.push(
       streamAlert(
-        { code: "backup.stream_retention_blocked", params: spare, since: stream.pruneBlockedSince },
+        {
+          code: "backup.stream_retention_blocked",
+          params: destination,
+          since: stream.pruneBlockedSince,
+        },
         "warning",
       ),
     );
   }
   if (stream.state === "paused") {
     alerts.push(
-      streamAlert({ code: "backup.stream_paused", params: spare, since: stream.stateSince }),
+      streamAlert({ code: "backup.stream_paused", params: destination, since: stream.stateSince }),
     );
   }
   if (explained !== undefined) alerts.push(explained);
@@ -188,7 +192,7 @@ function streamAlerts(
     alerts.push(
       streamAlert({
         code: "backup.stream_bucket_unusable",
-        params: spare,
+        params: destination,
         since: stream.bucketProblem.since,
       }),
     );
@@ -285,7 +289,18 @@ export function backupAlertSource(deps: {
       const status = await deps.listStatus();
       const stream = deps.readStream();
       const follow = "toSpare" in stream ? ((await deps.readSpare?.()) ?? null) : null;
-      const alerts = streamAlerts(stream, deps.now(), follow);
+      const disconnected =
+        stream.toCloud &&
+        status.configured &&
+        status.destinations.some((d) => d.stale && d.readErrorCode === "backup.cloud_disconnected");
+      const alerts = streamAlerts(stream, deps.now(), follow).filter(
+        ({ code }) =>
+          !disconnected ||
+          (code !== "backup.stream_behind" &&
+            code !== "backup.stream_paused" &&
+            code !== "backup.stream_stopped" &&
+            code !== "backup.stream_bucket_unusable"),
+      );
       if (!status.configured) {
         if (status.loadErrorCode !== undefined) {
           alerts.push({

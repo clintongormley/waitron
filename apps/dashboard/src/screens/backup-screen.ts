@@ -915,6 +915,7 @@ export class BackupScreen extends LitElement {
     return html`<div class="page">
       <dashboard-stream-settings
         .behind=${this.behind}
+        .scheduled=${this.status}
         .api=${this.api}
         .openRequested=${this.#asked === "continuous"}
         @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}
@@ -1011,6 +1012,10 @@ export class BackupScreen extends LitElement {
   }
 
   #renderDestinationField(): TemplateResult {
+    const warning =
+      this.status?.cloud && !this.cloudOn && this.status.stream?.toCloud
+        ? t("backup.destination.stop_cloud_copy")
+        : nothing;
     const cloudMessage =
       this.cloudRefused === "cloud" ? codeMessage("backup.cloud_unavailable") : "";
     const folderMessage = this.folderRefused
@@ -1076,6 +1081,7 @@ export class BackupScreen extends LitElement {
               >`
             : nothing
       }
+      <div class="cloud-warning" role="status">${warning}</div>
       <wt-switch
         data-test="archive-folder-on"
         name="archive-folder"
@@ -1377,7 +1383,9 @@ export class BackupScreen extends LitElement {
     return html`
       ${
         armed
-          ? html`<p role="note" data-test="turn-off-explain">${t("backup.turn_off.explain")}</p>`
+          ? html`<p role="note" data-test="turn-off-explain">
+              ${t(this.status?.stream?.toCloud ? "backup.turn_off.explain_cloud" : "backup.turn_off.explain")}
+            </p>`
           : nothing
       }
       ${turnOffActions({

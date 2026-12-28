@@ -82,7 +82,6 @@ export interface StreamNotStarted {
   state: "off";
   reason: string;
   stateSince: string;
-  /** The last copy seen there since this process started. */
   lastConfirmedUploadAt?: string;
 }
 

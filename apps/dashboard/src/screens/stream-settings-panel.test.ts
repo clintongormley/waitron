@@ -835,6 +835,16 @@ describe("stream-settings-panel: once set up", () => {
     },
   );
 
+  it("names Waitron Cloud under the last confirmed time when its copy pauses", async () => {
+    const { el } = await mount(
+      stubApi(
+        {},
+        withStatus({ ...STREAMING, toCloud: true, state: "paused", reason: "side_file_limit" }),
+      ),
+    );
+    expect(text(el, "[data-test=stream-last] [slot=below]")).toContain("Waitron Cloud");
+  });
+
   it("explains a paused copy under the confirmed time", async () => {
     const { el } = await mount(
       stubApi({}, withStatus({ ...STREAMING, state: "paused", reason: "side_file_limit" })),
@@ -854,6 +864,21 @@ describe("stream-settings-panel: once set up", () => {
       expect(q(el, "[data-test=stream-lag]")).not.toBeNull();
     },
   );
+
+  it("links a refused Cloud upload to Cloud services and leaves out access key advice", async () => {
+    const bucketProblem = { reason: "access_denied", since: STREAMING.stateSince };
+    const { el } = await mount(
+      stubApi({}, { ...ON, bucket: null, status: { ...STREAMING, bucketProblem, toCloud: true } }),
+    );
+    const link = q(el, 'wt-button[href="/cloud"]');
+    expect(link?.textContent?.trim()).toBe("Go to Cloud services");
+    expect(text(el, "[data-test=stream-state]")).toBe("Waitron Cloud is refusing this box.");
+    expect(q(el, "[data-test=bucket-problem]")).toBeNull();
+    const go = vi.fn();
+    el.addEventListener("wt-alert-go-to", go);
+    link!.click();
+    expect(go.mock.calls[0]?.[0].detail).toEqual({ screen: "cloud" });
+  });
 
   it.each([
     [

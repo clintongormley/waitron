@@ -1,3 +1,4 @@
+import { StreamAccessRefused } from "./cloud-stream.js";
 import { randomUUID } from "node:crypto";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { createCloudBootConnection } from "./cloud-boot-connection.js";
@@ -24,6 +25,7 @@ import {
   nodes,
   createVenueSettings,
   ensureStreamId,
+  saveCloudVenueId,
   VENUE_SETTINGS,
   readSettings,
   readNodeMembership,
@@ -849,6 +851,7 @@ describe("the live copy's wiring", () => {
           await vi.waitFor(() =>
             expect(rt.status()).toMatchObject({ bucketProblem: { reason: "access_denied" } }),
           );
+          expect(rt.status().toCloud).toBe(true);
           expect(streamService(rt, () => true).describe()).toMatchObject({
             running: false,
             reason: "access_denied",
@@ -884,6 +887,50 @@ describe("the live copy's wiring", () => {
         }
       });
 
+      it("shows only this venue's confirmed Cloud time after a clean stop and offline start", async () => {
+        await cloudOnly();
+        const streamId = "c0000000-0000-4000-8000-000000000003";
+        await withTransaction(db, (tx) => saveCloudVenueId(tx, streamId));
+        const store = new SwitchableStore(() => new Date());
+        const rt = runtime({
+          spawn: new FakeLitestream().spawn,
+          store,
+          configureCloud: async () => ({ streamId, bucket: SETTINGS }),
+        });
+        let copiedAt;
+        try {
+          await rt.start();
+          await vi.waitFor(() => expect(generationOf(rt.status())).not.toBe(""));
+          store.upload(generationOf(rt.status()) + "/0000/0000000000000001-0000000000000001.ltx");
+          await vi.waitFor(
+            () => expect(rt.status()).toMatchObject({ lastConfirmedUploadAt: expect.any(String) }),
+            { timeout: 10000 },
+          );
+          copiedAt = (rt.status() as StreamStatus).lastConfirmedUploadAt;
+        } finally {
+          await rt.stop();
+        }
+
+        async function offline(error = new Error("offline"), reason = "start_failed") {
+          const host = runtime({ configureCloud: vi.fn().mockRejectedValue(error) });
+          try {
+            await host.start();
+            expect(host.status()).toMatchObject({ toCloud: true, reason });
+            expect(host.keepVenueLog()).toBe(false);
+            return host.status();
+          } finally {
+            await host.stop();
+          }
+        }
+        const refused = await offline(new StreamAccessRefused(), "access_denied");
+        expect(refused).toMatchObject({ lastConfirmedUploadAt: copiedAt });
+        expect(await offline()).toMatchObject({ lastConfirmedUploadAt: copiedAt });
+        await withTransaction(db, (tx) =>
+          saveCloudVenueId(tx, "c0000000-0000-4000-8000-000000000004"),
+        );
+        expect(await offline()).not.toHaveProperty("lastConfirmedUploadAt");
+      });
+
       it("tries again a minute after Cloud was offline at startup", async () => {
         await cloudOnly();
         let release!: () => void;
@@ -899,6 +946,7 @@ describe("the live copy's wiring", () => {
         try {
           await rt.start();
           expect(rt.status()).toMatchObject({ reason: "start_failed" });
+          expect(rt.status()).toMatchObject({ toCloud: true });
           const failure = rt.status();
           release = () => {};
           await vi.advanceTimersByTimeAsync(59999);
@@ -918,8 +966,25 @@ describe("the live copy's wiring", () => {
         }
       });
 
-      it("does not ask Cloud for access when the chart includes a spare", async () => {
+      it("keeps Cloud as the destination through a deferred start and restart", async () => {
         await cloudOnly();
+        let ready = false;
+        const configureCloud = vi.fn().mockRejectedValue(new Error("offline"));
+        const rt = runtime({ mayStream: () => ready, configureCloud });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ toCloud: true, reason: "first_start_pending" });
+          ready = true;
+          await rt.reload(async () => {
+            expect(rt.status()).toMatchObject({ toCloud: true, state: "opening" });
+          });
+          expect(rt.status()).toMatchObject({ toCloud: true, reason: "start_failed" });
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      async function addSpare() {
         await writeNodeMembership(
           db,
           buildNextMembershipDocument({
@@ -932,10 +997,34 @@ describe("the live copy's wiring", () => {
             signerPrivateKey: keys.privateKey,
           }),
         );
+      }
+
+      it("drops the Cloud destination when a spare joins before the retry", async () => {
+        await cloudOnly();
+        const configureCloud = vi.fn().mockRejectedValue(new Error("offline"));
+        const rt = runtime({ configureCloud });
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+          await rt.start();
+          expect(rt.copyingToCloud()).toBe(true);
+          await addSpare();
+          await vi.advanceTimersByTimeAsync(60000);
+          await vi.waitFor(() => expect(rt.status()).toEqual({ state: "off" }));
+          expect(rt.copyingToCloud()).toBe(false);
+        } finally {
+          vi.useRealTimers();
+          await rt.stop();
+        }
+      });
+
+      it("does not ask Cloud for access when the chart includes a spare", async () => {
+        await cloudOnly();
+        await addSpare();
         const configureCloud = vi.fn();
         const rt = runtime({ configureCloud });
         try {
           await rt.start();
+          expect(await rt.cloudAvailable()).toBe(false);
           expect(configureCloud).not.toHaveBeenCalled();
         } finally {
           await rt.stop();
@@ -962,6 +1051,7 @@ describe("the live copy's wiring", () => {
         try {
           await rt.start();
           expect(configureCloud).toHaveBeenCalledOnce();
+          expect(rt.status()).toMatchObject({ state: "opening", toCloud: true });
           if (action === "suspend") await rt.suspend();
           else primary = false;
           release();
@@ -971,6 +1061,37 @@ describe("the live copy's wiring", () => {
           await rt.stop();
         }
       });
+
+      it.each(["disabled", "refused", "superseded"])(
+        "keeps personal storage running when Cloud is %s",
+        async (why) => {
+          if (why !== "disabled") await enableCloud();
+          const litestream = new FakeLitestream();
+          const configureCloud = vi.fn(async () => {
+            if (why === "refused") throw new AppError("cloud.unavailable", {});
+            await addSpare();
+            return { streamId: "cloud-venue", bucket: SETTINGS };
+          });
+          const rt = runtime({
+            spawn: litestream.spawn,
+            store: new SwitchableStore(() => new Date()),
+            configureCloud,
+          });
+          try {
+            await rt.start();
+            await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+            const writer = litestream.running();
+            await expect(
+              rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)), "cloud"),
+            ).rejects.toMatchObject({ code: "cloud.unavailable" });
+            expect(litestream.running()).toBe(writer);
+            expect((await readStreamSettings(db, RING))?.bucket.bucket).toBe("venue-copies");
+            expect(configureCloud).toHaveBeenCalledTimes(why === "disabled" ? 0 : 1);
+          } finally {
+            await rt.stop();
+          }
+        },
+      );
 
       it("uses Cloud only after personal storage is removed and signs for the Cloud venue", async () => {
         await enableCloud();
@@ -998,10 +1119,15 @@ describe("the live copy's wiring", () => {
           const personal = litestream.running();
           await rt.reconnectCloud();
           expect(litestream.running()).toBe(personal);
+          expect(await rt.cloudAvailable()).toBe(true);
           expect(configureCloud).not.toHaveBeenCalled();
           now += 2000;
-          await rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)));
+          await rt.reload(
+            () => withTransaction(db, (tx) => deleteStreamSettings(tx, null)),
+            "cloud",
+          );
           await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(configureCloud).toHaveBeenCalledOnce();
           expect(configureCloud).toHaveBeenCalledWith({
             sourceNodeId: NODE_ID,
             pointerSignerPublicKey: keys.publicKey,
@@ -1012,6 +1138,7 @@ describe("the live copy's wiring", () => {
           store.upload(generationOf(rt.status()) + "/0000/0000000000000001-0000000000000001.ltx");
           await vi.waitFor(() => expect(rt.status().state).toBe("streaming"), { timeout: 10000 });
           expect(rt.keepVenueLog()).toBe(true);
+          expect(rt.status()).toMatchObject({ toCloud: true });
           const signed = (await readPointer(store, streamId))!.pointer;
           expect(verifyPointer(signed, keys.publicKey)).toBe(true);
           expect(signed.body.streamId).toBe(streamId);
@@ -1025,6 +1152,7 @@ describe("the live copy's wiring", () => {
           expect(litestream.running()).not.toBe(previous);
           expect(configureCloud).toHaveBeenCalledTimes(2);
           expect(generationOf(rt.status())).toBe(signed.body.generation);
+          expect(rt.status()).toMatchObject({ state: "streaming", lastConfirmedUploadAt: null });
           now += 2000;
           await rt.reload();
           await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });

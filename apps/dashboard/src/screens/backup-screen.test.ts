@@ -18,7 +18,7 @@ import type {
 import { BackupScreen } from "./backup-screen.js";
 import type { BackupSettingsEvidenceDialog } from "../widgets/backup-settings-evidence.js";
 import { apiAnswering, deferred, evidence } from "../testing/backup-settings-evidence-fixture.js";
-import { STATES, answers } from "../testing/backup-answers-fixture.js";
+import { STATES, answers, stream } from "../testing/backup-answers-fixture.js";
 import { en, es, regionalDashboardCatalogues } from "../i18n/strings.js";
 import type { RecoveryPackCard } from "./recovery-pack-card.js";
 import type { WtFormActions, WtInput, WtMenuRow } from "@waitron/ui";
@@ -1829,6 +1829,33 @@ describe("the pages behind Backups", () => {
 
   const shownCards = (el: BackupScreen) =>
     [...new Set(Object.values(CARDS))].filter((selector) => q(el, selector) !== null);
+
+  it("offers Connect again instead of restart or diagnostics for a disconnected Cloud copy", async () => {
+    const el = await mountAt("/backup/view/continuous", {
+      api: stubApi(
+        {
+          getStreamSettings: async () =>
+            stream({
+              state: "off",
+              reason: "start_failed",
+              stateSince: "2026-12-24T12:00:00Z",
+              toCloud: true,
+            }),
+        },
+        STATES["cloud-disconnected"].status,
+      ),
+    });
+    const panel = panelOf(el);
+    expect(
+      panel.querySelector('[data-test="stream-state"] .fault > span')?.textContent?.trim(),
+    ).toBe("This box is no longer connected to Waitron Cloud.");
+    expect(panel.querySelector('wt-button[href="/cloud"]')?.textContent?.trim()).toBe(
+      "Connect again",
+    );
+    expect(
+      panel.querySelector('[data-test="restart"], [data-test="go-to-diagnostics"]'),
+    ).toBeNull();
+  });
 
   it("gives continuous copy the scheduled page width", async () => {
     const [width, height] = [innerWidth, innerHeight];

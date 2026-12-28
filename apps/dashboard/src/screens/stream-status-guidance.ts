@@ -18,8 +18,13 @@ export function canRetryStream(status: StreamStatusView): boolean {
 
 export function streamFailureAlert(status: StreamStatusView) {
   if (!("reason" in status) || status.reason === null) return undefined;
-  const { reason, toSpare } = status;
-  const params = { reason, toSpare, numberedKeyRequired: reason === "numbered_key_required" };
+  const { reason, toSpare, toCloud } = status;
+  const params = {
+    reason,
+    toSpare,
+    toCloud,
+    numberedKeyRequired: reason === "numbered_key_required",
+  };
 
   if (status.state === "refused") {
     if (reason === "pointer_changed" || reason === "pointer_newer_term")

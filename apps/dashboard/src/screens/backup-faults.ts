@@ -33,6 +33,7 @@ export type BackupAction =
   | "change_location"
   | "restart_copy"
   | "set_up_copy"
+  | "open_cloud"
   | "connect_cloud"
   | "print_pack"
   | "make_master_key"
@@ -112,6 +113,7 @@ const why = (name: Named<"reason">, values: Record<string, string> = {}) =>
   fill(`backup.fault.${name}.reason`, values);
 
 const OUTLINED: ReadonlySet<BackupAction> = new Set([
+  "open_cloud",
   "open_keys",
   "open_box_status",
   "open_alerts",
@@ -165,40 +167,52 @@ const STREAM_FAULTS: Readonly<
     (params: AlertView["params"], spare: "" | "_spare", canRetry: boolean) => StreamFault
   >
 > = {
-  "backup.stream_stopped": ({ reason, numberedKeyRequired }, spare, canRetry) =>
+  "backup.stream_stopped": ({ reason, numberedKeyRequired, toCloud }, spare, canRetry) =>
     numberedKeyRequired === true
       ? copy("stopped", first("stream_new_key"), null, "open_keys")
       : copy(
           "stopped",
           first(`stream_stopped${spare}`),
-          stoppedCopyReason(reason, spare),
+          toCloud
+            ? why("location_refused_cloud") + listed("bucket_copy_stop", reason)
+            : stoppedCopyReason(reason, spare),
           canRetry ? "restart_copy" : null,
         ),
-  "backup.stream_refused": ({ reason }, spare) =>
+  "backup.stream_refused": ({ reason, toCloud }, spare) =>
+    toCloud
+      ? copy("failed", first("stream_refused"), why("stream_refused_cloud"), "open_cloud")
+      : copy(
+          "failed",
+          first(`stream_refused${spare}`),
+          // The bell's own words for this cause go on to say what to do.
+          !spare && reason === "pointer_changed"
+            ? why("stream_refused")
+            : listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
+        ),
+  "backup.stream_settings_unusable": ({ reason, toCloud }, spare) =>
+    toCloud
+      ? copy("stopped", first("stream_settings"), why("stream_settings"), "open_cloud")
+      : copy(
+          "stopped",
+          first(`stream_settings${spare}`),
+          why(`stream_settings${spare || (reason === "folder_in_use" ? "_folder" : "")}`),
+          spare ? null : "change_location",
+        ),
+  "backup.stream_bucket_unusable": ({ toCloud }, spare) =>
+    toCloud
+      ? copy("failed", first("location_refused_cloud"), why("location_refused_cloud"), "open_cloud")
+      : copy(
+          "failed",
+          first(`location_refused${spare}`),
+          why(`location_refused${spare}`),
+          spare ? null : "change_location",
+        ),
+  "backup.stream_paused": ({ toCloud }, spare) =>
     copy(
-      "failed",
-      first(`stream_refused${spare}`),
-      // The bell's own words for this cause go on to say what to do.
-      !spare && reason === "pointer_changed"
-        ? why("stream_refused")
-        : listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
+      "paused",
+      first(`stream_paused${spare}`),
+      why(`stream_paused${toCloud ? "_cloud" : spare}`),
     ),
-  "backup.stream_settings_unusable": ({ reason }, spare) =>
-    copy(
-      "stopped",
-      first(`stream_settings${spare}`),
-      why(`stream_settings${spare || (reason === "folder_in_use" ? "_folder" : "")}`),
-      spare ? null : "change_location",
-    ),
-  "backup.stream_bucket_unusable": (_params, spare) =>
-    copy(
-      "failed",
-      first(`location_refused${spare}`),
-      why(`location_refused${spare}`),
-      spare ? null : "change_location",
-    ),
-  "backup.stream_paused": (_params, spare) =>
-    copy("paused", first(`stream_paused${spare}`), why(`stream_paused${spare}`)),
   "backup.stream_behind": ({ minutes, seconds, phase }, spare) =>
     copy(
       "behind",
@@ -209,14 +223,31 @@ const STREAM_FAULTS: Readonly<
     ),
 };
 
-export function continuousDetail(stream: StreamSettingsView, behind?: AlertView) {
+function disconnectedCopy(stream: StreamSettingsView, cloud?: BackupDestinationStatus) {
+  if (!stream.status.toCloud || !cloud) return undefined;
+  return copy(
+    "stopped",
+    first("cloud_disconnected"),
+    why("location_refused_cloud"),
+    cloud.cloudElsewhere ? "open_cloud" : "connect_cloud",
+  );
+}
+
+export function continuousDetail(
+  stream: StreamSettingsView,
+  behind?: AlertView,
+  scheduled?: BackupStatusView,
+) {
+  const ended = disconnectedCopy(stream, scheduled && placesOf(scheduled).find(cloudEnded));
+  if (ended) return { failure: undefined, fault: { ...ended, reason: null }, starting: false };
   const { status } = stream;
   const spare = spareOf(status);
   const failure = streamFailureAlert(status);
   const alert =
     failure ??
+    cloudRefusal(status) ??
     (status.state === "paused"
-      ? { code: "backup.stream_paused", params: {} }
+      ? { code: "backup.stream_paused", params: { toCloud: status.toCloud } }
       : (status.state === "streaming" || status.state === "opening") &&
           behind &&
           spareOf(behind.params) === spare
@@ -244,7 +275,6 @@ function continuousRow(stream: StreamSettingsView, fault: StreamFault | undefine
   return { ...row, word: time === null ? "not_yet" : null };
 }
 
-/** The box forgets the last copy's time each time the copy starts, so none may mean months of them. */
 const storesNothingYet = ({ status }: StreamSettingsView) =>
   "lagMs" in status && status.lastConfirmedUploadAt === null;
 
@@ -297,6 +327,12 @@ function oldBackups({ pruneErrorCode }: BackupDestinationStatus): string | null 
   return `${t("backup.destination.prune_failed")}.${cause === null ? "" : ` ${cause}`}`;
 }
 
+function cloudRefusal(status: StreamSettingsView["status"]) {
+  return status.toCloud && "bucketProblem" in status && status.bucketProblem
+    ? { code: "backup.stream_bucket_unusable", params: { toCloud: true } }
+    : undefined;
+}
+
 type Told = Pick<AlertView, "code" | "params" | "severity">;
 /** That no backup was made at all. The server raises no alert for changed settings. */
 const ownStop = ({ runStoppedCode: errorCode }: BackupStatusView) =>
@@ -312,11 +348,14 @@ function ownFaults(scheduled: BackupStatusView, copy: StreamSettingsView) {
   return [
     streamFailureAlert(status),
     ownStop(scheduled),
-    status.state === "paused" && { code: "backup.stream_paused", params: { toSpare } },
+    status.state === "paused" && {
+      code: "backup.stream_paused",
+      params: { toSpare, toCloud: status.toCloud },
+    },
     // The server waits before it tells of a spare's.
     "bucketProblem" in status &&
       status.bucketProblem !== null &&
-      !toSpare && { code: "backup.stream_bucket_unusable", params: {} },
+      !toSpare && { code: "backup.stream_bucket_unusable", params: { toCloud: status.toCloud } },
   ].flatMap((fault): Told[] => (fault ? [{ ...fault, severity: "error" }] : []));
 }
 
@@ -481,11 +520,16 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   // The bell's answer can be older, so it tells of the copy only where the page's own does not.
   const ofStream = own.some(isOfStream) ? own : bell;
   const canRetry = canRetryStream(stream.status);
-  const streamFaults = Object.entries(STREAM_FAULTS).flatMap(([code, says]) =>
-    ofStream
-      .filter((alert) => alert.code === code)
-      .map((alert) => says(alert.params, spareOf(alert.params), canRetry)),
-  );
+  const places = placesOf(status);
+  const cloud = places.find(cloudEnded);
+  const ended = !demo && disconnectedCopy(stream, cloud);
+  const streamFaults = ended
+    ? [ended]
+    : Object.entries(STREAM_FAULTS).flatMap(([code, says]) =>
+        ofStream
+          .filter((alert) => alert.code === code)
+          .map((alert) => says(alert.params, spareOf(alert.params), canRetry)),
+      );
   const isStop = ({ code }: Told) => code === "backup.run_stopped";
   const ownStopped = own.find(isStop);
   const bellStopped = bell.find(isStop);
@@ -497,7 +541,6 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   const stopped = stoppedAlert && runStopped(stoppedAlert);
   const others = ongoing.filter((alert) => !isStop(alert) && !isOfStream(alert)).map(otherAlert);
 
-  const places = placesOf(status);
   const waiting = waitsForFirstStart(stream);
   const noContinuous = noContinuousCopy(stream) || waiting;
   const running = status.activeRun !== undefined;
@@ -529,7 +572,6 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
         : fault,
     );
 
-  const cloud = places.find(cloudEnded);
   const fromStream = (...troubles: StreamTrouble[]): Fault[] =>
     streamFaults
       .filter(({ trouble }) => troubles.includes(trouble))
@@ -551,10 +593,12 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     ...fromStream("stopped", "failed"),
     ...when(
       cloud,
-      red(
-        first("cloud_disconnected"),
-        demo || cloud?.cloudElsewhere ? "change_destination" : "connect_cloud",
-      ),
+      ended
+        ? red(first("cloud_not_reached"), null)
+        : red(
+            first("cloud_disconnected"),
+            demo || cloud?.cloudElsewhere ? "change_destination" : "connect_cloud",
+          ),
     ),
     ...when(status.loadErrorCode !== null, red(first("settings_unusable"), "turn_on")),
     ...(stopped ? [stopped.fault] : []),

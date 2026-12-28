@@ -78,6 +78,8 @@ export const galicianBackups = {
   "backup.destination.nothing_chosen": "Escolle un destino para as copias de seguridade.",
   "backup.destination.choice_local": "Un cartafol neste servidor",
   "backup.destination.remove_cloud": "Retira Waitron Cloud",
+  "backup.destination.stop_cloud_copy":
+    "Ao gardar, tamén se detén a copia continua en Waitron Cloud.",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamento compatible con S3",
   "backup.destination.secret_keep": "Déixaa baleira para non cambiala.",
@@ -126,6 +128,7 @@ export const galicianBackups = {
   "backup.fault.overdue.first": "As copias de seguridade {place} van con atraso",
   "backup.fault.not_checked.first": "Non se puideron comprobar as copias de seguridade {place}",
   "backup.fault.none_yet_place.first": "Aínda non hai copias de seguridade {place}",
+  "backup.fault.cloud_not_reached.first": "As copias non chegan a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Este servidor xa non está conectado a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados",
@@ -157,6 +160,10 @@ export const galicianBackups = {
   "backup.fault.stream_settings_spare.first": "A copia no servidor de reserva non se iniciou",
   "backup.fault.stream_settings_spare.reason":
     "Non se puido usar con seguridade a configuración deste servidor. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud está a rexeitar este servidor",
+  "backup.fault.location_refused_cloud.reason": "Os cambios novos non chegan a Waitron Cloud.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Pode que outro servidor estea a gardar a copia deste local en Waitron Cloud.",
   "backup.fault.location_refused.first":
     "A localización das copias de seguridade está a rexeitar este servidor",
   "backup.fault.location_refused.reason":
@@ -167,6 +174,8 @@ export const galicianBackups = {
   "backup.fault.stream_paused.first": "A copia continua está en pausa",
   "backup.fault.stream_paused.reason":
     "O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco.",
+  "backup.fault.stream_paused_cloud.reason":
+    "O servidor leva tanto tempo sen poder acceder a Waitron Cloud que deixou de copiar para protexer o seu disco.",
   "backup.fault.stream_paused_spare.first": "A copia no servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco.",
@@ -208,6 +217,8 @@ export const galicianBackups = {
   "backup.turn_off.confirm": "Queres desactivar as copias programadas?",
   "backup.turn_off.explain":
     "As copias programadas detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
+  "backup.turn_off.explain_cloud":
+    "As copias programadas e a copia continua en Waitron Cloud detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
   "backup.turn_off.cancel": "Cancela",
   "backup.weekday.mon": "Lun",
   "backup.weekday.tue": "Mar",
