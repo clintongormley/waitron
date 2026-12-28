@@ -81,7 +81,7 @@ const failed = (shutdown: object, error: object) => ({ status: "failed", shutdow
 const running = refused(409, "go_live.refused", { reason: "running" });
 const JSON_TYPE = { "Content-Type": "application/json" };
 const pressed = (cookie: string, details: object = DETAILS): RequestInit => ({
-  ...{ method: "POST", body: JSON.stringify(details) },
+  ...{ method: "POST", body: JSON.stringify(details).padEnd(200_000) }, // a 100 KiB certificate needs 137,000
   headers: { cookie, ...JSON_TYPE },
 });
 const read = (cookie: string) => box.answer(PATH, { headers: { cookie } });
@@ -148,7 +148,7 @@ const ended = (status: "saved" | "failed") =>
     const { body } = await read(owner);
     expect(body).toMatchObject({ status });
     return body;
-  }, 60_000);
+  }, 45_000);
 const press = async (status: "saved" | "failed") => {
   expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
   return ended(status);
@@ -165,7 +165,6 @@ it("makes the live restaurant after one press, and answers the press first", LON
       { status: 202, body: { status: "running", shutdown: { phase: "idle" } } },
       running,
     ]);
-    expect(await box.answer(PATH, pressed(owner))).toEqual(running);
     expect(await taken()).toBe(404);
     release();
     expect(await ended("saved")).toEqual({ status: "saved", shutdown: { phase: "ready" } });

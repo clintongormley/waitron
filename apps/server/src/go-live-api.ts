@@ -73,7 +73,8 @@ export function mountGoLiveApi(
       const token = await authorize(c);
       const noCode = { allowRecoveryCode: false };
       const { personId, sessionRowId } = await requireFreshManagementSignIn(db, token, noCode);
-      const details = await parseDetails(await readFirstFiscalBody(c));
+      // Room for the largest certificate, in base64.
+      const details = await parseDetails(await readFirstFiscalBody(c, 256 * 1024));
       // Stopping practice waits for this request to be answered.
       goLive.start({ personId, sessionId: sessionRowId, ...details });
       return c.json(goLive.view(), 202);
