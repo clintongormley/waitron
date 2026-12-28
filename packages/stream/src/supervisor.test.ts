@@ -1027,12 +1027,66 @@ describe("opening a generation", () => {
     expect(h.litestream.replicas()).toHaveLength(0);
   });
 
-  it("gives up on a Litestream that does not answer `version`", async () => {
+  it("asks again when Litestream does not answer `version`, and opens once it does", async () => {
     const h = await harness({ versionHangs: true });
     await h.supervisor.start();
+    await vi.waitFor(() => expect(h.litestream.children).toHaveLength(1));
+    const first = h.litestream.children[0]!;
+    first.kill = () => {
+      first.killed = true;
+    };
+    try {
+      await h.clock.next(); // the version timeout
+      await vi.waitFor(() => expect(first.killed).toBe(true));
+      expect(h.supervisor.status()).toMatchObject({ state: "opening", reason: null });
+      await expect(h.clock.asleep(100)).rejects.toThrow("nothing is asleep yet");
+      expect(h.litestream.children).toHaveLength(1);
+    } finally {
+      h.litestream.versionHangs = false;
+      first.exit(null);
+    }
+    await h.clock.until(() => h.litestream.running() !== undefined);
+    expect(h.clock.slept.slice(0, 2)).toEqual([10_000, OPEN_RETRY_MS]);
+    h.store.upload(fullCopyOf(h.supervisor.status().generation!));
+    await h.clock.until(() => h.supervisor.status().state === "streaming");
+  });
+
+  it("switches off when the answer after a time-out is the wrong version", async () => {
+    const h = await harness({ version: "0.0.0", versionHangs: true });
+    await h.supervisor.start();
     await h.clock.next(); // the version timeout
-    await vi.waitFor(() => expect(h.supervisor.status().reason).toBe("litestream_unavailable"));
-    expect(h.litestream.children[0]!.killed).toBe(true);
+    h.litestream.versionHangs = false;
+    await h.clock.until(() => h.supervisor.status().state === "off");
+    expect(h.supervisor.status().reason).toBe("litestream_unavailable");
+    expect(h.logs.map(({ level, fields }) => [level, fields?.reason])).toEqual([
+      ["warn", "timeout"],
+      ["error", "version_mismatch"],
+    ]);
+  });
+
+  it("starts nothing more when stopped while waiting to ask for the version again", async () => {
+    const h = await harness({ versionHangs: true, stopWaitMs: 60_000 });
+    await h.supervisor.start();
+    await h.clock.next(); // the version timeout
+    await h.clock.asleep();
+    expect(h.supervisor.status().state).toBe("opening");
+    await h.supervisor.stop();
+    expect(h.supervisor.status()).toMatchObject({ state: "off", reason: "stopped" });
+    expect(h.litestream.children).toHaveLength(1);
+  });
+
+  it("falls behind while `version` is never answered, even with no change made", async () => {
+    const h = await harness({ versionHangs: true });
+    await h.supervisor.start();
+    await h.clock.until(() => h.supervisor.status().lagMs >= 15 * 60_000);
+    expect(h.supervisor.status()).toMatchObject({ state: "opening", reason: null });
+    expect(h.logs).toEqual([
+      {
+        level: "warn",
+        event: "stream.litestream_unavailable",
+        fields: { exitCode: "timeout", reason: "timeout" },
+      },
+    ]);
   });
 
   it.each<[string, (operation: BucketOperation, key: string) => boolean]>([

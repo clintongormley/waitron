@@ -699,6 +699,12 @@ describe("backupAlertSource and the bucket copy", () => {
     ]);
   });
 
+  it("raises backup.stream_behind for a copy that is still starting after fifteen minutes", async () => {
+    const opening = stream({ state: "opening", generation: null, lagMs: STREAM_BEHIND_AFTER_MS });
+    const alerts = await src(configured, none, () => opening).read(ctx);
+    expect(alerts.map((a) => a.code)).toEqual(["backup.stream_behind"]);
+  });
+
   it("does not raise backup.stream_behind just under fifteen minutes", async () => {
     const alerts = await src(configured, none, () => stream({ lagMs: 15 * 60_000 - 1 })).read(ctx);
     expect(alerts).toEqual([]);
