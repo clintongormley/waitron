@@ -21,7 +21,6 @@ function zone(): FloorZone {
   return {
     id: "z1",
     name: "Terrace",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,
@@ -398,7 +397,7 @@ describe("till-floor-screen's details sheet", () => {
     const joined = today({ joinId: "terrace-join", joinName: "Birthday group" });
     const visit = party({ tableIds: ["t2", "t3"] });
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-      zones: [zone(), { ...zone(), id: "z2", name: "Dining room", displayOrder: 1 }],
+      zones: [zone(), { ...zone(), id: "z2", name: "Dining room" }],
       tables: [
         table("t1"),
         table("t2", {

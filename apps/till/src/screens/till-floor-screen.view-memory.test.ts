@@ -11,7 +11,6 @@ function zone(id: string, name: string): FloorZone {
   return {
     id,
     name,
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,

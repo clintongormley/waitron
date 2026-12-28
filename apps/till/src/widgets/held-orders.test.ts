@@ -236,7 +236,6 @@ describe("till-held-orders: moving a counter order to a table", () => {
       const zone: FloorZone = {
         id: "z1",
         name: "Counter",
-        displayOrder: 0,
         active: true,
         closesAt: null,
         closed: false,
@@ -286,7 +285,6 @@ describe("till-held-orders: moving a counter order to a table", () => {
       const area = (id: string, closed: boolean): FloorZone => ({
         id,
         name: id,
-        displayOrder: 0,
         active: true,
         closesAt: null,
         closed,

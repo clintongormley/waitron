@@ -147,7 +147,6 @@ it("keeps one Floor bar and returns focus to its buttons across resizing", async
       {
         id: "room",
         name: "Dining room",
-        displayOrder: 0,
         active: true,
         closed: false,
         closesAt: null,
@@ -389,7 +388,6 @@ it("opens a kitchen screen from All zones with the keyboard", async () => {
       {
         id: "room",
         name: "Dining room",
-        displayOrder: 0,
         active: true,
         closed: false,
         closesAt: null,

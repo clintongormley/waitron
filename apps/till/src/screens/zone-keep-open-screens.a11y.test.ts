@@ -21,7 +21,6 @@ for (const locale of ["en", "es"] as const)
                 {
                   id: "terrace",
                   name: locale === "en" ? "Terrace" : "Terraza",
-                  displayOrder: 0,
                   active: true,
                   closed: false,
                   closesAt: "22:00",

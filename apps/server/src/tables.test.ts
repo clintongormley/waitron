@@ -160,11 +160,11 @@ describe("zone CRUD", () => {
     expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Terrace"]);
   });
 
-  it("listZones returns exactly the FloorZone shape (id/name/displayOrder/active — no createdAt)", async () => {
+  it("listZones returns exactly the FloorZone shape (id/name/active — no createdAt)", async () => {
     await setupVenue();
     const { id } = await asApp((tx) => createZone(tx, { name: "Dining room", displayOrder: 3 }));
     const [z] = await asApp((tx) => listZones(tx));
-    expect(z).toEqual({ id, name: "Dining room", displayOrder: 3, active: true });
+    expect(z).toEqual({ id, name: "Dining room", active: true });
   });
 
   it("hides deleted zones even when management requests inactive entries", async () => {
@@ -182,8 +182,8 @@ describe("zone CRUD", () => {
 
   it("createZone defaults displayOrder to 0 when omitted", async () => {
     await setupVenue();
-    await asApp((tx) => createZone(tx, { name: "Solo" }));
-    const [z] = await asApp((tx) => listZones(tx));
+    const { id } = await asApp((tx) => createZone(tx, { name: "Solo" }));
+    const [z] = await db.select().from(floorZones).where(eq(floorZones.id, id));
     expect(z).toMatchObject({ name: "Solo", displayOrder: 0 });
   });
 
@@ -216,7 +216,7 @@ describe("zone CRUD", () => {
       generateId.mockRestore();
     }
     expect(await asApp((tx) => listZones(tx))).toEqual([
-      { id: existing.id, name: "Terrace", displayOrder: 0, active: true },
+      { id: existing.id, name: "Terrace", active: true },
     ]);
   });
 
@@ -240,7 +240,7 @@ describe("zone CRUD", () => {
       await db.execute(sql`drop trigger test_zone_key_clash`);
     }
     expect(await asApp((tx) => listZones(tx))).toEqual([
-      { id: existing.id, name: "Terrace", displayOrder: 0, active: true },
+      { id: existing.id, name: "Terrace", active: true },
     ]);
   });
 

@@ -96,7 +96,6 @@ async function mountAt(tables: TableState[], clock: number | "real" = now) {
       {
         id: "z1",
         name: "Comedor",
-        displayOrder: 0,
         active: true,
         closesAt: null,
         closed: false,

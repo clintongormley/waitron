@@ -10,7 +10,6 @@ function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
     id: "z1",
     name: "Dining room",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,
@@ -144,10 +143,7 @@ describe("till-floor-screen", () => {
 
   it("groups tables by zone and shows occupancy + to-serve badges", async () => {
     const { el } = await mount({
-      zones: [
-        zone({ id: "z1", name: "Dining room" }),
-        zone({ id: "z2", name: "Terrace", displayOrder: 1 }),
-      ],
+      zones: [zone({ id: "z1", name: "Dining room" }), zone({ id: "z2", name: "Terrace" })],
       tables: [
         openTab({
           id: "t1",
@@ -478,10 +474,7 @@ describe("till-floor-screen", () => {
 
   it("orders the chooser rooms by name", async () => {
     const { el } = await mount({
-      zones: [
-        zone({ id: "z2", name: "Terrace", displayOrder: -1 }),
-        zone({ id: "z1", name: "Dining room", displayOrder: 0 }),
-      ],
+      zones: [zone({ id: "z2", name: "Terrace" }), zone({ id: "z1", name: "Dining room" })],
       tables: [table({ id: "t1", zoneId: "z1" })],
     });
     const tabs = (await floorRooms(el)).map((row) => row.dataset.floorOverviewZone);
@@ -570,10 +563,7 @@ describe("closed floor zones", () => {
     try {
       setLocale(locale);
       const { el } = await mount({
-        zones: [
-          zone({ name: "Terrace", closed: true }),
-          zone({ id: "z2", name: "Upstairs", displayOrder: 1 }),
-        ],
+        zones: [zone({ name: "Terrace", closed: true }), zone({ id: "z2", name: "Upstairs" })],
         canChangeToday: true,
       });
       const open = vi.fn();
@@ -628,7 +618,7 @@ it("opens the first zone for an address with an empty zone segment", async () =>
   url.pathname = "/app/tabs/floor/zone/~";
   history.replaceState(null, "", url);
   const { el } = await mount({
-    zones: [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })],
+    zones: [zone(), zone({ id: "z2", name: "Terrace" })],
     tables: [table(), table({ id: "t9", label: "9", zoneId: null })],
   });
   expect((await floorRooms(el)).map((row) => row.dataset.floorOverviewZone)).not.toContain("none");

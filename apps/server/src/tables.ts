@@ -46,7 +46,6 @@ export async function listTables(
 export interface FloorZone {
   id: string;
   name: string;
-  displayOrder: number;
   active: boolean;
 }
 
@@ -59,7 +58,6 @@ export async function listZones(
     .select({
       id: floorZones.id,
       name: floorZones.name,
-      displayOrder: floorZones.displayOrder,
       active: floorZones.active,
     })
     .from(floorZones)

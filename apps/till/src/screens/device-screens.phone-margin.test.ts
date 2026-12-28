@@ -199,7 +199,6 @@ describe("device screens at phone width", () => {
         {
           id: "z1",
           name: "Downstairs bar",
-          displayOrder: 0,
           active: true,
           closesAt: null,
           closed: false,
@@ -259,7 +258,6 @@ describe("device screens at phone width", () => {
           {
             id: "z1",
             name: "Comedor",
-            displayOrder: 0,
             active: true,
             closesAt: null,
             closed: false,

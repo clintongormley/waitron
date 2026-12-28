@@ -361,7 +361,6 @@ describe("seatsGuests", () => {
   const zone = (serviceMode: FloorZone["serviceMode"]): FloorZone => ({
     id: "z1",
     name: "Bar",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,

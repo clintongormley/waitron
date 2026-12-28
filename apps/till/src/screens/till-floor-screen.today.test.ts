@@ -25,7 +25,6 @@ function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
     id: "z1",
     name: "Dining room",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,
@@ -320,7 +319,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
       const next = stubApi();
       const el = await mount([planned("t1", 2), planned("t2", 20)], api, [
         zone(),
-        zone({ id: "z2", name: "Terrace", displayOrder: 1 }),
+        zone({ id: "z2", name: "Terrace" }),
       ]);
       const parent = el.parentElement!;
       await drop(el, { tableId: "t2", x: 5, y: 3, targetId: "t1" });
@@ -528,7 +527,7 @@ describe("till-floor-screen: dragging on today's plan", () => {
 
   it("the status line clears on the next drop and on a change of zone", async () => {
     const api = stubApi();
-    const zones = [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })];
+    const zones = [zone(), zone({ id: "z2", name: "Terrace" })];
     const tables = [
       planned("t1", 2, { fixed: true, joinId: "j1" }),
       planned("t2", 4, { joinId: "j1" }),
@@ -806,7 +805,7 @@ describe("till-floor-screen: the room's revision on today's plan", () => {
         { ...planned("t3", 2, { zoneRevision: 3 }), zoneId: "z2" },
       ],
       api,
-      [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })],
+      [zone(), zone({ id: "z2", name: "Terrace" })],
     );
     await drop(el, { tableId: "t1", x: 12, y: 5, targetId: null });
     await settle(el);

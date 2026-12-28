@@ -8,11 +8,11 @@ it.each([true, false])(
   "the floor bar shows the scheduled closing time without an extension control (closed=%s)",
   async (closed) => {
     const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
+      selectedZoneId: "terrace",
       zones: [
         {
           id: "terrace",
           name: "Terrace",
-          displayOrder: 0,
           active: true,
           closed,
           closesAt: "22:00",
@@ -24,7 +24,6 @@ it.each([true, false])(
         {
           id: "bar",
           name: "Bar",
-          displayOrder: 1,
           active: true,
           closed: false,
           closesAt: null,
@@ -50,7 +49,6 @@ it("the floor bar names a closing zone exactly as typed when its name spells the
       {
         id: "terrace",
         name: "Terrace {time}",
-        displayOrder: 0,
         active: true,
         closed: false,
         closesAt: "22:00",

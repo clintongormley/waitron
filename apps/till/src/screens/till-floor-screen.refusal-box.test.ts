@@ -28,10 +28,9 @@ const BOOKED = "6 has a booking at 21:30.";
 const PHONE = [390, 844] as const;
 const WIDE = [1024, 768] as const;
 
-const zone = (id: string, name: string, displayOrder: number): FloorZone => ({
+const zone = (id: string, name: string): FloorZone => ({
   id,
   name,
-  displayOrder,
   active: true,
   closesAt: null,
   closed: false,
@@ -87,7 +86,7 @@ async function atFloor(
   { view = "map", dots = true, tables = 8 }: Shown = {},
 ) {
   await page.viewport(width, height);
-  const zones = [zone("z1", "Dining room", 0), zone("z2", "Terrace", 1)];
+  const zones = [zone("z1", "Dining room"), zone("z2", "Terrace")];
   const { el, host } = await mountApp({
     getTill: vi.fn().mockResolvedValue(till),
     listZones: vi.fn().mockResolvedValue(zones),

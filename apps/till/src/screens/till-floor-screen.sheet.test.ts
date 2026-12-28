@@ -22,7 +22,6 @@ import { countShown, countStepper } from "../widgets/count-row.test-helpers.js";
 const zone: FloorZone = {
   id: "z1",
   name: "Comedor",
-  displayOrder: 0,
   active: true,
   closesAt: null,
   closed: false,

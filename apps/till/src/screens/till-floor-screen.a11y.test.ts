@@ -19,7 +19,6 @@ const zones: FloorZone[] = [
   {
     id: "z1",
     name: "Dining room",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,
@@ -31,7 +30,6 @@ const zones: FloorZone[] = [
   {
     id: "z2",
     name: "Terrace",
-    displayOrder: 1,
     active: true,
     closesAt: null,
     closed: false,
@@ -821,7 +819,6 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
           ...zones[1]!,
           id: `f${i}`,
           name,
-          displayOrder: i + 1,
         })),
       ];
       const familyTables: TableState[] = [
@@ -848,10 +845,10 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       );
       const marks = (await floorRooms(el)).filter((row) => row.hasAttribute("data-mark"));
       expect(marks.map((mark) => mark.getAttribute("data-mark"))).toEqual([
-        "ready",
-        "forgotten",
-        "fire",
         "bill",
+        "ready",
+        "fire",
+        "forgotten",
         "ready",
         "table-warning",
       ]);
@@ -930,7 +927,11 @@ for (const locale of ["en-GB", "es-ES"]) {
             const { el, host } = await mountWidget<TillFloorScreen>(
               "till-floor-screen",
               {
-                zones: [{ ...zones[0]!, name: "Terrace", closed: true }, zones[1]!],
+                selectedZoneId: "z1",
+                zones: [
+                  { ...zones[0]!, name: "Terrace", closed: true },
+                  { ...zones[1]!, name: "Bar" },
+                ],
                 tables: [
                   {
                     ...tables[2]!,

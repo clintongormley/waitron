@@ -40,7 +40,6 @@ export interface FloorZone {
   closed: boolean;
   id: string;
   name: string;
-  displayOrder: number;
   active: boolean;
   /** The zone's department has a floor plan set. */
   hasPlan: boolean;

@@ -8,11 +8,10 @@ import "../widgets/till-shell.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import { swipeRooms } from "./floor-zone-paging.js";
 
-function zone(id: string, name: string, displayOrder: number): FloorZone {
+function zone(id: string, name: string): FloorZone {
   return {
     id,
     name,
-    displayOrder,
     active: true,
     closesAt: null,
     closed: false,
@@ -51,7 +50,7 @@ function table(id: string, zoneId: string): TableState {
   };
 }
 
-const three = [zone("z1", "Atrium", 0), zone("z2", "Bar", 1), zone("z3", "Patio", 2)];
+const three = [zone("z1", "Atrium"), zone("z2", "Bar"), zone("z3", "Patio")];
 const tables = [table("t1", "z1"), table("t2", "z2"), table("t3", "z3")];
 
 async function mount(zones: FloorZone[] = three): Promise<TillFloorScreen> {

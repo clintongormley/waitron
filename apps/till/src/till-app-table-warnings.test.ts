@@ -32,7 +32,6 @@ afterEach(async () => {
 const room: FloorZone = {
   id: "z1",
   name: "Room",
-  displayOrder: 0,
   active: true,
   closesAt: null,
   closed: false,

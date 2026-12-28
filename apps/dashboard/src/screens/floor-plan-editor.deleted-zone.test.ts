@@ -32,8 +32,8 @@ class App extends LitElement {
   readonly leave = new LeaveController(this);
   readonly live = new LiveData();
   zones: Awaited<ReturnType<DashboardApi["listZones"]>> = [
-    { id: "z1", name: "Terrace", displayOrder: 0, active: true },
-    { id: "z2", name: "Bar", displayOrder: 1, active: true },
+    { id: "z1", name: "Terrace", active: true },
+    { id: "z2", name: "Bar", active: true },
   ];
   readonly save = vi.fn(async (): Promise<Awaited<ReturnType<DashboardApi["saveFloorPlan"]>>> => ({
     revision: 4,

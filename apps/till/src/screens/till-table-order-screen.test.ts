@@ -4446,12 +4446,11 @@ describe("till-table-order-screen", () => {
 
     it("Move guests lists the guests' own room first, then the other rooms in the floor's order", async () => {
       const { party } = partyTables();
-      const room = (id: string, displayOrder: number): FloorZone => ({
+      const room = (id: string): FloorZone => ({
         id,
         name: id,
         closesAt: null,
         closed: false,
-        displayOrder,
         active: true,
         hasPlan: true,
         layoutSetName: null,
@@ -4463,7 +4462,7 @@ describe("till-table-order-screen", () => {
         lines: [pendingLine],
         orderId: "wo-4",
         party,
-        zones: [room("zone-terrace", 0), room("zone-dining", 1), room("zone-bar", 2)],
+        zones: [room("zone-terrace"), room("zone-dining"), room("zone-bar")],
         tables: [
           { ...at("t4", "Dining 1", "zone-dining"), condition: "held", party },
           at("b1", "Bar 1", "zone-bar"),
@@ -4484,7 +4483,6 @@ describe("till-table-order-screen", () => {
         name: id,
         closesAt: null,
         closed: false,
-        displayOrder: 0,
         active: true,
         hasPlan: true,
         layoutSetName: null,

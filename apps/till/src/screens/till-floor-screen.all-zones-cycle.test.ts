@@ -10,11 +10,10 @@ import "../widgets/till-shell.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterZoneSummary } from "../state/counter-zone-summaries.js";
 
-function zone(id: string, name: string, displayOrder: number): FloorZone {
+function zone(id: string, name: string): FloorZone {
   return {
     id,
     name,
-    displayOrder,
     active: true,
     closesAt: null,
     closed: false,
@@ -54,10 +53,10 @@ function table(id: string, zoneId: string): TableState {
 }
 
 const zones = [
-  zone("z1", "Atrium", 0),
-  zone("z2", "Bar", 1),
-  zone("z3", "Patio", 2),
-  { ...zone("counter", "Counter", 3), serviceMode: "prepay" as const },
+  zone("z1", "Atrium"),
+  zone("z2", "Bar"),
+  zone("z3", "Patio"),
+  { ...zone("counter", "Counter"), serviceMode: "prepay" as const },
 ];
 const tables = [table("t1", "z1"), table("t2", "z2"), table("t3", "z3")];
 

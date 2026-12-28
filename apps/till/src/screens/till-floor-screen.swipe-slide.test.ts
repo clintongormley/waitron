@@ -6,11 +6,10 @@ import type { TillFloorScreen } from "./till-floor-screen.js";
 import "./till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 
-function zone(id: string, name: string, displayOrder: number): FloorZone {
+function zone(id: string, name: string): FloorZone {
   return {
     id,
     name,
-    displayOrder,
     active: true,
     closesAt: null,
     closed: false,
@@ -49,7 +48,7 @@ function table(id: string, zoneId: string): TableState {
   };
 }
 
-const zones = [zone("z1", "Terrace", 0), zone("z2", "Bar", 1), zone("z3", "Patio", 2)];
+const zones = [zone("z1", "Terrace"), zone("z2", "Bar"), zone("z3", "Patio")];
 const tables = [table("t1", "z1"), table("t2", "z2"), table("t3", "z3")];
 
 declare module "vitest/browser" {

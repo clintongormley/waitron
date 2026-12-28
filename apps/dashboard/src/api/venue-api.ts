@@ -181,7 +181,6 @@ export interface VenuePrivacy {
 export interface FloorZone {
   id: string;
   name: string;
-  displayOrder: number;
   active: boolean;
 }
 
@@ -354,7 +353,7 @@ export class VenueApi extends PaymentsApi {
   listZones(): Promise<FloorZone[]> {
     return this.#request<FloorZone[]>("/management-api/zones", "GET");
   }
-  updateZone(id: string, patch: { name?: string; displayOrder?: number }): Promise<void> {
+  updateZone(id: string, patch: { name: string }): Promise<void> {
     return this.#request<void>(`/management-api/zones/${id}`, "PATCH", patch);
   }
   getZoneDeleteImpact(id: string): Promise<DeleteImpact> {

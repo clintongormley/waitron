@@ -13,7 +13,6 @@ function zone(layoutDue: FloorZone["layoutDue"] = null): FloorZone {
   return {
     id: "z1",
     name: "Comedor",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,

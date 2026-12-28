@@ -20,7 +20,6 @@ function zone(id: string, name: string, layoutDue: Offer): FloorZone {
   return {
     id,
     name,
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,

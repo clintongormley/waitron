@@ -11,10 +11,9 @@ import "./till-floor-screen.js";
 import type { FloorZone, TableState } from "../api/floor-api.js";
 import type { CounterWaitingOrder } from "../api/orders-api.js";
 
-const zone = (id: string, name: string, displayOrder: number): FloorZone => ({
+const zone = (id: string, name: string): FloorZone => ({
   id,
   name,
-  displayOrder,
   active: true,
   closesAt: null,
   closed: false,
@@ -62,7 +61,7 @@ function table(
   };
 }
 
-const zones = [zone("z1", "Dining room", 0), zone("z2", "Terrace", 1)];
+const zones = [zone("z1", "Dining room"), zone("z2", "Terrace")];
 const tables = [table("t1", "z1", 2), table("t2", "z1", 6), table("t3", "z2", 2)];
 const counters = [
   {
