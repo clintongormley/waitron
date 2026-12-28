@@ -50,7 +50,7 @@ import {
   requireSupportedCorrection,
   requireTaxpayerDomicile,
 } from "./correction-eligibility.js";
-import { customerOfVersion, storedCounterparty } from "./counterparty.js";
+import { customerOfVersion, storedCounterparty, storedCustomerOf } from "./counterparty.js";
 import { authorizeCorrectionApproval } from "./correction-approval.js";
 import { authorizeAdvanceRefund, authorizeReopenedCredit } from "./correction-reopen.js";
 import { authorizeReopening } from "./correction-reopening.js";
@@ -81,6 +81,7 @@ import {
   checkPartialCorrectionHistory,
 } from "./partial-correction-breakdown.js";
 import type { RecordSaleLine } from "./record-sale.js";
+import { authorizeWaitingCustomer, readWaitingCustomers } from "./waiting-customer.js";
 import { linesMismatch, standingCredit, type StandingCredit } from "./standing-credit.js";
 
 const ZERO = decimal("0");
@@ -181,7 +182,8 @@ export interface RecordCorrectionInput {
     | { invoiceCorrectionId: string }
     | { advanceCorrectionId: string; billPaymentId: string }
     | { reopenedBillId: string; tillSessionId: string }
-    | { reopeningId: string }
+    /** `waitingOn`: its bill, whose waiting customer a restatement names if the authority holds nothing. */
+    | { reopeningId: string; waitingOn?: string }
     | { asFirstAuthorised: true };
   /** The correction the authority refused that this one issues again, dated now, beside its own
    * `correctsSaleId`, `reason` and `fullInvoice`, a `total` of zero and no `lines`: the refused one
@@ -249,7 +251,7 @@ export async function recordCorrection(
   tx: Transaction,
   backend: FiscalBackend,
   input: RecordCorrectionInput,
-): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
+): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef; namesWaiting: boolean }> {
   return recordApprovedCorrection(tx, backend, input);
 }
 
@@ -261,7 +263,7 @@ export async function recordApprovedCorrection(
   tx: Transaction,
   backend: FiscalBackend,
   input: Omit<RecordCorrectionInput, "authz"> & { authz: CorrectionAuthz },
-): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
+): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef; namesWaiting: boolean }> {
   await refuseCreditCorrection(tx, input.correctsSaleId);
   requireWholeCreditReason(
     input.fullInvoice === true,
@@ -316,7 +318,7 @@ export async function recordApprovedCorrection(
     fullInvoice ? "full_corrective" : "corrective",
   );
 
-  const authorization =
+  let authorization =
     "advanceCorrectionId" in input.authz
       ? await authorizeAdvanceRefund(tx, input.authz, correctsSaleId, input.total)
       : "reopeningId" in input.authz
@@ -381,8 +383,7 @@ export async function recordApprovedCorrection(
 
   const rectifiesSaleId = await latestVersionOf(tx, correctsSaleId);
   // A correction of the customer's details restates the invoice, so the latest version names them.
-  const customer = fullInvoice ? await customerOfVersion(tx, rectifiesSaleId) : null;
-  const counterparty = customer === null ? null : storedCounterparty(customer);
+  let customer = fullInvoice ? await customerOfVersion(tx, rectifiesSaleId) : null;
   const standing =
     derived === undefined
       ? await standingFor(tx, backend, correctsSaleId, {
@@ -550,8 +551,21 @@ export async function recordApprovedCorrection(
       );
   const restatement =
     (change && restated ? replacingWithout(change, restated) : restated) ?? undefined;
+  const billId = "reopeningId" in input.authz ? input.authz.waitingOn : undefined;
+  const nothingHeld = async () =>
+    (await backend.authorityHolds?.(tx, correctsSaleId, input.nodeId)) === "nothing";
+  const waiting =
+    billId && fullInvoice && restatement && (await nothingHeld())
+      ? (await readWaitingCustomers(tx, [billId])).get(billId)?.customer
+      : undefined;
+  if (billId && waiting) {
+    const { address, ...counterparty } = waiting;
+    const asked = { billId, target: correctsSaleId, counterparty, address };
+    authorization = await authorizeWaitingCustomer(tx, asked);
+    customer = storedCustomerOf(counterparty, address);
+  }
   const reason =
-    input.reason === "other_if_restated"
+    waiting || input.reason === "other_if_restated"
       ? restatement === undefined
         ? "article_80"
         : "other"
@@ -667,12 +681,12 @@ export async function recordApprovedCorrection(
       descriptionOfOperation,
       total: change?.total ?? correction,
       vatBreakdown: change?.vatBreakdown ?? vatBreakdown,
-      counterparty,
+      counterparty: customer && storedCounterparty(customer),
     },
-    restatement === undefined ? named : { ...named, restatement },
+    restatement ? { ...named, restatement, ...(waiting && { customerChange: true }) } : named,
   );
 
-  return { saleId, fiscal };
+  return { saleId, fiscal, namesWaiting: waiting !== undefined };
 }
 
 /** The advances whose payments are on the bill whose reopening the correction closes: Reopen bill

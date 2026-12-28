@@ -7,6 +7,7 @@ import {
 import type { Transaction } from "@waitron/db";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { fileCustomer, makeFullInvoice } from "./customer-reissue.js";
+import type { SaleId } from "@waitron/shared";
 import type { SaleOriginConfig } from "./trading-context.js";
 import { deleteWaitingCustomer } from "./waiting-customer.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -26,9 +27,9 @@ export async function fileWaitingCustomer(
   cfg: SaleOriginConfig,
   billId: string,
   waiting: WaitingCustomer,
-  sending: { personId: string | null; unsent?: true; reopeningId: string },
+  sending: { personId: string | null; unsent?: true; reopeningId: string; filed?: SaleId },
 ): Promise<void> {
-  const { personId, unsent, reopeningId } = sending;
+  const { personId, unsent, reopeningId, filed } = sending;
   const { id: own } = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, own);
   if ((await standsAtCents(tx, target)) > 0) {
@@ -53,7 +54,7 @@ export async function fileWaitingCustomer(
         noEmail ? { ...deps, invoiceEmailAvailable: undefined } : deps,
         cfg,
         { saleId: target, contactId: own },
-        { recipient, delivery: typed ?? chosen, credit, requestKey: reopeningId },
+        { recipient, delivery: typed ?? chosen, credit, requestKey: reopeningId, filed },
         { personId: by, authz: { waitingCustomerOf: billId } },
       );
     }

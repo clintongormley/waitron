@@ -16,9 +16,9 @@ export async function fileChange(
   deps: Pick<TillSaleDeps, "backend" | "clock">,
   cfg: SaleOriginConfig,
   change: ReopenedBillChange,
-  reopeningId: string,
-): Promise<SaleId> {
-  const saleId = await fileCorrection(
+  authz: { reopeningId: string; waitingOn?: string },
+): ReturnType<typeof recordCorrection> {
+  const filed = await fileCorrection(
     tx,
     deps,
     cfg,
@@ -27,13 +27,13 @@ export async function fileChange(
       total: change.total,
       lines: change.lines,
       partialVatBreakdown: change.split,
-      authz: { reopeningId },
+      authz,
     },
     { saleId: change.correctsSaleId },
     change.onlyMovedOff,
   );
-  await linkSaleDishes(tx, saleId, change.identities);
-  return saleId;
+  await linkSaleDishes(tx, filed.saleId, change.identities);
+  return filed;
 }
 
 /** Credits the whole invoice of `billId`, which holds no dish, under its reopening. */
@@ -43,7 +43,7 @@ export async function fileWholeCredit(
   cfg: SaleOriginConfig,
   billId: string,
   reopeningId: string,
-): Promise<SaleId> {
+): ReturnType<typeof recordCorrection> {
   const invoice = (await readOrderInvoice(tx, billId))!;
   const target = await correctionTargetFor(tx, invoice.id);
   return fileCorrection(
@@ -73,9 +73,9 @@ async function fileCorrection(
   > & { authz: { reopeningId: string } },
   described: { saleId: SaleId; target?: SaleId },
   onlyMovedOff: boolean,
-): Promise<SaleId> {
+): ReturnType<typeof recordCorrection> {
   const fullInvoice = await fullInvoiceCorrectionFields(tx, request, onlyMovedOff);
-  const { saleId } = await recordCorrection(tx, deps.backend, {
+  return recordCorrection(tx, deps.backend, {
     operationDescription: await filedOrCurrentOperationDescription(
       tx,
       deps.backend,
@@ -96,5 +96,4 @@ async function fileCorrection(
     ...request,
     ...fullInvoice,
   });
-  return saleId;
 }

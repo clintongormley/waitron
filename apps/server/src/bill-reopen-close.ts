@@ -113,7 +113,7 @@ export interface SourceClosing {
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
  * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close. A bill holding no dish files
  * a whole credit of its invoice. A customer waiting on it counts as something to file, and is filed
- * last ({@link fileWaitingCustomer}). Every other reopened bill {@link nextSource} finds closes first
+ * last ({@link fileWaitingCustomer}); a correction that names them is sent then, and not answered. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an
@@ -163,15 +163,18 @@ export async function closeReopenedBill(
   const how = typeof closing === "function" ? await closing(changed, customer) : closing;
   if (how === "unchanged" && changed)
     throw new AppError("bill.changed_since_last_close", { workingOrderId: billId });
-  const correctiveSaleId =
+  const authz = { reopeningId: reopening.id, waitingOn: customer && billId };
+  const correction =
     change === null
       ? await fileWholeCredit(tx, deps, cfg, billId, reopening.id)
       : change.changed
-        ? await fileChange(tx, deps, cfg, change, reopening.id).catch((error: unknown) => {
+        ? await fileChange(tx, deps, cfg, change, authz).catch((error: unknown) => {
             if (!isAppError(error) || !hasCode(error, "sale.correction_exceeds_total")) throw error;
             throw new AppError(error.code, { ...error.params, workingOrderId: billId });
           })
         : null;
+  const correctiveSaleId = correction?.saleId ?? null;
+  const filed = correction?.namesWaiting ? correction.saleId : undefined;
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -207,10 +210,11 @@ export async function closeReopenedBill(
     else await settleClosedWithNoTill(tx, deps, cfg, billId, reopening.countsAt);
   }
   if (customer !== undefined) {
-    const sending = { ...operator, unsent: sources.unsent, reopeningId: reopening.id };
+    const sending = { ...operator, unsent: sources.unsent, reopeningId: reopening.id, filed };
     await fileWaitingCustomer(tx, deps, cfg, billId, customer, sending);
   }
-  return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId };
+  const unsent = filed === undefined ? correctiveSaleId : null;
+  return { reopeningId: reopening.id, reopenedBy: reopening.reopenedBy, correctiveSaleId: unsent };
 }
 
 /**

@@ -305,3 +305,39 @@ it("prints the update when the day close files it for a customer who waits", asy
   const sent = sql`select medium from invoice_deliveries where sale_id = ${bill.newest()}`;
   expect(venue.db.all(sent)).toEqual([{ medium: "receipt" }]);
 });
+
+it.each([
+  ["print", RIGHT, unknownNumber, null, "receipt"],
+  ["the day close", RIGHT, unknownNumber, null, "receipt"],
+  ["the day close", RIGHT_NAME, unknownName, null, "receipt"],
+  ["the day close", RIGHT, unknownNumber, "new@example.test", "email"],
+])(
+  "a receipt's refused invoice, a dish off, a customer waits: %s, to %o",
+  async (how, to, refuses, recipient, medium) => {
+    const bill = await invoiced(true, refuses);
+    await gb.markDelivered(venue, bill.saleId, OLD_ADDRESS);
+    await bill.answer();
+    const { length } = bill.documents();
+    await fixture.reopenInPlace(venue, bill.tabId);
+    const salad = (await fixture.dishesOf(venue, bill.tabId)).at(-1)!;
+    const reasonId = await inTx(venue, cancelReasonId);
+    const approval = { reasonId, approver: { personId: venue.adminId, pin: "1234" } };
+    await cancelItemHttp(venue.db, venue.app, admin, bill.tabId, salad.lineNo, "1", approval);
+    const by = { askedBy: venue.operatorId, approvedBy: venue.adminId, files: "new" as const };
+    const way = recipient === null ? null : { medium: "email" as const, recipient };
+    const delivery = way && { by: "customer_change" as const, way };
+    const asked = { ...by, invoiceSaleId: brandSaleId(bill.saleId), customer: to, delivery };
+    await inTx(venue, (tx) => storeWaitingCustomer(tx, bill.tabId, asked));
+    await venue.db.update(printJobs).set({ status: "done", deliveredAt: new Date().toISOString() });
+    const at = new Date(Date.now() + 86_400_000);
+    if (how === "print") await fixture.printReopened(venue, bill.tabId);
+    else expect(await newDayCloseJob(venue, { at, emailing: true }).pass()).toBeNull();
+    const id = bill.newest();
+    expect(bill.documents()).toHaveLength(length + 1);
+    expect(bill.filed(id)).toMatchObject({ kind: "R4", total: "30.00" });
+    const sent = sql`select medium, recipient, authorized_by as approved from invoice_deliveries d
+      join sales s on s.id = d.sale_id where s.id = ${id}`;
+    expect(venue.db.all(sent)).toEqual([{ medium, recipient, approved: venue.adminId }]);
+    await settlesAt(bill, "30.00");
+  },
+);
