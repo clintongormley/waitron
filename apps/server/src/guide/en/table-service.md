@@ -330,6 +330,9 @@ If **Venue** loses the box connection, choose **Try again** to reload the affect
 
 Tap **Bills** in the bottom bar.
 
+Tap **Open** and choose **Paid** to find settled bills, or **Ready to hand over** for counter orders.
+To see refunds, tap **Bills** beside the status and choose **Refunds**.
+
 **Open** shows bills from any day, newest first. Tap a table, a parked order, a counter order
 waiting for handover, an unpaid bill or a refund in progress. To include finished sales, type
 in the search field at the top. You can look up a guest's name, phone or email, a table, an order, receipt or invoice number, the

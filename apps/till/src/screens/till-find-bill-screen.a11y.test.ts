@@ -23,7 +23,7 @@ afterEach(() => {
 });
 describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
   it.each(["en-GB", "es-ES"])(
-    "open bills and refunds, sales, the Days, Staff and Kind sheets, empty and error in %s",
+    "open bills and refunds, sales, the Days, Staff, Kind and Status sheets, empty and error in %s",
     async (language) => {
       setLocale(language);
       await page.viewport(390, 844);
@@ -102,7 +102,7 @@ describe.each(["light", "dark"] as const)("Find a bill %s", (theme) => {
       expect(el.getBoundingClientRect().right).toBeLessThanOrEqual(window.innerWidth);
       await expectNoA11yViolations(host);
       expect(el.shadowRoot!.querySelector("[data-list-more]")).not.toBeNull();
-      for (const name of ["staff", "kind"]) await openAndCheck(name);
+      for (const name of ["staff", "kind", "status"]) await openAndCheck(name);
       await choose("custom");
       await vi.waitFor(() =>
         expect(dateFilter().shadowRoot!.querySelector('wt-input[name="from"]')).not.toBeNull(),

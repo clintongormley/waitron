@@ -1,3 +1,4 @@
+import { billFilters, billQuery, type BillFilter } from "./find-bill-filters.js";
 import { repeat } from "lit/directives/repeat.js";
 import { liveRefresh } from "../state/live-gate.js";
 import { TILL_LIVE_TYPES } from "../api/live-connection.js";
@@ -70,7 +71,7 @@ const presets = [
   "custom",
   "any",
 ] as const;
-const kinds = ["any", "open", "sale", "full-invoice", "corrective", "refund", "overpaid"] as const;
+
 const label = (key: string) => t(`find_page.${key}` as StringKey);
 function validDate(value: string): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -98,6 +99,10 @@ export class TillFindBillScreen extends LitElement {
     firstReadNoticeStyles,
     FirstListRead.styles,
     css`
+      .bill-kinds {
+        display: flex;
+        gap: var(--wt-space-2);
+      }
       :host {
         position: relative;
         display: block;
@@ -233,7 +238,7 @@ export class TillFindBillScreen extends LitElement {
     const tick = () => {
       if (
         (!changed && live?.up) ||
-        (this.kind !== "open" && this.kind !== "any") ||
+        (!this.#openOnly && this.kind !== "any" && this.kind !== "bills") ||
         this.busy ||
         this.listLoading ||
         this.#refresh ||
@@ -268,11 +273,14 @@ export class TillFindBillScreen extends LitElement {
   @state() private dateTo = "";
   @state() private search = "";
   @state() private staffId?: string;
-  @state() private chosenKind?: (typeof kinds)[number];
-  get kind(): (typeof kinds)[number] {
+  @state() private chosenKind?: BillFilter;
+  get kind(): BillFilter {
     return (
       this.chosenKind ?? (this.#searching || this.dates.preset !== "unchosen" ? "any" : "open")
     );
+  }
+  get #openOnly(): boolean {
+    return billQuery(this.kind).type === "open";
   }
   #history?: FindBillOptions;
   @state() private rows: FoundRow[] = [];
@@ -466,7 +474,7 @@ export class TillFindBillScreen extends LitElement {
     const controller = (this.#optionsController = new AbortController());
     this.optionsError = undefined;
     try {
-      if (this.kind === "open") {
+      if (this.#openOnly) {
         const first = await this.#readPage(0, true, controller.signal);
         if (generation !== this.#optionsGeneration || !this.active || !this.isConnected) return;
         if (this.staffId && !first.transactionStaff!.some(({ id }) => id === this.staffId)) {
@@ -622,7 +630,7 @@ export class TillFindBillScreen extends LitElement {
   /** `anyDate` says what page 0 covered: the box can start or stop answering `unchosen` for every
    * date between two pages, and a later page must stay on page 0's range. */
   async #readPage(page: number, anyDate: boolean, signal: AbortSignal) {
-    if (this.kind !== "open" && !this.#history) {
+    if (!this.#openOnly && !this.#history) {
       const options = await this.api.findBillOptions({ signal });
       signal.throwIfAborted();
       this.#history = options;
@@ -638,7 +646,7 @@ export class TillFindBillScreen extends LitElement {
         page,
         dates,
         ...(this.staffId === undefined ? {} : { staffId: this.staffId }),
-        type: this.kind === "any" ? "all" : this.kind,
+        ...billQuery(this.kind),
       },
       { signal },
     );
@@ -646,10 +654,9 @@ export class TillFindBillScreen extends LitElement {
   #take(result: TransactionsPage, page: number, shown: FoundRow[]): void {
     if (page === 0) {
       const chosen = this.options?.transactionStaff.find((person) => person.id === this.staffId);
-      this.options =
-        this.kind === "open"
-          ? { timeZone: result.timeZone!, transactionStaff: result.transactionStaff ?? [] }
-          : this.#history;
+      this.options = this.#openOnly
+        ? { timeZone: result.timeZone!, transactionStaff: result.transactionStaff ?? [] }
+        : this.#history;
       if (
         chosen &&
         this.options &&
@@ -689,7 +696,7 @@ export class TillFindBillScreen extends LitElement {
     this.#schedule(true);
   }
   get #shownPreset(): (typeof presets)[number] {
-    if (this.kind === "open") return "any";
+    if (this.#openOnly && this.dates.preset === "unchosen") return "any";
     if (this.dates.preset !== "unchosen") return this.dates.preset;
     return !this.#searching || this.answeredAnyDate ? "any" : "today";
   }
@@ -712,7 +719,7 @@ export class TillFindBillScreen extends LitElement {
     this.staffId = staffId;
     this.#schedule();
   }
-  #setKind(kind: (typeof kinds)[number]): void {
+  #setKind(kind: BillFilter): void {
     const previous = this.kind;
     this.chosenKind = kind === "open" && !this.#searching ? undefined : kind;
     if (kind === "open") this.dates = { preset: "unchosen" };
@@ -724,11 +731,8 @@ export class TillFindBillScreen extends LitElement {
       { key: "any", label: label("any_staff") },
       ...(this.options?.transactionStaff ?? []).map(({ id, name }) => ({ key: id, label: name })),
     ];
-    const kindLabel = (kind: string) =>
-      kind === "overpaid" ? t("bill_pay.overpaid") : label(kind === "any" ? "any_kind" : kind);
     const chosenStaff = staff.find((choice) => choice.key === (this.staffId ?? "any"));
     const staffText = this.staffId === undefined ? label("any_staff_chip") : chosenStaff?.label;
-    const kindText = this.kind === "any" ? label("any_kind_chip") : kindLabel(this.kind);
     return html`${choiceChip({
         name: "staff",
         sheet: true,
@@ -740,16 +744,7 @@ export class TillFindBillScreen extends LitElement {
         chipText: staffText,
       })}
       <div slot="before" class="bill-kinds">
-        ${choiceChip({
-          name: "kind",
-          sheet: true,
-          label: fill(label("kind_chip"), { kind: kindText }),
-          heading: label("kind"),
-          chosen: this.kind,
-          choices: kinds.map((kind) => ({ key: kind, label: kindLabel(kind) })),
-          choose: (kind) => this.#setKind(kind),
-          chipText: kindText,
-        })}
+        ${billFilters(this.kind, this.#searching || this.#shownPreset !== "any", (kind) => this.#setKind(kind))}
       </div>`;
   }
   get #dateErrorField(): "from" | "to" | undefined {

@@ -9,6 +9,7 @@ import {
   textSearch,
 } from "@waitron/shared";
 import { readOrderProgress } from "./order-state-counts.js";
+import { resolveFindBillDates } from "./find-bill-dates.js";
 import { openCandidates } from "./find-bill-bills.js";
 import { openRefunds } from "./find-bill-refunds.js";
 import {
@@ -167,10 +168,18 @@ export async function readOpenPage(
           ]))
       );
     });
-  const rows = [...listed, ...refunds];
+  const candidates = [...listed, ...refunds];
   if (query.type === "all" || query.type === "bills") {
-    return readMixedTransactions(tx, query, inZones, found, now, rows);
+    return readMixedTransactions(tx, query, inZones, found, now, candidates);
   }
+  const clock = await readVenueClock(tx);
+  const dates =
+    query.status && query.dates.preset !== "unchosen"
+      ? resolveFindBillDates(clock, query.dates, now)
+      : null;
+  const rows = dates
+    ? candidates.filter(({ issuedAt }) => issuedAt >= dates.startAt && issuedAt < dates.endAt)
+    : candidates;
   rows.sort(
     (a, b) =>
       Number("exact" in b && b.exact) - Number("exact" in a && a.exact) ||
@@ -183,8 +192,8 @@ export async function readOpenPage(
     total: rows.length,
     page: query.page,
     pageSize: 50,
-    dates: null,
+    dates,
     transactionStaff,
-    timeZone: (await readVenueClock(tx)).timeZone,
+    timeZone: clock.timeZone,
   };
 }

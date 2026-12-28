@@ -82,7 +82,11 @@ describe("Find a bill list routes", () => {
       status: 200,
       json: { total: 51, rows: [{ bill: { state: "held" } }] },
     });
-    expect(await get(open + "reopened")).toMatchObject({
+    expect(await get(open + "parked&preset=yesterday")).toMatchObject({
+      status: 200,
+      json: { total: 0, rows: [] },
+    });
+    expect(await get(open + "reopened&preset=today")).toMatchObject({
       status: 200,
       json: { total: 1, rows: [{ bill: { workingOrderId: reopened } }] },
     });

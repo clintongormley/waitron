@@ -161,7 +161,8 @@ it.each(["ca-ES", "ca-ES-valencia"])("shows Bills and its date choices in %s", a
   const todayRow = dates.querySelector('[data-choice="today"]')!;
   expect(rowLabel(todayRow)).toBe(today);
   await userEvent.click(todayRow);
-  await pick(el, "kind", "corrective");
+  await pick(el, "kind", "bills");
+  await pick(el, "status", "corrective");
   expect(topBar(el).subtitle).toBe("");
 });
 
@@ -488,12 +489,41 @@ it("starts with open bills without reading history and switches on typing and cl
   await vi.waitFor(() => expect(kinds()).toEqual(["open", "all", "open"]));
 });
 
+it("keeps Ready while searching and drops its status when leaving Bills", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  expect(words(sheetOf(el, "kind")!.querySelector('[slot="trigger"]'))).toBe("Bills");
+  await pick(el, "status", "ready");
+  await ready(el);
+  expect(last()).toMatchObject({ type: "open", status: "ready" });
+  expect(resultCount(el)).toBe("1 found");
+  await type(el, "T3");
+  await vi.waitFor(() => expect(last()).toMatchObject({ q: "T3", type: "open", status: "ready" }));
+  await choose(el, "yesterday");
+  await ready(el);
+  expect(last()).toMatchObject({ type: "open", status: "ready", preset: "yesterday" });
+  await pick(el, "kind", "any");
+  await ready(el);
+  expect(sheetOf(el, "status")).toBeNull();
+  expect(last().type).toBe("all");
+  expect(last().status).toBeUndefined();
+  await pick(el, "kind", "bills");
+  await ready(el);
+  expect(last().type).toBe("bills");
+  expect(words(sheetOf(el, "status")!.querySelector('[slot="trigger"]'))).toBe("Any status");
+  await pick(el, "status", "paid");
+  await type(el, "");
+  await vi.waitFor(() => expect(last()).toMatchObject({ q: "", type: "paid" }));
+});
+
 it("narrows typed words to Open until a date is chosen", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
   await type(el, "T3");
   await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
-  await pick(el, "kind", "open");
+  await pick(el, "kind", "bills");
+  await pick(el, "status", "open");
   await ready(el);
   const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
   expect(last()).toMatchObject({ q: "T3", type: "open" });
@@ -769,7 +799,8 @@ it("starts history on Any date and keeps a chosen day when switching to Overpaid
   expect.soft(presetsAsked(fetcher).at(-1)).toBe("any");
   await choose(el, "yesterday");
   await ready(el);
-  await pick(el, "kind", "overpaid");
+  await pick(el, "kind", "bills");
+  await pick(el, "status", "overpaid");
   await ready(el);
   expect(dateChip(el)).toBe("Yesterday");
   expect(presetsAsked(fetcher).at(-1)).toBe("yesterday");
@@ -802,7 +833,7 @@ it("Overpaid searches all dates for kept tips including bills without a receipt"
     ),
   );
   await ready(el);
-  const menu = await openSheet(el, "kind");
+  const menu = await openSheet(el, "status");
   const option = menu.querySelector<HTMLElement>('[data-choice="overpaid"]');
   expect(option).not.toBeNull();
   expect(rowLabel(option!)).toBe("Overpaid");
@@ -824,7 +855,7 @@ it("Overpaid searches all dates for kept tips including bills without a receipt"
 it("shows the custom period and Today on the date button for corrections", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
-  await pick(el, "kind", "corrective");
+  await pick(el, "status", "corrective");
   await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
   await ready(el);
   expect(topBar(el).subtitle).toBe("");
@@ -2942,11 +2973,25 @@ it.each(["a new search", "a new API context"])(
 it.each([
   ["staff", "staffId", "staff-2", ["Any staff", "Former worker"], "Former worker"],
   [
-    "kind",
+    "status",
     "type",
     "corrective",
-    ["Any kind", "Open", "Sale", "Full invoice", "Correction or credit", "Refund", "Overpaid"],
-    "Correction or credit",
+    [
+      "Any status",
+      "Open",
+      "Parked",
+      "Preparing",
+      "Ready to hand over",
+      "To pay",
+      "Reopened",
+      "Paid",
+      "Deferred payment",
+      "Full invoices",
+      "Corrections and credits",
+      "Overpaid",
+      "Cancelled",
+    ],
+    "Corrections",
   ],
 ])(
   "the %s chip's choice reads the list again once with it",
@@ -2954,12 +2999,12 @@ it.each([
     const { el, fetcher } = await mount();
     await ready(el);
     expect(words(sheetOf(el, chip)!.querySelector('[slot="trigger"]'))).toBe(
-      labels[chip === "kind" ? 1 : 0],
+      labels[chip === "staff" ? 0 : 1],
     );
     const rows = [...(await openSheet(el, chip)).querySelectorAll("[data-choice]")];
     expect(rows.map(rowLabel)).toEqual(labels);
     expect(rows.map((r) => r.getAttribute("aria-checked"))).toEqual(
-      labels.map((_, index) => String(index === (chip === "kind" ? 1 : 0))),
+      labels.map((_, index) => String(index === (chip === "staff" ? 0 : 1))),
     );
     await userEvent.click(rows.find((r) => r.getAttribute("data-choice") === choice)!);
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
@@ -2977,7 +3022,7 @@ it.each([
     expect(requests(fetcher)).toHaveLength(2);
     await pick(el, chip, "any");
     await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
-    expect(requests(fetcher)[2]!.searchParams.get(param)).toBe(chip === "kind" ? "all" : null);
+    expect(requests(fetcher)[2]!.searchParams.get(param)).toBe(chip === "staff" ? null : "bills");
   },
 );
 it.each([
@@ -3096,9 +3141,10 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
   const chipText = (name: string) => words(sheetOf(el, name)!.querySelector('[slot="trigger"]'));
   expect(chipText("staff")).toBe("Personal");
   const open = t("find_page.open", "es-ES");
-  expect(chipText("kind")).toBe(open);
+  expect(chipText("status")).toBe(open);
+  expect(chipText("kind")).toBe(t("floor.bills"));
   expect(sheetOf(el, "staff")!.getAttribute("label")).toBe("Personal, elegir la persona");
-  const label = t("find_page.kind_chip", "es-ES").replace("{kind}", open);
+  const label = t("find_page.kind_chip", "es-ES").replace("{kind}", t("floor.bills"));
   expect(sheetOf(el, "kind")!.getAttribute("label")).toBe(label);
   for (const [name, first] of [
     ["staff", "Cualquier persona"],
@@ -3109,9 +3155,9 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
     await userEvent.keyboard("{Escape}");
     await vi.waitFor(() => expect(menuOpen(sheet)).toBe(false));
   }
-  await pick(el, "kind", "sale");
-  await vi.waitFor(() => expect(chipText("kind")).toBe("Venta"));
-  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Venta, elegir el tipo");
+  await pick(el, "kind", "any");
+  await vi.waitFor(() => expect(chipText("kind")).toBe("Tipo"));
+  expect(sheetOf(el, "kind")!.getAttribute("label")).toBe("Tipo, elegir el tipo");
   await pick(el, "staff", "staff-2");
   await vi.waitFor(() => expect(chipText("staff")).toBe("Former worker"));
 });
@@ -3139,9 +3185,9 @@ it("keeps the Days, Staff and Kind chips on one row at 390 px in Spanish", async
     await ready(el);
     await el.updateComplete;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
-    await pick(el, "kind", "full-invoice");
+    await pick(el, "status", "full-invoice");
     await pick(el, "staff", "staff-2");
-    const chips = ["days", "staff", "kind"].map((name) => sheetOf(el, name)!);
+    const chips = ["days", "staff", "kind", "status"].map((name) => sheetOf(el, name)!);
     const padding = chips.map(
       (chip) =>
         getComputedStyle(chip.shadowRoot!.querySelector('[part="trigger"]')!).paddingInlineStart,
@@ -4957,11 +5003,11 @@ it("keeps the active staff filter visible when Open no longer lists that person"
     findBillApi(async (url) => json(url.pathname.endsWith("options") ? billOptions : open)),
   );
   await ready(el);
-  await pick(el, "kind", "sale");
+  await pick(el, "status", "paid");
   await ready(el);
   await pick(el, "staff", "staff-2");
   await ready(el);
-  await pick(el, "kind", "open");
+  await pick(el, "status", "open");
   await ready(el);
   expect(words(sheetOf(el, "staff")!.querySelector('[slot="trigger"]'))).toBe("Former worker");
 });

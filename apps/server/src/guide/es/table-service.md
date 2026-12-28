@@ -346,6 +346,9 @@ Si **Local** pierde la conexión con el servidor, pulsa **Reintentar** para volv
 
 Toca **Cuentas** en la barra inferior.
 
+Pulsa **Abiertas** y elige **Pagadas** para buscar cuentas cobradas o **Listas para entregar** para ver pedidos de mostrador.
+Para ver las devoluciones, pulsa **Cuentas** junto al estado y elige **Devoluciones**.
+
 **Abiertas** muestra primero las cuentas más recientes, sin límite de fecha. Toca una mesa,
 un pedido aparcado o pendiente de entrega, una cuenta sin pagar o una devolución en curso.
 En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el correo de
