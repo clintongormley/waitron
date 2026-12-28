@@ -3,23 +3,57 @@ set -euo pipefail
 refuse() { printf 'install.refused:%s\n' "$1" >&2; exit 1; }
 [ "$#" = 0 ] || refuse arguments
 [ "$(cat /sys/class/dmi/id/product_name)" = Waitron-B3-dev ] || refuse machine
-# Volatile boot exposes its backing device through systemd's link.
-source_root="$(readlink -f /run/systemd/volatile-root)"
-source_disk="/dev/$(lsblk -nro PKNAME "$source_root")"
-disks="$(lsblk --json -bdno PATH,TYPE,SERIAL,SIZE)"
-targets="$(jq -c --arg source "$source_disk" '[.blockdevices[] | select(.type == "disk" and .path != $source)]' <<< "$disks")"
-[ "$(jq length <<< "$targets")" = 1 ] || refuse disk-count
-target="$(jq -r '.[0].path' <<< "$targets")"
-[ "$(jq -r '.[0].serial' <<< "$targets")" = waitron-dev-target ] || refuse serial
-[[ "$target" = /dev/vd? ]] || refuse device
-size="$(blockdev --getsize64 "$target")"
-[ "$size" -ge 12884901888 ] || refuse size
-[ -z "$(lsblk -nro MOUNTPOINTS "$target")" ] || refuse mounted
-[ -z "$(ls -A "/sys/class/block/${target##*/}/holders")" ] || refuse holders
-if ! cmp -n "$size" "$target" /dev/zero >/dev/null 2>&1; then
+check_drives() {
+  local root devices stick payload target size mounts holders
+  root="$(readlink -f /run/systemd/volatile-root)" || refuse source
+  [ -n "$root" ] || refuse source
+  devices="$(lsblk --json --tree -o PATH,TYPE,TRAN,SERIAL,LABEL)" || refuse inventory
+  stick="$(jq -er --arg root "$root" '
+    [.blockdevices[] | . as $disk | .children[]? | select(.path == $root and .type == "part") | $disk]
+    | select(length == 1) | .[0]
+    | select(.type == "disk" and .tran == "usb" and .serial == "waitron-dev-stick")
+    | .path // empty
+  ' <<< "$devices")" || refuse source
+  payload="$(jq -er --arg stick "$stick" --arg root "$root" '
+    [.. | objects | select(.label == "WAITRON_PAYLOAD")] as $labels
+    | select(($labels | length) == 1)
+    | .blockdevices[] | select(.path == $stick) | .children[]?
+    | select(. == $labels[0] and .type == "part" and .path != $root)
+    | .path // empty
+  ' <<< "$devices")" || refuse payload
+  target="$(jq -ec --arg stick "$stick" '
+    [.blockdevices[] | select(.type == "disk" and .path != $stick)]
+    | select(length == 1) | .[0]
+  ' <<< "$devices")" || refuse disk-count
+  [ "$(jq -r '.serial' <<< "$target")" = waitron-dev-target ] || refuse serial
+  target="$(jq -er '.path' <<< "$target")" || refuse device
+  [[ "$target" = /dev/vd? ]] || refuse device
+  size="$(blockdev --getsize64 "$target")" || refuse size
+  [ "$size" -ge 12884901888 ] || refuse size
+  if [ "$#" = 0 ]; then
+    boot_root="$root"
+    source_disk="$stick"
+    source_payload="$payload"
+    destination="$target"
+    capacity="$size"
+  else
+    [ "$root" = "$boot_root" ] && [ "$stick" = "$source_disk" ] || refuse source
+    [ "$payload" = "$source_payload" ] || refuse payload
+    [ "$target" = "$destination" ] || refuse device
+    [ "$size" = "$capacity" ] || refuse size
+  fi
+  mounts="$(lsblk -nro MOUNTPOINTS "$target")" || refuse mounted
+  [ -z "$mounts" ] || refuse mounted
+  holders="$(ls -A "/sys/class/block/${target##*/}/holders")" || refuse holders
+  [ -z "$holders" ] || refuse holders
+}
+check_drives
+target="$destination"
+cmp -n "$capacity" "$target" /dev/zero >/dev/null 2>&1 || {
+  [ "$?" = 1 ] || refuse compare
   node /opt/waitron-host/box/installer-return.mjs "$target"
   exit 0
-fi
+}
 not_locked=false
 if [ "${WAITRON_DISK_NOT_LOCKED:-}" = yes ]; then not_locked=true; fi
 hardware="$(node /opt/waitron-host/box/installer-hardware.mjs)" || refuse hardware
@@ -28,8 +62,7 @@ case "$hardware" in
   no-tpm|secure-boot-off) "$not_locked" || refuse "$hardware" ;;
   *) refuse hardware ;;
 esac
-[ "$(blockdev --getsize64 "$target")" = "$size" ] || refuse size
-[ "$(lsblk -nro SERIAL "$target")" = waitron-dev-target ] || refuse serial
+check_drives again
 sfdisk "$target" <<'LAYOUT'
 label: gpt
 size=512M, type=U
@@ -78,7 +111,7 @@ mkdir -p "$root/var/lib/docker/volumes/waitron_logs/_data"
 mount -o subvol=@logs "$mapped" "$root/var/lib/docker/volumes/waitron_logs/_data"
 mount -o subvol=@host-state "$mapped" "$root/var/lib/waitron-host"
 chmod 0700 "$root/var/lib/waitron-host"
-mount -o ro /dev/disk/by-label/WAITRON_PAYLOAD "$work/payload"
+mount -o ro "$source_payload" "$work/payload"
 cp -a --sparse=always "$work/payload/." "$root/"
 tar -C "$work/payload" -cpf - . | tar -C "$root" -df -
 uuid="$(blkid -s UUID -o value "$mapped")"

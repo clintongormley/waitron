@@ -35,16 +35,25 @@ case "$name" in
   if [[ "$*" == *SOURCE* ]]; then echo '/dev/mapper/luks-installed-luks[/@rootfs-a]'
   elif [[ "$*" == *FSROOT* ]]; then printf '/@rootfs-a\n/@opt\n/@images\n/@volumes\n/@logs\n/@host-state\n'
   else echo "\${ROOT_UUID:-wrong-root}"; fi ;;
- readlink) [ "$*" = "-f /run/systemd/volatile-root" ] || exit 99; echo "\${SOURCE_ROOT:-/dev/vda2}" ;;
+ readlink) [ "$*" = "-f /run/systemd/volatile-root" ] || exit 99; if [ -e "$PROBED" ] && [ -n "$FINAL_ROOT" ]; then echo "$FINAL_ROOT"
+  else echo "\${SOURCE_ROOT:-/dev/vda2}"; fi ;;
  lsblk)
-  if [[ "$*" == *MOUNTPOINTS* ]]; then echo "\${MOUNTED:-}"
+  if [ "$*" = "--json --tree -o PATH,TYPE,TRAN,SERIAL,LABEL" ]; then
+   if [ -e "$PROBED" ]; then
+    echo "\${FINAL_DISKS:-$DISKS}"; exit "\${FINAL_QUERY_EXIT:-0}"
+   fi
+   echo "$DISKS"
+  elif [[ "$*" == *MOUNTPOINTS* ]]; then
+   if [ -e "$PROBED" ]; then echo "\${FINAL_MOUNTED:-}"; exit "\${MOUNT_EXIT:-0}"; fi
+   echo "\${MOUNTED:-}"
   elif [[ "$*" == *PKNAME* ]]; then
    if [ "\${!#}" = /dev/vda3 ]; then
     if [[ "$*" == *-d* ]]; then echo vda; else printf 'vda\nvda3\n'; fi
    else [[ "\${!#}" == "\${SOURCE_ROOT:-/dev/vda2}" ]] || exit 99; echo "\${SOURCE_PARENT:-vda}"; fi
-  elif [[ "$*" == *SERIAL* && "$*" != *json* ]]; then echo "\${SERIAL:-waitron-dev-target}"
-  else printf '%s\n' "$DISKS"; fi ;;
- ls) echo "\${HOLDERS:-}" ;;
+  else exit 99; fi ;;
+ ls)
+  if [ -e "$PROBED" ]; then echo "\${FINAL_HOLDERS:-}"; exit "\${HOLDER_EXIT:-0}"; fi
+  echo "\${HOLDERS:-}" ;;
  blockdev)
   read -r count < "$SIZE_CALLS"
   printf '%s\n' "$((count + 1))" > "$SIZE_CALLS"
@@ -61,7 +70,9 @@ case "$name" in
   fi
   if [[ "$*" == *http_code* ]]; then printf '%s' "$code"; fi
   if [[ "$1" == *f* && "$code" != 200 ]]; then exit 22; fi ;;
- cmp) exit "\${OCCUPIED:-0}" ;;
+ cmp)
+  [ "$*" = "-n 12884901888 /dev/vdb /dev/zero" ] || [ "$*" = "-n 12884901888 /dev/vda /dev/zero" ] || exit 99
+  exit "\${OCCUPIED:-0}" ;;
  systemd-cryptsetup) echo chip >> "$WRITES"; exit "\${CHIP_EXIT:-0}" ;;
  tpm2_pcrextend) echo "extend:$(/bin/cat "$B3_OPEN_MARKER")" >> "$WRITES"; exit "\${EXTEND_EXIT:-0}" ;;
  reboot) echo reboot >> "$WRITES" ;;
@@ -69,6 +80,7 @@ case "$name" in
  apparmor_parser) echo apparmor >> "$WRITES"; exit "\${APPARMOR_EXIT:-0}" ;;
  node)
   if [ "$1" = /opt/waitron-host/box/installer-hardware.mjs ]; then
+   : > "$PROBED"
    echo "\${HARDWARE-ready}"; exit "\${PROBE_EXIT:-0}"
   fi
   if [ "$1" = /opt/waitron-host/box/installer-return.mjs ]; then
@@ -116,7 +128,7 @@ case "$name" in
  btrfs) : ;;
  mount)
   echo "mount $*" >> "$WRITES"
-  if [[ "$*" == *WAITRON_PAYLOAD* ]]; then /bin/cp -R "$PAYLOAD/." "\${!#}/"; fi ;;
+  if [[ "$*" == "-o ro /dev/vda3 "* ]]; then /bin/cp -R "$PAYLOAD/." "\${!#}/"; fi ;;
  cp)
   echo "cp $*" >> "$WRITES"
   if [[ "$*" == '-a --sparse=always '* ]]; then shift 2; /bin/cp -R "$@"; else /bin/cp "$@"; fi ;;
@@ -169,7 +181,15 @@ const disk = (path = "/dev/vdb", serial = "waitron-dev-target") => ({
   serial,
   size: 12884901888,
 });
-const source = disk("/dev/vda", "waitron-dev-stick");
+const bootPartition = { path: "/dev/vda1", type: "part" };
+const rootPartition = { path: "/dev/vda2", type: "part" };
+const payloadPartition = { path: "/dev/vda3", type: "part", label: "WAITRON_PAYLOAD" };
+const source = {
+  ...disk("/dev/vda", "waitron-dev-stick"),
+  tran: "usb",
+  children: [bootPartition, rootPartition, payloadPartition],
+};
+const inventory = (...blockdevices) => JSON.stringify({ blockdevices });
 function writer(env = {}, args = []) {
   const writes = join(scratch, "writes");
   writeFileSync(writes, "");
@@ -181,6 +201,7 @@ function writer(env = {}, args = []) {
       PATH: `${scratch}:${process.env.PATH}`,
       WRITES: writes,
       SIZE_CALLS: sizeCalls,
+      PROBED: join(mkdtempSync(join(scratch, "scan-")), "done"),
       B3_TMP: scratch,
       LAYOUT_FILE: join(scratch, "layout"),
       DISKS: JSON.stringify({ blockdevices: [source, disk()] }),
@@ -203,10 +224,19 @@ describe("development disk writer", () => {
     ],
     ["disk-count", { DISKS: JSON.stringify({ blockdevices: [source] }) }],
     ["occupied", { OCCUPIED: "1" }],
+    ["compare", { OCCUPIED: "2", NOTICE: "Must not run return" }],
+    ["mounted", { FINAL_MOUNTED: "/personal" }],
+    ["holders", { FINAL_HOLDERS: "dm-0" }],
+    ["mounted", { MOUNT_EXIT: "1" }],
+    ["holders", { HOLDER_EXIT: "1" }],
+    ["inventory", { FINAL_QUERY_EXIT: "1" }],
     ["device", { DISKS: JSON.stringify({ blockdevices: [source, disk("/dev/sdb")] }) }],
     ["size", { DISK_SIZE: "12884901887", FINAL_SIZE: "12884901887" }],
     ["size", { FINAL_SIZE: "12884901889" }],
-    ["serial", { SERIAL: "replacement-disk" }],
+    ["serial", { FINAL_DISKS: inventory(source, disk("/dev/vdb", "replacement-disk")) }],
+    ["source", { FINAL_ROOT: "/dev/vda1" }],
+    ["source", { FINAL_DISKS: inventory({ ...source, path: "/dev/vdd" }, disk()) }],
+    ["source", { FINAL_DISKS: inventory({ ...source, serial: "replacement" }, disk()) }],
     ["mounted", { MOUNTED: "/personal" }],
     ["no-tpm", { HARDWARE: "no-tpm" }],
     ["secure-boot-off", { HARDWARE: "secure-boot-off" }],
@@ -232,6 +262,66 @@ describe("development disk writer", () => {
       expect(result.writes).toBe("/dev/vdb\n");
     },
   );
+  it.each([
+    ["no boot partition", "source", [source, disk()], { SOURCE_ROOT: "/dev/missing" }],
+    ["wrong serial", "source", [{ ...source, serial: "other" }, disk()]],
+    ["non-USB", "source", [{ ...source, tran: "sata" }, disk()]],
+    ["optical", "source", [{ ...source, type: "rom" }, disk()]],
+    ["loop", "source", [{ ...source, type: "loop" }, disk()]],
+    ["ambiguous root", "source", [source, { ...disk(), children: [rootPartition] }]],
+    [
+      "missing payload",
+      "payload",
+      [{ ...source, children: [bootPartition, rootPartition] }, disk()],
+    ],
+    [
+      "foreign payload",
+      "payload",
+      [
+        { ...source, children: [bootPartition, rootPartition] },
+        { ...disk(), children: [{ ...payloadPartition, path: "/dev/vdb1" }] },
+      ],
+    ],
+    [
+      "duplicate label",
+      "payload",
+      [source, disk(), { ...payloadPartition, type: "loop", path: "/dev/loop0" }],
+    ],
+    [
+      "root labelled as payload",
+      "payload",
+      [
+        { ...source, children: [bootPartition, { ...rootPartition, label: "WAITRON_PAYLOAD" }] },
+        disk(),
+      ],
+    ],
+    ["extra zram", "disk-count", [source, disk(), disk("/dev/zram0")]],
+    [
+      "changed payload",
+      "payload",
+      [source, disk()],
+      {
+        FINAL_DISKS: inventory(
+          {
+            ...source,
+            children: [bootPartition, rootPartition, { ...payloadPartition, path: "/dev/vda4" }],
+          },
+          disk(),
+        ),
+      },
+    ],
+    [
+      "changed target",
+      "device",
+      [source, disk()],
+      { FINAL_DISKS: inventory(source, disk("/dev/vdc")) },
+    ],
+  ])("rejects %s without writing", (_, reason, devices, env) => {
+    const result = writer({ DISKS: inventory(...devices), ...env });
+    expect(result.writes).toBe("");
+    expect(result.stderr).toContain(`install.refused:${reason}`);
+    expect(result.status).toBe(1);
+  });
   it("returns to an occupied Waitron target without falling through to the disk writer", () => {
     const result = writer({
       OCCUPIED: "1",
@@ -257,7 +347,19 @@ describe("development disk writer", () => {
       SOURCE_ROOT: "/dev/sda2",
       SOURCE_PARENT: "sda",
       DISKS: JSON.stringify({
-        blockdevices: [disk("/dev/sda", "waitron-dev-stick"), disk("/dev/vda")],
+        blockdevices: [
+          disk("/dev/vda"),
+          { path: "/dev/sr0", type: "rom" },
+          {
+            ...source,
+            path: "/dev/sda",
+            children: [
+              { ...bootPartition, path: "/dev/sda1" },
+              { ...rootPartition, path: "/dev/sda2" },
+              { ...payloadPartition, path: "/dev/sda3" },
+            ],
+          },
+        ],
       }),
     });
     expect(result.status).toBe(42);
@@ -338,6 +440,7 @@ describe("the installed layout", () => {
       ...env,
     });
     expect(result.status, result.stderr).toBe(0);
+    expect(result.writes).toContain("mount -o ro /dev/vda3 ");
     const work = join(
       folder,
       readdirSync(folder).find((name) => name.startsWith("install.")),
