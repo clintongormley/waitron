@@ -41,6 +41,31 @@ const noFloor: FloorDeletion = {
   clear: async () => {},
 };
 
+it("deleting a second counter makes the remaining counter inherit both rules", async () => {
+  await run(async (tx) => {
+    await seedVenue(tx);
+    const { id: departmentId } = await serviceDelete.createDepartment(tx, { name: "Cafe" });
+    const kept = await serviceDelete.createServiceZone(tx, {
+      name: "Inside",
+      departmentId,
+      orderStart: "counter",
+    });
+    const gone = await serviceDelete.createServiceZone(tx, {
+      name: "Outside",
+      departmentId,
+      orderStart: "counter",
+    });
+    await tx
+      .update(floorZones)
+      .set({ paidWhen: "prepay", collectionNumber: "numbered" })
+      .where(eq(floorZones.id, kept.id));
+    await serviceDelete.deleteZone(tx, noFloor, gone.id, NOW);
+    expect(await tx.select().from(floorZones).where(eq(floorZones.id, kept.id))).toMatchObject([
+      { active: true, paidWhen: null, collectionNumber: null },
+    ]);
+  });
+});
+
 it("deleting the counter zone clears its rules and passes the mark to its replacement", async () => {
   await run(async (tx) => {
     await seedVenue(tx);
