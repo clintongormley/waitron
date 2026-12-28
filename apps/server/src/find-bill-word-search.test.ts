@@ -131,7 +131,11 @@ const booked = (tabId: string, contactPhone: string) =>
     }),
   );
 
-async function refundOf(saleId: string, completedAt: string) {
+async function refundOf(
+  saleId: string,
+  completedAt: string,
+  overrides: Partial<typeof refunds.$inferInsert> = {},
+) {
   return inTx(venue, async (tx) => {
     const [tender] = await tx.select().from(tenders).where(eq(tenders.saleId, saleId));
     const id = randomUUID();
@@ -153,6 +157,7 @@ async function refundOf(saleId: string, completedAt: string) {
       state: "completed",
       createdAt: completedAt,
       completedAt,
+      ...overrides,
     });
     return id;
   });
@@ -403,6 +408,26 @@ describe("payment rows", () => {
         total: 1,
         rows: [{ payment: { last4: "0091", amount: "5.00" } }],
       });
+  });
+
+  it("keeps an unfinished customer refund in its zone without a staff member", async () => {
+    const { saleId } = await receipt();
+    const id = await refundOf(saleId, OLD, {
+      source: "customer",
+      requestedBy: null,
+      authorizedBy: null,
+      deviceId: null,
+      method: "card",
+      provider: "recorded-provider",
+      providerPaymentRef: saleId,
+      state: "pending",
+      completedAt: null,
+    });
+    const query = { type: "refund", preset: "any" };
+    const pending = "pending:" + id;
+    expect(idsOf(await ask(venue.app, query))).toEqual([pending]);
+    expect(idsOf(await ask(venue.app, { ...query, zoneId: venue.zoneId }))).toEqual([]);
+    expect(idsOf(await ask(venue.app, { ...query, zoneId: venue.counterZone }))).toEqual([pending]);
   });
 
   it("lists an unfinished refund under both Payments and Refunds", async () => {

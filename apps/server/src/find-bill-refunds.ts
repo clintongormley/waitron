@@ -49,13 +49,18 @@ export async function openRefunds(
   ];
   if (!listed.length) return [];
   const ids = JSON.stringify(listed.map((r) => r.transactionId));
-  const people = await tx.execute<{ key: string; id: string; name: string }>(sql`
+  const matches = await tx.execute<{ key: string; id: string | null; name: string | null }>(sql`
     select x.key, p.id, p.display_name as name from (
       select 'correction:' || id as key, requested_by, original_sale_id as sale_id from invoice_corrections where state = 'open'
       union all select 'pending:' || id, requested_by, sale_id from refunds where state = 'pending'
-    ) x join persons p on p.id=x.requested_by where x.key in (select value from json_each(${ids}))
+    ) x left join persons p on p.id=x.requested_by where x.key in (select value from json_each(${ids}))
     ${place.zoneId || place.departmentId ? sql`and (x.sale_id is null or ${saleAtPlace(sql`x.sale_id`, place)})` : sql.empty()}`);
-  const staff = new Map(people.rows.map(({ key, id, name }) => [key, { id, name }]));
+  const staff = new Map(
+    matches.rows.map(({ key, id, name }) => [
+      key,
+      id === null || name === null ? undefined : { id, name },
+    ]),
+  );
   return listed
     .filter((row) => (!place.zoneId && !place.departmentId) || staff.has(row.transactionId))
     .map((row) => ({ ...row, staff: staff.get(row.transactionId) }));
