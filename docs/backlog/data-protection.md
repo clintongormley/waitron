@@ -47,9 +47,6 @@ compliance”.
 
 - Keep the continuous copy to Waitron Cloud in rehearsal. Before switching it on for
   restaurants, wait for Cloud Billing to apply renewals and lapses.
-  In the Cloud portal, show the existing warning when a signed copy is dated over a minute
-  ahead. With a weekly backup available and the continuous copy two minutes ahead, check
-  that the warning appears and clears when the time is acceptable.
   The local replacement rehearsal used imitation storage. Amazon’s enforcement of temporary
   read-only access remains untested.
 
