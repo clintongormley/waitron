@@ -524,7 +524,8 @@ export function tableSummary(
   ) => {
     const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
     if (visit.error !== undefined) return visit;
-    const header = await guestTableHeader(tx, visit, at, undefined, booking);
+    const phonePayment = await phonePaymentAvailable(tx, payment);
+    const header = await guestTableHeader(tx, visit, at, undefined, booking, phonePayment);
     if (visit.replaced) header.ordering = { state: "closed", bookedFor: null };
     const menuOnly = header.ordering.state === "menu_only";
     const chosen =
@@ -574,9 +575,7 @@ export function tableSummary(
         }),
         bills: menuOnly && !chosen ? [] : visit.bills,
         movedAlone: visit.movedAlone,
-        phonePayment:
-          !(chosen && header.payFirst && header.askGuests) &&
-          (await phonePaymentAvailable(tx, payment)),
+        phonePayment: !(chosen && header.payFirst && header.askGuests) && phonePayment,
       },
     };
   };

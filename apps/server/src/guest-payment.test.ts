@@ -1731,3 +1731,84 @@ it("never labels an unreleased dish Sent even if staff took cash while the stati
   expect(await bill()).toMatchObject({ courses, paid: "20.00" });
   expect(await db.select().from(ticketItems)).toEqual([]);
 });
+
+it("pauses pay-first scans, quotes, sends and staff acceptance while receipt email is down", async () => {
+  const { db, venue, payer, billId, emailReady } = await checkout();
+  const existingTickets = await db.select().from(ticketItems);
+  await db.update(floorZones).set({ tableOrdering: "on", tablePayFirst: true });
+  const table = await inTx(venue, (tx) => createTable(tx, { label: "Door", zoneId: venue.zoneId }));
+  const { pass, ring } = await scanTable(db, table.id);
+  const { menus } = await inTx(venue, (tx) => VENUE_SERVICE.listZoneOffers(tx, venue.zoneId));
+  const payment = { invoiceEmailAvailable: emailReady };
+  const view = createPublicMenuView(
+    db,
+    "en",
+    {
+      zoneId: venue.zoneId,
+      now: () => venue.clock.now().instant,
+      tables: { ring, annotators: [] },
+      payment,
+    },
+    venue.cfg,
+  );
+  try {
+    const { table: read, tableOrder } = view.ordering!;
+    const quote = {
+      expectedTotal: "20.00",
+      table: {
+        bill: { newBill: { name: null, knownSeated: false } },
+        party: { guests: 2, allergies: [] },
+      },
+      menuVersionId: menus[0]!.versionId,
+      dishes: [
+        {
+          key: "a",
+          kind: "dish",
+          menuItemId: venue.offerFor("Octopus"),
+          quantity: 1,
+          variantId: null,
+          options: [],
+          extras: [],
+        },
+      ],
+    };
+    const order = (submissionId: string) =>
+      tableOrder!(pass, { ...quote, submissionId }, () => true);
+    const accept = (submissionId: string) =>
+      send(
+        venue.appWith({ guestRing: ring, ...payment }),
+        venue.cookie,
+        "POST",
+        `/api/tables/${table.id}/guest-job/answer`,
+        { kind: "accept", submissionId },
+      );
+    emailReady.mockResolvedValue(false);
+    expect.soft(await read!(payer.pass)).toMatchObject({
+      table: {
+        ordering: { state: "menu_only" },
+        bills: [],
+        call: "not_offered",
+        phonePayment: false,
+      },
+    });
+    const refused = { status: 409, error: { code: "ordering.not_open" } };
+    expect(await tableOrder!(pass, quote)).toMatchObject(refused);
+    expect(await order(randomUUID())).toMatchObject(refused);
+    emailReady.mockResolvedValue(true);
+    expect(await read!(payer.pass)).toMatchObject({
+      table: { ordering: { state: "open" }, bills: [{ billId, paid: false }] },
+    });
+    expect(await tableOrder!(pass, quote)).toMatchObject({ total: "20.00", needsWaiter: true });
+    const first = randomUUID();
+    expect(await order(first)).toEqual({ state: "waiting", submissionId: first });
+    emailReady.mockResolvedValue(false);
+    expect(await accept(first)).toMatchObject({ status: 409, json: refused.error });
+    emailReady.mockResolvedValue(true);
+    const second = randomUUID();
+    expect(await order(second)).toEqual({ state: "waiting", submissionId: second });
+    expect((await accept(second)).status).toBe(204);
+    expect(await db.select().from(ticketItems)).toEqual(existingTickets);
+  } finally {
+    view.close();
+  }
+});

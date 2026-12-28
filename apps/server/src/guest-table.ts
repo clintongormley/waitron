@@ -77,6 +77,7 @@ export async function tableServiceHeader(
   hours: (zoneId: string) => Promise<"open" | "area_closed" | "outside_hours"> = async (zoneId) =>
     (await currentGuestMenu(tx, zoneId, at)).state,
   booking?: NonNullable<FloorAnnotator["seating"]>["read"],
+  phonePayment = true,
 ) {
   const [row] = await tx
     .select({
@@ -100,7 +101,8 @@ export async function tableServiceHeader(
     .where(eq(diningTables.id, visit.tableId));
   if (!row) throw new AppError("table.not_found", { tableId: visit.tableId });
   const { tablePayFirst } = await VENUE_SERVICE.resolveZoneContext(tx, row.place);
-  const menuOnly = row.mode === "off" && visit.billId === undefined;
+  const off = row.mode === "off" || (tablePayFirst && !phonePayment);
+  const menuOnly = off && visit.billId === undefined;
   const service = menuOnly ? "menu_only" : await hours(row.place);
   const staffed =
     service === "open" ||
@@ -127,7 +129,7 @@ export async function tableServiceHeader(
           : "none",
     ordering: { state, bookedFor },
   });
-  if (row.mode === "off") return header("menu_only");
+  if (off) return header("menu_only");
   if (service !== "open") return header(service);
   if (visit.previousParty && !visit.previousParty.ready) return header("to_clear");
   const members = await tx

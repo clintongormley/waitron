@@ -635,6 +635,7 @@ export function mountTillTableRoutes(
             db: deps.db,
             cfg: deps.cfg,
             ring,
+            payment: deps,
             now: () => deps.clock.now().instant,
             booking: bookingSeating?.read,
             removals: deps.tableRemovals,

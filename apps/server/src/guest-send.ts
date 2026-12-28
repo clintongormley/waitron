@@ -1,3 +1,4 @@
+import { phonePaymentAvailable } from "./table-payment.js";
 import { checkoutChanges } from "./guest-pay-first-settlement.js";
 import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
@@ -114,7 +115,10 @@ export async function tableOrderTarget(
   if (options.paying && header.ordering.state === "outside_hours") {
     if (options.paying !== "staff") refuse(409, "order.changed", refused("time_closed"));
   } else if (header.ordering.state !== "open") refuse(409, "table.not_open", header.ordering);
-  if (header.payFirst && !(await options.payFirstAvailable?.(tx)))
+  if (
+    header.payFirst &&
+    !(await (options.payFirstAvailable?.(tx) ?? phonePaymentAvailable(tx, options.payment)))
+  )
     refuse(409, "ordering.not_open", { state: "off", opensAt: null });
   if (!billId) {
     if (
