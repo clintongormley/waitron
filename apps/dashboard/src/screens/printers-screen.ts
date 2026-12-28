@@ -220,11 +220,7 @@ function isProbeIpAddress(host: string): boolean {
   }
 }
 
-interface DetailTextFields {
-  name: string;
-  host: string;
-  port: string;
-}
+type DetailTextFields = Pick<PrinterDraft, "name" | "host" | "port">;
 
 interface DetailEditValues extends DetailTextFields {
   settings?: ReceiptPrinterSettings;
@@ -3065,17 +3061,16 @@ export class PrintersScreen extends LitElement {
     else proceed();
   }
 
-  /** Only a network receipt printer has an address and port to check. */
   #detailEditErrors(id: string, network: boolean): DetailEditErrors {
     const draft = this.detailEdit;
-    if (draft?.id !== id || !this.#detailEditFeedback.attempted)
-      return { name: "", host: "", port: "" };
-    const port = draft.port.trim();
+    if (draft?.id !== id) return { name: "", host: "", port: "" };
+    const feedback = this.#detailEditFeedback;
+    const port = network && feedback.checksNumber("port") && draft.port.trim();
     return {
-      name: draft.name.trim() ? (draft.nameRefusal ?? "") : EMPTY_REQUIRED,
-      host: network && !draft.host.trim() ? EMPTY_REQUIRED : "",
+      name: feedback.attempted && !draft.name.trim() ? EMPTY_REQUIRED : (draft.nameRefusal ?? ""),
+      host: feedback.attempted && network && !draft.host.trim() ? EMPTY_REQUIRED : "",
       port:
-        network && port && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
+        port && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
           ? t("printers.port_invalid")
           : "",
     };
@@ -3412,6 +3407,7 @@ export class PrintersScreen extends LitElement {
       if (!(event.currentTarget as HTMLElement).isConnected) return;
       event.stopPropagation();
       if (this.detailEdit?.id !== id) return;
+      if (field === "port") this.#detailEditFeedback.editNumber(field);
       this.detailEdit = {
         ...this.detailEdit,
         [field]: event.detail.value,
@@ -3459,6 +3455,7 @@ export class PrintersScreen extends LitElement {
                 .value=${draft.port}
                 .invalid=${errors.port !== ""}
                 .error=${errors.port}
+                @focusout=${() => this.#detailEditFeedback.leaveNumber("port")}
                 @wt-change=${change("port")}
               ></wt-input>`
           : nothing
@@ -3488,7 +3485,7 @@ export class PrintersScreen extends LitElement {
 
   #renderDetailEditActions(errors: DetailEditErrors, save: () => void): TemplateResult {
     const draft = this.detailEdit!;
-    const invalid = hasErrors(errors);
+    const invalid = this.#detailEditFeedback.attempted && hasErrors(errors);
     const action = saveActionState(this.#detailEditScope);
     return html`<wt-form-actions
       slot="footer"

@@ -476,8 +476,13 @@ it("lets staff save tip offers after reverting a change to an empty sharing list
   const save = page.getByRole("button", { name: "Save" });
   await page.getByRole("switch", { name: "Offer tips at the till" }).click();
   await page.getByRole("radio", { name: "Shared" }).click();
+  const third = page.getByRole("textbox", { name: "Suggested tip 3" });
+  await third.fill("12.345");
   await save.click();
   const people = el.shadowRoot!.querySelector("wt-combobox")!;
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  await expect.element(third).toHaveAttribute("aria-invalid", "true");
+  await third.fill("15");
   expect(people.error).toBe(EMPTY_REQUIRED);
   await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
   expect(people.error).toBe("");

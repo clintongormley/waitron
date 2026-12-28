@@ -286,6 +286,7 @@ export class VenuePaymentsPanel extends LitElement {
       : null;
     const parsed = rates === null ? null : parseSuggestedTipRates(rates);
     if (parsed?.ok === false) {
+      if (!sameChoice(draft.choice, this.#initialChoice)) this.#feedback.press();
       this.#refuseField(fieldName(parsed.index ?? 0), parsed.code);
       return;
     }

@@ -275,6 +275,12 @@ describe("the details form's Save, for the name", () => {
     expect(await state(el, detailsEditTest("save"))).toEqual(ready);
     await press(el, detailsEditTest("save"));
     expect(await state(el, detailsEditTest("save"))).toEqual(blocked);
+    await press(el, "cancel-printer-details");
+    await vi.waitFor(() => expect(detailsEditButton(el, "edit")).not.toBeNull());
+    openDetailsEdit(el);
+    await vi.waitFor(() => expect(detailsEditButton(el, "save")).not.toBeNull());
+    await typeInto(el, "[name=printer-detail-name]", "");
+    expect(await state(el, detailsEditTest("save"))).toEqual(ready);
   });
 
   it("a press that reaches an untouched Save's handler sends nothing", async () => {
@@ -361,7 +367,13 @@ describe("the details form's Save, for the address", () => {
 
   it("a port its own check refuses keeps Save drawn as a change but unpressable", async () => {
     const { el } = await openDetail();
+    const port = q<HTMLElementTagNameMap["wt-input"]>(el, "[name=printer-detail-port]")!;
+    port.focus();
     await typeInto(el, "[name=printer-detail-port]", "70000");
+    expect(port.error).toBe("");
+    port.shadowRoot!.querySelector("input")!.blur();
+    await el.updateComplete;
+    expect(port.error).toBe(t("printers.port_invalid"));
     expect(await state(el, detailsEditTest("save"))).toEqual(ready);
     await press(el, detailsEditTest("save"));
     expect(await state(el, detailsEditTest("save"))).toEqual(blocked);
