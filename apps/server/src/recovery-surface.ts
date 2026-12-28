@@ -33,7 +33,7 @@ import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { REPORT_TO_COME, causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
-import { boxMessageLocale, type BoxMessage } from "./guide-pages.js";
+import { boxMessageLocale, formLine, type BoxMessage } from "./guide-pages.js";
 import {
   REPORT_QUERY,
   choiceRows,
@@ -132,7 +132,7 @@ async function renderPage(
   const box = deps.environment && (await boxEnvironment(deps.environment));
   const place = await deps.place;
   const text = startFailureText(state, locale, { sent, wayOut: rows !== "", box, place });
-  const lines = text.lines.map(lineOf).join("");
+  const lines = (text.red ? formLine(text.red) : "") + text.lines.map(lineOf).join("");
   const retry = text.retry
     ? `<form method="post" action="/recovery-api/retry" class="box-form">
 <button type="submit">${escapeHtml(page.retry)}</button>

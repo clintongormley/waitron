@@ -18,7 +18,7 @@ import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.j
 import { START_FAILURE_CAUSES } from "./start-failure-cause.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
-import { nodeId, useFailedBox } from "./testing/recovery-reset.js";
+import { confirmReset, nodeId, useFailedBox } from "./testing/recovery-reset.js";
 import { reportAndPage } from "./testing/start-failure-report.js";
 
 const failedBox = useFailedBox();
@@ -100,7 +100,9 @@ async function shown(app: Hono | undefined) {
 }
 
 async function failedPage(roots: Roots, lastErrorCode: string) {
-  await writeRecoveryState(roots.stateDir, { ...roots.state, lastErrorCode });
+  const refusedTriggers = { missing: ["a"], altered: [] };
+  const why = lastErrorCode === MISSING ? { refused: true as const, refusedTriggers } : {};
+  await writeRecoveryState(roots.stateDir, { ...roots.state, lastErrorCode, ...why });
   const deps = entryDeps(roots);
   await runEntry(deps);
   return shown(deps.serveRecovery.mock.calls[0]?.[0]);
@@ -122,13 +124,19 @@ const NOTHING = page([]);
 const STOPPED = page([UNUSABLE]);
 const RECOVER = page([UNUSABLE, LOST], "Recover the restaurant on another box", ...STEPS);
 const SWITCH = ["Switch to the spare box", OFF, SCAN];
-const IF_SPARE = ["If you have a spare box", OFF, SCAN];
-const BOTH = page([UNUSABLE, LOST], ...IF_SPARE, "If you do not have a spare box", ...STEPS);
+const IF_OTHER = [
+  "If another box is already set up for this restaurant",
+  OFF,
+  "Scan the QR code on the other box with a till or phone on the restaurant's network.",
+];
+const IF_NONE = "If no other box is set up for this restaurant";
+const BOTH = page([UNUSABLE, LOST], ...IF_OTHER, IF_NONE, ...STEPS);
 const IS_SPARE = page([SPARE]);
 const REPLACED = page([ELSEWHERE, UNUSABLE]);
 
 const UNKNOWN = "server.internal";
 const FULL = "storage.disk_full";
+const MISSING = "append_only.triggers_changed";
 const VERSION = "provisioning.schema_mismatch";
 const WAITING = "handover.placement_failed";
 const COPY = "The emergency copy on this box has not been activated yet.";
@@ -161,6 +169,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
     {
       [UNKNOWN]: page([], ...SWITCH),
       [FULL]: page([UNUSABLE], ...SWITCH),
+      [MISSING]: page([], ...SWITCH),
       "migrations.incomplete": page(["The restaurant's data is still on this box."], ...SWITCH),
       "go_live.swap_unfinished": NOTHING,
     },
@@ -204,7 +213,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
   [
     "a box without a recorded role",
     inNode((tx) => tx.delete(box)),
-    { "node.state_missing": page([], ...IF_SPARE), [VERSION]: BOTH },
+    { "node.state_missing": page([], ...IF_OTHER), [VERSION]: BOTH },
   ],
 ])("%s: the lines and the ways out", async (_, arrange, pages, stamp = "production") => {
   const roots = await failedBox(stamp, true, arrange);
@@ -222,9 +231,14 @@ it.each([
   expect(await failedPage(roots, FULL)).toEqual(expected);
 });
 
-it("shows both ways on a full disk when node.db cannot be opened", async () => {
-  const roots = await failedBox("production", true, spare);
-  await writeFile(join(roots.venueDir, "node.db"), "x".repeat(4096));
+it.each([
+  ["node.db", spare],
+  ["venue.db", chart],
+])("asks about any other box, and changes nothing, when %s cannot be read", async (file, given) => {
+  const roots = await failedBox("production", true, given);
+  await writeFile(join(roots.venueDir, file), "x".repeat(4096));
+  const settings = `WAITRON_ENV=production\nWAITRON_NODE_ID=${nodeId}\n`;
+  await writeFile(join(roots.stateDir, "trading.env"), settings);
   await writeRecoveryState(roots.stateDir, FRESH);
   const deps = entryDeps(roots);
   const full = Object.assign(new Error("no space left"), { code: "ENOSPC" });
@@ -233,7 +247,19 @@ it("shows both ways on a full disk when node.db cannot be opened", async () => {
     statfs: async () => ({ bavail: 0, frsize: 1 }),
     writeRecoveryState: () => Promise.reject(full),
   });
-  expect(await shown(deps.serveRecovery.mock.calls[0]?.[0])).toEqual(BOTH);
+  await writeRecoveryState(roots.stateDir, roots.state);
+  await runEntry(deps);
+  const [onFullDisk, app] = deps.serveRecovery.mock.calls.map(([served]) => served);
+  expect(await shown(onFullDisk)).toEqual(BOTH);
+  // With the pages behind the rows: Try again alone, and not on a full disk.
+  const ways = async (served: Hono) =>
+    (await reportAndPage(served)).both.match(/class="row"|(?<=action=").*?(?=[?"])/g);
+  expect(await ways(onFullDisk!)).toBeNull();
+  expect(new Set(await ways(app!))).toEqual(new Set(["/recovery-api/retry"]));
+  expect((await confirmReset(app!)).status).toBe(409);
+  const form = new URLSearchParams({ choice: "move", password: "x" });
+  for (const to of ["bookings/off", "go-live/back", "restore/discard"])
+    expect((await confirmReset(app!, form, true, undefined, to)).status).toBe(409);
 });
 
 it.each(["supervised", "direct"])("a start refused on the spare says so (%s)", async (mode) => {

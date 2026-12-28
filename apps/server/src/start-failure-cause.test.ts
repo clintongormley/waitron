@@ -1,4 +1,4 @@
-import { mkdtemp } from "node:fs/promises";
+import { mkdtempDisposable } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -17,7 +17,7 @@ type Shown = [text: string[], retry: boolean];
 const UNUSABLE = "This box cannot be used.";
 const UNKNOWN: Shown = [["Waitron did not start"], true];
 const DISK: Shown = [["The box's disk is full", UNUSABLE], false];
-const SETTINGS: Shown = [["Waitron cannot open this box's settings"], true];
+const SETTINGS: Shown = [[...UNKNOWN[0], "This box's settings are damaged or missing."], true];
 const VERSION: Shown = [["This version of Waitron does not work on this box", UNUSABLE], false];
 const UPDATE: Shown = [[VERSION[0][0]!, "The restaurant's data is still on this box."], false];
 const INVOICES: Shown = [
@@ -112,7 +112,7 @@ async function shown(change: Partial<RecoveryState>, deps: Partial<RecoveryDeps>
     const forms = texts(/<form[^>]* action="\/recovery-api\/([^"?]*)/g);
     const [button = null] = texts(/<button type="submit">(.*?)<\/button>/g);
     return {
-      text: [title, ...texts(/<p[^>]*>(.*?)<\/p>/g)],
+      text: [title, ...texts(/<p[^>]*>(?:<svg.*?<span>)?(.*?)(?:<\/span>)?<\/p>/g)],
       button,
       forms,
       rows: texts(/<strong>(.*?)</g),
@@ -170,7 +170,8 @@ it.each([
 it.each(["storage.disk_full", "restore.manifest_invalid"])(
   "does not call the box unusable for %s where Discard stands",
   async (lastErrorCode) => {
-    const restore = await waitingRecovery(await mkdtemp(join(tmpdir(), "wt-discard-")));
+    await using dir = await mkdtempDisposable(join(tmpdir(), "wt-discard-"));
+    const restore = await waitingRecovery(dir.path);
     const { en, es } = await shown({ lastErrorCode }, { restore });
     expect(en.rows).toEqual(["Discard this recovery"]);
     const title = EXPECTED[lastErrorCode]![0][0]!;

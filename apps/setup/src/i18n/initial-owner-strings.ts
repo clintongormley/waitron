@@ -10,7 +10,7 @@ export const initialOwnerStrings = {
     settingsUnusable: "This box's settings are damaged or missing, and could not be restored.",
     reportSent: "A report has been sent to Waitron.",
     settingsSecure: "Restoring them needs a secure connection.",
-    settingsFault: "This box's settings are damaged or missing.",
+    settingsFault: BOX_CANNOT_START["en-GB"].settingsFault,
     settingsUntil: "This box cannot be used until they are restored.",
     settingsNothingLost: "No sales, menu or invoices are lost by restoring the settings.",
     settingsRestoreHeading: "Restore the settings",
@@ -118,7 +118,7 @@ export const initialOwnerStrings = {
       "Los ajustes de este servidor están dañados o faltan, y no se han podido restaurar.",
     reportSent: "Se ha enviado un informe a Waitron.",
     settingsSecure: "Para restaurarlos se necesita una conexión segura.",
-    settingsFault: "Los ajustes de este servidor están dañados o faltan.",
+    settingsFault: BOX_CANNOT_START["es-ES"].settingsFault,
     settingsUntil: "Este servidor no se puede usar hasta que se restauren.",
     settingsNothingLost:
       "No se pierden las ventas, la carta ni las facturas al restaurar los ajustes.",
@@ -236,7 +236,7 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
     "La configuració d’aquest servidor està malmesa o falta i no s’ha pogut restaurar.",
   reportSent: "S’ha enviat un informe a Waitron.",
   settingsSecure: "Per restaurar-la cal una connexió segura.",
-  settingsFault: "La configuració d’aquest servidor està malmesa o falta.",
+  settingsFault: BOX_CANNOT_START["ca-ES"].settingsFault,
   settingsUntil: "Aquest servidor no es pot fer servir fins que es restauri la configuració.",
   settingsNothingLost:
     "En restaurar la configuració no es perden les vendes, la carta ni les factures.",
@@ -348,7 +348,7 @@ export const initialOwnerValencia = {
     "La configuració d’este servidor està malmesa o falta i no s’ha pogut restaurar.",
   reportSent: "S’ha enviat un informe a Waitron.",
   settingsSecure: "Per a restaurar-la cal una connexió segura.",
-  settingsFault: "La configuració d’este servidor està malmesa o falta.",
+  settingsFault: BOX_CANNOT_START["ca-ES-valencia"].settingsFault,
   settingsUntil: "Este servidor no es pot fer servir fins que es restaure la configuració.",
   settingsUntilChoice:
     "Este servidor no es pot fer servir fins que el recuperes des d’una còpia de seguretat o el tornes a configurar.",
@@ -426,7 +426,7 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   settingsUnusable: "Falta a configuración deste servidor ou está danada e non se puido restaurar.",
   reportSent: "Enviouse un informe a Waitron.",
   settingsSecure: "Para restaurala cómpre unha conexión segura.",
-  settingsFault: "Falta a configuración deste servidor ou está danada.",
+  settingsFault: BOX_CANNOT_START["gl-ES"].settingsFault,
   settingsUntil: "Este servidor non se pode usar ata que se restaure a configuración.",
   settingsNothingLost:
     "Ao restaurar a configuración non se perden as vendas, a carta nin as facturas.",
@@ -550,7 +550,7 @@ const basqueOwnerWords: typeof initialOwnerCa = {
     "Zerbitzari honen ezarpenak hondatuta daude edo falta dira, eta ezin izan dira leheneratu.",
   reportSent: "Txosten bat bidali da Waitronera.",
   settingsSecure: "Leheneratzeko konexio segurua behar da.",
-  settingsFault: "Zerbitzari honen ezarpenak hondatuta daude edo falta dira.",
+  settingsFault: BOX_CANNOT_START["eu-ES"].settingsFault,
   settingsUntil: "Ezin da zerbitzari hau erabili ezarpenak leheneratu arte.",
   settingsNothingLost:
     "Ezarpenak leheneratzean ez da salmentarik, kartarik edo fakturarik galtzen.",

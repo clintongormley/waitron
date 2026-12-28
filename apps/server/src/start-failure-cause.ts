@@ -21,6 +21,8 @@ type Word = keyof ReturnType<typeof wordsIn>;
 interface Layout {
   title: Word;
   line?: Word;
+  /** Drawn as the page's red line. */
+  red?: Word;
   /** Says that this box cannot be used, unless a way out of it stands below. */
   unusable?: true;
   retry?: true;
@@ -33,7 +35,7 @@ type Cause = Layout | ((state: RecoveryState, box?: DeploymentEnvironment) => La
 
 const UNKNOWN: Layout = { title: "heading", retry: true, other: "spare" };
 const DATA: Layout = { title: "dataClosed", retry: true, other: "spare" };
-const SETTINGS: Layout = { title: "settingsClosed", retry: true, other: "spare" };
+const SETTINGS: Layout = { title: "heading", red: "settingsFault", retry: true, other: "spare" };
 const VERSION: Layout = { title: "version", unusable: true, other: "steps" };
 const UPDATE: Layout = { title: "version", line: "dataStill", other: "spare" };
 const RECOVERY: Layout = { title: "recovery", unusable: true, other: "steps" };
@@ -81,7 +83,7 @@ export const START_FAILURE_CAUSES: Partial<
   // A start puts back protections that are missing, but not ones that were altered.
   "append_only.triggers_changed": ({ refusedTriggers: names }) =>
     names?.missing.length && !names.altered.length
-      ? { title: "invoices", retry: true }
+      ? { title: "invoices", retry: true, other: "spare" }
       : { title: "invoices", unusable: true, other: "steps" },
   "deployment.environment_mismatch": (_state, box) => ({
     title: "wrongData",
@@ -130,15 +132,15 @@ function otherBoxWays(
   wayOut: boolean,
 ): OtherBoxWay[] {
   if (!other) return [];
-  const { join, shutDown, scanSpare, openSetup, chooseJoin, salesLost: line } = words;
+  const { join, shutDown, scanSpare, openSetup, chooseJoin, scanOther, salesLost: line } = words;
   const spare = { steps: [shutDown, scanSpare], join };
   const another = { line, steps: [shutDown, openSetup, chooseJoin], join };
   const steps = other === "steps" && !wayOut && !practice;
   if (is === "paired") return [{ title: words.switchToSpare, ...spare }];
   if (is === "unknown")
     return [
-      { title: words.ifSpare, ...spare },
-      ...(steps ? [{ title: words.ifNoSpare, ...another }] : []),
+      { title: words.ifOther, steps: [shutDown, scanOther], join },
+      ...(steps ? [{ title: words.ifNoOther, ...another }] : []),
     ];
   const only = is === "main" || (takingOver && (is === "spare" || is === "moving"));
   return only && steps ? [{ title: words.recoverElsewhere, ...another }] : [];
@@ -158,9 +160,9 @@ export function startFailureText(
     box?: DeploymentEnvironment | undefined;
     place?: StartFailureBox | undefined;
   },
-): { title: string; lines: string[]; retry: boolean; ways: OtherBoxWay[] } {
+): { title: string; red?: string; lines: string[]; retry: boolean; ways: OtherBoxWay[] } {
   const layout = layoutOf(state, given.box);
-  const { title, line, unusable, retry = false } = layout;
+  const { title, line, red, unusable, retry = false } = layout;
   const words = wordsIn(locale);
   const own = line ? [words[line]] : [];
   const sent = given.sent === undefined ? [] : [given.sent ? words.reportSent : REPORT_TO_COME];
@@ -171,5 +173,5 @@ export function startFailureText(
   if (place?.is === "replaced") lines.unshift(words.sellsElsewhere);
   if (place?.is === "spare" && !layout.takingOver) lines.unshift(words.isSpare);
   const ways = place ? otherBoxWays(layout, place, words, given.wayOut) : [];
-  return { title: words[title], lines, retry, ways };
+  return { title: words[title], ...(red && { red: words[red] }), lines, retry, ways };
 }

@@ -68,7 +68,9 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
     const empty = venue?.stamp === null && (await readRestoreFlowPhase(stateDir)) === null;
     return empty ? "none" : "unknown";
   };
-  const is = await which().catch(() => "unknown" as const);
+  const found = await which().catch(() => "unknown" as const);
+  // Its chart, in the same file, may say that another box sells now.
+  const is = found === "main" && !venue?.stamp ? "unknown" : found;
   return { is, practice: environment === "preproduction" };
 }
 

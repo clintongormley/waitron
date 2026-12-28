@@ -58,11 +58,12 @@ export async function confirmReset(
   word: string | URLSearchParams = "reset",
   secure = true,
   origin = "https://box.test",
+  to = "reset",
 ) {
   const socket = secure ? new TLSSocket(new Socket()) : new Socket();
   try {
     return await app.request(
-      "https://box.test/recovery-api/reset",
+      `https://box.test/recovery-api/${to}`,
       {
         method: "POST",
         headers: { Origin: origin },
