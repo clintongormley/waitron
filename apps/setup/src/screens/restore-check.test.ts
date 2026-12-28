@@ -196,14 +196,17 @@ it("Restore works before the first press, is greyed after a press that fails, an
   expect(restoreDisabled(el)).toBe(false);
 
   await press(el, "restore");
-  await vi.waitFor(() => expect(q(el, "[data-test=old-box-gone]")).not.toBeNull());
-  expect(restoreDisabled(el)).toBe(false);
-  await press(el, "restore");
-  expect(await bottomOf(el)).toBe("1 field is not valid.");
-  expect(restoreDisabled(el)).toBe(true);
+  await vi.waitFor(() => expect(q(el, "[data-test=main]")).not.toBeNull());
+  expect(q(el, "[data-test=restore]")).toBeNull();
   expect(checkSource).toHaveBeenCalledOnce();
-  q(el, "[data-test=old-box-gone]")!.click();
-  await el.updateComplete;
+  await press(el, "main");
+  await vi.waitFor(() =>
+    expect(
+      q<WtMasterKeyInput>(el, "wt-master-key-input")!
+        .shadowRoot!.querySelector('[name="master-key"]')!
+        .shadowRoot!.querySelector("input")!.value,
+    ).toBe(OTHER_KEY),
+  );
   expect(restoreDisabled(el)).toBe(false);
   await press(el, "restore");
   await vi.waitFor(() => expect(confirmed).toHaveLength(1));
@@ -738,7 +741,7 @@ it("three ticks and Restore send the second tick inside the request and leave th
   expect(confirmed).toHaveLength(1);
 });
 
-it("the top-level answer is true only after the box asked and the old-box tick was ticked", async () => {
+it("a recent write stops the countdown until Main is chosen and Restore pressed again", async () => {
   const prepare = fakeBox();
   const checkSource = vi.fn(async () => {
     throw { code: "restore.stream_source_live", params: { lastChangeAt: CREATED } };
@@ -747,17 +750,20 @@ it("the top-level answer is true only after the box asked and the old-box tick w
   const confirmed = confirmations(el);
   await tickAll(el);
   await press(el, "restore");
-  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+  await vi.waitFor(() => expect(q(el, "[data-test=successor-heading]")).not.toBeNull());
   await vi.waitFor(() =>
-    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=old-box-heading]")),
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=successor-heading]")),
   );
   expect(text(q(el, "[data-test=old-box-reason]"))).toContain(localTime(CREATED, "absolute")!);
   expect(entryOf(el)).toBeNull();
-  expect(text(q(el, "h1"))).toBe("Restore this backup?");
+  expect(q(el, "[data-test=restore]")).toBeNull();
   expect(prepare).not.toHaveBeenCalled();
 
-  q(el, "[data-test=old-box-gone]")!.click();
-  await el.updateComplete;
+  await press(el, "main");
+  expect(text(q(el, "h1"))).toBe("Restore this backup?");
+  await press(el, "back");
+  expect(q(el, "[data-test=spare]")).not.toBeNull();
+  await press(el, "main");
   await press(el, "restore");
   await vi.waitFor(() => expect(confirmed).toHaveLength(1));
   expect(checkSource).toHaveBeenCalledTimes(2);
@@ -780,7 +786,8 @@ it("a later write needs a fresh answer before the countdown", async () => {
   await vi.waitFor(() =>
     expect(q(el, "[data-test=old-box-reason] time")?.getAttribute("datetime")).toBe(lastChangeAt),
   );
-  expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(false);
+  expect(q(el, "[data-test=main]")).not.toBeNull();
+  expect(q(el, "[data-test=restore]")).toBeNull();
   expect(prepare).not.toHaveBeenCalled();
 });
 
@@ -792,7 +799,7 @@ it("shows the exact last write when read-only storage prevents the clock check",
   const { el, prepare } = await mount({ checkSource });
   await tickAll(el);
   await press(el, "restore");
-  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+  await vi.waitFor(() => expect(q(el, "[data-test=successor-heading]")).not.toBeNull());
   const time = q(el, "[data-test=old-box-reason] time");
   expect(time?.getAttribute("datetime")).toBe(lastChangeAt);
   expect(text(time)).toBe(localTime(lastChangeAt, "absolute"));
@@ -806,8 +813,16 @@ it("a check the box could not make asks the old-box question too", async () => {
   const { el, prepare } = await mount({ checkSource });
   await tickAll(el);
   await press(el, "restore");
-  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+  await vi.waitFor(() => expect(q(el, "[data-test=successor-heading]")).not.toBeNull());
   expect(el.liveUnknown).toBe(true);
+  const navigate = vi.fn();
+  el.addEventListener("setup-goto", navigate);
+  await press(el, "spare");
+  expect(navigate.mock.calls[0]![0].detail).toEqual({ screen: "connect" });
+  const back = vi.fn();
+  el.addEventListener("restore-check-back", back);
+  await press(el, "back");
+  expect(back).toHaveBeenCalledOnce();
   expect(prepare).not.toHaveBeenCalled();
 });
 

@@ -1121,7 +1121,7 @@ describe("the backup file's check page", () => {
       await review(el);
       await tickAll(el);
       inCheck(el, "[data-test=restore]")!.click();
-      await vi.waitFor(() => expect(inCheck(el, "[data-test=old-box-gone]")).not.toBeNull());
+      await vi.waitFor(() => expect(inCheck(el, "[data-test=main]")).not.toBeNull());
       const copies = when === "when the box copies it";
       if (copies) stageRecovery.mockRejectedValueOnce(refusal);
       else prepareRecovery.mockRejectedValueOnce(refusal);
@@ -1129,7 +1129,7 @@ describe("the backup file's check page", () => {
       copyOf(el).addEventListener("preview-refusal", (event) =>
         refusals.push((event as CustomEvent<{ field?: string }>).detail.field),
       );
-      inCheck(el, "[data-test=old-box-gone]")!.click();
+      inCheck(el, "[data-test=main]")!.click();
       await checkOf(el)!.updateComplete;
       inCheck(el, "[data-test=restore]")!.click();
       await vi.waitFor(() => expect(checkOf(el)).toBeNull());

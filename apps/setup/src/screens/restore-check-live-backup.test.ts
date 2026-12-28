@@ -176,7 +176,7 @@ it("the count of a master key the box asked for replaces the line", async () => 
   expect(await redLines(el)).toEqual(["1 field is not valid."]);
 });
 
-it("the old-box question's sentence replaces the line, and the row and both buttons stay", async () => {
+it("Main returns to the live backup offer after a write", async () => {
   const el = await mount({
     checkSource: vi.fn().mockRejectedValue({
       code: "restore.stream_source_live",
@@ -187,12 +187,12 @@ it("the old-box question's sentence replaces the line, and the row and both butt
   await press(el, "[data-test=restore]");
   await expect.poll(() => q(el, "[data-test=old-box-reason]")).not.toBeNull();
   expect(await redLines(el)).toEqual([]);
+  expect(q(el, "[data-test=restore]")).toBeNull();
+  await press(el, "[data-test=main]");
   expect(labels(el)).toContain("Continuous copy");
   expect(button(el, "use-live")!.variant).toBe("primary");
   expect(button(el, "restore")!.variant).toBe("secondary");
-  await press(el, "[data-test=old-box-gone]");
-  expect(q(el, "[data-test=old-box-reason]")).not.toBeNull();
-  expect(await redLines(el)).toEqual([]);
+  expect(q(el, "[data-test=old-box-reason]")).toBeNull();
 });
 
 it("the question about the replacement box, with its own sentence, keeps the line away", async () => {

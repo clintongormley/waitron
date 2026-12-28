@@ -772,21 +772,20 @@ describe("Cloud's check page", () => {
     expect(prepareRecovery.mock.calls[0]![0]).toEqual(source);
   });
 
-  it("asks about an old box still writing, and answers true only once that question is ticked", async () => {
+  it("asks about an old box still writing, and answers true only after Main", async () => {
     const { el, sent, checkRecoverySource, prepareRecovery } = await mountApproved();
     checkRecoverySource.mockRejectedValueOnce(LIVE);
     await confirmCheckPage(el);
-    await vi.waitFor(() => expect(inCheck(el, "old-box-heading")).not.toBeNull());
+    await vi.waitFor(() => expect(inCheck(el, "successor-heading")).not.toBeNull());
     await vi.waitFor(() =>
-      expect(checkOf(el)!.shadowRoot!.activeElement).toBe(inCheck(el, "old-box-heading")),
+      expect(checkOf(el)!.shadowRoot!.activeElement).toBe(inCheck(el, "successor-heading")),
     );
     expect(inCheck(el, "old-box-reason")!.textContent).toContain(
       localTime(LIVE.params.lastChangeAt, "absolute"),
     );
-    inCheck(el, "restore")!.click();
-    await checkOf(el)!.updateComplete;
+    expect(inCheck(el, "restore")).toBeNull();
     expect(prepareRecovery).not.toHaveBeenCalled();
-    inCheck(el, "old-box-gone")!.click();
+    inCheck(el, "main")!.click();
     await checkOf(el)!.updateComplete;
     inCheck(el, "restore")!.click();
     await vi.waitFor(() => expect(sent).toHaveLength(1));

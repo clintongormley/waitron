@@ -129,7 +129,7 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
     await expectNoA11yViolations(host);
   });
 
-  it("has no axe violations on the check page asking about the old box, before and after an unanswered restore", async () => {
+  it("has no axe violations on the check page asking about the old box, before and after choosing Main", async () => {
     await page.viewport(375, 812);
     for (const refusal of [
       {
@@ -155,13 +155,13 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
           .shadowRoot!.querySelector("setup-recovery-copy")!
           .shadowRoot!.querySelector<SetupRestoreCheck>("setup-restore-check")!;
       const find = (selector: string) => check().shadowRoot!.querySelector<HTMLElement>(selector);
-      await vi.waitFor(() => expect(find("[data-test=old-box-heading]")).not.toBeNull());
+      await vi.waitFor(() => expect(find("[data-test=main]")).not.toBeNull());
       expect(document.documentElement.scrollWidth).toBeLessThanOrEqual(375);
       await expectNoA11yViolations(host);
-      find("[data-test=restore]")!.click();
+      find("[data-test=main]")!.click();
       await check().updateComplete;
-      expect(find("#old-box-gone-error")).not.toBeNull();
-      expect(await bottomOf(check())).toBe("1 field is not valid.");
+      expect(find("[data-test=restore]")).not.toBeNull();
+      expect(await bottomOf(check())).toBe("");
       await expectNoA11yViolations(host);
       cleanupWidgets();
     }
