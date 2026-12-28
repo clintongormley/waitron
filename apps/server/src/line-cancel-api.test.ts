@@ -863,7 +863,7 @@ describe("the public cancellation read and command", () => {
     },
   );
 
-  it("does not check a supplied reason's PIN for removing unpaid unstarted food", async () => {
+  it("records the chosen reason for unstarted food without checking a PIN", async () => {
     const p = await fixture();
     const reason = await notedVoidReason();
     watchDerivationsAndLock(venue.db, "9999", async () => {});
@@ -871,13 +871,26 @@ describe("the public cancellation read and command", () => {
       p,
       await bodyFor(p, {
         reasonId: reason.id,
+        note: "Ordered twice",
         approver: { personId: venue.managerId, pin: "9999" },
       }),
     );
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(watchedDerivationCount()).toBe(0);
     expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
-    expect((await frozen()).adjustments.filter((a) => a.workingOrderId === p.billId)).toEqual([]);
+    expect((await frozen()).adjustments.filter((a) => a.workingOrderId === p.billId)).toMatchObject(
+      [
+        {
+          action: "cancel",
+          requestedBy: venue.staffId,
+          approvedBy: null,
+          preparationStarted: false,
+          reasonId: reason.id,
+          note: "Ordered twice",
+          reduction: 2400,
+        },
+      ],
+    );
   });
 
   it("identifies the cancelled dish's own filed sale among paid party bills without writing", async () => {
@@ -1012,7 +1025,7 @@ describe("the public cancellation read and command", () => {
     expect(first.json).toEqual({ revision: body.expectedPartyRevision + 1 });
     expect(await rowsOf(venue, p.billId)).toEqual([p.water]);
     const after = await frozen();
-    expect(after.adjustments.filter((a) => a.workingOrderId === p.billId)).toHaveLength(0);
+    expect(after.adjustments.filter((a) => a.workingOrderId === p.billId)).toHaveLength(1);
     expect((await post(p, body)).json).toEqual(first.json);
     expect(await frozen()).toEqual(after);
   });

@@ -387,11 +387,7 @@ export async function cancelItem(
               taken.map(({ dish, off }) => ({ id: dish.id, quantity: off })),
             )
           : policy.reopeningApprover;
-        if (
-          !started &&
-          ask.atFinish !== true &&
-          (ask.reasonId === undefined || !(await isReopenedIn(tx, null, bill!.id)))
-        ) {
+        if (!started && ask.atFinish !== true && ask.reasonId === undefined) {
           await whileOpen(async () => {
             await assertTabOpen(tx, bill!.id);
             await refusePaymentInFlight(tx, [bill!.id], "fixed-online-allowed");
@@ -464,7 +460,11 @@ export async function cancelItem(
           const group = groupOf(dish);
           return group?.state === "held" && group.holdPrintedAt === null;
         });
-        if (unprinted.length > 0 && ask.atFinish !== true) {
+        if (
+          unprinted.length > 0 &&
+          ask.atFinish !== true &&
+          (started || (await isReopenedIn(tx, null, bill!.id)))
+        ) {
           const work = await dishKitchenItems(
             tx,
             unprinted.map(({ dish }) => dish.id),

@@ -179,7 +179,7 @@ describe("cancelling several dishes of a bill with set menus", () => {
     expect(removed.map(({ lineId }) => lineId)).toEqual([inMenu.id, ...row]);
   });
 
-  it("takes off a broken-up row's portions, recording only the one the kitchen started", async () => {
+  it("takes off a broken-up row's portions, recording which one the kitchen started", async () => {
     const { venue } = spec;
     const bill = await soupsAndHake();
     const soups = await soupsOf(bill.tabId);
@@ -220,10 +220,16 @@ describe("cancelling several dishes of a bill with set menus", () => {
       ({ setMenuRole }) => setMenuRole !== "set_menu",
     );
     expect(left.map(({ id }) => id)).toEqual(others);
-    expect(await recordsOf(bill.tabId)).toMatchObject([
-      { action: "cancel", quantity: 1000, chargeKept: false },
-    ]);
-    expect(await recordsOf(bill.tabId)).toHaveLength(1);
+    const records = await recordsOf(bill.tabId);
+    expect(records).toHaveLength(3);
+    for (const record of records)
+      expect(record).toMatchObject({
+        action: "cancel",
+        quantity: 1000,
+        chargeKept: false,
+        preparationStarted: record.lineId === started,
+      });
+    expect(records.map(({ lineId }) => lineId).sort()).toEqual([inMenu.id, ...row].sort());
     expect(await slipIds()).toHaveLength(3);
   });
 

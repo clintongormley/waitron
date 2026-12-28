@@ -272,7 +272,7 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(jobs).toHaveLength(2);
   });
 
-  it("lets a never-fired dish just come off beside a started and a fired one", async () => {
+  it("records a never-fired dish separately beside a started and a fired one", async () => {
     const bill = await sent(["Pizza", "Burger", "Water"]);
     const [pizza, burger] = bill.ids;
     const [salad] = await hold(bill, "Salad");
@@ -290,8 +290,14 @@ describe("cancelling several sent dishes of one bill", () => {
     expect(after.records).toMatchObject([
       { lineName: "Burger", preparationStarted: true, approvedBy: venue.managerId },
       { lineName: "Pizza", preparationStarted: true, approvedBy: venue.managerId },
+      {
+        lineName: "Salad",
+        preparationStarted: false,
+        approvedBy: null,
+        reasonId: venue.reasonId.houseVoid,
+      },
     ]);
-    expect(after.records).toHaveLength(2);
+    expect(after.records).toHaveLength(3);
     expect(answer.json).toEqual(after.revisions);
   });
 
@@ -749,6 +755,7 @@ describe("the approver's PIN", () => {
     expect(watchedDerivationCount()).toBe(1);
     expect((await stateOf(bill)).records).toMatchObject([
       { lineName: "Burger", approvedBy: venue.managerId },
+      { lineName: "Pizza", approvedBy: null },
     ]);
     expect(JSON.stringify((await everything()).commands)).not.toContain(`"${PINS.manager}"`);
   });
