@@ -1605,8 +1605,16 @@ describe("A1515 a bill left owing less than it was paid", () => {
         money: { lines: { orderId: string }[] };
       };
       expect(money.lines.filter((line) => line.orderId === billId)).toMatchObject([
-        { cents: 500, refunded: true, orderLabel: expect.stringMatching(/^Table s/) },
-        { id: paymentId, cents: 500, refunded: false },
+        // A refund off the receipt comes back with the receipt, so the warning leaves it out.
+        ...(mealFirst
+          ? []
+          : [{ cents: 500, refunded: true, orderLabel: expect.stringMatching(/^Table s/) }]),
+        {
+          id: paymentId,
+          cents: 500,
+          refunded: false,
+          orderLabel: expect.stringMatching(/^Table s/),
+        },
       ]);
       const alerts = await inTx(venue, async (tx) => excessRefunds(tx));
       expect(alerts.some((alert) => alert.paymentId === paymentId)).toBe(false);
