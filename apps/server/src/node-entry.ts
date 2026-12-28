@@ -788,6 +788,7 @@ async function runAdmittedEntry(
             // On the box Node is process 1, which ignores a stop signal it has no handler for. A
             // stop lets a try under way finish, within the handlers' deadline.
             const stopHandlers = deps.installShutdownHandlers({
+              stateDir: deps.stateDir,
               close: async () => {
                 await served.close();
                 await trying;
@@ -876,6 +877,7 @@ async function runAdmittedEntry(
   }
 
   deps.installShutdownHandlers({
+    stateDir: deps.stateDir,
     markRestart: server.markRestart,
     close: () => server.close(),
     // A restart the server asked for itself is not a failed start.
@@ -966,7 +968,7 @@ function bootThisProcess(): Promise<void> {
     startServer: (env, base, stop) => startServer(env, base, { resetOnRestart: true, ...stop }),
     serveRecovery: async (app, options) => {
       const listener = await serveRecovery(app, options);
-      installShutdownHandlers({ close: () => closeListener(listener) });
+      installShutdownHandlers({ stateDir, close: () => closeListener(listener) });
       return listener;
     },
     serveStartClockWaiting,

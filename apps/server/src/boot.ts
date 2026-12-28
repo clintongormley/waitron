@@ -184,7 +184,7 @@ import { createRotatingFileSink, createLogReader, tee } from "./log-file.js";
 import { createVerbosityController } from "./verbosity.js";
 import { buildHeaderMiddleware } from "./build-header.js";
 import { mountRequestId } from "./request-id.js";
-import { restartProcess, whenShutdownStarts, SHUTDOWN_DEADLINE_MS } from "./run-server.js";
+import { restartProcess, shutdownDeadlineMs, whenShutdownStarts } from "./run-server.js";
 import { LITESTREAM_SHUTDOWN_TIMEOUT_MS } from "@waitron/stream";
 import { unrefTimer, type Timer } from "./unref-timer.js";
 import { createOriginAllowlist } from "./allowed-origins.js";
@@ -3232,7 +3232,7 @@ async function bootServer(
   });
   void whenShutdownStarts().then((startedAt) => {
     if (streamStopping) return;
-    const reserve = SHUTDOWN_DEADLINE_MS - LITESTREAM_SHUTDOWN_TIMEOUT_MS - 100;
+    const reserve = shutdownDeadlineMs() - LITESTREAM_SHUTDOWN_TIMEOUT_MS - 100;
     const stopAtReserve = () => {
       log("warn", "server.shutdown_step_overran", {
         step: shutdownStep,

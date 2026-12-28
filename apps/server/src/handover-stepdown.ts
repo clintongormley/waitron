@@ -232,7 +232,7 @@ async function afterAnswer(deps: StepDownDeps): Promise<void> {
   }
 }
 
-/** The same bound a SIGTERM's shutdown has, so a close that never settles still restarts the box. */
+/** The same bound an ordinary stop has, so a close that never settles still restarts the box. */
 async function closeWithin(deps: StepDownDeps, limitMs: number): Promise<void> {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const cut = new Promise<"cut">((resolve) => {

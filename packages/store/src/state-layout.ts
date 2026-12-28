@@ -40,6 +40,7 @@ export const REPLACED_DATABASE_PREFIX = `.${VENUE_FILE}-replaced-`;
 export const SPARE_SPACE_FILE = "spare-space";
 export const SPARE_SPACE_RELEASED_FILE = "spare-space.released";
 export const STOP_MARK_FILE = "stop-mark.json";
+export const UPGRADE_STOP_FILE = "upgrade-stop.json";
 export const SHUTDOWN_MARK_FILE = "admin-shutdown.json";
 export const BACKUP_DOWNLOAD_MARK_FILE = "backup-download.json";
 export const REPLACED_FILE = "replaced.json";
@@ -172,6 +173,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "file",
     reset: "deleted",
     why: "A deliberate restart is distinguishable from a crash after the process exits.",
+  },
+  {
+    name: UPGRADE_STOP_FILE,
+    backup: { exclude: "The upgrade's stop belongs to this box." },
+    kind: "file",
+    reset: "deleted",
+    why: "The host tells the server that this stop is an upgrade's, so it may take longer to close.",
   },
   {
     name: SHUTDOWN_MARK_FILE,

@@ -241,6 +241,12 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
     treatment: "Each box uses the restart mark it wrote locally",
   },
   {
+    item: "upgrade-stop.json",
+    where: "state",
+    class: "destination-owned",
+    treatment: "Not carried: it only covers a stop under way on this box",
+  },
+  {
     item: "admin-shutdown.json",
     where: "state",
     class: "destination-owned",

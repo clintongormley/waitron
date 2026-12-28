@@ -1496,8 +1496,9 @@ qualification is claimed.
 ### Writes after the reserved final stream stop (2026-11-16)
 
 The shutdown reserve gives Litestream its configured 4.5 seconds within the eight-second
-process deadline, with a 100 ms scheduling allowance. A blocked event loop can still delay the
-timer. HTTP admission stays open through `stopWork`: requests or late duties that commit after
+process deadline, with a 100 ms scheduling allowance. Since 28 December 2026 (A2568) an upgrade's
+stop has a 25-second deadline, with the same 4.5 seconds and allowance kept at its end. A blocked
+event loop can still delay the timer. HTTP admission stays open through `stopWork`: requests or late duties that commit after
 the reserve point can miss the final upload. Request fencing and listener reordering remain
 outside this change. Claude reviewed the plan twice; the watcher cleared this smaller route
 and its stated limit at 19:37 on 16 November.

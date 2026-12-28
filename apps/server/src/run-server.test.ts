@@ -1,5 +1,9 @@
-import { describe, expect, it, vi } from "vitest";
-import { installShutdownHandlers } from "./run-server.js";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { UPGRADE_STOP_FILE } from "@waitron/store";
+import { describe, expect, it, onTestFinished, vi } from "vitest";
+import { installShutdownHandlers, type ShutdownDeps } from "./run-server.js";
 
 it("publishes the first shutdown time before restart preparation and retains it for late subscribers", async () => {
   vi.resetModules();
@@ -305,6 +309,41 @@ describe("installShutdownHandlers", () => {
     await vi.waitFor(() => expect(exit).toHaveBeenCalledWith(0));
     expect(cancelled).toBe(true);
   });
+});
+
+const written = (at: string) => JSON.stringify({ writtenAt: at });
+it.each([
+  ["a file written now", written("2026-12-28T03:00:00.000Z"), 25_000],
+  ["a file written 59.999 s ago", written("2026-12-28T02:59:00.001Z"), 25_000],
+  ["no file", undefined, 8000],
+  ["a file written 60 s ago", written("2026-12-28T02:59:00.000Z"), 8000],
+  ["a file dated in the future", written("2026-12-28T03:00:00.001Z"), 8000],
+  ["a file written before this process started", written("2026-12-28T02:59:50.000Z"), 8000, 9],
+  ["a file cut short", '{"writtenAt":"2026-', 8000],
+  ["a file without a time", "{}", 8000],
+])("with %s, gives itself the right time to close", async (_, content, limit, up = 3600) => {
+  const stateDir = await mkdtemp(join(tmpdir(), "waitron-upgrade-stop-"));
+  onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+  if (content !== undefined) await writeFile(join(stateDir, UPGRADE_STOP_FILE), content);
+  const handlers = new Map<string, () => void>();
+  const lines: string[] = [];
+  const setTimer = vi.fn<NonNullable<ShutdownDeps["setTimer"]>>(() => ({ cancel: () => {} }));
+  installShutdownHandlers(
+    { stateDir, close: () => new Promise<void>(() => {}) },
+    {
+      on: (signal, handler) => void handlers.set(signal, handler),
+      write: (line) => void lines.push(line),
+      exit: () => {},
+      now: () => new Date("2026-12-28T03:00:00.000Z"),
+      uptime: () => up,
+      setTimer,
+    },
+  );
+  handlers.get("SIGTERM")!();
+  expect(setTimer).toHaveBeenCalledExactlyOnceWith(limit, expect.any(Function));
+  setTimer.mock.calls[0]![1]();
+  const line = { event: "server.shutdown_timeout", deadlineMs: limit };
+  expect(JSON.parse(lines[0]!)).toMatchObject(line);
 });
 
 it("publishes completion only after close resolves, and waits for its output before exiting", async () => {

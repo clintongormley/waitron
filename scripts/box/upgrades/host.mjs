@@ -27,7 +27,31 @@ const command = (file, args, input, options = {}) => {
   return result;
 };
 
-export async function stopUpgradeWriters({ run: ask = command, compose, requireRunning = false }) {
+// packages/store/src/state-layout.ts's UPGRADE_STOP_FILE; apps/server/src/run-server.ts reads it.
+const UPGRADE_STOP_FILE = "upgrade-stop.json";
+
+/** Runs `stop` while a file tells the server to take up to 25 seconds; without it, it takes 8. */
+async function withUpgradeStopFile(stateDirectory, stop) {
+  const path = join(stateDirectory, UPGRADE_STOP_FILE);
+  try {
+    const owner = await fs.stat(stateDirectory);
+    await writeFileDurable(path, { writtenAt: new Date().toISOString() }, owner);
+  } catch (error) {
+    process.stderr.write(`could not give the server longer to close: ${error.message}\n`);
+  }
+  try {
+    await stop();
+  } finally {
+    for (const file of [path, `${path}.tmp`]) await fs.rm(file, { force: true }).catch(() => {});
+  }
+}
+
+export async function stopUpgradeWriters({
+  run: ask = command,
+  compose,
+  stateDirectory,
+  requireRunning = false,
+}) {
   let stopping = false;
   const run = async (...args) => {
     try {
@@ -43,7 +67,7 @@ export async function stopUpgradeWriters({ run: ask = command, compose, requireR
       const before = (await run("docker", ["logs", "--timestamps", "--tail", "1", id])).stdout;
       const cursor = before.trimEnd();
       stopping = true;
-      await run("docker", ["stop", "--time", "10", id]);
+      await withUpgradeStopFile(stateDirectory, () => run("docker", ["stop", "--time", "30", id]));
       const state = await inspect();
       const { stdout } = await run("docker", ["logs", "--timestamps", "--tail", "256", id]);
       const at = cursor === "" ? 0 : stdout.lastIndexOf(cursor);
@@ -561,6 +585,7 @@ export async function createUpgradeHost({
         await stopUpgradeWriters({
           compose,
           run,
+          stateDirectory: paths[0],
           requireRunning: Boolean(beforeAutomaticStop && !releaseState),
         });
         // GNU cp preserves sockets, and the snapshot flush cannot open them.
@@ -655,7 +680,8 @@ export async function recoverInstalledUpgrade({
       choice,
       host: {
         async stop() {
-          if (!offline) await stopUpgradeWriters({ run, compose });
+          if (!offline)
+            await stopUpgradeWriters({ run, compose, stateDirectory: recorded.paths[0] });
           await hold();
         },
         async installCandidate(images) {
