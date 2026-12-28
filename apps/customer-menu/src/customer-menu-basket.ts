@@ -71,7 +71,20 @@ export type SavedEntry =
   | (DishEntry & { productId?: string; name?: string })
   | { set: string; picks: SetSelection["picks"] };
 
-export function rememberDish(menu: PublicGuestMenu | undefined, entry: SavedEntry) {
+export function savedEntries(
+  counts: Map<string, DishEntry | SetSelection>,
+  menu?: PublicGuestMenu,
+  lines?: { id: string }[],
+) {
+  return Array.from(lines?.map(({ id }) => id) ?? counts.keys(), (id): SavedEntry => {
+    const entry = counts.get(id)!;
+    return entry instanceof SetSelection
+      ? { set: entry.menu.setMenuId!, picks: entry.picks }
+      : rememberDish(menu, entry);
+  });
+}
+
+function rememberDish(menu: PublicGuestMenu | undefined, entry: SavedEntry) {
   if (!menu || "set" in entry) return entry;
   const dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
   return dish ? { ...entry, productId: dish.productId, name: dish.name } : entry;
@@ -163,7 +176,13 @@ export function restoreBasket(
         const line = lineFor(dish, entry.picks, entry.count);
         if (!line.missing && (!(repeating || replacing) || line.excess === undefined)) {
           const restored = replacing ? { ...entry, offer: dish.menuItemId! } : entry;
-          counts.set(measure ? crypto.randomUUID() : line.id, restored);
+          const id = measure ? crypto.randomUUID() : line.id;
+          const previous = counts.get(id);
+          if (!repeating && entry.name && previous && "offer" in previous) {
+            const count = previous.count + entry.count;
+            if (count > menu.ordering!.maxQuantity) removed.push(entry.name);
+            else counts.set(id, { ...restored, count });
+          } else counts.set(id, restored);
           continue;
         }
       }

@@ -5076,6 +5076,45 @@ function reloadBasket() {
   mountCustomerMenu(document);
 }
 
+it.each([false, true])(
+  "changes to dinner with the basket open, ambiguous: %s",
+  async (ambiguous) => {
+    const { read, respond, show } = await payFirstBasket();
+    await show(false);
+    await expect.element(page.getByRole("button", { name: "Pay €7.00" })).toBeEnabled();
+    const data = JSON.parse(document.getElementById("customer-menu-data")!.textContent!);
+    data.menu.ordering.edition = "dinner";
+    const dish = data.menu.members[0];
+    dish.menuItemId = "dinner-pepper";
+    if (ambiguous) data.menu.members.push({ ...dish, menuItemId: "another-pepper" });
+    read.mockImplementation(async (url, init) => {
+      if (url === "/_order/api/menu/dinner/en") return Response.json(data);
+      if (url === "/_order/api/live/garden")
+        return Response.json({
+          menuVersionId: "dinner",
+          ordering: { state: "open" },
+          soldOut: { products: [], optionLabels: [] },
+        });
+      if (url === "/_order/api/check")
+        return Response.json({ ...(await (await respond(url, init)).json()), needsWaiter: false });
+      return respond(url, init);
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.element(page.getByText("The menu has changed", { exact: true })).toBeVisible();
+    if (!ambiguous) {
+      await expect
+        .element(page.getByRole("button", { name: "Pay €14.00" }), { timeout: 1500 })
+        .toBeVisible();
+      return;
+    }
+    const lost = page.getByText("Roast pepper · No longer available");
+    await expect.element(lost, { timeout: 1500 }).toBeVisible();
+    expect(document.querySelector(".guest-order .order-summary")).toBeNull();
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    await expect.element(lost).toBeVisible();
+  },
+);
+
 it("keeps Pay disabled with the current amount while checking a changed order", async () => {
   const { read, respond, show } = await payFirstBasket();
   await show(false);

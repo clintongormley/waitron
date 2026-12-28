@@ -1013,6 +1013,27 @@ const hamMenu = {
   ordering: { edition: "lunch", maxQuantity: 50 },
 };
 
+it.each([3, 2])("combines lunch portions up to the dinner limit of %i", (limit) => {
+  const dinner = {
+    ...menu,
+    ordering: { edition: "dinner", maxQuantity: limit },
+    members: [{ ...soup, productId: "tomato" }],
+  };
+  const entry = {
+    offer: "lunch-soup",
+    productId: "tomato",
+    name: "Lunch soup",
+    count: 1,
+    picks: { answers: {}, extras: {} },
+  };
+  const removed: string[] = [];
+  const counts = new Map<string, DishEntry>();
+  const second = { ...entry, offer: "special", count: 2, name: "Special soup" };
+  restoreBasket(dinner, [entry, second], counts, false, removed);
+  expect([...counts.values()].map((dish) => dish.count)).toEqual([limit === 3 ? 3 : 1]);
+  expect(removed).toEqual(limit === 3 ? [] : ["Special soup"]);
+});
+
 it("names a lunch dish when its quantity or choices cannot carry over to dinner", () => {
   const dinner = {
     ...menu,

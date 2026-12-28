@@ -8,7 +8,7 @@ import {
   savedPicks,
   orderable,
   restoreBasket,
-  rememberDish,
+  savedEntries,
   type DishEntry,
   type SavedEntry,
   type BasketLine,
@@ -116,29 +116,39 @@ export class GuestBasket {
   private get storageKey() {
     return this.#key(this.edition);
   }
+
   #key(edition: string) {
     return this.standalone && location.pathname.startsWith("/_order/")
       ? basketKey(edition)
       : undefined;
   }
+
   currentMember(menu: PublicGuestMenu, member: GuestMember) {
     if (member.kind === "product" && member.menuItemId)
       return findGuestDish(menu.members, (dish) => dish.menuItemId === member.menuItemId);
     if (member.kind === "set_menu" && member.setMenuId)
       return findSet(menu.members, member.setMenuId);
   }
-  changeEdition(edition: string) {
+
+  changeEdition(edition: string, menu: PublicGuestMenu) {
     const previousKey = this.storageKey;
     this.edition = edition;
     this.#selection = this.#draft = undefined;
     this.#rejected.clear();
     this.#save(previousKey);
+    if (this.#payMenu) {
+      const entries = savedEntries(this.#counts, this.#payMenu);
+      this.#counts.clear();
+      this.#nextSet = restoreBasket(menu, entries, this.#counts, false, this.#lost);
+    }
   }
+
   #rejected = new Set<string>();
   #check?: checks.BasketCheck;
   #needsWaiter?: boolean;
   #contact = { name: "", email: "" };
   #validate = false;
+
   get sending() {
     return this.#collectionAt !== undefined && this.#check?.what === "checking";
   }
@@ -221,14 +231,7 @@ export class GuestBasket {
     this.#party.checked(current.warnings, send && ["checked", "price"].includes(current.what));
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
-  #entries(ids: Iterable<string>) {
-    return Array.from(ids, (id): SavedEntry => {
-      const entry = this.#counts.get(id)!;
-      return entry instanceof SetSelection
-        ? { set: entry.menu.setMenuId!, picks: entry.picks }
-        : rememberDish(this.#payMenu, entry);
-    });
-  }
+
   #save(previousKey?: string) {
     this.#lost = [];
     this.#check = undefined;
@@ -236,7 +239,7 @@ export class GuestBasket {
     try {
       if (!this.#counts.size) sessionStorage.removeItem(this.storageKey);
       else {
-        const entries = this.#entries(this.#counts.keys());
+        const entries = savedEntries(this.#counts, this.#payMenu);
         sessionStorage.setItem(this.storageKey, JSON.stringify(entries));
       }
       if (previousKey) sessionStorage.removeItem(previousKey);
@@ -244,6 +247,7 @@ export class GuestBasket {
       // Browsers can deny storage.
     }
   }
+
   #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {
     if (count) this.#counts.set(id, { offer, picks, count });
     else {
@@ -255,6 +259,7 @@ export class GuestBasket {
     this.#save();
     this.refresh(this.isEmpty());
   }
+
   get rejectedExtra() {
     return this.#rejected.size ? this.#check?.what : undefined;
   }
@@ -836,7 +841,7 @@ export class GuestBasket {
                   summary,
                   until: retryUntil(),
                   draftKey: this.storageKey,
-                  entries: this.#entries(availableLines.map((line) => line.id)),
+                  entries: savedEntries(this.#counts, undefined, availableLines),
                   edition: this.edition,
                   rows: lines.map(({ id, dish, description, selection }) => {
                     const entry = this.#counts.get(id)!;
@@ -960,8 +965,8 @@ export class GuestBasket {
             >
           </wt-foot-button-bar>`
         : nothing,
+      lost: this.#lost,
       order: html`${missing}
-        ${this.#lost.map((name) => html`<wt-notice duration="0" lang=${language}>${name} · ${text.unavailableOne}</wt-notice>`)}
         <section class="guest-order">
           ${lines.map((line, i) => {
             const { id, dish, description } = line;
@@ -980,9 +985,7 @@ export class GuestBasket {
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}
             </div>`;
           })}
-          <strong class="order-summary"
-            ><span lang=${language}>${text.orderTotal}</span>${total}</strong
-          >
+          ${lines.length || !this.#lost.length ? html`<strong class="order-summary"><span lang=${language}>${text.orderTotal}</span>${total}</strong>` : nothing}
           ${
             pay
               ? html`${contactField("name", text.collectionName!, name ? "" : text.nameRequired!)}
