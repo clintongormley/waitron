@@ -633,7 +633,7 @@ it("shows today's collection times and preserves the pending address through a r
   await expect.poll(() => input().value).toBe("deli");
 });
 
-it.each(["rename", "disable"])(
+it.each(["rename", "disable", "clear"])(
   "lets staff stop a collection link change before saving (%s)",
   async (change) => {
     const save = vi.fn().mockResolvedValue(undefined);
@@ -651,17 +651,17 @@ it.each(["rename", "disable"])(
     });
     const root = el.shadowRoot!;
     await expect.poll(() => root.querySelector("wt-input")).not.toBeNull();
-    if (change === "rename")
+    if (change !== "disable")
       await userEvent.fill(
         root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
-        "terrace",
+        change === "clear" ? "" : "terrace",
       );
     else
       await userEvent.click(root.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
     await userEvent.click(saveButton(root));
     expect(save).not.toHaveBeenCalled();
     const confirm = page.getByRole("dialog", {
-      name: change === "rename" ? "Change the collection link?" : "Turn off online collection?",
+      name: change !== "disable" ? "Change the collection link?" : "Turn off online collection?",
     });
     await expect.element(confirm).toBeVisible();
     await page.getByRole("button", { name: "Stop", exact: true }).click();
@@ -670,6 +670,14 @@ it.each(["rename", "disable"])(
     await userEvent.click(saveButton(root));
     await expect.element(confirm).toBeVisible();
     await page.getByRole("button", { name: "Save", exact: true }).last().click();
+    if (change === "clear") {
+      expect(save).toHaveBeenCalledExactlyOnceWith(
+        { ...view.doc, enabled: true, zoneId: "bar" },
+        3,
+      );
+      await expect.poll(() => root.querySelector("wt-input")?.value).toBe("");
+      return;
+    }
     expect(save).toHaveBeenCalledExactlyOnceWith(
       { ...doc, ...(change === "rename" ? { address: "terrace" } : { enabled: false }) },
       3,

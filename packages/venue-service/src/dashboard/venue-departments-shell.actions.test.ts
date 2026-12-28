@@ -674,7 +674,7 @@ it("warns before saving table service only for the counter taking online orders"
   const { shell } = await mount("/venue-operations/department/d1", model);
   const { root, list } = await zoneRows(shell);
   const controls = root.querySelectorAll("wt-segmented-control");
-  const warning = "Turns off online orders for collection.";
+  const warning = "Online collection stops while this zone uses table service.";
   emit(controls[1]!, "wt-change", { value: "table" });
   await list.updateComplete;
   expect(root.textContent).not.toContain(warning);

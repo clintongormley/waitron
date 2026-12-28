@@ -69,6 +69,7 @@ const en = {
   "venue.delete_item_transfer_routes_one": "Removes 1 transfer route to or from: {names}.",
   "venue.delete_item_transfer_routes": "Removes {count} transfer routes to or from: {names}.",
   "venue.delete_item_default_department": "Sets the default department to: {names}.",
+  "venue.collection_table_service": "Online collection stops while this zone uses table service.",
   "venue.delete_item_collection_off": "Turns off online orders for collection.",
   "venue.delete_item_counter_default": "Sets the Counter default to: {names}.",
   "venue.delete_refusal_department_last_active": "This is the last active department.",
@@ -1106,6 +1107,8 @@ const es: Record<keyof typeof en, string> = {
   "venue.delete_item_transfer_routes_one": "Quita 1 ruta de traslado hacia o desde: {names}.",
   "venue.delete_item_transfer_routes": "Quita {count} rutas de traslado hacia o desde: {names}.",
   "venue.delete_item_default_department": "Establece el departamento predeterminado: {names}.",
+  "venue.collection_table_service":
+    "La recogida en línea se interrumpe mientras esta zona tenga servicio de mesa.",
   "venue.delete_item_collection_off": "Desactiva los pedidos en línea para recoger.",
   "venue.delete_item_counter_default": "Establece la zona predeterminada de Mostrador: {names}.",
   "venue.delete_refusal_department_last_active": "Este es el último departamento activo.",
@@ -2198,6 +2201,8 @@ const ca = {
   "venue.delete_item_transfer_routes":
     "Es treuen {count} rutes de traspàs amb origen o destinació a {names}.",
   "venue.delete_item_default_department": "Es defineix com a departament predeterminat: {names}.",
+  "venue.collection_table_service":
+    "La recollida en línia s’atura mentre aquesta zona tingui servei de taula.",
   "venue.delete_item_collection_off": "Es desactiven les comandes en línia per recollir.",
   "venue.delete_item_counter_default":
     "Es defineix com a zona predeterminada del Taulell: {names}.",
@@ -3258,6 +3263,8 @@ const valencian = {
   "venue.delete_item_transfer_routes":
     "Es trauen {count} rutes de traspàs amb origen o destinació a {names}.",
   "venue.delete_item_default_department": "Es definix com a departament predeterminat: {names}.",
+  "venue.collection_table_service":
+    "La recollida en línia es para mentre esta zona tinga servici de taula.",
   "venue.delete_item_collection_off": "Es desactiven les comandes en línia per a recollir.",
   "venue.delete_item_counter_default": "Es definix com a zona predeterminada del Taulell: {names}.",
   "venue.delete_refusal_department_last_active": "Cal que quede almenys un departament.",
@@ -4178,6 +4185,8 @@ const gl = {
   "venue.delete_item_transfer_routes":
     "Retíranse {count} rutas de traspaso con orixe ou destino en {names}.",
   "venue.delete_item_default_department": "O departamento predeterminado pasa a ser {names}.",
+  "venue.collection_table_service":
+    "A recollida en liña detense mentres esta zona teña servizo de mesa.",
   "venue.delete_item_collection_off": "Desactívanse os pedidos en liña para recoller.",
   "venue.delete_item_counter_default": "A zona predeterminada do Mostrador pasa a ser {names}.",
   "venue.delete_refusal_department_last_active": "O local precisa polo menos un departamento.",
@@ -5204,6 +5213,8 @@ const eu = {
   "venue.delete_item_transfer_routes":
     "Jatorri edo helmuga hauek dituzten {count} eskualdaketa-bide kenduko dira: {names}.",
   "venue.delete_item_default_department": "Hau izango da sail lehenetsia: {names}.",
+  "venue.collection_table_service":
+    "Eremu honetan mahai-zerbitzua dagoen bitartean, lineako bilketa etengo da.",
   "venue.delete_item_collection_off": "Bertan jasotzeko lineako eskaerak desaktibatuko dira.",
   "venue.delete_item_counter_default": "Hau izango da Mostradoreko eremu lehenetsia: {names}.",
   "venue.delete_refusal_department_last_active": "Hau da aktibo dagoen azken saila.",

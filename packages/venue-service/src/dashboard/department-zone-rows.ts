@@ -183,7 +183,7 @@ export class DepartmentZoneRows extends LitElement {
               this.model?.collectionZoneIds?.includes(row.id)
                 ? html`<wt-banner tone="warning" style="border-radius: var(--wt-radius-md)"
                     ><span slot="message" style="font-weight: var(--wt-font-weight-normal)"
-                      >${t("venue.delete_item_collection_off")}</span
+                      >${t("venue.collection_table_service")}</span
                     ></wt-banner
                   >`
                 : nothing

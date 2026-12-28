@@ -194,11 +194,13 @@ export class CollectionDialog extends LitElement {
       enabled: doc.enabled,
       address:
         doc.address ??
-        foldForSearch(view.counters[0]?.departmentName ?? "")
-          .replace(/[^a-z0-9]+/g, "-")
-          .replace(/^-/, "")
-          .slice(0, 63)
-          .replace(/-$/, ""),
+        (doc.enabled
+          ? ""
+          : foldForSearch(view.counters[0]?.departmentName ?? "")
+              .replace(/[^a-z0-9]+/g, "-")
+              .replace(/^-/, "")
+              .slice(0, 63)
+              .replace(/-$/, "")),
       zoneId:
         view.counters.length === 1
           ? view.counters[0]!.id
