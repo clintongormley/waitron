@@ -328,6 +328,8 @@ describe("POST /old-box-data on the old box", () => {
     const wrongCode = await post(app, { ...signIn, totp: "000000" });
     expect(wrongCode.status).toBe(401);
     const page = await wrongCode.text();
+    expect(page).toMatch(/id="old-box-data-password"[^>]* autofocus>/);
+    expect(page).not.toMatch(/<input[^>]*aria-invalid/);
     expect(page).toContain('name="totp"');
     expect(page).toContain("That email and password do not match an account on this box.");
     const noCode = await post(app, { email: EMAIL, password: "wrong" });

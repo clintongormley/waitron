@@ -1430,8 +1430,13 @@ describe("the restricted page's download section", () => {
       expect(markup(emailGone)).not.toContain('role="alert"');
       for (const refusal of ["bothMissing", "fieldsMissing", "totpRequired"] as const) {
         const { html } = await answer(header, {
-          download: { refusal, email: "owner@example.test", askCode: true },
+          download: {
+            refusal,
+            email: refusal === "bothMissing" ? "" : "owner@example.test",
+            askCode: true,
+          },
         });
+        expect(section(html)).toMatch(/id="old-box-data-password"[^>]*aria-invalid="true">/);
         expect(section(html)).toMatch(/id="old-box-data-totp"[^>]*aria-invalid="true"/);
       }
       const passwordGone = section(

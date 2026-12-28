@@ -284,13 +284,14 @@ function refusalMessages(
     case "bothMissing":
       return { email: true, password: true, totp: download.askCode };
     case "fieldsMissing":
-      // The route keeps the email it read; with one kept, the password was the missing field.
+      if (download.askCode && download.email === "")
+        return { email: true, password: true, totp: true };
       return {
         totp: download.askCode,
         ...(download.email === "" ? { email: true } : { password: true }),
       };
     case "totpRequired":
-      return { totp: download.askCode === true, askCode: true };
+      return download.askCode ? { password: true, totp: true, askCode: true } : { askCode: true };
     case "throttled":
       return {
         message: words.throttled(Math.max(1, Math.ceil((download.retryAfterSeconds ?? 60) / 60))),
@@ -447,7 +448,7 @@ ${passkeyLine === undefined ? "" : `${formLine(passkeyLine, "old-box-data-passke
 ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
 <p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(shown.totp === false ? " autofocus" : invalid("password"), "old-box-data-password")}</p>
+<p>${passwordInput(shown.askCode && !shown.password ? " autofocus" : invalid("password"), "old-box-data-password")}</p>
 ${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;

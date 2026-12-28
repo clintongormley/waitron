@@ -35,7 +35,7 @@ it.each([
   const response = await app.request("/", { headers: { "Accept-Language": preferences } });
   expect(response.status).toBe(200);
   expect(await response.text()).toContain(
-    `<label for="serverUrl" lang="${language}">${label}</label>`,
+    `<label for="serverUrl" lang="${language}">${label} <span class="required" aria-hidden="true">*</span></label>`,
   );
 });
 
@@ -47,7 +47,7 @@ it("keeps the language of the address label when the form rejects an address", a
   });
   expect(response.status).toBe(400);
   expect(await response.text()).toContain(
-    '<label for="serverUrl" lang="es">Dirección del servidor</label>',
+    '<label for="serverUrl" lang="es">Dirección del servidor <span class="required" aria-hidden="true">*</span></label>',
   );
 });
 

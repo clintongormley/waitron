@@ -100,7 +100,6 @@ interface FormView {
   noOtherRecovery: boolean;
   /** Whether the form asks for the authenticator or a recovery code. */
   askCode: boolean;
-  promptCode?: boolean;
   missing: Field[];
   /** The bottom message: the form's generic sentence, or a refusal that marks no field. */
   message?: string;
@@ -184,7 +183,7 @@ function formSection(
 <p><label for="carry-on-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("carry-on-email", view.email, invalid("email"), false)}</p>
 <p><label for="carry-on-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
-<p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" aria-required="true"${view.promptCode ? " autofocus" : invalid("password")}></p>
+<p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" aria-required="true"${view.askCode && !view.missing.length ? " autofocus" : invalid("password")}></p>
 ${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
 </form>
 <script>
@@ -341,8 +340,13 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
     const totp = text("totp").trim();
     const recoveryCode = text("recoveryCode").trim();
     if (view.email === "") view.missing.push("email");
-    if (password === "") view.missing.push("password");
-    if (view.askCode && totp === "" && recoveryCode === "") view.missing.push("totp");
+    // A round trip clears both secrets, even when only one was missing.
+    if (
+      view.askCode &&
+      (view.email === "" || password === "" || (totp === "" && recoveryCode === ""))
+    )
+      view.missing.push("password", "totp");
+    else if (password === "") view.missing.push("password");
     if (!shutdown && !view.switchedOff) view.missing.push("switchedOff");
     if (!shutdown && !view.noOtherRecovery) view.missing.push("noOtherRecovery");
     if (view.missing.length > 0)
@@ -384,7 +388,6 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
       if (!isAppError(error)) return failed(error, view);
       if (hasCode(error, "totp.required")) {
         view.askCode = true;
-        view.promptCode = true;
         return page(formSection(view, other, words, destination, shutdown), 401);
       }
       if (hasCode(error, "password.invalid")) return refused(words.signInRefused, 401);

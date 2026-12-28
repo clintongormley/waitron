@@ -1087,6 +1087,14 @@ describe("the waiting start", () => {
       expect(await events()).toEqual([]);
     });
 
+    it("marks both cleared fields after a code without a password without scripts", async () => {
+      const response = await post({ email: ADMIN.email, totp: "123456", ...BOTH });
+      expect(response.status).toBe(400);
+      const html = await response.text();
+      expect(html).toMatch(/name="password"[^>]*autofocus aria-invalid="true">/);
+      expect(html).toMatch(/name="totp"[^>]*aria-invalid="true">/);
+    });
+
     it("an account with an authenticator is asked for its code, then carries on", async () => {
       const secret = await enrolAuthenticator(suite.db, adminId, TOTP_KEY_RING);
       const asked = await post({ ...ADMIN, ...BOTH });
@@ -1099,10 +1107,16 @@ describe("the waiting start", () => {
       expect(askedPage).not.toMatch(
         /<input[^>]*aria-invalid|carry-on-totp-error|id="carry-on-message"/,
       );
+      const wrong = await post({ ...ADMIN, totp: "wrong", ...BOTH });
+      expect(wrong.status).toBe(401);
+      const refused = await wrong.text();
+      expect(refused).toMatch(/name="password"[^>]*autofocus>/);
+      expect(refused).not.toMatch(/<input[^>]*aria-invalid/);
       const blank = await post({ ...ADMIN, totp: " ", ...BOTH });
       expect(blank.status).toBe(400);
       const missing = await blank.text();
-      expect(missing).toMatch(/name="totp"[^>]*autofocus aria-invalid="true">/);
+      expect(missing).toMatch(/name="password"[^>]*autofocus aria-invalid="true">/);
+      expect(missing).toMatch(/name="totp"[^>]*aria-invalid="true">/);
       expect(missing).toMatch(/name="recoveryCode"[^>]*aria-invalid="true">/);
       expect(missing).not.toContain("carry-on-totp-error");
       await stillWaiting();
