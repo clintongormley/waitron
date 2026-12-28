@@ -422,7 +422,8 @@ sudo bash /opt/waitron-host/waitron.sh install v1.3.0-rc.1
 ## Offer a release to a group
 
 A box without a spare installs the version you offer it by itself at night, unless its **Allow
-automatic installation** switch is off. The switch is on by default. A box connected to Waitron Cloud
+automatic installation** switch is off or the box cannot confirm that a backup configured
+outside the box is up to date. The switch is on by default. A box connected to Waitron Cloud
 also waits while it gets no answer about whether the release is paused.
 
 Once a stable release includes the publication workflow and has a signed

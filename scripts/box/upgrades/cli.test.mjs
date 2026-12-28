@@ -397,6 +397,19 @@ it("skips the rest of a failed backup window across midnight and retries the nex
   expect(await check.waiting()).toBeNull();
 });
 
+it("keeps a backup warning on a busy night but replaces it when upgrades are off", async () => {
+  const check = await quietNight();
+  const failed = waits("backup", { failedAt: firstNight });
+  await fs.writeFile(check.waitingPath, JSON.stringify(failed));
+  vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
+  check.openBill();
+  expect(await check("1.2.3")).toEqual(deferred(tradingActivity));
+  expect(await check.waiting()).toEqual(failed);
+  await check.settings({ automatic: false, start: "03:00", end: "05:00" });
+  expect(await check("1.2.3")).toEqual(deferred("automatic upgrades are paused"));
+  expect(await check.waiting()).toEqual(waits("off"));
+});
+
 it("the last tick of the night keeps the reason", async () => {
   const check = await busyNight();
   vi.setSystemTime(new Date("2026-11-21T03:45:00Z"));

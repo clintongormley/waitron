@@ -372,6 +372,7 @@ export async function createUpgradeHost({
   prepareCandidate,
   beforeAutomaticStop,
   beforeManualStop,
+  onBackupConfirmed,
   confirmBackupRisk,
   run = command,
 }) {
@@ -530,6 +531,7 @@ export async function createUpgradeHost({
                 confirmBackupRisk,
                 budget,
               );
+              if (beforeAutomaticStop) onBackupConfirmed?.();
               await assertCopyRoom(paths, dirname(directory), { run });
             }
           }

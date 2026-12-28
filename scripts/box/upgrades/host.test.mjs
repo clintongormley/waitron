@@ -2664,6 +2664,24 @@ describe("a chosen version that does not open", () => {
     expect(await box.attempts()).toEqual([]);
   });
 
+  it("ends the old backup warning when a confirmed copy is followed by new trade", async () => {
+    const box = await night();
+    box.docker.backup = () => "failed";
+    expect(await box.exitCode()).toBe(75);
+    vi.setSystemTime(start + 86_400_000);
+    box.docker.backup = () => {
+      box.sql(SALE);
+      return "current";
+    };
+    expect(await box.apply()).toMatchObject({ status: "deferred" });
+    expect(JSON.parse(await readFile(box.root + ".upgrade-waiting.json", "utf8"))).toEqual({
+      installed: "1.2.2",
+      version: "1.2.3",
+      reason: "busy",
+      since: new Date(start).toISOString(),
+    });
+  });
+
   it.each(["backup", "stopping"])(
     "defers when an earlier-dated sale arrives during %s overnight",
     async (when) => {

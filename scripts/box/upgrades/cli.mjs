@@ -175,23 +175,24 @@ function waitingReason(failure) {
 }
 
 /** Remembers the offered version not yet installed; without a version, nothing waits. */
-async function recordWaiting(boxDirectory, installed, version, failure) {
+async function recordWaiting(boxDirectory, installed, version, failure, confirmed = false) {
   const path = upgradeWaitingPath(boxDirectory);
   try {
     if (!version) return await fs.rm(path, { force: true });
     const last = await readableJson(path);
     const known = last?.installed === installed && new Date(last.since).toJSON() === last.since;
+    const reason = waitingReason(failure);
     const failedAt =
       failure === "backup"
         ? new Date().toISOString()
-        : known && last.reason === "backup"
+        : known && last.reason === "backup" && !confirmed && ["busy", "other"].includes(reason)
           ? last.failedAt
           : undefined;
     await writeFileDurable(path, {
       installed,
       version,
       since: known ? last.since : new Date().toISOString(),
-      reason: failedAt ? "backup" : waitingReason(failure),
+      reason: failedAt ? "backup" : reason,
       failedAt,
     });
   } catch (error) {
@@ -518,6 +519,7 @@ export async function runUpgradeCli(
     const manual = !automatic && prepare[0] === "--release" ? prepare.splice(0, 2)[1] : undefined;
     if (prepare.length === 0) throw new Error("apply requires the candidate preparation command");
     let waits = target;
+    let confirmed = false;
     await fs.mkdir(`${boxDirectory}.upgrades`, { recursive: true, mode: 0o700 });
     const directory = join(`${boxDirectory}.upgrades`, `${Date.now()}-${randomUUID()}`);
     const candidate = await createUpgradeHost({
@@ -526,6 +528,9 @@ export async function runUpgradeCli(
       run,
       prepareCandidate: async () => JSON.parse((await run(prepare[0], prepare.slice(1))).stdout),
       checkCandidate: () => checkUpgradeCandidate({ boxDirectory, directory, run }),
+      onBackupConfirmed: () => {
+        confirmed = true;
+      },
       confirmBackupRisk: automatic ? undefined : confirm,
       beforeManualStop: manual
         ? async () => {
@@ -563,10 +568,11 @@ export async function runUpgradeCli(
       if (marker.notOpened) return { status: "not-opened", reason: marker.notOpened };
       const status = offeredUpgradeOutcome(marker);
       if (status === "upgraded") return { status };
-      await recordWaiting(boxDirectory, installedVersion, target, marker.failure);
+      await recordWaiting(boxDirectory, installedVersion, target, marker.failure, confirmed);
       return { status, reason: marker.failure };
     } catch (error) {
-      if (automatic) await recordWaiting(boxDirectory, installedVersion, waits, error.message);
+      if (automatic)
+        await recordWaiting(boxDirectory, installedVersion, waits, error.message, confirmed);
       if (error instanceof OfferedUpgradeDeferred) return deferred(error.message);
       throw error;
     }
