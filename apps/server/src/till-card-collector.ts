@@ -63,7 +63,8 @@ export async function resolveCardCollector(
   deviceId: string | undefined,
   requestedReaderId: string | undefined,
 ): Promise<{ provider: PaymentProvider; reader?: { id: string; providerRef: string } }> {
-  if (deps.paymentsEnabled === false) throw new AppError("module.disabled", { module: "payments" });
+  if (deps.paymentsEnabled === false || deps.modeUnknown === true)
+    throw new AppError("module.disabled", { module: "payments" });
   if (deps.cardProvider?.provider === "simulator") {
     if (requestedReaderId !== undefined) {
       throw new AppError("reader.not_found", { id: requestedReaderId });

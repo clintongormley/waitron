@@ -21,6 +21,6 @@ export async function applyDevelopmentVenue(
   if (deployment !== "preproduction")
     throw new AppError("sif.throwaway_allocation_refused", { environment: deployment });
   const throwaway = throwawayApplyInput(actions, deps.modules, [deployment]);
-  await stampDeployment(deps.db, "preproduction");
+  await stampDeployment(deps.db, "preproduction", "demo");
   return applyVenue(actions, { ...deps, ...throwaway });
 }

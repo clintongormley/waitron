@@ -3,9 +3,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { randomUUID } from "node:crypto";
 import { loadKeyRing } from "@waitron/credentials";
-import { stampDeployment } from "@waitron/db";
+import { readSettings, saveSettings, stampDeployment, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { PAYMENTS_SETTINGS, listBackupPayments } from "@waitron/payments";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import * as cloudClient from "./cloud-client.js";
 import * as onlinePayment from "./online-payment.js";
@@ -63,6 +64,7 @@ it.each(["demo", "prepare"] as const)(
             demo: practice === "demo",
             prepare: practice === "prepare",
           });
+          expect((await fetch(`${base}/setup-api/cloud/result`)).status).toBe(200);
         },
       );
     } finally {
@@ -70,6 +72,23 @@ it.each(["demo", "prepare"] as const)(
     }
   },
 );
+
+it("a box that knows no mode does not tell a caller who is not signed in whether it reached Cloud", async () => {
+  const venue = await setupVenue(suite.db);
+  await stampDeployment(suite.db, "preproduction");
+  await withTradingBootServer(
+    {
+      db: suite.db,
+      nodeId: venue.cfg.nodeId,
+      scratchPrefix: "waitron-boot-practice-",
+      start: (env) => startServer({ ...env, ...CLOUD }),
+      httpPort,
+    },
+    async (base) => {
+      expect((await fetch(`${base}/setup-api/cloud/result`)).status).toBe(404);
+    },
+  );
+});
 
 it("a box whose settings file and database name different modes refuses to start", async () => {
   const venue = await setupVenue(suite.db);
@@ -188,6 +207,46 @@ describe("a box with a real SumUp account connected", () => {
       },
     };
   }
+
+  it.each([
+    ["is live", LIVE],
+    ["does not know its mode", {}],
+  ])(
+    "records a card staff took on another machine as paid into that account when the box %s",
+    async (_, env) => {
+      const venue = await provisionBillVenue(suite.db);
+      await stampDeployment(suite.db, "preproduction");
+      await connectSumUp(suite.db, loadKeyRing(TRADING_BOOT_KEY_ENV));
+      const machine = { id: "patio", name: "Patio", paysInto: "connected_account" } as const;
+      await withTransaction(suite.db, async (tx) => {
+        const { doc, revision } = await readSettings(tx, PAYMENTS_SETTINGS);
+        await saveSettings(tx, PAYMENTS_SETTINGS, {
+          doc: { ...doc, otherCardMachines: [machine] },
+          expectedRevision: revision,
+          personId: null,
+        });
+      });
+      const sumup = standInForSumUp();
+      const bill = await tabWith(venue, "Steak");
+      await onBox(venue, env, async ({ pay }) => {
+        const paid = await pay(bill, "25.00", {
+          method: "card",
+          entry: "manual",
+          otherCardMachineId: machine.id,
+          externalRef: "PATIO-123",
+        });
+        expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+        expect(paid.json.payment).toMatchObject({ externalProvider: "connected_account" });
+      });
+      const reconciled = await listBackupPayments(suite.db, {
+        from: new Date("2020-01-01"),
+        to: new Date("2100-01-01"),
+      });
+      expect(reconciled.map(({ externalRef }) => externalRef)).toEqual(["PATIO-123"]);
+      expect(sumup.checkouts()).toEqual([]);
+    },
+    60_000,
+  );
 
   const READER = { method: "card", entry: "reader" };
 

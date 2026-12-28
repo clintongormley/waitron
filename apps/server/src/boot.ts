@@ -1985,10 +1985,8 @@ async function bootServer(
       collectionOwners,
       refundSimulator: cardSimulator,
       pool: cardPool,
-      // A box that does not know its mode is a practice one, and must not charge a real card.
-      paymentsEnabled:
-        config.onboardingIntent !== undefined &&
-        enabledAtStart.some((module) => module.name === "payments"),
+      paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+      modeUnknown: config.onboardingIntent === undefined,
       disk: diskFull,
       clockUnconfirmed: startClockHolds,
       providers: CARD_PROVIDERS,
@@ -3605,7 +3603,7 @@ async function bootServer(
     log,
   );
   mountSetupCloudResult(app, {
-    practice: tradingContext.practiceMode === true,
+    practice: isPractice(config.onboardingIntent),
     connection: cloudConnection,
   });
   const suggestionRunner = mountContentSuggestionsApi(

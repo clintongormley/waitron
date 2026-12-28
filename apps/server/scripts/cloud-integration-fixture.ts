@@ -65,6 +65,7 @@ if (savedEnv !== undefined) {
       },
       {
         environment: "preproduction",
+        practice: "demo",
         initialAllocation: { kind: "throwaway", hostEnvironment: "preproduction" },
         venue: {
           country: "ES",

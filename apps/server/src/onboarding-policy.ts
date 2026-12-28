@@ -1,6 +1,7 @@
 import { emptyDrainResult, type DrainResult, type FiscalCertificateSeat } from "@waitron/fiscal";
 import type { AlertSource } from "@waitron/module";
 import type { DeploymentEnvironment } from "./config.js";
+import { isPractice } from "./deployment-guard.js";
 import type { OnboardingIntent } from "./trading-config.js";
 
 export interface FiscalDrainPolicy {
@@ -11,7 +12,7 @@ export interface FiscalDrainPolicy {
 
 /** Demo and Prepare never submit. Preproduction submission exists only for a dedicated integration target. */
 export function fiscalDrainEnabled(policy: FiscalDrainPolicy): boolean {
-  if (policy.onboardingIntent === "demo" || policy.onboardingIntent === "prepare") return false;
+  if (isPractice(policy.onboardingIntent)) return false;
   if (policy.environment === "production") return true;
   return policy.fiscalTestSubmissions;
 }

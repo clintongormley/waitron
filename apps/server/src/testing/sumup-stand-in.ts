@@ -7,8 +7,9 @@ import { vi } from "vitest";
 const LOCAL = new Set(["127.0.0.1", "localhost", "[::1]"]);
 
 /**
- * Answers every request to another machine in this process, so none leaves it: SumUp's reader
- * checkouts and refunds all succeed, and any other request gets an empty list. Undone by `vi.unstubAllGlobals`.
+ * Answers every `fetch` to another machine in this process: SumUp's reader checkouts succeed, as do
+ * refunds of a sale it charged, and a request it does not know gets an empty list. Requests not made
+ * through `fetch` are not caught. Undone by `vi.unstubAllGlobals`.
  */
 export function standInForSumUp() {
   /** Every request, as `METHOD url`. */

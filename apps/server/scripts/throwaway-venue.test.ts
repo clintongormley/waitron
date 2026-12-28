@@ -75,8 +75,8 @@ describe("applyDevelopmentVenue", () => {
     expect(suite.db.all(sql`select tax_id, legal_name from taxpayer`)).toEqual([
       { tax_id: identity.taxId, legal_name: identity.legalName },
     ]);
-    expect(suite.db.all(sql`select environment from deployment`)).toEqual([
-      { environment: "preproduction" },
+    expect(suite.db.all(sql`select environment, practice from deployment`)).toEqual([
+      { environment: "preproduction", practice: "demo" },
     ]);
   });
 

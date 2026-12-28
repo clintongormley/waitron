@@ -153,8 +153,8 @@ it.each([false, true])(
           sql`select json_extract(settings.doc, '$.addressLine1') as address_line1 from settings where settings.module = 'venue'`,
         ),
       ).toEqual([{ address_line1: "1 Main Street" }]);
-      expect(store.venue.all(sql`select environment from deployment`)).toEqual([
-        { environment: "preproduction" },
+      expect(store.venue.all(sql`select environment, practice from deployment`)).toEqual([
+        { environment: "preproduction", practice: "demo" },
       ]);
     } finally {
       await store.close();

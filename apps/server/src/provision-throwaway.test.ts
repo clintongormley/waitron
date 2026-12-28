@@ -115,7 +115,7 @@ describe("provisionVenue with a throwaway allocation", () => {
     },
   );
 
-  it("refuses a preproduction request on a production box before writing anything (provisionVenue has no mode; Demo and Preparation are told apart at the route)", async () => {
+  it("refuses a preproduction request on a production box before writing anything", async () => {
     const before = facts();
     await expect(
       provision({
