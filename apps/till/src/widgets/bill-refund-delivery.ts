@@ -9,6 +9,7 @@ import type { BillBalance } from "../api/payments-api.js";
 import { t } from "../i18n/t.js";
 import type { RefundReceiptAnswer } from "../state/bill-payment.js";
 import { overpaidOf } from "../state/bill-state.js";
+import { NO_WAY, documentDue } from "../state/close-paid-bill.js";
 import { payHeldInvoice } from "../state/pay-invoice-choice.js";
 import type { BillRefunding } from "../state/till-app-types.js";
 import { needsReceiptChoice, revealDeliveryAddress } from "./pay-delivery.js";
@@ -45,6 +46,12 @@ function firstReceiptOf({ open, balance, invoices }: RefundReceiptAsk): Correcti
   if (!balance || balance.saleId !== undefined || isZeroDecimal(decimal(balance.total))) return;
   return payHeldInvoice(open, invoices) ? undefined : { fullInvoice: false };
 }
+
+const HEADING = {
+  receipt: "document.receipt",
+  invoice: "give_back.corrective_heading",
+  new: "document.invoice",
+} as const;
 
 /** What staff changed; what they left alone follows the offer, which can arrive later. */
 export interface RefundDeliveryDraft {
@@ -174,12 +181,10 @@ export class BillRefundDelivery {
   render() {
     const mode = this.#mode;
     if (mode === "hidden") return nothing;
-    const full = this.host.receiptOffer!.correctionDue.fullInvoice;
-    if (mode === "none")
-      return html`<p class="receipt-unavailable">
-        ${t(full ? "customer_change.correction_unsendable" : "payment.receipt_no_way")}
-      </p>`;
-    const sendHeading = t(full ? "give_back.corrective_heading" : "document.receipt");
+    const document = documentDue(this.host.receiptOffer!.correctionDue);
+    const full = document !== "receipt";
+    if (mode === "none") return html`<p class="receipt-unavailable">${t(NO_WAY[document])}</p>`;
+    const sendHeading = t(HEADING[document]);
     const byEmail = this.#byEmail(this.draft);
     return html`<div
       class="receipt-way"

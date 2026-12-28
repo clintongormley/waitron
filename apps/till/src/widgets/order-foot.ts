@@ -5,7 +5,7 @@ import { decimal, formatMoney } from "@waitron/shared";
 import type { BillBalance } from "../api/payments-api.js";
 import { eventElement } from "../event-element.js";
 import { currentLocale, t } from "../i18n/t.js";
-import type { CloseWay, PaidBillClose } from "../state/close-paid-bill.js";
+import { NO_WAY, type CloseWay, type PaidBillClose } from "../state/close-paid-bill.js";
 import { renderPayInvoiceLine, type PayInvoice } from "./pay-invoice-line.js";
 import { refusalPartStyles } from "./refusal-box.js";
 
@@ -55,9 +55,11 @@ type ClosingFoot = ReturnType<PaidBillClose["buttons"]> & {
 export function closeWord(way: CloseWay, full: boolean, correction?: ClosingFoot["correction"]) {
   if (correction === "unchanged") return "close_paid.no_changes";
   if (way === "close") return "deferred_close.close";
-  if (correction) return `close_paid.${way}_corrected_${correction}` as const;
-  if (way === "print") return full ? "payment.print_invoice" : "action.print_receipt";
-  return full ? "payment.email_invoice" : "payment.email_receipt";
+  if (correction && correction !== "new")
+    return `close_paid.${way}_corrected_${correction}` as const;
+  const invoice = full || correction === "new";
+  if (way === "print") return invoice ? "payment.print_invoice" : "action.print_receipt";
+  return invoice ? "payment.email_invoice" : "payment.email_receipt";
 }
 
 /** The full invoice an order closes as, and what its line's choices do. */
@@ -260,9 +262,10 @@ function closingInvoice(closes: ClosingFoot, busy: boolean) {
 function closingButtons(closes: ClosingFoot, busy: boolean): TemplateResult {
   const ways = (["print", "email"] as const).filter((way) => closes[way]);
   const off = busy || closes.waiting;
+  const document = closes.correction ?? (closes.invoice ? "new" : "receipt");
   return html`${
-    ways.length === 0 && closes.correction !== "unchanged"
-      ? html`<p slot="message" data-receipt-no-way>${t("payment.receipt_no_way")}</p>`
+    ways.length === 0 && document !== "unchanged"
+      ? html`<p slot="message" data-receipt-no-way>${t(NO_WAY[document])}</p>`
       : nothing
   }${(ways.length === 0 ? (["close"] as const) : ways).map(
     (way, n) =>

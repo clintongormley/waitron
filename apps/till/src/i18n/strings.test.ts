@@ -1439,6 +1439,19 @@ it("words closing a paid bill in every language the till ships", () => {
   ]);
 });
 
+it("words the invoice a waiting customer's bill issues in every language the till ships", () => {
+  const words = (locale: string) =>
+    (["floor.job_invoice_to_issue", "floor.job_to_issue_short"] as const).map((key) =>
+      t(key, locale),
+    );
+  expect(words("en-GB")).toEqual(["Invoice to issue", "To issue"]);
+  expect(words("es-ES")).toEqual(["Emitir la factura", "Emitir"]);
+  expect(words("ca-ES")).toEqual(["Emet la factura", "Emet"]);
+  expect(words("ca-ES-valencia")).toEqual(["Emet la factura", "Emet"]);
+  expect(words("gl-ES")).toEqual(["Emite a factura", "Emite"]);
+  expect(words("eu-ES")).toEqual(["Igorri faktura", "Igorri"]);
+});
+
 it("uses the refund field's Valencian words for an unavailable drawer", () => {
   const locale = "ca-ES-valencia";
   expect(t("give_back.drawer_unavailable", locale)).toBe("Este calaix no està disponible.");

@@ -3,6 +3,7 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type {
   InvoiceDeliveryChoice,
+  CorrectionDue,
   InvoiceDeliveryOptions,
   InvoiceDeliveryStatus,
 } from "../api/invoice-delivery-api.js";
@@ -130,17 +131,48 @@ export function documentToPrinter(till: PaidBillCloseTill, billId: string): bool
   return delivery?.medium !== "email" && (till.mayPrint() || hasPrinter(till, delivery));
 }
 
-/** What closes a reopened bill: a correction of its receipt or invoice, or, unchanged, nothing. */
+/** What closes a reopened bill: a correction of its receipt or invoice, a new invoice for the
+ * customer waiting, or, unchanged, nothing. */
 export function correctionOf(
   till: PaidBillCloseTill,
   billId: string,
   options: InvoiceDeliveryOptions | null | undefined,
-): "receipt" | "invoice" | "unchanged" | undefined {
+): "receipt" | "invoice" | "new" | "unchanged" | undefined {
   if (till.reopened?.(billId) === undefined) return undefined;
   if (options?.nothingToCorrect) return "unchanged";
-  const full = options?.correctionDue?.fullInvoice ?? till.invoice(billId) !== null;
-  return full ? "invoice" : "receipt";
+  if (options?.correctionDue) return documentDue(options.correctionDue);
+  return till.invoice(billId) !== null ? "invoice" : "receipt";
 }
+
+/** The document `due` files: a correction of the receipt or invoice there is, or a new invoice. */
+export function documentDue({ files, fullInvoice }: CorrectionDue) {
+  if (files === "new") return "new";
+  return fullInvoice ? "invoice" : "receipt";
+}
+
+/** What says the document of a bill closed did not go. */
+export const UNSENT = {
+  receipt: "paid.receipt_not_sent",
+  invoice: "invoice.corrective_not_delivered",
+  new: "invoice.not_delivered",
+} as const;
+
+/** Why the document can go no way at all. */
+export const NO_WAY = {
+  receipt: "payment.receipt_no_way",
+  invoice: "customer_change.correction_unsendable",
+  new: "payment.invoice_no_way",
+} as const;
+
+/** The document `ticket` is, named as {@link documentDue} names it. */
+export const documentOf = (ticket: ZeroCloseResult) =>
+  ticket.correction
+    ? documentDue(ticket.correction)
+    : ticket.invoiceType === "F1"
+      ? "new"
+      : documentDue({ fullInvoice: deliversAsFullInvoice(ticket) });
+
+export const unsentOf = (ticket: ZeroCloseResult) => UNSENT[documentOf(ticket)];
 
 const emailUnderWay = ({ history }: InvoiceDeliveryStatus, to: string) =>
   history.some(
@@ -238,7 +270,7 @@ async function closePaidBill(
       // The box delivers a correction itself as it files it.
       if (!live()) return undefined;
       if (!correction) return { ticket };
-      const reason = full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent";
+      const reason = unsentOf(ticket);
       const { way: went, recipient: to = recipient } = correction;
       const elsewhere = went === "printed" || to.toLowerCase() !== recipient.toLowerCase();
       if (went === "emailed" && way === "print")
@@ -265,9 +297,7 @@ async function closePaidBill(
         );
       }
       if (!live()) return undefined;
-      return sent
-        ? { ticket }
-        : undelivered("unsent", full ? "invoice.not_delivered" : "paid.receipt_not_sent");
+      return sent ? { ticket } : undelivered("unsent", unsentOf(ticket));
     }
     if (way === "print") {
       if (live() && !hasPrinter(till, delivery)) return unassigned();
@@ -444,7 +474,7 @@ export class PaidBillClose {
     return {
       busy: view.busy,
       refusal: view.refusal,
-      full: correction ? correction === "invoice" : this.till.invoice(billId) !== null,
+      full: correction ? correction !== "receipt" : this.till.invoice(billId) !== null,
       ...(correction && { correction }),
       ...(address && { address }),
       send: (recipient: string) => this.#close(view, "email", recipient),
@@ -490,14 +520,7 @@ export class PaidBillClose {
     this.#update(view, { emailing: false });
     const { ticket, undelivered } = closing;
     const opens = shown && this.till.mayPrint();
-    if (undelivered && shown && !opens)
-      this.till.say(
-        ticket.correction?.fullInvoice
-          ? "invoice.corrective_not_delivered"
-          : !ticket.correction && deliversAsFullInvoice(ticket)
-            ? "invoice.not_delivered"
-            : "paid.receipt_not_sent",
-      );
+    if (undelivered && shown && !opens) this.till.say(unsentOf(ticket));
     await this.till.closed(billId, ticket, opens ? undelivered : undefined);
   }
 }

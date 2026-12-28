@@ -4,6 +4,7 @@ import "./widgets/customer-change-screen.js";
 import type { TillApi } from "./api/client.js";
 import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import type { CustomerChangeDocument, CustomerChangeOutcome } from "./api/customer-change-api.js";
+import type { WaitingChange } from "./api/full-invoice-reissue-api.js";
 import type { InvoiceDeliveryAttempt, InvoiceDeliveryStatus } from "./api/invoice-delivery-api.js";
 import { customerChangeEnd, customerChangeParts } from "./state/customer-change-words.js";
 import { NO_END_PARTS, type EndLineParts } from "./screens/till-receipt-screen.js";
@@ -31,6 +32,8 @@ export interface CustomerChangeFlowDeps {
   /** Opens a sale's ticket as Find a bill opens a row; whether the ticket now shows that sale,
    * read afresh. */
   openInvoice(saleId: string): Promise<boolean>;
+  /** Opens the reopened bill the ticket belongs to, read afresh; whether it did. */
+  openBill(): Promise<boolean>;
   /** Hands focus back to the ticket once the screen closes, or to the end line's `control` (the
    * name after its `data-end-line-`) once a press of it is refused. */
   focusTicket(control?: string): void;
@@ -140,11 +143,19 @@ export class CustomerChangeFlow {
     return this.#done !== null && this.#done.receipt === receipt ? this.#done.parts : NO_END_PARTS;
   }
 
-  #left(open: CustomerChange, outcome?: CustomerChangeOutcome): void {
+  #left(open: CustomerChange, outcome?: CustomerChangeOutcome | WaitingChange): void {
     if (this.#open !== open) return;
     const from = this.#from;
     this.close();
     if (outcome === undefined) return this.#deps.focusTicket();
+    if (!("corrective" in outcome)) {
+      void this.#deps.openBill().then((opened) => {
+        if (opened || this.#deps.receipt() !== from) return;
+        this.#deps.readOffer();
+        this.#deps.focusTicket();
+      });
+      return;
+    }
     const old = open.view.latestNumber;
     const pending = (this.#pending = {});
     const shown = outcome.kind === "reissued" ? outcome.invoice.saleId : open.saleId;
@@ -355,7 +366,7 @@ export class CustomerChangeFlow {
       .api=${this.#deps.api()}
       .lookupAddress=${this.#deps.lookupAddress}
       .backLabel=${this.#deps.invoiceNumber()}
-      @customer-change-done=${(event: CustomEvent<CustomerChangeOutcome>) =>
+      @customer-change-done=${(event: CustomEvent<CustomerChangeOutcome | WaitingChange>) =>
         this.#left(open, event.detail)}
       @customer-change-cancel=${() => this.#left(open)}
     ></till-customer-change-screen>`;

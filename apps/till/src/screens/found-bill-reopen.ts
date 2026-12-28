@@ -126,7 +126,7 @@ export class FoundBillReopen {
 
   constructor(
     private readonly element: LitElement,
-    private readonly host: FoundBillReopenHost,
+    readonly host: FoundBillReopenHost,
   ) {}
 
   /** What the collection window draws for Reopen bill, from the floor as last read. The same

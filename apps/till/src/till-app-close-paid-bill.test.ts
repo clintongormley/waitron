@@ -17,6 +17,7 @@ import {
   discountSheet,
   mountWidget,
 } from "./widgets/test-helpers.js";
+import { MOVED_PRESS_GUARD_MS } from "@waitron/ui/src/busy-press.js";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -42,7 +43,11 @@ import {
   zone,
   OWED_PRINT,
 } from "../test/bill-pay-app.js";
-import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
+import {
+  holdPressClock,
+  pastEarlyPress,
+  usePressClock,
+} from "./widgets/early-press.test-helpers.js";
 import { allergyView } from "../test/allergy-app-fixture.js";
 import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import { deferred, holdNext } from "../test/clock-app.js";
@@ -190,6 +195,12 @@ const press = (el: TillApp, way: string) =>
   foot(el)
     .find((button) => button.dataset.foot === `close-${way}`)!
     .click();
+/** A finger's press, which starts with a pointerdown. */
+const pressFinish = (el: TillApp) => {
+  const [button] = foot(el);
+  button!.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true }));
+  button!.click();
+};
 const footBar = (el: TillApp) =>
   text(tableOrder(el).shadowRoot!.querySelector("[data-order-foot-bar]"));
 const documentWindow = (el: TillApp) =>
@@ -343,6 +354,38 @@ describe("a reopened bill with nothing owed", () => {
     stream.event("change", '[{"type":"working_orders"}]');
     await expect.poll(() => words(el)).toEqual(CORRECTED);
     await expect.poll(() => foot(el).map((button) => button.disabled)).toEqual([false, false]);
+  });
+
+  it("ignores a second press of Close, no changes 0.6 seconds after Finish table appears, and takes a later one", async () => {
+    const { el, api, box } = await openPaid({
+      bill: { reopened: true },
+      api: corrects({ nothingToCorrect: true }),
+    });
+    const finish = vi.fn();
+    tableOrder(el).addEventListener("finish-table", finish);
+    closesWith("printed", api, box);
+    pastEarlyPress();
+    holdPressClock();
+    press(el, "close");
+    await expect.poll(() => words(el)).toEqual(["Finish table"]);
+    await expect.poll(() => foot(el)[0]!.disabled).toBe(false);
+    pastEarlyPress(600);
+    pressFinish(el);
+    expect(finish).not.toHaveBeenCalled();
+    pastEarlyPress(MOVED_PRESS_GUARD_MS - 600);
+    pressFinish(el);
+    expect(finish).toHaveBeenCalledOnce();
+  });
+
+  it("takes a press of Finish table at once on a bill opened already closed", async () => {
+    const finishTable = vi.fn().mockReturnValue(new Promise(() => {}));
+    holdPressClock();
+    const { el } = await openPaid({
+      bill: { status: "settled", receiptAvailable: true },
+      api: { finishTable },
+    });
+    pressFinish(el);
+    await expect.poll(() => finishTable.mock.calls.length).toBe(1);
   });
 
   it("closes with one press, the box printing its one document, once read again when it had changed", async () => {

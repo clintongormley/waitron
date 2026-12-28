@@ -111,6 +111,16 @@ describe("Change customer screen", () => {
     expect(confirmButton(screen).textContent!.trim()).toBe("Issue updated invoice");
   });
 
+  it("on a reopened bill opens with who waits, and says neither that anything is issued", async () => {
+    const waiting = { customer: { ...ACME, taxId: OTHER_TAX_ID, legalName: "Harbour Foods" } };
+    const { screen } = await mount(changeView({ reopened: true, waiting }));
+    expect(field(screen, "legalName").value).toBe("Harbour Foods");
+    expect(confirmButton(screen).textContent!.trim()).toBe("Change customer");
+    await fill(screen, "taxId", ACME.taxId);
+    expect(confirmButton(screen).textContent!.trim()).toBe("Change customer");
+    expect(changeLine(screen)).toBe("");
+  });
+
   it("keeps the button quiet and disabled until a field changes", async () => {
     const { screen, api } = await mount();
     expect(confirmButton(screen).disabled).toBe(true);

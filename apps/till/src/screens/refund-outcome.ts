@@ -12,6 +12,7 @@ import type { TillApi } from "../api/client.js";
 import { fill, t } from "../i18n/t.js";
 import { moneyPlus, type RefundSubmission } from "../state/bill-payment.js";
 import { overpaidOf, refundNeed, type RefundRight } from "../state/bill-state.js";
+import { NO_WAY, UNSENT, documentDue, documentOf } from "../state/close-paid-bill.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { readPendingTicket } from "../state/items-paid.js";
 import type { BillPaying } from "../state/table-pay-quote.js";
@@ -27,7 +28,6 @@ import { missingRefundRight } from "../widgets/refund-payout.js";
 import { payoutParts } from "@waitron/ui";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
-import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
 const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
   typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
@@ -129,14 +129,15 @@ function undeliveredText(
   equipment: DeviceEquipment | null,
 ): string {
   const { receipt: chosen, deliveryOptions, found } = open;
-  const full = ticket
-    ? deliversAsFullInvoice(ticket)
-    : (found?.receiptListed ?? deliveryOptions?.correctionDue)?.fullInvoice === true;
-  const unsent = t(full ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent");
+  const document = ticket
+    ? documentOf(ticket)
+    : documentDue(found?.receiptListed ?? deliveryOptions?.correctionDue ?? { fullInvoice: false });
+  const full = document !== "receipt";
+  const unsent = t(UNSENT[document]);
   if (!mayPrint) {
     // Asked for no address, the box lists it without trying email.
     if (typeof chosen !== "object") return unsent;
-    return t(full ? "customer_change.correction_unsendable" : "payment.receipt_no_way");
+    return t(NO_WAY[document]);
   }
   const role = equipment?.roles.find((each) => each.role === "receipt");
   const fault = printerFault(equipment, full);

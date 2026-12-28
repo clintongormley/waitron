@@ -7,6 +7,7 @@ import type {
   CustomerChangeRequest,
   CustomerChangeView,
 } from "../api/customer-change-api.js";
+import type { WaitingChange } from "../api/full-invoice-reissue-api.js";
 import type { ReadOptions } from "../api/till-request.js";
 import { definitelyRefused } from "./write-answer.js";
 import type { InvoiceRecipient } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
@@ -26,6 +27,11 @@ export class CustomerChange {
     readonly saleId: string,
     readonly view: CustomerChangeView,
   ) {}
+
+  /** Who the form opens with: the customer waiting on a reopened bill, else the invoice's. */
+  get shown(): InvoiceRecipient | null {
+    return this.view.waiting?.customer ?? this.view.customer;
+  }
 
   get oldName(): string {
     return this.view.customer?.legalName ?? "";
@@ -51,6 +57,7 @@ export class CustomerChange {
     const request = {
       submissionId: this.submissionId,
       recipient,
+      ...(this.view.reopened && { reopened: true as const }),
       ...(this.override !== null && { override: this.override }),
     };
     if (!this.view.neverMoves && !this.moves(recipient))
@@ -66,7 +73,7 @@ export class CustomerChange {
     api: Pick<CustomerChangeApi, "changeCustomer">,
     recipient: InvoiceRecipient,
     options: ReadOptions,
-  ): Promise<CustomerChangeOutcome> {
+  ): Promise<CustomerChangeOutcome | WaitingChange> {
     const { override, ...pressed } = this.body(recipient);
     const key = JSON.stringify(pressed);
     const withOverride = (body: Omit<CustomerChangeRequest, "override">) => ({

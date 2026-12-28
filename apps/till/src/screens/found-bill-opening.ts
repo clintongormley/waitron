@@ -10,6 +10,7 @@ import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
 import { owingTableBill } from "../state/bill-edit.js";
 import type { CustomerChangeOpen } from "./till-receipt-customer-change.js";
+import type { FullInvoiceOpen } from "./till-receipt-full-invoice.js";
 import { cardMessage, type RecordedCard, type FoundBillError } from "../state/found-bill-pay.js";
 import type { FindBillCloseDetail } from "../widgets/find-bill-dialog.js";
 import { printAgainToggled } from "../print-again-history.js";
@@ -108,6 +109,8 @@ export class FoundBillOpening {
   openPaidReceipt(detail: Parameters<typeof collection.openPaidReceipt>[2]) {
     return collection.openPaidReceipt(this, this.host, detail);
   }
+
+  openReopenedBill = () => bills.openReopenedBill(this.host, this);
 
   openReplacement(saleId: string) {
     return this.openHistoricalReceipt({
@@ -837,7 +840,7 @@ export class FoundBillOpening {
       .fullInvoiceLine=${h.fullInvoice().lineFor(h.historicalReceipt) || h.customerChange().lineFor(h.historicalReceipt)}
       .fullInvoiceLineParts=${h.fullInvoice().lineFor(h.historicalReceipt) ? h.fullInvoice().partsFor(h.historicalReceipt) : h.customerChange().partsFor(h.historicalReceipt)}
       .fullInvoiceMade=${h.fullInvoice().madeFrom(h.historicalReceipt?.saleId)}
-      @full-invoice-open=${(event: CustomEvent<{ saleId: string }>) => void h.fullInvoice().start(event.detail.saleId, h.result()?.invoiceNumber ?? "", h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.workingOrderId : null)}
+      @full-invoice-open=${(event: CustomEvent<FullInvoiceOpen>) => void h.fullInvoice().start(event.detail, h.result()?.invoiceNumber ?? "", h.historicalReceipt?.kind === "invoice" ? h.historicalReceipt.workingOrderId : null)}
       @full-invoice-show=${(event: CustomEvent<{ saleId: string }>) => void this.openReplacement(event.detail.saleId)}
       .historical=${h.historicalReceipt !== null}
       .receiptCopiesOnly=${h.documentDelivery().ticketDeliveryTarget()?.transaction === true}

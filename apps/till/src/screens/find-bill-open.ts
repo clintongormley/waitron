@@ -32,6 +32,28 @@ export async function openParty(h: FoundBillOpeningHost, party: string, current:
     h.renderRoot().querySelector("till-floor-screen")?.openParty(party);
 }
 
+/** Leaves a past receipt for its reopened bill at its table, as Reopen bill from Find a bill opens
+ * one; false, with the ticket kept, when the box or this till cannot show it. */
+export async function openReopenedBill(
+  h: FoundBillOpeningHost,
+  opening: FoundBillOpening,
+): Promise<boolean> {
+  const ticket = h.historicalReceipt;
+  const id = ticket?.kind === "invoice" ? ticket.workingOrderId : null;
+  if (!id || h.findBillBusy()) return false;
+  const [api, session] = [h.api(), h.operatorSession()];
+  const read = api.getFindBill(id, { signal: opening.startRead().signal });
+  const [row, floor] = await Promise.all([read.catch(() => null), h.refreshFloor()]);
+  if (h.historicalReceipt !== ticket || api !== h.api() || session !== h.operatorSession())
+    return false;
+  if (row?.orderStatus !== "open") return false;
+  const table = floor && h.opening.tables().find(({ party }) => party && party.id === row.partyId);
+  if (!table) return false;
+  opening.backToFindBill(true);
+  await h.foundReopen().host.openTable({ tableId: table.id, seated: true, billId: id });
+  return true;
+}
+
 export type BillSources = [
   live: TillLiveConnection | undefined,
   waiting: CounterWaitingOrder[],

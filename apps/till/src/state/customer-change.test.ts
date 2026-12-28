@@ -55,6 +55,11 @@ describe("CustomerChange", () => {
     expect(body.submissionId).toMatch(/^[0-9a-f-]{36}$/);
   });
 
+  it("says the bill was shown reopened", () => {
+    const change = new CustomerChange("sale-1", view({ reopened: true }));
+    expect(change.body(acme)).toMatchObject({ reopened: true });
+  });
+
   it("sends the way the form shows as kept, or the way staff chose", () => {
     const change = new CustomerChange(
       "sale-1",

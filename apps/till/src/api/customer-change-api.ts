@@ -1,4 +1,8 @@
-import { FullInvoiceReissueApi } from "./full-invoice-reissue-api.js";
+import {
+  FullInvoiceReissueApi,
+  type WaitingChange,
+  type WaitingView,
+} from "./full-invoice-reissue-api.js";
 import type { CorrectiveChoice, PressedCorrectiveDelivery } from "./give-back-types.js";
 import type { InvoiceDeliveryAttempt } from "./invoice-delivery-api.js";
 import type { InvoiceRecipient } from "@waitron/ui/src/components/wt-invoice-recipient-fields.js";
@@ -16,6 +20,8 @@ export interface CustomerChangeView {
   alwaysMoves: boolean;
   /** Whether a press naming another customer keeps the invoice too, sent as `moveDelivery` says. */
   neverMoves?: true;
+  reopened?: true;
+  waiting?: WaitingView;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move, or for an update under `neverMoves`. */
   moveDelivery: CorrectiveChoice;
@@ -26,6 +32,8 @@ export interface CustomerChangeRequest {
   submissionId: string;
   recipient: InvoiceRecipient;
   correctiveDelivery?: PressedCorrectiveDelivery;
+  /** The read said the bill was reopened: the box refuses the change once it no longer is. */
+  reopened?: true;
   override?: { personId: string; pin: string };
 }
 
@@ -63,7 +71,7 @@ export class CustomerChangeApi extends FullInvoiceReissueApi {
     saleId: string,
     request: CustomerChangeRequest,
     options: ReadOptions = {},
-  ): Promise<CustomerChangeOutcome> {
+  ): Promise<CustomerChangeOutcome | WaitingChange> {
     return this.#request(
       `/api/transactions/${encodeURIComponent(saleId)}/customer-change`,
       "POST",

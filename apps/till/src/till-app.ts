@@ -485,16 +485,19 @@ export class TillApp extends TillStartup {
 
   readonly #lookupInvoiceAddress: TillApi["addressLookup"] = (operation, signal) =>
     this.api.addressLookup(operation, signal);
+  readonly #focusTicket = (control?: string) =>
+    void this.updateComplete.then(() =>
+      this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(control),
+    );
   readonly #fullInvoice = new FullInvoiceReissueFlow({
     host: this,
     api: () => this.api,
     readOptions: (orderId) => readInvoiceDeliveryOptions(this.api, orderId),
     lookupAddress: this.#lookupInvoiceAddress,
     openInvoice: (saleId) => this.#opening.openReplacement(saleId),
-    focusTicket: () =>
-      void this.updateComplete.then(() =>
-        this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(),
-      ),
+    openBill: () => this.#opening.openReopenedBill(),
+    readOffer: () => this.renderRoot.querySelector("till-ticket-view")?.readFullInvoice(),
+    focusTicket: this.#focusTicket,
     ticket: () => ({
       receipt: this.historicalReceipt,
       session: this.#operatorSession,
@@ -512,11 +515,8 @@ export class TillApp extends TillStartup {
       const now = this.historicalReceipt;
       return now !== before && now?.kind === "invoice" && now.saleId === saleId;
     },
-    // After this app's own update, which draws the end line on the ticket.
-    focusTicket: (control) =>
-      void this.updateComplete.then(() =>
-        this.renderRoot.querySelector("till-ticket-view")?.focusFullInvoice(control),
-      ),
+    openBill: () => this.#opening.openReopenedBill(),
+    focusTicket: this.#focusTicket,
     readOffer: () =>
       this.renderRoot
         .querySelector("till-ticket-view")

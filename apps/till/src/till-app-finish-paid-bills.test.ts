@@ -281,6 +281,8 @@ describe("a reopened bill with nothing owed", () => {
     ["may not print", {}, options(due()), false, "Corrected receipt to issue"],
     ["prints", invoice, options(due({ fullInvoice: true })), true, "Corrected invoice to print"],
     ["may not print", {}, options(due({ fullInvoice: true })), false, "Corrected invoice to issue"],
+    ["prints a new", {}, options(due({ files: "new" })), true, "Invoice to print"],
+    ["may not print a new", {}, options(due({ files: "new" })), false, "Invoice to issue"],
     ["finds nothing to correct", {}, options({ nothingToCorrect: true }), true, "No changes"],
     [
       "cannot read what to correct",
@@ -328,14 +330,20 @@ describe("a reopened bill with nothing owed", () => {
     [false, noPrinter, true, NO_PRINTER],
     [true, undefined, true, "Invoice correction not delivered."],
     [true, undefined, false, "Invoice correction not delivered."],
+    ["new", undefined, true, "Full invoice not delivered."],
   ])(
     "whose correction did not go is said on the floor (%s)",
-    async (fullInvoice, equipment, prints, words) => {
+    async (full, equipment, prints, words) => {
       const setup = { equipment, prints, api: options(due()) };
       const { el, api, box, log } = await openBox([again], setup);
       vi.mocked(api.closeZeroBill).mockImplementation(async (id) => {
         box.billFor(id).status = "settled";
-        const correction = { saleId: "sale-2", fullInvoice, way: "listed" as const };
+        const correction = {
+          saleId: "sale-2",
+          fullInvoice: full !== false,
+          way: "listed" as const,
+          ...(full === "new" && { files: "new" as const }),
+        };
         return { ...invoiceOf("40.50"), correction };
       });
       await finish(el);

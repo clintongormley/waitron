@@ -328,6 +328,7 @@ export const catalanPay = {
   "payment.invoice_address": "Correu per a la factura",
   "payment.receipt_address": "Correu per al tiquet",
   "payment.receipt_no_way": "El tiquet no es pot imprimir ni enviar per correu electrònic.",
+  "payment.invoice_no_way": "La factura no es pot imprimir ni enviar per correu electrònic.",
   "close_paid.closed": "Compte tancat.",
   "close_paid.print_corrected_receipt": "Imprimeix el tiquet corregit",
   "close_paid.email_corrected_receipt": "Envia el tiquet corregit",
