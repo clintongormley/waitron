@@ -2,7 +2,7 @@ import { render } from "lit";
 import { emptyZones } from "../screens/till-device-settings.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { DeviceZonesDialog } from "./device-zones-dialog.js";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import { composedContains } from "@waitron/ui/src/tabbable.js";
 import { drawn } from "../../test/drawn.js";
@@ -138,6 +138,19 @@ it("unchanged Save is quiet and sends nothing, including after reverting set mem
   expect(saved).toEqual([]);
 });
 
+it("keeps a ring in contrast mode", async () => {
+  await commands.emulateForcedColors("active");
+  try {
+    const { el } = await mount();
+    await userEvent.click(input(el, "shown-zone", "bar")!);
+    await userEvent.click(save(el)!);
+    const circle = input(el, "starting-zone", "bar")!;
+    expect(getComputedStyle(circle).boxShadow).toBe("none");
+    expect(getComputedStyle(circle).borderStyle).toBe("dashed");
+  } finally {
+    await commands.emulateForcedColors(null);
+  }
+});
 it("hiding the starting zone requires an explicit visible replacement and focuses the missing choice", async () => {
   const { el, saved } = await mount();
   expect(input(el, "shown-zone", "bar")).toBeTruthy();

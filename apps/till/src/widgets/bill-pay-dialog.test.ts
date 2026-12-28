@@ -1401,6 +1401,30 @@ describe("till-bill-pay-dialog: the bill's balance", () => {
 });
 
 describe("till-bill-pay-dialog: paying for items", () => {
+  it.each(["whole", "review"])(
+    "clears a refused tip from %s before picking dishes",
+    async (source) => {
+      const el = await mount({
+        quiet: true,
+        way: source === "whole" ? "whole" : "items",
+        cardReader: "simulator",
+      });
+      if (source === "review") await pick(el, "line", "1");
+      await showCardQuote(el, source === "whole" ? "120.00" : "34.00");
+      if (source === "review") await click(el, "[data-items-continue]");
+      await click(el, "[data-quiet-pay-tip]");
+      await type(el, "cardTip", "0.001");
+      await click(el, "[data-quiet-pay-card]");
+      expect(field(el, "cardTip")!.error).toBe(t("bill_pay.tip_invalid"));
+      if (source === "whole") await click(el, '[data-quiet-pay-way="items"]');
+      else {
+        root(el).querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+        await el.updateComplete;
+        await pick(el, "line", "1");
+      }
+      expect(button(el, "[data-items-continue]").disabled).toBe(false);
+    },
+  );
   it("opens a fresh Items list after leaving an empty choice", async () => {
     const el = await mount({ quiet: true, way: "whole" });
     await click(el, '[data-quiet-pay-way="items"]');
