@@ -2520,6 +2520,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             : bills.map(({ id }) => ({
                 ...(id === "wo-4" ? tabBill : checkBill),
                 ...balance(id),
+                reopened: box.after === "unfiled" && box.finished,
                 partyId,
                 hasPayments: true,
                 invoiceNumber: "A/45",
@@ -2735,12 +2736,30 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(api.finishTable).toHaveBeenCalledTimes(2);
     });
 
-    it("lists the refund, saying nothing on the order, when the box has yet to file its correction", async () => {
-      const { el } = await finished(oneBill(), { after: "unfiled" });
+    it("shows the cash refund and offers the corrected receipt when the box has yet to file", async () => {
+      const { el } = await finished(oneBill(), {
+        after: "unfiled",
+        may: ["take-cash", "print-receipt"],
+        getInvoiceDeliveryOptions: async () => ({
+          printers: [],
+          emailAvailable: true,
+          correctionDue: { fullInvoice: false },
+        }),
+      });
       await refundFromOrder(el);
       await giveBackOverpaid(el);
       await expect.poll(() => refundWindow(el) ?? sheet(el)).toBeNull();
       await expectRefundRows(el, [["Refunded in cash", "−€7.80"]]);
+      const actions = () =>
+        [
+          ...tableOrder(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
+            "[data-order-foot-bar] [data-foot]",
+          ),
+        ]
+          .filter((button) => !button.disabled)
+          .map((button) => button.textContent!.trim());
+      await expect.poll(actions).toEqual(["Print corrected receipt", "Email corrected receipt"]);
+      expect(sent()).toEqual([["wo-4", "account", "7.80"]]);
       expect(api.finishTable).toHaveBeenCalledTimes(2);
     });
 

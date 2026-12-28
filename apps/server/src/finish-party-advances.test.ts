@@ -333,6 +333,17 @@ describe("Finish with a dish never served", () => {
       expect(await statusOf(venue(), billId)).toBe("open");
       expect(fiscalRecordCount(venue())).toBe(filed);
 
+      const listed = await send(
+        venue().app,
+        venue().cookie,
+        "GET",
+        `/api/parties/${partyId}/bills`,
+      );
+      ok(listed);
+      expect(listed.json).toMatchObject([
+        { workingOrderId: billId, reopened: true, outstanding: "0.00", total: "21.10" },
+      ]);
+
       if (how === "manual close") await steps.closeReopenedByPrint(billId);
       else expect(await newDayCloseJob(venue(), await day.nextDayClose()).pass()).toBeNull();
       const corrected = await day.correctionsOf(billId);
