@@ -4878,12 +4878,16 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   full colour and names it ("Choose Toppings"); a list named as a question shows the question. A tap
   adds nothing and moves to that question (the watcher, 22 Dec 2026 22:15; not an owner decision).
   At the most a guest may order of one dish with the same choices, the button is grey with readable
-  words, "Maximum 10", and does nothing. In **Your order** the choices follow in grey under the
-  dish's name, the price is level with the name, and the same dish with different choices is a
-  separate line. A choice with an excluded allergen stays, with its reason, and cannot be taken: a
-  radio or tick row is greyed, and a counted extra has only its − and + greyed. Not drawn, and not
-  owner decisions: variants, the words beside the heading, the stepper in a row, greyed choices, the
-  maximum, and the wide layout.
+  words, "Maximum 10", and does nothing. When dishes come together above that maximum, because a
+  paid order is changed or the order moves to another menu, **Your order** keeps as many as fit and
+  shows "Maximum 50" («Máximo 50») in grey under that dish, until the guest changes it. A set menu
+  shows it on its first row. "Some dishes are no longer available." is never used for this (the
+  watcher, 28 Dec 2026 04:09; not an owner decision). In **Your order** the choices follow in grey
+  under the dish's name, the price is level with the name, and the same dish with different choices
+  is a separate line. A choice with an excluded allergen stays, with its reason, and cannot be
+  taken: a radio or tick row is greyed, and a counted extra has only its − and + greyed. Not drawn,
+  and not owner decisions: variants, the words beside the heading, the stepper in a row, greyed
+  choices, the maximum, and the wide layout.
   **A dish sold by weight or measure, when ordering is on:** its plus opens the dish's page. Under
   the price, the description and any sizes is one required field, drawn by `wt-price-input` in the
   menu's field colour, with the unit in grey straight after the number: **Weight** («Peso») in whole
@@ -5001,19 +5005,21 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   decision). After payment the page shows the venue's name, "Ready at 13:30", the order's number,
   Received, Preparing and Ready, the address with Map, the dishes, then Total, Tip and Paid, then
   each payment and each refund as a
-  row of its own, as on **Our order**, and, until preparation is due to start, **Cancel order**.
-  Before payment it says "Waiting for payment",
+  row of its own, as on **Our order**, and, until preparation is due to start, **Change order** and
+  **Cancel order**. Before payment it says "Waiting for payment",
   or "Order status unavailable" when it cannot read the order, and asks again every ten seconds.
   On a paid order **Back to menu** is always the last button in the bar at the foot, except while
-  "Cancel this order?" is open. It keeps the order, and the menu shows **Your order** («Tu pedido»),
-  also after a finished order. After a second order the menu also shows **Your order 24** («Tu
-  pedido 24») for the earlier one until it is collected. (The rows and **Back to menu**: owner, 27
-  Dec 2026 16:02, lane P's `~/waitron-campaign-p/designs/a2510/`, #7570.) A paid order that is
-  cancelled is kept until all its money is returned, as under cancelling below. An order that has
-  expired, or whose key no longer works, is forgotten when **Back to menu** is pressed (the watcher,
-  24 Dec 2026 10:27; not an owner decision). After a second failed read in a row **Back to menu**
-  shows too, and the order is kept, as under paying below (#7047; not an owner decision). When
-  orders are closed the card keeps its bag and says when they open: "Open
+  "Change this order?" or "Cancel this order?" is open. It keeps the order, and the menu shows
+  **Your order** («Tu pedido»), also after a finished order. After a second order the menu also
+  shows **Your order 24** («Tu pedido 24») for the earlier one until it is collected. After Change
+  order the menu shows **Your order 24** at once. (The rows and **Back to menu**: owner, 27 Dec 2026
+  16:02, lane P's `~/waitron-campaign-p/designs/a2510/`,
+  #7570.) A paid order that is cancelled is kept until all its money is returned, as under
+  cancelling below. An order that has expired, or whose key no longer works, is forgotten when
+  **Back to menu** is pressed (the watcher, 24 Dec 2026 10:27; not an owner decision). After a
+  second failed read in a row **Back to menu** shows too, and the order is kept, as under paying
+  below (#7047; not an owner decision). When orders are closed the card keeps its bag and says when
+  they open: "Open
   today at 19:00", "Open tomorrow at 09:00" or "Open 28 Dec at 09:00". Not drawn, and not owner
   decisions: waiting for payment, an expired or unavailable order, sending, a refused or unanswered
   order, an unconfirmed time, "Open today", and the wide layout.
@@ -5067,47 +5073,76 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   finished step is a circle filled in the main colour with a tick, its label in grey; the current
   step is a thick ring with its label in bold; a step to come is a pale empty circle. The three
   circles stay level on their line, also when a label takes two lines. Each change is read out once,
-  and neither the cursor nor the page moves, unless cancelling closes while its question is open, as
-  under cancelling below. Once staff hand the order over, the heading says "Your order has been
-  collected" («Tu pedido se ha recogido») and all three steps are finished ones (the watcher, 27 Dec
-  2026 04:33; not an owner decision, #7453). The page speaks the language saved with the order,
-  unless the guest picks another. When a pause ends and the chosen time is gone, the red line under
-  the Collect card on the menu says "That collection time is no longer available." («Esa hora de
-  recogida ya no está disponible.»), at every width (the words: the watcher, 24 Dec 2026 06:30). A
-  dish sold by weight or measure is ordered online too (the owner, 24 Dec 2026 09:49; A2356), as
-  under "A dish sold by weight or measure" above. "Not available online" («No disponible en línea»)
-  shows under the price, in the look of **Sold out** but without fading, only when the published
-  menu does not carry the dish's unit. Not drawn, and not owner decisions: Preparing, the page after
-  handover, the dish not available online, the lost time on the menu, and the wide layout.
-  **Cancelling a collection order, on the guest's phone:** `c1` 1; the cancelled pages take their
-  look from `c2` 5. Spec: `2026-12-22-online-ordering-design.md` §5. Drawing approved 22 Dec; the
-  built pages approved by the owner, 24 Dec 2026 16:06, and money returned in part or both ways
-  17:38 (#7103). The owner, 24 Dec 2026 09:52: "customers should be able to cancel their own online
-  orders by following a link in the email, assuming that the order has not yet started preparation."
-  No guest can use it yet. Until preparation is due to start, the paid order's page has **Cancel
-  order** («Cancelar pedido»), above **Back to menu**, in the bar
-  at the foot of the screen (`wt-foot-button-bar`), outlined and lettered in the page's main colour,
-  never filled. An order for **Now** has none.
-  An earlier refund made in Waitron does not take it away (the owner, 25 Dec 2026 11:12, "Land it, lift both next";
+  and neither the cursor nor the page moves, unless changing or cancelling closes while its question
+  is open, as under cancelling below. Once staff hand the order over, the heading says "Your order
+  has been collected" («Tu pedido se ha recogido») and all three steps are finished ones (the
+  watcher, 27 Dec 2026 04:33; not an owner decision, #7453). The page speaks the language saved with
+  the order, unless the guest picks another. When a pause ends and the chosen time is gone, the red
+  line under the Collect card on the menu says "That collection time is no longer available." («Esa
+  hora de recogida ya no está disponible.»), at every width (the words: the watcher, 24 Dec 2026
+  06:30). A dish sold by weight or measure is ordered online too (the owner, 24 Dec 2026 09:49;
+  A2356), as under "A dish sold by weight or measure" above. "Not available online" («No disponible
+  en línea») shows under the price, in the look of **Sold out** but without fading, only when the
+  published menu does not carry the dish's unit. Not drawn, and not owner decisions: Preparing, the
+  page after handover, the dish not available online, the lost time on the menu, and the wide
+  layout.
+  **Changing or cancelling a collection order, on the guest's phone:** `c1` 1; the cancelled pages
+  take their look from `c2` 5; Change order from
+  `~/waitron-campaign-p/designs/a2521-button/pictures/`, 1 to 13. Spec:
+  `2026-12-22-online-ordering-design.md` §5. Drawing approved 22 Dec; the built pages approved by
+  the owner, 24 Dec 2026 16:06, and money returned in part or both ways 17:38 (#7103). Change order:
+  owner, 28 Dec 2026 00:36, "Yes, this looks good." (A2521, #7625). The owner, 24 Dec 2026 09:52:
+  "customers should be able to cancel their own online orders by following a link in the email,
+  assuming that the order has not yet started preparation." No guest can use it yet. Until
+  preparation is due to start, the paid order's page has **Change order** («Cambiar pedido») with a
+  pencil, then **Cancel order** («Cancelar pedido»), above **Back to menu**, in the bar at the foot
+  of the screen (`wt-foot-button-bar`). All are outlined and lettered in the page's main colour,
+  never filled. An order for **Now** has neither Change order nor Cancel order. Change order is also
+  absent while online orders are closed or paused, after any refund, after staff cancel a dish, and
+  on orders placed before the box saved their dishes (the last three: the watcher, 28 Dec 2026
+  01:23; not an owner decision). The dishes of a paid order have no pencil, and
+  there is no Add dishes (the owner, 27 Dec 2026 21:36,
+  "One Change order button (Recommended)").
+  An earlier refund made in Waitron does not take **Cancel order** away (the owner, 25 Dec
+  2026 11:12, "Land it, lift both next";
   #7232).
-  Pressing it asks "Cancel this order?" («¿Cancelar este pedido?») in bold in the same bar, above
-  **Keep order** («Mantener pedido») and then **Yes, cancel order** («Sí, cancelar pedido»), both
-  outlined. While it is sent, **Yes, cancel order** shows its spinner and **Keep order** is faded.
-  When the box refuses because it is too late, or cancelling closes while the question is open, the
-  buttons go and the red line in the bar says "This order can no longer be cancelled." («Ya no se
-  puede cancelar este pedido.») until the order's next step. A request that fails, or gets no answer
-  in ten seconds, says "Request unsuccessful, please try again." above **Cancel order**, until it is
-  pressed again or the order's next step; if cancelling closes first, the line becomes "This order
-  can no longer be cancelled." When the restaurant cannot return money to the card at that moment,
-  nothing is cancelled: the order's page stays as it was, and the red line says "The order could not
-  be cancelled." («No se ha podido cancelar el pedido.») above a filled **Call +34 910 000 000**
-  («Llamar al +34 910 000 000») and then **Cancel order**, or above **Cancel order** alone when
-  there is no telephone number, until **Cancel order** is pressed again or the order's next step;
-  when cancelling closes, only **Cancel order** goes. A step first shown by the check made straight
-  after a refusal removes none of these lines. The focus goes to the question, then to the heading
-  or the first button that is left. A paid order that is cancelled has the heading "Order cancelled"
-  («Pedido cancelado»), its number, and **Back to menu** in the bar at the foot. Its sentences about
-  the money stand above its rows, whose
+  Pressing **Cancel order** asks "Cancel this order?" («¿Cancelar este pedido?») in bold in the same
+  bar, above **Keep order** («Mantener pedido») and then **Yes, cancel order** («Sí, cancelar
+  pedido»), both outlined. While it is sent, **Yes, cancel order** shows its spinner and **Keep
+  order** is faded. When the box refuses because it is too late, or cancelling closes while the
+  question is open, the buttons go and the red line in the bar says "This order can no longer be
+  cancelled." («Ya no se puede cancelar este pedido.») until the order's next step. A request that
+  fails, or gets no answer in ten seconds, says "Request unsuccessful, please try again." above
+  **Cancel order**, until it is pressed again or the order's next step; if cancelling closes first,
+  the line becomes "This order can no longer be cancelled." When the restaurant cannot return money
+  to the card at that moment, nothing is cancelled: the order's page stays as it was, and the red
+  line says "The order could not be cancelled." («No se ha podido cancelar el pedido.») above a
+  filled **Call +34 910 000 000** («Llamar al +34 910 000 000») and then **Cancel order**, or above
+  **Cancel order** alone when there is no telephone number, until **Cancel order** is pressed again
+  or the order's next step; when cancelling closes, only **Cancel order** goes. A step first shown
+  by the check made straight after a refusal removes none of these lines. The focus goes to the
+  question, then to the heading or the first button that is left. **Change order** asks "Change this
+  order?" («¿Cambiar este pedido?») in the same shape, with one sentence under it: "We cancel this
+  order and refund €34.50 to your card. You then change the dishes and pay again." («Cancelamos este
+  pedido y devolvemos 34,50 € a tu tarjeta. Luego cambias los platos y vuelves a pagar.»), above
+  **Keep order** and **Yes, change order** («Sí, cambiar pedido»). Then **Your order** opens with
+  the dishes, choices and time. "Nothing is ordered until you pay." («No hay ningún pedido hasta que
+  pagues.») stands under the place card, or under its red line, until the new order is paid or Your
+  order is empty. The dishes join any already there, up to the maximum. Sold-out dishes and a lost
+  time show at once. A dish that is gone, or has lost a choice or an extra, is left out with "Some
+  dishes are no longer available." The red line "The total has changed to €35.50." compares with the
+  amount paid, only when every dish came back, none is sold out and Your order was empty before.
+  When it is too late, the red line says "This order can no longer be changed." («Ya no se puede
+  cambiar este pedido.») above **Back to menu**. When the card cannot be refunded, it says "The
+  order could not be changed." («No se ha podido cambiar el pedido.») above **Call**, **Change
+  order** and **Back to menu**; after either button is refused for this reason, the other goes. When
+  online orders close or pause, the same line stands above **Cancel order** and **Back to menu**,
+  without **Call**, until orders open again. A request with no answer keeps both buttons. If the
+  order was cancelled but its dishes cannot return yet, because orders have closed or the box is
+  busy, the page says "Order cancelled"; the dishes open in Your order when the page can next bring
+  them back. A paid order that is cancelled has the heading "Order cancelled" («Pedido cancelado»),
+  its number, and **Back to menu** in the bar at the foot. Its sentences about the money stand above
+  its rows, whose
   dishes are all marked Cancelled. No sentence says anything about money until the card company
   answers, not even about an earlier refund, which would read as
   all of it; then "€23.00 refunded to your card" («Se han devuelto 23,00 € a tu tarjeta»), with an
@@ -5129,11 +5164,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   **Your order** («Tu pedido») at the top, which returns to the new order, and **Back to menu** at
   the foot.
   Changing the language keeps the same order open. **Your order 24** goes once that page has shown
-  that all the money was returned (the watcher, 24 Dec 2026 14:52; not an owner decision). A day
-  after the collection time the box closes the page of every order, and the phone can no longer show
-  this one. Not drawn: every state but **Cancel order** itself. Not owner decisions: sending, the
-  refusal when it is too late, a failed request, the pages without a telephone number, the button
-  for an earlier order, and the wide layout.
+  that all the money was returned (the watcher, 24 Dec 2026 14:52; not an owner decision) and, after Change order, no dishes are still waiting to return to Your order. A day after the collection time the box closes
+  the page of every order, and the phone can no longer show this one. Not drawn: every state of
+  cancelling but **Cancel order** itself, and Change order while online orders are closed or paused.
+  Not owner decisions: sending, the refusal when it is too late, a failed request, the pages without
+  a telephone number, the button for an earlier order, and the wide layout.
   **The emails of a collection order** (no frame). Spec: `2026-12-22-online-ordering-design.md` §5,
   "the receipt with a link to the page, and one when ready". The words of both emails approved by
   the owner, 24 Dec 2026 09:54 (#7092); the second in its look, 24 Dec 2026 17:39 (#7102). No guest
@@ -5376,23 +5411,23 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   amount after its name ("Roast pepper × 2", one dish its name alone), and "This order" («Este
   pedido»). They have no pencil. When the table has a bill, its name or number ("Bill 1", «Cuenta
   1») follows as a heading in the course-heading style, about 24 px under "This order", then its
-  rows and its Total. That Total leaves the waiting dishes out. **Change order** («Cambiar el
-  pedido») is an outlined button in the bar at the foot, lettered in the main colour, above Pay or
-  Ask for the bill. The table card keeps the bill's name and its list, with Call waiter under it; at
-  a table with no bill, Call waiter is in the card. **Menu** can be read but has no pluses and no
-  View order, because one order can wait per table. On a wide screen the card, the tabs, the dishes
-  and the buttons share the width of **Your order**. The phone asks the box every ten seconds, and
-  after a reload it shows the same waiting order and never sends it twice. If phone orders are
-  switched Off meanwhile, a phone with a bill also reads "Online orders are closed" under the card,
-  and a phone with no bill keeps the waiting order and Change order without the table card. When a
-  waiter accepts, **Our order** shows the dishes on the bill, with "Sent" («Enviado») under the
-  table card until the next press. After Decline, "Order declined: phone ordering is closed for this
-  table." («Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.») is the red line
-  under the table card, whose outline is pale. The dishes stay in the basket, and there are no
-  pluses, no View order and no Send until a waiter seats the table or allows online orders, when the
-  line goes at the guest's next press. Other phones at that table, and this one after a reload, say
-  "Online orders are closed". Change order takes the order back from the waiter at once and opens
-  the menu, with the dishes in the basket and View order at the foot. "Order not sent." («Pedido no
+  rows and its Total. That Total leaves the waiting dishes out. **Change order** («Cambiar pedido»)
+  is an outlined button in the bar at the foot, lettered in the main colour, above Pay or Ask for
+  the bill. The table card keeps the bill's name and its list, with Call waiter under it; at a table
+  with no bill, Call waiter is in the card. **Menu** can be read but has no pluses and no View
+  order, because one order can wait per table. On a wide screen the card, the tabs, the dishes and
+  the buttons share the width of **Your order**. The phone asks the box every ten seconds, and after
+  a reload it shows the same waiting order and never sends it twice. If phone orders are switched
+  Off meanwhile, a phone with a bill also reads "Online orders are closed" under the card, and a
+  phone with no bill keeps the waiting order and Change order without the table card. When a waiter
+  accepts, **Our order** shows the dishes on the bill, with "Sent" («Enviado») under the table card
+  until the next press. After Decline, "Order declined: phone ordering is closed for this table."
+  («Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.») is the red line under the
+  table card, whose outline is pale. The dishes stay in the basket, and there are no pluses, no View
+  order and no Send until a waiter seats the table or allows online orders, when the line goes at
+  the guest's next press. Other phones at that table, and this one after a reload, say "Online
+  orders are closed". Change order takes the order back from the waiter at once and opens the menu,
+  with the dishes in the basket and View order at the foot. "Order not sent." («Pedido no
   enviado.»), in the text colour, is under the table card until the next press, and the focus is on
   the venue's name. When the box refuses an order as a waiter accepts it, **Your order** opens with
   the reason in red above Send: "Order not sent: the number of guests is missing." («Pedido no
@@ -5412,9 +5447,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   above Send. The button's words: the owner, 25 Dec 2026 11:20, "use change order or edit order
   instead of take back. Otherwise good to land.", on pictures of the waiting order, the waiting
   order at a table with a bill, the declined order and the accepted one. Not owner decisions: the
-  amount after the dish here (the watcher, 25 Dec 2026 11:20), the button's other languages (11:29),
-  "Order not sent." and the closed area (the watcher, 26 Dec 2026 04:33 and 06:05), what follows
-  Change order, the refusals and orders switched Off.
+  amount after the dish here (the watcher, 25 Dec 2026 11:20), the button's other languages (11:29;
+  «Cambiar pedido» since A2521), "Order not sent." and the closed area (the watcher, 26 Dec 2026
+  04:33 and 06:05), what follows Change order, the refusals and orders switched Off.
   **Ordering at a table that pays first, on the guest's phone:** lane P's
   `~/waitron-campaign-p/designs/a2375/` frames 1 to 8, 10, 14 and 16,
   and `~/waitron-campaign-p/designs/a2375-sold-out/` frames 4 and 5, except that the sum in frame 4
