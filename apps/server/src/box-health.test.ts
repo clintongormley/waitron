@@ -438,3 +438,35 @@ describe("collectBoxHealth", () => {
     ).toEqual(spare);
   });
 });
+
+it("shows the waiting version and confirmed time only for a backup delay with automatic hours", async () => {
+  const at = NOW.toISOString();
+  const settings = {
+    version: 1 as const,
+    revision: 1,
+    automatic: true,
+    start: "02:00",
+    end: "04:00",
+  };
+  const waiting = { version: "1.5.0", since: at, reason: "backup" as "backup" | "busy" };
+  const read = () =>
+    collectBoxHealth(
+      suite.db,
+      stubReaders({
+        upgradeBackup: {
+          status: async () => ({ waiting, result: null }),
+          settings: async () => ({ ok: true, settings }),
+          last: async () => at,
+        },
+      }),
+    );
+  expect((await read()).upgradeBackup).toEqual({ version: "1.5.0", lastAt: at });
+  settings.automatic = false;
+  expect(await read()).not.toHaveProperty("upgradeBackup");
+  settings.automatic = true;
+  waiting.reason = "busy";
+  expect(await read()).not.toHaveProperty("upgradeBackup");
+  waiting.reason = "backup";
+  Object.assign(settings, { start: null, end: null });
+  expect(await read()).not.toHaveProperty("upgradeBackup");
+});

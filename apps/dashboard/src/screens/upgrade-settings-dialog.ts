@@ -174,6 +174,8 @@ export class UpgradeSettingsDialog extends LitElement {
       await this.api.saveBoxUpgradeSettings(edit);
       if (generation !== this.#generation) return;
       this.#scope?.commit(draft);
+      if (!edit.automatic || !edit.start || !edit.end)
+        this.dispatchEvent(new Event("upgrades-paused"));
       this.renderRoot.querySelector<WtDialog>("wt-dialog")?.closeAfter("saved");
     } catch (error) {
       if (generation !== this.#generation) return;

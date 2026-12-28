@@ -5452,6 +5452,9 @@ export const en = {
   "box_status.upgrade_settings.save_stale": "Someone saved different upgrade settings.",
   "box_status.upgrade_settings.save_busy": "Another save is in progress.",
   "box_status.upgrade_settings.read_only": "Upgrade settings are read-only on this box.",
+  "box_status.upgrade.version": "Version {version}",
+  "box_status.upgrade.last": "Last backup outside this box · {time}",
+  "box_status.upgrade.none": "No backup outside this box yet",
   "box_status.upgrade.upgraded": "Upgraded from {fromVersion} to {toVersion}",
   "box_status.upgrade.rolled_back":
     "Reopened version {fromVersion}. The offer was for {toVersion}.",
@@ -11121,6 +11124,9 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.save_busy": "Ya hay un guardado en curso.",
   "box_status.upgrade_settings.read_only":
     "Los ajustes de actualización son de solo lectura en este servidor.",
+  "box_status.upgrade.version": "Versión {version}",
+  "box_status.upgrade.last": "Última copia fuera de este servidor · {time}",
+  "box_status.upgrade.none": "Aún no hay ninguna copia fuera de este servidor",
   "box_status.upgrade.upgraded": "Se actualizó de la versión {fromVersion} a la {toVersion}",
   "box_status.upgrade.rolled_back":
     "Volvió a la versión {fromVersion}. La versión ofrecida era la {toVersion}.",

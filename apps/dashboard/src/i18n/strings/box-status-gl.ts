@@ -98,6 +98,9 @@ export const galicianBoxStatus = {
   "box_status.upgrade_settings.save_busy": "Xa se está a gardar outro cambio.",
   "box_status.upgrade_settings.read_only":
     "Neste servidor só podes consultar a configuración das actualizacións.",
+  "box_status.upgrade.version": "Versión {version}",
+  "box_status.upgrade.last": "Última copia fóra deste servidor · {time}",
+  "box_status.upgrade.none": "Aínda non hai ningunha copia fóra deste servidor",
   "box_status.upgrade.upgraded": "Actualizouse da versión {fromVersion} á {toVersion}",
   "box_status.upgrade.rolled_back":
     "Volveuse abrir a versión {fromVersion}. A versión ofrecida era a {toVersion}.",

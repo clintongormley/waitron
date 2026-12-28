@@ -1316,6 +1316,13 @@ export class BoxStatusScreen extends LitElement {
                 >${t("box_status.upgrade_settings.title")}</wt-button
               >
               <dashboard-upgrade-settings-dialog
+                @upgrades-paused=${() => {
+                  if (this.health?.upgradeBackup) {
+                    const next = { ...this.health };
+                    delete next.upgradeBackup;
+                    this.health = next;
+                  }
+                }}
                 .api=${this.api}
               ></dashboard-upgrade-settings-dialog>
             </div>`

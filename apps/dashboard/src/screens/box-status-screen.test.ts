@@ -699,6 +699,37 @@ describe("dashboard-box-status-screen", () => {
     expect(row?.hasAttribute("data-state")).toBe(false);
   });
 
+  it.each(["backup", "busy"])("offers Backups only for a backup delay (%s)", async (reason) => {
+    const settings = { version: 1, revision: 1, automatic: true, start: "02:00", end: "04:00" };
+    const api = stubApi(
+      {
+        getBoxUpgradeSettings: async () => settings,
+        saveBoxUpgradeSettings: async () => ({ ...settings, automatic: false }),
+      },
+      health({ upgradeBackup: { version: "1.5.0" } }),
+      [alert("upgrade.waiting", "box", { params: { reason } })],
+    );
+    const { el } = await mount(api, (screen) => screen === "backup");
+    const row = () => q(el, "[data-test=row-upgrade]")!;
+    const go = () => row().querySelector("[data-test=go-to]");
+    if (reason === "busy") {
+      expect(go()).toBeNull();
+      expect(text(row())).not.toContain("1.5.0");
+      return;
+    }
+    expect(text(row().querySelector(".detail"))).toBe("Version 1.5.0");
+    expect(text(go())).toBe("Go to Backups");
+    expect(go()?.getAttribute("size")).toBe("sm");
+    Object.assign(el, { canManageUpgrades: true });
+    await el.updateComplete;
+    await userEvent.click(q(el, "[data-test=automatic-upgrades]")!);
+    const dialog = q(el, "dashboard-upgrade-settings-dialog")!.shadowRoot!;
+    await userEvent.click(dialog.querySelector("wt-switch")!);
+    await userEvent.click(dialog.querySelector("[data-test=save]")!);
+    await expect.poll(go).toBeNull();
+    expect(text(row())).not.toContain("1.5.0");
+  });
+
   it("shows the last upgrade and, once, that a version waits", async () => {
     const waiting = alert("upgrade.waiting", "box", { params: { reason: "busy" } });
     const { el } = await mount(

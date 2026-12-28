@@ -115,6 +115,10 @@ Abans de la primera actualització automàtica, aquesta fila només apareix ment
 Si reps un correu que t’avisa que s’ha
 tornat a la versió anterior, obre **Sistema → Estat del servidor** i comprova aquesta fila.
 
+Si una actualització espera una còpia, comprova la versió i l’hora de l’última còpia
+confirmada fora d’aquest servidor. Si només veus la versió, no se sap l’hora de la còpia.
+Tria **Ves a Còpies de seguretat** per revisar l’emmagatzematge.
+
 Si falla un enviament, **Hisenda** indica quants registres esperen i si el servidor ho torna
 a provar tot sol o n’hi ha algun d’aturat. **Pendents d’enviar des de** indica quan es va
 crear el més antic.

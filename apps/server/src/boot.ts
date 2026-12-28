@@ -3716,6 +3716,12 @@ async function bootServer(
           startClock: startClockWaits,
           timeHealth: readTimeHealth,
           lastOfferedUpgrade: upgradeReading.lastOffered,
+          upgradeBackup: {
+            status: upgradeReading.status,
+            settings: () => hostClient.readUpgradeSettings?.(),
+            last: () =>
+              backupSupervisor.lastOutsideBackup(backupReads.listStatus, streamHost.status()),
+          },
           shutdown: shutdown.view,
           disk: diskFull,
           diskNotLocked: hostClient.diskNotLocked,

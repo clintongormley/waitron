@@ -230,6 +230,7 @@ export interface BoxHealth {
     directBucket?: true;
   };
   spare?: SpareFollowView | null;
+  upgradeBackup?: { version: string; lastAt?: string | null };
   lastOfferedUpgrade?: {
     attemptId: string;
     finishedAt: string;
