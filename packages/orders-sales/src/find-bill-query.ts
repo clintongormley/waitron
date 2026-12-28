@@ -106,7 +106,7 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
     "open",
     "all",
   ]);
-  const status = choice(params, "status", ["parked", "reopened", "to-pay"]);
+  const status = choice(params, "status", ["parked", "reopened", "to-pay", "preparing", "ready"]);
   if (status !== undefined && type !== "open") invalid("status");
   return {
     ...base(params),

@@ -5,8 +5,10 @@ import {
   centsToDecimal,
   stringToCents,
   foldForSearch,
+  preparationFinished,
   textSearch,
 } from "@waitron/shared";
+import { readOrderProgress } from "./order-state-counts.js";
 import { openCandidates } from "./find-bill-bills.js";
 import { openRefunds } from "./find-bill-refunds.js";
 import {
@@ -77,6 +79,13 @@ export async function readOpenPage(
   const matches = (parts: string[]) => !words || words.rank(parts.map(foldForSearch)) !== undefined;
   const visits = new Set(hits?.withoutAmount);
   const amount = amountSearchCents(query.q)?.cents;
+  const progress =
+    query.status === "preparing" || query.status === "ready"
+      ? await readOrderProgress(
+          tx,
+          bills.filter((b) => b.awaitingHandover).map((b) => b.workingOrderId),
+        )
+      : undefined;
   const groups = groupBy(bills, (b) =>
     b.departedAt ? b.workingOrderId : (b.partyId ?? b.workingOrderId),
   );
@@ -84,7 +93,12 @@ export async function readOpenPage(
     if (query.staffId && !group.some((b) => b.staff.some((s) => s.id === query.staffId))) return [];
     const sum = (field: "total" | "paid" | "stillOwed") =>
       centsToDecimal(group.reduce((n, b) => n + stringToCents(b[field]), 0));
-    const { restored, reopened, billRequested, ...newest } = group[0]!;
+    const { restored, reopened, billRequested, awaitingHandover, ...newest } = group[0]!;
+    if (progress) {
+      if (!awaitingHandover) return [];
+      const { counts, sentAt } = progress.get(newest.workingOrderId)!;
+      if (!sentAt || preparationFinished(counts) !== (query.status === "ready")) return [];
+    }
     if (query.status === "parked" && newest.state !== "held") return [];
     if (query.status === "reopened" && !reopened && !group.some((b) => b.reopened)) return [];
     if (

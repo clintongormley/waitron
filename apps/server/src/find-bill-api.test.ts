@@ -88,6 +88,43 @@ describe("Find a bill list routes", () => {
     });
   });
 
+  it("moves only sent counter orders from Preparing to Ready until handover", async () => {
+    await parked(venue, TORTE);
+    await seatedWith(venue, TORTE);
+    const id = await placedIssuedBill(venue, "Croquettes");
+    const list = (state: string) => get("/api/transactions?type=open&status=" + state);
+    const found = { status: 200, json: { total: 1, rows: [{ bill: { workingOrderId: id } }] } };
+    const empty = { status: 200, json: { total: 0, rows: [] } };
+    expect(await list("preparing")).toMatchObject(found);
+    expect(await list("ready")).toMatchObject(empty);
+    venue.db.run(sql`update ticket_items set state = 'ready' where working_order_line_id in
+      (select id from working_order_lines where working_order_id = ${id})`);
+    expect(await list("preparing")).toMatchObject(empty);
+    expect(await list("ready")).toMatchObject(found);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ collectedAt: new Date().toISOString() })
+        .where(eq(workingOrders.id, id)),
+    );
+    expect(await list("ready")).toMatchObject(empty);
+    expect(await list("preparing")).toMatchObject(empty);
+  });
+
+  it("includes a sent counter dish on an open order even before placement", async () => {
+    const id = await parked(venue, TORTE);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrderLines)
+        .set({ sentAt: new Date().toISOString() })
+        .where(eq(workingOrderLines.workingOrderId, id)),
+    );
+    expect(await get("/api/transactions?type=open&status=ready")).toMatchObject({
+      status: 200,
+      json: { total: 1, rows: [{ bill: { workingOrderId: id, orderStatus: "open" } }] },
+    });
+  });
+
   it("To pay includes requests, part payments, departures and unpaid invoices only", async () => {
     const left = await departed(venue, TORTE);
     const table = await seatedWith(venue, TORTE);
