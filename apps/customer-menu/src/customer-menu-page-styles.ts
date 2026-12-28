@@ -281,6 +281,7 @@ export const customerMenuPageStyles = [
     button.place {
       background: transparent;
     }
+    .detail > wt-notice,
     button.set-menu .description,
     button.place strong {
       display: block;
@@ -926,10 +927,11 @@ export const customerMenuPageStyles = [
         grid-column: 1;
         grid-row: 3;
       }
-      header > .form-message ~ wt-notice {
-        grid-row: 4;
+      header > :is(.form-message, wt-notice) ~ wt-notice {
+        grid-row: auto;
       }
       header > search {
+        grid-area: 1 / 2;
         align-self: end;
       }
       .members {

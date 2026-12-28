@@ -9,7 +9,7 @@ import {
   type PublicGuestMenu,
 } from "@waitron/shared";
 import { findSet, SetSelection, type GuestSet } from "./guest-set-menu.js";
-import { evaluate, type Picks } from "./guest-modifiers.js";
+import { evaluate, pickKey, type Picks } from "./guest-modifiers.js";
 
 type Dish = Extract<GuestMember, { kind: "product" }>;
 
@@ -67,7 +67,57 @@ export function orderable(dish: Dish) {
 }
 
 export type DishEntry = { offer: string; count: number; unitId?: string; picks: Picks };
-export type SavedEntry = DishEntry | { set: string; picks: SetSelection["picks"] };
+export type SavedEntry =
+  | (DishEntry & { productId?: string; name?: string })
+  | { set: string; picks: SetSelection["picks"] };
+
+type BasketCounts = Map<string, DishEntry | SetSelection>;
+
+export function takeMissing(menu: PublicGuestMenu, old: PublicGuestMenu, counts: BasketCounts) {
+  const missing = [];
+  for (const [id, entry] of counts) {
+    if (!("offer" in entry)) continue;
+    if (findGuestDish(menu.members, (item) => item.menuItemId === entry.offer)) continue;
+    missing.push(rememberDish(old, entry));
+    counts.delete(id);
+  }
+  return missing;
+}
+
+export function savedEntries(counts: BasketCounts, menu?: PublicGuestMenu, lines?: BasketLine[]) {
+  return Array.from(lines?.map(({ id }) => id) ?? counts.keys(), (id): SavedEntry => {
+    const entry = counts.get(id)!;
+    return entry instanceof SetSelection
+      ? { set: entry.menu.setMenuId!, picks: entry.picks }
+      : rememberDish(menu, entry);
+  });
+}
+
+function rememberDish(menu: PublicGuestMenu | undefined, entry: DishEntry) {
+  const dish = menu && findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
+  return dish ? { ...entry, productId: dish.productId, name: dish.name } : entry;
+}
+
+function replacement(menu: PublicGuestMenu, entry: DishEntry, productId: string) {
+  const match = (dish: Dish) => dish.productId === productId;
+  const dish = findGuestDish(menu.members, match);
+  if (!dish || findGuestDish(menu.members, (item) => item !== dish && match(item))) return;
+  const { answers, extras, variant } = entry.picks;
+  if (!orderable(dish) || dish.measure?.id !== entry.unitId) return;
+  if (dish.variants.length ? !dish.variants.some((v) => v.variantId === variant) : variant) return;
+  for (const [id, label] of Object.entries(answers)) {
+    const group = dish.modifiers.find((g) => g.listId === id);
+    if (group?.kind !== "options" || !group.labelIds?.includes(label)) return;
+  }
+  for (const key of Object.keys(extras)) {
+    if (!extras[key]) continue;
+    const available = dish.modifiers.some(
+      (g) => g.kind === "extras" && g.items.some((i) => pickKey(g, i.productId!) === key),
+    );
+    if (!available) return;
+  }
+  return dish;
+}
 
 export function currentLine(dish: Dish, entry: DishEntry, id: string) {
   if (!orderable(dish)) return;
@@ -90,8 +140,9 @@ export function validAmount(count: number, measure: NonNullable<Dish["measure"]>
 export function restoreBasket(
   menu: PublicGuestMenu,
   entries: SavedEntry[],
-  counts: Map<string, DishEntry | SetSelection>,
+  counts: BasketCounts,
   repeating = false,
+  removed: string[] = [],
 ) {
   let nextSet = 0;
   for (const entry of entries) {
@@ -104,7 +155,12 @@ export function restoreBasket(
         counts.set("set-" + ++nextSet, serving);
       }
     } else {
-      const dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
+      let dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
+      const replacing = !dish && !repeating && entry.productId && entry.name;
+      if (replacing && entry.productId) {
+        dish = replacement(menu, entry, entry.productId);
+        if (!dish) removed.push(replacing);
+      }
       if (!dish) continue;
       const variant = dish.variants.find((v) => v.variantId === entry.picks.variant);
       const { measure } = dish;
@@ -122,10 +178,19 @@ export function restoreBasket(
             entry.count <= menu.ordering!.maxQuantity
       ) {
         const line = lineFor(dish, entry.picks, entry.count);
-        if (!line.missing && (!repeating || line.excess === undefined)) {
-          counts.set(measure ? crypto.randomUUID() : line.id, entry);
+        if (!line.missing && (!(repeating || replacing) || line.excess === undefined)) {
+          const restored = replacing ? { ...entry, offer: dish.menuItemId! } : entry;
+          const id = measure ? crypto.randomUUID() : line.id;
+          const previous = counts.get(id);
+          if (!repeating && entry.name && previous && "offer" in previous) {
+            const count = previous.count + entry.count;
+            if (count > menu.ordering!.maxQuantity) removed.push(entry.name);
+            else counts.set(id, { ...restored, count });
+          } else counts.set(id, restored);
+          continue;
         }
       }
+      if (replacing) removed.push(replacing);
     }
   }
   return nextSet;

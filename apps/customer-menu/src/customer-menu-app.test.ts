@@ -5076,6 +5076,51 @@ function reloadBasket() {
   mountCustomerMenu(document);
 }
 
+it.each(["unique", "ambiguous", "changed unit"])(
+  "changes to dinner with the basket open, %s",
+  async (match) => {
+    const { read, respond, show } = await payFirstBasket();
+    await show(false);
+    await expect.element(page.getByRole("button", { name: "Pay €7.00" })).toBeEnabled();
+    const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+    const total = () => root.querySelector(".guest-order .order-summary");
+    expect(total()).not.toBeNull();
+    const data = JSON.parse(document.getElementById("customer-menu-data")!.textContent!);
+    data.menu.ordering.edition = "dinner";
+    const dish = data.menu.members[0];
+    if (match === "changed unit") dish.measure = { id: "mass" };
+    else dish.menuItemId = "dinner-pepper";
+    if (match === "ambiguous") data.menu.members.push({ ...dish, menuItemId: "another-pepper" });
+    read.mockImplementation(async (url, init) => {
+      if (url === "/_order/api/menu/dinner/en") return Response.json(data);
+      if (url === "/_order/api/live/garden")
+        return Response.json({
+          menuVersionId: "dinner",
+          ordering: { state: "open" },
+          soldOut: { products: [], optionLabels: [] },
+        });
+      if (url === "/_order/api/check")
+        return Response.json({ ...(await (await respond(url, init)).json()), needsWaiter: false });
+      return respond(url, init);
+    });
+    document.dispatchEvent(new Event("visibilitychange"));
+    await expect.element(page.getByText("The menu has changed", { exact: true })).toBeVisible();
+    if (match === "changed unit")
+      return expect(root.querySelector(".basket-line .line-price")).toHaveTextContent("Sold out");
+    if (match === "unique") {
+      await expect
+        .element(page.getByRole("button", { name: "Pay €14.00" }), { timeout: 1500 })
+        .toBeVisible();
+      return;
+    }
+    const lost = page.getByText("Roast pepper · No longer available");
+    await expect.element(lost, { timeout: 1500 }).toBeVisible();
+    expect(total()).toBeNull();
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    await expect.element(lost).toBeVisible();
+  },
+);
+
 it("keeps Pay disabled with the current amount while checking a changed order", async () => {
   const { read, respond, show } = await payFirstBasket();
   await show(false);
@@ -5284,8 +5329,21 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
     .toHaveAttribute("aria-selected", "true");
 });
 
-for (const reason of ["sold", "period", "refused", "gone", "price", "dinner", "republished"]) {
-  it("keeps an accepted order across reload and restores the basket: " + reason, async () => {
+for (const scenario of [
+  "sold",
+  "period",
+  "refused",
+  "gone",
+  "price",
+  "dinner",
+  "republished",
+  "new offer",
+  "ambiguous offer",
+  "new variant",
+]) {
+  it("keeps an accepted order across reload and restores the basket: " + scenario, async () => {
+    const changedOffer = ["new offer", "ambiguous offer", "new variant"].includes(scenario);
+    const reason = changedOffer ? "republished" : scenario;
     const { key, read, respond, show, order } = await payFirstBasket();
     order.state = "waiting";
     let offline = false;
@@ -5364,6 +5422,12 @@ for (const reason of ["sold", "period", "refused", "gone", "price", "dinner", "r
     if (reason === "dinner" || reason === "republished") {
       const data = JSON.parse(document.getElementById("customer-menu-data")!.textContent!);
       data.menu.ordering.edition = "dinner";
+      const dish = data.menu.members[0];
+      if (changedOffer) dish.menuItemId = "dinner-pepper";
+      if (scenario === "ambiguous offer")
+        data.menu.members.push({ ...dish, menuItemId: "another-pepper" });
+      if (scenario === "new variant")
+        dish.variants = [{ variantId: "large", name: "Large", price: "15.00" }];
       dinner = data;
       document.dispatchEvent(new Event("visibilitychange"));
       await expect
@@ -5382,6 +5446,11 @@ for (const reason of ["sold", "period", "refused", "gone", "price", "dinner", "r
       await expect
         .element(page.getByText("The menu has changed", { exact: true }), { timeout: 1000 })
         .toBeVisible();
+      if (scenario === "ambiguous offer" || scenario === "new variant") {
+        await expect.element(page.getByText("Roast pepper · No longer available")).toBeVisible();
+        expect(page.getByRole("button", { name: "Change Roast pepper" }).query()).toBeNull();
+        return;
+      }
       await expect.element(page.getByRole("button", { name: "Pay €14.00" })).toBeVisible();
     } else if (reason === "price" || dinner)
       await expect.element(page.getByText("The total has changed to €14.00.")).toBeVisible();

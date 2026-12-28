@@ -691,7 +691,7 @@ export class CustomerMenuPage extends LitElement {
     const edition = this.place ? menu.ordering?.edition : undefined;
     if (edition !== this.#basket?.edition) {
       if (edition !== undefined && this.#basket && menuChanged && !waitingOrder)
-        this.#basket.changeEdition(edition);
+        this.#basket.changeEdition(edition, menu);
       else {
         this.#basket?.cancelCheck();
         const refresh = basketRefresh(this, () => {
@@ -725,14 +725,15 @@ export class CustomerMenuPage extends LitElement {
     const basket = available ? order : undefined;
     const hasQuery = this.query.trim() !== "";
     const refusal = order ? order.refusal : this.orderRefusal && words.text[this.orderRefusal];
-    const notice =
+    const message = (value: string) =>
+      html`<wt-notice duration="0" lang=${words.language}>${value}</wt-notice>`;
+    const changed = menuChanged ? message(words.text.menuChanged!) : nothing;
+    const notice = [
       refusal && !(detail?.member.kind === "basket" && order?.hasFoot)
         ? formMessage(refusal)
-        : menuChanged
-          ? html`<wt-notice duration="0" lang=${words.language}
-              >${words.text.menuChanged}</wt-notice
-            >`
-          : nothing;
+        : changed,
+      order?.lost.map((name) => message(`${name} · ${words.text.unavailableOne}`)),
+    ];
     const place = order
       ? placeCard.orderPlace(
           this,
@@ -964,7 +965,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img @error=${this.standalone ? retryPhoto : nothing} src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${allergenNotice}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice[0]}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${allergenNotice}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}${choices?.warning}
             </div>`
           : nothing
