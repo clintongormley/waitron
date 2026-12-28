@@ -323,7 +323,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
     } catch (error) {
       // Optional entrance hints must not turn a successful Cloud read into a storage failure.
       if (!optionalHints) throw error;
-      options.onEmergencyHintsError?.(error);
+      input.onEmergencyHintsError?.(error);
       return;
     }
     heldEmergencyHints = state.emergencyHints;
