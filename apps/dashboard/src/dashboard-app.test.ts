@@ -10101,6 +10101,41 @@ describe("alerts in the shell", () => {
     );
   });
 
+  it.each(["demo", "prepare"] as const)(
+    "shows practice sales on Box status in %s without filing controls",
+    async (onboardingIntent) => {
+      history.replaceState(null, "", "/box-status");
+      const api = alertsApi({
+        getMe: vi.fn().mockResolvedValue({
+          ...meResponse,
+          onboardingIntent,
+          sessionDefault: "en-GB",
+          permissions: ["system.manage", "venue.view"],
+        }),
+        getBoxHealth: vi.fn().mockResolvedValue(
+          boxHealthSample({
+            filing: true,
+            outbox: {
+              waiting: 2,
+              lastAcceptedAt: null,
+              awaitingCertificate: onboardingIntent === "prepare",
+            },
+          }),
+        ),
+      });
+      const { el } = await mountWidget<DashboardApp>("dashboard-app", {
+        api,
+        request: stubRequest,
+      });
+      await flush(el);
+      const row = el
+        .shadowRoot!.querySelector("dashboard-box-status-screen")!
+        .shadowRoot!.querySelector("[data-test=row-tax]")!;
+      expect(row.querySelector(".words")!.textContent!.trim()).toBe("Practice sales are not sent");
+      expect(row.querySelector(".dot, [data-test=retry]")).toBeNull();
+    },
+  );
+
   it("offers Go to Box status on a low-disk alert to a session that manages the system, and opens the page", async () => {
     const api = alertsApi({
       getMe: vi.fn().mockResolvedValue({

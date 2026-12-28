@@ -113,6 +113,7 @@ export class BoxStatusScreen extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
+  @property({ attribute: false }) practice = false;
   @property({ attribute: false }) canCheckClock = false;
   @property({ attribute: false }) canRestart = false;
   @property({ attribute: false }) canMakeRecoveryPack = false;
@@ -141,7 +142,6 @@ export class BoxStatusScreen extends LitElement {
   @state() private retryError: string | null = null;
   /** After a press the waiting count is stale until the box is read again. */
   @state() private awaitingRetryRead = false;
-  /** Whether the latest read left nothing to try again; a press needs it false to start. */
   #nothingLeftToRetry = false;
   /** The free-space press's refusal; no read clears it. */
   @state() private actionError: string | null = null;
@@ -150,12 +150,9 @@ export class BoxStatusScreen extends LitElement {
   /** After a press the figure on the button is stale until the box is read again. */
   @state() private awaitingFigure = false;
   @state() private clockCheckOpen = false;
-  /** The times the open check compares; null while it is asked for, or when it was refused. */
   @state() private clockReading: ClockReading | null = null;
   @state() private settingClock = false;
-  /** What the open check did to the box's clock; null until it did anything. */
   @state() private clockDone: "set" | "set-sign-in" | "confirmed" | null = null;
-  /** The check's refusal, shown above the dialog's buttons. */
   @state() private clockCheckError = "";
   @state() private confirmingClock = false;
   /** The Clock row's confirmation refusal; the next press clears it. */
@@ -857,8 +854,10 @@ export class BoxStatusScreen extends LitElement {
 
   #renderRow(row: PartRow, health: BoxHealth): TemplateResult {
     const disk = row.id === "disk";
-    const outbox = row.id === "tax" ? health.outbox : null;
+    const practiceTax = row.id === "tax" && this.practice;
+    const outbox = row.id === "tax" && !this.practice ? health.outbox : null;
     const unmarked =
+      practiceTax ||
       (row.id === "upgrade" && row.alerts.length === 0) ||
       (row.id === "readers" && row.state === "ok" && !health.readers?.length);
     return html`<li data-test="row-${row.id}" data-state=${unmarked ? nothing : row.state}>
@@ -957,7 +956,7 @@ export class BoxStatusScreen extends LitElement {
       return html`${this.#renderNetwork()}
         <div class="power">${this.#renderRestart()}${this.#automaticUpgrades()}</div>`;
     const alerts = this.alerts;
-    const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
+    const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? [], this.practice);
     const kept = this.#keptUnderPanel();
     const phase = this.#stopping?.phase;
     const selling =

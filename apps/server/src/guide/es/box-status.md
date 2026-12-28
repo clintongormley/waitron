@@ -82,6 +82,7 @@ Cuando no pasa nada, cada fila dice:
 - **Hacienda**: **Se envían con normalidad**, y cuándo aceptó Hacienda registros del servidor por
   última vez (la hora, según el reloj del servidor, en que el servidor empezó esa ronda de envío). Un
   servidor que no envía registros a Hacienda lo dice.
+  En Demostración y Preparación verás **Las ventas de práctica no se envían**.
 - **Copia continua**: **Al día**, con la hora en **Último envío confirmado**. Dice **No
   configurada** cuando no hay ninguna copia configurada, y cuántos minutos de retraso lleva
   cuando se retrasa.

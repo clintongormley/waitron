@@ -3847,6 +3847,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-device-profiles-screen>`;
       case "box-status":
         return html`<dashboard-box-status-screen
+          .practice=${this.onboardingIntent === "demo" || this.onboardingIntent === "prepare"}
           .api=${this.api}
           .canOpen=${this.#canOpenScreen}
           .canCheckClock=${this.#sessionPermissions.includes("node.manage")}

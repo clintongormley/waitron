@@ -78,6 +78,7 @@ Quan tot va bé, veuràs aquestes dades.
 - **Hisenda** indica **S’envien amb normalitat** i l’última vegada que Hisenda va acceptar
   registres. És l’hora del servidor en començar aquell enviament. Si el servidor no envia
   registres a Hisenda, ho veuràs aquí.
+  A Demostració i Preparació veuràs **Les vendes de pràctica no s’envien**.
 - **Còpia contínua** indica **Al dia** i l’hora de l’**Últim enviament confirmat**. Si no hi ha
   cap còpia, hi diu **Sense configurar**. Si va endarrerida, veuràs els minuts de retard.
   Si s’atura, llegeix el motiu i obre [Còpies de seguretat](backups.md#bucket-copy) per veure

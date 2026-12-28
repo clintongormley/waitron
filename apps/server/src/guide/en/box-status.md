@@ -75,6 +75,7 @@ When nothing is wrong, each row says:
 - **Tax agency**: **Sent normally**, and when the box last had records accepted by the tax agency
   (the time, by the box's own clock, that the box began that round of sending). A box that does not
   send records to the tax agency says so instead.
+  In Demo and Preparation, you see **Practice sales are not sent**.
 - **Continuous copy**: **Up to date**, with the time under **Last confirmed upload**. It says **Not set up**
   when no copy is set up, and how many minutes behind the copy is when it falls behind.
   If the copy stops, read the reason here, then open [Backups](backups.md#bucket-copy) for the available steps.

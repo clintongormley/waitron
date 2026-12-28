@@ -140,6 +140,7 @@ export const galicianBoxStatus = {
     "Non se pode gardar nada porque o servidor quedou sen espazo no disco",
   "box_status.notice.clock_unusable":
     "Non se poden rexistrar vendas porque a hora do servidor é incorrecta",
+  "box_status.tax.practice": "As vendas de práctica non se envían",
   "box_status.tax.ok": "Envíanse con normalidade",
   "box_status.tax.not_filing": "Este servidor non envía rexistros á Axencia Tributaria",
   "box_status.tax.unsent":

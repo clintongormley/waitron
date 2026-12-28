@@ -5498,6 +5498,7 @@ export const en = {
     "Payments wait until the box's time is confirmed: see the Clock row",
   "box_status.notice.disk_full": "Nothing can be saved: the box is out of disk space",
   "box_status.notice.clock_unusable": "Sales can't be recorded: the box's clock is wrong",
+  "box_status.tax.practice": "Practice sales are not sent",
   "box_status.tax.ok": "Sent normally",
   "box_status.tax.not_filing": "This box does not send records to the tax agency",
   "box_status.tax.unsent": "{count} records not yet sent · the box retries by itself",
@@ -11206,6 +11207,7 @@ export const es: Record<StringKey, string> = {
   "box_status.notice.disk_full": "No se puede guardar nada: el servidor no tiene espacio en disco",
   "box_status.notice.clock_unusable":
     "No se pueden registrar ventas: la hora del servidor es incorrecta",
+  "box_status.tax.practice": "Las ventas de práctica no se envían",
   "box_status.tax.ok": "Se envían con normalidad",
   "box_status.tax.not_filing": "Este servidor no envía registros a Hacienda",
   "box_status.tax.unsent": "{count} registros sin enviar · el servidor reintenta solo",

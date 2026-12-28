@@ -139,6 +139,7 @@ export const basqueBoxStatus = {
   "box_status.notice.disk_full": "Ezin da ezer gorde, zerbitzariaren diskoa beteta dago",
   "box_status.notice.clock_unusable":
     "Ezin dira salmentak erregistratu, zerbitzariaren ordua okerra da",
+  "box_status.tax.practice": "Praktikako salmentak ez dira bidaltzen",
   "box_status.tax.ok": "Normaltasunez bidaltzen dira",
   "box_status.tax.not_filing": "Zerbitzari honek ez dio erregistrorik bidaltzen Zerga Agentziari",
   "box_status.tax.unsent":

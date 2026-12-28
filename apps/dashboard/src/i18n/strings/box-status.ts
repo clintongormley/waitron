@@ -140,6 +140,7 @@ export const catalanBoxStatus = {
   "box_status.notice.disk_full": "No es pot desar res: el servidor s’ha quedat sense espai al disc",
   "box_status.notice.clock_unusable":
     "No es poden registrar vendes: l’hora del servidor és incorrecta",
+  "box_status.tax.practice": "Les vendes de pràctica no s’envien",
   "box_status.tax.ok": "S’envien amb normalitat",
   "box_status.tax.not_filing": "Aquest servidor no envia registres a Hisenda",
   "box_status.tax.unsent":

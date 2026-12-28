@@ -183,6 +183,7 @@ export function partsOfNotice(code: string): readonly PartId[] {
 export function boxStatusRows(
   health: BoxHealth,
   alerts: readonly AlertView[],
+  practice = false,
 ): { rows: PartRow[]; other: number; checksUnavailable: boolean } {
   const parts = PART_ORDER.filter(
     (id) =>
@@ -217,7 +218,17 @@ export function boxStatusRows(
   }
   const blocked = identityChangeBlocked(alerts);
   const bucketFailure = streamFailureMessage(health.stream);
-  const rows = parts.map((id) => {
+  const rows = parts.map((id): PartRow => {
+    if (practice && id === "tax") {
+      return {
+        id,
+        state: "ok",
+        line: t("box_status.tax.practice"),
+        details: [],
+        alerts: [],
+        screen: null,
+      };
+    }
     const notices = noticesOn.get(id)!;
     const rowAlerts = alertsOn.get(id)!;
     const stopped = notices.filter((notice) => notice.severity === "error");
