@@ -24,6 +24,41 @@ it("shows a disconnected guest menu before Cloud pairing completes", async () =>
   }
 });
 
+it("offers the address choice only for the paired venue and an explicit Cloud yes", async () => {
+  const configuration = {
+    publicHostname: "menu.example.test",
+    showAddressReminder: true,
+    publicAddressUrl: "",
+  };
+  const f = await installationFixture(undefined, {
+    remoteAccess: () => ({ state: "ready", configuration }),
+  });
+  try {
+    const link = `${f.options.origin}/account/remote-access/${f.venueId}#public-address`;
+    const ready = { status: "ready", origin: "https://menu.example.test" };
+    configuration.publicAddressUrl = link;
+    await f.client.refresh();
+    expect(await f.client.customerMenuStatus("table-codes")).toEqual({
+      ...ready,
+      publicAddressUrl: link,
+    });
+    for (const url of [
+      link.replace(f.options.origin, "https://other.example"),
+      link.replace(f.venueId, randomUUID()),
+    ]) {
+      configuration.publicAddressUrl = url;
+      await f.client.refresh();
+      expect(await f.client.customerMenuStatus("table-codes")).toEqual(ready);
+    }
+    configuration.publicAddressUrl = link;
+    configuration.showAddressReminder = false;
+    await f.client.refresh();
+    expect(await f.client.customerMenuStatus("table-codes")).toEqual(ready);
+  } finally {
+    await f.close();
+  }
+});
+
 it("withholds a public customer menu until Cloud assigns a ready public hostname", async () => {
   let remote: { state: ServiceState; configuration: object } = {
     state: "provisioning",

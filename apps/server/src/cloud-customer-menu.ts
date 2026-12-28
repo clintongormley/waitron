@@ -8,7 +8,7 @@ import {
 import type { TlsIdentity } from "./tls.js";
 
 export type CustomerMenuCloudStatus =
-  | { status: "ready"; origin: string }
+  | { status: "ready"; origin: string; publicAddressUrl?: string }
   | { status: "disconnected" | "remote_off" | "plan_required" | "waiting" | "unavailable" };
 
 export function customerMenuAdmitted(
@@ -52,7 +52,15 @@ export function projectCustomerMenuCloudStatus(
       if (origin === orderOrigin) return { status: "ready", origin };
     }
   }
-  return { status: "ready", origin: `https://${publicHostname}` };
+  const { showAddressReminder, publicAddressUrl } = service.configuration;
+  const origin = `https://${publicHostname}`;
+  if (
+    showAddressReminder === true &&
+    state?.venueId &&
+    publicAddressUrl === `${state.origin}/account/remote-access/${state.venueId}#public-address`
+  )
+    return { status: "ready", origin, publicAddressUrl };
+  return { status: "ready", origin };
 }
 
 export function customerMenuOriginFor(connection: CloudConnection | undefined) {
