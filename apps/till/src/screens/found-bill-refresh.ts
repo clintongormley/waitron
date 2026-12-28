@@ -12,7 +12,7 @@ import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
 import { readFoundCards, settleFoundCards } from "../state/settled-cards.js";
 import { withinLimit } from "../state/write-answer.js";
 
-import { expectedEditOf, foundBillEdit } from "../state/bill-edit.js";
+import { finishedBill, foundBillEdit } from "../state/bill-edit.js";
 import { heldInvoiceOf, shownInvoiceOf } from "../state/held-invoice.js";
 
 type Bill = Awaited<ReturnType<TillApi["getFindBill"]>>;
@@ -178,7 +178,6 @@ export function payAgainFrom(h: FoundBillOpeningHost, opening: FoundBillOpening)
   )
     return;
   return ({ workingOrderId, payAgain }: BillBalance) => {
-    const { edit, invoice } = payAgain!;
     const label = h.result()?.invoiceNumber;
     opening.backToFindBill(true);
     void h.paymentChecks().openBillPaying("whole", [], undefined, {
@@ -187,13 +186,7 @@ export function payAgainFrom(h: FoundBillOpeningHost, opening: FoundBillOpening)
       visit: h.operatorSession(),
       printed: true,
       counterPayPanel: true,
-      found: {
-        finished: true,
-        counter: edit === null,
-        expectedEdit: edit && expectedEditOf(edit),
-        label,
-        invoice,
-      },
+      found: { finished: true, ...finishedBill(payAgain!), label },
     });
   };
 }

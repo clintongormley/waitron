@@ -30,6 +30,7 @@ import {
 } from "../test/bill-pay-app.js";
 import { closeDocuments } from "../test/handheld-pay-app.js";
 import { takeCash } from "../test/cash-pay.js";
+import { appText } from "../test/order-refusal.js";
 import { json, openPage, billOptions, transactionRow } from "../test/find-bill-fixtures.js";
 import { equipmentItem } from "../test/pay-equipment-fixtures.js";
 
@@ -99,7 +100,14 @@ const receipt = { ...invoiceOf("28.90"), invoiceNumber: "S/101", invoiceType: "F
 /** Opens the bill's receipt from Bills, on a till that takes cash and cards. `box` holds what the
  * box reads the bill as, and `answer` what it says to the payment. */
 async function openReceipt(
-  answer?: () => { outcome: string; payment: object; balance: BillBalance; invoice?: object },
+  answer?: (sent: { submissionId: string }) => {
+    outcome: string;
+    payment: object;
+    balance: BillBalance;
+    invoice?: object;
+    /** The box took it, but its answer never arrived. */
+    lost?: true;
+  },
   {
     balance = owing,
     permissions = ["payment.take"],
@@ -117,8 +125,9 @@ async function openReceipt(
     if ((init?.method ?? "GET") === "GET")
       return json(now.received === now.total ? now : { ...now, payAgain: balance.payAgain });
     posts.push({ path: String(url), body: JSON.parse(String(init!.body)) });
-    const said = answer!();
+    const said = answer!(posts.at(-1)!.body as { submissionId: string });
     now = said.balance;
+    if (said.lost) throw new TypeError("Failed to fetch");
     return json(said);
   });
   const api = stubApi({
@@ -374,4 +383,125 @@ it("says nothing of a receipt on Paid after part of what the finished bill owes"
   expect(posts.map((post) => post.body)).toEqual([
     expect.objectContaining({ kind: "contribution", applied: "6.70" }),
   ]);
+});
+
+const partOf = (over: Parameters<typeof cardPaymentOf>[0] = {}) =>
+  cardPaymentOf({ id: "p2", kind: "contribution", applied: "6.70", ...over });
+/** 6.70 of the 26.70 on a card: held while it has no answer, then taken. */
+const partHeld = (part: ReturnType<typeof partOf>): BillBalance => ({
+  ...unoffered,
+  reserved: "6.70",
+  outstanding: "20.00",
+  payments: [...owing.payments, part],
+});
+const partTaken = (part: ReturnType<typeof partOf>): BillBalance => ({
+  ...unoffered,
+  received: "8.90",
+  outstanding: "20.00",
+  payments: [...owing.payments, part],
+});
+const quoted = {
+  previewBillPayment: vi.fn().mockResolvedValue({
+    kind: "allocated",
+    applied: "6.70",
+    tip: "0.00",
+    charged: "6.70",
+    change: null,
+  }),
+};
+const checkAgain = (el: TillApp) =>
+  dialog(el)!.shadowRoot!.querySelector<HTMLElement>("[data-check-pending]");
+async function stillOwes20(el: TillApp) {
+  // After a lost answer the till waits a moment before it reads the bill.
+  await expect
+    .poll(() => paidScreen(el) !== null || dialog(el)?.balance?.received, { timeout: 5_000 })
+    .toBe("8.90");
+  await flush(el, 12);
+  expect(paidScreen(el)).toBeNull();
+  expect(dialog(el)!.balance!.outstanding).toBe("20.00");
+}
+
+it.each(["at once", "after Pay was closed and opened again"])(
+  "keeps Pay open for the 20.00 left when a card of 6.70 answers late, checked %s",
+  async (when) => {
+    const waits = partOf({ state: "pending" });
+    const checkBillReaderPayment = vi.fn().mockResolvedValue({
+      outcome: "received",
+      payment: partOf(),
+      balance: partTaken(partOf()),
+    });
+    const { el, posts } = await openReceipt(
+      () => ({ outcome: "timeout", payment: waits, balance: partHeld(waits) }),
+      { ...quoted, checkBillReaderPayment },
+    );
+    await openPay(el);
+    await choosePayWay(el, "contribution");
+    await type(el, "amount", "6.70");
+    await takeBillPaymentFromDialog(el);
+    await expect.poll(() => checkAgain(el)).not.toBeNull();
+    if (when !== "at once") {
+      await backFromPay(el);
+      await openPay(el);
+      await expect.poll(() => checkAgain(el)).not.toBeNull();
+    }
+    checkAgain(el)!.click();
+    await expect.poll(() => checkBillReaderPayment).toHaveBeenCalledOnce();
+    await stillOwes20(el);
+    expect(posts).toHaveLength(1);
+  },
+);
+
+it("keeps Pay open for the 20.00 left when the answer to a card of 6.70 was lost", async () => {
+  const { el, posts } = await openReceipt(({ submissionId }) => {
+    const part = partOf({ submissionId });
+    return { outcome: "received", payment: part, balance: partTaken(part), lost: true };
+  }, quoted);
+  await openPay(el);
+  await choosePayWay(el, "contribution");
+  await type(el, "amount", "6.70");
+  await takeBillPaymentFromDialog(el);
+  await stillOwes20(el);
+  expect(posts).toHaveLength(1);
+});
+
+it.each([
+  ["its table was opened again", unoffered],
+  ["another till took the money", paidWith(paymentOf({ id: "p3", applied: "26.70" }))],
+])("closes Pay for Bills, saying the bill changed, when %s meanwhile", async (_, fresh) => {
+  const { el, api, posts } = await openReceipt();
+  vi.mocked(api.getBillBalance).mockResolvedValue(fresh);
+  payButton(el)!.click();
+  await expect.poll(() => dialog(el)).toBeNull();
+  await flush(el, 6);
+  expect(dialog(el)).toBeNull();
+  expect(bills(el)!.active).toBe(true);
+  expect(appText(el)).toContain("The bill changed.");
+  expect(posts).toEqual([]);
+});
+
+it("takes what the box says is owed now, on the bill as it is now", async () => {
+  const taken = paymentOf({ id: "p3", applied: "6.70", tendered: "6.70" });
+  const rest = paymentOf({ id: "p2", applied: "20.00", tendered: "20.00", change: "0.00" });
+  const { el, api, posts } = await openReceipt(received(rest), {
+    previewBillPayment: vi.fn().mockResolvedValue(cash("20.00", "0.00")),
+  });
+  vi.mocked(api.getBillBalance).mockResolvedValue({
+    ...unoffered,
+    received: "8.90",
+    outstanding: "20.00",
+    payments: [...owing.payments, taken],
+    payAgain: {
+      edit: { ...edit, editorVersion: 5 },
+      invoice: { invoiceType: "F1", recipient: { taxId: "B1", legalName: "Harbour Foods SL" } },
+    },
+  });
+  await openPay(el);
+  await choosePayMethod(el, "cash");
+  await takeCash(el, { tendered: "20.00" });
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  expect(posts[0]!.body).toMatchObject({
+    applied: "20.00",
+    shownInvoice: { taxId: "B1" },
+    expectedEdit: { ...expectedEdit, editorVersion: 5 },
+  });
 });

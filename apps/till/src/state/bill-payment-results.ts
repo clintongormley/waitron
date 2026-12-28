@@ -15,6 +15,7 @@ import {
   countedReceipt,
   settlementForPaidBill,
   checkedFoundBill,
+  followOffer,
 } from "./paid-settlement.js";
 import * as cards from "./settled-cards.js";
 import * as payInvoice from "./pay-invoice-choice.js";
@@ -174,6 +175,7 @@ export class BillPaymentResults {
     }
     if (current?.() === false) return undefined;
     await this.showBillPayingBalance(id, billId, balance, sentAt, order);
+    followOffer(this.app, id, balance);
     if (order) await this.#showCounted(id, balance);
     return balance;
   }
@@ -475,7 +477,7 @@ export class BillPaymentResults {
       return now?.taken === taken && dialog()?.showsTaken !== false ? now : null;
     };
     const before = own();
-    const settled = payment.state === "received" && balance.status === "settled";
+    const settled = payment.state === "received" && pending.moneyIn(balance);
     if (
       settled &&
       before !== null &&
@@ -535,7 +537,7 @@ export class BillPaymentResults {
       (shown) => shown.submissionId === entry.request.submissionId,
     );
     if (payment === undefined) return false;
-    if (payment.state === "received" && balance.status === "settled") {
+    if (payment.state === "received" && pending.moneyIn(balance)) {
       this.app.unansweredPayments.delete(billId);
       const open = this.app.billPaying;
       if (open === null || open.billId !== billId) return true;
