@@ -707,7 +707,7 @@ Cloud is unavailable. If the box stops before the restore is saved, the next sta
 drops the unfinished restore; retry the selected snapshot. If the cold restore fails, the box keeps its staged request and tries the same
 snapshot at the next start. After three failed starts in a row it shows the recovery page instead,
 where **Retry a normal boot** tries again. The box retries by itself after five minutes without
-a page visit or form submission unless a discard failed to finish.
+a page visit, report download or form submission unless a discard failed to finish.
 **Throw this restore away**, where that page offers it,
 also deletes `cloud/recovery.json`, so restoring from Cloud again needs a new request and a new
 approval.

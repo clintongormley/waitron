@@ -338,8 +338,8 @@ when a poll after its confirmation says the server holds none"). If the waiting 
 served, or the restore is refused for another reason, the start counts as failed. The box restarts
 by itself after a failed start (`restart: unless-stopped`, `deploy/compose.yml`); after three failed
 starts in a row (`RECOVERY_AT`, `apps/server/src/recovery-state.ts`) it shows the start-failure
-page (`apps/server/src/recovery-surface.test.ts`). After five minutes without a page visit
-or form submission, the box retries automatically. Choose **Retry a normal boot** to try sooner.
+page (`apps/server/src/recovery-surface.test.ts`). After five minutes without a page visit,
+report download or form submission, the box retries automatically. Choose **Retry a normal boot** to try sooner.
 If the page says the restore could not be thrown away completely, automatic retries stop.
 You see **Throw
 this restore away** only when

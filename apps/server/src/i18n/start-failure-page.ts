@@ -50,7 +50,7 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
   "gl-ES": {
     report: "Informa dun problema",
     reportSaved:
-      "Este informe explica en detalle que fallou neste servidor. Gárdase neste dispositivo e non se envía.",
+      "Este informe explica en detalle o que fallou neste servidor. Gárdase neste dispositivo e non se envía.",
     download: "Descarga o informe",
     back: "Volve",
     about: "Sobre Waitron",

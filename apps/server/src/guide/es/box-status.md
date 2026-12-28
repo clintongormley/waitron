@@ -28,7 +28,7 @@ No incluyas contraseñas, datos de pago ni información personal en tu descripci
 
 En un móvil, usa el botón con un bocadillo de diálogo y una exclamación.
 
-Si un servidor muestra **Waitron no ha arrancado** o **Waitron se ha detenido**, elige **Informar de un problema** en la parte superior de esa página y después **Descargar informe**. El archivo, en inglés, incluye el código de error, la versión de Waitron y las últimas líneas del registro del servidor, o indica por qué se ha omitido el registro.
+Si un servidor muestra **Waitron no ha arrancado** o **Waitron se ha detenido**, abre esa página en otro dispositivo, elige **Informar de un problema** en la parte superior y después **Descargar informe**. El archivo, en inglés, incluye el código de error, la versión de Waitron y las últimas líneas del registro del servidor, o indica por qué se ha omitido el registro.
 
 Abre **Sistema → Estado del servidor**, justo encima de **Diagnóstico**. Solo la ven las personas
 que pueden gestionar el sistema.

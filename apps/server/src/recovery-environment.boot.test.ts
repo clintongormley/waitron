@@ -331,7 +331,7 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
           { incoming: { socket } },
         )
       ).text();
-      expect(html).toContain('action="/recovery-api/environment/start-again');
+      expect(html).toContain(`environment/start-again?box-language=${locale}"`);
       expect(html).toContain('name="password"');
       expect(html).toContain(`>${move}</button>`);
       expect(html).toContain(`formnovalidate>${stop}</button>`);

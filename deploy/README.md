@@ -430,7 +430,7 @@ left. A box that does not come up healthy keeps its old images, and `reset` dele
 ### When the app will not boot
 
 The box serves a recovery page instead of the app, with fixed text for the restaurant. **Report a
-problem** on that page, then **Download report**, saves a file with the error CODE, why the last
+problem** on that page, opened from another device, then **Download report**, saves a file with the error CODE, why the last
 start failed and the tail of `waitron.log`. Why it failed also goes to the container's output:
 
 ```bash

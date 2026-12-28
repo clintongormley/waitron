@@ -1518,7 +1518,7 @@ their place and the Move choice holds an approved removal sentence (below), and 
 **Throw this restore away** and **Go back to Preparation**. Between the title and the action the page says “A report has been
 sent to Waitron.” once Cloud has accepted a report of that failure
 ([how](cloud-connection.md#reports-of-failed-starts)). The page shows no error code,
-failure time, free space, trigger name or log line: **Report a problem** in its header opens `/?report`, where
+failure time, free space, trigger name or log line: **Report a problem** in its header (hidden on the box's own screen) opens `/?report`, where
 **Download report** saves `waitron-report.txt` (`GET /recovery-api/report`,
 `apps/server/src/start-failure-report.ts`), in English only, with those, the version, why the last
 start failed and the tail of `waitron.log`. Owner decision 2026-09-26: a box that failed during a migration showed `unknown` above
@@ -1707,7 +1707,7 @@ trigger names only beside `refused` and only as two lists of strings. The
 browser's `Accept-Language` also reaches the page, and only selects the language
 `resolveLoginLocale` returns from the supported set (`apps/server/src/login-locale.ts`). The log
 file's lines carry caught errors' own words and `AppError` params, and `redactSecrets` masks only a
-password in a URL. Before the tail and the last failure's detail go into the report, `readLog` also replaces
+password in a URL. Before the tail and the last failure's detail go into the report, `readLog` masks email-shaped text and replaces
 with one `***` each set value of a variable `ENVIRONMENT_VARIABLES` marks `secret`, spelt raw,
 JSON-escaped once or twice, or URL-encoded, merging matches that overlap or touch (`secretMask`,
 `apps/server/src/recovery-secrets.ts`). `boxSecrets` reads those values from the process
@@ -1783,7 +1783,7 @@ What stays visible, on purpose (the S10 plan's decisions 4 to 7 and 10):
   `customerTaxId`), because the list is flat across every code and a bare `name` cannot be masked
   without masking every thing's name.
 - **Free text in the log is not searched**, though the report of a box that did not start also hides
-  email addresses there (`apps/server/src/start-failure-report.ts`). The logger's mask goes by key, never by anything shaped like an email
+  most text shaped like `name@domain.ending` there, not percent-encoded (`apps/server/src/start-failure-report.ts`). The logger's mask goes by key, never by anything shaped like an email
   address, which would also hide the user half of a URL that `redactSecrets` leaves visible.
 - **Lines written before a box had the mask** stay until rotation pushes them out.
 

@@ -281,7 +281,7 @@ La restauració continua sola.
 
 Si el servidor indica que no ha pogut acabar d’arrancar, tria **Torna a provar l’arrancada normal**
 o, si la pàgina ho oferix, **Descarta esta restauració** i torna a restaurar.
-Després de tres intents d’arrancada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú òbriga la pàgina de recuperació ni hi envie cap formulari.
+Després de tres intents d’arrancada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú òbriga la pàgina de recuperació, en descarregue l’informe ni hi envie cap formulari.
 
 Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obri’n un. Pot ser que
 el navegador et torne a avisar sobre el certificat del servidor, perquè la restauració el canvia: accepta l’avís. Si la

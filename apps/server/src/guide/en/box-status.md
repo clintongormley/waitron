@@ -25,7 +25,7 @@ On another device, describe what happened, check the download preview and choose
 The download includes your description and this browser’s recent activity. Keep passwords,
 payment details and personal information out of your description.
 
-If a box shows **Waitron did not start** or **Waitron stopped**, choose **Report a problem** at the top of that page, then **Download report**. The file, in English, contains the error code, the Waitron version and the latest lines of the box’s log, or says why the log was left out.
+If a box shows **Waitron did not start** or **Waitron stopped**, open that page on another device, choose **Report a problem** at the top, then **Download report**. The file, in English, contains the error code, the Waitron version and the latest lines of the box’s log, or says why the log was left out.
 
 Open **System → Box status**, just above **Diagnostics**. Only people who can manage the system
 see it.

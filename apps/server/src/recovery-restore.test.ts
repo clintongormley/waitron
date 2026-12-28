@@ -127,7 +127,7 @@ it("offers the discard form for unreadable state in both languages, with a safe 
     expect(body).toContain(`>${action}</button>`);
     expect(body).toContain(`formnovalidate>${stop}</button>`);
     expect(body).toContain('name="password"');
-    expect(body).toContain('action="/recovery-api/restore/discard?');
+    expect(body).toContain(`action="/recovery-api/restore/discard?box-language=${locale}"`);
     expect(await (await f.request("/", undefined, locale, false)).text()).not.toContain(
       'name="password"',
     );

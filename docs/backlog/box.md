@@ -1540,7 +1540,7 @@ Due expiry and floor reconciliation keep their write paths.
 ### Retry after a full-disk stop
 
 On the full-disk recovery page (`storage.disk_full`), the box retries after five minutes
-without a page visit or form submission. You can choose **Retry a normal boot** sooner.
+without a page visit, report download or form submission. You can choose **Retry a normal boot** sooner.
 A refusal before startup (including `reset.space`), a saved fiscal stop or an incomplete
 discard of a restore still needs a manual retry. The watcher cleared
 [A2501](../superpowers/plans/2026-12-27-a2501-retry-start.md) on 27 December 2026 at 08:44
