@@ -1,28 +1,16 @@
 import {
   correctionTargetFor,
   correctionTargetNamesACustomer,
-  customerOfVersion,
-  latestVersionOf,
   standsAtCents,
-  storedCounterparty,
   type WaitingCustomer,
 } from "@waitron/core";
-import { sameCustomer } from "@waitron/country-packs";
 import type { Transaction } from "@waitron/db";
 import type { SaleId } from "@waitron/shared";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { fileCustomer, makeFullInvoice } from "./customer-reissue.js";
 import type { SaleOriginConfig } from "./trading-context.js";
-import { deleteWaitingCustomer } from "./waiting-customer.js";
+import { deleteWaitingCustomer, waitsForAnother } from "./waiting-customer.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-
-/** Whether `waiting` is another customer than their bill's invoice names, or takes a new invoice: an
- * address given for them then gets no document of the one it names. */
-export async function waitsForAnother(tx: Transaction, waiting: WaitingCustomer): Promise<boolean> {
-  const { files, invoiceSaleId, customer } = waiting;
-  const latest = await customerOfVersion(tx, await latestVersionOf(tx, invoiceSaleId));
-  return files === "new" || !sameCustomer(storedCounterparty(latest)!, customer);
-}
 
 /**
  * Files `waiting`, the customer waiting on `billId`, on the bill's invoice as its close leaves it,

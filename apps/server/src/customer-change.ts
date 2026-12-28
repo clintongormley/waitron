@@ -111,8 +111,8 @@ export interface CustomerChangeFiled {
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
  * have credited it; then an open give-back; on an invoice the authority refused, a document it has
- * still to answer, unless a customer waits already (`waits`), who may then still be changed back; then
- * a pending card refund; null when none. */
+ * still to answer, unless a customer waits already (`waits`), who may then still be changed; then a
+ * pending card refund; null when none. */
 async function standingRefusal(
   tx: Transaction,
   deps: Pick<CustomerChangeDeps, "backend">,
@@ -277,11 +277,11 @@ export async function changeCustomer(
           : ({ by: "customer_change", way: ask.delivery } as const),
     };
     return leaveWaiting(tx, deps, cfg, waiting, async (trying) => {
-      // The close tried has filed the customer, unless it left the invoice at nothing.
       if ((await correctionTargetFor(tx, invoiceSaleId)) !== invoiceSaleId) return "new";
-      if (await namesAlready(tx, deps.backend, invoiceSaleId, ask.recipient)) return "corrected";
-      const filed = await fileCustomer(tx, trying, cfg, ids, { recipient: ask.recipient }, actor);
-      return filed.invoiceSaleId === undefined ? "corrected" : "new";
+      // The close tried has filed the customer, unless it left the invoice at nothing: this then refuses.
+      if (!(await namesAlready(tx, deps.backend, invoiceSaleId, ask.recipient)))
+        await fileCustomer(tx, trying, cfg, ids, { recipient: ask.recipient }, actor);
+      return "corrected";
     });
   }
   return fileCustomer(tx, deps, cfg, ids, ask, actor);

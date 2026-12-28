@@ -1374,7 +1374,7 @@ Si a la taula no queda res per pagar, però un compte amb plats encara és obert
 o s’envia per correu. Si un compte torna a estar obert i el seu tiquet o la seva factura continua vigent,
 hi diu **Tiquet corregit per imprimir**, **Factura corregida per imprimir**, **Tiquet corregit per emetre** o
 **Factura corregida per emetre**, o **Sense canvis** si no ha canviat res.
-Si un client nou espera la factura, hi diu **Factura per imprimir** o **Factura per emetre**.
+Si un client nou espera la factura, normalment hi diu **Factura per imprimir** o **Factura per emetre**.
 Tria **Tanca la taula** en aquesta finestra per tancar aquests comptes, emetre el tiquet o la factura
 completa de cadascun i tancar la taula. Si queda algun plat per servir, la caixa t’ho pregunta quan els
 comptes ja són tancats. Si aquest dispositiu no té impressora de tiquets o no pot imprimir tiquets, els
@@ -2368,7 +2368,7 @@ Si en aquest compte hi ha [un client nou](table-service.md#full-invoice) que esp
 **Imprimeix la factura** i **Envia la factura**. En tancar el compte s’emet la factura nova i es corregeix o
 s’anul·la el tiquet o la factura anterior. L’adreça electrònica que hi introdueixis només rep la factura nova.
 Els documents que corregeixen o anul·len l’anterior van on anirien sense aquesta adreça. Si només has corregit les
-dades del mateix client, els botons normalment són **Imprimeix la factura corregida** i **Envia la factura corregida**.
+dades del mateix client, o l’AEAT ha rebutjat la factura, els botons normalment són **Imprimeix la factura corregida** i **Envia la factura corregida**.
 
 Fins que no tanquis aquest compte, no el pots unir amb un altre, moure ni endur-te’l amb **Separa la taula**, ni unir
 la seva taula a una altra, ni moure els seus comensals a una altra zona.

@@ -89,7 +89,8 @@ import {
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
-import { fileWaitingCustomer, waitsForAnother } from "./waiting-customer-filing.js";
+import { waitsForAnother } from "./waiting-customer.js";
+import { fileWaitingCustomer } from "./waiting-customer-filing.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -247,7 +248,7 @@ export async function closeSettledReopenedBill(
 /**
  * Closes the open reopening of `billId` as `howFor` names it, then delivers the correction the
  * close filed, if any: emailed to the address `cfg.receiptWay` chooses for this bill (unless
- * a new invoice waits), or with no choice to the recipient {@link readCloseDelivery} names, when
+ * another customer waits), or with no choice to the recipient {@link readCloseDelivery} names, when
  * this box can email it now and `personId` is known. When it is not emailed so, a `split` close
  * whose `personId` is known sends it by {@link deliverSplitCorrection}; any other prints it where
  * {@link correctiveReceiptPrints} says it prints, else lists it as not delivered and logs that.

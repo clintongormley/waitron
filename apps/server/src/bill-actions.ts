@@ -1,7 +1,6 @@
 import { deleteDiscountsHeldOn } from "@waitron/adjustments";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
-import { readWaitingCustomers } from "@waitron/core";
 import { guestTableOrders, newId, workingOrderLines, workingOrders } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { frozenLinesOf } from "@waitron/orders-sales/set-menu-grouping-plan.js";
@@ -42,6 +41,7 @@ import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
 import { storedOrderTotal } from "./stored-order-lines.js";
 import type { OrderOrigin } from "@waitron/shared";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
+import { billsAwaitingAnother } from "./waiting-customer.js";
 import {
   assertDistinctTransferLines,
   assertServiceModesMatch,
@@ -384,7 +384,7 @@ export type MoveConfig = TradingContext & { origin: OrderOrigin };
  * party, or to a new bill (a new counter order when the bill has none). Both bills must still cover
  * their advances, and a source that holds money must keep a dish.
  * `tellKitchen: false` leaves out the MOVED slips and station notices. `paidItems`, for
- * Pay for items, starts the new bill as a receipt while a customer waits on the bill.
+ * Pay for items, starts the new bill as a receipt while another customer waits on the bill.
  */
 export async function moveOrderDishes<C extends MoveConfig, M extends MoveCommand>(
   tx: Transaction,
@@ -460,7 +460,7 @@ export async function moveOrderDishes<C extends MoveConfig, M extends MoveComman
     }
     // Before the check: a move emptying the bill asks no choice when both bills name one customer.
     const asReceipt =
-      options.paidItems === true && (await readWaitingCustomers(tx, [fromBillId])).size > 0;
+      options.paidItems === true && (await billsAwaitingAnother(tx, [fromBillId])).size > 0;
     if (!asReceipt) await carryReopenedInvoiceCustomer(tx, fromBillId, destinationId);
     invoices = await checkMoveInvoice(
       tx,

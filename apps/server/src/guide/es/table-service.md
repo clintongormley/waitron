@@ -1432,7 +1432,7 @@ Si en la mesa no queda nada por pagar, pero una cuenta con platos sigue abierta,
 o se envía por correo. Si una cuenta vuelve a estar abierta y su ticket o factura sigue en vigor,
 pone **Ticket corregido por imprimir**, **Factura corregida por imprimir**, **Ticket corregido por emitir** o
 **Factura corregida por emitir**, o **Sin cambios** si no ha cambiado nada. Si un nuevo cliente
-espera su factura, pone **Factura por imprimir** o **Factura por emitir**. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
+espera su factura, normalmente pone **Factura por imprimir** o **Factura por emitir**. Elige **Cerrar mesa** en esa ventana para cerrar esas cuentas, emitir el ticket o la factura
 completa de cada una y cerrar la mesa. Si queda algún plato sin servir, la caja te pregunta por él cuando
 las cuentas ya están cerradas. Si este dispositivo no tiene impresora de tickets o no puede imprimir
 tickets, las cuentas se cierran igualmente, la caja te avisa y los tickets aparecen en **Avisos** del panel.
@@ -2482,7 +2482,7 @@ Si en esa cuenta hay [un nuevo cliente](table-service.md#full-invoice) que esper
 **Imprimir factura** y **Enviar factura**. Al cerrar la cuenta se emite la factura nueva y se corrige o anula
 el ticket o la factura anterior. La dirección de correo que introduzcas entonces recibe solo la factura nueva;
 los documentos que corrigen o anulan lo anterior van adonde irían sin ella. Si solo has corregido los datos del
-mismo cliente, los botones son normalmente **Imprimir factura corregida** y **Enviar factura corregida**.
+mismo cliente, o la AEAT rechazó la factura, los botones son normalmente **Imprimir factura corregida** y **Enviar factura corregida**.
 
 Hasta que cierres esa cuenta, no puedes juntarla con otra, moverla ni llevártela con **Separar la mesa**,
 unir su mesa a otra ni mover a sus clientes a otra zona.

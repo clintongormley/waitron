@@ -1489,7 +1489,7 @@ Se na mesa non queda nada por pagar, pero unha conta con pratos segue aberta,
 ou se envía por correo. Se unha conta volve estar aberta e o seu tícket ou a súa factura segue en vigor,
 pon **Tícket corrixido por imprimir**, **Factura corrixida por imprimir**, **Tícket corrixido por emitir** ou
 **Factura corrixida por emitir**, ou **Sen cambios** se non cambiou nada. Se un novo cliente
-agarda a súa factura, pon **Factura por imprimir** ou **Factura por emitir**. Escolle **Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa
+agarda a súa factura, normalmente pon **Factura por imprimir** ou **Factura por emitir**. Escolle **Pecha a mesa** nesa xanela para pechar esas contas, emitir o tícket ou a factura completa
 de cada unha e pechar a mesa. Se queda algún prato sen servir, o punto de venda pregúntache por el cando as
 contas xa están pechadas. Se este dispositivo non ten impresora de tíckets ou non pode imprimir tíckets, as
 contas péchanse igualmente, o punto de venda avísate e os tíckets aparecen en **Avisos** do panel de
@@ -2565,7 +2565,7 @@ Se nesa conta hai [un novo cliente](table-service.md#full-invoice) que agarda a 
 **Imprime a factura** e **Envía a factura**. Ao pechar a conta emítese a factura nova e corríxese ou anúlase
 o tícket ou a factura anterior. O enderezo electrónico que introduzas entón só recibe a factura nova. Os
 documentos que corrixen ou anulan o anterior van onde irían sen el. Se só corrixiches os datos do mesmo
-cliente, os botóns normalmente son **Imprime a factura corrixida** e **Envía a factura corrixida**.
+cliente, ou a AEAT rexeitou a factura, os botóns normalmente son **Imprime a factura corrixida** e **Envía a factura corrixida**.
 
 Ata que peches esa conta, non podes xuntala con outra, movela nin levala con **Separa a mesa**, xuntar
 a súa mesa a outra nin mover os seus comensais a outra zona.

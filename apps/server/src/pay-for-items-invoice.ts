@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { correctionTargetsFor, readWaitingCustomers } from "@waitron/core";
+import { correctionTargetsFor } from "@waitron/core";
 import { sales, workingOrders, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -8,6 +8,7 @@ import type { InvoiceChoiceDeliveryContext } from "./invoice-choice-delivery.js"
 import { checkedInvoiceRecipient } from "./invoice-selection.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import { readReopenedChoices } from "./reopened-choices.js";
+import { billsAwaitingAnother } from "./waiting-customer.js";
 import {
   INVOICE_CHOICE_SELECT,
   invoiceChoiceColumns,
@@ -40,9 +41,9 @@ export interface ItemsBillFacts {
  * invoice: a placed bill with a sale whose correction target names a customer, reopened as a full
  * invoice to that customer first (`invoicedCustomer`); and any other open or placed bill that was
  * reopened, either as a copy set for a full invoice or in place, when `readReopenedChoices` names a
- * customer for it, whose type and customer `moveDishes` gives the new bill. While a customer waits on
- * a bill its items start as a receipt. Reads nothing unless a placed bill has a sale, or a reopened
- * one would start its items so.
+ * customer for it, whose type and customer `moveDishes` gives the new bill. While another
+ * customer waits on a bill its items start as a receipt. Reads nothing unless a placed bill has a
+ * sale, or a reopened one would start its items so.
  */
 export async function itemsStartAsFullInvoice(
   tx: Transaction,
@@ -75,8 +76,8 @@ export async function itemsStartAsFullInvoice(
           bill.invoiceType === "F1";
     return starts ? [bill.id] : [];
   });
-  const waiting = await readWaitingCustomers(tx, full);
-  return new Set(full.filter((id) => !waiting.has(id)));
+  const another = await billsAwaitingAnother(tx, full);
+  return new Set(full.filter((id) => !another.has(id)));
 }
 
 async function readItemsBillFacts(tx: Transaction, billId: string): Promise<ItemsBillFacts[]> {

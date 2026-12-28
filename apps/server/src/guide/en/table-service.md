@@ -1374,7 +1374,7 @@ If nothing is left to pay at the table but a bill with dishes is still open,
 **Invoice to issue** when this device may not print it or it goes by email. For a bill that is open again while its receipt or
 invoice still stands, it says **Corrected receipt to print**, **Corrected invoice to print**,
 **Corrected receipt to issue** or **Corrected invoice to issue**, or **No changes** if nothing has changed. If a new customer is waiting
-for an invoice, it says **Invoice to print** or **Invoice to issue**. Choose **Finish table** in that
+for an invoice, it normally says **Invoice to print** or **Invoice to issue**. Choose **Finish table** in that
 window to close those bills, issue each receipt or full invoice and finish the table. If a dish has not been
 served, the till asks about it once the bills are closed. If this device has no receipt printer or may not
 print receipts, the bills still close, the till tells you, and the receipts are listed under **Alerts** on
@@ -2365,7 +2365,7 @@ If that bill has [a new customer](table-service.md#full-invoice) waiting for an 
 **Print invoice** and **Email invoice**. Closing the bill issues the new invoice and corrects or cancels the
 earlier receipt or invoice. An email address you enter then gets only the new invoice; the documents that
 correct or cancel the earlier one go where they would without it. If you only corrected the same
-customer's details, the buttons normally say **Print corrected invoice** and **Email corrected invoice**.
+customer's details, or AEAT refused the invoice, the buttons normally say **Print corrected invoice** and **Email corrected invoice**.
 
 Until you close that bill, you cannot merge it, move it or take it with **Split the table**, join its
 table into another, or move its guests to another zone.
