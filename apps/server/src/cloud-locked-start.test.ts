@@ -602,7 +602,7 @@ it.each(["signal", "expiry"])(
     await writeFile(caFile, f.material.caPem);
     const held = await retainHttpListener();
     const origin = `https://127.0.0.1:${held.port}`;
-    const instant = stop === "expiry" ? "2026-11-17T10:29:57.000Z" : "2026-11-17T10:10:00.000Z";
+    const instant = stop === "expiry" ? "2026-11-17T10:29:50.000Z" : "2026-11-17T10:10:00.000Z";
     const launch = {
       ...deps,
       emergencyAppDir: await emergencyUi(),
