@@ -97,9 +97,8 @@ export const catalanPay = {
   "bill_pay.keep": "Conserva la diferència",
   "bill_pay.keep_comes_to": "Total del compte",
   "bill_pay.keep_question":
-    "El compte quedarà a {total} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demani a partir d’ara anirà en un compte nou.",
-  "bill_pay.keep_question_unsent":
-    "El compte quedarà a {total}. La diferència de {difference} queda a {number}.",
+    "El compte quedarà a {total} i es tancarà ara. A {number} queden {left}. El que es demani a partir d’ara anirà en un compte nou.",
+  "bill_pay.keep_question_unsent": "El compte quedarà a {total}. A {number} queden {left}.",
   "bill_pay.keep_stays_full": "Queda a la factura completa {number}",
   "bill_pay.keep_stays_ticket": "Queda al tiquet {number}",
   "bill_pay.refund_difference": "Retorna la diferència",
@@ -567,7 +566,7 @@ export const valencianPay = {
   "bill_pay.items_none": "No hi ha plats per triar en este compte.",
   "bill_pay.items_question": "Toca els plats que paga este comensal",
   "bill_pay.keep_question":
-    "El compte quedarà a {total} i es tancarà ara. La diferència de {difference} queda a {number}. El que es demane a partir d’ara anirà en un compte nou.",
+    "El compte quedarà a {total} i es tancarà ara. A {number} queden {left}. El que es demane a partir d’ara anirà en un compte nou.",
   "bill_pay.refund_question":
     "Es retornen {difference} i {number} es corregix a {left}. El compte quedarà a {total} i es tancarà ara.",
   "bill_pay.refund_question_unsent":

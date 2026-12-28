@@ -67,8 +67,8 @@ const leftOf = (payment: WaitingBookingPayment, balance: BillBalance | null): st
   balance?.bookingPaymentsWaiting?.find(({ saleId }) => saleId === payment.saleId)?.left ??
   payment.left;
 
-/** What the payment holds over what the bill still owes: Keep leaves it on the payment's document,
- * Refund the difference takes it off. */
+/** What the payment holds over what the bill still owes: Keep leaves it off the bill, Refund the
+ * difference gives it back. */
 function keptOver(payment: WaitingBookingPayment, balance: BillBalance | null): string {
   const owed = decimal(balance?.outstanding ?? "0.00");
   const over = subtractDecimal(decimal(leftOf(payment, balance)), owed);
@@ -248,9 +248,8 @@ export class BookingTakeOff {
     const view = { ...shown, balance: this.#sentFrom ?? shown.balance };
     const refund = this.#settling === "refund";
     const difference = keptOver(payment, view.balance);
-    const staying = refund
-      ? subtractDecimal(decimal(leftOf(payment, view.balance)), decimal(difference))
-      : difference;
+    const left = decimal(leftOf(payment, view.balance));
+    const staying = refund ? subtractDecimal(left, decimal(difference)) : left;
     const comesTo = billComesTo(view.balance);
     const unsent = view.keep?.unsentRound ? "_unsent" : "";
     const stays =

@@ -4,23 +4,25 @@ import type { BillPaying } from "../state/table-pay-quote.js";
 import { refundedText } from "../widgets/payment-taken.js";
 import type { RefundHost } from "./till-bill-refund.js";
 
-/** Closes Pay. An order still on screen lists the refund in View payments; with none, a message says
- * what went back. */
+/** Closes Pay after a booking's payment is applied, and asks for a closed bill's receipt. An order
+ * still on screen lists a refund in View payments; with none, a message says what went back. */
 export async function bookingDifferenceRefunded(
   app: RefundHost,
   open: BillPaying,
   balance: BillBalance,
-  { refundDifference: way, expectedKept: amount, drawer }: BookingKeep,
+  keep?: BookingKeep,
 ): Promise<void> {
-  if (drawer) rememberRefundDrawer(drawer);
+  if (keep?.drawer) rememberRefundDrawer(keep.drawer);
   const { billId, visit } = open;
   const counter = open.surface === "counter";
   const settled = balance.status === "settled";
   if (settled) void app.documentDelivery.printOwedReceipt(billId);
   if (app.billPayingNow(open.id) === null) return;
   app.closeBillPaying();
-  if (open.found || (counter && settled))
-    app.say(refundedText({ method: way!, state: "completed", amount, terminal: false }));
+  if (keep?.refundDifference && (open.found || (counter && settled))) {
+    const { refundDifference: method, expectedKept: amount } = keep;
+    app.say(refundedText({ method, state: "completed", amount, terminal: false }));
+  }
   if (counter && settled)
     return app.hasLeftCounterOrder(billId, visit) ? undefined : app.newSaleAfterSettled();
   await app.rereadPayingOrder(open, balance);

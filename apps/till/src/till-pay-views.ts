@@ -29,7 +29,7 @@ import { CounterPaidSettlement } from "./state/counter-paid-settlement.js";
 import { settlementDocumentView } from "./screens/settlement-document-view.js";
 import { foundPayView } from "./state/found-bill-pay.js";
 import { t } from "./i18n/t.js";
-import { compareDecimal, decimal } from "@waitron/shared";
+import { compareDecimal, decimal, isZeroDecimal } from "@waitron/shared";
 import { canFilm } from "@waitron/ui";
 import { type TemplateResult, html, nothing } from "lit";
 import type { BillBalance, BillPaymentView, BookingKeep } from "./api/payments-api.js";
@@ -313,7 +313,7 @@ export class TillPayViews {
           if (!taken) return;
           this.#takeOffSent = undefined;
           await results.showBillPayingBalance(open.id, open.billId, taken, results.nextTick());
-          if (keep?.refundDifference)
+          if (keep?.refundDifference || isZeroDecimal(decimal(taken.outstanding)))
             await bookingDifferenceRefunded(refunds().app, open, taken, keep);
         }}
         .zeroClose=${counterZeroPay(

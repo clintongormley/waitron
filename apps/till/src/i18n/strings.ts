@@ -2912,9 +2912,8 @@ export const en = {
   "bill_pay.keep": "Keep the difference",
   "bill_pay.keep_title": "Keep the difference",
   "bill_pay.keep_question":
-    "This bill will come to {total} and close now; {difference} stays on {number}. Anything ordered after this goes on a new bill.",
-  "bill_pay.keep_question_unsent":
-    "This bill will come to {total}; {difference} stays on {number}.",
+    "This bill will come to {total} and close now; {left} stays on {number}. Anything ordered after this goes on a new bill.",
+  "bill_pay.keep_question_unsent": "This bill will come to {total}; {left} stays on {number}.",
   "bill_pay.keep_comes_to": "This bill comes to",
   "bill_pay.keep_stays_full": "Stays on Full invoice {number}",
   "bill_pay.keep_stays_ticket": "Stays on Receipt {number}",
@@ -6111,9 +6110,8 @@ export const es: Record<StringKey, string> = {
   "bill_pay.keep": "Quedarse con la diferencia",
   "bill_pay.keep_title": "Diferencia",
   "bill_pay.keep_question":
-    "Esta cuenta quedará en {total} y se cerrará ahora; {difference} quedan en {number}. Lo que se pida después irá en una cuenta nueva.",
-  "bill_pay.keep_question_unsent":
-    "Esta cuenta quedará en {total}; {difference} quedan en {number}.",
+    "Esta cuenta quedará en {total} y se cerrará ahora; {left} quedan en {number}. Lo que se pida después irá en una cuenta nueva.",
+  "bill_pay.keep_question_unsent": "Esta cuenta quedará en {total}; {left} quedan en {number}.",
   "bill_pay.keep_comes_to": "Esta cuenta queda en",
   "bill_pay.keep_stays_full": "Queda en la factura completa {number}",
   "bill_pay.keep_stays_ticket": "Queda en el ticket {number}",

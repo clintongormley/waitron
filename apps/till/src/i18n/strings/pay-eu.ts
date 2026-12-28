@@ -188,9 +188,9 @@ export const basquePay = {
   "bill_pay.keep": "Mantendu aldea",
   "bill_pay.keep_title": "Mantendu aldea",
   "bill_pay.keep_question":
-    "Kontu hau {total} izango da eta orain itxiko da. {difference} geratuko dira {number} zenbakiko agirian. Ondoren eskatutakoa beste kontu batean sartuko da.",
+    "Kontu hau {total} izango da eta orain itxiko da. {left} geratuko dira {number} zenbakiko agirian. Ondoren eskatutakoa beste kontu batean sartuko da.",
   "bill_pay.keep_question_unsent":
-    "Kontu hau {total} izango da. {difference} geratuko dira {number} zenbakiko agirian.",
+    "Kontu hau {total} izango da. {left} geratuko dira {number} zenbakiko agirian.",
   "bill_pay.keep_comes_to": "Kontu honen guztizkoa",
   "bill_pay.keep_stays_full": "{number} zenbakiko faktura osoan geratuko da",
   "bill_pay.keep_stays_ticket": "{number} zenbakiko tiketean geratuko da",

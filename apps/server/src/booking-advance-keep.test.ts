@@ -44,7 +44,7 @@ import { inTx, partyRevisionOf, send, statusOf, type BillVenue } from "./testing
 import { bookedParty, provisionBookingVenue } from "./testing/booked-party.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { placeGroups } from "./testing/group-submit-fixture.js";
-import { openCorrection } from "./testing/invoice-correction.js";
+import { fileCorrectiveOf, openCorrection } from "./testing/invoice-correction.js";
 import { splitPartyBill } from "./testing/serve-line.js";
 import { sessionCookieForTest } from "./testing/session-device.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
@@ -783,6 +783,43 @@ describe("Keep the difference on a booking's payment", () => {
     expect(await statusOf(venue, billId)).toBe("open");
     expect(await linesOn(billId)).toHaveLength(linesBefore.length + 1);
   });
+
+  it.each([
+    ["whole", "0.00"],
+    ["with 100.00 of it given back first", "100.00"],
+  ])(
+    "with a round saved but not sent, after Keep on a payment %s Bills counts only the 800.00 kept, and a 25.00 dish ordered next as owed, as Pay does",
+    async (_, back) => {
+      const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });
+      if (back !== "0.00")
+        await fileCorrectiveOf(venue, brandSaleId(advanceSaleId), back, adminSessionId);
+      await unsentRound(billId);
+      expect((await keep(billId, advanceSaleId)).status).toBe(200);
+      const partyId = await partyOf(billId);
+      const inBills = async () =>
+        (await send(venue.app, venue.cookie, "GET", `/api/bills/${billId}`)).json;
+      expect(await inBills()).toMatchObject({ total: "800.00", paid: "800.00", stillOwed: "0.00" });
+
+      await inTx(venue, async (tx) =>
+        placeGroups(tx, venue.cfg, partyId, {
+          groups: [
+            { lines: [{ menuItemId: at.offerFor("Group menu"), quantity: "1" }], release: "fire" },
+          ],
+          operatorId: venue.operatorId,
+          billId,
+          expectedEdit: await readBillEditState(tx, billId),
+        }),
+      );
+
+      const pay = await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() }));
+      expect(pay).toMatchObject({ total: "825.00", received: "800.00", outstanding: "25.00" });
+      expect(await inBills()).toMatchObject({
+        total: "825.00",
+        paid: "800.00",
+        stillOwed: "25.00",
+      });
+    },
+  );
 
   it("once Keep has closed the bill, removing a dish is refused tab.not_open and nothing is written", async () => {
     const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });

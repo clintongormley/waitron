@@ -98,7 +98,7 @@ describe("Keep the difference", () => {
     expect(button(el, "confirm")).toBeNull();
   });
 
-  it("the confirmation names €0.00, the difference and that the bill closes now", async () => {
+  it("the confirmation names €0.00, the whole €1,000.00 that stays and that the bill closes now", async () => {
     const takeOff = vi.fn().mockRejectedValueOnce(exceeds).mockResolvedValueOnce(undefined);
     const el = await mount({ takeOff });
     await askKeep(el);
@@ -106,14 +106,14 @@ describe("Keep the difference", () => {
     expect(heading(el)).toBe("Keep the difference");
     expect(button(el, "keep")!.variant).toBe("primary");
     expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
-      `This bill will come to ${money("0.00")} and close now; ${money("200.00")} stays on F/3. Anything ordered after this goes on a new bill.`.replace(
+      `This bill will come to ${money("0.00")} and close now; ${money("1000.00")} stays on F/3. Anything ordered after this goes on a new bill.`.replace(
         /\s+/g,
         " ",
       ),
     );
     expect(facts(el)).toEqual([
       `This bill comes to ${money("0.00")}`,
-      `Stays on Full invoice F/3 ${money("200.00")}`,
+      `Stays on Full invoice F/3 ${money("1000.00")}`,
     ]);
     expect(refusalLine(el)).toBe("");
     expect(takeOff).toHaveBeenCalledTimes(1);
@@ -129,9 +129,9 @@ describe("Keep the difference", () => {
     ...({ method: "booking_advance", hasTicket: true, left } as const),
   });
   it.each([
-    ["the guests' 2.00", "2.00", "202.00", [guest]],
-    ["the guests' 2.00, not another booking's 90.00", "92.00", "292.00", [guest, booked("90.00")]],
-  ])("names %s as what the bill comes to", async (_, received, stays, payments) => {
+    ["the guests' 2.00", "2.00", [guest]],
+    ["the guests' 2.00, not another booking's 90.00", "92.00", [guest, booked("90.00")]],
+  ])("names %s as what the bill comes to", async (_, received, payments) => {
     const outstanding = (800 - Number(received)).toFixed(2);
     const el = await mount({
       balance: { ...balance, received, outstanding, payments },
@@ -139,9 +139,9 @@ describe("Keep the difference", () => {
     });
     await askKeep(el);
     expect(text(root(el).querySelector("[data-keep-question]"))).toContain(
-      `This bill will come to €2.00 and close now; €${stays} stays on F/3.`,
+      `This bill will come to €2.00 and close now; €1,000.00 stays on F/3.`,
     );
-    expect(facts(el)).toEqual(["This bill comes to €2.00", `Stays on Full invoice F/3 €${stays}`]);
+    expect(facts(el)).toEqual(["This bill comes to €2.00", "Stays on Full invoice F/3 €1,000.00"]);
   });
 
   it("refused as changed after another payment, it reads the bill again and asks once more with what stays now", async () => {
@@ -179,7 +179,7 @@ describe("Keep the difference", () => {
     expect(heading(el)).toBe("Keep the difference");
     expect(facts(el)).toEqual([
       `This bill comes to ${money("300.00")}`,
-      `Stays on Full invoice F/3 ${money("500.00")}`,
+      `Stays on Full invoice F/3 ${money("1000.00")}`,
     ]);
 
     await userEvent.click(button(el, "keep")!);
@@ -276,7 +276,7 @@ describe("Keep the difference", () => {
     await askKeep(el);
 
     expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
-      `This bill will come to ${money("0.00")}; ${money("200.00")} stays on F/3.`.replace(
+      `This bill will come to ${money("0.00")}; ${money("1000.00")} stays on F/3.`.replace(
         /\s+/g,
         " ",
       ),
@@ -296,7 +296,7 @@ describe("Keep the difference", () => {
       expect(shown).toBe(
         es["bill_pay.keep_question_unsent"]
           .replace("{total}", money("0.00"))
-          .replace("{difference}", money("200.00"))
+          .replace("{left}", money("1000.00"))
           .replace("{number}", "F/3")
           .replace(/\s+/g, " "),
       );
@@ -319,13 +319,13 @@ describe("Keep the difference", () => {
       expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
         es["bill_pay.keep_question"]
           .replace("{total}", money("0.00"))
-          .replace("{difference}", money("200.00"))
+          .replace("{left}", money("1000.00"))
           .replace("{number}", "F/3")
           .replace(/\s+/g, " "),
       );
       expect(facts(el)).toEqual([
         `${es["bill_pay.keep_comes_to"]} ${money("0.00")}`.replace(/\s+/g, " "),
-        `${es["bill_pay.keep_stays_full"].replace("{number}", "F/3")} ${money("200.00")}`.replace(
+        `${es["bill_pay.keep_stays_full"].replace("{number}", "F/3")} ${money("1000.00")}`.replace(
           /\s+/g,
           " ",
         ),
@@ -334,6 +334,27 @@ describe("Keep the difference", () => {
       setLocale("en");
     }
   });
+
+  it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+    "in %s both questions name the whole amount that stays, never only the difference",
+    async (language) => {
+      setLocale(language);
+      try {
+        for (const unsentRound of [false, true]) {
+          const el = await mount({
+            takeOff: vi.fn().mockRejectedValue(exceeds),
+            keep: { approvers: vi.fn(), unsentRound, reread: vi.fn() },
+          });
+          await askKeep(el);
+          const question = root(el).querySelector("[data-keep-question]")!.textContent;
+          expect(question).toContain(money("1000.00"));
+          expect(question).not.toContain(money("200.00"));
+        }
+      } finally {
+        setLocale("en");
+      }
+    },
+  );
 
   it("without sale.rectify the sign-in opens in place, and the holder's PIN goes with Keep", async () => {
     const takeOff = vi
@@ -432,7 +453,7 @@ describe("Take off after cash, refused as more than the bill still owes", () => 
     await el.updateComplete;
     expect(facts(el)).toEqual([
       `This bill comes to ${money("300.00")}`,
-      `Stays on Full invoice F/3 ${money("500.00")}`,
+      `Stays on Full invoice F/3 ${money("1000.00")}`,
     ]);
     await userEvent.click(button(el, "keep")!);
     await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());

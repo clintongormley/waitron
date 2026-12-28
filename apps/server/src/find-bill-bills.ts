@@ -69,11 +69,13 @@ type RawBill = {
 };
 
 // A payment that paid an advance holds what is left of the advance, as the Pay window counts it
-// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment.
+// (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment, and
+// a booking's payment under Keep the difference holds only what it applied (`keptCredit`).
 const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)
-          else a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0) end`;
+          else min(a.total + coalesce((select sum(ac.total) from sales ac where ${correctivesOf(sql`ac`, sql`a.id`)}),0),
+            iif(bp.method = 'booking_advance', bp.applied, a.total)) end`;
 
 function findBillsRelation(
   off: PendingOff,
