@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
 import { page, userEvent } from "vitest/browser";
@@ -201,7 +202,7 @@ it("focuses a missing name after Add and clears the messages for another discove
   expect(field.shadowRoot!.activeElement).toBeNull();
   await add(dialog);
   await expect.poll(() => field.shadowRoot!.activeElement).toBe(input);
-  expect(field.error).toBe(t("form.name_required"));
+  expect(field.error).toBe(EMPTY_REQUIRED);
   const footer = dialog.shadowRoot!.querySelector("wt-form-actions")!;
   expect(footer.error).toBe("");
   expect(app.api.registerPagePrinter).not.toHaveBeenCalled();

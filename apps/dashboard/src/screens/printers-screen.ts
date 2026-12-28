@@ -10,6 +10,7 @@ import {
   rowLinkChevron,
   rowLinkColumn,
   focusFirstInvalid,
+  EMPTY_REQUIRED,
   FormFeedback,
   ListRefusalActions,
   submitOnEnter,
@@ -1530,8 +1531,11 @@ export class PrintersScreen extends LitElement {
   #probeValidate(): Partial<Record<"host" | "port", string>> {
     const port = Number(this.probePort);
     const errors: Partial<Record<"host" | "port", string>> = {};
-    if (!isProbeIpAddress(this.probeHost.trim())) errors.host = t("printers.probe_host_invalid");
-    if (!/^\d+$/.test(this.probePort) || !Number.isInteger(port) || port < 1 || port > 65535)
+    if (!this.probeHost.trim()) errors.host = EMPTY_REQUIRED;
+    else if (!isProbeIpAddress(this.probeHost.trim()))
+      errors.host = t("printers.probe_host_invalid");
+    if (!this.probePort.trim()) errors.port = EMPTY_REQUIRED;
+    else if (!/^\d+$/.test(this.probePort) || !Number.isInteger(port) || port < 1 || port > 65535)
       errors.port = t("printers.port_invalid");
     return errors;
   }
@@ -2667,7 +2671,7 @@ export class PrintersScreen extends LitElement {
     const agent = this.editingAgent;
     if (!agent) return nothing;
     const opening = this.#agentOpening;
-    const nameError = this.formAttempted && !agent.name.trim() ? t("form.name_required") : "";
+    const nameError = this.formAttempted && !agent.name.trim() ? EMPTY_REQUIRED : "";
     return printAgentForm(agent, {
       submitting: this.submitting,
       beforeClose: this.#agentLeave ? this.#beforeAgentClose : undefined,
@@ -3062,8 +3066,8 @@ export class PrintersScreen extends LitElement {
     if (draft?.id !== id) return { name: "", host: "", port: "" };
     const port = draft.port.trim();
     return {
-      name: draft.name.trim() ? (draft.nameRefusal ?? "") : t("form.name_required"),
-      host: network && !draft.host.trim() ? t("printers.host_required") : "",
+      name: draft.name.trim() ? (draft.nameRefusal ?? "") : EMPTY_REQUIRED,
+      host: network && !draft.host.trim() ? EMPTY_REQUIRED : "",
       port:
         network && port && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
           ? t("printers.port_invalid")
@@ -4459,7 +4463,7 @@ export class PrintersScreen extends LitElement {
     const name = d.retainedName ?? this.discoveredNames[key] ?? discoveredPrinterLabel(d);
     const nameError =
       this.purposeRefused.name ??
-      (this.#printerNameFeedback.attempted && !name.trim() ? t("form.name_required") : "");
+      (this.#printerNameFeedback.attempted && !name.trim() ? EMPTY_REQUIRED : "");
     const action = saveActionState(this.#printerNameScope, { savableAtOpen: !!name.trim() });
     const valid = !!name.trim() && nameError === "" && validPurpose(this.printerPurpose);
     return html`<wt-modal

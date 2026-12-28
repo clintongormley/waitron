@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, html } from "lit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -928,7 +929,7 @@ describe("the name dialog's Add, which opening it already asks for", () => {
     const field = "[data-test=discovered-name-SN-1]";
     await typeInto(el, field, "");
     expect(await state(el, "confirm-add-printer")).toEqual(quiet);
-    expect(q<HTMLElementTagNameMap["wt-input"]>(el, field)!.error).toBe(t("form.name_required"));
+    expect(q<HTMLElementTagNameMap["wt-input"]>(el, field)!.error).toBe(EMPTY_REQUIRED);
     await press(el, "confirm-add-printer");
     await settle();
     expect(api.createPrinter).not.toHaveBeenCalled();
