@@ -871,6 +871,16 @@ describe("Record a payment: what the box refuses", () => {
     expect(box.payments.size).toBe(1);
   });
 
+  it("focuses the emptied drawer list after a refused mouse submission", async () => {
+    const { el, box, recordBookingPayment } = await openOnScreen({ ...TWO, drawers: [BAR] });
+    await change(el, "drawer", "bar");
+    box.ways = TWO;
+    recordBookingPayment.mockRejectedValueOnce({ code: "drawer.assignment_changed", status: 409 });
+    await userEvent.click(record(el));
+    await expect.poll(() => el.shadowRoot!.activeElement?.getAttribute("name")).toBe("drawer");
+    expect(find(el, "wt-combobox", "[name=drawer]")!.error).toBe("That drawer is unavailable.");
+  });
+
   it("puts the focus in the emptied list when the refusal leaves it nowhere", async () => {
     const { el, box } = await openOnScreen(TWO);
     box.ways = WITHOUT_BAR;

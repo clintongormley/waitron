@@ -72,7 +72,6 @@ holds the booking, or **Advance payment** for money paid towards the meal; neith
 you pick one.
 
 In **Where the money went**, choose the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged.
-If you enter a payment from an earlier day, Waitron skips adding the cash to a drawer counted on or since that business day.
 
 Choose **Print receipt** and a **Receipt printer**, or **Email receipt** and enter the address. The
 list starts on the venue's own printer when one is set

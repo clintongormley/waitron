@@ -73,7 +73,6 @@ que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuent
 ninguno está elegido hasta que eliges uno.
 
 En **Dónde entró el dinero**, elige el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia.
-Si registras un pago de un día anterior, Waitron no suma el efectivo si ya contaste el cajón en esa jornada o después.
 
 Elige **Imprimir ticket** y una **Impresora de tickets**, o **Enviar por correo** e introduce la
 dirección. La lista se abre con la impresora del propio local, si hay una elegida

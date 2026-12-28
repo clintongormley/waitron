@@ -77,7 +77,6 @@ No pot ser posterior a hui. Tria **Senyal** per als diners que garanteixen la re
 en tries un.
 
 A **On han entrat els diners**, tria el calaix on vas guardar l’efectiu. Waitron l’obri si has rebut el pagament hui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia.
-Si registres un pagament d’un dia anterior, Waitron no suma l’efectiu si ja vas comptar el calaix en aquella jornada o després.
 
 Tria **Imprimix el tiquet** i una **Impressora de tiquets**, o **Envia per correu** i introduïx
 l’adreça. La llista s’obre amb la impressora del mateix local, si n’hi ha una triada

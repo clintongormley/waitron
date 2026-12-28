@@ -80,7 +80,6 @@ Escolle **Sinal** se os cartos garanten a reserva ou **Pagamento a conta** se ad
 do custo da comida. Ningún dos dous vén marcado.
 
 En **Onde entraron os cartos**, escolle o caixón no que gardaches o efectivo. Waitron ábreo se recibiches o pagamento hoxe. Para unha transferencia ou se gardaches o efectivo noutro sitio, escolle **Fóra de Waitron**. O reconto de caixa non cambia.
-Se rexistras un pagamento dun día anterior, Waitron non suma o efectivo se xa contaches o caixón nesa xornada ou despois.
 
 Escolle **Imprime o tícket** e unha **Impresora de tíckets**, ou **Envía por correo** e introduce
 o enderezo. A lista ábrese coa impresora do propio local se hai unha escollida
