@@ -476,6 +476,9 @@ SyntaxError [ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX]: TypeScript parameter property i
 
 A1708 PR 6b removed the credentials constructor named in the last two rows. Repeat the
 strip-only probe on the current checkout to find the first source it now refuses.
+Since 28 December 2026 (A2574) `hour-recovery-placement-1.test.ts` starts its child from an
+esbuild bundle and has no `tsx` preload, so the probe no longer applies to it: repeat it on the
+other two files only.
 
 Commands from the disposable checkout's root, after replacing each file's one `tsx` preload
 with the scratch native resolver:

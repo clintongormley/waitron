@@ -25,7 +25,9 @@ import {
   interactiveHost,
 } from "../test/hour-recovery-host.js";
 import { readFile, readdir, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { basename, join, resolve } from "node:path";
+import { pathToFileURL } from "node:url";
+import { build } from "esbuild";
 import { describe, expect, it, vi } from "vitest";
 vi.mock("@waitron/verifactu", async (actual) => {
   const real = await actual<typeof import("@waitron/verifactu")>();
@@ -61,6 +63,7 @@ import { drain } from "@waitron/fiscal-verifactu/src/drain.js";
 import { decodeRegistroRow, fromRegistroRow } from "@waitron/fiscal-verifactu/src/registro-row.js";
 import { saleInput, steadyClock } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { createCloudRecoveryClient } from "./cloud-recovery.js";
+import { copyMigrationsRoot } from "./testing/boot-trading-fixture.js";
 import { expectChildKilled } from "./testing/child-process-death.js";
 
 describe("selected-hour admission before archive placement", () => {
@@ -943,10 +946,7 @@ describe("selected-hour admission before archive placement", () => {
           ? { ...credentials, artifact: f.restore.artifact, recoveryKey: "archive password" }
           : { ...credentials, kind: "stream", databasePath: f.database, entries: f.entries },
       );
-      const original = new URL(
-        "../../../packages/fiscal-verifactu/src/allocation-preparation.ts",
-        import.meta.url,
-      ).href;
+      const original = resolve("../../packages/fiscal-verifactu/src/allocation-preparation.ts");
       const wrapper = `import * as actual from ${JSON.stringify(original)};
       export * from ${JSON.stringify(original)};
       export async function activatePreparedModuleAllocation(tx, node, operation) {
@@ -961,27 +961,49 @@ describe("selected-hour admission before archive placement", () => {
       // Holds the child for over a second of real time, once, between its clock reading and the
       // re-check, so a child whose wall and elapsed-time clocks disagree is refused on every run.
       const release = `let held = false; export function readHourRelease() { if (!held) { held = true; const end = process.hrtime.bigint() + 1_100_000_000n; while (process.hrtime.bigint() < end); } return { instantMs: Date.parse("2026-10-15T00:00:00Z") }; }`;
-      const source = `import { registerHooks } from "node:module";
-      const RealDate = Date;
+      const swaps: Record<string, string> = {
+        "allocation-preparation.js": wrapper,
+        "hour-clock-time-service.js": internet,
+        "hour-release.js": release,
+      };
+      const migrationsRoot = join(root, "drizzle");
+      await copyMigrationsRoot(migrationsRoot);
+      const bundled = join(root, "restore-request.mjs");
+      await build({
+        entryPoints: [resolve("src/restore-request.ts")],
+        outfile: bundled,
+        bundle: true,
+        platform: "node",
+        format: "esm",
+        target: "node24",
+        external: ["sharp"],
+        banner: {
+          js: "import { createRequire as __waitronCreateRequire } from 'node:module'; const require = __waitronCreateRequire(import.meta.url);",
+        },
+        logLevel: "silent",
+        plugins: [
+          {
+            name: "swaps",
+            setup({ onResolve, onLoad }) {
+              const filter = /\/(allocation-preparation|hour-clock-time-service|hour-release)\.js$/;
+              onResolve({ filter }, ({ path }) => ({ path: basename(path), namespace: "swap" }));
+              onLoad({ filter: /./, namespace: "swap" }, ({ path }) => ({
+                contents: swaps[path],
+                resolveDir: "/",
+              }));
+            },
+          },
+        ],
+      });
+      const source = `const RealDate = Date;
       globalThis.Date = class extends RealDate { constructor(...args) { super(...(args.length ? args : ["2026-10-16T12:42:01Z"])); } static now() { return RealDate.parse("2026-10-16T12:42:01Z"); } };
       Object.defineProperty(performance, "now", { value: () => 0 });
-      registerHooks({ resolve(specifier, context, next) {
-        const replacement = specifier.endsWith("/allocation-preparation.js") ? ${JSON.stringify(wrapper)} : specifier.endsWith("/hour-clock-time-service.js") ? ${JSON.stringify(internet)} : specifier.endsWith("/hour-release.js") ? ${JSON.stringify(release)} : undefined;
-        return replacement === undefined ? next(specifier, context) : { shortCircuit: true, url: "data:text/javascript," + encodeURIComponent(replacement) };
-      }});
-      const { runStagedRestore } = await import(${JSON.stringify(new URL("./restore-request.ts", import.meta.url).href)});
+      const { runStagedRestore } = await import(${JSON.stringify(pathToFileURL(bundled).href)});
       await runStagedRestore({ ...JSON.parse(process.argv[1]), log() {} });`;
       await expectChildKilled(
         promisify(execFile)(
           process.execPath,
-          [
-            "--import",
-            import.meta.resolve("tsx"),
-            "--input-type=module",
-            "-e",
-            source,
-            JSON.stringify({ ...f.roots, migrationsRoot: null }),
-          ],
+          ["--input-type=module", "-e", source, JSON.stringify({ ...f.roots, migrationsRoot })],
           { timeout: 45_000 },
         ),
         { signal: "SIGKILL", stdout: "activation-writes-before-commit\n" },
