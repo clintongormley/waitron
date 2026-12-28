@@ -10,6 +10,7 @@ import {
   billName,
   billToShow,
   canCloseRefundedZeroBill,
+  emptyOpenBill,
   finishBlocker,
   leftToPay,
   mayClosePaid,
@@ -521,7 +522,9 @@ describe("finishBlocker", () => {
     expect(finishBlocker([covered, over], undefined)).toBe(over);
     expect(finishBlocker([covered], undefined)).toBe(covered);
     const reopened = { ...covered, reopened: true };
-    expect(finishBlocker([reopened, over], undefined)).toBe(reopened);
+    expect(finishBlocker([reopened, over], undefined)).toBe(over);
+    const owing = { ...reopened, outstanding: "4.00" };
+    expect(finishBlocker([owing, over], undefined)).toBe(owing);
     const waiting = { ...covered, reserved: "10.00" };
     expect(finishBlocker([waiting, over], undefined)).toBe(waiting);
   });
@@ -559,7 +562,8 @@ describe("paidOpenBill", () => {
     ["owes", { outstanding: "1.00" }],
     ["waits for a card", { reserved: "10.00" }],
     ["is overpaid", { overpaid: "1.00" }],
-    ["was reopened", { reopened: true }],
+    ["was reopened and owes", { reopened: true, outstanding: "1.00" }],
+    ["was reopened and is overpaid", { reopened: true, overpaid: "1.00" }],
     ["is closed", { status: "settled" }],
     ["is printed", { status: "placed", invoiceNumber: "A/1" }],
     ["was sent from a Counter and owes", { status: "placed", outstanding: "1.00" }],
@@ -567,6 +571,14 @@ describe("paidOpenBill", () => {
     ["holds money with nothing on it to pay for", { total: "0.00", holdsMoney: true }],
   ])("is not a bill that %s", (_, over) => {
     expect(paidOpenBill({ ...paid, ...over }, undefined, sent)).toBe(false);
+  });
+
+  it("is a reopened bill with nothing owed, also with every dish cancelled and its money given back", () => {
+    const reopened = { ...paid, reopened: true };
+    expect(paidOpenBill(reopened, undefined, sent)).toBe(true);
+    const emptied = { ...reopened, total: "0.00", hasPayments: false };
+    expect(emptyOpenBill(emptied, 0, 0)).toBe(false);
+    expect(emptyOpenBill({ ...emptied, reopened: false }, 0, 0)).toBe(true);
   });
 
   it("is not one whose balance still owes when the bill was listed as paid", () => {

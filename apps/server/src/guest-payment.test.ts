@@ -28,6 +28,7 @@ import {
   reopenInPlace,
   revisionOf,
 } from "./testing/split-after-print-fixture.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { randomUUID } from "node:crypto";
 import { expect, it, vi } from "vitest";
@@ -1627,6 +1628,46 @@ it("refuses phone payment after a reopened bill is printed again", async () => {
     error: { code: "bill.closed" },
   });
   expect(initiate).not.toHaveBeenCalled();
+});
+
+it("offers Pay on a second bill, except while a reopened bill its dish came from waits for the button", async () => {
+  const { venue, partyId, billId, payer, press, write, origin, initiate, page } = await checkout(
+    "30.00",
+    "0.00",
+    "Croquettes",
+  );
+  const move = async (name: string, toBillId: string | null) => {
+    const dish = (await dishesOf(venue, billId)).find((line) => line.name === name)!;
+    const path = `/api/bills/${billId}/move-dishes`;
+    const body = await observedBillActionBody(venue.db, path, {
+      lineIds: [dish.id],
+      toBillId,
+      partyId,
+      expectedPartyRevision: revisionOf(venue, partyId),
+    });
+    const moved = await send(venue.app, venue.cookie, "POST", path, body);
+    expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+    return moved.json.billId as string;
+  };
+  const second = await move("Croquettes", null);
+  const bill = { billId: second, name: null, number: 2 };
+  const now = venue.clock.now().instant;
+  const shown = () => inTx(venue, (tx) => guestBillBalance(tx, bill, now, venue.zoneId));
+  const pay = () =>
+    write(payer.pass, { ...press, table: { ...press.table, billId: second } }, origin);
+  expect(await shown()).not.toHaveProperty("tillOnly");
+  await printed(venue, { partyId, tabId: billId });
+  expect((await reopenInPlace(venue, billId)).status).toBe(200);
+  expect(await shown()).not.toHaveProperty("tillOnly");
+
+  await move("Octopus", second);
+  expect(await pay()).toMatchObject({ status: 409, error: { code: "bill.reopened" } });
+  expect(initiate).not.toHaveBeenCalled();
+  expect(await shown()).toMatchObject({ owed: "30.00", tillOnly: true });
+
+  expect((await pressClose(venue, venue.cookie, billId)).status).toBe(200);
+  expect(await shown()).not.toHaveProperty("tillOnly");
+  expect(await pay()).toMatchObject({ payment: { payUrl: page.url, amount: "30.00" } });
 });
 
 it("never labels an unreleased dish Sent even if staff took cash while the station was closed", async () => {

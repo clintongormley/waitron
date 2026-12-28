@@ -431,7 +431,6 @@ export class OrdersApi extends FloorApi {
   updateWorkingOrder(
     id: string,
     req: {
-      automatic?: true;
       allergy?: AllergyPatch;
       lines: SaleLine[];
       label?: string;
@@ -747,7 +746,6 @@ export class OrdersApi extends FloorApi {
       reasonId,
       note,
       approver,
-      closeConfirmed,
     } = command;
     return this.#request(
       `/api/parties/${partyId}/cancel-items`,
@@ -762,7 +760,6 @@ export class OrdersApi extends FloorApi {
         reasonId,
         note,
         approver,
-        closeConfirmed,
         dishes,
       },
       options.signal,

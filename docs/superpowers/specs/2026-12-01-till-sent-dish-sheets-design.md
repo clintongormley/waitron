@@ -193,6 +193,8 @@ refusal words are not shown for this refusal: the sheet moves to the stop instea
 appears only on a reopened bill. A discount or a cancelled extra no longer closes one either, but the
 Discount sheet and an extra's Cancel sheet can still stop for their preview.
 
+**2026-12-27 (A2369):** a Cancel no longer closes a reopened bill either, so this stop is gone for a dish.
+
 ### 3. Discount (owner approved phones 3 and 4)
 
 - **How many**, as in Cancel;

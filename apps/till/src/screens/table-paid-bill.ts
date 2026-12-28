@@ -80,6 +80,8 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
     return edit;
   };
   const reread = (billId: string) => app.tableReads().rereadAmounts(billId, bill.orderVisit);
+  const reopened = (billId: string) =>
+    bill.partyBills.find((row) => row.workingOrderId === billId && row.reopened);
   return {
     api: () => bill.api,
     operatorSession: () => bill.operatorSession,
@@ -102,10 +104,15 @@ export function tablePaidBillTill(app: TillApp["viewOptions"]): PaidBillCloseTil
       ...(bill.partyBills.find((row) => row.workingOrderId === billId)?.status === "placed"
         ? { sent: true }
         : {}),
+      revision: reopened(billId)?.revision,
       expectedEdit: editOf(billId),
       dining: app.dining().tableBillDining(billId),
       shownInvoice: shownInvoiceFor(app.payInvoiceFacts(), billId),
     }),
+    reopened: (billId) => {
+      const row = reopened(billId);
+      return row && [row.revision, row.total, row.outstanding, row.overpaid].join();
+    },
     documentDelivery: () => app.documentDelivery(),
     shows: (billId) => bill.activeTabId === billId && bill.orderScreenShown(),
     say: (error) => (bill.errorKey = error),

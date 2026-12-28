@@ -436,34 +436,37 @@ export interface CorrectionDue {
 }
 
 /**
- * The correction due on `billId`, its address only with `showAddress`. Undefined for a bill not
- * reopened, one whose close files nothing, and one whose change is refused. A discount that no
- * longer holds is not refused: the refund this is read for closes the bill with it as it stands.
+ * The correction due on `billId`, its address only with `showAddress`, or `nothingToCorrect` when
+ * the reopened bill is as it was last closed. Neither for a bill not reopened, nor for one whose
+ * change cannot be worked out. A discount that no longer holds is not refused: the refund this is
+ * read for closes the bill with it as it stands.
  * Working it out writes the bill's discounts, so all of it is undone.
  */
 export async function readCorrectionDue(
   deps: TillSaleDeps,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   billId: string,
   showAddress: boolean,
-): Promise<CorrectionDue | undefined> {
+): Promise<{ correctionDue?: CorrectionDue; nothingToCorrect?: true }> {
   // Most bills are not reopened, and this read takes no write lock.
-  if (!(await isReopenedIn(deps.db, null, billId))) return undefined;
+  if (!(await isReopenedIn(deps.db, null, billId))) return {};
   try {
     return await withTransactionUndone(deps.db, async (tx) => {
-      if (!(await isReopenedIn(tx, null, billId))) return undefined;
+      if (!(await isReopenedIn(tx, null, billId))) return {};
+      // The close files an advance's waiting correction before it compares the bill.
       if (
+        (await waitingAdvanceCorrections(tx, billId)).length === 0 &&
         (await holdsADish(tx, billId)) &&
         !(await changeSinceLastClose(tx, deps, cfg, billId, { asked: false })).changed
       )
-        return undefined;
+        return { nothingToCorrect: true };
       const { id } = (await readOrderInvoice(tx, billId))!;
       const fullInvoice = await correctionTargetNamesACustomer(tx, id);
       const emailedTo = showAddress ? await readEmailTo(tx, deps, billId) : null;
-      return { fullInvoice, ...(emailedTo === null ? {} : { emailedTo }) };
+      return { correctionDue: { fullInvoice, ...(emailedTo === null ? {} : { emailedTo }) } };
     });
   } catch (error) {
-    if (isAppError(error)) return undefined;
+    if (isAppError(error)) return {};
     throw error;
   }
 }
@@ -865,7 +868,7 @@ export async function mayCoverBill(
 }
 
 /** `found` with every reopened bill closing `billId`'s sources would close, their own included. */
-async function closesBefore(
+export async function closesBefore(
   tx: Transaction,
   billId: string,
   found: Set<string>,

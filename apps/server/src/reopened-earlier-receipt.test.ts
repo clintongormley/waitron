@@ -490,7 +490,6 @@ describe("a reopened bill whose receipt is from an earlier day still lets staff"
     const cancelled = await reopenedToday();
     ok(
       await cancelItemHttp(venue().db, venue().app, venue().cookie, cancelled.tabId, 2, undefined, {
-        closeConfirmed: true,
         reasonId: await inTx(venue(), cancelReasonId),
         approver: settled.ADMIN_PIN(),
       }),

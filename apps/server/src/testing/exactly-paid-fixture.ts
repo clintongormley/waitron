@@ -12,6 +12,7 @@ import {
   type Answer,
   type BillVenue,
 } from "./bill-venue.js";
+import { reopeningsOf } from "./bill-reopenings.js";
 import { seedGivenAwayLine } from "./cancel-line.js";
 import { placeOrder } from "./order-writer-fixture.js";
 import { testTradingAdmission } from "./trading-admission.js";
@@ -84,6 +85,24 @@ export async function expectClosedByButton(
   expect(await statusOf(venue, billId)).toBe("settled");
   expect(fiscalRecordCount(venue, billId)).toBe(1);
   return closed;
+}
+
+/** Runs `change`, by staff, which must leave the reopened bill open and file nothing, then closes the
+ * bill with one press of the button. Answers what `change` does. */
+export async function changeThenPress<T>(
+  venue: Pick<BillVenue, "db" | "app" | "cookie">,
+  billId: string,
+  change: () => Promise<T>,
+): Promise<T> {
+  const records = fiscalRecordCount(venue);
+  const answer = await change();
+  expect(await statusOf(venue, billId)).toBe("open");
+  expect(reopeningsOf(venue.db, billId).at(-1)).toMatchObject({ closedHow: null });
+  expect(fiscalRecordCount(venue)).toBe(records);
+  const closed = await pressClose(venue, venue.cookie, billId);
+  expect(closed.status, JSON.stringify(closed.json)).toBe(200);
+  expect(await statusOf(venue, billId)).not.toBe("open");
+  return answer;
 }
 
 export function openedAt(venue: BillVenue, billId: string, at: string): void {

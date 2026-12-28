@@ -866,14 +866,13 @@ const settlingEdits: Record<string, () => Promise<SettlingEdit>> = {
   },
 };
 
-it("an automatic save and a deliberate one both leave a bill they settle to the button", async () => {
+it("a save that leaves nothing to pay leaves the bill to the button", async () => {
   const id = await halfPaidBeers(await tabWith(venue, threeEuroDish()));
-  const save = async (quantity: string, automatic = false) => {
+  const save = async (quantity: string) => {
     const dishes = venue.db.all<{ id: string }>(sql`
       select id from working_order_lines
       where working_order_id = ${id} and parent_line_id is null order by line_no`);
     return as(venue.app, "PUT", `/api/working-orders/${id}`, {
-      ...(automatic && { automatic }),
       revision: revisionOf(id),
       expectedEdit: await readBillEditState(venue.db, id),
       dining: "eat_in",
@@ -885,11 +884,11 @@ it("an automatic save and a deliberate one both leave a bill they settle to the 
     });
   };
   const initial = revisionOf(id);
-  expect((await save("3", true)).status).toBe(200);
+  expect((await save("3")).status).toBe(200);
   expect(revisionOf(id)).toBeGreaterThan(initial);
   const savedRevision = revisionOf(id);
   const before = moneyState();
-  await expectStillOpen(venue, id, await save("1", true));
+  await expectStillOpen(venue, id, await save("1"));
   expect(revisionOf(id)).toBeGreaterThan(savedRevision);
   const { sales, records, tenders, billPayments } = before;
   expect(moneyState()).toMatchObject({ sales, records, tenders, billPayments });

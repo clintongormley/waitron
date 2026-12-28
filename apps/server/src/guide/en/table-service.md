@@ -35,7 +35,7 @@ them to enter it. They can also apply their own discounts past those limits. **C
 step returns to the step before, and no discount is applied. By default, all staff can apply discounts within the limits, and
 supervisors, managers and administrators can approve them.
 
-When a discount leaves nothing to pay, the bill stays open until you [close it](table-service.md#close-paid-bill). A reopened bill closes by itself.
+When a discount leaves nothing to pay, the bill stays open until you [close it](table-service.md#close-paid-bill).
 
 If you change the extras or variant of a dish with an amount off, choose **Keep**, **Change amount**
 or **Remove**. With **Change amount**, type the new amount off on the keypad and tap **Confirm**.
@@ -650,8 +650,7 @@ take it off the bill. **Take it off the
 bill** and **Not started yet** send the cancel straight away. **Started, don't charge** asks **Why?**
 and needs a reason. **Started, still charge** asks **Why? (optional)**: tap a reason, or **No
 reason** at the end of the list. A reason that needs a note asks you to **Add a few words** and send
-them with the button. Any other reason sends the cancel with one tap. On a reopened bill, if the sheet stops instead
-and shows the bill's total before and after, tap the button to send the cancel. Removing a started
+them with the button. Any other reason sends the cancel with one tap. Removing a started
 dish's charge may need the PIN of someone with **Approve discounts**. The sheet then asks **Who
 approves** and their PIN. **Cancel** there returns to the step before, and nothing is cancelled.
 
@@ -955,7 +954,7 @@ should make the dishes. If any dish can’t move, they all stay where they are.
 
 To cancel several sent dishes, select them the same way and tap **Cancel** with the number
 of dishes. Choose one answer for all of them. If a reason or a manager’s PIN is needed,
-enter it once. If cancelling would close a reopened bill, compare the two totals before you confirm.
+enter it once.
 If any dish can’t be cancelled, all the dishes stay as they were.
 
 If you mark a dish served by mistake on an open bill, tap its row and choose
@@ -1335,9 +1334,11 @@ If a bill is overpaid, choose **Refund** or **Keep as tip** in **Finish table**.
 **Keep as tip** records the whole overpayment, who kept it and when.
 When each bill is settled, choose **Finish table** again.
 
-If nothing is left to pay at the table but a bill with dishes is still open, and it was not reopened,
+If nothing is left to pay at the table but a bill with dishes is still open,
 **Finish table** lists it with **Receipt to print** or **Invoice to print**, or with **Receipt to issue** or
-**Invoice to issue** when this device may not print it or it goes by email. Choose **Finish table** in that
+**Invoice to issue** when this device may not print it or it goes by email. For a bill that is open again while its receipt or
+invoice still stands, it says **Corrected receipt to print**, **Corrected invoice to print**,
+**Corrected receipt to issue** or **Corrected invoice to issue**, or **No changes** if nothing has changed. Choose **Finish table** in that
 window to close those bills, issue each receipt or full invoice and finish the table. If a dish has not been
 served, the till asks about it once the bills are closed. If this device has no receipt printer or may not
 print receipts, the bills still close, the till tells you, and the receipts are listed under **Alerts** on
@@ -1568,7 +1569,7 @@ If you choose another table, the dishes go onto a new bill there and you stay at
 button at the bottom tells you how many dishes will move and where they will go. Press it to confirm.
 **New bill** opens the new bill at this table.
 Each dish keeps its course and stays sent, fired or served as it was. When the payments match what
-is left, [close the bill](table-service.md#close-paid-bill). A reopened bill closes by itself.
+is left, [close the bill](table-service.md#close-paid-bill).
 
 If a bill is set for a full invoice and you move every dish to a bill that does not name the same
 customer, the till asks first: choose the customer the dishes are invoiced to, or **Do not move**.
@@ -1700,7 +1701,8 @@ reaches its station’s **Late after** time. Grey **Food on its way** means the 
 at least five minutes and no dish is late.
 
 **Receipt to correct** or **Invoice to correct** in amber means a bill at the table is open
-again and its receipt or invoice still stands. It stays until that bill is closed.
+again and its receipt or invoice still stands. It stays until that bill is
+[closed](table-service.md#close-paid-bill).
 
 If you also work at a counter, look under **Counters** on **All zones** for its ready-order count.
 In **All zones**, a late order takes the place of the ready count. Tap the counter to see
@@ -2116,9 +2118,6 @@ If the guests paid €5.00 too much and want to leave it as a tip, choose **Keep
 This keeps all €5.00, whether they paid in cash, by card or both. You can do this even when
 the venue has turned off tips at payment.
 
-After you refund a reopened bill that comes to €0.00, choose **Cash** or **Card**
-and **Confirm payment** for €0.00 to close it.
-
 **A receipt or invoice of their own.** When a guest pays part of a bill that has no invoice yet,
 Pay starts on **Part payment**. If the guest wants their own document, choose the option beside
 it. It reads **Separate invoice** when the payment has full invoice details and **Separate
@@ -2293,9 +2292,18 @@ dashboard.
 If this device has no printer assigned for the document, the print button closes the bill and then opens
 **Customer document**. Choose another printer there, or **Send by email** when it is offered.
 
+At a table, a bill that is open again while its receipt or invoice still stands has **Print corrected
+receipt** and **Email corrected receipt** instead, or **Print corrected invoice** and **Email corrected
+invoice**. Make every change first: one corrected document covers them all. If nothing has changed,
+**Close, no changes** closes the bill without issuing anything. If a payment, a refund or extra
+money kept as a tip leaves the bill paid exactly, it closes by itself.
+
+Until you close that bill, you cannot merge it, move it or take it with **Split the table**, join its
+table into another, or move its guests to another zone.
+
 You do not see these buttons while the bill has unsent dishes, except at a Counter that takes payment
 before sending, where they also send the dishes. Nor do you see them while a card payment or refund is
-under way, on a reopened bill, or on a €0.00 bill that holds only a tip.
+under way, or on a €0.00 bill that holds only a tip.
 
 ## Take off a booking's payment {#booking-payment}
 

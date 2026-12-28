@@ -269,6 +269,100 @@ it.each<[string, Row, Partial<BillBalance>]>([
   },
 );
 
+describe("a reopened bill with nothing owed", () => {
+  const again: Row = { ...first, reopened: true };
+  const due = (over: object = {}) => ({ correctionDue: { fullInvoice: false, ...over } });
+  const options = (over: object) => ({
+    getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], ...over }),
+  });
+  it.each<[string, Row, Record<string, unknown>, boolean, string]>([
+    ["prints", {}, options(due()), true, "Corrected receipt to print"],
+    ["emails", {}, options(due({ emailedTo: "a@b.es" })), true, "Corrected receipt to issue"],
+    ["may not print", {}, options(due()), false, "Corrected receipt to issue"],
+    ["prints", invoice, options(due({ fullInvoice: true })), true, "Corrected invoice to print"],
+    ["may not print", {}, options(due({ fullInvoice: true })), false, "Corrected invoice to issue"],
+    ["finds nothing to correct", {}, options({ nothingToCorrect: true }), true, "No changes"],
+    [
+      "cannot read what to correct",
+      invoice,
+      { getInvoiceDeliveryOptions: vi.fn().mockRejectedValue(new TypeError("lost")) },
+      true,
+      "Corrected invoice to print",
+    ],
+  ])("is listed by a till that %s (%o)", async (_, over, api, prints, words) => {
+    const { el } = await openBox([{ ...again, ...over }, second], { api, prints });
+    const other = prints ? "Receipt to print" : "Receipt to issue";
+    await expect
+      .poll(() => rowsOf(el))
+      .toEqual([
+        ["Bill 1 · €40.50", words, false],
+        ["Bill 2 · €24.00", other, false],
+      ]);
+  });
+
+  it.each<[string, Row]>([
+    ["paid", {}],
+    ["emptied, its money given back", { total: "0.00" }],
+  ])("does not send staff to Pay (%s)", async (_, over) => {
+    const { el, log, api } = await openBox([{ ...again, ...over }, second], {
+      api: options(due()),
+    });
+    await finish(el);
+    await expect.poll(() => log).toEqual(["close wo-4", "close wo-5", "print wo-5", "finish"]);
+    expect(appRefusal(el)).toBeNull();
+    expect(vi.mocked(api.closeZeroBill).mock.calls[0]![1]).not.toHaveProperty("receipt");
+  });
+
+  it("whose correction is refused stops before the table is freed", async () => {
+    const { el, api, log } = await openBox([again, second], { api: options(due()) });
+    vi.mocked(api.closeZeroBill).mockRejectedValue({ code: "clock.unconfirmed", status: 409 });
+    await finish(el);
+    await expect
+      .poll(() => redLine(el))
+      .toBe("Can't be recorded: the box is waiting for its time to be confirmed.");
+    expect(api.closeZeroBill).toHaveBeenCalledOnce();
+    expect(log).toEqual([]);
+  });
+
+  it.each([
+    [false, noPrinter, true, NO_PRINTER],
+    [true, undefined, true, "Invoice correction not delivered."],
+    [true, undefined, false, "Invoice correction not delivered."],
+  ])(
+    "whose correction did not go is said on the floor (%s)",
+    async (fullInvoice, equipment, prints, words) => {
+      const setup = { equipment, prints, api: options(due()) };
+      const { el, api, box, log } = await openBox([again], setup);
+      vi.mocked(api.closeZeroBill).mockImplementation(async (id) => {
+        box.billFor(id).status = "settled";
+        const correction = { saleId: "sale-2", fullInvoice, way: "listed" as const };
+        return { ...invoiceOf("40.50"), correction };
+      });
+      await finish(el);
+      await expect.poll(() => log).toEqual(["finish"]);
+      await expect.poll(() => text(appRefusal(el))).toBe(words);
+      expect(api.printReceipt).not.toHaveBeenCalled();
+    },
+  );
+
+  it("is printed by the box alone when its close is found done only later", async () => {
+    const { el, api, box, log } = await openBox([again, second], { api: options(due()) });
+    const read = vi.mocked(api.getPartyBills).getMockImplementation()!;
+    vi.mocked(api.closeZeroBill).mockImplementationOnce(async (id) => {
+      box.billFor(id).status = "settled";
+      vi.mocked(api.getPartyBills).mockRejectedValue(new TypeError("Failed to fetch"));
+      throw new TypeError("Failed to fetch");
+    });
+    const retry = () => sheet(el)!.querySelector<HTMLElement>("[data-finish-retry]");
+    await finish(el);
+    await expect.poll(retry).not.toBeNull();
+    vi.mocked(api.getPartyBills).mockImplementation(read);
+    retry()!.click();
+    await finish(el);
+    await expect.poll(() => log).toEqual(["close wo-5", "print wo-5", "finish"]);
+  });
+});
+
 it("asks about allergies before closing a paid bill that still has a dish to send: cancelled, closes nothing; answered, goes on", async () => {
   const target = { kind: "lines" as const, orderId: "wo-4", lineNos: [] };
   const savePartyAllergy = vi.fn().mockResolvedValue(allergyView("none"));
@@ -623,7 +717,7 @@ describe("still refuses", () => {
   it.each<[string, Row[]]>([
     ["a paid bill beside one that owes", [first, { ...second, outstanding: "4.00" }]],
     ["a bill waiting for a card", [{ ...first, reserved: "5.00" }]],
-    ["a reopened bill", [{ ...first, reopened: true }]],
+    ["a reopened bill that owes", [{ ...first, reopened: true, outstanding: "4.00" }]],
     ["a placed bill that has its receipt", [{ ...first, status: "placed", invoiceNumber: "A/1" }]],
   ])("%s", async (_, rows) => {
     const { el, log } = await openBox(rows);

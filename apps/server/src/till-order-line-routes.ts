@@ -246,7 +246,7 @@ export function mountTillOrderLineRoutes(
               { answers: changedDishDiscounts, approverId: discountApproverId },
               kitchenAgreed === true,
             );
-            await afterStaffChange(tx, fiscal, sendCfg, id, personId);
+            await afterStaffChange(tx, fiscal, sendCfg, id);
             return {
               revision,
               party: await partyRevisionOfOrder(tx, id),

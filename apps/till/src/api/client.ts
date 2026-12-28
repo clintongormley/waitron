@@ -25,6 +25,9 @@ import type {
   ShownInvoice,
   Tender,
   PayOutcome,
+  ClosingCorrection,
+  RefundReceiptChoice,
+  ZeroCloseResult,
 } from "./payments-api.js";
 import type { LateSend } from "./drafts-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "./invoice-delivery-api.js";
@@ -146,8 +149,10 @@ type WholeBillTender = Omit<
   BillPaymentRequest,
   "kind" | "shareOf" | "amount" | "submissionId" | "applied" | "tip"
 > & {
-  /** The Counter order's revision the screen showed when 0.00 closes it. */
+  /** The revision the screen showed of the Counter order or reopened bill 0.00 closes. */
   revision?: number;
+  /** How a reopened bill's correction goes when 0.00 closes it; absent, as its last receipt did. */
+  receipt?: RefundReceiptChoice;
 };
 
 type CounterPaymentEdit = {
@@ -195,7 +200,12 @@ type WholeCollectionArgs = [
 type WholeBillResult =
   | (BillPaymentResult & { noPaymentTaken?: true })
   | { outcome: "unknown"; invoice?: never }
-  | { outcome: "settled"; balance: BillBalance; invoice: TillSaleResult };
+  | {
+      outcome: "settled";
+      balance: BillBalance;
+      invoice: TillSaleResult;
+      correction?: ClosingCorrection;
+    };
 
 type InvoiceChoiceBody = Parameters<OrdersApi["setOrderInvoiceChoice"]>[1];
 
@@ -414,8 +424,9 @@ export class TillApi extends FindBillApi {
       | "shownInvoice"
       | "receiptLanguage"
       | "revision"
+      | "receipt"
     >,
-  ): Promise<TillSaleResult> {
+  ): Promise<ZeroCloseResult> {
     const result = await this.#payWholeBill(
       id,
       sent ? "placed" : "open",
@@ -425,7 +436,8 @@ export class TillApi extends FindBillApi {
       { closeZero: true },
     );
     if (result.invoice === undefined) throw { code: "bill.payments_received", workingOrderId: id };
-    return result.invoice;
+    const correction = result.outcome === "settled" ? result.correction : undefined;
+    return { ...result.invoice, ...(correction && { correction }) };
   }
 
   pendingSimulationOutcome(id: string): BillPaymentRequest["simulationOutcome"] {
@@ -723,6 +735,8 @@ export class TillApi extends FindBillApi {
       tender.simulationOutcome,
       tender.receiptLanguage,
       tender.shownInvoice,
+      tender.receipt,
+      tender.revision,
       basket === undefined ? null : basketFields,
     ]);
     const pending = this.#unansweredWholeBills.get(id);
@@ -779,12 +793,14 @@ export class TillApi extends FindBillApi {
     if (request === undefined) {
       const balance = await this.getBillBalance(id);
       if (person !== (this.#personSource?.() ?? null)) throw { code: SESSION_PERSON_REFUSAL };
+      const settled = balance.status === "settled";
+      // Sent when it names a receipt: the box answers what became of the correction, filing nothing.
       // A send of its own that got no answer may be what settled it.
-      if (balance.status === "settled" && (options.owed === undefined || pending !== undefined))
+      if (settled && !tender.receipt && (options.owed === undefined || pending !== undefined))
         return { outcome: "settled", balance, invoice: await this.getFiledTicket(id) };
       if (options.owed !== undefined && balance.status !== status)
         throw { code: "bill.allocation_changed", workingOrderId: id };
-      if (balance.status !== status)
+      if (balance.status !== status && !(settled && tender.receipt))
         throw {
           code: status === "placed" ? "working_order.not_placed" : "working_order.not_open",
           workingOrderId: id,

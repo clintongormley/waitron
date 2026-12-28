@@ -99,9 +99,8 @@ export interface UpdateHeldOrderRequest {
   /** Lets the save add a new custom line; without it one is refused. */
   customItemConfirmation?: CustomItemConfirmation;
 }
-/** What {@link updateHeldOrder} needs to close a reopened bill the save leaves fully paid. */
+/** What {@link updateHeldOrder} needs to run `afterStaffChange` once the order is saved. */
 export interface IssueOnSave {
-  automatic?: boolean;
   fiscal: TillSaleDeps;
   saleCfg: DeviceRequestConfig;
 }

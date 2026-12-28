@@ -143,7 +143,7 @@ together with what replaces it, test-first, each flipped test named under "Chang
 | issue an unpaid invoice | `working-order-invoice.ts:463` (`issueUnpaidInvoice`) | a second receipt | stays: a reopened bill closes through the close |
 | Pay later | `deferred-close.ts:277` | issues an unpaid invoice | stays |
 | table actions | `table-actions.ts:138` (`moveGuests` across zones), `:272` (`combineParties`), `:412` (`splitTable`), `:556` (`refuseUnsplittableBill`) | whole table | stays |
-| Finish, party walk-out | `party-close.ts:129` (`closeParty`, an emptied reopened bill) | whole party | stays until lane N's A2369 PR 2 |
+| Finish, party walk-out | `party-close.ts:129` (`closeParty`, an emptied reopened bill) | whole party | stays (A2369 PR 2: Finish table closes the bill first) |
 | copied bill's answer | `copied-bill-answer.ts:57`, `:115` | restore question | stays (2b-i's restore-mark rule) |
 | take a booking's payment off | `booking-advance-take-off.ts:118` | corrects the receipt the reopening holds | stays |
 | put right a refused invoice | `packages/fiscal-verifactu/src/record-remedy-corrective.ts:184` | the same | stays |
@@ -1604,7 +1604,7 @@ Built in its own pull request, PR 2b-i-b below, which carries what this task lea
 
 **Not built in PR 2b-ii (25 December 2026):** #6496 already does the one-press Cancel and refund. Finish
 table closing an already reopened bill that was emptied goes to lane N's A2369 PR 2; until then it is refused
-`bill.reopened`.
+`bill.reopened`. _2026-12-27: built in A2369 PR 2: Finish table closes the bill first, with the €0.00 close._
 
 **Files:**
 - Modify: `apps/server/src/till-table-routes.ts:355-432` and

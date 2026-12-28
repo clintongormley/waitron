@@ -74,7 +74,8 @@ async function settledMoney(
  * figures but `figures` when it closes nothing. A domain refusal from the close undoes only the
  * close, so the payment or refund that settled the bill stands and the bill stays reopened.
  * Refuses as {@link refuseGoodwillGivenAway} and {@link refuseStoppingPendingPayment} do first,
- * unless the press moved money, which a refusal would leave unrecorded. Once money moved or was kept
+ * unless the press moved money, which a refusal would leave unrecorded. With `closeZero` "pressed",
+ * staff asked for this close, so its refusal is thrown. Once money moved or was kept
  * as a tip (`keptAt`), the close writes a discount that no longer holds as it stands, so what moved
  * is filed.
  */
@@ -90,7 +91,7 @@ export async function settleReopenedBill(
     moneyMoved?: boolean;
     keptAt?: string;
     unattended?: true;
-    beforeClosing?: () => Promise<void>;
+    closeZero?: boolean | "pressed";
   },
 ): Promise<{ invoice: null; figures?: BillFigures; closedReopened?: true }> {
   const notYet = { invoice: null, figures: options.figures };
@@ -105,7 +106,6 @@ export async function settleReopenedBill(
   // The start's wait is in the seat's wrapper, not in its own check, so it is asked here first.
   if (cfg.clockUnconfirmed?.() === true || clockUnusableAt(deps.backend, deps.clock.now()))
     return notYet;
-  await options.beforeClosing?.();
   const refused = await withRecoverableWrite(
     tx,
     async () => {
@@ -114,7 +114,7 @@ export async function settleReopenedBill(
       return undefined;
     },
     (error: unknown) => {
-      if (!isAppError(error) || diskFullIn(error)) throw error;
+      if (options.closeZero === "pressed" || !isAppError(error) || diskFullIn(error)) throw error;
       return error;
     },
   );

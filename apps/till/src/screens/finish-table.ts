@@ -13,7 +13,7 @@ import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { FinishTableAnswer, UnservedDish } from "../api/finish-table-types.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
-import type { BillBalance, KeepAsTipAsk } from "../api/payments-api.js";
+import type { KeepAsTipAsk } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import { finishFreeItems } from "../finish-free-items.js";
@@ -112,7 +112,7 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
 
 interface OverpaidFinish {
   context: Pick<BillComposition, "api" | "partyId" | "session" | "visit">;
-  balances: Map<string, BillBalance | undefined>;
+  balances: Awaited<ReturnType<typeof readBalances>>;
   activity?: "reading" | "settling" | "closing";
   refunding: boolean;
   /** Finish waits only for these bills, so settling the last one finishes the table. */
@@ -442,7 +442,7 @@ export class FinishTable {
     return finishOverpaidSheet({
       table: this.host.tableTitle(),
       refunded: open.refunded,
-      closing: paidBillRows(this.host.viewOptions, closing),
+      closing: paidBillRows(this.host.viewOptions, closing, open.balances),
       paid: bills
         .filter(
           (bill) =>

@@ -337,7 +337,7 @@ export function factLines(
   const facts = previewFacts(choice, preview);
   const bill = !takesOffItsReduction(preview)
     ? facts.billChange
-    : billWouldClose(preview, received)
+    : leavesNothingToPay(preview, received)
       ? billGoes(preview)
       : null;
   return [facts.replaces, facts.nearest, bill].filter((line): line is string => line !== null);
@@ -356,8 +356,9 @@ export function billGoes({
   return fill(t("adjust.bill_goes"), { before: money(before), after: money(after) });
 }
 
-/** Whether the bill's new total reaches zero, or `received`, what it has already taken. */
-export function billWouldClose(
+/** Whether the bill would have nothing left to pay: its new total reaches zero, or `received`, what
+ * it has already taken. */
+export function leavesNothingToPay(
   preview: AdjustmentPreview,
   received: string | null | undefined,
 ): boolean {
@@ -376,7 +377,7 @@ export function cancelStopLines(
   received: string | null | undefined,
 ): string[] {
   const lines = factLines(choice, preview, received);
-  return takesOffItsReduction(preview) && !billWouldClose(preview, received)
+  return takesOffItsReduction(preview) && !leavesNothingToPay(preview, received)
     ? [...lines, billGoes(preview)]
     : lines;
 }

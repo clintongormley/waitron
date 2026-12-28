@@ -21,7 +21,6 @@ export interface CancelSheetView {
     | "loadCancelReasons"
     | "closeCancelItem"
     | "onCancelApprover"
-    | "onCancelItemConfirm"
   >;
   belowPaid: CancelBelowPaidView | null;
   removeBelowPaid: (event: CustomEvent<RemoveDiscountDetail>) => void;
@@ -95,10 +94,8 @@ export function cancelSheetView(view: CancelSheetView): TemplateResult {
     .counter=${counter}
     .preparationStarted=${open.preparationStarted === true}
     .amounts=${open.amounts}
-    .stop=${open.stop?.bill ?? null}
     .approval=${open.approval ?? null}
     @cancel-item-choice=${choose}
-    @cancel-item-confirm=${(event: Event) => void cancellation.onCancelItemConfirm(event)}
     @cancel-item-reasons=${reasons}
     @cancel-item-close=${step.dismiss}
     @cancel-item-back=${step.back}

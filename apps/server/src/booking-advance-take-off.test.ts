@@ -897,7 +897,6 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
             : await cancelItemHttp(venue.db, venue.app, venue.cookie, id, 1, "1", {
                 reasonId: await inTx(venue, cancelReasonId),
                 approver: { personId: venue.adminId, pin: "1234" },
-                closeConfirmed: true,
               });
           const sent = [{ sent_at: expect.anything(), ticket: expect.anything(), quantity: 1000 }];
           expect(read()).toEqual(sent);

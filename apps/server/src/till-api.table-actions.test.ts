@@ -21,6 +21,7 @@ import {
 } from "./testing/bill-venue.js";
 import "./errors.js";
 import { readBillEditState } from "./bill-editing.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { numbersOf } from "./testing/bill-identities.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
@@ -2279,14 +2280,12 @@ describe("a party holding a bill reopened in place", () => {
     );
     const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
     const path = `/api/bills/${anna.tabId}/move-dishes`;
-    const moved = await post(
-      path,
-      await observedBillActionBody(venue.db, path, {
-        lineIds: lineIdsOf(anna.tabId),
-        toBillId: null,
-        expectedPartyRevision: revisionOf(anna.partyId),
-      }),
-    );
+    const body = await observedBillActionBody(venue.db, path, {
+      lineIds: lineIdsOf(anna.tabId),
+      toBillId: null,
+      expectedPartyRevision: revisionOf(anna.partyId),
+    });
+    const moved = await changeThenPress(venue, anna.tabId, () => post(path, body));
     expect(moved.status, JSON.stringify(moved.json)).toBe(200);
     const billId = moved.json.billId as string;
     const served = await serve(venue, anna, billId);

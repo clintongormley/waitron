@@ -170,7 +170,7 @@ export class TableOrderPaySummary {
     return id !== undefined && this.#closing === id;
   }
 
-  /** An open bill with dishes, none in the basket, and nothing left to pay or give back: the foot closes it. */
+  /** An open bill with dishes, or reopened, none in the basket, and nothing left to pay or give back: the foot closes it. */
   #nothingLeft(draft: WorkingOrderStore | null): boolean {
     const { screen } = this;
     const bill = this.options.shownBill;
@@ -181,7 +181,7 @@ export class TableOrderPaySummary {
       bill !== undefined &&
       mayClosePaid(bill, this.balanceShown()) &&
       screen.billLinesState === "ready" &&
-      screen.lines.length > 0 &&
+      (screen.lines.length > 0 || bill.reopened === true) &&
       screen.billDraftReady &&
       screen.retainedDraft === null &&
       !this.billHasUnsent() &&
@@ -341,12 +341,12 @@ export class TableOrderPaySummary {
       : compareDecimal(draftDue, decimal("0")) > 0;
   }
 
-  /** Also when new dishes leave a paid bill paid, unless it is reopened. */
+  /** Also when new dishes leave a paid bill paid. */
   payAndSendOffered(): boolean {
     if (this.payOffered()) return true;
     const due = this.#draftBillDue(this.options.draftStore);
     const paid = due !== undefined && compareDecimal(due, decimal("0")) === 0;
-    return paid && this.screen.canSettle && this.chargeable() && !this.options.shownBill?.reopened;
+    return paid && this.screen.canSettle && this.chargeable();
   }
 
   #overpaidHere(): string | null {

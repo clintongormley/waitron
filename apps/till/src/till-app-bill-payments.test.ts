@@ -136,6 +136,7 @@ import type {
   BillPaymentRequest,
   BillPaymentResult,
   BillPaymentView,
+  ZeroCloseResult,
   BillRefundRequest,
   BillRefundResult,
   BillRefundView,
@@ -10442,8 +10443,11 @@ describe("till-app: giving back a bill payment", () => {
       payments: [{ ...cashPaid, left: "0.00", refunds: [refund] }],
     });
     const ticket = { ...invoiceOf("0.00"), payments: [] };
-    const reply = deferred<typeof ticket>();
-    const recordSale = vi.fn().mockReturnValue(reply.promise);
+    const reply = deferred<ZeroCloseResult>();
+    const recordSale = vi.fn();
+    const closeZeroBill = vi.fn().mockReturnValue(reply.promise);
+    const printReceipt = vi.fn();
+    const requestEmailDelivery = vi.fn();
     const getPartyBills = vi
       .fn()
       .mockResolvedValue([{ ...bill, holdsMoney: true, overpaid: "50.00" }]);
@@ -10460,7 +10464,7 @@ describe("till-app: giving back a bill payment", () => {
         getBillBalance.mockResolvedValue(refunded);
         return { refund, balance: refunded };
       }),
-      recordSale,
+      ...{ recordSale, closeZeroBill, printReceipt, requestEmailDelivery },
     });
     const order = await openTable(el);
     await expect.poll(() => order.shadowRoot!.querySelector("[data-give-back]")).not.toBeNull();
@@ -10473,25 +10477,26 @@ describe("till-app: giving back a bill payment", () => {
     expect(refundDialog(el)).toBeNull();
     expect(dialog(el)).toBeNull();
 
-    emit(tableOrder(el), "pay-tab", { method: "cash", amount: "0.00" });
+    const foot = () => [
+      ...order.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
+        "[data-order-foot-bar] [data-foot]",
+      ),
+    ];
+    const off = () => foot().map(({ disabled }) => disabled);
+    await expect.poll(off).toEqual([false, false]);
+    expect(foot().map(text)).toEqual(["Print corrected receipt", "Email corrected receipt"]);
+    pastEarlyPress();
+    foot()[0]!.click();
+    foot()[0]!.click();
+    await expect.poll(off).toEqual([true, true]);
+    const correction = { saleId: "sale-2", fullInvoice: false, way: "printed" as const };
+    reply.resolve({ ...ticket, correction });
     await flush(el);
-
-    expect(recordSale).toHaveBeenCalledOnce();
-    expect(order.slot).toBe("drill");
-    const tender = order.shadowRoot!.querySelector("till-tender-pay")!;
-    expect(tender.busy).toBe(true);
-    expect(
-      tender.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button.pay")
-        ?.loading,
-    ).toBe(true);
-    reply.resolve(ticket);
-    await flush(el);
-    expect(recordSale.mock.calls[0]!.slice(0, 3)).toEqual([
-      [],
-      { method: "cash", amount: "0.00" },
-      "wo-4",
+    expect(closeZeroBill.mock.calls).toEqual([
+      ["wo-4", expect.objectContaining({ receipt: { medium: "print" } })],
     ]);
-    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result).toEqual(ticket);
+    for (const other of [recordSale, printReceipt, requestEmailDelivery])
+      expect(other).not.toHaveBeenCalled();
     expect(api.takeBillPayment).not.toHaveBeenCalled();
   });
 
@@ -10500,7 +10505,7 @@ describe("till-app: giving back a bill payment", () => {
     ["0.00", true],
     ["5.00", false],
   ] as const)(
-    "keeps the handheld reader close at zero after reading %s (takes cash: %s)",
+    "prints a handheld's correction with one payment of zero, starting no reader, after reading %s (takes cash: %s)",
     async (latestTotal, takesCash) => {
       const balance = balanceOf({
         total: "0.00",
@@ -10514,7 +10519,7 @@ describe("till-app: giving back a bill payment", () => {
         return latestTotal === "0.00"
           ? Response.json({ outcome: "settled", balance, invoice: ticket })
           : Response.json(
-              { code: "management.request_invalid", params: { field: "amount" } },
+              { error: { code: "management.request_invalid", params: { field: "amount" } } },
               { status: 400 },
             );
       });
@@ -10526,6 +10531,7 @@ describe("till-app: giving back a bill payment", () => {
           formFactor: "pos",
           capabilities: [
             "take-orders",
+            "print-receipt",
             "integrated-card-payment",
             ...(takesCash ? ["take-cash"] : []),
           ],
@@ -10540,27 +10546,26 @@ describe("till-app: giving back a bill payment", () => {
           lines: [line({ unitPriceGross: "0.00" })],
           revision: 0,
         }),
-        recordSale: client.recordSale.bind(client),
-        closeZeroBillOnReader: client.closeZeroBillOnReader.bind(client),
+        closeZeroBill: client.closeZeroBill.bind(client),
         smallScreen: true,
       });
       const order = await openTable(el);
       expect(order.handheld).toBe(true);
       expect(order.takesCash).toBe(takesCash);
-      await showBillFooter(order);
-      const tender = order.shadowRoot!.querySelector("till-tender-pay")!;
-      tender.shadowRoot!.querySelector<HTMLElement>(".pay-card")!.click();
-      await tender.updateComplete;
-      tender.shadowRoot!.querySelector<HTMLElement>(".confirm")!.click();
+      const print = () => order.shadowRoot!.querySelector<HTMLElement>('[data-foot="close-print"]');
+      await expect.poll(() => text(print())).toBe("Print corrected receipt");
+      pastEarlyPress();
+      print()!.click();
       await flush(el);
 
       const writes = wire.mock.calls.filter(([, request]) => request?.method === "POST");
       expect(writes).toHaveLength(1);
+      expect(api.takeBillPayment).not.toHaveBeenCalled();
       expect(writes[0]![0]).toBe("/api/working-orders/wo-4/payments");
       expect(JSON.parse(String(writes[0]![1]!.body))).toEqual({
         kind: "contribution",
-        method: "card",
-        entry: "reader",
+        ...(takesCash ? { method: "cash", tendered: "0.00" } : { method: "card", entry: "reader" }),
+        ...{ receipt: { medium: "print" }, revision: 0 },
         amount: "0.00",
         applied: "0.00",
         tip: "0.00",
@@ -10569,8 +10574,11 @@ describe("till-app: giving back a bill payment", () => {
         submissionId: expect.any(String),
         shownInvoice: null,
       });
-      const shown = el.shadowRoot!.querySelector("till-settlement-document-dialog")?.result;
-      expect(shown).toEqual(latestTotal === "0.00" ? ticket : undefined);
+      expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).toBeNull();
+      if (latestTotal !== "0.00")
+        await expect
+          .poll(() => text(order.shadowRoot!.querySelector("[data-order-foot-bar]")))
+          .toContain(codeMessage("bill.allocation_changed"));
     },
   );
 

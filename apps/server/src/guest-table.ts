@@ -2,6 +2,7 @@ import { guestCancelledDishes } from "./collection-view.js";
 import { canPayPrintedBill, hasOriginalPrint } from "./guest-payment.js";
 import { approvalTables } from "./guest-approval.js";
 import { readGroups } from "./order-group-reads.js";
+import { closesBefore } from "./bill-reopen-close.js";
 import { isReopenedIn } from "./reopened-party-guard.js";
 import { phonePayments } from "./online-payment.js";
 import type { Database } from "@waitron/db";
@@ -234,7 +235,10 @@ export async function guestBillBalance(
   const printed = status === "placed" && !!saleId && (await hasOriginalPrint(tx, saleId));
   const tillOnly =
     (status === "placed" && !printed) ||
-    (status === "open" && !!saleId && (await isReopenedIn(tx, null, billId)));
+    (status === "open" &&
+      ((!!saleId && (await isReopenedIn(tx, null, billId))) ||
+        // The bill itself is counted.
+        (await closesBefore(tx, billId, new Set([billId]))).size > 1));
   const tips = await guestTips(tx);
   return {
     billId,

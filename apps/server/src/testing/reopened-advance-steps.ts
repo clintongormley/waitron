@@ -56,7 +56,6 @@ export function reopenedAdvanceSteps(current: () => AdvanceVenue) {
         (await lineOf(billId, dish)).lineNo,
         undefined,
         {
-          closeConfirmed: true,
           reasonId: await inTx(venue(), cancelReasonId),
           approver: { personId: venue().adminId, pin: "1234" },
         },

@@ -231,3 +231,24 @@ it("Escape with a typed address asks first and stays open when the draft is kept
   form.remove();
   expect(coordinator!.isDirty()).toBe(false);
 });
+
+it("opens with an address given, sends it unchanged, and Cancel does not ask about it", async () => {
+  await mount("<div></div>");
+  const ask = vi.fn(async () => "keep" as const);
+  const { form, field, send } = await mountInvoiceEmailForm(host, {
+    withDrafts: true,
+    recipient: "ana@example.com",
+    ask,
+  });
+  const sent = vi.fn();
+  const cancelled = vi.fn();
+  form.send = sent;
+  form.addEventListener("wt-invoice-email-cancel", cancelled);
+  expect(field!.value).toBe("ana@example.com");
+  expect(send).toMatchObject({ variant: "primary", disabled: false });
+  send.click();
+  expect(sent).toHaveBeenCalledExactlyOnceWith("ana@example.com");
+  form.shadowRoot!.querySelector<HTMLElement>("[data-email-cancel]")!.click();
+  await vi.waitFor(() => expect(cancelled).toHaveBeenCalledOnce());
+  expect(ask).not.toHaveBeenCalled();
+});

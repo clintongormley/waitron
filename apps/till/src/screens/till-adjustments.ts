@@ -39,7 +39,7 @@ import {
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { StoredLines } from "../widgets/basket.js";
 import { billName, receivedOf } from "../state/bill-state.js";
-import { approvalText, appliesAtOnce, billWouldClose } from "../state/discount-answers.js";
+import { approvalText, appliesAtOnce, leavesNothingToPay } from "../state/discount-answers.js";
 import {
   counterDiscounted,
   counterGiven,
@@ -471,7 +471,8 @@ export class TillAdjustments {
       let taken = read;
       let atOnce: boolean;
       if (cancel) {
-        atOnce = taken !== undefined && !billWouldClose(preview, this.#received({ ...now, taken }));
+        atOnce =
+          taken !== undefined && !leavesNothingToPay(preview, this.#received({ ...now, taken }));
       } else {
         atOnce = oneTap === true && appliesAtOnce(choice, preview, this.#received(now));
         if (atOnce) {

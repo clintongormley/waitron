@@ -281,7 +281,7 @@ describe("Close without paying after a dish was taken off a printed bill", () =>
       sql`select id from sales order by rowid desc limit 1`,
     );
     await B.reopen(billId);
-    await B.cancel(billId, free.lineNo, { closeConfirmed: false });
+    await B.cancel(billId, free.lineNo);
     for (const [lineId, amount] of [
       [extra.id, "0.20"],
       [paid.id, "6.22"],

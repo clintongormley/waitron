@@ -281,8 +281,6 @@ export type PreparedClose = {
   /** The bill's own revision, read before any dish came off. */
   billRevision: number;
   bill: ClosingBill;
-  /** The party's bills; the bill alone with no party. */
-  bills: ClosingBill[];
   reading: TrustedReading;
   /** Every right closing needs; a cancel needs exactly one. */
   rights: CloseRight[];
@@ -438,7 +436,6 @@ export async function prepareCloseWithoutPaying(
     revision,
     billRevision,
     bill,
-    bills,
     reading,
     rights,
     ...close,
@@ -843,7 +840,7 @@ export async function closeWithoutPaying(
         }
         throw error;
       });
-      const { view, partyId, bill, bills, reading } = prepared;
+      const { view, partyId, bill, reading } = prepared;
       if (view.ending !== ending || view.shown !== shown)
         throw new AppError("bill.changed", { workingOrderId: billId });
       if (cancels && prepared.saleId !== null) approvedBy = await approved(prepared.rights[0]!);
@@ -895,7 +892,6 @@ export async function closeWithoutPaying(
       const edit = await discardBillDraft(tx, billId, operatorId, deps.attendance);
       const left = await leaveUnpaid(tx, deps, cfg, {
         bill,
-        bills,
         saleId,
         issuedNow: prepared.saleId === null,
         due,

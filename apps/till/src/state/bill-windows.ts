@@ -3,11 +3,7 @@ import type { TillApi } from "../api/client.js";
 import type { StaffMember } from "../api/device-session-api.js";
 import type { FinishTableResolution, UnservedDish } from "../api/finish-table-types.js";
 import type { BillRevisions } from "../api/floor-api.js";
-import type {
-  CancellationRead,
-  CancelItemRequest,
-  CancelWouldClose,
-} from "../api/line-cancel-types.js";
+import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { ListedCorrection } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
@@ -74,15 +70,6 @@ export interface CancellingItem {
     choice: CancelItemChoice;
     authorizers: StaffMember[];
     error: ApproverRefusal | null;
-  };
-  /** The box said the cancel sent would close the bill. Its button sends `command` again, same
-   * submission and approver, with `closeConfirmed`. */
-  stop?: {
-    bill: CancelWouldClose["billTotal"];
-    command: CancelItemRequest;
-    choice: CancelItemChoice;
-    /** Who could approve the PIN the cancel was sent with, for asking again if it is refused. */
-    authorizers?: StaffMember[];
   };
 }
 

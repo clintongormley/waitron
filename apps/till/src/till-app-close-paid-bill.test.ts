@@ -314,6 +314,120 @@ it("closes and prints with one press, then offers Finish table", async () => {
   expect(documentWindow(el)).toBeUndefined();
 });
 
+const CORRECTED = ["Print corrected receipt", "Email corrected receipt"];
+const corrects = (over: object) => ({
+  getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], ...over }),
+});
+const due = corrects({ emailAvailable: true, correctionDue: { fullInvoice: false } });
+
+describe("a reopened bill with nothing owed", () => {
+  type Opened = Awaited<ReturnType<typeof openPaid>>;
+  const closesWith = (way: "printed" | "listed", api: Opened["api"], box: Opened["box"]) =>
+    vi.mocked(api.closeZeroBill).mockImplementation(async () => {
+      box.status = "settled";
+      const correction = { saleId: "sale-2", fullInvoice: false, way };
+      return { ...invoiceOf("120.00"), correction };
+    });
+
+  it("follows the box, reading it again after another till's change", async () => {
+    const stream = liveReadFixture();
+    const api = {
+      readLiveEvents: stream.read,
+      ...corrects({ emailAvailable: true, nothingToCorrect: true }),
+    };
+    const { el, box } = await openPaid({ bill: { reopened: true }, api });
+    expect(words(el)).toEqual(["Close, no changes"]);
+    stream.event("ready");
+    api.getInvoiceDeliveryOptions.mockResolvedValue({ emailAvailable: true, printers: [] });
+    box.revision++;
+    stream.event("change", '[{"type":"working_orders"}]');
+    await expect.poll(() => words(el)).toEqual(CORRECTED);
+    await expect.poll(() => foot(el).map((button) => button.disabled)).toEqual([false, false]);
+  });
+
+  it("closes with one press, the box printing its one document, once read again when it had changed", async () => {
+    const requestEmailDelivery = vi.fn();
+    const { el, api, box } = await openPaid({
+      bill: { reopened: true },
+      api: { ...due, requestEmailDelivery },
+    });
+    closesWith("printed", api, box);
+    box.revision = 7;
+    vi.mocked(api.closeZeroBill).mockRejectedValueOnce({ code: "working_order.out_of_date" });
+    press(el, "print");
+    await expect.poll(() => tableOrder(el).bills[0]!.revision).toBe(7);
+    await expect.poll(() => foot(el).map((button) => button.disabled)).toEqual([false, false]);
+    press(el, "print");
+    press(el, "print");
+    await expect.poll(() => words(el)).toEqual(["Finish table"]);
+    const sent = vi.mocked(api.closeZeroBill).mock.calls.map(([, asked]) => asked);
+    const receipt = { medium: "print" };
+    expect(sent).toMatchObject([0, 7].map((revision) => ({ revision, receipt })));
+    expect(api.printReceipt).not.toHaveBeenCalled();
+    expect(requestEmailDelivery).not.toHaveBeenCalled();
+    expect(documentWindow(el)).toBeUndefined();
+  });
+
+  it("says an email the box printed instead was not sent, and offers it again", async () => {
+    const { el, api, box } = await openPaid({
+      bill: { reopened: true },
+      api: {
+        ...due,
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
+        getReceiptEmailDeliveries: vi.fn().mockResolvedValue({
+          ...NOT_DELIVERED,
+          actions: { ...NOT_DELIVERED.actions, email: { designation: "duplicate" } },
+        }),
+      },
+    });
+    closesWith("printed", api, box);
+    press(el, "email");
+    await expect.poll(() => emailWindow(el)).toBeTruthy();
+    void emailWindow(el)!.send!("ana@example.com");
+    const shown = () => documentWindow(el);
+    await expect
+      .poll(() => text(shown()?.querySelector("[data-undelivered]")))
+      .toBe("Receipt not sent");
+    await expect
+      .poll(() => text(shown()?.querySelector("[data-test=email-invoice]")))
+      .toBe("Send by email");
+    expect(shown()!.querySelector("[data-print-undelivered]")).toBeNull();
+  });
+
+  it("opens the window that prints the correction no printer took, by its sale", async () => {
+    const reprintTransaction = vi.fn().mockResolvedValue(undefined);
+    const { el, api, box } = await openPaid({
+      bill: { reopened: true },
+      equipment: noPrinter,
+      api: {
+        ...due,
+        reprintTransaction,
+        setDeviceEquipment: vi.fn().mockResolvedValue(receiptPrinterEquipment()),
+        getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
+        getReceiptEmailDeliveries: vi.fn().mockResolvedValue(NOT_DELIVERED),
+      },
+    });
+    closesWith("listed", api, box);
+    press(el, "print");
+    await expect
+      .poll(() => text(documentWindow(el)?.querySelector("[data-undelivered]")))
+      .toBe("No receipt printer is assigned to this device.");
+    const shown = documentWindow(el)!;
+    const picker = () => shown.querySelector<HTMLElement>("[data-test=invoice-printer-toggle]");
+    await expect.poll(() => text(picker())).toBe("Receipt printer: None");
+    picker()!.click();
+    await expect.poll(() => shown.querySelector("wt-combobox")).not.toBeNull();
+    await chooseOption(shown.querySelector("wt-combobox")!, BAR_PRINTER.id);
+    const print = () => shown.querySelector<HTMLElement>("[data-print-undelivered]");
+    await expect.poll(() => text(print())).toBe(`Print on ${BAR_PRINTER.name}`);
+    print()!.click();
+    await expect
+      .poll(() => reprintTransaction.mock.calls)
+      .toEqual([["sale-2", undefined, BAR_PRINTER.id]]);
+    expect(api.printReceipt).not.toHaveBeenCalled();
+  });
+});
+
 it("keeps the buttons greyed until the closed bill has been read again", async () => {
   const { el, api, box } = await openPaid();
   let answer!: () => void;
@@ -1211,6 +1325,7 @@ it.each<[string, Setup, string[]]>([
   ["free", FREE, INVOICE_PAIR],
   ["exactly paid, its payments not read", UNREAD, INVOICE_PAIR],
   ["exactly paid, its payments read", { balance: ordinary }, PAIR],
+  ["reopened and paid", { bill: { reopened: true }, balance: ordinary, api: due }, CORRECTED],
 ])(
   "shows the ways to close, and no payment window, once a free dish is sent on a bill that is %s at a table that pays first",
   async (_, setup, pair) => {
@@ -1286,16 +1401,6 @@ it.each<[string, Setup, string]>([
       .toBe(setup.balance!.outstanding ?? "0.00");
   },
 );
-
-it("offers no Pay and send for a free dish on a reopened paid bill at a table that pays first", async () => {
-  const { el } = await openPaid({ api: { listZones: paysFirst() }, balance: ordinary });
-  await expect.poll(() => tableOrder(el).billBalance).not.toBeNull();
-  tableOrder(el).draftStore!.addProduct({ ...tea, unitPrice: "0.00" }, "1");
-  await expect.poll(() => words(el)).toEqual(["Pay and send €0.00"]);
-  tableOrder(el).bills = tableOrder(el).bills.map((bill) => ({ ...bill, reopened: true }));
-  await tableOrder(el).updateComplete;
-  expect(words(el)).toEqual([]);
-});
 
 const sentDish = row("l-1", "Lubina", "1.000");
 const waitingDish = row("l-2", "Tarta", "1.000", { ...UNSENT, lineNo: 2 });

@@ -183,7 +183,7 @@ type IssueOptions = {
    * back in a refund, so it is written as it stands (plan A1621 D6). `moneyMoved` implies it, and
    * also files a product taken off sale. */
   unattended?: true;
-  closeZero?: boolean;
+  closeZero?: boolean | "pressed";
   keptAt?: string;
   refundCompletedAt?: string;
   /** When a payment on the bill was received, by a caller that has just received it: on a settled
@@ -198,9 +198,6 @@ type IssueOptions = {
   /** When the meal had ended by, for an invoice issued later: the earlier of it and, with
    * `datedByLatestAcceptance`, the latest acceptance is when the meal ended. */
   mealEndedBy?: string;
-  /** Awaited once the bill is found ready to issue or settle, before anything is written: what it
-   * throws stops both. */
-  beforeClosing?: () => Promise<void>;
 };
 interface IssueOutcome {
   invoice: TillSaleResult | null;
@@ -272,7 +269,7 @@ export async function readyToIssue(
   // An advance given back in full through Correct invoice pays nothing of the bill.
   const crediting = credits.some((credit) => compareDecimal(credit.gross, ZERO) > 0);
   const ownReceived = received.filter((row) => !advancePayments.has(row.id));
-  if (ownReceived.length === 0 && !crediting && options.closeZero !== true) return notYet;
+  if (ownReceived.length === 0 && !crediting && !options.closeZero) return notYet;
   if (rows.some((row) => row.state === "pending" && row.readerChoice !== "replace")) {
     if (!phone) return notYet;
     return {
@@ -372,7 +369,6 @@ async function issueOrSettleWhenFullyPaid(
       });
     return found.outcome;
   }
-  await options.beforeClosing?.();
   const { order, received, advancePayments, credits, crediting, ownReceived, held, figures } =
     found.ready;
   const { issued } = figures;
@@ -656,7 +652,6 @@ export async function issueIfFullyPaid(
     | "datedByLatestAcceptance"
     | "mealEndedBy"
     | "refundCompletedAt"
-    | "beforeClosing"
   > = {},
 ): Promise<TillSaleResult | null> {
   return (await issueWhenFullyPaid(tx, deps, cfg, workingOrderId, operatorId, options)).invoice;

@@ -56,19 +56,35 @@ export async function readRefundReceipt(
   return first && firstDeliveryOf(tx, first.id, `issuance:${first.id}`);
 }
 
-/** The correction `billId`'s latest reopening closed with, and whether it corrects a full invoice,
- * when it was only listed under Alerts. */
-export async function readListedCorrection(
+/** The correction a reopened bill closed with, whether it corrects a full invoice, and how it first
+ * went out: no `way` when no delivery of it is found. */
+export interface ClosingCorrection {
+  saleId: string;
+  fullInvoice: boolean;
+  way?: RefundReceipt["way"];
+  recipient?: string;
+}
+
+/** The {@link ClosingCorrection} of `billId`'s latest reopening; undefined when it filed none. */
+export async function readClosingCorrection(
   tx: Transaction,
   billId: string,
-): Promise<{ fullInvoice: boolean; saleId: string } | undefined> {
-  const reopening = (await latestReopening(tx, billId))!;
-  if ((await deliveryOfCorrection(tx, reopening))?.way !== "listed") return undefined;
+): Promise<ClosingCorrection | undefined> {
+  const reopening = await latestReopening(tx, billId);
+  if (!reopening?.correctiveSaleId) return undefined;
   const { id } = (await readOrderInvoice(tx, billId))!;
   return {
+    ...(await deliveryOfCorrection(tx, reopening)),
     fullInvoice: await correctionTargetNamesACustomer(tx, id),
-    saleId: reopening.correctiveSaleId!,
+    saleId: reopening.correctiveSaleId,
   };
+}
+
+/** {@link readClosingCorrection}'s, when it was only listed under Alerts. */
+export async function readListedCorrection(tx: Transaction, billId: string) {
+  const correction = await readClosingCorrection(tx, billId);
+  if (correction?.way !== "listed") return undefined;
+  return { fullInvoice: correction.fullInvoice, saleId: correction.saleId };
 }
 
 async function latestReopening(tx: Transaction, billId: string) {

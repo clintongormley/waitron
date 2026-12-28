@@ -1,5 +1,6 @@
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { PartyBill } from "../api/floor-api.js";
+import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
@@ -11,19 +12,21 @@ import {
   owing,
   paidOpenBill,
 } from "../state/bill-state.js";
-import { PaidBillClose, documentToPrinter } from "../state/close-paid-bill.js";
+import { PaidBillClose, correctionOf, documentToPrinter } from "../state/close-paid-bill.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { TillApp } from "../till-app.js";
 import { errorText } from "../widgets/counter-error-message.js";
 import type { FinishTableHost } from "./finish-table.js";
 import { finishWaitsOn } from "./finish-table-pricing.js";
+import { readInvoiceDeliveryOptions } from "./invoice-details-view.js";
 import { readRefundBalance } from "./till-bill-refund.js";
 import { hasSentDishes } from "./table-order-foot-options.js";
 import { tablePaidBillTill } from "./table-paid-bill.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";
 
 type PaidBillsApp = TillApp["viewOptions"];
-type Balances = Map<string, BillBalance | undefined>;
+/** Each bill's balance, with what a reopened one is due when closed. */
+type Balances = Map<string, (BillBalance & { delivery?: InvoiceDeliveryOptions }) | undefined>;
 
 const hasDishes = (app: PaidBillsApp, bill: PartyBill) =>
   !emptyOpenBill(bill, hasSentDishes(app.currentOrders(), bill.workingOrderId) ? 1 : 0, 0);
@@ -50,9 +53,13 @@ export function paidOpenBills(
 }
 
 export async function readBalances(api: TillApi, bills: readonly PartyBill[]): Promise<Balances> {
-  const read = bills.map(
-    async ({ workingOrderId: id }) => [id, await readRefundBalance(api, id)] as const,
-  );
+  const read = bills.map(async ({ workingOrderId: id, reopened }) => {
+    const [balance, delivery] = await Promise.all([
+      readRefundBalance(api, id),
+      reopened ? readInvoiceDeliveryOptions(api, id) : null,
+    ]);
+    return [id, balance && { ...balance, ...(delivery && { delivery }) }] as const;
+  });
   return new Map(await Promise.all(read));
 }
 
@@ -78,7 +85,8 @@ export async function finishOpensOn(
 /** A document of a bill Finish closed that did not go, and why when the till knows. */
 export interface Undelivered {
   session: number;
-  full: boolean;
+  /** What says so of a full invoice or its correction; false for a receipt. */
+  full: StringKey | false;
   why?: StringKey | undefined;
 }
 
@@ -95,22 +103,26 @@ export function sayUndelivered(
   if (receipts.length > 0)
     said.push(receipts.length > 1 ? "paid.receipts_failed" : "paid.receipt_failed");
   said.push(receipts[0]?.why);
-  if (invoice) said.push("invoice.not_delivered", receipts.length > 0 ? undefined : invoice.why);
+  said.push(...theirs.map(({ full }) => full || undefined));
+  if (receipts.length === 0) said.push(invoice?.why);
   const undelivered = [...new Set(said.filter((key) => key !== undefined))];
   if (undelivered.length > 0) host.errorKey = { undelivered, after: host.readError() };
 }
 
-export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[]) {
+export function paidBillRows(app: PaidBillsApp, bills: readonly PartyBill[], balances: Balances) {
   const till = tablePaidBillTill(app);
   return bills.map((bill) => {
-    const full = till.invoice(bill.workingOrderId) !== null;
-    const words: StringKey = documentToPrinter(till, bill.workingOrderId)
-      ? full
-        ? "table.finish_invoice_to_print"
-        : "table.finish_receipt_to_print"
-      : full
-        ? "table.finish_invoice_to_issue"
-        : "table.finish_receipt_to_issue";
+    const id = bill.workingOrderId;
+    const delivery = balances.get(id)?.delivery;
+    const correction = correctionOf(till, id, delivery);
+    const what = correction ?? (till.invoice(id) ? "invoice" : "receipt");
+    const prints = correction
+      ? till.mayPrint() && !delivery?.correctionDue?.emailedTo
+      : documentToPrinter(till, id);
+    const words: StringKey =
+      what === "unchanged"
+        ? "table.finish_no_changes"
+        : `table.finish_${correction ? "corrected_" : ""}${what}_to_${prints ? "print" : "issue"}`;
     return { label: billNumberLabel(bill), total: bill.total, words: t(words) };
   });
 }
@@ -126,7 +138,7 @@ export async function closePaidBills(
   unanswered: Set<string>,
 ): Promise<{ refusal?: ReturnType<typeof errorText>; unanswered?: boolean }> {
   const session = app.bill.operatorSession;
-  for (const { workingOrderId: id } of bills) {
+  for (const { workingOrderId: id, reopened } of bills) {
     let closed = false;
     let said: CounterError | undefined;
     let lost = false;
@@ -145,13 +157,16 @@ export async function closePaidBills(
         },
         closed: (_, ticket, failed) => {
           closed = true;
+          const full = ticket.correction?.fullInvoice ?? deliversAsFullInvoice(ticket);
+          const what = `invoice.${ticket.correction ? "corrective_" : ""}not_delivered` as const;
           if (failed || said !== undefined)
-            undelivered.push({ session, full: deliversAsFullInvoice(ticket), why: failed?.reason });
+            undelivered.push({ session, full: full && what, why: failed?.reason });
         },
       },
     );
     await close.closeAsSaved(id);
-    if (lost && !closed) unanswered.add(id);
+    // The box delivers a reopened bill's correction itself, so the till owes it nothing.
+    if (lost && !closed && !reopened) unanswered.add(id);
     if (!current()) return {};
     if (!closed) {
       const refusal = said === undefined ? "" : errorText(said, [], app.tables());

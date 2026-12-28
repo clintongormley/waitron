@@ -95,7 +95,7 @@ export async function setWorkingOrderLabel(
  * offer and variant, edits it; any other line is new; a stored dish line no basket line edits is
  * removed. A dish that is served, started or fired, or was sent with no kitchen record, is refused
  * rather than replaced, left out or lowered. An absent label clears it: the whole request is the
- * new state. A save given `issue` may close a reopened bill, so it must name who saves.
+ * new state.
  */
 export async function updateHeldOrder(
   deps: WorkingOrderDeps & { admission: TradingAdmission },
@@ -138,21 +138,7 @@ export async function updateHeldOrder(
           ),
         );
     }
-    if (issue !== undefined)
-      await afterStaffChange(
-        tx,
-        issue.fiscal,
-        issue.saleCfg,
-        id,
-        req.operatorId,
-        issue.automatic
-          ? {
-              beforeClosing: async () => {
-                throw new AppError("working_order.automatic_settlement", {});
-              },
-            }
-          : undefined,
-      );
+    if (issue !== undefined) await afterStaffChange(tx, issue.fiscal, issue.saleCfg, id);
     if (changed) await captureOrderEdit(tx, attendance, id, req.operatorId, revision, "save", at);
     return issue === undefined ? revision : { revision };
   });

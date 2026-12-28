@@ -39,6 +39,7 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import * as cancel from "./testing/cancel-line.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { pinMainBoxKey } from "./testing/pinned-main-box.js";
 import {
@@ -78,7 +79,7 @@ type Bill = Awaited<ReturnType<typeof sell>>;
 async function saladOff(on: BillVenue, billId: string, line = 2) {
   ok(await reopenInPlace(on, billId));
   const reasonId = await inTx(on, cancel.cancelReasonId);
-  const allowed = { reasonId, approver: manager(on), closeConfirmed: true };
+  const allowed = { reasonId, approver: manager(on) };
   ok(await cancel.cancelItemHttp(on.db, on.app, on.cookie, billId, line, undefined, allowed));
 }
 
@@ -543,7 +544,7 @@ it.each(["corrected here", "refused", "refused after one never corrected"])(
     expect(await uncorrected(spare)).toHaveLength(1);
     if (how === "corrected here") {
       await check(spare);
-      await saladOff(spare, billId);
+      await changeThenPress(spare, billId, () => saladOff(spare, billId));
       expect(correctedOn(spare)).toEqual([{ total: -1200 }]);
     } else
       spare.db.run(sql`update refunds set state = 'failed', failed_at = created_at
@@ -587,7 +588,7 @@ it.each(["refunded", "kept as a tip", "given back"])(
     if (how === "given back") {
       ok(await reopenInPlace(spare, billId));
       await sale.payPart(spare, billId, { cash: "12.00" });
-    } else await saladOff(spare, billId, 3);
+    } else await changeThenPress(spare, billId, () => saladOff(spare, billId, 3));
     await check(spare);
     expect(await uncorrected(spare)).toEqual([]);
   },

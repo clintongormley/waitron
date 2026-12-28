@@ -1234,7 +1234,7 @@ describe("the public cancellation read and command", () => {
         },
       );
       expect(payment.status).toBe(200);
-      const body = await bodyFor(p, { closeConfirmed: true });
+      const body = await bodyFor(p);
       const first = await post(p, body, venue.cookie.supervisor);
       expect(first.status).toBe(200);
       expect(first.json).toMatchObject({
@@ -1761,11 +1761,9 @@ describe("a cancel that leaves the bill paid in full", () => {
     expect(after.jobs.length).toBeGreaterThan(before.jobs.length);
     expect(after.sales.filter((s) => s.workingOrderId === p.billId)).toHaveLength(1);
     expect(after.bills.find((b) => b.id === p.billId)?.status).toBe("settled");
-    expect((await post(p, { ...body, closeConfirmed: true })).json).toEqual(cancelled.json);
-    expect(await everything()).toEqual(after);
-    const unflagged = await post(p, body);
-    expect(unflagged.status, JSON.stringify(unflagged.json)).toBe(200);
-    expect(unflagged.json).toEqual(cancelled.json);
+    const repeated = await post(p, body);
+    expect(repeated.status, JSON.stringify(repeated.json)).toBe(200);
+    expect(repeated.json).toEqual(cancelled.json);
     expect(await everything()).toEqual(after);
   });
 
@@ -1817,7 +1815,7 @@ describe("a cancel that leaves the bill paid in full", () => {
     expect(closed.json).toHaveProperty("invoice.total", "2.00");
   });
 
-  it("applies a cancel that leaves the bill not fully paid without the flag", async () => {
+  it("applies a cancel that leaves the bill not fully paid", async () => {
     const p = await fixture("fire");
     await contribute(p.billId, "1.00");
     const answer = await post(p, await bodyFor(p));
@@ -1826,7 +1824,7 @@ describe("a cancel that leaves the bill paid in full", () => {
     expect((await frozen()).bills.find((b) => b.id === p.billId)?.status).toBe("open");
   });
 
-  it("applies an unpaid bill's cancel without the flag", async () => {
+  it("applies an unpaid bill's cancel", async () => {
     const p = await fixture("fire");
     const answer = await post(p, await bodyFor(p));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -1855,18 +1853,6 @@ describe("a cancel that leaves the bill paid in full", () => {
     const answer = await post(p, await bodyFor(p, { outcome: "keep_charge" }));
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).not.toHaveProperty("invoice");
-  });
-
-  it.each([1, "true", null])("refuses closeConfirmed %j", async (value) => {
-    const p = await fixture("fire");
-    const before = await frozen();
-    const answer = await post(p, await bodyFor(p, { closeConfirmed: value }));
-    expect(answer.status).toBe(400);
-    expect(answer.json).toEqual({
-      code: "management.request_invalid",
-      params: { field: "closeConfirmed" },
-    });
-    expect(await frozen()).toEqual(before);
   });
 });
 

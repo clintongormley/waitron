@@ -471,7 +471,6 @@ it.each(["waiting", "served", "reopen"])(
       const cancelled = await cancelItemHttp(venue.db, app, cookie, tabId, wine.lineNo, undefined, {
         reasonId: await inTx(venue, cancelReasonId),
         preparationStarted: false,
-        closeConfirmed: true,
       });
       expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
     } else await checkFinish(order, missing, [wine.id], "30.00");
@@ -929,7 +928,6 @@ it("leaves only the Soup and then nothing to pay before payment with free Water 
     const saved = await cancelItemHttp(venue.db, app, cookie, tabId, row.lineNo, undefined, {
       reasonId: await inTx(venue, cancelReasonId),
       preparationStarted: false,
-      closeConfirmed: left === "0.00",
     });
     expect(saved.status, JSON.stringify(saved.json)).toBe(200);
     expect(toScale(await inTx(venue, (tx) => storedOrderTotal(tx, tabId)), 2)).toBe(left);

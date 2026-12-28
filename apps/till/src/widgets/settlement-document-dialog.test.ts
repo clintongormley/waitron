@@ -2956,6 +2956,102 @@ describe("after a close whose document has not gone out", () => {
     expect(send).toHaveBeenCalledOnce();
   });
 
+  /** The earlier document's one attempt, by `medium`. */
+  const sentFirst = (status: "sent" | "failed" | "unknown", medium = "email") => {
+    const attempt = {
+      ...{ id: "first", medium, designation: "original", status },
+      ...{
+        failureCode: null,
+        personId: "p1",
+        printerHold: null,
+        lateSuccess: status === "unknown",
+      },
+      ...{ requestedAt: "2026-11-11T12:00:00.000Z", at: "2026-11-11T12:01:00.000Z" },
+    } as InvoiceDeliveryAttempt;
+    return {
+      ...undelivered({
+        email: { designation: status === "sent" ? "duplicate" : "original" },
+        retryOriginal: status === "failed" ? { medium: "email" } : null,
+      })!,
+      originalCompleted: status === "sent",
+      current: attempt,
+      history: [attempt],
+    };
+  };
+  const correction = { refunded: "Bill closed.", why, closed: "unassigned", correction: true };
+
+  it.each(["F1", "F2"] as const)(
+    "prints a correction on the printer picked, though its %s was printed",
+    async (invoiceType) => {
+      const send = vi.fn().mockResolvedValue(undefined);
+      const { el } = await closedWindow({
+        result: { ...invoiceOf("40.50"), invoiceType },
+        undelivered: { ...correction, print: { send } } as never,
+        deliveries: sentFirst("sent", "receipt"),
+      });
+      expect(parts(el).slice(0, 3)).toEqual(["Bill closed.", why, "Receipt printer: None"]);
+      el.receiptEquipment = roleOf("receipt", bar, [bar]);
+      await el.updateComplete;
+      printOn(el).click();
+      await vi.waitFor(() => expect(send).toHaveBeenCalledExactlyOnceWith("bar"));
+    },
+  );
+
+  it.each(
+    (["F1", "F2"] as const).flatMap((type) =>
+      (["sent", "failed", "unknown"] as const).map((status) => [type, status] as const),
+    ),
+  )(
+    "offers to send a correction, saying nothing of the earlier %s whose email is %s",
+    async (invoiceType, status) => {
+      const { el } = await closedWindow({
+        result: { ...invoiceOf("40.50"), invoiceType },
+        undelivered: { ...correction, print: { send: vi.fn() } } as never,
+        deliveries: sentFirst(status),
+        emailOpen: true,
+      });
+      expect(parts(el)).toEqual([
+        "Bill closed.",
+        why,
+        "Receipt printer: None",
+        "Send by email",
+        "Done",
+      ]);
+      const step = el.shadowRoot!.querySelector("wt-invoice-email-dialog")!;
+      expect(step.labels.heading).toBe("Send by email");
+      const heard = vi.fn();
+      el.addEventListener("email-invoice", heard);
+      el.shadowRoot!.querySelector<HTMLElement>("[data-test=email-invoice]")!.click();
+      expect(heard).toHaveBeenCalledOnce();
+    },
+  );
+
+  it.each(["F1", "F2"] as const)(
+    "offers email alone for a correction printed instead of emailed (%s)",
+    async (invoiceType) => {
+      const { el } = await closedWindow({
+        result: { ...invoiceOf("40.50"), invoiceType },
+        undelivered: { refunded: "Bill closed.", why: "Receipt not sent", correction: true },
+        receiptEquipment: roleOf("receipt", bar, [bar]),
+        invoiceEquipment: roleOf("invoice", office, [office]),
+        deliveries: sentFirst("sent"),
+      });
+      expect(parts(el)).toEqual(["Bill closed.", "Receipt not sent", "Send by email", "Done"]);
+    },
+  );
+
+  it("says an email of the correction sent from the window failed, and offers it again", async () => {
+    const { el } = await closedWindow({
+      undelivered: { ...correction, print: { send: vi.fn() } } as never,
+      deliveries: sentFirst("failed"),
+      emailedTo: "ana@example.com",
+    });
+    expect(el.shadowRoot!.querySelector("[data-test=delivery-status]")).not.toBeNull();
+    expect(parts(el)).toEqual(
+      expect.arrayContaining(["Send the email again", "Send to another address"]),
+    );
+  });
+
   it("does not print while the printer picked is still being saved", async () => {
     const { el } = await closedWindow({
       receiptEquipment: roleOf("receipt", bar, [bar]),

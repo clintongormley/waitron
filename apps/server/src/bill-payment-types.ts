@@ -11,6 +11,7 @@ import type { CustomItemConfirmation, CustomOrderLine } from "./custom-item.js";
 import type { HeldOrderMenuLine, UpdateHeldOrderRequest } from "./working-order-edit-state.js";
 import type { InvoiceIdentity } from "./merge-invoice.js";
 import type { ItemsInvoiceChoice } from "./pay-for-items-invoice.js";
+import type { ClosingCorrection } from "./refund-receipt-way.js";
 
 export type BillPaymentDeps = TillSaleDeps & {
   paymentsEnabled?: boolean;
@@ -59,7 +60,7 @@ export type CounterPayment = CounterPaymentBasket & {
 export interface BillPaymentRequest extends BillPaymentAsk, OutsideCardDetails {
   noReceiptRequest?: boolean;
   submissionId: string;
-  /** The Counter order's revision the till showed; read only when 0.00 closes the order. */
+  /** The revision the till showed of the bill or Counter order; read only when 0.00 closes it. */
   revision?: number;
   /** A card only: `manual` is a card charged on a terminal the POS does not drive, `reader` one
    * the provider drives. */
@@ -101,4 +102,10 @@ export interface BillPaymentResult {
   /** Present when the bill is invoiced: by this payment, or, on a replay, since. */
   invoice?: TillSaleResult;
 }
-export type SettledBill = { outcome: "settled"; balance: BillBalance; invoice: TillSaleResult };
+export type SettledBill = {
+  outcome: "settled";
+  balance: BillBalance;
+  /** A reopened bill's may be an earlier one: `correction` names what closing it filed. */
+  invoice: TillSaleResult;
+  correction?: ClosingCorrection;
+};

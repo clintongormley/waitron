@@ -1438,13 +1438,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
   });
 });
 
-describe("a table's dish cancel the box says would close the bill", () => {
-  const wouldClose = {
-    code: "bill.cancel_would_close",
-    status: 409,
-    workingOrderId: "wo-4",
-    billTotal: { before: "8.50", after: "2.50" },
-  };
+describe("a table's dish cancel", () => {
   type Component = CancellationRead["context"]["components"][number];
   /** The cancel read of a dish the kitchen has not been asked to make yet, so its one answer is
    * Take it off the bill. */
@@ -1466,121 +1460,9 @@ describe("a table's dish cancel the box says would close the bill", () => {
       };
     };
   }
-  const stopFacts = (el: TillApp) =>
-    [...(cancelSheet(el)?.shadowRoot!.querySelectorAll("[data-cancel-fact]") ?? [])].map((line) =>
-      line.textContent!.trim(),
-    );
-  const confirmButton = (el: TillApp) =>
-    cancelSheet(el)?.shadowRoot!.querySelector<HTMLElement & { variant: string }>(
-      "[data-cancel-confirm]",
-    ) ?? null;
   const approval = (el: TillApp) => approvalIn(el);
   const sentBody = (cancelItem: { mock: { calls: unknown[][] } }, call: number) =>
     cancelItem.mock.calls[call]![2] as Record<string, unknown>;
-
-  it("stops on the bill's before and after, and its red button sends the same cancel saying it may close the bill", async () => {
-    const cancelItem = vi
-      .fn()
-      .mockRejectedValueOnce(wouldClose)
-      .mockResolvedValue({ revision: 2, invoice: saleResult });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
-    await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
-    await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
-    expect(confirmButton(el)!.variant).toBe("danger");
-    expect(sheetRefusal(stepSheet(el))).toBe("");
-    expect(banner(el)).toBeNull();
-    expect(cancelItem).toHaveBeenCalledTimes(1);
-    expect(sentBody(cancelItem, 0)).not.toHaveProperty("closeConfirmed");
-
-    await tapInSheet(el, "[data-cancel-confirm]");
-    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
-    expect(cancelItem.mock.calls[1]!.slice(0, 2)).toEqual(cancelItem.mock.calls[0]!.slice(0, 2));
-    expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
-    expect(sentBody(cancelItem, 0)).not.toHaveProperty("closeConfirmed");
-    await expect.poll(() => cancelSheet(el)).toBeNull();
-    expect(el.shadowRoot!.querySelector("till-settlement-document-dialog")).not.toBeNull();
-    expect(banner(el)).toBeNull();
-  });
-
-  it("draws the stop left of the order column's dividing line at 1280 × 800, and whole on screen after the window narrows to 390 × 844", async () => {
-    await page.viewport(1280, 800);
-    const cancelItem = vi.fn().mockRejectedValue(wouldClose);
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
-    await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
-    await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
-    const panel = stepSheet(el).shadowRoot!.querySelector(".sheet")!;
-    await expectLeftOfLine(el, "stop", panel);
-
-    await page.viewport(390, 844);
-    await expect
-      .poll(() => {
-        const { left, right, top, bottom, width } = panel.getBoundingClientRect();
-        return { left, right, top, bottom, width };
-      })
-      .toSatisfy(
-        ({
-          left,
-          right,
-          top,
-          bottom,
-          width,
-        }: Pick<DOMRect, "left" | "right" | "top" | "bottom" | "width">) =>
-          left >= 0 && right <= 390 && top >= 0 && bottom <= 844 && width > 0,
-      );
-    expect(stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
-  });
-
-  it("a held Enter sends the cancel once and never presses the stop's red button; a fresh Enter does", async () => {
-    const cancelItem = vi
-      .fn()
-      .mockRejectedValueOnce(wouldClose)
-      .mockResolvedValue({ revision: 2, invoice: saleResult });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
-    await openCancelSheet(el);
-    await cancelSheet(el)!.updateComplete;
-    let heldOnConfirm = 0;
-    const countHeld = (event: KeyboardEvent) => {
-      const confirm = confirmButton(el);
-      if (event.repeat && confirm !== null && confirm.matches(":focus-within")) heldOnConfirm += 1;
-    };
-    window.addEventListener("keydown", countHeld, true);
-    try {
-      cancelSheet(el)!
-        .shadowRoot!.querySelector<HTMLElement>('[data-answer="cancel.off_bill"]')!
-        .focus();
-      await userEvent.keyboard("{Enter>40/}");
-      await flush(el);
-    } finally {
-      window.removeEventListener("keydown", countHeld, true);
-    }
-    expect(heldOnConfirm).toBeGreaterThan(0);
-    expect(cancelItem).toHaveBeenCalledTimes(1);
-    expect(sentBody(cancelItem, 0)).not.toHaveProperty("closeConfirmed");
-    expect(stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
-
-    pastEarlyPress();
-    await userEvent.keyboard("{Enter}");
-    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
-    expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
-    await expect.poll(() => cancelSheet(el)).toBeNull();
-  });
-
-  it("says the request was unsuccessful, with no stop, when the box's bill figures are not amounts", async () => {
-    const cancelItem = vi
-      .fn()
-      .mockRejectedValueOnce({ ...wouldClose, billTotal: { before: "unknown", after: "2.50" } });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
-    await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
-    await expect
-      .poll(() => sheetRefusal(stepSheet(el)))
-      .toBe("Request unsuccessful, please try again.");
-    expect(cancelSheet(el)!.stop).toBeNull();
-    expect(confirmButton(el)).toBeNull();
-    expect(cancelItem).toHaveBeenCalledTimes(1);
-  });
 
   it.each([
     ["wo-check", "Bill 2: This order already has a card payment in progress."],
@@ -1604,17 +1486,16 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.portions_too_many"));
   });
 
-  it("sends once and shows no stop when the box takes the cancel", async () => {
+  it("sends once when the box takes the cancel", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
     const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(cancelItem).toHaveBeenCalledTimes(1);
-    expect(sentBody(cancelItem, 0)).not.toHaveProperty("closeConfirmed");
   });
 
-  it("after a manager's PIN, stops and sends the same cancel with the same approver, asking for no second PIN", async () => {
+  it("sends the cancel once with the manager who gave a PIN", async () => {
     const previewAdjustment = vi.fn().mockResolvedValue({
       reduction: "1.00",
       nominalValue: "1.00",
@@ -1623,7 +1504,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
       lines: [],
     });
     const listApprovers = vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]);
-    const cancelItem = vi.fn().mockRejectedValueOnce(wouldClose).mockResolvedValue({ revision: 2 });
+    const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
     const el = await tableWithSentWine({ previewAdjustment, listApprovers, cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
@@ -1631,17 +1512,13 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => approval(el)).not.toBeNull();
     emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "5678" });
     await flush(el);
-    await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
-    expect(approval(el)).toBeNull();
+    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(cancelItem).toHaveBeenCalledOnce();
     expect(sentBody(cancelItem, 0)).toMatchObject({
       outcome: "remove_charge",
       approver: { personId: "m-1", pin: "5678" },
     });
 
-    await tapInSheet(el, "[data-cancel-confirm]");
-    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
-    expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
-    await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(previewAdjustment).toHaveBeenCalledOnce();
     expect(listApprovers).toHaveBeenCalledOnce();
     expect(approval(el)).toBeNull();
@@ -1767,11 +1644,10 @@ describe("a table's dish cancel the box says would close the bill", () => {
       .toBe("Bill 2: This order already has a card payment in progress.");
   });
 
-  it("gets one PIN for the selection and confirms the same two dishes and invoice once", async () => {
+  it("gets one PIN for the selection and sends the same two dishes once", async () => {
     const cancelItems = vi
       .fn()
       .mockRejectedValueOnce({ code: "adjustment.approval_required", approval: "served" })
-      .mockRejectedValueOnce(wouldClose)
       .mockResolvedValue({ revision: 4, invoice: saleResult });
     const { el, foot } = await selectedWineAndWater(cancelItems);
     expect(stepSheet(el).heading).toBe("Cancel 2 dishes");
@@ -1788,7 +1664,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expect.poll(() => approval(el)).not.toBeNull();
     expect(api.listApprovers).toHaveBeenCalledWith("adjustment.approve", expect.anything());
     await authorise(el, "5678");
-    await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
+    await expect.poll(() => cancelSheet(el)).toBeNull();
     const [party, approved, dishes] = cancelItems.mock.calls[1]!;
     expect(party).toBe("v1");
     expect(approved).toMatchObject({
@@ -1799,14 +1675,7 @@ describe("a table's dish cancel the box says would close the bill", () => {
       approver: { personId: "m-1", pin: "5678" },
     });
     expect(dishes.map((d: { lineId: string }) => d.lineId)).toEqual(["line-1", "water"]);
-    await tapInSheet(el, "[data-cancel-confirm]");
-    expect(cancelItems).toHaveBeenCalledTimes(3);
-    expect(cancelItems.mock.calls[2]!.slice(0, 3)).toEqual([
-      party,
-      { ...approved, closeConfirmed: true },
-      dishes,
-    ]);
-    await expect.poll(() => cancelSheet(el)).toBeNull();
+    expect(cancelItems).toHaveBeenCalledTimes(2);
     expect(foot.querySelector("[data-selected-cancel]")).toBeNull();
     expect(el.shadowRoot!.querySelectorAll("till-settlement-document-dialog")).toHaveLength(1);
   });
@@ -1856,24 +1725,6 @@ describe("a table's dish cancel the box says would close the bill", () => {
     expect(words.getBoundingClientRect().top, at).toBeGreaterThanOrEqual(top - 0.5);
   });
 
-  it("ignores a second tap on the stop's button that follows Authorise at once, and sends a later one", async () => {
-    const cancelItem = vi.fn().mockRejectedValueOnce(wouldClose).mockResolvedValue({ revision: 2 });
-    const el = await tableWithSentWine({
-      previewAdjustment: needsPin(),
-      listApprovers: martaOnly(),
-      cancelItem,
-    });
-    await askedForPin(el);
-    await authorise(el, "5678");
-    await expect.poll(() => confirmButton(el)).not.toBeNull();
-    await userEvent.click(confirmButton(el)!);
-    await flush(el);
-    expect(cancelItem).toHaveBeenCalledTimes(1);
-    await tapInSheet(el, "[data-cancel-confirm]");
-    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
-    expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
-  });
-
   it("closes on the box's answer to a manager's PIN, and slides away still showing the PIN step", async () => {
     const el = await tableWithSentWine({
       previewAdjustment: needsPin(),
@@ -1896,11 +1747,10 @@ describe("a table's dish cancel the box says would close the bill", () => {
     await expectSlidesAway(sheet);
   });
 
-  it("goes back to the PIN step saying Wrong PIN. when the stop's button is refused for the PIN", async () => {
+  it("stays on the PIN step saying Wrong PIN., then sends the same cancel with the next PIN", async () => {
     const listApprovers = martaOnly();
     const cancelItem = vi
       .fn()
-      .mockRejectedValueOnce(wouldClose)
       .mockRejectedValueOnce({ code: "pin.invalid" })
       .mockResolvedValue({ revision: 2 });
     const el = await tableWithSentWine({
@@ -1910,20 +1760,16 @@ describe("a table's dish cancel the box says would close the bill", () => {
     });
     await askedForPin(el);
     await authorise(el, "5678");
-    await tapInSheet(el, "[data-cancel-confirm]");
-    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
-    await expect.poll(() => approval(el)).not.toBeNull();
     const step = approval(el)!;
     await expect
       .poll(() => step.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim())
       .toBe("Wrong PIN.");
-    expect(confirmButton(el)).toBeNull();
     expect(stepSheet(el).heading).toBe(t("override.title"));
     await typeApproverPin(step, "1234");
     pastEarlyPress();
     await userEvent.click(step.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
-    await expect.poll(() => cancelItem.mock.calls.length).toBe(3);
-    expect(sentBody(cancelItem, 2)).toEqual({
+    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
+    expect(sentBody(cancelItem, 1)).toEqual({
       ...sentBody(cancelItem, 0),
       approver: { personId: "m-1", pin: "1234" },
       submissionId: expect.any(String),
@@ -2296,57 +2142,12 @@ describe("a table's dish cancel the box says would close the bill", () => {
     }
   });
 
-  it("sends another answer chosen after Back from the stop at once, with no stop and nothing confirmed", async () => {
-    let answer!: (value: unknown) => void;
-    const cancelItem = vi
-      .fn()
-      .mockRejectedValueOnce(wouldClose)
-      .mockImplementation(() => new Promise((resolve) => (answer = resolve)));
-    const el = await tableWithSentWine({ cancelItem });
-    await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
-    await tapInSheet(el, `[data-reason="${cancelReason.id}"]`);
-    await expect.poll(() => stopFacts(el)).toEqual(["The bill goes from €8.50 to €2.50"]);
-    const back = async () => {
-      await userEvent.click(stepSheet(el).shadowRoot!.querySelector<HTMLElement>("[part='back']")!);
-      await flush(el);
-    };
-    await back();
-    expect(stepSheet(el).heading).toBe(t("cancel.why"));
-    await back();
-    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
-    await tapInSheet(el, "[data-no-reason]");
-    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
-    expect(sentBody(cancelItem, 1)).toMatchObject({ outcome: "keep_charge" });
-    expect(sentBody(cancelItem, 1)).not.toHaveProperty("closeConfirmed");
-    expect(cancelSheet(el)!.stop).toBeNull();
-    expect(confirmButton(el)).toBeNull();
-    answer({ revision: 2 });
-    await expect.poll(() => cancelSheet(el)).toBeNull();
-    expect(cancelItem).toHaveBeenCalledTimes(2);
-  });
-
-  it("says why when the box refuses the cancel sent from the stop", async () => {
-    const cancelItem = vi
-      .fn()
-      .mockRejectedValueOnce(wouldClose)
-      .mockRejectedValueOnce({ code: "tab.portions_too_many", status: 409 });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
-    await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
-    await expect.poll(() => confirmButton(el)).not.toBeNull();
-    await tapInSheet(el, "[data-cancel-confirm]");
-    await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.portions_too_many"));
-    expect(cancelItem).toHaveBeenCalledTimes(2);
-    expect(cancelSheet(el)).not.toBeNull();
-  });
-
-  it("sends the same part of a row again, saying it may close the bill", async () => {
+  it("sends one of a row's dishes, naming every line of the row", async () => {
     const twoDishes = {
       ...orders,
       ungrouped: [...orders.ungrouped, row("line-2", "Vino", "1.000", { lineNo: 2 })],
     };
-    const cancelItem = vi.fn().mockRejectedValueOnce(wouldClose).mockResolvedValue({ revision: 2 });
+    const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
     const el = await tableWithSentWine({
       getTabLines: vi.fn().mockResolvedValue({
         lines: [sentWine, { ...sentWine, id: "line-2", lineNo: 2 }],
@@ -2359,14 +2160,12 @@ describe("a table's dish cancel the box says would close the bill", () => {
     emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
-    await expect.poll(() => confirmButton(el)).not.toBeNull();
+    await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(sentBody(cancelItem, 0)).toMatchObject({
       lineIds: ["line-1", "line-2"],
       quantity: "1",
     });
-    await tapInSheet(el, "[data-cancel-confirm]");
-    await expect.poll(() => cancelItem.mock.calls.length).toBe(2);
-    expect(cancelItem.mock.calls[1]![1]).toBe("line-1");
-    expect(sentBody(cancelItem, 1)).toEqual({ ...sentBody(cancelItem, 0), closeConfirmed: true });
+    expect(cancelItem).toHaveBeenCalledOnce();
+    expect(cancelItem.mock.calls[0]![1]).toBe("line-1");
   });
 });

@@ -17,6 +17,7 @@ import {
 } from "@waitron/shared";
 import { ZERO } from "./bill-allocation.js";
 import { excessOnIssuedSale, excessPayments } from "./bill-overpaid.js";
+import { readCorrectionDue } from "./bill-reopen-close.js";
 import { linkCardBillPayments, readHeld, receivedHoldsMoney } from "./bill-payment-rows.js";
 import { partPaymentTenders, readyToIssue } from "./bill-payment-settlement.js";
 import type { TakenOffDish } from "./closed-by-box.js";
@@ -26,6 +27,7 @@ import { cancelHeldDishes } from "./day-close-held.js";
 import { thisInstallation } from "./owed-receipts.js";
 import { refreshWaitingOriginals } from "./receipt-print.js";
 import { refuseSplitMoney } from "./split-after-print-money.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { settleIssuedOrder } from "./till-sale.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -58,6 +60,12 @@ export async function readyForDayClose(
   await refuseMoneyMoving(tx, billId);
   const takenOff = await cancelHeldDishes(tx, cfg, billId);
   return [...takenOff, ...(await discardDayCloseDraft(tx, billId))];
+}
+
+/** Whether reopened bill `billId` owes nothing but is not known to be as last closed. Writes nothing. */
+export async function paidUncorrected(deps: TillSaleDeps, cfg: SaleOriginConfig, billId: string) {
+  const money = (await reopenedBillMoney(deps.db, [billId])).get(billId);
+  return money?.owed === 0 && !(await readCorrectionDue(deps, cfg, billId, false)).nothingToCorrect;
 }
 
 /** Leaves out an online order wanted on this business day or a later one. Compares the times as text:

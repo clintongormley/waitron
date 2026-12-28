@@ -62,6 +62,8 @@ import {
   type BillVenue,
 } from "./testing/bill-venue.js";
 import { readInvoiceNumbers } from "./stored-order-lines.js";
+import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { dishesOf, reopenInPlace, serve } from "./testing/split-after-print-fixture.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { markServed } from "./working-order-serving.js";
@@ -767,7 +769,20 @@ describe("a bill reopened in place", () => {
     expect(revisionOf(party.partyId)).toBeGreaterThan(revision);
   });
 
-  it("closes the reopened bill once every dish moves off it, so the bill they went to leaves unpaid", async () => {
+  /** The press that moves these dishes of the table's bill to a new one. */
+  async function movingToNewBill(party: { tabId: string; partyId: string }, lineIds: string[]) {
+    const path = `/api/bills/${party.tabId}/move-dishes`;
+    const expectedPartyRevision = revisionOf(party.partyId);
+    const asked = { lineIds, toBillId: null, expectedPartyRevision };
+    const body = await observedBillActionBody(venue.db, path, asked);
+    return () => send(venue.app, venue.cookie, "POST", path, body);
+  }
+
+  it.each([
+    ["Record unpaid departure, its button pressed", true, "departure"],
+    ["Record unpaid departure, its button not pressed", false, "departure"],
+    ["Close without paying, its button not pressed", false, "close"],
+  ])("with every dish moved off it: %s, frees the table", async (_, pressed, way) => {
     const party = await seatedWith(venue, "Small beer");
     await printOrderForTest(
       { ...venue, admission: testTradingAdmission() },
@@ -779,19 +794,9 @@ describe("a bill reopened in place", () => {
     expect(reopened.status, JSON.stringify(reopened.json)).toBe(200);
     const [receipt] = await salesOf(party.tabId);
     const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
-    const path = `/api/bills/${party.tabId}/move-dishes`;
     const lineIds = (await dishesOf(venue, party.tabId)).map((line) => line.id);
-    const moved = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      path,
-      await observedBillActionBody(venue.db, path, {
-        lineIds,
-        toBillId: null,
-        expectedPartyRevision: revisionOf(party.partyId),
-      }),
-    );
+    const move = await movingToNewBill(party, lineIds);
+    const moved = await (pressed ? changeThenPress(venue, party.tabId, move) : move());
     expect(moved.status, JSON.stringify(moved.json)).toBe(200);
     const billId = moved.json.billId as string;
     const served = await serve(venue, party, billId);
@@ -800,14 +805,18 @@ describe("a bill reopened in place", () => {
       venue.db.all(
         sql`select closed_how as how from bill_reopenings where working_order_id = ${party.tabId}`,
       ),
-    ).toEqual([{ how: "printed" }]);
+    ).toEqual([{ how: pressed ? "printed" : null }]);
+    const closeWithoutPaying = async () => {
+      const closing = closeWithoutPayingPath(billId);
+      const view = await send(venue.app, supervisorCookie, "GET", closing);
+      const request = await cancelBillRequest(venue.db, billId, view.json.shown);
+      return send(venue.app, supervisorCookie, "POST", closing, { ...request, ending: "unpaid" });
+    };
     const revision = revisionOf(party.partyId);
 
-    const answer = await depart(party.partyId, {
-      billId,
-      expectedPartyRevision: revision,
-      reason: REASON,
-    });
+    const answer = await (way === "close"
+      ? closeWithoutPaying()
+      : depart(party.partyId, { billId, expectedPartyRevision: revision, reason: REASON }));
 
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).toMatchObject({
@@ -825,6 +834,43 @@ describe("a bill reopened in place", () => {
     expect(await departuresOf(billId)).toHaveLength(1);
     expect(fiscalRecordCount(venue, billId)).toBe(1);
     expect(await statusOf(venue, party.tabId)).toBe("settled");
+    expect(await statusOf(venue, billId)).toBe("placed");
+    expect((await partyState(party.partyId)).state).toBe("closed");
+    expect(await tableHeldBy(party.tableId)).toBeNull();
+  });
+
+  it("closes by itself, filing its correction once, when the two bills its dishes went to leave unpaid with no press", async () => {
+    const party = await seatedWith(venue, "Small beer", "Croquettes");
+    const deps = { ...venue, admission: testTradingAdmission() };
+    await printOrderForTest(deps, venue.cfg, party.tabId, venue.operatorId);
+    expect((await reopenInPlace(venue, party.tabId)).status).toBe(200);
+    const [receipt] = await salesOf(party.tabId);
+    const salesBefore = venue.db.all<{ n: number }>(sql`select max(rowid) as n from sales`)[0]!.n;
+    const bills: string[] = [];
+    for (const { id } of await dishesOf(venue, party.tabId)) {
+      const moved = await (await movingToNewBill(party, [id]))();
+      expect(moved.status, JSON.stringify(moved.json)).toBe(200);
+      bills.push(moved.json.billId as string);
+    }
+    const reopenings = () => reopeningsOf(venue.db, party.tabId).map(({ closedHow }) => closedHow);
+    expect(reopenings()).toEqual([null]);
+
+    for (const billId of bills) {
+      const expectedPartyRevision = revisionOf(party.partyId);
+      const answer = await depart(party.partyId, { billId, expectedPartyRevision, reason: REASON });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(reopenings()).toEqual(["split"]);
+    }
+
+    const filed = venue.db.all(
+      sql`select working_order_id as billId, corrects_sale_id as corrects, total
+        from sales where rowid > ${salesBefore} order by rowid`,
+    );
+    expect(filed).toEqual([
+      { billId: null, corrects: receipt!.id, total: -1300 },
+      { billId: bills[0], corrects: null, total: 300 },
+      { billId: bills[1], corrects: null, total: 1000 },
+    ]);
     expect((await partyState(party.partyId)).state).toBe("closed");
   });
 });

@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { collectionSchedule } from "@waitron/db";
 import { receiptLabelsFor } from "@waitron/country-packs";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
@@ -50,6 +50,7 @@ import {
 } from "./testing/exactly-paid-fixture.js";
 import { expectNoDishOnTwoLiveReceipts } from "./testing/live-receipts.js";
 import {
+  dishesOf,
   finishTable,
   payInCash,
   printBill,
@@ -88,6 +89,7 @@ const { reopeningOf, billOf, everythingFiled, reopen, partyOf, dailyReportEmails
 const { printedUnpaid, moveToNewBill, moveDish, dishMovedBetweenPaidBills, emptied } = steps;
 
 // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
+afterEach(() => void vi.useRealTimers());
 afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
 
 const newJob = (options: {
@@ -215,7 +217,6 @@ async function reopenNextDay(billId: string) {
 async function cancelDish(billId: string, lineNo: number) {
   ok(
     await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, lineNo, undefined, {
-      closeConfirmed: true,
       reasonId: await inTx(venue(), cancelReasonId),
       approver: settled.ADMIN_PIN(),
     }),
@@ -781,6 +782,22 @@ describe("the day close on dishes moved off a reopened bill", () => {
     await inTx(venue(), (tx) => expectNoDishOnTwoLiveReceipts(tx, tabId, second));
   });
 
+  it("closes both a reopened bill left exactly paid and the one split off it", async () => {
+    const { tabId, partyId } = await settled.owingTen();
+    ok(await serve(venue(), { partyId }, tabId));
+    await reopen(tabId);
+    const second = await moveToNewBill(tabId);
+    expect(reopeningOf(tabId).how).toBeNull();
+    expect(await correctionsOf(tabId)).toEqual([]);
+
+    await dayClose();
+
+    expect(reopeningOf(tabId).how).toBe("day_close");
+    expect(await correctionsOf(tabId)).toMatchObject([{ total: -1000, leaves: 2000 }]);
+    expect(ownReceipts(second)).toEqual([{ total: 1000, source: "business_day_close" }]);
+    await inTx(venue(), (tx) => expectNoDishOnTwoLiveReceipts(tx, tabId, second));
+  });
+
   it("closes a paid bill reopened and the one split off it, then paid exactly, and the daily report still goes", async () => {
     const queued = await dailyReportEmails();
     const { tabId } = await seatedWith(venue(), "Octopus", TORTE, "Croquettes");
@@ -912,7 +929,6 @@ describe("the day close on dishes moved off a reopened bill", () => {
     [
       "back",
       async (first: string, empty: string) => {
-        // Otherwise the first bill closes by itself, unchanged, when the dish returns.
         ok(await settled.discountDish(first, "Octopus", "9.50"));
         await moveDish(empty, first, 1);
       },
@@ -1104,6 +1120,42 @@ describe("the day close on dishes moved off a reopened bill", () => {
     expect(reopeningOf(other).how).toBe("day_close");
     expect(isReopened(party.tabId)).toBe(true);
     expect(await statusOf(venue(), party.tabId)).toBe("open");
+  });
+
+  it("leaves a bill reopened today and its table alone, every dish moved to another table opened today, until the next day's close", async () => {
+    const queued = await dailyReportEmails();
+    const { tabId } = await printedUnpaid();
+    await reopenNextDay(tabId);
+    const other = await seatedWith(venue());
+    const edit = (billId: string) => inTx(venue(), (tx) => readBillEditState(tx, billId));
+    const move = {
+      lineIds: (await dishesOf(venue(), tabId)).map(({ id }) => id),
+      toTableId: other.tableId,
+      expectedPartyRevision: await partyRevisionOf(venue(), tabId),
+      otherPartyId: other.partyId,
+      expectedOtherPartyRevision: await partyRevisionOf(venue(), other.tabId),
+      expectedEdits: [await edit(tabId), await edit(other.tabId)],
+    };
+    const { app, cookie } = venue();
+    ok(await send(app, cookie, "POST", `/api/bills/${tabId}/move-dishes`, move));
+    const { at } = await nextDayClose();
+    venue().db.run(sql`update working_orders set trusted_opened_at = ${at.toISOString()}
+      where party_id = ${other.partyId}`);
+    const before = everythingFiled();
+    const job = await jobWithinTheHour();
+
+    expect(await job.pass()).toBeNull();
+
+    expect(job.logged).toEqual([]);
+    expect(everythingFiled()).toEqual(before);
+    expect(partyRow(tabId).state).toBe("open");
+    expect(await queued()).toBe(1);
+
+    expect(await newJob({ at: new Date(at.getTime() + 86_400_000) }).pass()).toBeNull();
+
+    expect(reopeningOf(tabId).how).toBe("day_close");
+    expect(await correctionsOf(tabId)).toMatchObject([{ total: -3000 }]);
+    expect(partyRow(tabId).state).toBe("closed");
   });
 
   it("issues an unpaid bill in a finished table that still holds a dish", async () => {
@@ -1390,5 +1442,32 @@ describe("the reports of a bill the day close closes", () => {
       "both: Croquettes sold": 2,
     });
     expect(Object.keys(changed).filter((key) => key.startsWith("next day"))).toEqual([]);
+  });
+
+  it("count a bill the button closes the next day once on the day it was sold, its correction on the next", async () => {
+    const { at } = await nextDayClose();
+    const changed = await changeOf(async () => {
+      const { tabId } = await settled.owingTen();
+      await reopen(tabId);
+      await cancelDish(tabId, 2);
+      expect(reopeningOf(tabId).how).toBeNull();
+      expect(await correctionsOf(tabId)).toEqual([]);
+      vi.setSystemTime(at);
+      ok(await pressClose(venue(), venue().cookie, tabId));
+      vi.useRealTimers();
+      expect(await correctionsOf(tabId)).toMatchObject([{ total: -1000, leaves: 2000 }]);
+    });
+
+    expect(changed).toMatchObject({
+      "today: sales": 1,
+      "today: gross": 30,
+      "today: Octopus sold": 1,
+      "today: Croquettes sold": 1,
+      "next day: corrections": 1,
+      "next day: gross": -10,
+      "both: Octopus sold": 1,
+    });
+    expect(changed).not.toHaveProperty("today: corrections");
+    expect(changed).not.toHaveProperty("next day: sales");
   });
 });

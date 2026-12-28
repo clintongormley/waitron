@@ -64,7 +64,7 @@ printer** in Print queue moves it (`reprintJobOn`, `apps/server/src/print-job-re
 Orders also refuses to print an ordinary full invoice while it waits on a switched-off printer
 (`invoice_delivery.active`). The dashboard's corrective remedy (`corrective-invoice`) is
 switched off and delivers nothing; switching it on must also deliver what it files.
-A reopened bill that closes by itself, by Finish table's Cancel and refund, by **Change customer** or by **Make it a
+A reopened bill that closes by itself, by its corrected-receipt button, by Finish table's Cancel and refund, by **Change customer** or by **Make it a
 full invoice** (#7023), when it can neither email nor print, or when its print job cannot be saved,
 lists its correction as not delivered, but still records `closed_how = 'printed'` (`apps/server/src/bill-reopen-close.ts`).
 **Change customer** and **Make it a full invoice** do not say so on the till; only **Alerts** does. After Finish table, the Refund
@@ -1182,25 +1182,13 @@ the issue date alone. Under that rule each should carry the earlier of the print
 payment's day, no later than the day the business day ended; what is left is building it (lane L's
 review of #5763):
 
-_2026-12-26 (A2369): cancelling a dish, moving dishes, a discount or comp, and the splits in
-`till-draft-routes.ts` now issue a receipt only on a reopened bill._
-
-- **Cancelling a dish** so that a bill paid into the day before is paid exactly: the cancel's issue
-  (`cancelCompletingBill`, `line-cancel-api.ts`) passes no payment moment, unchanged since #5662.
-  Tried on #5763's branch, 11 December: 6.00 paid on 10 December, the Burger cancelled on
-  11 December, an F2 of 6.00 filed 11-12-2026 with no sale date, whether or not the bill was opened
-  on the 10th. Cancelling several in one request does the same: 2.00 paid on 11 December, two dishes
-  cancelled on 12 December, a receipt dated 12-12-2026 with no sale date (run by a review,
-  12 December).
 - **Pay for items on a printed bill paid by a card at the reader:** the rest's receipt, and the
   receipt for the items paid for, are issued when the card completes, with no meal end from the
   printed bill (read, not run). Paid in cash or by a hand-keyed card, both take the printed
   bill's meal end.
 - **A reopened bill its payments do not cover exactly**, printed or paid on a later day, takes no
   meal end from the original printing (read, not run).
-- **Other issues that pass no meal end** (read, not run): moving dishes off a bill
-  (`till-bill-move-routes.ts`), a discount or comp that leaves the bill paid (`adjustments-api.ts`),
-  the splits (`till-draft-routes.ts`) and Pay for items on a bill not yet printed.
+- **Pay for items on a bill not yet printed** passes no meal end (read, not run).
 
 ## Decisions and deliberate limits
 
@@ -1380,7 +1368,8 @@ That is a bill with a payment, a refund or an advance's correction under way, or
   under way is named once every look for an hour has found the same payment, refund or correction under way: about a
   minute after the report, or an hour after the box starts again. The wait is there because a box that starts the next day
   can find a guest in the middle of an ordinary card payment.
-- Bills left open on purpose are not named and do not hold back the report (A2397): an online order wanted today or later,
+- Bills left open on purpose do not hold back the report, and only one kind is named: a reopened bill whose receipt
+  another installation issued, changed here and owing nothing (below) (A2397, A2369). They are an online order wanted today or later,
   a bill waiting for **Has this table paid?**, and one printed or reopened whose receipt another installation issued (below).
 - A bill that waits for one of these because a dish on it came from there is named under Alerts and holds back the
   report like a refused one, whether it has no receipt yet or is itself reopened; one that waits for money under way
@@ -1395,7 +1384,8 @@ way, which it looks at again each minute. A held dish comes off (A2397, above). 
 printed and not paid, whose first receipt was issued before a switch to another box (planned or emergency), a restore or a change of
 producer, whatever staff answered about it: after an emergency switch the old box may have filed the same
 correction, and the same check catches the others. Such a bill does not hold back the report, even with a
-payment under way, and has no alert of its own. The other ways to close it, such as a payment,
+payment under way. It has no alert, unless it now owes nothing and staff changed it here without sending the corrected
+receipt: Alerts then names it from an hour after the day ends, and the day close still files nothing (A2369). The other ways to close it, such as a payment,
 a refund, a full invoice, a change of customer, **Close without paying** or the server's close route, have no such check: before the old box's records are back they can file the correction a second time, and after they are back most bills nobody here changed close and file nothing, but one changed here, or listed under A2463 above, can be
 refused (`sale.correction_breakdown_invalid`)._
 

@@ -7,7 +7,6 @@ import { invalid, MONEY, ZERO } from "./bill-allocation.js";
 import type { BillBalance } from "./bill-balance.js";
 import type { BillPaymentRequest } from "./bill-payment-types.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
-import { isReopenedIn } from "./reopened-party-guard.js";
 import { refuseBillPaymentInFlight } from "./till-sale.js";
 import { assertStillSignedIn } from "./till-session.js";
 import "./errors.js";
@@ -59,37 +58,34 @@ export async function requirePaymentTaker(
   assertTakesRequest(session.device, request);
 }
 
-/** Refuses a close of a Counter order whose request names no revision, or one other than the
- * order's. A table bill's is not read: `requireOrderBillEditor` checks its edit state instead. */
+/** Refuses a close whose request names a revision other than the order's, or, for a Counter order,
+ * none. A table bill's may name none, as the till's close of a first bill does. */
 export function requireSeenRevision(
   workingOrderId: string,
   order: { partyId: string | null; revision: number },
   seen: number | undefined,
 ): void {
-  if (order.partyId !== null) return;
+  if (seen === undefined && order.partyId !== null) return;
   if (seen === undefined) throw invalid("revision");
   if (seen !== order.revision)
     throw new AppError("working_order.out_of_date", { workingOrderId, revision: order.revision });
 }
 
-/** Refuses a close at 0.00 of a first bill whose total is not 0.00 with something left to pay or to
- * give back, or of a first bill with a card or refund under way; of a reopened bill unless it comes
- * to 0.00 and `mayCloseReopened` has not refused; and of a request that applies money or adds a
- * tip. */
+/** Refuses a close at 0.00 of a bill not yet settled whose total is not 0.00 with something left to
+ * pay or to give back, or of one with a card or refund under way; and of a request that applies
+ * money or adds a tip. */
 export async function requireNothingToPay(
   tx: Transaction,
   workingOrderId: string,
   req: BillPaymentRequest,
   balance: BillBalance,
-  mayCloseReopened?: (tx: Transaction) => Promise<void>,
 ): Promise<void> {
-  const reopened = balance.status === "open" && (await isReopenedIn(tx, null, workingOrderId));
-  if (reopened) await mayCloseReopened?.(tx);
-  else if (balance.status === "open" || balance.status === "placed")
+  if (balance.status === "open" || balance.status === "placed")
     await refuseBillPaymentInFlight(tx, workingOrderId, balance.status);
   if (
+    balance.status !== "settled" &&
     compareDecimal(balance.total, ZERO) !== 0 &&
-    (reopened || compareDecimal(balance.outstanding, ZERO) !== 0)
+    compareDecimal(balance.outstanding, ZERO) !== 0
   )
     throw invalid("amount");
   if (compareDecimal(decimal(req.applied), ZERO) !== 0) throw invalid("applied");

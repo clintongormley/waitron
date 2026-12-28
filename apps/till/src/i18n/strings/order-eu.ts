@@ -4,6 +4,11 @@ import type { StringKey } from "../strings.js";
 export const basqueOrderEntry = {
   "bill_pay.quiet_amount": "Ordaintzeko",
   "close_paid.closed": "Kontua itxita.",
+  "close_paid.print_corrected_receipt": "Inprimatu tiket zuzendua",
+  "close_paid.email_corrected_receipt": "Bidali tiket zuzendua",
+  "close_paid.print_corrected_invoice": "Inprimatu faktura zuzendua",
+  "close_paid.email_corrected_invoice": "Bidali faktura zuzendua",
+  "close_paid.no_changes": "Itxi aldaketarik gabe",
   "deferred_close.close": "Itxi kontua",
   "deferred_close.unanswered": "Waitron zerbitzariak ez du erantzun.",
   "document.no_printers_note": "Gailu honek ez du tiket-inprimagailurik erabilgarri.",
@@ -472,6 +477,11 @@ export const basqueOrderEntry = {
   "table.finish_invoice_to_print": "Inprimatzeko faktura",
   "table.finish_receipt_to_issue": "Igortzeko tiketa",
   "table.finish_invoice_to_issue": "Igortzeko faktura",
+  "table.finish_corrected_receipt_to_print": "Inprimatzeko tiket zuzendua",
+  "table.finish_corrected_invoice_to_print": "Inprimatzeko faktura zuzendua",
+  "table.finish_corrected_receipt_to_issue": "Igortzeko tiket zuzendua",
+  "table.finish_corrected_invoice_to_issue": "Igortzeko faktura zuzendua",
+  "table.finish_no_changes": "Aldaketarik gabe",
   "table.fire_group_body": "Orain sukaldeko partidara bidaliko da: {summary}",
   "table.fire_group_title": "Talde hau bidali?",
   "table.flag_choices":

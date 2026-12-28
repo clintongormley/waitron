@@ -5380,7 +5380,7 @@ describe("till-app logout while a request is waiting for the server", () => {
     await flush(el);
     expect(api.updateWorkingOrder).toHaveBeenCalledExactlyOnceWith(
       id,
-      expect.objectContaining({ automatic: true }),
+      expect.objectContaining({ lines: [expect.objectContaining({ quantity: "2" })] }),
     );
     answerDeadEnds({ sends: false, deadEnds: [] });
     await flush(el);
@@ -5413,7 +5413,7 @@ describe("till-app logout while a request is waiting for the server", () => {
     await flush(el);
     expect(api.updateWorkingOrder).toHaveBeenCalledExactlyOnceWith(
       id,
-      expect.objectContaining({ automatic: true }),
+      expect.objectContaining({ lines: [expect.objectContaining({ quantity: "2" })] }),
     );
     answerDeadEnds({ sends: false, deadEnds: [] });
     await flush(el);

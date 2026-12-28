@@ -166,7 +166,6 @@ export async function recordUnpaidDeparture(
     throw new AppError("unpaid_departure.nothing_outstanding", { partyId });
   return leaveUnpaid(tx, deps, cfg, {
     bill,
-    bills,
     saleId,
     issuedNow: issued === undefined,
     due,
@@ -219,8 +218,6 @@ export async function leaveUnpaid(
   left: {
     /** As read before {@link issueOwing} placed it. */
     bill: Pick<FamilyBill, "workingOrderId" | "status">;
-    /** The party's bills; the open ones with no lines go when the party closes. */
-    bills: readonly Pick<FamilyBill, "workingOrderId" | "status" | "lines">[];
     saleId: SaleId;
     /** Whether this request issued the sale, whose receipt then still has to reach the customer. */
     issuedNow: boolean;
@@ -294,10 +291,12 @@ export async function leaveUnpaid(
     expectedEdits,
   });
   if (!readiness.ready) return { state: "open", departures };
+  // Read now: issuing may have closed an emptied reopened bill.
+  const bills = (await readBillsOfParties(tx, [partyId])).get(partyId)!;
   const closed = await closeParty(
     tx,
     partyId,
-    left.bills
+    bills
       .filter((row) => row.status === "open" && row.lines === 0)
       .map((row) => row.workingOrderId),
     operatorId,

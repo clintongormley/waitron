@@ -2,7 +2,8 @@ import type { Transaction } from "@waitron/db";
 import { addDecimal, compareDecimal } from "@waitron/shared";
 import { ZERO } from "./bill-allocation.js";
 import { readBillBalance } from "./bill-balance.js";
-import { issueIfFullyPaid } from "./bill-payment-settlement.js";
+import { refuseStoppingPendingPayment } from "./bill-reopen-close.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { raiseDishesNotSent } from "./dish-not-sent-alert.js";
 import { VENUE_SERVICE } from "./modules.js";
@@ -10,17 +11,21 @@ import { isReopenedIn } from "./reopened-party-guard.js";
 import { releasePaidTableRound } from "./till-sale.js";
 import { unsentDishLines } from "./working-order-kitchen-fire.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import type { TradingContext } from "./trading-context.js";
+import type { DeviceRequestConfig, TradingContext } from "./trading-context.js";
 
-/** After a change by staff: {@link releaseWhenNothingOwed}, then a reopened bill closes again as
- * {@link issueIfFullyPaid} closes it, which answers no invoice. A bill that never had its receipt
- * stays open, even when exactly paid. */
+/** After a change by staff: {@link releaseWhenNothingOwed}, then on a reopened bill the refusals of
+ * a change that cannot stand. The bill stays open, even when exactly paid, and nothing is filed. */
 export async function afterStaffChange(
-  ...change: Parameters<typeof issueIfFullyPaid>
+  tx: Transaction,
+  deps: TillSaleDeps,
+  cfg: DeviceRequestConfig,
+  workingOrderId: string,
 ): Promise<null> {
-  const [tx, deps, cfg, workingOrderId] = change;
   await releaseWhenNothingOwed(tx, deps, cfg, workingOrderId);
-  if (await isReopenedIn(tx, null, workingOrderId)) await issueIfFullyPaid(...change);
+  if (await isReopenedIn(tx, null, workingOrderId)) {
+    await refuseGoodwillGivenAway(tx, deps, cfg, workingOrderId);
+    await refuseStoppingPendingPayment(tx, deps, cfg, workingOrderId);
+  }
   return null;
 }
 

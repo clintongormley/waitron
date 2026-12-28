@@ -26,6 +26,7 @@ import {
   takeContribution,
   tendersOfBill,
 } from "./testing/bill-venue.js";
+import { changeThenPress } from "./testing/exactly-paid-fixture.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { observedBillActionBody } from "./testing/bill-action-fixture.js";
 import { adminTillCookie, ask, giveBackBody } from "./testing/full-invoice-give-back.js";
@@ -56,8 +57,8 @@ import {
 } from "./testing/split-after-print-fixture.js";
 import "./errors.js";
 
-// One refund window (plan Task 2c.2, spec §2.3): a reopened bill closes by itself once it is
-// settled after anything is done to it.
+// One refund window (plan Task 2c.2, spec §2.3): a reopened bill closes by itself once money
+// settles it; after a change by staff, the button closes it.
 let v: ReopenedSettleVenue;
 
 useVenueDb({
@@ -109,7 +110,6 @@ async function cancelDishes(billId: string, ...lineNos: number[]) {
       await cancelItemHttp(venue().db, venue().app, venue().cookie, billId, lineNo, undefined, {
         reasonId: await inTx(venue(), cancelReasonId),
         approver: { personId: venue().adminId, pin: "1234" },
-        closeConfirmed: true,
       }),
     );
 }
@@ -179,7 +179,7 @@ function refusingCorrections(refusal: () => Error): FiscalBackend {
   });
 }
 
-describe("a reopened bill closes by itself once it is settled", () => {
+describe("a reopened bill closes once it is settled", () => {
   it("closes by the refund of a discount, filing one substitution, printing it at the refunding till, settled again", async () => {
     const { tabId, cardId, saleId } = await reopenedCardBill();
     ok(await discountDish(tabId, "Octopus", "9.50"));
@@ -278,7 +278,7 @@ describe("a reopened bill closes by itself once it is settled", () => {
     ]);
   });
 
-  it("closes at the press that completes an equal-price swap, asking first, and files one substitution", async () => {
+  it("files one substitution at the button once an equal-price swap is complete, never asking first", async () => {
     const { tabId, partyId, saleId } = await reopenedCardBill();
     await sendDish(partyId, tabId, v.patatas);
     const croquettes = venue().db.all<{ lineNo: number }>(
@@ -287,15 +287,10 @@ describe("a reopened bill closes by itself once it is settled", () => {
     )[0]!.lineNo;
     const filed = fiscalRecordCount(venue());
 
-    const asked = await cancelItemHttp(venue().db, venue().app, venue().cookie, tabId, croquettes);
-    expect(asked).toMatchObject({ status: 409, json: { code: "bill.cancel_would_close" } });
-    expect(fiscalRecordCount(venue())).toBe(filed);
-    expect(await statusOf(venue(), tabId)).toBe("open");
-
     ok(
-      await cancelItemHttp(venue().db, venue().app, venue().cookie, tabId, croquettes, undefined, {
-        closeConfirmed: true,
-      }),
+      await changeThenPress(venue(), tabId, () =>
+        cancelItemHttp(venue().db, venue().app, venue().cookie, tabId, croquettes),
+      ),
     );
 
     expect(correctivesOf(saleId)).toEqual([
@@ -305,7 +300,7 @@ describe("a reopened bill closes by itself once it is settled", () => {
     expect(await statusOf(venue(), tabId)).toBe("settled");
   });
 
-  it("closes the bill a dish is moved onto, once that makes its money right", async () => {
+  it("closes, unchanged, at the button once a dish moved onto it makes its money right", async () => {
     const { tabId, partyId, saleId } = await reopenedCardBill();
     const moveCroquettes = async (from: string, to: string | null) => {
       const croquettes = (await dishesOf(venue(), from)).find(({ name }) => name === "Croquettes")!;
@@ -323,7 +318,7 @@ describe("a reopened bill closes by itself once it is settled", () => {
     const newBill = await moveCroquettes(tabId, null);
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
 
-    expect(await moveCroquettes(newBill, tabId)).toBe(tabId);
+    expect(await changeThenPress(venue(), tabId, () => moveCroquettes(newBill, tabId))).toBe(tabId);
 
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: "unchanged", correctiveSaleId: null }]);
     expect(correctivesOf(saleId)).toEqual([]);
@@ -460,7 +455,7 @@ describe("a reopened bill closes by itself once it is settled", () => {
     const party = await printed(venue(), await seatedWith(venue(), "Octopus", "Croquettes"));
     ok(await reopenInPlace(venue(), party.tabId));
 
-    await cancelDishes(party.tabId, 1, 2);
+    await changeThenPress(venue(), party.tabId, () => cancelDishes(party.tabId, 1, 2));
 
     expect(await statusOf(venue(), party.tabId)).toBe("settled");
     expect(partyMarks(party.partyId)).toEqual({ requested: null, paidAt: null });
@@ -534,7 +529,7 @@ describe("a reopened bill closes by itself once it is settled", () => {
     );
     ok(await reopenInPlace(venue(), tabId));
     const lineNos = (await dishesOf(venue(), tabId)).map((row) => row.lineNo);
-    await cancelDishes(tabId, ...lineNos);
+    await changeThenPress(venue(), tabId, () => cancelDishes(tabId, ...lineNos));
     expect(await statusOf(venue(), tabId)).toBe("settled");
     const [replacement, emptied] = correctivesOf(await ownSale(tabId));
     expect(replacement).toMatchObject({ restated: 3650 });
@@ -567,7 +562,7 @@ describe("a reopened bill closes by itself once it is settled", () => {
     expect(fiscalRecordCount(venue())).toBe(filed);
   });
 
-  it("closes when removing a bill-level discount settles it", async () => {
+  it("closes at the button once removing a bill-level discount settles it", async () => {
     const { tabId } = await reopenedCardBill();
     ok(await billDiscount(tabId, "5.00"));
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
@@ -575,17 +570,15 @@ describe("a reopened bill closes by itself once it is settled", () => {
       sql`select id from bill_discounts where working_order_id = ${tabId}`,
     );
 
+    const removal = {
+      submissionId: randomUUID(),
+      expectedRevision: await billRevisionOf(venue(), tabId),
+      expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, tabId)),
+    };
+    const url = `/api/working-orders/${tabId}/discounts/${held!.id}`;
     ok(
-      await send(
-        venue().app,
-        venue().cookie,
-        "DELETE",
-        `/api/working-orders/${tabId}/discounts/${held!.id}`,
-        {
-          submissionId: randomUUID(),
-          expectedRevision: await billRevisionOf(venue(), tabId),
-          expectedEdit: await inTx(venue(), (tx) => readBillEditState(tx, tabId)),
-        },
+      await changeThenPress(venue(), tabId, () =>
+        send(venue().app, venue().cookie, "DELETE", url, removal),
       ),
     );
 
@@ -1063,7 +1056,7 @@ describe("a card payment completing on a reopened bill", () => {
     ).toEqual([{ code: "fiscal.fingerprint_mismatch" }]);
   });
 
-  it("leaves the bill reopened while dishes wait unsent, and sending them closes it", async () => {
+  it("leaves the bill reopened while dishes wait unsent, and once they are sent the button closes it", async () => {
     const { tabId, partyId, saleId } = await reopenedCardBill();
     await sendDish(partyId, tabId);
     const unsent = await draft(partyId, tabId, v.flan);
@@ -1074,7 +1067,7 @@ describe("a card payment completing on a reopened bill", () => {
     expect(paymentState(id)).toBe("received");
     expect(await reopeningsOf(tabId)).toEqual([{ closedHow: null, correctiveSaleId: null }]);
 
-    ok(await submit(partyId, tabId, unsent));
+    ok(await changeThenPress(venue(), tabId, () => submit(partyId, tabId, unsent)));
 
     expect(correctivesOf(saleId)).toEqual([expect.objectContaining({ restated: 4300 })]);
     expect(await statusOf(venue(), tabId)).toBe("settled");

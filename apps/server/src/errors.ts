@@ -607,7 +607,6 @@ declare module "@waitron/shared" {
      * the order's current one; the caller reloads the order and tries again.
      */
     "working_order.out_of_date": { workingOrderId: string; revision: number };
-    "working_order.automatic_settlement": Record<string, never>;
     "sale.full_invoice_unavailable": Record<string, never>;
     "invoice.choice_locked": Record<string, never>;
     /** The bill's invoice type or customer is no longer the one the till showed for it. */
@@ -914,13 +913,6 @@ declare module "@waitron/shared" {
     "bill.unsent_dishes": { billId: string };
     /** A reopened bill the day close would not close by itself holds a dish the kitchen is not making. */
     "bill.dish_not_made": { workingOrderId: string };
-    /** A cancel of one or several dishes that removes their charge would leave a reopened bill paid
-     * off, so the box would close it again; it is refused unless the request carries
-     * `closeConfirmed: true`. `billTotal` is the bill's total before and after the whole request. */
-    "bill.cancel_would_close": {
-      workingOrderId: string;
-      billTotal: { before: string; after: string };
-    };
     /** An incident: an order for collection was cancelled, and the card provider shows `amount` of
      * its payment returned by a refund this box has no record of. */
     "bill.collection_refunded_elsewhere": { orderId: string; orderNumber: number; amount: string };

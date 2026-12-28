@@ -86,6 +86,7 @@ import {
   assertStillSignedIn,
   assertRequestDevice,
   isUuid,
+  maySeeCorrectionAddress,
   requireSession,
 } from "./till-session.js";
 import "./errors.js";
@@ -508,16 +509,16 @@ export function mountBillPaymentsApi(
         };
       }
       if (closing) {
-        return c.json(
-          await closeZeroBill(
-            { ...fiscal, disk: deps.disk },
-            saleCfg,
-            id,
-            request,
-            operator,
-            (tx) => requirePaymentTaker(tx, session, request),
-          ),
+        const settled = await closeZeroBill(
+          { ...fiscal, disk: deps.disk },
+          { ...saleCfg, ...parseRefundReceiptWay(id, body.receipt) },
+          id,
+          request,
+          operator,
         );
+        if (settled.correction && !(await maySeeCorrectionAddress(deps, c, session)))
+          delete settled.correction.recipient;
+        return c.json(settled);
       }
       let customItemConfirmation: CustomItemConfirmation | undefined;
       if (basket !== undefined) {
