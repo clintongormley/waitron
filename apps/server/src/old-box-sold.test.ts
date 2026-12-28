@@ -4,7 +4,11 @@ import { expect, it } from "vitest";
 import { markIncidentHandled } from "@waitron/core";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { computeDailyClose } from "@waitron/reporting";
+import { businessDayAt } from "@waitron/shared";
+import { listAccountantExport } from "./accountant-export.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { addDish } from "./testing/added-dish.js";
@@ -16,12 +20,13 @@ import {
   seatedWith,
   takeContribution,
 } from "./testing/bill-venue.js";
+import { cancelBillOnTill } from "./testing/cancel-bill.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { voidInvoice, type OrderVenue } from "./testing/order-venue.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { serveSent } from "./testing/serve-line.js";
-import { printed } from "./testing/split-after-print-fixture.js";
+import { printBill, printed } from "./testing/split-after-print-fixture.js";
 import * as boxes from "./testing/taken-over-box.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { parkOrder } from "./working-order-open.js";
@@ -320,3 +325,54 @@ it("says once that two old boxes' payments of a part-paid bill differ", async ()
   const alerts = third.venue.db.all(sql`select code from incidents`);
   expect(alerts).toEqual([{ code: "handover.payment_difference" }]);
 });
+
+it.each([true, false])(
+  "files and reports the old box's sale after both boxes cancelled one receipt (it had filed its own: %s)",
+  async (filed) => {
+    const old = await provisionOldBox(main.db);
+    const agency = standInAgency();
+    const sell = async (dish: string, amount: string) =>
+      pay(amount)(old, await on(old).advances.seated(dish));
+    const id = await on(old).advances.seated("Wine box");
+    const receipt = await printBill(old.venue, { partyId: on(old).partyOf(id) }, id, true);
+    expect(receipt.status, JSON.stringify(receipt.json)).toBe(200);
+    await agency.file(old);
+    const now = await takeOverOnCopy(old);
+    await sell("Salad bowl", "20.00");
+    await answerNotPaid(now, id);
+    for (const { venue } of [old, now]) {
+      const override = { personId: venue.adminId, pin: "1234" };
+      const cancelled = await cancelBillOnTill(venue, id, { override });
+      expect(cancelled.status, JSON.stringify(cancelled.json)).toBe(200);
+    }
+    if (filed) await agency.file(old);
+    await agency.file(now);
+    await sell("Small plate", "5.00");
+
+    expect(await returnedTo(now, old)).toEqual([true]);
+    await agency.file(now);
+
+    const { db } = now.venue;
+    const filedAs = db
+      .all<{ id: string }>(sql`select id from sales order by invoice_number`)
+      .map(async ({ id: sale }) =>
+        (await filedRecordsOf(db, sale)).map(({ kind, state }) => `${kind} ${state}`).sort(),
+      );
+    const sold = ["invoice aceptado"];
+    const cancelled = ["cancellation aceptado", "cancellation aceptado", ...sold];
+    expect(await Promise.all(filedAs)).toEqual([cancelled, sold, sold]);
+    const month = { year: expect.any(String), month: expect.any(String), checked: 5 };
+    const clean = { lostAck: [], noTrace: [], drift: [], incidentsRaised: 0 };
+    expect(await agency.compare(now)).toEqual([{ ...month, ...clean }]);
+    expect(db.all(sql`select code from incidents`)).toEqual([]);
+
+    const clock = await inTx(now.venue, readVenueClock);
+    const businessDay = businessDayAt(clock, new Date());
+    const day = { ...clock, businessDay, from: businessDay, to: businessDay };
+    const close = await inTx(now.venue, (tx) => computeDailyClose(tx, day));
+    const { invoices } = await inTx(now.venue, (tx) => listAccountantExport(tx, day));
+    expect(close.vat.grossTotal).toBe("25.00");
+    const listed = invoices.map((row) => `${row.invoiceNumber} ${row.invoiceType} ${row.total}`);
+    expect(listed.join()).toBe("A/1 F2 25.00,A/2 F2 20.00,A/3 F2 5.00,A/1 void -25.00");
+  },
+);

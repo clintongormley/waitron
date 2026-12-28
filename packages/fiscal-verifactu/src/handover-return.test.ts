@@ -30,7 +30,7 @@ import { seedPerson, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { archiveTo, openBackupQuery } from "@waitron/store";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
+import { cancelOn, openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
 import { withoutIdentityTriggers } from "../test/sif-fixture.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { appendToChain, readChainHead } from "./chain.js";
@@ -2400,6 +2400,53 @@ it("counts an earlier box's batch complete when both hold its record and void it
   expect(heldRecordIds()).toEqual([first.recordId]);
   expect(receiver.db.all(sql`select id from sale_voids`)).toEqual([{ id: "receiver-void" }]);
 });
+
+it.each(["sent back by that box", "passed on by another"])(
+  "keeps both boxes' cancellations of one receipt, the old box's %s",
+  async (how) => {
+    const { main, sender, earlier } = await boxesWithAnEarlierOne();
+    const receipt = await appendOriginal(earlier, "Earlier", 1);
+    await receiveOwn(earlier);
+    await recordTakeover(receiver.db, earlier.nodeId, main.nodeId);
+    await withoutIdentityTriggers(receiver.db, (tx) =>
+      openSuccessorInstallation(tx, earlier.nodeId, main.nodeId),
+    );
+    // The mark travels with the receipt, so these put the old box's cancellation in a later batch.
+    for (let invoice = 2; invoice <= 23; invoice++) {
+      const saleId = await seedSale(suite.db, earlier, invoice, { total: 12345 });
+      await appendOriginal(earlier, "Earlier", invoice, saleId);
+      const settledAt = returnedAt.toISOString();
+      await suite.db.insert(tenders).values({ saleId, method: "cash", amount: 12345, settledAt });
+      await suite.db.insert(saleSettlements).values({ saleId, settledAt });
+    }
+    await cancelOn(suite.db, earlier, receipt.saleId, "Earlier/1");
+    await cancelOn(receiver.db, main, receipt.saleId, "Earlier/1");
+    await suite.db.execute(sql`insert into verifactu_submissions
+      (registro_id, estado, proximo_intento_en)
+      select id, 'pendiente', ${returnedAt.toISOString()} from verifactu_records`);
+    const batches = makeReturnedBatches(await readTail(earlier, 0));
+    expect(batches.map((batch) => batch.voids.length)).toEqual([1, 0]);
+    expect(batches[1]!.records.at(-1)!.tipo_registro).toBe("anulacion");
+
+    const send = (batch: ReturnedOriginals) =>
+      how === "sent back by that box"
+        ? receiveOwnBatch(earlier, batch)
+        : receiveOthers(sender.nodeId, batch, main.nodeId);
+    const answers = [];
+    for (const batch of [...batches, ...batches]) answers.push(await send(batch));
+    expect(answers).toEqual(answers.map(() => ({ complete: true })));
+    const cancelled = sql`select node_id as id from verifactu_records
+      where tipo_registro = 'anulacion' order by node_id = ${main.nodeId}`;
+    const both = [{ id: earlier.nodeId }, { id: main.nodeId }];
+    expect(receiver.db.all(cancelled)).toEqual(both);
+    expect(receiver.db.all(sql`select reason from sale_voids`)).toEqual([{ reason: main.nodeId }]);
+
+    const again = structuredClone(batches[1]!);
+    again.records = [{ ...again.records.at(-1)!, id: "second-cancellation", secuencia: 25 }];
+    expect(await send(again)).toMatchObject({ refusal: "fiscal.return_record_clash" });
+    expect(receiver.db.all(cancelled)).toEqual(both);
+  },
+);
 
 /**
  * Two earlier boxes, the first to open its installation having corrected the other's last record,

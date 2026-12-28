@@ -98,7 +98,11 @@ import { readHoldings } from "./old-box-holdings.js";
 import * as signing from "./handover-signing.js";
 import { orderReset } from "./reset-order.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
-import { recordTakeover } from "@waitron/fiscal-verifactu/test/takeover-fixture.js";
+import {
+  cancelOn,
+  openSuccessorInstallation,
+  recordTakeover,
+} from "@waitron/fiscal-verifactu/test/takeover-fixture.js";
 
 const old = useVenueDb({ migrations: TEST_MIGRATIONS });
 const current = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -2154,4 +2158,50 @@ it("keeps the issued lines and record once after losing the signed reply, withou
     expect(current.db.all(lines)).toEqual(old.db.all(lines));
     expect(current.db.all(sql`select id from print_jobs`)).toEqual([]);
   }
+});
+
+it("completes the signed return, working hours included, when both boxes cancelled one receipt", async () => {
+  const returnStops: ReturnStops = new Map();
+  let receipt!: SaleId;
+  const { source, receiverId, app } = await activatedTakeover({
+    operationId: "both-cancelled",
+    modules: withHours,
+    returnStops,
+    beforeCopy: async (box) => {
+      receipt = await seedSale(old.db, box, 1);
+      const pending = await originalFor(old.db, box, receipt);
+      await withTransaction(old.db, (tx) => appendToChain(tx, box.nodeId, pending));
+      return ["sales", "verifactu_records"];
+    },
+    seedOldBox: async (box) => {
+      await cancelOn(old.db, box, receipt, "A/1");
+      const personId = await seedPerson(old.db, { displayName: "Ana" });
+      const at = { eventAt: "2026-07-20T09:00:00.000Z", eventOffsetMinutes: 0 };
+      const by = { recordedByPersonId: personId, origin: jobOrigin("dashboard") };
+      await appendChainEntries(old.db, box.nodeId, [{ personId, entryKind: "in", ...at, ...by }]);
+    },
+  });
+  await withoutIdentityTriggers(current.db, (tx) =>
+    openSuccessorInstallation(tx, source.nodeId, receiverId),
+  );
+  await cancelOn(current.db, { ...source, nodeId: receiverId }, receipt, "A/1");
+
+  const answers: string[] = [];
+  const sender = { db: old.db, node: old.node, ring, nodeId: source.nodeId, modules: withHours };
+  const pass = await runReturnRecordsPass({
+    ...sender,
+    stopped: () => false,
+    fetch: async (url, init) => {
+      const response = await app.request(String(url), init);
+      const { body } = JSON.parse(String(init?.body)) as { body: { module: string } };
+      answers.push(`${body.module} ${response.status}`);
+      return response;
+    },
+  });
+  expect([pass, ...answers]).toEqual(["confirmed", "fiscal-verifactu 200", "workforce 200"]);
+  expect(current.db.all(sql`select id from time_entries`)).toHaveLength(1);
+  const operation = await readHandoverOperation(current.node, receiverId, "both-cancelled");
+  expect(operation?.state).toBe("return_complete");
+  const stops = returnStopAlertSource(returnStops);
+  expect(await withTransaction(current.db, (tx) => stops.read({ tx, now }))).toEqual([]);
 });

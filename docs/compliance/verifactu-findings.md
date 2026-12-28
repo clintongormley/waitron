@@ -1476,10 +1476,31 @@ from the published projections.
 
 ---
 
+## 20. One invoice cancelled by two installations (added 2026-12-28, A2485)
+
+AEAT's TEST service was asked what it answers when two installations, each with its own chain, both
+cancel one receipt. The second cancellation was an ordinary one, without `SinRegistroPrevio` or
+`RechazoPrevio`. Two runs of the same script in `waitron-io/verifactu`, both on 28 December 2026:
+[run 52191901733](https://github.com/waitron-io/verifactu/actions/runs/52191901733) and
+[run 52195356154](https://github.com/waitron-io/verifactu/actions/runs/52195356154).
+
+| Order | Second cancellation | Receipt of €5.00 chained behind it | Lookup of the cancelled receipt |
+| --- | --- | --- | --- |
+| The issuing installation cancels first (both runs) | `Correcto`, no error code | `Correcto` | `Anulado`, with the second cancellation's fingerprint |
+| The other installation cancels first (second run only) | `Correcto`, no error code | No answer: HTTP 404 | `Anulado`, with the second cancellation's fingerprint |
+
+In the first run the service answered the first cancellation of the second order with an HTTP 404, so
+that order was not tested there. GitHub marks both runs as failed because of these 404 replies.
+Neither `3000` nor `3001` was returned. These are observations of the TEST service and do not
+establish production behaviour.
+
+---
+
 ## Sources
 
 | Source | Type |
 | --- | --- |
+| [Run 52191901733](https://github.com/waitron-io/verifactu/actions/runs/52191901733) and [run 52195356154](https://github.com/waitron-io/verifactu/actions/runs/52195356154), 2026-12-28 | primary TEST-service replies in the job logs: a second cancellation from another installation `Correcto` in both orders; limits in §20 |
 | [A985 full evidence](../superpowers/specs/2026-10-22-aeat-four-behaviours-evidence.json), [run 39721604913](https://github.com/waitron-io/verifactu/actions/runs/39721604913), 2026-10-22 | primary TEST-service replies: cancellation retry `Correcto`, zero F2 `Correcto`, wrong fingerprint `AceptadoConErrores`/`2000`; six submission replies and four lookups, with the limits in §19 |
 | [A946 full outage-header evidence](../superpowers/specs/2026-10-21-aeat-outage-flag-evidence.json), [run 39560851006](https://github.com/waitron-io/verifactu/actions/runs/39560851006), 2026-10-21 | primary test-service replies: all four `Correcto`; workflow failed its expected delayed-record warning; limits in §18 |
 | [W41s-1 saved protocol evidence](../superpowers/specs/2026-10-05-aeat-protocol-evidence.json), 2026-10-05 | synthetic AEAT preproduction observations — request projections and parsed replies, not raw SOAP bytes; limits in §16 |

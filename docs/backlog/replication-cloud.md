@@ -845,6 +845,21 @@ The watcher at 15:58 cleared the [plain-stop rework](https://github.com/clintong
 record clashes stop the return with a specific message on the old box, without record acceptance,
 downloads or a new receipt field. Payment-clash acceptance stays separate.
 
+**2026-12-28, A2485:** A second box's cancellation of the same receipt is no longer a record clash:
+each box keeps its own, the return completes, and the old box's later sales are filed and reported.
+The sale keeps one cancelled mark, the new box's, so the old box's reason, and who cancelled there,
+are not kept on the new box. Still open:
+
+- Both boxes correcting the same refused record still stops the return.
+- The agency's test service accepted the second cancellation without an error in both orders, and
+  its look-up then showed the second cancellation's fingerprint
+  ([findings, section 20](../compliance/verifactu-findings.md#20-one-invoice-cancelled-by-two-installations-added-2026-12-28-a2485)).
+  Were the agency ever to refuse one, 3001 would open one filing case and one alert that no button
+  puts right, and 3000 (duplicate) to the new box's own cancellation would stop the new box selling
+  (`sif.allocation_invalid`), as it can without a return.
+- Three refusals in a row with the same code, future dates (`1112`) aside, hold the records
+  behind them, with one tried every hour.
+
 The owner said at 16:25 on 11 November, recorded by the watcher in Lane J's `questions.md`:
 “i don't think we should refuse, just warn. It may be impossible to transfer the data for some
 reason, we shouldn't block them from reusing the box”. Reset therefore remains available, with a

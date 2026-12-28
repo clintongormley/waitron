@@ -57,7 +57,7 @@ export interface ReconcileScope {
 type PeriodRow = {
   id: string;
   sale_id: string;
-  /** For an alta, the id of its sale's anulación, if one exists; otherwise null. */
+  /** For an alta, the id of one of its sale's anulaciones (each box can write one), if any; otherwise null. */
   anulacion_id: string | null;
   /** `[huella, NumeroInstalacion]` of every stored record of this invoice. */
   known_records: string;

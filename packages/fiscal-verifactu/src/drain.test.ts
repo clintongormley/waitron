@@ -760,7 +760,7 @@ describe("drain — per-record resolution: rejection, halting, incidents", () =>
 
     // Chain A (halted) and chain B (healthy) both fall due together, claimed in one batch.
     const chainA4 = await appendPendingAlta(suite.db, seeded, 4);
-    // secuencia 5, not 1: `NumSerieFactura` derives from `secuencia`, and invoice identities are
+    // secuencia 5, not 1: `NumSerieFactura` derives from `secuencia`, and sales' invoice identities are
     // unique across chains (`verifactu_records_identidad_uq`); chain A already used 1-4.
     const chainB1 = await seedSecondChain(suite.db, seeded, 5);
 
