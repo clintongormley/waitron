@@ -1087,18 +1087,38 @@ describe("the waiting start", () => {
       expect(await events()).toEqual([]);
     });
 
+    it("marks both cleared fields after a code without a password without scripts", async () => {
+      const response = await post({ email: ADMIN.email, totp: "123456", ...BOTH });
+      expect(response.status).toBe(400);
+      const html = await response.text();
+      expect(html).toMatch(/name="password"[^>]*autofocus aria-invalid="true">/);
+      expect(html).toMatch(/name="totp"[^>]*aria-invalid="true">/);
+    });
+
     it("an account with an authenticator is asked for its code, then carries on", async () => {
       const secret = await enrolAuthenticator(suite.db, adminId, TOTP_KEY_RING);
       const asked = await post({ ...ADMIN, ...BOTH });
       expect(asked.status).toBe(401);
       const askedPage = await asked.text();
       expect(askedPage).toContain('name="totp"');
-      expect(askedPage).toContain(
-        '<p id="carry-on-totp-error">An authenticator code or recovery code is required.</p>',
+      expect(askedPage).toMatch(/name="password"[^>]*autofocus>/);
+      expect(askedPage).not.toMatch(/name="totp"[^>]*autofocus/);
+      expect(askedPage).toContain('name="recoveryCode"');
+      expect(askedPage).not.toMatch(
+        /<input[^>]*aria-invalid|carry-on-totp-error|id="carry-on-message"/,
       );
-      expect(askedPage).toMatch(/name="recoveryCode"[^>]*aria-describedby="carry-on-totp-error"/);
-      expect(askedPage).not.toContain('id="carry-on-message"');
-      expect((await post({ ...ADMIN, totp: " ", ...BOTH })).status).toBe(400);
+      const wrong = await post({ ...ADMIN, totp: "wrong", ...BOTH });
+      expect(wrong.status).toBe(401);
+      const refused = await wrong.text();
+      expect(refused).toMatch(/name="password"[^>]*autofocus>/);
+      expect(refused).not.toMatch(/<input[^>]*aria-invalid/);
+      const blank = await post({ ...ADMIN, totp: " ", ...BOTH });
+      expect(blank.status).toBe(400);
+      const missing = await blank.text();
+      expect(missing).toMatch(/name="password"[^>]*autofocus aria-invalid="true">/);
+      expect(missing).toMatch(/name="totp"[^>]*aria-invalid="true">/);
+      expect(missing).toMatch(/name="recoveryCode"[^>]*aria-invalid="true">/);
+      expect(missing).not.toContain("carry-on-totp-error");
       await stillWaiting();
       const totp = generateSync({ secret });
       await withTransaction(suite.db, (tx) =>
@@ -1187,14 +1207,16 @@ describe("the waiting start", () => {
     it("requires both statements before accepting Carry on", async () => {
       const blank = await page();
       expect(blank).toContain(
-        '<input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" required>',
+        '<input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" aria-required="true">',
       );
       expect(blank).toContain("<strong>Spare</strong> is switched off");
       expect(blank).toContain(
         "Nobody is restoring this venue from a backup or switching it to another box right now",
       );
       const ticked = await (await post({ ...ADMIN, password: "wrong", ...BOTH })).text();
-      expect(ticked).toContain('name="password" autocomplete="current-password" required>');
+      expect(ticked).toContain(
+        'name="password" autocomplete="current-password" aria-required="true">',
+      );
       expect(ticked).not.toContain('value="wrong"');
       for (const missing of ["switchedOff", "noOtherRecovery"] as const) {
         const one: Record<string, string> = { ...BOTH };
@@ -1202,22 +1224,27 @@ describe("the waiting start", () => {
         const answer = await post({ ...ADMIN, ...one });
         expect(answer.status).toBe(400);
         const html = await answer.text();
-        expect(html).toContain("This statement has not been confirmed.");
+        expect(html).toContain(
+          `name="${missing}" value="yes" aria-required="true" autofocus aria-invalid="true">`,
+        );
+        expect(html).not.toContain("This statement has not been confirmed.");
         expect(html).not.toContain('id="carry-on-message"');
       }
       await stillWaiting();
       expect(await events()).toEqual([]);
     });
 
-    it("focuses the first missing field on a first press and waits for corrections", async () => {
+    it.each([true, false])("marks blanks (scripts: %s)", async (javaScriptEnabled) => {
       const browser = await chromium.launch({ headless: true });
       try {
-        const tab = await browser.newPage();
+        const tab = await browser.newPage({ javaScriptEnabled });
         const action = tab.getByRole("button", { name: "Carry on as the main box" });
         await tab.route("https://box.test/", async (route) =>
           route.fulfill({ contentType: "text/html", body: await page() }),
         );
+        let posts = 0;
         await tab.route("https://box.test/carry-on", async (route) => {
+          posts++;
           const answer = await post(
             Object.fromEntries(new URLSearchParams(route.request().postData() ?? "")),
           );
@@ -1229,13 +1256,34 @@ describe("the waiting start", () => {
         });
         await tab.goto("https://box.test/");
         expect(await action.isEnabled()).toBe(true);
-        const [refused] = await Promise.all([
-          tab.waitForResponse("https://box.test/carry-on", { timeout: 3000 }),
-          action.click({ timeout: 3000 }),
-        ]);
-        expect(refused.status()).toBe(400);
-        expect(await tab.locator("#carry-on-email-error").textContent()).toBe("Email is missing.");
-        expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+        if (javaScriptEnabled) {
+          await tab.locator("#carry-on-password").fill(ADMIN.password);
+          await action.click();
+          expect(await tab.locator("#carry-on-password").inputValue()).toBe(ADMIN.password);
+          expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+          await tab.locator("#carry-on-password").fill("");
+        } else {
+          const [refused] = await Promise.all([
+            tab.waitForResponse("https://box.test/carry-on", { timeout: 3000 }),
+            action.click({ timeout: 3000 }),
+          ]);
+          expect(refused.status()).toBe(400);
+        }
+        expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(4);
+        expect(await tab.locator("#carry-on [id$=-error]").count()).toBe(0);
+        if (!javaScriptEnabled) expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+        expect(posts).toBe(javaScriptEnabled ? 0 : 1);
+        const tick = tab.locator("#carry-on-switched-off");
+        expect(await tick.evaluate((n) => getComputedStyle(n.parentElement!).color)).toBe(
+          "rgb(179, 38, 30)",
+        );
+        if (!javaScriptEnabled) {
+          expect(await action.isEnabled()).toBe(true);
+          await tab.locator("#carry-on-email").fill("ana@");
+          const malformed = tab.locator("#carry-on:not([novalidate]) input:invalid");
+          expect(await malformed.getAttribute("name")).toBe("email");
+          return;
+        }
         expect(await action.isEnabled()).toBe(false);
         await tab.locator("#carry-on-email").fill(ADMIN.email);
         await tab.locator("#carry-on-password").fill(ADMIN.password);
@@ -1243,8 +1291,16 @@ describe("the waiting start", () => {
         expect(await action.isEnabled()).toBe(false);
         await tab.locator("#carry-on-no-other-recovery").check();
         expect(await action.isEnabled()).toBe(true);
+        expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(0);
+        await tab.locator("#carry-on-email").fill("ana@");
+        expect.soft(await action.isEnabled()).toBe(true);
+        await tab.setContent(await (await post(ADMIN)).text());
+        expect(await tab.locator("#carry-on-password:focus").count()).toBe(1);
         await tab.setContent(await (await post({ password: ADMIN.password, ...BOTH })).text());
         await tab.locator("#carry-on-email").fill(ADMIN.email);
+        expect(await tab.locator("#carry-on-password[aria-invalid=true]").count()).toBe(1);
+        expect(await action.isEnabled()).toBe(false);
+        await tab.locator("#carry-on-password").fill(ADMIN.password);
         expect(await action.isEnabled()).toBe(true);
       } finally {
         await browser.close();
@@ -1266,10 +1322,8 @@ describe("the waiting start", () => {
       const answer = await post({ email: ADMIN.email, password: "", decision: "carry" });
       expect(answer.status).toBe(400);
       const html = await answer.text();
-      expect(html).toMatch(
-        /id="carry-on-password"[^>]* aria-describedby="carry-on-password-error"/,
-      );
-      expect(html).toContain('<p id="carry-on-password-error">');
+      expect(html).toMatch(/id="carry-on-password"[^>]* autofocus aria-invalid="true">/);
+      expect(html).not.toContain("carry-on-password-error");
       expect(html).not.toContain('role="alert"');
     });
 
@@ -1958,12 +2012,12 @@ describe("the waiting start", () => {
         expect(empty.status).toBe(400);
         const emptyPage = await empty.text();
         expect.soft(emptyPage).toMatch(/id="old-box-data-email"[^>]*autofocus/);
-        expect.soft(emptyPage).toContain('id="old-box-data-password-error"');
+        expect.soft(emptyPage).toMatch(/id="old-box-data-password"[^>]*aria-invalid="true">/);
         const missing = await download({ email: ADMIN.email, returnTo: till });
         expect(missing.status).toBe(400);
         const missingPage = await missing.text();
         expect(missingPage).toContain(kept);
-        expect(missingPage).toContain('id="old-box-data-password-error"');
+        expect(missingPage).toMatch(/id="old-box-data-password"[^>]*aria-invalid="true">/);
         expect(missingPage).not.toContain('id="old-box-data-message"');
 
         const outside = await download({

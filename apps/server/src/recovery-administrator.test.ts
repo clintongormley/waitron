@@ -9,7 +9,6 @@ import { hashPassword } from "@waitron/identity";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { mountAdministratorChoice, renderEnvironmentSection } from "./recovery-administrator.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 
@@ -165,14 +164,15 @@ it("uses the box form's required marker on the administrator password label", ()
   expect(section).toMatch(/<label for="[^"]+">[^<]+ <span class="required">\*<\/span><\/label>/);
 });
 
-it("places the shared missing-password wording below the marked field", () => {
+it("focuses a missing password without a sentence and keeps Stop available", () => {
   const section = renderEnvironmentSection({
     locale: "en-GB",
     secure: true,
     message: { kind: "passwordMissing" },
   });
-  expect(section).toContain('aria-describedby="environment-password-error"');
-  expect(section).toContain('<p id="environment-password-error">Password is missing.</p>');
+  expect(section).toMatch(/<input type="password"[^>]* required autofocus aria-invalid="true">/);
+  expect(section).not.toContain("environment-password-error");
+  expect(section).toContain('value="keep" formnovalidate');
 });
 
 it.each(["en-GB", "es-ES"] as const)(
@@ -181,17 +181,15 @@ it.each(["en-GB", "es-ES"] as const)(
     const shared = START_AGAIN_PAGE_WORDS[locale];
     const draw = (kind: "passwordMissing" | "wrongPassword" | "notFinished") =>
       renderEnvironmentSection({ locale, secure: true, message: { kind } });
-    for (const [kind, sentence] of [
-      ["passwordMissing", WAITING_PAGE_WORDS[locale].carryOn.passwordMissing],
-      ["wrongPassword", ENVIRONMENT_RECOVERY_WORDS[locale].wrong],
-    ] as const) {
-      const html = draw(kind);
-      expect(html).toContain(`<p id="environment-password-error">${escapeHtml(sentence)}</p>`);
-      expect(html).toMatch(
-        /<input type="password"[^>]* aria-invalid="true" aria-describedby="environment-password-error">/,
-      );
-      expect(html).not.toContain('role="alert"');
-    }
+    const missing = draw("passwordMissing");
+    expect(missing).not.toMatch(/aria-describedby|role="alert"|password-error/);
+    const html = draw("wrongPassword");
+    const sentence = ENVIRONMENT_RECOVERY_WORDS[locale].wrong;
+    expect(html).toContain(`<p id="environment-password-error">${escapeHtml(sentence)}</p>`);
+    expect(html).toMatch(
+      /<input type="password"[^>]* aria-invalid="true" aria-describedby="environment-password-error">/,
+    );
+    expect(html).not.toContain('role="alert"');
     const failed = draw("notFinished");
     expect(failed).toContain(
       `${formLine(shared.notFinished)}\n<p class="recovery-actions"><button`,

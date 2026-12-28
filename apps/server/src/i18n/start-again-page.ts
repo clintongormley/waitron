@@ -12,7 +12,6 @@ export interface StartAgainPageWords {
   moveUnsent: string;
   continue: string;
   insecureForm: string;
-  choiceMissing: string;
   wrongPassword: string;
   forgotten: string;
   throttled: (n: number) => string;
@@ -43,7 +42,6 @@ const startCa: StartAgainPageWords = {
     "Si els fitxers corresponen a un local que ha fet vendes, els registres de facturació que encara no havia enviat a l’AEAT es queden sense enviar. El servidor no envia res dels fitxers apartats.",
   continue: "Continua",
   insecureForm: "No es pot triar per HTTP.",
-  choiceMissing: "No s’ha triat cap opció.",
   wrongPassword:
     "La contrasenya no és la de l’administrador de la configuració interrompuda. No s’ha canviat res.",
   forgotten:
@@ -103,7 +101,6 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
       "If these files are a venue that has made sales, invoice records it had not yet sent to AEAT stay unsent: the box sends nothing from moved files.",
     continue: "Continue",
     insecureForm: "This choice cannot be made over HTTP.",
-    choiceMissing: "No option is chosen.",
     wrongPassword:
       "This is not the administrator password of the interrupted setup. Nothing was changed.",
     forgotten:
@@ -140,7 +137,6 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
       "Fitxategi hauek salmentak egin dituen lokal batenak badira, AEATri oraindik bidali gabeko fakturazio-erregistroak bidali gabe geratuko dira. Waitron zerbitzariak ez du ezer bidaltzen bereizitako fitxategietatik.",
     continue: "Jarraitu",
     insecureForm: "Ezin da aukera hau HTTP bidez egin.",
-    choiceMissing: "Ez da aukerarik hautatu.",
     wrongPassword:
       "Hori ez da etendako konfigurazioaren administratzailearen pasahitza. Ez da ezer aldatu.",
     forgotten:
@@ -177,7 +173,6 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
       "Se estes ficheiros pertencen a un local que fixo vendas, os rexistros de facturación que aínda non enviara á AEAT seguirán sen enviarse. O servidor non envía nada dos ficheiros apartados.",
     continue: "Continúa",
     insecureForm: "Non se pode escoller esta opción por HTTP.",
-    choiceMissing: "Non se escolleu ningunha opción.",
     wrongPassword:
       "Este non é o contrasinal de administrador da configuración interrompida. Non se cambiou nada.",
     forgotten:
@@ -218,7 +213,6 @@ export const START_AGAIN_PAGE_WORDS: Readonly<Record<WaitingUiLocale, StartAgain
       "Si estos archivos son un local que ha vendido, los registros de facturas que aún no había enviado a la AEAT se quedan sin enviar: el servidor no envía nada desde archivos apartados.",
     continue: "Continuar",
     insecureForm: "Esta elección no se puede hacer por HTTP.",
-    choiceMissing: "No se ha elegido ninguna opción.",
     wrongPassword:
       "No es la contraseña de administrador de la configuración interrumpida. No se ha cambiado nada.",
     forgotten:

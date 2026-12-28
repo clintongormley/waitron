@@ -1,6 +1,5 @@
 import { GENERIC_WORDS, OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS, type StartAgainPageWords } from "./i18n/start-again-page.js";
-import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { isSecure } from "./encrypted-connection.js";
 import type { Context, Hono } from "hono";
 import {
@@ -85,12 +84,6 @@ export function bottomText(message: StartAgainMessage, locale: SupportedLocale):
   }
 }
 
-/**
- * The found files and, over a secure request, the choice form. Placed between the action
- * paragraph and the Retry form. A `moved` answer is the moved message over the found files, with
- * no form, and the page draws it in place of the title, the action paragraph and the Retry form.
- * The page loads no script, so its password field cannot use a field primitive (A1098 Q1).
- */
 export function passwordInput(passwordInvalid: string, id = "start-again-password"): string {
   return `<input type="password" id="${escapeHtml(id)}" name="password" autocomplete="current-password" required${passwordInvalid}>`;
 }
@@ -115,22 +108,17 @@ export function renderStartAgainSection(input: {
   if (message?.kind === "moved") return `${bottom}${list}`;
   if (!secure) return `${list}${bottom || `<p>${escapeHtml(text.insecureForm)}</p>\n`}`;
 
-  const passwordError =
-    message?.kind === "passwordMissing"
-      ? WAITING_PAGE_WORDS[locale].carryOn.passwordMissing
-      : message?.kind === "wrongPassword"
-        ? text.wrongPassword
-        : null;
-  const choiceError =
-    message?.kind === "choiceMissing" ||
-    (message?.kind === "passwordMissing" && chosen === undefined)
-      ? text.choiceMissing
-      : null;
-  const passwordInvalid =
-    passwordError === null
+  const passwordError = message?.kind === "wrongPassword" ? text.wrongPassword : null;
+  const missingPassword = message?.kind === "passwordMissing";
+  const choiceInvalid =
+    message?.kind === "choiceMissing" || (missingPassword && chosen === undefined)
+      ? ' aria-invalid="true"'
+      : "";
+  const passwordInvalid = missingPassword
+    ? ' autofocus aria-invalid="true"'
+    : passwordError === null
       ? ""
       : ' autofocus aria-invalid="true" aria-describedby="start-again-password-error"';
-  const choiceInvalid = choiceError === null ? "" : ' aria-describedby="start-again-choice-error"';
   // A Move this box cannot do is not offered back as the person's choice.
   const preselected = message?.kind === "moveUnavailable" ? undefined : chosen;
   const checked = (value: "keep" | "move") => (preselected === value ? " checked" : "");
@@ -140,12 +128,12 @@ export function renderStartAgainSection(input: {
   return `${list}<form method="post" action="/recovery-api/start-again" class="box-form" novalidate>
 <p><label for="start-again-password">${escapeHtml(text.password)} <span class="required">*</span></label></p>
 <p>${passwordInput(passwordInvalid)}</p>
-${fieldError("start-again-password-error", passwordError)}<fieldset${choiceInvalid}>
+${fieldError("start-again-password-error", passwordError)}<fieldset>
 <legend>${escapeHtml(text.choiceLegend)} <span class="required">*</span></legend>
-<label><input type="radio" name="choice" value="keep" required${checked("keep")}${choiceError && !passwordError ? " autofocus" : ""}><span><strong>${escapeHtml(text.keepTitle)}</strong><small>${escapeHtml(text.keepDetail)}</small></span></label>
-<label><input type="radio" name="choice" value="move" required${checked("move")}><span><strong>${escapeHtml(text.moveTitle)}</strong><small>${escapeHtml(text.moveDetail)}</small><small>${escapeHtml(text.moveUnsent)}</small></span></label>
+<label><input type="radio" name="choice" value="keep" required${checked("keep")}${choiceInvalid && !missingPassword ? " autofocus" : ""}${choiceInvalid}><span><strong>${escapeHtml(text.keepTitle)}</strong><small>${escapeHtml(text.keepDetail)}</small></span></label>
+<label><input type="radio" name="choice" value="move" required${checked("move")}${choiceInvalid}><span><strong>${escapeHtml(text.moveTitle)}</strong><small>${escapeHtml(text.moveDetail)}</small><small>${escapeHtml(text.moveUnsent)}</small></span></label>
 </fieldset>
-${fieldError("start-again-choice-error", choiceError)}<input type="hidden" name="listed" value="${escapeHtml(survey.digest)}">
+<input type="hidden" name="listed" value="${escapeHtml(survey.digest)}">
 ${bottom}<p><button type="submit">${escapeHtml(text.continue)}</button></p>
 </form>
 `;

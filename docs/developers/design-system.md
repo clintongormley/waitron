@@ -471,6 +471,14 @@ and add `box-button`. Leave the main action filled. Use `secondary` for an outli
 Use `recovery-actions` on a form or its button row to keep the buttons 12 px apart. Put Stop
 first so Enter in a password field selects it.
 
+Give Stop `formnovalidate` when you want it to work with an empty password. On the recovery
+and download forms, use `novalidate` on the form and `required` on each required input. The
+box page script checks for missing values on submit and focuses the first one. Keep the
+server check too, so a browser without scripts can show the same marks and retry.
+Use `aria-invalid="true"` on each missing input and `autofocus` on the first. Only link
+to an error paragraph when you have a sentence, such as the explanation for a wrong password.
+Carry on handles its own checks because either code can satisfy its sign-in prompt.
+
 ### Navigation with `wt-button`
 
 Set `href` to draw a button-styled native link. Both modes expose the `button` CSS part.

@@ -3,7 +3,6 @@ import { escapeHtml } from "./html-page.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { GENERIC_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import type { Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
 import { beginStartAgainGuess } from "@waitron/provisioning";
@@ -171,12 +170,8 @@ export function renderEnvironmentSection(input: {
   const text = input.text ?? ENVIRONMENT_RECOVERY_WORDS[locale];
   if (message?.kind === "moved")
     return `<p>${escapeHtml(input.completed ?? shared.moved(message.folder))}</p>`;
-  const passwordError =
-    message?.kind === "wrongPassword"
-      ? text.wrong
-      : message?.kind === "passwordMissing"
-        ? WAITING_PAGE_WORDS[locale].carryOn.passwordMissing
-        : "";
+  const passwordError = message?.kind === "wrongPassword" ? text.wrong : "";
+  const passwordMark = message?.kind === "passwordMissing" ? ' autofocus aria-invalid="true"' : "";
   let error = "";
   switch (message?.kind) {
     case "moveUnavailable":
@@ -202,7 +197,7 @@ export function renderEnvironmentSection(input: {
     return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
 <p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(passwordError === "" ? "" : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
+<p>${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
 ${error === "" ? "" : formLine(error)}
 <p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>

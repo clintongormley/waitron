@@ -270,11 +270,8 @@ export interface RestrictedDownloadWords {
   passkeyExpired: string;
   /** Shown by the page's script when the browser's passkey request is cancelled or fails. */
   passkeyCancelled: string;
-  totpRequired: string;
   notPermitted: string;
   throttled: (minutes: number) => string;
-  emailMissing: string;
-  passwordMissing: string;
   failed: string;
 }
 
@@ -284,8 +281,6 @@ const catalanDownload: RestrictedDownloadWords = {
   totp: "Codi de l’autenticador",
   throttled: (minutes) =>
     `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
-  emailMissing: "Falta el correu electrònic.",
-  passwordMissing: "Falta la contrasenya.",
   failed: "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   heading: "Descarrega les dades d’aquest servidor",
   emergency:
@@ -306,7 +301,6 @@ const catalanDownload: RestrictedDownloadWords = {
   passkeyExpired:
     "La sol·licitud d’inici de sessió amb clau d’accés ha caducat. No s’ha canviat res.",
   passkeyCancelled: "L’inici de sessió amb clau d’accés no s’ha completat.",
-  totpRequired: "Falta el codi de l’autenticador.",
   notPermitted:
     "Aquest compte no pot descarregar les dades d’aquest servidor. No s’ha canviat res.",
 };
@@ -319,8 +313,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       totp: "Authenticator code",
       throttled: (minutes) =>
         `Too many incorrect attempts. The lockout ends in ${minutes === 1 ? "a minute" : `${minutes} minutes`}. Nothing was changed.`,
-      emailMissing: "Email is missing.",
-      passwordMissing: "Password is missing.",
       failed: "Request unsuccessful, please try again.",
       heading: "Download this box's data",
       emergency:
@@ -340,7 +332,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Nothing was changed.",
       passkeyExpired: "The passkey request expired. Nothing was changed.",
       passkeyCancelled: "The passkey sign-in did not finish.",
-      totpRequired: "An authenticator code is required.",
       notPermitted: "This account cannot download this box's data. Nothing was changed.",
     },
     "es-ES": {
@@ -349,8 +340,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       totp: "Código del autenticador",
       throttled: (minutes) =>
         `Demasiados intentos incorrectos. El bloqueo termina en ${minutes === 1 ? "un minuto" : `${minutes} minutos`}. No se ha cambiado nada.`,
-      emailMissing: "Falta el correo electrónico.",
-      passwordMissing: "Falta la contraseña.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
       heading: "Descargar los datos de este servidor",
       emergency:
@@ -371,7 +360,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "Esa llave de acceso no ha podido iniciar tu sesión. Este servidor conoce las llaves de acceso tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
       passkeyExpired: "La solicitud de llave de acceso ha caducado. No se ha cambiado nada.",
       passkeyCancelled: "El inicio de sesión con llave de acceso no ha terminado.",
-      totpRequired: "Se requiere un código del autenticador.",
       notPermitted:
         "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
     },
@@ -381,8 +369,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
       totp: "Autentifikazio-aplikazioaren kodea",
       throttled: (minutes) =>
         `Okerreko saiakera gehiegi. Blokeoa ${minutes === 1 ? "minutu baten" : `${minutes} minuturen`} buruan amaituko da. Ez da ezer aldatu.`,
-      emailMissing: "Helbide elektronikoa falta da.",
-      passwordMissing: "Pasahitza falta da.",
       failed: "Eragiketak huts egin du, saiatu berriro.",
       heading: "Deskargatu Waitron zerbitzari honen datuak",
       emergency:
@@ -404,7 +390,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "Ezin izan da saioa hasi sarbide-gako horrekin. Waitron zerbitzari honek lokala azken aldiz kudeatu zueneko sarbide-gakoak ezagutzen ditu. Ez da ezer aldatu.",
       passkeyExpired: "Sarbide-gakoaren eskaera iraungi da. Ez da ezer aldatu.",
       passkeyCancelled: "Ez da amaitu sarbide-gakoarekin saioa hastea.",
-      totpRequired: "Autentifikazio-aplikazioaren kodea behar da.",
       notPermitted:
         "Kontu honek ezin ditu Waitron zerbitzari honetako datuak deskargatu. Ez da ezer aldatu.",
     },
@@ -416,8 +401,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "Demasiados intentos incorrectos. O bloqueo remata dentro " +
         (minutes === 1 ? "dun minuto" : "de " + minutes + " minutos") +
         ". Non se cambiou nada.",
-      emailMissing: "Falta o correo electrónico.",
-      passwordMissing: "Falta o contrasinal.",
       failed: "Non se puido completar a solicitude. Téntao de novo.",
       heading: "Descarga os datos deste servidor",
       emergency:
@@ -438,7 +421,6 @@ export const RESTRICTED_DOWNLOAD_WORDS: Readonly<Record<WaitingUiLocale, Restric
         "Non se puido iniciar sesión con esa clave de acceso. As claves de acceso son as da última vez que este servidor se encargou do local. Non se cambiou nada.",
       passkeyExpired: "A solicitude da clave de acceso caducou. Non se cambiou nada.",
       passkeyCancelled: "Non se completou o inicio de sesión coa clave de acceso.",
-      totpRequired: "Cómpre un código do autenticador.",
       notPermitted: "Esta conta non pode descargar os datos deste servidor. Non se cambiou nada.",
     },
     "ca-ES": catalanDownload,

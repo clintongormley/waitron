@@ -22,7 +22,6 @@ import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import {
   mountStartAgainChoice,
@@ -324,27 +323,18 @@ describe("renderStartAgainSection", () => {
       }
 
       const missing = render({ locale, message: { kind: "passwordMissing" } });
-      expect(fieldOf(missing, "start-again-password-error")).toBe(
-        escapeHtml(WAITING_PAGE_WORDS[locale].carryOn.passwordMissing),
+      expect(missing).toMatch(
+        /<input type="password"[^>]* required autofocus aria-invalid="true">/,
       );
-      expect(missing.indexOf('id="start-again-password-error"')).toBeGreaterThan(
-        missing.indexOf('type="password"'),
-      );
-      expect(missing.indexOf('id="start-again-password-error"')).toBeLessThan(
-        missing.indexOf('type="radio"'),
-      );
-      expect(missing).toMatch(/<input type="password"[^>]*aria-invalid="true"/);
+      expect(missing.match(/<input type="radio"[^>]*aria-invalid="true">/g)).toHaveLength(2);
+      expect(missing).not.toMatch(/aria-describedby|id="start-again-.*-error"/);
       expect(bottomOf(missing)).toBeUndefined();
 
       const noChoice = render({ locale, message: { kind: "choiceMissing" } });
-      if (locale === "en-GB") expect.soft(text.choiceMissing).toBe("No option is chosen.");
-      expect(noChoice).toMatch(/value="keep"[^>]*autofocus/);
-      expect(fieldOf(noChoice, "start-again-choice-error")).toBe(escapeHtml(text.choiceMissing));
-      expect(noChoice.indexOf('id="start-again-choice-error"')).toBeGreaterThan(
-        noChoice.indexOf('value="move"'),
+      expect(noChoice).toMatch(/value="keep"[^>]*autofocus aria-invalid="true"/);
+      expect(noChoice).not.toMatch(
+        /aria-describedby|id="start-again-.*-error"|type="password"[^>]*aria-invalid/,
       );
-      expect(noChoice.indexOf('id="start-again-choice-error"')).toBeLessThan(continueAt(noChoice));
-      expect(fieldOf(noChoice, "start-again-password-error")).toBeUndefined();
       expect(bottomOf(noChoice)).toBeUndefined();
 
       const wrong = render({ locale, message: { kind: "wrongPassword" } });

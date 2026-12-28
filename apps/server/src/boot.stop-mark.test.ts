@@ -768,7 +768,7 @@ it.each([false, true])("keeps the shutdown hold across starts (paired: %s)", asy
       const missing = await submit("keep", "");
       expect(missing.status).toBe(400);
       const refusedPage = await missing.text();
-      expect(refusedPage).toContain('id="carry-on-password-error"');
+      expect(refusedPage).toMatch(/id="carry-on-password"[^>]*autofocus aria-invalid="true">/);
       expect(refusedPage).not.toContain('id="carry-on-message"');
       const browser = await chromium.launch({ headless: true });
       try {

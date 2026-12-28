@@ -46,7 +46,7 @@ export const SERVER_NZ_KEEPS = {
   "apps/server/src/restart-reset.test.ts": { reason: VERIFACTU_NAMES, findings: 9 },
   "apps/server/src/restricted-page.test.ts": {
     reason: "Spanish handover and sign-in messages",
-    findings: 48,
+    findings: 45,
   },
   "apps/server/src/sale-operation-description.integration.test.ts": {
     reason: VERIFACTU_NAMES,

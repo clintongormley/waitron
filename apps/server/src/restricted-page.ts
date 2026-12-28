@@ -267,7 +267,7 @@ async function readView(
 function downloadMessages(
   download: OldBoxDownloadState | undefined,
   words: RestrictedDownloadWords,
-): { email?: string; password?: string; totp?: string; message?: string; askCode: boolean } {
+): { email?: true; password?: true; totp?: boolean; message?: string; askCode: boolean } {
   if (download === undefined) return { askCode: false };
   const shown = refusalMessages(download, words);
   return { ...shown, askCode: shown.askCode === true || download.askCode === true };
@@ -276,22 +276,22 @@ function downloadMessages(
 function refusalMessages(
   download: OldBoxDownloadState,
   words: RestrictedDownloadWords,
-): { email?: string; password?: string; totp?: string; message?: string; askCode?: true } {
+): { email?: true; password?: true; totp?: boolean; message?: string; askCode?: true } {
   switch (download.refusal) {
     case "insecure":
     case "wipeUnderWay":
       return {};
     case "bothMissing":
-      return { email: words.emailMissing, password: words.passwordMissing };
+      return { email: true, password: true, totp: download.askCode };
     case "fieldsMissing":
-      // The route keeps the email it read; with one kept, the password was the missing field.
+      if (download.askCode && download.email === "")
+        return { email: true, password: true, totp: true };
       return {
-        ...(download.email === ""
-          ? { email: words.emailMissing }
-          : { password: words.passwordMissing }),
+        totp: download.askCode,
+        ...(download.email === "" ? { email: true } : { password: true }),
       };
     case "totpRequired":
-      return { totp: words.totpRequired, askCode: true };
+      return download.askCode ? { password: true, totp: true, askCode: true } : { askCode: true };
     case "throttled":
       return {
         message: words.throttled(Math.max(1, Math.ceil((download.retryAfterSeconds ?? 60) / 60))),
@@ -319,8 +319,8 @@ const PASSKEY_SCRIPT = `(() => {
   const clear = () => {
     document.getElementById("old-box-data-message")?.remove();
     document.getElementById("old-box-data-passkey-message")?.remove();
-    // A field's mark goes with the line above the button that explained it.
     const section = form.closest("section");
+    section.querySelector('button[type="submit"]').disabled = false;
     for (const error of section.querySelectorAll('[id$="-error"]')) error.remove();
     for (const field of section.querySelectorAll("[aria-invalid]")) {
       field.removeAttribute("aria-invalid");
@@ -423,18 +423,12 @@ export function downloadForm(
   const fromPasskey = withPasskey && download?.passkey === true;
   const shown = fromPasskey ? { askCode: false } : drawn;
   const passkeyLine = fromPasskey ? drawn.message : undefined;
-  const error = (field: "email" | "password" | "totp") =>
-    shown[field] === undefined
-      ? ""
-      : `<p id="old-box-data-${field}-error">${escapeHtml(shown[field])}</p>\n`;
   const firstError = shown.email ? "email" : shown.password ? "password" : "totp";
   const invalid = (field: "email" | "password" | "totp") =>
-    shown[field] === undefined
-      ? ""
-      : `${field === firstError ? " autofocus" : ""} aria-invalid="true" aria-describedby="old-box-data-${field}-error"`;
+    shown[field] ? `${field === firstError ? " autofocus" : ""} aria-invalid="true"` : "";
   const code = shown.askCode
     ? `<p><label for="old-box-data-totp">${escapeHtml(words.totp)} <span class="required">*</span></label></p>
-<p>${codeInput("old-box-data-totp", invalid("totp"), true)}</p>\n${error("totp")}`
+<p>${codeInput("old-box-data-totp", invalid("totp"), true)}</p>\n`
     : "";
   const bottom =
     shown.message === undefined ? "" : `${formLine(shown.message, "old-box-data-message")}\n`;
@@ -453,9 +447,9 @@ ${passkeyLine === undefined ? "" : `${formLine(passkeyLine, "old-box-data-passke
   return `${heading}${intro}<form method="post" action="/old-box-data" class="box-form" novalidate>
 ${returnField}<p><label for="old-box-data-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("old-box-data-email", download?.email ?? "", invalid("email"))}</p>
-${error("email")}<p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(invalid("password"), "old-box-data-password")}</p>
-${error("password")}${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
+<p><label for="old-box-data-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
+<p>${passwordInput(shown.askCode && !shown.password ? " autofocus" : invalid("password"), "old-box-data-password")}</p>
+${code}${bottom}<p><button${action === "secondary" ? ' class="secondary"' : ""} type="submit">${escapeHtml(words.action)}</button></p>
 </form>
 ${passkeyForm}`;
 }
