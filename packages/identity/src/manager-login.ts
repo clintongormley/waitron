@@ -233,6 +233,22 @@ function outsideLoginBlocked(failures: PersonLoginRow["outsideFailures"], now: n
   );
 }
 
+export async function outsideCodeRecipient(
+  tx: Transaction,
+  input: { email: string; password: string; checked: SecretCheck },
+) {
+  const person = await findPersonLogin(tx, { email: input.email });
+  if (
+    !person ||
+    person.status !== "active" ||
+    person.totpSecret ||
+    outsideLoginBlocked(person.outsideFailures, Date.now()) ||
+    !trustedVerdict(input.checked, person.id, input.password, person.passwordHash ?? DUMMY)
+  )
+    return null;
+  return person.id;
+}
+
 async function recordStep(tx: Transaction, id: string, step: number) {
   await tx.update(persons).set({ lastLoginStep: step }).where(eq(persons.id, id));
 }

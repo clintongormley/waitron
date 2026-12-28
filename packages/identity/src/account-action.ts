@@ -1,12 +1,13 @@
 import { hashCode, matchesCode, liveRecoveryCode } from "./account-action-code.js";
 import { purposeKeys, type KeyRing } from "@waitron/credentials";
-import { checkManagerPassword, outsideResetProof } from "./manager-login.js";
+import { checkManagerPassword, outsideCodeRecipient, outsideResetProof } from "./manager-login.js";
 import { shouldOfferPasskey } from "./passkey-offer.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
 import "./errors.js";
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
-import { and, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import { and, desc, eq, gt, inArray, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
 import {
+  cancelMail,
   enqueueMail,
   outgoingMail,
   refusalOn,
@@ -671,6 +672,54 @@ export async function queueAccountMail(
     notAfter: new Date(now.getTime() + ACCOUNT_ACTION_TTL_MS[input.purpose]),
   });
 }
+export async function queueOutsideCode(
+  tx: Transaction,
+  input: Parameters<typeof outsideCodeRecipient>[1] & {
+    origin: string;
+    now: Date;
+    codeRequest: "login" | "resend";
+  },
+) {
+  const personId = await outsideCodeRecipient(tx, input);
+  if (!personId) return;
+  const [last] = await tx
+    .select()
+    .from(outgoingMail)
+    .where(
+      and(
+        eq(outgoingMail.kind, "account_action"),
+        eq(outgoingMail.personId, personId),
+        sql`json_extract(${outgoingMail.params}, '$.purpose') = 'sign_in'`,
+      ),
+    )
+    .orderBy(desc(outgoingMail.seq))
+    .limit(1);
+  if (last) {
+    const elapsed = input.now.getTime() - Date.parse(last.queuedAt);
+    const wait = input.codeRequest === "login" ? 300_000 : 60_000;
+    if (elapsed >= 0 && elapsed < wait) {
+      if (!last.params.issuedActionId) return;
+      const [unused] = await tx
+        .select({ id: accountActions.id })
+        .from(accountActions)
+        .where(
+          and(
+            eq(accountActions.id, String(last.params.issuedActionId)),
+            isNull(accountActions.usedAt),
+          ),
+        );
+      if (unused) return;
+    }
+    await cancelMail(tx, last.dedupeKey, input.now);
+  }
+  await queueAccountMail(tx, {
+    personId,
+    purpose: "sign_in",
+    origin: input.origin,
+    now: input.now,
+  });
+}
+
 export async function queueAccountRecovery(
   tx: Transaction,
   input: {

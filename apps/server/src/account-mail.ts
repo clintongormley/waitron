@@ -47,7 +47,7 @@ export function accountActionMail(deps: {
         { keyRing: deps.keyRing, now },
       );
       if (issued === null) return null;
-      if (params.outsideReset)
+      if (params.outsideReset || params.purpose === "sign_in")
         await tx
           .update(outgoingMail)
           .set({ params: { ...mail.params, issuedActionId: issued.id } })

@@ -4133,3 +4133,86 @@ it("shares the outside refusal queue across addresses and closes only the overfl
     vi.useRealTimers();
   }
 }, 15000);
+
+it("times outside code requests from login and resend even when mail leaves later", async () => {
+  const { managerId } = await setupVenue();
+  const sent: AccountEmail[] = [];
+  const local = mountApp(async (message) => {
+    sent.push(message);
+    return "sent";
+  });
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  const post = (body: object) =>
+    staff.request(origin + "/management-api/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email: MANAGER_EMAIL, password: PASSWORD, ...body }),
+    });
+  const start = Date.now();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    async function request(seconds: number, codeRequest = "login", password = PASSWORD) {
+      vi.setSystemTime(start + seconds * 1000);
+      const response = await post({ codeRequest, password });
+      expect(response.status).toBe(202);
+      expect(response.headers.has("set-cookie")).toBe(false);
+      expect(await response.json()).toEqual({ codeRequired: true, emailAvailable: true });
+      await local.settle();
+    }
+    await request(0, "login", "wrong");
+    await local.flushMail();
+    expect(sent).toHaveLength(0);
+    await request(1);
+    await request(20);
+    await local.flushMail();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]).toMatchObject({ purpose: "sign_in", actionUrl: origin });
+    await request(60, "resend");
+    await local.flushMail();
+    expect(sent).toHaveLength(1);
+    await request(61, "resend");
+    vi.setSystemTime(start + 90_000);
+    await local.flushMail();
+    expect(sent).toHaveLength(2);
+    await request(360);
+    await local.flushMail();
+    expect(sent).toHaveLength(2);
+    await request(361);
+    await local.flushMail();
+    expect(sent).toHaveLength(3);
+    const opened = await post({ totp: sent[2]!.code });
+    expect(opened.headers.get("set-cookie")).toContain("waitron_management_session=");
+    await request(362);
+    await local.flushMail();
+    expect(sent).toHaveLength(4);
+    await enrolAuthenticator(suite.db, managerId, { current: { version: 1, key: TOTP_KEY } });
+    await request(700);
+    await local.flushMail();
+    expect(sent).toHaveLength(4);
+  } finally {
+    vi.useRealTimers();
+  }
+}, 35000);
+
+it("reports unavailable sign-in mail equally for known and unknown addresses", async () => {
+  await setupVenue();
+  const local = mountApp(undefined, undefined, undefined, noopLog, async (_tx, purpose) =>
+    purpose === "sign_in" ? "unconfigured" : "cloud",
+  );
+  const origin = "https://staff.example.test";
+  const staff = createStaffApp(local, async () => origin);
+  for (const email of [MANAGER_EMAIL, "unknown@example.test"]) {
+    const response = await staff.request(origin + "/management-api/session", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ email, password: PASSWORD, codeRequest: "login" }),
+    });
+    expect(response.status).toBe(202);
+    expect(await response.json()).toEqual({ codeRequired: true, emailAvailable: false });
+  }
+  await local.settle();
+  expect(
+    await suite.db.select().from(outgoingMail).where(eq(outgoingMail.kind, "account_action")),
+  ).toEqual([]);
+}, 10000);

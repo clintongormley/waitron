@@ -14,6 +14,7 @@ import {
   loginOutsideManager,
   shouldOfferPasskey,
   queueAccountRecovery,
+  queueOutsideCode,
   completeDashboardPasswordReset,
   completeInvitationByCode,
   assertPasswordResetAttemptAvailable,
@@ -58,6 +59,17 @@ export function mountManagementAccountRoutes(
   const resetCookie = "__Host-waitron-reset";
   const acceptOutsideReset = createPasswordResetCooldown();
   const outsideReset = createAccountActionRateLimiter();
+  function afterReply(queue: () => Promise<void>) {
+    const recovery = new Promise<void>((resolve) => setImmediate(resolve))
+      .then(queue)
+      .catch((error) => {
+        log("error", "account_action.request_failed", { errorCode: codeOf(error) });
+      })
+      .catch(() => {})
+      .finally(() => recoveries.delete(recovery));
+    recoveries.add(recovery);
+  }
+
   async function refuseOutside(c: Context, reason = "malformed"): Promise<never> {
     if (!(await outside.refuse())) c.header("Connection", "close");
     throw new AppError("password.invalid", {}, { reason });
@@ -76,7 +88,9 @@ export function mountManagementAccountRoutes(
   // email or a wrong password, so the response does not say which field failed.
   app.post("/management-api/session", (c) =>
     run(c, log, async () => {
+      const now = new Date();
       const body = await readJsonBody<{
+        codeRequest?: unknown;
         email?: string;
         password?: string;
         totp?: string;
@@ -94,6 +108,14 @@ export function mountManagementAccountRoutes(
       }
       const { email, password, totp, recoveryCode } = body;
       const remote = isRemoteStaffRequest(c);
+      const codeRequest =
+        remote &&
+        totp === undefined &&
+        recoveryCode === undefined &&
+        (body.codeRequest === "login" || body.codeRequest === "resend")
+          ? body.codeRequest
+          : undefined;
+      let checkedPassword: Awaited<ReturnType<typeof checkManagerPassword>> | undefined;
       let reason = "temporary_password_invalid";
       const onRefusal = (cause: string) => {
         reason = cause;
@@ -101,6 +123,7 @@ export function mountManagementAccountRoutes(
       const finishAttempt = remote ? undefined : passwordThrottle.begin(email);
       const signIn = async () => {
         const checked = await checkManagerPassword(deps.db, { email }, password);
+        checkedPassword = checked;
         if (!checked.matches && (isResetPassword(password) || /^[0-9]{6}$/.test(password))) {
           const changeRequired = await checkTemporaryPassword(
             deps.db,
@@ -157,6 +180,26 @@ export function mountManagementAccountRoutes(
         );
         throw error;
       }
+      if (
+        codeRequest &&
+        checkedPassword &&
+        (!session || ("changeRequired" in session && !session.changeRequired))
+      ) {
+        const emailAvailable =
+          ((await deps.accountMailMode?.(deps.db, "sign_in")) ?? "unconfigured") !== "unconfigured";
+        if (!(await outside.refuse())) c.header("Connection", "close");
+        else if (emailAvailable && checkedPassword.matches) {
+          const checked = checkedPassword;
+          const origin = passkeySite(c).origin;
+          afterReply(async () => {
+            await deps.assertAccountMailPrimary?.();
+            await withTransaction(deps.db, (tx) =>
+              queueOutsideCode(tx, { email, password, checked, codeRequest, origin, now }),
+            );
+          });
+        }
+        return c.json({ codeRequired: true, emailAvailable }, 202);
+      }
       if (!session) return refuseOutside(c, reason);
       if ("changeRequired" in session) {
         // Reset attempts have their own count and must not clear ordinary password failures.
@@ -197,23 +240,16 @@ export function mountManagementAccountRoutes(
         // Answered before the lookup, so a known address answers as fast as an unknown one.
         // Shutdown waits for the write through `settle`, not for the email.
         const email = body.email;
-        const recovery: Promise<void> = new Promise<void>((resolve) => setImmediate(resolve))
-          .then(() =>
-            withTransaction(deps.db, async (tx) => {
-              const mode = (await deps.accountMailMode?.(tx)) ?? "unconfigured";
-              if (mode === "unconfigured") {
-                log("warn", "account_mail.unconfigured", {});
-                return;
-              }
-              await queueAccountRecovery(tx, { email, origin: passkeySite(c).origin });
-            }),
-          )
-          .catch((error) => {
-            log("error", "account_action.request_failed", { errorCode: codeOf(error) });
-          })
-          .catch(() => {})
-          .finally(() => recoveries.delete(recovery));
-        recoveries.add(recovery);
+        afterReply(() =>
+          withTransaction(deps.db, async (tx) => {
+            const mode = (await deps.accountMailMode?.(tx)) ?? "unconfigured";
+            if (mode === "unconfigured") {
+              log("warn", "account_mail.unconfigured", {});
+              return;
+            }
+            await queueAccountRecovery(tx, { email, origin: passkeySite(c).origin });
+          }),
+        );
       }
       return c.body(null, 202);
     }),
