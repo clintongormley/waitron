@@ -101,8 +101,6 @@ export class TillDiningSwitch {
     }
   }
 
-  /** Whether the server still lets a table bill switch its way: null while no bill is saved, and
-   * `"unread"` for a saved bill the party's bills do not list (a failed read clears them). */
   tableBillDiningChoice(billId: string | undefined): DiningChoice | UnreadDiningChoice | null {
     if (billId === undefined) return null;
     return (

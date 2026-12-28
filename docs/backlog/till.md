@@ -2201,7 +2201,7 @@ The Floor now fits within 1,000 lines. Its table dialogs, refusal sentences and 
 each have their own file.
 Device Settings now handles live zone changes, zone choices waiting on an open order, and the zone Retry buttons.
 Department transfers now keep the queue, local copies and list refreshes together.
-Held and Waiting orders share one loader. Table and Counter dining changes share a separate file.
+Held and Waiting orders share one loader. The Counter dining switch and the table bill’s saved choice share a separate file.
 One reader refreshes the open table’s lines, groups and bills. Allergy refresh and draft Send
 recovery still fetch groups and current orders directly. The app still chooses the bill to show.
 Find a bill keeps receipt opening, Give back and the return to search together.

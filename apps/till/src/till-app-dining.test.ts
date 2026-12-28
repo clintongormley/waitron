@@ -4,7 +4,6 @@ import { userEvent } from "vitest/browser";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
 import type { TillCounterScreen } from "./screens/till-counter-screen.js";
-import type { TillApi } from "./api/client.js";
 import type { TillProduct, ZoneOffers } from "./api/menu-api.js";
 import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
@@ -339,19 +338,13 @@ describe("a table bill's way of selling (A1522)", () => {
     const api = stubApi({
       listZoneOffers: vi.fn().mockResolvedValue(tillChoice),
       getPartyBills,
-      switchDining: vi.fn(async (_id: string, dining: string, revision: number) => {
-        getPartyBills.mockResolvedValue([
-          billOf({ dining: dining as "takeaway", diningChoice: "open", revision: revision + 1 }),
-        ]);
-        return { revision: revision + 1 };
-      }),
       ...overrides,
     });
     const { el } = await mountWidget<TillApp>("till-app", { api });
     Object.assign(api, answeredPartyAllergy(el));
     await openTable(el);
     await flush(el);
-    return { el, api: api as TillApi & Record<string, ReturnType<typeof vi.fn>>, getPartyBills };
+    return { el };
   }
 
   it.each(["eat_in", "takeaway"] as const)(
