@@ -1153,6 +1153,15 @@ forms before release.
   owner, 24 Dec 2026 10:13, "Yes, land all four (Recommended)"; not naming the dish that left, the
   watcher, 23 Dec 2026 07:19. The rest is not an owner decision (A1950, #6915).
 
+  **Rule, the guests line on receipts and invoices:** a receipt or invoice with a guest count prints
+  the count and the amount per person on one line, `4 comensales · por persona 15,00 €`: on the
+  roll in a section of its own after the payment, on A4 under TOTAL. A paper whose total is zero or
+  below, such as one that cancels a receipt or a bill discounted in full, prints neither the count
+  nor the amount, and leaves no gap. The same holds for the emailed PDF and for copies. A corrected
+  receipt with a total above zero keeps the line, with its own total divided. Decided in
+  `receiptFacts` (`packages/orders-sales/src/receipt-facts.ts`). No approved drawing. Leaving it out
+  at zero or below: the watcher, 28 Dec 2026 17:18, not an owner decision (A2578, #7696).
+
   **Decision, a set menu on Pay:** frame `sm-ab` 3 (owner-approved 27 Nov 2026), applied to Items
   Pay's list, the review's menu row and Paid's list by the watcher, 14 and 15 Dec 2026 (A1913,
   #6091; Paid's list A2065, #6132), without the frame's amount column since A2086.
@@ -6162,6 +6171,8 @@ any other screen with no entry above: the screen as built on `main` is its curre
 change to how it looks gets a drawing approved by the owner first. Owner, 7 Dec 2026 ([receipts](docs/developers/design-decisions.md#screens-with-no-approved-drawing)).
 
 **Box status, a disk that is not locked** (no frame): while the box reports that its disk is not locked, the Disk space row ends with one grey line, "Disk not locked: anybody who steals it can read everything on it." («Disco sin bloquear: quien lo robe podrá leer todo lo que hay en él.»), after any alert or other note in the row; it changes no dot and raises no alert or email. That a box without a working security chip may be installed after a warning: owner, 27 Dec 2026 11:37; this line's words, colour and place: lane P, not an owner decision (A2511, #7541).
+
+**Box status, an upgrade warning before the first result** (no frame): while the box has no result from an offered upgrade, the Last offered upgrade row («Última actualización ofrecida») shows only while an upgrade alert is open. It keeps its place, last, with the amber dot; the alert's sentence is the row's headline, said once, with no date line and no button. With two alerts, the one that is not about a waiting version leads and the other stands under it. Without an alert there is no row. Once there is a result, the result leads and the waiting version stands under it. That the row shows: the watcher, 28 Dec 2026 12:59; its name and look: lane P, not an owner decision (A2566, #7689).
 
 **The till's Hardware window** (no frame; owner, 13 Dec 2026, 14:55, 15:55 and 17:36; the "or", watcher, 13 Dec 2026, 16:52; one refusal for QR and NFC, watcher, 13 Dec 2026, 17:07; recorded in lane I's questions for #5956): each list has Scan beside it where scanning is offered. A list's pick waits for **Save** at the right of the bottom row; Save is greyed until a pick changes, and the window closes once every pick is stored. **Cancel** at the left closes the window and throws away picks not yet saved. Scan replaces the lists with the hardware's name, a full-width teal **Scan QR code** as tall as the bottom row's buttons, then, while the phone is listening for NFC, the shared "or" (`alternativeDividerStyles`, `packages/ui/src/alternative-divider.ts`: a small grey word between thin lines, as on Dashboard sign-in) and the NFC instruction, and Cancel alone at the left, which returns to the list. The window keeps one width on every step. A scanned or tapped sticker is used at once, without Save. Every sentence calls the hardware's label a "sticker" («pegatina»; Catalan and Valencian «adhesiu»). A Waitron sticker this device cannot use reads "That hardware is not available on this device." («Ese hardware no está disponible en este dispositivo.») for QR and NFC alike: in the window, on the red line above the buttons; on the Counter's list, in the floating red box, which opening Hardware clears; in Pay, in Pay's notice, the sentence alone, with no Show the list (owner, 9 Dec 2026 19:59, refusal-look question c, "Drop it (Recommended)", recorded in `mockups/2026-12-09-refusal-look/NOTES.md`; built in #6346) (Patterns, "Refusal line").
 
