@@ -291,7 +291,6 @@ export class CustomerMenuPage extends LitElement {
   @property({ attribute: false }) orderState: "pending" | "failed" | "open" | "closed" = "open";
   @property({ attribute: false }) menuChanged = false;
   #basket?: GuestBasket;
-
   get sendingCollection() {
     return this.#basket?.sending ?? false;
   }
