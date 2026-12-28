@@ -247,10 +247,9 @@ describe("on a full disk, a restart", () => {
   });
 });
 
-it("when a journal copy no longer fits, recovery rejects the stale no-sales choice without moving files", async (ctx) => {
+it("when a journal copy no longer fits, recovery reports a full disk without moving files", async (ctx) => {
   const small = needDisk(ctx);
-  // A -journal beside the database sends the read through a private copy in TMPDIR, on the small
-  // disk.
+  // The journal requires a private copy on the small disk.
   const f = await heldSetup();
   foreignHotJournal(join(f.roots.venueDir, "venue.db-journal"), "rolls-back");
   const entry = await resolveFirstSetupEntry(
@@ -268,7 +267,7 @@ it("when a journal copy no longer fits, recovery rejects the stale no-sales choi
   expect(small.free()).toBeLessThan((await stat(join(f.roots.venueDir, "venue.db"))).size);
   const before = await diskSnapshot(f.roots);
   const answer = await recover();
-  expect(answer.status, await answer.clone().text()).toBe(409);
-  expect(await answer.json()).toMatchObject({ error: { code: "setup.attempt_conflict" } });
+  expect(answer.status, await answer.clone().text()).toBe(507);
+  expect(await answer.json()).toMatchObject({ error: { code: "storage.disk_full" } });
   expect(await diskSnapshot(f.roots)).toEqual(before);
 });
