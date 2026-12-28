@@ -266,7 +266,14 @@ describe("removing a former main box", () => {
     await openAction(el, "remove");
     await confirm(el, "remove");
     expect(await messageIn(el, "remove")).toBe(codeMessage("membership.reset_statement_required"));
-    expect(toggle(el, "remove", "reset-statement")!.checked).toBe(false);
+    const field = toggle(el, "remove", "reset-statement")!;
+    expect(field.checked).toBe(false);
+    expect(field.invalid).toBe(false);
+    expect(confirmButton(el, "remove").disabled).toBe(false);
+    await confirm(el, "remove");
+    expect(api.removeServer).toHaveBeenCalledOnce();
+    expect(field.invalid).toBe(true);
+    expect(el.shadowRoot!.activeElement).toBe(field);
     expect(confirmButton(el, "remove").disabled).toBe(true);
     await tick(el, "remove", "reset-statement");
     await confirm(el, "remove");

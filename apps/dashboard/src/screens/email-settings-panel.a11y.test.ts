@@ -1,3 +1,4 @@
+import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -197,7 +198,7 @@ describe.each(["light", "dark"] as const)("email settings in %s", (theme) => {
             const native = field.shadowRoot!.querySelector("input")!;
             await expect.poll(() => field.shadowRoot!.activeElement).toBe(native);
             expect(native.getAttribute("aria-invalid")).toBe("true");
-            expect(actions.error).toBe("");
+            expect(actions.error).toBe(state === "invalid" ? invalidFieldsMessage(2) : "");
           } else if (state === "refused" || state === "encryption" || state === "login") {
             await expect.poll(() => actions.error).not.toBe("");
           }
