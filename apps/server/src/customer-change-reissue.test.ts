@@ -784,7 +784,7 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
         status: 409,
         json: {
           code: "sale.reissue_not_admitted",
-          params: { saleId: id, reason: "already_moved" },
+          params: { saleId: id, reason: "unanswered" },
         },
       });
     expect(written()).toEqual(before);

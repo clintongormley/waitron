@@ -26,13 +26,14 @@ import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
-import { fileCustomer, moves } from "./customer-reissue.js";
+import { fileCustomer, heldOf, moves } from "./customer-reissue.js";
 import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { closeReopenedBillsFirst } from "./bill-reopen-close.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { pendingRefundRefusal, readRefundableTenders } from "./tender-refund-balance.js";
+import { isReopenedIn } from "./reopened-party-guard.js";
 import { requireEconomicWrite, type TradingAdmission } from "./trading-admission.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import "./errors.js";
@@ -66,6 +67,8 @@ export interface CustomerChangeView {
   /** Whether a press keeping the customer's identifier moves the invoice too, as one holding a
    * correction by differences does. */
   alwaysMoves: boolean;
+  /** Whether a press naming another customer keeps the invoice too ({@link heldOf}). */
+  neverMoves?: true;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move: as `delivery`, but by default never to
    * the address the original went to, which is the old customer's ({@link fileCustomer}). */
@@ -93,9 +96,12 @@ export interface CustomerChangeFiled {
 
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
- * have credited it; then an open give-back, then a pending card refund; null when none. */
+ * have credited it; then an open give-back; on an invoice AEAT refused, a document it has still to
+ * answer, then a bill still reopened; then a pending card refund; null when none. */
 async function standingRefusal(
   tx: Transaction,
+  deps: Pick<CustomerChangeDeps, "backend">,
+  cfg: DeviceRequestConfig,
   ids: CustomerChangeIds,
   workingOrderIds: string[],
 ): Promise<AppError | null> {
@@ -104,6 +110,12 @@ async function standingRefusal(
   const correctionId = await openCorrectionOf(tx, ids.contactId);
   if (correctionId !== undefined)
     return new AppError("customer_change.give_back_open", { saleId: ids.saleId, correctionId });
+  const held = await heldOf(tx, deps, cfg, ids.saleId);
+  if (held === "waiting") return new AppError("customer_change.unanswered", { saleId: ids.saleId });
+  // Closing a reopened bill may file a correction, which the authority has then to answer first.
+  for (const workingOrderId of held === "nothing" ? workingOrderIds : [])
+    if (await isReopenedIn(tx, null, workingOrderId))
+      return new AppError("bill.reopened", { workingOrderId });
   return pendingRefundRefusal(ids.saleId, await readRefundableTenders(tx, ids.contactId));
 }
 
@@ -188,6 +200,8 @@ export async function readCustomerChange(
   const refusal = offered
     ? await standingRefusal(
         tx,
+        deps,
+        cfg,
         ids,
         (await resolveTransactionScope(tx, ids.saleId)).workingOrderIds,
       )
@@ -198,6 +212,8 @@ export async function readCustomerChange(
     offered,
     ...(refusal !== null && { refusal: { code: refusal.code } }),
     alwaysMoves: checked.moves,
+    ...(!checked.moves &&
+      (await heldOf(tx, deps, cfg, ids.saleId)) === "nothing" && { neverMoves: true as const }),
     delivery,
     moveDelivery,
   };
@@ -209,7 +225,8 @@ export async function readCustomerChange(
  * ({@link closeReopenedBillsFirst}). Refused before anything is written on a bill copied from the old box whose
  * table's payment is unanswered (`copied_bill.unanswered`), while a give-back is open or a card
  * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
- * change nothing.
+ * change nothing. On an invoice AEAT refused, a reopened bill (`bill.reopened`) or a document still
+ * to be answered (`customer_change.unanswered`) refuses the change instead.
  */
 export async function changeCustomer(
   tx: Transaction,
@@ -220,7 +237,7 @@ export async function changeCustomer(
   actor: { device: DeviceBinding; personId: string; authz: AuthzInput },
 ): Promise<CustomerChangeFiled> {
   const { workingOrderIds } = await resolveTransactionScope(tx, ids.saleId);
-  const refusal = await standingRefusal(tx, ids, workingOrderIds);
+  const refusal = await standingRefusal(tx, deps, cfg, ids, workingOrderIds);
   if (refusal !== null) throw refusal;
   await requireEconomicWrite(tx, cfg, deps.admission);
   if (ask.delivery !== undefined)

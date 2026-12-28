@@ -765,6 +765,8 @@ declare module "@waitron/shared" {
     "invoice_correction.already_open": { saleId: string; correctionId: string };
     /** Change customer is refused while a give-back on the invoice is still open. */
     "customer_change.give_back_open": { saleId: string; correctionId: string };
+    /** The authority refused a document of the invoice and has another still to answer. */
+    "customer_change.unanswered": { saleId: string };
     /** The payments a correction of the invoice pays from, its own and those of the advances it
      * took off, hold less money still refundable than the correction would give back. */
     "invoice_correction.money_short": { saleId: string; moneyLeft: string; gross: string };

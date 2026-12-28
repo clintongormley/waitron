@@ -1163,6 +1163,14 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "ca-ES-valencia": "Encara hi ha una devolució en curs per a esta factura.",
     "gl-ES": "Aínda hai unha devolución en curso nesta factura.",
   },
+  "customer_change.unanswered": {
+    "eu-ES": "Ogasunak oraindik ez du faktura honi buruz erantzun.",
+    en: "The tax agency has not answered about this invoice yet.",
+    es: "Hacienda todavía no ha respondido sobre esta factura.",
+    "ca-ES": "Hisenda encara no ha respost sobre aquesta factura.",
+    "ca-ES-valencia": "Hisenda encara no ha respost sobre esta factura.",
+    "gl-ES": "Facenda aínda non respondeu sobre esta factura.",
+  },
   "sale.customer_unchanged": {
     "eu-ES": "Datu horiek bat datoz fakturakoekin eta ez da dokumenturik jaulki.",
     en: "These details match the invoice, so nothing was issued.",

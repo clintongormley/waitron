@@ -14,6 +14,8 @@ export interface CustomerChangeView {
   refusal?: { code: string };
   /** Whether a press keeping the customer's identifier moves the invoice too. */
   alwaysMoves: boolean;
+  /** Whether a press naming another customer keeps the invoice too. */
+  neverMoves?: true;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move. */
   moveDelivery: CorrectiveChoice;

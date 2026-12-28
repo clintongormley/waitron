@@ -62,6 +62,7 @@ export type {
   FiledFigures,
   FiledReceipt,
   FiledInvoiceEvidence,
+  AuthorityHolds,
   FiledVersionFigures,
   FiscalRecordRef,
   FiscalState,

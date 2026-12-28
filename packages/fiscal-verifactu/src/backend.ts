@@ -68,6 +68,7 @@ import { verifyChain } from "./verify.js";
 import { refuseBeforeFirstIssueDate } from "./first-issue-date.js";
 import { chainHeads, refuseUntilRecordable } from "./clock-behind.js";
 import { latestFutureDateRefusal } from "./clock-future-refusal.js";
+import { closeRefusedCases, heldOf } from "./refused-versions.js";
 import { refusedCorrectionsDue, reissueRefusedCorrection } from "./refused-correction.js";
 import { confirmClockStep, latestClockStep } from "./clock-step.js";
 import { NOMBRE_RAZON_MAX } from "./venue-fields.js";
@@ -311,6 +312,10 @@ export class VerifactuBackend implements FiscalBackend {
     upToPosition: number,
   ): Promise<readonly string[]> {
     return refusedCorrectionsDue(tx, nodeId, upToPosition);
+  }
+
+  async authorityHolds(tx: Transaction, saleId: SaleId, nodeId: NodeId) {
+    return (await heldOf(tx, saleId, nodeId)).holds;
   }
 
   reissueRefusedCorrection(
@@ -723,6 +728,7 @@ export class VerifactuBackend implements FiscalBackend {
         reason: "reason_differs_from_sale",
       });
     }
+    let putRight: readonly { id: string }[] = [];
     const change = { total: sale.total, vatBreakdown: [...sale.vatBreakdown] };
     const restated =
       restatement === undefined
@@ -730,6 +736,16 @@ export class VerifactuBackend implements FiscalBackend {
         : repeats
           ? restatementFields(restatement, change, refused)
           : await restatementFor(tx, namedSaleId, restatement, change, refused);
+    // Where AEAT holds nothing of the invoice, a fix of its customer (it changes no amount), or a
+    // correction issued again, replaces nothing and puts every refusal right.
+    if (restated !== undefined && (repeats || change.vatBreakdown.length === 0)) {
+      const { holds, refused: ended } = await heldOf(tx, correction.correctsSaleId, sale.nodeId);
+      if (holds === "nothing") {
+        restated.ImporteRectificacion = { BaseRectificada: "0.00", CuotaRectificada: "0.00" };
+        // The remedy that repeats a correction ends its case itself.
+        putRight = ended.filter((row) => row.sale !== correction.repeats);
+      }
+    }
 
     const sif = await currentSif(tx, sale.nodeId);
     const taxpayer = await this.taxpayer(tx);
@@ -799,6 +815,7 @@ export class VerifactuBackend implements FiscalBackend {
     );
 
     await queueSubmission(tx, { registroId: appended.id });
+    await closeRefusedCases(tx, putRight, appended.id, sale.issuedAt);
 
     return {
       backend: this.id,

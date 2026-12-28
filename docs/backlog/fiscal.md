@@ -2021,7 +2021,7 @@ duplicate (`3000`), a cancellation, an invoice cancelled in Waitron, or one AEAT
 version of. What the server refuses to change is unchanged. AEAT's test service (verifactu run
 52204634213) took such a resend of a refused correction, refused one of an accepted
 receipt with `3000`, and refused a full invoice to an unregistered Spanish number with `1239`, so a
-customer's number that is really wrong would be refused again._
+customer's number that is really wrong would be refused again; Change customer puts that right (A2559)._
 
 A simplified invoice AEAT refused for a future date is put right by a replacement corrective
 invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09, same
@@ -2090,6 +2090,29 @@ disk and unsent invoices at the same moment: SQLite is set to force the log to d
 (`journal_mode` WAL, `synchronous` FULL), so an ordinary power cut is not expected to do this; no power cut
 was tried. Comparing the log with its index file, `venue.db-shm`, would rest on something SQLite does not
 promise.
+
+### A2559: a full invoice refused for its customer
+
+A full invoice of 42.00 names a wrong tax number or name, and AEAT refuses it. **Change customer** on the
+till issues one R4 "S" of 42.00 replacing 0.00, and closes the refused cases and their alerts
+(`packages/fiscal-verifactu/src/refused-versions.ts`), when AEAT has answered every document of the
+invoice, refused at least one, and holds 0.00 in all. Q73 and Q74 of the
+[adviser's questions](../compliance/asesor-questions.md) ask whether it is the right document. What it
+leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
+
+- **Refused for a future date (`1112`), then a refund.** The R4 is refused `1112`, 12.00 is refunded and
+  accepted, then the R4 is issued again: AEAT holds -12.00, 30.00 is right, and only the `1112` alert shows.
+- **That refused R4 is not issued again by the box itself**, because AEAT does not hold the invoice it
+  corrects. Its case stays open until staff press Send the replacement, or Change customer again.
+- **Pressed before any answer.** Paid as a full invoice and another number: 42.00, with two cases left
+  open. Only the name put right: 0.00 with a case open, until pressed again with some detail changed.
+- **An invoice from before a restore or an emergency switch.** The rule is off, as the copy may not know
+  of a later acceptance: 42.00 with two cases open, or 0.00 with one open when made from a receipt.
+- **The receipt's -42.00 refused `1112`:** 42.00, but the customer is not put right.
+- **All 42.00 refunded on the refused invoice:** 0.00 is right, and both cases stay open.
+- **Another customer after the change** is refused, as after any move (`already_moved`).
+- **The accountant's list** keeps 42.00 beside the wrong number and 0.00 beside the right one (read in
+  the code).
 
 ### A1425 part 1: after a takeover (owner, 2026-11-08)
 

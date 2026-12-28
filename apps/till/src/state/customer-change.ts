@@ -34,6 +34,7 @@ export class CustomerChange {
   /** Whether a press naming `typed` moves the invoice to a new one, as the box decides. */
   moves(typed: RecipientIdentifier | null): boolean {
     const latest = this.view.customer;
+    if (this.view.neverMoves === true) return false;
     return (
       this.view.alwaysMoves || typed === null || latest === null || !sameCustomer(latest, typed)
     );

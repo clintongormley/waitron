@@ -82,7 +82,8 @@ missatge de l’AEAT i un sol botó, **Torna a enviar**. Quan un administrador e
 torna a enviar la mateixa factura, amb el mateix número, la mateixa data i els mateixos imports. El
 cas es tanca de seguida. Si l’AEAT torna a rebutjar la factura, s’obri un cas nou. Si el missatge
 diu que un NIF «no está identificado en el censo», tornar a enviar només servix quan l’AEAT ja té
-este número. Si el NIF del client és incorrecte, l’AEAT torna a rebutjar la factura.
+este número. Si el NIF del client és incorrecte, l’AEAT torna a rebutjar la factura. Usa **Canvia el client**
+en la caixa.
 
 Si l’AEAT rebutja un tiquet ja anul·lat a Waitron, el cas queda obert al costat d’un cas
 d’**Anul·lació apartada**. Enviament fiscal no oferix cap correcció per a cap dels dos casos.

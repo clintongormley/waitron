@@ -57,6 +57,16 @@ const MOVES = new Set(["sale.customer_different", "sale.customer_fix_after_diffe
 
 export const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.code);
 
+/** What the authority holds of the invoice `saleId`; a change keeps one it holds nothing of. */
+export async function heldOf(
+  tx: Transaction,
+  deps: Pick<CustomerChangeDeps, "backend">,
+  cfg: DeviceRequestConfig,
+  saleId: SaleId,
+) {
+  return deps.backend.authorityHolds?.(tx, await correctionTargetFor(tx, saleId), cfg.nodeId);
+}
+
 interface CustomerFiler {
   personId: string;
   authz: AuthzInput | WaitingApproval;
@@ -74,7 +84,8 @@ interface CustomerAsk {
 /**
  * Files `ask.recipient` on the full invoice `ids.saleId`: the same customer's details as one R4 "S"
  * (`recordCustomerCorrection`), sent the way `ask.delivery` names, else the way the give-back form
- * would show (`readShownCorrectiveDelivery`); another customer, or any change to an invoice holding a
+ * would show (`readShownCorrectiveDelivery`), as is another customer's where the authority holds
+ * nothing of the invoice ({@link heldOf}); any other customer, or any change to an invoice holding a
  * correction by differences, by {@link moveToCustomer}.
  */
 export async function fileCustomer(
@@ -86,8 +97,10 @@ export async function fileCustomer(
   actor: CustomerFiler,
 ): Promise<CustomerChangeFiled> {
   const { address, ...counterparty } = ask.recipient;
+  const keeps = (await heldOf(tx, deps, cfg, ids.saleId)) === "nothing";
   try {
-    await requireCustomerCorrectable(tx, await correctionTargetFor(tx, ids.saleId), counterparty);
+    const target = await correctionTargetFor(tx, ids.saleId);
+    await requireCustomerCorrectable(tx, target, keeps ? undefined : counterparty);
   } catch (error) {
     if (moves(error)) return moveToCustomer(tx, deps, cfg, ids, ask, actor);
     throw error;

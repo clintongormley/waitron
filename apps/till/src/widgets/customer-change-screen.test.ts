@@ -268,6 +268,15 @@ describe("Change customer screen", () => {
     expect(wayLine(screen)).toBe("New invoice: not sent; available in Bills");
   });
 
+  it("shows an updated invoice when the box says no press moves the invoice", async () => {
+    const { screen } = await mount(changeView({ neverMoves: true }));
+    await fill(screen, "taxId", OTHER_TAX_ID);
+    expect(changeLine(screen)).toBe(
+      "The customer gets an updated invoice with these details. The amounts stay the same.",
+    );
+    expect(confirmButton(screen).textContent!.trim()).toBe("Issue updated invoice");
+  });
+
   it("is not disabled by a refused press", async () => {
     const { screen, api } = await mount();
     api.changeCustomer.mockRejectedValue(

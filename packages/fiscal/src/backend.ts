@@ -114,6 +114,10 @@ export type FiledFigures =
   | { readable: true; newest: FiledVersionFigures; newestAnswered: FiledVersionFigures | null }
   | { readable: false };
 
+/** Of an invoice's documents, `unanswered`: one waits for its answer; `waiting`: and another was
+ * refused; `nothing`: one was refused, all are answered, and what is held adds up to 0.00. */
+export type AuthorityHolds = "nothing" | "waiting" | "unanswered" | "other";
+
 /** The words a regime prints above and under its verification QR, in the regime's own wording. */
 export interface ReceiptQrText {
   caption: string;
@@ -516,6 +520,10 @@ export interface FiscalBackend {
     nodeId: NodeId,
     upToPosition: number,
   ): Promise<readonly string[]>;
+
+  /** What the authority holds of `saleId`'s invoice, as `nodeId`'s box knows it. Absent when the
+   * regime files nothing. */
+  authorityHolds?(tx: Transaction, saleId: SaleId, nodeId: NodeId): Promise<AuthorityHolds>;
 
   /** Issues the correction of record `recordId` again, dated now, for whoever authorised it first,
    * asking for no permission. Null, and nothing written, when {@link refusedCorrectionsDue} no

@@ -3519,6 +3519,7 @@ _2026-11-14: the Fiscal filing case dialog offers it for (2), a simplified invoi
 _2026-12-01: it also offers, for a full invoice refused for a future date, a replacement R4 "S" naming the same customer (A1407)._
 _2026-12-24: for a correction refused for a future date, it offers to issue that correction again, dated today, and the box also does it by itself once its time is right (question 17 of the [19 November sheet](2026-11-19-adviser-meeting.md))._
 _2026-12-28 (A2554): for any other refusal of an invoice or correction it offers to send the same record again, unchanged. That does not put right a wrong registered name (1)._
+_2026-12-28 (A2559): **Change customer** on the till does, for the customer of a full invoice (Q73)._
 
 **Proposed interim treatment:** preserve the rejected record and response, show the invoice as
 unresolved, and require an explicit corrective action. D2 proposes continuing later submissions
@@ -4412,6 +4413,56 @@ and (e).
 
 **Proposed interim treatment:** build the revised treatment above (plan
 `docs/superpowers/plans/2026-12-08-one-refund-window.md`, Task 2b.5).
+
+This records a question; no enquiry has been sent.
+
+---
+
+### Q73. A full invoice refused because the customer's tax number was wrong (added 2026-12-28)
+
+**Why we ask.** A full invoice of 42.00 is refused because the customer's tax number is wrong (error
+1239), so AEAT holds nothing. When AEAT has answered every document of the invoice, refused at least
+one and holds 0.00 in all, **Change customer** on the till issues one R4 "S" for the whole amount to the
+right customer, stating that it replaces 0.00. On 28 December 2026 AEAT's test service accepted that
+form ("Correcto") in all three cases tried (verifactu run 52266120072): an invoice paid as a full
+invoice; one made from a ticket, whose ticket and credit it had accepted; and a second wrong number,
+then the right one, the last R4 naming the first R4. That shows the service takes the form, not that it
+is the right document.
+
+- **For:** AEAT's answer for its sister system SII
+  ([2.11, 30-12-2025](https://sede.agenciatributaria.gob.es/static_files/Sede/Procedimiento_ayuda/G417/FicherosSuministros/V_1_1/FaqGral/FAQs_SII_30_12_2025.pdf))
+  has the issuer file a corrective "S" «consignando cero en los campos adicionales "base rectificada" y
+  "cuota rectificada"» when the wrong invoice was never accepted. The Veri*Factu developer FAQ (§17) says
+  SII answers «pueden ser aplicadas en general».
+- **Against:** AEAT's own Veri*Factu FAQ has the same question with that 0.00 paragraph left out, and the
+  SII question is about a wrong issuer, number or date, not a wrong customer.
+- **A changed number:** RD 1619/2012 art. 15.1 requires a corrective, and that FAQ gives type R4 «cuando
+  se haya consignado erróneamente algún dato no monetario de la factura».
+
+> Se rechazó una factura completa porque el NIF del cliente era incorrecto (error 1239), así que la AEAT
+> no tiene nada.
+>
+> **(a)** ¿Puede ser la factura al cliente correcto una sola rectificativa por sustitución (R4, "S") por
+> todo el importe, indicando que sustituye 0,00, cuando lo que cambia es el **NIF**?
+>
+> **(b)** Tras un segundo NIF incorrecto, ¿puede identificar la primera rectificativa en lugar de la
+> primera factura?
+
+**Proposed interim treatment:** build it as tested (A2559).
+
+This records a question; no enquiry has been sent.
+
+---
+
+### Q74. The accountant's list after such a change of customer (added 2026-12-28)
+
+**Why we ask.** After Q73's R4 "S", the list for the accountant keeps 42.00 beside the wrong number and
+0.00 beside the right one. The total is right.
+
+> Tras la rectificativa de la pregunta Q73, el listado para la asesoría conserva 42,00 junto al NIF
+> incorrecto y 0,00 junto al correcto. El total es correcto. ¿Puede quedarse así?
+
+**Proposed interim treatment:** leave the list as it is.
 
 This records a question; no enquiry has been sent.
 

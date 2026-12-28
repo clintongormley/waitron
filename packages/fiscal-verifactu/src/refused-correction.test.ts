@@ -275,6 +275,12 @@ async function repeat(saleId: SaleId) {
   return { sale: sale!, record: await recordOf(result.saleId), result };
 }
 
+/** What a restore opens: records filed before it are an earlier installation's. */
+const openInstallation = () =>
+  withTransaction(suite.db, (tx) =>
+    seedFixtureSif(tx, { nodeId: node.nodeId, nif: TEST_NIF, idSistemaInformatico: "WT" }),
+  );
+
 const names = async (saleId: SaleId) => {
   const { idEmisorFactura, numSerieFactura, fechaExpedicionFactura } = await recordOf(saleId);
   return {
@@ -677,17 +683,7 @@ describe("issuing a refused correction again by itself", () => {
           }),
         ),
     ],
-    [
-      "the box has opened a new installation since",
-      () =>
-        withTransaction(suite.db, (tx) =>
-          seedFixtureSif(tx, {
-            nodeId: node.nodeId,
-            nif: TEST_NIF,
-            idSistemaInformatico: "WT",
-          }),
-        ),
-    ],
+    ["the box has opened a new installation since", openInstallation],
     [
       "the box has no installation open",
       () => suite.db.update(verifactuIdentities).set({ revocadoEn: TODAY }),
@@ -863,4 +859,30 @@ describe("issuing a refused correction again by itself", () => {
     expect(await filed()).toEqual(before);
     expect(await due()).toEqual([recordId]);
   });
+});
+
+const nothingElse = async () => {};
+const unanswered = () => suite.db.update(verifactuSubmissions).set({ estado: "pendiente" });
+const oneOff = (billed: SaleId) =>
+  takeOff(billed, 1, TOMORROW, { fullInvoice: true, reason: "other" });
+
+it.each<[string, number | null, (billed: SaleId) => Promise<unknown>, string, string]>([
+  ["refused for its customer", 1239, nothingElse, "nothing", "0.00"],
+  ["accepted", null, nothingElse, "other", "10.00"],
+  ["unanswered", null, unanswered, "unanswered", "10.00"],
+  ["refused, with a correction unanswered", 1239, oneOff, "waiting", "5.00"],
+  ["refused for a future date", 1112, nothingElse, "other", "10.00"],
+  ["refused as one AEAT may hold", 3000, nothingElse, "other", "10.00"],
+  ["refused, and of an earlier installation", 1239, openInstallation, "other", "10.00"],
+])("a fix of the customer's name on an invoice %s", async (_, codigo, and, holds, replaces) => {
+  const billed = await invoice({ full: true });
+  await and(billed);
+  if (codigo !== null) await refused(billed, codigo);
+  const read = withTransaction(suite.db, (tx) => backend.authorityHolds(tx, billed, node.nodeId));
+  expect(await read).toBe(holds);
+  const { importeRectificacion } = await recordOf(await rename(billed, TOMORROW));
+  expect(importeRectificacion).toMatchObject({ BaseRectificada: replaces });
+  const cases = await suite.db.select().from(verifactuSubmissions);
+  const open = cases.filter((each) => each.caseCause !== null && each.caseResolvedAt === null);
+  expect(open).toHaveLength(codigo !== null && holds !== "nothing" ? 1 : 0);
 });
