@@ -23,7 +23,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "@hono/node-server": "^2.1.13",
+    "@hono/node-server": "^2.2.0",
     "@waitron/print-agent": "workspace:*",
     "@waitron/shared": "workspace:*",
     "hono": "^5.0.5",
