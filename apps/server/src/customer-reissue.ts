@@ -61,7 +61,7 @@ export const moves = (error: unknown) => error instanceof AppError && MOVES.has(
 export async function heldOf(
   tx: Transaction,
   deps: Pick<CustomerChangeDeps, "backend">,
-  cfg: DeviceRequestConfig,
+  cfg: SaleOriginConfig,
   saleId: SaleId,
 ) {
   return deps.backend.authorityHolds?.(tx, await correctionTargetFor(tx, saleId), cfg.nodeId);
