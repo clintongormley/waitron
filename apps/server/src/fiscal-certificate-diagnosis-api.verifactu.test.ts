@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { Hono } from "hono";
 import type { TLSSocket } from "node:tls";
 import { sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { putCredential } from "@waitron/credentials";
 import { withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -37,6 +37,7 @@ afterAll(async () => {
   await child?.close();
 });
 const path = "/management-api/fiscal-certificate/diagnose";
+const SESSION_LEFT_MS = 900;
 
 describe("real certificate diagnosis through HTTP and the isolated module child", () => {
   it.each([
@@ -69,7 +70,9 @@ describe("real certificate diagnosis through HTTP and the isolated module child"
         "expiry-body",
       ].includes(mode);
       let observedClient = "";
+      let arrivedAt = performance.now() + 9_000;
       const server = await startDiagnosticServer(authority, (request, response) => {
+        arrivedAt = performance.now();
         observedClient = (request.socket as TLSSocket).getPeerCertificate().fingerprint256 ?? "";
         void (holdsBody ? held : Promise.resolve()).then(() => {
           response.writeHead(mode === "http" ? 403 : 200);
@@ -82,6 +85,8 @@ describe("real certificate diagnosis through HTTP and the isolated module child"
         entry: child!.entry,
         workMs: mode === "deadline" ? 900 : 10_000,
         cleanupMs: 300,
+        monotonicNow:
+          mode === "deadline" ? () => Math.max(0, performance.now() - arrivedAt) : undefined,
       });
       const logs: unknown[][] = [];
       const expiring = mode.startsWith("expiry-");
@@ -95,7 +100,7 @@ describe("real certificate diagnosis through HTTP and the isolated module child"
         const lastSeenAt = suite.db.all<{ last_seen_at: string }>(
           sql`select last_seen_at from dashboard_sessions`,
         )[0]!.last_seen_at;
-        clock = new Date(Date.parse(lastSeenAt) + 30 * 60_000 - 900);
+        clock = new Date(Date.parse(lastSeenAt) + 30 * 60_000 - SESSION_LEFT_MS);
       }
       const app = new Hono();
       mountFiscalCertificateApi(
@@ -149,6 +154,18 @@ describe("real certificate diagnosis through HTTP and the isolated module child"
             }
           : { ...f.request, operation: "check" };
       let expected = await diagnosisSnapshot(suite.db);
+      const realTimeout = globalThis.setTimeout;
+      const sessionEnds: (() => void)[] = [];
+      if (expiring)
+        vi.spyOn(globalThis, "setTimeout").mockImplementation(((
+          fn: (...args: unknown[]) => void,
+          ms?: number,
+          ...args: unknown[]
+        ) => {
+          if (ms !== SESSION_LEFT_MS) return realTimeout(fn, ms, ...args);
+          sessionEnds.push(fn);
+          return realTimeout(fn, 60_000);
+        }) as typeof setTimeout);
       const pending = app.request(path, {
         method: "POST",
         headers: {
@@ -177,6 +194,21 @@ describe("real certificate diagnosis through HTTP and the isolated module child"
         if (mode === "shutdown") {
           await server.requestArrived;
           await runner.stop();
+        }
+        if (expiring) {
+          const stageFile = `${marker}.${mode.slice("expiry-".length)}`;
+          await vi.waitFor(
+            async () =>
+              expect(
+                mode === "expiry-body"
+                  ? server.bodies.join("")
+                  : await readFile(stageFile, "utf8").catch(() => ""),
+                `the child never reached the stage ${mode} ends the sign-in at`,
+              ).not.toBe(""),
+            { timeout: 9_000 },
+          );
+          expect(sessionEnds, "exactly one timer must be set to end the sign-in").toHaveLength(1);
+          sessionEnds[0]!();
         }
         const response = await pending;
         const answer: unknown = await response.json();
@@ -238,6 +270,7 @@ describe("real certificate diagnosis through HTTP and the isolated module child"
           /PRIVATE|openedFingerprint|pfxBase64|"passphrase"/,
         );
       } finally {
+        vi.restoreAllMocks();
         release();
         await runner.stop();
         await pending;

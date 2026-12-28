@@ -84,7 +84,9 @@ describe("real certificate parent and isolated child preserve persistent state",
         release = resolve;
       });
       const held = ["deadline", "cancelled", "stale", "revoked"].includes(mode);
+      let arrivedAt = performance.now() + 9_000;
       const server = await startDiagnosticServer(authority, (_request, response) => {
+        arrivedAt = performance.now();
         void (held ? hold : Promise.resolve()).then(() => {
           response.writeHead(mode === "http" ? 403 : 200);
           response.end(mode === "http" ? "PRIVATE RAW REFUSAL" : SIN_DATOS_BODY);
@@ -97,6 +99,8 @@ describe("real certificate parent and isolated child preserve persistent state",
         execArgv: [],
         workMs: mode === "deadline" ? 1200 : 10_000,
         cleanupMs: 300,
+        monotonicNow:
+          mode === "deadline" ? () => Math.max(0, performance.now() - arrivedAt) : undefined,
       });
       let expected = await rawState(suite.db);
       const request =

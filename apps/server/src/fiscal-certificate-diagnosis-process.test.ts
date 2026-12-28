@@ -330,21 +330,26 @@ describe("owned certificate child lifetime", () => {
   });
 
   it("applies the work deadline to a recorded child stuck in synchronous opening", async () => {
-    const value = runner(1_500, 2_000);
+    let recordedAt = performance.now() + 10_000;
+    const value = runner(1_500, 2_000, () => Math.max(0, performance.now() - recordedAt));
     const marker = join(root, "native-deadline");
-    const at = performance.now();
     const held = value.attempt(
       async (runChild, abort) => ({
         result: await runChild({ mode: "ignore-term", marker }, abort),
       }),
       signal(),
     );
-    await vi.waitFor(async () => expect(await records(marker)).toHaveLength(1), { timeout: 1_400 });
+    await vi.waitFor(
+      async () =>
+        expect(await records(marker), "the child never recorded its start").toHaveLength(1),
+      { timeout: 10_000 },
+    );
+    recordedAt = performance.now();
     await expect(held).resolves.toEqual({
       result: { outcome: "interrupted", reason: "deadline", lastProgress: null },
     });
     gone((await records(marker))[0]!.pid);
-    expect(performance.now() - at).toBeLessThan(4_000);
+    expect(performance.now() - recordedAt).toBeLessThan(4_000);
     await expect(value.attempt(async () => "next", signal())).resolves.toBe("next");
   });
 

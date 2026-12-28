@@ -130,10 +130,7 @@ describe("diagnosis HTTP disconnect and admission", () => {
         if (phase === "body") await endpoint.requestArrived;
         else
           await vi.waitFor(
-            async () =>
-              expect(
-                await readFile(phase === "cleanup" ? `${marker}.cleanup` : marker, "utf8"),
-              ).not.toBe(""),
+            async () => expect(await readFile(`${marker}.${phase}`, "utf8")).not.toBe(""),
             { timeout: 5000 },
           );
         const busy = await fetch(`http://127.0.0.1:${port}${path}`, {
