@@ -184,12 +184,13 @@ it.each([
   },
 );
 
+// Not a `.local` name: Chromium on a Mac took 10 seconds to refuse one, and these cases wait 1.
 it("names the box's own address when the browser refuses a passkey for this page's address", async () => {
   const api = stubApi({
     passkeyRegisterOptions: vi.fn().mockResolvedValue({
       ...CHALLENGE,
-      options: { ...CHALLENGE.options, rp: { name: "Waitron", id: "waitron.local" } },
-      origin: "https://waitron.local",
+      options: { ...CHALLENGE.options, rp: { name: "Waitron", id: "waitron.invalid" } },
+      origin: "https://waitron.invalid",
     }),
   });
   const { el } = await mount(api);
@@ -197,12 +198,12 @@ it("names the box's own address when the browser refuses a passkey for this page
   await press(el);
   await vi.waitFor(() =>
     expect(refusal(el)?.textContent?.trim()).toBe(
-      "Passkeys for the box at https://waitron.local cannot be used at this address.",
+      "Passkeys for the box at https://waitron.invalid cannot be used at this address.",
     ),
   );
   const link = refusal(el)!.querySelector("a");
-  expect(link?.getAttribute("href")).toBe("https://waitron.local");
-  expect(link?.textContent).toBe("https://waitron.local");
+  expect(link?.getAttribute("href")).toBe("https://waitron.invalid");
+  expect(link?.textContent).toBe("https://waitron.invalid");
   expect(api.passkeyRegisterVerify).not.toHaveBeenCalled();
 });
 
@@ -211,8 +212,8 @@ it("in the code window, names the box's own address as a link when the browser r
     {
       passkeyRegisterOptions: vi.fn().mockResolvedValue({
         ...CHALLENGE,
-        options: { ...CHALLENGE.options, rp: { name: "Waitron", id: "waitron.local" } },
-        origin: "https://waitron.local",
+        options: { ...CHALLENGE.options, rp: { name: "Waitron", id: "waitron.invalid" } },
+        origin: "https://waitron.invalid",
       }),
     },
     { ...PROFILE, hasTotp: true },
@@ -228,12 +229,12 @@ it("in the code window, names the box's own address as a link when the browser r
   await vi.waitFor(() => expect(api.passkeyRegisterOptions).toHaveBeenCalledOnce());
   await vi.waitFor(async () =>
     expect((await formMessageOf($(el, "wt-form-actions")!))?.textContent?.trim()).toBe(
-      "Passkeys for the box at https://waitron.local cannot be used at this address.",
+      "Passkeys for the box at https://waitron.invalid cannot be used at this address.",
     ),
   );
   const link = (await formMessageOf($(el, "wt-form-actions")!))!.querySelector("a");
-  expect(link?.getAttribute("href")).toBe("https://waitron.local");
-  expect(link?.textContent).toBe("https://waitron.local");
+  expect(link?.getAttribute("href")).toBe("https://waitron.invalid");
+  expect(link?.textContent).toBe("https://waitron.invalid");
   expect(modalOpen(el)).toBe(true);
   expect(api.passkeyRegisterVerify).not.toHaveBeenCalled();
 });

@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { currencySymbol, formatMoney, formatWholeEuros } from "./money-format.js";
+import { moneySpacing } from "./number-format.js";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -122,4 +123,13 @@ it.each(["gl", "gl-ES"])("groups Galician euros from four digits in %s", (locale
   expect(formatMoney("1000", locale)).toBe("1\u00a0000,00\u00a0€");
   expect(formatMoney("-1234567.89", locale)).toBe("−1\u00a0234\u00a0567,89\u00a0€");
   expect(formatWholeEuros("1000", locale)).toBe("1\u00a0000\u00a0€");
+});
+
+it.each([
+  ["1\u00a0234,50\u00a0€", "gl-ES", "1\u00a0234,50 €"],
+  ["12,50\u202f€", "gl-ES", "12,50 €"],
+  ["1\u202f234,50\u202f€", "fr-FR", "1 234,50 €"],
+  ["12,50\u00a0€", "es-ES", "12,50 €"],
+])("writes the spaces of %j in %s as %j", (value, locale, spaced) => {
+  expect(moneySpacing(value, locale)).toBe(spaced);
 });

@@ -1,6 +1,18 @@
 import { AsyncResource } from "node:async_hooks";
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  appendFileSync,
+  copyFileSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  symlinkSync,
+  truncateSync,
+  writeFileSync,
+} from "node:fs";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -14,6 +26,7 @@ import {
   SQL_VARIABLE_LIMIT,
   VENUE_HOLDER_FILE,
   VENUE_LOCK_FILE,
+  venuePageRisk,
 } from "./index.js";
 import { runningWatchdog } from "./venue-liveness.js";
 
@@ -1209,4 +1222,125 @@ it("creates a fresh venue beside empty logs and shared memory", async () => {
   const store = await openVenueStore({ directory, venueSchema, nodeSchema });
   expect(tableNames(store.venue)).toEqual([]);
   await store.close();
+});
+
+describe("venuePageRisk", () => {
+  const MAGIC = "d9d505f920a163d7";
+
+  /** Copies a database and its side file to `file` before the database is closed. */
+  const cutOff = (file: string, before: string, open: string, side: string) => {
+    const scratch = mkdtempSync(join(tmpdir(), "waitron-cut-off-"));
+    onTestFinished(() => rmSync(scratch, { recursive: true, force: true }));
+    const source = join(scratch, "source.db");
+    const db = new DatabaseSync(source);
+    try {
+      db.exec(before);
+      db.exec(open);
+      copyFileSync(source, file);
+      copyFileSync(source + side, file + side);
+    } finally {
+      db.close();
+    }
+  };
+  const invoices = "create table invoices (total integer); insert into invoices values (10);";
+  const changing = (file: string) => {
+    cutOff(file, invoices, "begin; update invoices set total = 11", "-journal");
+    expect(readFileSync(file + "-journal").readUInt32BE(16), "original size in pages").toBe(2);
+  };
+  const firstWrite = (file: string, marked = false) => {
+    const sync = `pragma synchronous = ${marked ? "off; pragma page_size = 512" : "full"}`;
+    cutOff(file, sync, `begin; ${invoices}`, "-journal");
+    expect(statSync(file).size, "database pages written").toBe(0);
+    expect(readFileSync(file + "-journal").toString("hex", 0, 8), "journal magic").toBe(
+      marked ? MAGIC : "0".repeat(16),
+    );
+  };
+  const unmerged = (file: string) => {
+    cutOff(file, "pragma journal_mode = wal", invoices, "-wal");
+    expect(statSync(file + "-wal").size, "unmerged pages").toBeGreaterThan(4096);
+  };
+  /** A first write's journal, with one of its header's numbers replaced. */
+  const altered = (file: string, at: number, value: number) => {
+    firstWrite(file);
+    const journal = readFileSync(file + "-journal");
+    journal.writeUInt32BE(value, at);
+    writeFileSync(file + "-journal", journal);
+    rmSync(file);
+  };
+
+  it.each<[string, (file: string) => void, ReturnType<typeof venuePageRisk>]>([
+    ["no files at all", () => {}, null],
+    ["a whole database beside a change's journal", changing, null],
+    ["a whole database beside unmerged pages", unmerged, null],
+    [
+      "a missing database beside a change's journal",
+      (file) => (changing(file), rmSync(file)),
+      "missing-journal-only",
+    ],
+    [
+      "a database cut to nothing beside a change's journal",
+      (file) => (changing(file), truncateSync(file)),
+      "unreadable",
+    ],
+    [
+      "a missing database beside unmerged pages",
+      (file) => (unmerged(file), rmSync(file)),
+      "unreadable",
+    ],
+    [
+      "a database cut to nothing beside unmerged pages",
+      (file) => (unmerged(file), truncateSync(file)),
+      "unreadable",
+    ],
+    ["an empty database whose first write never finished", (file) => firstWrite(file), null],
+    ["the same with 512-byte pages and a marked journal", (file) => firstWrite(file, true), null],
+    ["a first write's journal alone", (file) => (firstWrite(file), rmSync(file)), null],
+    [
+      "a database cut inside its header beside a first write's journal",
+      (file) => (firstWrite(file), writeFileSync(file, "SQLite format 3")),
+      "unreadable",
+    ],
+    [
+      "a journal cut inside its header",
+      (file) => (firstWrite(file), rmSync(file), truncateSync(file + "-journal", 27)),
+      "missing-journal-only",
+    ],
+    [
+      "a first write's journal with more after its header",
+      (file) => (firstWrite(file), rmSync(file), appendFileSync(file + "-journal", "page")),
+      "missing-journal-only",
+    ],
+    ["a journal marked as another format", (file) => altered(file, 0, 1), "missing-journal-only"],
+    ["a journal naming an original size", (file) => altered(file, 16, 2), "missing-journal-only"],
+    [
+      "a journal and sector of 256 bytes",
+      (file) => (altered(file, 20, 256), truncateSync(file + "-journal", 256)),
+      "missing-journal-only",
+    ],
+    ["a journal with a page under 512", (file) => altered(file, 24, 256), "missing-journal-only"],
+    [
+      "a journal that is a link to a first write's",
+      (file) => {
+        firstWrite(file);
+        rmSync(file);
+        renameSync(file + "-journal", join(file, "../elsewhere"));
+        // A link's size is its text's length: this one is long enough to pass for a journal.
+        symlinkSync("./".repeat(300) + "elsewhere", file + "-journal");
+      },
+      "missing-journal-only",
+    ],
+  ])("answers for %s", (_, prepare, answer) => {
+    const directory = mkdtempSync(join(tmpdir(), "waitron-page-risk-"));
+    onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+    const file = join(directory, "venue.db");
+    prepare(file);
+    expect(venuePageRisk(file)).toBe(answer);
+  });
+
+  it("answers unreadable when the folder cannot be looked into", () => {
+    const directory = mkdtempSync(join(tmpdir(), "waitron-page-risk-"));
+    onTestFinished(() => rmSync(directory, { recursive: true, force: true }));
+    symlinkSync("loop", join(directory, "loop"));
+    expect(venuePageRisk(join(directory, "loop", "venue.db"))).toBe("unreadable");
+  });
 });
