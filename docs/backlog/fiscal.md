@@ -1416,13 +1416,11 @@ refused (`sale.correction_breakdown_invalid`)._
   further refunds applies to the tip (A2576, `advance-extra-closed-bill.test.ts`)._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
-  bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
+  bill's receipt (A2397; the watcher, 27 December), so both are on one day. Once the report of that day
+  is written, it counts on the day the box closes the bill (A2458, below). In every case the
   VAT return and the accountant's files count it on the day it was filed, usually the next morning. After
   the last night of a month or quarter it is therefore on the new period's list of corrections to earlier
   periods. A correction to an advance's own receipt counts on the day it was filed everywhere._
-- _**A day already emailed can change.** A reopened bill the day close leaves open one night and closes on a
-  later one takes its change off the day it was reopened, after that day's report was emailed. Ordinary
-  bills left open already do the same._
 - _**A bill that comes to less than its advances closes at the day close**, reopened or not: its receipt
   and corrections come to 0.00, the advances taking off no more than the meal
   ([A2397](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md)). The advance's own receipt
@@ -1444,8 +1442,9 @@ the old day's sales, money or bills closed.
 - A bill the box closes, or a dish it takes off a closed bill, counts on the bill's own day until that day's report is
   written, and after that on the day the box does it. A €40.00 bill of 31 December that a card with no answer keeps
   open, closed by the box at noon on 1 January, is a sale of 1 January. Its invoice keeps its own dates.
-- If the box was off when a day ended, no report was written, so the bills it closes later still count on their own day
-  (owner, 20 November). The same is so after restoring a backup made before the report was written.
+- If the box was off when a day ended, the first report it writes after it starts closes that day too. The bills it
+  closes at that first look count on their own day (#3916); one a card still holds then counts on the day
+  the box closes it. The same is so after restoring a backup made before the report was written.
 - A card payment confirmed after its day ended counts on the day it is confirmed. If the box then closes the bill and the
   sale counts on the day the bill was opened, the payment counts on the day it was asked for. A payment with its own
   receipt stays on that receipt's day. A drawer's list still shows when the card was confirmed.
@@ -1453,8 +1452,13 @@ the old day's sales, money or bills closed.
   department's table on a later day still moves that money, and a renamed department shows its new name on old days.
 - The new day's report does not say that a sale comes from a bill of an earlier day.
 - A deposit is invoiced at the VAT rate of the day the guest paid, also when only the next day's check finds the card
-  payment. Its invoice is still dated the day it is found
-  ([Q71](../compliance/asesor-questions.md)).
+  payment, or, where only that is known, of the day the card was put to the reader. Its invoice is still dated the day it
+  is found ([Q71](../compliance/asesor-questions.md)), and the bill's own receipt takes the deposit off at that same rate.
+- Not cured: when the box's clock is set back after a report was written, a bill the box then closes at a time before
+  that moment still counts in that report. On the list of separate-terminal payments, a payment on a bill printed that
+  day and paid off later gains its invoice number, or the new order number when the bill is reopened as a copy; no amount
+  changes.
+- The adjustments report still goes by the day the bill was opened.
 - Still to build: records returned by an old box can still change a finished day. After an emergency switch, a late
   return of a day-close receipt or its automatic correction can change VAT for the finished day the receipt was issued.
   So can Best sellers, when a bill is reopened again on a later day
