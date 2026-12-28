@@ -413,6 +413,9 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
       .toBe("12px");
     const discard = page.getByRole("button", { name: "Throw this restore away" });
     const stop = page.getByRole("button", { name: "Stop" });
+    expect
+      .soft(await discard.evaluate((node) => getComputedStyle(node).backgroundColor))
+      .toBe("rgb(179, 38, 30)");
     expect(
       await discard.evaluate((node) => {
         let submitted = false;
@@ -424,9 +427,11 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
         return submitted;
       }),
     ).toBe(true);
-    expect
-      .soft(await discard.evaluate((node) => getComputedStyle(node).backgroundColor))
-      .toBe("rgb(179, 38, 30)");
+    expect(await discard.isDisabled()).toBe(true);
+    expect(await stop.isEnabled()).toBe(true);
+    expect(await page.locator('input[type="password"]:focus[aria-invalid=true]').count()).toBe(1);
+    await page.locator('input[type="password"]').fill("pw");
+    expect(await discard.isEnabled()).toBe(true);
     expect(await stop.evaluate((node) => getComputedStyle(node).backgroundColor)).toBe(
       "rgb(255, 255, 255)",
     );

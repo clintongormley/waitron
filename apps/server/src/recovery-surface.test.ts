@@ -25,7 +25,6 @@ import { NO_SECRETS } from "./testing/no-secrets.js";
 import { GENERIC_WORDS, OPERATOR_WORDS } from "./i18n/recovery-page.js";
 import { escapeHtml } from "./html-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { DECLARATION_LINK_WORDS } from "./i18n/declaration-page.js";
 
 const state = afterFailure(
@@ -1738,8 +1737,7 @@ describe("a start refused before it began", () => {
     for (const lang of ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia"] as const) {
       const pattern = lang === "en-GB" || lang === "es-ES" ? checked[lang] : NEVER_DELETE_CA;
       const entries = strings(START_AGAIN_PAGE_WORDS[lang]);
-      entries.push(["passwordMissing", WAITING_PAGE_WORDS[lang].carryOn.passwordMissing]);
-      expect(entries.length, lang).toBe(26);
+      expect(entries.length, lang).toBe(24);
       for (const [key, value] of entries) {
         expect(typeof value, `${lang} ${key}`).toBe("string");
         if (key === "moveDetail") continue;
@@ -1888,19 +1886,18 @@ describe("recoveryApp's Start again choice", () => {
     await page.getByRole("link", { name: "Español" }).click({ timeout: 1_000 });
     const spanish = START_AGAIN_PAGE_WORDS["es-ES"];
     await page.getByRole("button", { name: spanish.continue }).click();
-    expect
-      .soft(
-        await page
-          .getByText(WAITING_PAGE_WORDS["es-ES"].carryOn.passwordMissing, { exact: true })
-          .isVisible(),
-      )
-      .toBe(true);
-    expect
-      .soft(await page.getByText(spanish.choiceMissing, { exact: true }).isVisible())
-      .toBe(true);
+    const marked = page.locator("input[required][aria-invalid=true]");
+    expect(await marked.count()).toBe(3);
+    expect(await page.locator(".box-form [id$=-error]").count()).toBe(0);
+    const proceed = page.getByRole("button", { name: spanish.continue });
+    expect(await proceed.isEnabled()).toBe(false);
     expect.soft(await page.evaluate(() => document.activeElement?.id)).toBe("start-again-password");
     await page.getByLabel(spanish.password).fill("pw");
+    expect(await marked.count()).toBe(2);
+    expect(await proceed.isEnabled()).toBe(false);
     await page.getByRole("radio", { name: spanish.moveTitle }).check();
+    expect(await marked.count()).toBe(0);
+    expect(await proceed.isEnabled()).toBe(true);
     await page.getByRole("button", { name: spanish.continue }).click();
     expect(await page.locator("html").getAttribute("lang")).toBe("es-ES");
     expect(await page.getByText(spanish.wrongPassword, { exact: true }).isVisible()).toBe(true);

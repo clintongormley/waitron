@@ -53,6 +53,29 @@ const CSP = policy({ inline: [], connectSelf: false });
 const FORM_SCRIPT = `(${trackPointerFocus.toString()})();
 document.addEventListener("input", () => {
   for (const line of document.querySelectorAll(".form-message")) line.remove();
+});
+document.addEventListener("DOMContentLoaded", () => {
+  for (const form of document.querySelectorAll("form.box-form:not(#carry-on)[novalidate]:has(input[type=password][required])")) {
+    const fields = [...form.querySelectorAll("input[required]")];
+    const update = () => {
+      const missing = fields.filter(field => field.validity.valueMissing);
+      for (const field of fields) {
+        if (missing.includes(field)) field.ariaInvalid = "true";
+        else field.removeAttribute("aria-invalid");
+      }
+      for (const button of form.querySelectorAll("button[type=submit]:not([formnovalidate])"))
+        button.disabled = missing.length > 0;
+      return missing[0];
+    };
+    form.addEventListener("submit", event => {
+      if (event.submitter?.formNoValidate) return;
+      const first = update();
+      if (!first) return;
+      event.preventDefault();
+      first.focus();
+      form.addEventListener("input", update);
+    });
+  }
 });`;
 const FORM_SCRIPT_TAG = `<script>${FORM_SCRIPT}</script>`;
 
@@ -203,9 +226,9 @@ margin: var(--wt-space-4) 0 var(--wt-space-1);
 font-size: var(--wt-font-size-sm);
 color: var(--wt-color-text-muted);
 }
-/* Matched by the error paragraph an invalid field names, which these forms set only with its
-   invalid mark: the mark's attribute name in a page is what the page tests read as a marked field. */
-.box-form p:has(+ p > [aria-describedby$="-error"]) > label { color: var(--wt-color-danger); }
+.box-form label:has(> input[type="checkbox"][aria-invalid]),
+.box-form fieldset:has(input[aria-invalid]) legend,
+.box-form p:has(+ p > [aria-invalid="true"]) > label { color: var(--wt-color-danger); }
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) {
 box-sizing: border-box;
 width: 100%;
@@ -224,11 +247,11 @@ font-size: var(--wt-text-control-font-size);
 outline: none;
 box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-primary);
 }
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]),
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus {
+.box-form input[aria-invalid="true"]:not([type="checkbox"], [type="radio"]),
+.box-form input[aria-invalid="true"]:not([type="checkbox"], [type="radio"]):focus {
 box-shadow: inset 0 calc(-1 * var(--wt-field-line-width-active)) 0 var(--wt-color-danger);
 }
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible {
+.box-form input[aria-invalid="true"]:not([type="checkbox"], [type="radio"]):focus-visible {
 outline: var(--wt-focus-ring);
 outline-offset: var(--wt-focus-offset);
 }
@@ -261,6 +284,7 @@ border-radius: var(--wt-radius-md);
 overflow-wrap: anywhere;
 cursor: pointer;
 }
+.box-form fieldset label:has(input[aria-invalid]) { border-color: var(--wt-color-danger); }
 .box-form fieldset label:has(:checked) { border-color: var(--wt-color-primary); }
 .box-form fieldset small { display: block; font-size: var(--wt-font-size-sm); }
 .box-form input[type="radio"] {
@@ -298,9 +322,9 @@ overflow-wrap: anywhere;
 .recovery-actions button { margin-top: 0; }
 @media (forced-colors: active) {
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]) { border-bottom: var(--wt-field-line-width) solid CanvasText; }
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
+.box-form input[aria-invalid="true"]:not([type="checkbox"], [type="radio"]) { border-bottom-width: var(--wt-field-line-width-active); }
 .box-form input:not([type="checkbox"], [type="hidden"], [type="radio"]):focus,
-.box-form input[aria-describedby$="-error"]:not([type="checkbox"], [type="radio"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
+.box-form input[aria-invalid="true"]:not([type="checkbox"], [type="radio"]):focus-visible { outline: var(--wt-field-line-width-active) solid Highlight; }
 }
 ${FORM_MESSAGE_STYLE}
 /* The line's own 12 px below replaces the space above a button or a row of them. */

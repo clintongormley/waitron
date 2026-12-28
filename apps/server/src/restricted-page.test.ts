@@ -1026,15 +1026,12 @@ describe("the restricted page's download section", () => {
       notPermitted: "This account cannot download this box's data. Nothing was changed.",
       busy: "This box is already making the file.",
       otherPage: "The download request came from another page. Nothing was changed.",
-      totpRequired: "An authenticator code is required.",
       passkeyAction: "Sign in with a passkey",
       passkeyRefused:
         "That passkey could not sign you in. This box knows the passkeys as they were when it last ran the venue. Nothing was changed.",
       passkeyExpired: "The passkey request expired. Nothing was changed.",
       passkeyCancelled: "The passkey sign-in did not finish.",
       throttled: "Too many incorrect attempts. The lockout ends in 2 minutes. Nothing was changed.",
-      emailMissing: "Email is missing.",
-      passwordMissing: "Password is missing.",
       wipeUnderWay: "This box is being wiped, so its data can no longer be downloaded.",
       failed: "Request unsuccessful, please try again.",
     },
@@ -1057,7 +1054,6 @@ describe("the restricted page's download section", () => {
         "Esta cuenta no puede descargar los datos de este servidor. No se ha cambiado nada.",
       busy: "Este servidor ya está creando el archivo.",
       otherPage: "La solicitud de descarga procede de otra página. No se ha cambiado nada.",
-      totpRequired: "Se requiere un código del autenticador.",
       passkeyAction: "Entrar con llave de acceso",
       passkeyRefused:
         "Esa llave de acceso no ha podido iniciar tu sesión. Este servidor conoce las llaves de acceso tal como estaban la última vez que llevó el local. No se ha cambiado nada.",
@@ -1065,8 +1061,6 @@ describe("the restricted page's download section", () => {
       passkeyCancelled: "El inicio de sesión con llave de acceso no ha terminado.",
       throttled:
         "Demasiados intentos incorrectos. El bloqueo termina en 2 minutos. No se ha cambiado nada.",
-      emailMissing: "Falta el correo electrónico.",
-      passwordMissing: "Falta la contraseña.",
       wipeUnderWay: "Este servidor se está borrando, así que ya no se pueden descargar sus datos.",
       failed: "No se pudo completar la solicitud. Inténtalo de nuevo.",
     },
@@ -1152,14 +1146,11 @@ describe("the restricted page's download section", () => {
         notPermitted: words.notPermitted,
         busy: words.busy,
         otherPage: words.otherPage,
-        totpRequired: words.totpRequired,
         passkeyAction: words.passkeyAction,
         passkeyRefused: words.passkeyRefused,
         passkeyExpired: words.passkeyExpired,
         passkeyCancelled: words.passkeyCancelled,
         throttled: words.throttled(2),
-        emailMissing: words.emailMissing,
-        passwordMissing: words.passwordMissing,
         wipeUnderWay: words.wipeUnderWay,
         failed: words.failed,
       }).toEqual(expected);
@@ -1380,12 +1371,11 @@ describe("the restricted page's download section", () => {
       inOrder(drawn, [
         'name="password"',
         `<label for="old-box-data-totp">${escapeHtml(DOWNLOAD[locale].totp)} <span class="required">*</span></label>`,
-        `<p id="old-box-data-totp-error">${escapeHtml(DOWNLOAD[locale].totpRequired)}</p>`,
         "<button",
       ]);
       expect(markup(drawn)).not.toContain('role="alert"');
       expect(drawn).toMatch(
-        /<input type="text" id="old-box-data-totp" name="totp"[^>]* required autofocus aria-invalid="true" aria-describedby="old-box-data-totp-error">/,
+        /<input type="text" id="old-box-data-totp" name="totp"[^>]* required autofocus>/,
       );
       expect(drawn).toContain('value="owner@example.test"');
       expect(drawn).not.toContain('id="old-box-data-message"');
@@ -1429,18 +1419,13 @@ describe("the restricted page's download section", () => {
 
   it.each(LANGUAGES)(
     "marks the missing field beside it without a second error above the button, in %s",
-    async (locale, header) => {
+    async (_locale, header) => {
       await handOver(await seedSuccessor("Counter box"), "emergency");
-      const words = DOWNLOAD[locale];
       const emailGone = section(
         (await answer(header, { download: { refusal: "fieldsMissing", email: "" } })).html,
       );
-      expect(emailGone).toMatch(
-        /id="old-box-data-email"[^>]* aria-invalid="true" aria-describedby="old-box-data-email-error"/,
-      );
-      expect(emailGone).toContain(
-        `<p id="old-box-data-email-error">${escapeHtml(words.emailMissing)}</p>`,
-      );
+      expect(emailGone).toMatch(/id="old-box-data-email"[^>]* autofocus aria-invalid="true">/);
+      expect(emailGone).not.toContain("old-box-data-email-error");
       expect(emailGone).not.toContain("old-box-data-password-error");
       expect(emailGone).not.toContain('id="old-box-data-message"');
       expect(markup(emailGone)).not.toContain('role="alert"');
@@ -1452,11 +1437,9 @@ describe("the restricted page's download section", () => {
         ).html,
       );
       expect(passwordGone).toMatch(
-        /id="old-box-data-password"[^>]* aria-invalid="true" aria-describedby="old-box-data-password-error"/,
+        /id="old-box-data-password"[^>]* autofocus aria-invalid="true">/,
       );
-      expect(passwordGone).toContain(
-        `<p id="old-box-data-password-error">${escapeHtml(words.passwordMissing)}</p>`,
-      );
+      expect(passwordGone).not.toContain("old-box-data-password-error");
       expect(passwordGone).not.toContain("old-box-data-email-error");
       expect(passwordGone).not.toContain('id="old-box-data-message"');
       expect(passwordGone).toContain('value="owner@example.test"');

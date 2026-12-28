@@ -226,9 +226,14 @@ async function drawCodeRefusal(): Promise<void> {
   await page.fill("#old-box-data-email", EMAIL);
   await page.fill("#old-box-data-password", "correct horse");
   await Promise.all([page.waitForURL("**/old-box-data"), page.click("button[type=submit]")]);
-  await expect
-    .poll(() => page.locator("#old-box-data-totp-error").textContent())
-    .toBe(words.totpRequired);
+  const code = page.locator("#old-box-data-totp");
+  await expect.poll(() => page.locator("#old-box-data-totp:focus").count()).toBe(1);
+  expect(await code.getAttribute("aria-invalid")).toBeNull();
+  expect(await page.locator("#old-box-data-totp-error").count()).toBe(0);
+  await page.fill("#old-box-data-password", "correct horse");
+  await code.press("Enter");
+  await expect.poll(() => code.getAttribute("aria-invalid")).toBe("true");
+  expect(await page.locator("button[type=submit]").isDisabled()).toBe(true);
 }
 
 it("shows its one failure line above the button, in place of the page's refusal line and field marks", async () => {

@@ -1093,12 +1093,17 @@ describe("the waiting start", () => {
       expect(asked.status).toBe(401);
       const askedPage = await asked.text();
       expect(askedPage).toContain('name="totp"');
-      expect(askedPage).toContain(
-        '<p id="carry-on-totp-error">An authenticator code or recovery code is required.</p>',
+      expect(askedPage).toMatch(/name="totp"[^>]*autofocus>/);
+      expect(askedPage).toContain('name="recoveryCode"');
+      expect(askedPage).not.toMatch(
+        /<input[^>]*aria-invalid|carry-on-totp-error|id="carry-on-message"/,
       );
-      expect(askedPage).toMatch(/name="recoveryCode"[^>]*aria-describedby="carry-on-totp-error"/);
-      expect(askedPage).not.toContain('id="carry-on-message"');
-      expect((await post({ ...ADMIN, totp: " ", ...BOTH })).status).toBe(400);
+      const blank = await post({ ...ADMIN, totp: " ", ...BOTH });
+      expect(blank.status).toBe(400);
+      const missing = await blank.text();
+      expect(missing).toMatch(/name="totp"[^>]*autofocus aria-invalid="true">/);
+      expect(missing).toMatch(/name="recoveryCode"[^>]*aria-invalid="true">/);
+      expect(missing).not.toContain("carry-on-totp-error");
       await stillWaiting();
       const totp = generateSync({ secret });
       await withTransaction(suite.db, (tx) =>
@@ -1202,7 +1207,10 @@ describe("the waiting start", () => {
         const answer = await post({ ...ADMIN, ...one });
         expect(answer.status).toBe(400);
         const html = await answer.text();
-        expect(html).toContain("This statement has not been confirmed.");
+        expect(html).toContain(
+          `name="${missing}" value="yes" required autofocus aria-invalid="true">`,
+        );
+        expect(html).not.toContain("This statement has not been confirmed.");
         expect(html).not.toContain('id="carry-on-message"');
       }
       await stillWaiting();
@@ -1234,7 +1242,8 @@ describe("the waiting start", () => {
           action.click({ timeout: 3000 }),
         ]);
         expect(refused.status()).toBe(400);
-        expect(await tab.locator("#carry-on-email-error").textContent()).toBe("Email is missing.");
+        expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(4);
+        expect(await tab.locator("#carry-on [id$=-error]").count()).toBe(0);
         expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
         expect(await action.isEnabled()).toBe(false);
         await tab.locator("#carry-on-email").fill(ADMIN.email);
@@ -1243,6 +1252,7 @@ describe("the waiting start", () => {
         expect(await action.isEnabled()).toBe(false);
         await tab.locator("#carry-on-no-other-recovery").check();
         expect(await action.isEnabled()).toBe(true);
+        expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(0);
         await tab.setContent(await (await post({ password: ADMIN.password, ...BOTH })).text());
         await tab.locator("#carry-on-email").fill(ADMIN.email);
         expect(await action.isEnabled()).toBe(true);
@@ -1266,10 +1276,8 @@ describe("the waiting start", () => {
       const answer = await post({ email: ADMIN.email, password: "", decision: "carry" });
       expect(answer.status).toBe(400);
       const html = await answer.text();
-      expect(html).toMatch(
-        /id="carry-on-password"[^>]* aria-describedby="carry-on-password-error"/,
-      );
-      expect(html).toContain('<p id="carry-on-password-error">');
+      expect(html).toMatch(/id="carry-on-password"[^>]* autofocus aria-invalid="true">/);
+      expect(html).not.toContain("carry-on-password-error");
       expect(html).not.toContain('role="alert"');
     });
 
@@ -1958,12 +1966,12 @@ describe("the waiting start", () => {
         expect(empty.status).toBe(400);
         const emptyPage = await empty.text();
         expect.soft(emptyPage).toMatch(/id="old-box-data-email"[^>]*autofocus/);
-        expect.soft(emptyPage).toContain('id="old-box-data-password-error"');
+        expect.soft(emptyPage).toMatch(/id="old-box-data-password"[^>]*aria-invalid="true">/);
         const missing = await download({ email: ADMIN.email, returnTo: till });
         expect(missing.status).toBe(400);
         const missingPage = await missing.text();
         expect(missingPage).toContain(kept);
-        expect(missingPage).toContain('id="old-box-data-password-error"');
+        expect(missingPage).toMatch(/id="old-box-data-password"[^>]*aria-invalid="true">/);
         expect(missingPage).not.toContain('id="old-box-data-message"');
 
         const outside = await download({

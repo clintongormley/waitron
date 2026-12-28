@@ -100,7 +100,8 @@ interface FormView {
   noOtherRecovery: boolean;
   /** Whether the form asks for the authenticator or a recovery code. */
   askCode: boolean;
-  errors: Partial<Record<Field, string>>;
+  promptCode?: boolean;
+  missing: Field[];
   /** The bottom message: the form's generic sentence, or a refusal that marks no field. */
   message?: string;
 }
@@ -110,7 +111,7 @@ const BLANK: FormView = {
   switchedOff: false,
   noOtherRecovery: false,
   askCode: false,
-  errors: {},
+  missing: [],
 };
 
 class NoLongerWaiting extends Error {}
@@ -146,21 +147,17 @@ function formSection(
   destination: string,
   shutdown?: (typeof SHUTDOWN_WAIT_WORDS)[WaitingUiLocale],
 ): string {
-  const error = (field: Field) =>
-    view.errors[field] === undefined
-      ? ""
-      : `<p id="carry-on-${field}-error">${escapeHtml(view.errors[field])}</p>\n`;
   const invalid = (field: Field) =>
-    view.errors[field] === undefined
-      ? ""
-      : ` aria-invalid="true" aria-describedby="carry-on-${field}-error"`;
+    view.missing.includes(field)
+      ? `${view.missing[0] === field ? " autofocus" : ""} aria-invalid="true"`
+      : "";
   const checked = (on: boolean) => (on ? " checked" : "");
   const code = view.askCode
     ? `<p><label for="carry-on-totp">${escapeHtml(words.totp)} <span class="required">*</span></label></p>
-<p>${codeInput("carry-on-totp", invalid("totp"))}</p>
+<p>${codeInput("carry-on-totp", ' aria-required="true"' + (view.promptCode ? " autofocus" : invalid("totp")))}</p>
 <p><label for="carry-on-recovery-code">${escapeHtml(words.recoveryCode)}</label></p>
-<p><input type="text" id="carry-on-recovery-code" name="recoveryCode" autocomplete="off"${invalid("totp")}></p>
-${error("totp")}`
+<p><input type="text" id="carry-on-recovery-code" name="recoveryCode" autocomplete="off"${view.missing.includes("totp") ? ' aria-invalid="true"' : ""}></p>
+`
     : "";
   const bottom =
     view.message === undefined ? "" : `${formLine(view.message, "carry-on-message")}\n`;
@@ -171,8 +168,8 @@ ${error("totp")}`
   const choices = shutdown
     ? ""
     : `<p><label><input type="checkbox" id="carry-on-switched-off" name="switchedOff" value="yes" required${checked(view.switchedOff)}${invalid("switchedOff")}> ${escapeHtml(words.switchedOff[0])}<strong>${escapeHtml(other)}</strong>${escapeHtml(words.switchedOff[1])} <span class="required">*</span></label></p>
-${error("switchedOff")}<p><label><input type="checkbox" id="carry-on-no-other-recovery" name="noOtherRecovery" value="yes" required${checked(view.noOtherRecovery)}${invalid("noOtherRecovery")}> ${escapeHtml(words.noOtherRecovery)} <span class="required">*</span></label></p>
-${error("noOtherRecovery")}`;
+<p><label><input type="checkbox" id="carry-on-no-other-recovery" name="noOtherRecovery" value="yes" required${checked(view.noOtherRecovery)}${invalid("noOtherRecovery")}> ${escapeHtml(words.noOtherRecovery)} <span class="required">*</span></label></p>
+`;
   const actions = shutdown
     ? `<button class="secondary" type="submit" name="decision" value="keep">${escapeHtml(shutdown.keep)}</button> <button type="submit" name="decision" value="carry">${escapeHtml(shutdown.carry)}</button>`
     : `<button type="submit">${escapeHtml(words.action)}</button>`;
@@ -181,9 +178,9 @@ ${error("noOtherRecovery")}`;
 <input type="hidden" name="returnTo" value="${escapeHtml(destination)}">
 <p><label for="carry-on-email">${escapeHtml(words.email)} <span class="required">*</span></label></p>
 <p>${emailInput("carry-on-email", view.email, invalid("email"))}</p>
-${error("email")}<p><label for="carry-on-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
+<p><label for="carry-on-password">${escapeHtml(words.password)} <span class="required">*</span></label></p>
 <p><input type="password" id="carry-on-password" name="password" autocomplete="current-password" required${invalid("password")}></p>
-${error("password")}${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
+${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
 </form>
 <script>
 (() => {
@@ -194,10 +191,12 @@ ${error("password")}${code}${choices}${bottom}<p class="recovery-actions">${acti
   const filled = (field) => (field.type === "checkbox" ? field.checked : field.value.trim() !== "");
   const invalid = form.querySelector('[aria-invalid="true"]');
   const update = () => {
-    // Missing values are explained by the server's field messages. The browser still checks email syntax.
     form.noValidate = !email.validity.typeMismatch;
     if (!invalid) return;
-    const ready = !email.validity.typeMismatch && required.every(filled) && (codes.length === 0 || codes.some(filled));
+    const needsCode = codes.length > 0 && !codes.some(filled);
+    for (const field of required) field.ariaInvalid = filled(field) ? null : "true";
+    for (const field of codes) field.ariaInvalid = needsCode ? "true" : null;
+    const ready = !email.validity.typeMismatch && required.every(filled) && !needsCode;
     for (const button of form.querySelectorAll("button")) button.disabled = !ready;
   };
   form.addEventListener("input", update);
@@ -324,17 +323,17 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
       switchedOff: form.switchedOff === "yes",
       noOtherRecovery: form.noOtherRecovery === "yes",
       askCode: "totp" in form || "recoveryCode" in form,
-      errors: {},
+      missing: [],
     };
     const password = text("password");
     const totp = text("totp").trim();
     const recoveryCode = text("recoveryCode").trim();
-    if (view.email === "") view.errors.email = words.emailMissing;
-    if (password === "") view.errors.password = words.passwordMissing;
-    if (view.askCode && totp === "" && recoveryCode === "") view.errors.totp = words.totpMissing;
-    if (!shutdown && !view.switchedOff) view.errors.switchedOff = words.statementMissing;
-    if (!shutdown && !view.noOtherRecovery) view.errors.noOtherRecovery = words.statementMissing;
-    if (Object.keys(view.errors).length > 0)
+    if (view.email === "") view.missing.push("email");
+    if (password === "") view.missing.push("password");
+    if (view.askCode && totp === "" && recoveryCode === "") view.missing.push("totp");
+    if (!shutdown && !view.switchedOff) view.missing.push("switchedOff");
+    if (!shutdown && !view.noOtherRecovery) view.missing.push("noOtherRecovery");
+    if (view.missing.length > 0)
       return page(formSection(view, other, words, destination, shutdown), 400);
 
     const refused = (message: string, status: 401 | 403 | 429, askCode = view.askCode) =>
@@ -373,7 +372,7 @@ export function mountCarryOn(app: Hono, deps: CarryOnDeps): WaitingPageSection {
       if (!isAppError(error)) return failed(error, view);
       if (hasCode(error, "totp.required")) {
         view.askCode = true;
-        view.errors.totp = words.totpRequired;
+        view.promptCode = true;
         return page(formSection(view, other, words, destination, shutdown), 401);
       }
       if (hasCode(error, "password.invalid")) return refused(words.signInRefused, 401);

@@ -93,12 +93,7 @@ export interface CarryOnWords {
   switchedOff: readonly [string, string];
   noOtherRecovery: string;
   action: string;
-  emailMissing: string;
-  passwordMissing: string;
-  totpMissing: string;
-  statementMissing: string;
   signInRefused: string;
-  totpRequired: string;
   notPermitted: string;
   throttled: (minutes: number) => string;
   insecure: string;
@@ -142,13 +137,8 @@ const catalanCarryOn: CarryOnWords = {
   noOtherRecovery:
     "Ara mateix ningú no està restaurant el local des d’una còpia de seguretat ni passant-lo a un altre servidor",
   action: "Continua com a servidor principal",
-  emailMissing: "Falta el correu electrònic.",
-  passwordMissing: "Falta la contrasenya.",
-  totpMissing: "Falta el codi de l’autenticador o un codi de recuperació.",
-  statementMissing: "Falta confirmar aquesta declaració.",
   signInRefused:
     "El correu electrònic i la contrasenya no coincideixen amb cap compte d’aquest servidor. No s’ha canviat res.",
-  totpRequired: "Falta el codi de l’autenticador o un codi de recuperació.",
   notPermitted: "El teu rol no permet triar quin servidor porta el local. No s’ha canviat res.",
   throttled: (minutes) =>
     `Hi ha hagut massa intents incorrectes. El bloqueig s’acaba d’aquí a ${minutes === 1 ? "un minut" : `${minutes} minuts`}. No s’ha canviat res.`,
@@ -209,13 +199,8 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       noOtherRecovery:
         "Nobody is restoring this venue from a backup or switching it to another box right now",
       action: "Carry on as the main box",
-      emailMissing: "Email is missing.",
-      passwordMissing: "Password is missing.",
-      totpMissing: "An authenticator code or recovery code is required.",
-      statementMissing: "This statement has not been confirmed.",
       signInRefused:
         "That email and password do not match an account on this box. Nothing was changed.",
-      totpRequired: "An authenticator code or recovery code is required.",
       notPermitted:
         "Your role does not let you choose which box runs the venue. Nothing was changed.",
       throttled: (minutes) =>
@@ -265,13 +250,8 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       noOtherRecovery:
         "Une honetan inor ez da lokal hau segurtasun-kopia batetik leheneratzen edo beste Waitron zerbitzari batera aldatzen ari",
       action: "Jarraitu Waitron zerbitzari nagusi gisa",
-      emailMissing: "Helbide elektronikoa falta da.",
-      passwordMissing: "Pasahitza falta da.",
-      totpMissing: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
-      statementMissing: "Ez da adierazpen hau berretsi.",
       signInRefused:
         "Helbide elektroniko eta pasahitz horiek ez datoz bat Waitron zerbitzari honetako ezein konturekin. Ez da ezer aldatu.",
-      totpRequired: "Autentifikazio-aplikazioaren kodea edo berreskuratze-kodea behar da.",
       notPermitted:
         "Zure rolak ez dizu uzten lokala zein Waitron zerbitzarik kudeatuko duen aukeratzen. Ez da ezer aldatu.",
       throttled: (minutes) =>
@@ -322,13 +302,8 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       noOtherRecovery:
         "Neste momento ninguén está a restaurar este local desde unha copia de seguridade nin a trasladalo a outro servidor",
       action: "Continúa como servidor principal",
-      emailMissing: "Falta o correo electrónico.",
-      passwordMissing: "Falta o contrasinal.",
-      totpMissing: "Cómpre un código do autenticador ou de recuperación.",
-      statementMissing: "Non se confirmou esta declaración.",
       signInRefused:
         "O correo electrónico e o contrasinal non coinciden con ningunha conta deste servidor. Non se cambiou nada.",
-      totpRequired: "Cómpre un código do autenticador ou de recuperación.",
       notPermitted:
         "O teu rol non che permite escoller que servidor xestiona o local. Non se cambiou nada.",
       throttled: (minutes) =>
@@ -380,13 +355,8 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
       noOtherRecovery:
         "Nadie está restaurando este local desde una copia de seguridad ni pasándolo a otro servidor en este momento",
       action: "Seguir como servidor principal",
-      emailMissing: "Falta el correo electrónico.",
-      passwordMissing: "Falta la contraseña.",
-      totpMissing: "Se requiere un código del autenticador o un código de recuperación.",
-      statementMissing: "No se ha confirmado esta declaración.",
       signInRefused:
         "Ese correo electrónico y esa contraseña no coinciden con ninguna cuenta de este servidor. No se ha cambiado nada.",
-      totpRequired: "Se requiere un código del autenticador o un código de recuperación.",
       notPermitted:
         "Tu función no te permite elegir qué servidor lleva el local. No se ha cambiado nada.",
       throttled: (minutes) =>
@@ -428,7 +398,6 @@ export const WAITING_PAGE_WORDS: Readonly<Record<WaitingUiLocale, WaitingPageWor
         "Només si ",
         " està apagat. Este servidor torna a fer vendes, però es para si la còpia de seguretat confirma que un altre servidor ha pres el relleu. Ho torna a preguntar quan es reinicia.",
       ],
-      statementMissing: "Falta confirmar esta declaració.",
       signInRefused:
         "El correu electrònic i la contrasenya no coincidixen amb cap compte d’este servidor. No s’ha canviat res.",
       unavailable: "No s’ha pogut mostrar el formulari per a continuar com a servidor principal.",
