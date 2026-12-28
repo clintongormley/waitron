@@ -435,9 +435,7 @@ describe("a spare's real start at filing_assumed", () => {
       }
       expect((await readRecoveryState(b.stateDir)).lastErrorCode).toBe("handover.placement_failed");
     }
-    expect(start.page).toContain(
-      "This box could not put the copy of the venue it accepted in place.",
-    );
+    expect(start.page).toContain("<h1>Moving the restaurant to this box did not finish</h1>");
     expect(existsSync(b.live)).toBe(true);
     expect(sha(b.accepted)).toBe(acceptedBytes);
     expect(copyPlacedEvents(b)).toBe(0);
