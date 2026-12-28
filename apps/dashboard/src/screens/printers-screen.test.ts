@@ -13141,7 +13141,7 @@ describe("printers-screen Bluetooth pairing", () => {
     await flush(el);
     expect(pinField(el).error).toBe("");
     expect(await bottomOf(el, footerOf("pair-printer-modal"))).toBe("");
-    expect(isDisabled(el, sel("confirm-pair"))).toBe(true);
+    expect(isDisabled(el, sel("confirm-pair"))).toBe(false);
     typeField(el, sel("bluetooth-pin"), PIN);
     await flush(el);
     expect(isDisabled(el, sel("confirm-pair"))).toBe(false);

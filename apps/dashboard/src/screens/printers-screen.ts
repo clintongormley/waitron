@@ -2061,8 +2061,12 @@ export class PrintersScreen extends LitElement {
     }));
   }
 
+  #pairAction() {
+    return saveActionState(this.#pairScope, { savableAtOpen: this.pairPin === "" });
+  }
+
   async #pair(device: DiscoveredPrinter): Promise<void> {
-    if (this.pairSubmitting || saveActionState(this.#pairScope).unchanged) return;
+    if (this.pairSubmitting || this.#pairAction().unchanged) return;
     this.pairAttempted = true;
     this.pairRefused = false;
     this.pairErrorKey = null;
@@ -4545,8 +4549,13 @@ export class PrintersScreen extends LitElement {
     if (!d) return nothing;
     const epoch = this.#pairEpoch;
     const pinInvalid = this.pairAttempted && !BLUETOOTH_PIN.test(this.pairPin);
-    const pinError = pinInvalid || this.pairRefused ? t("printers.bluetooth_pin_invalid") : "";
-    const s = saveActionState(this.#pairScope);
+    const pinError =
+      pinInvalid || this.pairRefused
+        ? this.pairPin.trim()
+          ? t("printers.bluetooth_pin_invalid")
+          : EMPTY_REQUIRED
+        : "";
+    const s = this.#pairAction();
     return html`<wt-modal
       size="compact"
       data-test="pair-printer-modal"

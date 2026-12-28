@@ -1093,7 +1093,7 @@ describe.each(["light", "dark"] as const)("printers-screen a11y (%s theme)", (th
     q(el, '[data-test="pair-a1:00:11:22:33:44:55"]')!.click();
     await flush(el);
     expect((q(el, "[data-test=confirm-pair]") as HTMLElementTagNameMap["wt-button"]).variant).toBe(
-      "secondary",
+      "primary",
     );
     await expectNoA11yViolations(host);
     q(el, "[data-test=bluetooth-pin]")!.dispatchEvent(
