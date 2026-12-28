@@ -461,6 +461,10 @@ it("keeps an unfinished period across tabs and asks before leaving the departmen
   );
   await selectDepartmentTab(settings, "details");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  settings.dispatchEvent(
+    new CustomEvent("department-receipt-cancel", { detail: { departmentId: "d1" } }),
+  );
+  await choose("keep");
   editor.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-editor]")!.click();
   await choose("keep");
   await selectDepartmentTab(settings, "periods");
@@ -470,7 +474,7 @@ it("keeps an unfinished period across tabs and asks before leaving the departmen
   editor.shadowRoot!.querySelector("a")!.click();
   await choose("keep");
   expect(name().value).toBe("Dinner");
-  list.shadowRoot!.querySelector<HTMLAnchorElement>("a.parent")!.click();
+  list.shadowRoot!.querySelector<HTMLAnchorElement>("nav.parent-link a")!.click();
   await choose("discard");
   await expect.poll(() => location.pathname).toBe(tab);
   expect(dialog()).toBeNull();

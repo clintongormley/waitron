@@ -96,6 +96,9 @@ export class FloorPlansScreen extends LitElement {
     emptyReadMessageStyles,
     phoneRowLayoutStyles,
     css`
+      .list-refusal {
+        inset-block-start: var(--wt-tabs-sticky-height, 0px);
+      }
       :host {
         isolation: isolate;
         display: block;

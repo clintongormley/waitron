@@ -158,7 +158,7 @@ async function edit(el: PeriodsList, existing?: string) {
   expect(dialog, "period editor opens").not.toBeNull();
   await dialog!.updateComplete;
   expect(dialog!.shadowRoot!.querySelector("wt-modal"), "list opens an individual page").toBeNull();
-  expect(el.shadowRoot!.querySelector("nav[aria-label] a.parent")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("nav[aria-label] a")).not.toBeNull();
   expect(location.pathname).toBe(
     el.departmentId
       ? `/venue-operations/department/${el.departmentId}/view/periods/period/${existing ?? "new"}`
@@ -791,8 +791,10 @@ it("cannot start a period for another department when the open one is inactive",
 it("lists and creates periods only in the open department", async () => {
   const tab = "/venue-operations/department/bar/view/periods";
   history.replaceState({}, "", tab);
+  let offline = false;
   const writes: string[] = [];
   const el = await mount((async (path, method) => {
+    if (offline) throw new Error("offline");
     if (method === "GET") return twoDepartments();
     writes.push(path);
     return { id: "p9" };
@@ -818,11 +820,22 @@ it("lists and creates periods only in the open department", async () => {
   expect.soft(getComputedStyle(el.shadowRoot!.querySelector("h2")!).fontSize).toBe("18px");
   const form = dialog.shadowRoot!.querySelector(".form")!.getBoundingClientRect();
   expect.soft(saveButton(dialog).getBoundingClientRect().right).toBeCloseTo(form.right, 0);
-  expect(el.shadowRoot!.querySelector("a.parent")!.getAttribute("href")).toBe(tab);
+  expect(el.shadowRoot!.querySelector("nav.parent-link a")!.getAttribute("href")).toBe(tab);
+  expect(
+    el.shadowRoot!.querySelector("nav a")!.getBoundingClientRect().height,
+  ).toBeGreaterThanOrEqual(44);
   expect(el.shadowRoot!.querySelector("nav")!.textContent!.trim()).toBe("Periods");
   expect(el.shadowRoot!.querySelector("h2")?.textContent?.trim()).toBe("Add period");
   expect(dialog.shadowRoot!.querySelector(".department")).toBeNull();
   expect(dialog.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
+  offline = true;
+  el.api.rereadWatches();
+  await expect.poll(() => failedPanels(el)).toHaveLength(1);
+  const retry = failedPanels(el)[0]!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+  retry.focus();
+  offline = false;
+  retry.click();
+  await expect.poll(() => el.shadowRoot!.activeElement?.localName).toBe("h2");
   await change(dialog, "name", "Dinner");
   await change(dialog, "menuId", "lunch");
   submit(dialog);

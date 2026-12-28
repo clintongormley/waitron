@@ -833,9 +833,11 @@ export class DepartmentSettings extends LitElement {
       }
     };
     if (this.leave) {
-      const reason = this.periods && this.leave.isDirty([this.periods]) ? "navigation" : "cancel";
-      await this.leave.request({ scopes: this.scopes, reason, proceed });
+      await this.leave.request({ scopes: this.scopes, reason: this.cancelReason, proceed });
     } else proceed();
+  }
+  private get cancelReason(): LeaveReason {
+    return this.periods && this.leave?.isDirty([this.periods]) ? "navigation" : "cancel";
   }
   get hasUnsavedChanges() {
     return !!this.scope?.isDirty() || !!(this.periods && this.leave?.isDirty([this.periods]));
@@ -848,7 +850,11 @@ export class DepartmentSettings extends LitElement {
     if (!this.scope || !this.leave || !this.leave.isDirty(this.scopes)) return true;
     const id = this.departmentId,
       generation = this.generation;
-    const outcome = await this.leave.request({ scopes: this.scopes, reason, proceed() {} });
+    const outcome = await this.leave.request({
+      scopes: this.scopes,
+      reason: reason === "cancel" ? this.cancelReason : reason,
+      proceed() {},
+    });
     return !!this.current(id, generation) && outcome === "proceeded";
   }
   private get differing() {

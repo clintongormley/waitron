@@ -899,7 +899,7 @@ it.each(["parent", "Back", "sidebar", "Cancel"])(
           editor.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!,
         );
       else if (way === "parent")
-        await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("a.parent")!);
+        await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("nav.parent-link a")!);
       else await clickCalendar(el);
     };
     await leave();

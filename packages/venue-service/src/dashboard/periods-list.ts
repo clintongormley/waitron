@@ -6,6 +6,7 @@ import {
   readFailure,
   t as tableText,
 } from "@waitron/dashboard-kit";
+import { parentLink, parentLinkStyles } from "@waitron/ui/src/parent-link.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import type { CalendarColour } from "@waitron/shared";
@@ -80,6 +81,7 @@ export class PeriodsList extends LitElement {
   static override styles = [
     baseStyles,
     pageTitleStyles,
+    parentLinkStyles,
     ListRefusalActions.styles,
     firstReadNoticeStyles,
     periodsListStyles,
@@ -236,7 +238,7 @@ export class PeriodsList extends LitElement {
 
   constructor() {
     super();
-    new RetryFocus(this);
+    new RetryFocus(this, "h1, h2, .intro");
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has("readOnly")) return;
@@ -638,6 +640,7 @@ export class PeriodsList extends LitElement {
         >${t("period.calendar_link")}</a
       >${t("period.calendar_after")}${scoped ? help : nothing}
     </p>`;
+    const back = () => void this.shadowRoot!.querySelector("period-dialog")!.requestClose();
     const toolbar = html`<div class="toolbar">
       ${
         scoped && !this.address
@@ -645,18 +648,25 @@ export class PeriodsList extends LitElement {
           : html`<div>
               ${
                 this.address
-                  ? html`<nav aria-label=${t("period.title")}>
-                      <a
-                        class="parent"
-                        href=${this.listPath}
-                        @click=${(event: MouseEvent) => {
-                          if (leftToBrowser(event)) return;
-                          event.preventDefault();
-                          void this.shadowRoot!.querySelector("period-dialog")!.requestClose();
-                        }}
-                        >${t("period.title")}</a
-                      >${scoped ? nothing : html`<span aria-hidden="true"> ›</span>`}
-                    </nav>`
+                  ? scoped
+                    ? parentLink({
+                        href: this.listPath,
+                        label: t("period.title"),
+                        landmark: t("period.title"),
+                        back,
+                      })
+                    : html`<nav aria-label=${t("period.title")}>
+                        <a
+                          class="parent"
+                          href=${this.listPath}
+                          @click=${(event: MouseEvent) => {
+                            if (leftToBrowser(event)) return;
+                            event.preventDefault();
+                            back();
+                          }}
+                          >${t("period.title")}</a
+                        ><span aria-hidden="true"> ›</span>
+                      </nav>`
                   : nothing
               }
               <div class="title">
