@@ -48,9 +48,10 @@ export async function shouldOfferPasskey(
  */
 export async function markPasskeyOffered(
   tx: Transaction,
-  input: { personId: string },
+  input: { personId: string; sessionRowId?: string },
 ): Promise<void> {
   const address = dashboardAddress();
+  if (input.sessionRowId && address !== null) await clearResetPasskeyOffer(tx, input.sessionRowId);
   const changes =
     address === null
       ? { passkeyOfferedAt: nowIso() }
@@ -65,14 +66,23 @@ export async function markPasskeyOffered(
     .where(eq(persons.id, input.personId));
 }
 
+export async function clearResetPasskeyOffer(tx: Transaction, sessionRowId: string) {
+  await tx
+    .update(dashboardSessions)
+    .set({ resetPasskeyOffer: false })
+    .where(eq(dashboardSessions.id, sessionRowId));
+}
+
 // The login itself proves this offer only. It never opens the confirmation window for other changes.
-export async function hasFreshOutsidePasskeyOffer(tx: Transaction, token: string) {
+export async function freshOutsidePasskeyOffer(tx: Transaction, token: string) {
   if (dashboardAddress() === null) return false;
   const session = await resolveManagementSession(tx, token, { touch: false });
   const [row] = await tx
-    .select({ createdAt: dashboardSessions.createdAt })
+    .select({ createdAt: dashboardSessions.createdAt, reset: dashboardSessions.resetPasskeyOffer })
     .from(dashboardSessions)
     .where(eq(dashboardSessions.id, session.sessionRowId));
   const age = Date.now() - Date.parse(row?.createdAt ?? "");
-  return age >= 0 && age < 15 * 60_000 && shouldOfferPasskey(tx, session);
+  if (!(age >= 0 && age < 15 * 60_000)) return false;
+  if (row?.reset) return "reset" as const;
+  return shouldOfferPasskey(tx, session);
 }

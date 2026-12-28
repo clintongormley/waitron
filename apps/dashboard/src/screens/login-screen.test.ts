@@ -4862,7 +4862,7 @@ it.each(["saved", "new"])(
       login: vi.fn().mockResolvedValue({ changeRequired: "password_reset" }),
       completePasswordResetByCode: vi
         .fn()
-        .mockResolvedValue({ authenticated: true, personId: "p1", offerPasskey: false }),
+        .mockResolvedValue({ authenticated: true, personId: "p1", offerPasskey: true }),
     });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
     const loggedIn = vi.fn();
@@ -4891,7 +4891,7 @@ it.each(["saved", "new"])(
   },
 );
 
-it.each([true, false])("outside reset repeats the offer (was %s)", async (offerPasskey) => {
+it.each([true, false])("outside reset signs in on Save (offer %s)", async (offerPasskey) => {
   const api = stubApi({
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
     login: vi
@@ -4942,10 +4942,11 @@ it.each([true, false])("outside reset repeats the offer (was %s)", async (offerP
   await flush(el);
   expect(api.completePasswordResetByCode).toHaveBeenLastCalledWith(credentials);
   expect(api.login).toHaveBeenCalledTimes(3);
-  expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).not.toBeNull();
-  expect(loggedIn).not.toHaveBeenCalled();
-  click(el, "skip-passkey");
-  await flush(el);
+  expect(!!el.shadowRoot!.querySelector("[data-test=setup-passkey]")).toBe(offerPasskey);
+  if (offerPasskey) {
+    click(el, "skip-passkey");
+    await flush(el);
+  }
   expect(loggedIn).toHaveBeenCalledExactlyOnceWith(
     expect.objectContaining({
       detail: {

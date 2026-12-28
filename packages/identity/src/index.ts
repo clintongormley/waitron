@@ -88,7 +88,7 @@ export {
   verifyPasskeyAssertion,
 } from "./passkey.js";
 export {
-  hasFreshOutsidePasskeyOffer,
+  freshOutsidePasskeyOffer,
   markPasskeyOffered,
   shouldOfferPasskey,
 } from "./passkey-offer.js";

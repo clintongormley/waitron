@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "983a2fb5-938a-4b30-81e7-26c5d32bc423",
+  "id": "04df4cc2-237c-4b7a-bfab-984fa5a6e2ac",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -14702,6 +14702,14 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "reset_passkey_offer": {
+          "name": "reset_passkey_offer",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "proved_at": {
           "name": "proved_at",

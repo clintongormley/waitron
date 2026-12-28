@@ -79,6 +79,7 @@ works until you save the new one. Outside, saving signs you in. At the venue, si
 your new password and your authenticator code if you use one.
 
 At the venue, five failed attempts with a temporary password start a 30-minute wait.
+If you request another temporary password during that wait, Waitron confirms the request but sends no email.
 If you were using an invitation, request a new one after the wait.
 
 If you forget your till PIN, choose your name, then **Forgot PIN?** under the keypad. Enter the

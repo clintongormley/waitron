@@ -807,7 +807,8 @@ export class LoginScreen extends LitElement {
           loginMethod: "password",
           ...(invitation ? { rememberEmail: false } : this.#preferenceDetail()),
         };
-        if (this.continuation) this.#announceLogin(login);
+        if (this.continuation || ("offerPasskey" in out && !out.offerPasskey))
+          this.#announceLogin(login);
         else this.#offerPasskey(login);
       } else {
         this.offerAfterLogin = !this.outside;

@@ -1,3 +1,5 @@
+import { signedRegistration } from "@waitron/identity/test/passkey-signer.js";
+import { mountMeApi } from "./me-api.js";
 import { generateSync, verifySync } from "otplib";
 import { enrolAuthenticator, enrolWithRecoveryCodes } from "./testing/authenticator.js";
 import { sealText } from "@waitron/credentials";
@@ -38,6 +40,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   dashboardSessions,
   issueAccountAction,
+  withOutsideDashboard,
+  requireFreshManagementSignIn,
   loginWithPin,
   ensureBuiltInRoles,
   defaultPermissionsFor,
@@ -4127,6 +4131,16 @@ async function outsideReset(socket?: { destroyed: boolean }) {
       },
     },
   );
+  mountMeApi(
+    local,
+    {
+      db: suite.db,
+      venueLocale: LOCALE,
+      modules: [],
+      credentialKeyRing: { current: { version: 1, key: TOTP_KEY } },
+    },
+    noopLog,
+  );
   const origin = "https://staff.example.test";
   const staff = createStaffApp(local, async () => origin);
   const post = (route: string, body: object, cookie = "") =>
@@ -4164,8 +4178,85 @@ async function outsideReset(socket?: { destroyed: boolean }) {
     );
   const roster = (cookie: string) =>
     staff.request(origin + "/management-api/staff-roster", { headers: { cookie } });
-  return { preview, login, save, secret, managerId, recoveryCode: codes[0]!, roster };
+  return { preview, login, save, secret, managerId, recoveryCode: codes[0]!, roster, post };
 }
+
+it.each(["skip", "add", "expire"])(
+  "limits the repeated outside passkey offer to the reset session until %s",
+  async (end) => {
+    const { preview, save, recoveryCode, managerId, post, login, secret } = await outsideReset();
+    const outsideAddress = "staff.example.test";
+    if (end !== "add") {
+      await suite.db
+        .update(persons)
+        .set({ outsidePasskeyOffers: [outsideAddress] })
+        .where(eq(persons.id, managerId));
+    } else {
+      await suite.db.insert(webauthnCredentials).values({
+        personId: managerId,
+        outsideAddress,
+        credentialId: "previous",
+        publicKey: "previous-key",
+      });
+    }
+    const saved = await save(await preview({ recoveryCode }));
+    expect(saved.status).toBe(200);
+    const session = saved.headers.get("set-cookie")!.split(";")[0]!;
+    const options = (cookie = session) => post("passkey/register/options", {}, cookie);
+    const refused = { error: { code: "management_session.proof_required" } };
+    const begin = async () => {
+      const result = await options();
+      const body = (await result.json()) as {
+        challengeHandle: string;
+        options: { challenge: string };
+      };
+      expect(body).toMatchObject({ options: { rp: { id: outsideAddress } } });
+      return {
+        challengeHandle: body.challengeHandle,
+        response: signedRegistration(
+          outsideAddress,
+          body.options.challenge,
+          "https://" + outsideAddress,
+        ),
+      };
+    };
+    const register = await begin();
+    const verify = (cookie = session) => post("passkey/register/verify", register, cookie);
+    if (end === "skip") {
+      const other = await login({ password: PASSWORD, totp: generateSync({ secret }) });
+      expect(other.status).toBe(200);
+      const cookie = other.headers.get("set-cookie")!.split(";")[0]!;
+      expect(await (await options(cookie)).json()).toMatchObject(refused);
+      expect(await (await verify(cookie)).json()).toMatchObject({
+        error: { code: "passkey.verification_failed" },
+      });
+      expect((await post("session/me/passkey-offer", {}, session)).status).toBe(204);
+    } else if (end === "add") {
+      const another = await begin();
+      expect((await post("passkey/register/verify", another, session)).status).toBe(200);
+    } else {
+      const [row] = await suite.db
+        .select()
+        .from(dashboardSessions)
+        .where(eq(dashboardSessions.personId, managerId));
+      await expect(
+        withOutsideDashboard(outsideAddress, () =>
+          withTransaction(suite.db, (tx) =>
+            requireFreshManagementSignIn(tx, session.split("=")[1]!),
+          ),
+        ),
+      ).rejects.toMatchObject({ code: "management_session.proof_required" });
+      await suite.db
+        .update(dashboardSessions)
+        .set({ createdAt: new Date(Date.now() - 15 * 60_000).toISOString() })
+        .where(eq(dashboardSessions.id, row!.id));
+    }
+    expect(await (await options()).json()).toMatchObject(refused);
+    expect(await (await verify()).json()).toMatchObject({
+      error: { code: "passkey.verification_failed" },
+    });
+  },
+);
 
 it("refuses outside reset with a missing or wrong second code", async () => {
   const { login } = await outsideReset();
@@ -4217,7 +4308,7 @@ it("accepts outside reset after the authenticator changes only in the same brows
     expect((await save("", { totp: generateSync({ secret }) })).status).toBe(401);
     const saved = await save(cookie);
     expect(saved.status).toBe(200);
-    expect(await saved.json()).toMatchObject({ authenticated: true, offerPasskey: false });
+    expect(await saved.json()).toMatchObject({ authenticated: true, offerPasskey: true });
   } finally {
     vi.useRealTimers();
   }
@@ -4357,7 +4448,7 @@ it("times outside code requests from login and resend even when mail leaves late
     await local.flushMail();
     expect(sent).toHaveLength(4);
     await enrolAuthenticator(suite.db, managerId, { current: { version: 1, key: TOTP_KEY } });
-    await request(700);
+    await request(800);
     await local.flushMail();
     expect(sent).toHaveLength(4);
   } finally {

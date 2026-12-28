@@ -83,6 +83,7 @@ L’anterior funciona fins que desis la nova. Des de fora, quan la deses inicies
 Al local, inicia la sessió amb la contrasenya nova i el codi de l’aplicació si la fas servir.
 
 Al local, després de cinc intents fallits amb una contrasenya temporal, has d’esperar 30 minuts.
+Si demanes una altra contrasenya temporal durant l’espera, Waitron confirma la sol·licitud però no envia cap correu.
 Si feies servir una invitació, demana’n una altra quan acabi l’espera.
 
 Si oblides el PIN de la caixa, tria el teu nom i després **Has oblidat el PIN?** sota el teclat.

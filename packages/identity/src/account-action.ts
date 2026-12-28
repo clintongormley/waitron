@@ -6,7 +6,6 @@ import {
 } from "./account-action-code.js";
 import { purposeKeys, type KeyRing } from "@waitron/credentials";
 import { checkManagerPassword, outsideCodeRecipient, outsideResetProof } from "./manager-login.js";
-import { shouldOfferPasskey } from "./passkey-offer.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
 import "./errors.js";
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
@@ -326,8 +325,12 @@ async function finishClaimedAction(
     if (dashboardAddress() === null) return { personId, session: null };
     return {
       personId,
-      session: await startManagementSession(tx, { method: "password", personId }),
-      offerPasskey: await shouldOfferPasskey(tx, { personId }),
+      session: await startManagementSession(tx, {
+        method: "password",
+        personId,
+        resetPasskeyOffer: true,
+      }),
+      offerPasskey: true,
     };
   }
   return {

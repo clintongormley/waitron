@@ -83,6 +83,7 @@ La anterior funciona hasta que guardes la nueva. Desde fuera, al guardarla se in
 En el local, inicia sesión con la contraseña nueva y el código de la aplicación si la usas.
 
 En el local, tras cinco intentos fallidos con una contraseña temporal, tienes que esperar 30 minutos.
+Si pides otra contraseña temporal durante la espera, Waitron confirma la solicitud pero no envía ningún correo.
 Si usabas una invitación, solicita otra cuando termine la espera.
 
 Si olvidas el PIN de la caja, elige tu nombre y pulsa **¿Has olvidado el PIN?** debajo del teclado.

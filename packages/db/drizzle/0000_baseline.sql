@@ -2258,6 +2258,7 @@ CREATE TABLE `dashboard_sessions` (
 	`created_at` text NOT NULL,
 	`last_seen_at` text NOT NULL,
 	`ended_at` text,
+	`reset_passkey_offer` integer DEFAULT false NOT NULL,
 	`proved_at` text,
 	`proof_method` text,
 	FOREIGN KEY (`person_id`) REFERENCES `persons`(`id`) ON UPDATE no action ON DELETE restrict,
