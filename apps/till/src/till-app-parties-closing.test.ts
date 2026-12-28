@@ -2745,11 +2745,18 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
     it.each([
       ["opens the corrected receipt that went no way, while the order stays open", false],
+      [
+        "opens the corrected receipt that went no way before moving to the next changed bill",
+        false,
+        true,
+      ],
       ["says at the top that the receipt went no way once another table is open", true],
-    ])("%s", async (_, another) => {
+    ])("%s", async (_, another, next = false) => {
       let read!: () => void;
       const getFiledTicket = () => new Promise((resolve) => (read = () => resolve(saleResult)));
-      const { el } = await finished(oneBill(), { after: "listed", getFiledTicket });
+      const bills = oneBill();
+      if (next) bills.push({ id: "wo-check", pays: [{ id: "other", cents: 600 }], extra: 300 });
+      const { el } = await finished(bills, { after: "listed", getFiledTicket });
       await refundFromOrder(el);
       await giveBackOverpaid(el);
       if (another) {

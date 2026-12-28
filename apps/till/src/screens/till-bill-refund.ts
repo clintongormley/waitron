@@ -371,6 +371,11 @@ export class BillRefunds {
 
   #openingBillRefund?: () => boolean;
   #billRefunds = 0;
+  #completing?: BillRefunding;
+
+  completing(billId: string | undefined): boolean {
+    return this.#completing !== undefined && this.#completing.billId === billId;
+  }
   /** The last refund sent that no result answered, which the same refund resends under its id. */
   #unansweredRefund: RefundSubmission | null = null;
   /** Counts sends: an earlier one answered late never changes {@link #unansweredRefund}. */
@@ -755,7 +760,16 @@ export class BillRefunds {
         if (result.refund.state !== "completed" || parts.length === 1) {
           if (part.request.drawer && result.refund.state === "completed")
             rememberRefundDrawer(part.request.drawer);
-          await this.#onRefunded(open, now, result, returned, part.request.split);
+          // Switching bills before delivery answers would hide an unprinted corrected receipt.
+          this.#completing = open;
+          try {
+            await this.#onRefunded(open, now, result, returned, part.request.split);
+          } finally {
+            if (this.#completing === open) {
+              this.#completing = undefined;
+              this.app.element.requestUpdate();
+            }
+          }
           return;
         }
         returned = moneyPlus(returned, result.refund.appliedAmount);

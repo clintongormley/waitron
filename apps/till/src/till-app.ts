@@ -2618,7 +2618,10 @@ export class TillApp extends TillStartup {
     }
     this.#paySheetWasOpen = sheetOpen;
     this.#finishTable.sync(
-      this.billPaying !== null || this.billRefunding !== null || this.settlementDocument != null,
+      this.billPaying !== null ||
+        this.billRefunding !== null ||
+        this.#refunds.completing(this.activeTabId) ||
+        this.settlementDocument != null,
     );
     if (
       this.cancellingItem !== null &&
