@@ -144,6 +144,7 @@ describe("parseRigArgs", () => {
       "installed-refusals",
       "installed-usb-drive",
       "existing-stick",
+      "installer-memory",
       "upgrade-manual",
       "upgrade-power-cut",
     ]);

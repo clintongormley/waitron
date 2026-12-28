@@ -503,9 +503,11 @@ The [download](../superpowers/plans/2026-12-27-k-b3-download.md) checks the sign
 
 A2479's `scripts/box/installer-inventory.mjs` lists drives and checks each drive's identity.
 Two sticks sharing a single identifier stop the survey. The return command understands NVMe
-and eMMC partition names. Packaging and calling the inventory, connecting name tags and
-checking a physical stick remain open. Row 13 must run the survey in a separate process
-because comparing a whole internal drive with zeroes can take minutes.
+and eMMC partition names. The [memory installer](../superpowers/plans/2026-12-27-k-b3-memory.md)
+packages the survey and runs it separately because checking a blank drive can take minutes.
+Connecting the reinstall screen and checking a physical stick remain open.
+For the restart step, allow for an unformatted USB drive left plugged in. Without a filesystem
+identifier, the installer treats it as a possible return of the stick and keeps waiting.
 For row 13, keep unattended erase limited to blank drives and Windows (including BitLocker).
 The other-system label still requires the erase word, even if a lost partition entry leaves
 FAT and Linux partitions visible (watcher, 27 December 2026 at 00:35, A2479).
@@ -750,7 +752,7 @@ boot-mount, certificate-file and listener adapters; joining Wi-Fi; the address f
 preboot rig cases; and the key-memory measurements.
 PR 3 left for later, from its plan's "Out", among them: the installer’s confirmation forms, phone pages, `LEEME`, printed card
 and progress figures; entering the master key on the reinstall screen to see the disk’s last sale
-and unsent records. A2488 calls the [read-only inspection command](../../apps/server/src/installer-disk-inspection.ts). Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the real in-memory, stick, keyboard, clock, download, write and boot adapters,
+and unsent records. A2488 calls the [read-only inspection command](../../apps/server/src/installer-disk-inspection.ts). Packaging still needs to put the inspection command beside the caller and the installer loop needs to connect it to the screen. Other gaps include the keyboard, clock, download, write and boot adapters,
 the status page and the source-history floor on reinstall, still gated on A1042.
 
 **Local installer screen (A2486, row 11).** Wait for the confirmation forms in row 13 before connecting this page to the installer. Serve it at a fixed address so the browser can keep the language choice. Bundle `scripts/box/installer-page.mts` with the installer. Pass `installerScreen(state, network, local)` to `installerPage` on each update, with `{ pointer: true }` for a mouse or touchscreen. Connect the page’s `installer-key` event to the policy’s key input, and its `installer-choice` event (`continue` or `power-off`) to the policy’s `choice`. Pass the full web address of the box’s page, for example `http://192.168.1.20/`, to `installerScreen` as `address`, for the code on the page that asks about a disk that is not locked (A2511). Pass `hotspotActive()` to `installerScreen` too: without it the installer's Wi-Fi code never appears. Draw the page again when an attempt to open the Wi-Fi ends. For a phone, pass `{ phone: true, language }` to `installerPage`, and accept only `continue` from it. Keep the venue name on the local screen. Draw the row of language names with the shared `boxLanguageRow` (`apps/server/src/guide-pages.ts`), which needs Basque and the arrows’ hint first.

@@ -1,0 +1,10 @@
+[Unit]
+Description=Waitron installer
+Requires=NetworkManager.service avahi-daemon.service
+After=local-fs.target NetworkManager.service avahi-daemon.service systemd-udev-settle.service
+Wants=systemd-udev-settle.service
+
+[Service]
+ExecStart=/opt/waitron-host/node/bin/node /opt/waitron-host/box/installer-memory.mjs
+StandardOutput=journal+console
+StandardError=journal+console

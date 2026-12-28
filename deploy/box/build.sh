@@ -5,11 +5,15 @@ output="${2:?new output directory}"
 repo="$(cd "$(dirname "$0")/../.." && pwd)"
 mkdir "$output"
 output="$(realpath "$output")"
-inputs="$(realpath "$inputs")"
+
 mkdir -p "$output/sandbox/etc/apt/sources.list.d" "$output/sandbox/usr/share/keyrings"
-curl --fail --retry 3 --connect-timeout 15 --max-time 60 \
-  https://download.docker.com/linux/debian/gpg -o "$output/sandbox/usr/share/keyrings/docker.asc"
-cat > "$output/sandbox/etc/apt/sources.list.d/docker.sources" <<'EOF'
+if [[ "$inputs" == --installer ]]; then
+  packages=(--package=avahi-daemon --package=dnsmasq-base --package=nftables)
+else
+  inputs="$(realpath "$inputs")"
+  curl --fail --retry 3 --connect-timeout 15 --max-time 60 \
+    https://download.docker.com/linux/debian/gpg -o "$output/sandbox/usr/share/keyrings/docker.asc"
+  cat > "$output/sandbox/etc/apt/sources.list.d/docker.sources" <<'EOF'
 Types: deb
 URIs: https://download.docker.com/linux/debian
 Suites: trixie
@@ -17,13 +21,14 @@ Components: stable
 Architectures: amd64
 Signed-By: /usr/share/keyrings/docker.asc
 EOF
-packages=(
-  --package='docker-ce=5:29.9.3-1~debian.13~trixie'
-  --package='docker-ce-cli=5:29.9.3-1~debian.13~trixie'
-  --package='containerd.io=2.4.2-3~debian.13~trixie'
-  --package='docker-compose-plugin=5.7.0-1~debian.13~trixie'
-  --package='docker-buildx-plugin=0.39.0-1~debian.13~trixie'
-)
+  packages=(
+    --package='docker-ce=5:29.9.3-1~debian.13~trixie'
+    --package='docker-ce-cli=5:29.9.3-1~debian.13~trixie'
+    --package='containerd.io=2.4.2-3~debian.13~trixie'
+    --package='docker-compose-plugin=5.7.0-1~debian.13~trixie'
+    --package='docker-buildx-plugin=0.39.0-1~debian.13~trixie'
+  )
+fi
 cd "$output"
 timeout -k 10 3600 mkosi --directory="$repo/deploy/box" --sandbox-tree="$output/sandbox" \
   --output-directory="$output" "${packages[@]}" build
@@ -52,6 +57,22 @@ mkdir -p "$output/start-files/apt/lists/partial" "$output/start-files/apt/cache/
     | tar -xf - -C "$root/app/third-party" --strip-components=1
 )
 install -d -m 0755 "$root/opt/waitron" "$root/etc/dracut.conf.d"
+install -D -m 0755 "$repo/scripts/box/upgrades/bootstrap.sh" "$root/opt/waitron-host/box/upgrades/bootstrap.sh"
+(
+  trap 'rm -f "$root/etc/resolv.conf"' EXIT
+  cp /etc/resolv.conf "$root/etc/resolv.conf"
+  chroot "$root" bash /opt/waitron-host/box/upgrades/bootstrap.sh /opt/waitron-host /opt/waitron
+)
+install -m 0644 "$root/opt/waitron-host/node/LICENSE" "$root/app/third-party/node-host-LICENSE"
+mkdir -p "$root/etc/systemd/system-preset"
+printf 'disable systemd-networkd.service\ndisable systemd-networkd.socket\ndisable systemd-networkd-wait-online.service\nenable NetworkManager.service\n' \
+  > "$root/etc/systemd/system-preset/00-waitron.preset"
+systemctl --root="$root" preset systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service NetworkManager.service
+if [[ "$inputs" == --installer ]]; then
+  bash "$repo/deploy/box/firmware-image.sh" "$root" --installer "$output/waitron-installer.img"
+  sha256sum "$output/waitron-installer.img" > "$output/SHA256SUMS"
+  exit 0
+fi
 install -D -m 0755 "$repo/deploy/box/start-dev.sh" "$root/usr/local/sbin/waitron-dev-start"
 install -D -m 0644 "$repo/deploy/box/waitron-dev.service" "$root/etc/systemd/system/waitron-dev.service"
 systemctl --root="$root" enable waitron-dev.service
@@ -67,13 +88,6 @@ systemctl --root="$root" enable waitron-app.service waitron-upgrade-recovery.ser
 for module in cli host transaction copy candidate; do
   install -D -m 0644 "$repo/scripts/box/upgrades/$module.mjs" "$root/opt/waitron-host/box/upgrades/$module.mjs"
 done
-install -D -m 0755 "$repo/scripts/box/upgrades/bootstrap.sh" "$root/opt/waitron-host/box/upgrades/bootstrap.sh"
-(
-  trap 'rm -f "$root/etc/resolv.conf"' EXIT
-  cp /etc/resolv.conf "$root/etc/resolv.conf"
-  chroot "$root" bash /opt/waitron-host/box/upgrades/bootstrap.sh /opt/waitron-host /opt/waitron
-)
-install -m 0644 "$root/opt/waitron-host/node/LICENSE" "$root/app/third-party/node-host-LICENSE"
 install -d -m 0755 "$root/opt/waitron-host/box"
 for module in disk-start disk-key disk-recovery-key preboot disk-state name-tag name-tag-host network-host network-manager network-change host-protocol wifi-record wifi-boot-copy; do
   install -m 0644 "$repo/scripts/box/$module.mjs" "$root/opt/waitron-host/box/"
@@ -134,10 +148,6 @@ printf '[Service]\nExecStart=\nExecStart=%s --noplugin=autopair\n' "$bluez" \
 printf 'hostonly="no"\nadd_drivers+=" virtio_pci virtio_blk ext4 btrfs dm_crypt tpm_crb tpm_tis "\nadd_dracutmodules+=" crypt waitron "\n' > "$root/etc/dracut.conf.d/waitron.conf"
 printf '{"features":{"containerd-snapshotter":true}}\n' > "$root/etc/docker/daemon.json"
 systemctl --root="$root" enable docker.service NetworkManager.service
-mkdir -p "$root/etc/systemd/system-preset"
-printf 'disable systemd-networkd.service\ndisable systemd-networkd.socket\ndisable systemd-networkd-wait-online.service\nenable NetworkManager.service\n' \
-  > "$root/etc/systemd/system-preset/00-waitron.preset"
-systemctl --root="$root" preset systemd-networkd.service systemd-networkd.socket systemd-networkd-wait-online.service NetworkManager.service
 kernel="$(basename "$root"/usr/lib/modules/*)"
 timeout -k 10 1800 chroot "$root" dracut --force --no-hostonly "/boot/initrd.img-$kernel" "$kernel"
 cp "$root/boot/vmlinuz-$kernel" "$output/kernel"
