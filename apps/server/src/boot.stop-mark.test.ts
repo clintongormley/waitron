@@ -1042,9 +1042,21 @@ it.each(["peer answered", "deadline spent in the first ask"] as const)(
   },
 );
 
-it.each(["own", "foreign"])(
-  "starts without node.db with a newer pointer signed by the %s key",
-  async (signer) => {
+async function markPendingRestore(dir: string) {
+  await mkdir(join(dir, "flows/restore"), { recursive: true });
+  await writeFile(
+    join(dir, "flows/restore/record.json"),
+    JSON.stringify({
+      version: 1,
+      phase: "first-start",
+      firstStart: { source: "archive" },
+    }),
+  );
+}
+
+it.each(["own signature", "foreign signature", "pending restore"])(
+  "checks a newer backup pointer without node.db (%s)",
+  async (scenario) => {
     const { cfg, key, streamId } = await configureStartupBucket();
     const bucket = new SwitchableStore(() => new Date());
     const pointer = signPointer(
@@ -1055,7 +1067,7 @@ it.each(["own", "foreign"])(
         generation: `gen-1-${cfg.nodeId}-20261022T093100Z`,
         writtenAt: heartbeatAt,
       },
-      signer === "own" ? key : generateNodeKeyPair().privateKey,
+      scenario === "foreign signature" ? generateNodeKeyPair().privateKey : key,
     );
     await bucket.put(pointerKey(), new TextEncoder().encode(JSON.stringify(pointer)));
     let marker = "";
@@ -1069,6 +1081,7 @@ it.each(["own", "foreign"])(
         start: async (env) => {
           const dir = env.WAITRON_STATE_DIR!;
           marker = join(dir, "replaced.json");
+          if (scenario === "pending restore") await markPendingRestore(dir);
           await suite.db.run(sql`vacuum into ${join(dir, "venue.db")}`);
           const vars = { ...env, WAITRON_VENUE_DIR: dir };
           started = await startServer(vars, vars, {
@@ -1085,9 +1098,9 @@ it.each(["own", "foreign"])(
         await untilBoxAnswers(async () => {
           expect(
             await (await fetch(`http://127.0.0.1:${httpPort()}/api/node`)).json(),
-          ).toMatchObject({ acceptingSales: signer === "foreign" });
+          ).toMatchObject({ acceptingSales: scenario !== "own signature" });
         });
-        if (signer === "own")
+        if (scenario === "own signature")
           expect(JSON.parse(await readFile(marker, "utf8"))).toMatchObject({
             nodeId: cfg.nodeId,
             term: 1,
@@ -1225,8 +1238,15 @@ it.each([false, true])(
   },
 );
 
-it("stops admissions before saving the replacement and stays stopped after an offline restart", async () => {
+it.each([false, true])(
+  "stops admissions before saving the replacement and stays stopped after an offline restart (lost settings %s)",
+  checkRunningReplacement,
+  45_000,
+);
+
+async function checkRunningReplacement(lost: boolean) {
   const { cfg, key, streamId } = await configureStartupBucket();
+  if (lost) await suite.node.delete(box).where(eq(box.nodeId, cfg.nodeId));
   const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
   const bucket = new SwitchableStore(() => new Date());
   const restart = vi.fn();
@@ -1403,7 +1423,7 @@ it("stops admissions before saving the replacement and stays stopped after an of
     record.mockRestore();
     await smtp.close();
   }
-}, 45_000);
+}
 
 async function liveBox() {
   const {
@@ -1433,6 +1453,7 @@ it.each([
   ["pending restore", false],
   ["startup", true],
   ["running", true],
+  ["pending restore", true],
 ] as const)(
   "checks a solo Live box’s own newer Cloud list only after restore (%s, lost settings %s)",
   async (mode, lost) => {
@@ -1479,21 +1500,13 @@ it.each([
         httpPort,
         start: async (env) => {
           const dir = cloud.stateDir;
-          if (mode === "pending restore") {
+          if (mode === "pending restore" && !lost) {
             const fail = vi
               .spyOn(secrets, "reissueBoxLeaf")
               .mockRejectedValue(new Error("disk full"));
             onTestFinished(() => fail.mockRestore());
-            await mkdir(join(dir, "flows/restore"), { recursive: true });
-            await writeFile(
-              join(dir, "flows/restore/record.json"),
-              JSON.stringify({
-                version: 1,
-                phase: "first-start",
-                firstStart: { source: "archive" },
-              }),
-            );
           }
+          if (mode === "pending restore") await markPendingRestore(dir);
           marker = join(dir, "replaced.json");
           await mkdir(join(dir, "cloud"), { recursive: true });
           const vars = {

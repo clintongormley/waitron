@@ -1707,12 +1707,12 @@ The owner's four answers: no reserved
   rotation only when it is on an older key, until it is re-entered.
 
 **Task 2b** (#560, the box's own state files locked with the recovery key in `node_sealed_state`; sealed to the master key since A1323 PR 6a).
-Each box, including a mirror, tries to refresh its own row on startup. Only the primary runs the
-backup job (owner, 2026-09-24). With a master key configured, a box that has lost its signing key
-keeps the previous encrypted copy. Restarting with an empty settings file leaves the backup
-alert in place and the live copy waiting for a refresh (`reseal_required`). Restoring the settings
-from that copy still needs a recovery screen (A2561). See `boot.restore.test.ts` and
-`stream-host.ts`’s `refreshSealedState` check.
+By design, each box, including a spare or mirror, refreshes its own row at startup and only
+the primary runs the backup job (owner, 2026-09-24). A box with a master key configured but
+no signing key in its settings keeps the previous encrypted copy. The refresh reports a
+backup failure until the key is back. Recovery from that copy (A2561) needs the master key
+that sealed it, even if the venue has since changed the master key. See `boot.restore.test.ts`
+and the refresh in `boot.ts`.
 
 From SQLite slice 2 Task 9b (#642, `waitron-restore restore --from-bucket`):
 

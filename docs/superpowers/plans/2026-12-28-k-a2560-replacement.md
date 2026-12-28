@@ -16,7 +16,7 @@ Build on #7595 (`ab2e5560d0`), then rebase when it lands. Lane L reads this chan
 
 2. **Keep the encrypted copy.** In `boot.restore.test.ts` start `freshVenue` with a real identity. Shut down, save the encrypted row and close all handles before removing or emptying the file. Restart without replacement evidence. First see the bytes change. Require identical bytes after startup and shutdown. Open the saved row with the master key and check this box’s signing key in `node.dump`. Seed healthy cases here and in `sealed-state.node-commit.test.ts` with `establishNodeIdentity` so they still prove updates work.
 
-   In `boot.ts` keep skipping refreshes without a master key. Otherwise call `readNodeIdentityKey` in the refresher’s `readSealingKey` callback before every snapshot. A missing identity fails the refresh before it writes, even after startup recreates the empty file. Record in the box backlog that the existing backup failure alert can persist across restarts and the live copy reports `reseal_required` until the identity returns.
+   In `boot.ts` keep skipping refreshes without a master key. Otherwise check that this box has a sealed signing key before each snapshot. A missing key fails the refresh before it writes, even after startup recreates the empty file. Check that the copy still updates after credentials rotation. The running process may have the old credentials, so it must not try to decrypt the key for this check. Record the persistent backup failure in the box backlog.
 
 The watcher cleared this plan at 04:46 on 28 December with one control. Start a never-replaced box without its settings and with a newer pointer signed by another box. It must still accept sales.
 
