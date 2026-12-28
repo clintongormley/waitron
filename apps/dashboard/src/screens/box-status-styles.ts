@@ -32,6 +32,9 @@ export const boxStatusStyles = css`
     .station-tabs [slot^="leading-"] {
       inline-size: var(--wt-space-4);
     }
+    .station-tabs [slot^="leading-"] .age-forgotten {
+      inset-inline-end: 0;
+    }
     .power {
       --wt-button-padding-inline: var(--wt-space-3);
     }

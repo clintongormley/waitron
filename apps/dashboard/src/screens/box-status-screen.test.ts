@@ -3561,6 +3561,28 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
   },
 );
 
+it("keeps a phone tab's red ring clear of the selected name", async () => {
+  const answer = health({
+    notices: [
+      {
+        key: "storage.disk_full",
+        code: "storage.disk_full",
+        severity: "error",
+        params: {},
+        owner: "box",
+      },
+    ],
+  });
+  const { el, host } = await mount(stubApi({}, answer));
+  host.style.width = "358px";
+  await document.fonts.ready;
+  const ring = q(el, "[slot=leading-box] .age-forgotten")!;
+  const label = q(el, "wt-tabs")!.shadowRoot!.querySelector('[aria-selected="true"] .label')!;
+  expect(
+    label.getBoundingClientRect().left - ring.getBoundingClientRect().right,
+  ).toBeGreaterThanOrEqual(4);
+});
+
 it("keeps the shutdown question visible on returning to Selling", async () => {
   const { el } = await mount(stubApi({}, health({ shutdown: { phase: "idle", available: true } })));
   el.canCheckClock = true;
