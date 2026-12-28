@@ -1,3 +1,4 @@
+import { finishRightLacking } from "./finish-right-lacking.js";
 import { compareDecimal, decimal } from "@waitron/shared";
 import {
   cancelRefusal,
@@ -318,7 +319,10 @@ export class ItemCancellation {
     if (open.reasonsLoading === true) open = { ...open, reasonsLoading: false };
     if (open.selected) return this.#sendItemCancellation(open, choice);
     if (choice.outcome === "remove_charge") {
-      if (choice.consent.context.stage === "started" || choice.preparationStarted === true)
+      if (
+        open.consent.context.billStatus !== "settled" &&
+        (choice.consent.context.stage === "started" || choice.preparationStarted === true)
+      )
         await this.#previewItemCancellation(open, choice);
       else await this.#sendItemCancellation(open, choice);
       return;
@@ -743,6 +747,12 @@ export class ItemCancellation {
     const shown = outOfDate
       ? "working_order.out_of_date"
       : refusalForDisplay(code, stage === "approved");
+    const right =
+      choice.outcome === "remove_charge" && open.consent.context.billStatus === "settled"
+        ? finishRightLacking(error)
+        : open.selected && code === "adjustment.approval_required"
+          ? "adjustment.approve"
+          : undefined;
     const said = cancelSaid(error, shown, open.billId, this.host.partyBills);
     const checking = this.host.billDiscounts.ask(error, {
       counter: open.counter !== undefined,
@@ -829,14 +839,15 @@ export class ItemCancellation {
     } else if (
       stage === "apply" &&
       ((choice.outcome === "refund" && code === "authorization.not_permitted") ||
-        (open.selected && code === "adjustment.approval_required"))
+        right !== undefined)
     ) {
       this.host.cancellingItem = { ...open, busy: true, refusal: "" };
       const limit = limited(TABLE_REQUEST_LIMIT_MS);
       try {
-        const authorizers = open.selected
-          ? await open.api.listApprovers("adjustment.approve", { signal: limit.signal })
-          : await open.api.listRefundAuthorizers({ signal: limit.signal });
+        const authorizers =
+          right !== undefined
+            ? await open.api.listApprovers(right, { signal: limit.signal })
+            : await open.api.listRefundAuthorizers({ signal: limit.signal });
         if (!this.#cancellationReady(open)) return;
         this.host.cancellingItem = {
           ...open,

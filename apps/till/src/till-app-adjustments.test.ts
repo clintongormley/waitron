@@ -3452,6 +3452,42 @@ describe("till-app: service cancellation consent", () => {
     expect(replacement.cancelItem).not.toHaveBeenCalled();
   });
 
+  it.each(["payment.take", "sale.rectify"])(
+    "asks for %s to reopen a paid bill without requesting a refund",
+    async (permission) => {
+      const read = consent("settled");
+      const cancelItem = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "authorization.not_permitted", permission })
+        .mockResolvedValue({ revision: 4 });
+      const { el } = await mountApp(
+        apiFor(read, {
+          cancelItem,
+          getTransactionReceipt: vi.fn(),
+          listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+        }),
+      );
+      await openTable4(el);
+      await openCancel(el);
+      emit(cancelDialog(el)!, "cancel-item-choice", offBillChoice(read));
+      await flush(el);
+      expect(api.previewAdjustment).not.toHaveBeenCalled();
+      expect(api.listApprovers).toHaveBeenCalledWith(permission, expect.anything());
+      expect(cancelItem.mock.calls[0]![2]).not.toHaveProperty("approver");
+      await pinPad(el, "7777");
+      await expect.poll(() => cancelDialog(el)).toBeNull();
+      expect(cancelItem).toHaveBeenCalledTimes(2);
+      expect(cancelItem.mock.calls[1]![2]).toMatchObject({
+        expectedContext: read.context,
+        outcome: "remove_charge",
+        reasonId: "r-mistake",
+        note: "Wrong dish",
+        approver: { personId: "m-1", pin: "7777" },
+      });
+      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
+    },
+  );
+
   describe("paid cancellation refund handoff", () => {
     const paidReceipt: TillSaleResult = {
       receiptTrim: {},
