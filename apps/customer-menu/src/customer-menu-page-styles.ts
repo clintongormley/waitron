@@ -1,3 +1,4 @@
+import { keyStyles } from "./customer-menu-page-declarations.js";
 import { allergenGridStyles } from "@waitron/ui/src/allergen-choices.js";
 import { togglePillStyles } from "@waitron/ui/src/toggle-pill.js";
 import { dotPartStyles } from "@waitron/ui/src/dot-parts.js";
@@ -11,6 +12,7 @@ import { billActionStyles } from "./guest-bill-share.js";
 import { tableSplitStyles } from "./table-split.js";
 
 export const customerMenuPageStyles = [
+  keyStyles,
   billActionStyles,
   tableSplitStyles,
   baseStyles,
@@ -726,6 +728,7 @@ export const customerMenuPageStyles = [
       flex: 1 1 max-content;
       max-width: 100%;
     }
+    .table-foot .order-bar .order-summary > span:last-child,
     .detail .order-bar .order-summary {
       white-space: nowrap;
     }
@@ -855,17 +858,6 @@ export const customerMenuPageStyles = [
       border-block-start: 1px solid var(--wt-color-border);
       margin-block-start: var(--wt-space-4);
       padding-block-start: var(--wt-space-3);
-    }
-    footer {
-      border-block-start: 1px solid var(--wt-color-border);
-      margin-block-start: var(--wt-space-5);
-      padding-block-start: var(--wt-space-3);
-    }
-    .key {
-      display: flex;
-      flex-wrap: wrap;
-      gap: var(--wt-space-2) var(--wt-space-4);
-      padding: 0;
     }
     .report-link {
       display: flex;

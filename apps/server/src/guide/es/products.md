@@ -604,8 +604,7 @@ cualquier orden. Los acentos y las mayúsculas no cuentan, así que **cafe** enc
 **Café con leche**. Puedes buscar por parte de una palabra mientras la escribes. En cuanto escribes
 un espacio tras una palabra, solo coincide esa palabra entera. Elige una sección para ir a ella.
 Abre **Alergias y dietas** para excluir alérgenos o elegir una dieta.
-Abre un plato o menú para ver las opciones marcadas. Debajo de los platos verás la leyenda de
-alérgenos.
+Abre un plato o menú para ver las opciones marcadas. Abre **Leyenda de alérgenos y dietas**, debajo de los platos, para ver qué significa cada icono.
 Comprueba que el aviso sobre alergias aparezca debajo de las opciones tanto en los platos como en los menús.
 Abre un plato para comprobar sus variantes, opciones y extras.
 Consulta **Alérgenos** y **Declaraciones dietéticas** para el plato. Los iconos de alérgenos de

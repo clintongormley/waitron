@@ -3,6 +3,7 @@ import { nutritionLanguages, nutritionWords } from "./nutrition-names.js";
 
 // Columns are the complete EN, ES, CA and GL bundles; content names resolve separately.
 const wording = `
+declarationKey|Allergen and diet key|Leyenda de alérgenos y dietas|Llegenda d’al·lèrgens i dietes|Lenda de alérxenos e dietas
 modifier.rule_one|Choose one|Elige uno|Tria’n un|Escolle unha opción
 modifier.rule_optional|Optional|Opcional|Opcional|Opcional
 modifier.rule_up_to|Choose up to {n}|Elige hasta {n}|Tria’n fins a {n}|Escolle ata {n}

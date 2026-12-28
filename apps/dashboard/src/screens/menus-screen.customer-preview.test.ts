@@ -363,7 +363,7 @@ describe("the customer menu Online preview", () => {
     await expect.element(page.getByRole("heading", { name: "Lunch for guests" })).toBeVisible();
     await expect.element(page.getByText("This preview shows the published menu.")).toBeVisible();
     await expect.element(page.getByText("Two courses")).toBeVisible();
-    await expect.element(page.getByRole("heading", { name: "Allergen key" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Allergen and diet key" })).toBeVisible();
     await expect
       .element(
         page.getByText(
@@ -607,6 +607,19 @@ describe("the customer menu Online preview", () => {
         expect.soft(garden).toHaveAttribute("aria-current", "location");
         scroller.scrollTop = 0;
         await expect.element(first).toHaveAttribute("aria-current", "location");
+
+        const fold = customer.shadowRoot!.querySelector("wt-disclosure")!;
+        scroller.scrollTop +=
+          fold.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+        const before = scroller.scrollTop;
+        const outer = host.scrollTop;
+        fold.shadowRoot!.querySelector("button")!.click();
+        await fold.whenSettled();
+        expect(scroller.scrollTop).toBeGreaterThan(before);
+        expect(surface === "canvas" ? host.scrollTop : canvas.scrollTop).toBe(
+          surface === "canvas" ? outer : 0,
+        );
+        expect(doc.scrollTop).toBe(docTop);
       } finally {
         await page.viewport(...viewport);
       }

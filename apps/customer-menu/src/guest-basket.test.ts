@@ -1270,3 +1270,35 @@ it("returns to the order on Back from a cut with a dish address", async () => {
   await button("Remove Soup").click();
   await expect.element(button("Add Soup"), { timeout: 1500 }).toBeVisible();
 });
+
+it("keeps €10.00 on one line inside View order at 200% text", async () => {
+  const size = [innerWidth, innerHeight] as const;
+  const root = document.documentElement.style;
+  const original = root.fontSize;
+  onTestFinished(() => {
+    root.fontSize = original;
+    return page.viewport(...size);
+  });
+  await page.viewport(390, 844);
+  root.fontSize = "200%";
+  customer.standalone = true;
+  customer.place = "Table 7";
+  customer.menu = {
+    ...menu,
+    ordering: { edition: "lunch", maxQuantity: 10 },
+    members: [{ ...soup, price: { min: "10.00", max: "10.00" } }],
+  };
+  document.body.append(customer);
+  await button("Add Soup").click();
+  const bounds = button("View order (1) €10.00").element().getBoundingClientRect();
+  const price = customer.shadowRoot!.querySelector(".order-bar .order-summary span:last-child")!;
+  expect(price.textContent).toBe("€10.00");
+  const range = document.createRange();
+  range.selectNodeContents(price);
+  expect(range.getClientRects()).toHaveLength(1);
+  const rect = range.getBoundingClientRect();
+  expect(rect.right).toBeLessThanOrEqual(Math.min(innerWidth, bounds.right));
+  expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
+  expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
+  expect(rect.top).toBeGreaterThanOrEqual(bounds.top);
+});
