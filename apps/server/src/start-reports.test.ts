@@ -12,6 +12,7 @@ import {
   ENVIRONMENT_RECOVERY_MOVE_FILE,
   START_REPORTS_FILE,
 } from "@waitron/store";
+import type { VenueHolder } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -403,11 +404,36 @@ describe("the program that starts Waitron", () => {
     expect(performance.now() - began).toBeLessThan(2_000);
   });
 
+  const holder = (age: number): VenueHolder => {
+    const heartbeatAt = new Date(Date.now() - age).toISOString();
+    return { kind: "server", pid: 1, host: "box", lockedAt: heartbeatAt, heartbeatAt };
+  };
+  const held = () =>
+    Promise.reject(new AppError("provisioning.database_in_use", { database: "venue" }));
+
+  it("reports a data folder that something stuck holds", async () => {
+    const b = await entryBox();
+    const stuck = { readVenueHolder: () => holder(hour) };
+    for (let n = 0; n < 3; n++) await expect(b.start(held, stuck)).rejects.toThrow();
+    const page = await openPage(b);
+    await vi.waitFor(async () => expect(await page()).toMatch(sentence));
+    expect(b.bodies()).toMatchObject([{ code: "provisioning.database_holder_stalled", count: 1 }]);
+  });
+
+  it("neither sends nor counts a second copy beside a running server", async () => {
+    const b = await entryBox();
+    const live = { readVenueHolder: () => holder(0) };
+    for (let n = 0; n < 3; n++) await expect(b.start(held, live)).rejects.toThrow();
+    expect([await b.waiting(), b.received]).toEqual([[], []]);
+    expect((await readRecoveryState(b.stateDir)).failures).toBe(0);
+  });
+
   it("counts no wait for the clock, no restart it asks for and no folder in use", async () => {
     const b = await entryBox();
     await b.reports.noteFailure(full);
     const inUse = new AppError("provisioning.database_in_use", { database: "" });
-    await expect(b.start(() => Promise.reject(inUse))).rejects.toThrow();
+    const fresh = { readVenueHolder: () => holder(0) };
+    await expect(b.start(() => Promise.reject(inUse), fresh)).rejects.toThrow();
     let restart: (() => Promise<void>) | undefined;
     await b.start(serves, { installShutdownHandlers: (o) => void (restart = o.beforeRestart) });
     await restart!();
