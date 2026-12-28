@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing, type PropertyValues, type TemplateResul
 import { customElement, property, query } from "lit/decorators.js";
 import type { DeleteImpact, DeleteImpactItem, DeleteImpactRefusal } from "../delete-impact.js";
 import { popoverBaseStyles as baseStyles } from "../base-styles.js";
+import { choicesBesideClose } from "../choices-beside-close.js";
 import { firstReadNotice, firstReadNoticeStyles } from "../first-read-notice.js";
 import type { WtModal } from "./wt-modal.js";
 import type { WtButton } from "./wt-button.js";
@@ -62,6 +63,7 @@ export class WtDeleteDialog extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeStyles,
+    choicesBesideClose('[data-test="delete-cancel"]:not(:only-child)'),
     css`
       wt-modal {
         --wt-modal-inline-margin: var(--wt-delete-dialog-inline-margin, var(--wt-space-6));
@@ -153,6 +155,10 @@ export class WtDeleteDialog extends LitElement {
       .irreversible {
         margin: 0;
         font-weight: var(--wt-font-weight-bold);
+      }
+
+      wt-form-actions wt-button {
+        overflow-wrap: anywhere;
       }
     `,
   ];
@@ -400,7 +406,6 @@ export class WtDeleteDialog extends LitElement {
         }
         <wt-form-actions slot="footer" .error=${closeOnly ? "" : this.actionError}>
           <wt-button
-            slot=${closeOnly && !secondary ? nothing : "cancel"}
             data-test="delete-cancel"
             variant="secondary"
             ?disabled=${this.busy || !this.dismissible}
@@ -419,7 +424,6 @@ export class WtDeleteDialog extends LitElement {
                 >`
               : secondary
                 ? html`<wt-button
-                    slot=${closeOnly ? nothing : "secondary"}
                     data-test="delete-secondary"
                     variant=${blockedPrimary ? "primary" : "secondary"}
                     ?disabled=${this.busy}

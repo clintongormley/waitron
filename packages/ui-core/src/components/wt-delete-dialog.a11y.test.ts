@@ -115,9 +115,9 @@ describe.each(["light", "dark"] as const)("delete dialog a11y (%s)", (theme) => 
     for (const button of el.shadowRoot!.querySelectorAll("wt-button")) await button.updateComplete;
     expect(modal.shadowRoot!.querySelector("dialog")!.open).toBe(state.open ?? true);
     if (state.copy && "secondary" in state.copy) {
-      expect(el.shadowRoot!.querySelector('[slot="secondary"]')?.textContent?.trim()).toBe(
-        "Show products",
-      );
+      expect(
+        el.shadowRoot!.querySelector('[data-test="delete-secondary"]')?.textContent?.trim(),
+      ).toBe("Show products");
     }
     if (state.copy && "refused" in state.copy) {
       expect(el.shadowRoot!.querySelector("[data-refused-line]")).not.toBeNull();

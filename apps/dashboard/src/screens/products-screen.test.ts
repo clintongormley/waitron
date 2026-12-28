@@ -1462,7 +1462,7 @@ describe("menu-screen", () => {
       expect(bodyOf(el)).toBe("");
       expect(deleteRoot(el).querySelector("[data-irreversible]")).toBeNull();
       expect(deleteConfirm(el)).toHaveProperty("disabled", true);
-      deleteRoot(el).querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      deleteRoot(el).querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
       await flush(el);
       expect(deleteDialog(el)!.open).toBe(false);
       expect(api.updateProductEditor).not.toHaveBeenCalled();
@@ -1492,7 +1492,7 @@ describe("menu-screen", () => {
         countProductMenus: vi.fn().mockImplementation(() => counts.shift()!.promise),
       });
       const el = await openDeleteConfirmation(api);
-      deleteRoot(el).querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      deleteRoot(el).querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
       await flush(el);
       emit(list(el), "delete-product", { productId: "p1" });
       await flush(el);
@@ -1516,7 +1516,7 @@ describe("menu-screen", () => {
       });
       const el = await openDeleteConfirmation(api);
       expect(bodyOf(el)).toContain("the 4 menus");
-      deleteRoot(el).querySelector<HTMLElement>("wt-button[slot=cancel]")!.click();
+      deleteRoot(el).querySelector<HTMLElement>("[data-test=delete-cancel]")!.click();
       await flush(el);
       emit(list(el), "delete-product", { productId: "p2" });
       await flush(el);

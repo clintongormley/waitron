@@ -63,6 +63,7 @@
     "./components/wt-icon-button": "./src/components/wt-icon-button.ts",
     "./icon-button": "./src/icon-button.ts",
     "./danger-panel": "./src/danger-panel.ts",
+    "./choices-beside-close": "./src/choices-beside-close.ts",
     "./components/wt-delete-dialog": "./src/components/wt-delete-dialog.ts",
     "./components/wt-modal": "./src/components/wt-modal.ts",
     "./components/wt-dialog": "./src/components/wt-dialog.ts",
@@ -219,6 +220,10 @@
       "./danger-panel": {
         "types": "./dist/types/danger-panel.d.ts",
         "import": "./dist/danger-panel.js"
+      },
+      "./choices-beside-close": {
+        "types": "./dist/types/choices-beside-close.d.ts",
+        "import": "./dist/choices-beside-close.js"
       },
       "./components/wt-delete-dialog": {
         "types": "./dist/types/components/wt-delete-dialog.d.ts",

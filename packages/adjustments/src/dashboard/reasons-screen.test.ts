@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import {
   LiveData,
   codeMessage,
@@ -2411,7 +2411,11 @@ describe("deleting a reason", () => {
     inDialog(el, `[data-test="${test}"]`)?.textContent?.trim();
 
   /** The refused question is drawn like the Units in-use refusal: the shared window's own list. */
-  function expectRefusedLook(el: AdjustmentReasonsScreen, heading: string, key: StringKey): void {
+  async function expectRefusedLook(
+    el: AdjustmentReasonsScreen,
+    heading: string,
+    key: StringKey,
+  ): Promise<void> {
     const element = dialog(el)!;
     const root = element.shadowRoot!;
     const modal = root.querySelector("wt-modal") as HTMLElement & { heading: string };
@@ -2431,7 +2435,16 @@ describe("deleting a reason", () => {
     expect(root.querySelector("[data-note], [data-irreversible], [data-group=ends]")).toBeNull();
     expect(buttonText(el, "delete-cancel")).toBe(t("adjustments.cancel"));
     expect(buttonText(el, "delete-secondary")).toBe(t("adjustments.add.void"));
-    expect(inDialog(el, '[data-test="delete-secondary"]').getAttribute("slot")).toBe("secondary");
+    const viewport: [number, number] = [innerWidth, innerHeight];
+    await page.viewport(1280, 800);
+    const [cancelBox, secondBox, deleteBox] = ["cancel", "secondary", "confirm"].map((name) =>
+      inDialog(el, `[data-test="delete-${name}"]`).getBoundingClientRect(),
+    ) as [DOMRect, DOMRect, DOMRect];
+    await page.viewport(...viewport);
+    expect(secondBox.left).toBeGreaterThanOrEqual(cancelBox.right);
+    expect(deleteBox.left).toBeGreaterThanOrEqual(secondBox.right);
+    expect(secondBox.top).toBeCloseTo(cancelBox.top, 0);
+    expect(deleteBox.top).toBeCloseTo(cancelBox.top, 0);
     expect(buttonText(el, "delete-confirm")).toBe(t("adjustments.delete"));
     expect(confirm(el).disabled).toBe(true);
     expect(root.querySelector("[data-first-read-retry]")).toBeNull();
@@ -2445,7 +2458,7 @@ describe("deleting a reason", () => {
       }),
     );
     await press(el, "delete-e");
-    expectRefusedLook(el, "Delete Entry error?", "adjustments.delete_only_void_note");
+    await expectRefusedLook(el, "Delete Entry error?", "adjustments.delete_only_void_note");
     await userEvent.click(
       inDialog(el, '[data-test="delete-secondary"]').shadowRoot!.querySelector("button")!,
     );
@@ -2470,7 +2483,7 @@ describe("deleting a reason", () => {
       });
       const el = await mount(api);
       await press(el, "delete-e");
-      expectRefusedLook(el, "Delete Entry error?", key);
+      await expectRefusedLook(el, "Delete Entry error?", key);
       expect(t(key)).toBe(english);
       expect([
         buttonText(el, "delete-cancel"),
@@ -2500,7 +2513,7 @@ describe("deleting a reason", () => {
       const el = await mount(api);
       await press(el, "delete-e");
       await confirmed(el);
-      expectRefusedLook(el, "Delete Entry error?", key);
+      await expectRefusedLook(el, "Delete Entry error?", key);
       expect(dialog(el)!.submitting).toBe(false);
       expect(api.deleteReason).toHaveBeenCalledTimes(1);
       expect(rowKeys(el)).toContain("e");
