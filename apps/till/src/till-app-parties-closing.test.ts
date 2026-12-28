@@ -1010,16 +1010,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       "line-1",
       expect.objectContaining({ finish: true, signal: expect.any(AbortSignal) }),
     );
-    expect(api.getRefundableTenders).toHaveBeenCalledWith(
-      "sale-wo-4",
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
+    expect(api.getRefundableTenders).not.toHaveBeenCalled();
     expect(api.finishTable).toHaveBeenCalledOnce();
     expect(tableOrder(el)).not.toBeNull();
   });
 
   it("cancels the complete observed set and closes with every family editing observation", async () => {
-    const { el } = await mountFinish({ getRefundableTenders: vi.fn().mockResolvedValue([]) });
+    const value = consent();
+    delete value.refundValue;
+    const { el } = await mountFinish({ getCancellation: vi.fn().mockResolvedValue(value) });
     await openFinish(el);
     await choose(el);
     expect(api.finishTable).toHaveBeenCalledTimes(2);
@@ -1045,58 +1044,38 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(drafts.takeOverDraft).not.toHaveBeenCalled();
   });
 
-  it.each(["none", "pending", "tip-only"])(
-    "shows no refund choice for %s principal on this device",
-    async (kind) => {
-      const { el } = await mountFinish(
-        kind === "none"
-          ? {
-              getTill: vi.fn().mockResolvedValue(till),
-            }
-          : {
-              getRefundableTenders: vi.fn().mockResolvedValue([
-                {
-                  ...cash,
-                  ...(kind === "pending"
-                    ? { pendingRefundId: "pending" }
-                    : { appliedRemaining: "0.00" }),
-                },
-              ]),
-            },
-      );
-      const dialog = await openFinish(el);
-      expect(dialog).not.toBeNull();
-      expect(dialog!.refunds).toEqual({});
-      expect(dialog!.shadowRoot!.querySelector("[data-removal]")).toBeNull();
-      expect(dialog!.refundAtTill).toBe(kind === "none");
-      await choose(el);
-      expect(
-        (vi.mocked(api.finishTable).mock.calls[1]![3] as FinishTableResolution).cancellations[0],
-      ).not.toHaveProperty("refundHandoff");
-      expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
-    },
-  );
+  it("removes the charge even on a device that cannot give cash back", async () => {
+    const { el } = await mountFinish({ getTill: vi.fn().mockResolvedValue(till) });
+    const dialog = await openFinish(el);
+    expect(dialog!.refunds).toEqual({ "line-1": "5.50" });
+    expect(dialog!.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
+    expect(dialog!.shadowRoot!.textContent).not.toContain(t("cancel_item.refund_at_till"));
+    await choose(el, true);
+    expect(vi.mocked(api.finishTable).mock.calls[1]![3]!.cancellations[0]).toHaveProperty(
+      "refundHandoff",
+      true,
+    );
+    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+  });
 
-  it.each(["getCancellation", "getRefundableTenders"])(
-    "retries a failed %s rather than assuming no refund",
-    async (method) => {
-      const read = vi
-        .fn()
-        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValue(method === "getCancellation" ? consent() : [cash]);
-      const { el } = await mountFinish({
-        [method]: read,
-        finishTable: vi.fn().mockRejectedValue(refusal()),
-      });
-      await openFinish(el);
-      expect(finishDialog(el)).toBeNull();
-      expect(banner(el)).not.toBeNull();
-      emit(tableOrder(el)!, "finish-table");
-      await flush(el, 8);
-      expect(finishDialog(el)).not.toBeNull();
-      expect(finishDialog(el)!.refunds).toEqual({ "line-1": "5.50" });
-    },
-  );
+  it("retries a failed cancellation read rather than assuming no refund", async () => {
+    const read = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(consent());
+    const { el } = await mountFinish({
+      getCancellation: read,
+      finishTable: vi.fn().mockRejectedValue(refusal()),
+    });
+    await openFinish(el);
+    expect(finishDialog(el)).toBeNull();
+    expect(banner(el)).not.toBeNull();
+    emit(tableOrder(el)!, "finish-table");
+    await flush(el, 8);
+    expect(finishDialog(el)).not.toBeNull();
+    expect(finishDialog(el)!.refunds).toEqual({ "line-1": "5.50" });
+  });
 
   it("retains a failed reason read and retries it in the dialog", async () => {
     const reasons = vi
@@ -1139,7 +1118,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     );
   });
 
-  it.each(["getCancellation", "getRefundableTenders", "listAdjustmentReasons"])(
+  it.each(["getCancellation", "listAdjustmentReasons"])(
     "drops late %s answers after API replacement",
     async (method) => {
       const pending = held();
@@ -1147,9 +1126,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await openFinish(el);
       el.api = stubApi();
       await flush(el);
-      pending.answer.settle(
-        method === "getCancellation" ? consent() : method === "getRefundableTenders" ? [cash] : [],
-      );
+      pending.answer.settle(method === "getCancellation" ? consent() : []);
       await flush(el, 6);
       expect(finishDialog(el)).toBeNull();
       expect(approval(el)).toBeNull();
@@ -1445,9 +1422,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   it.each(["missing", "extra", "refund"])(
     "rejects a synthetic %s cancellation choice",
     async (fault) => {
-      const { el } = await mountFinish(
-        fault === "refund" ? { getTill: vi.fn().mockResolvedValue(till) } : {},
-      );
+      const value = consent();
+      if (fault === "refund") delete value.refundValue;
+      const { el } = await mountFinish({ getCancellation: vi.fn().mockResolvedValue(value) });
       await openFinish(el);
       const cancellation = {
         lineId: "line-1",
@@ -1494,7 +1471,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(second.refundHandoff).toBe(true);
   });
 
-  it("deduplicates receipt reads and offers each of two dishes on one sale its whole amount", async () => {
+  it("offers each of two dishes on one sale its whole amount", async () => {
     const rows = [dish(), dish("line-2")];
     const { el } = await mountFinish({
       finishTable: vi.fn().mockRejectedValue(refusal(rows)),
@@ -1506,7 +1483,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const dialog = await openFinish(el);
     expect(dialog).not.toBeNull();
     expect(dialog!.refunds).toEqual({ "line-1": "5.50", "line-2": "5.50" });
-    expect(api.getRefundableTenders).toHaveBeenCalledOnce();
+    expect(api.getRefundableTenders).not.toHaveBeenCalled();
   });
 
   it("names on the button what the refund window then asks for, whatever this device can give back", async () => {
@@ -1550,7 +1527,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     };
     expect(tile("line-1", "cancel.started_no_charge")!.hint).toBeFalsy();
     expect(tile("line-2", "cancel.started_no_charge")!.hint).toBeFalsy();
-    expect(tile("line-3", "cancel.started_no_charge")).toBeNull();
+    expect(tile("line-3", "cancel.started_no_charge")!.hint).toBeFalsy();
+    await press("line-3", "cancel.started_charge");
     await press("line-2", "cancel.started_no_charge");
     expect(await press("line-1", "cancel.started_charge")).toBe("Cancel and refund €18.90");
     expect(await press("line-1", "cancel.started_no_charge")).toBe("Cancel and refund €37.90");
@@ -2439,7 +2417,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         refunds.length = 0;
         return balance(id);
       };
-      const rows = bills.map(({ id }, index) => dish(`line-${index + 1}`, id));
+      const rows = bills.map(({ id, pays }, index) => ({
+        ...dish(`line-${index + 1}`, id),
+        needsFinishPreview: pays.some((pay) => pay.booking === "kept part"),
+      }));
       const { el } = await mountFinish({
         getTill: async () => ({ ...till, capabilities: [...till.capabilities, ...may] }),
         getCancellation: vi.fn(async (_party: string, lineId: string) => {
@@ -2447,16 +2428,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           const gross = euros(2 * over.get(row.billId)!);
           return { ...consent(row), refundValue: { quantity: "2.000", gross } };
         }),
-        getRefundableTenders: vi.fn(async (saleId: string) =>
-          bills
-            .find(({ id }) => saleId === `sale-${id}`)!
-            .pays.filter(({ own }) => !own)
-            .map(({ cents, card }) => ({
-              ...cash,
-              appliedRemaining: euros(cents),
-              ...(card && { method: "card", manual: true }),
-            })),
-        ),
+        previewFinish: vi.fn().mockRejectedValue({
+          code: "advance.exceeds_bill",
+          advances: "10.00",
+          mealTotal: "2.00",
+        }),
         finishTable: vi.fn(async (...[, , , command]: unknown[]) => {
           if (!command && !box.finished) throw refusal(rows);
           box.finished = true;
@@ -2570,12 +2546,19 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         await expect.poll(() => atTheTop(el)).toBe(`Refunded €8.00 ${said}.`);
       });
 
-      it.each<[string, Pay, string[]]>([
-        ["after Keep the difference", { ...booking, booking: "kept part" }, ["take-cash"]],
-        ["for a guest on a device that takes no cash", { ...account, cents: 1000 }, []],
-      ])("keeps the dish charged %s", async (_, pay, may) => {
-        const { el } = await finished(oneBill([pay], 800), { may });
-        expect(finishDialog(el)!.refunds).toEqual({});
+      it("blocks removal after Keep the difference and lets the charge stay", async () => {
+        const { el } = await finished(oneBill([{ ...booking, booking: "kept part" }], 800));
+        const root = finishDialog(el)!.shadowRoot!;
+        expect(
+          root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!.disabled,
+        ).toBe(true);
+        expect(root.querySelector("wt-form-actions")!.error).toContain("€10.00");
+        expect(answersOn(el)).toContain("cancel.paid_still_charge");
+      });
+
+      it("allows removing a guest's dish on a device that takes no cash", async () => {
+        const { el } = await finished(oneBill([{ ...account, cents: 1000 }], 800), { may: [] });
+        expect(finishDialog(el)!.refunds).toEqual({ "line-1": "8.00" });
       });
     });
 
@@ -2614,12 +2597,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
 
     it.each<[string, string[], Record<string, string>]>([
-      ["without", ["take-cash"], {}],
+      ["without", ["take-cash"], { "line-1": "7.80" }],
       ["with", ["take-cash", "hand-keyed-card-payment"], { "line-1": "7.80" }],
-    ])("%s the card right, counts a card payment on account by it", async (_, may, offered) => {
-      const { el } = await finished(oneBill([byCard[0]!, { ...rest, cents: 0 }]), { may });
-      expect(finishDialog(el)!.refunds).toEqual(offered);
-    });
+    ])(
+      "%s the card right, offers the whole dish paid by card on account",
+      async (_, may, offered) => {
+        const { el } = await finished(oneBill([byCard[0]!, { ...rest, cents: 0 }]), { may });
+        expect(finishDialog(el)!.refunds).toEqual(offered);
+      },
+    );
 
     it.each([
       ["its window is closed", 0, "7.80"],

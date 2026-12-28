@@ -4822,12 +4822,6 @@ export class TillApp extends TillStartup {
         return app.#operatorSession;
       },
       orderVisit: () => app.#orderVisit,
-      get tenderRefundSession() {
-        return app.#opening.session;
-      },
-      get itemCancellation() {
-        return app.#itemCancellation;
-      },
       get api() {
         return app.api;
       },
@@ -4897,7 +4891,6 @@ export class TillApp extends TillStartup {
       rereadAmounts: (orderId, visit) => app.#tableReads.rereadAmounts(orderId, visit),
       loadPartyBills: () => app.#tableReads.loadPartyBills(),
       paymentBillLabel: (billId) => app.#paymentBillLabel(billId),
-      refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
       openFoundRefund: (excess, order, current) =>

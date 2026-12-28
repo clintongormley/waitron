@@ -214,7 +214,6 @@ export class TillFinishTableDialog extends LitElement {
   @property({ attribute: false }) freeItems: Record<string, string[]> = {};
   @property({ type: Boolean }) allowKeepCharge = false;
   @property({ attribute: false }) bills: readonly PartyBill[] = [];
-  @property({ type: Boolean }) refundAtTill = false;
   @property({ attribute: false }) reasons: AdjustmentReason[] | null = null;
   @property() defaultReasonId = "";
   readonly #loadingReasons = () =>
@@ -719,7 +718,6 @@ export class TillFinishTableDialog extends LitElement {
                     </div>
                   </div>`;
                 })}
-                ${this.refundAtTill ? html`<p data-refund-at-till>${t("cancel_item.refund_at_till")}</p>` : nothing}
                 ${
                   this.#loadingReasons()
                     ? fieldLoading(this.#reasonRead.view)

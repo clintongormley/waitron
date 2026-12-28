@@ -892,6 +892,36 @@ describe("a refund of a booking's payment", () => {
     await closedHolding(billId, 1000);
   });
 
+  it("checks the price before removing a dish when a booking kept the difference", async () => {
+    const { billId, partyId, advances } = await booked(["Side"], ["10.00"]);
+    await takeOff(billId, advances[0]!, {
+      keepDifference: true,
+      expectedKept: "4.00",
+      override: { personId: venue().adminId, pin: "1234" },
+    });
+    const listed = await finish(partyId, [billId], []);
+    expect(listed.json).toMatchObject({
+      code: "party.unserved_dishes",
+      params: { dishes: [{ needsFinishPreview: true }] },
+    });
+    const body = await finishBody(partyId, [billId], () => true);
+    const { lineId, quantity, expectedBillRevision } = body.cancellations[0]!;
+    const quote = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/parties/${partyId}/finish/preview`,
+      {
+        ...body,
+        billId,
+        expectedBillRevision,
+        selected: [{ lineId, quantity }],
+      },
+    );
+    expect(quote.json).toMatchObject({ code: "advance.exceeds_bill" });
+    expect(await statusOf(venue(), billId)).toBe("settled");
+  });
+
   it.each([
     ["full", "R1 S 8.00"],
     ["ticket", "R5 S 8.00"],

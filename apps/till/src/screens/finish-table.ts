@@ -2,19 +2,18 @@ import type { TableServiceActions } from "./table-service-actions.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { CancelCreditHost } from "./cancel-credit.js";
 import { serveAtFinish } from "./serve-at-finish.js";
-import { dishRefund, finishWaitsOn, menuPricing, refundBudget } from "./finish-table-pricing.js";
+import { dishRefund, finishWaitsOn, menuPricing } from "./finish-table-pricing.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
 import { paidTableFoot } from "./table-order-foot-options.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
-import { MONEY_SCALE, compareDecimal, decimal, subtractDecimal, toScale } from "@waitron/shared";
+import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { FinishTableAnswer, UnservedDish } from "../api/finish-table-types.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { KeepAsTipAsk } from "../api/payments-api.js";
-import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { BuiltInScreen } from "../built-in-screens.js";
 import { finishFreeItems } from "../finish-free-items.js";
 import { codeMessage, refusalForDisplay, freeItemAtFinishMessage } from "../i18n/codes.js";
@@ -33,7 +32,6 @@ import type { CounterError } from "../state/counter-error.js";
 import { DRAFT_REFUSALS, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
-import type { TenderRefundSession } from "../state/tender-refund.js";
 import type { RefreshList } from "../state/till-app-types.js";
 import type { PayingOrder } from "../state/table-pay-quote.js";
 import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
@@ -41,7 +39,6 @@ import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
 import { afterApproverRefused } from "../widgets/supervisor-override-dialog.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
-import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
 import { finishRefundList } from "../widgets/finish-refund-list.js";
 import {
@@ -69,11 +66,6 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
   readonly orderParty: TableParty | null;
   readonly partyBills: readonly PartyBill[];
   settlementOnTable(): boolean;
-  readonly tenderRefundSession: TenderRefundSession | undefined;
-  readonly itemCancellation: Pick<
-    ItemCancellation,
-    "cancellationTenders" | "cancellationPaymentAvailable"
-  >;
   readonly renderRoot: HTMLElement | DocumentFragment;
   finishingTable: FinishingTable | null;
   finishRefunds: FinishRefunds | null;
@@ -99,7 +91,6 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
   rereadAmounts(orderId: string, visit: number): Promise<void>;
   loadPartyBills(): Promise<ReadBills>;
   paymentBillLabel(billId: string): string | undefined;
-  refundMethodAllowed(row: RefundableTender): boolean;
   resend<T>(
     send: (signal: AbortSignal) => Promise<T>,
     signal: AbortSignal,
@@ -526,8 +517,6 @@ export class FinishTable {
     const current = () => this.#finishOpening === opening && this.host.finishCurrent(asked);
     const refunds: Record<string, string> = {};
     const menuBills = new Set<string>();
-    const budgets = new Map<string, ReturnType<typeof decimal>>();
-    let refundAtTill = false;
     const consents = new Map<string, CancellationRead>();
     try {
       for (const dish of observation.dishes) {
@@ -549,33 +538,17 @@ export class FinishTable {
         if (
           consent.alreadyRefunded !== undefined ||
           consent.saleId === undefined ||
-          (!preview && consent.refundValue === undefined) ||
-          this.host.tenderRefundSession === undefined
+          (!preview && consent.refundValue === undefined)
         )
           continue;
-        if (!budgets.has(consent.saleId)) {
-          const { budget, atTill } = await refundBudget(
-            this.host,
-            asked.api,
-            consent,
-            opening.controller.signal,
-          );
-          if (!current()) return;
-          refundAtTill ||= atTill;
-          budgets.set(consent.saleId, budget);
-        }
         if (preview) {
-          if (compareDecimal(budgets.get(consent.saleId)!, decimal("0")) > 0) {
-            menuBills.add(dish.billId);
-            refunds[dish.lineId] = "0.00";
-          }
+          menuBills.add(dish.billId);
+          refunds[dish.lineId] = "0.00";
           continue;
         }
-        const budget = budgets.get(consent.saleId)!;
         const amount = dishRefund(consent, dish);
-        if ([amount, budget].some((money) => compareDecimal(money, decimal("0")) <= 0)) continue;
-        refunds[dish.lineId] = toScale(amount, MONEY_SCALE);
-        budgets.set(consent.saleId, subtractDecimal(budget, amount));
+        if (compareDecimal(amount, decimal("0")) > 0)
+          refunds[dish.lineId] = toScale(amount, MONEY_SCALE);
       }
       if (!current() || !this.host.billCompositionUnchanged(asked)) return;
       this.host.finishingTable = {
@@ -588,7 +561,6 @@ export class FinishTable {
         refunds,
         menuBills: [...menuBills],
         freeItems: finishFreeItems(observation.dishes, consents),
-        refundAtTill,
         reasons: null,
         reasonsLoading: false,
         busy: false,
@@ -960,7 +932,6 @@ export class FinishTable {
             .freeItems=${open.freeItems}
             .allowKeepCharge=${open.allowKeepCharge === true}
             .bills=${this.host.partyBills}
-            .refundAtTill=${open.refundAtTill}
             .reasons=${open.reasons}
             .defaultReasonId=${open.reasons?.find((reason) => reason.startsFinishTable)?.id ?? ""}
             .reasonsLoading=${open.reasonsLoading}

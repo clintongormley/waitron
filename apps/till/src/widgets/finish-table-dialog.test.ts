@@ -60,7 +60,6 @@ type Dialog = LitElement & {
   changedTable?: (error: unknown) => Promise<void>;
   preview: NonNullable<ReturnType<typeof import("../screens/finish-table-pricing.js").menuPricing>>;
   freeItems: Record<string, string[]>;
-  refundAtTill: boolean;
   reasons: AdjustmentReason[] | null;
   defaultReasonId: string;
   reasonsLoading: boolean;
@@ -316,13 +315,10 @@ it("names the table, action and refund amount on the approval step", async () =>
   );
 });
 it("offers Close and the main action alone", async () => {
-  for (const refundAtTill of [false, true]) {
-    const el = await mount({ refundAtTill });
-    await reason(el);
-    expect(root(el).querySelector("wt-step-sheet")!.closeLabel).toBe(t("bill_pay.close"));
-    expect([...root(el).querySelectorAll("wt-foot-button-bar wt-button")]).toEqual([button(el)]);
-    cleanupWidgets();
-  }
+  const el = await mount();
+  await reason(el);
+  expect(root(el).querySelector("wt-step-sheet")!.closeLabel).toBe(t("bill_pay.close"));
+  expect([...root(el).querySelectorAll("wt-foot-button-bar wt-button")]).toEqual([button(el)]);
 });
 it("confirms all dishes with exact observed contexts and one reason without returning money itself", async () => {
   const el = await mount();
@@ -401,11 +397,11 @@ it("lets staff change each choice and sums the selected dish amounts exactly", a
   await click(el, '[data-dish="croquetas"] [data-answer="cancel.started_charge"]');
   expect(button(el).textContent?.trim()).toBe("Cancel");
 });
-it("hides unavailable refund choices and says this device cannot refund, without asking for approval", async () => {
-  const el = await mount({ refunds: {}, refundAtTill: true });
+it("keeps an unknown charge without a device warning or approval", async () => {
+  const el = await mount({ refunds: {} });
   await reason(el);
   expect(root(el).querySelector(":is([data-removal],wt-choice-tile)")).toBeNull();
-  expect(root(el).textContent).toContain(t("cancel_item.refund_at_till"));
+  expect(root(el).textContent).not.toContain(t("cancel_item.refund_at_till"));
   expect(button(el).textContent?.trim()).toBe("Cancel");
   const calls = collect(el);
   await click(el, "[data-confirm]");

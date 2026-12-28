@@ -416,6 +416,9 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
     )
     .limit(1);
   if (discounted) return true;
+  // Only the box can price the selection against the part a booking must still cover.
+  const advances = await readBillAdvances(tx, [billId]);
+  if ([...advances.payments.values()].some((payment) => payment.keptPart)) return true;
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
   return free.length > 0;
