@@ -19,6 +19,13 @@ export interface SetupContribution {
     environment: "production" | "preproduction";
   }): HTMLElement | null;
   createPromotion?(context: ModulePromotionContext): ModulePromotionEntry;
+  /** The sentence for a test the authority refused; `taxId` is empty when none was given. */
+  testRefusal?(refusal: {
+    locale: string;
+    code: string | null;
+    taxId: string;
+    legalName: string;
+  }): string;
   create(context: { locale: string; request: unknown; api: InitialSetupActions }): HTMLElement;
 }
 

@@ -5,6 +5,7 @@ import { customElement, property } from "lit/decorators.js";
 import type { InitialSetupActions, SetupContribution } from "@waitron/module/src/setup-contract.js";
 import type { FirstSetupHour } from "./first-hour.js";
 import { fiscalSetupLocale } from "./strings.js";
+import { agencyTestRefusal } from "../dashboard/agency-test.js";
 import { readInvoiceEvidenceReport } from "@waitron/fiscal/src/invoice-evidence.js";
 import "./device-invoices.js";
 
@@ -45,6 +46,7 @@ export const FISCAL_SETUP: SetupContribution = {
     element.locale = context.locale;
     return element;
   },
+  testRefusal: agencyTestRefusal,
   create({ locale, request, api }) {
     const element = document.createElement("vf-first-fiscal-screen");
     element.lang = locale;

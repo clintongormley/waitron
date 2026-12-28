@@ -145,6 +145,15 @@ it.each<[FiscalReadinessResult, string, string]>([
   expect(q(el, "wt-text-preview")).toBeNull();
 });
 
+it("says only that the request failed when no module words the refusal", async () => {
+  const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {
+    contributions: [{ module: "example", create: () => document.createElement("p") }],
+    draft: fullDraft(),
+    fiscalResult: { status: "rejected", rejections: [{ code: null, message: null }] },
+  });
+  expect(actionRefusal(el)!.textContent?.trim()).toBe("Request unsuccessful, please try again.");
+});
+
 it("shows the unreadable reply literally above the refusal until retry", async () => {
   const body = "<b>Busy</b>\n  &amp;  ".repeat(100);
   const { el } = await mountWidget<SetupReviewScreen>("setup-review-screen", {

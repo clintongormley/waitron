@@ -174,11 +174,7 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "review.cert_attached": "erantsita",
   "review.cert_not_attached": "erantsi gabe",
   "review.back": "Atzera",
-  "review.aeat_refused": "AEATk proba baztertu du.",
-  "review.aeat_unknown_id": "AEATk ez du {taxId} IFZ ezagutzen {legalName} izenarekin.",
   "review.aeat_id_format": "{taxId} IFZren formatua ez da zuzena.",
-  "review.aeat_certificate":
-    "Ziurtagiri honekin ezin dira {taxId} IFZri dagozkion erregistroak aurkeztu.",
   "review.aeat_incorrect_id": "AEATren arabera, {taxId} IFZ ez da zuzena.",
   "review.aeat_unreachable": "Waitron zerbitzaria ezin izan da AEATrekin harremanetan jarri.",
   "review.aeat_unreadable": "Ezin izan da AEATren erantzuna irakurri.",

@@ -64,6 +64,7 @@ import {
   WAITING_PAGE_WORDS,
 } from "../apps/server/src/i18n/waiting-page.js";
 import { RESET_BOX, RECOVERY_RESET } from "../packages/shared/src/i18n/reset-box.js";
+import { AGENCY_TEST_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/agency-test.js";
 import { EXPORT_GUIDE_STRINGS } from "../packages/fiscal-verifactu/src/dashboard/export-guides.js";
 import {
   SETTINGS_OUT_OF_DATE,
@@ -1243,6 +1244,12 @@ const topics: {
   },
   {
     sameAsEnglish: [],
+    name: "Basque agency test refusals",
+    english: localizedCodeText(AGENCY_TEST_STRINGS, "en"),
+    base: localizedCodeText(AGENCY_TEST_STRINGS, "eu-ES"),
+  },
+  {
+    sameAsEnglish: [],
     name: "Basque device invoices",
     english: deviceInvoicesWords.en,
     base: deviceInvoicesWords[fiscalSetupLocale("eu-ES")],
@@ -1288,6 +1295,12 @@ const topics: {
     name: "Galician restore wait",
     english: restoreWaitText(restoreWaitWords.en),
     base: restoreWaitText(restoreWaitWords["gl-ES"]),
+  },
+  {
+    sameAsEnglish: [],
+    name: "Galician agency test refusals",
+    english: localizedCodeText(AGENCY_TEST_STRINGS, "en"),
+    base: localizedCodeText(AGENCY_TEST_STRINGS, "gl-ES"),
   },
   {
     sameAsEnglish: [],
@@ -1386,6 +1399,12 @@ const topics: {
     english: restoreWaitText(restoreWaitWords.en),
     base: restoreWaitText(restoreWaitWords["ca-ES"]),
     overrides: restoreWaitValencia,
+  },
+  {
+    name: "Catalan and Valencian agency test refusals",
+    english: localizedCodeText(AGENCY_TEST_STRINGS, "en"),
+    base: localizedCodeText(AGENCY_TEST_STRINGS, "ca-ES"),
+    overrides: {},
   },
   {
     name: "Catalan and Valencian invoices seen on this device",
