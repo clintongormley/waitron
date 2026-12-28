@@ -802,6 +802,12 @@ describe("a refund of a booking's payment", () => {
 
   it.each([
     { route: "Order", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    {
+      route: "Order while records need checking",
+      source: "none",
+      cash: "22.50",
+      filed: ["R5 S 16.50"],
+    },
     { route: "Order then day close", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order then tip", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     { route: "Order then goodwill", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
@@ -869,7 +875,22 @@ describe("a refund of a booking's payment", () => {
       const submissionId = randomUUID();
       const giveBack = () =>
         refund(billId, payment, split || tip ? "4.00" : "6.00", { submissionId });
-      ok(await giveBack());
+      if (route === "Order while records need checking") {
+        const alerts = () =>
+          v.db.all(sql`select id from incidents where code = 'chain.verification_failed'`).length;
+        const previous = alerts();
+        const check = vi.spyOn(v.backend, "checkIntegrity").mockResolvedValue({
+          ok: false,
+          checked: 1,
+          issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+        });
+        try {
+          ok(await giveBack());
+        } finally {
+          check.mockRestore();
+        }
+        expect(alerts()).toBe(previous + 1);
+      } else ok(await giveBack());
       if (split || tip) {
         expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "2.00" });
         expect(fiscalRecordCount(v)).toBe(before);
