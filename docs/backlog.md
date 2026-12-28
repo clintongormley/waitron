@@ -829,8 +829,9 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
   monitor calls it every minute (design section 5). It must exercise the server, not only its
   front door, and must not write fiscal records. Defined jointly with Waitron Cloud.
 
-- **Recover the last sale after disk loss during an overnight upgrade (A2566).** Prove recovery
-  with the live copy and S3. Decide what happens after repeated backup failures. [Plan](superpowers/plans/2026-12-28-i-a2566-upgrade-backup.md)
+- **Let a manager approve an overnight upgrade on Box status (A2566).** If the box cannot
+  confirm its remote backup, keep retrying each allowed night. Let a manager agree to proceed
+  without confirmation on the next allowed night. [Plan](superpowers/plans/2026-12-28-i-a2566-upgrade-backup.md)
 
 - **Automatic upgrades with rollback until a clean, running restart (A950).** A signed numbered release-to-release
   upgrade on a physical box, the first signed publication and live offer, and paired upgrades are still

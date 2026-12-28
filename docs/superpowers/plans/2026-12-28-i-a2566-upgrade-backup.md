@@ -14,7 +14,7 @@ Source read at `2391a152b1`, no rehearsal yet. Searched box scripts, server, str
 1. **Failure.** At night stay on the old version, warn managers immediately and retry next night. By hand explain the risk and ask before stopping. Default to Stop after 60 seconds or without a terminal.
 2. **No remote backup enabled.** Proceed with the local copy. Unreadable settings or an unsupported server mean failure.
 3. **Time.** Allow 20 minutes while open. At night reserve 30 minutes in both the venue window and 60-minute service budget. H measured 829 seconds before transfer for five years. Slow links could miss every night.
-4. **Safety fix.** Allow typed consent for this attempt. The owner’s decision after repeated overnight failures remains open for PR 2.
+4. **Repeated failures.** The owner chose “Wait for a manager” (watcher, 28 December 2026 at 13:09). Keep retrying each allowed night. Never skip a failed backup check because of the number of failures. A person at the box can still confirm a manual upgrade. PR 3 will let a manager agree on Box status to proceed on the next allowed night.
 5. **Recovery.** Try the previous release for the pre-upgrade file or unchanged live copy. A newer schema can prevent this once the new server moves the pointer (`supervisor.ts:516–558`, `restore-stream.ts:583`, `restore.ts:600–623`). Restore has no new choice of an earlier generation. A fixed release may be needed.
 
 ## PR 1 · Upgrade by hand
