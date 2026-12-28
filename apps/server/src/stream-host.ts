@@ -676,7 +676,7 @@ export class StreamHost {
 
   async checkCloudUpload(signal: AbortSignal): Promise<boolean> {
     const supervisor = this.#supervisor;
-    if (!supervisor || !this.#cloud) return false;
+    if (!supervisor || !this.copyingToCloud()) return false;
     return supervisor.checkShutdownUpload(
       signal,
       async () =>
