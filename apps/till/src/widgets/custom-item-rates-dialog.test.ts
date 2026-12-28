@@ -113,12 +113,13 @@ describe("till-custom-item-rates-dialog", () => {
     const invalid = () => triggers.map((button) => button.getAttribute("aria-invalid"));
     expect(invalid()).toEqual(["false", "false"]);
     expect(chooseButton(el).disabled).toBe(false);
-    expect(chooseButton(el).variant).toBe("secondary");
+    expect(chooseButton(el).variant).toBe("primary");
     chooseButton(el).focus();
     chooseButton(el).click();
     await el.updateComplete;
     expect(chosen).toEqual([]);
     expect(chooseButton(el).disabled).toBe(true);
+    expect(chooseButton(el).variant).toBe("secondary");
     expect(invalid()).toEqual(["true", "true"]);
     await expect.poll(() => fields(el)[0]!.shadowRoot!.activeElement).toBe(triggers[0]);
     for (const field of fields(el)) {

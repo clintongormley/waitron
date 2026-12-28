@@ -12,7 +12,6 @@ import {
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
-  saveActionState,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -157,7 +156,7 @@ export class TillCustomItemRatesDialog extends LitElement {
 
   override render() {
     const ready = this.#ready();
-    const { unchanged } = saveActionState(this.#scope);
+    const disabled = !this.items.length || !this.rates.length || (this.attempted && !ready);
     const options = takeawayRateOptions(this.rates);
     return html`<wt-dialog
       ${trackDialog()}
@@ -202,8 +201,8 @@ export class TillCustomItemRatesDialog extends LitElement {
         </wt-button>
         <wt-button
           data-rates-choose
-          variant=${ready && !unchanged ? "primary" : "secondary"}
-          ?disabled=${!this.items.length || !this.rates.length || (this.attempted && !ready)}
+          variant=${disabled ? "secondary" : "primary"}
+          ?disabled=${disabled}
           @click=${() => void this.#choose()}
         >
           ${t("action.choose")}

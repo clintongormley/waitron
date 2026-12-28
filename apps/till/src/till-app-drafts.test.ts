@@ -457,7 +457,7 @@ it("asks where a refused line edit should be made and retries with the chosen st
 });
 
 it.each(["light", "dark"] as const)(
-  "draws the refused edit's Confirm quiet like Cancel until a station is chosen, then blue (%s theme)",
+  "marks Make at only after Confirm and restores Confirm when a station is chosen (%s theme)",
   async (theme) => {
     const { el } = await mountApp(
       {
@@ -497,6 +497,16 @@ it.each(["light", "dark"] as const)(
       getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
     const cancelFill = fill(dialog.querySelector("[data-edit-dead-ends-cancel]")!);
     await confirm.updateComplete;
+    const section = dialog.querySelector("till-dead-ends-section")!;
+    const field = section.shadowRoot!.querySelector("wt-combobox")!;
+    expect(field.invalid).toBe(false);
+    expect(confirm.disabled).toBe(false);
+    expect(fill(confirm)).not.toBe(cancelFill);
+    confirm.focus();
+    confirm.click();
+    await flush(el);
+    await expect.poll(() => section.shadowRoot!.activeElement).toBe(field);
+    expect(field.invalid).toBe(true);
     expect(confirm.hasAttribute("disabled")).toBe(true);
     expect(confirm.getAttribute("variant")).toBe("secondary");
     expect(fill(confirm)).toBe(cancelFill);
@@ -505,6 +515,7 @@ it.each(["light", "dark"] as const)(
       .dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
     await flush(el);
     await confirm.updateComplete;
+    expect(field.invalid).toBe(false);
     expect(confirm.hasAttribute("disabled")).toBe(false);
     expect(confirm.getAttribute("variant")).toBe("primary");
     expect(fill(confirm)).not.toBe(cancelFill);
