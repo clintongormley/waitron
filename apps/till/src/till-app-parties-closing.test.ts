@@ -1724,6 +1724,39 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(tableOrder(el)?.party?.revision).toBe(4);
   });
 
+  it("returns to the changed bill when removing a dish leaves money to pay", async () => {
+    const row = { ...dish("line-2", "wo-check"), needsFinishPreview: true };
+    let removed = false;
+    const { el } = await mountFinish({
+      finishTable: vi
+        .fn()
+        .mockRejectedValueOnce(refusal([row]))
+        .mockImplementation(async () => {
+          removed = true;
+          return { state: "open", changedBillIds: ["wo-check"] };
+        }),
+      previewFinish: async () => ({ overpaid: "-7.00" }),
+      getPartyBills: async () => [
+        { ...tabBill, status: "settled", outstanding: "0.00", hasPayments: true },
+        {
+          ...checkBill,
+          status: removed ? "open" : "settled",
+          outstanding: removed ? "7.00" : "0.00",
+          hasPayments: true,
+        },
+      ],
+    });
+    await openFinish(el);
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
+    await choose(el, true);
+    expect(finishDialog(el)).toBeNull();
+    expect(tableOrder(el)?.orderId).toBe("wo-check");
+    const pay = tableOrder(el)!.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount");
+    expect(pay?.textContent?.trim()).toBe("€7.00");
+    expect(refundWindow(el)).toBeNull();
+    expect(api.finishTable).toHaveBeenCalledTimes(2);
+  });
+
   it("submits each quoted balance without offsetting another bill's debt", async () => {
     drafts.bills.add("wo-new");
     const rows = [

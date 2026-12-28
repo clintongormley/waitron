@@ -1,4 +1,5 @@
 import { isNetworkFailure, type TillApi } from "../api/client.js";
+import type { BillComposition } from "../state/bill-windows.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -35,6 +36,16 @@ type Balances = Map<string, (BillBalance & { delivery?: InvoiceDeliveryOptions }
 
 const hasDishes = (app: PaidBillsApp, bill: PartyBill) =>
   !emptyOpenBill(bill, hasSentDishes(app.currentOrders(), bill.workingOrderId) ? 1 : 0, 0);
+
+export async function showChangedBill(host: FinishTableHost, asked: BillComposition, id: string) {
+  await host.rereadAmounts(asked.billId, asked.visit);
+  if (
+    host.finishCurrent(asked) &&
+    host.activeTabId !== id &&
+    host.partyBills.some((bill) => bill.workingOrderId === id)
+  )
+    await host.switchBill(id);
+}
 
 /** The bills Finish table closes itself. */
 export function paidOpenBills(

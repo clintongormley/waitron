@@ -52,6 +52,7 @@ import {
   paidOpenBills,
   readBalances,
   sayUndelivered,
+  showChangedBill,
 } from "./finish-paid-bills.js";
 import type { TillApp } from "../till-app.js";
 
@@ -337,12 +338,9 @@ export class FinishTable {
     return this.host.orderParty === null;
   }
 
-  /** Finish took the dishes off and left the table open for the money to go back. Refund opens by
-   * itself only at an amount the box `answered`. */
-  async #refundThenFinish(
-    asked: BillComposition,
-    answered: FinishTableAnswer["refunds"],
-  ): Promise<void> {
+  async #afterRemoval(asked: BillComposition, answer: FinishTableAnswer): Promise<void> {
+    const changed = answer.changedBillIds?.[0];
+    if (changed) return showChangedBill(this.host, asked, changed);
     const open = { ...overpaidFinish(asked), refunding: true, thenFinish: true as const };
     this.#overpaid = open;
     await this.#readAfterFinishRefused(asked.visit, true);
@@ -351,7 +349,7 @@ export class FinishTable {
     if (this.#overpaid !== open) return;
     const [only, ...others] = open.balances;
     const excess = overpaidOf(only?.[1] ?? null);
-    const told = answered?.find(({ billId }) => billId === only?.[0])?.overpaid;
+    const told = answer.refunds?.find(({ billId }) => billId === only?.[0])?.overpaid;
     if (excess !== null && excess === told && others.length === 0 && !open.retry)
       return this.#settleOverpaid(open, only![0], excess, "refund");
     open.refunding = false;
@@ -718,8 +716,7 @@ export class FinishTable {
       );
       if (!this.host.finishCurrent(asked)) return;
       this.closeFinishTable();
-      if (answer.state === "open")
-        return void (await this.#refundThenFinish(asked, answer.refunds));
+      if (answer.state === "open") return await this.#afterRemoval(asked, answer);
       const bills = (answer.refunds ?? []).map((bill) => ({
         ...bill,
         label:
