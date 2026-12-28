@@ -2384,12 +2384,11 @@ it("marks as overlapping only the ranges that overlap another", async () => {
   ]);
 });
 
-it("lists a department's zones in their display order, after its department-wide hours", async () => {
+it("lists a department's zones by name, after its department-wide hours", async () => {
   const v = await fixture([range("22:00", "04:30")]);
   const result = await withTransaction(suite.db, async (tx) => {
-    // Display order runs against the names and the ids, and 10 sorts before 2 as text.
     const zones = [
-      { id: "a0000000-0000-4000-8000-000000000001", name: "Alpha", displayOrder: 10 },
+      { id: "d0000000-0000-4000-8000-000000000001", name: "Alpha", displayOrder: 10 },
       { id: "b0000000-0000-4000-8000-000000000001", name: "Beta", displayOrder: 2 },
       { id: "c0000000-0000-4000-8000-000000000001", name: "Gamma", displayOrder: -1 },
     ];
@@ -2408,9 +2407,9 @@ it("lists a department's zones in their display order, after its department-wide
   });
   expect(result.conflicts.map((c) => c.zoneName ?? "department")).toEqual([
     "department",
-    "Gamma",
-    "Beta",
     "Alpha",
+    "Beta",
+    "Gamma",
   ]);
 });
 

@@ -9,7 +9,7 @@ import "./errors.js";
  * department restriction, and `allowedZoneIds` and `startingZoneId` are then null too. A shared
  * display (`kds`) always reads that way: a save refuses it a department or zones, and the read
  * ignores any stored before the profile became one. With a department, `allowedZoneIds` lists the zones the
- * profile may order in now, by position, and `startingZoneId` is its stored starting zone while
+ * profile may order in now, by name, and `startingZoneId` is its stored starting zone while
  * that is still allowed, otherwise the first allowed zone; an empty list and a null starting zone
  * mean the profile cannot order.
  */
@@ -97,7 +97,7 @@ export async function readProfileZones(
           profile.zoneIds === null ? undefined : inArray(floorZones.id, profile.zoneIds),
         ),
       )
-      .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id))
+      .orderBy(asc(floorZones.name), asc(floorZones.id))
   ).map((row) => row.id);
 
   return {
@@ -150,7 +150,7 @@ export async function readProfilesZones(
         or(isNull(deviceProfiles.orderZoneIds), listedZone),
       ),
     )
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
   for (const row of zones) answers.get(row.profileId)!.push(row.zoneId);
   return answers;
 }
@@ -241,7 +241,7 @@ export async function readProfileServiceScopes(
     .from(deviceProfiles)
     .innerJoin(floorZones, listedZone)
     .where(inArray(deviceProfiles.id, [...profileIds]))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
   return profileIds.map((profileId) => {
     const scope = scopes.find((row) => row.profileId === profileId);
     if (scope === undefined)

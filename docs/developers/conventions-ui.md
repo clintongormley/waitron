@@ -858,7 +858,7 @@ the server checks each at the route, never trusting the till's copy:
   department's zones or all of them (`allowedZoneIds: null`, read as the department's zones still
   switched on), and a starting zone. A new order with no zone named starts in the starting zone,
   or, when that zone is switched off or has left the department, in the first of the profile's
-  usable zones by position; with none it is refused `device_profile.no_service_zone`
+  usable zones by name. With none it is refused `device_profile.no_service_zone`
   (`readProfileZones`, `packages/venue-service/src/profile-access.ts`). A zone outside the profile
   is refused `service_zone.not_allowed`, and lists show only the profile's zones and their orders.
   A profile with no department row keeps the venue's counter-default zone.

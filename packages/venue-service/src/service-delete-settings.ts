@@ -93,7 +93,7 @@ async function settings(
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.active, true), eq(departments.active, true)))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
   const surviving = candidates.filter(
     (row) => !zoneIds.includes(row.id) && row.departmentId !== departmentId,
   );

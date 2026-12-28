@@ -140,12 +140,12 @@ describe("a profile's service access", () => {
     });
   });
 
-  it("accepts a Restaurant profile starting in its own zone, and lists its zones by position", async () => {
+  it("accepts a Restaurant profile starting in its own zone, and lists its zones by name", async () => {
     const venue = await seedVenueWithZones();
     await save(venue, restaurantScope(venue));
     await expect(read(venue)).resolves.toEqual({
       departmentId: venue.restaurant,
-      allowedZoneIds: [venue.terrace, venue.dining],
+      allowedZoneIds: [venue.dining, venue.terrace],
       startingZoneId: venue.dining,
     });
   });
@@ -369,7 +369,7 @@ describe("a profile's service access", () => {
     await expect(read(other)).resolves.toMatchObject({ allowedZoneIds: [other.dining] });
   });
 
-  it("starts in the first allowed zone by position once the starting zone is deactivated", async () => {
+  it("starts in the first allowed zone by name once the starting zone is deactivated", async () => {
     const venue = await seedVenueWithZones();
     await scoped(async (tx) => {
       const zone = await createServiceZone(tx, {
@@ -378,7 +378,7 @@ describe("a profile's service access", () => {
       });
       await tx.update(floorZones).set({ displayOrder: 0 }).where(eq(floorZones.id, zone.id));
     });
-    // Patio sits first by position but is outside the subset, so it is never the fallback.
+    // Patio sorts before Terrace but is outside the subset, so it is never the fallback.
     await save(
       venue,
       restaurantScope(venue, {
@@ -521,7 +521,7 @@ describe("a profile's stored scope", () => {
   const setScope = (venue: Venue, scope: Parameters<typeof setProfileServiceScope>[2]) =>
     scoped((tx) => setProfileServiceScope(tx, venue.profile, scope));
 
-  it("reads every zone as null, a subset by position, and a profile with none as all null", async () => {
+  it("reads every zone as null, a subset by name, and a profile with none as all null", async () => {
     const venue = await seedVenueWithZones();
     const other = await seedProfile();
     await setScope(venue, {
@@ -533,7 +533,7 @@ describe("a profile's stored scope", () => {
       {
         profileId: venue.profile,
         departmentId: venue.restaurant,
-        allowedZoneIds: [venue.terrace, venue.dining],
+        allowedZoneIds: [venue.dining, venue.terrace],
         startingZoneId: venue.dining,
       },
       { profileId: other, departmentId: null, allowedZoneIds: null, startingZoneId: null },
@@ -565,7 +565,7 @@ describe("a profile's stored scope", () => {
       tx.execute(sql`update floor_zones set active = false where id = ${venue.terrace}`),
     );
     await expect(scopes([venue.profile])).resolves.toMatchObject([
-      { allowedZoneIds: [venue.terrace, venue.dining], startingZoneId: venue.dining },
+      { allowedZoneIds: [venue.dining, venue.terrace], startingZoneId: venue.dining },
     ]);
   });
 
@@ -592,7 +592,7 @@ describe("a profile's stored scope", () => {
       {
         profileId: venue.profile,
         departmentId: venue.restaurant,
-        allowedZoneIds: [venue.terrace, venue.dining],
+        allowedZoneIds: [venue.dining, venue.terrace],
         startingZoneId: venue.terrace,
       },
     ]);
@@ -646,7 +646,7 @@ describe("a profile's stored scope", () => {
     );
     await expect(outcome(setScope(venue, {}))).resolves.toEqual({ resolved: undefined });
     await expect(scopes([venue.profile])).resolves.toMatchObject([
-      { allowedZoneIds: [venue.terrace, venue.dining], startingZoneId: venue.dining },
+      { allowedZoneIds: [venue.dining, venue.terrace], startingZoneId: venue.dining },
     ]);
     await expect(outcome(setScope(venue, { startingZoneId: venue.dining }))).resolves.toEqual({
       code: "device_profile.access_invalid",
@@ -863,20 +863,20 @@ describe("A773 station policy: readProfilesZones", () => {
     await expect(scoped((tx) => readProfilesZones(tx, []))).resolves.toEqual(new Map());
   });
 
-  it("lists two or more zones in readProfileZones's order, by position before name", async () => {
+  it("lists two or more zones in readProfileZones's order, by name", async () => {
     const venue = await seedVenueWithZones();
     const access = (profileId: string, input: ProfileServiceAccessInput) =>
       scoped((tx) => setProfileServiceAccess(tx, profileId, input));
     const everyZone = await seedProfile();
     await access(everyZone, restaurantScope(venue));
     const listed = await seedProfile();
-    await access(listed, restaurantScope(venue, { allowedZoneIds: [venue.dining, venue.terrace] }));
+    await access(listed, restaurantScope(venue, { allowedZoneIds: [venue.terrace, venue.dining] }));
 
     const answers = await scoped((tx) => readProfilesZones(tx, [everyZone, listed]));
     for (const profileId of [everyZone, listed]) {
       const one = await scoped((tx) => readProfileZones(tx, profileId));
       expect(answers.get(profileId)).toEqual(one.allowedZoneIds);
-      expect(answers.get(profileId)).toEqual([venue.terrace, venue.dining]);
+      expect(answers.get(profileId)).toEqual([venue.dining, venue.terrace]);
     }
   });
 });

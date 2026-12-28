@@ -2782,7 +2782,7 @@ closed times and service settings (owner, 2026-11-14, A1528).
 
 Ordering profiles keep one department. A nonretired ordering profile bound to the department
 refuses its deletion, even without an active device. Removing its only usable zone also refuses.
-When a removed starting zone has a permitted survivor, its replacement follows the declared order.
+When you remove a starting zone, the first remaining permitted zone by name replaces it.
 Default department and counter-zone replacements use surviving configuration; deletion creates no
 menu or zone. A deleted zone keeps its row and department, with its sale overrides and counter-default mark cleared. An explicit empty kitchen-screen parent stays empty, and Every stays Every, so
 cleanup cannot widen access.

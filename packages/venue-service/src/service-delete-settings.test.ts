@@ -65,7 +65,7 @@ async function fixture(tx: Transaction, suffix = "") {
     .insert(floorZones)
     .values([
       { ...cfg, name: "Deleted", displayOrder: 0, departmentId: ds[0]!.id, isCounterDefault: true },
-      { ...cfg, name: "Unpermitted", displayOrder: 1, departmentId: ds[0]!.id },
+      { ...cfg, name: "Excluded", displayOrder: 1, departmentId: ds[0]!.id },
       { ...cfg, name: "Permitted", displayOrder: 2, departmentId: ds[0]!.id },
       { ...cfg, name: "Elsewhere", displayOrder: 0, departmentId: ds[2]!.id },
     ])
@@ -132,7 +132,7 @@ it("delete starting zone advances only within allowed surviving zones and Every 
           { id: f.explicit, name: "Explicit" },
         ],
       },
-      { key: "counter_default", count: 1, targets: [{ id: f.forbidden, name: "Unpermitted" }] },
+      { key: "counter_default", count: 1, targets: [{ id: f.forbidden, name: "Excluded" }] },
     ]);
     await clearServiceDeleteSettings(tx, [f.gone], null);
     await tx.update(floorZones).set({ active: false }).where(eq(floorZones.id, f.gone));
@@ -516,13 +516,10 @@ it("a department delete clears a week painted in Winter only and a Winter closur
   });
 });
 
-it("delete counter default chooses by display order then name then id within its department", async () => {
+it("delete counter default chooses by name within its department", async () => {
   await run(async (tx) => {
     const f = await fixture(tx);
-    await tx
-      .update(floorZones)
-      .set({ displayOrder: 1, name: "Alpha" })
-      .where(eq(floorZones.id, f.allowed));
+    await tx.update(floorZones).set({ name: "Alpha" }).where(eq(floorZones.id, f.allowed));
     await clearServiceDeleteSettings(tx, [f.gone], null);
     expect(
       await tx
