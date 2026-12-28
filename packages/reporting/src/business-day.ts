@@ -251,11 +251,13 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
     union all
     -- One that came back from another box names no reopening here: the sale it changes dates it, and
-    -- a full invoice that sale was made into does not. The unary + keeps the planner on
+    -- a full invoice that sale was made into does not. A sale that box's day close issued counts on
+    -- no day here, so neither does its correction. The unary + keeps the planner on
     -- sales_corrects_idx: off it, it reads every sale to find those the day close filed.
     select back.id from sales own indexed by sales_issued_idx
     cross join sales back on ${correctivesOf(sql`back`, sql`own.id`)}
     where ${window(sql`own.issued_at`)} and own.corrects_sale_id is null
+      and (own.source <> 'business_day_close' or own.working_order_id is not null)
       and not exists (select 1 from sale_reissues made indexed by sale_reissues_invoice_key
         where made.invoice_sale_id = own.id)
       and +back.source = 'business_day_close' and ${cameBackSql(sql`back`)}
