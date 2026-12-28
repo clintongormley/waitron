@@ -1,7 +1,7 @@
 import { html, nothing } from "lit";
 import { choiceChip } from "@waitron/ui/src/components/choice-chip.js";
 import { PAYMENT_STATES } from "../state/bill-payment.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { fill, t } from "../i18n/t.js";
 import type { TransactionsPage, TransactionsQuery } from "../api/find-bill-types.js";
 
 const kinds = ["any", "bills", "payments"] as const;
@@ -177,7 +177,7 @@ export function placeChips(
     id: string | undefined,
     choose: (key: string) => void,
   ) {
-    const chipText = id ? choices.get(id) : currentLocale() === "en-GB" ? any : heading;
+    const chipText = id ? choices.get(id) : t(`find_page.any_${name}_chip`);
     return choiceChip({
       name,
       sheet: true,

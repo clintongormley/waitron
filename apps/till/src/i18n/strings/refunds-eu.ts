@@ -245,6 +245,8 @@ export const basqueRefunds = {
   "find_page.any_staff_chip": "Langilea",
   "find_page.any_department": "Edozein sail",
   "find_page.any_zone": "Edozein eremu",
+  "find_page.any_department_chip": "Saila",
+  "find_page.any_zone_chip": "Eremua",
   "find_page.any_kind_chip": "Mota",
   "find_page.sale": "Salmenta",
   "find_page.status": "Egoera",

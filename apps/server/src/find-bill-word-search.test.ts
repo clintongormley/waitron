@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { createDepartment } from "@waitron/venue-service";
 import { bookings } from "@waitron/bookings";
 import {
   billAdvances,
@@ -633,6 +634,35 @@ describe("with the list ready", () => {
     expect(await read()).toEqual({ all: [seen.saleId], exact: [] });
   });
 
+  it("keeps another department out of both the count and rows on a restricted till", async () => {
+    const { saleId } = await receipt();
+    const annex = await inTx(venue, async (tx) => {
+      const department = await createDepartment(tx, { name: "Annex", tradingName: "Annex" });
+      await tx
+        .update(floorZones)
+        .set({ departmentId: department.id })
+        .where(eq(floorZones.id, venue.zoneId));
+      return department.id;
+    });
+    await receipt({ zoneId: venue.zoneId });
+    const any = { preset: "any" };
+    expect(await ask(venue.app, { ...any, type: "paid", departmentId: annex })).toMatchObject({
+      total: 1,
+    });
+    await onlyCounter(venue);
+    for (const type of ["payments", "paid", "all"]) {
+      const page = await ask(venue.app, { ...any, type });
+      expect(page).toMatchObject({
+        total: 1,
+        rows: [type === "payments" ? { payment: { saleId } } : { saleId }],
+      });
+      expect(await ask(venue.app, { ...any, type, departmentId: annex })).toMatchObject({
+        total: 0,
+        rows: [],
+      });
+    }
+  });
+
   it("shows a payment without a recorded zone only under Any zone", async () => {
     const { saleId } = await receipt({ zoneId: null, departmentId: null, serviceMode: null });
     await onlyCounter(venue);
@@ -1031,6 +1061,9 @@ describe("with more than a thousand matches", () => {
       expect
         .soft(await search("21:00", { ...params, type }))
         .toMatchObject({ total: 0, more: true });
+    expect(idsOf(await search("21:00", { ...params, zoneId: venue.counterZone }))).toContain(
+      "refund:" + first,
+    );
     await onlyCounter(venue);
     expect(idsOf(await search("21:00", params))).toContain("refund:" + first);
     expect(await search("", { ...params, status: "received" })).toMatchObject({
@@ -1337,6 +1370,7 @@ describe("the bookings still to come", () => {
     const { search } = await tillWithList();
     expect(upcoming(await search("marta"))).toEqual(expect.arrayContaining([hidden]));
     expect(upcoming(await search("marta", { zoneId: venue.zoneId }))).toEqual([hidden]);
+    expect(upcoming(await search("marta", { departmentId: randomUUID() }))).toEqual([]);
     await onlyCounter(venue);
     expect(upcoming(await search("marta"))).toEqual([near, free]);
     expect(upcoming(await search("marta", { zoneId: venue.zoneId }))).toEqual([]);

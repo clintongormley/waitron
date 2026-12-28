@@ -2102,6 +2102,8 @@ it("lists a bill's kept tip and what it was overpaid since as two rows, and find
       [`overpaid:${tabId}`, "3.00"],
     ]),
   );
+  expect(await list({ type, zoneId: venue.zoneId })).toMatchObject({ total: 2 });
+  expect(await list({ type, zoneId: venue.counterZone })).toMatchObject({ total: 0 });
   expect(await list({ type, q: "€7.00" })).toMatchObject({
     total: 1,
     rows: [{ transactionId: `tip:${tabId}`, amount: "7.00", amountMatch: "amount" }],

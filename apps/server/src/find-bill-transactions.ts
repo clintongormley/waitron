@@ -90,6 +90,22 @@ export function saleAtPlace(saleId: SQL, place: Place): SQL {
     select 1 from scope_orders so where ${orderAtPlace(sql`so.order_id`, place)})`;
 }
 
+/** Only linked invoices need the recursive walk before sorting the history. */
+export function eligibleSale(place: Place, inZones?: OrderZoneCondition): SQL {
+  const chosen = place.zoneId || place.departmentId;
+  if (!chosen && !inZones) return sql`1`;
+  const sale = sql`candidate.id`;
+  const order = sql`candidate.working_order_id`;
+  return sql`case
+    when candidate.corrects_sale_id is not null or candidate.credits_sale_id is not null
+      or candidate.id in (select invoice_sale_id from sale_reissues)
+      or candidate.id in (select advance_sale_id from bill_advances)
+    then ${inZones ? saleScopeInZones(sale, inZones) : sql`1`}
+      and ${chosen ? saleAtPlace(sale, place) : sql`1`}
+    else ${chosen ? orderAtPlace(order, place) : sql`1`}
+      and ${inZones?.(order) ?? sql`1`} end`;
+}
+
 function scopeCondition(inZones?: OrderZoneCondition, place?: Place): SQL {
   if (place?.zoneId || place?.departmentId)
     return sql`exists(select 1 from scope_orders so join working_orders place on place.id=so.order_id
@@ -423,18 +439,24 @@ async function newestFound(
   const exact = found?.exact ?? [];
   const paid = query?.type === "paid";
   const staff = query?.staffId;
-  const candidates = paid
-    ? sql`select sale_id as id, sale_id, settled_at as at from sale_settlements
-        where ${found ? sql`sale_id in ${found.all}` : sql`1`}
-        ${staff ? sql`and sale_id in (select id from sales where operator_id = ${staff})` : sql.empty()}`
-    : sql`select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s
-        where ${found ? sql`id in ${found.all}` : sql`1`}
-        ${staff ? sql`and s.operator_id = ${staff}` : sql.empty()}
-      union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
-        left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed'
-          ${recentRefunds ? sql`and r.id in ${recentRefunds}` : sql.empty()}
-          ${staff ? sql`and r.requested_by = ${staff}` : sql.empty()})
-        ${found ? sql`where sale_id in ${found.all}` : sql.empty()}`;
+  const eligible = eligibleSale(query ?? {}, inZones);
+  const candidates = sql`select candidate.id as id, candidate.id as sale_id,
+      ${byPayment ? sql`coalesce(ss.settled_at,candidate.issued_at)` : sql`candidate.issued_at`} as at
+    from sales candidate ${paid ? sql`join` : sql`left join`} sale_settlements ss on ss.sale_id=candidate.id
+    where ${eligible}
+      ${found ? sql`and candidate.id in ${found.all}` : sql.empty()}
+      ${staff ? sql`and candidate.operator_id = ${staff}` : sql.empty()}
+    ${
+      paid
+        ? sql.empty()
+        : sql`union all select r.id, candidate.id, r.completed_at from refunds r
+      left join bill_payments bp on bp.id = r.bill_payment_id
+      join sales candidate on candidate.id=${refundedSale}
+      where r.state = 'completed' and ${eligible}
+        ${recentRefunds ? sql`and r.id in ${recentRefunds}` : sql.empty()}
+        ${staff ? sql`and r.requested_by = ${staff}` : sql.empty()}
+        ${found ? sql`and candidate.id in ${found.all}` : sql.empty()}`
+    }`;
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
     const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`

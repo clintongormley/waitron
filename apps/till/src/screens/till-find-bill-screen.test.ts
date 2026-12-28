@@ -5380,6 +5380,21 @@ it("hides both place filters with one permitted zone", async () => {
   expect(sheetOf(el, "department")).toBeNull();
   expect(sheetOf(el, "zone")).toBeNull();
 });
+it("shows no results for a filtered empty list and clears the place on a fresh start", async () => {
+  const { el, fetcher } = await mount(
+    findBillApi(async (url) =>
+      json({ ...openPage(url.searchParams.has("zoneId") ? [] : [billRow()]), zones: places }),
+    ),
+  );
+  await ready(el);
+  await pick(el, "zone", "terrace");
+  await vi.waitFor(() =>
+    expect(words(el.shadowRoot!.querySelector("[data-list-empty]"))).toBe("No results"),
+  );
+  el.startAgain();
+  await ready(el);
+  expect(requests(fetcher).at(-1)!.searchParams.has("zoneId")).toBe(false);
+});
 it("narrows open bills by place and clears only an incompatible zone", async () => {
   const { el, fetcher } = await mount(withZones(places));
   await ready(el);

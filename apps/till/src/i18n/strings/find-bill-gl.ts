@@ -55,6 +55,8 @@ export const galicianFindBill = {
   "find_page.any_staff_chip": "Persoal",
   "find_page.any_department": "Calquera departamento",
   "find_page.any_zone": "Calquera zona",
+  "find_page.any_department_chip": "Departamento",
+  "find_page.any_zone_chip": "Zona",
   "find_page.any_kind_chip": "Tipo",
   "find_page.sale": "Venda",
   "find_page.status": "Estado",
