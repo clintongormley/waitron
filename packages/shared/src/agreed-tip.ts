@@ -10,8 +10,8 @@ export function agreedTipLeft(agreed: Decimal, paid: Decimal): Decimal | null {
 }
 
 /** One guest's equal part of what is left of that tip, null where there is none; `guestsLeft`
- * counts this guest. Given `guestsPaid`, those who paid since the tip was agreed, it is never above
- * the part they would have had if everybody before them had taken theirs. */
+ * counts this guest. Given `guestsPaid`, those of the split who have paid, it is never above the
+ * part they would have had if everybody before them had taken theirs. */
 export function agreedTipShare(
   agreed: Decimal,
   paid: Decimal,

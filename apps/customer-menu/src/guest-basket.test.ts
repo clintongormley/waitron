@@ -1327,7 +1327,7 @@ it.each([
   },
 );
 
-it("brings a dish's stepper into view above the basket's foot", () => {
+it("leaves room for the basket's foot below a dish's stepper", () => {
   const host = document.body.appendChild(document.createElement("div"));
   onTestFinished(() => host.remove());
   host.innerHTML = `<div class="guest-order"><p><wt-stepper></wt-stepper></p></div><footer style="height: 90px"></footer>`;

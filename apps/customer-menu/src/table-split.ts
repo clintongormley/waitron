@@ -102,12 +102,16 @@ export class TableSplit {
   #changingTip = false;
 
   reset() {
-    this.#answer = undefined;
     this.saved();
+    this.#answer = undefined;
   }
 
-  /** Starts the guest's page again after a saved split, keeping their own answer. */
+  /** Starts the guest's page again after a saved split, keeping their own answer. The table's tip
+   * emptied or typed over with 0 is the answer No. */
   saved() {
+    const { field, value = "" } = this.#typed ?? {};
+    const refused = field === "tip" && Number(value && (typedMoney(value) ?? NaN)) === 0;
+    if (refused && this.#answer === undefined) this.#answer = null;
     this.count = 1;
     this.#typed = undefined;
     this.#changingTip = false;

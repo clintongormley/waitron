@@ -421,10 +421,12 @@ export class TableCheckout {
         }
         this.bill = bill;
         if (this.kind === "split") {
-          if (this.form.value?.querySelector(".tips:focus-within"))
-            requestAnimationFrame(() =>
-              this.form.value?.querySelector<HTMLElement>(".split-tip wt-button")?.focus(),
-            );
+          if (this.form.value?.querySelector(":is(.tips, [data-tip], [class^=split]):focus-within"))
+            requestAnimationFrame(() => {
+              const next = ".split-tip wt-button, .tips *, [data-amount], .order-bar wt-button";
+              if (!this.form.value?.matches(":focus-within"))
+                this.form.value?.querySelector<HTMLElement>(next)?.focus();
+            });
           const said = this.split.moved(previous, bill);
           // What became of the split explains new sums better than the general line.
           const general = said === "pay.payment.amount_changed";

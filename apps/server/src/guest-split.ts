@@ -17,7 +17,7 @@ import {
   sumDecimals,
 } from "@waitron/shared";
 import { MONEY, ZERO } from "./bill-allocation.js";
-import { readBillBalance, type BillBalance, type BillPaymentView } from "./bill-balance.js";
+import { readBillBalance, type BillBalance } from "./bill-balance.js";
 import { readHeld } from "./bill-payment-rows.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { GuestPaymentRefusal } from "./guest-payment.js";
@@ -79,15 +79,9 @@ export function splitPress(body: unknown): SplitPress | { field: string } {
 const isLive = ({ state, readerChoice }: { state: string; readerChoice?: string | null }) =>
   state === "received" || (state === "pending" && readerChoice !== "replace");
 
-/** False once completed refunds have given back all that the payment took off the bill. */
-const holdsMoney = ({ applied, refunds }: BillPaymentView) => {
-  const back = refunds.filter(({ state }) => state === "completed");
-  return compareDecimal(applied, sumDecimals([ZERO, ...back.map((r) => r.appliedAmount)])) > 0;
-};
-
 /** The bill's saved split, and how many people its live payments cover, in all and since it
- * started. */
-async function savedSplit(tx: Transaction, { workingOrderId, payments }: BillBalance) {
+ * started. A payment leaving nothing on the bill covers nobody. Unsplit, 0 unless `starting`. */
+async function savedSplit(tx: Transaction, { workingOrderId }: BillBalance, starting = false) {
   const rows = await tx
     .select({
       kind: serviceCommands.kind,
@@ -111,12 +105,14 @@ async function savedSplit(tx: Transaction, { workingOrderId, payments }: BillBal
       if (!latest || split.no > latest.no) latest = split;
     }
   }
+  const { held } = latest || starting ? await readHeld(tx, [workingOrderId]) : { held: [] };
   let covered = 0;
   let paidSinceStart = 0;
-  for (const payment of payments.filter((row) => isLive(row) && holdsMoney(row))) {
-    const count = payment.kind === "share" ? 1 : (people.get(payment.submissionId) ?? 0);
+  for (const { row, netApplied } of held) {
+    if (!isLive(row) || compareDecimal(netApplied, ZERO) <= 0) continue;
+    const count = row.kind === "share" ? 1 : (people.get(row.submissionId) ?? 0);
     covered += count;
-    if (!latest?.before.includes(payment.id)) paidSinceStart += count;
+    if (!latest?.before.includes(row.id)) paidSinceStart += count;
   }
   return { latest, covered, paidSinceStart };
 }
@@ -228,7 +224,7 @@ export async function setGuestSplit(
         throw refuse("bill.closed", { billId });
       await refuseUnansweredCopiedBill(tx, [billId]);
       const active = await readGuestSplit(tx, bill, false);
-      const { latest, covered } = await savedSplit(tx, bill);
+      const { latest, covered } = await savedSplit(tx, bill, true);
       if (set.kind === "change" && !active) throw refuse("split.none");
       if (set.kind === "start" && active) throw refuse("split.exists");
       // Whoever paid since the phone last looked was one of the people it counted.
