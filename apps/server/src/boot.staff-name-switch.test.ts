@@ -174,7 +174,11 @@ async function expectGuestBoot(
     environment: production ? "production" : "test",
     remoteAccess: () => ({
       state,
-      configuration: { staffHostname: assignedName, publicHostname: "menu.example.test" },
+      configuration: {
+        staffHostname: assignedName,
+        publicHostname: "menu.example.test",
+        publicHostnames: ["menu.example.test", "v-1.example.test"],
+      },
     }),
   });
   const control = await mkdtemp("/tmp/wt-menu-");
@@ -384,6 +388,7 @@ async function expectGuestBoot(
       const post = (body: string, changes = {}) =>
         read(check, "POST", { ...headers, ...changes }, body);
       expect((await read(check, "POST")).status).toBe(403);
+      expect((await post(payload, { Origin: "https://v-1.example.test" })).status).toBe(401);
       expect((await post(payload, { Origin: "null" })).status).toBe(403);
       expect((await post(payload, { Authorization: "Bearer " + visitor.code })).status).toBe(401);
       expect((await post(payload, { "Content-Type": "text/plain" })).status).toBe(400);

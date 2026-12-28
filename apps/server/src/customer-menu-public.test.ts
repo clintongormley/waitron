@@ -1150,10 +1150,12 @@ it("keeps table visits and collection on the venue's printed addresses", async (
     expect((await post("visits", origin, scan)).status).toBe(403);
     expect((await live(origin)).status).toBe(403);
   }
-  publicHostnames = printed;
-  await cloud.client.refresh();
-  expect((await live("https://" + printed)).status).toBe(403);
-  expect((await live("https://" + preferred)).status).toBe(200);
+  for (const list of [printed, undefined]) {
+    publicHostnames = list;
+    await cloud.client.refresh();
+    expect((await live("https://" + printed)).status).toBe(403);
+    expect((await live("https://" + preferred)).status).toBe(200);
+  }
 });
 
 it("lets in a collection order or check only from the public site and in the right shape", async () => {
@@ -1537,6 +1539,9 @@ it("accepts collection payment presses only from the public site with the order 
   const app = cloudApp(root, { ...view, writePayment }, undefined, async () => origin);
   const post = (changes: RequestInit, target = url) =>
     app.request(target, { ...start, ...changes });
+  const withoutOrigin = new Headers(headers);
+  withoutOrigin.delete("origin");
+  expect((await post({ headers: withoutOrigin })).status).toBe(403);
   expect((await post({ headers: { ...headers, origin: "null" } })).status).toBe(403);
   expect((await post({ headers: { ...headers, authorization: "" } })).status).toBe(401);
   expect((await post({ headers: { ...headers, "content-type": "text/plain" } })).status).toBe(400);

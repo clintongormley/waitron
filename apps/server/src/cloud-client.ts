@@ -764,10 +764,10 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       const state = await read();
       return customerMenuAdmitted(state, options.customerMenuTls?.());
     },
-    async customerMenuStatus(forPage?: "table-codes" | { orderOrigin: string }) {
+    async customerMenuStatus(purpose?: "table-codes" | { orderOrigin: string }) {
       const state = await read();
       if (
-        forPage !== "table-codes" &&
+        purpose !== "table-codes" &&
         options.environment === "production" &&
         (!state || !remoteAccessEnabledFor(state))
       )
@@ -776,7 +776,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         state,
         await statusOf(state),
         options.customerMenuTls?.(),
-        typeof forPage === "object" ? forPage.orderOrigin : undefined,
+        typeof purpose === "object" ? purpose.orderOrigin : undefined,
       );
     },
     async status(): Promise<CloudConnectionStatus> {
