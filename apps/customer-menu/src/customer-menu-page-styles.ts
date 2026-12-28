@@ -834,7 +834,7 @@ export const customerMenuPageStyles = [
       }
     }
     .portion .choices:last-child > li:last-child,
-    .detail:has(.order-bar) .choices:has(+ .allergen-notice) li:last-child {
+    .detail:has(.order-bar) .choices:has(+ .allergen-notice) > li:last-child {
       border: 0;
     }
     .choices li:has(input, wt-stepper) :is(.description, .choice-caution) {

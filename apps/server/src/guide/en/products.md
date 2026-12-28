@@ -562,6 +562,7 @@ so **cafe** finds **Café con leche**. You can match part of a word while you ty
 a space after a word, it matches only that whole word. Choose a section to jump to it. Open **Allergies and diets**
 to select allergens to exclude or choose a diet. Open a dish or set menu to see which choices are
 marked. Find the allergen key below the dishes.
+Check that the allergy warning appears below the choices on both dishes and set menus.
 Open a dish to check its variants, options and extras. Check the dish's **Allergens** and
 **Dietary declarations**. Check an extra's allergen icons beside its name and look for that
 extra in **Allergens**. Look below each variant for its declarations.
