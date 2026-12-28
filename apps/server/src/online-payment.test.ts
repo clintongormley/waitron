@@ -2444,7 +2444,7 @@ it("checks SumUp on return and serves the saved answer without polling SumUp aga
     async () => true,
     () => {},
     undefined,
-    async () => origin,
+    async (candidate) => (candidate === origin ? origin : "https://new.example.org"),
   );
   const start = await app.request("/_order/api/payments", {
     method: "POST",
@@ -2455,6 +2455,9 @@ it("checks SumUp on return and serves the saved answer without polling SumUp aga
   const {
     payment: { paymentId: paymentRef },
   } = (await start.json()) as { payment: { paymentId: string } };
+  expect(provider.initiate).toHaveBeenCalledWith(
+    expect.objectContaining({ redirectUrl: origin + "/_order/back/" + paymentRef }),
+  );
   expect((await app.request("/_order/back/" + randomUUID())).status).toBe(404);
   const read = async () =>
     (await app.request("/_order/api/payments/" + paymentRef + "?state=paid")).json();

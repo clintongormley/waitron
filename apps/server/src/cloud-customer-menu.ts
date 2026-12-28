@@ -1,4 +1,4 @@
-import type { CloudConnectionStatus } from "./cloud-client.js";
+import type { CloudConnection, CloudConnectionStatus } from "./cloud-client.js";
 import type { SavedCloudState } from "./cloud-client-types.js";
 import {
   remoteAccessListed,
@@ -27,6 +27,7 @@ export function projectCustomerMenuCloudStatus(
   state: SavedCloudState | undefined,
   view: CloudConnectionStatus,
   identity: TlsIdentity | undefined,
+  orderOrigin?: string,
 ): CustomerMenuCloudStatus {
   if (!view.registration) return { status: "disconnected" };
   if (view.remoteAccessEnabled === false) return { status: "remote_off" };
@@ -42,8 +43,21 @@ export function projectCustomerMenuCloudStatus(
       : remoteAccessListed(state))
   )
     return { status: "waiting" };
-  const { publicHostname } = service.configuration;
-  return validStaffHostname(publicHostname)
-    ? { status: "ready", origin: `https://${publicHostname}` }
-    : { status: "waiting" };
+  const { publicHostname, publicHostnames } = service.configuration;
+  if (!validStaffHostname(publicHostname)) return { status: "waiting" };
+  if (orderOrigin && Array.isArray(publicHostnames)) {
+    for (const host of publicHostnames) {
+      if (!validStaffHostname(host)) continue;
+      const origin = `https://${host}`;
+      if (origin === orderOrigin) return { status: "ready", origin };
+    }
+  }
+  return { status: "ready", origin: `https://${publicHostname}` };
+}
+
+export function customerMenuOriginFor(connection: CloudConnection | undefined) {
+  return async (orderOrigin?: string) => {
+    const status = await connection?.customerMenuStatus(orderOrigin ? { orderOrigin } : undefined);
+    return status?.status === "ready" ? status.origin : undefined;
+  };
 }

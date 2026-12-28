@@ -284,7 +284,7 @@ export function createCustomerMenuApp(
   allowed: (request: Request) => Promise<boolean>,
   log: Logger,
   serving = () => true,
-  publicOrigin?: () => Promise<string | undefined>,
+  publicOrigin?: (orderOrigin?: string) => Promise<string | undefined>,
   cloudOrigin?: string,
 ) {
   const index = readFileSync(join(root, "index.html"), "utf8");
@@ -533,8 +533,8 @@ export function createCustomerMenuApp(
       if (write) {
         if (method !== "POST")
           return c.json({ error: { code: "request.method", params: {} } }, 405);
-        const origin = await publicOrigin?.();
-        if (!origin || c.req.header("origin") !== origin)
+        const origin = c.req.header("Origin");
+        if (!origin || origin !== (await publicOrigin?.(origin)))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
         const pass = /^Bearer ([a-z0-9_.-]{16,512})$/i.exec(
           c.req.header("authorization") ?? "",
@@ -608,7 +608,7 @@ export function createCustomerMenuApp(
       };
       if (post && !tablePress && !withdraw) {
         const origin = c.req.header("Origin");
-        if (!origin || origin !== (await publicOrigin?.()))
+        if (!origin || origin !== (await publicOrigin?.(origin)))
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
         const invalid = (field: string) =>
           c.json({ error: { code: "request.invalid", params: { field } } }, 400);
@@ -690,7 +690,7 @@ export function createCustomerMenuApp(
         const origin = c.req.header("Origin");
         if (
           ((tablePress || withdraw) && !origin) ||
-          (origin !== undefined && origin !== (await publicOrigin?.()))
+          (origin !== undefined && origin !== (await publicOrigin?.(origin)))
         )
           return c.json({ error: { code: "request.foreign", params: {} } }, 403);
         if (order || refresh || tablePress || readOrder) {
@@ -938,7 +938,7 @@ export function startCustomerMenuListener(
   log: Logger,
   admitted: () => Promise<boolean>,
   serving?: () => boolean,
-  publicOrigin?: () => Promise<string | undefined>,
+  publicOrigin?: (orderOrigin?: string) => Promise<string | undefined>,
 ) {
   return startCloudTlsListener(
     config.stateDir,

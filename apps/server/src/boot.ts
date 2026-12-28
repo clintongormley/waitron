@@ -58,6 +58,7 @@ import { cloudProblemReportsJob } from "./cloud-problem-reports.js";
 import { mountProblemReportApi } from "./problem-report-api.js";
 import { writeTunnelConfiguration } from "./cloud-tunnel.js";
 import { suggestionsJob } from "./content-suggestion-runner.js";
+import { customerMenuOriginFor } from "./cloud-customer-menu.js";
 import { loadCloudOrigin, loadCloudSignInCallback } from "./cloud-client.js";
 import type { CloudConnectionOptions } from "./cloud-client-types.js";
 import { createCloudReplacement } from "./cloud-replacement.js";
@@ -1857,10 +1858,7 @@ async function bootServer(
       },
     },
   );
-  const customerMenuOrigin = async () => {
-    const status = await cloudConnection?.customerMenuStatus();
-    return status?.status === "ready" ? status.origin : undefined;
-  };
+  const customerMenuOrigin = customerMenuOriginFor(cloudConnection);
   const deviceChooserEnabled = config.devMode || config.onboardingIntent === "demo";
   const captureAccountEmail = config.devMode || config.onboardingIntent === "demo";
   const captureOnly = !config.devMode && config.onboardingIntent === "demo";
