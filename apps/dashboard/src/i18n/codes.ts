@@ -946,8 +946,8 @@ export const CODE_MESSAGES: Readonly<
   "receipt.out_of_date": {
     "eu-ES":
       "Ezin izan zaio tiket honi geroagoko ordainketa bat gehitu. Horregatik, ez da inprimatu.",
-    en: "A later payment could not be added to this receipt, so it was not printed. Reprint it to list every payment.",
-    es: "No se pudo añadir un pago posterior a este recibo, así que no se imprimió. Reimprímelo para que muestre todos los pagos.",
+    en: "A later payment could not be added to this receipt, so it was not printed.",
+    es: "No se pudo añadir un pago posterior a este recibo, así que no se imprimió.",
     "ca-ES": "No s’ha pogut afegir un pagament posterior al rebut i el rebut no s’ha imprès.",
     "ca-ES-valencia":
       "No s’ha pogut afegir un pagament posterior al rebut i el rebut no s’ha imprés.",
