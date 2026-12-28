@@ -92,8 +92,9 @@ export class SetupRecovery {
 
   constructor(initial: "ready" | "changed" | "failed" = "ready") {
     this.phase = initial;
+    this.repair = new RestoreSettings(initial === "failed" ? "shell.provision.failed" : undefined);
   }
-  private repair = new RestoreSettings();
+  private repair: RestoreSettings;
   successor?: string | null;
   private checked = false;
   private invalid = false;

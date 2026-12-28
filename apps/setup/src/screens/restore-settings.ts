@@ -1,3 +1,4 @@
+import { isRecoveryAnswer } from "./done-answers.js";
 import { html, type LitElement } from "lit";
 import {
   EMPTY_REQUIRED,
@@ -27,7 +28,7 @@ export class RestoreSettings {
   private attempted = false;
   private wrong?: string | null;
   private expectedName?: string;
-  private failure?: "shell.configuration.disk_full" | "shell.provision.failed";
+  constructor(private failure?: "shell.configuration.disk_full" | "shell.provision.failed") {}
   private sending = false;
   private restarting = false;
   private slow = false;
@@ -95,9 +96,18 @@ export class RestoreSettings {
           if (host.isConnected) host.page.assign("/");
           return;
         }
-        if (this.slow && (await recoveryStatus(host.api))?.resolution) {
-          if (host.isConnected) refresh();
-          return;
+        if (this.slow) {
+          if ((await recoveryStatus(host.api))?.resolution) {
+            if (host.isConnected) refresh();
+            return;
+          }
+          const recovery = await host.api
+            .getRecoveryStatus(AbortSignal.timeout(3000))
+            .catch(() => undefined);
+          if (isRecoveryAnswer(recovery)) {
+            if (host.isConnected) host.page.assign("/");
+            return;
+          }
         }
         if (!this.slow && performance.now() - start >= 60000) {
           this.slow = true;

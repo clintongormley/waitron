@@ -570,14 +570,20 @@ it.each([true, false])(
 import { encodeMasterKeyCode } from "@waitron/shared";
 import { typeMasterKey } from "./widgets/test-helpers.js";
 
+const refusal = (code: string, status: number) =>
+  Promise.resolve(Response.json({ error: { code } }, { status }));
+
 async function damaged(copy = true, protocol = "https:", spare = false, reportSent = false) {
   const state = { copy, spare, reportSent };
-  const health = { waiting: false };
+  const health = { waiting: false, recovery: false };
   const replies: Promise<Response>[] = [];
   const page = { protocol, assign: vi.fn() };
   const { api, requests } = wizardApi({
     claimed: true,
     intercept(path) {
+      if (health.recovery && path === "/recovery-api/status")
+        return Response.json({ failures: 3, level: "failed" });
+      if (health.recovery) return new Response("", { status: 404 });
       if (path.endsWith("/first-setup/status"))
         return Response.json({
           claimed: true,
@@ -598,14 +604,8 @@ async function damaged(copy = true, protocol = "https:", spare = false, reportSe
     page,
   });
   await expect.poll(() => q(el, "recovery-title")).not.toBeNull();
-  return {
-    el,
-    page,
-    replies,
-    state,
-    health,
-    posts: () => requests.filter((r) => r.path.endsWith("/settings")),
-  };
+  const posts = () => requests.filter((r) => r.path.endsWith("/settings"));
+  return { el, page, replies, state, health, posts };
 }
 
 it.each([true, false])("shows the report line only for an accepted report (%s)", async (sent) => {
@@ -659,7 +659,7 @@ it("restores only after key and confirmation, keeps the tick across a wrong key 
   expect(tick.checked).toBe(true);
   expect(key.shadowRoot!.querySelector("wt-input")!.value).toBe("");
   await typeMasterKey(el, masterKey);
-  replies.push(Promise.resolve(Response.json({ error: { code: "unknown" } }, { status: 500 })));
+  replies.push(refusal("unknown", 500));
   await click(el, "restore-settings");
   await expect.poll(() => shown(el)).toContain("Request unsuccessful");
   replies.push(Promise.resolve(Response.json({ restarting: true })));
@@ -672,28 +672,27 @@ it("offers the existing backup choices for an unusable copy after the right key"
   const { el, replies } = await damaged();
   await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
   await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
-  replies.push(
-    Promise.resolve(Response.json({ error: { code: "backup.artifact_invalid" } }, { status: 409 })),
-  );
+  replies.push(refusal("backup.artifact_invalid", 409));
   await click(el, "restore-settings");
   await expect.poll(() => shown(el)).toContain("could not be restored.");
   expect(q(el, "recover-backup")).toBeTruthy();
   expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
 });
 
-it.each([true, false])(
-  "keeps inputs on disk full and follows a slow restart (lost reply %s)",
-  async (lost) => {
+it.each(["setup", "health", "recovery"])(
+  "keeps inputs on disk full and follows a slow restart to %s",
+  async (destination) => {
     const { el, replies, health, page } = await damaged();
     await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
     await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
-    replies.push(
-      Promise.resolve(Response.json({ error: { code: "storage.disk_full" } }, { status: 507 })),
-    );
+    replies.push(refusal("storage.disk_full", 507));
     await click(el, "restore-settings");
     await expect.poll(() => shown(el)).toContain("The box's disk is full.");
     health.waiting = true;
-    const reply = lost ? new Response("", { status: 502 }) : Response.json({ restarting: true });
+    const reply =
+      destination === "setup"
+        ? new Response("", { status: 502 })
+        : Response.json({ restarting: true });
     replies.push(Promise.resolve(reply));
     const now = performance.now();
     using clock = vi.spyOn(performance, "now");
@@ -702,8 +701,12 @@ it.each([true, false])(
     clock.mockReturnValue(now + 65000);
     await expect.poll(() => shown(el), { timeout: 4000 }).toContain("taking longer than usual");
     expect(page.assign).not.toHaveBeenCalled();
-    if (lost) return expect.poll(() => q(el, "restore-settings"), { timeout: 4000 }).not.toBeNull();
-    health.waiting = false;
+    if (destination === "setup") {
+      await expect.poll(() => q(el, "restore-settings"), { timeout: 4000 }).not.toBeNull();
+      return expect(shown(el)).toContain("Request unsuccessful");
+    }
+    health.recovery = destination === "recovery";
+    health.waiting = health.recovery;
     await expect.poll(() => page.assign.mock.calls, { timeout: 4000 }).toEqual([["/"]]);
   },
 );
@@ -713,9 +716,7 @@ it("refreshes the choices when the copy disappears after inspection", async () =
   await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
   await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
   state.copy = false;
-  replies.push(
-    Promise.resolve(Response.json({ error: { code: "setup.attempt_conflict" } }, { status: 409 })),
-  );
+  replies.push(refusal("setup.attempt_conflict", 409));
   await click(el, "restore-settings");
   await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
   expect(q(el, "restore-settings")).toBeNull();
@@ -738,11 +739,7 @@ it.each([true, false])(
       expect(tickList.getBoundingClientRect().top - key.getBoundingClientRect().bottom).toBe(16);
       await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
       await userEvent.click(root.querySelector<HTMLInputElement>("input[type=checkbox]")!);
-      replies.push(
-        Promise.resolve(
-          Response.json({ error: { code: "backup.artifact_invalid" } }, { status: 409 }),
-        ),
-      );
+      replies.push(refusal("backup.artifact_invalid", 409));
       await click(el, "restore-settings");
       await expect.poll(() => shown(el)).toContain("could not be restored.");
     }

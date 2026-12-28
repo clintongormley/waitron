@@ -49,6 +49,8 @@ async function present(file: string) {
 
 async function keepSettings({ venueDir, stateDir }: FirstSetupRoots) {
   const parent = join(venueDir, KEPT_SETTINGS_DIR);
+  await mkdirDurable(parent, 0o700);
+  if (!(await lstat(parent)).isDirectory()) throw new AppError("setup.not_ready", {});
   let kept: string | undefined;
   // Move the main file first so an interruption cannot boot it without its committed log.
   for (const suffix of ["", ...SIDE_FILE_SUFFIXES, JOURNAL_SUFFIX]) {
@@ -56,8 +58,6 @@ async function keepSettings({ venueDir, stateDir }: FirstSetupRoots) {
     const source = join(venueDir, name);
     if (!(await present(source))) continue;
     if (!kept) {
-      await mkdirDurable(parent, 0o700);
-      if (!(await lstat(parent)).isDirectory()) throw new AppError("setup.not_ready", {});
       kept = await mkdtemp(join(parent, "settings-"));
       await reachDisk(parent);
     }
@@ -80,6 +80,7 @@ async function keepSettings({ venueDir, stateDir }: FirstSetupRoots) {
         .catch(() => undefined);
     }
   }
+  return parent;
 }
 
 export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.ProcessEnv) {
@@ -180,8 +181,8 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
           });
           if (nodeSigningPublicKey(key) !== expected)
             throw new AppError("backup.artifact_invalid", { reason: "node.identity_mismatch" });
-          await keepSettings(roots);
-          await publishNodeDb(staged, venueDir);
+          const parent = await keepSettings(roots);
+          await publishNodeDb(staged, venueDir, parent);
         });
       },
     };

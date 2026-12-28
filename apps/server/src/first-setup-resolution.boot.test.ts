@@ -1359,14 +1359,15 @@ describe("settings recovery", () => {
     await writeFile(file + "-wal", "");
     const venue = join(roots.venueDir, "venue.db");
     const before = await readFile(venue);
-    const incoming = file + ".incoming";
-    await mkdir(incoming);
+    const kept = join(roots.venueDir, "kept-settings");
+    const incoming = join(kept, "node.db.incoming");
+    await mkdir(incoming, { recursive: true });
     const attempt = await settingsRecovery(roots, env);
     await expect(attempt!.restore(HELD_MASTER_KEY_TEXT)).rejects.toMatchObject({
       code: "ERR_FS_EISDIR",
     });
     await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
-    const kept = join(roots.venueDir, "kept-settings");
+    await rm(incoming, { recursive: true });
     const names = await readdir(kept);
     expect(names).toHaveLength(1);
     const previous = join(kept, names[0]!, "node.db");
@@ -1384,7 +1385,6 @@ describe("settings recovery", () => {
     expect(await readFile(previous + "-journal", "utf8")).toBe("leftover");
     expect(await readFile(previous + "-shm", "utf8")).toBe("index");
     expect((await stat(previous + "-wal")).size).toBe(0);
-    await rm(incoming, { recursive: true });
     const retry = await settingsRecovery(roots, env);
     await retry!.restore(HELD_MASTER_KEY_TEXT);
     expect((await start()).kind).toBe("normal");
