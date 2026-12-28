@@ -235,6 +235,19 @@ describe("runOnce (fan-out)", () => {
     });
   });
 
+  it("reports the capture time only for a completed upload", async () => {
+    const stored = new FakeBackend("stored");
+    const now = vi.fn(() => new Date("2026-09-04T23:58:00Z"));
+    const put = stored.putFile.bind(stored);
+    vi.spyOn(stored, "putFile").mockImplementation(async (key, file) => {
+      await put(key, file);
+      now.mockReturnValue(new Date("2026-09-05T00:02:00Z"));
+    });
+    const onUploaded = vi.fn();
+    await runOnce({ ...deps([new FakeBackend("failed", true), stored]), onUploaded, now });
+    expect(onUploaded.mock.calls).toEqual([["stored", "2026-09-04T23:58:00.000Z"]]);
+  });
+
   it("encrypts the archive once and fans the SAME ciphertext to every backend", async () => {
     const a = new FakeBackend("a");
     const b = new FakeBackend("b");

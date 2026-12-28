@@ -14,6 +14,7 @@ import { codeOf } from "@waitron/server-kit";
 import { archiveNamespace } from "./archive-settings.js";
 import { waitForShutdownDrain, type ShutdownArchive } from "./admin-shutdown.js";
 import { prepareShutdownDownload, rehearseShutdownBackup } from "./admin-shutdown-backup.js";
+import { saveBackupConfirmation } from "./backup-confirmation.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { buildBackupBackend } from "./backup-backends.js";
 import type {
@@ -369,8 +370,10 @@ export class BackupSupervisor {
           // still report a store under the OLD key during that wait.
           if (!controller.signal.aborted) this.#recordResult(result);
         },
-        onUploaded: (id) => {
+        onUploaded: async (id, capturedAt) => {
           if (!controller.signal.aborted) this.#recordUpload(id);
+          if (cfg.destinations.some((d) => d.id === id && d.kind === "s3"))
+            await saveBackupConfirmation(this.#deps.stateDir, capturedAt, this.#deps.log);
         },
       });
       await this.#inNoteTurn(() => this.#writeNote(backends));

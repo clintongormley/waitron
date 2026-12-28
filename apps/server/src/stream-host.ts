@@ -1,3 +1,4 @@
+import { saveBackupConfirmation } from "./backup-confirmation.js";
 import type { LiveEvents } from "./live-api.js";
 import { publishState } from "./live-publish.js";
 import type { ServiceDefinition } from "./job-runner.js";
@@ -610,6 +611,7 @@ export class StreamHost {
           onCommit: (listener) => db.onCommit(listener),
           sentPointers: this.#sentPointers,
           onStateChange: () => this.#publish(),
+          onConfirmedUpload: (at) => saveBackupConfirmation(this.#deps.stateDir, at, log),
         });
         this.#notStarted = undefined;
         this.#supervisor = supervisor;

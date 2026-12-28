@@ -128,7 +128,9 @@ async function harness(options: HarnessOptions = {}) {
   let walWaiting = false;
   const logs: { level: string; event: string; fields?: Record<string, unknown> }[] = [];
   const sentPointers = new SentPointers(options.persistPointers);
+  const onConfirmedUpload = vi.fn();
   const deps: SupervisorDeps = {
+    onConfirmedUpload,
     recovery: options.recovery,
     toSpare: options.toSpare,
     litestreamBin: options.litestreamBin ?? "litestream",
@@ -190,6 +192,7 @@ async function harness(options: HarnessOptions = {}) {
     await rm(directory, { recursive: true, force: true });
   });
   return {
+    onConfirmedUpload,
     supervisor,
     /** The next supervisor on the same box and bucket, as a reload builds it. */
     sentPointers,
@@ -2484,6 +2487,7 @@ describe("freshness", () => {
     await h.clock.next();
     await vi.waitFor(() => expect(h.supervisor.status().lagMs).toBe(0));
     expect(h.supervisor.status().lastConfirmedUploadAt).toBe(uploadedAt);
+    expect(h.onConfirmedUpload).toHaveBeenLastCalledWith(uploadedAt);
   });
 
   it("is zero at open once the first full copy is in, whatever was committed before it", async () => {

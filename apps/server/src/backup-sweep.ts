@@ -119,7 +119,7 @@ export interface BackupSweepDeps {
   /** A destination's upload stored, reported at once, before its pruning runs; like
    * `onDestinationResult`, it can arrive from a run already stopped. That destination's later
    * `onDestinationResult` carries the pruning's outcome. */
-  onUploaded?: (id: string) => void;
+  onUploaded?: (id: string, capturedAt: string) => void | Promise<void>;
   /** How long one destination's upload and its pruning may run, together. */
   destinationTimeoutMs: number;
   onScheduled?: (at: number | null) => void;
@@ -446,7 +446,7 @@ async function stageBackup(
               onUploadTimeout === undefined ? call : { ...call, onUploadTimeout },
             );
             stored = true;
-            deps.onUploaded?.(backend.id);
+            await deps.onUploaded?.(backend.id, stamp.toISOString());
             if (deps.outcomes)
               recordBackupOutcome(deps.outcomes, backend.id, true, stamp.toISOString());
             if (!check)

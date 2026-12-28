@@ -42,6 +42,7 @@ export const SPARE_SPACE_RELEASED_FILE = "spare-space.released";
 export const STOP_MARK_FILE = "stop-mark.json";
 export const UPGRADE_STOP_FILE = "upgrade-stop.json";
 export const SHUTDOWN_MARK_FILE = "admin-shutdown.json";
+export const BACKUP_CONFIRMATION_FILE = "backup-confirmation.json";
 export const BACKUP_DOWNLOAD_MARK_FILE = "backup-download.json";
 export const REPLACED_FILE = "replaced.json";
 export const BACKUP_ROOM_NOTE_FILE = "backup-room-note.json";
@@ -187,6 +188,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "file",
     reset: "deleted",
     why: "A deliberate shutdown must hold the next start until an administrator carries on.",
+  },
+  {
+    name: BACKUP_CONFIRMATION_FILE,
+    backup: { exclude: "This box's last confirmed outside backup." },
+    kind: "file",
+    reset: "deleted",
+    why: "Box status can still show the capture time when storage is unreachable.",
   },
   {
     name: BACKUP_DOWNLOAD_MARK_FILE,
