@@ -1,16 +1,19 @@
 // The routes that start Go live, on the real server. The tax agency is `testing/go-live-agency.ts`.
+import { randomUUID } from "node:crypto";
 import { cpSync, existsSync } from "node:fs";
 import { chmod, readFile, readdir, rm } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { join } from "node:path";
 import { TLSSocket } from "node:tls";
+import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
 import {
   dashboardSessions,
   openVenueDatabase,
   persons,
+  withFoldedPersonChanges,
   withTransaction,
   type Database,
 } from "@waitron/db";
@@ -18,14 +21,16 @@ import { resolveManagementSession, startManagementSession } from "@waitron/ident
 import { readGoLiveSwap } from "@waitron/provisioning";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, PERSON_HEADER, VENUE_MODE_HEADER } from "@waitron/shared";
 import { GO_LIVE_DIR, GO_LIVE_PACK_NOTE_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import type { GoLiveKeep } from "./go-live.js";
+import { deviceCookieForTest } from "./testing/enrol.js";
 import * as box from "./testing/go-live-box.js";
 import { CERTIFICATE } from "./testing/go-live-agency.js";
 import { createHourTestClock } from "./testing/hour-test-clock.js";
+import { fixturePinHash } from "./testing/known-secret-hashes.js";
 import { rowsIn } from "./testing/missing-ids.js";
 import { sessionHolding } from "./testing/session-holding.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
@@ -46,21 +51,18 @@ const held = vi.hoisted(() => ({
 }));
 vi.mock("./go-live.js", async (original) => {
   const { createGoLive: real } = await original<typeof import("./go-live.js")>();
-  const createGoLive: typeof real = (deps) => real({ ...deps, wait: held.wait });
-  return { createGoLive };
+  return { createGoLive: ((deps) => real({ ...deps, wait: held.wait })) satisfies typeof real };
 });
 vi.mock("./go-live-keep.js", async (original) => {
   const { createGoLiveKeep: real } = await original<typeof import("./go-live-keep.js")>();
-  const createGoLiveKeep: typeof real = (...asked) => held.keep ?? real(...asked);
-  return { createGoLiveKeep };
+  return { createGoLiveKeep: ((...asked) => held.keep ?? real(...asked)) satisfies typeof real };
 });
 vi.mock("./go-live-boot.js", async (original) => {
   const { createServerGoLive: real } = await original<typeof import("./go-live-boot.js")>();
   const createServerGoLive: typeof real = (deps) => {
     const made = real({ ...deps, packWaitMs: held.packWaitMs });
-    const packReceived: typeof made.packReceived = (sessionId, outgoing) =>
-      made.packReceived(sessionId, (held.confirming ??= outgoing));
-    return { ...made, packReceived };
+    const { packReceived: confirm } = made;
+    return { ...made, packReceived: (id, to) => confirm(id, (held.confirming ??= to)) };
   };
   return { createServerGoLive };
 });
@@ -73,13 +75,14 @@ const EMAIL = {
 };
 const DETAILS = { venue, aeatCert: CERTIFICATE, email: EMAIL };
 const IDLE = { status: 200, body: { status: "idle", shutdown: { phase: "idle" } } };
-const running = { status: 409, body: refusal("go_live.refused", { reason: "running" }) };
-function refusal(code: string, params: object = {}) {
-  return { error: { code, params } };
-}
+const refusal = (code: string, params: object = {}) => ({ error: { code, params } });
+const refused = (status: number, code: string, of = {}) => ({ status, body: refusal(code, of) });
+const failed = (shutdown: object, error: object) => ({ status: "failed", shutdown, ...error });
+const running = refused(409, "go_live.refused", { reason: "running" });
+const JSON_TYPE = { "Content-Type": "application/json" };
 const pressed = (cookie: string, details: object = DETAILS): RequestInit => ({
   ...{ method: "POST", body: JSON.stringify(details) },
-  headers: { cookie, "Content-Type": "application/json" },
+  headers: { cookie, ...JSON_TYPE },
 });
 const read = (cookie: string) => box.answer(PATH, { headers: { cookie } });
 /** Whether the box still takes what a till sends: 404 for this path, and 503 once it has stopped. */
@@ -98,12 +101,8 @@ let [personId, owner, byCode, waiter, old] = ["", "", "", "", ""];
 const restarts: { note: boolean; answered: boolean }[] = [];
 const noteThere = () => existsSync(join(box.stateDir, GO_LIVE_PACK_NOTE_FILE));
 beforeEach(async () => {
-  Object.assign(held, {
-    wait: async (ms: number) => clock.advance(ms),
-    keep: undefined,
-    packWaitMs: undefined,
-    confirming: undefined,
-  });
+  Object.assign(held, { keep: undefined, packWaitMs: undefined, confirming: undefined });
+  held.wait = async (ms) => clock.advance(ms);
   restarts.length = 0;
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
   await rm(box.stateDir, { recursive: true, force: true });
@@ -125,10 +124,8 @@ async function served(
   base = box.env,
 ): Promise<string> {
   const written: string[] = [];
-  const out = vi.spyOn(process.stdout, "write").mockImplementation((line) => {
-    written.push(String(line));
-    return true;
-  });
+  const write = (line: unknown) => written.push(String(line)) > 0;
+  const out = vi.spyOn(process.stdout, "write").mockImplementation(write);
   let app!: Hono;
   const server = await startServer(await box.boxEnv(), base, {
     ...{ boxHost: synchronisedBoxHost(), testClock: clock },
@@ -146,21 +143,21 @@ async function served(
   const files = (await readdir(logs)).map((name) => readFile(join(logs, name), "utf8"));
   return [...written, ...(await Promise.all(files))].join("\n");
 }
-const ended = (cookie: string, status: "saved" | "failed") =>
-  vi.waitFor(
-    async () => {
-      const got = await read(cookie);
-      expect(got.body).toMatchObject({ status });
-      return got.body as object;
-    },
-    { timeout: 60_000, interval: 50 },
-  );
+const ended = (status: "saved" | "failed") =>
+  vi.waitFor(async () => {
+    const { body } = await read(owner);
+    expect(body).toMatchObject({ status });
+    return body;
+  }, 60_000);
+const press = async (status: "saved" | "failed") => {
+  expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
+  return ended(status);
+};
 
 it("makes the live restaurant after one press, and answers the press first", LONG, async () => {
   let release!: () => void;
   const waits = new Promise<void>((done) => (release = done));
   held.wait = (ms) => waits.then(() => clock.advance(ms));
-  const answers: unknown[] = [];
   await served(async () => {
     expect(await read(owner)).toEqual(IDLE);
     const both = await Promise.all([1, 2].map(() => box.answer(PATH, pressed(owner))));
@@ -171,8 +168,7 @@ it("makes the live restaurant after one press, and answers the press first", LON
     expect(await box.answer(PATH, pressed(owner))).toEqual(running);
     expect(await taken()).toBe(404);
     release();
-    answers.push(await ended(owner, "saved"));
-    expect(answers).toEqual([{ status: "saved", shutdown: { phase: "ready" } }]);
+    expect(await ended("saved")).toEqual({ status: "saved", shutdown: { phase: "ready" } });
     expect(await taken()).toBe(503);
   });
   const swap = await readGoLiveSwap(box.stateDir);
@@ -197,14 +193,14 @@ it("refuses who may not press and wrong details, and practice sells on", LONG, a
   await served(async (app) => {
     const { postalCode, ...without } = venue;
     const invalid = "setup.request_invalid";
-    const people: [string, number, object][] = [
-      ["", 401, refusal("management_session.required")],
-      [waiter, 403, refusal("authorization.not_permitted", { permission: "system.manage" })],
-      [byCode, 403, refusal("management_session.proof_required")],
-      [old, 403, refusal("management_session.proof_required")],
+    const people: [string, object][] = [
+      ["", refused(401, "management_session.required")],
+      [waiter, refused(403, "authorization.not_permitted", { permission: "system.manage" })],
+      [byCode, refused(403, "management_session.proof_required")],
+      [old, refused(403, "management_session.proof_required")],
     ];
-    for (const [cookie, status, body] of people)
-      expect(await box.answer(PATH, pressed(cookie))).toEqual({ status, body });
+    for (const [cookie, answer] of people)
+      expect(await box.answer(PATH, pressed(cookie))).toEqual(answer);
     const wrong: [object, string, string][] = [
       [{ venue: without }, invalid, "postalCode"],
       [{ venue: { ...venue, postalCode: `0${postalCode.slice(1)}` } }, invalid, "province"],
@@ -212,20 +208,18 @@ it("refuses who may not press and wrong details, and practice sells on", LONG, a
       [{ email: { ...EMAIL, port: 0 } }, "email.settings_invalid", "port"],
     ];
     for (const [details, code, field] of wrong)
-      expect(await box.answer(PATH, pressed(owner, { ...DETAILS, ...details }))).toEqual({
-        ...{ status: 400, body: refusal(code, { field }) },
-      });
+      expect(await box.answer(PATH, pressed(owner, { ...DETAILS, ...details }))).toEqual(
+        refused(400, code, { field }),
+      );
     const wrongCertificate = { ...DETAILS, aeatCert: { pfxBase64: "bm8=", passphrase: "no" } };
     expect((await box.answer(PATH, pressed(owner, wrongCertificate))).status).toBe(400);
     expect((await read(waiter)).status).toBe(403);
-    const page = refusal("node.operation_page_required");
+    const page = refused(403, "node.operation_page_required");
     const elsewhere = { cookie: owner, "Sec-Fetch-Site": "cross-site" };
-    expect(await box.answer(PATH, { headers: elsewhere })).toEqual({ status: 403, body: page });
+    expect(await box.answer(PATH, { headers: elsewhere })).toEqual(page);
     for (const asked of [pressed(owner), { headers: { cookie: owner } }]) {
       const plain = await app.request(`http://box.test${PATH}`, asked);
-      expect({ status: plain.status, body: await plain.json() }).toEqual({
-        ...{ status: 403, body: page },
-      });
+      expect({ status: plain.status, body: await plain.json() }).toEqual(page);
     }
     expect(await read(owner)).toEqual(IDLE);
     expect(await taken()).toBe(404);
@@ -235,13 +229,9 @@ it("refuses who may not press and wrong details, and practice sells on", LONG, a
 it("gives what a run was refused for, and may be pressed again", LONG, async () => {
   const fixed = { ...box.env, WAITRON_NODE_ID: box.nodeId };
   await served(async () => {
-    for (let press = 0; press < 2; press++) {
-      expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
-      expect(await ended(owner, "failed")).toEqual({
-        ...{ status: "failed", shutdown: { phase: "idle" } },
-        ...refusal("go_live.refused", { reason: "environment_fixed" }),
-      });
-    }
+    const reason = refusal("go_live.refused", { reason: "environment_fixed" });
+    for (let n = 0; n < 2; n++)
+      expect(await press("failed")).toEqual(failed({ phase: "idle" }, reason));
     expect(await taken()).toBe(404);
   }, fixed);
 });
@@ -253,18 +243,11 @@ it("gives a failed save's state to the page, and its cause to the log only", LON
     clear: async () => {},
   };
   const written = await served(async () => {
-    expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
-    expect(await ended(owner, "failed")).toEqual({
-      ...{ status: "failed", shutdown: { phase: "idle" } },
-      ...refusal("box_host.busy"),
-    });
+    expect(await press("failed")).toEqual(failed({ phase: "idle" }, refusal("box_host.busy")));
     held.keep!.save = () => Promise.reject(cause("EACCES"));
     held.keep!.clear = () => Promise.reject(cause("EROFS"));
-    expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
-    expect(await ended(owner, "failed")).toEqual({
-      ...{ status: "failed", shutdown: { phase: "paused", errorCode: "unknown" } },
-      ...refusal("server.internal"),
-    });
+    const paused = { phase: "paused", errorCode: "unknown" };
+    expect(await press("failed")).toEqual(failed(paused, refusal("server.internal")));
   });
   const line = (event: string) => written.split("\n").filter((each) => each.includes(event));
   expect(line("go_live.failed").join("\n")).toMatch(
@@ -276,12 +259,10 @@ it("gives a failed save's state to the page, and its cause to the log only", LON
 
 it("ends a run when the server closes, and refuses a press meanwhile", LONG, async () => {
   held.wait = undefined;
+  const made = join(box.stateDir, "scratch/go-live");
   await served(async (app, close) => {
     expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
-    await vi.waitFor(
-      () => expect(existsSync(join(box.stateDir, "scratch/go-live/venue/venue.db"))).toBe(true),
-      20_000,
-    );
+    await vi.waitFor(() => expect(existsSync(join(made, "venue/venue.db"))).toBe(true), 20_000);
     const closed = close();
     const encrypted = { incoming: { socket: new TLSSocket(new Socket()) } };
     const again = await app.request(`https://box.test${PATH}`, pressed(owner), encrypted);
@@ -289,45 +270,41 @@ it("ends a run when the server closes, and refuses a press meanwhile", LONG, asy
     expect(again.status).toBe(409);
     await closed;
   });
-  expect(existsSync(join(box.stateDir, "scratch/go-live"))).toBe(false);
+  expect(existsSync(made)).toBe(false);
 });
 
 const PACK = `${PATH}/pack`;
-const noPack = { status: 409, body: refusal("go_live.refused", { reason: "no_pack" }) };
+const noPack = refused(409, "go_live.refused", { reason: "no_pack" });
 const packFor = (cookie: string) => box.answer(PACK, { headers: { cookie } });
 const received = (cookie: string) =>
-  box.fetched(`${PACK}/received`, { method: "POST", headers: { cookie } }, async (got) => ({
-    ...{ status: got.status, body: got.status === 204 ? null : ((await got.json()) as unknown) },
-  }));
+  box.answer(`${PACK}/received`, { method: "POST", headers: { cookie } });
 const CONFIRMED = { status: 204, body: null };
-const saved = async () => {
-  expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
-  await ended(owner, "saved");
-};
 const restarted = () => vi.waitFor(() => expect(restarts).not.toEqual([]), 10_000);
 
-/** Starts the box as its restart does, and gives the codes of live's alerts. */
-async function liveAlerts(): Promise<string[]> {
-  let codes: string[] = [];
+/** Runs `during` on the box started as its restart does, which is live. */
+async function live<T>(during: () => Promise<T>): Promise<T> {
+  let given!: T;
   await box.entry({
     startServer: async (merged, base, stop) => {
       const server = await startServer(merged, base, { boxHost: synchronisedBoxHost(), ...stop });
-      const asked = { headers: { cookie: owner } };
-      const answer = await box.read("/management-api/alerts", asked).finally(() => server.close());
-      codes = (answer as { alerts: { code: string }[] }).alerts.map(({ code }) => code);
+      given = await during().finally(() => server.close());
       return server;
     },
   });
   expect(await readGoLiveSwap(box.stateDir)).toMatchObject({ to: "live", opened: true });
-  return codes;
+  return given;
 }
+const liveAlerts = async () => {
+  const got = await live(() => box.read("/management-api/alerts", { headers: { cookie: owner } }));
+  return (got as { alerts: { code: string }[] }).alerts.map(({ code }) => code);
+};
 const NOT_RECEIVED = "backup.recovery_pack_not_received";
 
 it("gives the pack to who pressed, and restarts as live once they have it", LONG, async () => {
   const secrets = [EMAIL.password, venue.admin.password, owner.split("=")[1]!];
   const written = await served(async () => {
     expect([await packFor(owner), await received(owner)]).toEqual([noPack, noPack]);
-    await saved();
+    await press("saved");
     for (const ask of [packFor, received]) {
       expect(await ask(byCode)).toEqual(noPack);
       expect((await ask(waiter)).status).toBe(403);
@@ -363,14 +340,11 @@ it("gives the pack to who pressed, and restarts as live once they have it", LONG
 it("restarts when nobody confirms, however often the pack is asked for", LONG, async () => {
   held.packWaitMs = 2_000;
   await served(async () => {
-    await saved();
-    await vi.waitFor(
-      async () => {
-        expect((await packFor(owner)).status).toBe(200);
-        expect(restarts).not.toEqual([]);
-      },
-      { timeout: 10_000, interval: 200 },
-    );
+    await press("saved");
+    await vi.waitFor(async () => {
+      expect((await packFor(owner)).status).toBe(200);
+      expect(restarts).not.toEqual([]);
+    }, 10_000);
   });
   expect(restarts).toEqual([{ note: true, answered: false }]);
   expect(await liveAlerts()).toContain(NOT_RECEIVED);
@@ -379,7 +353,7 @@ it("restarts when nobody confirms, however often the pack is asked for", LONG, a
 it("restarts when the note cannot be removed, and says so in the log", LONG, async () => {
   const folder = join(box.stateDir, GO_LIVE_DIR);
   const written = await served(async () => {
-    await saved();
+    await press("saved");
     await chmod(folder, 0o500);
     try {
       expect(await received(owner)).toEqual(CONFIRMED);
@@ -390,4 +364,62 @@ it("restarts when the note cannot be removed, and says so in the log", LONG, asy
   });
   expect(restarts).toEqual([{ note: true, answered: true }]);
   expect(written).toMatch(/"errorCode":"EACCES".*"go_live.pack_note_kept"/);
+});
+
+it("sells nothing on live for what a till still holds from practice", LONG, async () => {
+  // Leaves a dish, a zone, a paired till and its person.
+  await box.sale();
+  const practice = await box.openBox();
+  const last = (table: string) => String(rowsIn(practice.venue, table).at(-1)!.id);
+  const [staff, zoneId, menuItemId] = [last("persons"), last("floor_zones"), last("menu_items")];
+  const pin = withFoldedPersonChanges({ pinHash: fixturePinHash("5555") });
+  await practice.venue.update(persons).set(pin).where(eq(persons.id, staff));
+  const device = await deviceCookieForTest(practice.venue, last("devices"));
+  await practice.close();
+
+  let session = "";
+  const send = (mode: string, path: string, body: object) => {
+    const named = { [PERSON_HEADER]: staff, [VENUE_MODE_HEADER]: mode };
+    const headers = { ...JSON_TYPE, ...named, cookie: `${device}; ${session}` };
+    const asked = { method: "POST", headers, body: JSON.stringify(body) };
+    return box.fetched(path, asked, async (got) => {
+      session = got.headers.getSetCookie()[0]?.split(";")[0] ?? session;
+      return [got.status, ((await got.json()) as { error?: { code: string } }).error?.code];
+    });
+  };
+  /** Opens the till's page and signs in, with the pairing only. Gives the mode the page names. */
+  const opened = async () => {
+    session = "";
+    const till = await box.read("/api/till", { headers: { cookie: device } });
+    const mode = (till as { onboardingIntent: string }).onboardingIntent;
+    expect(await send(mode, "/api/session", { personId: staff, pin: "5555" })).toEqual(TAKEN);
+    return mode;
+  };
+  const TAKEN = [200, undefined];
+  const basket = { zoneId, lines: [{ menuItemId, quantity: "1" }] };
+  const cash = { kind: "share", shareOf: 1, method: "cash", tendered: "1.00" };
+  const paid = (): [string, object] => [
+    `/api/working-orders/${randomUUID()}/payments`,
+    { submissionId: randomUUID(), ...cash, dining: "eat_in", basket },
+  ];
+  const typed = { id: randomUUID(), dining: "eat_in", ...basket };
+  const kept: [string, object][] = [paid(), paid(), ["/api/working-orders", typed]];
+  let before = "";
+  await served(async () => {
+    before = await opened();
+    // Its answer never reached the till.
+    expect(await send(before, ...kept[0]!)).toEqual(TAKEN);
+    await press("saved");
+  });
+  await live(async () => {
+    const mode = await opened();
+    expect([before, mode]).toEqual(["prepare", "live"]);
+    for (const each of kept)
+      expect(await send(before, ...each)).toEqual([409, "session.venue_changed"]);
+    expect(await send(mode, ...paid())).toEqual(TAKEN);
+  });
+  const { venue: db, close } = await box.openBox();
+  const tables = ["sales", "bill_payments", "verifactu_records", "working_orders"];
+  expect(tables.map((table) => rowsIn(db, table).length)).toEqual([1, 1, 1, 1]);
+  await close();
 });

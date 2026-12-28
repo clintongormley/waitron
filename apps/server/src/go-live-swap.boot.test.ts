@@ -72,6 +72,7 @@ const SHARED =
 /** What Go live makes for itself, and the swap leaves behind. */
 const LEFT = /^(flows|fiscal-readiness-db-)/;
 const at = (path: string) => join(box.stateDir, path);
+const { entry, sale } = box;
 let built: BuiltLive;
 let slots: string[];
 
@@ -91,7 +92,7 @@ function killedAfter(renames: number) {
  * before the server opens a database; `arrange` runs then. */
 async function start(arrange = async () => {}) {
   let found!: { files: Record<string, string>; planned?: boolean };
-  await box.entry({
+  await entry({
     startServer: async (merged, base, stop) => {
       found = { files: await files(), planned: stop?.previousStop.restart };
       await arrange();
@@ -116,7 +117,7 @@ async function failedLive() {
   const restarted = vi.fn();
   const serveRecovery = async (served: typeof page) => void (page = served);
   const startServer = () => Promise.reject(new Error("the page is due"));
-  await box.entry({ startServer, serveRecovery, exit: restarted });
+  await entry({ startServer, serveRecovery, exit: restarted });
   const ask = async (path: string, asked?: { origin?: string; body: Record<string, string> }) => {
     const [scheme] = path.split(":");
     const socket = scheme === "https" ? new TLSSocket(new Socket()) : new Socket();
@@ -190,7 +191,7 @@ it("sells as live, with practice set aside", LONG, async () => {
   expect(await start()).toEqual({ files: live, planned: true });
   expect(existsSync(at("stop-mark.json"))).toBe(false);
   expect(await diskKeys()).toEqual(slots.map((held) => held.split("/")[1]).sort());
-  expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
+  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
   expect((await start()).planned).toBe(false);
   const first = await records();
   expect(first.chain).toMatchObject(whole(built.nodeId, first));
@@ -216,7 +217,7 @@ it(
     expect((await start()).files).toEqual(practice);
     expect(existsSync(at("go-live"))).toBe(false);
     expect(await diskKeys()).toEqual([box.slot.split("/")[1]]);
-    expect(await box.sale()).toMatchObject({ fiscalRecords: 2 });
+    expect(await sale()).toMatchObject({ fiscalRecords: 2 });
     const after = await records();
     expect(after.chain[0]).toEqual(kept.chain[0]);
     expect(after.chain).toMatchObject(whole(built.practiceNodeId, after));
@@ -273,13 +274,13 @@ it("lets no till connect before live is written down as opened", LONG, async () 
   await venue.insert(nodes).values({ name: "a spare box" });
   await close();
   await start();
-  expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
+  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
 });
 
 it("deletes practice once live has opened, and then has no such job", LONG, async () => {
   await boxAs("saved");
   await start();
-  expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
+  expect(await sale()).toMatchObject({ fiscalRecords: 1 });
   const host = diskHost(...slots);
   const diskMasterSlot: BoxHostRequests["diskMasterSlot"] = async (slot) => {
     await host.writeDiskMasterSlot(slot);
@@ -330,7 +331,7 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
   expect(await diskKeys()).toEqual([slots[1]!.split("/")[1]]);
   cleanup.fast = false;
   expect(await jobs()).not.toContain("go_live.cleanup");
-  expect(await box.sale()).toMatchObject({ fiscalRecords: 2 });
+  expect(await sale()).toMatchObject({ fiscalRecords: 2 });
 });
 
 it("starts and sells with no swap, though its folder cannot be written", LONG, async () => {
@@ -340,7 +341,7 @@ it("starts and sells with no swap, though its folder cannot be written", LONG, a
     await rm(at("go-live"), { recursive: true, force: true });
     await mkdir(at("go-live"), { mode: 0o500 });
     await start();
-    expect(await box.sale()).toMatchObject({ fiscalRecords: 1 });
+    expect(await sale()).toMatchObject({ fiscalRecords: 1 });
     expect(await readdir(at("go-live"))).toEqual([]);
   }
 });

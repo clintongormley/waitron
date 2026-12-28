@@ -51,11 +51,7 @@ export const boxEnv = () => loadBoxEnv(env, stateDir);
 export const config = async () => loadConfig(await boxEnv(), join(root, "migrations"), stateDir);
 /** Runs on from one Go live to the next, as time does. */
 const clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
-export async function fetched<T>(
-  path: string,
-  asked: RequestInit,
-  take: (answer: Response) => T | Promise<T>,
-): Promise<T> {
+export async function fetched<T>(path: string, asked: RequestInit, take: (answer: Response) => T) {
   const { via, close } = httpsVia(await readFile(join(stateDir, "tls/ca.crt")));
   const url = `https://127.0.0.1:${env.WAITRON_HTTP_PORT}${path}`;
   return fetch(url, { ...via, ...asked })
@@ -67,12 +63,9 @@ export const ask = (path = "/health", asked: RequestInit = {}): Promise<number> 
   fetched(path, asked, ({ status }) => status);
 export const read = (path: string, asked: RequestInit): Promise<unknown> =>
   fetched(path, asked, (answer) => answer.json());
-/** What the running server answers, with its status. */
+/** What the running server answers, with its status. The body is null when it sends no JSON. */
 export const answer = (path: string, asked: RequestInit = {}) =>
-  fetched(path, asked, async (got) => ({
-    status: got.status,
-    body: (await got.json()) as unknown,
-  }));
+  fetched(path, asked, async (r) => ({ status: r.status, body: await r.json().catch(() => null) }));
 /** Starts the real server on the folder as it is, and stops it once it has answered. */
 export async function started(...asked: Parameters<typeof ask>): Promise<number> {
   const server = await startServer(await boxEnv(), env, { boxHost: synchronisedBoxHost() });
