@@ -31,14 +31,6 @@ const OWN_CORRECTIVES = /\bownCorrectivesOf\(/;
  */
 const ALLOWED: readonly { file: string; fragment: string; lines: number; reason: string }[] = [
   {
-    file: "packages/reporting/src/business-day.ts",
-    fragment:
-      "cross join sales back indexed by sales_corrects_idx on back.corrects_sale_id = own.id",
-    lines: 1,
-    reason:
-      "dates each of another box's day-close corrections by the one invoice it corrects; no sum",
-  },
-  {
     file: "packages/db/src/correctives-of.ts",
     fragment: "corrects_sale_id = ${saleId}",
     lines: 2,

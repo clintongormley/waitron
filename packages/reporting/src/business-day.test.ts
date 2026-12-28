@@ -5,6 +5,7 @@ import {
   billReopenings,
   CORE_MIGRATIONS,
   nodes,
+  saleReissues,
   withTransaction,
   workingOrders,
 } from "@waitron/db";
@@ -581,19 +582,40 @@ describe("the trading day of a reported sale", () => {
       expect(await correctionsOn(wednesday)).toEqual(none);
     });
 
-    it("counts one that came back from another box on its receipt's day", async () => {
-      await seedSale(suite.db, venue, {
-        invoiceNumber: 2,
-        source: "business_day_close",
-        issuedAt: "2026-11-18T04:01:00.000Z",
-        total: "-1.10",
-        lines: [],
-        correctsSaleId: receiptId,
-      });
+    it.each(["", ", though made a full invoice the next day", ", though replaced the next day"])(
+      "counts one the day close filed on another box on its receipt's day%s",
+      async (later) => {
+        const seed = (invoiceNumber: number, sold: Partial<Parameters<typeof seedSale>[2]>) =>
+          seedSale(suite.db, venue, {
+            ...{ invoiceNumber, issuedAt: "2026-11-17T09:00:00.000Z", total: "22.00", lines: [] },
+            ...{ vatBreakdown: [{ rate: "10.00", base: "20.00", tax: "2.00" }], ...sold },
+          });
+        let correctsSaleId = receiptId;
+        if (later.includes("full invoice")) {
+          const vatBreakdown = [{ rate: "10.00", base: "-20.00", tax: "-2.00" }];
+          const credit = { total: "-22.00", vatBreakdown, creditsSaleId: receiptId };
+          const creditSaleId = await seed(3, credit);
+          const customer = { counterpartyTaxId: "B12345674", counterpartyLegalName: "Acme SL" };
+          correctsSaleId = await seed(4, customer);
+          await suite.db
+            .insert(saleReissues)
+            .values({ originalSaleId: receiptId, creditSaleId, invoiceSaleId: correctsSaleId });
+        } else if (later) {
+          correctsSaleId = await seed(3, { correctsSaleId: receiptId, replacesOriginal: true });
+        }
+        // The day close's -1.10, then -2.20 a person gave back.
+        for (const [n, source] of [[1, "business_day_close"], [2]] as const) {
+          const vatBreakdown = [{ rate: "10.00", base: `-${n}.00`, tax: `-0.${n}0` }];
+          const issuedAt = "2026-11-18T04:01:00.000Z";
+          const correction = { source, issuedAt, total: `-${n}.${n}0`, vatBreakdown };
+          await seed(4 + n, { ...correction, correctsSaleId });
+        }
 
-      expect(await correctionsOn(monday)).toMatchObject({ sales: 1, corrections: 1 });
-      expect(await correctionsOn(wednesday)).toEqual(none);
-    });
+        expect(await correctionsOn(monday)).toEqual({ sales: 1, corrections: 1, gross: "20.90" });
+        expect((await correctionsOn(tuesday)).gross).toBe("0.00");
+        expect(await correctionsOn(wednesday)).toEqual({ ...none, corrections: 1, gross: "-2.20" });
+      },
+    );
 
     it("counts one a person filed on the day it was filed", async () => {
       await reopenAndClose("2026-11-17T01:30:00.000Z", "2026-11-17T03:00:00.000Z", "printed");
