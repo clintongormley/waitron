@@ -5543,7 +5543,7 @@ export const en = {
   "box_status.retry": "Retry now",
   "box_status.retry_help_label": "What Retry now does",
   "box_status.retry_help":
-    "Tries the waiting records again after a failed send. They may still have to wait before sending. It does not release records on hold.",
+    "Tries the waiting records again after a failed send. They may still have to wait before sending.",
   "box_status.retry_help_guide": "More about trying again",
   "box_status.retried":
     "{count} records will be tried again as soon as the tax agency allows the next send.",
@@ -11269,7 +11269,7 @@ export const es: Record<StringKey, string> = {
   "box_status.retry": "Reintentar ahora",
   "box_status.retry_help_label": "Qué hace Reintentar ahora",
   "box_status.retry_help":
-    "Vuelve a intentar los registros pendientes tras un envío fallido. Puede que aún tengan que esperar para enviarse. No libera los registros parados.",
+    "Vuelve a intentar los registros pendientes tras un envío fallido. Puede que aún tengan que esperar para enviarse.",
   "box_status.retry_help_guide": "Más sobre volver a intentar",
   "box_status.retried":
     "{count} registros se volverán a intentar en cuanto Hacienda permita el siguiente envío.",

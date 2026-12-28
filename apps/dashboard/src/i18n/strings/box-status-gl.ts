@@ -151,7 +151,7 @@ export const galicianBoxStatus = {
   "box_status.retry": retryNow,
   "box_status.retry_help_label": `Que fai «${retryNow}»`,
   "box_status.retry_help":
-    "Volve tentar enviar os rexistros pendentes despois dun envío que fallou. É posible que aínda deban agardar antes de enviarse. Os rexistros que están retidos seguen retidos.",
+    "Volve tentar enviar os rexistros pendentes despois dun envío que fallou. É posible que aínda deban agardar antes de enviarse.",
   "box_status.retry_help_guide": "Máis información sobre como volver tentar o envío",
   "box_status.retried":
     "Volverase tentar o envío de {count} rexistros en canto a Axencia Tributaria permita o seguinte envío.",

@@ -191,10 +191,6 @@ Se o servidor segue sen contactar coa Axencia Tributaria, os rexistros volven qu
 
 Sen o certificado, a fila explica por que o servidor non pode enviar os rexistros. Instala o certificado en **Axustes do local → Negocio**. O servidor volve tentalo nun prazo de cinco minutos.
 
-Se a Axencia Tributaria rexeita varios rexistros seguidos polo mesmo motivo e quedan retidos,
-**Téntao de novo agora** non os libera. O servidor volve tentar enviar o primeiro cada hora.
-O aviso da campá explica por que quedaron retidos.
-
 ## Resolve un conflito de identidade de facturación {#invoice-conflict}
 
 Se o servidor deixa de emitir facturas porque a súa identidade entra en conflito cunha resposta

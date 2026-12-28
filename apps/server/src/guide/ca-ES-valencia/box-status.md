@@ -200,10 +200,6 @@ amb Hisenda, tornen a quedar pendents.
 
 Sense el certificat, la fila explica per què el servidor no pot enviar els registres. Instal·la el certificat a **Ajustos del local → Negoci**. El servidor ho torna a provar en un màxim de cinc minuts.
 
-Si Hisenda rebutja diversos registres seguits pel mateix motiu, **Torna-ho a provar ara** no
-allibera els registres parats. El servidor torna a provar d’enviar el primer cada hora.
-L’avís de la campana explica per què s’han parat.
-
 ## Conflicte d’identitat de facturació {#invoice-conflict}
 
 Si el servidor deixa d’emetre factures perquè la seua identitat entra en conflicte amb una

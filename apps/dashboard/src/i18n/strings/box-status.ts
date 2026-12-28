@@ -153,7 +153,7 @@ export const catalanBoxStatus = {
   "box_status.retry": "Torna-ho a provar ara",
   "box_status.retry_help_label": "Què fa «Torna-ho a provar ara»",
   "box_status.retry_help":
-    "Torna a intentar l’enviament dels registres pendents després d’un enviament fallit. Pot ser que encara hagin d’esperar abans d’enviar-se. Els registres aturats continuen aturats.",
+    "Torna a intentar l’enviament dels registres pendents després d’un enviament fallit. Pot ser que encara hagin d’esperar abans d’enviar-se.",
   "box_status.retry_help_guide": "Més informació sobre com tornar a provar l’enviament",
   "box_status.retried":
     "Es tornarà a provar d’enviar {count} registres tan bon punt Hisenda permeti el proper enviament.",
@@ -435,7 +435,7 @@ export const valencianBoxStatus = {
   "box_status.tax.nothing_yet": "Encara no hi ha res per a enviar",
   "box_status.tax.not_filing": "Este servidor no envia registres a Hisenda",
   "box_status.retry_help":
-    "Torna a intentar l’enviament dels registres pendents després d’un enviament fallit. Pot ser que encara hagen d’esperar abans d’enviar-se. Els registres parats continuen parats.",
+    "Torna a intentar l’enviament dels registres pendents després d’un enviament fallit. Pot ser que encara hagen d’esperar abans d’enviar-se.",
   "box_status.tax.unsent_held": "{count} registres pendents d’enviar · com a mínim un està parat",
   "box_status.tax.unsent_held_one": "1 registre pendent d’enviar · està parat",
   "box_status.retried":
