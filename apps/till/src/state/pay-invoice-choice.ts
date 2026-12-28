@@ -150,7 +150,11 @@ export function payInvoiceChoiceFor(
     compareDecimal(decimal(open.balance.total), decimal("0")) <= 0
   )
     return { offered: false, invoice: null };
-  return { offered, invoice };
+  // The box takes no receipt from the order's choice once the bill was reopened; Change offers one.
+  return {
+    offered,
+    invoice: bill?.reopened && invoice ? { ...invoice, receiptAllowed: false } : invoice,
+  };
 }
 
 /** The full invoice the bill holds, whether or not Pay offers its choice: a payer's own invoice is

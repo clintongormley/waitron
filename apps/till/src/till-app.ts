@@ -5836,6 +5836,8 @@ export class TillApp extends TillStartup {
       directReaderControl: this.#directReaderControl.bind(this),
       counterSettled: this.#counterTender.checked,
       documentDelivery: () => this.#documentDelivery,
+      customerChange: () => this.#customerChange,
+      fullInvoice: () => this.#fullInvoice,
       equipmentFlow: () => this.#equipmentFlow,
       fixedPayReader: this.#fixedPayReader.bind(this),
       foundBillPay: () => this.#foundBillPay,

@@ -54,11 +54,12 @@ export class FullInvoiceReissueApi extends DraftsApi {
     this.#request = request;
   }
   /** Files nothing; refused as the write would be. */
-  previewFullInvoice(saleId: string): Promise<FullInvoicePreview> {
+  previewFullInvoice(saleId: string, options: ReadOptions = {}): Promise<FullInvoicePreview> {
     return this.#request(
       `/api/transactions/${encodeURIComponent(saleId)}/full-invoice/preview`,
       "POST",
       {},
+      options.signal,
     );
   }
   makeFullInvoice(

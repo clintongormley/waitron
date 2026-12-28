@@ -483,6 +483,13 @@ export class TillPayViews {
         this.options.opening().openReceiptFromPay(open, receipt, false),
       );
     if (!offered) return;
+    const bill =
+      open.surface === "table"
+        ? this.options.bill.partyBills.find((row) => row.workingOrderId === open.billId)
+        : undefined;
+    if (bill?.reopened) {
+      return void this.options.invoiceRecipient().changeReopened(open, bill, this.options);
+    }
     this.options
       .invoiceRecipient()
       .chooseFromPay(

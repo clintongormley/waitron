@@ -1,5 +1,10 @@
 import { compareDecimal, decimal } from "@waitron/shared";
-import { awaitsReceipt } from "../state/bill-state.js";
+import {
+  openBillCustomer,
+  readBillCustomer,
+  type BillCustomer,
+} from "../customer-change-flow-bill.js";
+import { awaitsReceipt, billLabel } from "../state/bill-state.js";
 import {
   PaidBillClose,
   saveInvoiceDelivery,
@@ -44,14 +49,60 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
     const screen = order();
     if (screen) await focusIn(screen, "[data-table-menu]", { preventScroll: true });
   };
+  /** The box of a reopened bill whose document is a full invoice, or becomes one once it closes. */
+  const reopenedInvoice = (billId: string) => {
+    const name = till.invoice(billId)?.recipient.legalName;
+    if (name === undefined) return null;
+    return {
+      name,
+      delivery: null,
+      receiptAllowed: false,
+      readOnly: !till.takesOrders() || !till.fullInvoices(),
+      onChange: () => void changeCustomer(billId),
+      onReceipt() {},
+    };
+  };
+  /** A reopened bill's customer is its invoice's, which the order's choice does not change. */
+  const changeCustomer = async (billId: string) => {
+    const { api, operatorSession, orderVisit } = app.bill;
+    const current = () =>
+      app.bill.api === api &&
+      app.bill.operatorSession === operatorSession &&
+      app.bill.orderVisit === orderVisit &&
+      till.shows(billId);
+    const found: BillCustomer[] = [];
+    const read = async (signal: AbortSignal) =>
+      void found.push(await readBillCustomer(api, billId, signal));
+    await close.save(billId, read, true);
+    if (found[0] === undefined || !current()) return;
+    openBillCustomer(app, found[0], {
+      backLabel: order()?.tableHeading ?? "",
+      billName: billLabel(row(billId)!),
+      panel: () => ({ panelInset: order()?.orderPaneInset ?? 0, overPay: false }),
+      hold: (run) =>
+        close.hold(billId, async () => {
+          await run();
+          await reread(billId);
+        }),
+      focus: async () => {
+        await app.app.updateComplete;
+        const screen = order();
+        if (!screen || !current()) return;
+        const near = ["[data-closing-invoice] till-pay-invoice-line", "[data-table-menu]"];
+        await focusIn(screen, near, { preventScroll: true });
+      },
+    });
+  };
   return {
-    closes: (billId) =>
-      close.closes(billId, paidSoFar(billId), {
+    closes: (billId) => {
+      const closes = close.closes(billId, paidSoFar(billId), {
         // The invoice line pressed is drawn from the bill's row, on the order screen.
         onChange: (line) =>
           app.invoiceRecipient().chooseBillInvoice(billId, row(billId)!.revision, order()!, line),
         onReceipt: () => void receiptInstead(billId),
-      }),
+      });
+      return "correction" in closes ? { ...closes, invoice: reopenedInvoice(billId) } : closes;
+    },
     press: (billId, way) => close.press(billId, way),
     emailStep: (billId) => close.emailStep(billId),
     leave: () => close.leave(),

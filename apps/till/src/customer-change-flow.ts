@@ -2,6 +2,7 @@ import { html, nothing, type ReactiveControllerHost } from "lit";
 import { CustomerChange } from "./state/customer-change.js";
 import "./widgets/customer-change-screen.js";
 import type { TillApi } from "./api/client.js";
+import type { BillOrigin } from "./customer-change-flow-bill.js";
 import type { CustomerChangeOpen } from "./screens/till-receipt-customer-change.js";
 import type { CustomerChangeDocument, CustomerChangeOutcome } from "./api/customer-change-api.js";
 import type { WaitingChange } from "./api/full-invoice-reissue-api.js";
@@ -102,13 +103,16 @@ const underWayFailedOrUnknown = (sent: InvoiceDeliveryAttempt | null) =>
 const emailCannotWork = (sent: InvoiceDeliveryAttempt | null) =>
   sent?.emailFailure !== undefined && SETTINGS_FAULTS.has(sent.emailFailure);
 
-/** Change customer over the past invoice Find a bill shows, opened by its `customer-change-open`. */
+/** Change customer over the past invoice Find a bill shows, opened by its `customer-change-open`, or
+ * over a reopened bill, opened by the Change of its invoice box. */
 export class CustomerChangeFlow {
   readonly #deps: CustomerChangeFlowDeps;
   #open: CustomerChange | null = null;
   #done: Done | null = null;
   /** The receipt the ticket showed when the screen opened. */
   #from: object | null = null;
+  /** The reopened bill's screen, when the bill opened this one. */
+  #origin: BillOrigin | undefined;
   /** The change waiting for the invoice to open again; dropped by a sign-out or a new opening. */
   #pending: object | null = null;
   #following: ReturnType<typeof setTimeout> | undefined;
@@ -117,8 +121,9 @@ export class CustomerChangeFlow {
     this.#deps = deps;
   }
 
-  start({ saleId, view }: CustomerChangeOpen): void {
+  start({ saleId, view }: CustomerChangeOpen, origin?: BillOrigin): void {
     this.#open = new CustomerChange(saleId, view);
+    this.#origin = origin;
     this.#from = this.#deps.receipt();
     this.#done = this.#pending = null;
     this.#deps.host.requestUpdate();
@@ -127,6 +132,7 @@ export class CustomerChangeFlow {
   /** Drops the screen, as a sign-out must. */
   close(): void {
     this.#open = this.#from = null;
+    this.#origin = undefined;
     this.#done = this.#pending = null;
     clearTimeout(this.#following);
     this.#deps.host.requestUpdate();
@@ -145,8 +151,10 @@ export class CustomerChangeFlow {
 
   #left(open: CustomerChange, outcome?: CustomerChangeOutcome | WaitingChange): void {
     if (this.#open !== open) return;
-    const from = this.#from;
+    const [from, origin] = [this.#from, this.#origin];
     this.close();
+    // Also when left: an earlier press that got no answer may have reached the box.
+    if (origin !== undefined) return void origin.hold(async () => {}).then(() => origin.focus());
     if (outcome === undefined) return this.#deps.focusTicket();
     if (!("corrective" in outcome)) {
       void this.#deps.openBill().then((opened) => {
@@ -365,7 +373,7 @@ export class CustomerChangeFlow {
       .change=${open}
       .api=${this.#deps.api()}
       .lookupAddress=${this.#deps.lookupAddress}
-      .backLabel=${this.#deps.invoiceNumber()}
+      .backLabel=${this.#origin?.backLabel ?? this.#deps.invoiceNumber()}
       @customer-change-done=${(event: CustomEvent<CustomerChangeOutcome | WaitingChange>) =>
         this.#left(open, event.detail)}
       @customer-change-cancel=${() => this.#left(open)}
