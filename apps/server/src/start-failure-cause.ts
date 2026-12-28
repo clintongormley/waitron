@@ -165,7 +165,9 @@ export function startFailureText(
   const { title, line, red, unusable } = layout;
   const { place } = given;
   // Such a box shows no Open setup, so this is its only way on.
-  const retry = layout.retry ?? (title === "wrongData" && sellsElsewhere(place));
+  const barred = title === "wrongData" && sellsElsewhere(place);
+  const retry = layout.retry ?? barred;
+  const heading = barred && place?.is !== "moving" ? "notMain" : title;
   const words = wordsIn(locale);
   const own = line ? [words[line]] : [];
   const sent = given.sent === undefined ? [] : [given.sent ? words.reportSent : REPORT_TO_COME];
@@ -175,5 +177,5 @@ export function startFailureText(
   if (place?.is === "replaced") lines.unshift(words.sellsElsewhere);
   if (place?.is === "spare" && !layout.takingOver) lines.unshift(words.isSpare);
   const ways = place ? otherBoxWays(layout, place, words, given.wayOut) : [];
-  return { title: words[title], ...(red && { red: words[red] }), lines, retry, ways };
+  return { title: words[heading], ...(red && { red: words[red] }), lines, retry, ways };
 }

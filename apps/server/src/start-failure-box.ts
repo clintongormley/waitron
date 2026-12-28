@@ -43,9 +43,9 @@ export interface StartFailureBox {
   practice: boolean;
 }
 
-/** The restaurant sells on another box, so nothing on this one may lead to a second one. */
+/** The restaurant sells, or may sell, on another box, so this one may not open a second one. */
 export const sellsElsewhere = (box?: StartFailureBox) =>
-  box?.is === "spare" || box?.is === "replaced";
+  box?.is === "spare" || box?.is === "moving" || box?.is === "replaced";
 
 /** Reads a box that is not running, writing nothing. Never rejects. */
 export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise<StartFailureBox> {

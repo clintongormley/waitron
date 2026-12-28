@@ -154,7 +154,7 @@ export interface EnvironmentRecoveryDeps {
   roots: Roots;
   baseEnv: NodeJS.ProcessEnv;
   onFinished: () => Promise<void>;
-  /** Whether the restaurant sells on another box, where the move is refused. */
+  /** Whether the restaurant sells, or may sell, on another box, where the move is refused. */
   elsewhere?: () => Promise<boolean>;
 }
 

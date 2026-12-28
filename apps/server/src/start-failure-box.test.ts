@@ -154,6 +154,8 @@ const chart: Arrange = ({ db }) => {
 };
 const elsewhere = { [UNKNOWN]: page([ELSEWHERE]), [VERSION]: REPLACED, [FULL]: REPLACED };
 const WRONG = "deployment.environment_mismatch";
+const NOT_MAIN = "This is not the main box, and it cannot use its data";
+const ORDINARY = "This box cannot use this restaurant&#39;s data";
 const REAL = "The data is from real sales, and this box is set up for practice.";
 const replaced = { ...elsewhere, [WRONG]: page([ELSEWHERE, REAL]) };
 const silent = { [UNKNOWN]: NOTHING, [VERSION]: STOPPED, [FULL]: STOPPED };
@@ -229,14 +231,16 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
 });
 
 it.each([
-  ["the spare", spare],
-  ["a replaced box", all(paired, mark("replaced.json"))],
+  ["the spare", spare, NOT_MAIN],
+  ["a replaced box", all(paired, mark("replaced.json")), NOT_MAIN],
+  ["a spare taking over", all(spare, move(other, nodeId)), ORDINARY],
 ])(
   "%s with data of the wrong kind has only Try again, and refuses every form",
-  async (_, given) => {
+  async (_, given, title) => {
     const app = await failedApp(await failedBox("production", true, given), WRONG);
     const { body } = (await reportAndPage(app)).page;
-    expect(body.match(/class="row"|(?<=action=").*?(?=[?"])/g)).toEqual(["/recovery-api/retry"]);
+    const shows = body.match(/(?<=<h1>).*?(?=<)|class="row"|(?<=action=").*?(?=[?"])/g);
+    expect(shows).toEqual([title, "/recovery-api/retry"]);
     expect((await confirmReset(app)).status).toBe(409);
     const form = new URLSearchParams({ choice: "move", password: "x" });
     for (const to of ["bookings/off", "go-live/back", "restore/discard", "environment/start-again"])
