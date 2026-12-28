@@ -85,7 +85,7 @@ are relative to this file.
   tail is written through `redactSecrets` and the personal-data mask (except the frozen-process
   watchdog's own line, which goes through neither)** (owner decision 2026-09-26;
   the partial personal-data mask, 2026-10-26). `redactSecrets` masks only a
-  password in a URL; the report also masks the set values of the variables the environment inventory
+  password in a URL; the report also masks email addresses and the set values of the variables the environment inventory
   marks secret, from the environment and the box files that own them, including a value a file
   held when the page was built or for an earlier report (`apps/server/src/recovery-secrets.ts`). In place of
   the log it says that the log is hidden when a box file exists but cannot be read, or

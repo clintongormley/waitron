@@ -3,7 +3,6 @@ import {
   BOX_FORM_STYLE,
   BOX_LANGUAGE,
   BOX_LANGUAGES,
-  POST_LANGUAGE,
   boxLanguageChoices,
   languageLabel,
   messageBody,
@@ -105,7 +104,8 @@ cursor: pointer;
 .icon { forced-color-adjust: none; background: CanvasText; }
 }`;
 
-const HEAD = "<noscript><style>.theme-menu { display: none; }</style></noscript>";
+const hideWithoutScripts = (part: string) =>
+  `<noscript><style>${part} { display: none; }</style></noscript>`;
 
 // Changing the language of a form's answer stays in this document: asking for it again would send
 // the form again.
@@ -158,8 +158,16 @@ mark();
 })();</script>`;
 
 export const REPORT_QUERY = "report";
-const address = (locale: SupportedLocale, query = "") =>
-  escapeHtml(`/?${BOX_LANGUAGE}=${locale}${query && `&${query}`}`);
+const address = (locale: SupportedLocale, links?: URLSearchParams, query = {}) => {
+  const asked = { [BOX_LANGUAGE]: locale, ...Object.fromEntries(links ?? []), ...query };
+  return escapeHtml(`/?${new URLSearchParams(asked)}`);
+};
+/** The language is in each form's address, so that its answer keeps it without scripts. */
+const bodyIn = (locale: SupportedLocale, message: BoxMessage) =>
+  messageBody(message).replace(
+    /(<form method="post" action="[^"?]+)/g,
+    `$1?${BOX_LANGUAGE}=${locale}`,
+  );
 
 /** `links`: the open address, when it can be asked for again in another language. */
 function controls(locale: SupportedLocale, links?: URLSearchParams): string {
@@ -170,7 +178,7 @@ function controls(locale: SupportedLocale, links?: URLSearchParams): string {
     (choice) =>
       `<button type="button" data-theme-choice="${choice}">${escapeHtml(words[choice])}</button>`,
   );
-  return `<div class="report"><a class="quiet" href="${address(locale, REPORT_QUERY)}">${escapeHtml(words.report)}</a></div>
+  return `<div class="report"><a class="quiet" href="${address(locale, links, { [REPORT_QUERY]: "" })}">${escapeHtml(words.report)}</a></div>
 <div class="controls"><a class="quiet" href="/legal/declaration" aria-label="${escapeHtml(words.about)}"><span aria-hidden="true">ⓘ</span></a>
 <details class="menu theme-menu"><summary aria-label="${escapeHtml(words.theme)}"><span class="icon"></span></summary><div>${themes.join("")}</div></details>
 <nav class="box-languages" aria-label="${languageLabel(locale)}"><details class="menu"><summary aria-label="${code} ${name}"><span class="name">${name}</span><span class="code">${code}</span><span class="icon chevron"></span></summary><div>${boxLanguageChoices(locale, links)}</div></details></nav></div>`;
@@ -184,7 +192,7 @@ function renderFrame(
   head = "",
 ): string {
   return renderBoxPage(locale, title, body, BOX_FORM_STYLE + FRAME_STYLE + style, {
-    head: HEAD + POST_LANGUAGE + head,
+    head: hideWithoutScripts(".theme-menu") + head,
     documentTitle: title,
     header: controls(locale, links),
     bodyEnd: MENU_SCRIPT,
@@ -197,16 +205,16 @@ export function renderStartFailurePage(
   message: BoxMessage,
   links: URLSearchParams,
 ): string {
-  return renderFrame(locale, message, messageBody(message), links);
+  return renderFrame(locale, message, bodyIn(locale, message), links);
 }
 
-/** The page the header's Report a problem opens. */
-export function reportMessage(locale: SupportedLocale): BoxMessage {
+/** The page the header's Report a problem opens; Back returns to the page `links` names. */
+export function reportMessage(locale: SupportedLocale, links: URLSearchParams): BoxMessage {
   const words = START_FAILURE_FRAME_WORDS[locale];
   return {
     title: words.report,
     body: `<p class="line">${escapeHtml(words.reportSaved)}</p>
-<div class="foot"><a class="quiet" href="${address(locale)}">${escapeHtml(words.back)}</a><a class="box-button" href="/recovery-api/report">${escapeHtml(words.download)}</a></div>`,
+<div class="foot"><a class="quiet" href="${address(locale, links)}">${escapeHtml(words.back)}</a><a class="box-button" href="/recovery-api/report">${escapeHtml(words.download)}</a></div>`,
   };
 }
 
@@ -219,14 +227,16 @@ export async function renderBoxFormAnswer(
   message: (locale: SupportedLocale) => BoxMessage | Promise<BoxMessage>,
   finished = false,
 ): Promise<string> {
-  const answer = (shown: BoxMessage) => `<div id="box-answer">${messageBody(shown)}</div>`;
+  const answer = (lang: SupportedLocale, shown: BoxMessage) =>
+    `<div id="box-answer">${bodyIn(lang, shown)}</div>`;
   const current = await message(locale);
-  let body = answer(current);
+  let body = answer(locale, current);
   for (const { code } of BOX_LANGUAGES) {
-    const other = code === locale ? "" : controls(code) + answer(await message(code));
+    const other = code === locale ? "" : controls(code) + answer(code, await message(code));
     body += `<template id="answer-${code}">${other}</template>`;
   }
-  return renderFrame(locale, current, body, undefined, finished ? OWN_ADDRESS : "");
+  const head = hideWithoutScripts("nav.box-languages") + (finished ? OWN_ADDRESS : "");
+  return renderFrame(locale, current, body, undefined, head);
 }
 
 /** The answer to a finished form, naming what was asked for and that it is done. */

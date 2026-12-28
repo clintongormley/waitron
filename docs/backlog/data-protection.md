@@ -377,7 +377,7 @@ by the answers):
   as `todayName` and is masked: `{"todayName":"S***r","field":"name",…}`. Left visible: the names of
   things, even when they name someone (a floor-plan table named "García" still logs
   `{"label":"García",…}`, and so do a device named "Marta's phone" and a venue named after its
-  owner); email-shaped text inside a message, because the mask goes by key, not by pattern; the
+  owner); email-shaped text inside a message in the log file, because its mask goes by key, not by pattern (the report of a box that did not start hides it); the
   answer to the request, which keeps every detail; and the frozen-process watchdog's own line,
   which writes no person's details today. The report's tail still shows lines the last
   running server wrote, not only the failed start's, because they explain a stop that server saw.

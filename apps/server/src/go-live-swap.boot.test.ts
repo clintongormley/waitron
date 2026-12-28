@@ -353,7 +353,7 @@ it("offers the way back only for a live restaurant that never sold", LONG, async
   const saved = await swapFile();
   const [home, form] = ["https://box.test/", "https://box.test/?go-back"];
   const forms = async (path: string) =>
-    [...(await ask(path)).html.matchAll(/<form[^>]* action="([^"]*)/g)].map(([, to]) => to);
+    [...(await ask(path)).html.matchAll(/<form[^>]* action="([^"?]*)/g)].map(([, to]) => to);
   const others = ["/recovery-api/bookings/off", "/recovery-api/retry"];
   expect(await forms(home)).toEqual(others);
   expect((await ask(home)).html).toMatch(/href="[^"]*go-back[^>]*>Go back to Preparation</);

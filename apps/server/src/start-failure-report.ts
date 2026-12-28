@@ -3,12 +3,17 @@ import { join } from "node:path";
 import { LOG_FILE_NAME } from "@waitron/db";
 import { builtRelease, formatAbsoluteTime, formatBytes } from "@waitron/shared";
 import { errnoOf } from "./errno.js";
+import { maskEmail } from "./log-personal-data.js";
 import { HOLDER_NAMES } from "./i18n/recovery-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
 import { redactSecrets } from "./redact-secrets.js";
 import { secretMask } from "./recovery-secrets.js";
 
 const MAX_LOG_LINES = 200;
+// Starts only where a run of address characters starts, so a long run is read once. A version after
+// the @ is a package's.
+const EMAIL =
+  /(?<![\p{L}\p{M}\p{N}._%+&'-])[\p{L}\p{M}\p{N}._%+&'-]+@(?!\d+\.\d)[\p{L}\p{M}\p{N}.-]+\.\p{L}+/gu;
 
 interface LogView {
   /** The log exists, but its secrets cannot all be masked, so none of it is shown. */
@@ -78,12 +83,14 @@ async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Pro
   const lines = mask(text)
     .split("\n")
     .filter((line) => line !== "");
+  const shown = (line: string) => mask(line).replace(EMAIL, maskEmail);
   // Read from the whole file, so the tail's line cap cannot cut the failure off.
   const lastFailure = lastFailureIn(lines);
   return {
     hidden: false,
-    tail: lines.slice(-MAX_LOG_LINES).map((line) => mask(tailLine(line))),
-    lastFailure: lastFailure === null ? null : { ...lastFailure, detail: mask(lastFailure.detail) },
+    tail: lines.slice(-MAX_LOG_LINES).map((line) => shown(tailLine(line))),
+    lastFailure:
+      lastFailure === null ? null : { ...lastFailure, detail: shown(lastFailure.detail) },
   };
 }
 

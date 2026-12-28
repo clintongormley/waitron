@@ -127,7 +127,7 @@ it("offers the discard form for unreadable state in both languages, with a safe 
     expect(body).toContain(`>${action}</button>`);
     expect(body).toContain(`formnovalidate>${stop}</button>`);
     expect(body).toContain('name="password"');
-    expect(body).toContain('action="/recovery-api/restore/discard"');
+    expect(body).toContain('action="/recovery-api/restore/discard?');
     expect(await (await f.request("/", undefined, locale, false)).text()).not.toContain(
       'name="password"',
     );
@@ -372,7 +372,7 @@ it("keeps the recovery page usable when the restore folder cannot be read", asyn
   expect(await (await f.request("/recovery-api/report")).text()).toContain(
     "restore.flow_unreadable",
   );
-  expect(body).toContain('action="/recovery-api/retry"');
+  expect(body).toContain('action="/recovery-api/retry?');
   expect(body).not.toContain('name="password"');
 });
 

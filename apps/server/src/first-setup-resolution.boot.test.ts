@@ -612,7 +612,7 @@ const REFUSED_TEXT = {
  */
 const DISK_LINES = [
   "Free space on the box's disk",
-  "recovery. This start was not counted: the disk is full.",
+  "This start was not counted: the disk is full.",
 ];
 const reportOver = async (port: number, language = "en-GB") =>
   (await overHttps(port, "/recovery-api/report", language)).body;
@@ -900,7 +900,7 @@ it.each(MODES)(
 
 const FOUND_FILES = "setup.start_again_files_found" as const;
 const KEPT = "setup.start_again_kept" as const;
-const CHOICE_FORM = 'action="/recovery-api/start-again"';
+const CHOICE_FORM = 'action="/recovery-api/start-again?';
 const titleOf = (code: typeof FOUND_FILES | typeof KEPT, locale: "en-GB" | "es-ES") =>
   escapeHtml(OPERATOR_WORDS[code]![locale].title);
 

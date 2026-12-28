@@ -230,8 +230,11 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     await page.goto("https://waitron.local/box-screen");
     next = recovery;
     await page.waitForURL("https://waitron.local/", { timeout: 8500 });
-    const retry = page.locator('form[action="/recovery-api/retry"]');
+    const retry = page.locator('form[action^="/recovery-api/retry"]');
     await retry.waitFor();
+    expect(await page.getByRole("link", { name: "Report a problem" }).count()).toBe(0);
+    const [home, report] = ["/", "/?report"].map((path) => recovery.request(path, {}, local));
+    expect(await (await report!).text()).toBe(await (await home!).text());
     const poll = await page.waitForResponse("**/box-screen*");
     expect(poll.status()).toBe(204);
     expect(await poll.headerValue("X-Waitron-Recovery")).toBe("1");

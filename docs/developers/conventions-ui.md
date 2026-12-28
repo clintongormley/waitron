@@ -1782,7 +1782,8 @@ What stays visible, on purpose (the S10 plan's decisions 4 to 7 and 10):
   venue's. A new detail that names a person is named for whose it is (`guestName`,
   `customerTaxId`), because the list is flat across every code and a bare `name` cannot be masked
   without masking every thing's name.
-- **Free text is not searched.** The mask goes by key, never by anything shaped like an email
+- **Free text in the log is not searched**, though the report of a box that did not start also hides
+  email addresses there (`apps/server/src/start-failure-report.ts`). The logger's mask goes by key, never by anything shaped like an email
   address, which would also hide the user half of a URL that `redactSecrets` leaves visible.
 - **Lines written before a box had the mask** stay until rotation pushes them out.
 

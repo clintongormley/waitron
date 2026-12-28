@@ -66,11 +66,11 @@ describe("recovery page idle retry", () => {
     expect(onRetry).toHaveBeenCalledOnce();
   });
 
-  it("waits five minutes from the last overlapping form or page finishing", async () => {
-    const { app, onRetry } = listening();
+  it.each(["form", "report"])("waits five minutes from the last %s or page", async (sent) => {
     const held = new EventEmitter();
+    const { app, onRetry } = listening({ freeSpace: () => once(held, "done").then(() => null) });
     app.post("/recovery-api/form", async () => Response.json(await once(held, "done")));
-    const form = app.request("/recovery-api/form", { method: "POST" });
+    const form = app.request(`/recovery-api/${sent}`, { method: sent === "form" ? "POST" : "GET" });
     await app.request("/");
     vi.advanceTimersByTime(300_000);
     expect(onRetry).not.toHaveBeenCalled();
@@ -1174,21 +1174,14 @@ it.each([
   const app = recoveryApp({
     knownSecrets: NO_SECRETS,
     state: fail(FRESH, "append_only.triggers_changed", new Date(2031, 9, 11, 10, 0), triggers),
-    logDir: await logWith([line("server.boot_failed", { detail: "probe detail" })]),
+    logDir: await logWith([line("server.boot_failed", { detail: "probe why" })]),
     onRetry: vi.fn(),
     freeSpace: async () => 4_321,
     ...extra,
   });
   const { report } = await reportAndPage(app);
   const names = fail === refusedWhileRunning ? [...triggers.missing, ...triggers.altered] : [];
-  const kept = [
-    "append_only.triggers_changed",
-    "2031",
-    "2026",
-    "4 kB",
-    "probe detail",
-    "boot_failed",
-  ];
+  const kept = ["append_only.triggers_changed", "2031", "2026", "4 kB", "probe why", "boot_failed"];
   for (const [, language] of LOCALES) {
     const { page } = await reportAndPage(app, language);
     for (const text of [...kept, ...names]) {
@@ -1745,8 +1738,8 @@ describe("recoveryApp's Start again choice", () => {
   const FOUND = OPERATOR_WORDS["setup.start_again_files_found"]!["en-GB"];
   const KEPT = OPERATOR_WORDS["setup.start_again_kept"]!["en-GB"];
   const WORDS = START_AGAIN_PAGE_WORDS["en-GB"];
-  const FORM_ACTION = 'action="/recovery-api/start-again"';
-  const RETRY_ACTION = 'action="/recovery-api/retry"';
+  const FORM_ACTION = 'action="/recovery-api/start-again?';
+  const RETRY_ACTION = 'action="/recovery-api/retry?';
 
   function startAgainOf(choose?: StartAgain["choose"]) {
     const onFinished = vi.fn(() => Promise.resolve());

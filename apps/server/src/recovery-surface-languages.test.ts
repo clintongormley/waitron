@@ -84,7 +84,7 @@ it("switches the Move refusal and the recorded folder without replaying either s
   await move.check();
   const submit = async () => {
     await page.locator("#start-again-password").fill("pw");
-    await page.locator('form[action="/recovery-api/start-again"] button[type="submit"]').click();
+    await page.locator('form[action^="/recovery-api/start-again"] button[type="submit"]').click();
   };
   await submit();
   for (const moved of [false, true]) {

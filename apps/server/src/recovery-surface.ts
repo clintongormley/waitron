@@ -226,7 +226,7 @@ export function recoveryApp(deps: RecoveryDeps) {
   };
   app.use(async ({ req: { method, path } }, next) => {
     const form = method === "POST" && path.startsWith("/recovery-api/");
-    if (!form && !(method === "GET" && path === "/")) return next();
+    if (!form && !(method === "GET" && ["/", "/recovery-api/report"].includes(path))) return next();
     clearTimeout(timer);
     active++;
     try {
@@ -345,15 +345,15 @@ export function recoveryApp(deps: RecoveryDeps) {
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
     const secure = isSecure(c);
-    if (c.req.query(REPORT_QUERY) !== undefined)
-      return c.html(
-        renderStartFailurePage(
-          locale,
-          reportMessage(locale),
-          new URLSearchParams({ [REPORT_QUERY]: "" }),
-        ),
-      );
+    const onBox = requestProvenFromBox(c);
     const goingBack = failedStart !== undefined && c.req.query(GO_BACK_QUERY) !== undefined;
+    const links = new URLSearchParams(goingBack ? { [GO_BACK_QUERY]: "" } : {});
+    // The box's own browser cannot save a file.
+    if (!onBox && c.req.query(REPORT_QUERY) !== undefined) {
+      const report = reportMessage(locale, links);
+      links.set(REPORT_QUERY, "");
+      return c.html(renderStartFailurePage(locale, report, links));
+    }
     const page = await (goingBack ? drawGoBack : draw)({
       locale,
       secure,
@@ -365,10 +365,10 @@ export function recoveryApp(deps: RecoveryDeps) {
 <script type="module" src="/recovery-ui/${entry}"></script>`;
       page.body = aroundRetryForm(page.body, { below: offer });
     }
-    if (requestProvenFromBox(c)) {
+    if (onBox) {
       page.body += leaveWhenDone("/box-screen", true);
+      page.style += ".report { display: none; }";
     }
-    const links = new URLSearchParams(goingBack ? { [GO_BACK_QUERY]: "" } : {});
     return c.html(renderStartFailurePage(locale, page, links));
   });
 

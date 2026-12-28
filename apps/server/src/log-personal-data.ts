@@ -20,7 +20,7 @@ function maskName(value: string): string {
 // domain; anything else under an email key is masked as one piece.
 const EMAIL_SHAPE = /^([^@\s]+)@([^@\s]+)\.(\p{L}+)$/u;
 
-function maskEmail(value: string): string {
+export function maskEmail(value: string): string {
   const parts = EMAIL_SHAPE.exec(value);
   if (parts === null) return maskPiece(value);
   const [, local, domain, ending] = parts;

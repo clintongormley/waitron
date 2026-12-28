@@ -66,13 +66,13 @@ it.each([
   expect(await reportOf(surface)).toContain("deployment.environment_mismatch");
   expect(html).toContain("<p>This box did not start selling.</p>");
   expect(html).toContain("This choice cannot be made over HTTP.");
-  expect(html).not.toContain('action="/recovery-api/environment/start-again"');
+  expect(html).not.toContain('action="/recovery-api/environment/start-again');
   const socket = new TLSSocket(new Socket());
   try {
     const secure = await (
       await surface.request("https://box.test/", {}, { incoming: { socket } })
     ).text();
-    expect(secure).toContain('action="/recovery-api/environment/start-again"');
+    expect(secure).toContain('action="/recovery-api/environment/start-again');
     expect(secure).toContain(">Start again</button>");
     expect(secure).toContain(">Stop</button>");
   } finally {
@@ -331,7 +331,7 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
           { incoming: { socket } },
         )
       ).text();
-      expect(html).toContain('action="/recovery-api/environment/start-again"');
+      expect(html).toContain('action="/recovery-api/environment/start-again');
       expect(html).toContain('name="password"');
       expect(html).toContain(`>${move}</button>`);
       expect(html).toContain(`formnovalidate>${stop}</button>`);

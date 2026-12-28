@@ -2190,7 +2190,7 @@ setInterval(() => {}, 1000);`;
         [
           ...html
             .slice(html.indexOf("</header>"))
-            .matchAll(/<form[^>]*action="([^"]*)"[^>]*>|<button[^>]*>([^<]*)<\/button>/g),
+            .matchAll(/<form[^>]*action="([^"?]*)[^>]*>|<button[^>]*>([^<]*)<\/button>/g),
         ].map((match) => match[1] ?? match[2]);
       expect(choices(page.english)).toEqual(["/recovery-api/retry", "Retry a normal boot"]);
       expect(choices(page.spanish)).toEqual([
@@ -3403,7 +3403,7 @@ it.each(["recovery", "disk-full", "refused"] as const)(
       const socket = new TLSSocket(new Socket());
       try {
         const page = await app!.request("https://box.test/", {}, { incoming: { socket } });
-        expect(await page.text()).toContain('action="/recovery-api/restore/discard"');
+        expect(await page.text()).toContain('action="/recovery-api/restore/discard?');
         const answer = await app!.request(
           "https://box.test/recovery-api/restore/discard",
           {

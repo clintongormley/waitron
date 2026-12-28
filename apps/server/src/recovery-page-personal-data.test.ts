@@ -707,6 +707,18 @@ describe("the recovery page, the log file and stdout carry no person's details",
     expect(withoutLog.both).not.toContain("***");
   });
 
+  it("masks an address inside a sentence, and leaves web addresses and package paths", async () => {
+    const r = await rig();
+    const kept =
+      "g***l@e***e.test https://waitron:***@bucket.example:9000/waitron /node_modules/@waitron/db/ .pnpm/x@1.2.3/y x@1.2.3.tgz";
+    r.log("warn", "mail.send_failed", { message: `No mailbox for ${GEORGE_EMAIL}. ${kept}` });
+    r.log("error", "server.boot_failed", { detail: `Refused <${GEORGE_EMAIL}>.\n${kept}` });
+    const { report } = await r.page();
+    expect(report).toContain(`No mailbox for g***l@e***e.test. ${kept}`);
+    expect(report.split(`Refused <g***l@e***e.test>.\n${kept}`)).toHaveLength(3);
+    expect(report).not.toContain(GEORGE_EMAIL);
+  });
+
   for (const at of ["rcpt", "data"] as const) {
     it(`logs no address or name when the relay refuses an invitation at ${at.toUpperCase()}`, async () => {
       const { adminId } = await setupVenue();

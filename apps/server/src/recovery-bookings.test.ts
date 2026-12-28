@@ -90,7 +90,7 @@ async function fixture(
   ) => {
     const socket = secure ? new TLSSocket(new Socket()) : new Socket();
     try {
-      return await app.request(
+      const answer = await app.request(
         `https://box.test${body === undefined ? "/" : path}`,
         {
           headers: { Origin: "https://box.test", "Accept-Language": locale },
@@ -98,6 +98,8 @@ async function fixture(
         },
         { incoming: { socket } },
       );
+      const html = await answer.text();
+      return new Response(html.replaceAll(/\?box-language=[\w-]+(?=")/g, ""), answer);
     } finally {
       socket.destroy();
     }

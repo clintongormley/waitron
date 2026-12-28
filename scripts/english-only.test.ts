@@ -480,7 +480,6 @@ describe("kept files", () => {
       "apps/server/src/first-fiscal-document-download.e2e.test.ts",
       "apps/server/src/first-fiscal-hour-configured.test.ts",
       "apps/server/src/first-fiscal-hour-readiness.test.ts",
-      "apps/server/src/first-setup-resolution.boot.test.ts",
       "apps/server/src/first-setup-start-again-hour.test.ts",
       "apps/server/src/first-setup-unused-pdf.test.ts",
       "apps/server/src/fiscal-certificate-diagnosis-api.verifactu.test.ts",
