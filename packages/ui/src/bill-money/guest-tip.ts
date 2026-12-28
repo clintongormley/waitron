@@ -3,7 +3,7 @@ import { repeat } from "lit/directives/repeat.js";
 import { formatMoney, formatPercent, guestTipOptions, type GuestTipOption } from "@waitron/shared";
 import "../components/wt-choice-tile.js";
 /** A chosen Other amount stays selected while its tip is unknown. Its amount appears at the end of
- * the tile once the total is known. */
+ * the tile once the total is known. With `unanswered`, the pill for no tip is not shown as chosen. */
 export function guestTipChoices(
   labels: { customAmount: string },
   total: string | null,
@@ -13,7 +13,7 @@ export function guestTipChoices(
   choose: (percent: number) => void,
   custom: () => void,
   typedTip: { amount: string | null } | null = null,
-  pills?: { label: string; choose: () => void },
+  pills?: { label: string; choose: () => void; unanswered?: boolean },
 ): TemplateResult {
   const variant = pills ? "pill" : "tile";
   const size = pills ? "default" : "large";
@@ -48,7 +48,7 @@ export function guestTipChoices(
     return html`<wt-choice-tile
         variant="pill"
         .label=${pills.label}
-        .selected=${agreed === null && typedTip === null}
+        .selected=${agreed === null && typedTip === null && !pills.unanswered}
         @click=${pills.choose}
       ></wt-choice-tile
       >${percentages}${other}`;

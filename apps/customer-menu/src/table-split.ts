@@ -9,6 +9,7 @@ import {
   MAX_GUEST_COUNT,
   subtractDecimal,
   sumDecimals,
+  type Decimal,
   type guestMenuWords,
 } from "@waitron/shared";
 import { typedMoney } from "@waitron/ui/src/bill-money/amount-field.js";
@@ -16,7 +17,7 @@ import { amountRemainder, moneyPlus } from "@waitron/ui/src/bill-money/balance.j
 import { guestTipChoices } from "@waitron/ui/src/bill-money/guest-tip.js";
 import "@waitron/ui/src/components/wt-price-input.js";
 import "@waitron/ui/src/components/wt-stepper.js";
-import { css, html, nothing } from "lit";
+import { css, html, nothing, type TemplateResult } from "lit";
 import { postCollection } from "./collection-checkout.js";
 import type { GuestTable } from "./guest-table.js";
 
@@ -28,9 +29,12 @@ export const tableSplitStyles = css`
     inline-size: 100%;
     justify-content: space-between;
   }
-  .guest-order > .title-row wt-button {
+  .guest-order > .title-row wt-button,
+  .split-tip wt-button {
     --wt-action-text: var(--wt-color-primary-text);
     --wt-button-padding-inline: 0px;
+  }
+  .guest-order > .title-row wt-button {
     margin-block: calc(-1 * var(--wt-space-3));
   }
   .split-sums .amount-pay-remainder {
@@ -51,6 +55,18 @@ export const tableSplitStyles = css`
   }
   .paid .amount-pay-remainder + .amount-pay-remainder {
     margin-block-start: 0;
+  }
+  .split-tip {
+    display: grid;
+    font-size: var(--wt-text-control-font-size);
+  }
+  .split-tip strong {
+    font-weight: normal;
+  }
+  .split-tip wt-button {
+    justify-self: end;
+    /* The last pixel is the button's own border. */
+    margin: calc(-1 * var(--wt-space-2)) -1px calc(-1 * var(--wt-space-3)) 0;
   }
   .split-fields {
     display: grid;
@@ -80,10 +96,15 @@ export class TableSplit {
   #people?: number;
   #tip?: Split["tip"];
   #typed?: { field: "pay" | "tip"; value: string };
+  /** This guest's own answer to "Add a tip?", undefined until they give one. */
+  #answer?: number | "other" | null;
+  /** Whether the guest pressed Change on their part of the table's tip. */
+  #changingTip = false;
 
   reset() {
     this.count = 1;
-    this.#typed = undefined;
+    this.#typed = this.#answer = undefined;
+    this.#changingTip = false;
     this.leaveForm();
   }
 
@@ -100,7 +121,11 @@ export class TableSplit {
   /** Follows the table's split from one read to the next. Returns the line that says what changed
    * for this guest. */
   moved({ split: before }: Bill, { split: after, tips }: Bill): string | undefined {
-    if (this.#typed?.field === "tip" && !tips) this.#typed = undefined;
+    const old = before && this.#sums(before);
+    if (!tips) {
+      if (this.#typed?.field === "tip") this.#typed = undefined;
+      this.#answer = undefined;
+    }
     if (this.#people !== undefined && before && after) this.#people += before.paid - after.paid;
     if (this.press || (!before && !after)) return;
     if (!before || !after) {
@@ -111,8 +136,8 @@ export class TableSplit {
       this.atMost(after.left);
       return this.changing ? undefined : "pay.split.too_many|" + after.left;
     }
-    const [old, now] = [before, after].map((split) => this.#sums(split));
-    if (old!.share === now!.share && (this.#typed || old!.tip === now!.tip)) return;
+    const now = this.#sums(after);
+    if (old!.share === now.share && (this.#typed || old!.tip === now.tip)) return;
     return this.changing ? undefined : "pay.payment.amount_changed";
   }
 
@@ -123,7 +148,10 @@ export class TableSplit {
 
   #sums({ shares, tips }: Split) {
     const sum = (each: string[]) => sumDecimals(each.slice(0, this.count).map(decimal));
-    return { share: sum(shares), tip: sum(tips) };
+    const share = sum(shares);
+    const answer = this.#answer;
+    if (answer === undefined) return { share, tip: sum(tips) };
+    return { share, tip: decimal(guestTipAmount(share, Number(answer) || null) ?? "0.00") };
   }
 
   /** What this guest pays, with the box's sums until they type their own. */
@@ -287,7 +315,7 @@ export class TableSplit {
     const tip =
       custom === null
         ? decimal(guestTipAmount(share, rate) ?? zero)
-        : typed && (agreedTipShare(typed, paid, people) ?? zero);
+        : typed && (agreedTipShare(typed, paid, people, bill.split?.paidSinceStart) ?? zero);
     const money = (value: string) => formatMoney(value, language);
     const choose = (next: Split["tip"]) => {
       this.#tip = next;
@@ -313,7 +341,7 @@ export class TableSplit {
       <div class="split-sums">
         ${amountRemainder(text.eachShare!, share, money)}
         ${
-          bill.tips
+          bill.tips && chosen
             ? html`${amountRemainder(text.tipEach!, tip, money)}
                 <div class="split-total">
                   ${amountRemainder(text.eachPays!, tip && moneyPlus(share, tip), money)}
@@ -321,6 +349,43 @@ export class TableSplit {
             : nothing
         }
       </div>`;
+  }
+
+  /** Under the share: the guest's part of the table's tip, or the question, or the two `fields`. */
+  #tipPart(
+    { bill, words, changed, focusTip }: Page,
+    { share, tip }: { share: Decimal; tip: Decimal | null },
+    fields: TemplateResult,
+  ) {
+    const { text, language } = words;
+    const answer = this.#answer;
+    const answered = answer !== undefined;
+    if (!bill.tips || this.#changingTip || (this.#typed && !answered)) return fields;
+    if (!answered && Number(tip) > 0)
+      return html`<div class="split-tip">
+        ${amountRemainder(text.tip!, tip, (value) => formatMoney(value, language))}
+        <wt-button
+          variant="ghost"
+          aria-label=${text.changeTip}
+          @click=${() => {
+            this.#changingTip = true;
+            changed();
+            focusTip();
+          }}
+          >${text.change}</wt-button
+        >
+      </div>`;
+    const choose = (next: number | "other" | null) => {
+      this.#answer = next;
+      this.#typed = undefined;
+      changed();
+      if (next === "other") focusTip();
+    };
+    return html`<h2 class="subheading">${text.addTip}</h2>
+      <div class="tips" role="group" aria-label=${text.addTip}>
+        ${guestTipChoices({ customAmount: text.otherTip! }, share, bill.tips.percents.map(String), Number(answer) || null, language, choose, () => choose("other"), answer === "other" ? { amount: tip } : null, { label: text.noTip!, choose: () => choose(null), unanswered: !answered })}
+      </div>
+      ${answer === "other" ? fields : nothing}`;
   }
 
   /** The guest's own share, from under the title to the tip. */
@@ -346,7 +411,7 @@ export class TableSplit {
             this.changing = true;
             changed();
           }}
-          >${text.change}</wt-button
+          >${text.changeSplit}</wt-button
         >
       </div>
       <h2 class="subheading">${text.howManyPaying}</h2>
@@ -354,9 +419,13 @@ export class TableSplit {
       <div class="split-total">
         ${amountRemainder(this.count > 1 ? text.yourShares! : text.yourShare!, share, money)}
       </div>
-      <div class="split-fields">
-        ${field("pay", text.pay!, pay, shown.pay)}
-        ${bill.tips ? field("tip", text.tipIncluded!, tip ?? "", shown.tip) : nothing}
-      </div>`;
+      ${this.#tipPart(
+        page,
+        { share, tip },
+        html`<div class="split-fields">
+          ${field("pay", text.pay!, pay, shown.pay)}
+          ${bill.tips ? field("tip", text.tipIncluded!, tip && (typed || Number(tip) > 0) ? tip : "", shown.tip) : nothing}
+        </div>`,
+      )}`;
   }
 }
