@@ -2381,7 +2381,7 @@ it("serves the private order only with a bearer key and never caches it", async 
 });
 
 it("names the venue on a payment return without embedding the dishes", async () => {
-  const { app } = await collectionApp({ name: "Sunny terrace" });
+  const { app, collection } = await collectionApp({ name: "Sunny terrace" });
   expect(await (await ask(app, "/_order/collect")).text()).toContain("Soup");
   const response = await ask(app, "/_order/back/" + crypto.randomUUID());
   expect(response.headers.get("x-robots-tag")).toBe("noindex");
@@ -2389,6 +2389,10 @@ it("names the venue on a payment return without embedding the dishes", async () 
   const html = await response.text();
   expect(html).toContain("<title>Sunny terrace</title>");
   expect(html).toContain('"members":[]');
+  const live = await collection.live();
+  collection.live = async () => [live, live];
+  const returned = await ask(app, "/_order/back/" + crypto.randomUUID());
+  expect(await returned.text()).toContain("<title>Sunny terrace</title>");
 });
 
 it("opens collection without a table pass only on a collection host", async () => {

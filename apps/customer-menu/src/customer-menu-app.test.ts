@@ -3546,7 +3546,7 @@ it("moves the unpaid change notice when choosing dinner instead of lunch", async
   await expect.element(notice).toBeVisible();
 });
 
-it.each(["direct", "lost", "reload", "busy", "closed", "republished", "pause", "full"])(
+it.each(["direct", "lost", "reload", "busy", "closed", "several", "republished", "pause", "full"])(
   "changes an emailed order on its evening menu, %s",
   async (scenario) => {
     let interrupted = false;
@@ -3572,6 +3572,7 @@ it.each(["direct", "lost", "reload", "busy", "closed", "republished", "pause", "
     document.dispatchEvent(new Event("visibilitychange"));
     vi.mocked(window.fetch).mockImplementation(async (url, init) => {
       if (url === "/_order/api/live/collect") {
+        if (scenario === "several" && requests.length) return Response.json([{}, {}]);
         const off = closed || (pause && requests.length && ++reads === 2);
         const lost = replaced || (scenario === "full" && reads > 2);
         return Response.json({
@@ -3642,10 +3643,11 @@ it.each(["direct", "lost", "reload", "busy", "closed", "republished", "pause", "
       await expect.poll(() => main.querySelector("customer-menu-page")?.orderState).toBe("closed");
       document.dispatchEvent(new Event("visibilitychange"));
     }
-    if (closed || scenario === "busy") {
+    if (closed || scenario === "busy" || scenario === "several") {
       await expect
         .element(page.getByText("Order cancelled", { exact: true }).first(), { timeout: 1500 })
         .toBeVisible();
+      if (scenario === "several") return;
       if (closed) {
         await click("Back to menu");
         closed = false;
@@ -3713,7 +3715,20 @@ it("returns focus to Cancel after Keep when Change is also offered", async () =>
   expect(document.activeElement?.textContent?.trim()).toBe("Cancel order");
 });
 
-function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:00Z") {
+it("shows a paid order with Cancel only when two departments collect", async () => {
+  const { main, order, cancel } = collectionCancellation(undefined, true);
+  Object.assign(order, { basket: { lines: [] } });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.element(cancel, { timeout: 1500 }).toBeVisible();
+  expect(main.querySelector("#collection-number strong")?.textContent).toBe("24");
+  expect(main.textContent).toContain("12:30");
+  expect(page.getByRole("button", { name: "Change order", exact: true }).query()).toBeNull();
+});
+
+function collectionCancellation(
+  cancelUntil: string | null = "2026-12-24T11:15:00Z",
+  several = false,
+) {
   atPath("/_order/o/private");
   onTestFinished(() => {
     vi.restoreAllMocks();
@@ -3752,7 +3767,10 @@ function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:0
         photos: "none",
         photoUrls: {},
       });
-    if (url === "/_order/api/live/collect") return Response.json({ timeZone: "Europe/Madrid" });
+    if (url === "/_order/api/live/collect") {
+      const live = { timeZone: "Europe/Madrid" };
+      return Response.json(several ? [live, live] : live);
+    }
     if (url === "/_order/api/orders") return Response.json({ orderKey: "new" });
     if (new Headers(init?.headers).get("Authorization") === "Bearer new")
       return Response.json({ ...order, state: response.newState, number: 25 });

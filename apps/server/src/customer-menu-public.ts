@@ -573,7 +573,8 @@ export function createCustomerMenuApp(
         const snapshot =
           collection &&
           (await view.ordering?.menu?.(undefined, undefined, true).catch(() => undefined));
-        const live = snapshot && (await collection?.live().catch(() => undefined));
+        const replyLive = snapshot && (await collection?.live().catch(() => undefined));
+        const live: unknown = Array.isArray(replyLive) ? replyLive[0] : replyLive;
         const name =
           object(live) && object(live.venue) && typeof live.venue.name === "string"
             ? live.venue.name

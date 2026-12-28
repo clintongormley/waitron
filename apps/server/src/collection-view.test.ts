@@ -311,7 +311,6 @@ async function changeableOrder() {
 
 it("shows the basket before Change and retries with just one refund", async () => {
   const { id, menuVersionId, send, press } = await changeableOrder();
-  await addDeli(suite.db, lunch);
   expect(await view(id)).toMatchObject({
     cancelUntil: at("12:49").toISOString(),
     basket: {
@@ -332,10 +331,14 @@ it("shows the basket before Change and retries with just one refund", async () =
   expect(send).toHaveBeenCalledTimes(1);
 });
 
-it.each(["pause", "closed", "cutoff", "no basket", "staff cancellation"])(
+it.each(["second department", "pause", "closed", "cutoff", "no basket", "staff cancellation"])(
   "keeps the paid order when Change loses eligibility at %s",
   async (why) => {
     const { id, press } = await changeableOrder();
+    if (why === "second department") {
+      expect(await view(id)).toHaveProperty("basket");
+      await addDeli(suite.db, lunch);
+    }
     if (why === "pause")
       await withTransaction(suite.db, (tx) =>
         saveSettings(tx, COLLECTION_PAUSE, {
@@ -360,7 +363,7 @@ it.each(["pause", "closed", "cutoff", "no basket", "staff cancellation"])(
     }
     if (why === "no basket")
       await suite.db.delete(serviceCommands).where(eq(serviceCommands.scopeId, id));
-    expect(await view(id)).not.toHaveProperty("basket");
+    expect.soft(await view(id)).not.toHaveProperty("basket");
     const result = await press();
     if ("order" in result) await waitForRefund();
     expect(result).toMatchObject({

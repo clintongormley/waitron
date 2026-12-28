@@ -1,3 +1,4 @@
+import { collectionDepartments } from "@waitron/venue-service";
 import { correctionTargetFor } from "@waitron/core";
 import { AppError, decimal, decimalToCents, saleId, type SaleId } from "@waitron/shared";
 import { serviceCommands, orderEvents, type Transaction } from "@waitron/db";
@@ -125,7 +126,8 @@ export async function changeBasket(
   orderId: string,
   candidate: { left: number; total: number },
 ) {
-  if (candidate.left !== candidate.total) return null;
+  if (candidate.left !== candidate.total || (await collectionDepartments(tx)).length > 1)
+    return null;
   const [removed] = await tx
     .select({ kind: orderEvents.kind })
     .from(orderEvents)
