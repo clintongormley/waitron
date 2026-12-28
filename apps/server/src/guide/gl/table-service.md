@@ -2475,10 +2475,10 @@ o importe de **Continuar**.
 
 Para repartir a partes iguais o que queda, un cliente preme **Divide en partes iguais** no seu móbil
 e escolle cantas persoas son e que propina deixar. Quen prema despois **Divide en partes iguais** na
-mesa ve a súa parte e cantas persoas faltan por pagar. Se a mesa non escolleu propina, cada cliente
-pode engadir a súa. Se alguén chega ou marcha, ou a propina da mesa está mal, preme
-**Cambiar a división** nun móbil. Unha parte cobrada no punto de venda conta como unha persoa que xa
-pagou.
+mesa ve a súa parte e cantas persoas faltan por pagar. Se o local acepta propinas e a mesa non
+escolleu ningunha, cada cliente pode engadir a súa. Se alguén chega ou marcha, ou a propina da mesa
+está mal, preme **Cambiar a división** nun móbil. Unha parte cobrada no punto de venda conta como
+unha persoa que xa pagou.
 
 ## Pechar unha conta sen nada por pagar {#close-paid-bill}
 
