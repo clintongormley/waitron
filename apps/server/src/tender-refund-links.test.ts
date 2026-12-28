@@ -1,3 +1,4 @@
+import { correctionUnavailable } from "./testing/correction-unavailable.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -302,13 +303,6 @@ async function creditNamingNoLine(saleId: string) {
 }
 
 const filed = () => venue.db.all(sql`select * from verifactu_records order by id`);
-
-function correctionUnavailable() {
-  const admission = vi
-    .spyOn(venue.backend, "correctionAdmissionFor")
-    .mockResolvedValue({ eligible: false, reason: "voided" });
-  onTestFinished(() => admission.mockRestore());
-}
 
 describe("a refund names the cancels it pays back", () => {
   it("splits a refund across the cancels it names, in the order sent", async () => {
@@ -637,7 +631,7 @@ describe("a refund names the cancels it pays back", () => {
 
   it("a refund naming no cancels keeps its fingerprint without paying a cancellation", async () => {
     const { paid } = await twoCancels();
-    correctionUnavailable();
+    correctionUnavailable(venue.backend);
     const body = refundBody(paid, "10.00");
     const answer = await refund(paid, body);
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -760,7 +754,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
     await inTx(venue, (tx) => refusedByAeat(tx, paid.saleId));
     await refusedNeedsCorrection(paid, refundBody(paid, "6.00", [burger]), staffRefund);
     await refusedNeedsCorrection(paid, refundBody(paid, "8.00", [burger]), staffRefund);
-    correctionUnavailable();
+    correctionUnavailable(venue.backend);
     const first = await staffRefund(paid, refundBody(paid, "6.00", [burger]));
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     expect(await refusedOver(paid, refundBody(paid, "8.00", [burger]))).toBe("6.00");
@@ -1016,7 +1010,7 @@ describe("server-held cancellation approval bounds a linked refund", () => {
 
   it("omitting the cancellation IDs grants no saved approval", async () => {
     const { paid } = await oneCancel();
-    correctionUnavailable();
+    correctionUnavailable(venue.backend);
     const before = await ledgers();
     const answer = await staffRefund(paid, refundBody(paid, "12.00"));
     expect(answer.status).toBe(403);
@@ -1275,7 +1269,7 @@ describe("Refund a payment naming no cancels", () => {
     const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     const paid = await pay(b, "37.00");
     await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
-    correctionUnavailable();
+    correctionUnavailable(venue.backend);
     const ask = refundBody(paid, "12.00");
     const approved = await staffRefund(paid, { ...ask, override: managerPin() });
     expect(approved.status, JSON.stringify(approved.json)).toBe(200);

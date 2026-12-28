@@ -1,3 +1,4 @@
+import { correctionUnavailable } from "./testing/correction-unavailable.js";
 import { setPrinterListsForTest } from "@waitron/db/testing/printers.js";
 import { seedDeviceProfiles } from "@waitron/db/testing/seed.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -17,7 +18,6 @@ import { readBillEditState } from "./bill-editing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { mountTillApi } from "./till-api.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
-import { refundableCancel } from "./testing/cancel-line.js";
 import { order, seat, setupPartyVenue, type PartyVenue } from "./testing/party-venue.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
@@ -276,8 +276,6 @@ async function refundRequest(kind: RefundRoute) {
       },
     };
   }
-  // A party's bill, settled in full: only a party's bill can still be cancelled once settled, and
-  // a plain refund of a correctable ticket must name such a cancel.
   const { tabId } = await seat(venue, await venue.table(`Refund ${randomUUID()}`));
   await order(venue, tabId, "Burger");
   const answer = await post(
@@ -299,13 +297,12 @@ async function refundRequest(kind: RefundRoute) {
   const [tender] = await suite.db.all<{ tenderId: string; saleId: string }>(sql`
     select t.id as tenderId, t.sale_id as saleId from tenders t
     join sales s on s.id = t.sale_id where s.working_order_id = ${tabId}`);
-  const cancellationId = await refundableCancel(suite.db, venue.cfg, tabId, 1);
+  correctionUnavailable(venue.backend);
   const request = {
     path: `/api/transactions/${tender!.saleId}/refunds`,
     body: {
       submissionId: randomUUID(),
       tenderId: tender!.tenderId,
-      cancellationIds: [cancellationId],
       appliedAmount: "2.00",
       tipAmount: "0.00",
       reason: "Guest request",
