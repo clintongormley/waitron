@@ -1,0 +1,240 @@
+// A Preparation main box and a spare that joins it over HTTPS, both started in this process, then
+// the spare's emergency switch and a cash sale on it. The spare's first copy is placed by the test,
+// where a real one comes from the spare's store. That store needs versitygw
+// (`node scripts/setup-s3-test-server.mjs`): without it the case is SKIPPED, or fails with CI=true
+// or WAITRON_REQUIRE_TEST_TOOLS=1.
+import { randomUUID } from "node:crypto";
+import { existsSync } from "node:fs";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { eq, sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { nodes } from "@waitron/db";
+import { readNodeMode } from "@waitron/node-db";
+import type { VenueRequest } from "@waitron/provisioning";
+import { PERSON_HEADER } from "@waitron/shared";
+import { PAIR_COPY_DIR, VENUE_FILE } from "@waitron/store";
+import { parseEnvFile } from "./env-file.js";
+import { PENDING_ADOPTION_FILE } from "./finish-adoption.js";
+import { PAIR_COPY_READY_FILE } from "./spare-copy.js";
+import { resolveVersitygw } from "./testing/s3-test-server.js";
+import { waitUntil } from "./testing/scenario-stages.js";
+import { JoinPairs } from "./testing/spare-join-pair.js";
+import {
+  ADMIN,
+  BOOT_MS,
+  VENUE_M,
+  WAIT_POLL_MS,
+  boundedStart,
+  readOutside,
+  seedCounterTill,
+  type TestBox,
+} from "./testing/spare-join-scenario.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
+import { useTestProducer } from "./testing/test-producer.js";
+import { writeTradingEnv } from "./trading-config.js";
+
+// The emergency switch asks the main box by its `.local` name, which only a venue's network answers.
+vi.mock("./box-lookup.js", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("./box-lookup.js")>()),
+  lookupBoxName: async () => ({ addresses: ["127.0.0.1"], remembered: false }),
+}));
+
+// A source checkout carries no release date, without which no installation name is chosen.
+vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
+  readHourRelease: () => ({ instantMs: Date.parse("2026-10-15T00:00:00Z") }),
+}));
+
+const REQUIRED = process.env.CI === "true" || process.env.WAITRON_REQUIRE_TEST_TOOLS === "1";
+const versitygw = await resolveVersitygw(process.env);
+
+const MARK = "DOCUMENTO DE PRUEBA";
+const VENUE: VenueRequest = {
+  ...VENUE_M,
+  country: "ES",
+  taxId: "89890001K",
+  legalName: "Practice SL",
+  fiscalTerritory: "ES-common",
+  invoiceLocales: ["es-ES"],
+  addressLine1: "Calle Mayor 1",
+  postalCode: "28013",
+  city: "Madrid",
+  province: "Madrid",
+  timeZone: "Europe/Madrid",
+  seriesCode: "FA",
+  correctiveSeriesCode: "RF",
+};
+const UNTIMED_MS = 60_000;
+// M starts twice; S starts for setup, after joining, twice around its copy and once promoted; M's
+// record of its spare is waited for too.
+const TIMEOUT_MS = 9 * BOOT_MS + UNTIMED_MS;
+
+const waited = <T>(what: string, ms: number, probe: () => Promise<T | undefined>) =>
+  waitUntil(what, ms, probe, undefined, WAIT_POLL_MS);
+
+useTestProducer();
+
+describe("a Preparation venue's spare takes over", () => {
+  const pairs = new JoinPairs();
+  beforeAll(() => pairs.open("waitron-spare-practice-"));
+  afterAll(() => pairs.close("spare practice mark teardown failed"));
+
+  /** Rings up one cash sale on `box` and answers the receipt its till shows, as JSON. */
+  async function receiptOfASaleOn(
+    box: TestBox,
+    till: Awaited<ReturnType<typeof seedCounterTill>>,
+  ): Promise<string> {
+    const url = `https://127.0.0.1:${box.port}`;
+    const via = await pairs.viaNow(box.dirs);
+    const headers = {
+      "content-type": "application/json",
+      cookie: till.cookie,
+      [PERSON_HEADER]: till.personId,
+    };
+    const orderId = randomUUID();
+    const sold = await fetch(`${url}/api/working-orders/${orderId}/payments`, {
+      ...via,
+      method: "POST",
+      headers,
+      body: JSON.stringify({
+        dining: "eat_in",
+        submissionId: orderId,
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "5.00",
+        basket: { zoneId: till.zoneId, lines: [{ menuItemId: till.menuItemId, quantity: "1" }] },
+      }),
+    });
+    expect(sold.status, await sold.text()).toBe(200);
+    const read = await fetch(`${url}/api/sales/${orderId}?receiptPreview=1`, { ...via, headers });
+    const answer = (await read.json()) as { receiptPreview: unknown[] };
+    expect(read.status, JSON.stringify(answer)).toBe(200);
+    return JSON.stringify(answer.receiptPreview);
+  }
+
+  /** The emergency switch the spare's own page makes, from its preview to its activation: refused
+   * while `main` answers, then made with it stopped. */
+  async function switchFrom(main: TestBox, spare: TestBox, sourceId: string, targetNodeId: string) {
+    const via = await pairs.viaNow(spare.dirs);
+    const post = async (path: string, body: object, expected = 200) => {
+      const answer = await fetch(`https://127.0.0.1:${spare.port}/api/node/handover/${path}`, {
+        ...via,
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ ...body, signIn: ADMIN }),
+      });
+      const text = await answer.text();
+      expect(answer.status, text).toBe(expected);
+      return JSON.parse(text) as Record<string, unknown>;
+    };
+    // Also how the spare learns the address the main box answers at, which it must later find silent.
+    expect(await post("emergency/preview", {}, 409)).toMatchObject({
+      error: { code: "handover.source_still_answering" },
+    });
+    await main.stopForRestart();
+    const operationId = randomUUID();
+    const { copy } = await post("emergency/preview", {});
+    await post("emergency/declare", {
+      operationId,
+      expectedCopy: copy,
+      statements: { sourceSwitchedOff: true, noParallelRecovery: true, missingTailAccepted: true },
+      reason: "The main box is switched off",
+      locale: "en",
+    });
+    const binding = {
+      module: "fiscal-verifactu",
+      action: "promote",
+      eventId: operationId,
+      sourceId,
+      targetNodeId,
+    };
+    const prepare = (proposal: unknown) =>
+      post(`${operationId}/preparation`, { moduleOperation: { binding, input: null }, proposal });
+    const challenge = await prepare({ action: "clock-challenge" });
+    const compared = await prepare({
+      action: "compare-clocks",
+      browser: { challengeId: challenge.id, instantMs: Date.now() },
+    });
+    const selected = await prepare({ action: "select", comparisonId: compared.id });
+    expect(selected, JSON.stringify(selected)).toMatchObject({ status: "selected" });
+    await post(`${operationId}/activate`, { moduleOperation: { binding, input: selected.input } });
+  }
+
+  it(
+    "its receipts carry the practice mark the main box's do",
+    async (ctx) => {
+      if (!versitygw.ok) {
+        if (REQUIRED) throw new Error(versitygw.reason);
+        return ctx.skip(versitygw.reason);
+      }
+      const pair = await pairs.start(
+        "prepare",
+        "preproduction",
+        undefined,
+        {
+          set: { WAITRON_VERSITYGW_BIN: versitygw.bin },
+          seams: { boxHost: synchronisedBoxHost() },
+        },
+        VENUE,
+      );
+      const { boxM, boxS, dirsM, dirsS } = pair;
+      await boxM.stopForRestart();
+      const till = await seedCounterTill(dirsM.venue, pair.m);
+      // As a Preparation setup writes it.
+      await writeTradingEnv(dirsM.state, {
+        nodeId: pair.m.nodeId,
+        environment: "preproduction",
+        onboardingIntent: "prepare",
+      });
+      await boundedStart(boxM.start(), "M's start in Preparation");
+      const onMain = await receiptOfASaleOn(boxM, till);
+      expect(onMain).toContain("Coffee");
+      expect(onMain).toContain(MARK);
+
+      const joined = await pair.adopt();
+      expect(joined.status, JSON.stringify(joined.body)).toBe(200);
+      const spareId = parseEnvFile(
+        await readFile(join(dirsS.state, "trading.env"), "utf8"),
+      ).WAITRON_NODE_ID!;
+
+      await waited("M to record its spare", BOOT_MS, () =>
+        readOutside(dirsM.venue, async ({ venue }) =>
+          (await venue.select({ id: nodes.id }).from(nodes).where(eq(nodes.id, spareId))).length > 0
+            ? true
+            : undefined,
+        ),
+      );
+
+      await boxS.stopForRestart();
+      // Staged as a downloaded first copy is, so S's own start places it.
+      const staged = join(dirsS.state, PAIR_COPY_DIR);
+      await rm(staged, { recursive: true, force: true });
+      await mkdir(staged, { recursive: true });
+      await readOutside(dirsM.venue, async ({ venue }) =>
+        venue.run(sql`vacuum into ${join(staged, VENUE_FILE)}`),
+      );
+      await writeFile(join(staged, PAIR_COPY_READY_FILE), "{}");
+
+      // Finishing the join asks for a restart while this start runs; `restart` queues that one.
+      await boundedStart(boxS.restart(), "S's start on its copy");
+      const mirror = await waited("S to finish joining and restart", BOOT_MS, async () =>
+        boxS.server?.promoteMirrorToPrimary === undefined ? undefined : boxS.server,
+      );
+      expect(existsSync(join(dirsS.state, PENDING_ADOPTION_FILE))).toBe(false);
+
+      await switchFrom(boxM, boxS, pair.m.nodeId, spareId);
+      await waited("S to start as the main box", BOOT_MS, async () =>
+        boxS.server === undefined || boxS.server === mirror ? undefined : true,
+      );
+      expect(
+        await readOutside(dirsS.venue, ({ node }) => readNodeMode(node, spareId)),
+      ).toMatchObject({ mode: "primary", singletonRole: "primary" });
+
+      const onSpare = await receiptOfASaleOn(boxS, till);
+      expect(onSpare).toContain("Coffee");
+      expect(onSpare).toContain(MARK);
+    },
+    TIMEOUT_MS,
+  );
+});
