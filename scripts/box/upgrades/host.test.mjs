@@ -2758,6 +2758,26 @@ describe("a chosen version that does not open", () => {
     expect(await box.check()).toEqual({ status: "deferred", reason: "backup" });
   });
 
+  it("does not use permission if the app stops during the backup", async () => {
+    const box = await allowedUpgrade();
+    box.docker.backup = () => {
+      box.docker.app.running = false;
+      throw new Error("app stopped");
+    };
+    const result = await box.apply();
+    expect(box.docker.app).toMatchObject({ ...oldAgain, running: false, starts: 0 });
+    expect(result).toEqual({ status: "deferred", reason: "backup" });
+  });
+
+  it("refuses permission left for another version when the backup fails", async () => {
+    const box = await allowedUpgrade();
+    const file = box.root + ".upgrade-permission.json";
+    const held = JSON.parse(await readFile(file, "utf8"));
+    await writeFile(file, JSON.stringify({ ...held, version: "1.2.4" }));
+    expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+    expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+  });
+
   it("accepts withdrawal during the backup and keeps serving", async () => {
     const box = await allowedUpgrade();
     let reply;

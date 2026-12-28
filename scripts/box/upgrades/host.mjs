@@ -583,6 +583,8 @@ export async function createUpgradeHost({
             assertUpgradeQuiet(paths[0], quietAt);
           }
           const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
+          if (bypass && unhealthyBefore.includes("stopped"))
+            throw new OfferedUpgradeDeferred("backup");
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
           return { old, candidate: next, unhealthyBefore };
         } catch (error) {

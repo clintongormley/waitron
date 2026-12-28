@@ -98,7 +98,7 @@ restore() {
 
 upgrade_status() {
   local box="${WAITRON_DIR:-/opt/waitron}" result=null waiting permission extra=""
-  local file="$box.upgrade-result.json"
+  local file="$box.upgrade-result.json" marker
   if [ -f "$file" ] \
     && { ! result="$(head -c 2049 -- "$file")" || [ -z "$result" ] || [ "${#result}" -gt 2048 ]; }; then
     refuse host_failed
@@ -110,6 +110,12 @@ upgrade_status() {
   if [[ ${#permission} -le 512 && $permission =~ $UPGRADE_PERMISSION ]]; then
     extra=",\"permission\":$permission"
   fi
+  for marker in "$box.upgrades"/*/attempt.json; do
+    if [ -f "$marker" ]; then
+      extra+=',"installing":true'
+      break
+    fi
+  done
   answer "{\"ok\":true,\"result\":$result,\"waiting\":$waiting$extra}"
 }
 

@@ -460,14 +460,19 @@ it("shows the waiting version and confirmed time only for a backup delay with au
         },
       }),
     );
-  expect((await read()).upgradeBackup).toEqual({ version: "1.5.0", lastAt: at });
+  expect((await read()).upgradeBackup).toEqual({
+    version: "1.5.0",
+    start: "02:00",
+    end: "04:00",
+    lastAt: at,
+  });
   expect(
     (
       await read(async () => {
         throw Error();
       })
     ).upgradeBackup,
-  ).toEqual({ version: "1.5.0" });
+  ).toEqual({ version: "1.5.0", start: "02:00", end: "04:00" });
   settings.automatic = false;
   expect(await read()).not.toHaveProperty("upgradeBackup");
   settings.automatic = true;

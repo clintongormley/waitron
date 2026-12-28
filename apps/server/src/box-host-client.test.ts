@@ -161,11 +161,14 @@ describe("boxHostClient().upgradeStatus", () => {
       const h = await host(
         answer({
           ok: true,
+          installing: true,
           waiting: { ...waiting, failedAt },
           permission: version && { version, ...permission },
         }),
       );
-      expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).waiting).toEqual(
+      const reading = await boxHostClient({ socketPath: h.path }).upgradeStatus();
+      expect(reading.installing).toBe(true);
+      expect(reading.waiting).toEqual(
         version === "1.2.3"
           ? { ...waiting, permission }
           : { ...waiting, reason: "backup", since: failedAt },

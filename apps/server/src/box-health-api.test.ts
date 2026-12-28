@@ -391,6 +391,39 @@ describe("on a full disk with a change waiting to be delivered", () => {
     expect(waiting()).toBe(1);
   });
 
+  it("shows who allowed the upgrade after a busy night, even during installation", async () => {
+    const at = "2026-10-22T09:00:00.000Z";
+    const { app } = mount(suite.db, () =>
+      collectBoxHealth(suite.db, {
+        ...readers(),
+        upgradeBackup: {
+          status: async () => ({
+            result: null,
+            installing: true,
+            waiting: {
+              version: "1.5.0",
+              since: at,
+              reason: "busy",
+              permission: { personId: manager.id, at },
+            },
+          }),
+          settings: async () => ({
+            ok: true,
+            settings: { version: 1, revision: 1, automatic: true, start: "03:00", end: "05:00" },
+          }),
+          last: async () => undefined,
+        },
+      }),
+    );
+    expect((await (await get(app, admin.cookie)).json()).upgradeBackup).toEqual({
+      version: "1.5.0",
+      start: "03:00",
+      end: "05:00",
+      installing: true,
+      permission: { name: "Martha", at, reason: "busy" },
+    });
+  });
+
   it("keeps the rest of Box status available when the offered upgrade read fails", async () => {
     const result = {
       attemptId: "attempt-1",

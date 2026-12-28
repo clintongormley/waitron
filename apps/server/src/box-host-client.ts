@@ -57,6 +57,7 @@ export interface WaitingUpgrade {
 }
 
 export interface UpgradeStatus {
+  installing?: boolean;
   result: LastOfferedUpgrade | null;
   waiting: WaitingUpgrade | null;
 }
@@ -359,9 +360,10 @@ export function boxHostClient(
       );
       if (!response.ok) return { result: null, waiting: null };
       const waiting = waitingUpgrade(response.reply.waiting, response.reply.permission);
+      const progress = response.reply.installing === true ? { installing: true } : {};
       const value = response.reply.result;
       if (value === null || typeof value !== "object" || Array.isArray(value))
-        return { result: null, waiting };
+        return { result: null, waiting, ...progress };
       const { attemptId, finishedAt, fromVersion, toVersion, status, notOpened } = value as Record<
         string,
         unknown
@@ -379,9 +381,13 @@ export function boxHostClient(
         toVersion.includes("-") ||
         (status !== "upgraded" && status !== "rolled-back")
       )
-        return { result: null, waiting };
+        return { result: null, waiting, ...progress };
       const offered: LastOfferedUpgrade = { attemptId, finishedAt, fromVersion, toVersion, status };
-      return { result: notOpened === true ? { ...offered, notOpened } : offered, waiting };
+      return {
+        result: notOpened === true ? { ...offered, notOpened } : offered,
+        waiting,
+        ...progress,
+      };
     },
     async setClock({ targetMs, requester }) {
       const json = requesterJson(requester);
