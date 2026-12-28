@@ -153,6 +153,7 @@ export const basqueSignInAndShell = {
   "collection.turn_off": "Lineako bilketa desaktibatu nahi duzu?",
   "collection.online": "Bezeroek linean eska dezakete jasotzeko",
   "collection.paid": "Eskaera egitean ordaintzen da.",
+  "collection.no_times": "Gaur ez dago bilketarik",
   "collection.as_set": "{calendar}ren arabera.",
   "collection.calendar_times": "Bilketa-orduak egutegian",
   "collection.calendar": "Egutegia",

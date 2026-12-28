@@ -215,7 +215,7 @@ export interface CollectionView {
   doc: CollectionDraft;
   revision: number;
   counters: readonly { id: string; name: string; departmentName: string }[];
-  periods: readonly { menu: string; startsAt: string; endsAt: string }[];
+  periods: readonly { period: string; menu: string; startsAt: string; endsAt: string }[];
 }
 
 export interface CollectionProvider {

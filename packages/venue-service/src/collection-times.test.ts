@@ -143,7 +143,7 @@ it("lists only published menus today and gives tomorrow's opening as a label aft
     });
     const read = (at: Date) => readCollectionTimes(tx, at, { live: false });
     expect((await readCollectionManagement(tx, v.midday)).periods).toEqual([
-      { menu: "Dinner", startsAt: "20:00", endsAt: "23:00" },
+      { period: "Dinner", menu: "Dinner", startsAt: "20:00", endsAt: "23:00" },
     ]);
     const today = await read(v.midday);
     expect(today.times).toHaveLength(11);

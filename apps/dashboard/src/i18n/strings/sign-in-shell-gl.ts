@@ -153,6 +153,7 @@ export const galicianSignInAndShell = {
   "collection.turn_off": "Queres desactivar a recollida en liña?",
   "collection.online": "Os clientes poden pedir en liña para recoller",
   "collection.paid": "Págase ao facer o pedido.",
+  "collection.no_times": "Hoxe non hai recollidas",
   "collection.as_set": "segundo o {calendar}.",
   "collection.calendar_times": "Horas de recollida no Calendario",
   "collection.calendar": "Calendario",

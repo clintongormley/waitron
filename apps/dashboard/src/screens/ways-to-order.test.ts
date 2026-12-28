@@ -66,6 +66,9 @@ it("enables collection at the sole counter and keeps the department address", as
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   await userEvent.click(dialog.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
   expect(dialog.querySelector("wt-combobox[name=zoneId]")).toBeNull();
+  expect(dialog.querySelector("a[href='/opening-hours']")?.textContent).toBe(
+    "Collection times on the Calendar",
+  );
   expect(dialog.textContent).toContain("Orders go to");
   expect(dialog.textContent).toContain("Bar");
   await userEvent.click(saveButton(dialog));
@@ -251,8 +254,8 @@ it("shows today's counter and published menu hours to readers and links the row 
     ...view,
     doc: { ...view.doc, enabled: true, zoneId: "bar" },
     periods: [
-      { menu: "Lunch", startsAt: "12:00", endsAt: "15:00" },
-      { menu: "Dinner", startsAt: "19:00", endsAt: "23:00" },
+      { period: "Noon", menu: "Lunch", startsAt: "12:00", endsAt: "15:00" },
+      { period: "Evening", menu: "Dinner", startsAt: "19:00", endsAt: "23:00" },
     ],
   };
   const { el } = await mountList(current);
@@ -601,12 +604,49 @@ it("edits collection inline and accepts another change after saving", async () =
   await expect.poll(() => root.querySelector("wt-input")?.value).toBe("deli");
 });
 
+it("waits for the new counter's hours after saving a switch", async () => {
+  let publish!: Parameters<CollectionProvider["watch"]>[0];
+  const current = {
+    ...view,
+    doc: { ...view.doc, enabled: true, zoneId: "bar" },
+    periods: [{ period: "Lunch", menu: "Main menu", startsAt: "12:00", endsAt: "15:00" }],
+  };
+  const { el } = await mountDialog({
+    provider: {
+      read: async () => current,
+      watch(update) {
+        publish = update;
+        publish(current);
+        return () => {};
+      },
+      save: async () => {},
+    },
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain("12:00–15:00");
+  await chooseOption(root.querySelector("wt-combobox")!, "front");
+  await userEvent.click(saveButton(root));
+  await expect.poll(() => saveButton(root).disabled).toBe(true);
+  expect(root.textContent).toContain("Collection times on the Calendar");
+  publish({ ...current, revision: 4, doc: { ...current.doc, zoneId: "front" }, periods: [] });
+  await expect.poll(() => root.textContent).toContain("No times today");
+});
+
+it("says there are no times today for a saved counter without hours", async () => {
+  const { el, host } = await mountDialog({});
+  el.show({ ...view, doc: { ...view.doc, enabled: true, zoneId: "bar" } }, host);
+  await el.updateComplete;
+  expect(el.shadowRoot!.textContent?.replace(/\s+/g, " ")).toContain(
+    "Paid when ordering. No times today, as set on the Calendar.",
+  );
+});
+
 it("shows today's collection times and preserves the pending address through a retry", async () => {
   let publish!: Parameters<CollectionProvider["watch"]>[0];
   const current = {
     ...view,
     doc: { ...view.doc, enabled: true, zoneId: "bar", address: "deli" },
-    periods: [{ menu: "Lunch", startsAt: "12:00", endsAt: "15:00" }],
+    periods: [{ period: "Lunch", menu: "Main menu", startsAt: "12:00", endsAt: "15:00" }],
   };
   const { el } = await mountDialog({
     provider: {
@@ -711,9 +751,7 @@ it("shares only the saved collection link in the venue language without Embed", 
     },
   });
   const root = el.shadowRoot!;
-  expect(root.querySelector("a[href='/opening-hours']")?.textContent).toBe(
-    "Collection times on the Calendar",
-  );
+  expect(root.querySelector("a[href='/opening-hours']")?.textContent).toBe("Calendar");
   const link = "https://cafe.example/pedir/deli";
   await expect
     .poll(() => root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")?.href)

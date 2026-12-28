@@ -52,6 +52,8 @@ type Draft = Record<(typeof numbers)[number], string> & {
 };
 type Change = CustomEvent<{ value: string }>;
 
+type EditorView = CollectionView & { hoursPending?: boolean };
+
 @customElement("dashboard-collection-dialog")
 export class CollectionDialog extends LitElement {
   static override styles = [
@@ -78,6 +80,9 @@ export class CollectionDialog extends LitElement {
       .fields strong {
         display: block;
       }
+      .schedule span {
+        white-space: nowrap;
+      }
       .schedule,
       h3 {
         color: var(--wt-color-text-muted);
@@ -102,7 +107,7 @@ export class CollectionDialog extends LitElement {
   @state() private orderPrefix?: string | null;
   #stop?: () => void;
   @state() private failure?: { error: unknown };
-  #latest?: CollectionView;
+  #latest?: EditorView;
   @state() private linkFailure?: { error: unknown };
   async #readLink() {
     this.unavailable = undefined;
@@ -166,7 +171,7 @@ export class CollectionDialog extends LitElement {
   @state() private taken = false;
   @state() private error = "";
   readonly #feedback = new FormFeedback(this);
-  #view!: CollectionView;
+  #view!: EditorView;
   #opener!: HTMLElement;
   #leave?: ReturnType<typeof draftScopeFor<Draft>>;
 
@@ -295,7 +300,11 @@ export class CollectionDialog extends LitElement {
       if (this.provider) {
         this.saving = false;
         if (!this.#latest || this.#latest.revision <= this.#view.revision)
-          this.#latest = { ...this.#view, doc };
+          this.#latest = {
+            ...this.#view,
+            doc,
+            hoursPending: !!this.#view.hoursPending || saved.zoneId !== doc.zoneId,
+          };
         this.#apply(this.#latest);
       } else this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch (error) {
@@ -348,8 +357,14 @@ export class CollectionDialog extends LitElement {
         ? this.orderPrefix + saved.address
         : undefined;
     this.#sharing.setPublicUrl(url);
+    const hasSchedule = !this.#view.hoursPending && saved.enabled && saved.zoneId === d.zoneId;
     const periods = this.#view.periods;
     const [before, after] = t("collection.as_set").split("{calendar}");
+    const ranges = periods.map(
+      (p, i) =>
+        html`${i ? ", " : ""}${p.period} <span>${formatTimeRange(p.startsAt, p.endsAt)}</span>`,
+    );
+    const today = ranges.length ? html`${t("hours.today")}: ${ranges}` : t("collection.no_times");
     const fields = html`
       <div
         class="fields"
@@ -418,12 +433,11 @@ export class CollectionDialog extends LitElement {
           d.enabled
             ? html`
                 <div class="schedule">
-                  ${t("collection.paid")}
-                  ${periods.length ? html`${t("hours.today")}: ${periods.map((p) => `${p.menu} ${formatTimeRange(p.startsAt, p.endsAt)}`).join(", ")}, ${before}` : nothing}<a
+                  ${t("collection.paid")} ${hasSchedule ? html`${today}, ${before}` : nothing}<a
                     class="online-live-link"
                     href="/opening-hours"
-                    >${t(periods.length ? "collection.calendar" : "collection.calendar_times")}</a
-                  >${periods.length ? after : "."}
+                    >${t(hasSchedule ? "collection.calendar" : "collection.calendar_times")}</a
+                  >${hasSchedule ? after : "."}
                 </div>
                 <h3>${t("collection.sharing")}</h3>
               `

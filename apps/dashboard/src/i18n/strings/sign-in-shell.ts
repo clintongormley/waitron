@@ -153,6 +153,7 @@ export const catalanSignInAndShell = {
   "collection.turn_off": "Vols desactivar la recollida en línia?",
   "collection.online": "Els clients poden demanar en línia per recollir",
   "collection.paid": "Es paga en fer la comanda.",
+  "collection.no_times": "Avui no hi ha recollides",
   "collection.as_set": "segons el {calendar}.",
   "collection.calendar_times": "Hores de recollida al Calendari",
   "collection.calendar": "Calendari",
@@ -273,6 +274,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "collection.no_times": "Hui no hi ha recollides",
   "collection.address_taken": "Un altre departament ja usa esta adreça.",
   "collection.counter_failed": "No s’ha pogut guardar el taulell.",
   "collection.minutes_error": "Introduïx un nombre enter de l’1 al 1440.",

@@ -3847,6 +3847,45 @@ it("lists published collection periods for the whole day before opening", async 
   });
 });
 
+it("shows only the counter's open hours under the period name in collection settings", async () => {
+  const v = await timed();
+  await scoped(async (tx) => {
+    await saveCollectionSettings(tx, {
+      doc: { ...(await collectionChoice(tx)).doc, enabled: true, zoneId: v.counter },
+      expectedRevision: 0,
+      personId: "person-1",
+    });
+    await replaceZoneClosedWeek(
+      tx,
+      v.counter,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        ranges:
+          weekday === 1
+            ? [{ startsAt: "12:00", endsAt: "15:00" }]
+            : [{ startsAt: "13:00", endsAt: "13:30" }],
+      })),
+      1,
+      AT,
+    );
+    const hours = async (date: string) =>
+      (await readCollectionManagement(tx, madrid(date, "08:00"), v.deli)).periods;
+    expect.soft(await hours(MONDAY)).toEqual([]);
+    expect.soft(await hours("2026-10-13")).toEqual([
+      { period: "Deli noon", menu: "Deli takeaway", startsAt: "12:00", endsAt: "13:00" },
+      { period: "Deli noon", menu: "Deli takeaway", startsAt: "13:30", endsAt: "15:00" },
+    ]);
+    await replaceMenuWeek(
+      tx,
+      v.deli,
+      weekOf(() => []),
+      AT,
+      1,
+    );
+    expect(await hours("2026-10-13")).toEqual([]);
+  });
+});
+
 it("reports the counter's closed times alongside its collection hours", async () => {
   const v = await timed();
   await scoped(async (tx) => {
