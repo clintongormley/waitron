@@ -9,6 +9,7 @@ import {
   box,
   nodePairLink,
   recordHandoverRestrictionTx,
+  type HandoverOperationState,
 } from "@waitron/node-db";
 import { startAgainMarkerFor, writeStartAgainMarker } from "@waitron/provisioning";
 import { loadBoxEnv } from "./box-env.js";
@@ -54,12 +55,12 @@ const mark =
     await mkdir(dirname(join(stateDir, name)), { recursive: true });
     await writeFile(join(stateDir, name), "{}");
   };
-const move = (from: string, to: string) =>
+const move = (from: string, to: string, state: HandoverOperationState = "prepared") =>
   inNode((tx) =>
     beginHandoverOperationTx(tx, {
       ...{ nodeId, operationId: randomUUID(), sourceNodeId: from, destinationNodeId: to },
       ...{ role: from === nodeId ? "source" : "destination", scenario: "controlled" },
-      ...{ binding: {}, fingerprint: "f", state: "prepared", waitingReason: null },
+      ...{ binding: {}, fingerprint: "f", state, waitingReason: null },
     }),
   );
 const superseded = inNode((tx) =>
@@ -186,6 +187,16 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
     "a box whose move to another box is open",
     all(paired, handedOver, superseded, move(nodeId, other)),
     silent,
+  ],
+  [
+    "a box that stopped selling and has not given up filing",
+    all(paired, superseded, move(nodeId, other, "source_stepped_down")),
+    silent,
+  ],
+  [
+    "a box that gave up filing to another box",
+    all(paired, handedOver, superseded, move(nodeId, other, "filing_relinquished")),
+    elsewhere,
   ],
   ["a box being reset", all(paired, mark("reset-request.json")), silent],
   ["a box joining another", all(mark("pending-adoption.json")), silent],

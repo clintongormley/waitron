@@ -87,7 +87,8 @@ async function placeInPair(
   gone: boolean,
 ): Promise<StartFailureBox["is"]> {
   const open = await readOpenHandoverOperation(node, nodeId);
-  if (open?.role === "source") return "none";
+  // A box that signed its filing away has stopped for good, though its move stays open.
+  if (open?.role === "source") return open.state === "filing_relinquished" ? "replaced" : "none";
   if (gone || (await readHandoverRestriction(node, nodeId)) !== null) return "replaced";
   const role = await readNodeModeRow(node, nodeId);
   if (role === null) return "unknown";
