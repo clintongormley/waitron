@@ -298,11 +298,6 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   over both on a corrected receipt (A1642 PR 3; watcher, 2026-12-05 04:21).
   [Detail](backlog/fiscal.md#correcting-a-paid-invoice-what-a802-left-open)
 
-- **A dish cancelled after an overpaid bill closed shares its money with the overpayment (left open
-  by A2118, #6488).** Run on main (4bcc632ce0): a €30 bill closed at €20.50 with a €10 dish then
-  cancelled ends €0.50 owing once the dish's €10 goes back by any route, and Dishes on the
-  cancelled line can give another €10 (`refuseBeyondPlainRoom`, `tender-refund-reservation.ts`).
-
 - **Probe a replacement R5 "S" for a refused receipt, with the real day as its date of operation and after the refused original's date has passed, on AEAT's test service (go-live; watcher, 2026-11-14 18:22).** It needs a `live-aeat` mode in the `verifactu` repo, which needs the owner's approval, by
   A985's precedent. Left open by Q37-FIX. [Detail](backlog/fiscal.md#probe-a-replacement-r5-s-for-a-refused-receipt-with-the-real-day-as-its-date-of-operation-and-after-the-refused-originals-date-has-passed-on-aeats-test-service-go-live-watcher-2026-11-14-1822)
 

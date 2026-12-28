@@ -79,7 +79,15 @@ import { readRefundableTenders } from "./tender-refund-balance.js";
 import { REASONS, takeawayRates } from "./testing/adjustment-venue.js";
 import { openedCorrection } from "./testing/invoice-correction.js";
 import { guestBillBalance } from "./guest-table.js";
-import { inTx, provisionBillVenue, send, type BillVenue } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
+import {
+  inTx,
+  provisionBillVenue,
+  send,
+  refundAsManager,
+  takeContribution,
+  type BillVenue,
+} from "./testing/bill-venue.js";
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { createTable } from "./testing/live-table.js";
 import { openPartyTab } from "./testing/serve-line.js";
@@ -1053,15 +1061,24 @@ describe("readGiveBack: a cancelled dish with a priced extra", () => {
     ).toEqual(invalidField("lineIds"));
   });
 
+  it("the guest sees the cancelled portion with its extra at zero and the other at full price", async () => {
+    const b = await tab([["Paella", "2"], "Cheesecake"], { withAioli: true });
+    await pay(b, [{ cash: "49.50" }]);
+    const answer = await cancelItemHttp(venue.db, venue.app, adminCookie, b.billId, 1, "1", {
+      reasonId: voidReasonId,
+    });
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await guestBill(b)).toMatchObject({
+      courses: [{ dishes: [{ quantity: 1, price: "21.50" }, { price: "6.50" }] }],
+      cancelledDishes: [{ quantity: 1, price: "0.00" }],
+    });
+  });
+
   it("refunds the cancelled portion first, then discounts the served portion with its extra", async () => {
     const b = await tab([["Paella", "2"], "Cheesecake"], { withAioli: true });
     const saleId = await pay(b, [{ cash: "49.50" }]);
     const cancelId = await cancel(b, "Paella", "1", true);
     const view = await read(saleId);
-    expect(await guestBill(b)).toMatchObject({
-      courses: [{ dishes: [{ quantity: 1, price: "21.50" }, { price: "6.50" }] }],
-      cancelledDishes: [{ quantity: 1, price: "0.00" }],
-    });
     expect(lineOf(view, "Paella")).toMatchObject({
       left: "43.00",
       cancelled: { quantity: "1.000", owed: "21.50", back: "0.00" },
@@ -1565,7 +1582,7 @@ describe("planGiveBack: cancelled and served dishes", () => {
     );
   });
 
-  it("gives the paella alone back as a refund up to what its cancel owes, then corrects once it owes nothing", async () => {
+  it("gives the paella alone back as a refund up to what its cancel owes, then refuses the exhausted line", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "34.00" }]);
     const cancelId = await cancel(b, "Paella", "1", true);
@@ -1579,7 +1596,7 @@ describe("planGiveBack: cancelled and served dishes", () => {
     const cash = await tenderOf(saleId, "cash");
     expect((await plainRefund(saleId, cash, { applied: "18.50" }, [cancelId])).status).toBe(200);
     expect(await preview(saleId, ask("dishes", "5.00", { lineIds: paella }))).toEqual(
-      planned([{ kind: "correction", amount: "5.00", way: "cash", lineIds: [] }]),
+      invalidField("lineIds"),
     );
   });
 });
@@ -4287,6 +4304,48 @@ describe("POST …/give-back on a card reader", () => {
   });
 
   it.each(["pending", "failed"] as const)(
+    "the guest sees the reduced bill when the ordinary card refund is %s",
+    async (state) => {
+      const b = await tab(FIVE);
+      const payment = await takeContribution(venue, b.billId, "34.00", { method: "card" });
+      const answer = await cancelItemHttp(venue.db, venue.app, adminCookie, b.billId, 1, "1", {
+        reasonId: voidReasonId,
+      });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      venue.card.scriptNextRefund(
+        state === "pending"
+          ? { made: false, answer: { kind: "uncertain", reason: "network" } }
+          : { made: "failed", answer: "made" },
+      );
+      const result = await refundAsManager(venue, b.billId, payment, "18.50", { overpaid: true });
+      expect(result.json).toMatchObject({ refund: { state } });
+      const check = async (current: string) => {
+        const guest = await guestBill(b);
+        expect(guest.history?.total ?? guest.total).toBe("15.50");
+        expect(guest.history?.payments).toMatchObject([
+          {
+            applied: "34.00",
+            refunds: current === "failed" ? [] : [{ state: current, appliedAmount: "18.50" }],
+          },
+        ]);
+      };
+      await check(state);
+      if (state === "pending") {
+        const { id } = result.json.refund as { id: string };
+        const retried = await send(
+          venue.app,
+          adminCookie,
+          "POST",
+          `/api/tender-refunds/${id}/retry`,
+          {},
+        );
+        expect(retried.json).toMatchObject({ state: "completed" });
+        await check("completed");
+      }
+    },
+  );
+
+  it.each(["pending", "failed"] as const)(
     "leaves only the extra to give back when the cancelled dish's refund is %s",
     async (state) => {
       const b = await tab(FIVE);
@@ -4328,11 +4387,6 @@ describe("POST …/give-back on a card reader", () => {
               },
         rest: { purpose: "extra", amount: "3.00", extra: "0.00", way: reader },
         underWay: null,
-      });
-      const guest = await guestBill(b);
-      expect(guest.history).toMatchObject({
-        total: "15.50",
-        payments: [{ applied: "34.00", refunds: state === "failed" ? [] : [{ state }] }],
       });
       expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
     },
@@ -4671,13 +4725,6 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
         },
       });
       expect(cardCallsSince(calls).refunds).toEqual(["18.50"]);
-      const guest = () => guestBill(b);
-      expect(await guest()).toMatchObject({
-        history: {
-          total: "15.50",
-          payments: [{ applied: "34.00", refunds: [{ state: "pending", appliedAmount: "18.50" }] }],
-        },
-      });
       const refundId = (answer.json as { parts: { refundId: string }[] }).parts[0]!.refundId;
       const retried = await send(
         venue.app,
@@ -4687,12 +4734,6 @@ describe("POST …/give-back on a card reader: fix round 1", () => {
         {},
       );
       expect(retried.json).toMatchObject({ state: "completed" });
-      expect(await guest()).toMatchObject({
-        history: {
-          total: "15.50",
-          payments: [{ refunds: [{ state: "completed", appliedAmount: "18.50" }] }],
-        },
-      });
       const rest = (answer.json as { rest: GiveBackRequest }).rest;
       if (counted) {
         const changed = await routePreview(saleId, {

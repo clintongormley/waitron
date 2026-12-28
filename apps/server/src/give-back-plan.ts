@@ -477,6 +477,9 @@ export async function planWithRights(
     if (line.reason !== null) throw refusal(line.reason);
     return line;
   });
+  // A retry can still name a paid dish alongside the one that remains to correct.
+  if (request.purpose === "dishes" && !ticked.some((line) => line.available))
+    throw invalid("lineIds");
   const way = view.ways.find((row) => row.way === request.way);
   if (way === undefined) throw invalid("way");
   if (way.reason !== null) throw refusal(way.reason);
