@@ -126,3 +126,21 @@ it("uses the fallback for Ready unless a translated message was supplied", () =>
   });
   expect(invoiceOrderLabel("eu-ES")).toBe("Ikusi eskaera");
 });
+
+it("shows the login code, outside address and password warning in HTML", () => {
+  const { html } = email.accountEmail(
+    WAITRON_DEFAULTS,
+    {
+      locale: "en-GB",
+      purpose: "sign_in",
+      displayName: "Ana",
+      actionUrl: "https://staff.example.test",
+      code: "012345",
+      codeExpiresAt: "2026-09-09T12:00:00Z",
+    },
+    { timeZone: "Europe/Madrid" },
+  );
+  expect(html).toMatch(/Code<br><strong[^>]*>012345<\/strong>/);
+  expect(html).toContain('href="https://staff.example.test"');
+  expect(html).toContain("somebody else used your password");
+});

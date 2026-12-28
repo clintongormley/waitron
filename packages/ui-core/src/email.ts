@@ -123,7 +123,7 @@ export const shownRoleName: (
 export function accountEmail(
   defaults: WaitronDefaults,
   message: {
-    purpose: "invitation" | "password_reset" | "email_change" | "pin_recovery";
+    purpose: "invitation" | "password_reset" | "email_change" | "pin_recovery" | "sign_in";
     locale: string;
     displayName: string;
     actionUrl: string;
@@ -141,8 +141,10 @@ export function accountEmail(
 ) {
   const spanish = message.locale.startsWith("es");
   const copy = mailWords(ACCOUNT_EMAIL_WORDS, spanish ? "es" : mailLanguage(message.locale));
-  const subject =
-    message.purpose === "invitation"
+  const login = message.purpose === "sign_in";
+  const subject = login
+    ? copy.loginSubject
+    : message.purpose === "invitation"
       ? copy.invitationSubject
       : message.purpose === "password_reset"
         ? copy.resetSubject
@@ -154,7 +156,8 @@ export function accountEmail(
   const invitation = purpose === "invitation";
   const change = purpose === "email_change";
   const pin = purpose === "pin_recovery";
-  const label = change ? copy.changeCodeLabel : pin ? copy.pinRecoveryCode : copy.temporaryPassword;
+  const label =
+    change || login ? copy.changeCodeLabel : pin ? copy.pinRecoveryCode : copy.temporaryPassword;
   const roles = invitation
     ? message.roles?.map(
         (role) => shownRoleName(role, message.customRoles ?? [], message.locale).label,
@@ -164,7 +167,9 @@ export function accountEmail(
   const greeting = copy.hello(message.displayName);
   const entry = invitation
     ? copy.invitationEntry(actionUrl)
-    : copy.temporaryPasswordEntry(actionUrl);
+    : login
+      ? copy.loginEntry(actionUrl)
+      : copy.temporaryPasswordEntry(actionUrl);
   const privacy = config.privacyNoticeUrl;
   const deadline = copy.codeExpiry(codeExpiry);
   const [before, after] = actionUrl ? entry.split(actionUrl) : [entry];
@@ -175,6 +180,7 @@ export function accountEmail(
       : [before!, { label: actionUrl, url: actionUrl }, after ?? ""];
   const notice = [
     ...instructions,
+    ...(login ? ["\n\n", copy.loginWarning] : []),
     ...(invitation || change ? ["\n\n", copy.ignore] : []),
     ...(privacy ? ["\n\n", { label: copy.privacy, url: privacy }] : []),
   ];
