@@ -1,0 +1,32 @@
+# A2433 · Prove the offline sale reaches Cloud before shutdown
+
+## Reuse search
+
+`rg` found `saleInGeneration` in `apps/server/src/testing/stream-loop-scenario.ts:341`. It derives a key for a different scenario. In `runCloudRestart`, extract lines 886–893 into one local lookup for both checks, reusing `common`, `generation` and `saleId`. As at 346–378, restore into a fresh directory each time, close the database and clean up even on failure.
+
+## One test-only pull request
+
+A restaurant could see an outdated backup reported as current. Product fix #7709 covers that separately. Leave the upgrade check, other scenarios and time limits alone. No tooling changes or tooling tests. Neither run ID (52330429632, 52350472047) matched `docs/backlog/ci.md`. Leave it unchanged.
+
+At `37172b0e1f`, level 2 repacked old data and triggered the test’s only clock jump before the sale uploaded. Line 939 twice saw the old time (`receipts/a2433-stream/level2.log`, `1798481910000` and `1798481941000`). Level 1 let the test pass with the sale missing before shutdown (`snapshot.log:320`). CI’s exact order is unknown. See lane K’s `questions.md`, 28 December, 19:32 and 19:51.
+
+## “resumes Cloud and restores the sale with immediate stop offline”
+
+- [ ] Keep the denied access, unchanged offline status and unchanged whole-generation time. Before starting the resumed writer, restore once and require the sale to be absent. Keep the same-generation check.
+- [ ] At 932 use one 20-second `waitUntil` from `apps/server/src/testing/scenario-stages.ts` with `POLL_MS`. Require both `confirmed()` and `newestUpload` with `level: 0` to be strictly newer than `original`. Then require a restore containing this sale ID while the writer runs. Return `undefined` for a missing upload or sale so the probe retries. The deadline is checked between probes. Propagate restore errors.
+- [ ] Only then advance `elapsed` once by `10 * TICK_MS`. Still require `lastConfirmedUploadAt > original` before stopping. After stopping, restore again and keep both the integrity and exact sale assertions.
+
+## Proof
+
+Use a disposable copy under `mktemp -d` in a Linux container under load with pinned Litestream and versitygw. Run one test command at a time.
+
+`WAITRON_REQUIRE_TEST_TOOLS=1 pnpm --filter @waitron/server exec vitest run src/stream-loop.e2e.test.ts --maxWorkers=2 -t 'immediate stop offline'`
+
+First reproduce line 939 by letting the first writer reach level 1 before stopping and level 2 repack on resume. Repeat with the fix, then remove the forced timing. Require 20/20 first-attempt passes, one executed case each. In the copy only, refuse the sale’s level-0 upload while allowing repacks and reads. Require failure before the jump. Remove the refusal and run all of `apps/server/src/stream-loop.e2e.test.ts`.
+
+Land-check:
+product: 0-0
+tests: 20-40
+files:
+- apps/server/src/testing/stream-loop-scenario.ts
+- docs/superpowers/plans/2026-12-28-k-a2433-offline-restart.md
