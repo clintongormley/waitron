@@ -128,7 +128,7 @@ form[action^="/recovery-api/retry"] button, .form-message + form[action^="/recov
 h2 { margin: var(--wt-space-5) 0 var(--wt-space-2); }
 h2 + .rows { margin-block-start: var(--wt-space-3); }
 h2 + .line { margin-block-start: 0; }
-.sizes { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--wt-space-2) var(--wt-space-4); margin: var(--wt-space-3) 0; }
+.sizes { display: grid; grid-template-columns: auto max-content; justify-content: start; align-items: start; gap: var(--wt-space-2) var(--wt-space-4); margin: var(--wt-space-3) 0; }
 .sizes dt { color: var(--wt-color-text-muted); }
 .sizes dd { margin: 0; font-variant-numeric: tabular-nums; }
 .steps { margin: var(--wt-space-3) 0 0; padding-inline-start: var(--wt-space-5); display: grid; gap: var(--wt-space-2); }

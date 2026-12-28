@@ -328,6 +328,32 @@ it("shows the largest disk uses first on full-disk starts and resets only", asyn
   serve(startOf({ ...deps, state: { ...deps.state, lastErrorCode: "reset.space" } }));
   await page.reload();
   expect(await page.locator("dl dd").last().textContent()).toBe("10 kB");
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("https://box.example/?box-language=es-ES");
+  expect.soft(await page.locator("html").evaluate((el) => el.scrollWidth)).toBe(320);
+  expect
+    .soft(
+      await page
+        .locator("dl dd")
+        .first()
+        .evaluate((el) => el.offsetHeight),
+    )
+    .toBe(
+      await page
+        .locator("dl dd")
+        .last()
+        .evaluate((el) => el.offsetHeight),
+    );
+  const box = { roots: deps.box.roots, baseEnv: { WAITRON_LOCAL_BACKUPS_DIR: dir } };
+  serve(startOf({ ...deps, box }));
+  await page.goto("https://box.example/");
+  expect(await page.locator("dl dd").last().textContent()).toBe("10 kB");
+  serve(startOf({ ...deps, box: { ...box, baseEnv: {} } }));
+  await page.reload();
+  expect(await page.locator("dl dd").last().textContent()).toBe("—");
+  serve(startOf({ ...deps, box: { roots, baseEnv: {} } }));
+  await page.reload();
+  expect(await page.locator("dl").count()).toBe(0);
   serve(startOf({ box: deps.box }));
   await page.reload();
   expect(await page.locator("dl").count()).toBe(0);

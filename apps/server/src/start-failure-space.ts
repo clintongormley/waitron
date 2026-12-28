@@ -4,6 +4,7 @@ import { formatBytes, readVariable, type SupportedLocale } from "@waitron/shared
 import { readBackupRoomNote } from "./backup-room-note.js";
 import { loadBoxEnv } from "./box-env.js";
 import { readDiskUsage } from "./disk-usage.js";
+import { localBackupsDir } from "./config.js";
 import { escapeHtml } from "./html-page.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import type { BoxFiles } from "./start-failure-box.js";
@@ -18,11 +19,13 @@ export async function spaceUsed(
     ...roots,
     nodeId: readVariable(env, "WAITRON_NODE_ID") ?? "",
   });
-  const backupDirs = "note" in read ? read.note.folders.map((f) => f.dir) : undefined;
+  const backupDirs = "note" in read ? read.note.folders.map((f) => f.dir) : [];
+  const mounted = localBackupsDir(env);
+  if (mounted) backupDirs.push(mounted);
   const usage = await readDiskUsage({
     venueDir: roots.venueDir,
     logDir,
-    backupDirs: backupDirs ?? [],
+    backupDirs,
     setAsideDir: join(roots.stateDir, START_AGAIN_SET_ASIDE_DIR),
   });
   if (usage.otherBytes === null) return "";
@@ -31,7 +34,7 @@ export async function spaceUsed(
     [words.oldData, usage.setAsideBytes],
     [words.otherFiles, usage.otherBytes + (usage.logBytes ?? 0)],
     [words.restaurant, usage.databaseBytes],
-    [words.backups, backupDirs && usage.backupsBytes],
+    [words.backups, backupDirs.length ? usage.backupsBytes : null],
   ];
   const rows = sizes
     .sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
