@@ -1542,7 +1542,8 @@ Due expiry and floor reconciliation keep their write paths.
 On the full-disk recovery page (`storage.disk_full`), the box retries after five minutes
 without a page visit, report download or form submission. The page has no **Try again** (A2555).
 A refusal before startup (including `reset.space`), a saved fiscal stop or an incomplete
-discard of a restore still needs a manual retry. The watcher cleared
+discard of a restore still needs a manual retry; the page for `reset.space` has no **Try again**, so there the
+retry is turning the box off and on. The watcher cleared
 [A2501](../superpowers/plans/2026-12-27-a2501-retry-start.md) on 27 December 2026 at 08:44
 and clarified failed discards at 09:07 in lane H’s questions.md. This supersedes the manual
 retry limit the watcher recorded on 15 November 2026 at 02:18. See the [full-disk plan](https://github.com/clintongormley/waitron/blob/0baa2c3869d2a4b5e4f7e632c081ad0b8da7a2ec/docs/superpowers/plans/2026-11-15-full-disk-words.md)

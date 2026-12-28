@@ -726,11 +726,12 @@ no spare row and no copy restart.
 different SQLite version can prevent that match. A damaged retained file can also stop the start
 after the placed copy has been opened, even with the same SQLite version. If the old box still holds
 the exact `<state>/handover/<operation>/venue.db`, restore it to
-`<state>/handover/<operation>/accepted.db` on the spare. If you see the copy error page, restore
+`<state>/handover/<operation>/accepted.db` on the spare. If the start fails with
+`handover.copy_mismatch` or `handover.accepted_copy_missing` (the code is in the page's saved report), restore
 the file and wait: that page has no **Try again**, and the box tries again after five minutes in which nobody opens it. If the spare is running and the handover says the
 old box is no longer main, stop the spare before restoring the file, then start it again.
 
-If the start reports an unreadable or full preparation file, the accepted database may already be
+If the report names `handover.preparation_state_unusable`, the accepted database may already be
 in place. Repair the preparation file before the box's next start.
 
 <a id="a1279-a-local-secondary-promotes-only-over-a-chart-it-signed-itself"></a>

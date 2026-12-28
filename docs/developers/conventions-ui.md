@@ -1524,7 +1524,8 @@ Each way out the box allows is a row that opens a page of its own (`/?bookings`,
 no cause. Below come the steps to the spare box, or to another box for a live restaurant, where the
 cause and the box's place in the pair call for them. The place is read once, from the closed databases
 and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that
-do not say, or a main box whose chart cannot be read, give both ways, "If another box is already set up
+do not say, or a main box whose chart cannot be read, give both ways where the cause calls for steps to
+another box, and only the first where it calls for the spare: "If another box is already set up
 for this restaurant" and "If no other box is set up for this restaurant". A page over
 a stuck program reads nothing and says nothing of another box. A box whose move to another box is
 open says nothing of it until it has signed its filing away (`filing_relinquished`); from then on,

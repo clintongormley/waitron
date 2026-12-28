@@ -59,7 +59,7 @@ secrets saved in those files. If files are added, removed or
 written to after the page opens, the box refuses the choice and changes nothing: turn the box off and on
 to see them again. From the sixth wrong password on, the page makes you wait before the next try,
 never more than 15 minutes, and each 15 minutes without a wrong password forgives one. If the box
-stops before it has moved all the files, its page offers **Try again**, which finishes moving them; the box then starts a new first setup.
+cannot finish moving the files, its page offers **Try again**, which finishes moving them; the box then starts a new first setup.
 
 Use the box's secure connection. If your browser does not trust it, choose **Set up secure
 connection** if that link appears. **Check again** rereads the connection without running

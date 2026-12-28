@@ -1,4 +1,4 @@
-/** What setup's pages and the page of a box that did not start both say. */
+/** What the page of a box that did not start says; setup's pages share some of it. */
 export const BOX_CANNOT_START = {
   "en-GB": {
     unusable: "This box cannot be used.",

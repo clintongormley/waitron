@@ -476,8 +476,7 @@ noticed:
 
 - When a start was refused, they are under "Why the last start failed", on the line that begins
   `params:`.
-- When Waitron stopped while it was trading, the page is headed "Waitron stopped to protect this
-  restaurant's invoices", and the report
+- When Waitron stopped while it was trading, the report
   says "Stopped while running." instead of a count of failed starts and has no "Why the last start
   failed" section. Just below "Stopped while running.", `missing` is the line that begins "Missing
   triggers:" and `altered` the line that begins "Changed triggers:", their names separated by

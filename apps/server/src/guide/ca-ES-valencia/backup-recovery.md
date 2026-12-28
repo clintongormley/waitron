@@ -77,7 +77,7 @@ fitxer de claus del servidor. Qui copie la carpeta fora del servidor podrà lleg
 Si s’afig, s’esborra o es modifica algun fitxer després d’obrir la pàgina, el servidor rebutja la tria i no canvia
 res. Apaga i torna a encendre el servidor per tornar a veure els fitxers. A partir del sisé intent amb una
 contrasenya incorrecta, hauràs d’esperar abans de tornar-ho a provar, com a màxim 15 minuts. Cada 15 minuts sense
-errors es descompta un intent fallet. Si el servidor es para abans de moure tots els fitxers, la pàgina
+errors es descompta un intent fallet. Si el servidor no pot acabar de moure els fitxers, la pàgina
 oferix **Torna-ho a provar**, que acaba de moure’ls. El servidor inicia una primera configuració nova.
 
 Fes servir la connexió segura del servidor. Si el navegador no hi confia, tria primer **Configura la connexió segura**

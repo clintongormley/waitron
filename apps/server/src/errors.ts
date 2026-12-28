@@ -405,12 +405,12 @@ declare module "@waitron/shared" {
     "handover.preparation_state_unusable": Record<string, never>;
     /**
      * At the start that places the accepted copy, a file step failed with `errno`. The copy is kept
-     * and pressing Retry on the recovery page tries again.
+     * and **Try again** on the recovery page places it again.
      */
     "handover.placement_failed": { errno: string };
     /**
      * At the start that places the accepted copy, the disk ran out of room with the copy needing
-     * `neededBytes`. The copy is kept and pressing Retry on the recovery page tries again.
+     * `neededBytes`. The copy is kept and the box's next start tries again.
      */
     "handover.placement_no_room": { neededBytes: number };
     "handover.no_room_at_offer": Record<string, never>;

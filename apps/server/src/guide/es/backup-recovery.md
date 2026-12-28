@@ -60,7 +60,7 @@ secretos guardados en esos archivos. Si se añaden, quitan o modifican archivos 
 el servidor rechaza la elección y no cambia nada: apaga y vuelve a encender el
 servidor para verlos de nuevo. A partir de la sexta contraseña incorrecta, la página te hace esperar antes del siguiente
 intento, nunca más de 15 minutos, y cada 15 minutos sin una contraseña incorrecta se perdona una. Si
-el servidor se para antes de mover todos los archivos, su página ofrece **Reintentar**, que termina de
+el servidor no puede terminar de mover los archivos, su página ofrece **Reintentar**, que termina de
 moverlos; después el servidor empieza una
 configuración inicial nueva.
 
