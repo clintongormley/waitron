@@ -380,6 +380,23 @@ it("a newer version keeps the first date", async () => {
   expect(await check.waiting()).toEqual(waits("busy", { version: "1.2.4" }));
 });
 
+it("skips the rest of a failed backup window across midnight and retries the next night", async () => {
+  const check = await quietNight();
+  await check.settings({ automatic: true, start: "23:00", end: "04:00" });
+  const failed = waits("backup", {
+    since: "2026-11-18T22:30:00.000Z",
+    failedAt: "2026-11-20T22:30:00.000Z",
+  });
+  await fs.writeFile(check.waitingPath, JSON.stringify(failed));
+  expect(await check("1.2.3")).toEqual(deferred("backup"));
+  expect(await check.waiting()).toEqual(failed);
+  vi.setSystemTime(new Date("2026-11-21T22:30:00Z"));
+  expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
+  expect(await check.waiting()).toEqual(failed);
+  await check("none");
+  expect(await check.waiting()).toBeNull();
+});
+
 it("the last tick of the night keeps the reason", async () => {
   const check = await busyNight();
   vi.setSystemTime(new Date("2026-11-21T03:45:00Z"));

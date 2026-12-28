@@ -49,7 +49,7 @@ import {
 import { NODE_MIGRATIONS, setNodeModeTx } from "../../../packages/node-db/src/index.js";
 import { PAYMENTS_MIGRATIONS } from "../../../packages/payments/src/migrations.js";
 import { payments } from "../../../packages/payments/src/schema/payments.js";
-import { runUpgradeCli } from "./cli.mjs";
+import { runUpgradeCli, runUpgradeCliMain } from "./cli.mjs";
 import { offerTrustFixture } from "./offers.test-support.mjs";
 import { isNumberedVersion } from "../release-list.mjs";
 import { IDENTITY_CHANGE_FILE } from "../../../packages/store/src/state-layout.js";
@@ -211,17 +211,22 @@ describe("quiet before an offered upgrade", () => {
     async (scenario, status) => {
       const box = await imageFixture({ prepare: false, beforeAutomaticStop: async () => {} });
       await clockAndZone();
-      if (scenario === "busy venue")
-        await suite.db
+      const openBill = () =>
+        suite.db
           .insert(workingOrders)
           .values({ source: "dashboard", orderNumber: 1, dining: "eat_in" });
-      await mountVenue(suite, box.root);
+      const dbPath = await mountVenue(suite, box.root);
       await writeFile(join(box.root, "state", "trading.env"), "WAITRON_NODE_ID=one\n");
       const { link, offer } = await offerTrustFixture(box.root, "one");
       const resultPath = box.root + ".upgrade-result.json";
       onTestFinished(() => rm(resultPath, { force: true }));
       let previous, lost;
       const run = async (file, args, ...rest) => {
+        if (scenario === "busy venue" && args[0] === "stop") {
+          await openBill();
+          await rm(dbPath);
+          await suite.db.archiveTo(dbPath);
+        }
         const failing = {
           "docker stop lost its connection": args[0] === "stop",
           "stopped app unreadable": previous === "stop" && args[0] === "inspect",
@@ -343,10 +348,15 @@ describe("quiet before an offered upgrade", () => {
 
   it("a bill opened while Waitron closes records the reason busy", async () => {
     const box = await imageFixture({ prepare: false, beforeAutomaticStop: async () => {} });
-    await suite.db
-      .insert(workingOrders)
-      .values({ source: "dashboard", orderNumber: 1, dining: "eat_in" });
-    const night = await offeredApply(box, () => undefined);
+    const night = await offeredApply(box, async (_, args) => {
+      if (args[0] !== "stop") return;
+      await suite.db
+        .insert(workingOrders)
+        .values({ source: "dashboard", orderNumber: 1, dining: "eat_in" });
+      const dbPath = join(box.root, "state", "venue", "venue.db");
+      await rm(dbPath);
+      await suite.db.archiveTo(dbPath);
+    });
     expect(await night.apply()).toMatchObject({ status: "deferred-at-stop" });
     expect(await night.waiting()).toEqual(waits("busy"));
   });
@@ -672,6 +682,7 @@ async function imageFixture({
   let opened = false;
   const run = async (file, args, input, options) => {
     calls.push([file, ...args]);
+    if (shutdown && args.includes("exec") && args.includes("node")) return { stdout: "current" };
     if (
       shutdown &&
       (["logs", "stop"].includes(args[0]) ||
@@ -2511,7 +2522,7 @@ describe("a chosen version that does not open", () => {
       if (file === "systemctl") return { stdout: "inactive\ninactive\n" };
       calls.push(args);
       if (args.includes("exec") && args.includes("app") && args.includes("node"))
-        return { stdout: (await docker.backup?.()) ?? "current" };
+        return { stdout: (await docker.backup?.(rest[1].timeout)) ?? "current" };
       if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
       const name = services.find((service) => args.includes(`${service}-id`));
       if (args.includes("ps")) {
@@ -2576,10 +2587,18 @@ describe("a chosen version that does not open", () => {
       sql,
       count,
       attempt,
-      apply: () =>
-        runUpgradeCli(["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, "prepare-fixture"], {
-          run,
-        }),
+      exitCode: () =>
+        runUpgradeCliMain(
+          ["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, "prepare-fixture"],
+          { run, stdout: { write() {} }, stderr: process.stderr },
+        ),
+      apply: (...options) =>
+        runUpgradeCli(
+          ["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, ...options, "prepare-fixture"],
+          {
+            run,
+          },
+        ),
       applyByHand: (confirmBackupRisk) =>
         runUpgradeCli(["apply", root, "--release", "1.2.3", "prepare-fixture"], {
           run,
@@ -2603,6 +2622,78 @@ describe("a chosen version that does not open", () => {
   const sellsAnd = (then) => (container, box) => (box.sql(SALE), then(container));
   const opensAgain = { image: "sha256:app:new", running: true, rule: "unless-stopped" };
   const oldAgain = { image: "sha256:app:old", running: true, rule: "unless-stopped" };
+
+  it("reserves the final half hour of the service even after a slow download", async () => {
+    const box = await night();
+    let budget;
+    box.docker.backup = (timeout) => {
+      budget = timeout;
+      return "failed";
+    };
+    expect(await box.apply("--elapsed=1500")).toEqual({ status: "deferred", reason: "backup" });
+    expect(budget).toBeGreaterThan(290_000);
+    expect(budget).toBeLessThanOrEqual(300_000);
+  });
+
+  it("cuts the backup wait short and checks the venue clock again before stopping", async () => {
+    const box = await night();
+    vi.setSystemTime(new Date("2026-11-21T04:25:00Z"));
+    let budget;
+    box.docker.backup = (timeout) => {
+      budget = timeout;
+      vi.setSystemTime(new Date("2026-11-21T04:30:01Z"));
+      return "current";
+    };
+    expect(await box.apply()).toEqual({
+      status: "deferred",
+      reason: expect.stringContaining("outside the offered upgrade start window"),
+    });
+    expect(budget).toBe(300_000);
+    expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+  });
+
+  it("defers overnight without stopping and records the failed backup for managers", async () => {
+    const box = await night();
+    box.docker.backup = () => "failed";
+    expect(await box.exitCode()).toBe(75);
+    expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+    expect(JSON.parse(await readFile(box.root + ".upgrade-waiting.json", "utf8"))).toMatchObject({
+      reason: "backup",
+      failedAt: new Date(start).toISOString(),
+    });
+    expect(await box.attempts()).toEqual([]);
+  });
+
+  it.each(["backup", "stopping"])(
+    "defers when an earlier-dated sale arrives during %s overnight",
+    async (when) => {
+      const box = await night();
+      box.docker[when] = () => {
+        box.sql("insert into sales values ('2026-11-19T19:00:00.000Z')");
+        return "current";
+      };
+      expect(await box.apply()).toEqual({
+        status: when === "backup" ? "deferred" : "deferred-at-stop",
+        reason: "venue has recent or unresolved trading activity",
+      });
+      expect(box.docker.app).toMatchObject(oldAgain);
+      expect(box.count("sales")).toBe(2);
+    },
+  );
+
+  it("keeps the venue open when a refund during backup is over ten minutes old at the stop", async () => {
+    const box = await night();
+    box.docker.backup = () => {
+      box.sql("insert into refunds values ('done', '2026-11-21T03:46:00.000Z', null)");
+      vi.setSystemTime(start + 15 * 60_000);
+      return "current";
+    };
+    expect(await box.apply()).toEqual({
+      status: "deferred",
+      reason: "venue has recent or unresolved trading activity",
+    });
+    expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+  });
 
   it.each(["backup", "spaceCheck", "stopping"])(
     "cancels a manual upgrade for an earlier-dated sale during %s",

@@ -1886,6 +1886,9 @@ describe("waitron.sh install of a release", () => {
     });
     expect(result.status, result.stderr).toBe(0);
     expect(loggedCalls(sb)).toContainEqual(
+      expect.stringMatching(/apply-offered-upgrade .* --elapsed=\d+ bash /),
+    );
+    expect(loggedCalls(sb)).toContainEqual(
       expect.stringContaining(`cli.mjs apply-offered-upgrade ${sb.boxDir} 1.2.2 1.2.3`),
     );
     expect(result.stdout).toBe('{"status":"upgraded"}\n');

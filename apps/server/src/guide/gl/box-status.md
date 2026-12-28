@@ -121,12 +121,15 @@ e a de remate na hora do local, cun mínimo de 60 minutos entre elas. Podes rema
 
 **Permite a instalación automática** está activado de xeito predeterminado. Mentres o estea, o servidor
 instala as versións novas por si só durante ese horario, pero só se ninguén vendeu nin pagou nos
-últimos dez minutos e non hai ningunha conta aberta. Un servidor
+últimos dez minutos e non hai ningunha conta aberta. Se hai copias de seguridade configuradas
+fóra do servidor, primeiro comproba que haxa unha actualizada. Se non o pode confirmar, mantén a
+súa versión e volve intentalo a noite seguinte. Un servidor
 que ten outro de reserva aínda non instala versións novas por si só.
 
 A campá avisa os responsables e administradores cando unha actualización automática non se completou
 e o servidor volveu á versión anterior, cando unha actualización automática instalou unha versión
-nova que ao principio non arrancou ben, ou cando unha versión nova leva máis de 14 días en espera.
+nova que ao principio non arrancou ben, cando non se instalou unha versión nova porque non se puido
+confirmar que haxa unha copia de seguridade actualizada fóra do servidor, ou cando unha versión nova leva máis de 14 días en espera.
 
 Para manter o horario e poñer en pausa a instalación, desactiva **Permite a instalación automática**
 e escolle **Garda**. Para omitir a instalación das actualizacións ofrecidas, borra as dúas horas e garda.

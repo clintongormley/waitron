@@ -33,6 +33,8 @@ export function alertMessage(
   params: Readonly<Record<string, unknown>>,
   locale?: string,
 ) {
+  if (code === "upgrade.waiting" && params.reason === "backup")
+    return registeredMessage(code, { ...params, backup: true }, locale);
   if (code === "backup.run_stopped" && params.spaceLow === true) {
     const reason = roundedShortfall(
       "backup",

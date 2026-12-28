@@ -17,9 +17,6 @@ export function sharedUpgradeReading(host: Pick<BoxHostClient, "upgradeStatus">,
   return { status, lastOffered: async () => (await status()).result };
 }
 
-/** Raised while an offered version newer than the running one went back, or has waited 14 days,
- * counted from the failure when another version went back after the first night, and for 14 days
- * while the running version did not start properly at first. An unversioned build raises none. */
 export function upgradeAlertSource(deps: {
   status: () => Promise<UpgradeStatus>;
   release: BuiltRelease;
@@ -56,7 +53,7 @@ export function upgradeAlertSource(deps: {
       if (waiting === null || waiting.version === failed?.toVersion) return alerts;
       const since =
         failed !== null && failed.finishedAt > waiting.since ? failed.finishedAt : waiting.since;
-      if (days(since) >= 14 && newer(waiting.version))
+      if ((waiting.reason === "backup" || days(since) >= 14) && newer(waiting.version))
         alerts.push({
           ...shared,
           key: "upgrade.waiting",

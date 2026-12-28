@@ -1309,7 +1309,7 @@ cmd_checked_install() (
   local apply=(apply)
   if [ -n "$target" ]; then apply+=(--release "$target"); fi
   if [ "$mode" = automatic ]; then
-    apply=(apply-offered-upgrade "${current#v}" "${ref#v}" "$RELEASE_TRUST")
+    apply=(apply-offered-upgrade "${current#v}" "${ref#v}" "$RELEASE_TRUST" "--elapsed=$SECONDS")
   fi
   result="$(upgrade_cli "${apply[@]}" bash "$WAITRON_HOST_DIR/waitron.sh" __candidate "$ref" "$metadata" "$WAITRON_DIR" "$@")" || status=$?
   if [ "$mode" != manual ] || [[ "$result" != *'"target":"old"'* ]]; then

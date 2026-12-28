@@ -1665,6 +1665,17 @@ describe("an upgrade that went back or keeps waiting", () => {
     }
   });
 
+  it("names the backup without claiming a fourteen-day wait", () => {
+    const messages = ["en", "es", "eu-ES", "ca-ES", "ca-ES-valencia", "gl-ES"].map((locale) =>
+      alertMessage("upgrade.waiting", { reason: "backup" }, locale),
+    );
+    expect(messages[0]).toBe(
+      "A newer version of Waitron is waiting. An up-to-date backup outside this box could not be confirmed.",
+    );
+    expect(new Set(messages).size).toBe(6);
+    expect(messages.join(" ")).not.toContain("14");
+  });
+
   it("words every reason for waiting in every language", () => {
     const reasons = {
       busy: "A bill, payment or refund was unfinished or had just finished.",

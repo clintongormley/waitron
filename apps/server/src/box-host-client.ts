@@ -214,7 +214,7 @@ const isMs = (value: unknown): value is number =>
 const SERVICES: ReadonlySet<unknown> = new Set(["on", "off", "stopped"]);
 
 function waitingUpgrade(value: unknown): WaitingUpgrade | null {
-  const { version, since, reason } = (value ?? {}) as Record<string, unknown>;
+  const { version, since, reason, failedAt } = (value ?? {}) as Record<string, unknown>;
   if (
     typeof version !== "string" ||
     !isReleaseVersion(version) ||
@@ -222,6 +222,7 @@ function waitingUpgrade(value: unknown): WaitingUpgrade | null {
     !isIsoTime(since)
   )
     return null;
+  if (reason === "backup" && isIsoTime(failedAt)) return { version, since: failedAt, reason };
   const reasons = ["busy", "off", "space", "checks", "cloud"] as const;
   const known = reasons.find((name) => name === reason);
   return { version, since, reason: known ?? "other" };

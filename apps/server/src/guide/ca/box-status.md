@@ -129,12 +129,16 @@ les dues hores. Pots acabar després de mitjanit.
 
 **Permet la instal·lació automàtica** està activat per defecte. Mentre ho estigui, el servidor
 instal·la les versions noves tot sol durant aquest horari, però només si ningú no ha venut ni pagat
-en els últims deu minuts i no hi ha cap compte obert.
+en els últims deu minuts i no hi ha cap compte obert. Si hi ha còpies de seguretat
+configurades fora del servidor, primer comprova que n’hi hagi una al dia. Si no ho pot confirmar,
+manté la versió i ho torna a intentar la nit següent.
 Un servidor que en té un altre de reserva encara no instal·la versions noves tot sol.
 
 La campana avisa els responsables i administradors quan una actualització automàtica no s’ha
 completat i el servidor ha tornat a la versió anterior, quan una actualització automàtica ha
-instal·lat una versió nova que al principi no va arrencar bé, o quan fa més de 14 dies que una
+instal·lat una versió nova que al principi no va arrencar bé, quan no s’ha instal·lat una versió nova
+perquè no s’ha pogut confirmar que hi hagi una còpia de seguretat al dia fora del servidor,
+o quan fa més de 14 dies que una
 versió nova està en espera.
 
 Per suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació

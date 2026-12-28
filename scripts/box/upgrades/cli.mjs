@@ -1,3 +1,4 @@
+import { performance } from "node:perf_hooks";
 import { createInterface } from "node:readline";
 import * as fs from "node:fs/promises";
 import { realpathSync } from "node:fs";
@@ -8,6 +9,7 @@ import { createRequire } from "node:module";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import {
+  OfferedUpgradeDeferred,
   checkInstalledUpgradeQuiet,
   createUpgradeHost,
   installedBoxId,
@@ -179,11 +181,18 @@ async function recordWaiting(boxDirectory, installed, version, failure) {
     if (!version) return await fs.rm(path, { force: true });
     const last = await readableJson(path);
     const known = last?.installed === installed && new Date(last.since).toJSON() === last.since;
+    const failedAt =
+      failure === "backup"
+        ? new Date().toISOString()
+        : known && last.reason === "backup"
+          ? last.failedAt
+          : undefined;
     await writeFileDurable(path, {
       installed,
       version,
       since: known ? last.since : new Date().toISOString(),
-      reason: waitingReason(failure),
+      reason: failedAt ? "backup" : waitingReason(failure),
+      failedAt,
     });
   } catch (error) {
     process.stderr.write(`could not save the waiting upgrade: ${error.message}\n`);
@@ -290,10 +299,10 @@ async function checkUpgradeOffer(
   } catch {
     return deferred("upgrade-pending");
   }
-  let blocked;
+  let blocked, window;
   if (offeredInstall) {
     try {
-      await checkUpgradeWindow(boxDirectory, run, true);
+      window = await checkUpgradeWindow(boxDirectory, run, true);
       await checkInstalledUpgradeQuiet(boxDirectory, run);
     } catch (error) {
       blocked = error.message;
@@ -311,6 +320,16 @@ async function checkUpgradeOffer(
   if (!offeredInstall) return nothingWaits(selected) ? { status: "none" } : selected;
   const returned = selected.version && (await wentBack(boxDirectory, selected.version));
   if (selected.version) blocked ??= returned ? "version-returned" : selected.reason;
+  if (selected.version && window !== undefined) {
+    const last = await readableJson(upgradeWaitingPath(boxDirectory));
+    if (
+      last?.installed === installedVersion &&
+      last.reason === "backup" &&
+      Date.parse(last.failedAt) >= window.startMs &&
+      Date.parse(last.failedAt) <= Date.now()
+    )
+      return deferred("backup");
+  }
   if (selected.version || nothingWaits(selected))
     await recordWaiting(boxDirectory, installedVersion, selected.version, blocked);
   return blocked === undefined ? selected : deferred(blocked);
@@ -363,13 +382,12 @@ async function checkUpgradeWindow(boxDirectory, run, offeredInstall = false) {
     } catch {
       continue; // A missing or repeated endpoint gives that occurrence no single window.
     }
-    if (now >= startMs && now < endMs && (!offeredInstall || now <= endMs - 30 * 60_000)) return;
+    if (now >= startMs && now < endMs && (!offeredInstall || now <= endMs - 30 * 60_000))
+      return offeredInstall ? { startMs, endMs } : undefined;
   }
   if (offeredInstall) throw new Error(tooLate);
   throw new Error(`upgrade check skipped: outside ${start}–${end} in the venue time zone`);
 }
-
-class OfferedUpgradeDeferred extends Error {}
 
 export async function recheckOfferedUpgrade(
   boxDirectory,
@@ -378,6 +396,7 @@ export async function recheckOfferedUpgrade(
   trustDirectory,
   run,
   onOffer = () => {},
+  serviceDeadline,
 ) {
   const bytes = await downloadUpgradeOffer(run);
   if (bytes === null) throw new OfferedUpgradeDeferred("offer-download-failed");
@@ -387,7 +406,13 @@ export async function recheckOfferedUpgrade(
   if (offer.version !== target) throw new OfferedUpgradeDeferred("offer-changed");
   if (await wentBack(boxDirectory, target)) throw new OfferedUpgradeDeferred("version-returned");
   try {
-    await checkUpgradeWindow(boxDirectory, run, true);
+    const window = await checkUpgradeWindow(boxDirectory, run, true);
+    if (serviceDeadline !== undefined) {
+      const remaining =
+        Math.min(serviceDeadline - performance.now(), window.endMs - Date.now()) - 30 * 60_000;
+      if (remaining < 1) throw new Error(tooLate);
+      return Math.floor(remaining);
+    }
   } catch (error) {
     throw new OfferedUpgradeDeferred(error.message);
   }
@@ -487,6 +512,9 @@ export async function runUpgradeCli(
         "resolve the upgrade attempt with restore or keep before installing (only restore if the producer changes)",
       );
     const [installedVersion, target, trustDirectory] = automatic ? prepare.splice(0, 3) : [];
+    const elapsed =
+      automatic && /^--elapsed=\d+$/.test(prepare[0]) ? Number(prepare.shift().slice(10)) : 0;
+    const serviceDeadline = performance.now() + (3600 - elapsed) * 1000;
     const manual = !automatic && prepare[0] === "--release" ? prepare.splice(0, 2)[1] : undefined;
     if (prepare.length === 0) throw new Error("apply requires the candidate preparation command");
     let waits = target;
@@ -514,6 +542,7 @@ export async function runUpgradeCli(
               trustDirectory,
               run,
               (version) => (waits = version),
+              serviceDeadline,
             )
         : undefined,
     });
