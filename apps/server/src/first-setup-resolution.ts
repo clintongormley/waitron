@@ -13,7 +13,7 @@ import { readDeploymentEnvironment } from "@waitron/db";
 import { enabledModules, fiscalSlot } from "@waitron/module";
 import { ALL_MODULES } from "@waitron/composition";
 import { readModuleConfig } from "./module-config.js";
-import { clearMove, readRecoveryDatabase } from "./recovery-environment.js";
+import { clearMove, readRecoveryDatabase, venueFile } from "./recovery-environment.js";
 import { createProblemReportStore } from "./problem-report-store.js";
 import { access, readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -435,25 +435,25 @@ export function createFirstSetupResolutionActions(
       databaseUnreadable,
     };
   };
-  async function mayHaveSales(): Promise<boolean> {
+  async function salesRisk() {
     const pair = await host.store.readResumable().catch(() => null);
-    if (!pair) return true;
-    switch (pair.state.status) {
-      case "claimed":
-      case "consumption-intent":
-      case "activation-started":
-        return false;
-      case "abandoned":
-      case "committed":
-      case "publication":
-      case "uncertain": {
-        if (!host.modules) return true;
-        const read = await readSetupDatabase(roots, host.modules).catch(() => null);
-        return read?.kind !== "read" || read.holdings.kept > 0 || read.holdings.records > 0;
-      }
-      default:
-        return true;
+    const stage = pair?.state.status;
+    const early =
+      stage === "claimed" || stage === "consumption-intent" || stage === "activation-started";
+    let read: SetupDatabaseRead | undefined;
+    if (host.modules && (await venueFile(roots))) {
+      read = await readSetupDatabase(roots, host.modules).catch((error: unknown) => {
+        // A short file beside its log may be unreadable without a failed system call.
+        if (error instanceof SetupDatabaseReadFailed && error.failure !== undefined) throw error;
+        if (!(error instanceof AppError) || error.code !== "setup.not_ready") throw error;
+        return undefined;
+      });
     }
+    const counts = read?.kind === "read" ? read.holdings : read?.seen;
+    const found = counts !== undefined && (counts.kept > 0 || counts.records > 0);
+    const complete = read?.kind === "read";
+    const mayHaveSales = found || (!early && (!complete || !pair || stage === "complete"));
+    return { mayHaveSales, complete };
   }
   return {
     recover(request: StartAgainSummaryRequest, shown: boolean, confirmed: boolean) {
@@ -461,7 +461,7 @@ export function createFirstSetupResolutionActions(
         host.coordinator.run(async () => {
           const inspection = await host.resolution.inspectFirstSetupResolution();
           matchesInspection(inspection, request);
-          if (shown !== (await mayHaveSales())) conflict();
+          if (shown !== (await salesRisk()).mayHaveSales) conflict();
           const frozen = (await host.store.readResumable().catch(() => null))?.state.frozen.nodeId;
           const saved = await readFile(join(roots.stateDir, TRADING_ENV_FILE), "utf8")
             .then((text) => readVariable(parseEnvFile(text), "WAITRON_NODE_ID"))
@@ -497,21 +497,27 @@ export function createFirstSetupResolutionActions(
     recoveryStatus: (free: () => Promise<number | null>) =>
       host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async () => {
-          const sales = await mayHaveSales();
+          let sales = true;
           try {
+            const risk = await salesRisk();
+            sales = risk.mayHaveSales;
             // The source only selects the name in the confirmation question.
             await inspectSetupMove(roots, "");
-            const unsentRecords = sales
-              ? await readRecoveryDatabase(roots, async (db) => {
-                  if ((await readDeploymentEnvironment(db)) !== "production") return;
-                  const { outbox } = fiscalSlot(
-                    enabledModules(ALL_MODULES, await readModuleConfig(db)),
-                    null,
-                  );
-                  return outbox?.countUnsent(db);
-                }).catch(() => undefined)
-              : undefined;
-            return { mayHaveSales: sales, unsentRecords };
+            if (!sales) return { mayHaveSales: false };
+            if (!risk.complete) return { mayHaveSales: true, damage: "sales" };
+            const unsentRecords = await readRecoveryDatabase(roots, async (db) => {
+              if ((await readDeploymentEnvironment(db)) !== "production") return;
+              const { outbox } = fiscalSlot(
+                enabledModules(ALL_MODULES, await readModuleConfig(db)),
+                null,
+              );
+              return outbox?.countUnsent(db);
+            }).catch(() => undefined);
+            return {
+              mayHaveSales: true,
+              damage: "settings",
+              unsentRecords: unsentRecords || undefined,
+            };
           } catch (error) {
             const failure = error instanceof SetupDatabaseReadFailed ? error.failure : error;
             return {

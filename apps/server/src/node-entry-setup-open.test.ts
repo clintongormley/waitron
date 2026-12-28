@@ -1,7 +1,16 @@
-import { heldSetup } from "../test/held-setup-database.js";
 import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
 import * as setup from "../test/start-again-held-fixture.js";
-import { checkpointed } from "../test/damaged-database.js";
+import { heldSetup } from "../test/held-setup-database.js";
+import * as copies from "./venue-private-copy.js";
+import { secureSetupPost } from "../test/hour-first-fiscal.js";
+import { startAgainAttempt } from "@waitron/provisioning/testing/start-again-attempt";
+import {
+  START_AGAIN_MARKER_FILE,
+  START_AGAIN_SET_ASIDE_DIR,
+  setAsideDestinations,
+} from "@waitron/provisioning";
+import { readdir } from "node:fs/promises";
+import { checkpointed, damagePages } from "../test/damaged-database.js";
 import { unchangedVenue, foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
 import { dirname, join } from "node:path";
 import { FIRST_SETUP_FILE, TRADING_ENV_FILE, TLS_JOINED_FILE } from "@waitron/store";
@@ -16,6 +25,98 @@ import { expect, it, vi } from "vitest";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+
+const first = "https://box.test/setup-api/first-setup";
+async function confirmRecovery(app: import("hono").Hono, mayHaveSales: boolean) {
+  const { inspectionId, revision, ownerGeneration } = await (
+    await app.request(first + "/resolution")
+  ).json();
+  return secureSetupPost(app, first + "/resolution/recover", {
+    method: "POST",
+    headers: { "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      inspectionId,
+      revision,
+      ownerGeneration,
+      mayHaveSales,
+      confirmed: true,
+    }),
+  });
+}
+
+it.each(["complete", "partial"])(
+  "rechecks a sale beside an early attempt (%s read)",
+  async (kind) => {
+    const f = await heldSetup({ invoices: 1 });
+    const { roots } = await startAgainAttempt(join(f.roots.stateDir, "early"));
+    await rm(join(roots.venueDir, START_AGAIN_MARKER_FILE));
+    const file = join(roots.venueDir, "venue.db");
+    await writeFile(file + "-journal", "leftover");
+    const restart = vi.fn();
+    const entry = await resolveFirstSetupEntry(roots, {}, restart);
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    const check = async () => (await entry.app.request(first + "/status")).json();
+    expect(await check()).toMatchObject({ mayHaveSales: false });
+    await rm(file + "-journal");
+    copyFileSync(venueDb(f), file);
+    if (kind === "partial") damagePages(file, "opening_hours");
+    const before = await readFile(file);
+    const response = await confirmRecovery(entry.app, false);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "setup.attempt_conflict" } });
+    expect((await readFile(file)).equals(before)).toBe(true);
+    expect(await setup.exists(join(roots.stateDir, START_AGAIN_SET_ASIDE_DIR))).toBe(false);
+    expect(restart).not.toHaveBeenCalled();
+    expect(await check()).toEqual({
+      claimed: true,
+      resolution: true,
+      mayHaveSales: true,
+      ...(kind === "partial" ? { damage: "sales" } : { damage: "settings", unsentRecords: 1 }),
+    });
+  },
+);
+
+it("keeps a damaged sales file and its log together on confirmed Move", async () => {
+  const f = await heldSetup();
+  const file = venueDb(f);
+  await writeFile(file, "x");
+  foreignWal(file + "-wal", "page-1");
+  const log = await readFile(file + "-wal");
+  const entry = await resolveFirstSetupEntry(f.roots, {}, vi.fn());
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+    claimed: true,
+    resolution: true,
+    mayHaveSales: true,
+    damage: "sales",
+  });
+  expect((await confirmRecovery(entry.app, true)).status).toBe(200);
+  const [folder] = await readdir(join(f.roots.stateDir, START_AGAIN_SET_ASIDE_DIR));
+  const saved = join(f.roots.stateDir, setAsideDestinations(folder!).venue, "venue.db");
+  expect(await readFile(saved, "utf8")).toBe("x");
+  expect(await readFile(saved + "-wal")).toEqual(log);
+});
+
+it.each(["ENOSPC", "EIO"])("journal copy failure %s leaves Move unavailable", async (code) => {
+  const f = await heldSetup({ invoices: 1 });
+  const entry = await resolveFirstSetupEntry(f.roots, {});
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  await writeFile(venueDb(f) + "-journal", "leftover");
+  const original = copies.copyVenueFiles;
+  using copy = vi.spyOn(copies, "copyVenueFiles");
+  copy.mockImplementation((...args) =>
+    args[1].includes("waitron-setup-holdings-")
+      ? Promise.reject(Object.assign(new Error("copy"), { code }))
+      : original(...args),
+  );
+  expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+    claimed: true,
+    resolution: true,
+    mayHaveSales: true,
+    moveUnavailable: true,
+    diskFull: code === "ENOSPC",
+  });
+});
 
 it.each([
   ["empty", false],
@@ -244,6 +345,7 @@ it.each(["empty", "one byte", "missing", "journal", "missing journal"])(
         expect(await reply.json()).toMatchObject({
           resolution: true,
           mayHaveSales: true,
+          damage: "sales",
         });
       });
       await runEntry({
@@ -352,10 +454,10 @@ it.each(["empty", "missing", "invalid", "pages", "log", "short"])(
   },
 );
 
-it.each(["short venue", "damaged node", "damaged node without setup"])(
+it.each(["short venue", "empty venue", "damaged node", "damaged node without setup"])(
   "direct entry serves recovery choices for %s",
   async (kind) => {
-    const f = await heldSetup({ status: "complete", invoices: 2 });
+    const f = await heldSetup({ status: "complete", invoices: kind === "empty venue" ? 0 : 2 });
     const { stateDir, venueDir } = f.roots;
     if (kind === "short venue") {
       await writeFile(venueDb(f), "x");
@@ -374,7 +476,8 @@ it.each(["short venue", "damaged node", "damaged node without setup"])(
         claimed: true,
         resolution: true,
         mayHaveSales: true,
-        ...(kind !== "short venue" && { unsentRecords: 2 }),
+        damage: kind === "short venue" ? "sales" : "settings",
+        ...(!["short venue", "empty venue"].includes(kind) && { unsentRecords: 2 }),
       });
       return { close: async () => {} };
     });
