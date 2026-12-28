@@ -243,6 +243,8 @@ export const basqueRefunds = {
   "find_page.open": "Irekiak",
   "find_page.any_kind": "Edozein mota",
   "find_page.any_staff_chip": "Langilea",
+  "find_page.any_department": "Edozein sail",
+  "find_page.any_zone": "Edozein eremu",
   "find_page.any_kind_chip": "Mota",
   "find_page.sale": "Salmenta",
   "find_page.status": "Egoera",

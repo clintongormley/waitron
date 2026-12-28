@@ -1,8 +1,8 @@
 import { html, nothing } from "lit";
 import { choiceChip } from "@waitron/ui/src/components/choice-chip.js";
 import { PAYMENT_STATES } from "../state/bill-payment.js";
-import { fill, t } from "../i18n/t.js";
-import type { TransactionsQuery } from "../api/find-bill-types.js";
+import { currentLocale, fill, t } from "../i18n/t.js";
+import type { TransactionsPage, TransactionsQuery } from "../api/find-bill-types.js";
 
 const kinds = ["any", "bills", "payments"] as const;
 const states = [
@@ -131,4 +131,110 @@ function statusChip(
     })),
     choose: (key) => choose(key === "any" ? kind : key),
   });
+}
+
+export function staffChip(
+  people: { id: string; name: string }[],
+  staffId: string | undefined,
+  choose: (key: string | undefined) => void,
+) {
+  const staff = [
+    { key: "any", label: t("find_page.any_staff") },
+    ...people.map(({ id, name }) => ({ key: id, label: name })),
+  ];
+  const chosenStaff = staff.find((choice) => choice.key === (staffId ?? "any"));
+  const staffText = staffId === undefined ? t("find_page.any_staff_chip") : chosenStaff?.label;
+  return choiceChip({
+    name: "staff",
+    sheet: true,
+    label: fill(t("find_page.staff_chip"), { staff: staffText ?? "" }),
+    heading: t("find_page.staff"),
+    chosen: staffId ?? "any",
+    choices: staff,
+    choose: (key) => {
+      if (key !== (staffId ?? "any")) choose(key === "any" ? undefined : key);
+    },
+    chipText: staffText,
+  });
+}
+
+export type BillPlace = Pick<TransactionsQuery, "departmentId" | "zoneId">;
+
+export function placeChips(
+  zones: NonNullable<TransactionsPage["zones"]>,
+  place: BillPlace,
+  change: (next: BillPlace) => void,
+) {
+  const departments = new Map(zones.map((z) => [z.departmentId, z.departmentName]));
+  const available = zones.filter(
+    (z) => !place.departmentId || z.departmentId === place.departmentId,
+  );
+  function chip(
+    name: "department" | "zone",
+    heading: string,
+    any: string,
+    choices: Map<string, string>,
+    id: string | undefined,
+    choose: (key: string) => void,
+  ) {
+    const chipText = id ? choices.get(id) : currentLocale() === "en-GB" ? any : heading;
+    return choiceChip({
+      name,
+      sheet: true,
+      heading,
+      label: id ? `${heading}: ${chipText}` : any,
+      chosen: id ?? "any",
+      chipText,
+      choices: [
+        { key: "any", label: any },
+        ...Array.from(choices, ([key, label]) => ({ key, label })),
+      ],
+      choose: (key) => {
+        if (key !== (id ?? "any")) choose(key);
+      },
+    });
+  }
+  return html`
+    ${
+      departments.size < 2
+        ? nothing
+        : chip(
+            "department",
+            t("clock.department"),
+            t("find_page.any_department"),
+            departments,
+            place.departmentId,
+            (key) => {
+              const next: BillPlace = key === "any" ? {} : { departmentId: key };
+              if (
+                place.zoneId &&
+                zones.some(
+                  (z) =>
+                    z.id === place.zoneId &&
+                    (!next.departmentId || next.departmentId === z.departmentId),
+                )
+              )
+                next.zoneId = place.zoneId;
+              change(next);
+            },
+          )
+    }
+    ${
+      zones.length < 2
+        ? nothing
+        : chip(
+            "zone",
+            t("device_zones.zone"),
+            t("find_page.any_zone"),
+            new Map(available.map((z) => [z.id, z.name])),
+            place.zoneId,
+            (key) => {
+              const next = { ...place };
+              if (key === "any") delete next.zoneId;
+              else next.zoneId = key;
+              change(next);
+            },
+          )
+    }
+  `;
 }

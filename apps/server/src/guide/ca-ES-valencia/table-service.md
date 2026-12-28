@@ -356,6 +356,7 @@ més, també troba els números més llargs que comencen així: 118 troba la com
 Quan escrius o tries una data, la llista inclou les vendes acabades. Esborra la busca
 i tria **Qualsevol data** per a tornar a **Oberts**. Si has triat un tipus, es manté.
 Amb **Personal** pots vore els comptes d’una persona.
+Per a vore només la terrassa, tria-la en **Zona**. Tria un departament per a acurtar la llista de zones.
 
 Per a trobar imports pagats de més, a **Comptes**, toca el botó d’estat i tria **Pagat de més**.
 Obri la fila **Propina** per a vore qui la va registrar i quan.

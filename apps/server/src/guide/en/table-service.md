@@ -353,6 +353,7 @@ more, it also finds longer numbers that start with them: 118 finds order 1187.
 Typing or choosing a date changes **Open** to **Any kind**. Clear the search and choose
 **Any date** to return to **Open**. If you picked a kind yourself, it stays selected.
 Use the staff button to see one person’s bills.
+To see just the terrace, select it under **Any zone**. Choose a department to shorten the list of zones.
 
 After a restore, check with your card provider before you take a pending payment again.
 If the card shows **Record confirmed outcome**, choose it and select **Payment received**

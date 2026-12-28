@@ -5355,3 +5355,42 @@ it("keeps the last answer after a failed poll and refreshes again", async () => 
   await vi.advanceTimersByTimeAsync(5000);
   expect(attempt).toBe(4);
 });
+
+const places = [
+  { id: "terrace", name: "Terrace", departmentId: "food", departmentName: "Restaurant" },
+  { id: "hall", name: "Hall", departmentId: "food", departmentName: "Restaurant" },
+  { id: "bar", name: "Bar", departmentId: "drinks", departmentName: "Drinks" },
+];
+function withZones(zones: typeof places) {
+  return findBillApi(async (url) =>
+    json(
+      url.pathname.endsWith("options")
+        ? billOptions
+        : {
+            ...listPage([transactionRow()]),
+            dates: resolvedDates,
+            zones,
+          },
+    ),
+  );
+}
+it("hides both place filters with one permitted zone", async () => {
+  const { el } = await mount(withZones(places.slice(0, 1)));
+  await ready(el);
+  expect(sheetOf(el, "department")).toBeNull();
+  expect(sheetOf(el, "zone")).toBeNull();
+});
+it("narrows open bills by place and clears only an incompatible zone", async () => {
+  const { el, fetcher } = await mount(withZones(places));
+  await ready(el);
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  await pick(el, "zone", "terrace");
+  await vi.waitFor(() => expect(last()).toMatchObject({ type: "open", zoneId: "terrace" }));
+  await pick(el, "department", "food");
+  await vi.waitFor(() => expect(last()).toMatchObject({ departmentId: "food", zoneId: "terrace" }));
+  await pick(el, "department", "drinks");
+  await vi.waitFor(() => expect(last()).toMatchObject({ type: "open", departmentId: "drinks" }));
+  expect(last()).not.toHaveProperty("zoneId");
+  const zone = await openSheet(el, "zone");
+  expect([...zone.querySelectorAll("[data-choice]")].map(rowLabel)).toEqual(["Any zone", "Bar"]);
+});
