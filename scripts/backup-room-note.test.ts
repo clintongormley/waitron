@@ -66,8 +66,6 @@ const CO_NAMERS: Readonly<Record<string, string>> = {
   "apps/server/src/reset-request.ts":
     "checks venue.db exists; removes its own marker and state files",
   "apps/server/src/restore-flow.ts": "removes only restore attachments under flows/restore",
-  "apps/server/src/restore-handover.ts":
-    "copies a database into a scratch folder to read it, and removes that folder",
   "apps/server/src/restore-stream.ts": "restores into a scratch folder it removes",
   "apps/server/src/spare-copy.ts": "removes only its own pair-copy folder",
   "apps/server/src/spare-follow.ts": "removes only its own scratch follower folder",
