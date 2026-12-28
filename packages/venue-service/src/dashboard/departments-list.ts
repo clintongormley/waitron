@@ -10,7 +10,7 @@ import {
   type DataTableColumn,
 } from "@waitron/ui";
 import { createLabelComparator, formatAbsoluteDate } from "@waitron/shared";
-import { currentLocale, tableNoMatches } from "@waitron/dashboard-kit";
+import { currentLocale, tableNoMatches, t as tableText } from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-data-table.js";
 import { type TablePhoneRow } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
@@ -399,7 +399,8 @@ export class DepartmentsList extends LitElement {
       },
     ];
     const table = html`<wt-data-table
-      .viewKey=${this.zonesFor ? undefined : "waitron.venue.departments-zones"}
+      viewKey=${this.zonesFor ? nothing : "waitron.venue.departments-zones"}
+      customiseColumnsLabel=${tableText("table.customise_columns")}
       aria-label=${t(this.zonesFor ? "venue.list_zones" : "nav.departments_zones")}
       .rows=${rows}
       .columns=${this.zonesFor ? columns.filter(({ key }) => key === "name" || key === "actions") : columns}
