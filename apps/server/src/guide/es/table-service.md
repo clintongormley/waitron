@@ -917,7 +917,8 @@ Puedes responder en la lista de **Mesas**, en el menú que se abre al mantener p
 Toca **Ya voy** junto a **Llamando** para avisar a los clientes.
 
 Si aún no habéis sentado al grupo o la mesa supera el límite de platos o de importe en diez minutos,
-el pedido en línea espera tu confirmación. Toca **Revisar** en el aviso.
+el pedido en línea espera tu confirmación.
+Toca **Revisar** en el aviso o en la lista de tareas de una pantalla ancha.
 En el plano, mantén pulsada la mesa y toca **Revisar**.
 Comprueba la mesa, los platos, las alergias y el total. Toca **Aceptar** para aprobar el pedido.
 En una zona donde se cobra antes de enviar, el pedido solo llega a cocina tras el pago.

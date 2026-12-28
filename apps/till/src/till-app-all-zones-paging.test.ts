@@ -852,15 +852,17 @@ it("opens the searchable Bills page directly from All zones", async () => {
 });
 
 it.each([
-  [390, false, null],
-  [1280, false, null],
-  [390, true, null],
-  [1280, true, null],
-  [390, false, { countedPending: true }],
-  [390, false, { collectionStatus: "waiting_for_payment" }],
+  [390, false, null, false],
+  [1280, false, null, false],
+  [390, true, null, false],
+  [1280, true, null, false],
+  [390, false, { countedPending: true }, false],
+  [390, false, { collectionStatus: "waiting_for_payment" }, false],
+  [390, false, null, true],
+  [1280, true, null, true],
 ] as const)(
-  "placed order in Bills at %i px, paused %s, payment %j",
-  async (width, paused, payment) => {
+  "placed order in Bills at %i px, paused %s, payment %j, ready %s",
+  async (width, paused, payment, ready) => {
     const sent = {
       ...waitingOrder("c1"),
       status: "placed",
@@ -868,6 +870,7 @@ it.each([
       serviceMode: "ticket_then_pay",
       label: "Joe",
     };
+    if (ready) sent.counts = { ...sent.counts, waiting: 0, ready: 1 };
     const bill = billRow({
       workingOrderId: sent.id,
       zoneId: "c1",

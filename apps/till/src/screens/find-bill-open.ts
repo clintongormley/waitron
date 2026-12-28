@@ -69,8 +69,8 @@ export function findBill(h: FoundBillOpeningHost, bills: FoundBillOpening) {
     if (opening.tableMenuActive()) {
       const visit = opening.orderVisit();
       const session = h.operatorSession();
+      if (opening.draftReady()) await opening.flushDraft(true);
       if (
-        !(await opening.flushDraft(true)) ||
         visit !== opening.orderVisit() ||
         session !== h.operatorSession() ||
         !opening.tableMenuActive()
@@ -95,7 +95,7 @@ export function selectBill(
     void opening.onFindBillOpen(row.workingOrderId, row.deferred ? { paid: true } : undefined);
 }
 
-export function openPreparingOrder(
+export function openUnpaidOrder(
   h: FoundBillOpeningHost,
   row: Awaited<ReturnType<TillApi["getFindBill"]>>,
 ) {
@@ -117,11 +117,16 @@ export function openReadyOrder(h: FoundBillOpeningHost, row: BillRow) {
   return openCounterOrder(h, row, true);
 }
 
-function openCounterOrder(h: FoundBillOpeningHost, row: BillRow, ready: boolean) {
+function openCounterOrder(h: FoundBillOpeningHost, row: BillRow, readyOnly: boolean) {
   const view = h.renderRoot().querySelector("till-find-bill-screen");
   const order = view?.snapshot?.orders.find((o) => o.id === row.workingOrderId);
-  if (!view || !order || !row.zoneId || readyToHandOver(order) !== ready) return false;
-  if (!ready && !("status" in order && order.status === "placed" && order.zoneId === row.zoneId))
+  if (!view || !order || !row.zoneId) return false;
+  const ready = readyToHandOver(order);
+  if (readyOnly && !ready) return false;
+  if (
+    !readyOnly &&
+    !("status" in order && order.status === "placed" && order.zoneId === row.zoneId)
+  )
     return false;
   if (!view.snapshot?.canOpen(row.zoneId, order.id)) return false;
   view.dispatchEvent(

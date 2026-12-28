@@ -112,6 +112,7 @@ export interface FoundBillOpeningHost {
     | "resolveScreen"
     | "tables"
     | "requestLeave"
+    | "draftReady"
     | "flushDraft"
     | "tableMenuActive"
     | "orderVisit"
@@ -691,7 +692,7 @@ export class FoundBillOpening {
         !reopened &&
         !paymentRead &&
         !held &&
-        bills.openPreparingOrder(h, row)
+        bills.openUnpaidOrder(h, row)
       )
         return;
       if (

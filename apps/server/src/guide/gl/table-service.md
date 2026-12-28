@@ -980,7 +980,8 @@ Podes responder na lista de **Mesas**, no menú que se abre ao manter premida un
 Toca **Xa vou** ao lado de **Chamando** para avisar os clientes.
 
 Se aínda non sentastes o grupo ou a mesa supera o límite de pratos ou de importe en dez minutos,
-o pedido en liña agarda a túa confirmación. Toca **Revisa** no aviso.
+o pedido en liña agarda a túa confirmación.
+Toca **Revisa** no aviso ou na lista de tarefas dunha pantalla ampla.
 No plano, mantén premida a mesa e toca **Revisa**.
 Comproba a mesa, os pratos, as alerxias e o total. Toca **Acepta** para aprobar o pedido.
 Nunha zona onde se cobra antes de enviar, o pedido só chega á cociña tras o pagamento.

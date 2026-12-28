@@ -1280,6 +1280,19 @@ describe("till-app: Not sent after leaving a table", () => {
     await vi.waitFor(() => expect(listTransactions).toHaveBeenCalled());
   });
 
+  it("still opens Bills after a failed save and retains the unsent dish", async () => {
+    const listTransactions = vi.fn().mockResolvedValue(openPage([]));
+    const { el, answer } = await leaveT4ForT9(phone, {
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions,
+    });
+    await navigate(el, "Bills");
+    answer("failed");
+    await vi.waitFor(() => expect(listTransactions).toHaveBeenCalled());
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).toBeVisible();
+  });
+
   async function openT9(el: TillApp): Promise<void> {
     await toFloor(el);
     await unsentRow("T9").click({ timeout: 1500 });

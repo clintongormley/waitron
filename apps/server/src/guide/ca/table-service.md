@@ -886,7 +886,8 @@ Pots respondre a la llista de **Taules**, al menú que s’obre en mantenir prem
 Toca **Ja vinc** al costat de **Cridant** per avisar els clients.
 
 Si encara no heu assegut el grup o si la taula supera el límit de plats o d’import en deu minuts,
-la comanda en línia espera la teva confirmació. Toca **Revisa** a l’avís.
+la comanda en línia espera la teva confirmació.
+Toca **Revisa** a l’avís o a la llista de tasques d’una pantalla ampla.
 Al plànol, mantén premuda la taula i toca **Revisa**.
 Comprova la taula, els plats, les al·lèrgies i el total. Toca **Accepta** per aprovar la comanda.
 En una zona on es cobra abans d’enviar, la comanda només arriba a cuina després del pagament.

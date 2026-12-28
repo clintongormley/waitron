@@ -886,7 +886,8 @@ You can answer in the list on **Tables**, in the menu you open by holding a tabl
 Tap **On my way** beside **Calling** to tell the guests you’re coming.
 
 An online order waits for you if staff haven’t seated the party yet or the table exceeds
-its ten-minute limit for dishes or spending. Tap **Review** in the alert.
+its ten-minute limit for dishes or spending.
+Tap **Review** in the alert or in the jobs list on a wide screen.
 On the map, press and hold the table and tap **Review**.
 Check the table, dishes, allergies and total. Tap **Accept** to approve the order.
 In a zone that takes payment first, the kitchen gets the order only after payment.
