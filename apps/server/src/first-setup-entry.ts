@@ -125,6 +125,7 @@ export interface SpareOption {
   venueDir: string;
   logDir: string;
   statfs?: Statfs;
+  settingsRestored?: () => Promise<void>;
 }
 
 /**
@@ -392,6 +393,7 @@ async function resolutionApp(
           const current = await settings.read();
           if (!current) throw new AppError("setup.attempt_conflict", {});
           await current.restore(code);
+          await spare?.settingsRestored?.();
         }),
     }),
     freeSpace: () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),

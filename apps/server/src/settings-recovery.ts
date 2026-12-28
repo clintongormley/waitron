@@ -1,15 +1,20 @@
 import { lstat, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ALL_MODULES } from "@waitron/composition";
-import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
-import { readMembershipTrustSetTx, readNodeMembership, type Transaction } from "@waitron/db";
+import { loadKeyRing, nodeSigningPublicKey, masterKeyId } from "@waitron/credentials";
+import {
+  masterKeys,
+  readMembershipTrustSetTx,
+  readNodeMembership,
+  type Transaction,
+} from "@waitron/db";
 import { isMembershipDocument, servingPrimaryNodeId, standingOf } from "@waitron/membership";
 import { DatabaseSync } from "node:sqlite";
 import type { Database } from "@waitron/db";
 import { changeUnfinished, replacedOrHandedOver } from "./other-box-check.js";
 import { withBackupReadScratch } from "./admin-shutdown-backup.js";
 import { copyVenueFiles } from "./venue-private-copy.js";
-import { AppError, decodeMasterKeyCode, readVariable } from "@waitron/shared";
+import { AppError, readVariable } from "@waitron/shared";
 import {
   connectionPair,
   drizzleNodeSqlite,
@@ -30,7 +35,8 @@ import { readRecoveryDatabase } from "./recovery-environment.js";
 import { damageOf, readSetupDatabase } from "./first-setup-database-holdings.js";
 import type { FirstSetupRoots } from "./first-setup-resolution-inspection.js";
 import { readNodeIdentityKey } from "./node-identity.js";
-import { readSealedStateRow, unsealNodeState } from "./sealed-state.js";
+import { openRecoveryEntries, recoveryRecipient } from "./archive-recovery.js";
+import { readSealedStateRow } from "./sealed-state.js";
 
 async function present(file: string) {
   return lstat(file).then(
@@ -121,13 +127,21 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
       (n) => n.standing === "serving-secondary" && keys[n.nodeId] !== undefined,
     );
     const packet = await readSealedStateRow(db, id);
+    const names = packet
+      ? await db.select({ name: masterKeys.name, publicKey: masterKeys.publicKey }).from(masterKeys)
+      : [];
     recovery = {
       status: { copy: packet !== null, spare },
       async restore(code: string) {
         if (!packet) throw new AppError("setup.attempt_conflict", {});
-        const dump = unsealNodeState(packet, decodeMasterKeyCode(code)).find(
-          (entry) => entry.name === "node.dump",
+        const recipient = recoveryRecipient(packet);
+        const entries = await openRecoveryEntries(
+          packet,
+          code,
+          recipient,
+          async () => names.find((row) => masterKeyId(row.publicKey).equals(recipient))?.name,
         );
+        const dump = entries.find((entry) => entry.name === "node.dump");
         if (!dump) throw new AppError("backup.artifact_invalid", { reason: "node.dump" });
         const dir = await mkdtemp(join(venueDir, ".settings-"));
         try {

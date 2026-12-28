@@ -51,39 +51,15 @@ export async function openArchiveRecovery(
 ): Promise<OpenedArchiveRecovery | undefined> {
   if (deps.openedRecovery !== undefined && deps.openedRecovery.sourceId !== sourceId)
     throw new AppError("backup.artifact_invalid", { reason: "staged_source_changed" });
-  let recipient: Buffer;
-  try {
-    recipient = packetMasterKeyId(packet);
-  } catch (error) {
-    if (!isAppError(error)) throw error;
-    throw new AppError("backup.artifact_invalid", { reason: error.code });
-  }
+  const recipient = recoveryRecipient(packet);
   if (outerMasterKeyId !== undefined && !recipient.equals(outerMasterKeyId))
     throw new AppError("backup.artifact_invalid", { reason: "sealed_key_mismatch" });
   if (deps.skipSecrets) return undefined;
-  const wrongKey = async () => {
-    const keyName = await archivedKeyName(databasePath, recipient).catch(() => undefined);
-    return new AppError("promotion.break_glass_invalid", {
-      masterKeyId: recipient.toString("hex"),
-      ...(keyName === undefined ? {} : { keyName }),
-    });
-  };
-  let entries = deps.openedRecovery?.entries;
-  if (entries === undefined) {
-    if (deps.masterKey === undefined) throw await wrongKey();
-    try {
-      entries = unsealNodeState(packet, decodeMasterKeyCode(deps.masterKey));
-    } catch (error) {
-      if (
-        isAppError(error) &&
-        (error.code === "master_key.code_invalid" ||
-          (hasCode(error, "backup.artifact_invalid") &&
-            error.params.reason === "sealed_packet.other_master_key"))
-      )
-        throw await wrongKey();
-      throw error;
-    }
-  }
+  const entries =
+    deps.openedRecovery?.entries ??
+    (await openRecoveryEntries(packet, deps.masterKey, recipient, () =>
+      archivedKeyName(databasePath, recipient).catch(() => undefined),
+    ));
   const names = new Set<string>();
   for (const { name } of entries) {
     if (names.has(name) || !SEALED_NAMES.has(name))
@@ -94,4 +70,42 @@ export async function openArchiveRecovery(
     if (!names.has(name)) throw new AppError("restore.archive_incomplete", { missing: name });
   }
   return { sourceId, entries };
+}
+
+export async function openRecoveryEntries(
+  packet: Uint8Array,
+  code: string | undefined,
+  recipient: Buffer,
+  name: () => Promise<string | undefined>,
+) {
+  const wrongKey = async () => {
+    const keyName = await name();
+    return new AppError("promotion.break_glass_invalid", {
+      masterKeyId: recipient.toString("hex"),
+      ...(keyName === undefined ? {} : { keyName }),
+    });
+  };
+
+  if (code === undefined) throw await wrongKey();
+  try {
+    return unsealNodeState(packet, decodeMasterKeyCode(code));
+  } catch (error) {
+    if (
+      isAppError(error) &&
+      (error.code === "master_key.code_invalid" ||
+        (hasCode(error, "backup.artifact_invalid") &&
+          error.params.reason === "sealed_packet.other_master_key"))
+    )
+      throw await wrongKey();
+    throw error;
+  }
+}
+
+export function recoveryRecipient(packet: Uint8Array) {
+  try {
+    return packetMasterKeyId(packet);
+  } catch (error) {
+    if (!isAppError(error)) throw error;
+    throw new AppError("backup.artifact_invalid", { reason: error.code });
+  }
 }

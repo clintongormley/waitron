@@ -363,6 +363,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
         venueDir: deps.venueDir,
         logDir: deps.logDir ?? join(deps.stateDir, LOGS_DIR),
         statfs: deps.statfs,
+        settingsRestored: () => persistState(deps, cleared),
       },
     ));
   if (archiveFailure?.code !== "ENOTDIR") await finishTlsInstall(admission.roots.stateDir);
@@ -617,20 +618,19 @@ async function runAdmittedEntry(
       lastErrorCode: state.lastErrorCode,
     });
     const httpPort = httpPortFrom(deps.baseEnv);
+    const onFinished = async () => {
+      exit(0);
+    };
     await deps.serveRecovery(
       recoveryApp({
         failedStart: {
           roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
           baseEnv: deps.baseEnv,
-          onFinished: async () => {
-            exit(0);
-          },
+          onFinished,
         },
         restore: {
           roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
-          onFinished: async () => {
-            exit(0);
-          },
+          onFinished,
         },
         state,
         ...(state.lastErrorCode !== "deployment.environment_mismatch"
@@ -639,9 +639,7 @@ async function runAdmittedEntry(
               environment: {
                 roots: { stateDir: deps.stateDir, venueDir: deps.venueDir },
                 baseEnv: deps.baseEnv,
-                onFinished: async () => {
-                  exit(0);
-                },
+                onFinished,
               },
             }),
         logDir,
