@@ -114,7 +114,7 @@ export interface SourceClosing {
  * A bill whose copied-bill question is unanswered is refused (`copied_bill.unanswered`), and so is
  * one whose dishes come to less than its advances (`bill.overpaid`), except at the day close. A bill holding no dish files
  * a whole credit of its invoice. A customer waiting on it counts as something to file, and is filed
- * last ({@link fileWaitingCustomer}); a correction naming them is not filed again there, and `correctiveSaleId` is null. Every other reopened bill {@link nextSource} finds closes first
+ * last ({@link fileWaitingCustomer}); a correction naming them is not filed again there, and the answer's `correctiveSaleId` is null. Every other reopened bill {@link nextSource} finds closes first
  * ({@link closeReopenedSourcesFirst}), but those in `closingAbove`.
  *
  * Filing and closing are one transaction: core cannot tell a correction already filed under an

@@ -2108,11 +2108,14 @@ leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
 - **AEAT accepts the invoice while the form is open** (after Send again). The form said an updated invoice; the
   press files a credit and a new invoice, or, made from a receipt, is refused. AEAT holds 42.00 either way.
 - **A customer waits on the reopened bill of a refused invoice, and the dishes' correction cannot name them.**
-  Where it can, one R4 does: 30.00 refused, 9.50 off, 20.50 replacing 0.00. It cannot in three cases, which
-  leave a case open. Every dish cancelled: -30.00 if AEAT accepts the credit, 0.00 is right. 55.00 cut to 0.05:
+  Where it can, one R4 does: 30.00 refused, 9.50 off, 20.50 replacing 0.00. Where it cannot, a case stays
+  open. Every dish cancelled: -30.00 if AEAT accepts the credit, 0.00 is right. 55.00 cut to 0.05:
   -54.95 if it accepts the difference, 0.05 is right. No answer yet when the bill closes: -9.50 if it accepts
   the later papers, or 0.00 if only the name was wrong and it refuses those naming the old one; 20.50 is right.
-  No screen makes a customer wait yet.
+  Nor can it after a refund AEAT accepted (42.00 refused, 5.00 refunded, 12.00 off: -12.00), or on an invoice
+  from before a restore or an emergency switch (read in the code). On an invoice made from a receipt, with
+  another customer waiting, the bill does not close with no answer yet or after such a refund, nor at 0.05
+  (`already_moved`, read in the code). No screen makes a customer wait yet.
 - **A printed bill split after AEAT refused its invoice:** both cases stay open.
 - **Pressed before any answer.** Paid as a full invoice and another number: 42.00, with two cases left
   open. Only the name put right: 0.00 with a case open, until pressed again with some detail changed.

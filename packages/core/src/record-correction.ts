@@ -147,7 +147,7 @@ export interface RecordCorrectionInput {
   /**
    * Files a full invoice's corrective: it names the customer the invoice's latest version names, as
    * stored, and the business's registered address as it is now. One restating, as its bill closes, an invoice the
-   * authority holds nothing of names the customer waiting there, if any, with the reason "other". Refused with
+   * authority holds nothing of names the customer waiting there, if any, with the reason "other", on that change's approval. Refused with
    * `sale.correction_unsupported` when the invoice names nobody, is itself a correction other than a replacement, or beside
    * `wholeInvoice` with no `reason`, and with `fiscal.taxpayer_domicile_missing` when the
    * business has no registered address. Without it, an invoice naming a customer is refused with
