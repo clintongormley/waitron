@@ -181,7 +181,7 @@ test.each(["selection", "row controls"])(
   },
 );
 
-test("repeats the shown columns within one tree table under each named row", async () => {
+test("one heading row tracks the visible columns across tree groups", async () => {
   const el = await table({
     rows: [...rows, { id: "tea", parent: "drinks", name: "Tea", status: "active" }],
     columns: [
@@ -191,21 +191,18 @@ test("repeats the shown columns within one tree table under each named row", asy
       { key: "actions", label: "Actions", cell: () => "Edit", pinned: "end" },
     ],
     rowParent: (row) => row.parent,
-    rowRepeatsHeadings: (row: Row) => row.parent === null,
   });
   const root = el.shadowRoot!;
   expect(root.querySelectorAll("table")).toHaveLength(1);
-  expect(root.querySelector("thead")).toBeNull();
   const body = [...root.querySelectorAll<HTMLTableRowElement>("tbody tr")];
   expect(body.map((row) => row.dataset.rowKey ?? "headings")).toEqual([
     "food",
-    "headings",
     "eggs",
     "drinks",
-    "headings",
     "tea",
   ]);
-  const headings = [body[1]!, body[4]!];
+  const headings = [...root.querySelectorAll<HTMLTableRowElement>("thead tr")];
+  expect(headings).toHaveLength(1);
   for (const row of headings) {
     expect([...row.cells].map((cell) => cell.textContent!.trim())).toEqual([
       "Name",
@@ -216,8 +213,8 @@ test("repeats the shown columns within one tree table under each named row", asy
     expect(row.lastElementChild?.getAttribute("data-pinned")).toBe("end");
   }
   const widths = (row: HTMLTableRowElement) => [...row.cells].map((cell) => box(cell).width);
-  expect(widths(headings[0]!)).toEqual(widths(body[2]!));
-  expect(widths(headings[1]!)).toEqual(widths(body[5]!));
+  expect(widths(headings[0]!)).toEqual(widths(body[3]!));
+  expect(widths(headings[0]!)).toEqual(widths(body[1]!));
   const firstHeading = headings[0]!;
   const background = getComputedStyle(firstHeading).backgroundColor;
   await userEvent.hover(firstHeading);
@@ -235,10 +232,8 @@ test("repeats the shown columns within one tree table under each named row", asy
     "Details",
     "Actions",
   ]);
-  expect(widths(firstHeading)).toEqual(widths(body[2]!));
-  expect(widths(headings[1]!)).toEqual(widths(body[5]!));
-  el.rowRepeatsHeadings = undefined;
-  await el.updateComplete;
+  expect(widths(firstHeading)).toEqual(widths(body[1]!));
+  expect(widths(firstHeading)).toEqual(widths(body[3]!));
   expect(root.querySelectorAll("thead th")).toHaveLength(3);
   expect(root.querySelector("tbody th")).toBeNull();
 });
@@ -1498,7 +1493,7 @@ test("tree child links open after slight movement in the row and its pinned spac
   expect(root.querySelector('tr[data-row-key="eggs"]')).toBeNull();
 });
 
-test("totals show under a flat list and a tree report, never under a plain tree or one repeating its headings", async () => {
+test("totals show under a flat list and a tree report, never under a plain tree", async () => {
   const totalsRows = [{ label: "Total", cells: { status: "3" } }];
   const columns = [nameColumn, statusColumn];
   const tree = { rowParent: (row: Row) => row.parent };
@@ -1509,15 +1504,6 @@ test("totals show under a flat list and a tree report, never under a plain tree 
   const plainTree = await table({ columns, totalsRows, ...tree });
   expect(plainTree.shadowRoot!.querySelectorAll("tbody tr")).toHaveLength(3);
   expect(plainTree.shadowRoot!.querySelector("tfoot")).toBeNull();
-  const repeating = await table({
-    columns,
-    totalsRows,
-    report: true,
-    rowRepeatsHeadings: () => true,
-    ...tree,
-  });
-  expect(repeating.shadowRoot!.querySelector("tbody tr")).not.toBeNull();
-  expect(repeating.shadowRoot!.querySelector("tfoot")).toBeNull();
 });
 
 test("a totals list whose search matches nothing says so instead of drawing the totals alone", async () => {
@@ -1620,54 +1606,21 @@ test.each([390, 1440])(
   },
 );
 
-test("a refusal stays below repeated headings when the first group grows taller", async () => {
-  const panel = await tableWithRefusal(1, 390);
-  const table = panel.closest("wt-data-table") as WtDataTable<Row>;
-  table.columns = [
-    {
-      key: "name",
-      label: "Name",
-      cell: (row) =>
-        html`<span style="display:block;max-inline-size:12rem;white-space:normal"
-          >${row.name}</span
-        >`,
-    },
-  ];
-  table.rowKey = (row) => row.id;
-  table.rowParent = (row) => row.parent;
-  table.rowRepeatsHeadings = (row) => row.id === "food";
-  table.rows = rows;
-  await table.updateComplete;
-  await new Promise(requestAnimationFrame);
-  await new Promise(requestAnimationFrame);
-  const headings = table.shadowRoot!.querySelector("tr[data-repeated-headings]")!;
-  const bottom = () => headings.getBoundingClientRect().bottom;
-  const top = () => panel.getBoundingClientRect().top;
-  await expect.poll(top).toBeGreaterThanOrEqual(bottom() - 0.5);
-
-  const originalBottom = bottom();
-  const department = table.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="food"] td')!;
-  department.style.paddingBlockEnd = "80px";
-  expect(bottom()).toBeGreaterThan(originalBottom);
-  await expect.poll(top).toBeGreaterThanOrEqual(bottom() - 0.5);
-});
-
-test("phone summaries retain accessible repeated headings and place a refusal below the group", async () => {
+test("phone summaries retain accessible headings and place a refusal at the top of several groups", async () => {
   const panel = await tableWithRefusal(1, 390);
   const el = panel.closest("wt-data-table") as WtDataTable<Row>;
   el.columns = [nameColumn];
   el.rowKey = (row) => row.id;
   el.rowParent = (row) => row.parent;
-  el.rowRepeatsHeadings = (row) => row.id === "food";
   el.phoneRow = (row) => ({ title: row.name });
   el.rows = rows;
   await expect.poll(() => el.hasAttribute("phone-rows")).toBe(true);
   const root = el.shadowRoot!;
-  const heading = root.querySelector("tr[data-repeated-headings]")!;
+  const heading = root.querySelector("thead")!;
   await expect.element(page.getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
   expect(box(heading).height).toBeLessThanOrEqual(1);
   const group = root.querySelector('tr[data-row-key="food"]')!;
-  await expect.poll(() => Math.abs(box(panel).top - box(group).bottom)).toBeLessThanOrEqual(1);
+  await expect.poll(() => box(panel).top - box(group).top - box(heading).height).toBeCloseTo(4, 1);
 });
 
 test.each([390, 1440])(

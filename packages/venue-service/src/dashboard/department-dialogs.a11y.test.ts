@@ -40,7 +40,6 @@ const model: VenueServiceView = {
 };
 const dialogs: DepartmentDialog[] = [
   { kind: "add-department" },
-  { kind: "add-zone", departmentId: "d1" },
   { kind: "add-to-department", row: { id: "z2", name: "Garden" } },
 ];
 afterEach(() => {

@@ -290,13 +290,7 @@ export class VenueDepartmentsShell extends LitElement {
     const kind = event.type as DepartmentDialog["kind"];
     let dialog: DepartmentDialog;
     if (kind === "add-department") dialog = { kind };
-    else if (kind === "add-zone") {
-      const department = this.model.departments.find(
-        (row) => row.id === (event.detail.departmentId ?? this.departmentId),
-      );
-      if (!department?.active) return;
-      dialog = { kind, departmentId: department.id };
-    } else if (kind === "delete-department") {
+    else if (kind === "delete-department") {
       const row = this.model.departments.find((row) => row.id === event.detail.departmentId);
       if (!row || row.active === false) return;
       dialog = { kind, row };
@@ -316,11 +310,6 @@ export class VenueDepartmentsShell extends LitElement {
     if (kind === "add-department")
       this.#opener =
         list?.shadowRoot?.querySelector<HTMLElement>("[data-test=add-department]") ?? undefined;
-    else if (kind === "add-zone")
-      this.#opener =
-        list?.shadowRoot?.querySelector<HTMLElement>(
-          `[data-test="add-zone-${CSS.escape(event.detail.departmentId ?? this.departmentId)}"]`,
-        ) ?? undefined;
     else if (kind === "add-to-department")
       this.#opener =
         list?.shadowRoot?.querySelector<HTMLElement>(
@@ -340,7 +329,7 @@ export class VenueDepartmentsShell extends LitElement {
         action?.closest("wt-row-actions")?.shadowRoot?.querySelector<HTMLButtonElement>("button") ??
         undefined;
     }
-    if (kind === "add-department" || kind === "add-zone") this.missing = false;
+    if (kind === "add-department") this.missing = false;
     this.dialog = dialog;
   }
   async #closeDialog() {
@@ -720,7 +709,6 @@ export class VenueDepartmentsShell extends LitElement {
     return html`<div
         @add-department=${this.#openDialog}
         @delete-department=${this.#openDialog}
-        @add-zone=${this.#openDialog}
         @add-to-department=${this.#openDialog}
         @delete-zone=${this.#openDialog}
         @saved=${this.#saved}

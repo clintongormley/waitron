@@ -1,4 +1,3 @@
-import { chooseTableService } from "../testing/service-settings-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
 import { page, userEvent } from "vitest/browser";
@@ -82,10 +81,7 @@ async function choose(decision: "keep" | "discard") {
   q.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${decision}]`)!.click();
   await expect.poll(() => q.open).toBe(false);
 }
-const cases: DepartmentDialog[] = [
-  { kind: "add-department" },
-  { kind: "add-zone", departmentId: "d1" },
-];
+const cases: DepartmentDialog[] = [{ kind: "add-department" }];
 it.each(cases)("$kind asks before closing, Keep preserves and Discard closes", async (dialog) => {
   const el = await mount(dialog);
   expect(unload()).toBe(false);
@@ -151,7 +147,7 @@ it("replacing a dialog cancels its leave question and ignores retained old butto
   const old = el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-editor]")!;
   const close = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
   await app.updateComplete;
-  el.dialog = cases[1];
+  el.dialog = { kind: "add-department" };
   await el.updateComplete;
   expect(await close).toBe(false);
   old.click();
@@ -203,7 +199,6 @@ it.each(cases)(
     el.addEventListener("written", (event) => written.push((event as CustomEvent).detail));
     const closed = vi.fn();
     el.addEventListener("saved", closed);
-    await chooseTableService(el);
     await change(el, "Submitted name");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-editor]")!.click();
     await expect.poll(() => request.mock.calls.length).toBe(1);
@@ -235,13 +230,7 @@ it.each(cases)(
         .disabled,
     ).toBe(true);
     expect(request.mock.calls).toEqual([
-      dialog.kind === "add-department"
-        ? ["/management-api/venue-service/departments", "POST", { name: "Submitted name" }]
-        : [
-            "/management-api/venue-service/zones",
-            "POST",
-            { name: "Submitted name", departmentId: "d1", orderStart: "table" },
-          ],
+      ["/management-api/venue-service/departments", "POST", { name: "Submitted name" }],
     ]);
   },
 );
@@ -303,7 +292,7 @@ it.each(cases)("$kind ignores a stale discard after a replacement dialog opens",
   await expect.poll(() => question.open).toBe(true);
   const oldCancel = el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-editor]")!;
   const oldSave = el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-editor]")!;
-  el.dialog = { kind: "add-zone", departmentId: "d2" };
+  el.dialog = { kind: "add-department" };
   await el.updateComplete;
   expect(await closing).toBe(false);
   await expect.poll(() => question.open).toBe(false);
@@ -335,14 +324,6 @@ const acceptedNames = [
     dialog: cases[0]!,
     request: ["/management-api/venue-service/departments", "POST", { name: "Accepted name" }],
   },
-  {
-    dialog: cases[1]!,
-    request: [
-      "/management-api/venue-service/zones",
-      "POST",
-      { name: "Accepted name", departmentId: "d1", orderStart: "table" },
-    ],
-  },
 ];
 it.each(acceptedNames)(
   "$dialog.kind commits a save while a discard question is pending",
@@ -350,7 +331,6 @@ it.each(acceptedNames)(
     const el = await mount(dialog);
     const request = vi.fn(async () => ({ id: "new" }));
     el.api = testApi(request);
-    await chooseTableService(el);
     await change(el, " Accepted name ");
     const closing = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
     const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
@@ -369,7 +349,7 @@ it.each(acceptedNames)(
     await el.updateComplete;
     expect(request.mock.calls).toEqual([accepted]);
     expect(unload()).toBe(false);
-    el.dialog = { kind: "add-zone", departmentId: "d2" };
+    el.dialog = { kind: "add-department" };
     await el.updateComplete;
     await change(el, "Later draft");
     question.dispatchEvent(
@@ -398,7 +378,6 @@ it.each(acceptedNames)(
         }),
     );
     el.api = testApi(request);
-    await chooseTableService(el);
     await change(el, " Accepted name ");
     const closing = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
     const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
@@ -469,7 +448,6 @@ it.each(cases)("$kind paints native Save states after a pending name save", asyn
   };
   await field(el).updateComplete;
   const input = field(el).shadowRoot!.querySelector("input")!;
-  await chooseTableService(el);
   await userEvent.fill(page.elementLocator(input), "Submitted name");
   save.click();
   try {

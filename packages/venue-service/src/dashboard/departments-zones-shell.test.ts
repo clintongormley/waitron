@@ -81,14 +81,11 @@ it("a row opens the department and Back restores the list", async () => {
   await shell.updateComplete;
   expect(shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
 });
-it("Add zone takes the row's department rather than the address", async () => {
+it("the retired add-zone event cannot open a second editor", async () => {
   const shell = await mount();
   emit(shell, "add-zone", { departmentId: "d2" });
   await shell.updateComplete;
-  expect(shell.shadowRoot!.querySelector("department-dialogs")!.dialog).toEqual({
-    kind: "add-zone",
-    departmentId: "d2",
-  });
+  expect(shell.shadowRoot!.querySelector("department-dialogs")!.dialog).toBeUndefined();
 });
 it("a successful editor write followed by a failed refresh closes and reports only a load failure", async () => {
   const shell = await mount("/venue-operations/department/d1", (async (path) => {
