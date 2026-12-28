@@ -32,7 +32,7 @@ export function overBooking(error: unknown) {
 
 /** An edit refused because it would leave the bill below the payments on it with their own receipt,
  * with the amount its sentence names. */
-function belowOwnReceipts(error: unknown) {
+export function belowOwnReceipts(error: unknown) {
   const refused = error as { code?: string; advances?: string } | undefined;
   if (refused?.code !== "bill.below_advances") return undefined;
   return { code: refused.code, advances: refused.advances };

@@ -1475,6 +1475,29 @@ describe("a table's dish cancel", () => {
     await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.portions_too_many"));
   });
 
+  it("shows the amount already receipted below the cancellation choices on a phone", async () => {
+    await page.viewport(390, 844);
+    const cancelItem = vi.fn().mockRejectedValue({
+      code: "bill.below_advances",
+      status: 409,
+      advances: "10.00",
+    });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    const sheet = stepSheet(el);
+    await expect
+      .poll(() => sheetRefusal(sheet))
+      .toBe(codeMessage("bill.below_advances", "en", { advances: "10.00" }));
+    const message = sheet.querySelector<HTMLElement>('[role="alert"]')!;
+    const choice = sheet.querySelector('[data-answer="cancel.off_bill"]')!;
+    expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      choice.getBoundingClientRect().bottom,
+    );
+    expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+    expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+  });
+
   it("sends once when the box takes the cancel", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
     const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
