@@ -12,6 +12,7 @@ import {
   formMessage,
   formMessageStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -369,7 +370,7 @@ export class StreamSettingsPanel extends LitElement {
     if (this.#useCloud) return {};
     const errors: Partial<Record<Field, string>> = {};
     for (const f of BUCKET_FIELDS) {
-      if (missingBucketField(this.draft, f, true)) errors[f.field] = t(f.requiredKey!);
+      if (missingBucketField(this.draft, f, true)) errors[f.field] = EMPTY_REQUIRED;
     }
     const endpoint = this.draft.endpoint.trim();
     if (endpoint !== "" && !isPlainWebAddress(endpoint)) {
@@ -848,7 +849,7 @@ export class StreamSettingsPanel extends LitElement {
       namePrefix: "bucket-",
       value: this.draft[f.field],
       error,
-      required: f.requiredKey !== undefined,
+      required: f.required === true,
       change: (value) => {
         this.draft = { ...this.draft, [f.field]: value };
         this.#scope?.changed();

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -500,7 +501,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     await chooseOption(q(el, "[data-test=archive-destination]")!, "none");
     await el.updateComplete;
     const folder = q(el, "[data-test=destination]") as HTMLElementTagNameMap["wt-input"];
-    expect(folder.error).toBe(t("backup.destination.folder_required"));
+    expect(folder.error).toBe(EMPTY_REQUIRED);
     expect(actions().error).toBe(
       `${codeMessage("backup.archive_test_failed")} ${t("backup.fault.timed_out.reason")} 1 field is not valid.`,
     );

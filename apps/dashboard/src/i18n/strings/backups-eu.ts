@@ -86,11 +86,8 @@ export const basqueBackups = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3rekin bateragarria den biltegiratzea",
   "backup.destination.secret_keep": "Utzi hutsik ez aldatzeko.",
-  "backup.destination.secret_needed":
-    "Biltegia edo sarbide-gakoa aldatu da. Idatzi sarbide-gako sekretua.",
   "backup.destination.secret_characters":
     "Erabili azenturik gabeko letrak, zenbakiak, zuriuneak eta teklatuko oinarrizko ikurrak soilik. Ez erabili zuriunerik hasieran edo amaieran, ezta komatxo bakunik ere (').",
-  "backup.destination.folder_required": "Adierazi segurtasun-kopiak gordetzeko karpeta.",
   "backup.destination.folder_scratch_refused":
     "Karpeta hau {folder} karpetaren barruan dago eta Waitron zerbitzariak abioan hustu egiten du azken hori.",
   "backup.destination.folder_unreadable": "Waitron zerbitzariak ezin izan du karpeta hau irakurri.",
@@ -218,7 +215,6 @@ export const basqueBackups = {
   "backup.schedule.time_auto": "Itxi ondoren",
   "backup.schedule.time_fixed": "Ordu jakin batean",
   "backup.schedule.at": "Eguneko ordua",
-  "backup.schedule.at_required": "Adierazi eguneko ordu bat.",
   "backup.retention.count": "Gorde gehienez (kopia kopurua)",
   "backup.retention.days": "Ezabatu adin hau gainditzen duten kopiak (egunetan)",
   "backup.retention_invalid": "Idatzi 1 edo handiagoa den zenbaki oso bat.",
@@ -261,10 +257,6 @@ export const basqueBackups = {
   "stream.form.prefix": "Karpeta (aukerakoa)",
   "stream.form.access_key_id": "Sarbide-gakoaren identifikatzailea",
   "stream.form.secret_access_key": "Sarbide-gako sekretua",
-  "stream.form.region_required": "Adierazi eskualdea.",
-  "stream.form.bucket_required": "Idatzi edukiontziaren izena.",
-  "stream.form.access_key_id_required": "Idatzi sarbide-gakoaren identifikatzailea.",
-  "stream.form.secret_access_key_required": "Idatzi sarbide-gako sekretua.",
   "stream.form.show_secret": "Erakutsi sarbide-gako sekretua",
   "stream.form.hide_secret": "Ezkutatu sarbide-gako sekretua",
   "stream.form.endpoint_invalid":

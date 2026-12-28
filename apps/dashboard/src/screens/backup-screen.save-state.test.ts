@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -892,8 +893,8 @@ describe("the always-open form", () => {
     expect(await state(el, "apply")).toEqual(ready);
     await press(el, "apply");
     expect([error(el, "retain-count"), error(el, "retain-days")]).toEqual([
-      t("backup.retention_invalid"),
-      t("backup.retention_invalid"),
+      EMPTY_REQUIRED,
+      EMPTY_REQUIRED,
     ]);
     expect(api.applyBackup).not.toHaveBeenCalled();
   });
@@ -908,10 +909,7 @@ describe("the always-open form", () => {
     await vi.waitFor(() => expect(secret().error).not.toBe(""));
     await read(el, api, { ...IN_BUCKET, retention: { count: 8, days: 14 } });
     expect(limits(el)).toEqual(["8", "90"]);
-    expect([secret().required, secret().error]).toEqual([
-      true,
-      t("stream.form.secret_access_key_required"),
-    ]);
+    expect([secret().required, secret().error]).toEqual([true, EMPTY_REQUIRED]);
     await read(el, api, { ...IN_BUCKET, destinations: [{ ...BUCKET, bucket: "moved" }] });
     expect(value(el, "archive-bucket-name")).toBe("moved");
     expect([secret().required, secret().error]).toEqual([false, ""]);

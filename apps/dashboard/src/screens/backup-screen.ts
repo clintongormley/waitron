@@ -19,6 +19,7 @@ import {
   pageTitleStyles,
   draftScopeFor,
   leaveCoordinatorFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   formMessage,
   formMessageStyles,
@@ -477,7 +478,7 @@ export class BackupScreen extends LitElement {
   }
 
   #customRequired(f: BucketFieldRow): boolean {
-    return f.field === "secretAccessKey" ? this.#secretRequired : f.requiredKey !== undefined;
+    return f.field === "secretAccessKey" ? this.#secretRequired : f.required === true;
   }
 
   #customMissing(f: BucketFieldRow): boolean {
@@ -1027,7 +1028,7 @@ export class BackupScreen extends LitElement {
             ? t("backup.destination.folder_relative")
             : t("backup.destination.folder_refused")
       : this.#feedback.attempted && this.#folderMissing
-        ? t("backup.destination.folder_required")
+        ? EMPTY_REQUIRED
         : "";
     return html`
       <h2>${t("backup.destination.title")}</h2>
@@ -1129,11 +1130,7 @@ export class BackupScreen extends LitElement {
             : "stream.field.check",
         );
       case "secretAccessKey":
-        return t(
-          this.secretSentRefused
-            ? "backup.destination.secret_characters"
-            : "stream.form.secret_access_key_required",
-        );
+        return this.secretSentRefused ? t("backup.destination.secret_characters") : EMPTY_REQUIRED;
       default:
         return t("stream.field.check");
     }
@@ -1143,12 +1140,7 @@ export class BackupScreen extends LitElement {
     if (this.customRefused === f.field) return this.#refusalMessage(f.field);
     if (this.#feedback.attempted && f.field === "endpoint" && this.#endpointInvalid)
       return t("stream.form.endpoint_invalid");
-    if (!this.#feedback.attempted || !this.#customMissing(f)) return "";
-    if (f.field === "secretAccessKey")
-      return this.#heldBucket === null || this.secretDemanded
-        ? t("stream.form.secret_access_key_required")
-        : t("backup.destination.secret_needed");
-    return f.requiredKey === undefined ? "" : t(f.requiredKey);
+    return this.#feedback.attempted && this.#customMissing(f) ? EMPTY_REQUIRED : "";
   }
 
   #renderCustomField(f: BucketFieldRow): TemplateResult {
@@ -1303,7 +1295,7 @@ export class BackupScreen extends LitElement {
               name="at-time"
               label=${t("backup.schedule.at")}
               required
-              error=${this.#feedback.attempted && this.#timeMissing ? t("backup.schedule.at_required") : ""}
+              error=${this.#feedback.attempted && this.#timeMissing ? EMPTY_REQUIRED : ""}
               .value=${this.atTime}
               @keydown=${(event: KeyboardEvent) => this.#submitOnEnter(event)}
               @wt-change=${(e: CustomEvent<{ value: string }>) => (this.atTime = e.detail.value)}
@@ -1324,7 +1316,8 @@ export class BackupScreen extends LitElement {
 
   #retentionMessage(limit: Limit): string | null {
     const refused = this.retentionRefused && this.#feedback.shows(limit);
-    return refused || this.#limitInvalid(limit) ? t("backup.retention_invalid") : null;
+    if (!refused && !this.#limitInvalid(limit)) return null;
+    return this[limit].trim() === "" ? EMPTY_REQUIRED : t("backup.retention_invalid");
   }
 
   #policyBottom(): string {

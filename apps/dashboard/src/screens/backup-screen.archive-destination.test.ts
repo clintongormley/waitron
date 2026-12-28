@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
@@ -625,9 +626,7 @@ describe("choosing where backups go", () => {
     await el.updateComplete;
     await new Promise((resolve) => setTimeout(resolve, 0));
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect((q(el, "[data-test=destination]") as Field).error).toBe(
-      t("backup.destination.folder_required"),
-    );
+    expect((q(el, "[data-test=destination]") as Field).error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
     expect(await buttonState(el, "save-settings")).toEqual(["primary", true]);
     await typeFolder(el, "/mnt/usb/other");
@@ -932,9 +931,7 @@ describe("another S3-compatible bucket", () => {
     await el.updateComplete;
     await settle();
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(customField(el, "secret-access-key").error).toBe(
-      t("stream.form.secret_access_key_required"),
-    );
+    expect(customField(el, "secret-access-key").error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el, "apply-actions")).toBe("1 field is not valid.");
   });
 
@@ -946,9 +943,9 @@ describe("another S3-compatible bucket", () => {
     await el.updateComplete;
     await settle();
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(customField(el, "region").error).toBe(t("stream.form.region_required"));
-    expect(customField(el, "name").error).toBe(t("stream.form.bucket_required"));
-    expect(customField(el, "access-key-id").error).toBe(t("stream.form.access_key_id_required"));
+    expect(customField(el, "region").error).toBe(EMPTY_REQUIRED);
+    expect(customField(el, "name").error).toBe(EMPTY_REQUIRED);
+    expect(customField(el, "access-key-id").error).toBe(EMPTY_REQUIRED);
     expect(customField(el, "endpoint").error).toBe("");
   });
 
@@ -1094,11 +1091,11 @@ describe("another S3-compatible bucket", () => {
     await el.updateComplete;
     await settle();
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(customField(el, "secret-access-key").error).toBe(t("backup.destination.secret_needed"));
+    expect(customField(el, "secret-access-key").error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
   });
 
-  it("the server asking for the secret puts the refusal under the secret, and Save waits for one", async () => {
+  it("the server asking for the secret marks the empty field, and Save waits for one", async () => {
     const { el } = await openOn(ON_CUSTOM, {
       applyBackup: vi.fn().mockRejectedValue({
         code: "backup.request_invalid",
@@ -1107,11 +1104,7 @@ describe("another S3-compatible bucket", () => {
     });
     await setRetainCount(el, "9");
     q(el, "[data-test=save-settings]")!.click();
-    await vi.waitFor(() =>
-      expect(customField(el, "secret-access-key").error).toBe(
-        t("stream.form.secret_access_key_required"),
-      ),
-    );
+    await vi.waitFor(() => expect(customField(el, "secret-access-key").error).toBe(EMPTY_REQUIRED));
     expect(customField(el, "secret-access-key").required).toBe(true);
     expect(customField(el, "secret-access-key").hint).toBe("");
     expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
@@ -1271,7 +1264,7 @@ describe("another S3-compatible bucket", () => {
     const secret = customField(el, "secret-access-key");
     expect(secret.required).toBe(true);
     expect(secret.hint).toBe("");
-    expect(secret.error).toBe(t("stream.form.secret_access_key_required"));
+    expect(secret.error).toBe(EMPTY_REQUIRED);
     await typeCustom(el, "region", "eu-west-1");
     await typeCustom(el, "region", "eu-north-1");
     expect(customField(el, "secret-access-key").required).toBe(false);
@@ -1994,7 +1987,7 @@ describe("a folder on this box and a bucket together", () => {
     await el.updateComplete;
     await settle();
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(customField(el, "region").error).toBe(t("stream.form.region_required"));
+    expect(customField(el, "region").error).toBe(EMPTY_REQUIRED);
     expect((q(el, "[data-test=destination]") as Field).error).toBe("");
   });
 });

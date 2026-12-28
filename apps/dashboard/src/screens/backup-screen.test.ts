@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData, hasCodeMessage } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1055,7 +1056,7 @@ describe("backup-screen retention boxes", () => {
     },
   ];
 
-  it("a blank time of day sends nothing: the field says why, focus moves to it, and Apply waits until it is filled", async () => {
+  it("a blank time of day sends nothing: the field turns red, focus moves to it, and Apply waits until it is filled", async () => {
     const api = stubApi();
     const el = await readyToApply(api);
     await chooseOption(q(el, "[data-test=time-mode]")!, "fixed");
@@ -1069,7 +1070,7 @@ describe("backup-screen retention boxes", () => {
     await flush(el);
 
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(at.error).toBe(t("backup.schedule.at_required"));
+    expect(at.error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el, "apply-actions")).toBe("1 campo no es válido.");
     expect(el.shadowRoot!.activeElement).toBe(at);
     expect(q(el, "[data-test=apply]")!.hasAttribute("disabled")).toBe(true);
@@ -1103,7 +1104,7 @@ describe("backup-screen retention boxes", () => {
       await flush(el);
 
       expect(api.applyBackup).not.toHaveBeenCalled();
-      expect(boxError(el, blank)).toBe(t("backup.retention_invalid"));
+      expect(boxError(el, blank)).toBe(EMPTY_REQUIRED);
       expect(
         q(el, `[data-test=retain-${blank}]`)!
           .shadowRoot!.querySelector("input")!

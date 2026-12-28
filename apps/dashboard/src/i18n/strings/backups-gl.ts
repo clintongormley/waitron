@@ -83,11 +83,8 @@ export const galicianBackups = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamento compatible con S3",
   "backup.destination.secret_keep": "Déixaa baleira para non cambiala.",
-  "backup.destination.secret_needed":
-    "Cambiou o almacenamento ou a chave de acceso. Introduce a chave de acceso secreta.",
   "backup.destination.secret_characters":
     "Usa só letras sen acentos, cifras, espazos e símbolos básicos do teclado. Non uses espazos ao principio ou ao final nin comiñas simples (').",
-  "backup.destination.folder_required": "Indica o cartafol onde gardar as copias de seguridade.",
   "backup.destination.folder_scratch_refused":
     "Este cartafol está dentro de {folder}, que o servidor baleira ao arrancar.",
   "backup.destination.folder_unreadable": "O servidor non puido ler este cartafol.",
@@ -206,7 +203,6 @@ export const galicianBackups = {
   "backup.schedule.time_auto": "Tras o peche",
   "backup.schedule.time_fixed": "A unha hora fixa",
   "backup.schedule.at": "Hora do día",
-  "backup.schedule.at_required": "Indica unha hora do día.",
   "backup.retention.count": "Conserva como máximo (copias)",
   "backup.retention.days": "Elimina as copias de máis de (días)",
   "backup.retention_invalid": "Escribe un número enteiro a partir de 1.",
@@ -250,10 +246,6 @@ export const galicianBackups = {
   "stream.form.prefix": "Cartafol (opcional)",
   "stream.form.access_key_id": "Identificador da chave de acceso",
   "stream.form.secret_access_key": "Chave de acceso secreta",
-  "stream.form.region_required": "Indica a rexión.",
-  "stream.form.bucket_required": "Indica o nome do depósito.",
-  "stream.form.access_key_id_required": "Introduce o identificador da chave de acceso.",
-  "stream.form.secret_access_key_required": "Introduce a chave de acceso secreta.",
   "stream.form.show_secret": "Mostra a chave de acceso secreta",
   "stream.form.hide_secret": "Agocha a chave de acceso secreta",
   "stream.form.endpoint_invalid":

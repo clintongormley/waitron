@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -143,7 +144,7 @@ describe.each(["light", "dark"] as const)("stream-settings-panel a11y (%s theme)
     type(el, "bucket-prefix", "venue");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=save]")!.click();
     await flush(el);
-    expect(fieldError(el, "bucket-name")).toBe(t("stream.form.bucket_required"));
+    expect(fieldError(el, "bucket-name")).toBe(EMPTY_REQUIRED);
     await expectNoA11yViolations(host);
   });
 

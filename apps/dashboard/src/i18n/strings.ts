@@ -3168,11 +3168,8 @@ export const en = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3-compatible storage",
   "backup.destination.secret_keep": "Leave empty to keep it.",
-  "backup.destination.secret_needed":
-    "The storage or access key changed, so enter the secret access key.",
   "backup.destination.secret_characters":
     "Use only unaccented letters, digits, spaces and basic keyboard symbols, with no space at the start or end. A single quote (') cannot be used.",
-  "backup.destination.folder_required": "Enter the folder to save backups in.",
   "backup.destination.folder_scratch_refused":
     "This folder is inside {folder}, which the box empties at startup.",
   "backup.destination.folder_unreadable": "The box could not read this folder.",
@@ -3283,7 +3280,6 @@ export const en = {
   "backup.schedule.time_auto": "After closing",
   "backup.schedule.time_fixed": "At a set time",
   "backup.schedule.at": "Time of day",
-  "backup.schedule.at_required": "Enter a time of day.",
   "backup.retention.count": "Keep at most (backups)",
   "backup.retention.days": "Delete anything older than (days)",
   "backup.retention_invalid": "Enter a whole number of at least 1.",
@@ -3324,10 +3320,6 @@ export const en = {
   "stream.form.prefix": "Folder (optional)",
   "stream.form.access_key_id": "Access key ID",
   "stream.form.secret_access_key": "Secret access key",
-  "stream.form.region_required": "Enter the region.",
-  "stream.form.bucket_required": "Enter the bucket name.",
-  "stream.form.access_key_id_required": "Enter the access key ID.",
-  "stream.form.secret_access_key_required": "Enter the secret access key.",
   "stream.form.show_secret": "Show the secret access key",
   "stream.form.hide_secret": "Hide the secret access key",
   "stream.form.endpoint_invalid":
@@ -8790,11 +8782,8 @@ export const es: Record<StringKey, string> = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamiento compatible con S3",
   "backup.destination.secret_keep": "Déjala vacía para no cambiarla.",
-  "backup.destination.secret_needed":
-    "El almacenamiento o la clave de acceso han cambiado: escribe la clave de acceso secreta.",
   "backup.destination.secret_characters":
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado, sin espacios al principio ni al final. No se puede usar la comilla simple (').",
-  "backup.destination.folder_required": "Escribe la carpeta donde guardar las copias.",
   "backup.destination.folder_scratch_refused":
     "Esta carpeta está dentro de {folder}, que el servidor vacía al arrancar.",
   "backup.destination.folder_unreadable": "El servidor no ha podido leer esta carpeta.",
@@ -8916,7 +8905,6 @@ export const es: Record<StringKey, string> = {
   "backup.schedule.time_auto": "Tras el cierre",
   "backup.schedule.time_fixed": "A una hora fija",
   "backup.schedule.at": "Hora del día",
-  "backup.schedule.at_required": "Introduce una hora del día.",
   "backup.retention.count": "Guardar como máximo (copias)",
   "backup.retention.days": "Borrar todo lo anterior a (días)",
   "backup.retention_invalid": "Introduce un número entero de al menos 1.",
@@ -8960,10 +8948,6 @@ export const es: Record<StringKey, string> = {
   "stream.form.prefix": "Carpeta (opcional)",
   "stream.form.access_key_id": "ID de la clave de acceso",
   "stream.form.secret_access_key": "Clave de acceso secreta",
-  "stream.form.region_required": "Escribe la región.",
-  "stream.form.bucket_required": "Escribe el nombre del bucket.",
-  "stream.form.access_key_id_required": "Escribe el ID de la clave de acceso.",
-  "stream.form.secret_access_key_required": "Escribe la clave de acceso secreta.",
   "stream.form.show_secret": "Mostrar la clave de acceso secreta",
   "stream.form.hide_secret": "Ocultar la clave de acceso secreta",
   "stream.form.endpoint_invalid":
