@@ -26,7 +26,14 @@ import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
 import { readOrderRevision } from "./working-order-context.js";
-import { checkZones, orderZoneCondition, type OrderZoneCondition } from "./zone-access.js";
+import { VENUE_SERVICE } from "./modules.js";
+import {
+  checkZones,
+  inScope,
+  readZoneScope,
+  orderZoneCondition,
+  type OrderZoneCondition,
+} from "./zone-access.js";
 import "./errors.js";
 
 export async function readFindBillOptions(
@@ -153,7 +160,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
             : hits;
         const found = hits && (await salesFound(tx, hits, query.q, inZones));
         const now = deps.clock.now().instant;
-        const page =
+        const results =
           query.type === "refund" ||
           query.type === "payments" ||
           query.type === "open" ||
@@ -176,13 +183,24 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
                   : found,
               )
             : await readFindTransactions(tx, query, inZones, found, now);
+        if (query.page !== 0) return results;
+        const { deviceProfileId } = session.device;
+        const scope = await readZoneScope(tx, deviceProfileId);
+        const zones = (await VENUE_SERVICE.listServiceZones(tx))
+          .filter(({ id }) => inScope(scope, id))
+          .map(({ id, name, departmentId, departmentName }) => ({
+            id,
+            name,
+            departmentId,
+            departmentName,
+          }));
+        const page = { ...results, zones };
         if (
           !seat ||
           !hits ||
           (page.dates !== null && Date.parse(page.dates.endAt) <= now.getTime())
         )
           return page;
-        const { deviceProfileId } = session.device;
         return {
           ...page,
           upcoming: await readUpcoming(tx, seat, hits, deviceProfileId, now, query),

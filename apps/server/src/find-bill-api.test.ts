@@ -211,7 +211,20 @@ describe("Find a bill list routes", () => {
     const department = "departmentId=" + counter!.departmentId;
     expect(await get(url + zone + "&" + department)).toMatchObject({
       status: 200,
-      json: { total: 1, rows: [{ bill: { workingOrderId: own } }] },
+      json: {
+        total: 1,
+        rows: [{ bill: { workingOrderId: own } }],
+        zones: expect.arrayContaining(
+          [counter!, table!].map(({ departmentId, zoneId }) =>
+            expect.objectContaining({
+              id: zoneId,
+              departmentId,
+              departmentName: expect.any(String),
+              name: expect.any(String),
+            }),
+          ),
+        ),
+      },
     });
     expect(await get(url + zone + "&departmentId=" + randomUUID())).toMatchObject({
       status: 200,
@@ -220,7 +233,10 @@ describe("Find a bill list routes", () => {
     const outside = url + "zoneId=" + table!.zoneId;
     expect(await get(outside)).toMatchObject({ status: 200, json: { total: 1 } });
     await restrict([venue.counterZone]);
-    expect(await get(outside)).toMatchObject({ status: 200, json: { total: 0 } });
+    expect(await get(outside)).toMatchObject({
+      status: 200,
+      json: { total: 0, zones: [{ id: venue.counterZone }] },
+    });
   });
 
   it("filters paid bills and their payments before counting, even in Any kind", async () => {

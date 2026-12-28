@@ -18,6 +18,8 @@ const transactionsQuery: TransactionsQuery = {
   dates: { preset: "custom", from: "2026-10-01", to: "2026-10-15" },
   type: "corrective",
   staffId: "staff-2",
+  zoneId: "zone-2",
+  departmentId: "department-1",
 };
 
 describe("Find a bill client", () => {
@@ -74,6 +76,8 @@ describe("Find a bill client", () => {
       to: "2026-10-15",
       type: "corrective",
       staffId: "staff-2",
+      zoneId: "zone-2",
+      departmentId: "department-1",
     });
     expect(fetchStub.mock.calls[0]![1]).toEqual({ method: "GET", credentials: "include", signal });
   });

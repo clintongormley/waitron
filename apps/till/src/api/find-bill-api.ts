@@ -61,6 +61,8 @@ function findBillParams(query: BillsQuery | TransactionsQuery): string {
   const params = new URLSearchParams({ q: query.q, page: String(query.page) });
   if (query.staffId !== undefined) params.set("staffId", query.staffId);
   if ("dates" in query) {
+    if (query.departmentId !== undefined) params.set("departmentId", query.departmentId);
+    if (query.zoneId !== undefined) params.set("zoneId", query.zoneId);
     params.set("preset", query.dates.preset);
     if (query.dates.preset === "custom") {
       params.set("from", query.dates.from);
