@@ -158,6 +158,7 @@ export const galicianSignInAndShell = {
   "collection.calendar_times": "Horas de recollida no Calendario",
   "collection.calendar": "Calendario",
   "collection.sharing": "Ligazón e código QR",
+  "collection.address_example": "p. ex., terraza",
   "collection.counter": "Enviar pedidos a",
   "collection.preparationMinutes": "Tempo de preparación",
   "collection.intervalMinutes": "Recollidas cada",

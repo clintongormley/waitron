@@ -175,6 +175,7 @@ export class DepartmentSettings extends LitElement {
         max-width: var(--wt-form-max-width);
       }
       /* The tab panel supplies the first 12px of the gap above the footer. */
+      .panel[slot="collection"],
       .form:has(> wt-form-actions) {
         row-gap: var(--wt-space-1);
       }
@@ -343,7 +344,9 @@ export class DepartmentSettings extends LitElement {
     return (this.receiptPanel?.firstElementChild ?? undefined) as ReceiptEditor | undefined;
   }
   private get collectionPanel() {
-    return this.shadowRoot?.querySelector<HTMLElement>("dashboard-collection-dialog");
+    return this.shadowRoot?.querySelector<HTMLElement & { renderFooter?: () => unknown }>(
+      "dashboard-collection-dialog",
+    );
   }
   get periods() {
     return this.shadowRoot?.querySelector("periods-list");
@@ -867,8 +870,8 @@ export class DepartmentSettings extends LitElement {
   }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
-    if (this.tab === "collection" || this.tab === "periods" || this.tab === "floor-plans")
-      return nothing;
+    if (this.tab === "collection") return this.collectionPanel?.renderFooter?.() ?? nothing;
+    if (this.tab === "periods" || this.tab === "floor-plans") return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
     const { zones, ...errors } = this.shownErrors;
@@ -1100,6 +1103,7 @@ export class DepartmentSettings extends LitElement {
                   html`<dashboard-collection-dialog
                     class="panel"
                     slot="collection"
+                    .cancelPage=${() => void this.cancel()}
                     .request=${this.api!.request}
                     .provider=${this.api!.collectionFor(this.departmentId)}
                   ></dashboard-collection-dialog>`,

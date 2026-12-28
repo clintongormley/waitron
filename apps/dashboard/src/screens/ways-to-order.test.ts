@@ -576,6 +576,25 @@ it("explains wrong minutes on leaving the field but waits for Save on a blank", 
   expect(saveButton(el.shadowRoot!.querySelector("wt-dialog")!).disabled).toBe(false);
 });
 
+it("shows placeholders during a slow first collection read", async () => {
+  let publish!: Parameters<CollectionProvider["watch"]>[0];
+  const { el } = await mountDialog({
+    provider: {
+      read: async () => view,
+      watch(update) {
+        publish = update;
+        return () => {};
+      },
+      save: vi.fn(),
+    },
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("wt-placeholder"), { timeout: 1500 }).not.toBeNull();
+  publish(view);
+  await expect.poll(() => root.querySelector("wt-switch")).not.toBeNull();
+  expect(root.querySelector("wt-placeholder")).toBeNull();
+});
+
 it("edits collection inline and accepts another change after saving", async () => {
   const save = vi.fn().mockResolvedValue(undefined);
   const provider: CollectionProvider = {
@@ -590,6 +609,10 @@ it("edits collection inline and accepts another change after saving", async () =
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("wt-switch")).not.toBeNull();
   expect(root.querySelector("wt-dialog")).toBeNull();
+  const counter = root.querySelector("strong")!;
+  expect(
+    parseFloat(getComputedStyle(counter.previousElementSibling ?? counter.parentElement!).fontSize),
+  ).toBeLessThan(parseFloat(getComputedStyle(counter).fontSize));
   const options = root.querySelector("wt-switch")!.shadowRoot!;
   await userEvent.click(options.querySelector("label")!);
   await userEvent.click(saveButton(root));
@@ -709,12 +732,18 @@ it.each(["rename", "disable", "clear"])(
       name: change !== "disable" ? "Change the collection link?" : "Turn off online collection?",
     });
     await expect.element(confirm).toBeVisible();
-    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await page
+      .getByRole("button", { name: change === "disable" ? "Cancel" : "Stop", exact: true })
+      .last()
+      .click({ timeout: 2000 });
     await expect.element(confirm).not.toBeInTheDocument();
     expect(save).not.toHaveBeenCalled();
     await userEvent.click(saveButton(root));
     await expect.element(confirm).toBeVisible();
-    await page.getByRole("button", { name: "Save", exact: true }).last().click();
+    await page
+      .getByRole("button", { name: change === "disable" ? "Turn off" : "Save", exact: true })
+      .last()
+      .click();
     if (change === "clear") {
       expect(save).toHaveBeenCalledExactlyOnceWith(
         { ...view.doc, enabled: true, zoneId: "bar" },
@@ -757,6 +786,19 @@ it("shares only the saved collection link in the venue language without Embed", 
     .poll(() => root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")?.href)
     .toBe(link);
   await expect.poll(() => root.querySelector("img")?.alt).toContain(link);
+  expect.soft(root.querySelector("h2")?.textContent).toBe("Link and QR code");
+  expect.soft(root.querySelector("wt-input")?.placeholder).toBe("e.g. terrace");
+  expect.soft(getComputedStyle(root.querySelector(".online-address p")!).marginBlock).toBe("0px");
+  el.style.display = "block";
+  el.style.width = "576px";
+  const [prep, interval, limit] = Array.from(root.querySelectorAll(".pair > *"), (field) =>
+    field.getBoundingClientRect(),
+  );
+  expect.soft(interval!.top).toBe(prep!.top);
+  expect.soft(limit!.top).toBeGreaterThan(prep!.top);
+  expect
+    .soft(root.querySelector(".online-share-actions")!.getBoundingClientRect().width)
+    .toBeLessThanOrEqual(200);
   expect(root.querySelector(".online-address p")?.textContent).toBe("cafe.example/pedir/");
   expect(root.querySelector("wt-disclosure")).toBeNull();
   expect(root.textContent).toContain(t("customer_menu.copy_link"));

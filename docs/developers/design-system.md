@@ -2397,7 +2397,7 @@ last copy went. It draws nothing: the screen supplies the button, the words, the
 - `clear()` forgets the result, as when the text changes. It does not redraw the host.
 
 `onlineAddressInput` (`apps/dashboard/src/widgets/online-address-input.ts`) takes the field name,
-editable word, required and saving flags, error text, edit callback and optional prefix.
+editable word, required and saving flags, error text, edit callback, optional prefix and optional example. The example defaults to the menu address example.
 Include `onlineAddressStyles` in your host. Pass the host name and localised path together
 as the prefix, for example `cafe.example/pedir/`. The callback receives only the editable word.
 

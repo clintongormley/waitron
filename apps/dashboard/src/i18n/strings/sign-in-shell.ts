@@ -158,6 +158,7 @@ export const catalanSignInAndShell = {
   "collection.calendar_times": "Hores de recollida al Calendari",
   "collection.calendar": "Calendari",
   "collection.sharing": "Enllaç i codi QR",
+  "collection.address_example": "p. ex., terrassa",
   "collection.counter": "Envia les comandes a",
   "collection.preparationMinutes": "Temps de preparació",
   "collection.intervalMinutes": "Recollides cada",
@@ -274,6 +275,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "collection.online": "Els clients poden demanar en línia per a recollir",
   "collection.no_times": "Hui no hi ha recollides",
   "collection.address_taken": "Un altre departament ja usa esta adreça.",
   "collection.counter_failed": "No s’ha pogut guardar el taulell.",

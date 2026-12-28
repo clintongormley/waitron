@@ -8,6 +8,12 @@ import { customerMenuLink } from "./customer-menu-link.js";
 import { fill, t } from "../i18n/t.js";
 
 export const onlineSharingStyles = css`
+  .online-copy-result,
+  .online-availability p,
+  .online-draft-hint,
+  .online-qr p {
+    margin: 0;
+  }
   .online-copy-result {
     position: absolute;
     clip-path: inset(50%);

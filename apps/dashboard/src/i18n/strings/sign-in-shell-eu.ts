@@ -158,6 +158,7 @@ export const basqueSignInAndShell = {
   "collection.calendar_times": "Bilketa-orduak egutegian",
   "collection.calendar": "Egutegia",
   "collection.sharing": "Esteka eta QR kodea",
+  "collection.address_example": "adibidez, terraza",
   "collection.counter": "Bidali eskaerak hona",
   "collection.preparationMinutes": "Prestatzeko denbora",
   "collection.intervalMinutes": "Tartea",

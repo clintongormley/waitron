@@ -1315,13 +1315,20 @@ it.each([false, true])(
     await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
     const form = deep(root, "department-settings") as HTMLElementTagNameMap["department-settings"];
     expect(form.hasUnsavedChanges).toBe(true);
-    await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
+    const department = deep(root, "department-page")!.shadowRoot!;
+    const save = () => department.querySelector<HTMLElement>("wt-form-actions [data-test=save]");
+    expect(save()).not.toBeNull();
+    await userEvent.click(save()!);
     await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[1]?.value).toBe("10");
-    await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
+    await userEvent.click(save()!);
     await expect.poll(() => view.doc.preparationMinutes).toBe(25);
     expect(location.pathname).toBe(address);
     await expect.poll(() => form.hasUnsavedChanges).toBe(false);
     expect(minutes().value).toBe("25");
+    await userEvent.click(
+      department.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!,
+    );
+    await expect.poll(() => location.pathname).toBe("/venue-operations");
   },
 );
 

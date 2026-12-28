@@ -14,6 +14,7 @@ export const onlineAddressStyles = css`
     grid-template-columns: minmax(0, max-content) minmax(calc(2 * var(--wt-tap-min)), 1fr);
   }
   .online-address p {
+    margin: 0;
     display: flex;
     align-items: center;
     min-block-size: var(--wt-field-height);
@@ -41,13 +42,14 @@ export function onlineAddressInput(
   error: string,
   edit: (value: string) => void,
   prefix?: string,
+  example = t("customer_menu.address_example"),
 ) {
   return html`<div class="online-address" ?data-host=${!!prefix}>
     ${prefix ? html`<p>${prefix}</p>` : nothing}
     <wt-input
       name=${name}
       label=${t("customer_menu.address")}
-      placeholder=${t("customer_menu.address_example")}
+      placeholder=${example}
       autocorrect="off"
       spellcheck="false"
       autocapitalize="none"
@@ -66,6 +68,7 @@ export function onlineLinkConfirmation(
   heading: string,
   close: () => void,
   save: () => void,
+  turnOff = false,
 ) {
   return html`<wt-modal
     size="compact"
@@ -76,7 +79,7 @@ export function onlineLinkConfirmation(
   >
     <wt-form-actions slot="footer">
       <wt-button slot="cancel" variant="secondary" autofocus @click=${() => close()}>
-        ${t("customer_menu.keep_live_link")}
+        ${t(turnOff ? "action.cancel" : "customer_menu.keep_live_link")}
       </wt-button>
       <wt-button
         variant="danger"
@@ -84,7 +87,7 @@ export function onlineLinkConfirmation(
           close();
           save();
         }}
-        >${t("action.save")}</wt-button
+        >${t(turnOff ? "cloud.turn_off" : "action.save")}</wt-button
       >
     </wt-form-actions>
   </wt-modal>`;
