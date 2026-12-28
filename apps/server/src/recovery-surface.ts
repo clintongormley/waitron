@@ -1,4 +1,4 @@
-import { leaveWhenDone } from "./waiting-page.js";
+import { randomUUID } from "node:crypto";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { mountRecoveryReset, renderRecoveryReset, resetName } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
@@ -8,7 +8,11 @@ import {
   renderBookingsRecovery,
   type FailedStartDeps,
 } from "./recovery-bookings.js";
-import { renderEnvironmentSection, type ChoiceDrawn } from "./recovery-administrator.js";
+import {
+  renderEnvironmentSection,
+  type AdministratorView,
+  type ChoiceDrawn,
+} from "./recovery-administrator.js";
 import { GO_BACK_QUERY, goBackOffered, mountGoBack, renderGoBack } from "./recovery-go-live.js";
 import {
   discardOffered,
@@ -32,11 +36,13 @@ import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, formLine, type BoxMessage } from "./guide-pages.js";
 import {
   REPORT_QUERY,
+  START_HEADER,
   choiceRows,
   otherBoxSections,
   renderBoxFormAnswer,
   renderStartFailurePage,
   reportMessage,
+  restartingPage,
 } from "./start-failure-page.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { renderStartFailureReport } from "./start-failure-report.js";
@@ -196,6 +202,9 @@ export function recoveryApp(given: RecoveryDeps) {
   let active = 0;
   let enabled = false;
   let requested = false;
+  // Names this start, so that an open page can tell a later start's answers from its own.
+  const id = randomUUID();
+  let restarting = false;
   const retry = () => {
     if (requested) return;
     requested = true;
@@ -226,17 +235,17 @@ export function recoveryApp(given: RecoveryDeps) {
       active--;
       arm();
     }
-    // The box's own browser cannot save a file.
-    if (c.res.headers.get("Content-Type")?.startsWith("text/html") && requestProvenFromBox(c)) {
-      const page = (await c.res.text()).replace("</head>", `${HIDE_REPORT}</head>`);
-      c.res = new Response(page, c.res);
+    if (c.res.headers.get("Content-Type")?.startsWith("text/html")) {
+      // The box's own browser cannot save a file.
+      const hidden = requestProvenFromBox(c) ? HIDE_REPORT : "";
+      const mark = `<meta name="waitron-start" content="${id}">${hidden}</head>`;
+      c.res = new Response((await c.res.text()).replace("</head>", mark), c.res);
     }
   });
   const { startAgain } = deps;
   // Kept in-process only: the next start reads the recorded Keep from disk and refuses with it.
   let kept = false;
   const startAgainPage = startAgainDraw(deps, () => kept);
-  let environmentAnswer: EnvironmentView | undefined;
   let environmentUnfinished = false;
   const drawEnvironment = async (view: EnvironmentView, around: PageParts = {}) => {
     const { locale } = view;
@@ -245,11 +254,6 @@ export function recoveryApp(given: RecoveryDeps) {
       const lastErrorCode = "setup.environment_move_unfinished";
       return renderPage(deps, locale, { ...around, state: { ...deps.state, lastErrorCode } });
     }
-    if (view.message?.kind === "moved") environmentAnswer = view;
-    if (environmentAnswer)
-      return renderPage(deps, locale, {
-        answer: renderEnvironmentSection({ ...environmentAnswer, locale }),
-      });
     const box = deps.environment && (await boxEnvironment(deps.environment));
     const section = renderEnvironmentSection({ ...view, realSales: box === "preproduction" });
     return renderPage(deps, locale, { ...around, section });
@@ -332,10 +336,12 @@ export function recoveryApp(given: RecoveryDeps) {
     },
   );
   const formAnswer =
-    <Asked extends Pick<StartAgainView, "locale" | "secure" | "message">>(
+    <Asked extends Pick<AdministratorView, "locale" | "secure" | "message" | "restarting">>(
       render: (view: Asked & Pick<View, "offers">) => Promise<BoxMessage>,
     ) =>
-    (view: Asked) => {
+    async (view: Asked) => {
+      if (view.restarting) restarting = true;
+      if (restarting) return restartingPage(view.locale);
       const offers = offersFor(view.secure);
       return renderBoxFormAnswer(
         view.locale,
@@ -358,13 +364,13 @@ export function recoveryApp(given: RecoveryDeps) {
     if (!requestProvenFromBox(c)) return c.notFound();
     c.header("Cache-Control", "no-store");
     if (c.req.query("refresh") === undefined) return c.redirect("/");
-    c.header("X-Waitron-Recovery", "1");
     return c.body(null, 204);
   });
   app.get("/", async (c) => {
     const locale = boxMessageLocale(c);
     c.header("Cache-Control", "no-store");
     c.header("Vary", "Accept-Language");
+    if (restarting) return c.html(restartingPage(locale));
     const secure = isSecure(c);
     const onBox = requestProvenFromBox(c);
     const asked = Object.keys(pages).find((query) => c.req.query(query) !== undefined);
@@ -376,7 +382,6 @@ export function recoveryApp(given: RecoveryDeps) {
     }
     const draw = asked === undefined ? drawFirst : pages[asked]!;
     const page = await draw({ locale, secure, offers: offersFor(secure) });
-    if (onBox) page.body += leaveWhenDone("/box-screen", true);
     return c.html(renderStartFailurePage(locale, page, links));
   });
 
@@ -403,6 +408,7 @@ export function recoveryApp(given: RecoveryDeps) {
 
   app.get("/recovery-api/report-sent", async (c) => {
     c.header("Cache-Control", "no-store");
+    c.header(START_HEADER, id);
     if (!(await deps.reports?.acceptedFor(deps.state.lastErrorCode))) return c.body(null, 204);
     return c.text(RECOVERY_PAGE_WORDS[boxMessageLocale(c)].reportSent);
   });
@@ -415,8 +421,11 @@ export function recoveryApp(given: RecoveryDeps) {
   });
 
   app.post("/recovery-api/retry", (c) => {
+    restarting = true;
     restartAfterResponse(outgoingOf(c), retry, deps.log);
-    return c.json({ ok: true });
+    if (!c.req.header("Accept")?.includes("text/html")) return c.json({ ok: true });
+    c.header("Cache-Control", "no-store");
+    return c.html(restartingPage(boxMessageLocale(c)));
   });
 
   return Object.assign(app, { startRetry });

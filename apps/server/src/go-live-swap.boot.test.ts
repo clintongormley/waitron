@@ -209,8 +209,7 @@ it(
 
     const done = await ask(BACK, right);
     expect(done.status).toBe(200);
-    expect(done.html).toContain("Waitron is starting again in Preparation");
-    expect(done.html).toContain("<h1>Go back to Preparation</h1>");
+    expect(done.html).toContain("<h1>The box is restarting</h1>");
     expect(done.html).not.toContain(CAUSE);
     expect(done.html).toContain(OWN_ADDRESS);
     await vi.waitFor(() => expect(restarted).toHaveBeenCalledWith(0));

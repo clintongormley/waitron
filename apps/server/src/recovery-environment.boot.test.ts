@@ -42,10 +42,8 @@ import { loadBoxEnv } from "./box-env.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import { formLine } from "./guide-pages.js";
-import { escapeHtml } from "./html-page.js";
-import { mountEnvironmentChoice, type EnvironmentView } from "./recovery-environment.js";
+import { mountEnvironmentChoice } from "./recovery-environment.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
-import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
 const dirs: string[] = [];
@@ -205,7 +203,7 @@ it("moves the installed database unchanged and requests a restart", async () => 
   const app = await f.boot();
   const response = await post(app, { choice: "move", password: PASSWORD });
   expect(response.status).toBe(200);
-  expect(await response.text()).toContain("Start again has finished");
+  expect(await response.text()).toContain("<h1>The box is restarting</h1>");
   expect(f.exit).toHaveBeenCalledWith(0);
   expect(f.log).toHaveBeenCalledWith("info", "recovery.environment_moved", {
     folder: expect.stringContaining("state/records/set-aside/"),
@@ -240,39 +238,7 @@ it("logs a Move whose restart fails, leaves nothing unhandled, and keeps serving
       reason: null,
     }),
   );
-  expect((await app.request("/")).status).toBe(200);
-});
-
-it("a Move whose answer fails to draw answers the moved page in the person's language and restarts once", async () => {
-  const f = await recoveryFixture();
-  await f.boot();
-  const onFinished = vi.fn(() => Promise.resolve());
-  const log = vi.fn();
-  const render = vi.fn(async (view: EnvironmentView) => {
-    if (view.message?.kind === "moved") throw new Error("render failed");
-    return "<main></main>";
-  });
-  const app = new Hono();
-  mountEnvironmentChoice(
-    app,
-    { roots: { stateDir: f.stateDir, venueDir: f.venueDir }, baseEnv: f.baseEnv, onFinished },
-    render,
-    log,
-  );
-  const response = await post(app, { choice: "move", password: PASSWORD }, { locale: "es-ES" });
-  expect(response.status).toBe(200);
-  const body = await response.text();
-  const [stem] = await readdir(join(f.stateDir, "records/set-aside"));
-  expect(body).toContain('<html lang="es-ES">');
-  expect(body).toContain(
-    escapeHtml(START_AGAIN_PAGE_WORDS["es-ES"].moved(`state/records/set-aside/${stem!}`)),
-  );
-  expect(render).toHaveBeenCalledOnce();
-  expect(onFinished).toHaveBeenCalledOnce();
-  expect(log).toHaveBeenCalledWith("warn", "recovery.environment_draw_failed", {});
-  expect(log).toHaveBeenCalledWith("info", "recovery.environment_moved", {
-    folder: `state/records/set-aside/${stem!}`,
-  });
+  expect(await (await app.request("/")).text()).toContain("<h1>The box is restarting</h1>");
 });
 
 it("Stop writes no choice or password counter and a corrected host can retry", async () => {

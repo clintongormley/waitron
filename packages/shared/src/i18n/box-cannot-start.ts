@@ -5,6 +5,8 @@ export const BOX_CANNOT_START = {
     diskFull: "The box's disk is full",
     dataClosed: "Waitron cannot open this restaurant's data",
     settingsFault: "This box's settings are damaged or missing.",
+    restartTitle: "The box is restarting",
+    restartSlow: "Restarting is taking longer than expected.",
     switchToSpare: "Switch to the spare box",
     shutDown: "Shut down this box.",
     scanSpare:
@@ -24,6 +26,8 @@ export const BOX_CANNOT_START = {
     diskFull: "El disco del servidor está lleno",
     dataClosed: "Waitron no puede abrir los datos de este restaurante",
     settingsFault: "Los ajustes de este servidor están dañados o faltan.",
+    restartTitle: "El servidor se está reiniciando",
+    restartSlow: "El reinicio está tardando más de lo previsto.",
     switchToSpare: "Cambia al servidor de reserva",
     shutDown: "Apaga este servidor.",
     scanSpare:
@@ -45,6 +49,8 @@ export const BOX_CANNOT_START = {
     diskFull: "El disc del servidor és ple",
     dataClosed: "Waitron no pot obrir les dades d’aquest restaurant",
     settingsFault: "La configuració d’aquest servidor està malmesa o falta.",
+    restartTitle: "El servidor s’està reiniciant",
+    restartSlow: "El reinici triga més del previst.",
     switchToSpare: "Canvia al servidor de reserva",
     shutDown: "Apaga aquest servidor.",
     scanSpare:
@@ -66,6 +72,8 @@ export const BOX_CANNOT_START = {
     diskFull: "El disc del servidor està ple",
     dataClosed: "Waitron no pot obrir les dades d’este restaurant",
     settingsFault: "La configuració d’este servidor està malmesa o falta.",
+    restartTitle: "El servidor s’està reiniciant",
+    restartSlow: "El reinici tarda més del previst.",
     switchToSpare: "Canvia al servidor de reserva",
     shutDown: "Apaga este servidor.",
     scanSpare:
@@ -87,6 +95,8 @@ export const BOX_CANNOT_START = {
     diskFull: "O disco do servidor está cheo",
     dataClosed: "Waitron non pode abrir os datos deste restaurante",
     settingsFault: "Falta a configuración deste servidor ou está danada.",
+    restartTitle: "O servidor está a reiniciarse",
+    restartSlow: "O reinicio está tardando máis do previsto.",
     switchToSpare: "Cambia ao servidor de reserva",
     shutDown: "Apaga este servidor.",
     scanSpare:
@@ -108,6 +118,8 @@ export const BOX_CANNOT_START = {
     diskFull: "Waitron zerbitzariaren diskoa beteta dago",
     dataClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
     settingsFault: "Zerbitzari honen ezarpenak hondatuta daude edo falta dira.",
+    restartTitle: "Zerbitzaria berrabiarazten ari da",
+    restartSlow: "Berrabiaraztea espero baino gehiago luzatzen ari da.",
     switchToSpare: "Aldatu ordezko Waitron zerbitzarira",
     shutDown: "Itzali zerbitzari hau.",
     scanSpare:

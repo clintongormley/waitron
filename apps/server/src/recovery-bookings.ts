@@ -22,7 +22,6 @@ import {
   updateRecoveryState,
   writeRecoveryState,
 } from "./recovery-state.js";
-import { finishedPage } from "./start-failure-page.js";
 import { withRecoveryLock } from "./recovery-lock.js";
 import {
   choiceClosed,
@@ -72,8 +71,7 @@ export async function renderBookingsRecovery(
   offered: () => Promise<boolean>,
 ): Promise<ChoiceDrawn> {
   const text = BOOKINGS_RECOVERY_WORDS[view.locale];
-  if (view.stopped || (view.message?.kind !== "moved" && !(await offered())))
-    return choiceClosed(view, text);
+  if (view.stopped || !(await offered())) return choiceClosed(view, text);
   const form = renderEnvironmentSection({
     ...view,
     path: "/recovery-api/bookings/off",
@@ -81,7 +79,6 @@ export async function renderBookingsRecovery(
     text,
     secureDetail: text.secureDetail,
     variant: "secondary",
-    completed: text.done,
   });
   return { form };
 }
@@ -99,7 +96,6 @@ export function mountBookingsRecovery(
       throttleId: "3e394bdd-919e-4d65-a2f7-a89036d80691",
       eventPrefix: "recovery.bookings",
       onFinished: deps.onFinished,
-      completedPage: finishedPage(BOOKINGS_RECOVERY_WORDS),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {

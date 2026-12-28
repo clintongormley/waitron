@@ -136,7 +136,8 @@ describe("recoveryApp", () => {
       logDir: await mkdtemp(join(tmpdir(), "wt-log-")),
       onRetry,
     });
-    expect((await app.request("/recovery-api/retry", { method: "POST" })).status).toBe(200);
+    const answer = await app.request("/recovery-api/retry", { method: "POST" });
+    expect(await answer.json()).toEqual({ ok: true });
     expect(onRetry).toHaveBeenCalledWith("normal");
   });
 

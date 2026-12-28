@@ -1,5 +1,6 @@
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
+import { Hono } from "hono";
 import { chromium, type BrowserContextOptions, type Locator } from "playwright";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { AppError } from "@waitron/shared";
@@ -25,18 +26,21 @@ const survey = {
 const styleOf = (part: Locator, property: string) =>
   part.evaluate((el, name) => getComputedStyle(el).getPropertyValue(name), property);
 
-async function open(path = "/", deps: Partial<RecoveryDeps> = {}, more?: BrowserContextOptions) {
-  const app = recoveryApp({
+const startOf = (deps: Partial<RecoveryDeps> = {}): Pick<Hono, "request"> =>
+  recoveryApp({
     state: { ...FRESH, level: "recovery", failures: 3 },
     logDir: "/nonexistent",
     knownSecrets: NO_SECRETS,
     onRetry: onFinished,
     ...deps,
   });
+
+async function open(path = "/", deps: Partial<RecoveryDeps> = {}, more?: BrowserContextOptions) {
+  let app = startOf(deps);
   const browser = await chromium.launch();
   onTestFinished(() => browser.close());
   const page = await browser.newPage({ locale: "en-GB", ...more });
-  page.setDefaultTimeout(3000);
+  page.setDefaultTimeout(9000);
   await page.route("https://box.example/**", async (route) => {
     const request = route.request();
     const socket = new TLSSocket(new Socket());
@@ -50,7 +54,7 @@ async function open(path = "/", deps: Partial<RecoveryDeps> = {}, more?: Browser
   const language = () => page.locator(".box-languages summary");
   const theme = () => page.locator(".theme-menu summary");
   const root = page.locator("html");
-  return { page, language, theme, root };
+  return { page, language, theme, root, serve: (next: typeof app) => void (app = next) };
 }
 
 /** The card, the chosen row, the row under the pointer and the tick. */
@@ -152,10 +156,8 @@ it.each([
   await page.evaluate(() => (document.title = "not reloaded"));
   const line = page.getByRole("status");
   const bottom = () => page.locator("main").evaluate((el) => el.getBoundingClientRect().bottom);
-  const asked = (times: number) =>
-    vi.waitFor(() => expect(acceptedFor.mock.calls.length).toBeGreaterThan(times), 10_000);
   const empty = await bottom();
-  await asked(1);
+  await vi.waitFor(() => expect(acceptedFor.mock.calls.length).toBeGreaterThan(1), 10_000);
   expect(await line.textContent()).toBe(before);
   if (!before) {
     await line.evaluate((el) => el.remove());
@@ -164,15 +166,13 @@ it.each([
     await page.evaluate(() => (document.title = "not reloaded"));
   }
   accepted = true;
-  const sent = RECOVERY_PAGE_WORDS["es-ES"].reportSent;
-  await vi.waitFor(
-    async () => expect(await line.textContent()).toBe(`${before} ${sent}`.trim()),
-    10_000,
-  );
+  const sent = `${before} ${RECOVERY_PAGE_WORDS["es-ES"].reportSent}`.trim();
+  await line.and(page.getByText(sent, { exact: true })).waitFor();
   expect(await page.title()).toBe("not reloaded");
-  const calls = acceptedFor.mock.calls.length;
-  await page.waitForTimeout(REPORT_ASK_MS * 1.5);
-  expect(acceptedFor.mock.calls.length).toBe(calls);
+  const times: number[] = [];
+  await page.route("**/report-sent*", () => void times.push(performance.now()));
+  await vi.waitFor(() => expect(times).toHaveLength(2), 15_000);
+  expect(times[1]! - times[0]!).toBeGreaterThan(REPORT_ASK_MS + 4500);
 });
 
 it("stands the lines and Try again as far apart as drawn", async () => {
@@ -187,13 +187,45 @@ it("stands the lines and Try again as far apart as drawn", async () => {
   expect(gaps).toEqual([15, 12, 16]);
 });
 
-it("asks for no report's line where nothing sends reports", async () => {
-  const { page } = await open();
-  const asked = vi.fn();
-  page.on("request", asked);
-  await page.waitForTimeout(REPORT_ASK_MS * 1.5);
-  expect([await page.getByRole("status").count(), asked.mock.calls]).toEqual([0, []]);
-});
+const waitingForClock = new Hono().all("*", (c) =>
+  c.html("<h1>OK</h1>", 503, c.req.header("accept") === "*/*" ? {} : { "X-Waitron-Waiting": "1" }),
+);
+const RESETTING = "<setup-recovery-reset><p role=status>";
+
+it("goes on by itself after Try again, but not while somebody types", async () => {
+  const { page, serve } = await open("/", {}, { locale: "es-ES", reducedMotion: "reduce" });
+  const words = { ...RECOVERY_PAGE_WORDS["es-ES"], ...START_FAILURE_CAUSE_WORDS["es-ES"] };
+  const titled = (name: string) => page.getByRole("heading", { name, exact: true }).waitFor();
+  await page.clock.install();
+  await page.getByRole("button", { name: words.retry }).click();
+  await titled(words.restartTitle);
+  await page.reload();
+  const left = page.locator("header :is(a, summary):visible");
+  expect(await left.getAttribute("data-name")).toBe(START_FAILURE_FRAME_WORDS["es-ES"].theme);
+  expect(await styleOf(page.locator(".spinner"), "animation-name")).toBe("none");
+  await page.waitForResponse("**/report-sent*");
+  serve(new Hono().all("*", (c) => c.body(null, 503)));
+  await page.waitForResponse("**/report-sent*");
+  expect(await page.getByRole("status").innerText()).toBe("");
+  await page.clock.fastForward(60_000);
+  await page.getByRole("status").filter({ hasText: words.restartSlow }).waitFor();
+  const state = { ...FRESH, lastErrorCode: "storage.disk_full" };
+  serve(startOf({ state, reports: { acceptedFor: async () => false } }));
+  await titled(words.diskFull);
+  serve(startOf({ reports: { acceptedFor: async () => true } }));
+  await titled(words.heading);
+  serve(waitingForClock);
+  for (const held of ["<input type=password>", "<wt-input>", RESETTING]) {
+    await page.locator("main").evaluate((el, html) => (el.innerHTML = html), held);
+    await page.locator("main > *").evaluate((el) => Object.assign(el, { value: "typed" }));
+    await page.waitForRequest("**/report-sent*");
+    await page.waitForRequest("**/report-sent*");
+    expect(await page.title(), held).toBe(words.heading);
+  }
+  await page.locator("main").evaluate((el) => (el.innerHTML = ""));
+  await titled("OK");
+  expect(page.url()).toBe("https://box.example/?box-language=es-ES");
+}, 90_000);
 
 it("keeps Dark after a reload, until Follow device", async () => {
   const { page, theme, root } = await open();

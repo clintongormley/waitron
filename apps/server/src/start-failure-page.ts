@@ -11,8 +11,9 @@ import {
 } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import type { OtherBoxWay } from "./start-failure-cause.js";
-import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import { START_FAILURE_CAUSE_WORDS, START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { GUIDE_THEME_KEY } from "./page-theme.js";
+import { WAITING_HEADER } from "./waiting-page.js";
 
 const icon = (path: string) =>
   `url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'><path fill-rule='evenodd' d='${path}'/></svg>")`;
@@ -121,6 +122,9 @@ form[action^="/recovery-api/retry"] { margin-block-start: var(--wt-space-4); }
 form[action^="/recovery-api/retry"] button, .form-message + form[action^="/recovery-api/retry"] { margin: 0; }
 .form-message:has(+ form[action^="/recovery-api/retry"]) { margin-block-end: var(--wt-space-3); }
 .line:empty { margin: 0; }
+.spinner { display: inline-block; inline-size: var(--wt-font-size-md); block-size: var(--wt-font-size-md); margin-inline-end: var(--wt-space-2); vertical-align: middle; border: calc(var(--wt-space-1) / 2) solid currentColor; border-right-color: transparent; border-radius: 50%; animation: wt-spin 0.8s linear infinite; }
+@keyframes wt-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .spinner { animation: none; } }
 h2 { margin: var(--wt-space-5) 0 var(--wt-space-2); }
 h2 + .line { margin-block-start: 0; }
 .steps { margin: var(--wt-space-3) 0 0; padding-inline-start: var(--wt-space-5); display: grid; gap: var(--wt-space-2); }
@@ -134,12 +138,15 @@ h2 + .line { margin-block-start: 0; }
 }
 @media (forced-colors: active) {
 .icon, .menu > div > *::before { forced-color-adjust: none; background: CanvasText; }
+.spinner { forced-color-adjust: none; border-color: CanvasText transparent transparent; }
 }`;
 
 const hideWithoutScripts = (part: string) =>
   `<noscript><style>${part} { display: none; }</style></noscript>`;
 
 export const REPORT_ASK_MS = 3000;
+/** Names the start that answers, as the page's own `waitron-start` names the one that drew it. */
+export const START_HEADER = "X-Waitron-Recovery";
 
 // Changing the language of a form's answer stays in this document: asking for it again would send
 // the form again.
@@ -193,16 +200,36 @@ document.addEventListener("keydown", ({ key }) => {
   if (menu) close(menu);
 });
 mark();
+const slow = document.querySelector("[data-slow]");
+if (slow) setTimeout(() => slow.append(slow.dataset.slow), 60000);
+const start = document.querySelector('meta[name="waitron-start"]').content;
+const ask = (path, accept) =>
+  fetch(path, { cache: "no-store", headers: { accept }, signal: AbortSignal.timeout(5000) });
+const held = () =>
+  document.querySelector('setup-recovery-reset [role="status"]') ||
+  [...document.querySelectorAll('input[type=password], wt-input')].some(({ value }) => value);
 // It never asks for the page itself, which would put off the box's next start.
-setInterval(async () => {
+const look = async () => {
   const line = document.querySelector("[data-report]");
-  if (!line) return;
-  const answer = await fetch("/recovery-api/report-sent?${BOX_LANGUAGE}=" + root.lang).catch(() => {});
-  const sentence = answer?.status === 200 && (await answer.text());
-  if (!sentence || !("report" in line.dataset)) return;
-  delete line.dataset.report;
-  line.textContent = (line.textContent + " " + sentence).trim();
-}, ${REPORT_ASK_MS});
+  const language = "?${BOX_LANGUAGE}=" + root.lang;
+  try {
+    const answer = await ask("/recovery-api/report-sent" + language, "text/html");
+    const answering = answer.headers.get("${START_HEADER}");
+    if (answering === start) {
+      const sentence = answer.status === 200 && line && (await answer.text());
+      if (sentence) {
+        delete line.dataset.report;
+        line.textContent = (line.textContent + " " + sentence).trim();
+      }
+    } else if (answer.status < 500 || answer.headers.has("${WAITING_HEADER}")) {
+      // Only the box's own browser finds its screen; the accept keeps setup from sending others on.
+      const screen = !answering && (await ask("/box-screen", "*/*")).ok;
+      if (!held()) return location.replace(screen ? "/box-screen" : "/" + language);
+    }
+  } catch {}
+  setTimeout(look, ${REPORT_ASK_MS});
+};
+setTimeout(look, ${REPORT_ASK_MS});
 })();</script>`;
 
 export const REPORT_QUERY = "report";
@@ -310,11 +337,11 @@ export async function renderBoxFormAnswer(
   return renderFrame(locale, current, body, undefined, head);
 }
 
-/** The answer to a finished form, naming what was asked for and that it is done. */
-export const finishedPage =
-  (words: Record<SupportedLocale, { move: string; done: string }>) => (locale: SupportedLocale) =>
-    renderBoxFormAnswer(
-      locale,
-      (lang) => ({ title: words[lang].move, body: `<p>${escapeHtml(words[lang].done)}</p>` }),
-      true,
-    );
+/** The page once the box is asked to restart. A reload opens "/" and sends no form again. */
+export function restartingPage(locale: SupportedLocale): string {
+  const { restartTitle: title, restartSlow } = START_FAILURE_CAUSE_WORDS[locale];
+  const body = `<p class="line" role="status" data-slow="${escapeHtml(restartSlow)}"><span class="spinner"></span></p>`;
+  const style = ".report, .controls > a, nav.box-languages { display: none; }";
+  const message = { title, body, style };
+  return renderFrame(locale, message, messageBody(message), undefined, OWN_ADDRESS);
+}

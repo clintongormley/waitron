@@ -519,6 +519,8 @@ Ask for a new start from the box's terminal:
 curl -k -X POST https://127.0.0.1/recovery-api/retry
 ```
 
+It answers `{"ok":true}`.
+
 That start puts the dropped triggers back, checks them, carries on trading, and shows the same dashboard warning.
 Never edit rows in the database to repair it.
 

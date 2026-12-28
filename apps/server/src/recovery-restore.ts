@@ -35,7 +35,6 @@ import {
   type AdministratorView,
   type ChoiceDrawn,
 } from "./recovery-administrator.js";
-import { finishedPage } from "./start-failure-page.js";
 import "./errors.js";
 
 export interface RestoreRecoveryDeps {
@@ -59,14 +58,12 @@ export async function renderRestoreDiscard(
 ): Promise<ChoiceDrawn> {
   const text = RESTORE_DISCARD_WORDS[view.locale];
   const { dataKept } = START_FAILURE_FRAME_WORDS[view.locale];
-  const moved = view.message?.kind === "moved";
-  const offer = view.stopped || moved ? undefined : await offered();
-  if (!moved && !(view.secure && offer)) return choiceClosed(view, text);
+  const offer = view.stopped ? undefined : await offered();
+  if (!(view.secure && offer)) return choiceClosed(view, text);
   const form = renderEnvironmentSection({
     ...view,
     path: "/recovery-api/restore/discard",
     variant: "danger",
-    completed: text.done,
     text: { ...text, detail: offer === "before" ? dataKept : text.after },
     focusStop: true,
   });
@@ -140,7 +137,6 @@ export function mountRestoreDiscard(
       throttleId: "2272eac2-2e3b-4472-a7a9-f01f0ba802ed",
       onFinished: deps.onFinished,
       eventPrefix: "recovery.restore_discard",
-      completedPage: finishedPage(RESTORE_DISCARD_WORDS),
       choose: async (authorize) => {
         const hold = await lockVenueDatabase(deps.roots.venueDir);
         try {

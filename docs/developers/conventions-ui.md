@@ -1532,9 +1532,20 @@ as on a replaced box, it says "This restaurant now sells on another box."
 
 The page says “A report has been
 sent to Waitron.” once Cloud has accepted a report of that failure
-([how](cloud-connection.md#reports-of-failed-starts)). An open page asks for that sentence itself, every three
-seconds, at `GET /recovery-api/report-sent` (204 until then), and not where nothing sends reports. It
-never asks for `/`, because a visit to `/` restarts the five minutes after which the box tries again. The page shows no error code,
+([how](cloud-connection.md#reports-of-failed-starts)). An open page asks for that sentence itself at
+`GET /recovery-api/report-sent` (204 until then), three seconds after the last answer or its five-second
+time-out. It never asks for `/`, because a visit to `/` restarts the five minutes after which the box
+tries again. Each served page names its start in `<meta name="waitron-start">`, and that address names
+the start that answers in `X-Waitron-Recovery`. When the two differ, or the header is missing, the page
+opens `/` in its own language, or `/box-screen` in the box's own browser. It asks again after a network
+error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays while a password or the
+reset word is typed, and once a reset is accepted, which has its own wait
+(`apps/setup/src/screens/recovery-reset.ts`).
+
+**Try again**, and every accepted password form except **Start again**'s Move, answer with a page titled
+"The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
+Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
+request that does not accept `text/html`, such as `curl`'s. The page shows no error code,
 failure time, free space, trigger name or log line: **Report a problem** in its header (hidden on the box's own screen) opens `/?report`, where
 **Download report** saves `waitron-report.txt` (`GET /recovery-api/report`,
 `apps/server/src/start-failure-report.ts`), in English only, with those, the version, why the last

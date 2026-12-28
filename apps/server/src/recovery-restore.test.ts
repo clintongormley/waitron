@@ -22,11 +22,9 @@ import { recoveryApp } from "./recovery-surface.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { publishRestoreFlow } from "./restore-flow.js";
-import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import { START_FAILURE_CAUSE_WORDS, START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
 import { recoveryFailureExpectedTextEs } from "./i18n/recovery-failure-expected-words.js";
-import { mountRestoreDiscard } from "./recovery-restore.js";
-import type { AdministratorView } from "./recovery-administrator.js";
 import type { Logger } from "./logger.js";
 
 const files = vi.hoisted(() => ({ lstat: vi.fn() }));
@@ -157,7 +155,7 @@ it.each([
         "es-ES",
       )
     ).text();
-    expect(answer).toContain(RESTORE_DISCARD_WORDS["es-ES"].done);
+    expect(answer).toContain(START_FAILURE_CAUSE_WORDS["es-ES"].restartTitle);
     expect(answer).not.toMatch(/\bcaja\b/i);
   },
 );
@@ -209,40 +207,6 @@ it("keeps the restore waiting when the identity check fails for a reason other t
   expect((await f.discard()).status).toBe(200);
   expect(await readFile(identity, "utf8")).toBe("destination identity");
 });
-it("answers the discard's own page in the person's language when its answer fails to draw", async () => {
-  const f = await fixture("placing");
-  const log = vi.fn();
-  const onFinished = vi.fn(() => Promise.resolve());
-  const render = vi.fn(async (view: AdministratorView) => {
-    if (view.message?.kind === "moved") throw new Error("render failed");
-    return "<main></main>";
-  });
-  const app = new Hono();
-  mountRestoreDiscard(
-    app,
-    { roots: { stateDir: f.stateDir, venueDir: f.venueDir }, onFinished },
-    render,
-    log,
-  );
-  const answer = await f.request(
-    "/recovery-api/restore/discard",
-    new URLSearchParams({ choice: "move", password }).toString(),
-    "es-ES",
-    true,
-    app,
-  );
-  expect(answer.status).toBe(200);
-  const body = await answer.text();
-  const words = RESTORE_DISCARD_WORDS["es-ES"];
-  expect(body).toContain('<html lang="es-ES">');
-  expect(body).toContain(`<title>${words.move}`);
-  expect(body).toContain(`<p>${words.done}</p>`);
-  expect(body).toContain('history.replaceState(null, "", "/")');
-  expect(render).toHaveBeenCalledOnce();
-  expect(onFinished).toHaveBeenCalledOnce();
-  expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_draw_failed", {});
-  await expect(stat(join(f.stateDir, "flows/restore"))).rejects.toMatchObject({ code: "ENOENT" });
-});
 it.each(["placing", "first-start", "unreadable"] as const)(
   "removes partial databases and configuration at %s, keeping trusted TLS",
   async (phase) => {
@@ -264,7 +228,7 @@ it.each(["placing", "first-start", "unreadable"] as const)(
     expect(page).toContain("All data on this box will be lost. The box then opens setup");
     const answer = await f.discard();
     expect(answer.status).toBe(200);
-    expect(await answer.text()).toContain("restore again");
+    expect(await answer.text()).toContain("<h1>The box is restarting</h1>");
     expect(await readdir(f.venueDir)).toEqual(["venue.lock"]);
     for (const name of [
       "trading.env",

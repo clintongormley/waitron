@@ -236,7 +236,7 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     expect(await page.getByRole("link", { name: "Report a problem" }).count()).toBe(0);
     const [home, report] = ["/", "/?report"].map((path) => recovery.request(path, {}, local));
     expect(await (await report!).text()).toBe(await (await home!).text());
-    const poll = await page.waitForResponse("**/box-screen*");
+    const poll = await page.waitForResponse("**/report-sent*");
     expect(poll.status()).toBe(204);
     const form = { method: "POST", body: new URLSearchParams({ choice: "keep" }) };
     const answer = await recovery.request("/recovery-api/restore/discard", form, local);
@@ -244,12 +244,13 @@ it("leaves recovery for setup, then waits for a peer before Dashboard", async ()
     await answered.setContent(await answer.text());
     expect(await answered.getByRole("heading", { level: 1 }).count()).toBe(1);
     expect(await answered.getByRole("link", { name: "Report a problem" }).count()).toBe(0);
-    expect(await poll.headerValue("X-Waitron-Recovery")).toBe("1");
     await retry.waitFor();
     next = waiting;
     await page.getByText(/North/).first().waitFor();
     next = recovery;
-    await retry.waitFor();
+    await recovery.request("/recovery-api/retry", { method: "POST" }, local);
+    await page.reload();
+    await page.getByText("The box is restarting").waitFor();
     next = setup;
     await page.waitForURL("https://waitron.local/box-screen", { timeout: 8500 });
     await page.getByRole("button", { name: "English" }).click();

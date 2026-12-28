@@ -201,13 +201,13 @@ it.each([false, true])(
   },
 );
 it.each(["sole", "primary"] as const)(
-  "saves only Bookings Off, clears failed starts, and restarts with Bookings wording on a %s primary",
+  "saves only Bookings Off, clears failed starts, and restarts on a %s primary",
   async (role) => {
     const f = await fixture({ "fiscal-none": false, payments: false }, undefined, role);
     const response = await f.request("choice=move&password=administrator+password");
     expect(response.status).toBe(200);
     const body = await response.text();
-    expect(body).toContain("Bookings is off");
+    expect(body).toContain("<h1>The box is restarting</h1>");
     expect(body).toContain('history.replaceState(null, "", "/")');
     expect(body).not.toContain("set aside");
     const opened = await openVenueDatabase(f.venueDir);
