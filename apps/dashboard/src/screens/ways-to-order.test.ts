@@ -27,9 +27,29 @@ const mountList = (view: CollectionView | null = null) =>
 const view: CollectionView = {
   revision: 3,
   doc: { enabled: false, zoneId: null, preparationMinutes: 20, intervalMinutes: 15, limit: 6 },
-  counters: [{ id: "bar", name: "Bar", departmentName: "Deli" }],
+  counters: [
+    { id: "bar", name: "Bar", departmentName: "Deli" },
+    { id: "front", name: "Front", departmentName: "Deli" },
+  ],
   periods: [],
 };
+
+it("enables collection at the sole counter and keeps the department address", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const { el, host } = await mountDialog({ save });
+  const doc = { ...view.doc, address: "deli" };
+  el.show({ ...view, counters: [view.counters[0]!], doc }, host);
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  await userEvent.click(
+    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
+  );
+  expect(dialog.querySelector("wt-combobox")).toBeNull();
+  expect(dialog.textContent).toContain("Orders go to");
+  expect(dialog.textContent).toContain("Bar");
+  await userEvent.click(saveButton(dialog));
+  expect(save).toHaveBeenCalledWith({ ...doc, enabled: true, zoneId: "bar" }, 3);
+});
 
 it("requires a counter and whole minutes, merges untouched fields on conflict, and reopens saved values", async () => {
   const save = vi
@@ -94,7 +114,7 @@ it.each(["bar", "new"])(
   async (id) => {
     const { el, host } = await mountDialog({
       save: vi.fn().mockRejectedValue({ code: "settings.invalid", params: { field: "zoneId" } }),
-      read: async () => ({ ...view, counters: [{ ...view.counters[0]!, id }] }),
+      read: async () => ({ ...view, counters: [{ ...view.counters[0]!, id }, view.counters[1]!] }),
     });
     el.show({ ...view, doc: { ...view.doc, zoneId: "bar" } }, host);
     await el.updateComplete;
@@ -109,7 +129,7 @@ it.each(["bar", "new"])(
       .toBe("The counter could not be saved.");
     if (id === "bar") return;
     await expect.poll(() => counter.invalid).toBe(true);
-    expect(counter.options.map((o) => o.value)).toEqual(["new"]);
+    expect(counter.options.map((o) => o.value)).toEqual(["new", "front"]);
   },
 );
 

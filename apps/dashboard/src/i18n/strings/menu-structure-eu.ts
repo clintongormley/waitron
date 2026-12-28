@@ -204,7 +204,7 @@ export const basqueMenuStructure = {
   "menus.status": "Egoera",
   "menus.period_starts": "Karta nagusia",
   "menus.period_staff": "Langileentzako kartak",
-  "menus.period_online": "Lineako karta",
+  "menus.period_online": "Lineako bilketa-karta",
   "menus.period_unused": "Ez da zerbitzu-tarte batean ere erabiltzen",
   "menus.period_load_error": "Ezin izan dira zerbitzu-tarteak kargatu.",
   "menus.period_error": "Ezin izan dira zerbitzu-tarteak egiaztatu",

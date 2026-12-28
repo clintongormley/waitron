@@ -81,7 +81,10 @@ export class CollectionDialog extends LitElement {
     const doc = view.doc;
     return {
       enabled: doc.enabled,
-      zoneId: view.counters.find((c) => c.id === doc.zoneId)?.id ?? "",
+      zoneId:
+        view.counters.length === 1
+          ? view.counters[0]!.id
+          : (view.counters.find((c) => c.id === doc.zoneId)?.id ?? ""),
       preparationMinutes: String(doc.preparationMinutes),
       intervalMinutes: String(doc.intervalMinutes),
       limit: String(doc.limit),
@@ -136,6 +139,7 @@ export class CollectionDialog extends LitElement {
     try {
       await this.save(
         {
+          ...this.#view.doc,
           enabled: d.enabled,
           zoneId: d.zoneId || null,
           preparationMinutes: Number(d.preparationMinutes),
@@ -161,7 +165,8 @@ export class CollectionDialog extends LitElement {
           const merged = { ...base };
           for (const key of ["enabled", "zoneId", ...numbers] as const)
             if (d[key] !== before[key]) Object.assign(merged, { [key]: d[key] });
-          if (!fresh.counters.some((c) => c.id === merged.zoneId)) merged.zoneId = "";
+          if (!fresh.counters.some((c) => c.id === merged.zoneId))
+            merged.zoneId = fresh.counters.length === 1 ? base.zoneId : "";
           this.draft = merged;
           scope.commit(base);
           scope.changed();
@@ -214,17 +219,23 @@ export class CollectionDialog extends LitElement {
           @wt-change=${(e: Change) => this.#edit({ enabled: e.detail.value === "on" })}
         ></wt-segmented-control>
         <div class="pair">
-          <wt-combobox
-            name="zoneId"
-            label=${t("collection.counter")}
-            ?required=${d.enabled}
-            ?disabled=${this.saving}
-            .options=${this.#view.counters.map((c) => ({ value: c.id, label: c.name, description: c.departmentName }))}
-            .value=${d.zoneId}
-            ?invalid=${invalid.zoneId}
-            .error=${invalid.zoneId ? EMPTY_REQUIRED : ""}
-            @wt-change=${(e: Change) => this.#edit({ zoneId: e.detail.value })}
-          ></wt-combobox>
+          ${
+            this.#view.counters.length === 1
+              ? html`<div>
+                  ${t("collection.counter")} <strong>${this.#view.counters[0]!.name}</strong>
+                </div>`
+              : html`<wt-combobox
+                  name="zoneId"
+                  label=${t("collection.counter")}
+                  ?required=${d.enabled}
+                  ?disabled=${this.saving}
+                  .options=${this.#view.counters.map((c) => ({ value: c.id, label: c.name, description: c.departmentName }))}
+                  .value=${d.zoneId}
+                  ?invalid=${invalid.zoneId}
+                  .error=${invalid.zoneId ? EMPTY_REQUIRED : ""}
+                  @wt-change=${(e: Change) => this.#edit({ zoneId: e.detail.value })}
+                ></wt-combobox>`
+          }
           ${numbers.map(
             (k) =>
               html`<wt-number-stepper

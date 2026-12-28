@@ -1404,7 +1404,7 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
   let onlineMenu: { menuId: string | null } | null = null;
   for (const [before, choice, expected] of [
     ["customer", "Drinks", { menuId: "drinks" }],
-    ["drinks", "No online orders in this period", { menuId: null }],
+    ["drinks", "No online collection in this period", { menuId: null }],
     ["off", "Use the customer menu", null],
   ] as const) {
     const el = await mount(true, (dialog) => {
@@ -1413,6 +1413,7 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
       dialog.period = { ...period, onlineMenu };
     });
     const control = field(el, "onlineMenu");
+    expect(control.getAttribute("label")).toBe("Online collection menu");
     expect(control.value).toBe(before);
     await userEvent.click(control.shadowRoot!.querySelector<HTMLElement>("[role=combobox]")!);
     const rows = [...control.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")];
@@ -1421,7 +1422,7 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
       "Deli",
       "Drinks",
       "Lunch",
-      "No online orders in this period",
+      "No online collection in this period",
     ]);
     const writes: unknown[] = [];
     el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));

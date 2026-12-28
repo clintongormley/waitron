@@ -196,7 +196,7 @@ export const galicianMenuStructure = {
   "menus.status": "Estado",
   "menus.period_starts": "Carta principal",
   "menus.period_staff": "Cartas do persoal",
-  "menus.period_online": "Carta en liña",
+  "menus.period_online": "Carta de recollida en liña",
   "menus.period_unused": "Ningún período a usa",
   "menus.period_load_error": "Non se puideron cargar os períodos.",
   "menus.period_error": "Non se puideron comprobar os períodos",
