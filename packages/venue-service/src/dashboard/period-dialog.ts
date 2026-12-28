@@ -193,11 +193,10 @@ export class PeriodDialog extends LitElement {
   @property({ type: Boolean }) open = false;
   @property({ type: Boolean }) page = false;
   @property({ type: Boolean }) busy = false;
-  @property() collectionDepartmentId?: string | null;
+  @property({ attribute: false }) collectionDepartmentIds: readonly string[] = [];
   private get collectionAvailable() {
-    return (
-      this.collectionDepartmentId ===
-      (this.choosesDepartment ? this.draft.departmentId : this.departmentId)
+    return this.collectionDepartmentIds.includes(
+      this.choosesDepartment ? this.draft.departmentId : this.departmentId,
     );
   }
   @property({ attribute: false }) zoneDepartments: readonly {

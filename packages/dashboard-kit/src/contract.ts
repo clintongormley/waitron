@@ -203,6 +203,7 @@ export interface DashboardSettingsPanel {
 }
 
 export interface CollectionDraft {
+  address?: string;
   enabled: boolean;
   zoneId: string | null;
   preparationMinutes: number;
@@ -450,7 +451,7 @@ interface DashboardContributionBase {
     available: boolean;
     readPermission: string;
     editPermission: string;
-    create(ctx: DashboardModuleContext): CollectionProvider;
+    create(ctx: DashboardModuleContext, departmentId?: string): CollectionProvider;
   };
   tableCodes?: {
     available: boolean;

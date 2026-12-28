@@ -6,15 +6,17 @@ export const collection: NonNullable<DashboardContribution["collection"]> = {
   available: false,
   readPermission: "venue.view",
   editPermission: "venue.configure",
-  create({ request, liveData }) {
+  create({ request, liveData }, departmentId) {
     const watches = new ModelWatches(liveData);
-    const url = "/management-api/venue-service/collection";
+    const query =
+      departmentId === undefined ? "" : "?departmentId=" + encodeURIComponent(departmentId);
+    const url = "/management-api/venue-service/collection" + query;
     const read = () => request<CollectionView>(url, "GET", undefined, { passive: true });
     return {
       read,
       watch: (publish) =>
         watches.watch(
-          "venue-service:collection",
+          "venue-service:collection" + query,
           QUERY_DEPENDENCIES.collection,
           read,
           publish,
