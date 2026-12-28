@@ -784,8 +784,8 @@ describe("servers screen retiring a joined spare", () => {
     [
       joined,
       [
-        "This spare is switched off *",
-        "Nobody is restoring this venue from a backup or switching it to another box right now *",
+        "This spare is switched off",
+        "Nobody is restoring this venue from a backup or switching it to another box right now",
       ],
     ],
   ])("asks for the declarations only on a row the server flags", async (rows, labels) => {
@@ -801,14 +801,21 @@ describe("servers screen retiring a joined spare", () => {
     );
   });
 
-  it("keeps Remove quiet and disabled until both are ticked, then sends them", async () => {
+  it("marks missing declarations on Remove and sends only after both are ticked", async () => {
     const api = stubApi({ listServers: vi.fn().mockResolvedValue(joined) });
     const el = await mount(api);
     await openRemove(el);
+    expect(confirmButton(el).disabled).toBe(false);
+    await confirmRemove(el);
+    expect(api.removeServer).not.toHaveBeenCalled();
+    expect(el.shadowRoot!.activeElement).toBe(declaration(el, DECLARATIONS[0]));
     for (const name of DECLARATIONS) {
+      expect(declaration(el, name)!.required).toBe(true);
+      expect(declaration(el, name)!.invalid).toBe(true);
       expect(confirmButton(el).disabled).toBe(true);
       expect(confirmButton(el).variant).toBe("secondary");
       await declare(el, name);
+      expect(declaration(el, name)!.invalid).toBe(false);
     }
     expect(confirmButton(el).disabled).toBe(false);
     expect(confirmButton(el).variant).toBe("danger");
@@ -841,12 +848,13 @@ describe("servers screen retiring a joined spare", () => {
     const api = stubApi({ listServers: vi.fn().mockResolvedValue(joined) });
     const el = await mount(api);
     await openRemove(el);
+    await confirmRemove(el);
     for (const name of DECLARATIONS) await declare(el, name);
     deleteButton(dialog(el), "cancel").click();
     await flush(el);
     await openRemove(el);
     expect(DECLARATIONS.map((name) => declaration(el, name)?.checked)).toEqual([false, false]);
-    expect(confirmButton(el).disabled).toBe(true);
+    expect(confirmButton(el).disabled).toBe(false);
     expect(api.removeServer).not.toHaveBeenCalled();
   });
 
