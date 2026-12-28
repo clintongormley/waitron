@@ -1923,6 +1923,11 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     ],
   };
 
+  async function tableBalance(box: BillVenue, billId: string) {
+    const { partyId } = partyOf(box, billId);
+    return (await send(box.app, box.cookie, "GET", `/api/parties/${partyId}/bills`)).json;
+  }
+
   it("A2473 keeps a new price on the same dishes after a returned refund", async () => {
     const bill = await paid37();
     const { billId } = bill;
@@ -1941,8 +1946,11 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     await comesBack(bill.venue, spare);
     ok(await reopenInPlace(spare, billId));
     expect.soft(await money(spare, billId)).toBe("open 32.00 32.00 0.00 0.00");
+    expect(await tableBalance(spare, billId)).toMatchObject([
+      { workingOrderId: billId, total: "32.00", outstanding: "0.00" },
+    ]);
     const grouped = await inTx(spare, (tx) => reopenedBillMoney(tx, [billId]));
-    expect(grouped.get(billId)).toEqual({ due: 3200, kept: 3200, owed: 0 });
+    expect(grouped.get(billId)).toEqual({ due: 3200, kept: 3200, owed: 0, returnedTotal: 3200 });
     const answer = await send(
       spare.app,
       spare.cookie,
@@ -1997,6 +2005,9 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
         }),
       );
       expect(await money(spare, billId)).toBe("open 50.00 37.00 13.00 0.00");
+      expect(await tableBalance(spare, billId)).toMatchObject([
+        { workingOrderId: billId, total: "50.00", outstanding: "13.00" },
+      ]);
       await sale.payPart(spare, billId, { cash: "13.00" });
       expect(await money(spare, billId)).toBe("settled 50.00 50.00 0.00 0.00");
       expect(corrections(spare)).toEqual(["old 13.00"]);

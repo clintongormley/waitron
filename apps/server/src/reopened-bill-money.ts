@@ -19,9 +19,10 @@ import {
   keptCentsSql,
 } from "./closed-bill-money.js";
 
-/** A reopened bill's price after advances and give-backs, or the unchanged
- * total closed on the other box. Negative owed means overpaid. */
+/** A reopened bill's price after advances and give-backs, or the total
+ * left by the other box's returned corrections. Negative owed means overpaid. */
 export interface ReopenedBillMoney {
+  returnedTotal?: number;
   due: number;
   kept: number;
   owed: number;
@@ -118,13 +119,11 @@ export async function reopenedMoneyAt(
   tx: Transaction,
   billId: string,
   liveDue: Decimal,
-): Promise<
-  (ReopenedBillMoney & { handedBack: number; returnedTotal: number | undefined }) | undefined
-> {
+): Promise<(ReopenedBillMoney & { handedBack: number }) | undefined> {
   const sale = (await readOnSale(tx, [billId])).get(billId);
   if (!sale) return undefined;
   const returnedTotal = await returnedDue(tx, billId, liveDue, sale);
-  return { ...moneyAt(liveDue, sale, returnedTotal), handedBack: sale.handedBack, returnedTotal };
+  return { ...moneyAt(liveDue, sale, returnedTotal), handedBack: sale.handedBack };
 }
 
 /** What the reopened bill `billId` owes, in cents ({@link reopenedMoneyAt}). */
@@ -162,7 +161,7 @@ function moneyAt(
   returnedTotal?: number,
 ): ReopenedBillMoney {
   const due = returnedTotal ?? decimalToCents(liveDue) + advanceReturned - givenBack;
-  return { due, kept, owed: due - kept };
+  return { due, kept, owed: due - kept, ...(returnedTotal === undefined ? {} : { returnedTotal }) };
 }
 
 /** What the reopened bill is overpaid ({@link ReopenedBillMoney}), or undefined when it is not. */

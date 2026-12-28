@@ -149,6 +149,8 @@ export async function withReopenedMoney<
     const found = read.get(bill.workingOrderId);
     if (found === undefined) return bill;
     const priced = { ...bill, outstanding: money(centsToDecimal(Math.max(found.owed, 0))) };
+    if (found.returnedTotal !== undefined)
+      priced.total = money(centsToDecimal(found.returnedTotal));
     if (priced.stillOwed !== undefined) priced.stillOwed = money(centsToDecimal(found.owed));
     delete priced.overpaid;
     return found.owed < 0 ? { ...priced, overpaid: money(centsToDecimal(-found.owed)) } : priced;
