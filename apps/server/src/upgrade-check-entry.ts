@@ -27,6 +27,9 @@ async function releaseHeld(
     const state = (await readPrivateCloudState(
       join(config.stateDir, CLOUD_CONNECTION_FILE),
     )) as SavedCloudState;
+    const fields = state.version === 2 ? [state.origin, state.environment, state.venueId] : [];
+    if (typeof state.version !== "number" || fields.some((field) => typeof field !== "string"))
+      throw new AppError("cloud.state_invalid", {});
     if (
       state.version !== 2 ||
       state.origin !== origin ||

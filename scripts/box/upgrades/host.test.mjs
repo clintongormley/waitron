@@ -645,7 +645,10 @@ async function imageFixture({
   const config = {
     name: "waitron",
     services: {
-      app: { image: "app:old", environment: { UPGRADE_SETTING: "old" } },
+      app: {
+        image: "app:old",
+        environment: { UPGRADE_SETTING: "old", WAITRON_CLOUD_ORIGIN: "https://cloud.test" },
+      },
       "print-agent": { image: "agent:old" },
       mailpit: { image: "mail:old" },
       tunnel: { image: "tunnel:dev", profiles: ["staff-tunnel"] },

@@ -442,6 +442,21 @@ describe("contained upgrade data checks", () => {
         await writeFile(file, JSON.stringify({ ...JSON.parse(credentials), ...mismatch }));
         expect(await ask("1.10.0")).toBe(false);
       }
+      const missing = (field: string) => ({ ...JSON.parse(credentials), [field]: undefined });
+      for (const [record, state, held] of [
+        ["empty", {}, null],
+        ["no origin", missing("origin"), null],
+        ["no environment", missing("environment"), null],
+        ["no venueId", missing("venueId"), null],
+        ["setup draft", { version: 4 }, false],
+        ["empty venueId", { ...JSON.parse(credentials), venueId: "" }, false],
+      ]) {
+        await writeFile(file, JSON.stringify(state));
+        expect(await ask("1.10.0"), String(record)).toBe(held);
+        expect(printed).toBe(
+          held === null ? "Cloud release check unavailable: cloud.state_invalid\n" : "",
+        );
+      }
       expect(requests).toEqual([]);
       await writeFile(file, credentials);
       const folder = join(root, "venue");
