@@ -1,13 +1,12 @@
 import type { TillApi } from "./api/client.js";
-import type { CustomerChangeFlow } from "./customer-change-flow.js";
-import { madeEarlier, type FullInvoiceReissueFlow } from "./full-invoice-reissue-flow.js";
+import { madeEarlier } from "./full-invoice-reissue-flow.js";
 import { readInvoiceDeliveryOptions } from "./screens/invoice-details-view.js";
+import type { TillApp } from "./till-app.js";
 
 /** The screen showing a reopened bill, which its Change opened from and goes back to. */
 export interface BillOrigin {
   readonly backLabel: string;
   readonly billName: string;
-  /** Where what Change opens stands over it. */
   panel(): { panelInset: number; overPay: boolean };
   /** Greys the bill's buttons while `run` runs and the bill is then read again. */
   hold(run: () => Promise<unknown>): Promise<void>;
@@ -15,10 +14,7 @@ export interface BillOrigin {
   focus(): void;
 }
 
-interface Flows {
-  customerChange(): CustomerChangeFlow;
-  fullInvoice(): FullInvoiceReissueFlow;
-}
+type Flows = Pick<TillApp["viewOptions"], "customerChange" | "fullInvoice">;
 export type OpenBillCustomer = (flows: Flows, origin: BillOrigin) => void;
 
 /** Reads who the reopened bill's invoice is to, now or once it closes, and answers what opens it:

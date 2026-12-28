@@ -71,7 +71,6 @@ export class TillCustomerChangeScreen extends LitElement {
   @property({ attribute: false }) api!: Pick<CustomerChangeApi, "changeCustomer"> &
     Pick<TillApi, "listApprovers">;
   @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
-  /** Back's words: the invoice the screen returns to. */
   @property({ attribute: false }) backLabel = "";
   @property({ attribute: false }) billName = "";
   /** The order column's start on a wide till, for a bill on screen; 0 covers the whole till. */

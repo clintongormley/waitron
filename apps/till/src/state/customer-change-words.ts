@@ -20,12 +20,14 @@ const MOVE_REFUSALS: Record<string, () => string> = {
   refund_pending: () => codeMessage("invoice_correction.refund_pending"),
 };
 
+/** Codes whose own words speak of a refund or a cancellation. */
+export const ABOUT_REFUNDS = /^(invoice_correction\.chain_unsound|sale\.correction_unsupported)$/;
+
 /** What a refusal of Change customer says, and the recipient field it stands under ("" for the
  * bottom of the screen). */
 export function customerChangeRefusal(error: unknown): { message: string; field: string } {
   const refused = (error ?? {}) as Record<string, unknown> & { code?: unknown };
-  // `chain_unsound`'s own words are about a refund.
-  const worded = refused.code !== "invoice_correction.chain_unsound";
+  const worded = !ABOUT_REFUNDS.test(String(refused.code));
   const code = worded && typeof refused.code === "string" ? refused.code : "server.internal";
   if (code === "sale.reissue_not_admitted") {
     const reason = typeof refused.reason === "string" ? refused.reason : "";

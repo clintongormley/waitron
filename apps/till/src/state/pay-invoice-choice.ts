@@ -129,7 +129,7 @@ export function payInvoiceChoiceFor(
     open.surface === "table" ? facts.bills.find((row) => row.workingOrderId === id) : undefined;
   if (open.printed === true) {
     const held = bill?.reopened ? payHeldInvoice(open, facts) : null;
-    // The box takes no receipt or printer from a reopened bill's own choice; Change offers them.
+    // The box takes no receipt or printer from a reopened bill's own choice.
     if (held !== null)
       return {
         offered: facts.fullInvoices && facts.partyOpen,

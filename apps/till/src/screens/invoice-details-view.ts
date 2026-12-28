@@ -11,6 +11,7 @@ import { RECIPIENT_REFUSAL_FIELDS } from "@waitron/ui/src/components/wt-invoice-
 import { invoiceDeliveryRefusalOf } from "./ticket-delivery.js";
 import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
+import { ABOUT_REFUNDS } from "../state/customer-change-words.js";
 
 type Inputs = Pick<
   TillInvoiceDetailsScreen,
@@ -117,7 +118,7 @@ export function invoiceRefusalOf(error: unknown): {
   return {
     code,
     message: codeMessage(
-      code ?? "server.internal",
+      code === undefined || ABOUT_REFUNDS.test(code) ? "server.internal" : code,
       undefined,
       REASONED.has(code) ? { reason } : {},
     ),

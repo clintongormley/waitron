@@ -349,8 +349,8 @@ describe("Change customer screen", () => {
     });
 
     it("keeps the filled-in address for the same customer", async () => {
-      const opened = await open();
-      expect(await sentFor(ACME.taxId, opened)).toMatchObject({ recipient: "accounts@acme.test" });
+      const sent = await sentFor(ACME.taxId, await open());
+      expect(sent).toMatchObject({ recipient: "accounts@acme.test" });
     });
   });
 

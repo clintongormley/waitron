@@ -1638,11 +1638,8 @@ describe("the customer box of a reopened bill", () => {
       listApprovers: vi.fn().mockResolvedValue([]),
       ...setup.api,
     };
-    const opened = await openPaid({
-      ...setup,
-      bill: { reopened: true, invoiceNumber: "A-1", ...bill },
-      api,
-    });
+    const shown = { reopened: true, invoiceNumber: "A-1", ...bill };
+    const opened = await openPaid({ ...setup, bill: shown, api });
     held.box = opened.box;
     return { ...opened, api: opened.api as typeof opened.api & typeof api };
   }
@@ -1825,6 +1822,10 @@ describe("the customer box of a reopened bill", () => {
     await fillInvoice(page(el)!, { legalName: "Acme Catering SL" });
     await useFullInvoice(el, page(el)!);
     await expect.poll(() => page(el)!.refusal).toBe("Someone else changed this bill.");
+    await expect.poll(() => off(el)).toEqual([false, false]);
+    api.makeFullInvoice.mockRejectedValueOnce({ ...unsound, status: 409 } as never);
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => page(el)!.refusal).toBe(FAILED);
     const answered = api.makeFullInvoice.getMockImplementation()!;
     api.makeFullInvoice.mockImplementationOnce(async (...asked) => {
       await answered(...asked);
@@ -1911,11 +1912,12 @@ describe("the customer box of a reopened bill", () => {
     api.getFindBill.mockRejectedValueOnce(error);
     changeOnPay(el);
     await expect.poll(() => dialog(el)!.refusal?.text).toBe(said);
-    expect(page(el)).toBeNull();
+    expect([page(el), dialog(el)!.busy]).toEqual([null, false]);
   });
 
   it.each<[string, (el: TillApp) => void]>([
     ["left the page", (el) => el.remove()],
+    ["signed out", (el) => emit(shell(el), "logout")],
     ["took another box's API", (el) => (el.api = { ...el.api } as TillApi)],
   ])("opens nothing from Pay once the till %s", async (_, leave) => {
     const { el, api } = await openPay({});
