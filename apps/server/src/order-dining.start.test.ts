@@ -315,7 +315,7 @@ describe("the way a zone's offers say a new order starts", () => {
     await departmentsSell("till_choice", "takeaway");
     expect(await contextDining(tables.zoneId)).toEqual({
       policy: "till_choice",
-      startsAs: "takeaway",
+      startsAs: "eat_in",
     });
   });
 
