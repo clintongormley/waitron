@@ -42,11 +42,10 @@ import {
   type GiveBackDeps,
   type GiveBackLine,
   type GiveBackPurpose,
-  type GiveBackWay,
   type PaymentTender,
   type WaitReason,
 } from "./give-back-read.js";
-import { allocateToCancels, isPartPayment, moneyCents } from "./tender-refund-reservation.js";
+import { isPartPayment, moneyCents } from "./tender-refund-reservation.js";
 import { refundPermission, type RefundOf, type RefundPermission } from "./refund-permission.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -70,8 +69,6 @@ export interface GiveBackRequest {
   cashInstead?: true;
   /** Cash payable now out of amount, excluding any separate extra. Omit for the full amount. */
   cashAmount?: string;
-  /** The cancels the window filled in after Cancel and refund was opened with. */
-  fromCancel?: string[];
   /** Where the corrective full invoice goes, as staff chose it or, `byDefault`, kept the form's;
    * only for a give-back that files one. */
   correctiveDelivery?: CorrectiveDelivery;
@@ -154,6 +151,7 @@ export function parseDishAllocation(value: unknown, field: string): InvoiceCorre
 
 /** `body` as a {@link GiveBackRequest}, refusing the first field that is not one. */
 export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackRequest {
+  if (body.fromCancel !== undefined) throw invalid("fromCancel");
   if (typeof body.purpose !== "string" || !PURPOSES.includes(body.purpose))
     throw invalid("purpose");
   const purpose = body.purpose as GiveBackPurpose;
@@ -197,7 +195,6 @@ export function parseGiveBackRequest(body: Record<string, unknown>): GiveBackReq
       ? {}
       : { portionCounts: countsOf(body.portionCounts, lineIds ?? []) }),
     ...(allocation === undefined ? {} : { allocation }),
-    ...(body.fromCancel === undefined ? {} : { fromCancel: idsOf(body.fromCancel, "fromCancel") }),
     ...(body.correctiveDelivery === undefined
       ? {}
       : { correctiveDelivery: parseCorrectiveDelivery(body.correctiveDelivery) }),
@@ -217,32 +214,6 @@ export const cents = (value: string) => decimalToCents(decimal(value));
 const sumCents = (values: readonly string[]) =>
   values.reduce((total, value) => total + cents(value), 0);
 const owedOf = (line: Pick<GiveBackLine, "cancelled">) => cents(line.cancelled?.owed ?? "0.00");
-export const sameIds = (a: readonly string[], b: readonly string[]) =>
-  a.length === b.length && a.every((id) => b.includes(id));
-
-/** Whether the cancels' approval covers a refund of `refund` cents naming `cancellationIds`, as
- * the refund write decides it (D9): only from the window filled in after the cancel, with no extra,
- * never on a hand-keyed card. */
-async function coveredByCancel(
-  tx: Transaction,
-  saleId: SaleId,
-  request: GiveBackRequest,
-  cancellationIds: readonly string[] | undefined,
-  refund: number,
-  way: GiveBackWay,
-): Promise<boolean> {
-  if (
-    request.fromCancel === undefined ||
-    cancellationIds === undefined ||
-    !sameIds(request.fromCancel, cancellationIds) ||
-    cents(request.extra) > 0 ||
-    way.manual
-  )
-    return false;
-  const allocation = await allocateToCancels(tx, saleId, cancellationIds, refund);
-  return allocation.cancelledBy !== undefined && refund <= allocation.canStillTake;
-}
-
 /**
  * What giving back `request` on the receipt `saleId` would do (5.2), writing nothing: the plain
  * refunds of what cancels still owe, the extra, then one correction of the rest,
@@ -288,18 +259,14 @@ export async function planGiveBack(
   };
 }
 
-/** The rights a give-back's parts need, whoever holds them (5.4, D9): `refundRight` for a plain
- * refund the cancel's approval does not cover, for an extra and for a correction's leg on this way;
- * `sale.rectify` when `rectify`, for a correction the refund's own right does not open. */
 export function rightsFor(parts: {
   refund: boolean;
-  refundCovered: boolean;
   extra: boolean;
   leg: boolean;
   rectify: boolean;
   refundRight: RefundPermission;
 }): NeededRight[] {
-  const refund = (parts.refund && !parts.refundCovered) || parts.extra || parts.leg;
+  const refund = parts.refund || parts.extra || parts.leg;
   return [
     ...(refund ? [parts.refundRight] : []),
     ...(parts.rectify ? ["sale.rectify" as const] : []),
@@ -685,10 +652,6 @@ export async function planWithRights(
   );
   const rights = rightsFor({
     refund: refund > 0,
-    refundCovered:
-      refund > 0 &&
-      !(refundOf.paidBy === "card" && refundOf.payout === "cash") &&
-      (await coveredByCancel(tx, saleId, request, cancellationIds, refund, way)),
     extra: extra > 0,
     leg: correction !== undefined && rest - leftUnderWay > 0,
     rectify:

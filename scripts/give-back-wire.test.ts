@@ -21,7 +21,6 @@ const request: GiveBackRequest = {
   amount: "20.00",
   extra: "1.50",
   way: CARD,
-  fromCancel: [CANCEL],
 };
 
 function capturing(): { client: TillApi; bodies: { url: string; body: unknown }[] } {
@@ -103,5 +102,12 @@ it("a preview the till sends parses on the server as the same request", async ()
   const { client, bodies } = capturing();
   await client.previewGiveBack(SALE, request);
   expect(bodies[0]!.url).toBe(`/api/transactions/${SALE}/give-back/preview`);
-  expect(parseGiveBackRequest(bodies[0]!.body as Record<string, unknown>)).toEqual(request);
+  const body = bodies[0]!.body as Record<string, unknown>;
+  expect(parseGiveBackRequest(body)).toEqual(request);
+  expect(() => parseGiveBackRequest({ ...body, fromCancel: [CANCEL] })).toThrow(
+    expect.objectContaining({
+      code: "management.request_invalid",
+      params: { field: "fromCancel" },
+    }),
+  );
 });
