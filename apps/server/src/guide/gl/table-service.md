@@ -2215,9 +2215,7 @@ Se o local acepta propinas e o dispositivo pode cobrar con tarxeta, a propina fu
 xa escolleu unha propina para a conta enteira, a propina de cada comensal aparece debaixo da súa parte:
 preme **Cambia** para cambiala. Se non escolleu ningunha, ou xa non queda nada dela, vira primeiro a
 pantalla cara a cada comensal: pode deixar propina sobre a súa parte. **Sen propina** pasa a Cobra sen
-propina. Se a mesa escribiu un importe, a propina de ningún comensal comeza por riba da súa parte
-igual, aínda que outro deixe menos; se alguén pagou despois co móbil, o punto de venda pregunta a cada
-comensal.
+propina.
 
 Na pantalla de cobramento de cada comensal aparecen todos e verás quen pagou. Para cobrar doutro
 xeito ou devolver un pagamento, volve a **Divide en partes iguais** e logo a **Cobra**. No
@@ -2380,7 +2378,10 @@ Se **Cobra** aparece en gris no dispositivo de man porque non hai ningún lector
 
 Se o local acepta propinas, escolle **Introduce a propina** en Cobra antes de iniciar o lector
 ou abrir **Outro datáfono**. Para quitar a propina antes de iniciar o pagamento, tanto se a
-escolliches ti como se a escolleu o cliente, toca **Retira a propina** ao seu carón.
+escolliches ti como se a escolleu o cliente, toca **Retira a propina** ao seu carón. Na parte igual dun
+comensal, onde o punto de venda lles pregunta aos comensais pola propina, preme **Cambia** debaixo da
+súa propina. Se non deixou ningunha, volve a **Divide en partes iguais** e preme **Comeza** para
+preguntarlle outra vez.
 
 Nos pagamentos habituais de mostrador, introduce a propina cos demais datos do pagamento.
 A confirmación amosa **Pagado da conta**, **Propina** e **Cobrado con tarxeta**.

@@ -2053,8 +2053,7 @@ a contribution. For an equal share on a table, set the number of guests with −
 the tip works like this. If the table already chose a tip on the whole bill, each guest's part shows
 under their share: press **Change** to change it. If it chose none, or nothing is left of it, turn
 the screen to each guest first: they can leave a tip on their share. **No tip** goes on to Pay
-without a tip. If the table typed an amount, no guest's tip starts above their equal part, even when
-somebody leaves less; if somebody has since paid by phone, the till asks each guest.
+without a tip.
 Their Pay screen lists every guest and shows who has paid.
 To pay another way or refund a payment, go back to **Split equally**, then back to **Pay**. At the
 Counter, enter how many people are still to pay, including this guest.
@@ -2196,7 +2195,9 @@ On a handheld, if **Charge** is grey because no reader is ready, tap it to see w
 
 If the venue takes tips, choose **Enter tip** in Pay before starting the reader or opening
 **Other card machine**. To take a tip off before starting the payment, whether you or the guest
-chose it, choose **Remove tip** beside it.
+chose it, choose **Remove tip** beside it. On a guest's equal share, where the till asks guests for a
+tip, press **Change** under their tip instead. If they left none, go back to **Split equally** and
+press **Start** to ask them again.
 For ordinary Counter payments, enter the tip with the other payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10

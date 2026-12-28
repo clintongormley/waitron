@@ -39,13 +39,13 @@ export class ShareGuests {
     return this.#asking;
   }
 
-  /** What the guest whose tip is the one on Pay chose it on, null when no guest chose it so no
-   * other payment may take it. */
+  /** What the tip on Pay is on when it is one guest's, so that no other payment takes it; null when
+   * it is not. */
   get tippedOn(): AskedOn | null {
     return this.#tipped?.on ?? null;
   }
 
-  /** Whether that guest chose their tip on another amount than `amount`, the box's price for their
+  /** Whether that tip was worked out on another amount than `amount`, the box's price for their
    * share now; undefined while the box has not said. */
   repriced(amount: string | undefined): boolean {
     if (this.#tipped === null || amount === undefined) return false;

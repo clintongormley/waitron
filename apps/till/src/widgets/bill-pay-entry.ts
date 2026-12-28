@@ -424,7 +424,7 @@ export class BillPayEntry {
       !emptyItems;
     const showTip = !waiting && this.charge.tipsOnCard && (base !== null || items || loadingAmount);
     const tipBusy = loadingAmount || this.pay.busy || itemsUnpriced || own.has("cardTip");
-    // A guest who was asked has their tip on their own row of the list, or none.
+    // Where guests are asked, their tip stands on their own row of the list.
     const guestAsked = sharePay && this.opts.tipByCard();
     const change = () => this.opts.askGuest({ change: tip! });
     const shareTip =

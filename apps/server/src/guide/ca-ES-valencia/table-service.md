@@ -2200,9 +2200,7 @@ després prem **Comença** per a la part del comensal següent. En un local que 
 dispositiu que pot cobrar amb targeta, la propina funciona així. Si la taula ja ha triat una propina
 sobre tot el compte, la propina de cada comensal apareix davall de la seua part: prem **Canvia** per a
 canviar-la. Si no n’ha triat cap, o ja no en queda res, gira primer la pantalla cap a cada comensal:
-pot deixar propina sobre la seua part. **Sense propina** passa a **Cobra** sense propina. Si la taula
-va escriure un import, la propina de cap comensal comença per damunt de la seua part igual, encara
-que un altre deixe menys; si després algú ha pagat amb el mòbil, la caixa pregunta a cada comensal.
+pot deixar propina sobre la seua part. **Sense propina** passa a **Cobra** sense propina.
 La seua pantalla **Cobra** mostra tots els comensals i qui ha pagat.
 Per a cobrar d’una altra manera o retornar un pagament, torna arrere a **Dividix a parts iguals** i
 després a **Cobra**. En el **Taulell**, indica quantes persones queden per pagar, este comensal
@@ -2357,7 +2355,10 @@ Si **Cobra** apareix en gris en el dispositiu de mà perquè no hi ha cap lector
 
 Si el local accepta propines, tria **Indica la propina** en **Cobra** abans d’iniciar el lector o
 d’obrir **Un altre datàfon**. Per a llevar una propina abans d’iniciar el pagament, tant si l’has
-triada tu com si l’ha triada el client, tria **Trau la propina** al seu costat.
+triada tu com si l’ha triada el client, tria **Trau la propina** al seu costat. En la part igual d’un
+comensal, on la caixa pregunta als comensals per la propina, prem **Canvia** davall de la seua
+propina. Si no n’ha deixat, torna a **Dividix a parts iguals** i prem **Comença** per a tornar-li-ho a
+preguntar.
 En els pagaments normals de **Taulell**, introduïx la propina amb les altres dades del pagament. La
 confirmació mostra **Descomptat del compte**, **Propina** i **Cobrat amb targeta**.
 Un import superior al que queda pendent es convertix en propina, així que comprova amb el client

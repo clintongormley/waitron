@@ -181,6 +181,8 @@ The guest's words in this section are approved as drawn. Translations are listed
   table agreed a tip earlier, that tile shows highlighted, and tapping it accepts it. If the agreed
   tip was a typed amount, "Other amount" shows highlighted with its amount. Tapping it opens the
   keypad already filled in, where Done accepts it.
+  _2026-12-28: A2277. On Split equally, a share opens with a tip highlighted only after **Change**.
+  Dishes are unchanged._
 
 Because a tile now finishes rather than selects, a tile on G2, G4 and G5 is announced to a screen
 reader as a button that hands over that tip, not as a choice that becomes selected. The highlighted

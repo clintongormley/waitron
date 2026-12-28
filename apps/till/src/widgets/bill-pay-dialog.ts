@@ -1006,7 +1006,7 @@ export class TillBillPayDialog extends LitElement {
     this.#guests.ask(on, how);
   }
 
-  // Repricing invalidates the tip. Cash takes no tip, so leave the waiter on Cash.
+  // Cash takes no tip, so leave the waiter on Cash.
   #askAgain(): void {
     const on = this.#guests.tippedOn;
     if (on === null || !this.#paysOn(on) || this.#cashScreen) return;

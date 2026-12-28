@@ -367,6 +367,11 @@ guest's share screen then opens with that guest's part of the tip already added,
 A table whose guests tip one by one skips the first screen and chooses on each share. The waiter's
 Skip works on both.
 
+_2026-12-28: A2277 (owner, 27 December 21:41) replaces this for Split equally. When the table chose a
+tip on the till, each guest's part shows under their share with **Change**, and a guest is asked only when
+no part is left for them, or when somebody has paid by phone since the table typed an amount. Remove tip
+on a share goes too, except on a till that records cards from another card machine._
+
 **Split equally.**
 1. The waiter sets the number of guests with − and + (today it is typed). The shares are listed
    straight away. Where the bill does not divide, the first shares carry the extra cent: €73.30 for 3
