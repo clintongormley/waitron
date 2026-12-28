@@ -2,7 +2,7 @@ import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { calendarColourName } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
-import { applyTokens, setHelpMode } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens, setHelpMode } from "@waitron/ui";
 import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { PeriodDialog } from "./period-dialog.js";
 import "./period-dialog.js";
@@ -215,8 +215,8 @@ it("marks every missing required field after submission and rechecks until corre
   await change(el, "colour", { value: "green" });
   save(el).click();
   await el.updateComplete;
-  expect(field(el, "name").error).toBe("Enter a name.");
-  expect(field(el, "menuId").error).toBe("Choose a menu.");
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "menuId").error).toBe(EMPTY_REQUIRED);
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
       .error,
@@ -234,7 +234,7 @@ it("reopens Edit quietly after Add was refused by its own checks", async () => {
   await change(el, "colour", { value: "green" });
   save(el).click();
   await el.updateComplete;
-  expect(field(el, "name").error).toBe("Enter a name.");
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   el.open = false;
   await el.updateComplete;
   el.period = structuredClone(period);
@@ -790,7 +790,7 @@ it("a missing department marks the field after Save and keeps Save disabled unti
   await change(el, "menuId", { value: "lunch" });
   save(el).click();
   await el.updateComplete;
-  expect(field(el, "departmentId").error).toBe("Choose a department.");
+  expect(field(el, "departmentId").error).toBe(EMPTY_REQUIRED);
   expect(save(el).disabled).toBe(true);
   await change(el, "departmentId", { value: "bar" });
   expect(field(el, "departmentId").error).toBe("");

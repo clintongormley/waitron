@@ -7,6 +7,7 @@ import {
   fieldFeedbackStyles,
   bottomMessage,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   type DraftScope,
@@ -917,8 +918,8 @@ export class SpecialDayPainter extends LitElement {
   private ownErrors(): { name?: string; dates?: string } {
     const errors: { name?: string; dates?: string } = {};
     if (!this.feedback.attempted) return errors;
-    if (!this.draft.name.trim()) errors.name = t("prep.name_required");
-    if (!this.draft.dates.length) errors.dates = t("special.dates_required");
+    if (!this.draft.name.trim()) errors.name = EMPTY_REQUIRED;
+    if (!this.draft.dates.length) errors.dates = EMPTY_REQUIRED;
     return errors;
   }
   private blocked(): boolean {
@@ -930,11 +931,14 @@ export class SpecialDayPainter extends LitElement {
       this.saving ||
       this.loading ||
       this.offered ||
-      this.blocked() ||
       saveActionState(this.scope, { savableAtOpen: this.savableAtOpen }).unchanged
     )
       return;
     this.feedback.press();
+    if (this.blocked()) {
+      await this.feedback.focus(this.shadowRoot!);
+      return;
+    }
     const seed = this.seedToken;
     const model = this.model;
     this.offerToken = {};
@@ -1675,7 +1679,7 @@ export class SpecialDayPainter extends LitElement {
       nameError || errors.dates || repeatRefusal || this.refused?.field === "dates",
     );
     const name = this.draft.name.trim();
-    const missingName = !name && dates.length > 0;
+    const missingName = !name && !nameError && dates.length > 0;
     const summary = [
       name || (missingName ? t("special.add_name") : ""),
       formatDateRuns(dates),
@@ -1710,7 +1714,7 @@ export class SpecialDayPainter extends LitElement {
           dates,
           locked,
           nameError,
-          datesError: errors.dates,
+          datesInvalid: Boolean(errors.dates),
           repeatRefusal,
           onHoliday,
           leap,
@@ -1834,9 +1838,9 @@ export class SpecialDayPainter extends LitElement {
         .coordinator=${this.coordinator}
         .dirty=${
           !this.offered &&
-          !saveActionState(this.scope, { savableAtOpen: this.savableAtOpen }).unchanged &&
-          !this.blocked()
+          !saveActionState(this.scope, { savableAtOpen: this.savableAtOpen }).unchanged
         }
+        .invalid=${this.feedback.attempted && this.blocked()}
         .busy=${this.saving}
         .refusal=${refusal?.message ?? ""}
         .notice=${refusal || this.loadFailed ? "" : notice}

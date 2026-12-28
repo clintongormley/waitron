@@ -1,6 +1,6 @@
 import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, FormFeedback, leaveCoordinatorFor } from "@waitron/ui";
+import { EMPTY_REQUIRED, baseStyles, FormFeedback, leaveCoordinatorFor } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -118,8 +118,8 @@ export class StripeAddReader extends LitElement {
   #fieldErrors(): { name: string; reference: string } {
     if (!this.#feedback.attempted) return { name: "", reference: "" };
     return {
-      name: this.name.trim() === "" ? t("payments.stripe.reader_name_required") : "",
-      reference: this.reference.trim() === "" ? t("payments.stripe.reader_id_required") : "",
+      name: this.name.trim() === "" ? EMPTY_REQUIRED : "",
+      reference: this.reference.trim() === "" ? EMPTY_REQUIRED : "",
     };
   }
 

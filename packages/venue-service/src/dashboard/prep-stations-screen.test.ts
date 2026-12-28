@@ -5410,7 +5410,11 @@ describe("Save follows changes", () => {
     await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "15");
     await state(form.button(), true);
     await editSaveField(form.el, timingField(form.el, "forgottenAfterMinutes"), "10");
-    await state(form.button(), false);
+    const save = form.button();
+    await save.updateComplete;
+    expect(save.variant).toBe("primary");
+    expect(save.disabled).toBe(true);
+    expect(save.shadowRoot!.querySelector("button")!.disabled).toBe(true);
     expect(timingField(form.el, "forgottenAfterMinutes").error).not.toBe("");
     expect(addActions(form.el).error).toBe("");
     expect(form.a.createStation).not.toHaveBeenCalled();

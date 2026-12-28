@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import {
   departmentSave,
   departmentCancel,
@@ -129,13 +130,13 @@ it("successful Save closes before its host is asked to refresh", async () => {
   await expect.poll(() => saved.mock.calls.length).toBe(1);
   expect(saved.mock.results[0]!.value).toBe(false);
 });
-it("a blank name keeps its page open, explains the field and disables Save until corrected", async () => {
+it("a blank name keeps its page open, marks the field and disables Save until corrected", async () => {
   const { el, form, writes } = await mount();
   await editDepartmentField(form, "name", " ");
   departmentSave(form).click();
   await form.updateComplete;
   const field = form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
-  expect(field.error).toBe("This field is required.");
+  expect(field.error).toBe(EMPTY_REQUIRED);
   expect(departmentActions(form).error).toBe("1 field is not valid.");
   expect(departmentSave(form).disabled).toBe(true);
   expect(form.isConnected).toBe(true);

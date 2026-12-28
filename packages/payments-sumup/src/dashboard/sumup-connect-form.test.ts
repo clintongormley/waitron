@@ -6,7 +6,7 @@ import {
   setLocale,
   type DashboardRequest,
 } from "@waitron/dashboard-kit";
-import { setHelpMode } from "@waitron/ui";
+import { EMPTY_REQUIRED, setHelpMode } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { t } from "./strings.js";
@@ -208,7 +208,7 @@ describe("sumup-connect-form", () => {
     await connect(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect(fieldError(el, "api-key")).toBe(t("payments.sumup.api_key_required"));
+    expect(fieldError(el, "api-key")).toBe(EMPTY_REQUIRED);
   });
 
   // `payment.provider_credential_rejected` carries only `{ providerId }` and is also thrown when
@@ -266,7 +266,7 @@ describe("sumup-connect-form", () => {
     await connect(el);
 
     expect(request).toHaveBeenCalledTimes(1);
-    expect(fieldError(el, "merchant")).toBe(t("payments.sumup.merchant_required"));
+    expect(fieldError(el, "merchant")).toBe(EMPTY_REQUIRED);
   });
 
   it("sends one connect request when Connect is pressed again while the first is in flight", async () => {
@@ -327,7 +327,7 @@ describe("sumup-connect-form", () => {
   it("forgets a failed press when the same form is removed and reopened", async () => {
     const { el, host } = await mountWidget<SumUpConnectForm>("sumup-connect-form", {});
     await connect(el);
-    expect(fieldError(el, "api-key")).toBe(t("payments.sumup.api_key_required"));
+    expect(fieldError(el, "api-key")).toBe(EMPTY_REQUIRED);
     expect(connectDisabled(el)).toBe(true);
 
     el.remove();
@@ -346,7 +346,7 @@ describe("sumup-connect-form", () => {
     await connect(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect(fieldError(el, "api-key")).toBe(t("payments.sumup.api_key_required"));
+    expect(fieldError(el, "api-key")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
     expect(connectDisabled(el)).toBe(true);
     await vi.waitFor(() => expect(focused(el, "api-key")).toBe(true));
@@ -364,7 +364,7 @@ describe("sumup-connect-form", () => {
     expect(connectDisabled(el)).toBe(false);
 
     await setInput(el, "api-key", "");
-    expect(fieldError(el, "api-key")).toBe(t("payments.sumup.api_key_required"));
+    expect(fieldError(el, "api-key")).toBe(EMPTY_REQUIRED);
     expect(connectDisabled(el)).toBe(true);
   });
 
@@ -453,11 +453,8 @@ describe("sumup-connect-form", () => {
     await connect(el);
 
     expect(merchantTrigger(el).getAttribute("aria-invalid")).toBe("true");
-    expect(
-      select.shadowRoot!.getElementById(merchantTrigger(el).getAttribute("aria-describedby")!)!
-        .textContent,
-    ).toBe(t("payments.sumup.merchant_required"));
-    expect(fieldError(el, "merchant")).toBe(t("payments.sumup.merchant_required"));
+    expect(merchantTrigger(el).hasAttribute("aria-describedby")).toBe(false);
+    expect(fieldError(el, "merchant")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
     expect(connectDisabled(el)).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(select));

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import { setHelpMode } from "@waitron/ui/src/help-mode.js";
 import { CALENDAR_COLOURS } from "../hours-types.js";
@@ -298,7 +299,7 @@ it("explains a blank name beside the field without sending anything", async () =
   await rename(el, "  ");
   await save(el);
   expect(seen).toEqual([]);
-  expect(nameField(el).error).toBe("Enter a name.");
+  expect(nameField(el).error).toBe(EMPTY_REQUIRED);
   expect(formMessage(el)).toBe("");
   expect($<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!.disabled).toBe(
     true,
@@ -466,7 +467,7 @@ it("marks Overdue as it is typed below Late and holds Save until corrected", asy
   await userEvent.fill(input, "4");
   expect(overdue.error).toBe("Make it longer than Late (5).");
   expect(formMessage(el)).toBe("");
-  expect(saveButton(el).variant).toBe("secondary");
+  expect(saveButton(el).variant).toBe("primary");
   expect(saveButton(el).disabled).toBe(true);
   expect(fold(el, "station-screen").open).toBe(true);
   await save(el);
@@ -547,15 +548,13 @@ it("opens on the station's own minutes, each required, with no placeholder and n
   expect($(el, "#timing-inheritance")).toBeNull();
 });
 
-it("a cleared minutes field shows an inline error and sends nothing", async () => {
+it("a cleared minutes field is marked silently and sends nothing", async () => {
   const el = await mount();
   const seen = saves(el);
   await setTiming(el, "warmAfterMinutes", "");
   await save(el);
   expect(seen).toEqual([]);
-  expect(timingField(el, "warmAfterMinutes").error).toBe(
-    "Use whole minutes with Late < Overdue < Forgotten.",
-  );
+  expect(timingField(el, "warmAfterMinutes").error).toBe(EMPTY_REQUIRED);
   expect(formMessage(el)).toBe("");
   expect(saveButton(el).disabled).toBe(true);
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(timingField(el, "warmAfterMinutes"));
@@ -1177,7 +1176,7 @@ it("sends a typed ready warning, and nothing for 03 over a stored 3", async () =
 });
 
 it.each(["", "0", "1.5", "abc", "2147483648"])(
-  "marks Ready warning for %j with its own message, sends nothing and focuses it",
+  "marks Ready warning for %j, sends nothing and focuses it",
   async (value) => {
     const el = await mount();
     const seen = saves(el);
@@ -1185,7 +1184,7 @@ it.each(["", "0", "1.5", "abc", "2147483648"])(
     await save(el);
     expect(seen).toEqual([]);
     expect(timingField(el, "readyWarningAfterMinutes").error).toBe(
-      "Use whole minutes, at least 1.",
+      value ? "Use whole minutes, at least 1." : EMPTY_REQUIRED,
     );
     expect(LATE_FLAGS.map((name) => timingField(el, name).error)).toEqual(["", "", ""]);
     expect(nameField(el).error).toBe("");

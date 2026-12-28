@@ -4,6 +4,7 @@ import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
   fieldFeedbackStyles,
+  EMPTY_REQUIRED,
   FormFeedback,
   draftScopeFor,
   focusFirstInvalid,
@@ -217,7 +218,7 @@ export class ZoneEditDialog extends LitElement {
     if (saveActionState(this.scope).unchanged) this.failure = "";
   }
   private get errors(): Partial<Record<Field, string>> {
-    return this.draft?.name.trim() ? {} : { name: t("venue.field_required") };
+    return this.draft?.name.trim() ? {} : { name: EMPTY_REQUIRED };
   }
   private readonly beforeClose = async (reason: LeaveReason) => {
     if (!this.isConnected || this.busy || this.refreshing) return false;

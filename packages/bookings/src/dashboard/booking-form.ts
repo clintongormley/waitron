@@ -2,6 +2,7 @@ import { LitElement, type PropertyValues, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   submitOnEnter,
+  EMPTY_REQUIRED,
   baseStyles,
   draftScopeFor,
   saveActionState,
@@ -264,10 +265,11 @@ export class BookingForm extends LitElement {
 
   #ownErrors(): Partial<Record<keyof BookingDraft, string>> {
     const errors: Partial<Record<keyof BookingDraft, string>> = {};
-    if (this.date.trim() === "") errors.date = t("booking.date_required");
-    if (this.time.trim() === "") errors.time = t("booking.time_required");
-    if (this.contactName.trim() === "") errors.contactName = t("booking.name_required");
-    if (!POSITIVE_INT.test(this.partySize) || !isValidGuestCount(Number(this.partySize))) {
+    if (this.date.trim() === "") errors.date = EMPTY_REQUIRED;
+    if (this.time.trim() === "") errors.time = EMPTY_REQUIRED;
+    if (this.contactName.trim() === "") errors.contactName = EMPTY_REQUIRED;
+    if (this.partySize.trim() === "") errors.partySize = EMPTY_REQUIRED;
+    else if (!POSITIVE_INT.test(this.partySize) || !isValidGuestCount(Number(this.partySize))) {
       errors.partySize = codeMessage("booking.party_invalid");
     }
     return errors;
@@ -377,6 +379,7 @@ export class BookingForm extends LitElement {
             .value=${this.date}
             name="booking-date"
             required
+            .badInputMessage=${t("booking.date_required")}
             .error=${errors.date ?? ""}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "date", opening)}
           ></wt-input>
@@ -388,6 +391,7 @@ export class BookingForm extends LitElement {
             .value=${this.time}
             name="booking-time"
             required
+            .badInputMessage=${t("booking.time_required")}
             .error=${errors.time ?? ""}
             @wt-change=${(e: CustomEvent<{ value: string }>) => this.#onFieldChange(e, "time", opening)}
           ></wt-input>

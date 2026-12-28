@@ -214,6 +214,7 @@ export class PainterFrame extends LitElement {
   @property({ attribute: false }) scope?: Pick<DraftScope<unknown>, "id">;
   /** The host's `scope.isDirty()`, passed on each render: the frame cannot see the draft change. */
   @property({ type: Boolean }) dirty = false;
+  @property({ type: Boolean }) invalid = false;
   /** From `draftScopeFor`; without one, leaving never asks. */
   @property({ attribute: false }) coordinator?: LeaveCoordinator;
   /** A save is in flight: Save shows it, and nothing closes the frame. */
@@ -246,7 +247,8 @@ export class PainterFrame extends LitElement {
   }
 
   private save() {
-    if (this.busy || saveActionState({ isDirty: () => this.dirty }).unchanged) return;
+    if (this.busy || this.invalid || saveActionState({ isDirty: () => this.dirty }).unchanged)
+      return;
     this.dispatchEvent(new CustomEvent("painter-save", { bubbles: true, composed: true }));
   }
 
@@ -270,7 +272,7 @@ export class PainterFrame extends LitElement {
       <wt-button
         data-test="save"
         variant=${action.variant}
-        ?disabled=${action.unchanged}
+        ?disabled=${action.unchanged || this.invalid}
         ?loading=${this.busy}
         @click=${() => this.save()}
         >${t("hours.save")}</wt-button

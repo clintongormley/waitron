@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, test } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
@@ -81,7 +82,7 @@ describe.each(["light", "dark"] as const)("Station editor (%s)", (theme) => {
       await el.updateComplete;
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input")!.error,
-      ).toBe("Enter a name.");
+      ).toBe(EMPTY_REQUIRED);
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
           "wt-combobox[name=printerIds]",

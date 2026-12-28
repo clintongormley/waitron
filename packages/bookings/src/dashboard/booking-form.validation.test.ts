@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale, codeMessage } from "@waitron/dashboard-kit";
@@ -55,10 +56,7 @@ async function validExceptName(el: BookingForm) {
   await change(el, "party-size", "4");
 }
 
-describe.each([
-  ["en", "Enter a date", "Enter a time", "Enter a name"],
-  ["es", "Introduce una fecha", "Introduce una hora", "Introduce un nombre"],
-] as const)("booking field validation (%s)", (locale, dateError, timeError, nameError) => {
+describe.each(["en", "es"] as const)("booking field validation (%s)", (locale) => {
   it("keeps the blank Name and Table refusal beside their fields", async () => {
     setLocale(locale);
     const el = await mount();
@@ -73,7 +71,7 @@ describe.each([
     await save(el);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el, "contact-name"));
     expect(await bottom(el)).toBe("");
-    expect(field(el, "contact-name").error).toBe(nameError);
+    expect(field(el, "contact-name").error).toBe(EMPTY_REQUIRED);
     expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe(codeMessage("table.not_found"));
     await expectDisabled(el, true);
     await change(el, "contact-name", "Morgan");
@@ -101,18 +99,18 @@ describe.each([
     phone.focus();
     expect(el.shadowRoot!.activeElement).toBe(phone);
     await save(el);
-    expect(field(el, "booking-date").error).toBe(dateError);
-    expect(field(el, "booking-time").error).toBe(timeError);
-    expect(field(el, "party-size").error).toBe(codeMessage("booking.party_invalid"));
-    expect(field(el, "contact-name").error).toBe(nameError);
+    expect(field(el, "booking-date").error).toBe(EMPTY_REQUIRED);
+    expect(field(el, "booking-time").error).toBe(EMPTY_REQUIRED);
+    expect(field(el, "party-size").error).toBe(EMPTY_REQUIRED);
+    expect(field(el, "contact-name").error).toBe(EMPTY_REQUIRED);
     await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el, "booking-date"));
     expect(await bottom(el)).toBe("");
     await expectDisabled(el, true);
     await change(el, "contact-phone", "600100200");
-    expect(field(el, "contact-name").error).toBe(nameError);
+    expect(field(el, "contact-name").error).toBe(EMPTY_REQUIRED);
     await change(el, "booking-date", "2026-10-14");
     expect(field(el, "booking-date").error).toBe("");
-    expect(field(el, "booking-time").error).toBe(timeError);
+    expect(field(el, "booking-time").error).toBe(EMPTY_REQUIRED);
     await validExceptName(el);
     await expectDisabled(el, true);
     await change(el, "contact-name", "Morgan");
@@ -145,7 +143,7 @@ it("keeps Save in the footer and local correction text at the field", async () =
   expect(row?.getAttribute("slot")).toBe("footer");
   await row!.updateComplete;
   expect(await formMessageOf(row!)).toBeNull();
-  expect(field(el, "contact-name").error).toBe("Enter a name");
+  expect(field(el, "contact-name").error).toBe(EMPTY_REQUIRED);
   expect(row!.contains(el.shadowRoot!.querySelector("[data-test=confirm]"))).toBe(true);
 });
 
@@ -169,4 +167,24 @@ it("flags a fractional party size on leaving and allows stepping after correctio
   party.shadowRoot!.querySelector<HTMLButtonElement>('button[data-step="1"]')!.click();
   await el.updateComplete;
   expect(input.value).toBe("5");
+});
+
+it.each([
+  ["booking-date", "Enter a valid date."],
+  ["booking-time", "Enter a valid time."],
+])("explains an incomplete %s after Save", async (id, message) => {
+  setLocale("en");
+  const el = await mount();
+  await change(el, "contact-name", "Morgan");
+  await change(el, id, "");
+  const control = field(el, id);
+  await control.updateComplete;
+  const input = control.shadowRoot!.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("1");
+  expect(input.validity.badInput).toBe(true);
+  await save(el);
+  await control.updateComplete;
+  const description = control.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!);
+  expect(description?.textContent?.trim()).toBe(message);
 });

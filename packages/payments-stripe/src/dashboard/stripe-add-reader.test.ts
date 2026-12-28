@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -179,8 +180,8 @@ describe("stripe-add-reader", () => {
     await add(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect.soft(fieldError(el, "reader-name")).toBe("The reader has no name.");
-    expect(fieldError(el, "reader-id")).toBe("The Stripe reader ID is missing.");
+    expect.soft(fieldError(el, "reader-name")).toBe(EMPTY_REQUIRED);
+    expect(fieldError(el, "reader-id")).toBe(EMPTY_REQUIRED);
   });
 
   it("names the Reader ID field once and gives its help as the field's placeholder", async () => {
@@ -527,7 +528,7 @@ describe("stripe-add-reader", () => {
     await add(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect(fieldError(el, "reader-name")).toBe(t("payments.stripe.reader_name_required"));
+    expect(fieldError(el, "reader-name")).toBe(EMPTY_REQUIRED);
     expect(fieldError(el, "reader-id")).toBe("");
     expect(await bottomOf(el)).toBe("");
     expect(addDisabled(el)).toBe(true);
@@ -544,7 +545,7 @@ describe("stripe-add-reader", () => {
     await add(el);
     await setInput(el, "reader-name", "Bar");
     expect(fieldError(el, "reader-name")).toBe("");
-    expect(fieldError(el, "reader-id")).toBe(t("payments.stripe.reader_id_required"));
+    expect(fieldError(el, "reader-id")).toBe(EMPTY_REQUIRED);
     expect(addDisabled(el)).toBe(true);
 
     await setInput(el, "reader-id", "tmr_ABC123");
@@ -553,7 +554,7 @@ describe("stripe-add-reader", () => {
     expect(addDisabled(el)).toBe(false);
 
     await setInput(el, "reader-name", " ");
-    expect(fieldError(el, "reader-name")).toBe(t("payments.stripe.reader_name_required"));
+    expect(fieldError(el, "reader-name")).toBe(EMPTY_REQUIRED);
     expect(addDisabled(el)).toBe(true);
   });
 

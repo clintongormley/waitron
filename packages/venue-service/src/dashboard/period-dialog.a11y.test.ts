@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, test } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
@@ -92,7 +93,7 @@ describe.each(["light", "dark"] as const)("Period dialog (%s)", (theme) => {
       await el.updateComplete;
       expect(
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=menuId]")!.error,
-      ).toBe("Choose a menu.");
+      ).toBe(EMPTY_REQUIRED);
     }
     if (state === "new" || state === "edit") {
       expect(

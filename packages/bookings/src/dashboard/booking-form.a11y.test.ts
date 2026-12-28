@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { cleanup, host, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
@@ -69,11 +70,11 @@ describe.each(["light", "dark"] as const)("booking Save accessibility (%s)", (th
       "[data-test=contact-name]",
     )!;
     await name.updateComplete;
-    expect(name.error).toBe("Enter a name");
+    expect(name.error).toBe(EMPTY_REQUIRED);
     const input = name.shadowRoot!.querySelector("input")!;
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    const description = name.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!);
-    expect(description?.textContent?.trim()).toBe("Enter a name");
+    expect(input.required).toBe(true);
+    expect(input.hasAttribute("aria-describedby")).toBe(false);
     expect(el.shadowRoot!.querySelector("wt-combobox")!.error).not.toBe("");
     const row = el.shadowRoot!.querySelector("wt-form-actions")!;
     await row.updateComplete;

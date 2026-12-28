@@ -738,7 +738,6 @@ describe("kept files", () => {
       "apps/till/src/widgets/today-name-dialog.a11y.test.ts",
       "apps/till/src/widgets/today-name-dialog.test.ts",
       "packages/adjustments/src/dashboard/reasons-screen.test.ts",
-      "packages/bookings/src/dashboard/booking-form.validation.test.ts",
       "packages/bookings/src/dashboard/bookings-screen.test.ts",
       "packages/bookings/src/dashboard/index.test.ts",
       "packages/country-packs/src/registry.test.ts",

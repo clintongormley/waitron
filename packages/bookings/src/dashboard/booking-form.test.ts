@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -336,7 +337,7 @@ describe("booking-form", () => {
     expect(
       el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=contact-name]")!
         .error,
-    ).toBe(BOOKINGS_STRINGS.es["booking.name_required"]);
+    ).toBe(EMPTY_REQUIRED);
   });
 
   it("blocks and marks the field when the party size is not a positive whole number", async () => {
@@ -375,7 +376,7 @@ describe("booking-form", () => {
     const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
       "[data-test=contact-name]",
     )!;
-    expect(name.error).toBe(BOOKINGS_STRINGS.es["booking.name_required"]);
+    expect(name.error).toBe(EMPTY_REQUIRED);
     await setInput(el, "contact-name", "Morgan");
     expect(name.error).toBe("");
   });

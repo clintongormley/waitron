@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import {
@@ -919,8 +920,8 @@ describe("sumup-add-reader", () => {
       await el.updateComplete;
 
       expect(request).not.toHaveBeenCalled();
-      expect.soft(fieldError(el, "reader-name")).toBe("The reader has no name.");
-      expect(fieldError(el, "pairing-code")).toBe("The pairing code is missing.");
+      expect.soft(fieldError(el, "reader-name")).toBe(EMPTY_REQUIRED);
+      expect(fieldError(el, "pairing-code")).toBe(EMPTY_REQUIRED);
     } finally {
       vi.useRealTimers();
     }
@@ -1099,7 +1100,7 @@ describe("sumup-add-reader", () => {
     await pressPair(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect(fieldError(el, "reader-name")).toBe(t("payments.sumup.reader_name_required"));
+    expect(fieldError(el, "reader-name")).toBe(EMPTY_REQUIRED);
     expect(fieldError(el, "pairing-code")).toBe("");
     expect(await bottomOf(el)).toBe("");
     expect(pairDisabled(el)).toBe(true);
@@ -1116,7 +1117,7 @@ describe("sumup-add-reader", () => {
     await pressPair(el);
     await setInput(el, "reader-name", "Front");
     expect(fieldError(el, "reader-name")).toBe("");
-    expect(fieldError(el, "pairing-code")).toBe(t("payments.sumup.pairing_code_required"));
+    expect(fieldError(el, "pairing-code")).toBe(EMPTY_REQUIRED);
     expect(pairDisabled(el)).toBe(true);
 
     await setInput(el, "pairing-code", "ABCD1234");
@@ -1125,7 +1126,7 @@ describe("sumup-add-reader", () => {
     expect(pairDisabled(el)).toBe(false);
 
     await setInput(el, "reader-name", " ");
-    expect(fieldError(el, "reader-name")).toBe(t("payments.sumup.reader_name_required"));
+    expect(fieldError(el, "reader-name")).toBe(EMPTY_REQUIRED);
     expect(pairDisabled(el)).toBe(true);
   });
 

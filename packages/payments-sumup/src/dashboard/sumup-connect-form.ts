@@ -1,6 +1,7 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   FormFeedback,
   draftScopeFor,
@@ -140,8 +141,8 @@ export class SumUpConnectForm extends LitElement {
     const merchantMissing =
       this.#feedback.attempted && this.merchants !== null && this.merchantCode === "";
     return {
-      apiKey: apiKeyMissing ? t("payments.sumup.api_key_required") : "",
-      merchant: merchantMissing ? t("payments.sumup.merchant_required") : "",
+      apiKey: apiKeyMissing ? EMPTY_REQUIRED : "",
+      merchant: merchantMissing ? EMPTY_REQUIRED : "",
     };
   }
 
