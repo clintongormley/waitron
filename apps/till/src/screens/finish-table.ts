@@ -11,7 +11,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
 import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
-import type { FinishTableAnswer, UnservedDish } from "../api/finish-table-types.js";
+import type { UnservedDish } from "../api/finish-table-types.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { KeepAsTipAsk } from "../api/payments-api.js";
@@ -108,8 +108,6 @@ interface OverpaidFinish {
   balances: Awaited<ReturnType<typeof readBalances>>;
   activity?: "reading" | "settling" | "closing";
   refunding: boolean;
-  /** Finish waits only for these bills, so settling the last one finishes the table. */
-  thenFinish?: true;
   /** What the refund just made says, until the next one is asked for. */
   refunded?: string;
   error: string | TemplateResult;
@@ -309,45 +307,13 @@ export class FinishTable {
       );
   }
 
-  async refundClosed(billId: string, made?: RefundNotice | null): Promise<boolean> {
+  async refundClosed(billId: string, made?: RefundNotice | null): Promise<void> {
     const open = this.#overpaid;
-    if (!open?.refunding || !open.balances.has(billId) || !this.#overpaidCurrent(open))
-      return false;
+    if (!open?.refunding || !open.balances.has(billId) || !this.#overpaidCurrent(open)) return;
     open.refunding = false;
     // The sheet says itself that a refund waits for its card.
     open.refunded = made?.state === "completed" ? refundedText(made) : undefined;
     await this.#refreshOverpaid(open);
-    return this.#finishOnceSettled(open);
-  }
-
-  async #finishOnceSettled(open: OverpaidFinish): Promise<boolean> {
-    if (!open.thenFinish || this.#overpaid !== open || !this.#overpaidCurrent(open)) return false;
-    if (open.retry || open.error !== "" || shownBills(this.host.partyBills).some(finishWaitsOn))
-      return false;
-    if ([...open.balances.values()].some((left) => overpaidOf(left ?? null) !== null)) return false;
-    this.#overpaid = undefined;
-    this.host.update();
-    // A bill still open with nothing over waits for the box to file its correction.
-    if (open.balances.size === 0) await this.onFinishTable();
-    return this.host.orderParty === null;
-  }
-
-  async #afterRemoval(asked: BillComposition, answer: FinishTableAnswer): Promise<void> {
-    const changed = answer.changedBillIds;
-    if (changed) return showChangedBill(this.host, asked, changed);
-    const open = { ...overpaidFinish(asked), refunding: true, thenFinish: true as const };
-    this.#overpaid = open;
-    await this.#readAfterFinishRefused(asked.visit, true);
-    if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
-    await this.#refreshOverpaid(open);
-    if (this.#overpaid !== open) return;
-    const [only, ...others] = open.balances;
-    const excess = overpaidOf(only?.[1] ?? null);
-    const told = answer.refunds?.find(({ billId }) => billId === only?.[0])?.overpaid;
-    if (excess !== null && excess === told && others.length === 0 && !open.retry)
-      return this.#settleOverpaid(open, only![0], excess, "refund");
-    open.refunding = false;
-    this.host.update();
   }
 
   async #settleOverpaid(
@@ -386,7 +352,6 @@ export class FinishTable {
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
     open.error = this.#takeError();
     await this.#refreshOverpaid(open);
-    await this.#finishOnceSettled(open);
   }
 
   #takeError(fallback?: string): string {
@@ -691,7 +656,8 @@ export class FinishTable {
       );
       if (!this.host.finishCurrent(asked)) return;
       this.closeFinishTable();
-      if (answer.state === "open") return await this.#afterRemoval(asked, answer);
+      if (answer.state === "open")
+        return await showChangedBill(this.host, asked, answer.changedBillIds);
       const bills = (answer.refunds ?? []).map((bill) => ({
         ...bill,
         label:

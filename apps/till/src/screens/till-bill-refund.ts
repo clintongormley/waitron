@@ -356,7 +356,7 @@ export interface RefundHost {
   billPayingNow(id: number): BillPaying | null;
   closeBillPaying(): void;
   holdingReload<T>(work: () => Promise<T>): Promise<T>;
-  refundClosed(id: string, payId: number | undefined, left: BillBalance | null): Promise<boolean>;
+  refundClosed(id: string, payId: number | undefined, left: BillBalance | null): Promise<void>;
   /** With `showDocument`, closing that document starts the sale. */
   newSaleAfterSettled(showDocument?: () => void): Promise<void>;
   showDocument(billId: string, ticket: TillSaleResult, document: SettlementDocument): void;
@@ -882,8 +882,7 @@ export class BillRefunds {
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
     const did = refundedText(refunded);
-    const unsent = (closes?: Promise<boolean>) =>
-      undeliveredDocument(open, prior, delivered, did, this.app, this.actions, closes);
+    const unsent = () => undeliveredDocument(open, prior, delivered, did, this.app, this.actions);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
@@ -912,14 +911,14 @@ export class BillRefunds {
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     const balance = listClosed ? null : result.balance;
-    const closes = this.app.refundClosed(open.billId, open.payId, balance);
+    const refresh = this.app.refundClosed(open.billId, open.payId, balance);
     const said = listClosed ? this.app.say(did) : undefined;
-    const { show, why } = await unsent(closes);
+    const { show, why, moved } = await unsent();
     if (show) this.app.unsay(said);
     if (show) return show();
-    const closed = await closes;
-    if (session !== this.actions.operatorSession || (!why && !closed)) return;
-    this.app.say(listClosed || closed ? [did, why].filter(Boolean).join(" ") : why!);
+    await refresh;
+    if (session !== this.actions.operatorSession || !why) return;
+    this.app.say(listClosed || moved ? [did, why].join(" ") : why);
   }
 
   async #onRefundRefused(

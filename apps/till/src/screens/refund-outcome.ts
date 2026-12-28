@@ -157,7 +157,6 @@ export async function undeliveredDocument(
   refunded: string,
   app: RefundHost,
   actions: RefundActions,
-  closesTable?: Promise<boolean>,
 ) {
   const { api, operatorSession, mayPrintReceipt: mayPrint } = actions;
   const did = await delivered;
@@ -165,13 +164,8 @@ export async function undeliveredDocument(
   const ticket = await readPendingTicket(api, open.billId);
   if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
   const why = undeliveredText(open, ticket, mayPrint, app.equipment());
-  const moved =
-    open.surface === "table" &&
-    !open.found &&
-    actions.activeTabId !== open.billId &&
-    (!(await closesTable) || Boolean(actions.activeTabId));
-  if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
-  if (ticket === null || moved) return { why };
+  const moved = open.surface === "table" && !open.found && actions.activeTabId !== open.billId;
+  if (ticket === null || moved) return { why, moved };
   const saleId = open.found?.receiptListed?.saleId ?? did.saleId;
   const printer = app.equipment()?.roles.find(({ role }) => role === "receipt")?.resolved;
   const send = () =>

@@ -31,9 +31,10 @@ export interface FinishTableResolution {
   approver?: CancelItemRequest["approver"];
 }
 
-export interface FinishTableAnswer {
-  state: "closed" | "open";
-  changedBillIds?: string[];
-  /** Each bill reopened to remove dishes, its overpayment, and its correction if only listed. */
-  refunds?: { billId: string; overpaid: string; receiptListed?: ListedCorrection }[];
-}
+export type FinishTableAnswer =
+  | { state: "open"; changedBillIds: string[] }
+  | {
+      state: "closed";
+      /** Each bill reopened to remove dishes, its overpayment, and its correction if only listed. */
+      refunds?: { billId: string; overpaid: string; receiptListed?: ListedCorrection }[];
+    };
