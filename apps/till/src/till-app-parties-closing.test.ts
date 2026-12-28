@@ -2584,6 +2584,32 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       order.querySelector<HTMLElement>("[data-overpaid] [data-give-back]")!.click();
     }
 
+    it("shows Refund above the foot of a long order after cancellation", async () => {
+      const previous = [innerWidth, innerHeight] as const;
+      await page.viewport(390, 844);
+      try {
+        const { el } = await finished(oneBill(), {
+          readCurrentOrders: async () =>
+            sentCurrent(
+              Array.from({ length: 24 }, (_, i) =>
+                sentDish("served-" + i, { workingOrderId: "wo-4", servedQuantity: "1.000" }),
+              ),
+            ),
+        });
+        await choose(el, true);
+        const root = tableOrder(el)!.shadowRoot!;
+        const refund = root.querySelector("[data-overpaid] [data-give-back]")!;
+        expect(refund.textContent).toContain("7.80");
+        await expect
+          .poll(() => refund.getBoundingClientRect().bottom)
+          .toBeLessThanOrEqual(innerHeight);
+        const { left, top, width, height } = refund.getBoundingClientRect();
+        expect(root.elementFromPoint(left + width / 2, top + height / 2)).toBe(refund);
+      } finally {
+        await page.viewport(...previous);
+      }
+    });
+
     it("leaves the remaining dishes on the order and gives back the excess only on request", async () => {
       const { el } = await finished(oneBill());
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "7.80" });

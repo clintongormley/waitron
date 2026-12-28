@@ -70,13 +70,17 @@ export async function showChangedBill(
   if (!id) return;
   if (host.activeTabId !== id) await host.switchBill(id);
   if (
-    empty &&
-    host.activeTabId === id &&
-    host.orderVisit() === asked.visit &&
-    !host.hasLeftParty(asked.partyId, asked.sent) &&
-    host.orderShowing()
+    host.activeTabId !== id ||
+    host.orderVisit() !== asked.visit ||
+    host.hasLeftParty(asked.partyId, asked.sent) ||
+    !host.orderShowing()
   )
-    await host.refund(overpaidOf(empty)!);
+    return;
+  if (empty) await host.refund(overpaidOf(empty)!);
+  else
+    await host.renderRoot
+      .querySelector("till-table-order-screen")
+      ?.revealFootNotice(".bill-order-totals");
 }
 
 /** The bills Finish table closes itself. */
