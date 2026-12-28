@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import { focusFirstInvalid } from "@waitron/ui";
+import { EMPTY_REQUIRED, focusFirstInvalid } from "@waitron/ui";
 import type { DriveBackupFile, DriveBackupList, DriveFileChoice } from "../api/client.js";
 import { restoreEs } from "../i18n/strings/restore.js";
 import { localTime, setLocale } from "../i18n/t.js";
@@ -567,13 +567,13 @@ describe("setup-drive-backups", () => {
   it("follows the Forms contract: required, marked invalid with its message, and focusable", async () => {
     const { el } = await mount({ list: lists([NEWEST]), file: undefined, required: true });
     el.file = undefined;
-    el.error = "Choose a backup file.";
+    el.error = "The backup file changed after you reviewed it.";
     await el.updateComplete;
     expect(root(el).querySelector("[data-test=label] [data-required]")?.textContent).toBe("*");
     const fieldset = root(el).querySelector("fieldset")!;
     expect(fieldset.getAttribute("aria-invalid")).toBe("true");
     const error = root(el).querySelector("[data-test=error]")!;
-    expect(error.textContent!.trim()).toBe("Choose a backup file.");
+    expect(error.textContent!.trim()).toBe("The backup file changed after you reviewed it.");
     expect(fieldset.getAttribute("aria-describedby")).toContain(error.id);
     expect(radios(el).every((radio) => radio.required)).toBe(true);
     expect(await focusFirstInvalid(el.parentElement!)).toBe(fieldset);
@@ -584,17 +584,39 @@ describe("setup-drive-backups", () => {
     expect(root(el).querySelector("[data-test=error]")).toBeNull();
   });
 
+  it("keeps focus when the missing backup choices arrive after Review", async () => {
+    let answer!: (list: DriveBackupList) => void;
+    const list = () => new Promise<DriveBackupList>((resolve) => (answer = resolve));
+    const { el } = await mountWidget<SetupDriveBackups>("setup-drive-backups", {
+      list,
+      required: true,
+    });
+    el.error = EMPTY_REQUIRED;
+    await el.updateComplete;
+    el.focus();
+    const group = root(el).querySelector("fieldset")!;
+    expect(root(el).activeElement).toBe(group);
+    answer(driveListAnswer([NEWEST, OLDER]));
+    await settle(el);
+    expect(radios(el)).toHaveLength(2);
+    expect(root(el).activeElement).toBe(group);
+  });
+
   it("keeps keyboard focus on a missing backup file visible under the danger outline", async () => {
     const { el } = await mount({ list: lists([NEWEST, OLDER]), required: true });
     el.parentElement!.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
     el.file = undefined;
-    el.error = "Choose a backup file.";
+    el.error = "The backup file changed after you reviewed it.";
     await el.updateComplete;
     await userEvent.tab();
     const radio = radios(el)[0]!;
     radio.focus();
     expect(radio.matches(":focus-visible")).toBe(true);
     expect(getComputedStyle(radio).outlineStyle).not.toBe("none");
+    expect(getComputedStyle(root(el).querySelector("legend")!).color).toBe("rgb(4, 5, 6)");
+    expect(getComputedStyle(root(el).querySelector("li + li")!).borderTopColor).toBe(
+      "rgb(4, 5, 6)",
+    );
     expect(getComputedStyle(root(el).querySelector("ul")!).borderColor).toBe("rgb(4, 5, 6)");
     const fieldset = root(el).querySelector("fieldset")!;
     fieldset.focus();

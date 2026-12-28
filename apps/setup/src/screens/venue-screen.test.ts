@@ -724,6 +724,20 @@ describe("setup-venue-screen", () => {
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
 
+  it("explains an incomplete business day cutover", async () => {
+    const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
+    await fillValid(el, { dayCutover: "" });
+    const field = q(el, "[data-test=dayCutover]")!;
+    field.focus();
+    await userEvent.keyboard("06");
+    expect(field.shadowRoot!.querySelector("input")!.validity.badInput).toBe(true);
+    q(el, "[data-test=next]")!.click();
+    await el.updateComplete;
+    expect(field.shadowRoot!.querySelector("[data-error]")?.textContent).toBe(
+      "Check the business day cutover.",
+    );
+  });
+
   it("blocks Next when a draft carries more than one receipt language", async () => {
     const { el, host } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {
       draft: {
@@ -737,6 +751,9 @@ describe("setup-venue-screen", () => {
     const events = collect(host);
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
+    expect(q(el, "#invoice-locales-error")!.textContent!.trim()).toBe(
+      "Choose the default receipt language.",
+    );
     expect(events).toEqual([]);
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
@@ -2219,6 +2236,9 @@ describe("one receipt language", () => {
     expect(q(el, "fieldset.locales legend")!.textContent).toContain(
       t("venue.label.invoice_locales"),
     );
+    el.style.setProperty("--wt-color-danger", "rgb(4, 5, 6)");
+    expect(getComputedStyle(q(el, "fieldset.locales legend")!).color).toBe("rgb(4, 5, 6)");
+    expect(getComputedStyle(q(el, "fieldset.locales")!).borderColor).toBe("rgb(4, 5, 6)");
     expect(q(el, "#invoice-locales-error")).toBeNull();
     expect(q(el, "fieldset.locales")!.hasAttribute("aria-describedby")).toBe(false);
     const first = q(el, 'input[name="invoiceLocales"]')!;

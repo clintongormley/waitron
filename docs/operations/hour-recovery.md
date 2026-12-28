@@ -165,9 +165,9 @@ off, goes back to the list and says so under it (%o)"). If another file was uplo
 page also goes back to choosing the file, chooses the newer one and says "The backup file changed
 after you reviewed it." under the list (`restore-screen-upload.test.ts`, "says once, under the list,
 that the file was replaced before %s"). If the USB stick has been pulled out, the
-file is no longer listed: the line under the list can say "Choose a backup file." instead, and the
-line above the buttons says "The backup file could not be read." until another file is chosen or the
-master key changes (the same file's "a file that could not be read because its stick is gone says so
+file disappears from the list. The list turns red with no sentence underneath. The line
+above the buttons says "The backup file could not be read." until another file is chosen or the
+master key changes (`restore-screen.test.ts`, "a file that could not be read because its stick is gone says so
 on the page before, until %s").
 
 "Getting ready to restore" then compares the clocks by itself, counts down the box's wait and starts

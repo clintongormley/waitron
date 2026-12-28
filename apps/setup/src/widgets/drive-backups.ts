@@ -388,12 +388,14 @@ export class SetupDriveBackups extends LitElement {
     const selected = rows.findIndex((row) => this.#checked(row));
     this.#limit = backupLimit(selected, this.#limit);
     const visible = this.spare ? rows.length : this.#limit;
+    // Removing tabindex while the list loads would drop focus from the group to the page.
+    const groupFocused = this.shadowRoot?.activeElement?.localName === "fieldset";
     const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
     return html`<fieldset
       class="backup-choices"
       role="radiogroup"
       aria-required=${String(this.required)}
-      tabindex=${this.error === EMPTY_REQUIRED && rows.length ? nothing : "-1"}
+      tabindex=${this.error === EMPTY_REQUIRED && rows.length && !groupFocused ? nothing : "-1"}
       aria-invalid=${this.error === "" ? "false" : "true"}
       aria-describedby=${hasMessage ? this.#errorId : nothing}
     >

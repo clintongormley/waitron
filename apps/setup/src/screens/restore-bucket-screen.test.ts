@@ -301,6 +301,7 @@ describe("the backup location's page before", () => {
     download.mockRejectedValueOnce({ params: { field: "bucket" } });
     press(el);
     await vi.waitFor(() => expect(q(el, "[data-test=bucket]")).not.toBeNull());
+    expect(fieldMessages(el)).toEqual(["The backup location details are incomplete or invalid."]);
     enterLocation(el, { ...REVIEWED_BUCKET.bucket, bucket: "corrected" });
     await el.updateComplete;
     press(el);

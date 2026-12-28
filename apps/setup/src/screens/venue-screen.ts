@@ -354,6 +354,10 @@ export class SetupVenueScreen extends LitElement {
         border-radius: var(--wt-radius-md);
       }
 
+      fieldset.locales[invalid] {
+        border-color: var(--wt-color-danger);
+      }
+
       fieldset.locales[invalid] legend {
         color: var(--wt-color-danger);
       }
@@ -1134,6 +1138,7 @@ export class SetupVenueScreen extends LitElement {
         spellcheck=${code ? "false" : nothing}
         data-test=${key}
         type=${type}
+        .badInputMessage=${key === "dayCutover" ? format("venue.check_field", { field: t(FIELD_NOUNS[key]) }) : ""}
         hint=${source || (hasHint(key) && !demoName ? t(FIELD_HINT[key]) : "")}
         ?readonly=${locked}
         ?invalid=${error !== ""}
