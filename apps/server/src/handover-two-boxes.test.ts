@@ -1862,6 +1862,7 @@ import { nodeDumpEntry } from "./testing/node-copy.js";
 import { writeSealedStateRow, sealNodeState } from "./sealed-state.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { createHash } from "node:crypto";
+import { chainPlaceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 
 it("restores only settings and keeps the joined spare and the later sale", async () => {
   await seedModuleSettings(mainBox.db, { "fiscal-none": false });
@@ -1953,13 +1954,13 @@ it("restores only settings and keeps the joined spare and the later sale", async
   const reopened = await openVenueDatabase(scratch);
   try {
     const third = await saleOn(reopened.venue, mainId);
-    expect(third.record).toMatchObject({
-      secuencia: 3,
-      anterior_huella: second.record.huella,
-      sif_id: second.record.sif_id,
-      node_id: mainId,
-    });
-    expect(second.record.anterior_huella).toBe(first.record.huella);
+    const one = chainPlaceOf(mainBox.db, String(first.record.sale_id));
+    const two = chainPlaceOf(mainBox.db, String(second.record.sale_id));
+    const three = chainPlaceOf(reopened.venue, String(third.record.sale_id));
+    expect(three.sequence).toBe(3);
+    expect(three.previous?.hash).toBe(two.hash);
+    expect(two.previous?.hash).toBe(one.hash);
+    expect(third.record).toMatchObject({ sif_id: second.record.sif_id, node_id: mainId });
     expect(third.seriesId).toBe(second.seriesId);
   } finally {
     await reopened.close();
