@@ -49,7 +49,7 @@ it.each([
     ],
   ],
 ])("words each answer to the test in %s", (locale, [name, certificate, notAccepted, refused]) => {
-  const say = (code: string | null) => agencyTestRefusal({ locale, code, ...venue });
+  const say = (code: string | null) => agencyTestRefusal({ locale, code, ...venue }).text;
   expect(["4104", "4107", "1109"].map(say)).toEqual([name, name, name]);
   expect(say("4112")).toBe(certificate);
   expect(say("fiscal.certificate_not_accepted")).toBe(notAccepted);
@@ -59,5 +59,18 @@ it.each([
 it("names no tax ID when there is none", () => {
   const say = (code: string) =>
     agencyTestRefusal({ locale: "en-GB", code, taxId: "", legalName: "" });
-  expect(["4104", "4112"].map(say)).toEqual(["AEAT refused the test.", "AEAT refused the test."]);
+  const refused = { text: "AEAT refused the test." };
+  expect(["4104", "4112"].map(say)).toEqual([refused, refused]);
+});
+
+it.each([
+  ["4104", "name"],
+  ["4107", "name"],
+  ["1109", "name"],
+  ["4112", "certificate"],
+  ["4102", undefined],
+  ["fiscal.certificate_not_accepted", undefined],
+  [null, undefined],
+])("says what corrects %s: %s", (code, corrects) => {
+  expect(agencyTestRefusal({ locale: "en-GB", code, ...venue }).corrects).toBe(corrects);
 });

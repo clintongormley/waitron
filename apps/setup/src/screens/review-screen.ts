@@ -27,7 +27,6 @@ const aeatReasons: Record<string, StringKey> = {
   "4116": "review.aeat_id_format",
   "4115": "review.aeat_incorrect_id",
 };
-const nameReasons = ["4104", "4107", "1109"];
 
 /** Never renders a secret: no PIN, password, certificate passphrase or PFX bytes — the certificate
  * appears only as attached or not. */
@@ -232,26 +231,30 @@ export class SetupReviewScreen extends LitElement {
     const reasons = result.rejections ?? [];
     const certificate = "fiscal.certificate_not_accepted";
     const taxId = this.draft.venue?.taxId;
-    const code = reasons[0]?.code ?? null;
-    const explanation = code && Object.hasOwn(aeatReasons, code) ? aeatReasons[code] : undefined;
-    const edit = code === "4112" || this.certificateTaxId ? "cert" : "venue";
-    const withName = code !== null && nameReasons.includes(code);
-    const refusedCert = reasons.some(({ code }) => code === certificate);
+    const code = reasons.some(({ code }) => code === certificate)
+      ? certificate
+      : (reasons[0]?.code ?? null);
+    const explanation =
+      taxId && code && Object.hasOwn(aeatReasons, code) ? aeatReasons[code] : undefined;
+    const answer = explanation
+      ? undefined
+      : this.contributions
+          .find((module) => module.testRefusal)
+          ?.testRefusal?.({
+            locale: currentLocale(),
+            code,
+            taxId: taxId ?? "",
+            legalName: this.draft.venue?.legalName ?? "",
+          });
+    const corrects = answer?.corrects;
+    const edit = corrects === "certificate" || this.certificateTaxId ? "cert" : "venue";
     const rows =
-      !refusedCert && (explanation || withName || code === "4112") && taxId
-        ? this.#correction(withName, taxId, edit)
+      taxId && (explanation || corrects)
+        ? this.#correction(corrects === "name", taxId, edit)
         : undefined;
-    const reason =
-      !refusedCert && explanation && taxId
-        ? format(explanation, { taxId })
-        : (this.contributions
-            .find((module) => module.testRefusal)
-            ?.testRefusal?.({
-              locale: currentLocale(),
-              code: refusedCert ? certificate : code,
-              taxId: taxId ?? "",
-              legalName: this.draft.venue?.legalName ?? "",
-            }) ?? t("shell.provision.failed"));
+    const reason = explanation
+      ? format(explanation, { taxId: taxId! })
+      : (answer?.text ?? t("shell.provision.failed"));
     const details = reasons.filter(
       ({ code, message }) => code !== certificate && (code || message),
     );

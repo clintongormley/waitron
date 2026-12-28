@@ -32,27 +32,32 @@ export const AGENCY_TEST_STRINGS = {
   },
 };
 
-const REASONS = new Map<string | null, keyof typeof AGENCY_TEST_STRINGS>([
-  ["4104", "unknown_id"],
-  ["4107", "unknown_id"],
-  ["1109", "unknown_id"],
-  ["4112", "certificate"],
+type Reason = { words: keyof typeof AGENCY_TEST_STRINGS; corrects?: "name" | "certificate" };
+
+const UNKNOWN_ID: Reason = { words: "unknown_id", corrects: "name" };
+const REASONS = new Map<string | null, Reason>([
+  ["4104", UNKNOWN_ID],
+  ["4107", UNKNOWN_ID],
+  ["1109", UNKNOWN_ID],
+  ["4112", { words: "certificate", corrects: "certificate" }],
 ]);
 
-/** The sentence for a refused test; without a tax ID, one that names none. */
+/** The sentence for a refused test, and what corrects it. Without a tax ID the sentence names
+ * none, and nothing is said to correct it. */
 export function agencyTestRefusal(refusal: {
   locale: string;
   code: string | null;
   taxId: string;
   legalName: string;
-}): string {
+}): { text: string; corrects?: "name" | "certificate" } {
   const { locale, code, taxId, legalName } = refusal;
-  const reason =
+  const { words, corrects }: Reason =
     code === "fiscal.certificate_not_accepted"
-      ? "not_accepted"
-      : (taxId && REASONS.get(code)) || "refused";
-  return pickStaffText(AGENCY_TEST_STRINGS[reason], locale).replace(
+      ? { words: "not_accepted" }
+      : (taxId && REASONS.get(code)) || { words: "refused" };
+  const text = pickStaffText(AGENCY_TEST_STRINGS[words], locale).replace(
     /\{(taxId|legalName)\}/g,
     (_, name) => (name === "taxId" ? taxId : legalName),
   );
+  return { text, ...(corrects && { corrects }) };
 }
