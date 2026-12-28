@@ -8,6 +8,7 @@ import { withTransaction } from "@waitron/db";
 import { loadKeyRing, putCredential } from "@waitron/credentials";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { SUMUP_CARD_PROVIDER } from "@waitron/payments-sumup";
+import { paymentCheckPass } from "./payment-check-duties.js";
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import {
   KEY_ENV,
@@ -20,6 +21,7 @@ vi.mock("@hono/node-server", async () => {
   const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
   return ephemeralHttpMock();
 });
+vi.mock("./payment-check-duties.js", { spy: true });
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const fixture = ephemeralServerFixture();
 afterAll(async () => {
@@ -75,6 +77,8 @@ describe("boot payment audits", () => {
       await server.close();
       server = undefined;
       expect(requests.length).toBeGreaterThan(0);
+      // After each check this pass looks for refunds made in the provider's own app.
+      expect(paymentCheckPass).toHaveBeenCalledOnce();
       expect(build.mock.calls[0]![0].reconcileMoney).toMatchObject({
         paused: expect.any(Function),
         admit: expect.any(Function),
