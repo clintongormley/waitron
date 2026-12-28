@@ -250,7 +250,7 @@ export function upcomingBookingRow(
 
 export const findBillRowStyles = css`
   [data-transactions][data-other-days] {
-    --find-bill-date-size: 4.375rem;
+    --find-bill-date-size: calc(5 * var(--wt-font-size-md));
   }
   .sale {
     display: grid;
