@@ -884,6 +884,37 @@ describe("a refund of a booking's payment", () => {
     },
   );
 
+  it("refuses Pay and Left without paying for the refunded Side, even after an unchanged reopen", async () => {
+    const v = venue();
+    const billId = await bills.seated("Burger", "Side");
+    const partyId = await partyOf(billId);
+    ok(await serve(v, { partyId }, billId, "Burger"));
+    const payment = await steps.pay(billId, "cash", "22.50");
+    ok(
+      await cancelItemHttp(v.db, v.app, v.cookie, billId, 2, undefined, {
+        reasonId: await inTx(v, cancelReasonId),
+      }),
+    );
+    ok(await refund(billId, payment, "6.00"));
+    const filed = fiscalRecordCount(v);
+    for (const reopen of [false, true]) {
+      if (reopen) {
+        ok(await reopenInPlace(v, billId));
+        await steps.closeReopenedByPrint(billId);
+      }
+      await expect(steps.pay(billId, "cash", "6.00")).rejects.toThrow(
+        '"code":"working_order.not_open"',
+      );
+      expect(await steps.leaveUnpaid(partyId, billId)).toMatchObject({
+        status: 409,
+        json: { code: "unpaid_departure.nothing_outstanding" },
+      });
+      expect(await steps.departuresOf(billId)).toEqual([]);
+      await closedHolding(billId, 1650);
+      expect(fiscalRecordCount(v)).toBe(filed);
+    }
+  });
+
   it("corrects two separate Side refunds without changing the wine's VAT", async () => {
     const v = venue();
     const billId = await bills.seatedTakeaway("Wine", "Side", "Side");
