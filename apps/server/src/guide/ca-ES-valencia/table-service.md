@@ -686,10 +686,8 @@ full encara que la cuina ja haja començat a preparar el plat. Quan en queda mé
 - **Ja començat, es cobra** o **Ja començat, no es cobra**, quan l’estació el mostra començat.
 
 **Ja començat, es cobra** el manté en el compte, i l’estació deixa de preparar-lo. Les altres
-respostes el lleven del compte. **Trau-lo del
-compte** i **Encara no s’ha començat** envien la cancel·lació immediatament. **Ja començat, no es cobra**
-pregunta **Per què?** i necessita un motiu. **Ja començat, es cobra** pregunta **Per què?
-(opcional)**: toca un motiu, o **Sense motiu** al final de la llista. Un motiu que necessita una nota
+respostes el lleven del compte. Només **Ja començat, no es cobra** requerix un motiu.
+Per a les altres opcions, en **Per què? (opcional)** toca un motiu o **Sense motiu** al final de la llista. Un motiu que necessita una nota
 et demana **Afig unes paraules**: escriu-les i envia-les amb el botó. Qualsevol altre motiu envia la
 cancel·lació amb un toc. Llevar el cobrament d’un plat començat pot necessitar el PIN
 d’algú amb **Aprova descomptes**. Aleshores el full demana **Qui ho aprova** i el seu PIN.

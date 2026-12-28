@@ -2469,13 +2469,15 @@ describe("till-app: service cancellation consent", () => {
     expect(cancelDialog(el)).toBeNull();
   });
 
-  it("No removes fired food directly without asking for a reason and preserves the original kitchen read", async () => {
+  it("No reason removes unstarted fired food and preserves the original kitchen read", async () => {
     const read = consent("open", "not_started");
     const methods = apiFor(read);
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
     await clickChoice(el, '[data-answer="table.sent_not_started"]');
+    expect(methods.cancelItem).not.toHaveBeenCalled();
+    await clickChoice(el, "[data-no-reason]");
     expect(methods.cancelItem).toHaveBeenCalledExactlyOnceWith(
       "v1",
       "line-1",
@@ -2491,7 +2493,7 @@ describe("till-app: service cancellation consent", () => {
       },
       expect.any(Object),
     );
-    expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
+    expect(api.listAdjustmentReasons).toHaveBeenCalledTimes(1);
     expect(api.previewAdjustment).not.toHaveBeenCalled();
     expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)).toBeNull();

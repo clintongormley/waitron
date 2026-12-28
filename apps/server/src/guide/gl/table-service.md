@@ -752,9 +752,8 @@ Logo toca unha resposta.
   non se cobra**.
 
 Con **Xa iniciado, cóbrase**, o prato queda na conta e a estación deixa de preparalo. As demais
-respostas retírano da conta. **Retírao da conta** e **Aínda non se comezaron** envían a cancelación
-no momento. Con **Xa iniciado, non se cobra** aparece **Por que?** e tes que indicar un motivo.
-Con **Xa iniciado, cóbrase** aparece **Por que? (opcional)**. Toca un motivo ou **Sen motivo**
+respostas retírano da conta. Só **Xa iniciado, non se cobra** require un motivo.
+Nas demais opcións, en **Por que? (opcional)** toca un motivo ou **Sen motivo**
 ao final da lista. Se o motivo precisa unha nota, verás **Engade unhas palabras**. Escríbeas e
 envíaas co botón. Con calquera outro motivo abonda cun toque para enviar a cancelación.
 

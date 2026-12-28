@@ -129,6 +129,7 @@ describe.each(["light", "dark"] as const)("Cancel sheet accessibility (%s)", (th
   it("has no violations while busy and with a refusal", async () => {
     const { el } = await mount();
     await tap(el, '[data-answer="table.sent_not_started"]');
+    await tap(el, "[data-no-reason]");
     el.busy = true;
     await el.updateComplete;
     await expectNoA11yViolations(el);

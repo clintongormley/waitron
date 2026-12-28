@@ -272,7 +272,7 @@ export interface CancelAnswerFacts extends CancelFacts {
   preparationStarted: boolean;
 }
 
-export type CancelReasonNeed = "required" | "optional" | "none";
+export type CancelReasonNeed = "required" | "optional";
 
 export interface CancelAnswer {
   /** The answer's words key. */
@@ -416,7 +416,7 @@ export function dishAnswers(
   if (started && !asksStarted) return [startedCharge, startedNoCharge];
   const remove: DishAnswer = {
     words: asksStarted ? "table.sent_not_started" : "cancel.off_bill",
-    reason: "none",
+    reason: "optional",
     outcome: "remove_charge",
     preparationStarted: asksStarted ? false : answered,
   };

@@ -708,9 +708,8 @@ de ese plato, elige primero **Cuántos**. Después toca una respuesta:
 
 **Empezado, se cobra** lo mantiene en la cuenta, y la estación deja de prepararlo. Las demás
 respuestas lo quitan de la cuenta.
-**Quitarlo de la cuenta** y **Aún no se ha empezado** envían la cancelación al momento. **Empezado,
-no se cobra** pregunta **¿Por qué?** y necesita un motivo. **Empezado, se cobra** pregunta **¿Por
-qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un motivo que necesita una
+Solo **Empezado, no se cobra** exige un motivo.
+Para las demás opciones, en **¿Por qué? (opcional)** toca un motivo o **Sin motivo** al final de la lista. Un motivo que necesita una
 nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
 cancelación con un toque. Quitar el cobro de un plato empezado puede requerir el
 PIN de alguien con **Aprobar descuentos**. La hoja pide entonces **Quién aprueba** y su PIN.

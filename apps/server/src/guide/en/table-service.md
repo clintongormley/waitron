@@ -679,9 +679,8 @@ is left, choose **How many** first. Then tap one answer:
 - **Started, still charge** or **Started, don't charge**, when the station shows it started.
 
 **Started, still charge** keeps it on the bill, and the station stops making it. The other answers
-take it off the bill. **Take it off the
-bill** and **Not started yet** send the cancel straight away. **Started, don't charge** asks **Why?**
-and needs a reason. **Started, still charge** asks **Why? (optional)**: tap a reason, or **No
+take it off the bill. Only **Started, don't charge** requires a reason.
+For every other answer, **Why? (optional)** lets you choose a reason or tap **No
 reason** at the end of the list. A reason that needs a note asks you to **Add a few words** and send
 them with the button. Any other reason sends the cancel with one tap. Removing a started
 dish's charge may need the PIN of someone with **Approve discounts**. The sheet then asks **Who

@@ -122,7 +122,7 @@ async function stepCount(el: TillCancelSheet, step: 1 | -1) {
   await settle(el);
 }
 
-it("Not started yet sends the literal choice at once", async () => {
+it("Not started yet waits for an optional reason before sending", async () => {
   const read = consent();
   const { el, calls } = await mount({ consent: read });
   expect(sheet(el).heading).toBe(t("table.cancel_line"));
@@ -132,6 +132,9 @@ it("Not started yet sends the literal choice at once", async () => {
     t("cancel.started_no_charge"),
   ]);
   await tap(el, answer("table.sent_not_started"));
+  expect(calls).toEqual([]);
+  expect(sheet(el).heading).toBe(t("cancel.why_optional"));
+  await tap(el, "[data-no-reason]");
   expect(calls).toEqual([
     {
       lineId: "dish",
@@ -163,7 +166,7 @@ it("draws a chevron on each answer that steps to Why?, and on none that finishes
     );
   const { el } = await mount({ consent: consent() });
   expect(chevrons(el)).toEqual([
-    [t("table.sent_not_started"), false],
+    [t("table.sent_not_started"), true],
     [t("cancel.started_charge"), true],
     [t("cancel.started_no_charge"), true],
   ]);
@@ -384,11 +387,12 @@ it("the refund row sends a refund with the free items when it takes all", async 
   ]);
 });
 
-it("the count chosen in How many reaches the choice", async () => {
+it("the portion count and optional reason reach the unstarted cancellation", async () => {
   const { el, calls } = await mount();
   await stepCount(el, 1);
   await tap(el, answer("table.sent_not_started"));
-  expect(calls).toMatchObject([{ quantity: "2" }]);
+  await tap(el, '[data-reason="house"]');
+  expect(calls).toMatchObject([{ quantity: "2", reasonId: "house" }]);
 });
 
 it("How many starts at one portion of a whole-portion dish, as frame phone A does", async () => {
@@ -397,6 +401,7 @@ it("How many starts at one portion of a whole-portion dish, as frame phone A doe
   expect(count.value).toBe(1);
   expect(count.max).toBe(3);
   await tap(el, answer("table.sent_not_started"));
+  await tap(el, "[data-no-reason]");
   expect(calls).toMatchObject([{ quantity: "1" }]);
 });
 
@@ -408,6 +413,7 @@ it("a weighed dish shows its quantity as a line, not a count, and cancels all of
   expect(root(el).querySelector("wt-count-row")).toBeNull();
   expect(root(el).querySelector("[data-whole-quantity]")!.textContent).toContain("How many: 0.45");
   await tap(el, answer("table.sent_not_started"));
+  await tap(el, "[data-no-reason]");
   expect(calls).toMatchObject([{ quantity: "0.450" }]);
 });
 
@@ -439,13 +445,14 @@ it("a paid dish fired and not started is asked first, keeping the answer through
 it("the row being sent is busy, and no other tap counts", async () => {
   const { el, calls } = await mount();
   await tap(el, answer("table.sent_not_started"));
+  await tap(el, "[data-no-reason]");
   el.busy = true;
   await settle(el);
-  expect(root(el).querySelector(answer("table.sent_not_started"))!.hasAttribute("busy")).toBe(true);
-  expect(root(el).querySelector(answer("cancel.started_charge"))!.hasAttribute("busy")).toBe(false);
-  await tap(el, answer("cancel.started_charge"));
+  expect(root(el).querySelector("[data-no-reason]")!.hasAttribute("busy")).toBe(true);
+  expect(root(el).querySelector('[data-reason="house"]')!.hasAttribute("busy")).toBe(false);
+  await tap(el, '[data-reason="house"]');
   expect(calls).toHaveLength(1);
-  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+  expect(sheet(el).heading).toBe(t("cancel.why_optional"));
 });
 
 it("while a reason is being sent, No reason sends nothing more", async () => {
@@ -501,6 +508,7 @@ it("a quantity refusal clears when the count changes; another refusal stays", as
   ] as const) {
     const { el } = await mount();
     await tap(el, answer("table.sent_not_started"));
+    await tap(el, "[data-no-reason]");
     el.busy = true;
     await settle(el);
     el.busy = false;
@@ -508,6 +516,8 @@ it("a quantity refusal clears when the count changes; another refusal stays", as
     el.refusal = "Request unsuccessful, please try again.";
     await settle(el);
     expect(sheetRefusal(sheet(el))).toBe("Request unsuccessful, please try again.");
+    sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+    await settle(el);
     await stepCount(el, 1);
     expect(sheetRefusal(sheet(el)), String(field)).toBe(kept);
     cleanupWidgets();

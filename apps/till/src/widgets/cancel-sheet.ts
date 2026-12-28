@@ -49,19 +49,11 @@ type Step =
   | { kind: "reasons"; answer: CancelAnswer }
   | { kind: "few-words"; answer: CancelAnswer; reason: AdjustmentReason };
 
-/** The row the box is answering for: an answer by its place, a reason (`null` for No reason), or
- * the few words' confirm. */
-type Tapped =
-  | { kind: "answer"; index: number }
-  | { kind: "reason"; reasonId: string | null }
-  | { kind: "few-words" };
+type Tapped = { kind: "reason"; reasonId: string | null } | { kind: "few-words" };
 
 /** Every property `willUpdate`'s key reads: the key is rebuilt only when one of them changed. */
 const KEYED = ["lineId", "preparationStarted", "lineIds", "wholeLine", "consent"] as const;
 
-/** Cancel… for one sent dish, as a step sheet: how many, "Has the kitchen started it?" where a paid
- * dish has to be asked first, the answers, then the reason where the answer takes one. One tap on an
- * answer that takes no reason, on a reason or on No reason sends `cancel-item-choice`. */
 @customElement("till-cancel-sheet")
 export class TillCancelSheet extends LitElement {
   static override styles = [
@@ -249,12 +241,8 @@ export class TillCancelSheet extends LitElement {
       }),
     );
   }
-  #pickAnswer(answer: CancelAnswer, index: number): void {
+  #pickAnswer(answer: CancelAnswer): void {
     if (this.#busy()) return;
-    if (answer.reason === "none") {
-      this.#send({ kind: "answer", index }, answer);
-      return;
-    }
     this.step = { kind: "reasons", answer };
     this.#requestReasons();
   }
@@ -351,10 +339,8 @@ export class TillCancelSheet extends LitElement {
         choice: { ...removal.choice, outcome: "keep_charge" },
       });
     }
-    const busy = this.#busy();
     const paid = this.#paid();
     const question = asksStarted && paid;
-    const tapped = busy ? this.tapped : null;
     return html`${this.selected ? html`<p data-sheet-message>${this.selected.summary}</p>` : this.#quantityLine(remaining)}${
       question
         ? sentChangeQuestion(
@@ -390,9 +376,8 @@ export class TillCancelSheet extends LitElement {
                       )
                     : ""
                 }
-                ?chevron=${answer.reason !== "none"}
-                ?busy=${tapped?.kind === "answer" && tapped.index === index}
-                @click=${() => this.#pickAnswer(answer, index)}
+                chevron
+                @click=${() => this.#pickAnswer(answer)}
               ></wt-answer-row>`;
             })
     }${

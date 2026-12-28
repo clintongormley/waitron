@@ -678,10 +678,8 @@ tria primer **Quants**. Després toca una opció:
 - **Ja començat, es cobra** o **Ja començat, no es cobra**, si el punt de preparació indica que ja l’ha començat.
 
 **Ja començat, es cobra** manté el plat al compte i el punt de preparació deixa de fer-lo. Les altres opcions
-el treuen del compte. **Treu-lo del
-compte** i **Encara no s’ha començat** envien la cancel·lació de seguida. **Ja començat, no es cobra** pregunta **Per què?**
-i et demana un motiu. **Ja començat, es cobra** pregunta **Per què? (opcional)**. Toca un motiu o **Sense
-motiu** al final de la llista. Si el motiu requereix una nota, et demana que triïs **Afegeix unes paraules** i l’enviïs
+el treuen del compte. Només **Ja començat, no es cobra** requereix un motiu.
+Per a les altres opcions, a **Per què? (opcional)** toca un motiu o **Sense motiu** al final de la llista. Si el motiu requereix una nota, et demana que triïs **Afegeix unes paraules** i l’enviïs
 amb el botó. Qualsevol altre motiu envia la cancel·lació amb un sol toc. Treure el cobrament d’un plat que ja
 s’ha començat pot requerir el PIN d’algú amb **Aprova descomptes**. Llavors la finestra demana **Qui ho
 aprova** i el seu PIN. En aquest pas, **Cancel·la** et torna al pas anterior sense cancel·lar res.

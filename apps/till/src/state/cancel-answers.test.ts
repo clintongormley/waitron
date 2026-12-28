@@ -362,14 +362,14 @@ describe("cancelAnswers", () => {
   it("never fired: takes it off the bill", () => {
     expect(summary({})).toEqual({
       asksStarted: false,
-      answers: [["cancel.off_bill", undefined, "none", "remove_charge", undefined]],
+      answers: [["cancel.off_bill", undefined, "optional", "remove_charge", undefined]],
     });
   });
   it("fired and not started, unpaid: the three answers carry the kitchen's answer", () => {
     expect(summary({ consent: fired(read()) })).toEqual({
       asksStarted: true,
       answers: [
-        ["table.sent_not_started", undefined, "none", "remove_charge", false],
+        ["table.sent_not_started", undefined, "optional", "remove_charge", false],
         ["cancel.started_charge", undefined, "optional", "keep_charge", true],
         ["cancel.started_no_charge", undefined, "required", "remove_charge", true],
       ],
@@ -468,7 +468,7 @@ it("offers only answers valid for every selected row without prices", () => {
         a.choice.preparationStarted,
       ]);
   expect(choices(queued, queued)).toEqual([
-    ["table.sent_not_started", "none", undefined, false],
+    ["table.sent_not_started", "optional", undefined, false],
     ["cancel.started_charge", "optional", undefined, true],
     ["cancel.started_no_charge", "required", undefined, true],
   ]);
@@ -479,5 +479,5 @@ it("offers only answers valid for every selected row without prices", () => {
   expect(choices(held, started)).toEqual([
     ["cancel.started_no_charge", "required", undefined, true],
   ]);
-  expect(choices(held)).toEqual([["cancel.off_bill", "none", undefined, undefined]]);
+  expect(choices(held)).toEqual([["cancel.off_bill", "optional", undefined, undefined]]);
 });

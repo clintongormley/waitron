@@ -1467,9 +1467,10 @@ describe("a table's dish cancel", () => {
     const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(said);
 
-    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.portions_too_many"));
   });
 
@@ -1483,6 +1484,7 @@ describe("a table's dish cancel", () => {
     const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     const sheet = stepSheet(el);
     await expect
       .poll(() => sheetRefusal(sheet))
@@ -1515,6 +1517,7 @@ describe("a table's dish cancel", () => {
     expect(keep()).toBeNull();
     emit(count, "wt-count-change", { value: 2 });
     await tapInSheet(el, '[data-answer="table.sent_not_started"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => sheetRefusal(sheet)).toContain("10.00");
     expect(keep()).toMatchObject({ disabled: false });
     expect(sheet.querySelector('[data-answer="cancel.started_charge"]')).toMatchObject({
@@ -1537,6 +1540,7 @@ describe("a table's dish cancel", () => {
     const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(cancelItem).toHaveBeenCalledTimes(1);
   });
@@ -2230,6 +2234,7 @@ describe("a table's dish cancel", () => {
     emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(sentBody(cancelItem, 0)).toMatchObject({
       lineIds: ["line-1", "line-2"],
