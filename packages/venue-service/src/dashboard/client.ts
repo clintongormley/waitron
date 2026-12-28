@@ -166,7 +166,7 @@ export class VenueServiceApi {
   readonly openingHours: OpeningHoursApi;
   readonly #watches: ModelWatches;
   constructor(
-    private readonly request: DashboardRequest,
+    readonly request: DashboardRequest,
     readonly liveData?: LiveData,
     private readonly passive = false,
   ) {

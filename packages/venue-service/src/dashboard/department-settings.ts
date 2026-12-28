@@ -1094,6 +1094,7 @@ export class DepartmentSettings extends LitElement {
                   html`<dashboard-collection-dialog
                     class="panel"
                     slot="collection"
+                    .request=${this.api!.request}
                     .provider=${this.api!.collectionFor(this.departmentId)}
                   ></dashboard-collection-dialog>`,
               )

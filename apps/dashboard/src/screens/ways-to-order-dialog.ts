@@ -2,11 +2,18 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
-import { formatTimeRange, foldForSearch, isCustomerMenuAddress } from "@waitron/shared";
+import { CloudApi } from "../api/cloud-api.js";
+import { OnlineSharing, onlineSharingStyles } from "../widgets/online-sharing.js";
+import {
+  customerOrderPath,
+  formatTimeRange,
+  foldForSearch,
+  isCustomerMenuAddress,
+} from "@waitron/shared";
 import { onlineAddressInput, onlineLinkConfirmation } from "../widgets/online-address-input.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import type { CollectionProvider, CollectionView } from "@waitron/dashboard-kit";
+import type { DashboardRequest, CollectionProvider, CollectionView } from "@waitron/dashboard-kit";
 import {
   baseStyles,
   draftScopeFor,
@@ -37,6 +44,7 @@ type Change = CustomEvent<{ value: string }>;
 export class CollectionDialog extends LitElement {
   static override styles = [
     baseStyles,
+    onlineSharingStyles,
     dashboardReadNoticeStyles,
     css`
       .fields,
@@ -59,10 +67,35 @@ export class CollectionDialog extends LitElement {
     `,
   ];
   @property({ attribute: false }) provider?: CollectionProvider;
+  @property({ attribute: false }) request?: DashboardRequest;
+  readonly #sharing = new OnlineSharing(this);
+  @state() private orderPrefix?: string | null;
   #stop?: () => void;
   @state() private failure?: { error: unknown };
   #latest?: CollectionView;
+  @state() private linkFailure?: { error: unknown };
+  async #readLink() {
+    this.orderPrefix = undefined;
+    this.linkFailure = undefined;
+    const request = this.request;
+    if (!request) return;
+    const api = new CloudApi((url, method, body) => request(url, method, body, { passive: true }));
+    try {
+      const [cloud, languages] = await Promise.all([
+        api.getCustomerMenuCloudStatus(),
+        api.getContentLanguages(),
+      ]);
+      if (request !== this.request) return;
+      this.orderPrefix =
+        cloud.status === "ready"
+          ? cloud.origin + customerOrderPath(languages.defaultLanguage) + "/"
+          : null;
+    } catch (error) {
+      if (request === this.request) this.linkFailure = { error };
+    }
+  }
   override willUpdate(changes: Map<PropertyKey, unknown>) {
+    if (changes.has("request")) void this.#readLink();
     if (changes.has("provider")) {
       this.#close();
       this.#latest = undefined;
@@ -202,6 +235,7 @@ export class CollectionDialog extends LitElement {
     const saved = this.#view.doc;
     if (
       !confirmed &&
+      this.orderPrefix !== null &&
       saved.enabled &&
       saved.address &&
       (!d.enabled || d.address.toLowerCase() !== saved.address)
@@ -274,6 +308,12 @@ export class CollectionDialog extends LitElement {
         if (!d[key].trim() || !this.#feedback.checksNumber(key)) invalid[key] = false;
     }
     const action = saveActionState(this.#leave?.scope);
+    const saved = this.#view.doc;
+    const url =
+      d.enabled && saved.enabled && saved.address && this.orderPrefix
+        ? this.orderPrefix + saved.address
+        : undefined;
+    this.#sharing.setPublicUrl(url);
     const fields = html`
       <div
         class="fields"
@@ -339,7 +379,18 @@ export class CollectionDialog extends LitElement {
               </section>`
             : nothing
         }
+        ${d.enabled && this.linkFailure ? dashboardReadNotice(this.linkFailure.error, () => this.#readLink()) : nothing}
+        ${d.enabled && this.orderPrefix ? html`<span>${this.orderPrefix}</span>` : nothing}
         ${d.enabled ? onlineAddressInput("address", d.address, false, this.saving, this.taken ? t("collection.address_taken") : invalid.address ? codeMessage("customer_menu.address_invalid") : "", (address) => this.#edit({ address })) : nothing}
+        ${
+          d.enabled && this.orderPrefix === null
+            ? html`<div class="online-availability">
+                <wt-icon name="info" size="sm"></wt-icon>
+                <p>${t("customer_menu.not_public")}</p>
+              </div>`
+            : nothing
+        }
+        ${url ? this.#sharing.controls(url, this.#view.counters[0]?.departmentName ?? "", d.address !== saved.address, false) : nothing}
       </div>
       <wt-form-actions slot=${this.provider ? "" : "footer"} .error=${this.error}>
         <wt-button

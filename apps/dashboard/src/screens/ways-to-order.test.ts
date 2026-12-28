@@ -662,3 +662,86 @@ it.each(["rename", "disable"])(
     );
   },
 );
+
+it("shares only the saved collection link in the venue language without Embed", async () => {
+  const current = { ...view, doc: { ...view.doc, enabled: true, zoneId: "bar", address: "deli" } };
+  const request = vi
+    .fn()
+    .mockImplementation(async (url: string) =>
+      url === "/api/content-languages"
+        ? { defaultLanguage: "es", languages: ["es"] }
+        : { status: "ready", origin: "https://cafe.example" },
+    );
+  const { el } = await mountDialog({
+    request,
+    provider: {
+      watch(update) {
+        update(current);
+        return () => {};
+      },
+      read: async () => current,
+      save: vi.fn(),
+    },
+  });
+  const root = el.shadowRoot!;
+  const link = "https://cafe.example/pedir/deli";
+  await expect.poll(() => root.querySelector("a")?.href).toBe(link);
+  await expect.poll(() => root.querySelector("img")?.alt).toContain(link);
+  expect(root.querySelector("wt-disclosure")).toBeNull();
+  expect(root.textContent).toContain(t("customer_menu.copy_link"));
+  await userEvent.fill(
+    root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+    "terrace",
+  );
+  expect(root.querySelector("a")?.href).toBe(link);
+  expect(root.textContent).toContain(t("customer_menu.share_on_save"));
+  expect(request).toHaveBeenCalledWith("/api/content-languages", "GET", undefined, {
+    passive: true,
+  });
+});
+
+it("explains an unavailable page and saves without a live-link warning", async () => {
+  const current = { ...view, doc: { ...view.doc, enabled: true, zoneId: "bar", address: "deli" } };
+  const save = vi.fn().mockResolvedValue(undefined);
+  const { el } = await mountDialog({
+    request: vi.fn().mockResolvedValue({ status: "unavailable" }),
+    provider: {
+      watch(update) {
+        update(current);
+        return () => {};
+      },
+      read: async () => current,
+      save,
+    },
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.textContent).toContain(t("customer_menu.not_public"));
+  expect(root.querySelector("a")).toBeNull();
+  await userEvent.click(
+    root.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button[value=off]")!,
+  );
+  await userEvent.click(saveButton(root));
+  expect(save).toHaveBeenCalledWith({ ...current.doc, enabled: false }, 3);
+});
+
+it("retries the public address without losing the edited word", async () => {
+  const request = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockImplementation(async (url: string) =>
+      url === "/api/content-languages"
+        ? { defaultLanguage: "en" }
+        : { status: "ready", origin: "https://cafe.example" },
+    );
+  const { el, host } = await mountDialog({ request });
+  el.show({ ...view, doc: { ...view.doc, enabled: true, zoneId: "bar", address: "deli" } }, host);
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("[data-first-read-retry]")).not.toBeNull();
+  await userEvent.fill(
+    root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+    "terrace",
+  );
+  await userEvent.click(root.querySelector("[data-first-read-retry]")!);
+  await expect.poll(() => root.querySelector("a")?.href).toBe("https://cafe.example/order/deli");
+  expect(root.querySelector("wt-input")!.value).toBe("terrace");
+});
