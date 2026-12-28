@@ -121,6 +121,7 @@ async function practiceBox() {
     ...{ environment: {}, baseEnv: {}, build: "test", turns, log },
     release: { bundled: true, version: "1.2.3" },
     ...{ nameWait: createNameWait(clock.monotonic), testClock: clock, shutdown },
+    leftovers: async () => ({ bytes: 0 }),
     now: () => new Date(clock.wall()),
     cloud: { status: async () => ({ state: "not_connected", code: "" }) as CloudConnectionStatus },
     async timeServiceSynchronised() {

@@ -10,7 +10,7 @@ import { createErrorBoundary, requireManagementSession } from "@waitron/server-k
 import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
-import { refuseGoLive } from "./go-live-refused.js";
+import { refuseChanged } from "./go-live-refusals.js";
 import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
@@ -43,12 +43,10 @@ async function parseDetails(
 ): Promise<Omit<GoLiveRun, "personId" | "sessionId">> {
   const { aeatCert, email, shown } = asObject(raw, "body");
   const before = await look();
-  const { legalName, taxId } = asObject(shown, "shown");
-  if (
-    asString(legalName, "legalName") !== before.venue.legalName ||
-    asString(taxId, "taxId") !== before.venue.taxId
-  )
-    refuseGoLive("details_changed");
+  const page = asObject(shown, "shown");
+  const legalName = asString(page.legalName, "legalName");
+  const taxId = asString(page.taxId, "taxId");
+  refuseChanged(before, { ...before, venue: { ...before.venue, legalName, taxId } });
   const venue = parseVenueDetails(before.venue);
   const { provisioningSecret } = checkVenueDetails(venue, "live");
   if (aeatCert !== undefined) {

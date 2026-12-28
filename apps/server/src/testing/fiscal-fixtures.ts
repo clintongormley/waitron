@@ -64,9 +64,14 @@ export interface SeedParentsOptions {
 }
 
 /** Inserts the single `sales` row of a FK closure. */
-export async function insertFiscalSale(db: Database, ids: FiscalIds): Promise<void> {
+export async function insertFiscalSale(
+  db: Database,
+  ids: FiscalIds,
+  workingOrderId?: string,
+): Promise<void> {
   await db.insert(sales).values({
     id: ids.saleId,
+    workingOrderId,
     // A reused venue with no device paired: its sale is a Demo seed one.
     source: sql`case when exists (select 1 from devices)
       then 'device' else 'demo_seed' end`,

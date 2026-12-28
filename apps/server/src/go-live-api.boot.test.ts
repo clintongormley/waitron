@@ -20,8 +20,10 @@ import {
   withTransaction,
   type Database,
 } from "@waitron/db";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { resolveManagementSession, startManagementSession } from "@waitron/identity";
 import { makeAuthority } from "@waitron/fiscal-verifactu/test/certificate-fixtures.js";
+import { payments } from "@waitron/payments";
 import { readGoLiveSwap } from "@waitron/provisioning";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -315,12 +317,14 @@ it(
       expect(await box.answer(PATH, pressed(owner, wrongEmail))).toEqual(
         refused(400, "email.settings_invalid", { field: "port" }),
       );
-      const changed = refused(409, "go_live.refused", { reason: "details_changed" });
+      const changed = (field: string | null) =>
+        refused(409, "go_live.refused", { reason: "details_changed", field });
       const wrongShown: [unknown, object][] = [
         [undefined, refused(400, "setup.request_invalid", { field: "shown" })],
         [{ taxId: venue.taxId }, refused(400, "setup.request_invalid", { field: "legalName" })],
-        [{ ...SHOWN, taxId: "B12345674" }, changed],
-        [{ ...SHOWN, legalName: "Roble SL" }, changed],
+        [{ ...SHOWN, taxId: "B12345674" }, changed("tax_id")],
+        [{ legalName: "Roble SL", taxId: "B12345674" }, changed(null)],
+        [{ ...SHOWN, legalName: "Roble SL" }, changed("legal_name")],
       ];
       for (const [shown, answer] of wrongShown)
         expect(await box.answer(PATH, pressed(owner, { ...DETAILS, shown }))).toEqual(answer);
@@ -459,14 +463,42 @@ it("gives what a run was refused for, and may be pressed again", LONG, async () 
   }, fixed);
 });
 
+it(
+  "tells the page which payment is open, and the log neither its table nor its amount",
+  LONG,
+  async () => {
+    const practice = await box.openBox();
+    const { id: workingOrderId } = await seedWorkingOrder(practice.venue, { label: "Terrace 4" });
+    await practice.venue.insert(payments).values({
+      ...{ workingOrderId, provider: "sumup", paymentRef: "1", amount: 1840 },
+      ...{ source: "operator_script", state: "attempting" },
+    });
+    await practice.close();
+    const written = await served(async () => {
+      const open = { kind: "payment", count: 1, amount: "18.40", place: "Terrace 4" };
+      const reason = refusal("go_live.refused", { reason: "money_open", ...open });
+      expect(await press("failed")).toEqual(failed({ phase: "idle" }, reason));
+      expect(await page(owner)).toEqual(pageSays({ refusal: reason.error }));
+    });
+    expect(written).toMatch(/"reason":"money_open"/);
+    for (const secret of ["Terrace 4", "18.40"]) expect(written).not.toContain(secret);
+  },
+);
+
 it("gives a failed save's state to the page, and its cause to the log only", LONG, async () => {
   const cause = (code: string) => Object.assign(new Error("not for the log"), { code });
   held.keep = {
     save: () => Promise.reject(new AppError("box_host.busy", {}, { reason: "a slow disk" })),
     clear: async () => {},
   };
+  await writeFile(join(box.stateDir, "logs/waitron.log.2"), " ".repeat(700));
   const written = await served(async () => {
     expect(await press("failed")).toEqual(failed({ phase: "idle" }, refusal("box_host.busy")));
+    held.keep!.save = () => Promise.reject(new Error("wrapped", { cause: cause("ENOSPC") }));
+    const spaceLow = { reason: "space_low", freeable: 700 };
+    expect(await press("failed")).toEqual(
+      failed({ phase: "idle" }, refusal("go_live.refused", spaceLow)),
+    );
     held.keep!.save = () => Promise.reject(cause("EACCES"));
     held.keep!.clear = () => Promise.reject(cause("EROFS"));
     const paused = { phase: "paused", errorCode: "unknown", goLive: true };

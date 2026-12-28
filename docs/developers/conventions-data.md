@@ -7948,7 +7948,10 @@ the page showed (`shown`), only to be refused `details_changed` when practice's 
 detail in it is read. `GET /api/box/go-live/page` gives what that page opens with: practice's name
 and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
 or the press's reading of the details would give. While a run is on or saved it says only that, and
-asks neither Cloud nor the time service. While a run is on,
+asks neither Cloud nor the time service. A refusal can say more than its reason
+(`go-live-refused.ts`): the one detail that changed, the open payment or refund, who may not go live,
+or how many bytes Free up space would free. A run ended by a full disk fails as `space_low`. The log
+gets no name, amount or table. While a run is on,
 `GET /api/box/go-live` also gives its step: `checking`, `waiting` with the time left, or `saving`.
 The shutdown status carries `goLive: true` while the stop is a Go live's. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
 practice, checks again and that its details are unchanged since the press, calls `finish()`, then has the caller

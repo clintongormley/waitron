@@ -17,6 +17,7 @@ import {
   saveSettings,
   saveVenueFields,
   taxpayer,
+  tenders,
   withNodeTransaction,
   withTransaction,
   writeNodeMembership,
@@ -24,6 +25,7 @@ import {
 } from "@waitron/db";
 import { seedPerson, seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { verifactuIdentities } from "@waitron/fiscal-verifactu";
 import type { MembershipNode } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { box, recordHandoverRestrictionTx } from "@waitron/node-db";
@@ -50,6 +52,7 @@ import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { mountPaymentsReaderCheckRoutes } from "./payments-reader-check-routes.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
+import { freshFiscalIds, insertFiscalSale } from "./testing/fiscal-fixtures.js";
 import { ring } from "./testing/full-practice.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { practiceVenue } from "./testing/practice-export.js";
@@ -98,6 +101,7 @@ async function preparationBox({ role = true, list = true } = {}) {
     now: () => new Date(),
     release: { bundled: true, version: "1.2.3" },
     statfs: freeSpace(START_FREE_SPACE_FLOOR + 1500),
+    leftovers: async () => ({ bytes: 700 }),
   };
 }
 const chart = (term: number, second: MembershipNode["standing"]) =>
@@ -120,12 +124,25 @@ const outcome = (asked: Promise<void>) =>
     () => "may go live",
     ({ code, params }) => (code === "go_live.refused" ? params.reason : code),
   );
+/** What the refusal says beside its reason, or undefined when there is none. */
+const said = (asked: Promise<void>) =>
+  asked.then(
+    () => undefined,
+    ({ params: { reason, ...details } }) => [reason, details],
+  );
 const answer = (over: Partial<GoLiveRefusalDeps> = {}) =>
   outcome(assertMayGoLive({ ...deps, ...over }, person));
 it("refuses somebody who may manage the system but not the boxes", async () => {
   await preparationBox();
   await confineTo(suite.db, person, ["system.manage"]);
-  expect(await answer()).toBe("person_not_allowed");
+  expect(await said(assertMayGoLive(deps, person))).toEqual([
+    "person_not_allowed",
+    { person: "Alice" },
+  ]);
+  expect(await said(assertMayGoLive(deps, other))).toEqual([
+    "person_not_allowed",
+    { person: null },
+  ]);
 });
 
 const configured = (over: Partial<GoLiveRefusalDeps["config"]>) => ({
@@ -168,6 +185,15 @@ it.each<[string, string, () => Partial<GoLiveRefusalDeps>]>([
 ])("%s: %s", async (_, expected, over) => {
   await preparationBox();
   expect(await answer(over())).toBe(expected);
+});
+
+it.each([
+  [700, async () => ({ bytes: 700 })],
+  [null, () => Promise.reject(new Error("unreadable"))],
+])("too little room says that %s bytes can be freed", async (freeable, leftovers) => {
+  await preparationBox();
+  const short = assertMayGoLive({ ...deps, ...full, leftovers }, person);
+  expect(await said(short)).toEqual(["space_low", { freeable }]);
 });
 
 const onNode = (write: Parameters<typeof withNodeTransaction<unknown>>[1]) =>
@@ -231,22 +257,32 @@ it("refuses while a new start of the business day is waiting, and not once it ha
 });
 
 const operator = (requestedBy: string) => ({ requestedBy, source: "operator_script" }) as const;
-async function billPayment(db: Database, by: string, state: "pending" | "received") {
+async function billPayment(
+  db: Database,
+  by: string,
+  state: "pending" | "received",
+  order: Parameters<typeof seedWorkingOrder>[1] = {},
+) {
   const [row] = await db
     .insert(billPayments)
     .values({
-      ...{ workingOrderId: (await seedWorkingOrder(db)).id, submissionId: randomUUID() },
-      ...{ fingerprint: "f", kind: "contribution", method: "card", applied: 1000, state },
+      ...{ workingOrderId: (await seedWorkingOrder(db, order)).id, submissionId: randomUUID() },
+      ...{ fingerprint: "f", kind: "contribution", method: "card", applied: 1000, tip: 200, state },
       ...{ ...operator(by), receivedAt: state === "received" ? "2026-12-20" : null },
     })
     .returning();
   return row!;
 }
-async function payment(provider: string, state: "attempting" | "initiated", withBill = true) {
+async function payment(
+  provider: string,
+  state: "attempting" | "initiated",
+  withBill = true,
+  paymentRef = "1",
+) {
   const bill = withBill ? await billPayment(suite.db, person, "pending") : undefined;
   await suite.db.insert(payments).values({
     ...{ workingOrderId: bill?.workingOrderId ?? (await seedWorkingOrder(suite.db)).id, state },
-    ...{ provider, paymentRef: "1", source: "operator_script", amount: 1000 },
+    ...{ provider, paymentRef, source: "operator_script", amount: 1300 },
     billPaymentId: bill?.id,
   });
 }
@@ -254,34 +290,82 @@ const refund = async (provider: string) =>
   suite.db.insert(refunds).values({
     ...{ billPaymentId: (await billPayment(suite.db, person, "received")).id, nodeId },
     ...{ submissionId: randomUUID(), fingerprint: "f", appliedAmount: 1000, reason: "Cold" },
+    tipAmount: 50,
     ...{ ...operator(person), authorizedBy: person, method: "card", state: "pending" },
     ...{ provider, providerPaymentRef: "1" },
   });
-it.each<[string, string, () => Promise<unknown>]>([
-  ["a real payment left open", "money_open", () => payment("sumup", "attempting")],
-  ["a real one of a whole order", "money_open", () => payment("sumup", "attempting", false)],
-  ["an initiated payment", "money_open", () => payment("stripe", "initiated", false)],
-  ["a pending real refund", "money_open", () => refund("sumup")],
+/** A pending refund of a receipt, whose order has a name. */
+async function receiptRefund() {
+  const [series] = await suite.db.select().from(invoiceSeries);
+  const [sif] = await suite.db.select().from(verifactuIdentities);
+  const ids = freshFiscalIds({ nodeId, seriesId: series!.id, sifId: sif!.id });
+  const { saleId } = ids;
+  await insertFiscalSale(suite.db, ids, (await seedWorkingOrder(suite.db, TERRACE)).id);
+  const paid = { saleId, method: "card", amount: 1000, settledAt: "2026-12-20" } as const;
+  const [tender] = await suite.db.insert(tenders).values(paid).returning();
+  await suite.db.insert(refunds).values({
+    ...{ saleId, tenderId: tender!.id, nodeId, submissionId: randomUUID(), fingerprint: "f" },
+    ...{ appliedAmount: 1000, reason: "Cold", ...operator(person), authorizedBy: person },
+    ...{ method: "card", state: "pending", provider: "sumup", providerPaymentRef: "2" },
+  });
+}
+const TERRACE = { label: "Terrace 4" };
+const one = (kind: string, amount: string, place: string | number) => ({
+  ...{ kind, count: 1, amount, place },
+});
+it.each<[string, object | undefined, () => Promise<unknown>]>([
+  ["a payment and its bill", one("payment", "13.00", 1), () => payment("sumup", "attempting")],
+  [
+    "a real one of a whole order",
+    one("payment", "13.00", 1),
+    () => payment("sumup", "attempting", false),
+  ],
+  ["an initiated payment", one("payment", "13.00", 1), () => payment("stripe", "initiated", false)],
+  [
+    "a bill payment at a table",
+    one("payment", "12.00", "Terrace 4"),
+    () => billPayment(suite.db, person, "pending", TERRACE),
+  ],
+  [
+    "two payments",
+    { kind: "payment", count: 2 },
+    async () => {
+      await payment("sumup", "attempting");
+      await payment("sumup", "attempting", false, "2");
+    },
+  ],
+  ["a pending real refund", one("refund", "10.50", 1), () => refund("sumup")],
+  ["a pending refund of a receipt", one("refund", "10.00", "Terrace 4"), receiptRefund],
+  [
+    "a payment and two refunds",
+    one("payment", "13.00", 3),
+    async () => {
+      await refund("sumup");
+      await receiptRefund();
+      await payment("sumup", "attempting");
+    },
+  ],
   [
     "a bill payment alone, beside a simulated one",
-    "money_open",
+    one("payment", "12.00", 2),
     async () => {
       await payment("simulator", "attempting");
       await billPayment(suite.db, person, "pending");
     },
   ],
-  ["a simulated payment left open", "may go live", () => payment("simulator", "attempting")],
-  ["a pending simulated refund", "may go live", () => refund("simulator")],
-])("with %s: %s", async (_, expected, arrange) => {
+  ["a simulated payment left open", undefined, () => payment("simulator", "attempting")],
+  ["a pending simulated refund", undefined, () => refund("simulator")],
+])("with %s: %o", async (_, expected, arrange) => {
   await preparationBox();
   await arrange();
-  expect(await answer()).toBe(expected);
+  const refusal = expected && ["money_open", expected];
+  expect(await said(assertMayGoLive(deps, person))).toEqual(refusal);
 });
 it("with no payments table, a pending bill payment still counts", async () => {
   const { db } = withoutPayments;
-  expect(await moneyOpen(db)).toBe(false);
+  expect(await moneyOpen(db)).toBeNull();
   await billPayment(db, await seedPerson(db), "pending");
-  expect(await moneyOpen(db)).toBe(true);
+  expect(await moneyOpen(db)).toEqual(one("payment", "12.00", 1));
 });
 
 const switchBookings = (on: boolean) =>
@@ -289,36 +373,47 @@ const switchBookings = (on: boolean) =>
 const inVenue = (fields: Parameters<typeof saveVenueFields>[1]) =>
   withTransaction(suite.db, (tx) => saveVenueFields(tx, fields, null));
 const newDayStart = { effectiveBusinessDay: "2026-12-01", dayCutover: "05:00:00" };
-it.each<[string, string, () => Promise<unknown>]>([
-  ["nothing", "may go live", async () => {}],
+const legalName = "Casa Nueva SL";
+const newTaxpayer = (over: Partial<typeof taxpayer.$inferInsert>) =>
+  suite.db.update(taxpayer).set(over);
+const moved = {
+  ...{ addressLine1: "Calle Menor 2", addressLine2: "Bajo", postalCode: "41001" },
+  ...{ city: "Sevilla", province: "Sevilla" },
+};
+it.each<[string, string | null | undefined, () => PromiseLike<unknown>]>([
+  ["nothing", undefined, async () => {}],
+  ["the legal name", "legal_name", () => newTaxpayer({ legalName })],
+  ["the address", "address", () => inVenue({ addressLine1: "Calle Menor 2" })],
+  ["the whole address", "address", () => inVenue(moved)],
+  ["the registered address", "address", () => newTaxpayer({ taxpayerDomicile: "Calle Menor 2" })],
+  ["the tax ID", "tax_id", () => newTaxpayer({ taxId: "B87654321" })],
+  ["the name and the tax ID", null, () => newTaxpayer({ legalName, taxId: "B87654321" })],
   [
-    "the legal name",
-    "details_changed",
-    () => suite.db.update(taxpayer).set({ legalName: "Casa Nueva SL" }),
+    "the name and a module",
+    null,
+    async () => {
+      await newTaxpayer({ legalName });
+      await switchBookings(false);
+    },
   ],
-  ["the address", "details_changed", () => inVenue({ addressLine1: "Calle Menor 2" })],
-  ["the tax ID", "details_changed", () => suite.db.update(taxpayer).set({ taxId: "B87654321" })],
-  [
-    "the start of day",
-    "details_changed",
-    () => suite.db.insert(dayCutoverChanges).values(newDayStart),
-  ],
+  ["the start of day", null, () => suite.db.insert(dayCutoverChanges).values(newDayStart)],
   [
     "the series",
-    "details_changed",
+    null,
     async () => {
       const standard = eq(invoiceSeries.purpose, "standard");
       await suite.db.update(invoiceSeries).set({ retiredAt: new Date() }).where(standard);
       await suite.db.insert(invoiceSeries).values({ nodeId, code: "Z", purpose: "standard" });
     },
   ],
-  ["a module, switched off", "details_changed", () => switchBookings(false)],
-  ["a module, left on", "may go live", () => switchBookings(true)],
-])("with %s changed in practice during the wait: %s", async (_, expected, change) => {
+  ["a module, switched off", null, () => switchBookings(false)],
+  ["a module, left on", undefined, () => switchBookings(true)],
+])("with %s changed in practice during the wait: %s", async (_, field, change) => {
   await preparationBox();
   const before = await readDetails(deps);
   await change();
-  expect(await outcome(assertDetailsUnchanged(deps, before))).toBe(expected);
+  const refusal = field === undefined ? undefined : ["details_changed", { field }];
+  expect(await said(assertDetailsUnchanged(deps, before))).toEqual(refusal);
 });
 
 it("a new start of the business day saved between two reads of practice never faults the request", async () => {

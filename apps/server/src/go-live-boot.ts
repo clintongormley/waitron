@@ -2,7 +2,13 @@ import "./errors.js";
 import type { ServerResponse } from "node:http";
 import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
-import { AppError, isAppError, steadyNow } from "@waitron/shared";
+import {
+  AppError,
+  diskFullIn,
+  firstCodeInCauseChain,
+  isAppError,
+  steadyNow,
+} from "@waitron/shared";
 import type { AdminShutdown } from "./admin-shutdown.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
@@ -10,7 +16,13 @@ import { nameOf } from "./fiscal-certificate-api.js";
 import type { BuiltLive } from "./go-live-build.js";
 import { createGoLiveKeep } from "./go-live-keep.js";
 import { removePackNote } from "./go-live-pack-note.js";
-import { assertMayGoLive, assertPreparation, readDetails, stripeOn } from "./go-live-refusals.js";
+import {
+  assertMayGoLive,
+  assertPreparation,
+  readDetails,
+  stripeOn,
+  tooLittleSpace,
+} from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { restartAfterResponse } from "./restart-after-response.js";
@@ -34,6 +46,9 @@ type Run =
 const NO_CLOUD: GoLiveDeps["cloud"] = {
   status: async () => ({ state: "not_connected", code: "" }),
 };
+
+const diskIsFull = (error: unknown) =>
+  diskFullIn(error) || firstCodeInCauseChain(error, (code) => code === "ENOSPC") !== null;
 
 /** Go live as this server runs it: started by a request, which does not wait for it. */
 export function createServerGoLive(deps: ServerGoLiveDeps) {
@@ -107,9 +122,11 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
           if (!restarting)
             timer = setTimeout(() => restartAfterResponse(undefined, restartOnce, log), packWaitMs);
         },
-        (error: unknown) => {
-          const { code, params } = isAppError(error)
-            ? error
+        async (error: unknown) => {
+          const full = diskIsFull(error) && (await tooLittleSpace(deps));
+          const cause = full ? new AppError("go_live.refused", full) : error;
+          const { code, params } = isAppError(cause)
+            ? cause
             : { code: "server.internal", params: {} };
           run = { status: "failed", error: { code, params } };
           log("warn", "go_live.failed", {
