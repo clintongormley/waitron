@@ -127,10 +127,8 @@ export async function collectionOrderView<Payment>(
   if (money && state === "cancelled") delete money.history.reduction;
   const candidate =
     state === "received" ? await guestCancellationCandidate(tx, orderId, now) : null;
-  const canChange =
-    candidate &&
-    (await changeBasket(tx, orderId, candidate)) &&
-    !collectionClosed(await readCollectionTimes(tx, now, { live: false }));
+  const basket = candidate && (await changeBasket(tx, orderId, candidate));
+  const open = basket && !collectionClosed(await readCollectionTimes(tx, now, { live: false }));
   return {
     version: 1,
     at: now.toISOString(),
@@ -165,7 +163,7 @@ export async function collectionOrderView<Payment>(
       : centsToDecimal(received.reduce((sum, { applied }) => sum + applied, 0)),
     payBy: state === "waiting_for_payment" ? payBy : null,
     cancelUntil: candidate?.prepareAt ?? null,
-    ...(canChange ? { canChange: true } : {}),
+    ...(open ? { basket } : {}),
     refundDeclined,
     ...(order.cancelledAt
       ? await confirmedRefunds(tx, orderId, owing)

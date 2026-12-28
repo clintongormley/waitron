@@ -305,19 +305,21 @@ async function changeableOrder() {
   return { id, menuVersionId, send, press };
 }
 
-it("returns the original basket again on a Change retry with just one refund", async () => {
+it("shows the basket before Change and retries with just one refund", async () => {
   const { id, menuVersionId, send, press } = await changeableOrder();
-  expect(await view(id)).toMatchObject({ canChange: true, cancelUntil: at("12:49").toISOString() });
-  const reply = await press();
-  await waitForRefund();
-  expect(reply).toMatchObject({
-    order: { state: "cancelled" },
+  expect(await view(id)).toMatchObject({
+    cancelUntil: at("12:49").toISOString(),
     basket: {
       menuVersionId,
       wantedAt: one,
       lines: [{ quantity: 1, setMenuId: null, picks: [{ menuItemId: steak().menuItemId }] }],
     },
   });
+  const reply = await press();
+  await waitForRefund();
+  expect(reply).toMatchObject({ order: { state: "cancelled" } });
+  expect(reply).not.toHaveProperty("basket");
+  expect(await view(id)).not.toHaveProperty("basket");
   vi.setSystemTime(at("13:00"));
   expect(await press()).toEqual(reply);
   expect(await press(false)).toMatchObject({ error: { code: "submission.id_reused" } });
@@ -353,7 +355,7 @@ it.each(["pause", "closed", "cutoff", "no basket", "staff cancellation"])(
     }
     if (why === "no basket")
       await suite.db.delete(serviceCommands).where(eq(serviceCommands.scopeId, id));
-    expect(await view(id)).not.toHaveProperty("canChange");
+    expect(await view(id)).not.toHaveProperty("basket");
     const result = await press();
     if ("order" in result) await waitForRefund();
     expect(result).toMatchObject({
@@ -1127,7 +1129,7 @@ it("keeps a goodwill reduction separate from the price of a paid dish", async ()
       payments: [{ applied: "25.00", refunds: [{ state: "completed", appliedAmount: "5.00" }] }],
     },
   });
-  expect(await view(id)).not.toHaveProperty("canChange");
+  expect(await view(id)).not.toHaveProperty("basket");
   await from.cancel();
   const cancelled = await view(id);
   expect(cancelled).toMatchObject({ state: "cancelled", history: { total: "0.00" } });

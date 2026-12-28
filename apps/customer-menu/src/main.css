@@ -179,7 +179,7 @@ body {
   font-size: var(--wt-text-control-font-size);
   line-height: 1.4;
   text-wrap: balance;
-  margin-block-end: var(--wt-space-3);
+  margin-block-end: var(--wt-space-1);
 }
 .cancel-question {
   font-size: var(--wt-text-control-font-size);

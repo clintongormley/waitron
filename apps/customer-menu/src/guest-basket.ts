@@ -93,7 +93,7 @@ export class GuestBasket {
 
   #last?: { name: string; email: string; entries: SavedEntry[] };
   #removed = false;
-  #recheck = false;
+  #recheck: boolean | string = false;
   #previous = new Map<string, { dish: Dish | GuestSet; description: string; selection: object }>();
   private get storageKey() {
     return this.#key(this.edition);
@@ -213,17 +213,22 @@ export class GuestBasket {
   }
 
   restoreCollection(menu: PublicGuestMenu, lines: CollectionLines) {
+    const key = collectionValue("collection-order-key");
+    const paid =
+      this.isEmpty() &&
+      key &&
+      (JSON.parse(collectionValue("collection-change:" + key) ?? "null") as { paid: string } | null)
+        ?.paid;
     ({ nextSet: this.#nextSet, removed: this.#removed } = mergeCollection(
       menu,
       lines,
       this.#counts,
       this.#nextSet,
     ));
-    this.#recheck = true;
+    this.#recheck = (!this.#removed && paid) || true;
     if (this.storageKey && this.#counts.size)
       saveCollectionValue("collection-changed:" + this.storageKey, "1");
     this.#save();
-    const key = collectionValue("collection-order-key");
     if (key) {
       sessionStorage.removeItem("collection-change:" + key);
       sessionStorage.removeItem("collection-order-key");
@@ -391,6 +396,8 @@ export class GuestBasket {
         }, 200);
     }
     if (this.#recheck && collectionAt !== undefined && availableLines.length && !closed) {
+      if (typeof this.#recheck === "string" && !unavailableLines.size)
+        basket.expectedTotal = decimal(this.#recheck);
       this.#recheck = false;
       const collection = { at: collectionAt, language: menu.language };
       void this.#verify(undefined, ids, { ...basket, collection }, false);
@@ -835,6 +842,7 @@ export class GuestBasket {
                   summary,
                   until: retryUntil(),
                   draftKey: this.storageKey,
+                  draft: JSON.stringify(savedEntries(this.#counts)),
                   entries: savedEntries(this.#counts, undefined, availableLines),
                   edition: this.edition,
                   rows: lines.map(({ id, dish, description, selection }) => {
@@ -960,7 +968,7 @@ export class GuestBasket {
           </wt-foot-button-bar>`
         : nothing,
       lost: this.#lost,
-      order: html`${this.storageKey && collectionValue("collection-changed:" + this.storageKey) ? html`<p class="order-waiting">${text.notOrdered}</p>` : nothing}${missing}
+      order: html`${this.storageKey && collectionValue("collection-changed:" + this.storageKey) ? html`<div class="order-waiting" lang=${language}>${text.notOrdered}</div>` : nothing}${missing}
         <section class="guest-order">
           ${lines.map((line, i) => {
             const { id, dish, description } = line;

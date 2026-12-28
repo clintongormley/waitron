@@ -28,8 +28,7 @@ export async function reserveGuestCancellation(
   const { backend, reading } = fiscal;
   const candidate = await guestCancellationCandidate(tx, orderId, reading.instant);
   if (!candidate) return null;
-  const basket = change ? await changeBasket(tx, orderId, candidate) : null;
-  if (change && !basket) return null;
+  if (change && !(await changeBasket(tx, orderId, candidate))) return null;
   const createdAt = reading.instant.toISOString();
   await tx
     .update(collectionSchedule)
@@ -75,7 +74,7 @@ export async function reserveGuestCancellation(
     createdAt,
     { ...fiscal, collectionCancellation: true },
   );
-  return { refund, basket };
+  return { refund };
 }
 
 class CancellationRefusal extends Error {
@@ -149,7 +148,7 @@ export async function cancelGuestCollection(
             },
           });
           claimed = { id: refund.id, release: claimTenderRefund(db, refund.id) };
-          return { order, ...(reserved.basket ? { basket: reserved.basket } : {}) };
+          return { order };
         },
       );
     });

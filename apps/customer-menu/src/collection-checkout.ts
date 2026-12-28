@@ -6,9 +6,9 @@ export function prepareCheckout(orderKey: string, body: string) {
     collection: { name: string; email: string };
   };
   const { name, email } = collection;
-  const { entries, draftKey, summary, dishes } = JSON.parse(
+  const { entries, draftKey, draft, summary, dishes } = JSON.parse(
     sessionStorage.getItem("collection-contact") ?? "{}",
-  ) as Pick<Checkout, "entries" | "draftKey" | "summary" | "dishes">;
+  ) as Pick<Checkout, "entries" | "draft" | "draftKey" | "summary" | "dishes">;
   sessionStorage.setItem(
     storage,
     JSON.stringify({
@@ -20,6 +20,7 @@ export function prepareCheckout(orderKey: string, body: string) {
       dishes,
       entries,
       draftKey,
+      draft,
       time: sessionStorage.getItem("collection-time"),
     }),
   );
@@ -36,12 +37,13 @@ export function rememberPaidCollection(key: string) {
     // Refused storage must not hide a confirmed order.
   }
   if (!entries) return;
-  if (draftKey && sessionStorage.getItem(draftKey) === JSON.stringify(entries)) {
+  if (draftKey && sessionStorage.getItem(draftKey) === checkout.draft) {
     sessionStorage.removeItem(draftKey);
     sessionStorage.removeItem("collection-changed:" + draftKey);
   }
   delete checkout.entries;
   delete checkout.draftKey;
+  delete checkout.draft;
   sessionStorage.setItem(storage, JSON.stringify(checkout));
 }
 
@@ -100,6 +102,7 @@ type Checkout = {
   dishes?: string[];
   entries?: unknown[];
   draftKey?: string;
+  draft?: string;
   submissionId?: string;
   paymentId?: string;
   statusOnly?: boolean;

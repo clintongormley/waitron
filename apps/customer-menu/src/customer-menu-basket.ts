@@ -246,6 +246,25 @@ export function mergeCollection(
     const restored = new Map<string, DishEntry | SetSelection>();
     restoreBasket(menu, [entry], restored, true);
     for (const [id, item] of restored) {
+      const selected =
+        item instanceof SetSelection
+          ? item.line(item.menu)!.selection.picks
+          : [
+              lineFor(
+                findGuestDish(menu.members, (d) => d.menuItemId === item.offer)!,
+                item.picks,
+                item.count,
+              ).selection,
+            ];
+      if (
+        selected.some(
+          (pick, i) =>
+            pick.options.length !== picks[i]!.options.length ||
+            pick.extras.flatMap((e) => e.picks).length !==
+              picks[i]!.extras.flatMap((e) => e.picks).length,
+        )
+      )
+        continue;
       if (item instanceof SetSelection) counts.set("set-" + ++nextSet, item);
       else {
         const count = item.count + (counts.get(id)?.count ?? 0);
@@ -268,7 +287,13 @@ export function saveDraft(
   try {
     if (!counts.size) sessionStorage.removeItem(key);
     else sessionStorage.setItem(key, JSON.stringify(savedEntries(counts, menu)));
-    if (previousKey) sessionStorage.removeItem(previousKey);
+    if (previousKey && previousKey !== key) {
+      if (sessionStorage.getItem("collection-changed:" + previousKey)) {
+        if (counts.size) sessionStorage.setItem("collection-changed:" + key, "1");
+        sessionStorage.removeItem("collection-changed:" + previousKey);
+      }
+      sessionStorage.removeItem(previousKey);
+    }
   } catch {
     // Browsers can deny storage.
   }

@@ -217,7 +217,7 @@ type PublicView = Pick<
     language: string | undefined,
     change: boolean,
   ) => Promise<
-    | { order: object; basket?: unknown }
+    | { order: object }
     | { status: 401 | 409 | 410; error: { code: string; params: Record<string, string | null> } }
     | null
   >;
@@ -562,7 +562,7 @@ export function createCustomerMenuApp(
         if (!result || !serving()) return unavailable();
         if ("busy" in result) return busy();
         if ("error" in result) return c.json({ error: result.error }, result.status);
-        return c.json("order" in result && !("basket" in result) ? result.order : result);
+        return c.json("order" in result ? result.order : result);
       }
       if (returning && view.returnPayment) {
         const payment = await view.returnPayment(returning);

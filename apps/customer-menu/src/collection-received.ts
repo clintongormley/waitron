@@ -12,7 +12,7 @@ export interface OrderView extends OrderMoney {
   progress?: "received" | "preparing" | "ready" | "collected";
   state: string;
   at: string;
-  canChange?: boolean;
+  basket?: ChangedOrder["basket"];
   cancelUntil: string | null;
   refunded: string | null;
   refundedCash: string | null;
@@ -95,8 +95,10 @@ export function receivedOrder(
     ${details(order, language, text)}`;
 }
 
-export async function focusCancel(panel: HTMLElement) {
-  const button = panel.querySelector("wt-foot-button-bar")?.querySelector("wt-button");
+export async function focusCancel(panel: HTMLElement, change?: boolean) {
+  const button = panel.querySelector<HTMLElementTagNameMap["wt-button"]>(
+    change === false ? "[data-cancel]" : "wt-foot-button-bar wt-button",
+  );
   await button?.updateComplete;
   (button ?? panel.querySelector("h2"))?.focus();
 }
@@ -162,12 +164,8 @@ export async function cancelCollection(key: string, submissionId: string, change
     signal: AbortSignal.timeout(10000),
   });
   const reply = (await response.json()) as OrderView & {
-    order?: OrderView;
-    basket?: ChangedOrder["basket"];
     error?: { code: string; params?: { phone: string | null } };
   };
-  if (response.ok && change && reply.order?.state === "cancelled" && reply.basket)
-    return { basket: reply.basket, number: reply.order.number };
   if (response.ok && reply.state === "cancelled") return reply;
   if (reply.error?.code === "order.refund_unavailable")
     return { message: change ? "changeFailed" : "cancelFailed", phone: reply.error.params?.phone };
@@ -185,15 +183,16 @@ export async function cancelCollection(key: string, submissionId: string, change
 }
 
 export interface ChangedOrder {
-  number: number | null;
+  id: string;
+  paid: string;
   basket: {
     wantedAt: string;
     menuVersionId: string;
     lines: import("./customer-menu-basket.js").CollectionLines;
   };
 }
-export function prepareChange(key: string, result: ChangedOrder) {
-  rememberOrder(key, result.number);
+export function prepareChange(key: string, result: ChangedOrder, number: number | null) {
+  rememberOrder(key, number);
   const { wantedAt, menuVersionId } = result.basket;
   saveCollectionValue("collection-time", wantedAt + "|" + menuVersionId);
   saveCollectionValue("collection-order-key", key);
@@ -238,7 +237,7 @@ export function orderActions({
         asking
           ? orderQuestion(change, view.paid, language, text, cancelling, () => ask(false), send)
           : html` ${canChange ? html`<wt-button icon="pencil" @click=${() => ask(true, true)}>${text.changeOrder}</wt-button>` : ""}
-              ${canCancel && cancelError !== "changeFailed" ? html`<wt-button @click=${() => ask(true)}>${text.cancelOrder}</wt-button>` : ""}
+              ${canCancel && cancelError !== "changeFailed" ? html`<wt-button data-cancel @click=${() => ask(true)}>${text.cancelOrder}</wt-button>` : ""}
               <wt-button @click=${() => back(true)}>${text.backToMenu}</wt-button>`
       }
     </wt-foot-button-bar>`;

@@ -521,9 +521,18 @@ function showMenu(
         let asking = false;
         let change = false;
         const pendingChange = "collection-change:" + key;
-        const changeId = () => collectionValue(pendingChange);
-        const restore = (result: ChangedOrder) => {
-          prepareChange(key, result);
+        const savedChange = () =>
+          JSON.parse(collectionValue(pendingChange) ?? "null") as ChangedOrder | null;
+        const restore = async (result: ChangedOrder, view: OrderView) => {
+          const live = await fetch("/_order/api/live/collect", {
+            signal: AbortSignal.timeout(10000),
+            cache: "no-store",
+          })
+            .then(async (r) => (r.ok ? ((await r.json()) as CollectionAvailability) : undefined))
+            .catch(() => undefined);
+          if (!panel.isConnected || savedChange()?.id !== result.id) return;
+          if (live?.ordering.state !== "open") return showCancelled(view);
+          prepareChange(key, result, view.number);
           showMenu(doc, main, snapshot, false, result.basket.lines);
         };
         let cancelling = false;
@@ -550,6 +559,7 @@ function showMenu(
         function showReceived(view: OrderView) {
           if (progress !== view.progress && applied !== refusalRead) cancelError = "";
           progress = view.progress;
+          if (cancelError === "paused" && view.basket && applied !== refusalRead) cancelError = "";
           const canCancel =
             !!view.cancelUntil &&
             Date.parse(view.at) < Date.parse(view.cancelUntil) &&
@@ -557,7 +567,7 @@ function showMenu(
             cancelError !== "cannotChange";
           const canChange =
             canCancel &&
-            !!view.canChange &&
+            !!view.basket &&
             cancelError !== "paused" &&
             cancelError !== "cancelFailed";
           const closed = asking && !(change ? canChange : canCancel);
@@ -566,31 +576,38 @@ function showMenu(
             cancelError = canCancel ? "paused" : change ? "cannotChange" : "cannotCancel";
           }
           const ask = (value: boolean, changing = false) => {
-            change = changing;
+            if (value) change = changing;
             asking = value;
             cancelError = "";
             showReceived(view);
             if (value) panel.querySelector<HTMLElement>(".cancel-question")?.focus();
-            else void focusCancel(panel);
+            else void focusCancel(panel, change);
           };
           const send = async () => {
             if (cancelling) return;
             applied = ++issued;
             cancelling = true;
             showReceived(view);
-            const id = change
-              ? (changeId() ?? crypto.randomUUID())
-              : (submissionId ??= crypto.randomUUID());
-            if (change) saveCollectionValue(pendingChange, id);
-            else sessionStorage.removeItem(pendingChange);
-            const result = await cancelCollection(key!, id, change).catch(() => ({
-              message: "checkFailed",
-              phone: null,
-            }));
+            const saved =
+              change && view.basket
+                ? (savedChange() ?? {
+                    id: crypto.randomUUID(),
+                    basket: view.basket,
+                    paid: view.paid,
+                  })
+                : null;
+            const failed = { message: "checkFailed", phone: null };
+            const result =
+              saved && !saveCollectionValue(pendingChange, JSON.stringify(saved))
+                ? failed
+                : await cancelCollection(
+                    key!,
+                    saved?.id ?? (submissionId ??= crypto.randomUUID()),
+                    change,
+                  ).catch(() => failed);
             cancelling = asking = false;
             if (!panel.isConnected) return;
-            if ("state" in result) return showCancelled(result);
-            if ("basket" in result && result.basket) return restore(result);
+            if ("state" in result) return saved ? restore(saved, result) : showCancelled(result);
             if (result.message !== "checkFailed") sessionStorage.removeItem(pendingChange);
             cancelError = result.message;
             cancelPhone = result.phone;
@@ -694,12 +711,12 @@ function showMenu(
               linked = true;
             }
             if (view.state === "cancelled") {
-              const id = changeId();
-              if (id) {
-                const result = await cancelCollection(key, id, true);
-                if (!current() || changeId() !== id) return;
-                if (!("state" in result) && result.basket) return restore(result);
-                sessionStorage.removeItem(pendingChange);
+              const saved = savedChange();
+              if (saved) {
+                const result = await cancelCollection(key, saved.id, true);
+                if (!current() || savedChange()?.id !== saved.id) return;
+                if ("state" in result) return restore(saved, view);
+                if (result.message !== "checkFailed") sessionStorage.removeItem(pendingChange);
               }
               return showCancelled(view);
             }
