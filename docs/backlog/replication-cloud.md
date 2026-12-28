@@ -443,6 +443,12 @@ a corrected full invoice lists its own dishes on paper. When the old box reduced
 to €20.50 after the last copy, the spare missed the €9.50 in Overpaid. Check with and without
 a copy of the bill.
 
+Check refunds from the deposit itself. In the [#7613](https://github.com/clintongormley/waitron/pull/7613)
+server review, the old box refunded €27.50 from a €60 deposit on a €71.50 bill. After the
+records returned, staff reopened the bill without changing it. Pay asked for €27.50 again.
+Print alone filed another €27.50, bringing the invoiced total back to €71.50 instead of €44.
+With #7619 included, both actions failed and the bill stayed open.
+
 **A2530. Recheck edits after a refund.** After a €5 refund on a €37 bill, adding a €3 beer
 on the spare can put €8 due on Pay.
 Adding that beer to the €50 bill can turn €13 due into €9 overpaid. Print refused both
