@@ -2412,7 +2412,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   words of a folded row follow Quantities and weights, "folding unsent dishes", whose 13 Dec rule
   replaces `af`'s mixed fold ("3 Burger · 2 Chips · 1 Salad"); seating a party: `till/u`. Spec: `2026-12-09-phone-order-screen-quieter-design.md` §1, §2, §5, §7, §10.
   Approved 9 Dec (the spec's status line); the same at every width, 9 Dec (spec §10, which `b6` draws). Set aside:
-  `till/` `d`, `g`, `af` 1, and the order column of `m` and `s`.
+  `till/` `d`, `g`, `af` 1, and the order column of `m` and `s`. A table's order is always eat-in and has no Eat here or Take away choice (owner, 28 Dec 2026 00:43, "Always eat-in"; A2523, #7603). A takeaway bill moved to a table stays takeaway (owner, 14 Nov 2026, A1522, "Stays Take away") and shows a grey `wt-lozenge`, "Take away" («Para llevar»), above its dishes, on a strip that runs the full width of the order at every width. An eat-in bill shows nothing, whatever its department sells. (The badge and the strip: lane P's read and the watcher, 28 Dec 2026 03:08, not an owner decision.)
   The Send check at a table is the Counter's check sheet (`till-late-send-dialog`'s check; see the
   Counter's "one check at Pay or Send"), drawn the same at every width: when the till has marked
   dishes as closed, Allergies? (when asked) and Kitchen closed share one sheet with the Counter's
@@ -3441,8 +3441,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   - **The one check** (`c3` frames 6–7, `c6` frames 12–13): the order screen entry's Send check,
     at Pay on a counter paid first and at Send on one paid afterwards, and only when it has
     something to ask. Its parts, each only where it applies: Name for collection (a counter without
-    numbered tickets, for an order that sends something to a preparation station; required), Eat
-    here or take away? (a counter whose dining the till chooses, for every order, drinks included:
+    numbered tickets, for an order that sends something to a preparation station; required), Eat here or take away? (where the department is set to Chosen on the till: every order at a counter, drinks included, starting as the department's Starts as says; and an order with no table at Pay, also on a device that starts in a dining room, where Eat here starts marked (owner, 16 Dec 2026, "if you're starting from a counter or without a location, then yes"; the marked answer is not an owner decision); never an order at a table (owner, 28 Dec 2026 00:43). A department set to Eaten in or Taken away is not asked, and an order with no table sells that way (the watcher, 28 Dec 2026 03:08). For drinks:
     owner, 15 Dec 2026 11:00, "Always ask before Pay", which overrides `c3`'s drink going straight
     to payment; on a counter paid afterwards it is asked once, at Send, and not again at Pay: the
     watcher, 15 Dec 2026 12:35), Allergies? (an order that sends something to a preparation
@@ -4521,7 +4520,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   and the Service and Tables tabs, which stay as built until A2523's later parts.
 - **A department's Service tab and a zone's service fields:**
   `mockups/2026-11-30-service-tab-joined-buttons/` option B. Spec:
-  `2026-11-30-service-tab-joined-buttons.md`. Approved 30 Nov.
+  `2026-11-30-service-tab-joined-buttons.md`. Approved 30 Nov. How it sells («Cómo se vende») shows wherever takeaway VAT applies, with or without a Counter, because it also decides how an order with no table sells. Starts as («Empieza como») needs Chosen on the till and an active zone with Counter service, and sets only how Counter orders start. Both follow the choice on screen before Save, and a zone's own setting for how orders start wins over the department's. (The watcher, 28 Dec 2026 02:33 and 03:08; #7603. Not owner decisions.)
 - **A department's receipt printer:** as built (#6954),
   `~/waitron-campaign-n/receipts/a2011-ui/pr5/built/`. "Receipt printer" («Impresora de tickets») is
   the first field on a department's Receipts tab. With none of its own, it shows the venue's receipt
