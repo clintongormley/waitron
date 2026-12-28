@@ -794,7 +794,7 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
 
   async function finishRefunding(
     party: { partyId: string; tabId: string },
-    refundHandoff: boolean | string = true,
+    removeCharge: boolean | string = true,
   ) {
     const [bill] = await inTx(venue, (tx) =>
       tx.select().from(workingOrders).where(eq(workingOrders.id, party.tabId)),
@@ -810,7 +810,7 @@ describe("Finish table's dishes ticked Refund reopen their bill, which needs pay
         expectedBillRevision: bill!.revision,
         expectedContext: await readCancellationContext(venue.db, party.partyId, line.id),
         reasonId,
-        refundHandoff: refundHandoff === true || refundHandoff === line.id,
+        removeCharge: removeCharge === true || removeCharge === line.id,
       });
     return send(venue.app, venue.cookie, "POST", `/api/parties/${party.partyId}/finish`, {
       expectedPartyRevision: await partyRevisionOf(venue, party.tabId),

@@ -20,10 +20,9 @@ export type FinishCancellation = Pick<
   | "expectedBillRevision"
   | "expectedContext"
   | "preparationStarted"
-  | "refundHandoff"
   | "reasonId"
   | "note"
-> & { lineId: string };
+> & { lineId: string; removeCharge?: boolean };
 
 export interface FinishTableResolution {
   submissionId: string;

@@ -467,7 +467,7 @@ describe("finishing paid food service", () => {
       const confirmed = await confirm(p);
       const body = {
         ...confirmed,
-        cancellations: confirmed.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+        cancellations: confirmed.cancellations.map((item) => ({ ...item, removeCharge: true })),
       };
       const before = await snapshot(p);
       const records = fiscalRecordCount(venue);
@@ -512,7 +512,7 @@ describe("finishing paid food service", () => {
       await post(p, {
         ...body,
         approver: { personId: venue.managerId, pin: PINS.manager },
-        cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+        cancellations: body.cancellations.map((item) => ({ ...item, removeCharge: true })),
       }),
     ).toMatchObject({ status: 200 });
     const after = await snapshot(p);
@@ -536,7 +536,7 @@ describe("finishing paid food service", () => {
       {
         ...body,
         approver: { personId: venue.staffId, pin: "9999" },
-        cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+        cancellations: body.cancellations.map((item) => ({ ...item, removeCharge: true })),
       },
       venue.cookie.manager,
     );
@@ -553,7 +553,7 @@ describe("finishing paid food service", () => {
       ...confirmed,
       approver: { personId: venue.managerId, pin: PINS.manager },
       cancellations: confirmed.cancellations.map((item, index) =>
-        index === 0 ? { ...item, refundHandoff: true } : item,
+        index === 0 ? { ...item, removeCharge: true } : item,
       ),
     };
     const answer = await post(p, body);
@@ -604,7 +604,7 @@ describe("finishing paid food service", () => {
     const body = await confirm(p);
     const request = {
       ...body,
-      cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+      cancellations: body.cancellations.map((item) => ({ ...item, removeCharge: true })),
     };
     const held = await venue.db
       .delete(personRoles)
@@ -647,7 +647,7 @@ describe("finishing paid food service", () => {
     const joined = await joinedCancellations(today, yesterday);
     const body = {
       ...joined,
-      cancellations: joined.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+      cancellations: joined.cancellations.map((item) => ({ ...item, removeCharge: true })),
     };
     expect(await post(today, body)).toMatchObject({
       status: 403,
@@ -742,7 +742,7 @@ describe("finishing paid food service", () => {
       const answer = await post(p, {
         ...body,
         approver: { personId: venue.managerId, pin },
-        cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+        cancellations: body.cancellations.map((item) => ({ ...item, removeCharge: true })),
       });
       if (mode === "wrong-pin") {
         expect(answer).toMatchObject({ status: 401, body: { error: { code: "pin.invalid" } } });
@@ -956,7 +956,7 @@ describe("A773 requested lifecycle", () => {
       p,
       {
         ...body,
-        cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff: true })),
+        cancellations: body.cancellations.map((item) => ({ ...item, removeCharge: true })),
       },
       receipts,
     );
@@ -968,7 +968,7 @@ describe("A773 requested lifecycle", () => {
 
   it("prints identical portions ticked Refund on one slip, as it does those not ticked", async () => {
     const receipts = (await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId })).id;
-    const finishFired = async (refundHandoff: boolean) => {
+    const finishFired = async (removeCharge: boolean) => {
       const p = await fixture(true, "fire", false, false, "portions");
       const body = await confirm(p);
       return finishPrinting(
@@ -979,7 +979,7 @@ describe("A773 requested lifecycle", () => {
           cancellations: body.cancellations.map((item) => ({
             ...item,
             preparationStarted: false,
-            refundHandoff,
+            removeCharge,
           })),
         },
         receipts,
@@ -1017,7 +1017,7 @@ describe("A773 requested lifecycle", () => {
         await routeProductTo(tx, venue.olivesId, venue.stationId);
       });
     }
-    const finishPizza = async (p: Fixture, refundHandoff: boolean) => {
+    const finishPizza = async (p: Fixture, removeCharge: boolean) => {
       const body = await confirm(p);
       const pizza = body.cancellations[0]!.expectedContext;
       expect(pizza.stage).toBe("started");
@@ -1037,7 +1037,7 @@ describe("A773 requested lifecycle", () => {
         {
           ...body,
           approver: { personId: venue.managerId, pin: PINS.manager },
-          cancellations: body.cancellations.map((item) => ({ ...item, refundHandoff })),
+          cancellations: body.cancellations.map((item) => ({ ...item, removeCharge })),
         },
         receipts,
       );
@@ -1368,7 +1368,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
     return {
       ...body,
       cancellations: body.cancellations.map((item, index) =>
-        refund[index] ? { ...item, refundHandoff: true } : item,
+        refund[index] ? { ...item, removeCharge: true } : item,
       ),
     };
   }
@@ -1476,7 +1476,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
         .map((item) => ({
           ...item,
           preparationStarted: false,
-          refundHandoff: item.lineId !== water.id,
+          removeCharge: item.lineId !== water.id,
         }));
       const cookie = venue.cookie.manager;
       if (route === "reopen") {
@@ -1507,7 +1507,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
           },
         });
         const selected = cancellations
-          .filter((item) => item.refundHandoff)
+          .filter((item) => item.removeCharge)
           .map(({ lineId, quantity }) => ({ lineId, quantity }));
         const quote = await send(
           venue.app,
@@ -1618,7 +1618,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
     const confirmed = await confirm(p);
     const cancellations = confirmed.cancellations
       .filter((item) => item.lineId === soup!.id)
-      .map((item) => ({ ...item, preparationStarted: false, refundHandoff: true }));
+      .map((item) => ({ ...item, preparationStarted: false, removeCharge: true }));
     const expectedRefunds = [{ billId: p.billId, overpaid: "6.00" }];
     expect(
       (await post(p, { ...confirmed, cancellations, expectedRefunds }, cookie)).body,
@@ -1739,7 +1739,7 @@ describe("a free item holding a share at Finish (plan 2026-11-19 §4.3.1)", () =
         cancellations: listed.map((item) => ({
           ...item,
           preparationStarted: false,
-          ...(ids.includes(item.lineId) ? { refundHandoff: true } : {}),
+          ...(ids.includes(item.lineId) ? { removeCharge: true } : {}),
         })),
       });
       const paidListed = listed.map((item) => item.lineId).filter((id) => id !== water);
@@ -1774,7 +1774,7 @@ describe("Cancel and refund at Finish reopens the paid bill (O17)", () => {
         .map((item) => ({
           ...item,
           preparationStarted: false,
-          refundHandoff: true,
+          removeCharge: true,
         })),
     };
   }

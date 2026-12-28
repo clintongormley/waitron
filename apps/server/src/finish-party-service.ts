@@ -78,7 +78,7 @@ export interface FinishCancellation {
   expectedBillRevision: number;
   expectedContext: CancellationContext;
   preparationStarted?: boolean;
-  refundHandoff?: boolean;
+  removeCharge?: boolean;
   reasonId?: string;
   note?: string;
 }
@@ -189,7 +189,7 @@ async function finish(
   await checkFreeItemPairing(
     tx,
     dishes,
-    new Set(requested.filter((item) => item.refundHandoff === true).map((item) => item.lineId)),
+    new Set(requested.filter((item) => item.removeCharge === true).map((item) => item.lineId)),
   );
   for (const dish of dishes) {
     const item = byLine.get(dish.lineId)!;
@@ -204,7 +204,7 @@ async function finish(
   const reopened = new Map<string, UnservedDish[]>();
   for (const dish of dishes) {
     const item = byLine.get(dish.lineId)!;
-    if (item.refundHandoff !== true) continue;
+    if (item.removeCharge !== true) continue;
     reopened.set(dish.billId, [...(reopened.get(dish.billId) ?? []), dish]);
   }
   const reopening = reopened.size === 0 ? undefined : deviceReopening(cfg, args);
@@ -276,7 +276,7 @@ async function finish(
     );
   };
   for (const dish of dishes)
-    if (byLine.get(dish.lineId)!.refundHandoff !== true) await cancel(dish, "keep_charge");
+    if (byLine.get(dish.lineId)!.removeCharge !== true) await cancel(dish, "keep_charge");
   const refunds: FinishRefund[] = [];
   const waiting = new Map<string, Decimal>();
   for (const quote of args.expectedRefunds ?? []) {
@@ -345,7 +345,7 @@ async function finish(
 
 function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
   const { origin } = cfg;
-  if (args.reopen === undefined || origin.source !== "device") throw invalid("refundHandoff");
+  if (args.reopen === undefined || origin.source !== "device") throw invalid("removeCharge");
   return { ...args.reopen, cfg: { ...cfg, origin } };
 }
 

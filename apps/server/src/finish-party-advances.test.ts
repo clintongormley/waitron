@@ -203,7 +203,7 @@ async function finishBody(
         expectedBillRevision: json.billRevision,
         expectedContext: json.context,
         preparationStarted: false,
-        refundHandoff: true,
+        removeCharge: true,
         reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.houseVoid)),
       });
     }
@@ -576,7 +576,7 @@ describe("Finish with a dish never served", () => {
 
       it("still charges the dishes when asked, and gives the difference back once reopened", async () => {
         const { billId, partyId, before, body, filed } = await table();
-        for (const dish of body.cancellations) dish.refundHandoff = false;
+        for (const dish of body.cancellations) dish.removeCharge = false;
         ok(await finishWith(partyId, body));
         expect(tableOf(partyId)).toBe("closed");
         expect(fiscalRecordCount(venue())).toBe(filed);

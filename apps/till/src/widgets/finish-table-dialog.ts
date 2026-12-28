@@ -577,7 +577,7 @@ export class TillFinishTableDialog extends LitElement {
                 ? { preparationStarted: choice.preparationStarted! }
                 : {}),
               ...(this.#refunding(choice) && (this.#isFree(dish.lineId) || this.#canRefund(dish))
-                ? { refundHandoff: true }
+                ? { removeCharge: true }
                 : {}),
               reasonId: this.draft.reasonId,
               ...(this.#reason()?.noteRequired ? { note: this.draft.note.trim() } : {}),

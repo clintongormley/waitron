@@ -1053,7 +1053,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(dialog!.shadowRoot!.textContent).not.toContain(t("cancel_item.refund_at_till"));
     await choose(el, true);
     expect(vi.mocked(api.finishTable).mock.calls[1]![3]!.cancellations[0]).toHaveProperty(
-      "refundHandoff",
+      "removeCharge",
       true,
     );
     expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
@@ -1191,7 +1191,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     );
     expect(api.getTransactionReceipt).not.toHaveBeenCalled();
     const first = finish.mock.calls[1]![3];
-    expect(first.cancellations[0].refundHandoff).toBe(true);
+    expect(first.cancellations[0].removeCharge).toBe(true);
     emit(approval(el)!, "override-confirm", { personId: "m1", pin: "1111" });
     await flush(el, 8);
     expect(approval(el)?.error).toEqual({ code: "pin.invalid", personId: "m1" });
@@ -1433,7 +1433,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         expectedBillRevision: 0,
         expectedContext: dish().context,
         reasonId: "r-cancel",
-        ...(fault === "refund" ? { refundHandoff: true } : {}),
+        ...(fault === "refund" ? { removeCharge: true } : {}),
       };
       emit(finishDialog(el)!, "finish-table-choice", {
         cancellations:
@@ -1468,8 +1468,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(root.querySelector('[data-dish="line-2"] [data-removal]')).not.toBeNull();
     await choose(el, true);
     const [first, second] = finishTable.mock.calls[1]![3].cancellations;
-    expect(first.refundHandoff).not.toBe(true);
-    expect(second.refundHandoff).toBe(true);
+    expect(first.removeCharge).not.toBe(true);
+    expect(second.removeCharge).toBe(true);
   });
 
   it("offers each of two dishes on one sale its whole amount", async () => {
@@ -1502,7 +1502,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .mockRejectedValueOnce(refusal(rows))
       .mockImplementation(async (_p, _r, _k, { cancellations }) => {
         asked = cancellations
-          .filter((row: { refundHandoff?: true }) => row.refundHandoff)
+          .filter((row: { removeCharge?: true }) => row.removeCharge)
           .reduce((sum: number, row: { lineId: string }) => sum + Number(gross[row.lineId]), 0)
           .toFixed(2);
         return closedOverpaid(["wo-4", asked]);
@@ -1536,7 +1536,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await choose(el, true);
     expect(
       finishTable.mock.calls[1]![3].cancellations.map(
-        (row: { lineId: string; refundHandoff?: true }) => [row.lineId, row.refundHandoff],
+        (row: { lineId: string; removeCharge?: true }) => [row.lineId, row.removeCharge],
       ),
     ).toEqual([
       ["line-1", true],
@@ -1652,7 +1652,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(finishTable.mock.calls[1]![3].cancellations[0]).toEqual(
       expect.objectContaining({ lineId: "sirloin", reasonId: "r-cancel" }),
     );
-    expect(finishTable.mock.calls[1]![3].cancellations[0]).not.toHaveProperty("refundHandoff");
+    expect(finishTable.mock.calls[1]![3].cancellations[0]).not.toHaveProperty("removeCharge");
   });
 
   it("says a booking's payment is more than an ordinary bill, and lets the charge stay", async () => {
@@ -2087,7 +2087,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await choose(el, true);
     expect(finish.mock.calls[1]![3].cancellations[0]).toMatchObject({
       ...(fired ? { preparationStarted: false } : {}),
-      refundHandoff: true,
+      removeCharge: true,
     });
     expect(approval(el)).not.toBeNull();
     emit(approval(el)!, "override-cancel");
@@ -2123,10 +2123,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         .mock.calls.map(([billId, paymentId, request]) => ({ billId, paymentId, request }));
     const command = () =>
       vi.mocked(api.finishTable).mock.calls.at(-1)![3] as {
-        cancellations: { lineId: string; refundHandoff?: boolean; reasonId?: string }[];
+        cancellations: { lineId: string; removeCharge?: boolean; reasonId?: string }[];
       };
     const handedOff = () =>
-      command().cancellations.map((row) => [row.lineId, row.refundHandoff === true]);
+      command().cancellations.map((row) => [row.lineId, row.removeCharge === true]);
     async function closeWindow(el: TillApp) {
       const close = refundWindow(el)?.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]");
       close?.click();

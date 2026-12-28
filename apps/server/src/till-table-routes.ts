@@ -485,7 +485,7 @@ export function mountTillTableRoutes(
       );
       const resolution = parseFinishCancellations(body);
       const approver = parseDrawerOverride(body.approver);
-      const ticked = (resolution.cancellations ?? []).filter((item) => item.refundHandoff === true);
+      const ticked = (resolution.cancellations ?? []).filter((item) => item.removeCharge === true);
       const today = await anyReopensAsToday(
         deps.db,
         ticked.map((item) => item.lineId),

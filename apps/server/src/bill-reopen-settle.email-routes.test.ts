@@ -105,7 +105,7 @@ async function finishOf({ tabId, partyId }: Pick<Bill, "tabId" | "partyId">) {
         expectedBillRevision,
         expectedContext: await readCancellationContext(tx, partyId, id),
         preparationStarted: false,
-        refundHandoff: true,
+        removeCharge: true,
         reasonId,
       });
     return { expectedEdits: [await readBillEditState(tx, tabId)], cancellations };

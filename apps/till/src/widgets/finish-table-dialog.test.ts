@@ -212,7 +212,7 @@ it("keeps a zero refund in the selection and shows a dash", async () => {
   expect(calls).toMatchObject([
     {
       expectedRefunds: [{ billId: "bill-flan", overpaid: "0.00" }],
-      cancellations: [{ lineId: "flan", refundHandoff: true }],
+      cancellations: [{ lineId: "flan", removeCharge: true }],
     },
   ]);
 });
@@ -271,7 +271,7 @@ it("keeps the charge for sent Soup that cannot be priced without saying it start
   await click(el, "[data-answer='cancel.paid_still_charge']");
   await click(el, "[data-confirm]");
   expect(calls).toMatchObject([{ cancellations: [{ lineId: "soup", preparationStarted: false }] }]);
-  expect(calls[0]).not.toHaveProperty("cancellations.0.refundHandoff");
+  expect(calls[0]).not.toHaveProperty("cancellations.0.removeCharge");
 });
 
 it("shows the price after undo and reselection on approval", async () => {
@@ -336,7 +336,7 @@ it("confirms all dishes with exact observed contexts and one reason without retu
           quantity: "1.000",
           expectedBillRevision: 7,
           expectedContext: dish("flan").context,
-          refundHandoff: true,
+          removeCharge: true,
           reasonId: "house",
         },
         {
@@ -375,7 +375,7 @@ it.each([
             expectedBillRevision: 7,
             expectedContext: dish("flan", "fired").context,
             preparationStarted: started,
-            ...(refund ? { refundHandoff: true } : {}),
+            ...(refund ? { removeCharge: true } : {}),
             reasonId: "house",
           },
         ],
@@ -534,7 +534,7 @@ it("requires Other's note, marks a synthetic invalid submission, and sends the t
           quantity: "1.000",
           expectedBillRevision: 7,
           expectedContext: dish("flan").context,
-          refundHandoff: true,
+          removeCharge: true,
           reasonId: "other",
           note: "Guests left",
         },
@@ -708,7 +708,7 @@ it("locks the unanswered fields while keeping the same confirmation available fo
   await click(el, "[data-confirm]");
   expect(calls).toHaveLength(1);
   expect(calls[0]).toMatchObject({
-    cancellations: [expect.objectContaining({ refundHandoff: true }), expect.any(Object)],
+    cancellations: [expect.objectContaining({ removeCharge: true }), expect.any(Object)],
   });
 });
 
@@ -797,9 +797,9 @@ const mountFree = (props: Partial<Dialog> = {}) =>
     ...props,
   });
 const refundOf = (calls: unknown[], lineId: string) =>
-  (calls[0] as { cancellations: { lineId: string; refundHandoff?: boolean }[] }).cancellations.find(
+  (calls[0] as { cancellations: { lineId: string; removeCharge?: boolean }[] }).cancellations.find(
     (row) => row.lineId === lineId,
-  )!.refundHandoff;
+  )!.removeCharge;
 
 it("gives a free item no separate refund choice and brings it back with every paid dish of its bill", async () => {
   const el = await mountFree();

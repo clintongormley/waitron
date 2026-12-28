@@ -18,7 +18,7 @@ export function parseFinishCancellations(body: Record<string, unknown>): {
       throw invalid("cancellations");
     const value = raw as Record<string, unknown>;
     if (typeof value.quantity !== "string") throw invalid("quantity");
-    for (const field of ["preparationStarted", "refundHandoff"])
+    for (const field of ["preparationStarted", "removeCharge"])
       if (value[field] !== undefined && typeof value[field] !== "boolean") throw invalid(field);
     if (value.note !== undefined && (typeof value.note !== "string" || value.note.length > 500))
       throw invalid("note");
@@ -28,7 +28,7 @@ export function parseFinishCancellations(body: Record<string, unknown>): {
       expectedBillRevision: requireRevision(value.expectedBillRevision, "expectedBillRevision"),
       expectedContext: parseCancellationContext(value.expectedContext),
       preparationStarted: value.preparationStarted as boolean | undefined,
-      refundHandoff: value.refundHandoff as boolean | undefined,
+      removeCharge: value.removeCharge as boolean | undefined,
       reasonId:
         value.reasonId === undefined
           ? undefined

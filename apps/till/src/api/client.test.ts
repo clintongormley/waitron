@@ -5817,7 +5817,7 @@ describe("TillApi: a seated party", () => {
             ],
           },
           preparationStarted: false,
-          refundHandoff: true,
+          removeCharge: true,
           reasonId: "not-served",
           note: "Guests left",
         },

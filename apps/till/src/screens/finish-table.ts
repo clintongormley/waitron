@@ -638,7 +638,7 @@ export class FinishTable {
           choice.quantity !== dish.quantity ||
           choice.expectedBillRevision !== dish.billRevision ||
           !sameFinishContext(choice.expectedContext, dish.context) ||
-          (choice.refundHandoff === true &&
+          (choice.removeCharge === true &&
             open.refunds[dish.lineId] === undefined &&
             !Object.hasOwn(open.freeItems, dish.lineId))
         );
@@ -753,7 +753,7 @@ export class FinishTable {
       } else if (
         lacking !== undefined &&
         approver === undefined &&
-        open.command!.cancellations.some((row) => row.refundHandoff)
+        open.command!.cancellations.some((row) => row.removeCharge)
       ) {
         await this.#askFinishApprover(open, [lacking]);
       } else if (
