@@ -574,7 +574,9 @@ export function tableSummary(
         }),
         bills: menuOnly && !chosen ? [] : visit.bills,
         movedAlone: visit.movedAlone,
-        phonePayment: await phonePaymentAvailable(tx, payment),
+        phonePayment:
+          !(chosen && header.payFirst && header.askGuests) &&
+          (await phonePaymentAvailable(tx, payment)),
       },
     };
   };

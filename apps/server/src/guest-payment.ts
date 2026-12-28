@@ -55,6 +55,12 @@ export async function payingPhone(tx: Transaction, visit: PaymentVisit, now: Dat
     throw new GuestPaymentRefusal(resolved.status, resolved.error);
   }
   if (resolved.billId !== billId) throw new GuestPaymentRefusal(409, "bill.closed", { billId });
+  if (
+    (await VENUE_SERVICE.findOrderContext(tx, billId))?.tablePayFirst &&
+    (!resolved.partyId ||
+      (await VENUE_SERVICE.readPartyAllergy(tx, resolved.partyId)).answer === null)
+  )
+    throw new GuestPaymentRefusal(409, "payment.not_offered");
   return resolved.phoneId;
 }
 

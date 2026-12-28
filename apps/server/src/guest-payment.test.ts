@@ -1,3 +1,4 @@
+import { tableSummary } from "./guest-visit.js";
 import { readBillBalance } from "./bill-balance.js";
 import { insertPartyBill } from "./parties.js";
 import { oneBill, observedRelocationSender } from "./testing/table-action-fixture.js";
@@ -1531,6 +1532,37 @@ it.each(["an extra on its own", "half of a single piece"])(
     expect(initiate).not.toHaveBeenCalled();
   },
 );
+
+it("offers Pay on a pay-first waiter bill only after the party answers about allergies", async () => {
+  const { db, venue, payer, billId, partyId, write, origin, press, emailReady } = await checkout();
+  const summary = tableSummary(payer.ring, { payment: { invoiceEmailAvailable: emailReady } });
+  const read = () =>
+    inTx(venue, (tx) => summary(tx, payer.pass, venue.clock.now().instant, billId));
+  await db
+    .update(parties)
+    .set({
+      allergyAnswer: null,
+      allergyAnsweredBy: null,
+      allergyAnsweredAt: null,
+      allergyAnsweredByCustomer: false,
+    })
+    .where(eq(parties.id, partyId));
+  await expect(read()).resolves.toMatchObject({ table: { phonePayment: true } });
+  await db.update(floorZones).set({ tablePayFirst: true }).where(eq(floorZones.id, venue.zoneId));
+  await expect.soft(read()).resolves.toMatchObject({ table: { phonePayment: false } });
+  expect(await write(payer.pass, press, origin)).toMatchObject({
+    status: 409,
+    error: { code: "payment.not_offered" },
+  });
+  expect(await db.select().from(billPayments)).toEqual([]);
+  await inTx(venue, (tx) =>
+    VENUE_SERVICE.writePartyAllergy(tx, partyId, { answer: "none", guests: [] }, venue.operatorId),
+  );
+  await expect(read()).resolves.toMatchObject({ table: { phonePayment: true } });
+  expect(await write(payer.pass, press, origin)).toMatchObject({
+    payment: { state: "waiting", amount: "20.00" },
+  });
+});
 
 it("starts Pay for the seated party after phone ordering switches Off", async () => {
   const { db, payer, write, origin, press, page } = await checkout();
