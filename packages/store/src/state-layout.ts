@@ -19,6 +19,7 @@ export interface StateEntry {
 }
 
 export const VENUE_FILE = "venue.db";
+export const KEPT_SETTINGS_DIR = "kept-settings";
 export const NODE_FILE = "node.db";
 export const DATABASE_FILES = [VENUE_FILE, NODE_FILE] as const;
 export const WAL_SUFFIX = "-wal";

@@ -1,29 +1,36 @@
-import { lstat, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { lstat, mkdtemp, rename, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { ALL_MODULES } from "@waitron/composition";
 import { loadKeyRing, nodeSigningPublicKey } from "@waitron/credentials";
 import { readMembershipTrustSetTx, readNodeMembership, type Transaction } from "@waitron/db";
 import { isMembershipDocument, servingPrimaryNodeId, standingOf } from "@waitron/membership";
-import { readRestoreFlowPhase } from "@waitron/provisioning";
+import { DatabaseSync } from "node:sqlite";
+import type { Database } from "@waitron/db";
+import { changeUnfinished, replacedOrHandedOver } from "./other-box-check.js";
+import { withBackupReadScratch } from "./admin-shutdown-backup.js";
+import { copyVenueFiles } from "./venue-private-copy.js";
 import { AppError, decodeMasterKeyCode, readVariable } from "@waitron/shared";
 import {
   connectionPair,
   drizzleNodeSqlite,
-  ENVIRONMENT_RECOVERY_MOVE_FILE,
   NODE_FILE,
-  NODE_WAL_FILE,
-  REPLACED_RESET_FILE,
-  RESET_REQUEST_FILE,
+  KEPT_SETTINGS_DIR,
+  JOURNAL_SUFFIX,
+  SIDE_FILE_SUFFIXES,
 } from "@waitron/store";
+import { mkdirDurable } from "./fs-atomic.js";
+import { reachDisk } from "./sync-path.js";
 import { loadBoxEnv } from "./box-env.js";
 import { readImmutableNodeDb } from "./emergency-copy-check.js";
 import { publishNodeDb } from "./emergency-copy-placement.js";
 import { errnoOf } from "./errno.js";
-import { readSetupDatabase } from "./first-setup-database-holdings.js";
+import { and, eq, isNotNull } from "drizzle-orm";
+import { box } from "@waitron/node-db";
+import { readRecoveryDatabase } from "./recovery-environment.js";
+import { damageOf, readSetupDatabase } from "./first-setup-database-holdings.js";
 import type { FirstSetupRoots } from "./first-setup-resolution-inspection.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import { readSealedStateRow, unsealNodeState } from "./sealed-state.js";
-import { hasRelinquishmentMark, hasReplacementMark } from "./stop-mark.js";
 
 async function present(file: string) {
   return lstat(file).then(
@@ -32,21 +39,67 @@ async function present(file: string) {
   );
 }
 
+async function keepSettings(venueDir: string) {
+  const parent = join(venueDir, KEPT_SETTINGS_DIR);
+  let kept: string | undefined;
+  // Move the main file first so an interruption cannot boot it without its committed log.
+  for (const suffix of ["", ...SIDE_FILE_SUFFIXES, JOURNAL_SUFFIX]) {
+    const name = NODE_FILE + suffix;
+    const source = join(venueDir, name);
+    if (!(await present(source))) continue;
+    if (!kept) {
+      await mkdirDurable(parent, 0o700);
+      if (!(await lstat(parent)).isDirectory()) throw new AppError("setup.not_ready", {});
+      kept = await mkdtemp(join(parent, "settings-"));
+      await reachDisk(parent);
+    }
+    await rename(source, join(kept, name));
+    await reachDisk(kept);
+    await reachDisk(venueDir);
+  }
+}
+
 export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.ProcessEnv) {
   const { stateDir, venueDir } = roots;
   const env = await loadBoxEnv(base, stateDir);
   const id = readVariable(env, "WAITRON_NODE_ID");
-  if (!id || (await present(join(venueDir, NODE_FILE)))) return;
-  for (const name of [NODE_WAL_FILE, NODE_FILE + "-shm", NODE_FILE + "-journal"])
-    if (await present(join(venueDir, name))) return;
-  if (
-    (await hasReplacementMark(stateDir)) ||
-    (await hasRelinquishmentMark(stateDir, id)) ||
-    (await readRestoreFlowPhase(stateDir))
-  )
-    return;
-  for (const name of [RESET_REQUEST_FILE, REPLACED_RESET_FILE, ENVIRONMENT_RECOVERY_MOVE_FILE])
-    if (await present(join(stateDir, name))) return;
+  if (!id) return;
+  const identity = (db: Database) =>
+    db
+      .select({ id: box.nodeId })
+      .from(box)
+      .where(and(eq(box.nodeId, id), isNotNull(box.signingKeyCiphertext)));
+  try {
+    const [key] = await readRecoveryDatabase(roots, identity, NODE_FILE).catch(
+      async (error: unknown) => {
+        if (!(error instanceof AppError && error.code === "setup.not_ready")) throw error;
+        // Only a private copy may replay a rollback journal or reconstruct missing shared memory.
+        return withBackupReadScratch(stateDir, "settings-", async (scratch) => {
+          if (
+            !(await copyVenueFiles(
+              venueDir,
+              scratch,
+              () => {
+                throw error;
+              },
+              NODE_FILE,
+            ))
+          )
+            throw error;
+          using connection = new DatabaseSync(join(scratch, NODE_FILE));
+          return await identity(
+            drizzleNodeSqlite(connectionPair(connection, connection), {
+              schema: {},
+            }) as unknown as Database,
+          );
+        });
+      },
+    );
+    if (key) return;
+  } catch (error) {
+    if (errnoOf(error) !== "ENOENT" && !damageOf(error)) throw error;
+  }
+  if ((await replacedOrHandedOver(stateDir, id)) || (await changeUnfinished(stateDir))) return;
   let recovery:
     | { status: { copy: boolean; spare: boolean }; restore: (code: string) => Promise<void> }
     | undefined;
@@ -85,6 +138,7 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
           );
           if (nodeSigningPublicKey(key) !== expected)
             throw new AppError("node.identity_mismatch", {});
+          await keepSettings(venueDir);
           await publishNodeDb(staged, venueDir);
         } finally {
           await rm(dir, { recursive: true, force: true });

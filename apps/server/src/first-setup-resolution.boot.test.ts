@@ -3,7 +3,7 @@ import { mkdtemp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 
 import { tmpdir } from "node:os";
 import type { IncomingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
 import * as entry from "./node-entry.js";
 import { FRESH } from "./recovery-state.js";
@@ -17,7 +17,17 @@ import {
   startAgainMarkerFor,
   writeStartAgainMarker,
 } from "@waitron/provisioning";
-import { CORE_MIGRATIONS, LOG_FILE_NAME } from "@waitron/db";
+import { settingsRecovery } from "./settings-recovery.js";
+import { HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
+import { nodeDumpEntry } from "./testing/node-copy.js";
+import { writeSealedStateRow, sealNodeState } from "./sealed-state.js";
+import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
+import { seedNode } from "@waitron/db/testing/seed.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { establishNodeIdentity } from "./node-identity.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
+import { CORE_MIGRATIONS, LOG_FILE_NAME, withTransaction, writeNodeMembership } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { startServerOrFirstSetupResolution } from "./first-setup-launch.js";
@@ -1082,3 +1092,114 @@ it.each(MODES)(
     expect(next.restart).not.toHaveBeenCalled();
   },
 );
+
+describe("settings recovery", () => {
+  const solo = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+  async function soloSettings(copy = false) {
+    const root = await mkdtemp(join(tmpdir(), "solo-settings-"));
+    dirs.push(root);
+    const roots = { stateDir: join(root, "state"), venueDir: join(root, "venue") };
+    await mkdir(roots.stateDir);
+    await mkdir(roots.venueDir);
+    const id = await seedNode(solo.db);
+    const env = {
+      WAITRON_NODE_ID: id,
+      WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+    };
+    const file = join(roots.venueDir, "node.db");
+    await solo.node.archiveTo(file);
+    await establishNodeIdentity({ ownerDb: solo.db, node: solo.node, ring: loadKeyRing(env) }, id);
+    await writeNodeMembership(solo.db, signedMembershipDoc(1, { signerNodeId: id }));
+    if (copy) {
+      const packet = sealNodeState(
+        [await nodeDumpEntry(solo.node, root)],
+        sealingPublicKey(HELD_MASTER_KEY),
+      );
+      await withTransaction(solo.db, (tx) => writeSealedStateRow(tx, id, packet, new Date()));
+    }
+    await solo.db.archiveTo(join(roots.venueDir, "venue.db"));
+    return { roots, env, file, start: () => resolveFirstSetupEntry(roots, env) };
+  }
+
+  it.each(["keyless", "empty", "damaged", "missing"])(
+    "stops a solo box with %s settings and no copy",
+    async (kind) => {
+      const { file, start } = await soloSettings();
+      if (kind === "missing") await rm(file);
+      if (kind === "empty" || kind === "damaged")
+        await writeFile(file, kind === "empty" ? "" : "bad database");
+      const result = await start();
+      if (result.kind !== "resolution") throw new Error(result.kind);
+      expect(
+        await (await result.app.request("/setup-api/first-setup/status")).json(),
+      ).toMatchObject({
+        settings: { copy: false, spare: false },
+      });
+    },
+  );
+
+  it("starts normally with the signing key only in the write-ahead log", async () => {
+    const { file, start } = await soloSettings();
+    const signed = file + ".signed";
+    await solo.node.archiveTo(signed);
+    const node = new DatabaseSync(file);
+    try {
+      node.exec("pragma journal_mode = wal; pragma wal_checkpoint(truncate)");
+      const before = await readFile(file);
+      node.prepare("attach database ? as signed").run(signed);
+      node.exec("insert into box select * from signed.box");
+      expect(await readFile(file)).toEqual(before);
+      expect((await start()).kind).toBe("normal");
+    } finally {
+      node.close();
+    }
+  });
+
+  it("leaves a handed-over box with lost settings on the normal refusal path", async () => {
+    const { roots, env, start } = await soloSettings();
+    await writeRelinquishmentMark(roots.stateDir, env.WAITRON_NODE_ID);
+    expect((await start()).kind).toBe("normal");
+  });
+
+  it.each([
+    "pending-adoption.json",
+    "reset-request.json",
+    "replaced.json",
+    "environment-recovery-move.json",
+  ])("does not offer repair beside %s", async (name) => {
+    const { roots, env } = await soloSettings(true);
+    await writeFile(join(roots.stateDir, name), "{}");
+    expect(await settingsRecovery(roots, env)).toBeUndefined();
+  });
+
+  it("keeps the previous settings and logs across a failed publication and retry", async () => {
+    const { roots, env, file, start } = await soloSettings(true);
+    const old = await readFile(file);
+    await writeFile(file + "-journal", "leftover");
+    await writeFile(file + "-shm", "index");
+    await writeFile(file + "-wal", "");
+    const venue = join(roots.venueDir, "venue.db");
+    const before = await readFile(venue);
+    const incoming = file + ".incoming";
+    await mkdir(incoming);
+    const attempt = await settingsRecovery(roots, env);
+    await expect(attempt!.restore(HELD_MASTER_KEY_TEXT)).rejects.toMatchObject({
+      code: "ERR_FS_EISDIR",
+    });
+    await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+    const kept = join(roots.venueDir, "kept-settings");
+    const names = await readdir(kept);
+    expect(names).toHaveLength(1);
+    const previous = join(kept, names[0]!, "node.db");
+    expect(await readFile(previous)).toEqual(old);
+    expect(await readFile(previous + "-journal", "utf8")).toBe("leftover");
+    expect(await readFile(previous + "-shm", "utf8")).toBe("index");
+    expect((await stat(previous + "-wal")).size).toBe(0);
+    await rm(incoming, { recursive: true });
+    const retry = await settingsRecovery(roots, env);
+    await retry!.restore(HELD_MASTER_KEY_TEXT);
+    expect((await start()).kind).toBe("normal");
+    expect(await readFile(venue)).toEqual(before);
+    expect(await readdir(kept)).toEqual(names);
+  });
+});

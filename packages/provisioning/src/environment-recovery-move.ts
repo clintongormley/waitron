@@ -37,6 +37,7 @@ import {
   JOURNAL_SUFFIX,
   NODE_WAL_FILE,
   NODE_FILE,
+  KEPT_SETTINGS_DIR,
   VENUE_LITESTREAM_DIR,
 } from "@waitron/store";
 import { lockVenueDatabase } from "@waitron/db";
@@ -90,6 +91,7 @@ const VENUE = [
   `${NODE_FILE}${SHM_SUFFIX}`,
   `${NODE_FILE}${JOURNAL_SUFFIX}`,
   NODE_FILE,
+  KEPT_SETTINGS_DIR,
   VENUE_LITESTREAM_DIR,
   "first-setup-workspaces",
   "first-setup-selection.json",
