@@ -29,6 +29,8 @@ import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { establishNodeIdentity } from "./node-identity.js";
+import { TLS_JOINED_FILE } from "@waitron/store";
+import * as holdings from "./first-setup-database-holdings.js";
 import { markJoined } from "./box-tls-install.js";
 import * as sealed from "./sealed-state.js";
 import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
@@ -1220,7 +1222,13 @@ describe("settings recovery", () => {
     } else await writeFile(file, "");
     await damageTable(roots.venueDir, "master_keys");
     if (kind === "healthy" || kind === "spare") expect((await start()).kind).toBe("normal");
-    else await expectNoCopy(await start(), kind === "main");
+    else {
+      const log = vi.fn();
+      await expectNoCopy(await resolveFirstSetupEntry(roots, env, undefined, log), kind === "main");
+      expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", {
+        code: "errcode 11",
+      });
+    }
   });
 
   it("keeps a missing venue on the normal setup path", async () => {
@@ -1236,9 +1244,24 @@ describe("settings recovery", () => {
     await damageTable(roots.venueDir, "node_membership");
     await expectNoCopy(await start());
     await markJoined(roots.stateDir, "other");
-    expect(await start()).toMatchObject({
-      kind: "refused",
-      code: "provisioning.database_unreachable",
+    const refusal = { kind: "refused", code: "provisioning.database_unreachable" };
+    expect(await start()).toMatchObject(refusal);
+    const marker = join(roots.stateDir, TLS_JOINED_FILE);
+    await rm(marker);
+    await symlink(marker, marker);
+    expect(await start()).toMatchObject(refusal);
+  });
+
+  it("warns when the log hides records and the reader skips the copy check", async () => {
+    const { roots, env } = await soloSettings(true);
+    const log = vi.fn();
+    vi.spyOn(holdings, "readSetupDatabase").mockResolvedValueOnce({
+      kind: "read",
+      holdings: { rows: 2, kept: 1, records: 1, accepted: 0 },
+    });
+    expect((await settingsRecovery(roots, env, log))?.status.copy).toBe(false);
+    expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", {
+      code: "incomplete_read",
     });
   });
 

@@ -202,7 +202,7 @@ export async function settingsRecovery(
     };
   }).catch((error: unknown) => {
     inspected = false;
-    return error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown");
+    return { code: error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown") };
   });
   if (inspected) return recovery;
 
@@ -216,7 +216,7 @@ export async function settingsRecovery(
     }
   }
   log?.("warn", "settings.inspection_failed", {
-    code: typeof result === "string" ? result : result.kind,
+    code: "code" in result ? result.code : "incomplete_read",
   });
   return {
     unknownRole: !role,
