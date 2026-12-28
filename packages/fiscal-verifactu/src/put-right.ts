@@ -82,8 +82,9 @@ export function putRightFor(
     if (message.toLowerCase().includes("descripcionoperacion"))
       return { kind: "record-correction" };
   }
-  // AEAT already holds a record under a duplicate's number.
-  return code === 3000 ? none : { kind: "resend" };
+  // A resend says AEAT holds nothing under the number: not so for a duplicate, or once it took in
+  // another version.
+  return code === 3000 || !view.everyFilingRefused ? none : { kind: "resend" };
 }
 
 /* `@waitron/verifactu`'s `validate` refuses these in `DescripcionOperacion` (`DESCRIPCION_LENGTH`,

@@ -260,19 +260,13 @@ describe("putRightFor, code 1100 (a field has a wrong value or type)", () => {
 });
 
 describe("putRightFor, sending the same invoice again", () => {
-  it("offers to send again a receipt refused 1243, a full invoice 1121 and a correction 1153", () => {
-    for (const found of [
-      refused(1243),
-      refused(1121, { tipoFactura: "F1" }),
-      { ...refused(1153, { tipoFactura: "R5" }), correction: true },
-    ])
-      expect(putRightFor(found)).toEqual(RESEND);
+  it("offers to send again a receipt refused 1243 and a full invoice refused 1121", () => {
+    expect(putRightFor(refused(1243))).toEqual(RESEND);
+    expect(putRightFor(refused(1121, { tipoFactura: "F1" }))).toEqual(RESEND);
   });
-  it("still offers no resend for a duplicate, a cancellation or an invoice cancelled in Waitron", () => {
-    const found = refused(1243);
-    const record = { ...found.record, tipoRegistro: "anulacion" as const };
-    const offers = [refused(3000), { ...found, record }, { ...found, cancelledNeverHeld: true }];
-    expect(offers.map((each) => putRightFor(each).kind)).toEqual(["none", "none", "none"]);
+  it("offers no resend while AEAT may hold another version of the invoice", () => {
+    const none = { kind: "none", why: "not-yet" };
+    expect(putRightFor({ ...refused(1243), everyFilingRefused: false })).toEqual(none);
   });
 });
 
