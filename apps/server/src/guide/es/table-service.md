@@ -1695,17 +1695,21 @@ Si la pestaña **Traslados** del panel no puede cargar los ajustes de un departa
 
 ## Vender para tomar aquí o para llevar {#eat-here-or-take-away}
 
-Donde la comida para llevar paga otro IVA, la pestaña **Servicio** de un departamento en el panel
-pregunta **Cómo se vende**: **Para tomar aquí**, **Para llevar** o **Se elige en la caja**. Con
-**Se elige en la caja**, el personal lo elige en cada pedido, y **Empieza como** fija cómo empieza
-un pedido de mostrador; un pedido en mesa empieza para tomar aquí. Los pedidos ya abiertos siguen
-como estaban cuando cambias esto.
+Si la comida para llevar tiene otro tipo de IVA, abre la pestaña **Servicio** del departamento
+en el panel. En los departamentos con **Mostrador**, **Cómo se vende** ofrece **Para tomar
+aquí**, **Para llevar** o **Se elige en la caja**. Con **Se elige en la caja**, **Empieza como**
+fija la opción inicial de los pedidos de mostrador. Los pedidos abiertos conservan su opción.
 
 En el **Mostrador**, elige **Para tomar aquí** o **Para llevar** al pulsar **Cobrar**, incluso
 si solo sirves una bebida. Si envías el pedido primero, elige al pulsar **Enviar**. Al cobrar, la caja
-conserva esa elección. En una mesa, elige sobre el pedido antes de enviarlo o cobrarlo.
-Una cuenta se queda como está cuando pasa a otra mesa o departamento, así que cobra lo que se lleven
-de una comida tomada aquí en una cuenta para llevar aparte.
+conserva esa elección.
+
+Cada cuenta nueva en una mesa empieza como **Para tomar aquí**. Si un cliente de una mesa pide
+algo para llevar, véndelo en el **Mostrador**.
+
+Al mover una cuenta entera a otra mesa o departamento, se mantiene la opción original. Si pasas
+una cuenta para llevar a una mesa, abre allí una cuenta nueva para lo que pidan para tomar en la
+mesa.
 
 ## Poner nombre a una cuenta {#bill-names}
 

@@ -1,3 +1,4 @@
+import { addTabRound } from "./testing/order-writer-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
@@ -145,7 +146,7 @@ describe("a bill moved within its own department keeps its way", () => {
     expect(ticketItemCount(id)).toBeGreaterThan(0);
     const read = await send(venue.app, venue.cookie, "GET", `/api/working-orders/${id}`);
     expect(read.status).toBe(200);
-    expect(read.json).toMatchObject({ dining: "takeaway", diningChoice: "locked" });
+    expect(read.json).toMatchObject({ dining: "takeaway", diningChoice: "none" });
   });
 
   it("keeps a takeaway bill takeaway when the whole bill moves to another table", async () => {
@@ -207,6 +208,48 @@ describe("a bill moved into another department keeps its way", () => {
       expectedPartyRevision: revisionOf(seated.partyId),
     });
   }
+
+  it("files a moved takeaway order at 4% and a new bill at that table at 10%", async () => {
+    await takeawayRates(venue, { Octopus: "4.00" });
+    const id = await counterOrder("takeaway");
+    await deliSells("takeaway");
+    const table = await deliTable();
+    const moved = await post(`/api/bills/${id}/move`, {
+      to: { tableId: table.id },
+      partyId: null,
+      otherPartyId: null,
+      submissionId: randomUUID(),
+      allergy: { party: { answer: "none", guests: [] }, ticks: [] },
+    });
+    expect(moved.status).toBe(200);
+    const [order] = await venue.db
+      .select({ partyId: workingOrders.partyId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, id));
+    const partyId = order!.partyId!;
+    const opened = await send(venue.app, venue.cookie, "POST", `/api/parties/${partyId}/bills`, {
+      expectedPartyRevision: revisionOf(partyId),
+    });
+    expect(opened.status).toBe(200);
+    const second = opened.json.billId as string;
+    await inTx(venue, (tx) =>
+      addTabRound(tx, venue.cfg, second, [
+        { menuItemId: venue.offerFor("Octopus"), quantity: "1" },
+      ]),
+    );
+    for (const [bill, rate] of [
+      [id, "4.00"],
+      [second, "10.00"],
+    ] as const) {
+      expect((await cashPayment(venue, venue.cookie, bill, "100.00")).status).toBe(200);
+      const records = venue.db.all<{ desglose: string }>(
+        sql`select r.desglose from verifactu_records r join sales s on s.id = r.sale_id
+          where s.working_order_id = ${bill}`,
+      );
+      expect(records).toHaveLength(1);
+      expect(JSON.parse(records[0]!.desglose)).toMatchObject([{ TipoImpositivo: rate }]);
+    }
+  });
 
   it("keeps an unsent eaten-in counter bill eaten in at a table of a takeaway-only department, and files the dine-in rate", async () => {
     await takeawayRates(venue, { Octopus: "21.00" });

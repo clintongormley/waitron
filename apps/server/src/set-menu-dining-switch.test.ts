@@ -203,7 +203,7 @@ async function whileLateSoupMenuOnSale(act: () => Promise<void>): Promise<void> 
 
 const recordedSetMenus = (id: string) => inTx(venue, (tx) => readBillSetMenuVersions(tx, id));
 
-it("records no set menu that went on sale after a table bill's dishes were ordered when it is switched to takeaway", async () => {
+it("records no set menu that went on sale after a table bill's dishes were ordered when a switch to takeaway is refused", async () => {
   const [table] = await venue.db
     .select({ departmentId: floorZones.departmentId, dining: departments.dining })
     .from(floorZones)
@@ -221,14 +221,16 @@ it("records no set menu that went on sale after a table bill's dishes were order
   try {
     await whileLateSoupMenuOnSale(async () => {
       const { revision } = await order(id);
-      await inTx(venue, async (tx) =>
-        switchOrderDining(tx, id, "takeaway", revision, {
-          operatorId: OPERATOR,
-          expectedEdit: await readBillEditState(tx, id),
-        }),
-      );
+      await expect(
+        inTx(venue, async (tx) =>
+          switchOrderDining(tx, id, "takeaway", revision, {
+            operatorId: OPERATOR,
+            expectedEdit: await readBillEditState(tx, id),
+          }),
+        ),
+      ).rejects.toMatchObject({ code: "order.dining_fixed" });
 
-      expect(await order(id)).toMatchObject({ dining: "takeaway" });
+      expect(await order(id)).toEqual({ dining: "eat_in", revision });
       expect(await shape(id)).toEqual(SOUP_A_LA_CARTE());
       expect(await recordedSetMenus(id)).toEqual(recorded);
     });

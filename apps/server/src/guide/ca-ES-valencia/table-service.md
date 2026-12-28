@@ -1715,17 +1715,21 @@ Si la pestanya **Traspassos** del tauler no pot carregar la configuració d’un
 
 ## Ven menjar per a menjar ací o per a emportar {#eat-here-or-take-away}
 
-On el menjar per a emportar paga un IVA diferent, la pestanya **Servei** d’un departament en el
-tauler pregunta **Com es ven**: **Per a menjar ací**, **Per a emportar** o **Es tria a la caixa**. Amb
-**Es tria a la caixa**, el personal ho tria per a cada comanda, i **Comença com a** fixa com comença
-una comanda del taulell; una comanda de taula comença per a menjar ací. Les comandes ja obertes
-mantenen la seua modalitat quan canvies això.
+Si el menjar per a emportar té un IVA diferent, obri la pestanya **Servei** del departament en
+el tauler. En els departaments amb **Taulell**, **Com es ven** oferix **Per a menjar ací**,
+**Per a emportar** o **Es tria a la caixa**. Amb **Es tria a la caixa**, **Comença com a** fixa
+l’opció inicial de les comandes del taulell. Les comandes obertes conserven la tria.
 
 En el **Taulell**, tria **Per a menjar ací** o **Per a emportar** quan prems **Cobra**, fins i tot
 per a una beguda que servixes tu mateix. Si primer envies la comanda, tria-ho en **Envia**. Cobra
-conserva eixa tria. En una taula, tria-ho damunt de la comanda abans d’enviar-la o de cobrar-la.
-Un compte conserva la seua modalitat quan es mou a una altra taula o departament, així que cobra el
-que s’emporten d’un àpat menjat ací en un compte per a emportar a part.
+conserva eixa tria.
+
+Cada compte nou en una taula comença com a **Per a menjar ací**. Si un client d’una taula demana
+alguna cosa per a emportar, ven-la en el **Taulell**.
+
+Si mous un compte sencer a una altra taula o departament, conserva la tria original. Si passes
+un compte per a emportar a una taula, obri allí un compte nou per al que demanen per a menjar a
+taula.
 
 ## Dona un nom a un compte {#bill-names}
 

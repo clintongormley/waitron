@@ -1,3 +1,4 @@
+import { setDining } from "./testing/takeaway-menu.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -51,8 +52,8 @@ useVenueDb({
   },
 });
 
-const post = (path: string, body: unknown, method = "POST"): Promise<Answer> =>
-  send(venue.app, venue.cookie, method, path, body);
+const post = (path: string, body: unknown): Promise<Answer> =>
+  send(venue.app, venue.cookie, "POST", path, body);
 
 const editOf = (billId: string) => inTx(venue, (tx) => readBillEditState(tx, billId));
 
@@ -78,18 +79,7 @@ async function payFor(party: Party, dish: Dish, method: "cash" | "reader"): Prom
  * since made a full invoice. */
 async function madeFullAfterTheLemonadeLeft(dining: Dining) {
   const party = await seatedWith(venue);
-  if (dining === "takeaway")
-    ok(
-      await post(
-        `/api/working-orders/${party.tabId}/dining`,
-        {
-          dining,
-          revision: await fixture.billRevisionOf(venue, party.tabId),
-          expectedEdit: await editOf(party.tabId),
-        },
-        "PUT",
-      ),
-    );
+  if (dining === "takeaway") await inTx(venue, (tx) => setDining(tx, party.tabId, dining));
   ok(
     await post(`/api/parties/${party.partyId}/groups`, {
       expectedEdit: await editOf(party.tabId),

@@ -1,4 +1,4 @@
-import { and, eq, inArray } from "drizzle-orm";
+import { and, eq, inArray, ne } from "drizzle-orm";
 import { chargesTakeawayVat } from "@waitron/country-packs";
 import {
   departments,
@@ -35,10 +35,6 @@ export async function departmentDining(
   return row;
 }
 
-/**
- * Of the named orders, those staff may switch between eaten here and takeaway while nothing is sent
- * or paid: their department leaves the way to the till, in a region that charges takeaway VAT.
- */
 export async function findOrdersWithDiningChoice(
   tx: Transaction,
   workingOrderIds: readonly string[],
@@ -49,7 +45,11 @@ export async function findOrdersWithDiningChoice(
     .from(workingOrders)
     .innerJoin(departments, eq(departments.id, workingOrders.departmentId))
     .where(
-      and(inArray(workingOrders.id, [...workingOrderIds]), eq(departments.dining, "till_choice")),
+      and(
+        ne(workingOrders.serviceMode, "table_tab"),
+        inArray(workingOrders.id, [...workingOrderIds]),
+        eq(departments.dining, "till_choice"),
+      ),
     );
   return new Set(rows.map((row) => row.id));
 }

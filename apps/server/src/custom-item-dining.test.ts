@@ -1,3 +1,4 @@
+import { setDining } from "./testing/takeaway-menu.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { asc, eq, sql } from "drizzle-orm";
@@ -400,8 +401,7 @@ describe("a custom item nobody chose a rate for, moved between bills", () => {
       ]);
       return { tableId: table.id, tabId: seated.tabId };
     });
-    const away = await switchTo(v, second, "takeaway");
-    expect(away.status, JSON.stringify(away.json)).toBe(200);
+    await inTx(v.venue, (tx) => setDining(tx, second, "takeaway"));
     const part = await send(
       v.venue.app,
       v.venue.cookie,
