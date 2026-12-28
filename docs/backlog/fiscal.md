@@ -391,7 +391,8 @@ No stored fiscal row is to be rewritten.
 - **When a pull request next rebuilds the fiscal tables, remove the sending state `detenido`**
   (watcher, 2026-12-28, A2571). Nothing writes it. It stands in two lists that must agree:
   `ENVIO_STATES` (`src/filing-states.ts`) and the table's `verifactu_submissions_estado_ck`
-  (`src/schema/verifactu-submissions.ts`).
+  (`src/schema/verifactu-submissions.ts`). `src/dashboard/filing-progress.ts` leaves it out by name,
+  and comments in `src/reconcile.ts` and `src/backend.ts` still speak of it.
 
 ## Reporting — the fiscal remainder (parked)
 
@@ -601,7 +602,7 @@ remedy. The public permitted-remedy set stays empty. The completed implementatio
 owner's fiscal review before landing and separate legal authority before production enablement.
 
 No product path reaches the held-cancellation remedy today: the filing queue setting such a
-cancellation aside (`cancelsRefusedOriginal`, `setAside` and `setAsideHeldCancellations` in
+cancellation aside (`cancelsRefusedOriginal` and `setAside` in
 `packages/fiscal-verifactu/src/drain.ts`), `releaseHeldCancellation`
 (`packages/fiscal-verifactu/src/record-remedy-held.ts`) and the correction remedy's exception for a
 held (`retenido`) cancellation (`packages/fiscal-verifactu/src/record-remedy.ts:185-187`), a remedy

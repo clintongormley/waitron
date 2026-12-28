@@ -54,7 +54,7 @@ reply, it is labelled `missing-service-reply`; that omission remains recorded.
 successor as a control. Its test chain requires the intended 1161 refusal of the original.
 It then keeps the cancellation unsent and sends a successor linked to that cancellation's
 hash. This matches the hold in `haltOpenChainClaims` in Waitron's drain rather than testing a
-cancellation already submitted to AEAT.
+cancellation already submitted to AEAT. *(2026-12-28, A2571: this hold is gone; refusals hold nothing.)*
 
 Publish the actual results as a separate dated receipt in the approved design's §7.1. Keep
 protocol observations separate from adviser answers. The two local fake-service runs qualify

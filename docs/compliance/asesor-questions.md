@@ -3845,7 +3845,7 @@ registros de facturación pendientes de remitir» (OM art. 16.4, as quoted in
 What Waitron does today, in `packages/fiscal-verifactu/src/drain.ts`:
 
 While an earlier record of the chain is being sent, or waits for a retry because its answer is
-unknown, a later record not yet sent waits, and goes once that earlier record has its answer.
+unknown, a later record not yet sent waits, and goes with that retry or after the answer.
 *(2026-12-28, A2571: the hold after three refusals in a row with one code is gone, by the owner's
 decision.)*
 
@@ -3861,14 +3861,14 @@ service accepted, without a warning, a later record after a conflict over change
 after a conflict over a cancelled record was tested). Also since 2026-10-12, a cancellation whose
 original AEAT refused is set aside on its own: it is not sent, it holds nothing behind it, and it
 opens a filing case for a person to resolve with its original (Q40 asks whether keeping it back is
-admissible). Nothing in Waitron sets `SinRegistroPrevio` yet (Q40(c)).
+admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)).
 
 > Cada registro de facturación lleva la huella del registro anterior de su cadena. Cuando un
 > registro no puede darse por resuelto, nuestro SIF retiene sin remitir los registros posteriores
 > de esa cadena en un solo caso: mientras se desconoce la respuesta de la AEAT a un registro
-> anterior y está pendiente su reenvío. Se remiten en cuanto ese registro tiene respuesta.
+> anterior y está pendiente su reenvío. Se remiten junto con ese reenvío o tras su respuesta.
 >
-> Tras un rechazo, sean cuantos sean seguidos, seguimos remitiendo los posteriores, también tras un
+> Tras uno o varios rechazos seguidos, seguimos remitiendo los posteriores, también tras un
 > rechazo por duplicado (error 3000) cuando la AEAT conserva con ese número y fecha otro registro
 > distinto o uno anulado (Q35, Q39). Una anulación de una factura que la AEAT rechazó no se remite
 > (Q40): queda apartada sola, sin retener nada detrás, y abre un caso para que una persona la
@@ -3876,8 +3876,8 @@ admissible). Nothing in Waitron sets `SinRegistroPrevio` yet (Q40(c)).
 >
 > En el entorno de pruebas de la AEAT se aceptaron sin avisos (`Correcto`) registros encadenados a
 > uno rechazado, a uno rechazado por duplicado (también en el mismo envío) y a una anulación que la
-> AEAT nunca recibió. No hemos probado un registro que llegue a la AEAT antes que su anterior, ni el
-> entorno de producción.
+> AEAT nunca recibió. También se aceptaron sin avisos dos registros que llegaron después de los que
+> les siguen. No hemos probado el entorno de producción.
 >
 > **(a)** La FAQ de desarrolladores, §5, dice que «no pueden quedar RF generados sin remitir a la
 > AEAT», y la OM, art. 16.4, exige reintentar al menos cada hora el envío de los registros

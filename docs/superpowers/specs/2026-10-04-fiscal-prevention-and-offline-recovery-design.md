@@ -180,6 +180,7 @@ landed W41s-3b version. Update, 2026-10-12 (W41s-3d):** the hourly retry sends
 a brake-held chain's first held record once an hour (`claimProbes`); an accept or a refusal with
 another code can release eligible brake holds, and a refusal with the run's code keeps them held.
 The alert's “Since” retains the time the run reached three same-code refusals (owner, 2026-10-12).
+*(2026-12-28, A2571: the hold after three refusals, with its hourly retry and its alert, is gone; refusals hold nothing.)*
 Details:
 [W41s details](../../backlog/fiscal.md#w41s-fiscal-prevention-and-offline-recovery--design-and-revised-plan-approved-2026-10-04).
 
