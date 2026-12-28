@@ -79,7 +79,7 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
   update(): void;
   requestLeave(proceed: () => void | Promise<void>): void;
   switchBill(billId: string): Promise<void>;
-  refund(excess: string, finish?: true): Promise<true | void>;
+  refund(excess: string, options?: { finish?: true; most?: string }): Promise<true | void>;
   keepTip(ask: KeepAsTipAsk): Promise<boolean>;
   rereadParty(): Promise<boolean>;
   finishCurrent(composition: BillComposition): boolean;
@@ -340,7 +340,7 @@ export class FinishTable {
     if (this.host.activeTabId === id) {
       if (action === "refund") {
         open.refunding = true;
-        const opened = await this.host.refund(excess, true);
+        const opened = await this.host.refund(excess, { finish: true });
         if (opened && open.refunding) {
           open.activity = undefined;
           this.host.update();

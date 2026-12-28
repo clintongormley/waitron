@@ -4867,13 +4867,13 @@ export class TillApp extends TillStartup {
       switchBill: async (id) => {
         if (await app.#billNavigation.switchToBill(id)) await app.#tableReads.loadTabLines();
       },
-      refund: (excess, finish) =>
+      refund: (excess, options) =>
         app.#refunds.openRefund(
           excess,
           app.activeTabId !== undefined
             ? { surface: "table", billId: app.activeTabId, visit: app.#orderVisit }
             : undefined,
-          { finish },
+          options,
         ),
       keepTip: (ask) => app.#onKeepAsTip(ask),
       rereadParty: () => app.#tableReads.retakePartyFromFloor(),

@@ -1530,21 +1530,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     };
     const rows = Object.keys(gross).map(unserved);
     for (const row of rows) row.context.stage = "started";
-    /** The whole price of every dish sent to be refunded, as the box asks it back. */
-    let asked = "0.00";
+    const bill = emptiedBill("37.90");
     const finishTable = vi
       .fn()
       .mockRejectedValueOnce(refusal(rows))
-      .mockImplementation(async (_p, _r, _k, { cancellations }) => {
-        asked = cancellations
-          .filter((row: { removeCharge?: true }) => row.removeCharge)
-          .reduce((sum: number, row: { lineId: string }) => sum + Number(gross[row.lineId]), 0)
-          .toFixed(2);
-        return closedOverpaid(["wo-4", asked]);
-      });
+      .mockImplementation(bill.remove);
     const { el } = await mountFinish({
       finishTable,
-      getBillBalance: vi.fn(async (billId: string) => overpaidBy(billId, asked)),
+      ...bill.reads,
       getCancellation: vi.fn(async (_p: string, id: string) => ({
         ...consent(rows.find((row) => row.lineId === id)!),
         refundValue: { quantity: "1.000", gross: gross[id]! },
@@ -1580,6 +1573,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       ["line-2", true],
       ["line-3", undefined],
     ]);
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
     await expect.poll(() => refundWindow(el)?.suggested).toBe("37.90");
   });
 
@@ -2203,15 +2197,13 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         named("line-3", "Water", "1.000"),
       ];
       rows[2]!.context.stage = "started";
+      const bill = emptiedBill("16.50");
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal(rows))
-          .mockResolvedValue(closedOverpaid(["wo-4", "16.50"])),
+        finishTable: vi.fn().mockRejectedValueOnce(refusal(rows)).mockImplementation(bill.remove),
         getCancellation: vi.fn(async (_p: string, id: string) =>
           consent(rows.find((row) => row.lineId === id)!),
         ),
-        getBillBalance: balances({ "wo-4": "16.50" }),
+        ...bill.reads,
       });
       await openFinish(el);
       await userEvent.click(
@@ -2231,6 +2223,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         "r-cancel",
       ]);
       await expect.poll(() => refundWindow(el)?.suggested).toBe("16.50");
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
       expect(amount(el)).toBe("16.50");
       await giveBackOverpaid(el);
       await expect.poll(() => refundsSent()).toHaveLength(1);
@@ -2926,20 +2919,19 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       );
     });
 
-    /** Finish answers `finished` for wo-4 while the balance the window reads says `live`, over two
-     * cash payments. */
     async function finishedAt(finished: string, live: string) {
+      const bill = emptiedBill(finished);
       const balance = overpaidBy("wo-4", live);
+      const latest = (8 + Number(live)).toFixed(2);
       const earlier = "2026-09-30T19:00:00.000Z";
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal())
-          .mockResolvedValue(closedOverpaid(["wo-4", finished])),
+        ...bill.reads,
+        finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockImplementation(bill.remove),
         getBillBalance: vi.fn(async () => ({
           ...balance,
+          status: "open",
           payments: [
-            ...balance.payments,
+            paymentOf({ id: "pay-wo-4", applied: latest, tendered: latest }),
             paymentOf({
               id: "pay-wo-4-b",
               submissionId: "sub-b",
@@ -2961,8 +2953,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       ["5.50", "8.00", "5.50"],
       ["5.50", "3.00", "3.00"],
     ] as const)
-      it(`offers at most ${most} when Finish said ${finished} and the bill now says ${live}, on either payment`, async () => {
+      it(`offers at most ${most} when the order showed ${finished} and the bill now says ${live}, on either payment`, async () => {
         const el = await finishedAt(finished, live);
+        expect(tableOrder(el)?.orderId).toBe("wo-4");
         expect(amount(el)).toBe(most);
         expect(refundWindow(el)!.overpaid).toMatchObject({ excess: most, excessOnly: true });
         emit(
@@ -3146,15 +3139,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it("asks the same approver again without retaining the PIN when an approved answer is lost", async () => {
+    const bill = emptiedBill();
     let approved = 0;
     const finish = vi.fn(async (...args: unknown[]) => {
       if (args[3] === undefined) throw refusal();
       const command = args[3] as { approver?: { personId: string; pin: string } };
       if (command.approver === undefined) throw { code: "authorization.not_permitted" };
       if (++approved <= 3) throw new TypeError("Failed to fetch");
-      return closedOverpaid(["wo-4", "5.50"]);
+      return bill.remove();
     });
-    const { el } = await mountFinish({ finishTable: finish, getBillBalance: balances() });
+    const { el } = await mountFinish({ finishTable: finish, ...bill.reads });
     await openFinish(el);
     await choose(el, true);
     emit(approval(el)!, "override-confirm", { personId: "m1", pin: "7777" });
@@ -3181,6 +3175,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       (finish.mock.calls[2]![3] as { submissionId: string }).submissionId,
     );
     await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
     for (const storage of [localStorage, sessionStorage])
       for (const key of Object.keys(storage)) {
         expect(storage.getItem(key)).not.toContain("7777");
