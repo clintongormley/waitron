@@ -551,20 +551,23 @@ be found is solid teal from the start.
   keyboard, the field also shows the focus ring beside that line (Patterns, "Focus ring"). A boxed
   field has no bottom line: its border thickens to 2px of Waitron Teal instead, with no ring
   unless it is invalid.
-- **Error:** a red bottom line and a message under each invalid field: red, in the small text size,
+- **Error:** a field filled in wrongly has a red bottom line and a message under it; one left
+  empty has no
+  message (Required). The message is red, in the small text size,
   4 px under the field, under the last choice of a group, under a switch, under a list's outline, or
   under a whole row with its button, drawn by `fieldFeedbackStyles`
   (`packages/ui-core/src/field-styles.ts`). In a long form, also show one line above the buttons
   saying what failed, such as “2 fields are not valid.”: that line is the red line (Patterns,
   "Refusal line"). A short form, a dialog, a keypad or one of the box's own pages (Carry on,
   shutdown, old-box download, Start again and the other recovery forms), shows no such line. Where
-  either of two fields will do, such as an authenticator code or a recovery code, both are marked
-  and one sentence sits under the second.
+  either of two fields will do, such as an authenticator code or a recovery code, both are marked,
+  and a sentence about what was typed sits under the second.
   A form in a page is long when, at 390 px, a field can be out of view of its main button (the
   watcher, 6 Dec 2026, not an owner decision); Staff details is long (owner, 6 Dec 2026).
   A form shows no error before its main button is first pressed, and nothing sums errors up at the
   top (owner, 28 Sep 2026). A message by each field: owner, 30 Sep 2026 (C97). A field's
-  own message may say what to enter there, as in "Choose a backup." (owner, 6 Dec 2026). A refusal
+  own message may say what to enter there, as in "Enter an email address." under "ana@" (owner, 6
+  Dec 2026). A refusal
   from the box about a field on the form goes under that field, any other above the buttons, and a
   refusal never greys the main button by itself (owner, 29 Sep 2026). In Setup the sentence under a
   field is about that field alone (owner, 29 Sep 2026, C62). On the Dashboard a number field also
@@ -578,16 +581,22 @@ be found is solid teal from the start.
   drawn by the control itself (`wt-input`, `wt-textarea`, `wt-switch`) or by `fieldFeedbackStyles`;
   nothing else marks it, except that a table column's heading carries the * for fields that show no
   label of their own (as built; no owner decision recorded). The main button works until the first
-  press; a press that fails puts the field's own sentence under it in red, moves the cursor into the
-  field, and only then greys the button until the field is valid. Owner, 13 Dec 2026 (A1988-1,
-  #5909). A form nobody has changed yet keeps its button greyed (Buttons, "Waiting for a change").
+  press; a press that fails turns every empty one red, moves the cursor to the first, and only then
+  greys the button until they are filled. Nothing is written under an empty one, on any form;
+  a screen reader is told that it is required and invalid. What turns red is the thing's own
+  name and its outline: a field's label and bottom line; a pick-one bar's name and borders;
+  the border of every choice in a group, and the group's name where one shows; a switch's or a
+  tick's label, never the track or the box; for a list of ticks where at least one is needed,
+  the list's name. A dish's required choices keep their sentence (Till, the dish's choices).
+  Owner, 13 Dec 2026 (A1988-1, #5909) and 28 Dec 2026 09:54, "Yes, everywhere (Recommended)"
+  (A2565, in place of the sentence under an empty field); which part turns red is lane P's,
+  not an owner decision. A2565 is built in parts: a screen it has not reached still shows a
+  sentence. A form nobody has changed yet keeps its button greyed (Buttons, "Waiting for a change").
   Reset this box, on the Dashboard's Servers and on the box's failed-start page, keeps its button
   greyed until the field holds exactly the word its label shows, in the page's language; a wrong
   word shows no message (A2121, #6621; lane P's read, not an owner decision).
-  A box page without a script shows the message and moves the cursor, but does not grey the
+  A box page without a script turns the field red and moves the cursor, but does not grey the
   button: cleared by the watcher, 15 Dec 2026 23:37, not an owner decision (A2074, #6160).
-  Find a bill's Record confirmed outcome marks its two fields red with no sentence under them (owner,
-  21 Dec 2026, A2023, #6699).
 - **A saved value that can change only together with another** (Payments' Applies from): its label
   and value show as plain text (`settingsRows`) and turn into the field, in the same place, as soon
   as it can be changed; never both. The plain text of a day is a Single day (Formats). (The watcher,
@@ -595,8 +604,10 @@ be found is solid teal from the start.
 - **Tick lists:** a required row in a tick list (`tickListRows`, `packages/ui/src/tick-list.ts`,
   `required: true`) shows the red * 4 px after its label. Why the tick matters sits on the grey line
   directly under the label (`description`), never behind a "?" help, and says what the tick means,
-  never what to do. The row's own error (`error`) sits under that line, red, in the small text size,
-  drawn by `fieldFeedbackStyles`, and is read out with the line. The box itself is not redrawn red. A
+  never what to do. A required tick left empty has a red label and nothing written under it
+  (Required); the box
+  itself is not redrawn red. A refusal about the tick (`error`) sits under the grey line, red,
+  in the small text size, drawn by `fieldFeedbackStyles`, and is read out with it. A
   required tick in setup's restore pages is a tick-list row, never a bare checkbox in a
   `label.field`. In a list of full-size ticks, a row with a reason or an error under it stands 16 px
   (`--wt-space-4`) above the next row; one-line rows touch. A full-size tick's label is at least

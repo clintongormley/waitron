@@ -167,6 +167,10 @@ export class WtSwitch extends LitElement {
         cursor: inherit;
       }
 
+      :host([invalid]) label {
+        color: var(--wt-color-danger);
+      }
+
       .visually-hidden {
         ${visuallyHiddenStyles}
       }
@@ -175,6 +179,7 @@ export class WtSwitch extends LitElement {
 
   @property({ type: Boolean, reflect: true }) checked = false;
   @property({ type: Boolean, reflect: true }) disabled = false;
+  @property({ type: Boolean, reflect: true }) invalid = false;
   @property() label = "";
   @property({ type: Boolean }) required = false;
   @property({ attribute: "accessible-name" }) accessibleName = "";
@@ -216,6 +221,7 @@ export class WtSwitch extends LitElement {
             .checked=${this.checked}
             ?disabled=${this.disabled}
             aria-label=${this.accessibleName || this.label || nothing}
+            aria-invalid=${this.invalid ? "true" : nothing}
             aria-required=${this.required ? "true" : nothing}
             aria-describedby=${this.description ? `${this.inputId}-description` : nothing}
             @change=${this.onChange}

@@ -9,7 +9,7 @@ import {
   mountInShadowRoot,
 } from "../test-helpers.js";
 import { focusFirstInvalid } from "../interactive.js";
-import "../index.js";
+import { EMPTY_REQUIRED } from "../index.js";
 
 afterEach(cleanup);
 const options = [
@@ -738,6 +738,36 @@ test("draws its label by default", async () => {
   const el = await setup();
   expect(el.shadowRoot!.querySelector(".label")?.textContent).toBe("Ordered on its own by");
 });
+
+test.each(["invalid", "error"])(
+  "marks a missing choice without a sentence via %s",
+  async (source) => {
+    const el = await setup();
+    el.required = true;
+    el.value = "";
+    host.style.setProperty("--wt-color-danger", "rgb(11, 12, 13)");
+    if (source === "invalid") el.setAttribute("invalid", "");
+    else el.error = EMPTY_REQUIRED;
+    await el.updateComplete;
+    const group = el.shadowRoot!.querySelector('[role="radiogroup"]')!;
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(group.hasAttribute("aria-describedby")).toBe(false);
+    expect(el.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    expect(await focusFirstInvalid(host)).toBe(buttons(el)[0]);
+    const label = el.shadowRoot!.querySelector(".label")!;
+    expect(getComputedStyle(label).color).toBe("rgb(11, 12, 13)");
+    for (const button of buttons(el)) {
+      expect(getComputedStyle(button).borderTopColor).toBe("rgb(11, 12, 13)");
+      expect(getComputedStyle(button).color).not.toBe("rgb(11, 12, 13)");
+    }
+    el.removeAttribute("invalid");
+    el.error = "";
+    el.value = "staff_only";
+    await el.updateComplete;
+    expect(group.hasAttribute("aria-invalid")).toBe(false);
+    expect(getComputedStyle(label).color).not.toBe("rgb(11, 12, 13)");
+  },
+);
 
 test("a required group draws the shared red star 4 px after its label and says it is required", async () => {
   const el = await setup();

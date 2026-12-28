@@ -1036,7 +1036,9 @@ bar stops the committing click, so the menu's owner closes it and returns focus 
 `focusOption(value)` to return focus to a choice after replacing its layout. Set `required` on a
 group the person must answer: its visible label then ends with the shared red star, 4 px after it
 (`fieldFeedbackStyles`), and the group says it is required to assistive technology; a group with
-`hide-label` draws no star.
+`hide-label` draws no star. For a missing choice, set `invalid` or pass `EMPTY_REQUIRED` as
+`error`. The label and button borders turn red. The group and the button in the tab order
+report the error without a message.
 
 A `wt-row-actions` containing exactly one directly slotted button marked `data-action="delete"`
 uses its trigger as a trash button. Give that action a localized `aria-label` naming the row,
@@ -2033,7 +2035,8 @@ whose labels are at least `--wt-tap-min` tall, including when a reason appears u
 A full-size row with a reason or an error under it stands 16 px (`--wt-space-4`) above the next
 row; one-line rows still touch.
 A row's `required: true` adds a red `*` after its label and the box's native `required`.
-A row's `error` shows in red under its reason, joins the box's description and marks it `aria-invalid="true"`.
+For a missing tick, set `error` to `EMPTY_REQUIRED`. The label turns red, the box reports
+that it is invalid and its reason stays linked. Any other non-empty `error` shows in red under its reason, joins the box's description and marks it `aria-invalid="true"`.
 `tickGroup(options)` takes the same options as `tickListRows` and draws its rows full size in a
 plain `div class="tick-list tick-list-full-size"`, with no fieldset and no legend. Use it for a
 stand-alone tick, or a tick under a visible heading, where a legend would only repeat the tick's
@@ -2507,7 +2510,9 @@ including through a bundle such as `cashPayStyles`, reserves that class for fiel
 `fieldStyles` includes these rules and also styles the editable control itself.
 
 For a mandatory `wt-switch` confirmation, set `required` to show the shared red star on its label
-and expose the required state to assistive technology. The form still decides when to accept submission.
+and expose the required state to assistive technology. Set `invalid` after a failed press to mark the
+native input invalid and turn the visible label red. Clear it when the person confirms.
+The form still decides when to accept submission.
 
 `wt-button` has no `type` property. A `<button type="submit">` rendered inside a shadow root is
 **not form-associated**: clicking it produces zero native `submit` events, and the enclosing

@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { repeat } from "lit/directives/repeat.js";
-import { fieldFeedbackStyles, requiredMarker } from "@waitron/ui-core/field-styles";
+import { EMPTY_REQUIRED, fieldFeedbackStyles, requiredMarker } from "@waitron/ui-core/field-styles";
 import { baseStyles, disabledStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, uniqueId } from "../interactive.js";
 import "./wt-icon.js";
@@ -47,6 +47,12 @@ export class WtSegmentedControl extends LitElement {
         display: block;
         color: var(--wt-color-danger);
         font-size: var(--wt-font-size-sm);
+      }
+      .label:has(+ [aria-invalid="true"]) {
+        color: var(--wt-color-danger);
+      }
+      [aria-invalid="true"] button {
+        border-color: var(--wt-color-danger);
       }
       [role="radiogroup"] {
         display: inline-flex;
@@ -205,6 +211,7 @@ export class WtSegmentedControl extends LitElement {
   @property({ attribute: "inherited-suffix" }) inheritedSuffix = "";
   @property({ type: Boolean, reflect: true }) disabled = false;
   @property({ type: Boolean }) required = false;
+  @property({ type: Boolean }) invalid = false;
   @property() error = "";
   @property() hint = "";
   readonly #hintId = uniqueId("wt-segmented-hint");
@@ -369,9 +376,11 @@ export class WtSegmentedControl extends LitElement {
       this.value === "" && this.options[selected]?.inherited
         ? this.options.find((option) => option.value !== "" && option.value === this.inheritedValue)
         : undefined;
+    const message = this.error === EMPTY_REQUIRED ? "" : this.error;
+    const invalid = this.invalid || this.error !== "";
     const describedBy = [
       this.hint ? this.#hintId : "",
-      this.error ? this.#errorId : "",
+      message ? this.#errorId : "",
       followed ? this.#inheritedId : "",
     ]
       .filter(Boolean)
@@ -389,7 +398,7 @@ export class WtSegmentedControl extends LitElement {
         part="choices"
         aria-label=${this.label}
         aria-describedby=${describedBy || nothing}
-        aria-invalid=${this.error ? "true" : nothing}
+        aria-invalid=${invalid ? "true" : nothing}
         aria-required=${this.required ? "true" : nothing}
         @scroll=${this.scrollOverflow ? () => this.#showScrollCue(this.#group()) : nothing}
       >
@@ -405,7 +414,7 @@ export class WtSegmentedControl extends LitElement {
               aria-label=${option.accessibleLabel ?? nothing}
               aria-checked=${option.value === this.value}
               ?data-followed=${option === followed}
-              aria-invalid=${this.error && index === tabbable ? "true" : nothing}
+              aria-invalid=${invalid && index === tabbable ? "true" : nothing}
               tabindex=${index === tabbable ? 0 : -1}
               ?disabled=${this.disabled}
               @keydown=${(event: KeyboardEvent) => this.keydown(event, index)}
@@ -437,7 +446,7 @@ export class WtSegmentedControl extends LitElement {
         )}
       </div>
       ${this.hint ? html`<span id=${this.#hintId} class="hint">${this.hint}</span>` : nothing}
-      ${this.error ? html`<span id=${this.#errorId} data-error>${this.error}</span>` : nothing}
+      ${message ? html`<span id=${this.#errorId} data-error>${message}</span>` : nothing}
       ${
         followed
           ? html`<span id=${this.#inheritedId} hidden
