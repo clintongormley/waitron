@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -415,7 +416,7 @@ it("in a country whose pack has no postcode rule, the postcode is still required
   expect(part(panel, "registeredProvince").localName).toBe("wt-input");
   await type(panel, { registeredStreet: "10 High Street", registeredCity: "London, Westminster" });
   await press(panel);
-  expect(errors(panel)).toEqual(["", "", t("venue_details.required"), "", ""]);
+  expect(errors(panel)).toEqual(["", "", EMPTY_REQUIRED, "", ""]);
   await type(panel, { registeredPostalCode: "SW1A 1AA" });
   await press(panel);
   expect(api.changeTaxpayerDomicile).toHaveBeenCalledWith({
@@ -432,8 +433,7 @@ it("in a country with no pack, the line opens in Street and the required parts a
   expect(part(panel, "registeredProvince").localName).toBe("wt-input");
   await type(panel, { registeredLine2: "Bâtiment A" });
   await press(panel);
-  const required = t("venue_details.required");
-  expect(errors(panel)).toEqual(["", "", required, required, ""]);
+  expect(errors(panel)).toEqual(["", "", EMPTY_REQUIRED, EMPTY_REQUIRED, ""]);
   await type(panel, {
     registeredStreet: "1 Rue de Rivoli",
     registeredPostalCode: "75001",
@@ -468,15 +468,19 @@ it("does not send an unchanged address even when Save is clicked", async () => {
   expect(dialog(panel).open).toBe(true);
 });
 
-it("emptied required parts are marked under each and at the bottom, and block Save until filled", async () => {
+it("empty required parts are marked without sentences and block Save until filled", async () => {
   const api = stubApi();
   const panel = await mount(api);
   await open(panel);
   await type(panel, { registeredStreet: "  ", registeredPostalCode: "", registeredCity: " " });
   await press(panel);
   expect(api.changeTaxpayerDomicile).not.toHaveBeenCalled();
-  const required = t("venue_details.required");
-  expect(errors(panel)).toEqual([required, "", required, required, ""]);
+  expect(errors(panel)).toEqual([EMPTY_REQUIRED, "", EMPTY_REQUIRED, EMPTY_REQUIRED, ""]);
+  for (const name of ["registeredStreet", "registeredPostalCode", "registeredCity"] as const) {
+    const root = part(panel, name).shadowRoot!;
+    expect(root.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    expect(root.querySelector("[data-error]")).toBeNull();
+  }
   expect(actions(panel).error).toBe("");
   expect(save(panel).disabled).toBe(true);
   await expect
@@ -539,8 +543,7 @@ it("a saved line without a postcode, like the box's 2º 1ª, opens in Street wit
   expect(save(panel).disabled).toBe(true);
   await type(panel, { registeredLine2: "Puerta 3" });
   await press(panel);
-  const required = t("venue_details.required");
-  expect(errors(panel)).toEqual(["", "", required, required, ""]);
+  expect(errors(panel)).toEqual(["", "", EMPTY_REQUIRED, EMPTY_REQUIRED, ""]);
   expect(api.changeTaxpayerDomicile).not.toHaveBeenCalled();
 });
 

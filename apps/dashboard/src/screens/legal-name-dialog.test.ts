@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import type { WtButton, WtDialog, WtFormActions, WtInput } from "@waitron/ui";
@@ -117,14 +118,19 @@ it("does not send an unchanged name even when Save is clicked", async () => {
   expect(dialog(panel).open).toBe(true);
 });
 
-it("an emptied name is marked under the field and at the bottom, and blocks Save until filled", async () => {
+it("an emptied name takes focus without a sentence and blocks Save until filled", async () => {
   const api = stubApi();
   const panel = await mount(api);
   await open(panel);
   await type(panel, "  ");
   await press(panel);
   expect(api.renameTaxpayer).not.toHaveBeenCalled();
-  expect(input(panel).error).toBe(t("venue_details.required"));
+  expect(input(panel).error).toBe(EMPTY_REQUIRED);
+  const root = input(panel).shadowRoot!;
+  const native = root.querySelector("input")!;
+  await expect.poll(() => root.activeElement).toBe(native);
+  expect(native.getAttribute("aria-invalid")).toBe("true");
+  expect(root.querySelector("[data-error]")).toBeNull();
   expect(actions(panel).error).toBe("");
   expect(save(panel).disabled).toBe(true);
   await type(panel, "New SL");

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { html, type TemplateResult } from "lit";
 import { customElement } from "lit/decorators.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -31,7 +32,7 @@ export class LegalNameDialog extends TaxpayerFieldDialog {
   protected readonly settings = SETTINGS;
 
   protected override fieldErrors(draft: string): Record<string, string> {
-    return draft.trim() === "" ? { legalName: t("venue_details.required") } : {};
+    return draft.trim() === "" ? { legalName: EMPTY_REQUIRED } : {};
   }
 
   protected override renderFields(view: TaxpayerFieldsView<string>): TemplateResult {

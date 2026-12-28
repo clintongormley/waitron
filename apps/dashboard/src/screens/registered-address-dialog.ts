@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { AddressChosenDetail, AddressLookupProvider, WtAddressLookup } from "@waitron/ui";
@@ -207,7 +208,10 @@ export class RegisteredAddressDialog extends TaxpayerFieldDialog<RegisteredAddre
     for (const part of PARTS) {
       const error = found[part];
       if (error !== undefined)
-        errors[NAMES[part]] = t(MESSAGES[error][part] ?? "venue_details.required");
+        errors[NAMES[part]] =
+          error === "required"
+            ? EMPTY_REQUIRED
+            : t(MESSAGES[error][part] ?? "venue_details.required");
     }
     return errors;
   }
