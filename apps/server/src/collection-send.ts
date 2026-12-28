@@ -1,5 +1,11 @@
 import type { KeyRing } from "@waitron/credentials";
-import { newId, withTransaction, type Database, type Transaction } from "@waitron/db";
+import {
+  newId,
+  serviceCommands,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, hasCode, isUuid, isValidEmail } from "@waitron/shared";
 import { readCollectionTimes } from "@waitron/venue-service";
 
@@ -144,6 +150,26 @@ export function placeCollectionOrder(
           const checked = await quote(tx, deps, input, { orderId, guest });
           // Thrown, because whatever this returns is kept as the answer to a repeat.
           if (!checked.order) refuse(409, "order.changed", checked.quote);
+          if (input.wantedAt !== null) {
+            const { menuVersionId, lines } = input.basket;
+            const value = {
+              wantedAt: input.wantedAt,
+              menuVersionId,
+              lines: lines.map(({ quantity, setMenuId, picks }) => ({
+                quantity,
+                setMenuId,
+                picks,
+              })),
+            };
+            await tx.insert(serviceCommands).values({
+              scopeKind: "bill",
+              scopeId: orderId,
+              submissionId: "collection:basket",
+              kind: "collection.basket",
+              fingerprint: "",
+              result: { value },
+            });
+          }
           return { workingOrderId: orderId };
         },
       );
