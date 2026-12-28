@@ -41,8 +41,7 @@ export interface RecordCustomerCorrectionInput {
   seriesId: SeriesId;
   /** The full invoice whose customer's details are corrected, read as `correctionTargetFor` reads it. */
   correctsSaleId: SaleId;
-  /** The customer with corrected details; `sameCustomer` with the one the latest version names,
-   * unless the authority holds nothing of the invoice (`authorityHolds`). */
+  /** The customer with corrected details; for another customer, see `sale.customer_different` below. */
   counterparty: Counterparty;
   /** The customer's postal address, which may be all that changes. */
   recipientAddress: string;

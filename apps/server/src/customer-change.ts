@@ -96,8 +96,8 @@ export interface CustomerChangeFiled {
 
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
- * have credited it; then an open give-back; on an invoice AEAT refused, a document it has still to
- * answer, then a bill still reopened; then a pending card refund; null when none. */
+ * have credited it; then an open give-back; on an invoice the authority refused, a document it has
+ * still to answer, then a bill still reopened; then a pending card refund; null when none. */
 async function standingRefusal(
   tx: Transaction,
   deps: Pick<CustomerChangeDeps, "backend">,
@@ -225,8 +225,7 @@ export async function readCustomerChange(
  * ({@link closeReopenedBillsFirst}). Refused before anything is written on a bill copied from the old box whose
  * table's payment is unanswered (`copied_bill.unanswered`), while a give-back is open or a card
  * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
- * change nothing. On an invoice AEAT refused, a reopened bill (`bill.reopened`) or a document still
- * to be answered (`customer_change.unanswered`) refuses the change instead.
+ * change nothing. On an invoice the authority refused, {@link standingRefusal} refuses first.
  */
 export async function changeCustomer(
   tx: Transaction,
