@@ -2457,6 +2457,9 @@ describe("the note of a change of producer", () => {
         return hostRun(file, args, input);
       };
 
+      const permission = root + ".upgrade-permission.json";
+      onTestFinished(() => rm(permission, { force: true }));
+      await writeFile(permission, JSON.stringify({ version: "1.2.3" }));
       let result = await runUpgradeCli(["recover", root], { run });
       if (mode === "manual") {
         expect(result).toMatchObject({ phase: "awaiting-choice", failure: "checks interrupted" });
@@ -2464,8 +2467,10 @@ describe("the note of a change of producer", () => {
           "This upgrade changes the software producer, so it cannot be kept.",
         );
         expect(await readdir(directory)).toContain("copies");
+        expect(await readFile(permission, "utf8")).toContain("1.2.3");
         result = await runUpgradeCli(["restore", root], { run });
       }
+      await expect(readFile(permission)).rejects.toMatchObject({ code: "ENOENT" });
 
       expect(result).toMatchObject({ phase: "committed", target: "old" });
       expect((await readdir(state)).sort()).toEqual([RECOVERY_LOCK_FILE, "retained", "venue"]);

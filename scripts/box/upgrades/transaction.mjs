@@ -206,8 +206,7 @@ async function restore(directory, host, marker, resultPath) {
       await restoreStoppedTree(copies[index], path, RETAINED_PATHS);
     }
   }
-  if (marker.mode === "automatic") marker = { ...marker, restored: true };
-  return commit(directory, host, marker, "old", resultPath);
+  return commit(directory, host, { ...marker, restored: true }, "old", resultPath);
 }
 
 /**
