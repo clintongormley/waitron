@@ -736,7 +736,8 @@ it("a recent write stops the countdown until Main is chosen and Restore pressed 
   const checkSource = vi.fn(async () => {
     throw { code: "restore.stream_source_live", params: { lastChangeAt: CREATED } };
   });
-  const { el } = await mount({ prepare, checkSource });
+  const { el } = await mount({ prepare, checkSource, copyChanged: true, errorMessage: "Changed" });
+  await press(el, "main");
   const confirmed = confirmations(el);
   await tickAll(el);
   await press(el, "restore");
@@ -745,6 +746,7 @@ it("a recent write stops the countdown until Main is chosen and Restore pressed 
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=successor-heading]")),
   );
   expect(text(q(el, "[data-test=old-box-reason]"))).toContain(localTime(CREATED, "absolute")!);
+  expect(await bottomOf(el)).toBe("");
   expect(entryOf(el)).toBeNull();
   expect(q(el, "[data-test=restore]")).toBeNull();
   expect(prepare).not.toHaveBeenCalled();
@@ -760,40 +762,26 @@ it("a recent write stops the countdown until Main is chosen and Restore pressed 
   expect(confirmed[0]!.oldBoxGone).toBe(true);
 });
 
-it("a later write needs a fresh answer before the countdown", async () => {
-  const lastChangeAt = "2026-09-23T11:59:55.001Z";
-  const { el, prepare } = await mount({
-    liveSince: "2026-09-23T11:59:55.000Z",
-    checkSource: vi.fn().mockRejectedValue({
+it.each([undefined, "2026-09-23T11:59:55.000Z"])(
+  "read-only storage shows the exact later write before countdown (previous %s)",
+  async (liveSince) => {
+    const lastChangeAt = "2026-09-23T11:59:55.001Z";
+    const checkSource = vi.fn().mockRejectedValue({
       code: "restore.stream_source_unchecked",
       params: { reason: "clock", lastChangeAt },
-    }),
-  });
-  await press(el, "main");
-  await tickAll(el);
-  await press(el, "restore");
-  await vi.waitFor(() =>
-    expect(q(el, "[data-test=old-box-reason] time")?.getAttribute("datetime")).toBe(lastChangeAt),
-  );
-  expect(q(el, "[data-test=main]")).not.toBeNull();
-  expect(q(el, "[data-test=restore]")).toBeNull();
-  expect(prepare).not.toHaveBeenCalled();
-});
-
-it("shows the exact last write when read-only storage prevents the clock check", async () => {
-  const lastChangeAt = "2026-09-23T11:59:55.000Z";
-  const checkSource = async () => {
-    throw { code: "restore.stream_source_unchecked", params: { reason: "clock", lastChangeAt } };
-  };
-  const { el, prepare } = await mount({ checkSource });
-  await tickAll(el);
-  await press(el, "restore");
-  await vi.waitFor(() => expect(q(el, "[data-test=successor-heading]")).not.toBeNull());
-  const time = q(el, "[data-test=old-box-reason] time");
-  expect(time?.getAttribute("datetime")).toBe(lastChangeAt);
-  expect(text(time)).toBe(localTime(lastChangeAt, "absolute"));
-  expect(prepare).not.toHaveBeenCalled();
-});
+    });
+    const { el, prepare } = await mount({ liveSince, checkSource });
+    if (liveSince) await press(el, "main");
+    await tickAll(el);
+    await press(el, "restore");
+    const time = () => q(el, "[data-test=old-box-reason] time");
+    await vi.waitFor(() => expect(time()?.getAttribute("datetime")).toBe(lastChangeAt));
+    expect(text(time())).toBe(localTime(lastChangeAt, "absolute"));
+    expect(q(el, "[data-test=main]")).not.toBeNull();
+    expect(q(el, "[data-test=restore]")).toBeNull();
+    expect(prepare).not.toHaveBeenCalled();
+  },
+);
 
 it("Spare leaves the first choice without checking or preparing a restore", async () => {
   const { el, prepare, checkSource } = await mount({ mainFor: undefined });

@@ -185,11 +185,7 @@ it.each([
   "emergency.source_contact",
   "emergency.source_contact_unknown",
   "emergency.status_source_recent",
-  "old_box.heading",
-  "old_box.problem",
   "old_box.wrote_at",
-  "old_box.unchecked",
-  "old_box.gone",
   "shell.bucket.state_missing",
 ] as const)("identifies the previous box in Basque for %s", (key) => {
   expect(t(key, "eu-ES")).toMatch(/aurreko (Waitron )?zerbitzaria/i);

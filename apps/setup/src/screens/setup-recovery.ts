@@ -142,7 +142,7 @@ export class SetupRecovery {
             update();
             if (sales) return focus("successor-heading");
             await host.updateComplete;
-            if (current()) focusOldBoxQuestion(host.shadowRoot!, "successor");
+            if (current()) focusOldBoxQuestion(host.shadowRoot!);
           }
           update();
           if (this.phase === "full") return focus("retry-recovery");
@@ -243,9 +243,6 @@ export class SetupRecovery {
                   <p>${words.startOptions}</p>
                   ${oldBoxQuestion({
                     successorNodeId: this.successor,
-                    reason: null,
-                    liveSince: undefined,
-                    liveUnknown: false,
                     checked: this.checked,
                     invalid: this.invalid,
                     onChange: (value) => {
@@ -294,7 +291,7 @@ export function mainOrSpare(
     <h1 data-test="successor-heading" tabindex="-1">
       ${successor ? words.tookOver.replace("{id}", shortNodeId(successor)) : words.anotherBox}
     </h1>
-    ${liveSince === undefined ? nothing : html`<p class="recovery-write" data-test="old-box-reason">${oldBoxSentence({ liveSince, liveUnknown: false })}</p>`}
+    ${liveSince === undefined ? nothing : html`<p class="recovery-write" data-test="old-box-reason">${oldBoxSentence(liveSince)}</p>`}
     <p>${words.onlyOne}</p>
     <p>${words.eitherOr}</p>
     <div class="recovery-choices" ?inert=${sending}>

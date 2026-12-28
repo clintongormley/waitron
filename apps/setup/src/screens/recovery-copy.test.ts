@@ -787,15 +787,16 @@ it.each([
 
 const answeredAt = "2026-10-02T09:30:00.000Z";
 it.each([
-  [false, undefined, undefined, [false]],
-  [false, answeredAt, answeredAt, [false]],
-  [true, undefined, undefined, [false, true]],
-  [true, undefined, answeredAt, [false]],
-  [true, answeredAt, answeredAt, [false, true]],
-  [true, answeredAt, "2026-10-02T09:30:00.001Z", [false]],
+  [false, undefined, undefined, [false], false],
+  [false, answeredAt, answeredAt, [false], false],
+  [true, undefined, undefined, [false, true], false],
+  [true, undefined, answeredAt, [false], false],
+  [true, answeredAt, answeredAt, [false, true], false],
+  [true, answeredAt, answeredAt, [false], true],
+  [true, answeredAt, "2026-10-02T09:30:00.001Z", [false], false],
 ] as const)(
-  "Review checks again with Main %s, answer %s and a clock refusal at %s",
-  async (main, answered, lastChangeAt, expected) => {
+  "Review checks again with Main %s, answer %s and a clock refusal at %s, expected %j",
+  async (main, answered, lastChangeAt, expected, leave) => {
     const { api, previewBucketRestore } = fakeFileRestoreApi();
     const refusal = { code: "restore.stream_source_unchecked", params: { lastChangeAt } };
     previewBucketRestore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
@@ -804,7 +805,9 @@ it.each([
     el.oldBoxGone = main;
     el.answeredLastWriteAt = answered;
     await el.updateComplete;
-    await el.review();
+    const pending = el.review();
+    if (leave) el.remove();
+    await pending;
     expect(previewBucketRestore.mock.calls.map(([, gone]) => gone)).toEqual(expected);
     expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
   },

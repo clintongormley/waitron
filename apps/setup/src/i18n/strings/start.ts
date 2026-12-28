@@ -194,17 +194,11 @@ export const startEn = {
   "admin.next": "Next",
 
   "successor.heading": "Another box may have taken over",
-  "successor.reason": "Restoring this backup loses all later work.",
   "successor.unknown": "If there is a replacement box, it is switched off for good.",
   "successor.gone": "The replacement box{id} is switched off for good.",
   "successor.problem": "Confirm that the replacement box is switched off for good.",
-  "old_box.heading": "The old box may still be working",
-  "old_box.problem": "Confirm that the old box is switched off for good.",
   "old_box.wrote_at": "The box that made this backup was still running on {time}.",
-  "old_box.unchecked":
-    "The box could not check whether the old box still writes to its backup location.",
   "old_box.consequence": "If two boxes sell, it cannot be undone.",
-  "old_box.gone": "The old box is switched off for good.",
 
   // The message's 120 is `NOMBRE_RAZON_MAX` (`packages/fiscal-verifactu/src/venue-fields.ts`).
   "server_fields.legal_name":
@@ -417,17 +411,11 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "admin.next": "Siguiente",
 
   "successor.heading": "Puede que otro servidor haya tomado el relevo",
-  "successor.reason": "Al restaurar esta copia se pierde todo el trabajo posterior.",
   "successor.unknown": "Si hay un servidor de sustitución, está apagado para siempre.",
   "successor.gone": "El servidor de sustitución{id} está apagado para siempre.",
   "successor.problem": "Confirma que el servidor de sustitución está apagado para siempre.",
-  "old_box.heading": "Puede que el servidor anterior siga funcionando",
-  "old_box.problem": "Confirma que el servidor anterior está apagado para siempre.",
   "old_box.wrote_at": "El servidor que hizo esta copia seguía en marcha el {time}.",
-  "old_box.unchecked":
-    "El servidor no ha podido comprobar si el anterior sigue escribiendo en su ubicación de la copia de seguridad.",
   "old_box.consequence": "Si venden dos servidores, no se puede deshacer.",
-  "old_box.gone": "El servidor anterior está apagado para siempre.",
 
   "server_fields.legal_name":
     "Usa 120 caracteres como máximo y quita los caracteres ocultos que los registros de la Agencia Tributaria no admiten; suele bastar con escribir el nombre en lugar de pegarlo.",
@@ -647,17 +635,11 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "admin.next": "Següent",
 
   "successor.heading": "Pot ser que un altre servidor hagi pres el relleu",
-  "successor.reason": "En restaurar aquesta còpia es perd tota la feina posterior.",
   "successor.unknown": "Si hi ha un servidor de substitució, està apagat definitivament.",
   "successor.gone": "El servidor de substitució{id} està apagat definitivament.",
   "successor.problem": "Confirma que el servidor de substitució està apagat definitivament.",
-  "old_box.heading": "Pot ser que el servidor anterior encara funcioni",
-  "old_box.problem": "Confirma que el servidor anterior està apagat definitivament.",
   "old_box.wrote_at": "El servidor que va fer aquesta còpia encara funcionava el {time}.",
-  "old_box.unchecked":
-    "El servidor no ha pogut comprovar si l’anterior continua escrivint a la seva ubicació de la còpia de seguretat.",
   "old_box.consequence": "Si venen dos servidors, no es pot desfer.",
-  "old_box.gone": "El servidor anterior està apagat definitivament.",
 
   "server_fields.legal_name":
     "El nom pot tenir com a màxim 120 caràcters. Elimina els caràcters ocults que els registres de l’Agència Tributària no admeten. Normalment n’hi ha prou d’escriure el nom en lloc d’enganxar-lo.",
@@ -671,7 +653,6 @@ export const startValencia = {
   "connect.intro":
     "Este servidor s’unix al principal com a servidor de reserva. Guarda una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
   "successor.heading": "Pot ser que un altre servidor haja pres el relleu",
-  "successor.reason": "En restaurar esta còpia es perd tota la faena posterior.",
   "emergency.copy_failed": "No s’ha pogut carregar esta còpia.",
   "emergency.session_failed": "Esta pàgina no ha pogut comprovar si ja has iniciat la sessió.",
   "cloud_sign_in.copy":
@@ -690,10 +671,7 @@ export const startValencia = {
   "role.heading": "Unix-te a un restaurant existent o recupera’l",
   "role.mirror.heading": "Afig un servidor de reserva",
   "role.bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
-  "old_box.heading": "Pot ser que el servidor anterior encara funcione",
   "old_box.wrote_at": "El servidor que va fer esta còpia encara funcionava el {time}.",
-  "old_box.unchecked":
-    "El servidor no ha pogut comprovar si l’anterior continua escrivint a la seua ubicació de la còpia de seguretat.",
   "connect.heading": "Unix-te al servidor principal",
   "connect.primary_url.error": "Introduïx l’adreça del servidor principal.",
   "connect.join": "Unix-te",

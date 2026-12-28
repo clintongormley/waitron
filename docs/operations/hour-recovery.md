@@ -137,8 +137,8 @@ boxes are off for good. Check the number shown if another box took over.
 
 On "Restore this backup?", confirm that no other working box has newer sales and nobody
 else is setting up or restoring a box for this business. Choose **Restore backup**.
-If you saw the choice of main or spare, **Back** returns to that choice. Press **Back**
-again to return to the source.
+If the choice appeared after Review, **Back** returns to it. Press **Back** again to
+return to the source. A choice made before Review takes you back to the location form.
 
 For a backup location, the box checks for recent writes at Review. For a file or Cloud,
 it checks before the countdown. It checks again when you send the restore. If it reports
@@ -148,7 +148,7 @@ choice of main box counts (`apps/setup/src/restore-refusal.ts`, `answeredWrite` 
 `checkThenRetry`, and the refused sends in `apps/setup/src/setup-app-recover.test.ts`).
 
 A tick taken off, or the other master key changed, while the box copies the file or is
-checking stops that press, even if it is put back: choose **Restore backup** again (the same file's
+checking stops that press, even if it is put back: choose **Restore backup** again (see `apps/setup/src/screens/restore-check.test.ts`,
 "a tick withdrawn and put back while the old box is checked needs a new press" and "the other master
 key changed while the old box is checked needs a new press, which sends the new key"). After a press
 that marks something, **Restore backup** stays grey until each marked tick and key is given (the same
@@ -180,7 +180,7 @@ ticks kept and nothing sent").
 ### From a backup file
 
 If the box refuses the restore at the end for a reason other than the file or its master key, the
-page reviews the file again by itself. When it is still the same backup, the page keeps the three
+page reviews the file again by itself. When it is still the same backup, the page keeps both
 ticks and shows the refusal (`apps/setup/src/setup-app-recover.test.ts`, "a send refused at the
 minute returns to the check page with its words"). When it is another backup, the page has no ticks
 and says "The backup file changed after you reviewed it." whatever the refusal was (the same file's

@@ -2,18 +2,6 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
 import { formMessageStyles, tickGroup } from "@waitron/ui";
 import { format, localTime, t } from "../i18n/t.js";
-import { redLine } from "./red-line.js";
-
-/** The error line when the question is shown and not yet answered, in the wizard's language. */
-export function oldBoxProblem(): string {
-  return t("old_box.problem");
-}
-
-/**
- * The look of the restore page's confirmation part, the "Before you restore" heading and the
- * old-box question; a screen adds it beside `tickListStyles`. A heading focused from code is not
- * a control, so it shows no ring however focus reached it.
- */
 export const oldBoxStyles = css`
   ${formMessageStyles}
   .confirm-heading {
@@ -32,9 +20,6 @@ export const oldBoxStyles = css`
     scroll-margin-block-start: var(--wt-space-2);
     scroll-margin-block-end: calc(var(--tick-list-footer-height, 0px) + var(--wt-space-2));
   }
-  .old-box-question time {
-    white-space: nowrap;
-  }
 `;
 
 /** The heading over a restore page's confirmations. */
@@ -45,72 +30,36 @@ export function beforeRestoreHeading(): TemplateResult {
   </h2>`;
 }
 
-/** What the box found, the question's lead sentence; null when it asked nothing. */
-export function oldBoxSentence(opts: {
-  liveSince: string | undefined;
-  liveUnknown: boolean;
-}): TemplateResult | string | null {
-  if (opts.liveSince !== undefined) {
-    const local = localTime(opts.liveSince, "absolute");
-    if (local === null) return format("old_box.wrote_at", { time: opts.liveSince });
-    const [before, after] = t("old_box.wrote_at").split("{time}");
-    return html`${before}<time datetime=${opts.liveSince}>${local}</time>${after}`;
-  }
-  return opts.liveUnknown ? t("old_box.unchecked") : null;
+export function oldBoxSentence(liveSince: string): TemplateResult | string {
+  const local = localTime(liveSince, "absolute");
+  if (local === null) return format("old_box.wrote_at", { time: liveSince });
+  const [before, after] = t("old_box.wrote_at").split("{time}");
+  return html`${before}<time datetime=${liveSince}>${local}</time>${after}`;
 }
 
-/** The old box and its replacement can both need confirmation on the same page. */
 export function oldBoxQuestion(opts: {
   successorNodeId?: string | null;
-  reason?: string | null;
-  liveSince: string | undefined;
-  liveUnknown: boolean;
   checked: boolean;
-  /** The owner tried to go on without answering. */
   invalid: boolean;
-  /** The server's refusal of the answer, shown under the checkbox. */
-  refusal?: string;
   onChange: (checked: boolean) => void;
 }): TemplateResult | typeof nothing {
-  const successor = opts.successorNodeId !== undefined;
-  if (!successor && opts.liveSince === undefined && !opts.liveUnknown) return nothing;
-  const prefix = successor ? "successor" : "old-box";
-  const heading = t(successor ? "successor.heading" : "old_box.heading");
+  if (opts.successorNodeId === undefined) return nothing;
   return html`<div class="old-box-question">
-    <h2
-      class="confirm-heading"
-      tabindex="-1"
-      aria-describedby=${opts.reason === null ? nothing : prefix + "-reason"}
-      data-test=${prefix + "-heading"}
-    >
-      ${heading}
+    <h2 class="confirm-heading" tabindex="-1" data-test="successor-heading">
+      ${t("successor.heading")}
     </h2>
-    ${
-      opts.reason === null
-        ? nothing
-        : redLine(successor ? (opts.reason ?? t("successor.reason")) : oldBoxSentence(opts), {
-            id: prefix + "-reason",
-            test: prefix + "-reason",
-          })
-    }
     ${tickGroup({
-      name: successor ? "successor-gone" : "old-server-gone",
-      inputIdPrefix: prefix + "-",
+      name: "successor-gone",
+      inputIdPrefix: "successor-",
       rows: [
         {
           id: "gone",
-          label: successor
-            ? opts.successorNodeId
-              ? format("successor.gone", { id: " " + shortNodeId(opts.successorNodeId) })
-              : t("successor.unknown")
-            : t("old_box.gone"),
+          label: opts.successorNodeId
+            ? format("successor.gone", { id: " " + shortNodeId(opts.successorNodeId) })
+            : t("successor.unknown"),
           description: t("old_box.consequence"),
           required: true,
-          error: opts.invalid
-            ? successor
-              ? t("successor.problem")
-              : oldBoxProblem()
-            : opts.refusal,
+          error: opts.invalid ? t("successor.problem") : undefined,
         },
       ],
       getSelected: () => new Set(opts.checked ? ["gone"] : []),
@@ -148,8 +97,8 @@ export function revealUnansweredTick(root: ShadowRoot): void {
  * arrives later), so the question is brought back into view as the screen grows, until the
  * heading loses focus or the person scrolls or types.
  */
-export function focusOldBoxQuestion(root: ShadowRoot, prefix = "old-box"): void {
-  const heading = root.querySelector<HTMLElement>(`[data-test=${prefix}-heading]`);
+export function focusOldBoxQuestion(root: ShadowRoot): void {
+  const heading = root.querySelector<HTMLElement>("[data-test=successor-heading]");
   const block = heading?.closest<HTMLElement>(".old-box-question");
   if (!heading || !block) return;
   heading.focus({ preventScroll: true });

@@ -500,14 +500,8 @@ export class SetupRestoreCheck extends LitElement {
     return this.source === "file" ? this.preview?.liveLocation : undefined;
   }
 
-  /**
-   * `answer`, or that the continuous copy is newer when nothing said since the last change stands.
-   * While a question below the ticks shows its own red sentence, the continuous copy's stays away.
-   */
   #redLine(answer: string): string {
-    const questioned =
-      this.#askingOldBox || (!this.#main && this.preview?.successorNodeId !== undefined);
-    if (this.#liveBackup === undefined || questioned) return answer;
+    if (this.#liveBackup === undefined) return answer;
     if (answer && !this.answeredSince) return answer;
     return t(
       this.fromStorage || this.source === "cloud"
@@ -584,7 +578,7 @@ export class SetupRestoreCheck extends LitElement {
       return mainOrSpare(
         preview.successorNodeId ?? null,
         false,
-        this.copyChanged ? (this.errorMessage ?? "") : "",
+        this.copyChanged && !this.answeredSince ? (this.errorMessage ?? "") : "",
         (choice) => (choice === "spare" ? dispatchSetupGoto(this, "connect") : this.#answer(true)),
         () => this.#back(),
         this.liveSince,

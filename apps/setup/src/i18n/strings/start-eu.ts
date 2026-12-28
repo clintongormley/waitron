@@ -203,18 +203,12 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "admin.back": "Atzera",
   "admin.next": "Hurrengoa",
   "successor.heading": "Baliteke beste Waitron zerbitzari batek lekua hartu izana",
-  "successor.reason": "Segurtasun-kopia hau leheneratuz gero, ondorengo lan guztia galduko da.",
   "successor.unknown": "Lekua hartu duen Waitron zerbitzaririk badago, behin betiko itzalita dago.",
   "successor.gone": "Lekua hartu duen Waitron zerbitzaria{id} behin betiko itzalita dago.",
   "successor.problem":
     "Berretsi lekua hartu duen Waitron zerbitzaria behin betiko itzalita dagoela.",
-  "old_box.heading": "Baliteke aurreko Waitron zerbitzaria oraindik martxan egotea",
-  "old_box.problem": "Berretsi aurreko Waitron zerbitzaria behin betiko itzalita dagoela.",
   "old_box.wrote_at": "Kopia hau egin zuen aurreko zerbitzaria martxan zegoen oraindik ({time}).",
-  "old_box.unchecked":
-    "Waitron zerbitzariak ezin izan du egiaztatu aurreko zerbitzariak segurtasun-kopiaren kokalekuan idazten jarraitzen duen.",
   "old_box.consequence": "Bi Waitron zerbitzarik saltzen badute, ezingo da atzera egin.",
-  "old_box.gone": "Aurreko Waitron zerbitzaria behin betiko itzalita dago.",
   "server_fields.legal_name":
     "Izenak gehienez 120 karaktere izan behar ditu. Kendu Zerga Agentziaren erregistroek onartzen ez dituzten ezkutuko karaktereak. Izena itsatsi ordez eskuz idatzita kendu ohi dira.",
   "server_fields.tax_id": "Egiaztatu IFZ. Enpresa berri batek berea behar du.",

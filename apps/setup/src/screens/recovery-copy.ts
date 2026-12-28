@@ -67,8 +67,8 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ attribute: false }) newerCloudCopyAt?: string;
   @property({ attribute: false }) selectionId?: string;
   @property({ type: Boolean }) reviewDisabled = false;
-  /** Main chosen during recovery, with null for an unnamed replacement. */
   @property() retryFor?: string;
+  /** Main chosen during recovery, with null for an unnamed replacement. */
   @property({ attribute: false }) mainFor?: string | null;
   /** The person's answer to the old-box question, given before Review. */
   @property({ type: Boolean }) oldBoxGone = false;
@@ -499,7 +499,6 @@ export class SetupRecoveryCopy extends LitElement {
           return this.#review({ download });
         }
         const field = error?.params?.field;
-        // The backup location page asks its old-box question for these; its red line says why.
         const oldBoxQuestion =
           bucket !== undefined &&
           (error?.code === "restore.stream_source_live" ||

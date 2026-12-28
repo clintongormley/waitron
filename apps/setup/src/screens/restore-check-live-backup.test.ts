@@ -190,24 +190,25 @@ it("Main returns to the live backup offer after a write", async () => {
   expect(await redLines(el)).toEqual([]);
   expect(q(el, "[data-test=restore]")).toBeNull();
   await press(el, "[data-test=main]");
+  expect(await redLines(el)).toEqual([NEWER]);
   expect(labels(el)).toContain("Continuous copy");
   expect(button(el, "use-live")!.variant).toBe("primary");
   expect(button(el, "restore")!.variant).toBe("secondary");
   expect(q(el, "[data-test=old-box-reason]")).toBeNull();
 });
 
-it("the question about the replacement box, with its own sentence, keeps the line away", async () => {
+it("Main restores the newer backup warning after a replacement question", async () => {
   const el = await mount({
     mainFor: undefined,
     preview: checkPreview({ liveLocation: LIVE, successorNodeId: null }),
   });
   expect(button(el, "restore")).toBeNull();
   await press(el, "[data-test=main]");
-  expect(await redLines(el)).toEqual([]);
+  expect(await redLines(el)).toEqual([NEWER]);
   expect(labels(el)).toContain("Continuous copy");
   expect(button(el, "use-live")!.variant).toBe("primary");
   await press(el, "#restore-before-newer");
-  expect(await redLines(el)).toEqual([]);
+  expect(await redLines(el)).toEqual([NEWER]);
 });
 
 it("leaves the row and the button off the waiting page and the page of a backup it cannot restore", async () => {

@@ -587,8 +587,8 @@ export class SetupRestoreBucketScreen extends LitElement {
         .kept=${this.#return.returned && this.request?.selectedSourceId !== undefined}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
-        .liveSince=${this.#return.returned ? this.liveSince : undefined}
-        .liveUnknown=${this.#return.returned && this.liveUnknown}
+        .liveSince=${this.#return.returned && !this.#answeredOldBox ? this.liveSince : undefined}
+        .liveUnknown=${this.#return.returned && !this.#answeredOldBox && this.liveUnknown}
         .otherKey=${this.otherKey}
         .successorRefused=${this.successorRefused}
         .refusedSourceId=${this.request?.selectedSourceId}
