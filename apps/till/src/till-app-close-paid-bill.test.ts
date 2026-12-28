@@ -59,7 +59,6 @@ import {
   fill as fillChange,
 } from "../test/customer-change-screen.js";
 import {
-  SPANISH_CUSTOMER,
   fill as fillInvoice,
   receiptInstead,
   useFullInvoice,
