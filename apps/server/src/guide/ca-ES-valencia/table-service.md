@@ -351,7 +351,7 @@ Quan escrius o tries una data, la llista inclou les vendes acabades. Esborra la 
 i tria **Qualsevol data** per a tornar a **Obertes**. Si has triat un tipus, es manté.
 Amb **Personal** pots vore els comptes d’una persona.
 
-Per a trobar imports pagats de més, toca el botó de tipus i tria **Pagat de més**.
+Per a trobar imports pagats de més, a **Comptes**, toca el botó d’estat i tria **Pagat de més**.
 Obri la fila **Propina** per a vore qui la va registrar i quan.
 Tria **Retorna** per a vore com pots retornar els diners. Per a retornar menys, escriu un import més xicotet en **Import per retornar**.
 Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per a vore quant hi pots retornar. Pots retornar diners a una sola targeta cada volta.

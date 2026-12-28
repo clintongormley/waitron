@@ -355,7 +355,7 @@ name and enters their PIN. If the payment went through and the receipt still nee
 go out, open the receipt options on **Paid** to print or email it. If it didn't go through,
 check how much the guest still owes before taking payment.
 
-To find money paid over the bill total, tap the kind button and choose **Overpaid**.
+To find money paid over the bill total, under **Bills**, tap the status button and choose **Overpaid**.
 Open the **Tip** row to see who kept it and when.
 Choose **Refund** to see where the money can go. To refund less, type a smaller amount in **Amount to refund**.
 When available, **Cash** is already selected. Choose a card to see how much can go back to it. A card refund goes to one card at a time.

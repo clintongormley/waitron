@@ -637,7 +637,7 @@ export class TillFindBillScreen extends LitElement {
     }
     let dates = this.dates;
     if (dates.preset === "unchosen") {
-      if (!this.#searching) dates = { preset: "any" };
+      if (!this.#searching || this.kind === "overpaid") dates = { preset: "any" };
       else if (page > 0) dates = { preset: anyDate ? "any" : "today" };
     }
     return this.api.listTransactions(

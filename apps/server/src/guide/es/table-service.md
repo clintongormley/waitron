@@ -373,7 +373,7 @@ Un encargado selecciona su nombre e introduce su PIN. Si el pago se realizó y e
 sigue pendiente de entrega, abre las opciones del ticket para imprimirlo o enviarlo por
 correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes de cobrar de nuevo.
 
-Para buscar importes pagados de más, toca el botón de tipo y elige **Pagado de más**.
+Para buscar importes pagados de más, en **Cuentas**, toca el botón de estado y elige **Pagado de más**.
 Abre la fila **Propina** para ver quién la registró y cuándo.
 Elige **Devolver** para ver cómo puedes devolver el dinero. Para devolver menos, escribe una cantidad menor en **Importe a devolver**.
 Si está disponible, **Efectivo** ya está seleccionado. Elige una tarjeta para ver cuánto puedes devolverle. Puedes devolver dinero a una sola tarjeta por vez.

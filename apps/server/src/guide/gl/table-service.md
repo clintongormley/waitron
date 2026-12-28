@@ -399,7 +399,7 @@ o pagamento e aínda falta entregar o tícket, abre as opcións do tícket en **
 imprimilo ou envialo por correo electrónico. Se non se cobrou, comproba canto lle queda por
 pagar ao cliente antes de cobrar.
 
-Para atopar os importes pagados de máis, toca o botón de tipo e escolle **Pago de máis**. Abre a fila **Propina** para ver quen
+Para atopar os importes pagados de máis, en **Contas**, toca o botón de estado e escolle **Pago de máis**. Abre a fila **Propina** para ver quen
 deixou a propina e cando. Escolle **Devolve** para ver como podes devolver os cartos. Para devolver menos, introduce un importe menor en **Importe que se devolve**.
 Se está dispoñible, **Efectivo** xa está seleccionado. Escolle unha tarxeta para ver canto podes devolverlle. Podes devolver cartos a unha soa tarxeta de cada vez.
 Se foron 3 € en efectivo e 2 € con tarxeta, podes devolver ata 5 € en

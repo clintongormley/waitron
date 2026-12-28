@@ -806,6 +806,16 @@ it("starts history on Any date and keeps a chosen day when switching to Overpaid
   expect(presetsAsked(fetcher).at(-1)).toBe("yesterday");
 });
 
+it("typing under Overpaid keeps Any date even without the word index", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "status", "overpaid");
+  await ready(el);
+  await type(el, "marta");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
+  expect(presetsAsked(fetcher).at(-1)).toBe("any");
+});
+
 it("Overpaid searches all dates for kept tips including bills without a receipt", async () => {
   const tip = transactionRow({
     transactionId: "tip:empty",
