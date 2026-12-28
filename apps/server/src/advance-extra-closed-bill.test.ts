@@ -15,7 +15,7 @@ import { outstandingBills } from "./overpaid-bills.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
-import { bookedParty } from "./testing/booked-party.js";
+import { ACME, bookedParty } from "./testing/booked-party.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import {
   dayCloseReopenedSteps,
@@ -24,7 +24,20 @@ import {
 import { reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { takeOver } from "./testing/taken-over.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
+import { alertsOf } from "./testing/undelivered-alerts.js";
+import { chooseVenuePrinters, receiptPrinter } from "./testing/venue-printing.js";
 import "./errors.js";
+
+/** Runs once the card's answer is stored and before the request that asked files the correction. */
+let beforeFiling: (() => Promise<unknown>) | undefined;
+vi.mock("./invoice-correction-alerts.js", async (load) => {
+  const real = await load<typeof import("./invoice-correction-alerts.js")>();
+  const fileAfterRefund: typeof real.fileAfterRefund = async (...asked) => {
+    await beforeFiling?.();
+    return real.fileAfterRefund(...asked);
+  };
+  return { ...real, fileAfterRefund };
+});
 
 // Acme pays 10.00 for its booking, with its own invoice, and a guest 5.00 in cash. The 15.00 bill
 // is reopened, 8.00 is taken off, and the day close closes it at 7.00.
@@ -48,7 +61,11 @@ const { ok } = onAdvance;
 const at = (day: number, time = "12:00") =>
   vi.setSystemTime(new Date(`2027-01-${day}T${time}:00.000Z`));
 beforeEach(() => at(12));
+let emailOn = false;
 afterEach(async () => {
+  beforeFiling = undefined;
+  emailOn = false;
+  await chooseVenuePrinters(venue(), { receiptPrinterId: null, invoicePrinterId: null });
   await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
   vi.useRealTimers();
 });
@@ -66,8 +83,10 @@ interface Closed {
   /** The receipt of a guest who paid early. */
   guest?: string;
 }
+type Kind = "full" | "ticket";
 interface Paid {
-  invoice?: "full" | "ticket";
+  /** Acme's document, and a guest's own. */
+  invoice?: Kind;
   /** The guest's 5.00: in cash, by reader card with its own receipt, or not paid. */
   guest?: "cash" | "own receipt" | "none";
 }
@@ -90,13 +109,15 @@ const takeOff = async (bill: string, advanceSaleId: string) =>
     ),
   );
 
-async function closedOver({ invoice = "full", guest = "cash" }: Paid = {}): Promise<Closed> {
+async function closedOver({ invoice, guest = "cash" }: Paid = {}): Promise<Closed> {
+  const ownInvoice = invoice === "full" && { invoiceType: "F1", recipient: ACME };
   const { billId: bill, advanceSaleId: acme } = await bookedParty(
     { ...advanceVenue, offerFor: () => advanceVenue.offerFor("Small plate") },
     "Set dinner",
     { quantity: guest === "none" ? "2" : "3", amount: "10.00", invoice },
   );
-  const early = guest === "own receipt" && (await advances.cardDeposit(bill, "5.00", "reader"));
+  const early =
+    guest === "own receipt" && (await advances.cardDeposit(bill, "5.00", "reader", ownInvoice));
   await takeOff(bill, acme);
   if (guest === "cash") await settled.pay(bill, "cash", "5.00");
   await closeBelow(bill, async () =>
@@ -122,6 +143,7 @@ async function dashboard(method: string, path: string, body?: unknown) {
         admission: testTradingAdmission(),
         clock,
         refundProviderFor: (name) => pool.get(name),
+        invoiceEmailAvailable: async () => emailOn,
       },
       invoiceEmailAvailable: async () => false,
     },
@@ -185,6 +207,55 @@ async function figures({ bill, acme }: Closed) {
 }
 const settledAt = (held: number, filed = held, acme = 700) => ({ total: 700, held, filed, acme });
 const corrected = (sale: string) => onAdvance.correctionsAgainst(sale).map(({ change }) => change);
+
+const recover = () => {
+  const { db, backend, clock, cfg, pool } = venue();
+  return recoverTenderRefunds({
+    admission: testTradingAdmission(),
+    db,
+    backend,
+    clock,
+    cfg,
+    refundProviderFor: (name) => pool.get(name),
+    invoiceEmailAvailable: async () => emailOn,
+  });
+};
+
+/** The guest's `amount` sent to the card, its answer lost until the next pass; the correction. */
+async function answeredLate({ bill, guest }: Closed, amount: string) {
+  venue().card.scriptNextRefund({
+    made: "completed",
+    answer: { kind: "uncertain", reason: "timeout" },
+  });
+  expect(ok(await press(bill, "card", amount)).json).toMatchObject({
+    refund: { state: "pending" },
+  });
+  expect(offered(await moneyOf(bill), "cash")).toBeUndefined();
+  return venue().db.get<{ id: string }>(
+    sql`select id from invoice_corrections where original_sale_id = ${guest}`,
+  )!.id;
+}
+
+/** The newest correction of `sale`: its printers, its email addresses and the Dashboard's alerts. */
+async function wentOut(sale: string) {
+  const { id } = receipts.correctivesOf(sale).at(-1)!;
+  return {
+    printed: receipts.printersOf(id).map(({ printerId }) => printerId),
+    emailed: (await receipts.emailedTo(id)).map(({ recipient }) => recipient),
+    alerts: await alertsOf(venue(), id),
+  };
+}
+/** Each kind's own venue printer, set for both. */
+async function venuePrinters() {
+  const [ticket, full] = [await receiptPrinter(venue()), await receiptPrinter(venue())];
+  const doc = { receiptPrinterId: ticket.id, invoicePrinterId: full.id };
+  await chooseVenuePrinters(venue(), doc);
+  return { full: full.id, ticket: ticket.id };
+}
+const tillPrinter = () =>
+  venue().db.get<{ id: string }>(
+    sql`select receipt_printer_id as id from devices where id = ${venue().deviceId}`,
+  )!.id;
 
 describe("Refund from the Dashboard on a closed bill below its booking's payment", () => {
   it.each<[string, Paid, [Way, string, ReturnType<typeof settledAt>][]]>([
@@ -399,52 +470,11 @@ describe("Refund on the till on a closed bill below its booking's payment", () =
 });
 
 describe("a guest's own-receipt reader card refunded from the Dashboard", () => {
-  const recover = () => {
-    const { db, backend, clock, cfg, pool } = venue();
-    return recoverTenderRefunds({
-      admission: testTradingAdmission(),
-      db,
-      backend,
-      clock,
-      cfg,
-      refundProviderFor: (name) => pool.get(name),
-    });
-  };
-
-  /** The guest's `amount` sent to the card, its answer lost until the next pass; the correction. */
-  async function answeredLate({ bill, guest }: Closed, amount: string) {
-    venue().card.scriptNextRefund({
-      made: "completed",
-      answer: { kind: "uncertain", reason: "timeout" },
-    });
-    expect(ok(await press(bill, "card", amount)).json).toMatchObject({
-      refund: { state: "pending" },
-    });
-    expect(offered(await moneyOf(bill), "cash")).toBeUndefined();
-    return venue().db.get<{ id: string }>(
-      sql`select id from invoice_corrections where original_sale_id = ${guest}`,
-    )!.id;
-  }
-
-  it.each(["at once", "late"])("files once, answered %s", async (when) => {
-    const made = await closedOver({ guest: "own receipt" });
-    if (when === "at once") ok(await press(made.bill, "card", "5.00"));
-    else {
-      await answeredLate(made, "5.00");
-      await recover();
-    }
-
-    expect(await figures(made)).toEqual(settledAt(1000, 1000, 1000));
-    await recover();
-    expect(corrected(made.guest!)).toEqual([-500]);
-    ok(await press(made.bill, "cash", "3.00"));
-    expect(await figures(made)).toEqual(settledAt(700));
-  });
-
   it.each(["a later pass", "the close of the bill, reopened meanwhile"])(
     "keeps the bill's total while 2.00 waits to be filed, by %s",
     async (by) => {
-      const made = await closedOver({ guest: "own receipt" });
+      const printers = await venuePrinters();
+      const made = await closedOver({ invoice: "full", guest: "own receipt" });
       const correction = await answeredLate(made, "2.00");
       const release = holdCorrectionFiling(venue().db, correction);
       await recover();
@@ -459,6 +489,11 @@ describe("a guest's own-receipt reader card refunded from the Dashboard", () => 
       if (by !== "a later pass") await dayClose(14);
 
       expect(corrected(made.guest!)).toEqual([-200]);
+      expect(await wentOut(made.guest!)).toEqual({
+        printed: [printers.full],
+        emailed: [],
+        alerts: [],
+      });
       expect(await figures(made)).toEqual(settledAt(1300, 1300, 1000));
       expect(await listed(made.bill)).toEqual([600]);
     },
@@ -478,6 +513,90 @@ describe("a guest's own-receipt reader card refunded from the Dashboard", () => 
     ok(await press(made.bill, "cash", "8.00"));
     expect(corrected(made.guest!)).toEqual([-500]);
     expect(await figures(made)).toEqual(settledAt(700));
+  });
+});
+
+describe("the document that corrects a refund on a closed bill", () => {
+  const kinds: Kind[] = ["full", "ticket"];
+  it.each(
+    kinds.flatMap((kind) =>
+      (["at once", "late", "by a later pass"] as const).map((when) => [kind, when] as const),
+    ),
+  )("a guest's %s, its card answered or filed %s, prints once at the venue", async (kind, when) => {
+    const printers = await venuePrinters();
+    const made = await closedOver({ invoice: kind, guest: "own receipt" });
+    if (when === "at once") ok(await press(made.bill, "card", "5.00"));
+    else {
+      const correction = await answeredLate(made, "5.00");
+      const release =
+        when === "by a later pass" ? holdCorrectionFiling(venue().db, correction) : undefined;
+      await recover();
+      release?.();
+    }
+    await recover();
+    await recover();
+
+    expect(corrected(made.guest!)).toEqual([-500]);
+    expect(await figures(made)).toEqual(settledAt(1000, 1000, 1000));
+    expect(await wentOut(made.guest!)).toEqual({
+      printed: [printers[kind]],
+      emailed: [],
+      alerts: [],
+    });
+    ok(await press(made.bill, "cash", "3.00"));
+    expect(await figures(made)).toEqual(settledAt(700));
+    expect((await wentOut(made.acme)).printed).toEqual([printers[kind]]);
+  });
+
+  it.each(kinds)("Acme's %s given back in cash is emailed as it was, or listed", async (kind) => {
+    const made = await closedOver({ invoice: kind });
+    ok(await press(made.bill, "cash", "6.00"));
+    expect(await wentOut(made.acme)).toEqual({ printed: [], emailed: [], alerts: ["failed"] });
+
+    await venuePrinters();
+    emailOn = true;
+    await receipts.email(made.acme, "acme@example.test");
+    ok(await press(made.bill, "cash", "2.00"));
+    expect(await wentOut(made.acme)).toEqual({
+      printed: [],
+      emailed: ["acme@example.test"],
+      alerts: [],
+    });
+  });
+
+  it("a guest's full invoice prints on the till whose refund closes the reopened bill", async () => {
+    await venuePrinters();
+    const made = await closedOver({ invoice: "full", guest: "own receipt" });
+    const release = holdCorrectionFiling(venue().db, await answeredLate(made, "5.00"));
+    await recover();
+    release();
+    ok(await reopen(made.bill));
+    ok(await tillRefund(made.bill, made.acme, "3.00", { outside: true }));
+
+    expect(await figures(made)).toEqual(settledAt(700));
+    expect(await wentOut(made.guest!)).toEqual({
+      printed: [tillPrinter()],
+      emailed: [],
+      alerts: [],
+    });
+  });
+
+  it.each(kinds)("a %s pressed on the till prints there only", async (kind) => {
+    await venuePrinters();
+    const made = await closedOver({ invoice: kind, guest: "own receipt" });
+    emailOn = true;
+    venue().db.run(sql`update print_jobs set status = 'done'`);
+    venue().db.run(sql`update invoice_deliveries set status = 'sent'`);
+    await receipts.email(made.guest!, "guest@example.test");
+    beforeFiling = recover;
+    ok(await tillRefund(made.bill, made.guest!, "5.00"));
+    ok(await tillRefund(made.bill, made.acme, "3.00", { outside: true }));
+    await recover();
+
+    for (const sale of [made.guest!, made.acme]) {
+      expect(corrected(sale)).toHaveLength(1);
+      expect(await wentOut(sale)).toEqual({ printed: [tillPrinter()], emailed: [], alerts: [] });
+    }
   });
 });
 

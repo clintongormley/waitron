@@ -74,7 +74,7 @@ import type { OrderZoneCondition } from "./zone-access.js";
 import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
 import {
-  deliverPartialCorrective,
+  deliverCorrection,
   filePartialCorrective,
   readCorrectionReceiptPrint,
   splitOf,
@@ -659,10 +659,9 @@ export async function listWaitingCardRefunds(
  * after the filing checks run again, and marks the correction filed. The one place a correction's
  * corrective is filed. When its refunds took money from an advance not yet backed out
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
- * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
- * `sendFiledCorrective`, whoever files it, the way the correction holds. An R5 goes out as
- * `deliverPartialCorrective` sends it. A printed, unpaid bill that took the corrected advance off is
- * corrected in the same transaction ({@link correctBillOfAdvance}).
+ * (`creditStandingAdvances`) in the same transaction. The corrective goes out as
+ * `deliverCorrection` sends it, whoever files it. A printed, unpaid bill that took the corrected
+ * advance off is corrected in the same transaction ({@link correctBillOfAdvance}).
  */
 export async function fileCorrectionIn(
   tx: Transaction,
@@ -744,17 +743,12 @@ export async function fileCorrectionIn(
       recordedBy: correction.requestedBy,
     });
   const deliveryCfg = askedAt === null ? cfg : { ...cfg, origin: askedAt };
-  await deliverPartialCorrective(
-    tx,
-    deps,
-    deliveryCfg,
-    { saleId: correctiveSaleId, fullInvoice },
-    {
-      ...correction,
-      requestedBy: correction.requestedBy ?? endedBy,
-      personAsked: askedAt !== null,
-    },
-  );
+  await deliverCorrection(tx, deps, deliveryCfg, correction, {
+    saleId: correctiveSaleId,
+    fullInvoice,
+    requestedBy: correction.requestedBy ?? endedBy,
+    personAsked: askedAt !== null,
+  });
   if (
     isDeviceConfig(deliveryCfg) &&
     correction.requestedBy !== null &&

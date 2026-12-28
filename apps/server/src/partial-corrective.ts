@@ -33,10 +33,12 @@ import {
   type Decimal,
   type SaleId,
 } from "@waitron/shared";
+import { venuePrintersOrNone } from "./booking-payment-delivery.js";
 import {
   correctiveRequestKey,
   emailTransportNow,
   readEmailNow,
+  readShownCorrectiveDelivery,
   sendFiledCorrective,
 } from "./corrective-delivery.js";
 import { recordUnsentInvoiceDelivery, reserveInvoiceDelivery } from "./invoice-delivery.js";
@@ -331,6 +333,52 @@ export async function deliverPartialCorrective(
     if (request.personAsked && (await email())) return;
     await recordReceiptUndelivered(tx, saleId, request.requestedBy);
   }
+}
+
+/**
+ * Sends the corrective that `correction` filed by {@link deliverPartialCorrective}. With no device in
+ * `cfg` it can print on the venue's printers. A full invoice's correction opened on the Dashboard
+ * holds a way only when that is email, so without one its way is worked out now, from `cfg`.
+ */
+export async function deliverCorrection(
+  tx: Transaction,
+  deps: Pick<InvoiceCorrectionDeps, "backend" | "invoiceEmailAvailable">,
+  cfg: ActingConfig | CustomerRequestConfig,
+  correction: Pick<
+    typeof invoiceCorrections.$inferSelect,
+    "id" | "originalSaleId" | "source" | "delivery"
+  >,
+  filed: {
+    saleId: SaleId;
+    fullInvoice: boolean;
+    requestedBy: string | null;
+    personAsked: boolean;
+  },
+): Promise<void> {
+  const fromDashboard = cfg.origin.source === "dashboard";
+  const venue = fromDashboard ? await venuePrintersOrNone(tx) : undefined;
+  let { delivery } = correction;
+  if (
+    delivery === null &&
+    filed.fullInvoice &&
+    cfg.origin.source !== "customer" &&
+    (fromDashboard || correction.source === "dashboard")
+  )
+    delivery = await readShownCorrectiveDelivery(
+      tx,
+      deps,
+      { ...cfg, origin: cfg.origin },
+      correction.originalSaleId,
+      undefined,
+      { venueInvoice: venue?.invoice },
+    );
+  await deliverPartialCorrective(tx, deps, cfg, filed, {
+    id: correction.id,
+    requestedBy: filed.requestedBy,
+    delivery,
+    personAsked: filed.personAsked,
+    venue,
+  });
 }
 
 /**
