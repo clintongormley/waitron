@@ -36,20 +36,28 @@ export async function missingBeforeMigration(
 ): Promise<string[]> {
   const probe = await openVenueDatabase(venueDir);
   try {
-    const triggers = [...appendOnlyTriggers(tables), ...expectedTriggers];
-    const existing = new Set(
-      existingAppendOnlyTables(
-        probe.venue,
-        triggers.map((trigger) => trigger.table),
-      ).map((table) => table.toLowerCase()),
-    );
-    return triggerFaults(
-      probe.venue,
-      triggers.filter((trigger) => existing.has(trigger.table.toLowerCase())),
-    ).missing;
+    return missingTriggers(probe.venue, tables, expectedTriggers);
   } finally {
     await probe.close();
   }
+}
+
+export function missingTriggers(
+  db: Database,
+  tables: readonly string[],
+  expectedTriggers: readonly ExpectedTrigger[],
+): string[] {
+  const triggers = [...appendOnlyTriggers(tables), ...expectedTriggers];
+  const existing = new Set(
+    existingAppendOnlyTables(
+      db,
+      triggers.map((trigger) => trigger.table),
+    ).map((table) => table.toLowerCase()),
+  );
+  return triggerFaults(
+    db,
+    triggers.filter((trigger) => existing.has(trigger.table.toLowerCase())),
+  ).missing;
 }
 
 function existingAppendOnlyTables(db: Database, tables: readonly string[]): string[] {

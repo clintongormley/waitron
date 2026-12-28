@@ -737,13 +737,22 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia": "El disc del servidor està ple: no es pot guardar res.",
   },
   "append_only.triggers_restored": {
-    en: "A record protection was missing at start and was put back.",
-    es: "Faltaba una protección de registros al arrancar y se ha restablecido.",
-    "ca-ES": "En engegar-se el servidor, faltava una protecció dels registres i s’ha restablert.",
-    "ca-ES-valencia":
-      "En arrancar el servidor, faltava una protecció dels registres i s’ha restablit.",
-    "eu-ES": "Abiatzean erregistroen babes bat falta zen eta berrezarri egin da.",
-    "gl-ES": "No arranque faltaba unha protección dos rexistros e restableceuse.",
+    en: "A record protection was missing and was put back.",
+    es: "Faltaba una protección de registros y se ha restablecido.",
+    "ca-ES": "Faltava una protecció dels registres i s’ha restablert.",
+    "ca-ES-valencia": "Faltava una protecció dels registres i s’ha restablit.",
+    "eu-ES": "Erregistroen babes bat falta zen eta berrezarri egin da.",
+    "gl-ES": "Faltaba unha protección dos rexistros e restableceuse.",
+  },
+  "chain.restored_records_faulty": {
+    en: "Waitron checked the invoice records brought back by the restore and found a problem.",
+    es: "Waitron ha comprobado los registros de facturación recuperados en la restauración y ha encontrado un problema.",
+    "ca-ES":
+      "Waitron ha comprovat els registres de facturació recuperats en la restauració i ha trobat un problema.",
+    "eu-ES":
+      "Waitronek leheneratzean berreskuratutako fakturazio-erregistroak egiaztatu ditu eta arazo bat aurkitu du.",
+    "gl-ES":
+      "Waitron comprobou os rexistros de facturación recuperados na restauración e atopou un problema.",
   },
   "restore.first_start_failed": {
     en: "This box could not finish setting itself up after the restore. Sales continue, but it will not copy to your backup location until it does. Each start tries again.",

@@ -50,16 +50,14 @@ import {
 import {
   modulesWithSets,
   orderedMigrationSets,
-  type ProvisionedNode,
-  type WaitronModule,
-} from "@waitron/module";
-import { assertNotAhead, quoteIdent } from "@waitron/provisioning";
-import {
   moduleOperationFor,
   snapshotModuleOperations,
   withPreparedModuleOperations,
   type ModuleOperations,
+  type ProvisionedNode,
+  type WaitronModule,
 } from "@waitron/module";
+import { assertNotAhead, quoteIdent } from "@waitron/provisioning";
 import { parseEnvFile } from "./env-file.js";
 import { isUnset } from "./env-value.js";
 import { errnoOf } from "./errno.js";
@@ -107,13 +105,12 @@ import {
 import { VENUE_FILE_MODE, DB_DUMP_NAME, restoreDatabase } from "./restore-file-placement.js";
 
 import { requireRestoreSpace } from "./restore-space.js";
+import { missingProtections, warnAboutRestoredRecords } from "./restored-record-warnings.js";
 import type { Statfs } from "./free-bytes.js";
 const MANIFEST_NAME = "manifest.json";
-
 const NODE_DUMP_NAME = "node.dump";
 const SECRETS_PREFIX = "secrets/";
 
-const REPLACED_SUFFIX = TRADING_ENV_REPLACED_SUFFIX;
 const IDENTITY_KEYS = ["WAITRON_NODE_ID"] as const;
 export { INCOMING_SUFFIX } from "@waitron/store";
 
@@ -431,6 +428,7 @@ async function placeValidated(
   validated: ValidatedArtifact,
   deps: PlacementDeps,
   diskRoot: Buffer | void,
+  missing: readonly string[],
 ): Promise<void> {
   const { log } = deps;
   // Before the identity is set aside, so a refusal here leaves it where it was.
@@ -481,6 +479,7 @@ async function placeValidated(
       if (keyId !== undefined) restoredDiskKey = { boxId: node.nodeId, keyId };
       const name = masterKey?.name;
       if (name?.trim()) log("info", "restore.recovery_key_selected", { name });
+      await warnAboutRestoredRecords(opened.db, deps.venueDir, missing, deps);
       await runRestoreHooks({
         db: opened.db,
         nodeDb: opened.node,
@@ -527,6 +526,7 @@ export async function writeValidated(
   try {
     await assertVenueFirstSetupAllowed(deps.venueDir, deps.stateDir);
     await assertArchiveNotAhead(validated, deps);
+    const missing = deps.skipSecrets ? [] : missingProtections(validated.databasePath, deps);
     const check = deps.withModuleOperations?.checkBeforePlacement;
     if (!deps.skipSecrets)
       await requireSuccessorGone(
@@ -579,7 +579,7 @@ export async function writeValidated(
         : await deps.enrolRestoreDiskKey?.(admitted);
     try {
       if (!deps.skipSecrets) await recordFirstStart(deps.rebuildSource ?? "archive");
-      await placeValidated(admitted, deps, diskRoot);
+      await placeValidated(admitted, deps, diskRoot, missing);
     } catch (error) {
       if (!deps.skipSecrets) await clearFirstStart();
       throw error;
@@ -714,7 +714,7 @@ export async function restoreSecrets(args: {
 export async function setAsideExistingIdentity(stateDir: string, log: Logger): Promise<boolean> {
   const path = join(stateDir, TRADING_ENV_FILE);
   try {
-    await rename(path, `${path}${REPLACED_SUFFIX}`);
+    await rename(path, `${path}${TRADING_ENV_REPLACED_SUFFIX}`);
     log("info", "restore.identity.set_aside", {});
     return true;
   } catch (err) {
@@ -732,7 +732,7 @@ export async function putIdentityBack(stateDir: string, log: Logger): Promise<bo
     return false;
   }
   try {
-    await rename(`${path}${REPLACED_SUFFIX}`, path);
+    await rename(`${path}${TRADING_ENV_REPLACED_SUFFIX}`, path);
     log("info", "restore.identity.put_back", {});
     return true;
   } catch (error) {

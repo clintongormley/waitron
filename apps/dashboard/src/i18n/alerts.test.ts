@@ -2156,13 +2156,40 @@ it.each([
 });
 
 it.each([
-  ["ca-ES", "En engegar-se el servidor, faltava una protecció dels registres i s’ha restablert."],
-  [
-    "ca-ES-valencia",
-    "En arrancar el servidor, faltava una protecció dels registres i s’ha restablit.",
-  ],
+  ["en", "A record protection was missing and was put back."],
+  ["es", "Faltaba una protección de registros y se ha restablecido."],
+  ["ca-ES", "Faltava una protecció dels registres i s’ha restablert."],
+  ["ca-ES-valencia", "Faltava una protecció dels registres i s’ha restablit."],
+  ["eu-ES", "Erregistroen babes bat falta zen eta berrezarri egin da."],
+  ["gl-ES", "Faltaba unha protección dos rexistros e restableceuse."],
 ] as const)("reports restored record protection in %s", (locale, words) => {
   expect(alertMessage("append_only.triggers_restored", {}, locale)).toBe(words);
+});
+
+it.each([
+  ["en", "Waitron checked the invoice records brought back by the restore and found a problem."],
+  [
+    "es",
+    "Waitron ha comprobado los registros de facturación recuperados en la restauración y ha encontrado un problema.",
+  ],
+  [
+    "ca-ES",
+    "Waitron ha comprovat els registres de facturació recuperats en la restauració i ha trobat un problema.",
+  ],
+  [
+    "ca-ES-valencia",
+    "Waitron ha comprovat els registres de facturació recuperats en la restauració i ha trobat un problema.",
+  ],
+  [
+    "eu-ES",
+    "Waitronek leheneratzean berreskuratutako fakturazio-erregistroak egiaztatu ditu eta arazo bat aurkitu du.",
+  ],
+  [
+    "gl-ES",
+    "Waitron comprobou os rexistros de facturación recuperados na restauración e atopou un problema.",
+  ],
+] as const)("reports faulty restored invoice records in %s", (locale, words) => {
+  expect(alertMessage("chain.restored_records_faulty", {}, locale)).toBe(words);
 });
 
 it.each(["ca-ES", "ca-ES-valencia"] as const)(

@@ -2899,7 +2899,7 @@ const topics: {
   {
     name: "Catalan and Valencian Dashboard record protection alerts",
     ...dashboardAlertTopic(
-      /^(append_only\.triggers_restored|chain\.verification_failed|sif\.identity_change_blocked)$/,
+      /^(append_only\.triggers_restored|chain\.(verification_failed|restored_records_faulty)|sif\.identity_change_blocked)$/,
     ),
   },
   {
