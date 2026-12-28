@@ -1,3 +1,5 @@
+import { generateKeyPairSync, randomUUID } from "node:crypto";
+import type { SavedCloudRecoveryState } from "../cloud-recovery-v2.js";
 import {
   backupVerificationTargetDigests,
   type BackupVerificationTarget,
@@ -20,4 +22,27 @@ export function recoveryVerificationTarget(revision = "e".repeat(40)): BackupVer
     ],
   };
   return { version: 1, ...value, ...backupVerificationTargetDigests(value) };
+}
+
+export function liveState(
+  venueId: string,
+  sourceNodeId: string,
+  pointId: string,
+  recoverableAt: string,
+): SavedCloudRecoveryState {
+  const requestId = randomUUID();
+  const keys = generateKeyPairSync("ed25519");
+  return {
+    version: 2,
+    protocol: "backup-data-restore/v1",
+    target: recoveryVerificationTarget(),
+    live: { venueId, sourceNodeId, recoverableAt },
+    requestId,
+    pointId,
+    code: "12345678",
+    environment: "copy",
+    origin: "https://cloud.example.test",
+    publicKey: keys.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
+    privateKey: keys.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
+  };
 }

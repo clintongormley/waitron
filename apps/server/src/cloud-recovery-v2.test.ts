@@ -1,9 +1,4 @@
-import { recoveryStreamSourceId } from "./recovery-source.js";
-import {
-  runStagedRestore,
-  stageRestoreRequest,
-  type ArchiveFileRestoreRequest,
-} from "./restore-request.js";
+import { stageRestoreRequest, type ArchiveFileRestoreRequest } from "./restore-request.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { recoveryVerificationTarget as target } from "./testing/recovery-verification-target.js";
@@ -259,21 +254,17 @@ describe("live Cloud selection", () => {
     });
     bucket.bucket = "backup";
     const place = vi.fn(async () => {});
-    reviewed = { ...source, recoverableAt: new Date(0).toISOString() };
-    await expect(client.readLive(source.sourceDigest, place, "stage")).rejects.toMatchObject(
-      cloudUnavailable,
-    );
+    const stage = () => client.readLive(source.sourceDigest, place, "stage");
+    for (reviewed of [
+      { ...source, recoverableAt: new Date(0).toISOString() },
+      { ...source, sourceDigest: "a".repeat(64) },
+    ]) {
+      await expect(stage()).rejects.toMatchObject(cloudUnavailable);
+    }
     expect(place).not.toHaveBeenCalled();
     reviewed = source;
-    await expect(
-      client.readLive(
-        source.sourceDigest,
-        async () => {
-          throw refused;
-        },
-        "stage",
-      ),
-    ).rejects.toBe(refused);
+    place.mockRejectedValueOnce(refused);
+    await expect(stage()).rejects.toBe(refused);
     expect((await f.saved()).phase).toBeUndefined();
     for (const invalid of [
       { prefix: "other/" },
@@ -288,73 +279,25 @@ describe("live Cloud selection", () => {
       Object.assign(bucket, original);
     }
     await expect(stat(scratch)).rejects.toMatchObject({ code: "ENOENT" });
-    await client.readLive(source.sourceDigest, place, "stage");
-    expect(place).toHaveBeenCalledOnce();
+    await stage();
+    expect(place).toHaveBeenCalledTimes(2);
     expect((await f.saved()).phase).toBe("staged");
     expect(JSON.stringify(await f.saved())).not.toContain("temporary-secret");
-  });
-  it("binds a blank box to the reviewed live bytes across restart and keeps its disk key", async () => {
-    const f = await fixture();
-    vi.spyOn(verificationRuntime, "currentBackupVerificationTarget").mockImplementation(target);
-    const client = createCloudRecoveryClient({ ...f.options, environment: "copy", live: true });
-    f.rewrite = (action, result) => {
-      if (action === "points") return { ...result, live: source };
-      if (action === "select")
-        return { version: 2, source, operationExpiresAt: operationExpiresAt() };
-      return result;
-    };
-    await client.start();
-    await client.select(source.sourceDigest, point.venueId);
-    const state = (await v2.readCloudRecoveryState(f.stateDir))!;
-    const managedCloud = { requestId: state.requestId, pointId: source.sourceDigest };
-    const databasePath = join(f.stateDir, "review.db");
-    const entries = [{ name: "manifest.json", bytes: Buffer.from("{}") }];
-    await writeFile(databasePath, "reviewed");
-    const reviewedSourceId = await recoveryStreamSourceId(databasePath, entries);
-    const request = {
-      kind: "stream",
-      environment: "copy",
-      databasePath,
-      entries,
-      managedCloud,
-      reviewedSourceId,
-    } as const;
-    await v2.stageCloudRecovery(f.stateDir, state, () =>
-      stageRestoreRequest(f.stateDir, request, async () => ({
-        environment: "production",
-        adminVerifiers: [],
-        masterKeyName: null,
-      })),
-    );
-    expect(await f.saved()).toMatchObject({ phase: "staged", environment: "production" });
-    const onManagedCloudRestored = vi.fn(async () => {});
-    const stream = vi.fn(async () => {});
-    const run = () =>
-      runStagedRestore(
-        {
-          stateDir: f.stateDir,
-          venueDir: join(f.stateDir, "venue"),
-          migrationsRoot: null,
-          log: vi.fn(),
-          onManagedCloudRestored,
-          readEnvironment: async (fallback) => fallback ?? "preproduction",
-        },
-        undefined,
-        stream,
-      );
-    const staged = join(f.stateDir, "flows/restore/venue.db");
-    await writeFile(staged, "different");
-    await expect(run()).rejects.toMatchObject({ code: "restore.copy_changed" });
-    expect(stream).not.toHaveBeenCalled();
-    await writeFile(staged, "reviewed");
-    await run();
-    expect(stream).toHaveBeenCalledWith(
-      expect.objectContaining({
-        useStagedDiskRoot: false,
-        retireRestoreDiskKey: undefined,
-      }),
-    );
-    expect(onManagedCloudRestored).toHaveBeenCalledWith(managedCloud, "production");
+    await client.markRestored({ requestId, pointId: source.sourceDigest });
+    const restarted = createCloudRecoveryClient(f.options);
+    f.calls.length = 0;
+    for (reviewed of [
+      { ...source, sourceNodeId: olderId },
+      { ...source, sourceDigest: "a".repeat(64) },
+    ]) {
+      await expect(restarted.reportRestored()).rejects.toMatchObject(cloudUnavailable);
+      expect((await f.saved()).phase).toBe("restored");
+    }
+    reviewed = source;
+    await restarted.reportRestored();
+    expect(f.calls.map((call) => call.action)).toEqual(["info", "info", "info", "restored"]);
+    expect(f.calls.at(-1)?.payload[4]).toBe(source.sourceDigest);
+    expect((await f.saved()).phase).toBe("reported");
   });
 
   it("offers the remaining choices after a live upload and passes through expiry", async () => {
@@ -436,38 +379,6 @@ describe("live Cloud selection", () => {
       );
       await refusedLocally(restarted.binding());
     }
-  });
-
-  it("reports only the restored live source after restart, without listing copies again", async () => {
-    const f = await fixture();
-    const client = createCloudRecoveryClient({ ...f.options, live: true });
-    let current = source;
-    f.rewrite = (action, result) => {
-      if (action === "points") return { ...result, live: source };
-      if (action === "select" || action === "info")
-        return { version: 2, source: current, operationExpiresAt: operationExpiresAt() };
-      return result;
-    };
-    await client.start();
-    await client.select(source.sourceDigest, point.venueId);
-    await writeFile(
-      join(f.stateDir, "cloud/recovery.json"),
-      JSON.stringify({ ...(await f.saved()), phase: "restored" }),
-    );
-    const restarted = createCloudRecoveryClient(f.options);
-    f.calls.length = 0;
-    for (current of [
-      { ...source, sourceNodeId: olderId },
-      { ...source, sourceDigest: "a".repeat(64) },
-    ]) {
-      await expect(restarted.reportRestored()).rejects.toMatchObject(cloudUnavailable);
-      expect((await f.saved()).phase).toBe("restored");
-    }
-    current = source;
-    await restarted.reportRestored();
-    expect(f.calls.map((call) => call.action)).toEqual(["info", "info", "info", "restored"]);
-    expect(f.calls.at(-1)?.payload[4]).toBe(source.sourceDigest);
-    expect((await f.saved()).phase).toBe("reported");
   });
 
   it("resumes an existing snapshot with the original signed request even when live is enabled", async () => {

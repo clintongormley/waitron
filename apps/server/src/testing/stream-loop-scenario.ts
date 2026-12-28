@@ -4,13 +4,13 @@
 // restore of B's generation holds exactly what B's database holds; given versitygw, B then adds a
 // spare (`stream-loop-spare.ts`). `stream-loop.e2e.test.ts` runs it against versitygw; `aws-stream-loop.aws-rehearsal.test.ts` against Amazon S3, by opt-in only.
 import { createSetupRecoveryPreparation } from "../recovery-preparation.js";
-import { stageCloudRecovery, type SavedCloudRecoveryState } from "../cloud-recovery-v2.js";
+import { stageCloudRecovery } from "../cloud-recovery-v2.js";
 import { runStagedRestore } from "../restore-request.js";
 import { heldBackupKey } from "./backup-key.js";
-import { recoveryVerificationTarget } from "./recovery-verification-target.js";
+import { liveState, recoveryVerificationTarget } from "./recovery-verification-target.js";
 import * as verification from "../backup-verification-target.js";
 
-import { X509Certificate, createHash, generateKeyPairSync, randomUUID } from "node:crypto";
+import { X509Certificate, createHash } from "node:crypto";
 import { readBackupSettings, writeBackupKey } from "../backup-env-writer.js";
 import { readdir, stat, copyFile, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
@@ -1050,21 +1050,8 @@ export async function runLiveReplacement(
     .update(pointer.signature)
     .update(recoverableAt)
     .digest("hex");
-  const requestId = randomUUID();
-  const keys = generateKeyPairSync("ed25519");
-  const state: SavedCloudRecoveryState = {
-    version: 2,
-    protocol: "backup-data-restore/v1",
-    target: recoveryVerificationTarget(),
-    live: { venueId: streamId, sourceNodeId: box.nodeId, recoverableAt },
-    requestId,
-    pointId,
-    code: "12345678",
-    environment: "copy",
-    origin: "https://cloud.example.test",
-    publicKey: keys.publicKey.export({ format: "der", type: "spki" }).toString("base64url"),
-    privateKey: keys.privateKey.export({ format: "der", type: "pkcs8" }).toString("base64url"),
-  };
+  const state = liveState(streamId, box.nodeId, pointId, recoverableAt);
+  const { requestId } = state;
   const grants: number[] = [];
   const credentials = async () => {
     grants.push(Date.now());

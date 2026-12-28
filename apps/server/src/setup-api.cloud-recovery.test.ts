@@ -31,7 +31,7 @@ const view: CloudRecoveryView = {
     modules: { core: 1 },
   },
 };
-function setup(stageLive = vi.fn(async () => {})) {
+function setup() {
   const cloudRecovery = {
     start: vi.fn(async () => view),
     status: vi.fn(async () => view),
@@ -56,7 +56,7 @@ function setup(stageLive = vi.fn(async () => {})) {
   const app = new Hono();
   mountSetup(
     app,
-    { environment: "preproduction", cloudRecovery, stageRestore, requestRestart, stageLive },
+    { environment: "preproduction", cloudRecovery, stageRestore, requestRestart },
     vi.fn(),
   );
   return { app, cloudRecovery, stageRestore, requestRestart };
@@ -304,28 +304,6 @@ describe("setup Cloud recovery", () => {
       }
     },
   );
-  it("stages the displayed live copy only after shutdown confirmation", async () => {
-    const stageLive = vi.fn(async () => {});
-    const { app, cloudRecovery } = setup(stageLive);
-    const digest = "a".repeat(64);
-    cloudRecovery.binding.mockResolvedValue({ requestId, pointId: digest });
-    const body = { pointId: digest, masterKey: HELD_MASTER_KEY_TEXT };
-    const restore = (oldBoxGone: boolean) =>
-      app.request("/setup-api/cloud-recovery/restore", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ ...body, oldBoxGone }),
-      });
-    expect((await restore(false)).status).toBe(409);
-    expect(stageLive).not.toHaveBeenCalled();
-    expect((await restore(true)).status).toBe(202);
-    expect(stageLive).toHaveBeenCalledWith(
-      expect.objectContaining({ ...body, oldBoxGone: true }),
-      expect.any(AbortSignal),
-    );
-    expect(cloudRecovery.restore).not.toHaveBeenCalled();
-  });
-
   it("requires the displayed snapshot binding before local restore", async () => {
     const { app, cloudRecovery, stageRestore, requestRestart } = setup();
     const invalid = await app.request("/setup-api/cloud-recovery/restore", {

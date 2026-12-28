@@ -1,3 +1,12 @@
+import { Hono } from "hono";
+import { mountSetup } from "./setup-api.js";
+import {
+  liveState,
+  recoveryVerificationTarget as target,
+} from "./testing/recovery-verification-target.js";
+import * as verification from "./backup-verification-target.js";
+import { createCloudRecoveryClient } from "./cloud-recovery.js";
+import { readCloudRecoveryState, saveCloudRecoveryState } from "./cloud-recovery-v2.js";
 import { backupKeyEnv, heldBackupKey } from "./testing/backup-key.js";
 import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
 import { createFirstSetupCoordinator } from "@waitron/provisioning";
@@ -428,6 +437,101 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     await service.previewLive(source.pointId, MASTER_KEY);
     expect(rebuild).toHaveBeenCalledTimes(4);
   } finally {
+    await service.clearStaged();
+  }
+});
+it("stages the reviewed live copy through setup only after shutdown confirmation and rechecks it on restart", async () => {
+  const lastChangeAt = new Date(Date.now() - 720000);
+  const streamId = T.cloudVenueId;
+  const source = { ...approvedCopy(lastChangeAt), kind: "continuous" };
+  const { sourceDigest: pointId, recoverableAt } = source;
+  const deps = await prepareDeps(await bucket({ lastChangeAt, streamId }));
+  const { stateDir } = deps;
+  const roots = { stateDir, venueDir: await fresh("waitron-review-"), migrationsRoot: null };
+  const state = liveState(streamId, T.nodeId, pointId, recoverableAt);
+  await saveCloudRecoveryState(stateDir, state);
+  const expiresAt = new Date(Date.now() + 600000).toISOString();
+  const kit = {
+    version: 2,
+    streamId,
+    pointerSignerPublicKey: signer.publicKey,
+    bucket: {
+      ...BUCKET,
+      prefix: "streams/" + streamId + "/",
+      endpoint: "https://store.example.test",
+      sessionToken: "first",
+      expiresAt,
+    },
+  };
+  const recoveryKit =
+    "WAITRON-RECOVERY-KIT-2:" + Buffer.from(JSON.stringify(kit)).toString("base64url");
+  const cloudRecovery = createCloudRecoveryClient({
+    stateDir,
+    origin: state.origin,
+    environment: "copy",
+    snapshotProtocol: 2,
+    target,
+    live: true,
+    fetch: async () =>
+      Response.json({ version: 2, operationExpiresAt: expiresAt, source, recoveryKit }),
+  });
+  const service = createSetupRecoveryPreparation({
+    ...roots,
+    coordinator: createFirstSetupCoordinator(),
+    modules: [],
+    stagingDir: join(stateDir, "scratch/restore"),
+    bucket: deps,
+    cloudRecovery,
+  });
+  const spy = vi.spyOn(verification, "currentBackupVerificationTarget").mockImplementation(target);
+  try {
+    const app = new Hono();
+    mountSetup(
+      app,
+      {
+        environment: "preproduction",
+        recoveryOperationPath: "/run/recovery-operation.json",
+        cloudRecovery,
+        stageRestore: vi.fn(),
+        stageLive: service.stageLive,
+        requestRestart: vi.fn(),
+      },
+      vi.fn(),
+    );
+    await service.previewLive(pointId, MASTER_KEY);
+    const restore = (oldBoxGone: boolean) =>
+      app.request("/setup-api/cloud-recovery/restore", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pointId, masterKey: MASTER_KEY, oldBoxGone }),
+      });
+    expect((await restore(false)).status).toBe(409);
+    const staged = join(stateDir, "flows/restore/venue.db");
+    await expect(stat(staged)).rejects.toMatchObject({ code: "ENOENT" });
+    const response = await restore(true);
+    expect(response.status, await response.text()).toBe(202);
+    expect(await readCloudRecoveryState(stateDir)).toMatchObject({
+      phase: "staged",
+      environment: "preproduction",
+    });
+    const stream = vi.fn(async () => {});
+    const run = () =>
+      runStagedRestore(
+        { ...roots, log: vi.fn(), onManagedCloudRestored: cloudRecovery.markRestored },
+        undefined,
+        stream,
+      );
+    await writeFile(staged, "different");
+    await expect(run()).rejects.toMatchObject({ code: "restore.copy_changed" });
+    expect(stream).not.toHaveBeenCalled();
+    await copyFile(fixtureDb, staged);
+    await run();
+    expect(stream).toHaveBeenCalledWith(
+      expect.objectContaining({ useStagedDiskRoot: false, retireRestoreDiskKey: undefined }),
+    );
+    expect(await readCloudRecoveryState(stateDir)).toMatchObject({ phase: "restored", pointId });
+  } finally {
+    spy.mockRestore();
     await service.clearStaged();
   }
 });
