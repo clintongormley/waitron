@@ -27,7 +27,13 @@ export const boxStatusStyles = css`
   }
   @container (max-width: 480px) {
     .station-tabs::part(tab) {
-      padding-inline: var(--wt-space-2);
+      padding-inline: var(--wt-space-1);
+    }
+    .station-tabs [slot^="leading-"] {
+      inline-size: var(--wt-space-4);
+    }
+    .power {
+      --wt-button-padding-inline: var(--wt-space-3);
     }
   }
   .title {

@@ -3504,7 +3504,7 @@ it("shows a hidden upgrade warning at the edge until Upgrades comes into view", 
   const { el, host } = await mount(
     stubApi({}, health(), [alert("upgrade.waiting", "box", { params: { reason: "backup" } })]),
   );
-  host.style.width = "225px";
+  host.style.width = "160px";
   const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
   const edge = tabs.querySelector(".tab-edge.right .age-overdue")!;
   await expect.poll(() => edge.getBoundingClientRect().width).toBe(12);
