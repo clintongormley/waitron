@@ -1,5 +1,5 @@
-// A Preparation main box and a spare that joins it over HTTPS, both started in this process, then
-// the spare's emergency switch and a cash sale on it. The spare's first copy is placed by the test,
+// A practice main box and a spare that joins it over HTTPS, both started in this process, then the
+// spare's emergency switch, and a cash sale and a card sale on it. The spare's first copy is placed by the test,
 // where a real one comes from the spare's store. That store needs versitygw
 // (`node scripts/setup-s3-test-server.mjs`): without it the case is SKIPPED, or fails with CI=true
 // or WAITRON_REQUIRE_TEST_TOOLS=1.
@@ -8,12 +8,15 @@ import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
-import { nodes } from "@waitron/db";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { loadKeyRing } from "@waitron/credentials";
+import { deviceProfiles, devices, nodes, stampDeployment } from "@waitron/db";
 import { readNodeMode } from "@waitron/node-db";
+import { cardReaders } from "@waitron/payments";
 import type { VenueRequest } from "@waitron/provisioning";
 import { PERSON_HEADER } from "@waitron/shared";
 import { PAIR_COPY_DIR, VENUE_FILE } from "@waitron/store";
+import { loadBoxEnv } from "./box-env.js";
 import { parseEnvFile } from "./env-file.js";
 import { PENDING_ADOPTION_FILE } from "./finish-adoption.js";
 import { PAIR_COPY_READY_FILE } from "./spare-copy.js";
@@ -30,6 +33,8 @@ import {
   seedCounterTill,
   type TestBox,
 } from "./testing/spare-join-scenario.js";
+import type { BoxDirs } from "./testing/stream-box.js";
+import { connectSumUp, standInForSumUp } from "./testing/sumup-stand-in.js";
 import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { useTestProducer } from "./testing/test-producer.js";
 import { writeTradingEnv } from "./trading-config.js";
@@ -64,6 +69,7 @@ const VENUE: VenueRequest = {
   seriesCode: "FA",
   correctiveSeriesCode: "RF",
 };
+const ON_READER = { method: "card", entry: "reader" };
 const UNTIMED_MS = 60_000;
 // M starts twice; S starts for setup, after joining, twice around its copy and once promoted; M's
 // record of its spare is waited for too.
@@ -74,15 +80,19 @@ const waited = <T>(what: string, ms: number, probe: () => Promise<T | undefined>
 
 useTestProducer();
 
-describe("a Preparation venue's spare takes over", () => {
+describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mode) => {
   const pairs = new JoinPairs();
   beforeAll(() => pairs.open("waitron-spare-practice-"));
   afterAll(() => pairs.close("spare practice mark teardown failed"));
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
 
-  /** Rings up one cash sale on `box` and answers the receipt its till shows, as JSON. */
+  /** Rings up one sale on `box` and answers the receipt its till shows, as JSON. */
   async function receiptOfASaleOn(
     box: TestBox,
     till: Awaited<ReturnType<typeof seedCounterTill>>,
+    how: object = { method: "cash", tendered: "5.00" },
   ): Promise<string> {
     const url = `https://127.0.0.1:${box.port}`;
     const via = await pairs.viaNow(box.dirs);
@@ -101,8 +111,7 @@ describe("a Preparation venue's spare takes over", () => {
         submissionId: orderId,
         kind: "share",
         shareOf: 1,
-        method: "cash",
-        tendered: "5.00",
+        ...how,
         basket: { zoneId: till.zoneId, lines: [{ menuItemId: till.menuItemId, quantity: "1" }] },
       }),
     });
@@ -111,6 +120,35 @@ describe("a Preparation venue's spare takes over", () => {
     const answer = (await read.json()) as { receiptPreview: unknown[] };
     expect(read.status, JSON.stringify(answer)).toBe(200);
     return JSON.stringify(answer.receiptPreview);
+  }
+
+  /** Connects a SumUp account to the main box and gives its till one of that account's readers. */
+  async function giveTillARealReader(dirs: BoxDirs) {
+    const ring = loadKeyRing(await loadBoxEnv({}, dirs.state));
+    await readOutside(dirs.venue, async ({ venue }) => {
+      const [device] = await venue.select().from(devices);
+      const [profile] = await venue
+        .select()
+        .from(deviceProfiles)
+        .where(eq(deviceProfiles.id, device!.deviceProfileId));
+      const [reader] = await venue
+        .insert(cardReaders)
+        .values({
+          provider: "sumup",
+          providerRef: "not-a-reader",
+          name: "Bar reader",
+          heldByDeviceId: device!.id,
+        })
+        .returning({ id: cardReaders.id });
+      await venue
+        .update(deviceProfiles)
+        .set({
+          cardReaders: { ids: [reader!.id], defaultId: reader!.id },
+          capabilities: [...profile!.capabilities, "integrated-card-payment"],
+        })
+        .where(eq(deviceProfiles.id, profile!.id));
+      await connectSumUp(venue, ring);
+    });
   }
 
   /** The emergency switch the spare's own page makes, from its preview to its activation: refused
@@ -162,14 +200,14 @@ describe("a Preparation venue's spare takes over", () => {
   }
 
   it(
-    "its receipts carry the practice mark the main box's do",
+    "it marks receipts as practice and charges the pretend reader, as the main box does",
     async (ctx) => {
       if (!versitygw.ok) {
         if (REQUIRED) throw new Error(versitygw.reason);
         return ctx.skip(versitygw.reason);
       }
       const pair = await pairs.start(
-        "prepare",
+        mode,
         "preproduction",
         undefined,
         {
@@ -181,16 +219,20 @@ describe("a Preparation venue's spare takes over", () => {
       const { boxM, boxS, dirsM, dirsS } = pair;
       await boxM.stopForRestart();
       const till = await seedCounterTill(dirsM.venue, pair.m);
-      // As a Preparation setup writes it.
+      await giveTillARealReader(dirsM);
+      const sumup = standInForSumUp();
+      // As a practice setup writes them: the mode in the database, and in the main box's file.
+      await readOutside(dirsM.venue, ({ venue }) => stampDeployment(venue, "preproduction", mode));
       await writeTradingEnv(dirsM.state, {
         nodeId: pair.m.nodeId,
         environment: "preproduction",
-        onboardingIntent: "prepare",
+        onboardingIntent: mode,
       });
-      await boundedStart(boxM.start(), "M's start in Preparation");
+      await boundedStart(boxM.start(), "M's start in practice");
       const onMain = await receiptOfASaleOn(boxM, till);
       expect(onMain).toContain("Coffee");
       expect(onMain).toContain(MARK);
+      expect(await receiptOfASaleOn(boxM, till, ON_READER)).toContain(MARK);
 
       const joined = await pair.adopt();
       expect(joined.status, JSON.stringify(joined.body)).toBe(200);
@@ -234,6 +276,8 @@ describe("a Preparation venue's spare takes over", () => {
       const onSpare = await receiptOfASaleOn(boxS, till);
       expect(onSpare).toContain("Coffee");
       expect(onSpare).toContain(MARK);
+      expect(await receiptOfASaleOn(boxS, till, ON_READER)).toContain(MARK);
+      expect(sumup.checkouts()).toEqual([]);
     },
     TIMEOUT_MS,
   );
