@@ -108,6 +108,7 @@ export const catalanBackups = {
   "backup.fault.overdue.first": "Les còpies de seguretat {place} van amb retard",
   "backup.fault.not_checked.first": "No s’han pogut comprovar les còpies de seguretat {place}",
   "backup.fault.none_yet_place.first": "Encara no hi ha còpies de seguretat {place}",
+  "backup.fault.cloud_not_reached.first": "Les còpies no arriben a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Aquest servidor ja no està connectat a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos desats",
@@ -152,6 +153,8 @@ export const catalanBackups = {
   "backup.fault.stream_paused.first": "La còpia contínua està en pausa",
   "backup.fault.stream_paused.reason":
     "Ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc.",
+  "backup.fault.stream_paused_cloud.reason":
+    "Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc.",
   "backup.fault.stream_paused_spare.first": "La còpia al servidor de reserva està en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc.",

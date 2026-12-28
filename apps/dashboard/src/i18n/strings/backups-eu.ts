@@ -132,6 +132,8 @@ export const basqueBackups = {
   "backup.fault.overdue.first": "Atzeratuta daude {place} bidaltzeko segurtasun-kopiak",
   "backup.fault.not_checked.first": "Ezin izan dira egiaztatu {place} bidalitako segurtasun-kopiak",
   "backup.fault.none_yet_place.first": "Oraindik ez da segurtasun-kopiarik bidali {place}",
+  "backup.fault.cloud_not_reached.first":
+    "Segurtasun-kopiak ez dira Waitron Cloud zerbitzura iristen",
   "backup.fault.cloud_disconnected.first":
     "Waitron zerbitzari hau jada ez dago Waitron Cloudera konektatuta",
   "backup.fault.settings_unusable.first":
@@ -181,6 +183,8 @@ export const basqueBackups = {
   "backup.fault.stream_paused.first": "Etengabeko kopia etenda dago",
   "backup.fault.stream_paused.reason":
     "Waitron zerbitzariak denbora luzea eman du zure segurtasun-kopien kokapenarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
+  "backup.fault.stream_paused_cloud.reason":
+    "Waitron zerbitzariak denbora gehiegi eman du Waitron Cloud zerbitzura konektatu ezinik eta kopia eten du diskoa babesteko.",
   "backup.fault.stream_paused_spare.first": "Ordezko Waitron zerbitzarirako kopia etenda dago",
   "backup.fault.stream_paused_spare.reason":
     "Waitron zerbitzari honek denbora luzea eman du ordezkoarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",

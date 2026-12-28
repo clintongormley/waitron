@@ -3223,6 +3223,7 @@ export const en = {
   "backup.fault.overdue.first": "Backups {place} are overdue",
   "backup.fault.not_checked.first": "Backups {place} could not be checked",
   "backup.fault.none_yet_place.first": "No backup {place} yet",
+  "backup.fault.cloud_not_reached.first": "Backups are not reaching Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "This box is no longer connected to Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Scheduled backups are off because their saved settings could not be used",
@@ -3264,6 +3265,8 @@ export const en = {
   "backup.fault.stream_paused.first": "The continuous copy is paused",
   "backup.fault.stream_paused.reason":
     "Your backup location could not be reached for so long that the box stopped copying to protect its disk.",
+  "backup.fault.stream_paused_cloud.reason":
+    "Waitron Cloud could not be reached for so long that the box stopped copying to protect its disk.",
   "backup.fault.stream_paused_spare.first": "The copy to the spare box is paused",
   "backup.fault.stream_paused_spare.reason":
     "This box could not reach the spare for so long that it stopped copying to protect its disk.",
@@ -8859,6 +8862,7 @@ export const es: Record<StringKey, string> = {
   "backup.fault.overdue.first": "Las copias de seguridad {place} están atrasadas",
   "backup.fault.not_checked.first": "No se han podido comprobar las copias de seguridad {place}",
   "backup.fault.none_yet_place.first": "Todavía no hay copias de seguridad {place}",
+  "backup.fault.cloud_not_reached.first": "Las copias no llegan a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Este servidor ya no está conectado a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "Las copias programadas están desactivadas porque no se han podido usar sus ajustes guardados",
@@ -8906,6 +8910,8 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_paused.first": "La copia continua está en pausa",
   "backup.fault.stream_paused.reason":
     "No se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco.",
+  "backup.fault.stream_paused_cloud.reason":
+    "No se ha podido contactar con Waitron Cloud durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco.",
   "backup.fault.stream_paused_spare.first": "La copia en el servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco.",

@@ -126,6 +126,7 @@ export const galicianBackups = {
   "backup.fault.overdue.first": "As copias de seguridade {place} van con atraso",
   "backup.fault.not_checked.first": "Non se puideron comprobar as copias de seguridade {place}",
   "backup.fault.none_yet_place.first": "Aínda non hai copias de seguridade {place}",
+  "backup.fault.cloud_not_reached.first": "As copias non chegan a Waitron Cloud",
   "backup.fault.cloud_disconnected.first": "Este servidor xa non está conectado a Waitron Cloud",
   "backup.fault.settings_unusable.first":
     "As copias de seguridade programadas están desactivadas porque non se puideron usar os axustes gardados",
@@ -171,6 +172,8 @@ export const galicianBackups = {
   "backup.fault.stream_paused.first": "A copia continua está en pausa",
   "backup.fault.stream_paused.reason":
     "O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco.",
+  "backup.fault.stream_paused_cloud.reason":
+    "O servidor leva tanto tempo sen poder acceder a Waitron Cloud que deixou de copiar para protexer o seu disco.",
   "backup.fault.stream_paused_spare.first": "A copia no servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco.",

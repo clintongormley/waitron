@@ -915,6 +915,7 @@ export class BackupScreen extends LitElement {
     return html`<div class="page">
       <dashboard-stream-settings
         .behind=${this.behind}
+        .scheduled=${this.status}
         .api=${this.api}
         .openRequested=${this.#asked === "continuous"}
         @stream-permission-refused=${(event: CustomEvent<{ refused: boolean }>) => (this.streamPermissionRefused = event.detail.refused)}

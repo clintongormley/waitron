@@ -24,7 +24,7 @@ import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
-import type { StreamBucketBody, StreamSettingsView } from "../api/backup-api.js";
+import type { BackupStatusView, StreamBucketBody, StreamSettingsView } from "../api/backup-api.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
@@ -189,6 +189,7 @@ export class StreamSettingsPanel extends LitElement {
     `,
   ];
 
+  @property({ attribute: false }) scheduled?: BackupStatusView;
   @property({ attribute: false }) behind?: AlertView;
   @property({ attribute: false }) api!: DashboardApi;
   /** Opens the form that changes the location, once the settings have loaded. */
@@ -571,8 +572,10 @@ export class StreamSettingsPanel extends LitElement {
     if (!s.isPrimary) {
       return html`<div class="box"><p data-test="not-primary">${t("stream.not_primary")}</p></div>`;
     }
-    const detail = continuousDetail(s, this.behind);
-    const retry = s.configured && !this.editing && canRetryStream(s.status);
+    const detail = continuousDetail(s, this.behind, this.scheduled);
+    const connect = detail.fault?.action === "connect_cloud";
+    const cloudAction = connect || detail.fault?.action === "open_cloud";
+    const retry = s.configured && !this.editing && !cloudAction && canRetryStream(s.status);
     return html`
       ${
         s.configured
@@ -593,14 +596,14 @@ export class StreamSettingsPanel extends LitElement {
                         >${t("stream.restart")}</wt-button
                       >
                     </div>`
-                  : !this.editing && detail.fault?.action === "open_cloud"
+                  : !this.editing && cloudAction
                     ? html`<div class="retry">
                         <wt-button
                           class="end"
-                          variant="secondary"
+                          variant=${connect ? "primary" : "secondary"}
                           href="/cloud"
                           @click=${openHere(() => this.dispatchEvent(new CustomEvent("wt-alert-go-to", { bubbles: true, composed: true, detail: { screen: "cloud" } })))}
-                          >${goToLabel("cloud")}</wt-button
+                          >${connect ? t("cloud.connect_again") : goToLabel("cloud")}</wt-button
                         >
                       </div>`
                     : nothing

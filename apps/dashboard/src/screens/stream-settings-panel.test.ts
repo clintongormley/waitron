@@ -835,6 +835,16 @@ describe("stream-settings-panel: once set up", () => {
     },
   );
 
+  it("names Waitron Cloud under the last confirmed time when its copy pauses", async () => {
+    const { el } = await mount(
+      stubApi(
+        {},
+        withStatus({ ...STREAMING, toCloud: true, state: "paused", reason: "side_file_limit" }),
+      ),
+    );
+    expect(text(el, "[data-test=stream-last] [slot=below]")).toContain("Waitron Cloud");
+  });
+
   it("explains a paused copy under the confirmed time", async () => {
     const { el } = await mount(
       stubApi({}, withStatus({ ...STREAMING, state: "paused", reason: "side_file_limit" })),
