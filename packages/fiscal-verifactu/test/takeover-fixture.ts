@@ -1,8 +1,16 @@
 import { randomUUID } from "node:crypto";
-import { handoverActivations, type Database, type Transaction } from "@waitron/db";
+import {
+  handoverActivations,
+  saleVoids,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
-import type { NodeId } from "@waitron/shared";
+import type { NodeId, SaleId } from "@waitron/shared";
+import { appendToChain } from "../src/chain.js";
 import { currentSif } from "../src/registro-sif.js";
+import { anulacionFor, type SeededNode } from "../src/testing/seed.js";
 import { seedFixtureSif } from "./sif-fixture.js";
 
 /** Records that `destination` took over filing from `source`, as a finished handover of that kind does. */
@@ -40,5 +48,24 @@ export async function openSuccessorInstallation(
     nodeId: destination,
     nif: prior.nif,
     idSistemaInformatico: prior.idSistemaInformatico,
+  });
+}
+
+/** `box` cancels the sale's invoice `number`: the sale's mark, its reason the box's id, and the record. */
+export function cancelOn(
+  db: Database,
+  box: Pick<SeededNode, "nodeId" | "deviceId">,
+  saleId: SaleId,
+  number: string,
+) {
+  return withTransaction(db, async (tx) => {
+    const { nif, numeroInstalacion } = await currentSif(tx, box.nodeId);
+    const pending = anulacionFor(box, saleId, 1, 40);
+    pending.input.IDEmisorFacturaAnulada = nif;
+    pending.input.NumSerieFacturaAnulada = number;
+    pending.input.SistemaInformatico.NumeroInstalacion = numeroInstalacion;
+    const voidedAt = "2026-07-20T17:20:40.000Z";
+    await tx.insert(saleVoids).values({ saleId, reason: box.nodeId, voidedAt });
+    await appendToChain(tx, box.nodeId, pending);
   });
 }

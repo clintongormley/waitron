@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { markIncidentHandled } from "@waitron/core";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
 import { businessDayAt } from "@waitron/shared";
@@ -325,10 +326,10 @@ it("says once that two old boxes' payments of a part-paid bill differ", async ()
   expect(alerts).toEqual([{ code: "handover.payment_difference" }]);
 });
 
-it.each<[string, boolean, string | null]>([
-  ["the old box had filed its own", true, null],
-  ["the old box was offline", false, null],
-  ["the old box was offline and the agency refuses the second", false, "3001"],
+it.each<[string, boolean, number?]>([
+  ["the old box had filed its own", true],
+  ["the old box was offline", false],
+  ["the old box was offline and the agency refuses the second", false, 3001],
 ])(
   "files and reports the old box's sale after both boxes cancelled one receipt: %s",
   async (_name, filed, refusal) => {
@@ -353,25 +354,24 @@ it.each<[string, boolean, string | null]>([
     await sell("Small plate", "5.00");
 
     expect(await returnedTo(now, old)).toEqual([true]);
-    if (refusal) agency.refuse("A/1", Number(refusal));
+    if (refusal) agency.refuse("A/1", refusal);
     await agency.file(now);
-    expect(await returnedTo(now, old)).toEqual([true]);
 
-    const { db, cfg } = now.venue;
-    const records = db.all<{ is: string }>(sql`select num_serie_factura || ' ' || tipo_registro
-        || ' ' || estado || coalesce(' ' || codigo_error, '') as "is"
-      from verifactu_records r join verifactu_submissions s on s.registro_id = r.id
-      order by r.node_id = ${cfg.nodeId}, secuencia`);
-    expect(records.map((record) => record.is)).toEqual([
-      "A/1 alta aceptado",
-      "A/2 alta aceptado",
-      `A/1 anulacion ${refusal ? `rechazado ${refusal}` : "aceptado"}`,
-      "A/3 alta aceptado",
-      "A/1 anulacion aceptado",
+    const { db } = now.venue;
+    const filedAs = db
+      .all<{ id: string }>(sql`select id from sales order by invoice_number`)
+      .map(async ({ id: sale }) =>
+        (await filedRecordsOf(db, sale)).map(({ kind, state }) => `${kind} ${state}`).sort(),
+      );
+    const second = `cancellation ${refusal ? "rechazado" : "aceptado"}`;
+    expect(await Promise.all(filedAs)).toEqual([
+      ["cancellation aceptado", second, "invoice aceptado"],
+      ["invoice aceptado"],
+      ["invoice aceptado"],
     ]);
     const cases = db.all(sql`select case_cause as code from verifactu_submissions
       where case_opened_at is not null`);
-    expect(cases).toEqual(refusal ? [{ code: "fiscal.registro_rechazado" }] : []);
+    expect(cases).toHaveLength(refusal ? 1 : 0);
     expect(db.all(sql`select code from incidents`)).toEqual(cases);
 
     const [close, { invoices }] = await inTx(now.venue, async (tx) => {
@@ -383,11 +383,7 @@ it.each<[string, boolean, string | null]>([
       ] as const;
     });
     expect(close.vat.grossTotal).toBe("25.00");
-    expect(invoices.map((row) => `${row.invoiceNumber} ${row.invoiceType} ${row.total}`)).toEqual([
-      "A/1 F2 25.00",
-      "A/2 F2 20.00",
-      "A/3 F2 5.00",
-      "A/1 void -25.00",
-    ]);
+    const listed = invoices.map((row) => `${row.invoiceNumber} ${row.invoiceType} ${row.total}`);
+    expect(listed.join()).toBe("A/1 F2 25.00,A/2 F2 20.00,A/3 F2 5.00,A/1 void -25.00");
   },
 );

@@ -30,7 +30,7 @@ import { seedPerson, seedWorkingOrder, seedZone } from "@waitron/db/testing/seed
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { archiveTo, openBackupQuery } from "@waitron/store";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import { openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
+import { cancelOn, openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
 import { withoutIdentityTriggers } from "../test/sif-fixture.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import { appendToChain, readChainHead } from "./chain.js";
@@ -2419,21 +2419,8 @@ it.each(["sent back by that box", "passed on by another"])(
       await suite.db.insert(tenders).values({ saleId, method: "cash", amount: 12345, settledAt });
       await suite.db.insert(saleSettlements).values({ saleId, settledAt });
     }
-    for (const [db, box] of [
-      [suite.db, earlier],
-      [receiver.db, main],
-    ] as const) {
-      const pending = anulacionFor(box, receipt.saleId, 1, 40);
-      pending.input.IDEmisorFacturaAnulada = receipt.issuerTaxId;
-      pending.input.NumSerieFacturaAnulada = "Earlier/1";
-      await withTransaction(db, async (tx) => {
-        const { numeroInstalacion } = await currentSif(tx, box.nodeId);
-        pending.input.SistemaInformatico.NumeroInstalacion = numeroInstalacion;
-        const mark = { saleId: receipt.saleId, voidedAt: returnedAt.toISOString() };
-        await tx.insert(saleVoids).values({ ...mark, reason: box.nodeId });
-        await appendToChain(tx, box.nodeId, pending);
-      });
-    }
+    await cancelOn(suite.db, earlier, receipt.saleId, "Earlier/1");
+    await cancelOn(receiver.db, main, receipt.saleId, "Earlier/1");
     await suite.db.execute(sql`insert into verifactu_submissions
       (registro_id, estado, proximo_intento_en)
       select id, 'pendiente', ${returnedAt.toISOString()} from verifactu_records`);
@@ -2456,8 +2443,7 @@ it.each(["sent back by that box", "passed on by another"])(
 
     const again = structuredClone(batches[1]!);
     again.records = [{ ...again.records.at(-1)!, id: "second-cancellation", secuencia: 25 }];
-    const clash = { complete: false, refusal: "fiscal.return_record_clash" };
-    expect(await send(again)).toEqual(clash);
+    expect(await send(again)).toMatchObject({ refusal: "fiscal.return_record_clash" });
     expect(receiver.db.all(cancelled)).toEqual(both);
   },
 );

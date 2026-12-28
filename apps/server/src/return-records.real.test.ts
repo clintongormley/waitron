@@ -36,7 +36,6 @@ import {
   sales,
   saleSettlements,
   saleLines,
-  saleVoids,
   invoiceSeries,
   stampDeployment,
   withTransaction,
@@ -65,7 +64,6 @@ import {
 } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
 import {
   altaFor,
-  anulacionFor,
   setFixtureTotals,
   seedNode,
   seedSale,
@@ -101,10 +99,10 @@ import * as signing from "./handover-signing.js";
 import { orderReset } from "./reset-order.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
 import {
+  cancelOn,
   openSuccessorInstallation,
   recordTakeover,
 } from "@waitron/fiscal-verifactu/test/takeover-fixture.js";
-import { currentSif } from "@waitron/fiscal-verifactu/src/registro-sif.js";
 
 const old = useVenueDb({ migrations: TEST_MIGRATIONS });
 const current = useVenueDb({ migrations: TEST_MIGRATIONS });
@@ -2164,15 +2162,6 @@ it("keeps the issued lines and record once after losing the signed reply, withou
 
 it("completes the signed return, working hours included, when both boxes cancelled one receipt", async () => {
   const returnStops: ReturnStops = new Map();
-  const cancel = (db: Database, box: Pick<SeededNode, "nodeId" | "deviceId">, saleId: SaleId) =>
-    withTransaction(db, async (tx) => {
-      const { nif, numeroInstalacion } = await currentSif(tx, box.nodeId);
-      const pending = anulacionFor(box, saleId, 1, 40);
-      pending.input.IDEmisorFacturaAnulada = nif;
-      pending.input.SistemaInformatico.NumeroInstalacion = numeroInstalacion;
-      await tx.insert(saleVoids).values({ saleId, reason: "Left", voidedAt: now.toISOString() });
-      await appendToChain(tx, box.nodeId, pending);
-    });
   let receipt!: SaleId;
   const { source, receiverId, app } = await activatedTakeover({
     operationId: "both-cancelled",
@@ -2185,7 +2174,7 @@ it("completes the signed return, working hours included, when both boxes cancell
       return ["sales", "verifactu_records"];
     },
     seedOldBox: async (box) => {
-      await cancel(old.db, box, receipt);
+      await cancelOn(old.db, box, receipt, "A/1");
       const personId = await seedPerson(old.db, { displayName: "Ana" });
       const at = { eventAt: "2026-07-20T09:00:00.000Z", eventOffsetMinutes: 0 };
       const by = { recordedByPersonId: personId, origin: jobOrigin("dashboard") };
@@ -2195,7 +2184,7 @@ it("completes the signed return, working hours included, when both boxes cancell
   await withoutIdentityTriggers(current.db, (tx) =>
     openSuccessorInstallation(tx, source.nodeId, receiverId),
   );
-  await cancel(current.db, { nodeId: receiverId, deviceId: source.deviceId }, receipt);
+  await cancelOn(current.db, { ...source, nodeId: receiverId }, receipt, "A/1");
 
   const answers: string[] = [];
   const sender = { db: old.db, node: old.node, ring, nodeId: source.nodeId, modules: withHours };
