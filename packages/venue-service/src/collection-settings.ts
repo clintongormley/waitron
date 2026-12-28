@@ -1,4 +1,4 @@
-import { isUuid } from "@waitron/shared";
+import { isCustomerMenuAddress, isUuid } from "@waitron/shared";
 import {
   defineSettingsDocument,
   readSettings,
@@ -9,6 +9,7 @@ import { isRecord } from "./request-keys.js";
 
 export interface CollectionSettings {
   enabled: boolean;
+  address?: string;
   zoneId: string | null;
   preparationMinutes: number;
   intervalMinutes: number;
@@ -41,27 +42,40 @@ export const COLLECTION_SETTINGS = defineSettingsDocument<Record<string, Collect
   version: 1,
   transfers: true,
   defaults: () => ({}),
-  parse: byDepartment<CollectionSettings>((value) => {
-    if (!isRecord(value)) return { ok: false, field: "doc" };
-    if (typeof value.enabled !== "boolean") return { ok: false, field: "enabled" };
-    if (value.zoneId !== null || value.enabled) {
-      if (typeof value.zoneId !== "string" || !value.zoneId) return { ok: false, field: "zoneId" };
-    }
-    const fields = ["preparationMinutes", "intervalMinutes", "limit"] as const;
-    for (const field of fields) {
-      const n = value[field];
-      if (
-        typeof n !== "number" ||
-        !Number.isSafeInteger(n) ||
-        n < 1 ||
-        (field !== "limit" && n > 1440)
-      )
-        return { ok: false, field };
-    }
-    const extra = Object.keys(value).find((key) => !["enabled", "zoneId", ...fields].includes(key));
-    if (extra !== undefined) return { ok: false, field: extra };
-    return { ok: true, doc: value as unknown as CollectionSettings };
-  }),
+  parse(input) {
+    const addresses = new Set<string>();
+    return byDepartment<CollectionSettings>((value) => {
+      if (!isRecord(value)) return { ok: false, field: "doc" };
+      if (typeof value.enabled !== "boolean") return { ok: false, field: "enabled" };
+      if (value.zoneId !== null || value.enabled) {
+        if (typeof value.zoneId !== "string" || !value.zoneId)
+          return { ok: false, field: "zoneId" };
+      }
+      const fields = ["preparationMinutes", "intervalMinutes", "limit"] as const;
+      for (const field of fields) {
+        const n = value[field];
+        if (
+          typeof n !== "number" ||
+          !Number.isSafeInteger(n) ||
+          n < 1 ||
+          (field !== "limit" && n > 1440)
+        )
+          return { ok: false, field };
+      }
+      const extra = Object.keys(value).find(
+        (key) => !["enabled", "zoneId", "address", ...fields].includes(key),
+      );
+      if (extra !== undefined) return { ok: false, field: extra };
+      const doc = value as unknown as CollectionSettings;
+      if (!Object.hasOwn(value, "address")) return { ok: true, doc };
+      if (typeof value.address !== "string") return { ok: false, field: "address" };
+      const address = value.address.toLowerCase();
+      if (!isCustomerMenuAddress(address) || addresses.has(address))
+        return { ok: false, field: "address" };
+      addresses.add(address);
+      return { ok: true, doc: { ...doc, address } };
+    })(input);
+  },
   clearMissing: (doc, held) =>
     Object.fromEntries(
       Object.entries(doc)

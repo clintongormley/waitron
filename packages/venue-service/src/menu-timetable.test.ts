@@ -162,6 +162,32 @@ describe("deleting a period menu", () => {
     });
   }
 
+  it("reserves each collection address for one department regardless of capitals", async () => {
+    const v = await venue();
+    await scoped(async (tx) => {
+      const defaults = (await collectionChoice(tx)).doc;
+      const save = (id: string, address: string, expectedRevision: number) =>
+        saveCollectionSettings(
+          tx,
+          { doc: { ...defaults, address }, expectedRevision, personId: "person-1" },
+          id,
+        );
+      await save(v.deli, "Deli", 0);
+      await save(v.deli, "deli", 1);
+      await expect(save(v.restaurant, "DELI", 2)).rejects.toMatchObject({
+        code: "settings.invalid",
+        params: { field: "address" },
+      });
+      await expect(save(v.restaurant, "eat/in", 2)).rejects.toMatchObject({
+        code: "settings.invalid",
+        params: { field: "address" },
+      });
+      await save(v.restaurant, "Eat-In", 2);
+      expect((await readCollectionManagement(tx, AT, v.restaurant)).doc.address).toBe("eat-in");
+      expect((await readCollectionManagement(tx, AT, v.deli)).doc.address).toBe("deli");
+    });
+  });
+
   it("keeps each department's counter and refuses a counter across departments", async () => {
     const v = await venue();
     await scoped(async (tx) => {
