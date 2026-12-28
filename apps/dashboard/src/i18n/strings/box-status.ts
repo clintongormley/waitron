@@ -167,6 +167,7 @@ export const catalanBoxStatus = {
   "box_status.bucket.last": "Últim enviament confirmat · {time}",
   "box_status.printers.none": "No hi ha impressores configurades",
   "box_status.readers.none": "No hi ha lectors de targetes configurats",
+  "box_status.readers.other": "Es cobra amb targeta a {name}",
   "box_status.no_problems": "No s’ha detectat cap problema",
   "box_status.clock.ok": "Correcte",
   "box_status.clock.unknown": "Encara no s’ha comparat amb l’hora d’Hisenda",
@@ -337,6 +338,7 @@ export const catalanBoxStatus = {
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
+  "box_status.readers.other": "Es cobra amb targeta en {name}",
   "box_status.upgrade.not_recorded":
     "No s’ha pogut registrar la teua sol·licitud i no s’ha canviat res.",
   "box_status.upgrade.risk":

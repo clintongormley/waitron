@@ -106,6 +106,15 @@ const qa = (el: BoxStatusScreen, selector: string) => [
 ];
 const freeButton = (el: BoxStatusScreen) => q(el, "[data-test=free]") as HTMLElement | null;
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
+it("names standalone machines without a reader status dot", async () => {
+  openTab("selling");
+  const { el } = await mount(
+    stubApi({}, health({ readers: [], otherCardMachines: ["Counter", "Terrace"] })),
+  );
+  expect(text(q(el, "[data-test=row-readers] .line"))).toBe("Cards are taken on Counter, Terrace");
+  expect(q(el, "[data-test=row-readers] .dot")).toBeNull();
+});
+
 it("offers checked shutdown and opens Servers for a paired handover", async () => {
   const idle = health({ shutdown: { phase: "idle", available: true, paired: true } });
   const checking = { phase: "checking", available: true, paired: true } as const;

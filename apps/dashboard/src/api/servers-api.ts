@@ -263,6 +263,7 @@ export interface BoxHealth {
   printers: { id: string; name: string }[];
   /** Null when the payments module is off. */
   readers: { id: string; name: string }[] | null;
+  otherCardMachines?: string[];
   canFree: boolean;
   disk: {
     notLocked?: true;

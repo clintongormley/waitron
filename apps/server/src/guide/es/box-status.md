@@ -57,10 +57,10 @@ comprobar si hay nuevas solicitudes.
 
 ## Lee las filas {#rows}
 
-Cada parte tiene una fila con un punto de color:
+Las filas sin punto son informativas.
 
 - **Verde** significa que la parte está bien.
-- **Ámbar** significa que necesita atención, pero todo sigue funcionando.
+- **Ámbar** significa que algo necesita atención o está sin configurar.
 - **Rojo** significa que algo no se puede guardar o cobrar: el disco está lleno, la hora del
   servidor es tan incorrecta que no se puede registrar una venta, o los cobros esperan a que se
   confirme la hora del servidor. Cualquiera de ellos pone también en rojo **Ventas**.
@@ -100,6 +100,7 @@ Cuando no pasa nada, cada fila dice:
   conexión.** Mientras la campana o esta página están abiertas, el servidor pregunta al proveedor como
   mucho cada cinco minutos, así que puede aparecer con unos minutos de retraso. Esta fila no aparece
   cuando los pagos con tarjeta están desactivados.
+  Si solo usas datáfonos independientes, verás sus nombres sin punto.
 - **Reloj**: **Correcto**, y cuándo comparó el servidor su hora con la de Hacienda por última vez. Si el servidor de reserva discrepa, o un dispositivo mientras el servidor no mantiene su hora por internet, compara ambos relojes antes de elegir cuál corregir.
   Cuando no tiene una comparación válida, por ejemplo justo después de arrancar el servidor, dice
   **Aún no se ha comparado con Hacienda**.

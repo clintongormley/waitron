@@ -571,10 +571,15 @@ describe("boxStatusRows", () => {
     );
     expect(row(rows, "tax")).toMatchObject({ state: "ok", line: t("box_status.tax.not_filing") });
     expect(row(rows, "printers")).toMatchObject({
+      state: "attention",
       line: t("box_status.printers.none"),
       details: [],
     });
-    expect(row(rows, "readers")).toMatchObject({ line: t("box_status.readers.none"), details: [] });
+    expect(row(rows, "readers")).toMatchObject({
+      state: "attention",
+      line: t("box_status.readers.none"),
+      details: [],
+    });
     expect(row(rows, "bucket")).toMatchObject({ line: t("box_status.bucket.off"), details: [] });
   });
 

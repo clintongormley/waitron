@@ -53,10 +53,10 @@ pots veure si n’hi ha de noves.
 
 ## Què indica cada fila {#rows}
 
-Cada fila té un punt de color.
+Les files sense punt són informatives.
 
 - **Verd** indica que tot va bé.
-- **Ambre** indica que cal parar-hi atenció, però tot continua funcionant.
+- **Ambre** indica que cal parar-hi atenció o que falta configurar alguna cosa.
 - **Roig** indica que hi ha alguna cosa que no es pot guardar o cobrar. Pot ser que el disc
   siga ple, que la data no permeta registrar vendes o que els cobraments esperen la confirmació
   de l’hora. En tots tres casos, **Vendes** també es posa en roig.
@@ -99,6 +99,7 @@ Quan tot va bé, veuràs estes dades.
   la pàgina oberta, el servidor consulta el proveïdor com a màxim una vegada cada cinc minuts.
   L’avís pot arribar amb uns minuts de retard. Si els pagaments amb targeta estan desactivats,
   la fila no apareix.
+  Si només uses datàfons independents, en veuràs els noms sense punt.
 - **Rellotge** indica **Correcte** i quan s’ha comparat per última vegada amb l’hora d’Hisenda.
   Si el servidor de reserva marca una altra hora, o si un dispositiu discrepa quan el servidor
   no està sincronitzat per internet, compara els dos rellotges abans de decidir quin cal corregir.

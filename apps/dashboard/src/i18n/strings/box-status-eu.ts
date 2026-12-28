@@ -166,6 +166,7 @@ export const basqueBoxStatus = {
   "box_status.bucket.last": "Berretsitako azken igoera · {time}",
   "box_status.printers.none": "Ez dago inprimagailurik konfiguratuta",
   "box_status.readers.none": "Ez dago txartel-irakurgailurik konfiguratuta",
+  "box_status.readers.other": "Txartelak {name} gailuan kobratzen dira",
   "box_status.no_problems": "Ez da arazorik jakinarazi",
   "box_status.clock.ok": "Zuzena",
   "box_status.clock.unknown": "Oraindik ez da Zerga Agentziaren orduarekin alderatu",

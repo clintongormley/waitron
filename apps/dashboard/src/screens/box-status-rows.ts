@@ -227,6 +227,10 @@ export function boxStatusRows(
         : notices.length > 0 ||
             rowAlerts.length > 0 ||
             (id === "spare" && spareNeedsAttention(health.spare!)) ||
+            (id === "printers" && health.printers.length === 0) ||
+            (id === "readers" &&
+              health.readers?.length === 0 &&
+              !health.otherCardMachines?.length) ||
             clockOff(id, health) ||
             (id === "bucket" && bucketFailure !== undefined)
           ? "attention"
@@ -356,6 +360,8 @@ function factLine(id: PartId, health: BoxHealth, notices: readonly Notice[]): st
         ? t("box_status.printers.none")
         : t("box_status.no_problems");
     case "readers":
+      if (!health.readers!.length && health.otherCardMachines?.length)
+        return fill("box_status.readers.other", { name: health.otherCardMachines.join(", ") });
       return health.readers!.length === 0
         ? t("box_status.readers.none")
         : t("box_status.no_problems");

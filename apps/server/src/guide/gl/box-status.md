@@ -52,10 +52,10 @@ para eliminala do servidor. Con **Actualiza as descricións** podes ver se chego
 
 ## Interpreta as filas {#rows}
 
-Cada parte ten unha fila cun punto de cor.
+As filas sen punto son informativas.
 
 - **Verde** indica que todo vai ben.
-- **Ámbar** indica que algo precisa atención, aínda que todo segue a funcionar.
+- **Ámbar** indica que algo precisa atención ou está sen configurar.
 - **Vermello** indica que algo non se pode gardar ou cobrar. O disco está cheo, a data do servidor
   impide rexistrar vendas ou os cobramentos agardan a que se confirme a hora. En todos estes casos
   tamén se pon en vermello a fila **Vendas**.
@@ -93,6 +93,7 @@ Cando todo vai ben, ves o seguinte.
   **«Bar» está sen conexión.** Mentres a campá ou esta páxina están abertas, o servidor consulta
   o provedor como máximo unha vez cada cinco minutos. O aviso pode tardar uns minutos.
   Se desactivas os pagamentos con tarxeta, non aparece esta fila.
+  Se só usas datáfonos independentes, verás os seus nomes sen punto.
 - **Reloxo** indica **Correcto** e cando se comparou por última vez coa hora da Axencia Tributaria.
   Se a hora da reserva non coincide, ou se non coincide a dun dispositivo cando o servidor non se
   sincroniza por internet, compara os dous reloxos antes de decidir cal corrixir. Se aínda non hai

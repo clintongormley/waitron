@@ -3,7 +3,7 @@ import { isReceiptPrinter, printers, sales, type Database, type Transaction } fr
 import type { ShutdownView } from "./admin-shutdown.js";
 import type { TrustedClock } from "@waitron/fiscal";
 import { persons } from "@waitron/identity";
-import { cardReaders } from "@waitron/payments";
+import { cardReaders, readPaymentsSettings } from "@waitron/payments";
 import type { SpareFollowView } from "./spare-follow.js";
 import type { StreamView } from "@waitron/stream";
 import type { DiskFullState } from "./disk-full-state.js";
@@ -59,6 +59,7 @@ export interface BoxHealth {
   printers: { id: string; name: string }[];
   /** Null when the payments module is off: its table does not exist. */
   readers: { id: string; name: string }[] | null;
+  otherCardMachines?: string[];
   /** False on a mirror or fenced node, whose read-only gate refuses a free-space deletion. */
   canFree: boolean;
   disk: DiskUsage & {
@@ -168,7 +169,12 @@ export async function collectBoxHealth(
           .where(and(isNull(cardReaders.disabledAt), isNull(cardReaders.deletedAt)))
           .orderBy(asc(cardReaders.name))
       : null;
+    const otherCardMachines =
+      readerRows?.length === 0
+        ? (await readPaymentsSettings(db)).doc.otherCardMachines.map(({ name }) => name)
+        : [];
     return {
+      otherCardMachines,
       lastAt,
       printers: printerRows,
       readers: readerRows,
@@ -250,6 +256,7 @@ export async function collectBoxHealth(
     },
     printers: rows.printers,
     readers: rows.readers,
+    ...(rows.otherCardMachines.length ? { otherCardMachines: rows.otherCardMachines } : {}),
     canFree: readers.canFree(),
     disk: {
       ...usage,

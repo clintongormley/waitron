@@ -856,10 +856,12 @@ export class BoxStatusScreen extends LitElement {
   #renderRow(row: PartRow, health: BoxHealth): TemplateResult {
     const disk = row.id === "disk";
     const outbox = row.id === "tax" ? health.outbox : null;
-    const historical = row.id === "upgrade" && row.alerts.length === 0;
-    return html`<li data-test="row-${row.id}" data-state=${historical ? nothing : row.state}>
+    const unmarked =
+      (row.id === "upgrade" && row.alerts.length === 0) ||
+      (row.id === "readers" && row.state === "ok" && !health.readers?.length);
+    return html`<li data-test="row-${row.id}" data-state=${unmarked ? nothing : row.state}>
       ${
-        historical
+        unmarked
           ? nothing
           : html`<span class="dot ${row.state}"
               ><span class="state-words"

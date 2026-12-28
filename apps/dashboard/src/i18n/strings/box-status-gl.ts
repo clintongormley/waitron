@@ -167,6 +167,7 @@ export const galicianBoxStatus = {
   "box_status.bucket.last": "Último envío confirmado · {time}",
   "box_status.printers.none": "Non hai impresoras configuradas",
   "box_status.readers.none": "Non hai lectores de tarxetas configurados",
+  "box_status.readers.other": "Cóbrase con tarxeta en {name}",
   "box_status.no_problems": "Non se detectou ningún problema",
   "box_status.clock.ok": "Correcto",
   "box_status.clock.unknown": "Aínda non se comparou coa hora da Axencia Tributaria",

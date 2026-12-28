@@ -51,10 +51,10 @@ it from the box. Use **Refresh descriptions** to check for new submissions.
 
 ## Read the rows {#rows}
 
-Each part has a row with a coloured dot:
+A row without a dot gives information only.
 
 - **Green** means the part is fine.
-- **Amber** means it needs attention, but everything still works.
+- **Amber** means something needs attention or has not been set up.
 - **Red** means something can't be saved or paid: the disk is full, the clock is too wrong to
   record a sale, or payments wait for the box's time to be confirmed. Each of these also turns
   **Sales** red.
@@ -89,6 +89,7 @@ When nothing is wrong, each row says:
   card provider reports as offline shows here, as **“Bar” is offline.** While the bell or this page
   is open, the box asks the provider at most every five minutes, so it can show a few minutes late.
   This row is not there when card payments are turned off.
+  If you use only standalone card machines, you’ll see their names without a dot.
 - **Clock**: **Correct**, and when the box last compared its clock with the tax agency's. If the spare disagrees, or a device does while the box is not keeping time over the internet, compare both clocks before choosing which to correct. When it
   has no usable comparison, for example just after the box starts, it says **Not yet compared with
   the tax agency**.
