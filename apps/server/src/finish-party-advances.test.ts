@@ -374,6 +374,36 @@ describe("Finish with a dish never served", () => {
     expect(await day.correctionsOf(billId)).toEqual(corrected);
   });
 
+  it("keeps the excess after a failed card refund on Order and corrects once on retry", async () => {
+    const v = venue();
+    const { billId } = await paidTable(["reader 28.90"]);
+    const before = fiscalRecordCount(v);
+    const calls = v.card.refundCalls.length;
+    ok(
+      await cancelItemHttp(v.db, v.app, v.cookie, billId, 1, undefined, {
+        reasonId: await inTx(v, cancelReasonId),
+      }),
+    );
+    const [payment] = (await balanceOf(billId)).payments;
+    v.card.scriptNextRefund({ made: "failed", answer: "made" });
+    expect(await refund(billId, payment!.id, "7.80")).toMatchObject({
+      status: 200,
+      json: { refund: { state: "failed" } },
+    });
+    expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "7.80" });
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2890, declared: 2890 });
+    expect(fiscalRecordCount(v)).toBe(before);
+
+    v.card.scriptNextRefund({ made: "completed", answer: "made" });
+    const submissionId = randomUUID();
+    const retry = () => refund(billId, payment!.id, "7.80", { submissionId });
+    ok(await retry());
+    ok(await retry());
+    expect(v.card.refundCalls).toHaveLength(calls + 2);
+    await closedHolding(billId, 2110);
+    expect(await corrections(billId)).toEqual(["R5 S 21.10"]);
+  });
+
   it("waits for clock confirmation after the reader refunds the dish, then files without paying twice", async () => {
     const { billId, partyId } = await paidTable(["reader 28.90"]);
     ok(await finish(partyId, [billId], [CROQUETTES]));
