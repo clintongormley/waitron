@@ -1396,7 +1396,7 @@ file alone is in `docs/superpowers/specs/`.
   when the periods' own read failed and there are no rows, at the top of a period's page while one is
   open, where it also speaks for that period's Last orders, and otherwise above the table's toolbar,
   also over the grey shapes and over the empty sentence. While the Delete window shows its own
-  failed load, the page's panel is not drawn. In Delete [season], a failed read of the effects shows
+  failed load, the page's panel is not drawn. In a department, the page and its open tab never both show a panel for a failed read. While the page's panel is showing, the tab draws none, and the page's Try again also reads the tab's lists again. A tab whose list has not been read yet stays empty under that panel, without the list's frame or "No periods"; Add period is greyed until the periods have been read. A department with no periods whose refresh fails shows the one panel and no list, and Add period still works. For a person who may only look, the panel stands between the department's name and the tabs (lane P's reads 1 to 3, A2523; not an owner decision). In Delete [season], a failed read of the effects shows
   the panel under the window's title, 12 px above the sentences, and Delete stays available. It says
   "Which departments lose hours could not be read."; in an outage that sentence stays below "Can't
   reach the box." Its Try again only reads and never deletes. Every delete window that keeps its
@@ -1585,13 +1585,14 @@ file alone is in `docs/superpowers/specs/`.
   "No" or a station's name, with its hint under the field.
 - **Owner decision:** 4 Dec 2026, frame `m6`, with fields following what the profile supports (`2026-12-04-a1851-devices-and-pairing-design.md`, decision 10); 12 Dec 2026 ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Periods on a phone:** a running period's **Now** sits at the end of its row, in the status place,
-  never after the name; **Closed now** stays beside the department's name, and an empty department
-  shows **No periods** under its name.
+  never after the name; the list holds one department's periods, so it has no department row. A
+  department with none shows **No periods** in the list's frame. **Closed now** is on the
+  Departments list.
   The menus are one grey line joined by " · ": the customer menu, then each zone that has its own
   ("Terrace: Terrace menu"), then "Staff-only menus:" and their names. The wide table puts the
   zones' menus after the customer menu, in the same column (lane P's read, not an owner decision;
   A1523).
-- **Owner decision:** Now at the row's end, 11 Dec 2026; Closed now and No periods, the Periods spec (`2026-12-01-periods-headings-and-now.md` §1–§2) ([receipts](docs/developers/design-decisions.md#list-rows)).
+- **Owner decision:** Now at the row's end, 11 Dec 2026; one department's periods in its own tab, 27 Dec 2026 (A2523, round 7), which replaces §1–§2 of `2026-12-01-periods-headings-and-now.md` for Closed now and No periods ([receipts](docs/developers/design-decisions.md#list-rows)).
 - **Staff roles, Access roles and Prep stations on a phone:** a staff role's or station's colour
   square stays before its name. Each detail is named by its wide column heading and a colon, and
   details are joined by " · "; a label stays beside the first word of its value, so a line may end
@@ -1615,6 +1616,23 @@ file alone is in `docs/superpowers/specs/`.
   changes asks first. The department's zones, each with its ⋮, and Add zone are on Details. Owner,
   27 Dec 2026 (A2523, round 7); what is held in view, lane P's reads 1 to 3, not an owner decision
   (#7600).
+- **Periods and Floor plans in a department:** two of its tabs, no longer pages in the sidebar;
+  Search pages finds both. Floor plans shows only when the department has a table zone. Add period
+  and Add set stand beside the tab's sentence, at the right when wide and under it on a phone, not
+  at the end of the tab row, because the row is full (owner, 27 Dec 2026 21:31, "both fine"). With
+  help switched on, the "?" follows the sentence. An opened period stands under the tabs: a
+  "Periods" link, its name at 18 px, its fields, and its own Cancel and Save at the form's width.
+  Changing tabs keeps it open as typed. Its Periods link, its Cancel, Cancel on any other tab of the
+  department and leaving the department ask first when it has unsaved changes, an exception to
+  Cancel's rule under "Unsaved changes". After a new period is saved, Calendar opens so its hours
+  can be set; when the department has unsaved changes, the list of periods opens instead and those
+  changes are kept. A floating red box over either list never covers the tabs, and is never drawn
+  over by them where it stops below them; on the wide Floor plans table it scrolls away with the
+  list. Owner, 27 Dec 2026 21:29, round 7; what asks first is the drawing's proposal, and Cancel on
+  the other tabs, where a saved period leads and the red box's place are lane P's reads, not owner
+  decisions. A person who may only look has these two tabs alone, with no Add, no ⋮ and rows that do
+  not open; each row of their Departments list ends with a › under a blank heading (lane P's
+  drawing, not an owner decision) (A2523).
 - **Setup notes on Departments, at every width:** a department's notes stand under its name in the
   list, a zone's under its name on the department's Details; an amber dot, then a sentence with a teal
   link to the fix. "Set up the tax-agency description" is the one note that is a link as a whole,
@@ -1796,6 +1814,7 @@ file alone is in `docs/superpowers/specs/`.
 
 - **Use:** `wt-disclosure` (`packages/ui-core/src/components/wt-disclosure.ts`). The whole heading row opens it; a thin chevron at the row's far end points down closed and up open; a summary line under the heading while closed. No `<details>`.
 - **In a long form** the fields people change often stay in view and the rest folds. A closed section says what is set inside it, and marks a value that needs attention as a warning. A section with an error opens by itself and stays open until it is fixed. A section does not remember being opened (no owner decision recorded).
+- **The guest's menu:** the allergen and diet key is one closed line at the end of the menu, "Allergen and diet key" («Leyenda de alérgenos y dietas»), in the menu's heading font and without signs. It starts closed on each visit and always lists all 14 allergens and 6 diets. The page follows it as it opens, so the signs stand above the order bar, and stops if the guest scrolls. When larger text makes the key taller than the screen, its heading stays under the section strip and the guest scrolls to the last signs. The printed menu's key is always open. (Closed until pressed: owner, 28 Dec 2026, "Yes, as drawn (Recommended)"; the place, the words and the movement: lane P's read, not owner decisions.)
 - **Exception:** a heading whose far end holds its own count or action ("2 dishes", "Serve all") puts the open-and-close mark at its left instead: a filled triangle, 6 px wide and 10 px high pointing right when closed, 10 px wide and 6 px high pointing down when open, beside the first line of the title when the title wraps. Done and every course draw the same triangle (`foldMarker`, `packages/ui-core/src/fold-marker.ts`), and their titles start at the same left edge (while sent dishes are ticked, an open course has its tick box there instead: Selection bar). On the order screen, Done and every sent course's name and state are small spaced capitals of one size, at rest and while dishes are ticked; counts ("2 dishes") stay in ordinary letters. A held course whose title does not fit on one line beside its ⋮, Fire and Serve all puts those three together on a row of their own under the title, at its right, at every width and in every language; a title that fits keeps them beside it. A held course with only ⋮ and Fire keeps them beside its title, which may take two lines. (The order screen's Done and its folded courses, A1984 boards `b1`, `b6`; the size is the boards' own drawing; the first-line placement, the watcher, 14 Dec 2026 23:20; one shared triangle at that fixed size, the watcher, 15 Dec 2026 00:35; the actions under a long title, the watcher, 15 Dec 2026 01:26, from the owner's rule that the phone and the wide till work the same way, not an owner decision on this placement; A1984, #6095, since the frames draw only one-line titles; the capitals and ordinary counts, the owner's `b1`, 9 Dec 2026, put in at rest by the watcher, 16 Dec 2026 16:07; the two-line held title, lane P, #6237.)
 - **Owner decision:** 2 Dec 2026, one-of-each spec, Round 5; the exception, 9 Dec 2026, desk ([receipts](docs/developers/design-decisions.md#expand-and-collapse)).
 
@@ -4540,6 +4559,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   A2109, #6486; not an owner decision). The editor stays open after Save. The button beside Save
   says **Close** while nothing is unsaved and **Cancel** once something is (the watcher, 27 Dec 2026
   13:55; A2527, #7533; not an owner decision).
+  The list is a department's tab: `mockups/2026-12-27-department-page/pictures-round-7` `10`,
+  approved 27 Dec 2026. The editor and the windows stay as here.
 - **Calendar:** `mockups/2026-11-29-calendar-colour/` `q1b`, `q2`, `q3`, `q4`, `q4b`, `s2`, `s3`,
   `s4`, `h1`, `d1`, `m1`. Spec: `2026-11-29-calendar-redesign-design.md` §3. Approved 29 Nov. Its Year/Month/Week switch and painter rows take
   one-of-each round 10.
@@ -4550,8 +4571,11 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   windows `mockups/2026-11-29-seasons-periods/` `p3`, `p4`, `p5`. Spec:
   `2026-12-01-periods-headings-and-now.md`. Approved 1 Dec; the phone's "Now" at the row's end, 11
   Dec (List rows). Set aside: `p1` for the headings; `phone-390-2130` for where "Now" sits.
+  Set aside for the page around it and its department headings by
+  `mockups/2026-12-27-department-page/pictures-round-7` `08`, approved 27 Dec 2026. The delete
+  windows stay.
 - **Period editor:** `mockups/2026-11-30-period-editor/e-*`. Spec:
-  `2026-11-30-a1712-period-editor-cards.md`. Approved 30 Nov. When the menu chosen in Customer menu
+  `2026-11-30-a1712-period-editor-cards.md`. Approved 30 Nov. Where it stands on the page: `mockups/2026-12-27-department-page/pictures-round-7` `09`, approved 27 Dec 2026. When the menu chosen in Customer menu
   or Online menu has never been on sale, an amber strip under that field says so: "[menu] is not on
   sale until 1 Jun 2027 12:00. Until then nothing can be ordered from this menu." («[menu] no estará
   a la venta hasta el 1 jun 2027 12:00. Hasta entonces no se podrá pedir nada de esta carta.»), or,
@@ -4793,6 +4817,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   stays at the foot of the screen on a short page, while a long one scrolls, and at its very end
   (the watcher, 23 Dec 2026 02:07 and 02:33; not an owner decision). **Your order**, the Dashboard's
   preview and the printed menu leave it out.
+  **The allergy warning** ("Icons show declared allergens. No icon does not
+  mean allergen-free. Tell staff about allergies.") is on the page of every dish and every set menu,
+  once, with the same words and look: small and muted under a thin line, after the choices and the
+  declarations and before the report link. It shows whether or not anything is declared, and with or
+  without ordering. With "Allergies and diets" on, a set menu also keeps "Ask staff about the
+  choices in this set menu." under its price. **Your order** and the printed menu leave the warning
+  out (the watcher, 28 Dec 2026 01:21; not an owner decision; A2556, #7601).
+  **The allergen and diet key:** lane P's `~/waitron-campaign-p/designs/a2556-menu-key/` 1–8. One
+  closed line at the end of the menu; Patterns, "Expand and collapse". In the bar at the foot, "View
+  order (2)" stands at the left and the total at the right. With larger text the words may take two
+  lines, but no word and no amount ever breaks: when the longest word and the total do not fit side
+  by side, the total goes on its own line below the words, inside the button. (Frames 7 and 8 still
+  draw the old broken price. The total below the words: lane P's read, not an owner decision; #7610.)
   **The restaurant's front page and its list of menus:** `mockups/2026-12-27-department-page/pictures-round-7/19-guest-chooses.png`, frames 21 and 23. The restaurant's name and the language button; when collection is on, **Order for collection** («Pedidos para recoger») with one row, **Order to collect** («Pedir para recoger»); then **Menus** («Cartas»), one row for each online menu by its customer-facing name, in name order in the page's language; then the address with a pin, and "Report illegal content" last. Under Order to collect stands "Now · ready about 13:20" («Ahora · listo sobre las 13:20»); or "Ready at 13:20" («Listo a las 13:20»), the first time on offer, when Now is not; or when ordering opens again; or, with no time to give, "No online orders right now" («Ahora no se aceptan pedidos en línea») while staff pause orders and "Online orders are closed" («Los pedidos en línea están cerrados») otherwise. Each row is a `wt-menu-row` in its own border, a link as a whole, ending in ›. With no online menu, the Menus heading is left out. The list alone shows at `/menu` or `/carta`, and at the restaurant's own address when collection is off; in both places, an only menu opens directly. Both pages use the venue's default customer menu style, or Waitron's light colours where it sets none, and never the phone's dark setting. Owner, 27 Dec 2026 21:29, "yes, proceed". One row for the one collection counter until each department has its own (the watcher, 27 Dec 2026 23:50; not an owner decision). Name order, the style and "Ready at" are lane P's reads, not owner decisions (A2523, #7592).
   **Menu addresses:** the Address field shows the host and the word for menus in the site's default language before the typed word: `/menu/` in English and in languages without their own word, `/carta/` in Spanish, Catalan, Valencian and Galician (owner, 27 Dec 2026: "the /menu/ and /order/ should be in the default language of the site"). Links and QR codes carry no language. Every language's word keeps opening the menu (A2523, #7592).
   **Ordering:** `mockups/2026-12-22-online-ordering/` `b1` 1, `c1` 3–4, `s1` 2, `s2` 2. Spec:
