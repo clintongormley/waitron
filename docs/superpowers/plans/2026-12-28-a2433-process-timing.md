@@ -16,7 +16,11 @@ Neither reproduction showed a venue defect. A real copy may expire during startu
 
 Use a disposable Linux container without mounts, one run at a time under load. Set `--maxWorkers=2` if load exceeds 50. Repeat the delayed opening and require readiness, clean exit and folder release. Require 20/20 expiry passes and 20/20 per path. For #4961 use Node 26.13.1 with `taskset -c 0` and three `yes` processes.
 
-In disposable copies only, remove expiry shutdown and require the exit wait to fail. Force immediate SIGKILL and require both SIGTERM assertions to fail. Run both changed test files in full. Update both incident entries with results. Preserve #6048’s retained-copy failure and logs.
+Measure time from `startLockedCopy` to ready under the original load (CPU 0, two `yes` processes, nice 15) and with the 3.2-second opening delay. Ten seconds still bounds startup. If readiness approaches it, return to the watcher.
+
+Use `mktemp -d` for scratch. In disposable copies only, remove `abort.abort()` inside the `armStop` timer in `cloud-locked-start.ts`. Require readiness followed by the 75-second timeout at `await exit`. In `supervisor.ts` replace the first leftover SIGTERM with SIGKILL. Both signal assertions must fail.
+
+Run both restored test files in full. Update both incident entries with results. Preserve #6048’s retained-copy failure and logs. Note in the PR that an unrecognised leftover would now time out waiting for exit.
 
 Land-check:
 product: 0-0
