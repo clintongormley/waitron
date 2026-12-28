@@ -38,7 +38,6 @@ async function sellThree() {
   const clock = { ...steadyClock, now: () => ({ ...steadyClock.now(), instant }) };
   const backend = new VerifactuBackend({
     deploymentEnvironment: "preproduction",
-    environment: "preproduction",
     clock,
     db: suite.db,
   });
@@ -64,12 +63,8 @@ async function recoveryOf(damage: string) {
   const staged = await stagedHourRestore(suite, "archive", "restored-records");
   cleanups.push(staged.cleanup);
   const read = <T>(statement: string): T[] => {
-    const db = new DatabaseSync(join(staged.venueDir, "venue.db"), { readOnly: true });
-    try {
-      return db.prepare(statement).all() as T[];
-    } finally {
-      db.close();
-    }
+    using db = new DatabaseSync(join(staged.venueDir, "venue.db"), { readOnly: true });
+    return db.prepare(statement).all() as T[];
   };
   const alerts = () =>
     read<{ code: string }>("select code from incidents order by code").map((row) => row.code);
@@ -142,7 +137,7 @@ it("still checks the invoices when the protection's alert cannot be stored", asy
   expect(recovery.alerts()).toEqual(["chain.restored_records_faulty"]);
   expect(recovery.lines.map((line) => line.event)).toEqual([
     "append_only.triggers_restored",
-    "restore.record_check_failed",
+    "restore.record_alert_failed",
     "restore.records_checked",
   ]);
 });

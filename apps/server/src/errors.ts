@@ -514,7 +514,10 @@ declare module "@waitron/shared" {
      * and a restore stores it.
      */
     "append_only.triggers_restored": Record<string, never>;
-    /** An alert only, stored by a restore whose check of the restored invoice records failed. */
+    /**
+     * An alert only, stored by a restore that found restored invoice records not valid, or not
+     * matching their fingerprints or links.
+     */
     "chain.restored_records_faulty": Record<string, never>;
     /**
      * An inbound hosted-payment webhook failed signature verification; nothing acts on the event

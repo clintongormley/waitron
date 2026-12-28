@@ -72,6 +72,7 @@ const NOT_RECORDED = new Set([
   "filing_case.not_found",
   "order.payment_in_flight",
   "payment.not_found",
+  "restore.record_alert_failed",
   "restore.record_check_failed",
   "restore.records_checked",
   "sale.already_voided",

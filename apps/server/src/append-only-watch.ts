@@ -43,7 +43,7 @@ export async function missingBeforeMigration(
 }
 
 export function missingTriggers(
-  db: Database,
+  db: Pick<Database, "execute">,
   tables: readonly string[],
   expectedTriggers: readonly ExpectedTrigger[],
 ): string[] {
@@ -60,7 +60,10 @@ export function missingTriggers(
   ).missing;
 }
 
-function existingAppendOnlyTables(db: Database, tables: readonly string[]): string[] {
+function existingAppendOnlyTables(
+  db: Pick<Database, "execute">,
+  tables: readonly string[],
+): string[] {
   const existing = new Set(
     db
       .execute<{ name: string }>(
