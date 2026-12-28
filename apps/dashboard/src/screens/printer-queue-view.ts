@@ -264,9 +264,11 @@ function queueJobDetails(job: PrintJobRow, phone = false) {
     job.attempts > 0 &&
     (job.lastError === "print_job.could_not_connect" ||
       job.lastError === "print_job.connection_refused");
-  const waiting = retrying && job.waitReason === job.lastError ? undefined : queueWaitMessage(job);
   const error = jobErrorMessage(job);
   const failedSend = retrying || jobHasFailedSend(job);
+  const showsTries = failedSend && job.attempts > 0;
+  const waiting =
+    showsTries && job.waitReason === job.lastError ? undefined : queueWaitMessage(job);
   const details =
     connectionDetails(job.lastError, job.printerName) ??
     fill("printers.job_failed_details", { printer: job.printerName });
@@ -275,7 +277,7 @@ function queueJobDetails(job: PrintJobRow, phone = false) {
       ? t("printers.job_one_try")
       : fill("printers.job_tries", { count: String(job.attempts) });
   return html`${
-    failedSend && job.attempts > 0
+    showsTries
       ? html`<p part="job-reason job-send-details" data-test=${`job-send-attempts-${job.id}`}>
           ${details} <span part="job-attempts-sentence">${tries}</span>
         </p>`
