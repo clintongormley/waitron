@@ -94,7 +94,7 @@ it("a retained editor reconnects with its original dirty baseline", async () => 
   await answer("discard");
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("dashboard-service-settings-fields")!.value.orderStart).toBe(
-    null,
+    "table",
   );
   expect(unload()).toBe(false);
 });

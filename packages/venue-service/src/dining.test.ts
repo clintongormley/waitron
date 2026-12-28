@@ -117,15 +117,27 @@ describe("resolveOrderDining", () => {
       if (options.startsAs !== undefined) {
         await setDepartmentSalePolicyField(tx, department.id, "diningStartsAs", options.startsAs);
       }
-      await setDepartmentSalePolicyField(
-        tx,
-        department.id,
-        "orderStart",
-        options.orderStart ?? "counter",
-      );
     });
-    return (await seedZone(db, { name: "Counter", departmentId: department.id })).id;
+    return (
+      await withTransaction(db, (tx) =>
+        createServiceZone(tx, {
+          name: "Deli zone",
+          departmentId: department.id,
+          orderStart: options.orderStart ?? "counter",
+        }),
+      )
+    ).id;
   }
+
+  it("uses the same Table default as the sale policy when a zone has no service", async () => {
+    await venueIn("ES", "ES-common");
+    const { id, departmentId } = await seedZone(db, { name: "Room" });
+    await withTransaction(db, async (tx) => {
+      await setDepartmentSalePolicyField(tx, departmentId, "dining", "till_choice");
+      await setDepartmentSalePolicyField(tx, departmentId, "diningStartsAs", "takeaway");
+    });
+    expect(await resolve(id, undefined)).toBe("eat_in");
+  });
 
   function resolve(zoneId: string, requested: Dining | undefined): Promise<Dining> {
     return withTransaction(db, (tx) => resolveOrderDining(tx, zoneId, requested));

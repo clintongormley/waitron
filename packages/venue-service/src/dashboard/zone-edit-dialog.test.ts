@@ -58,7 +58,7 @@ it.each([1280, 390])(
     }
   },
 );
-it("keeps the counter choices through a table-service save and follows the department when Inherit is chosen", async () => {
+it("keeps the counter choices through a table-service save and department refresh", async () => {
   const { el, writes } = await mountZoneEditor();
   const fields = await zoneFields(el);
   const control = (name: string) =>
@@ -75,16 +75,16 @@ it("keeps the counter choices through a table-service save and follows the depar
   el.model = model;
   await el.updateComplete;
   expect(counterNames()).toEqual(["paidWhen", "collectionNumber"]);
-  await clickServiceChoice(control("orderStart")!, "");
+  await clickServiceChoice(control("orderStart")!, "table");
   expect(counterNames()).toEqual([]);
   await clickServiceChoice(control("orderStart")!, "counter");
   expect(control("paidWhen")!.value).toBe("ticket_then_pay");
   expect(control("collectionNumber")!.value).toBe("numbered");
   const refreshed = structuredClone(model);
-  refreshed.salePolicies.departments[0]!.orderStart = "counter";
+  refreshed.salePolicies.departments[0]!.collectionNumber = "numbered";
   el.model = refreshed;
   await el.updateComplete;
-  await clickServiceChoice(control("orderStart")!, "");
+  expect(control("orderStart")!.value).toBe("counter");
   expect(counterNames()).toEqual(["paidWhen", "collectionNumber"]);
   await clickServiceChoice(control("paidWhen")!, "prepay");
   await clickServiceChoice(control("collectionNumber")!, "none");
@@ -107,12 +107,12 @@ it("keeps the counter choices through a table-service save and follows the depar
     ]);
 });
 it.each(["zone selection", "department refresh"])(
-  "returns Save to quiet when %s hides the only edited counter choice",
+  "keeps Save in step with the counter choice after %s",
   async (change) => {
     const { el, app } = await mountZoneEditor();
     const model = structuredClone(el.model);
-    model.salePolicies.zones[0]!.orderStart = change === "zone selection" ? "table" : null;
-    model.salePolicies.departments[0]!.orderStart = "counter";
+    model.salePolicies.zones[0]!.orderStart = change === "zone selection" ? "table" : "counter";
+    model.salePolicies.departments[0]!.paidWhen = "prepay";
     el.model = model;
     await el.updateComplete;
     const root = (await zoneFields(el)).shadowRoot!;
@@ -126,9 +126,13 @@ it.each(["zone selection", "department refresh"])(
     if (change === "zone selection") await clickServiceChoice(start, "table");
     else {
       const refreshed = structuredClone(model);
-      refreshed.salePolicies.departments[0]!.orderStart = "table";
+      refreshed.salePolicies.departments[0]!.paidWhen = "ticket_then_pay";
       el.model = refreshed;
       await el.updateComplete;
+      expect(paid.value).toBe("ticket_then_pay");
+      expect(zoneSave(el).disabled).toBe(false);
+      expect(app.leave.coordinator.isDirty()).toBe(true);
+      return;
     }
     expect(root.querySelector("[name=paidWhen]")).toBeNull();
     expect(zoneSave(el).disabled).toBe(true);
@@ -149,7 +153,7 @@ it("leaves room above and below the Zone editor on a tall desktop", async () => 
     await page.viewport(oldWidth, oldHeight);
   }
 });
-it("opens the selected zone with name and three service overrides, offering each department value explicitly", async () => {
+it("opens the selected zone with name and explicit service and two payment overrides", async () => {
   const { el, modal, writes } = await mountZoneEditor();
   expect(modal.heading).toBe("Edit zone: Terrace");
   const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
@@ -158,6 +162,7 @@ it("opens the selected zone with name and three service overrides, offering each
   const fields = await zoneFields(el);
   const choices = [...fields.shadowRoot!.querySelectorAll("wt-segmented-control")];
   expect(choices.map((f) => f.name)).toEqual(["orderStart", "paidWhen", "collectionNumber"]);
+  expect(choices[0]!.options.map((option) => option.value)).toEqual(["table", "counter"]);
   expect(choices.map((f) => f.value)).toEqual(["counter", "", ""]);
   await Promise.all(choices.map((choice) => choice.updateComplete));
   expect(
@@ -384,7 +389,7 @@ it("a clean live snapshot adopts the zone name and raw policies, without a save"
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.value,
   ).toBe("Live terrace");
   const fields = await zoneFields(el);
-  expect(fields.value).toMatchObject({ orderStart: null });
+  expect(fields.value).toMatchObject({ orderStart: "table" });
   expect(zoneSave(el).disabled).toBe(true);
   expect(writes).toEqual([]);
 });

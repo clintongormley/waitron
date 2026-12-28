@@ -14,7 +14,7 @@ export const zoneServiceOptions = () => [
 ];
 
 export interface ServiceSettingsValue {
-  orderStart: "table" | "counter" | null;
+  orderStart?: "table" | "counter" | null;
   paidWhen: "prepay" | "ticket_then_pay" | null;
   collectionNumber: "none" | "numbered" | null;
   /** A department's alone; drawn only while `takeawayVat` is set. */
@@ -86,13 +86,13 @@ export class ServiceSettingsFields extends LitElement {
     options: { value: NonNullable<ServiceSettingsValue[K]>; label: string }[],
     hint = "",
   ) {
-    const following = this.follows !== undefined;
+    const following = field !== "orderStart" && this.follows !== undefined;
     return html`<wt-segmented-control
       name=${field}
       label=${label}
       .options=${following ? [{ value: "", label: t("inherit.choice"), inherited: true }, ...options] : options}
       .value=${this.value[field] ?? ""}
-      .inheritedValue=${this.follows?.[field] ?? undefined}
+      .inheritedValue=${following ? (this.follows?.[field] ?? undefined) : undefined}
       inherited-suffix=${t("routing.inherited")}
       .hint=${hint}
       .error=${this.errors[field] ?? ""}
@@ -120,10 +120,7 @@ export class ServiceSettingsFields extends LitElement {
   }
 
   #counterChoices() {
-    if (
-      this.follows !== undefined &&
-      effectiveOrderStart(this.value.orderStart, this.follows.orderStart) === "table"
-    )
+    if (this.follows !== undefined && effectiveOrderStart(this.value.orderStart) === "table")
       return nothing;
     return html`
       ${this.#choice(
