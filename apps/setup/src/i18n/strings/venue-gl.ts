@@ -191,11 +191,9 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "cert.file_help_label": "Axuda sobre o ficheiro do certificado",
   "cert.file_help":
     "Escolle o certificado de sinatura exportado, coa súa chave privada, para que este servidor poida asinar os rexistros fiscais.",
-  "cert.file_required": "Escolle o ficheiro do certificado.",
   "cert.loaded": "Certificado cargado.",
   "cert.loaded_named": "Certificado cargado — {name}.",
   "cert.passphrase_label": "Contrasinal do certificado",
-  "cert.passphrase_required": "Introduce o contrasinal do certificado.",
   "cert.passphrase_hint": "O contrasinal que escolliches ao exportar",
   "cert.show_passphrase": "Amosa o contrasinal do certificado",
   "cert.hide_passphrase": "Oculta o contrasinal do certificado",

@@ -4,6 +4,7 @@ import { linkAddress } from "@waitron/ui/src/passkey-sign-in.js";
 import { LitElement, html, css, nothing, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   pageTitleStyles,
   draftScopeFor,
@@ -254,6 +255,7 @@ export class SetupEmailScreen extends LitElement {
   }
   #field(field: Exclude<Field, "encryption">, errors: Set<Field>): TemplateResult {
     const invalid = errors.has(field) || this.refusedField === field;
+    const missing = errors.has(field) && this.values[field].trim() === "";
     return html`<wt-input
       class="field"
       name=${`smtp-${field}`}
@@ -270,7 +272,7 @@ export class SetupEmailScreen extends LitElement {
       autocomplete="off"
       ?required=${!this.#canSkipMailServer() && ["server", "port", "user", "password", "from"].includes(field)}
       ?invalid=${invalid}
-      error=${this.refusedField === field && this.outcome && this.outcome !== "accepted" && this.outcome !== "failed" ? t(this.outcome) : invalid ? t(`email.${field}.error`) : ""}
+      error=${this.refusedField === field && this.outcome && this.outcome !== "accepted" && this.outcome !== "failed" ? t(this.outcome) : missing ? EMPTY_REQUIRED : invalid ? t(`email.${field}.error`) : ""}
       @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-test=test]"))}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#change(field, event)}
     >

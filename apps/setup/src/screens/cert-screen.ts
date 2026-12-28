@@ -5,6 +5,7 @@ import { guidePageHref } from "@waitron/ui/src/guide-page-href.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   submitOnEnter,
   baseStyles,
@@ -331,10 +332,10 @@ export class SetupCertScreen extends LitElement {
   #errors(): Partial<Record<"pfx" | "passphrase" | "request", string>> {
     const errors: Partial<Record<"pfx" | "passphrase" | "request", string>> = {};
     if (this.feedback.attempted && this.pfxBase64 === "") {
-      errors.pfx = this.fileReadFailed ? t("cert.file_unreadable") : t("cert.file_required");
+      errors.pfx = this.fileReadFailed ? t("cert.file_unreadable") : EMPTY_REQUIRED;
     }
     if (this.feedback.attempted && this.passphrase.trim() === "")
-      errors.passphrase = t("cert.passphrase_required");
+      errors.passphrase = EMPTY_REQUIRED;
     const refusal = this.#activeRefusal;
     if (refusal && this.feedback.shows("refusal")) {
       const field =

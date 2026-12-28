@@ -194,11 +194,9 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "cert.file_help_label": "Ziurtagiriaren fitxategiari buruzko laguntza",
   "cert.file_help":
     "Aukeratu esportatutako sinadura-ziurtagiria, gako pribatua barne, Waitron zerbitzari honek zerga-erregistroak sina ditzan.",
-  "cert.file_required": "Aukeratu ziurtagiriaren fitxategia.",
   "cert.loaded": "Ziurtagiria kargatu da.",
   "cert.loaded_named": "Ziurtagiria kargatu da — {name}.",
   "cert.passphrase_label": "Ziurtagiriaren pasahitza",
-  "cert.passphrase_required": "Idatzi ziurtagiriaren pasahitza.",
   "cert.passphrase_hint": "Esportatzean ezarritako pasahitza",
   "cert.show_passphrase": "Erakutsi ziurtagiriaren pasahitza",
   "cert.hide_passphrase": "Ezkutatu ziurtagiriaren pasahitza",

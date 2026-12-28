@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -155,6 +156,10 @@ describe("setup-admin-screen", () => {
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     expect(await bottomOf(el)).toBe("6 fields are not valid.");
+    for (const field of el.shadowRoot!.querySelectorAll("wt-input")) {
+      expect(field.shadowRoot!.querySelector("[data-error]")).toBeNull();
+      expect(field.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+    }
     await type(el, "firstNames", "Alba");
     await type(el, "lastNames", "Ramos");
     await type(el, "displayName", "Alba");
@@ -314,13 +319,12 @@ it("stops following the names once the display name is edited by hand", async ()
   expect((q(el, "[data-test=displayName]") as HTMLElement & { value: string }).value).toBe("Clint");
 });
 
-// The messages are read as rendered words, so a missing label ("Enter your undefined.") fails here.
 it.each([
-  ["first", "firstNames", "lastNames", "Enter your first name(s)."],
-  ["last", "lastNames", "firstNames", "Enter your last name(s)."],
+  ["first", "firstNames", "lastNames"],
+  ["last", "lastNames", "firstNames"],
 ] as const)(
-  "does not advance without a %s name, and says so under it and above Next",
-  async (_which, blank, filled, message) => {
+  "does not advance without a %s name, marks it silently and counts it above Next",
+  async (_which, blank, filled) => {
     const { el } = await mountWidget<SetupAdminScreen>("setup-admin-screen", {});
     const events = collect(el);
     await type(el, filled, "Clinton");
@@ -333,7 +337,7 @@ it.each([
     expect(events).toEqual([]);
     expect(q(el, `[data-test=${blank}]`)!.hasAttribute("invalid")).toBe(true);
     expect(q(el, `[data-test=${filled}]`)!.hasAttribute("invalid")).toBe(false);
-    expect(q(el, `[data-test=${blank}]`)!.getAttribute("error")).toBe(message);
+    expect(q(el, `[data-test=${blank}]`)!.getAttribute("error")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("1 field is not valid.");
   },
 );
@@ -405,7 +409,7 @@ it("resumes generating the display name after it is cleared", async () => {
   );
 });
 
-it("labels the account form and names a blank field in Spanish", async () => {
+it("labels the account form and counts a blank field in Spanish", async () => {
   setLocale("es-ES");
   const { el } = await mountWidget<SetupAdminScreen>("setup-admin-screen", {});
   expect(q(el, "h1")!.textContent!.trim()).toBe("Tu cuenta");
@@ -422,7 +426,7 @@ it("labels the account form and names a blank field in Spanish", async () => {
   q(el, "[data-test=next]")!.click();
   await el.updateComplete;
   expect(await bottomOf(el)).toBe("1 campo no es válido.");
-  expect(q(el, "[data-test=lastNames]")!.getAttribute("error")).toBe("Introduce tus apellidos.");
+  expect(q(el, "[data-test=lastNames]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
 });
 
 it("switches language while mounted and keeps what was typed", async () => {
@@ -468,8 +472,8 @@ describe("setup-admin-screen form messages", () => {
     await el.updateComplete;
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(q(el, "[data-test=lastNames]")!.getAttribute("error")).toBe("Enter your last name(s).");
-    expect(q(el, "[data-test=email]")!.getAttribute("error")).toBe("Enter your email.");
+    expect(q(el, "[data-test=lastNames]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
+    expect(q(el, "[data-test=email]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
     expect(q(el, "[data-test=firstNames]")!.getAttribute("error")).toBe("");
     expect(await bottomOf(el)).toBe("4 fields are not valid.");
     const lastNames = q(el, "[data-test=lastNames]")!;
@@ -488,9 +492,7 @@ describe("setup-admin-screen form messages", () => {
     expect(next(el).hasAttribute("disabled")).toBe(true);
 
     await type(el, "firstNames", " ");
-    expect(q(el, "[data-test=firstNames]")!.getAttribute("error")).toBe(
-      "Enter your first name(s).",
-    );
+    expect(q(el, "[data-test=firstNames]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
 
     await fillAll(el);
     expect(q(el, "[data-test=pin]")!.getAttribute("error")).toBe("");

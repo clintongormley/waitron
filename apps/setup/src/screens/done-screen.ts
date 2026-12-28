@@ -1,6 +1,7 @@
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   TickingClock,
   focusFirstInvalid,
   submitOnEnter,
@@ -173,6 +174,7 @@ export class SetupDoneScreen extends LitElement {
   @state() private makingPack = false;
   @state() private retrySignOut?: () => Promise<void>;
   @state() private packError?: StringKey;
+  @state() private packPasswordMissing?: boolean;
 
   /** The setup's new master key, as printed; the server keeps none, so this step shows it once. */
   @property({ attribute: false }) masterKey?: string;
@@ -639,7 +641,8 @@ export class SetupDoneScreen extends LitElement {
     if (this.makingPack) return;
     const password = input.value;
     if (!password) {
-      this.packError = "admin.password.error";
+      this.packError = undefined;
+      this.packPasswordMissing = true;
       await this.updateComplete;
       if (this.isConnected) void focusFirstInvalid(this.shadowRoot!);
       return;
@@ -670,17 +673,18 @@ export class SetupDoneScreen extends LitElement {
   }
 
   #replacementStep(email: string): TemplateResult {
-    const fieldError =
-      this.packError === "admin.password.error" || this.packError === "done.pack.invalid";
+    const fieldError = this.packError === "done.pack.invalid";
     return html`<h1>${t("done.pack.heading")}</h1>
       <p>${format("done.pack.replace", { email })}</p>
       <wt-input
         type="password"
         name="password"
         required
-        ?invalid=${fieldError}
-        error=${fieldError && this.packError ? t(this.packError) : ""}
-        @wt-change=${() => {
+        ?invalid=${fieldError || this.packPasswordMissing}
+        error=${fieldError ? t("done.pack.invalid") : this.packPasswordMissing ? EMPTY_REQUIRED : ""}
+        @wt-change=${(event: CustomEvent<{ value: string }>) => {
+          if (this.packPasswordMissing !== undefined)
+            this.packPasswordMissing = event.detail.value === "";
           if (fieldError) this.packError = undefined;
         }}
         autocomplete="current-password"
@@ -698,6 +702,7 @@ export class SetupDoneScreen extends LitElement {
         <wt-button
           variant="primary"
           data-test="make-pack"
+          ?disabled=${this.packPasswordMissing}
           ?loading=${this.makingPack}
           @click=${() => void this.#makePack(email)}
           >${t("done.pack.make")}</wt-button

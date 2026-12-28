@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chooseFiles, fileControl, fileError } from "@waitron/ui/src/test-helpers.js";
@@ -190,7 +191,7 @@ describe("setup-cert-screen", () => {
     expect(actions.shadowRoot!.querySelector("[data-error][role=alert]")).toBeNull();
     await el.shadowRoot!.querySelector<WtFileInput>("[data-test=pfx]")!.updateComplete;
     expect(q(el, "[data-test=pfx]")!.hasAttribute("invalid")).toBe(true);
-    expect(pfxError(el)).not.toBeNull();
+    expect(pfxError(el)).toBeNull();
     expect(pfxControl(el).getAttribute("aria-invalid")).toBe("true");
   });
 
@@ -204,10 +205,7 @@ describe("setup-cert-screen", () => {
     expect(events).toEqual([]);
     expect(await bottomOf(el)).toBe("");
     expect(q(el, "[data-test=passphrase]")!.hasAttribute("invalid")).toBe(true);
-    expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe(
-      "Enter the certificate passphrase.",
-    );
-    // `wt-input` shows its `error` under itself, in its own shadow root; the screen repeats nothing.
+    expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
     expect(el.shadowRoot!.textContent).not.toContain("Enter the certificate passphrase.");
   });
 
@@ -338,16 +336,15 @@ describe("setup-cert-screen form errors", () => {
     expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe("");
   });
 
-  it("on a failed press marks both fields, says so above Next, focuses the file field and disables Next", async () => {
+  it("on a failed press silently marks both fields, focuses the file field and disables Next", async () => {
     const { el } = await mountWidget<SetupCertScreen>("setup-cert-screen", {});
     next(el).click();
     await el.updateComplete;
     await new Promise((resolve) => setTimeout(resolve));
 
-    expect(pfxError(el)!.textContent?.trim()).toBe("Choose the certificate file.");
-    expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe(
-      "Enter the certificate passphrase.",
-    );
+    expect(pfxError(el)).toBeNull();
+    expect(q(el, "[data-test=pfx]")!.hasAttribute("invalid")).toBe(true);
+    expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
     expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=pfx]"));
     expect(next(el).hasAttribute("disabled")).toBe(true);
@@ -364,9 +361,7 @@ describe("setup-cert-screen form errors", () => {
     expect(next(el).hasAttribute("disabled")).toBe(true);
 
     await typePassphrase(el, "  ");
-    expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe(
-      "Enter the certificate passphrase.",
-    );
+    expect(q(el, "[data-test=passphrase]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
 
     await typePassphrase(el, "unlock-2026");
     await chooseFile(el, PFX_SOURCE);
@@ -526,7 +521,7 @@ describe("setup-cert-screen in Spanish", () => {
     );
   });
 
-  it("shows its heading, fields, messages and export help in Spanish", async () => {
+  it("shows its heading, fields and export help in Spanish", async () => {
     setLocale("es-ES");
     const ua = vi
       .spyOn(navigator, "userAgent", "get")
@@ -550,7 +545,8 @@ describe("setup-cert-screen in Spanish", () => {
       );
       q(el, "[data-test=next]")!.click();
       await el.updateComplete;
-      expect(pfxError(el)!.textContent?.trim()).toBe("Elige el archivo del certificado.");
+      expect(pfxError(el)).toBeNull();
+      expect(pfxControl(el).getAttribute("aria-invalid")).toBe("true");
       expect(q(el, "[data-test=next]")!.textContent).toBe("Siguiente");
     } finally {
       ua.mockRestore();
