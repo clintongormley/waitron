@@ -39,3 +39,20 @@ export function orderLinks(
     // A browser blocking storage can still show the menu.
   }
 }
+
+export function redirectAfterPayment(id: string) {
+  const table = sessionStorage.getItem("guest-payment:" + id);
+  if (table && /^\/_order\/[ot]\//.test(table)) {
+    location.replace(table);
+    return true;
+  }
+  const key = sessionStorage.getItem("collection-payment:" + id);
+  if (key) {
+    sessionStorage.setItem("collection-order-key", key);
+    sessionStorage.setItem("collection-return", id);
+    const selected = sessionStorage.getItem("collection-language:" + id);
+    location.replace("/_order/collect" + (selected ? "#" + encodeURIComponent(selected) : ""));
+    return true;
+  }
+  return false;
+}

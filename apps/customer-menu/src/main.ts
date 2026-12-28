@@ -1,4 +1,4 @@
-import { orderLinks, rememberOrder } from "./collection-navigation.js";
+import { orderLinks, redirectAfterPayment, rememberOrder } from "./collection-navigation.js";
 import { visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { watchFirstRead } from "@waitron/ui/src/first-read.js";
@@ -59,19 +59,7 @@ function paymentReturn(
   venue?: CustomerMenuSnapshot,
 ) {
   const id = payment.paymentId;
-  const table = !fresh && sessionStorage.getItem("guest-payment:" + id);
-  if (table && /^\/_order\/[ot]\//.test(table)) {
-    location.replace(table);
-    return;
-  }
-  const key = !fresh && sessionStorage.getItem("collection-payment:" + id);
-  if (key) {
-    sessionStorage.setItem("collection-order-key", key);
-    sessionStorage.setItem("collection-return", id);
-    const selected = sessionStorage.getItem("collection-language:" + id);
-    location.replace("/_order/collect" + (selected ? "#" + encodeURIComponent(selected) : ""));
-    return;
-  }
+  if (!fresh && redirectAfterPayment(id)) return;
   const { language, text } = guestMenuWords(navigator.languages, "en");
   const panel = main.ownerDocument.createElement("section");
   const paragraph = main.ownerDocument.createElement("p");
