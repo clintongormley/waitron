@@ -201,9 +201,7 @@ export function paymentRow(
   const way =
     p.method === "card" && p.last4
       ? fill(label("card_digits"), { last4: p.last4 })
-      : p.method === "booking_advance"
-        ? t("bill_pay.method_booking")
-        : label(p.method);
+      : label(p.method);
   const discarded = !p.bill && !p.saleId;
   const description = [
     discarded ? label("cancelled") : null,

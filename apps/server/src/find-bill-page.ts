@@ -225,8 +225,7 @@ export async function readOpenPage(
     );
     return limited ? { ...result, more: true as const } : result;
   }
-  const dates =
-    query.dates.preset !== "unchosen" ? resolveFindBillDates(clock, query.dates, now) : null;
+  const dates = query.type === "payments" || query.dates.preset !== "unchosen" ? window : null;
   const rows = dates
     ? candidates.filter(({ issuedAt }) => issuedAt >= dates.startAt && issuedAt < dates.endAt)
     : candidates;

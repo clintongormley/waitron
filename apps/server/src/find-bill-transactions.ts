@@ -380,7 +380,7 @@ const amountMatchOf = (cents: number, overpaid: boolean) =>
 /** False of a row `r` that only belongs to the same visit as what the amount typed found. */
 const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
   found?.cardSales
-    ? sql`(r.kind='refund' or r.sale_id in ${found.cardSales} or ${amountMatch} is not null)`
+    ? sql`(r.kind='refund' or r.sale_id not in (select advance_sale_id from bill_advances) or r.sale_id in ${found.cardSales} or ${amountMatch} is not null)`
     : found?.unlessAmount === undefined
       ? sql`1`
       : sql`(r.sale_id in ${found.unlessAmount} or ${amountMatch} is not null)`;

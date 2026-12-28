@@ -212,7 +212,7 @@ export interface FoundPayment {
     amount: string;
     total: string | null;
     tip: string;
-    method: TenderMethod | "booking_advance";
+    method: TenderMethod;
     last4: string | null;
   };
 }

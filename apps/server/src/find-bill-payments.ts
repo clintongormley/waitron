@@ -24,7 +24,7 @@ type Charge = Record<string, unknown> & {
   wholeAt: string | null;
   at: string;
   state: "received" | "pending" | "failed" | "declined";
-  method: TenderMethod | "booking_advance";
+  method: TenderMethod;
   last4: string | null;
   staffId: string | null;
   name: string | null;
@@ -139,6 +139,7 @@ export async function paymentRows(
     const charged = rawCentsToDecimal(row.amount);
     const replacesSale =
       query.type === "all" &&
+      state === "received" &&
       !near &&
       saleId &&
       !exact.has(saleId) &&

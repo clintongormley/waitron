@@ -196,12 +196,55 @@ describe("payment rows", () => {
         cardLast4: "4242",
       });
     });
+    const correction = await sale({ correctsSaleId: saleId, total: -300 });
+    const tab = await parked(venue, TORTE);
+    await takeContribution(venue, tab, "5.00", { method: "card" });
+    await inTx(venue, (tx) =>
+      tx.update(payments).set({ cardLast4: "4242" }).where(eq(payments.workingOrderId, tab)),
+    );
     const refund = await refundOf(saleId, OLD);
     expect
       .soft(await ask(venue.app, { ...filter, q: "Terrace 4", status: "received" }))
       .toMatchObject({ total: 1 });
     const { search } = await tillWithList();
     expect(idsOf(await search("4242", filter))).toContain("refund:" + refund);
+    expect(idsOf(await search("4242", { type: "all", preset: "any" }))).toContain(
+      "sale:" + correction,
+    );
+  });
+
+  it("returns the date actually searched while the list loads", async () => {
+    const page = await ask(venue.app, {
+      type: "payments",
+      status: "received",
+      preset: "unchosen",
+      q: "Terrace",
+    });
+    expect(page.dates).not.toBeNull();
+  });
+
+  it("keeps the paid bill after a failed attempt for the same amount", async () => {
+    const { orderId, saleId } = await receipt();
+    await inTx(venue, (tx) =>
+      tx.insert(billPayments).values({
+        ...venue.cfg.origin,
+        workingOrderId: orderId,
+        submissionId: randomUUID(),
+        fingerprint: "failed",
+        kind: "contribution",
+        method: "card",
+        requestedBy: venue.operatorId,
+        applied: 1210,
+        tip: 0,
+        state: "failed",
+        createdAt: OLD,
+        failedAt: OLD,
+      }),
+    );
+    const { search } = await tillWithList();
+    const page = await search("12.10", { type: "all", preset: "any" });
+    expect(idsOf(page)).toContain("sale:" + saleId);
+    expect(page.total).toBe(2);
   });
 
   it("finds each original charge on a split receipt even after a refund", async () => {
