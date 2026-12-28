@@ -109,7 +109,7 @@ for (const locale of ["en-GB", "es-ES"] as const)
               .poll(() => el.shadowRoot!.querySelector("[data-test=start-again]"))
               .not.toBeNull();
             await el.updateComplete;
-            const start = el.shadowRoot!.querySelector<WtButton>("[data-test=start-again]")!;
+            const start = el.shadowRoot!.querySelector<HTMLElement>("[data-test=start-again]")!;
             const native = start.shadowRoot!.querySelector("button")!;
             native.focus();
             expect(start.shadowRoot!.activeElement).toBe(native);

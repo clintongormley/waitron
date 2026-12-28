@@ -4,6 +4,7 @@ import type {
   FirstSetupOwnership,
   FirstSetupProvisionBody,
   FirstSetupState,
+  FirstSetupStatus,
   StartAgainRefusalCause,
 } from "./api/first-setup-types.js";
 
@@ -152,6 +153,7 @@ export class FirstSetupSession {
   #needsRefresh = false;
   #keyRefused = false;
   #mayHaveSales?: boolean;
+  damage?: FirstSetupStatus["damage"];
   unsentRecords?: number;
   moveUnavailable = false;
   diskFull = false;
@@ -415,6 +417,7 @@ export class FirstSetupSession {
             return undefined;
           });
         current();
+        this.damage = result?.damage;
         this.unsentRecords = result?.unsentRecords;
         this.diskFull = result?.diskFull === true;
         this.moveUnavailable = result?.moveUnavailable === true;
@@ -435,6 +438,7 @@ export class FirstSetupSession {
       }
       const result = await this.#api.firstSetupStatus();
       current();
+      this.damage = result.damage;
       this.unsentRecords = result.unsentRecords;
       this.diskFull = result.diskFull === true;
       this.moveUnavailable = result.moveUnavailable === true;

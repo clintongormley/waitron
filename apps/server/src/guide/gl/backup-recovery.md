@@ -32,9 +32,9 @@ Se só tes unha copia anterior ao traspaso, perderás todo o traballo posterior.
 
 A copia do servidor de substitución deixa fóra as vendas que fixo este servidor desde que o outro se fixo cargo do local ata que este se detivo. Despois de restaurar aquí, esas vendas só quedan na copia da base de datos anterior que Waitron garda á parte. Consérvaa se este servidor puido facer vendas nese intervalo. Se descartas esa copia, perdes esas vendas.
 
-## Se se interrompe a configuración ou Waitron non pode abrir os datos do teu restaurante {#interrupted-setup}
+## Se se interrompe a configuración ou Waitron non pode abrir os datos do teu restaurante ou a configuración do servidor {#interrupted-setup}
 
-Se Waitron non pode abrir os datos do restaurante, escolle **Recupera unha copia de seguridade** e ten á man a chave mestra da copia. Podes perder as vendas posteriores á copia. Se non tes copia, escolle **Configurar de novo** para introducir os datos desde cero.
+Se Waitron non pode abrir os datos do restaurante ou a configuración do servidor, escolle **Recupera unha copia de seguridade** e ten á man a chave mestra da copia. Podes perder as vendas posteriores á copia. Se non tes copia, escolle **Configurar de novo** para introducir os datos desde cero.
 
 Ambas as opcións apartan os ficheiros anteriores no servidor. Calquera persoa que poida abrir esta páxina pode iniciar o traslado sen contrasinal. Se che pide confirmación, confirma só se o servidor de substitución, de habelo, está apagado definitivamente.
 

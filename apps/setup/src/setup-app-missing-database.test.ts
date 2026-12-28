@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
-import type { WtButton } from "@waitron/ui";
+import type { WtChoiceRow } from "@waitron/ui";
 import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
 import { initial } from "../test/first-setup-browser.js";
 import { cleanupWidgets } from "./widgets/test-helpers.js";
@@ -20,7 +20,9 @@ it.each([
     const t = initialOwnerStrings[locale];
     const { app, requests } = await missingDatabaseFixture({ locale: browser });
     expect(shown(app)).toContain(t.salesWarning);
-    expect(q<WtButton>(app, "start-again")!.disabled).toBe(false);
+    const row = q<WtChoiceRow>(app, "start-again")!;
+    expect(row.closest("[inert]")).toBeNull();
+    expect(row.shadowRoot!.querySelector("button")!.disabled).toBe(false);
     expect(q(app, "retire-confirmed")).toBeNull();
     expect(
       app.shadowRoot!.querySelector("wt-input[type=password], input[type=password]"),
@@ -52,7 +54,9 @@ it("a tab holding the setup's key, with the box on its repair page and the datab
     },
   });
   expect(q(app, "recover-backup")).not.toBeNull();
-  expect(q<WtButton>(app, "start-again")!.disabled).toBe(false);
+  const row = q<WtChoiceRow>(app, "start-again")!;
+  expect(row.closest("[inert]")).toBeNull();
+  expect(row.shadowRoot!.querySelector("button")!.disabled).toBe(false);
   expect(q(app, "abandon-attempt")).toBeNull();
   expect(q(app, "screen-cert")).toBeNull();
   expect(JSON.parse(sessionStorage.getItem(FIRST_SETUP_SESSION_KEY)!).owner).toBeUndefined();

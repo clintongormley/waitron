@@ -1263,6 +1263,13 @@ export class SetupApp extends LitElement {
   #connectBackScreen: "mode" | "role" = "role";
 
   override willUpdate(changed: PropertyValues): void {
+    if (
+      (changed.has("screen") || changed.has("firstInspection")) &&
+      this.screen === "first-owner" &&
+      this.firstInspection &&
+      this.#firstSession?.mayHaveSales
+    )
+      void this.#focusAfterUpdate("recovery-title");
     // The connection screen's Join question must not outlive the screen that asked it.
     if (!changed.has("screen")) return;
     if (this.screen !== "connection") this.#joinAbort.abort();
@@ -2963,11 +2970,11 @@ export class SetupApp extends LitElement {
       </section>`;
     }
     const snapshot = this.firstInspection;
-    const count = this.#firstSession?.unsentRecords;
-    if (sales !== undefined && snapshot)
-      return this.#recovery.render(this, this.api, snapshot, sales, count, (screen, box) => {
-        if (screen === "retry") {
-          this.#recovery = new SetupRecovery("failed");
+    const session = this.#firstSession;
+    if (sales !== undefined && snapshot && session)
+      return this.#recovery.render(this, this.api, snapshot, sales, session, (screen, box) => {
+        if (screen === "retry" || screen === "changed") {
+          this.#recovery = new SetupRecovery(screen === "retry" ? "failed" : "ready");
           void this.#reconnectFirstSetup();
           return;
         }

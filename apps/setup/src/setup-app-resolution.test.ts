@@ -672,19 +672,23 @@ it("a held tab's refused Reconnect draws its message once", async () => {
   expect(timesDrawn(app, words)).toBe(1);
 });
 
-const touchOrOverlap = (a: DOMRect, b: DOMRect) =>
-  a.left <= b.right && b.left <= a.right && a.top <= b.bottom && b.top <= a.bottom;
-const repairButtonBoxes = (app: SetupApp) =>
-  [...app.shadowRoot!.querySelectorAll<WtButton>("wt-button")].map((button) => ({
-    name: button.getAttribute("data-test")!,
-    box: button.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
-  }));
 function expectNoButtonsOverlap(app: SetupApp) {
-  const boxes = repairButtonBoxes(app);
-  expect(boxes.length).toBeGreaterThanOrEqual(2);
-  for (const [i, a] of boxes.entries())
-    for (const b of boxes.slice(i + 1))
-      expect(touchOrOverlap(a.box, b.box), `${a.name} touches ${b.name}`).toBe(false);
+  const rows = [...app.shadowRoot!.querySelectorAll("wt-choice-row")];
+  expect(rows.map((row) => row.getAttribute("data-test"))).toEqual([
+    "recover-backup",
+    "start-again",
+  ]);
+  const [backup, again] = rows.map((row) =>
+    row.shadowRoot!.querySelector("button")!.getBoundingClientRect(),
+  );
+  expect(backup!.height).toBeGreaterThan(0);
+  expect(again!.height).toBeGreaterThan(0);
+  expect(backup!.bottom).toBe(again!.top);
+}
+function expectEnabledRow(app: SetupApp, name: string) {
+  const row = q(app, name);
+  expect(row.closest("[inert]")).toBeNull();
+  expect(row.shadowRoot!.querySelector("button")!.disabled).toBe(false);
 }
 const repairStates = {
   offer: {},
@@ -755,8 +759,8 @@ it("a tab whose own copy of the setup is damaged shows the same words after a re
   // A new tab starts with no copy of its own: the box's setup is the same.
   sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY);
   const { app } = await mount();
-  await expect.poll(() => q<WtButton>(app, "start-again")?.disabled).toBe(false);
-  expect(q<WtButton>(app, "recover-backup").disabled).toBe(false);
+  expectEnabledRow(app, "start-again");
+  expectEnabledRow(app, "recover-backup");
   expect(shownErrors(app)).toEqual([]);
 });
 
@@ -1104,7 +1108,7 @@ it("the owner's tab, a tab holding its key, after another page stopped the setup
   stopped = true;
   await click(app, "reconnect-first");
   await expect.poll(() => q(app, "start-again")).not.toBeNull();
-  expect(q<WtButton>(app, "start-again").disabled).toBe(false);
+  expectEnabledRow(app, "start-again");
   expect(q(app, "recover-backup")).not.toBeNull();
   expect(q(app, "reconnect-first")).toBeNull();
   expect(q(app, "confirm-stop")).toBeNull();

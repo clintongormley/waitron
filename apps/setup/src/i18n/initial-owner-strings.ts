@@ -6,10 +6,11 @@ export const initialOwnerStrings = {
     startOptions:
       "Start again. You can then set up a new restaurant, or recover yours from a backup.",
     restaurantClosed: "Waitron cannot open this restaurant's data",
+    settingsClosed: "Waitron cannot open this box's settings",
     unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
     unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
-    salesWarning: "Sales made after the last backup may not come back.",
-    withoutBackup: "Without a backup, the restaurant has to be set up again.",
+    salesWarning: "Sales made after the last backup may be lost.",
+    withoutBackup: "Only if there is no backup. All data will be lost.",
     setupAgain: "Set up again",
     startingAgain: "Starting again",
     boxRestarting: "The box is restarting. This page continues when it is ready.",
@@ -91,20 +92,20 @@ export const initialOwnerStrings = {
     startOptions:
       "Empieza de nuevo. Podrás configurar un restaurante nuevo o recuperar el tuyo desde una copia de seguridad.",
     restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
+    settingsClosed: "Waitron no puede abrir los ajustes de este servidor",
     unsentOne:
       "En este servidor hay 1 registro de facturación que no se ha enviado a la Agencia Tributaria.",
     unsentMany:
       "En este servidor hay {count} registros de facturación que no se han enviado a la Agencia Tributaria.",
-    salesWarning:
-      "Puede que no se recuperen las ventas posteriores a la última copia de seguridad.",
-    withoutBackup: "Sin una copia de seguridad, hay que configurar el restaurante de nuevo.",
+    salesWarning: "Las ventas posteriores a la última copia de seguridad se pueden perder.",
+    withoutBackup: "Solo si no hay copia de seguridad. Se perderán todos los datos.",
     setupAgain: "Configurar de nuevo",
     startingAgain: "Empezando de nuevo",
     boxRestarting: "El servidor se está reiniciando. Esta página continúa cuando esté listo.",
     boxMissing: "Esta página no encuentra el servidor.",
     otherBox: "Puede que este servidor tenga facturas que no tiene ningún otro.",
     heading: "Primera configuración",
-    recoverBackup: "Recuperar desde una copia",
+    recoverBackup: "Recuperar desde una copia de seguridad",
     waiting: "Guardando titularidad de configuración…",
     interrupted: "La configuración inicial se interrumpió",
     missingDatabase: "Falta la base de datos de configuración.",
@@ -183,12 +184,13 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   startOptions:
     "Torna a començar. Podràs configurar un restaurant nou o recuperar el teu des d’una còpia de seguretat.",
   restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
+  settingsClosed: "Waitron no pot obrir la configuració d’aquest servidor",
   unsentOne:
     "En aquest servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
   unsentMany:
     "En aquest servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
-  salesWarning: "Pot ser que no es recuperin les vendes posteriors a l’última còpia de seguretat.",
-  withoutBackup: "Sense una còpia de seguretat, cal tornar a configurar el restaurant.",
+  salesWarning: "Es poden perdre les vendes posteriors a l’última còpia de seguretat.",
+  withoutBackup: "Només si no hi ha cap còpia de seguretat. Es perdran totes les dades.",
   setupAgain: "Torna a configurar",
   startingAgain: "Tornant a començar",
   boxRestarting: "El servidor s’està reiniciant. Aquesta pàgina continuarà quan estigui a punt.",
@@ -267,11 +269,12 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 
 export const initialOwnerValencia = {
   restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
+  settingsClosed: "Waitron no pot obrir la configuració d’este servidor",
   unsentOne:
     "En este servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
   unsentMany:
     "En este servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
-  salesWarning: "Pot ser que no es recuperen les vendes posteriors a l’última còpia de seguretat.",
+  salesWarning: "Es poden perdre les vendes posteriors a l’última còpia de seguretat.",
   boxRestarting: "El servidor s’està reiniciant. Esta pàgina continuarà quan estiga a punt.",
   boxMissing: "Esta pàgina no troba el servidor.",
   otherBox: "Este servidor pot tindre factures que cap altre no té.",
@@ -326,11 +329,12 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   startOptions:
     "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
   restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
+  settingsClosed: "Waitron non pode abrir a configuración deste servidor",
   unsentOne: "Neste servidor hai 1 rexistro de facturación que non se enviou á Axencia Tributaria.",
   unsentMany:
     "Neste servidor hai {count} rexistros de facturación que non se enviaron á Axencia Tributaria.",
-  salesWarning: "Pode que non se recuperen as vendas posteriores á última copia de seguridade.",
-  withoutBackup: "Sen unha copia de seguridade, hai que configurar o restaurante de novo.",
+  salesWarning: "Pódense perder as vendas posteriores á última copia de seguridade.",
+  withoutBackup: "Só se non hai copia de seguridade. Perderanse todos os datos.",
   setupAgain: "Configurar de novo",
   startingAgain: "Comezando de novo",
   boxRestarting: "O servidor está a reiniciarse. Esta páxina continuará cando estea listo.",
@@ -424,12 +428,13 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   startOptions:
     "Hasi berriro. Jatetxe berri bat konfiguratu edo zurea segurtasun-kopia batetik leheneratu ahal izango duzu.",
   restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
+  settingsClosed: "Waitronek ezin ditu zerbitzari honen ezarpenak ireki",
   unsentOne:
     "Waitron zerbitzari honetan, fakturazio-erregistro bat ez zaio bidali Zerga Agentziari.",
   unsentMany:
     "Waitron zerbitzari honetan, {count} fakturazio-erregistro ez zaizkio bidali Zerga Agentziari.",
-  salesWarning: "Baliteke azken segurtasun-kopiaren ondorengo salmentak ez berreskuratzea.",
-  withoutBackup: "Segurtasun-kopiarik gabe, jatetxea berriro konfiguratu behar da.",
+  salesWarning: "Baliteke azken segurtasun-kopiaren ondorengo salmentak galtzea.",
+  withoutBackup: "Segurtasun-kopiarik ez badago soilik. Datu guztiak galduko dira.",
   setupAgain: "Konfiguratu berriro",
   startingAgain: "Berriro hasten",
   boxRestarting:

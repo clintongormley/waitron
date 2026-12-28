@@ -53,6 +53,7 @@ export interface FirstSetupStatus {
   conflict?: boolean;
   resolution?: boolean;
   mayHaveSales?: boolean;
+  damage?: "sales" | "settings";
   unsentRecords?: number;
   moveUnavailable?: boolean;
   diskFull?: boolean;

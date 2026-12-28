@@ -49,7 +49,7 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean) {
 }
 
 import { html, nothing, type LitElement } from "lit";
-import { pageTitleStyles, tickListStyles } from "@waitron/ui";
+import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import {
@@ -77,8 +77,11 @@ export class SetupRecovery {
     api: SetupApi,
     inspection: FirstSetupResolutionSnapshot,
     sales: boolean,
-    unsent: number | undefined,
-    arrive: (screen: "role" | "mode" | "connection" | "retry", status?: SetupStatus) => void,
+    status: Pick<FirstSetupStatus, "damage" | "unsentRecords">,
+    arrive: (
+      screen: "role" | "mode" | "connection" | "retry" | "changed",
+      status?: SetupStatus,
+    ) => void,
   ) {
     const words = initialOwnerWords(currentLocale());
     const update = () => host.requestUpdate();
@@ -107,7 +110,7 @@ export class SetupRecovery {
           );
         } catch (error) {
           const { code, params } = error as ApiError;
-          if (code === "setup.attempt_conflict") return arrive("retry");
+          if (code === "setup.attempt_conflict") return arrive("changed");
           if (code === "setup.connection_insecure") return arrive("connection");
           this.phase = code === "storage.disk_full" ? "full" : "failed";
           if (code === "restore.successor_unconfirmed") {
@@ -119,7 +122,16 @@ export class SetupRecovery {
             await host.updateComplete;
             if (current()) focusOldBoxQuestion(host.shadowRoot!, "successor");
           }
-          return update();
+          update();
+          if (sales && this.phase === "failed" && this.successor === undefined) {
+            await host.updateComplete;
+            const name = target === "role" ? "recover-backup" : "start-again";
+            host
+              .shadowRoot!.querySelector(`[data-test=${name}]`)
+              ?.shadowRoot?.querySelector("button")
+              ?.focus();
+          }
+          return;
         }
       }
       this.phase = "waiting";
@@ -143,12 +155,43 @@ export class SetupRecovery {
     const full = this.phase === "full";
     const waiting = this.phase === "waiting";
     const sending = this.phase === "sending";
-    const title = sales ? words.restaurantClosed : words.setupStopped;
+    const settings = status.damage === "settings";
+    const unsent = settings ? status.unsentRecords : undefined;
+    const title = !sales
+      ? words.setupStopped
+      : settings
+        ? words.settingsClosed
+        : words.restaurantClosed;
     const error = offline
       ? words.boxMissing
       : this.phase === "failed"
         ? t("shell.provision.failed")
         : "";
+    const count =
+      sales && unsent && unsent > 0
+        ? html`<p>
+            ${unsent === 1 ? words.unsentOne : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))}
+          </p>`
+        : nothing;
+    if (sales && this.successor === undefined && !offline && !full && !waiting)
+      return html`<section data-test="screen-first-owner">
+        <h1 data-test="recovery-title" tabindex="-1">${title}</h1>
+        ${count} ${formMessage(error)}
+        <div ?inert=${sending}>
+          <wt-choice-row
+            data-test="recover-backup"
+            heading=${words.recoverBackup}
+            @click=${() => run("role")}
+            >${words.salesWarning}</wt-choice-row
+          >
+          <wt-choice-row
+            data-test="start-again"
+            heading=${words.setupAgain}
+            @click=${() => run("mode")}
+            >${words.withoutBackup}</wt-choice-row
+          >
+        </div>
+      </section>`;
     return html`<section data-test="screen-first-owner">
       <h1>
         ${waiting || offline ? (this.destination === "mode" ? words.startingAgain : words.recoverBackup) : title}
@@ -161,7 +204,7 @@ export class SetupRecovery {
             : full
               ? html`<p>${t("shell.configuration.disk_full")}</p>`
               : html` <p>${sales ? words.salesWarning : words.cannotContinue}</p>
-                  ${sales && unsent && unsent > 0 ? html`<p>${unsent === 1 ? words.unsentOne : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))}</p>` : nothing}
+                  ${count}
                   <p>${sales ? words.withoutBackup : words.startOptions}</p>
                   ${oldBoxQuestion({
                     successorNodeId: this.successor,

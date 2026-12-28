@@ -655,7 +655,9 @@ it("a reload while the box is on its repair page reads the inspection and offers
       return Response.json({ claimed: true, resolution: true });
   });
   const owner = await screen(app, "first-owner");
-  await expect.poll(() => enabled(owner, "start-again")).toBe(true);
+  const row = owner.querySelector("wt-choice-row[data-test=start-again]")!;
+  expect(row.closest("[inert]")).toBeNull();
+  await expect.poll(() => row.shadowRoot?.querySelector("button")?.disabled).toBe(false);
   expect(requests.filter((r) => r.path.endsWith("/first-setup/resolution"))).toHaveLength(1);
   expect(requests.filter((r) => r.path.endsWith("/claim"))).toEqual([]);
 });
