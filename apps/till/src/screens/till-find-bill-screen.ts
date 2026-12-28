@@ -13,7 +13,7 @@ import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessageStyles, baseStyles, TickingClock, visuallyHiddenStyles } from "@waitron/ui";
-import { formatDateRange, formatDecimalNumber } from "@waitron/shared";
+import { formatDecimalNumber } from "@waitron/shared";
 import { actionChoiceStyles } from "@waitron/ui/src/components/wt-row-actions.js";
 import { choiceChip, choiceChipStyles } from "@waitron/ui/src/components/choice-chip.js";
 import type { RefundSubmission } from "../state/bill-payment.js";
@@ -134,6 +134,15 @@ export class TillFindBillScreen extends LitElement {
       }
       .search {
         --wt-search-hint-font-size: var(--wt-font-size-md);
+      }
+      [data-result-count] {
+        display: flex;
+        align-items: center;
+        min-height: var(--wt-tap-min);
+        padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2 + var(--find-bill-edge));
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+        font-weight: var(--wt-font-weight-bold);
       }
       .order {
         margin: 0;
@@ -752,23 +761,11 @@ export class TillFindBillScreen extends LitElement {
   get #searching(): boolean {
     return this.search.trim() !== "";
   }
-  #subtitle(): string {
-    if ((this.#searching || this.kind === "overpaid") && this.found !== null) {
-      if (this.uncounted) {
-        const thousands = Math.floor(this.found / 1000) * 1000;
-        return fill(label("found"), {
-          n: `${formatDecimalNumber(thousands, currentLocale(), 0)}+`,
-        });
-      }
-      return countText(this.found, "find_page.found", "find_page.found_one");
-    }
-    if (this.dates.preset === "today" || this.dates.preset === "unchosen") return "";
-    const period =
-      this.kind === "corrective" ? "issued" : this.kind === "refund" ? "refunded" : "paid";
-    if (this.dates.preset !== "custom") return label(`${period}_${this.dates.preset}`);
-    if (this.#dateErrorField) return label("custom");
-    return fill(label(`${period}_custom`), {
-      range: formatDateRange(this.dateFrom, this.dateTo, currentLocale()),
+  #resultCount(found: number): string {
+    if (!this.uncounted) return countText(found, "find_page.found", "find_page.found_one");
+    const thousands = Math.floor(found / 1000) * 1000;
+    return fill(label("found"), {
+      n: `${formatDecimalNumber(thousands, currentLocale(), 0)}+`,
     });
   }
   #dateFilter() {
@@ -810,7 +807,7 @@ export class TillFindBillScreen extends LitElement {
   }
   #header() {
     return html`<div slot="header">
-      <wt-top-bar .heading=${t("floor.bills")} .subtitle=${this.#subtitle()}></wt-top-bar>
+      <wt-top-bar .heading=${t("floor.bills")}></wt-top-bar>
       <div class="band">
         <wt-input
           class="search"
@@ -854,7 +851,12 @@ export class TillFindBillScreen extends LitElement {
     const disabled = this.busy || !this.active;
     const heading = (text: string) => html`<p class="order">${text}</p>`;
     const grouped = this.rows.length > 0 && this.upcoming.length > 0;
-    return html`${grouped ? heading(label("coming_up")) : nothing}
+    return html`${
+        this.kind === "open" || !this.found
+          ? nothing
+          : html`<div data-result-count>${this.#resultCount(this.found)}</div>`
+      }
+      ${grouped ? heading(label("coming_up")) : nothing}
       <div class="retained-transactions">
         ${failure ?? nothing}
         <div
