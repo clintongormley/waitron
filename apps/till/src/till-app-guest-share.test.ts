@@ -499,7 +499,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
     expect(box.tips()).toEqual(["2.24", "1.49", "1.49", "1.48"]);
   });
 
-  it("shares a typed total's tip among those left when a guest takes No tip", async () => {
+  it("never raises the others' parts of a typed total's tip when a guest takes No tip", async () => {
     const box = boxOf();
     const el = await openPay(box);
     await wholeBillTotal(el);
@@ -513,7 +513,7 @@ describe("each guest's tip on their own share of a bill split equally", () => {
       if (n < 3) await next(el);
     }
     await expect.poll(() => settledShown(el)).not.toBeNull();
-    expect(box.tips()).toEqual([null, "3.35", "3.35"]);
+    expect(box.tips()).toEqual([null, "2.23", "2.23"]);
   });
 
   it("shares out the whole agreed tip when the bill still holds an earlier one", async () => {

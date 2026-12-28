@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { addDecimal, decimal, sumDecimals } from "@waitron/shared";
 import type { BillPaymentView } from "../api/payments-api.js";
-import { TableTip, agreedItemsTip, agreedShareTip, type AgreedTip } from "./agreed-tip.js";
+import {
+  TableTip,
+  agreedItemsTip,
+  agreedShareTip,
+  paidByPhoneSince,
+  type AgreedTip,
+} from "./agreed-tip.js";
 
 type Paid = Pick<BillPaymentView, "state" | "tip"> & Partial<BillPaymentView>;
 
@@ -26,7 +32,7 @@ const received = (tip: string, over: Partial<BillPaymentView> = {}) =>
 const refund = (tipAmount: string, state: "completed" | "pending" = "completed") =>
   ({ appliedAmount: "0.00", tipAmount, state }) as BillPaymentView["refunds"][number];
 
-const typed: AgreedTip = { kind: "total", tip: "6.70", before: [] };
+const typed = { kind: "total", tip: "6.70", before: [] as string[] } satisfies AgreedTip;
 const part = (agreed: AgreedTip | null, payments: BillPaymentView[], guestsLeft: number) =>
   agreedShareTip(agreed, { share: "24.44", payments, guestsLeft, itemsTips: "0.00" });
 
@@ -58,19 +64,26 @@ describe("a typed total's tip", () => {
     expect(sumDecimals(inTurn(typed, guests).map(decimal))).toBe("6.70");
   });
 
-  it("leaves the last guest what the others' own choices left", () => {
-    expect(part(typed, [received("1.00"), received("0.00")], 1)).toEqual({ tip: "5.70" });
+  it("never gives the last guest more than their equal part when the others left less", () => {
+    expect(part(typed, [received("1.00"), received("0.00")], 1)).toEqual({ tip: "2.23" });
   });
 
   it("counts a refunded tip as unpaid again", () => {
-    expect(part(typed, [received("2.24", { refunds: [refund("2.24")] })], 2)).toEqual({
-      tip: "3.35",
-    });
+    const givenBack = received("2.24", { refunds: [refund("2.24")] });
+    expect(part(typed, [received("4.00"), givenBack], 1)).toEqual({ tip: "2.23" });
   });
 
   it("counts only what is kept of a tip partly given back, and not a refund still going through", () => {
     const tip = received("2.23", { refunds: [refund("1.00"), refund("1.23", "pending")] });
-    expect(part(typed, [tip], 1)).toEqual({ tip: "5.47" });
+    expect(part(typed, [received("4.00"), tip], 1)).toEqual({ tip: "1.47" });
+  });
+
+  it("counts among those who have paid only shares not given back whole", () => {
+    const whole = { appliedAmount: "24.44", tipAmount: "0.00", state: "completed" };
+    const refunds = [whole as BillPaymentView["refunds"][number]];
+    expect(part(typed, [received("0.00", { refunds })], 2)).toEqual({ tip: "3.35" });
+    expect(part(typed, [received("0.00", { kind: "contribution" })], 2)).toEqual({ tip: "3.35" });
+    expect(part(typed, [received("0.00")], 2)).toEqual({ tip: "2.23" });
   });
 
   it("counts a card still being taken, once it is received as before, and never one not charged", () => {
@@ -111,6 +124,25 @@ describe("a typed total's tip", () => {
     expect(part(typed, [received("6.70")], 2)).toBeNull();
     expect(part(typed, [received("10.00")], 2)).toBeNull();
     expect(part(typed, [], 0)).toBeNull();
+  });
+});
+
+describe("a payment by phone since the table's tip was agreed", () => {
+  const phone = received("1.00", { kind: "contribution", entry: "online" });
+
+  it("is found after a typed total, received or still being taken", () => {
+    expect(paidByPhoneSince(typed, [received("1.00"), phone])).toBe(true);
+    expect(paidByPhoneSince(typed, [{ ...phone, state: "pending" }])).toBe(true);
+  });
+
+  it("is not one made before, one not charged or one at the reader", () => {
+    expect(paidByPhoneSince({ ...typed, before: [phone.id] }, [phone])).toBe(false);
+    expect(paidByPhoneSince(typed, [{ ...phone, state: "failed" }, received("1.00")])).toBe(false);
+  });
+
+  it("does not matter to a percentage, or where nothing was agreed", () => {
+    expect(paidByPhoneSince({ kind: "percent", percent: 10 }, [phone])).toBe(false);
+    expect(paidByPhoneSince(null, [phone])).toBe(false);
   });
 });
 
