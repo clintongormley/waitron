@@ -260,14 +260,15 @@ export class FloorTableDialogs {
       details.restoreFocus();
     };
     const jobs = host.orderJobs;
-    const waiting = jobs?.orders.find((row) => "alert" in row && row.tableId === table.id);
-    const declined = jobs?.orders.find(
-      (row) =>
-        !("alert" in row) &&
-        (row.tableId === table.id ||
-          table.party?.tableIds.includes(row.tableId) ||
-          members?.some((member) => member.id === row.tableId)),
-    );
+    const inGroup = (id: string) =>
+      id === table.id ||
+      table.party?.tableIds.includes(id) ||
+      members?.some((member) => member.id === id);
+    const waiting = jobs?.orders.find((row) => "alert" in row && inGroup(row.tableId));
+    const declined = jobs?.orders.find((row) => !("alert" in row) && inGroup(row.tableId));
+    const booked = table.nextReservation?.due
+      ? table
+      : host.tables.find((other) => other.nextReservation?.due && inGroup(other.id));
     return floorDetailsSheet({
       reviewOrder:
         jobs && waiting && host.offlineAt === undefined && jobs.busy !== waiting.submissionId
@@ -305,10 +306,10 @@ export class FloorTableDialogs {
       requestBill: (party, requested) => void jobActions.requestBill(party, requested, close),
       todayAction: (event) => layoutEdits.onTodayAction(event),
       moveBooking:
-        host.canChangeToday && host.offlineAt === undefined && table.nextReservation?.due
+        host.canChangeToday && host.offlineAt === undefined && booked
           ? () => {
               close();
-              bookingMove.open(table);
+              bookingMove.open(booked);
             }
           : undefined,
       moveDelivery: host.canChangeToday ? deliveryMove.open : undefined,

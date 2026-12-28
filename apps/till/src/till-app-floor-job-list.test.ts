@@ -784,10 +784,12 @@ async function mappedTable(el: Awaited<ReturnType<typeof phone>>) {
   });
 }
 
-it("opens the due booking picker from a seated table on a mapped phone floor", async () => {
+const joinedToday = { ...mappedToday, joinId: "joined", joinSeats: 8 };
+it.each(["t4", "t9"])("opens the due booking picker for %s from the map", async (id) => {
+  const due = { time: "13:45", due: true } as const;
   const source = seated({
-    nextReservation: { time: "13:45", due: true },
-    today: mappedToday,
+    nextReservation: id === "t4" ? due : null,
+    today: id === "t4" ? mappedToday : joinedToday,
   });
   const getMoveBooking = vi.fn(async () => ({
     booking: { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 },
@@ -795,7 +797,10 @@ it("opens the due booking picker from a seated table on a mapped phone floor", a
   }));
   const el = await phone({
     listZones: vi.fn(async () => [{ ...zone, hasPlan: true }]),
-    getTablesState: vi.fn(async () => [source, table9]),
+    getTablesState: vi.fn(async () => [
+      source,
+      id === "t4" ? table9 : { ...table9, today: joinedToday, nextReservation: due },
+    ]),
     getMoveBooking,
   });
   (await mappedTable(el)).dispatchEvent(
@@ -809,7 +814,7 @@ it("opens the due booking picker from a seated table on a mapped phone floor", a
     .click({ timeout: 1500 });
   await expect.element(page.getByRole("dialog", { name: "Choose a table" })).toBeVisible();
   await expect.element(page.getByText("Garcia · 4 guests")).toBeVisible();
-  expect(getMoveBooking).toHaveBeenCalledWith("t4", "13:45", undefined);
+  expect(getMoveBooking).toHaveBeenCalledWith(id, "13:45", undefined);
   expect(tableOrder(el)).toBeNull();
 });
 
@@ -1193,13 +1198,27 @@ describe("phone orders", () => {
     dishes: 1,
   });
 
-  async function waitingTable() {
+  async function waitingTable(id = "t4") {
     const el = await phone({
       listZones: async () => [{ ...zone, hasPlan: true }],
       getTablesState: async () => [
-        { ...table9, id: "t4", label: "4", shortName: "4", today: mappedToday },
+        {
+          ...table9,
+          id: "t4",
+          label: "4",
+          shortName: "4",
+          today: id === "t4" ? mappedToday : joinedToday,
+        },
+        ...(id === "t9" ? [{ ...table9, today: joinedToday }] : []),
       ],
-      getGuestOrders: async () => [{ ...phoneOrder(), arrivedAt: new Date().toISOString() }],
+      getGuestOrders: async () => [
+        {
+          ...phoneOrder(),
+          tableId: id,
+          table: "Table " + id.slice(1),
+          arrivedAt: new Date().toISOString(),
+        },
+      ],
     });
     await vi.waitFor(() =>
       expect(mapLook(floor(el)!.tables, Date.now()).kinds).toContain("phone-order"),
@@ -1212,8 +1231,8 @@ describe("phone orders", () => {
     await expect.element(page.getByRole("dialog", { name: "Seat at 4" })).toBeVisible();
   });
 
-  it("offers Review first in table details before a phone order alerts", async () => {
-    (await waitingTable()).dispatchEvent(
+  it.each(["t4", "t9"])("offers Review first for %s before the alert", async (id) => {
+    (await waitingTable(id)).dispatchEvent(
       new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
     );
     const review = page.getByRole("button", { name: "Review", exact: true });
