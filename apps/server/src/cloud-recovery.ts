@@ -89,7 +89,7 @@ export interface CloudRecoveryView {
   selectionNotice?: SelectionNotice;
 }
 type PointSummary = Pick<CloudRecoveryPoint, "id" | "venueId" | "capturedAt" | "modules">;
-function pointSummary({ id, venueId, capturedAt, modules }: CloudRecoveryPoint): PointSummary {
+function pointSummary({ id, venueId, capturedAt, modules }: PointSummary): PointSummary {
   return { id, venueId, capturedAt, modules };
 }
 interface Grant {
@@ -107,6 +107,7 @@ export interface CloudRecoveryOptions<E extends RestoreTarget = DeploymentEnviro
   fetch?: typeof fetch;
   storageCa?: string;
   snapshotProtocol?: 2;
+  live?: boolean;
   target?: () => BackupVerificationTarget;
   download?: (grant: Grant, artifactPath: string) => Promise<void>;
 }
@@ -311,6 +312,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
             version: 2 as const,
             protocol: "backup-data-restore/v1" as const,
             target: currentTarget(),
+            ...(options.live ? { live: null } : {}),
           }
         : options.target === undefined
           ? { version: 1 as const }
@@ -341,6 +343,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     state.code,
                     state.target.digest,
                     Date.now(),
+                    ...(state.live !== undefined ? ["live"] : []),
                   ]
                 : [
                     "waitron-cloud-recovery-v2",
@@ -457,7 +460,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
   function view(
     state: SavedState,
     mode: CloudRecoveryView["state"],
-    p?: CloudRecoveryPoint,
+    p?: PointSummary,
     deadline?: string,
   ): CloudRecoveryView {
     return {
@@ -506,6 +509,21 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
     return { reply: result, deadline: result.operationExpiresAt };
   }
 
+  function livePoint(source: unknown, venueId: string) {
+    if (
+      !record(source) ||
+      source.kind !== "continuous" ||
+      !uuid(source.sourceNodeId) ||
+      !validDate(source.recoverableAt) ||
+      typeof source.sourceDigest !== "string" ||
+      !/^[0-9a-f]{64}$/.test(source.sourceDigest)
+    )
+      unavailable();
+    return {
+      summary: { id: source.sourceDigest, venueId, capturedAt: source.recoverableAt, modules: {} },
+      live: { venueId, sourceNodeId: source.sourceNodeId, recoverableAt: source.recoverableAt },
+    };
+  }
   async function listPoints(state: SavedState): Promise<CloudRecoveryView> {
     try {
       const { reply: result, deadline } = approvedResult(await post(state, "points"));
@@ -513,7 +531,10 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         return unavailable();
       const points = result.points.map(point);
       if (points.some((p) => p.venueId !== result.venueId)) return unavailable();
-      return { ...view(state, "approved", undefined, deadline), points: points.map(pointSummary) };
+      const summaries = points.map(pointSummary);
+      if (state.version === 2 && state.live !== undefined && result.live !== undefined)
+        summaries.unshift(livePoint(result.live, result.venueId).summary);
+      return { ...view(state, "approved", undefined, deadline), points: summaries };
     } catch (error) {
       if (error instanceof ExpiredRequest) return view(state, "expired");
       if (error instanceof SelectionRefusal && error.notice === "awaiting_owner")
@@ -560,6 +581,12 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       throw error;
     }
     const { reply, deadline } = approvedResult(info);
+    if (state.version === 2 && state.live) {
+      const selected = livePoint(reply.source, state.live.venueId);
+      if (selected.summary.id !== state.pointId || !isDeepStrictEqual(selected.live, state.live))
+        unavailable();
+      return view(state, "approved", selected.summary, deadline);
+    }
     const p = point(reply.point);
     if (state.pointId && state.pointId !== p.id) {
       if (state.version === 1) return unavailable();
@@ -782,6 +809,11 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         const state = await choiceState();
         let result: unknown;
         try {
+          if (!uuid(pointId)) {
+            if (state.live === undefined || !/^[0-9a-f]{64}$/.test(pointId)) unavailable();
+            const list = await listPoints(state);
+            if (!list.points?.some((p) => p.id === pointId && p.venueId === venueId)) unavailable();
+          }
           result = await post(state, "select", pointId);
         } catch (error) {
           if (error instanceof ExpiredRequest) return view(state, "expired");
@@ -794,9 +826,19 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
           return { ...view(state, "approved"), selectionNotice: error.notice };
         }
         const { reply, deadline } = approvedResult(result);
+        if (!uuid(pointId)) {
+          const selected = livePoint(reply.source, venueId);
+          if (selected.summary.id !== pointId) unavailable();
+          state.live = selected.live;
+          state.pointId = pointId;
+          delete state.snapshotVerification;
+          await save(state);
+          return view(state, "approved", selected.summary, deadline);
+        }
         const selected = point(reply.point);
         if (selected.id !== pointId || selected.venueId !== venueId) return unavailable();
         state.snapshotVerification = checkedVerification(state, reply, selected, null);
+        if (state.live) state.live = null;
         state.pointId = selected.id;
         await save(state);
         return view(state, "approved", selected, deadline);

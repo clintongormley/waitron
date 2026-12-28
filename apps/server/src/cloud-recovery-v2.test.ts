@@ -185,6 +185,80 @@ async function fixture() {
   };
 }
 
+describe("live Cloud selection", () => {
+  const source = {
+    kind: "continuous",
+    sourceNodeId: "c0000000-0000-4000-8000-000000000008",
+    sourceDigest: "b".repeat(64),
+    recoverableAt: point.capturedAt,
+  };
+  it("resumes a selected live copy without another listing and rejects a changed source", async () => {
+    const f = await fixture();
+    const options = { ...f.options, live: true };
+    const client = createCloudRecoveryClient(options);
+    let current = source;
+    f.rewrite = (action, result) => {
+      if (action === "points") return { ...result, live: source };
+      if (action === "select" || action === "info")
+        return { version: 2, source: current, operationExpiresAt: operationExpiresAt() };
+      return result;
+    };
+    await client.start();
+    const summary = {
+      id: source.sourceDigest,
+      venueId: point.venueId,
+      capturedAt: point.capturedAt,
+      modules: {},
+    };
+    expect((await client.points()).points?.[0]).toEqual(summary);
+    await expect(client.select(source.sourceDigest, olderId)).rejects.toMatchObject(
+      cloudUnavailable,
+    );
+    expect((await client.select(source.sourceDigest, point.venueId)).point).toEqual(summary);
+    expect(f.calls.at(-1)?.payload[4]).toBe(source.sourceDigest);
+    expect(await f.saved()).toMatchObject({
+      pointId: source.sourceDigest,
+      live: {
+        sourceNodeId: source.sourceNodeId,
+        recoverableAt: source.recoverableAt,
+        venueId: point.venueId,
+      },
+    });
+    f.calls.length = 0;
+    const restarted = createCloudRecoveryClient(options);
+    expect((await restarted.status()).point).toEqual(summary);
+    expect(f.calls.map((c) => c.action)).toEqual(["status", "info"]);
+    expect(f.calls[0]?.payload[8]).toBe("live");
+    current = { ...source, sourceNodeId: olderId };
+    await expect(restarted.status()).rejects.toMatchObject(cloudUnavailable);
+    const saved = await f.saved();
+    for (const change of [
+      { pointId: point.id },
+      { live: null },
+      { snapshotVerification: verification() },
+    ]) {
+      await writeFile(
+        join(f.stateDir, "cloud/recovery.json"),
+        JSON.stringify({ ...saved, ...change }),
+      );
+      await refusedLocally(restarted.binding());
+    }
+  });
+
+  it("resumes an existing snapshot with the original signed request even when live is enabled", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient(f.options);
+    await client.start();
+    await client.select(point.id, point.venueId);
+    const saved = await f.saved();
+    expect(saved).not.toHaveProperty("live");
+    const restarted = createCloudRecoveryClient({ ...f.options, live: true });
+    expect((await restarted.status()).point?.id).toBe(point.id);
+    expect(f.calls.find((c) => c.action === "status")?.payload).toHaveLength(8);
+    expect(await f.saved()).toEqual(saved);
+  });
+});
+
 describe("choosing the approved venue's snapshot", () => {
   it("offers the newest checked snapshot first when Cloud approval names no copy", async () => {
     const f = await fixture();
