@@ -721,6 +721,176 @@ describe("runOnce (fan-out)", () => {
     expect(outcomes.failed.has("cloud")).toBe(true);
   });
 
+  it.each([true, false])(
+    "waits for the live copy at startup for at most an hour (opens %s)",
+    async (opens) => {
+      const local = new FakeBackend("local");
+      const base = deps([local]);
+      let elapsed = 0;
+      let live: boolean | undefined;
+      const store = vi.fn(async () => ({ stored: true, errorCode: null }));
+      const schedule = createBackupSchedule({
+        ...base,
+        steadyNow: () => elapsed,
+        schedule: { kind: "interval", ms: 3600000 },
+        jitterSeed: BACKUP_NODE_ID,
+        readClock: async () => cloudClock,
+        cloud: {
+          liveCopy: () => live,
+          readClock: async () => cloudClock,
+          target: {
+            id: "cloud",
+            store,
+            roomNeeded: async () => 0,
+            readCaptureState: async () => ({
+              storedAt: base.now().getTime() - 86400000,
+              pending: false,
+              weeklyVenueId: "venue",
+            }),
+          },
+        },
+      });
+      const pass = () => schedule.pass(new Date(base.now().getTime() + elapsed), base.signal);
+      await pass();
+      expect(local.objects.size).toBe(0);
+      elapsed = opens ? 1000 : 3599999;
+      if (opens) live = true;
+      else {
+        await pass();
+        expect(local.objects.size).toBe(0);
+        elapsed++;
+      }
+      await pass();
+      expect(local.objects.size).toBe(1);
+      expect(store).toHaveBeenCalledTimes(opens ? 0 : 1);
+    },
+  );
+
+  it("keeps local delivery independent of weekly Cloud on restart and settings save", async () => {
+    const local = new FakeBackend("local");
+    const store = vi.fn(async () => ({ stored: true, errorCode: null }));
+    const outcomes: BackupOutcomeHolder = { failed: new Map() };
+    let live = true;
+    const checkWeekly = vi.fn(async () => false);
+    const base = deps([local]);
+    const archive = vi.fn(base.archive);
+    const saved = {
+      storedAt: Date.parse("2026-09-04T00:00Z"),
+      pending: false,
+      weeklyVenueId: "venue",
+      pendingAt: undefined as number | undefined,
+    };
+    const readCaptureState = vi.fn(async (): Promise<typeof saved | null> => saved);
+    const reconcile = vi.fn(async () => {
+      saved.pending = false;
+      return { stored: true, errorCode: null };
+    });
+    const stagingTurn = createStagingTurn();
+    const restart = (backends: StorageBackend[], resumeCloudDeadline = true) =>
+      createBackupSchedule({
+        ...base,
+        archive,
+        stagingTurn,
+        backends,
+        outcomes,
+        resumeCloudDeadline,
+        schedule: { kind: "interval", ms: 3600000 },
+        jitterSeed: BACKUP_NODE_ID,
+        readClock: async () => cloudClock,
+        cloud: {
+          liveCopy: () => live,
+          readClock: async () => cloudClock,
+          target: {
+            id: "cloud",
+            roomNeeded: async () => 0,
+            store,
+            checkWeekly,
+            reconcile,
+            readCaptureState,
+          },
+        },
+      });
+    const pass = (backends: StorageBackend[], resume = true) =>
+      restart(backends, resume).pass(base.now(), base.signal);
+    await pass([]);
+    expect(archive).not.toHaveBeenCalled();
+    readCaptureState.mockResolvedValueOnce(null);
+    await pass([], false);
+    expect(archive).not.toHaveBeenCalled();
+    saved.pending = true;
+    saved.pendingAt = base.now().getTime() - 3_600_000;
+    await pass([]);
+    await pass([], false);
+    expect(reconcile).not.toHaveBeenCalled();
+    saved.pendingAt -= 2 * 3_600_000;
+    reconcile.mockImplementationOnce(async () => {
+      saved.pendingAt = base.now().getTime();
+      throw Error("offline");
+    });
+    await pass([]);
+    await pass([], false);
+    expect(reconcile).toHaveBeenCalledOnce();
+    base.now = () => new Date("2026-09-06T00:00:00Z");
+    reconcile.mockClear();
+    outcomes.failed.set("cloud", { at: base.now().toISOString() });
+    await pass([]);
+    expect(reconcile).toHaveBeenCalledOnce();
+    expect(archive).not.toHaveBeenCalled();
+    saved.pending = true;
+    reconcile.mockClear();
+    const waiting = new FakeBackend("local");
+    let delivered = 0;
+    let stagingDuringRetry;
+    reconcile.mockImplementationOnce(async () => {
+      stagingDuringRetry = stagingTurn.backupRunning();
+      delivered = waiting.objects.size;
+      saved.pending = false;
+      return { stored: true, errorCode: null };
+    });
+    await pass([waiting]);
+    expect(reconcile).toHaveBeenCalledOnce();
+    expect(delivered).toBe(1);
+    expect.soft(stagingDuringRetry).toBe(false);
+    saved.pending = true;
+    archive.mockRejectedValueOnce(Error("no space"));
+    await pass([waiting]);
+    expect(reconcile).toHaveBeenCalledTimes(2);
+    archive.mockClear();
+    readCaptureState.mockRejectedValueOnce(Error("state unreadable"));
+    await pass([], false);
+    expect(outcomes.failed.has("cloud")).toBe(true);
+    expect(archive).not.toHaveBeenCalled();
+    readCaptureState.mockRejectedValueOnce(Error("state unreadable"));
+    const independent = new FakeBackend("local");
+    await pass([independent], false);
+    expect(independent.objects.size).toBe(1);
+    await pass([local], false);
+    expect(local.objects.size).toBe(1);
+    expect(outcomes.failed.has("cloud")).toBe(false);
+    expect(store).not.toHaveBeenCalled();
+    await restart([]).start("manual", base.signal);
+    expect(store).toHaveBeenCalledTimes(1);
+    live = false;
+    checkWeekly.mockClear();
+    await pass([]);
+    expect(checkWeekly).toHaveBeenCalledOnce();
+    expect(store).toHaveBeenCalledTimes(2);
+    live = true;
+    for (const id of ["stream", "spare"]) {
+      outcomes.failed.set(id, { at: base.now().toISOString() });
+      await pass([]);
+      outcomes.failed.clear();
+    }
+    expect(store).toHaveBeenCalledTimes(4);
+    saved.storedAt = Date.parse("2026-08-30T00:00Z");
+    await pass([]);
+    expect(store).toHaveBeenCalledTimes(5);
+    saved.storedAt = Date.parse("2026-09-04T00:00Z");
+    checkWeekly.mockResolvedValueOnce(true);
+    await pass([], false);
+    expect(store).toHaveBeenCalledTimes(6);
+  });
+
   it("keeps the original interval after restart with Cloud and a local destination", async () => {
     const storedAt = Date.parse(FIXED_MANIFEST.createdAt);
     const interval = 86_400_000;

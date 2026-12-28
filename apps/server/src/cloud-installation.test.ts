@@ -721,3 +721,24 @@ it("keeps the existing local connection when successor renewal refuses or return
     await f.close();
   }
 });
+
+it("exposes only the configured weekly snapshot flag", async () => {
+  const f = await installationFixture(undefined, { snapshots: () => "ready" });
+  try {
+    expect((await f.client.refresh()).installation?.weekly).toBeUndefined();
+    const { services } = f.replies.get(String(f.requests.at(-1)![4])) as {
+      services: { service: string; state: string; configuration: object }[];
+    };
+    const snapshots = services.find((s) => s.service === "retained_snapshots")!;
+    snapshots.configuration = { schedule: "weekly", secret: "adapter-only" };
+    f.patch({ services });
+    const result = await f.client.refresh();
+    expect(result.installation?.weekly).toBe(true);
+    expect(JSON.stringify(result)).not.toContain("adapter-only");
+    snapshots.state = "unconfigured";
+    f.patch({ services });
+    expect((await f.client.refresh()).installation?.weekly).toBeUndefined();
+  } finally {
+    await f.close();
+  }
+});

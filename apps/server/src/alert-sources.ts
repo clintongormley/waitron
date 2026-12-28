@@ -201,9 +201,9 @@ function streamAlerts(
 }
 
 export interface BackupOutcomeHolder {
-  /** An entry means that destination's most recent backup attempt failed. In memory only: empty
+  /** A failed attempt or, for readOnly, a failed Cloud state read. In memory only: empty
    * after a restart until the next sweep tick. `refused`: the storage answered 401 or 403. */
-  failed: Map<string, { at: string; refused?: true }>;
+  failed: Map<string, { at: string; refused?: true; readOnly?: true }>;
   /** When the latest run that stored a backup in each destination began, since this start.
    * `createBackupWatch` also keeps the continuous copy in `failed` and here, as `stream` or `spare`,
    * by its own rules (`noteCopy`). */

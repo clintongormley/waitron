@@ -69,6 +69,7 @@ export interface CloudInstallationState {
   wentLive?: true;
 }
 export interface CloudInstallationStatus {
+  weekly?: true;
   state: "pending" | "active" | "unavailable" | "revoked";
   emergencyChartUnconfirmed?: true;
   replaced?: true;
@@ -286,6 +287,14 @@ export function projectCloudInstallation(
     revision: v?.revision ?? 0,
     lastContactAt: v?.lastContactAt ?? null,
     leaseExpiresAt: v?.leaseExpiresAt ?? null,
+    ...(v?.services.some(
+      (s) =>
+        s.service === "retained_snapshots" &&
+        s.state !== "unconfigured" &&
+        s.configuration.schedule === "weekly",
+    )
+      ? { weekly: true }
+      : {}),
     services: (v?.services ?? []).map((s) => ({
       service: s.service,
       state: s.state,

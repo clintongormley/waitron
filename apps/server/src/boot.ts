@@ -491,7 +491,7 @@ import {
   startTradingListener,
   type BootTeardown,
 } from "./boot-listener.js";
-import { StreamHost, streamService } from "./stream-host.js";
+import { FIRST_START_PENDING, StreamHost, streamService } from "./stream-host.js";
 import { mountStreamApi, settingsBucketProbe } from "./stream-api.js";
 import { createTurns } from "./backup-turns.js";
 import { prepareBucketEncryption } from "@waitron/stream";
@@ -2881,6 +2881,7 @@ async function bootServer(
     const read = nodeBackend.latestClockStep?.bind(nodeBackend);
     return read === undefined ? null : db.withWriteLock(() => read(db));
   });
+  let openingStream = true;
   const backupSupervisor = new BackupSupervisor({
     bus: liveEvents,
     onReloaded: () =>
@@ -2890,7 +2891,6 @@ async function bootServer(
         env: await loadBoxEnv(base, config.stateDir),
         readSealedWithMeta: () => readArchiveSettingsWithMeta(db, ring),
       }),
-
     readSingletonRole: () => holders.singletonRole.current,
     venueDir: config.venueDir,
     modules: availableModules,
@@ -2910,6 +2910,11 @@ async function bootServer(
         await uploadCloudCaptureFile(grant, file, metadata, { signal });
       },
     }),
+    liveCopy: () => {
+      if (openingStream) return;
+      const stream = readSendingStream();
+      return "reason" in stream && stream.reason !== FIRST_START_PENDING;
+    },
     readCloudStatus: cloudConnection?.status,
     outcomes: backupOutcomes,
     onScheduled: (at, cloud) => {
@@ -3043,6 +3048,8 @@ async function bootServer(
     stop: stopStream,
   });
   readSendingStream = () => streamHost.status();
+  openingStream = false;
+  jobRunner.wake("backups.scheduled");
   health.readStream = () => streamHost.status();
   // Only the one main box records its spare.
   const spareJoin = acceptingSales

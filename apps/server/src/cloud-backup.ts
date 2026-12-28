@@ -68,12 +68,13 @@ async function readReply(response: Response): Promise<unknown> {
 }
 async function exchange(
   state: SavedCloudState,
-  action: "backup-reserve" | "backup-publish",
+  operation: "backup-reserve" | "backup-publish" | "check",
   id: string,
   body: object,
   signal?: AbortSignal,
 ) {
   try {
+    const action = operation === "check" ? "backup-reserve" : operation;
     const registration = state.view?.registration;
     if (!registration || state.lifecycle?.revoked || !state.lifecycle?.lease)
       throw new AppError("cloud.binding_conflict", {});
@@ -108,7 +109,7 @@ async function exchange(
     };
     let response = await send(body);
     let legacy = false;
-    if (action === "backup-reserve" && response.status === 400) {
+    if (operation === "backup-reserve" && response.status === 400) {
       const refusal = await readReply(response);
       if (!record(refusal) || refusal.error !== "invalid_metadata") unavailable();
       legacy = true;
@@ -119,9 +120,9 @@ async function exchange(
       unavailable();
     }
     const value = await readReply(response);
+    if (!record(value) || value.id !== id) unavailable();
+    if (operation === "check") return { value, legacy };
     if (
-      !record(value) ||
-      value.id !== id ||
       value.installationId !== registration.installationId ||
       value.venueId !== registration.venueId ||
       !Number.isSafeInteger(value.keyVersion) ||
@@ -133,6 +134,18 @@ async function exchange(
     if (error instanceof AppError) throw error;
     return unavailable();
   }
+}
+export async function checkCloudCapture(state: SavedCloudState, id: string, signal?: AbortSignal) {
+  const { value } = await exchange(state, "check", id, { check: "weekly" }, signal);
+  const presence = value.presence;
+  if (
+    presence === "present" ||
+    presence === "failed" ||
+    presence === "gone" ||
+    presence === "unknown"
+  )
+    return presence;
+  return unavailable();
 }
 export async function reserveCloudCapture(
   state: SavedCloudState,
@@ -223,5 +236,34 @@ export async function publishCloudCapture(
     venueId: v.venueId as string,
     keyVersion: v.keyVersion as number,
     verification: v.verification as CloudCapturePoint["verification"],
+  };
+}
+
+export function cloudCaptureMethods(
+  run: <T>(work: () => Promise<T>, wait: boolean, signal?: AbortSignal) => Promise<T>,
+  captureState: (signal?: AbortSignal) => Promise<SavedCloudState>,
+) {
+  return {
+    async checkCapture(id: string, signal?: AbortSignal) {
+      return run(
+        async () => checkCloudCapture(await captureState(signal), id, signal),
+        true,
+        signal,
+      );
+    },
+    async reserveCapture(id: string, signal?: AbortSignal) {
+      return run(
+        async () => reserveCloudCapture(await captureState(signal), id, signal),
+        true,
+        signal,
+      );
+    },
+    async publishCapture(id: string, metadata: CloudCaptureMetadata, signal?: AbortSignal) {
+      return run(
+        async () => publishCloudCapture(await captureState(signal), id, metadata, signal),
+        true,
+        signal,
+      );
+    },
   };
 }

@@ -18,7 +18,9 @@ import { ArchiveReadBudget } from "./archive-read-budget.js";
 import { packArchiveStream, type ArchiveInputEntry } from "./backup-archive-file.js";
 import { backupMarkEntry } from "./backup-mark.js";
 import { buildManifest, type BackupManifest } from "./backup-manifest.js";
-import type { CloudArchiveTarget } from "./cloud-archive-target.js";
+import { dayIn } from "./cloud-billing.js";
+import { weeklyCloudDueMs } from "./backup-schedule-weekly.js";
+import type { CloudArchiveOutcome, CloudArchiveTarget } from "./cloud-archive-target.js";
 import type { BackupSchedule } from "./backup-config.js";
 import {
   MAX_SLEEP_MS,
@@ -77,7 +79,11 @@ export interface DestinationResult {
 export interface BackupSweepDeps {
   nodeId: string;
   backends: StorageBackend[];
-  cloud?: { target: CloudArchiveTarget; readClock: () => Promise<ScheduleClock> };
+  cloud?: {
+    liveCopy?: () => boolean | undefined;
+    target: CloudArchiveTarget;
+    readClock: () => Promise<ScheduleClock>;
+  };
   resumeCloudDeadline?: boolean;
   /** Reads the manifest and sealing key; the copy goes through {@link BackupSweepDeps.archive}. */
   db: Database;
@@ -235,6 +241,7 @@ export interface SavedArchive {
 type CheckSavedArchive = (archive: SavedArchive, signal: AbortSignal) => Promise<void>;
 
 type BackupRunDeps = Omit<BackupSweepDeps, "schedule" | "sleep" | "jitterSeed" | "readClock"> & {
+  cloudDue?: () => Promise<boolean>;
   checkSavedArchive?: CheckSavedArchive;
   onUploadTimeout?: FileUploadCall["onUploadTimeout"];
 };
@@ -502,43 +509,6 @@ async function stageBackup(
     }
     if (!deps.cloud || deps.signal.aborted) return;
     const { target, readClock } = deps.cloud;
-    let cloudEntries: ArchiveInputEntry[];
-    let cloudBytes: number;
-    const report = (result: Awaited<ReturnType<CloudArchiveTarget["store"]>>) => {
-      if (!result.stored && deps.signal.aborted) return;
-      if (deps.outcomes)
-        recordBackupOutcome(deps.outcomes, target.id, result.stored, stamp.toISOString());
-      deps.log(
-        result.stored ? "info" : "warn",
-        result.stored ? "backup.destination_completed" : "backup.destination_failed",
-        { destination: target.id, errorCode: result.errorCode },
-      );
-      deps.onDestinationResult?.({
-        id: target.id,
-        stored: result.stored,
-        uploadErrorCode: result.errorCode,
-        pruneErrorCode: null,
-      });
-    };
-    if (encryptedDir) {
-      await rm(encryptedDir, { recursive: true, force: true });
-      encryptedDir = undefined;
-    }
-    try {
-      cloudEntries = [...entries, { kind: "bytes", entry: cloudCopyKeyEntry(backupKey) }];
-      cloudBytes = packedBytes(cloudEntries);
-      if (room) {
-        const neededBytes = await target.roomNeeded(cloudBytes);
-        if (neededBytes > 0)
-          await checkStagingSpace(
-            deps,
-            neededBytes + (deps.spaceFloorBytes ?? START_FREE_SPACE_FLOOR),
-          );
-      }
-    } catch (error) {
-      report({ stored: false, errorCode: codeOf(error) });
-      return;
-    }
     const discardCopy = async () => {
       if (!cloudCopyDir) return;
       await rm(cloudCopyDir, { recursive: true, force: true });
@@ -548,8 +518,22 @@ async function stageBackup(
     return async () => {
       try {
         if (deps.signal.aborted) return;
-        let result: Awaited<ReturnType<CloudArchiveTarget["store"]>>;
+        if (deps.cloudDue && !(await deps.cloudDue())) return;
+        let result: CloudArchiveOutcome;
         try {
+          const cloudEntries = [
+            ...entries,
+            { kind: "bytes" as const, entry: cloudCopyKeyEntry(backupKey) },
+          ];
+          const cloudBytes = packedBytes(cloudEntries);
+          if (room) {
+            const neededBytes = await target.roomNeeded(cloudBytes);
+            if (neededBytes > 0)
+              await checkStagingSpace(
+                deps,
+                neededBytes + (deps.spaceFloorBytes ?? START_FREE_SPACE_FLOOR),
+              );
+          }
           result = await target.store({
             async *entries() {
               try {
@@ -567,7 +551,7 @@ async function stageBackup(
         } catch (error) {
           result = { stored: false, errorCode: codeOf(error) };
         }
-        report(result);
+        reportCloud(deps, stamp, result);
       } finally {
         await discardCopy();
       }
@@ -732,6 +716,7 @@ export function createBackupSchedule(
     deps.schedule.kind === "wall-clock"
       ? deps.readClock()
       : Promise.resolve({ timeZone: "UTC", dayCutover: "00:00", cutoverChanges: [] });
+  const openBy = steady() + 3600000;
   let first = true;
   let fireAt: number | undefined;
   let computedAt = 0;
@@ -768,7 +753,7 @@ export function createBackupSchedule(
             },
           });
         }
-        if (!signal.aborted) return tick({ ...deps, signal });
+        if (!signal.aborted) return tick({ ...deps, signal }, kind);
       })
       .finally(() => {
         active = undefined;
@@ -791,9 +776,16 @@ export function createBackupSchedule(
       if (signal.aborted) return { nextDueAt: null };
       const nowMs = now.getTime();
       const steadyAtPass = steady();
+      const liveCopy = deps.cloud?.liveCopy;
+      if (first && liveCopy && liveCopy() === undefined && steadyAtPass < openBy)
+        return { nextDueAt: new Date(nowMs + Math.min(60000, openBy - steadyAtPass)) };
       if (first && deps.resumeCloudDeadline !== false && deps.cloud?.target.readCaptureState) {
         const saved = await deps.cloud.target.readCaptureState().catch(() => undefined);
-        if (saved?.storedAt != null && !saved.pending) {
+        if (
+          saved?.storedAt != null &&
+          !saved.pending &&
+          !(saved.weeklyVenueId && deps.backends.length)
+        ) {
           const clock = await scheduleClock().catch(() => undefined);
           const resumed =
             clock && nextFireMs(deps.schedule, clock, new Date(saved.storedAt), deps.jitterSeed);
@@ -856,11 +848,87 @@ export function createBackupSchedule(
   };
 }
 
-async function tick(deps: Omit<BackupSweepDeps, "sleep">): Promise<void> {
+function reportCloud(deps: BackupRunDeps, stamp: Date, result: CloudArchiveOutcome) {
+  if (!result.stored && deps.signal.aborted) return;
+  if (deps.outcomes)
+    recordBackupOutcome(deps.outcomes, "cloud", result.stored, stamp.toISOString());
+  deps.log(
+    result.stored ? "info" : "warn",
+    result.stored ? "backup.destination_completed" : "backup.destination_failed",
+    { destination: "cloud", errorCode: result.errorCode },
+  );
+  deps.onDestinationResult?.({
+    id: "cloud",
+    stored: result.stored,
+    uploadErrorCode: result.errorCode,
+    pruneErrorCode: null,
+  });
+}
+
+async function weeklyUploadDue(
+  deps: Omit<BackupSweepDeps, "sleep">,
+  cloud: NonNullable<BackupSweepDeps["cloud"]>,
+  retryOnly = false,
+): Promise<boolean> {
+  const now = () => deps.now?.() ?? new Date();
+  const failed = deps.outcomes?.failed;
   try {
+    let saved = await cloud.target.readCaptureState?.(deps.signal);
+    if (saved === null) return false;
+    if (failed?.get("cloud")?.readOnly) failed.delete("cloud");
+    if (saved?.weeklyVenueId && saved.pending) {
+      const { timeZone } = await cloud.readClock();
+      const localDay = (at: Date) => dayIn(at.toISOString(), timeZone);
+      const { pendingAt } = saved;
+      if (pendingAt !== undefined && localDay(new Date(pendingAt)) === localDay(now()))
+        return false;
+      const result = await cloud.target.reconcile?.(deps.signal);
+      if (!result) return true;
+      reportCloud(deps, now(), result);
+      if (!result.stored) return false;
+      saved = await cloud.target.readCaptureState?.();
+    }
+    if (retryOnly) return false;
+    if (!saved?.weeklyVenueId || saved.storedAt == null || saved.pending) return true;
+    const clock = await cloud.readClock();
+    if (await cloud.target.checkWeekly?.(clock, deps.signal)) return true;
+    const at = now().getTime();
+    const { schedule, jitterSeed } = deps;
+    const { storedAt, weeklyVenueId } = saved;
+    return (
+      !cloud.liveCopy?.() ||
+      failed?.has("stream") ||
+      failed?.has("spare") ||
+      storedAt > at ||
+      at >= weeklyCloudDueMs(schedule, clock, new Date(storedAt), weeklyVenueId, jitterSeed)
+    );
+  } catch (error) {
+    if (!deps.signal.aborted && !failed?.has("cloud"))
+      failed?.set("cloud", { at: now().toISOString(), readOnly: true });
+    deps.log("warn", "backup.destination_failed", {
+      destination: "cloud",
+      errorCode: codeOf(error),
+    });
+    return false;
+  }
+}
+
+async function tick(
+  deps: Omit<BackupSweepDeps, "sleep">,
+  kind: ActiveBackupRun["kind"],
+): Promise<void> {
+  try {
+    const cloud = deps.cloud;
+    if (kind === "scheduled" && cloud?.liveCopy) {
+      const cloudDue = () => weeklyUploadDue(deps, cloud);
+      if (deps.backends.length) return await runOnce({ ...deps, cloudDue });
+      if (!(await cloudDue()) || deps.signal.aborted) return;
+    }
     await runOnce(deps);
   } catch (err) {
     if (deps.signal.aborted) return;
     deps.log("warn", "backup.failed", { errorCode: codeOf(err) });
+    if (kind === "scheduled" && deps.cloud?.liveCopy && deps.backends.length)
+      await weeklyUploadDue(deps, deps.cloud, true);
   }
 }
