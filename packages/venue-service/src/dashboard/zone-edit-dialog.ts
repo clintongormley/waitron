@@ -59,6 +59,16 @@ export function zoneIsEditable(
   );
 }
 
+export function hasOtherCounter(model: VenueServiceView, zone: VenueServiceView["zones"][number]) {
+  return model.zones.some(
+    (other) =>
+      other.id !== zone.id &&
+      other.departmentId === zone.departmentId &&
+      other.serviceMode !== "table_tab" &&
+      zoneIsEditable(model, other),
+  );
+}
+
 @customElement("zone-edit-dialog")
 export class ZoneEditDialog extends LitElement {
   static override styles = [
@@ -349,6 +359,7 @@ export class ZoneEditDialog extends LitElement {
           <dashboard-service-settings-fields
             .value=${{ name: this.draft.name, orderStart: this.draft.orderStart, paidWhen: this.draft.paidWhen, collectionNumber: this.draft.collectionNumber }}
             .follows=${follows}
+            .only=${hasOtherCounter(this.model, zone) ? undefined : "service"}
             .errors=${errors}
             @service-settings-change=${(event: CustomEvent<{ value: ServiceSettingsValue }>) => {
               event.stopPropagation();

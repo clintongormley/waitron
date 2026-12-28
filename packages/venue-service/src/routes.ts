@@ -1,3 +1,4 @@
+import { clearLoneCounterOverrides } from "./operations-service-zones.js";
 import { refuseZoneRow, saveDepartmentZones } from "./department-routes.js";
 import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
 import type { CollectionSettings } from "./collection-settings.js";
@@ -795,6 +796,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
               permission: "venue.configure",
             });
           await saveZoneSettings(tx, zoneId, { name, ...policy }, ctx.phonePaymentAvailable);
+          await clearLoneCounterOverrides(tx, zone.departmentId);
         });
         return c.body(null, 204);
       }),

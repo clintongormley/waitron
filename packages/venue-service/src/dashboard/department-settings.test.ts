@@ -2,8 +2,8 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { html } from "lit";
 import { page, userEvent } from "vitest/browser";
-import { EMPTY_REQUIRED, applyTokens, captureAppLinks } from "@waitron/ui";
-import { isDashboardPath } from "@waitron/shared";
+import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
+
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { VenueServiceApi, type VenueServiceView, type DepartmentSettingsInput } from "./client.js";
@@ -374,19 +374,28 @@ it("opens quiet with Cancel before Save and sends all settings in one request", 
   ]);
   await expect.poll(() => save(el).disabled).toBe(true);
 });
-it("lists exactly differing stored overrides as zone links", async () => {
+function twoCounters() {
   const view = structuredClone(model);
-  view.salePolicies.zones[0]!.paidWhen = "ticket_then_pay";
-  const { el } = await mount(view);
-  const links = [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("[data-zone]")];
-  expect(links.map((a) => a.textContent!.trim())).toEqual(["Terrace (Paid at collection)"]);
-  expect(links.map((a) => a.getAttribute("href"))).toEqual([
-    "/venue-operations/department/d1/view/zones/zone/z1",
+  view.salePolicies.zones[2]!.orderStart = "counter";
+  return view;
+}
+function counters(el: DepartmentSettings) {
+  return [
+    ...el.shadowRoot!.querySelectorAll('[slot="service"] wt-disclosure'),
+  ] as HTMLElementTagNameMap["wt-disclosure"][];
+}
+it("folds each saved counter under By zone and omits the section for a single counter", async () => {
+  const { el } = await mount();
+  expect(counters(el)).toHaveLength(0);
+  el.model = twoCounters();
+  await el.updateComplete;
+  const rows = counters(el);
+  expect(rows.map((row) => row.heading)).toEqual(["Same", "Terrace"]);
+  expect(rows.map((row) => row.summary)).toEqual([
+    "Same as the department",
+    "Same as the department",
   ]);
-  const heard: unknown[] = [];
-  el.addEventListener("zone-change", (e) => heard.push((e as CustomEvent).detail));
-  links[0]!.click();
-  expect(heard).toEqual([{ zoneId: "z1" }]);
+  expect(rows.every((row) => !row.open)).toBe(true);
 });
 it("a receipt refusal belongs to its department and reveals its Save control", async () => {
   const { el } = await mount();
@@ -721,8 +730,7 @@ it("undoing a service or destination change returns Save to quiet without depend
   expect(save(el).variant).toBe("secondary");
 });
 it("a service-setting change updates the differing-zone readout while null overrides follow", async () => {
-  const view = structuredClone(model);
-  view.salePolicies.zones[1]!.paidWhen = null;
+  const view = twoCounters();
   const { el } = await mount(view);
   const service = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   service.dispatchEvent(
@@ -738,11 +746,16 @@ it("a service-setting change updates the differing-zone readout while null overr
     }),
   );
   await el.updateComplete;
+  const [same, terrace] = counters(el);
+  expect(same!.summaryFields).toEqual([
+    { label: "When customers pay", value: "Paid before preparation" },
+  ]);
+  expect(terrace!.summary).toBe("Same as the department");
   expect(
-    [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("[data-zone]")].map((a) =>
-      a.textContent!.trim(),
-    ),
-  ).toEqual(["Same (Paid before preparation)"]);
+    terrace!
+      .querySelector("dashboard-service-settings-fields")!
+      .shadowRoot!.querySelector("wt-segmented-control")!.inheritedValue,
+  ).toBe("ticket_then_pay");
 });
 it("a request failure naming no field stays at the bottom and allows retry", async () => {
   const { el } = await mount(structuredClone(model), { code: "connection.failed" });
@@ -930,13 +943,14 @@ it("a null request failure stays at the bottom without marking a field", async (
   expect(save(el).disabled).toBe(false);
 });
 it("differing-zone summaries name paid timing and collection choices independently", async () => {
-  const view = structuredClone(model);
+  const view = twoCounters();
   view.salePolicies.zones[0]!.paidWhen = "ticket_then_pay";
   view.salePolicies.zones[0]!.collectionNumber = "numbered";
   const { el } = await mount(view);
-  expect(el.shadowRoot!.querySelector("[data-zone=z1]")!.textContent).toBe(
-    "Terrace (Paid at collection, Print)",
-  );
+  expect(counters(el)[1]!.summaryFields.map((f) => f.value)).toEqual([
+    "Paid at collection",
+    "Print",
+  ]);
   const service = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   service.dispatchEvent(
     new CustomEvent("service-settings-change", {
@@ -951,9 +965,11 @@ it("differing-zone summaries name paid timing and collection choices independent
     }),
   );
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("[data-zone=z3]")!.textContent).toBe(
-    "Same (Paid before preparation, Don't print)",
-  );
+  expect(counters(el)[0]!.summaryFields.map((f) => f.value)).toEqual([
+    "Paid before preparation",
+    "Don't print",
+  ]);
+  expect(counters(el)[1]!.summary).toBe("Same as the department");
 });
 it("a pristine refresh without transfers applies the latest trading name", async () => {
   const view = structuredClone(model);
@@ -1045,41 +1061,33 @@ it("a destination deactivated while transfers remain shown can be corrected with
   });
   await expect.poll(() => save(el).disabled).toBe(true);
 });
-it("owned zone links emit through the dashboard capture boundary while plain links remain shell-owned", async () => {
-  const view = structuredClone(model);
-  view.salePolicies.zones[0]!.paidWhen = "ticket_then_pay";
-  const { el } = await mount(view);
-  const shell: string[] = [];
-  const zones: unknown[] = [];
-  el.addEventListener("zone-change", (e) => zones.push((e as CustomEvent).detail));
-  captureAppLinks(hosts[0]!, isDashboardPath, (url) => shell.push(url.pathname + url.search));
-  const zone = el.shadowRoot!.querySelector<HTMLAnchorElement>("[data-zone=z1]")!;
-  zone.click();
-  expect(zones).toEqual([{ zoneId: "z1" }]);
-  expect(shell).toEqual([]);
-  expect(el.shadowRoot!.querySelector("[data-test=edit-receipt]")).toBeNull();
-  expect(shell).toEqual([]);
-  const observed: boolean[] = [];
-  const cancelBrowserDefault = (event: MouseEvent) => {
-    observed.push(event.defaultPrevented);
-    event.preventDefault();
-  };
-  hosts[0]!.addEventListener("click", cancelBrowserDefault);
-  for (const modifier of ["ctrlKey", "metaKey", "shiftKey", "altKey"]) {
-    zone.dispatchEvent(
-      new MouseEvent("click", {
-        bubbles: true,
-        composed: true,
-        cancelable: true,
-        [modifier]: true,
-      }),
-    );
-  }
-  expect(observed).toEqual([false, false, false, false]);
-  expect(zones).toEqual([{ zoneId: "z1" }]);
-  expect(shell).toHaveLength(0);
+it("saves only the edited counter and reopens its refused ticket setting", async () => {
+  const { el, writes } = await mount(twoCounters(), {
+    code: "management.request_invalid",
+    params: { zoneIndex: 0, field: "collectionNumber" },
+  });
+  await selectDepartmentTab(el, "service");
+  const row = counters(el)[1]!;
+  row.open = true;
+  await row.updateComplete;
+  const fields = row.querySelector("dashboard-service-settings-fields")!;
+  const choices = [...fields.shadowRoot!.querySelectorAll("wt-segmented-control")];
+  expect(choices.map((c) => c.getAttribute("name"))).toEqual(["paidWhen", "collectionNumber"]);
+  choices[1]!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "numbered" } }));
+  await el.updateComplete;
+  expect(row.summaryFields.map((f) => f.value)).toEqual(["Print"]);
+  row.open = false;
+  await selectDepartmentTab(el, "details");
+  save(el).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]!.body).toMatchObject({
+    zones: [{ id: "z1", paidWhen: null, collectionNumber: "numbered", orderStart: "counter" }],
+  });
+  expect(el.tab).toBe("service");
+  expect(row.open).toBe(true);
+  expect(choices[1]!.error).toBe(VENUE_SERVICE_STRINGS.en["venue.field_refused"]);
+  expect(counters(el)[0]!.open).toBe(false);
 });
-
 it.each([
   ["paidWhen", "ticket_then_pay", "collectionNumber", "numbered"],
   ["collectionNumber", "numbered", "paidWhen", "ticket_then_pay"],
@@ -1399,7 +1407,7 @@ it("the Counter service tab starts with the counter controls", async () => {
   expect(section.getAttribute("aria-label")).toBe("Counter service");
   expect(section.firstElementChild?.localName).toBe("dashboard-service-settings-fields");
   expect(section.querySelector("dashboard-service-settings-fields")).not.toBeNull();
-  expect(section.querySelector("[data-test=zones-that-differ]")).not.toBeNull();
+  expect(counters(el)).toHaveLength(0);
   expect(panel.querySelector("[name=name]")).toBeNull();
 });
 it("names the tabs and the counter settings region in Spanish", async () => {

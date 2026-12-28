@@ -1,6 +1,6 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
 import { VenueServiceApi } from "./client.js";
-import { zoneIsEditable, zoneSettingFields } from "./zone-edit-dialog.js";
+import { hasOtherCounter, zoneIsEditable, zoneSettingFields } from "./zone-edit-dialog.js";
 import { zonePath } from "./zone-paths.js";
 
 const windowFields = zoneSettingFields.filter((field) => field.name !== "tablePayFirst");
@@ -17,7 +17,7 @@ export const zoneSettingSearchDestinations: readonly DashboardSettingSearchDesti
         .filter((zone) => zoneIsEditable(model, zone))
         .filter((zone) => {
           if (field.name === "paidWhen" || field.name === "collectionNumber")
-            return zone.serviceMode !== "table_tab";
+            return zone.serviceMode !== "table_tab" && hasOtherCounter(model, zone);
           return true;
         })
         .map((zone) => ({

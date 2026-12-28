@@ -54,6 +54,7 @@ export class ServiceSettingsFields extends LitElement {
   @property({ attribute: false }) follows?: ServiceSettingsValue;
   @property({ attribute: false }) errors: Partial<Record<Field, string>> = {};
   @property({ type: Boolean }) disabled = false;
+  @property({ attribute: false }) only?: "counter" | "service";
   @property({ attribute: false }) takeawayVat = false;
   @property({ attribute: false }) showDiningStart = true;
 
@@ -149,8 +150,8 @@ export class ServiceSettingsFields extends LitElement {
 
   override render() {
     return html`
-      ${this.follows === undefined ? nothing : this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
-      ${this.#selling()} ${this.#counterChoices()}
+      ${this.only === "counter" || this.follows === undefined ? nothing : this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
+      ${this.#selling()} ${this.only === "service" ? nothing : this.#counterChoices()}
     `;
   }
 }

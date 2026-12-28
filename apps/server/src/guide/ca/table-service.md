@@ -922,7 +922,7 @@ Taules, al menú que s’obre quan mantens premuda la taula a Taules o a dalt de
 més tard. Quan hagis passat per la taula, toca **Revisada** en un d’aquests llocs. L’avís torna
 quan ha passat tot el temps d’espera.
 
-Per canviar quant de temps pot estar la taula sense activitat, configura **Taula sense activitat** a la pestanya **Taules** del departament,
+Per canviar quant de temps pot estar la taula sense activitat, configura **Taula sense activitat** a la pestanya **Servei a taula** del departament,
 al tauler. Tria-hi **Desactivat** per desactivar l’avís i després tria **Desa**.
 
 ## Envia un torn de plats en espera {#held-course-warning}
@@ -1655,10 +1655,10 @@ Conserves els canvis a les altres pestanyes.
 
 ## Ven menjar per menjar aquí o per emportar {#eat-here-or-take-away}
 
-Si el menjar per emportar té un IVA diferent, obre la pestanya **Servei** del departament al
-tauler. **Modalitat de venda** ofereix **Per menjar aquí**, **Per
-emportar** o **Es tria al terminal**. Si el departament té **Taulell** i tries **Es tria al terminal**, **Opció inicial** determina
-l’opció inicial de les comandes de taulell. Les comandes obertes conserven la tria.
+Si el menjar per emportar té un IVA diferent, obre **Servei de taulell** al departament. A **Les
+comandes són per a**, tria **Per menjar aquí**, **Per emportar** o **Pregunta**. Amb
+**Pregunta**, el personal tria a cada comanda. A **Opció inicial**, indica l’opció habitual del
+taulell. Les comandes obertes conserven la seva opció.
 
 Al **Taulell**, tria **Per menjar aquí** o **Per emportar** quan premis **Cobra**, encara que sigui
 una beguda que serveixis tu. Si primer envies la comanda, tria l’opció a **Envia**. Cobra conserva la tria.
@@ -1704,19 +1704,20 @@ de l’estació. Toca la fila per obrir la taula.
 ## Configura els seients de barra i la recollida {#bar-seating}
 
 Si serveixes clients asseguts a la barra i també hi lliures comandes per recollir, obre el departament a
-**Departaments** i tria **Afegeix una zona** per crear dues zones. Tria **Servei a taula** per als seients i **Servei de taulell** per a la
+**Departaments** i tria **Detalls → Afegeix una zona** per crear dues zones. Tria **Servei a taula** per als seients i **Servei de taulell** per a la
 recollida. Dibuixa els seients a **Plànols de sala**. A la caixa, tria la zona dels seients a **Taules**
 quan atenguis clients asseguts i la zona de recollida a **Taulell** quan lliuris comandes.
 A **Departaments**, fes clic en una fila per editar-la. Mantén premuda la tecla Ctrl (Cmd al Mac) mentre fas clic a
 la fila o a **Edita** al menú **⋮** per obrir-la en una pestanya nova i conservar la llista a la pestanya actual.
 
-Per editar una zona, obre el seu departament i tria la zona a **Zones**. Tria el servei de
-cada zona. Per al **Servei de taulell**, indica quan paguen els clients i si cal imprimir un
-tiquet de recollida numerat. Tria **Hereta** en qualsevol dels dos ajustos per fer servir
-l’opció del departament, que mostra el botó amb contorn.
+Canvia el servei de cada zona a **Detalls** i tria **Desa** per veure les pestanyes dels
+serveis. A **Servei de taulell**, tria quan paguen els clients i si cal imprimir un tiquet de
+recollida numerat. Si tens més d’un taulell, obre’n un a **Per zona** per canviar qualsevol dels
+dos ajustos. Tria **Hereta** per tornar a usar l’opció del departament. Si només queda un
+taulell, fa servir els dos ajustos del departament.
 
 Per canviar quan **Taules** avisa d’una taula sense comanda o sense activitat, obre la pestanya
-**Taules** del departament. Configura els recordatoris dels [torns de plats en espera](kitchen-service.md#request-cooking) a
+**Servei a taula** del departament. Configura els recordatoris dels [torns de plats en espera](kitchen-service.md#request-cooking) a
 **Ordre dels plats** i els dels [plats amb retard](kitchen-service.md#service-lifetime) a **Estacions de preparació**.
 
 ## Mostra una zona com a plànol o llista {#floor-view}

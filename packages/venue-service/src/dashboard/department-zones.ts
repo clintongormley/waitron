@@ -135,3 +135,23 @@ export function paymentWaiting(error: unknown) {
     ? format("venue.table_payment_waiting", { tableName: details.tableName })
     : format("venue.bill_payment_waiting", { orderNumber: String(details?.orderNumber) });
 }
+
+export function counterSummary(
+  row: ZoneDraft,
+  draft: Pick<ZoneDraft, "paidWhen" | "collectionNumber">,
+) {
+  const fields = [];
+  if (row.paidWhen !== null && row.paidWhen !== draft.paidWhen)
+    fields.push({
+      label: t("venue.counter_paid_when"),
+      value: t(
+        row.paidWhen === "prepay" ? "venue.paid_before_preparation" : "venue.paid_at_collection",
+      ),
+    });
+  if (row.collectionNumber !== null && row.collectionNumber !== draft.collectionNumber)
+    fields.push({
+      label: t("venue.print_collection_ticket"),
+      value: t(row.collectionNumber === "numbered" ? "venue.print" : "venue.dont_print"),
+    });
+  return fields;
+}

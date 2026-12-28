@@ -47,6 +47,15 @@ const button = (id: string) =>
     id === "cancel-editor" ? "wt-button[slot=cancel]" : `[data-test=${id}]`,
   )!;
 const fields = () => el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
+it("only offers service for a lone counter, even with other table zones", async () => {
+  await mount("z1");
+  await fields().updateComplete;
+  expect(
+    [...fields().shadowRoot!.querySelectorAll("wt-segmented-control")].map((c) =>
+      c.getAttribute("name"),
+    ),
+  ).toEqual(["orderStart"]);
+});
 it("saves Pay before sending for a table zone and leaves counter zones alone", async () => {
   await mount("z1");
   expect(el.shadowRoot!.querySelector("wt-switch[name=tablePayFirst]")).toBeNull();
@@ -244,7 +253,7 @@ it("keeps a draft over a live refresh, but a pristine editor takes new values", 
   expect(button("save-editor").disabled).toBe(false);
 });
 it("a refused setting focuses its native control", async () => {
-  await mount("z1");
+  await mount("z2", "counter");
   el.api = settingsApi((async () => {
     throw { code: "management.request_invalid", params: { field: "paidWhen" } };
   }) as DashboardRequest);

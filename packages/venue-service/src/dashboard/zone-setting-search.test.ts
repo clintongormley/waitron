@@ -34,10 +34,13 @@ it("resolves encoded addresses passively through the contribution", async () => 
   ]);
 });
 it.each(["paidWhen", "collectionNumber"])(
-  "offers the %s search result only in counter zones",
+  "offers the %s search result only for counters with a second counter in the department",
   async (field) => {
     const model = structuredClone(zonesModel);
+    model.zones[2]!.serviceMode = "ticket_then_pay";
+    model.salePolicies.zones[2]!.orderStart = "counter";
     model.zones[3]!.serviceMode = "ticket_then_pay";
+    model.salePolicies.zones.push({ ...model.salePolicies.zones[0]!, zoneId: "z4" });
     const request = (async (path: string) =>
       path.endsWith("/zones") ? [] : model) as DashboardRequest;
     const destination = setting(field);
@@ -45,7 +48,7 @@ it.each(["paidWhen", "collectionNumber"])(
       destination?.kind === "setting"
         ? (await destination.resolve({ request })).map((row) => row.id)
         : null,
-    ).toEqual(["z1", "z4"]);
+    ).toEqual(["z1", "z3"]);
   },
 );
 it.each([

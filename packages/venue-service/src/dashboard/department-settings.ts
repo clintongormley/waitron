@@ -24,7 +24,6 @@ import {
   bottomMessage,
   draftScopeFor,
   focusFirstInvalid,
-  leftToBrowser,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -52,7 +51,8 @@ import type {
   VenueServiceView,
 } from "./client.js";
 import { t } from "./strings.js";
-import { zonePath } from "./zone-paths.js";
+import "@waitron/ui/src/components/wt-disclosure.js";
+import { repeat } from "lit/directives/repeat.js";
 export { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 export type ReceiptEditorPanel = ReturnType<DashboardPanelRenderer> | undefined;
 export const offersReceiptEditor = (editor: ReceiptEditorPanel) => editor != null;
@@ -202,6 +202,9 @@ export class DepartmentSettings extends LitElement {
         outline-offset: var(--wt-focus-offset);
       }
 
+      wt-disclosure dashboard-service-settings-fields {
+        padding-block-end: var(--wt-space-3);
+      }
       .panel h2 {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -282,7 +285,9 @@ export class DepartmentSettings extends LitElement {
   }
   @state() private zoneError?: ReturnType<typeof zone.zoneRefusal>;
   private get zoneErrorTab() {
-    return this.zoneError?.field === "tablePayFirst" ? "tables" : "details";
+    const field = this.zoneError?.field;
+    if (field === "paidWhen" || field === "collectionNumber") return "service";
+    return field === "tablePayFirst" ? "tables" : "details";
   }
   private readonly feedback = new FormFeedback(this);
   @state() private refused: Partial<Record<Field, string>> = {};
@@ -851,31 +856,50 @@ export class DepartmentSettings extends LitElement {
     });
     return !!this.current(id, generation) && outcome === "proceeded";
   }
-  private get differing() {
-    const draft = this.draft!;
-    return (this.model?.zones ?? [])
-      .filter((z) => z.departmentId === this.departmentId)
-      .flatMap((zone) => {
-        const overrides = this.model!.salePolicies.zones.find((p) => p.zoneId === zone.id);
-        if (!overrides) return [];
-        const labels: string[] = [];
-        if (overrides.paidWhen !== null && overrides.paidWhen !== draft.paidWhen)
-          labels.push(
-            t(
-              overrides.paidWhen === "prepay"
-                ? "venue.paid_before_preparation"
-                : "venue.paid_at_collection",
-            ),
-          );
-        if (
-          overrides.collectionNumber !== null &&
-          overrides.collectionNumber !== draft.collectionNumber
-        )
-          labels.push(
-            t(overrides.collectionNumber === "numbered" ? "venue.print" : "venue.dont_print"),
-          );
-        return labels.length ? [{ zone, labels }] : [];
-      });
+  private counterZones(draft: DepartmentDraft) {
+    const counters = this.baseline!.zones.filter((row) => row.orderStart === "counter");
+    if (counters.length < 2) return nothing;
+    return html`<section aria-label=${t("venue.by_zone")}>
+      <h2>${t("venue.by_zone")}</h2>
+      ${repeat(
+        counters,
+        (saved) => saved.id,
+        (saved) => {
+          const index = this.baseline!.zones.indexOf(saved);
+          const row = draft.zones[index]!;
+          const error =
+            this.zoneError?.index === index && this.zoneErrorTab === "service"
+              ? this.zoneError
+              : undefined;
+          const fields = zone.counterSummary(row, draft);
+          return html`<wt-disclosure
+            card
+            heading=${saved.name}
+            .summary=${fields.length ? "" : t("venue.same_as_department")}
+            .summaryFields=${fields}
+            ?has-error=${!!error}
+          >
+            <dashboard-service-settings-fields
+              .only=${"counter"}
+              .value=${row}
+              .follows=${draft}
+              .errors=${error ? { [error.field]: error.message } : {}}
+              ?disabled=${this.pending || row.orderStart !== "counter"}
+              @service-settings-change=${(event: CustomEvent<{ value: ServiceSettingsValue }>) => {
+                event.stopPropagation();
+                const { paidWhen, collectionNumber } = event.detail.value;
+                this.changed(
+                  "zones",
+                  draft.zones.map((item) =>
+                    item === row ? { ...row, paidWhen, collectionNumber } : item,
+                  ),
+                );
+              }}
+            ></dashboard-service-settings-fields>
+          </wt-disclosure>`;
+        },
+      )}
+    </section>`;
   }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
@@ -1093,28 +1117,8 @@ export class DepartmentSettings extends LitElement {
                     this.changed(field, e.detail.value[field]);
               }}
             ></dashboard-service-settings-fields>
-            ${
-              this.differing.length
-                ? html`<p data-test="zones-that-differ">
-                    ${t("venue.zones_that_differ")}:
-                    ${this.differing.map(
-                      ({ zone, labels }, index) =>
-                        html`${index ? ", " : nothing}<a
-                            data-own-click
-                            data-zone=${zone.id}
-                            href=${zonePath(row.id, zone.id)}
-                            @click=${(e: MouseEvent) => {
-                              if (leftToBrowser(e)) return;
-                              e.preventDefault();
-                              this.emit("zone-change", { zoneId: zone.id });
-                            }}
-                            >${zone.name} (${labels.join(", ")})</a
-                          >`,
-                    )}
-                  </p>`
-                : nothing
-            }
           </section>
+          ${this.counterZones(draft)}
         </div>
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.floor_warnings")}>

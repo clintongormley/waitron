@@ -3713,8 +3713,36 @@ describe("atomic zone editor save", () => {
   const edited = { name: "Garden", ...zoneSettings };
   const path = (id: string) => `/management-api/venue-service/zones/${id}/settings`;
 
+  const secondCounter = (departmentId: string) =>
+    withTransaction(db, (tx) =>
+      createServiceZone(tx, {
+        departmentId,
+        name: "Second",
+        orderStart: "counter",
+      }),
+    );
+  it("changing the second counter to Table in the zone window clears the remaining overrides", async () => {
+    const fx = await settingsFixture();
+    const other = await secondCounter(fx.departmentId);
+    expect((await send(fx.app, "PUT", path(fx.zoneId), fx.managerCookie, edited)).status).toBe(204);
+    expect(
+      (
+        await send(fx.app, "PUT", path(other.id), fx.managerCookie, {
+          name: "Second",
+          orderStart: "table",
+          paidWhen: null,
+          collectionNumber: null,
+        })
+      ).status,
+    ).toBe(204);
+    expect(
+      (await db.select().from(floorZones).where(eq(floorZones.id, fx.zoneId)))[0],
+    ).toMatchObject({ paidWhen: null, collectionNumber: null });
+  });
+
   it("saves the name and every override together, preserving raw inheritance", async () => {
     const fx = await settingsFixture();
+    await secondCounter(fx.departmentId);
     for (const input of [
       edited,
       {
@@ -3810,6 +3838,7 @@ describe("atomic zone editor save", () => {
 
   it("requires the shared venue permission for service settings and renaming", async () => {
     const fx = await settingsFixture();
+    await secondCounter(fx.departmentId);
     const before = await rawSettingsSnapshot();
     for (const [cookie, status, code] of [
       [undefined, 401, "management_session.required"],
