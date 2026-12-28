@@ -1,6 +1,6 @@
 import type { Context, Hono } from "hono";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
-import { withTransaction, type Database, type Transaction } from "@waitron/db";
+import { recordActivity, withTransaction, type Database, type Transaction } from "@waitron/db";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 // The registry of `clock.check_expired`, which this file throws.
 import "@waitron/fiscal";
@@ -10,7 +10,7 @@ import {
   readRawJsonBody,
   requireManagementSession,
 } from "@waitron/server-kit";
-import { AppError, diskFullIn } from "@waitron/shared";
+import { AppError, diskFullIn, isReleaseVersion } from "@waitron/shared";
 import {
   wallMovedAgainstSteady,
   type ClockSetRefusal,
@@ -39,7 +39,10 @@ import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 export interface BoxHealthApiDeps {
   db: Database;
   readHealth: () => Promise<BoxHealth>;
-  upgradeSettings?: Pick<BoxHostClient, "readUpgradeSettings" | "saveUpgradeSettings">;
+  upgradeSettings?: Pick<
+    BoxHostClient,
+    "readUpgradeSettings" | "saveUpgradeSettings" | "setUpgradePermission"
+  > & { nodeId: string; clear(): void };
   freeSpace: (personId: string) => Promise<FreedSpace>;
   /** Stops this server process; Docker starts it again. */
   restart: () => void;
@@ -191,7 +194,37 @@ export function mountBoxHealthApi(app: Hono, deps: BoxHealthApiDeps, log: Logger
       await authorizeSystemManager(deps.db, c);
       const edit = upgradeSettingsEdit(await readRawJsonBody<unknown>(c));
       if (edit === null) throw new AppError("management.request_invalid", { field: "settings" });
-      return upgradeSettingsResponse(c, await deps.upgradeSettings?.saveUpgradeSettings?.(edit));
+      const answer = await deps.upgradeSettings?.saveUpgradeSettings?.(edit);
+      if (answer?.ok) deps.upgradeSettings?.clear();
+      return upgradeSettingsResponse(c, answer);
+    }),
+  );
+  app.post("/api/box/upgrade-permission", (c) =>
+    settingsRun(c, log, async () => {
+      const personId = await authorizeSystemManager(deps.db, c);
+      const { version, allow } = (await readRawJsonBody<Record<string, unknown>>(c)) ?? {};
+      if (
+        typeof version !== "string" ||
+        !isReleaseVersion(version) ||
+        version.includes("-") ||
+        typeof allow !== "boolean"
+      )
+        throw new AppError("management.request_invalid", { field: "permission" });
+      const host = deps.upgradeSettings;
+      if (!host?.setUpgradePermission) throw new AppError("upgrade.settings_unavailable", {});
+      const result = await host.setUpgradePermission(version, personId, allow);
+      host.clear();
+      if (result === "unavailable") throw new AppError("upgrade.settings_unavailable", {});
+      if (result === "saved")
+        await withTransaction(deps.db, (tx) =>
+          recordActivity(tx, {
+            kind: allow ? "upgrade.allowed" : "upgrade.withdrawn",
+            subjectId: host.nodeId,
+            personId,
+            data: { version },
+          }),
+        );
+      return c.json({ result }, 200);
     }),
   );
   const clockSet = deps.clockSet;

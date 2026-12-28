@@ -3694,7 +3694,11 @@ async function bootServer(
     app,
     {
       db,
-      upgradeSettings: hostClient,
+      upgradeSettings: {
+        ...hostClient,
+        nodeId: tradingContext.nodeId,
+        clear: upgradeReading.clear,
+      },
       readHealth: () =>
         collectBoxHealth(db, {
           now,

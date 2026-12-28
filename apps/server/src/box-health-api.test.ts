@@ -4,7 +4,7 @@ import { Socket } from "node:net";
 import { Hono } from "hono";
 import { eq, sql } from "drizzle-orm";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { withTransaction, type Database, withFoldedPersonChanges } from "@waitron/db";
+import { activityLog, withTransaction, type Database, withFoldedPersonChanges } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   hashSessionToken,
@@ -25,7 +25,7 @@ import type { FreedSpace } from "./free-space-now.js";
 import { createStaffNoticeLog } from "./staff-notices.js";
 import { systemClock } from "./till-backend.js";
 import { writeRefusingDb } from "./testing/write-refusing-db.js";
-import type { UpgradeSettingsAnswer } from "./box-host-client.js";
+import type { BoxHostClient, UpgradeSettingsAnswer } from "./box-host-client.js";
 import { readOnlyGate } from "./read-only-gate.js";
 import { isReadOnlyExempt } from "./read-only-exemptions.js";
 import "./errors.js";
@@ -74,6 +74,9 @@ function mount(
     db,
     readHealth: vi.fn(readHealth),
     upgradeSettings: {
+      nodeId: "box-1",
+      clear: vi.fn(),
+      setUpgradePermission: vi.fn<NonNullable<BoxHostClient["setUpgradePermission"]>>(),
       readUpgradeSettings: vi.fn<() => Promise<UpgradeSettingsAnswer>>(),
       saveUpgradeSettings: vi.fn<() => Promise<UpgradeSettingsAnswer>>(),
     },
@@ -510,6 +513,7 @@ describe("overnight upgrade settings", () => {
     expect(post.status).toBe(200);
     expect(await post.json()).toEqual(saved);
     expect(deps.upgradeSettings.saveUpgradeSettings).toHaveBeenCalledExactlyOnceWith(edit);
+    expect(deps.upgradeSettings.clear).toHaveBeenCalledOnce();
   });
 
   it("refuses reads and writes without system.manage before contacting the host", async () => {
@@ -561,5 +565,54 @@ describe("overnight upgrade settings", () => {
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: "management.request_invalid" } });
     expect(deps.upgradeSettings.saveUpgradeSettings).not.toHaveBeenCalled();
+  });
+});
+
+describe("one overnight upgrade", () => {
+  const version = "1.5.0";
+  const decide = (app: Hono, person: Person, allow: unknown) =>
+    app.request("/api/box/upgrade-permission", {
+      method: "POST",
+      headers: { cookie: person.cookie },
+      body: JSON.stringify({ version, allow, personId: supervisor.id }),
+    });
+
+  it("only sends a manager's explicit decision to the host", async () => {
+    const { app, deps } = mount(suite.db);
+    for (const allow of [true, false]) {
+      const response = await decide(app, supervisor, allow);
+      expect(response.status).toBe(403);
+      expect(await response.json()).toMatchObject({
+        error: { code: "authorization.not_permitted", params: { permission: "system.manage" } },
+      });
+    }
+    expect((await decide(app, manager, "false")).status).toBe(400);
+    expect(deps.upgradeSettings.setUpgradePermission).not.toHaveBeenCalled();
+  });
+
+  it("records each change once under the signed-in person and refreshes even on a duplicate or replaced offer", async () => {
+    const { app, deps } = mount(suite.db);
+    const host = deps.upgradeSettings;
+    for (const [result, person, allow] of [
+      ["saved", manager, true],
+      ["unchanged", admin, true],
+      ["saved", admin, false],
+      ["replaced", manager, true],
+    ] as const) {
+      host.setUpgradePermission.mockResolvedValueOnce(result);
+      const response = await decide(app, person, allow);
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ result });
+      expect(host.setUpgradePermission).toHaveBeenLastCalledWith(version, person.id, allow);
+    }
+    expect(host.clear).toHaveBeenCalledTimes(4);
+    const rows = await suite.db
+      .select()
+      .from(activityLog)
+      .where(eq(activityLog.subjectId, "box-1"));
+    expect(rows).toMatchObject([
+      { kind: "upgrade.allowed", personId: manager.id, data: { version } },
+      { kind: "upgrade.withdrawn", personId: admin.id, data: { version } },
+    ]);
   });
 });
