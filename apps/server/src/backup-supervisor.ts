@@ -414,6 +414,31 @@ export class BackupSupervisor {
     return running;
   }
 
+  async runForUpgrade(signal: AbortSignal): Promise<boolean> {
+    const schedule = this.#schedule;
+    const controller = this.#controller;
+    if (!schedule || !controller || this.#reloading || this.#stopped) return false;
+    const active = AbortSignal.any([signal, controller.signal]);
+    await waitForShutdownDrain(schedule.running, active);
+    active.throwIfAborted();
+    if (this.#deps.readSingletonRole() !== "primary") return false;
+
+    // A clock correction can repeat a timestamp. Each upload replaces its sweep record.
+    const before = new Map(this.#sweep);
+    const run = schedule.start("manual", active);
+    if (!run) return false;
+    await run;
+    active.throwIfAborted();
+    const stored = (id: string) => {
+      const result = this.#sweep.get(id);
+      return result !== before.get(id) && result?.uploadErrorCode === null;
+    };
+    return (
+      (this.#config?.cloud === true && stored("cloud")) ||
+      this.#config?.destinations.some((d) => d.kind === "s3" && stored(d.id)) === true
+    );
+  }
+
   async runForShutdown(
     signal: AbortSignal,
     migrationsRoot: string | null,

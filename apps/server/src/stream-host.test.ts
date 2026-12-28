@@ -60,7 +60,8 @@ import {
   writeStreamSettings,
   type StreamHostDeps,
 } from "./stream-host.js";
-import { writeArchiveSettings } from "./archive-settings.js";
+import { readUpgradeTargets } from "./upgrade-backup.js";
+import { readArchiveSettings, writeArchiveSettings } from "./archive-settings.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { LiveEvents } from "./live-api.js";
 import {
@@ -929,6 +930,65 @@ describe("the live copy's wiring", () => {
           saveCloudVenueId(tx, "c0000000-0000-4000-8000-000000000004"),
         );
         expect(await offline()).not.toHaveProperty("lastConfirmedUploadAt");
+      });
+
+      it("reads the saved upgrade targets and refuses a stale archive configuration", async () => {
+        const rt = runtime({});
+        const signal = new AbortController().signal;
+        const read = (revision: string | null) =>
+          readUpgradeTargets(db, RING, rt, revision, async () => true);
+        try {
+          const bucket = await read(null);
+          expect(await bucket.live?.(signal)).toBe(false);
+          expect(bucket.scheduled).toBeUndefined();
+          await withTransaction(db, (tx) => deleteStreamSettings(tx, null));
+          expect(await read(null)).toEqual({ live: undefined, scheduled: undefined });
+          await enableCloud();
+          await expect(read(null)).rejects.toThrow();
+          const saved = await readArchiveSettings(db, RING);
+          const cloud = await read(saved!.revision);
+          expect(await cloud.live?.(signal)).toBe(false);
+          expect(await cloud.scheduled?.(signal)).toBe(true);
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      it("confirms the Cloud copy for an upgrade only at the live position", async () => {
+        await cloudOnly();
+        const store = new SwitchableStore(() => new Date());
+        const litestream = new FakeLitestream();
+        const rt = runtime({
+          store,
+          configureCloud: async () => ({ streamId: "cloud-venue", bucket: SETTINGS }),
+          spawn: (bin, args, env) => {
+            if (args[0] !== "sync") return litestream.spawn(bin, args, env);
+            const child = new FakeChild(
+              args,
+              env,
+              JSON.stringify({
+                db_path: args.at(-1),
+                txid: 6,
+                replica_txid: 6,
+                duration_ms: 1,
+              }),
+              [],
+            );
+            setImmediate(() => child.exit(0));
+            return child;
+          },
+        });
+        const signal = new AbortController().signal;
+        try {
+          await rt.start();
+          await vi.waitFor(() => expect(litestream.running()).toBeDefined(), { timeout: 10000 });
+          expect(await rt.checkCloudUpload(signal)).toBe(false);
+          store.upload(generationOf(rt.status()) + "/0000/0000000000000001-0000000000000001.ltx");
+          await vi.waitFor(() => expect(rt.status().state).toBe("streaming"), { timeout: 10000 });
+          expect(await rt.checkCloudUpload(signal)).toBe(true);
+        } finally {
+          await rt.stop();
+        }
       });
 
       it("tries again a minute after Cloud was offline at startup", async () => {

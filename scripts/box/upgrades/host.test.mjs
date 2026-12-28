@@ -2509,6 +2509,8 @@ describe("a chosen version that does not open", () => {
       if (file === "curl") return { stdout: offer(1, "1.2.3") };
       if (file === "systemctl") return { stdout: "inactive\ninactive\n" };
       calls.push(args);
+      if (args.includes("exec") && args.includes("app") && args.includes("node"))
+        return { stdout: docker.backup?.() ?? "current" };
       if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
       const name = services.find((service) => args.includes(`${service}-id`));
       if (args.includes("ps")) {
@@ -2571,8 +2573,8 @@ describe("a chosen version that does not open", () => {
         runUpgradeCli(["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, "prepare-fixture"], {
           run,
         }),
-      applyByHand: (...release) =>
-        runUpgradeCli(["apply", root, ...release, "prepare-fixture"], { run }),
+      applyByHand: (confirmBackupRisk, ...release) =>
+        runUpgradeCli(["apply", root, ...release, "prepare-fixture"], { run, confirmBackupRisk }),
       waiting: () => saved(`${root}.upgrade-waiting.json`),
       check: async () => {
         await writeFile(join(root, "offer"), offer(1, "1.2.3"));
@@ -2591,6 +2593,48 @@ describe("a chosen version that does not open", () => {
   const sellsAnd = (then) => (container, box) => (box.sql(SALE), then(container));
   const opensAgain = { image: "sha256:app:new", running: true, rule: "unless-stopped" };
   const oldAgain = { image: "sha256:app:old", running: true, rule: "unless-stopped" };
+
+  it.each(["backup", "stopping"])(
+    "cancels a manual upgrade for an earlier-dated sale during %s",
+    async (when) => {
+      const box = await night();
+      box.docker[when] = () => {
+        box.sql("insert into sales values ('2026-11-19T19:00:00.000Z')");
+        return "current";
+      };
+      if (when === "backup") {
+        await expect(box.applyByHand(() => false)).rejects.toThrow(
+          "A receipt or invoice was issued",
+        );
+        expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+      } else {
+        expect(await box.applyByHand()).toMatchObject({
+          target: "old",
+          failure: expect.stringContaining("A receipt or invoice was issued"),
+        });
+      }
+      expect(box.docker.app).toMatchObject(oldAgain);
+      expect(box.count("sales")).toBe(2);
+    },
+  );
+
+  it("continues without a comparison when no remote backup is configured", async () => {
+    const box = await night();
+    box.docker.backup = () => "unconfigured";
+    box.docker.stopping = () => box.sql(SALE);
+    expect(await box.applyByHand(() => false)).toMatchObject({ target: "candidate" });
+    expect(box.count("sales")).toBe(2);
+  });
+
+  it("keeps serving on backup failure until the operator agrees to proceed", async () => {
+    const box = await night();
+    box.docker.backup = () => "failed";
+    await expect(box.applyByHand(() => false)).rejects.toThrow("backup");
+    expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+    box.docker.stopping = () => box.sql(SALE);
+    expect(await box.applyByHand(() => true)).toMatchObject({ target: "candidate" });
+    expect(box.docker.app).toMatchObject(opensAgain);
+  });
 
   /** The box as it is after a power cut while the new version was opening. */
   async function cutWhileOpening() {
@@ -2670,7 +2714,7 @@ describe("a chosen version that does not open", () => {
     expect(await box.apply()).toEqual({ status: "deferred", reason: "release-check-unavailable" });
     expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
     expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "cloud" });
-    await box.applyByHand("--release", "1.2.3");
+    await box.applyByHand(undefined, "--release", "1.2.3");
     expect(box.docker.app).toMatchObject(opensAgain);
   });
 

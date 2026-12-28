@@ -1,3 +1,5 @@
+import { setTimeout, clearTimeout } from "node:timers";
+import { createInterface } from "node:readline";
 import * as fs from "node:fs/promises";
 import { realpathSync } from "node:fs";
 import { join } from "node:path";
@@ -393,8 +395,38 @@ export async function recheckOfferedUpgrade(
   if (offer.reason) throw new OfferedUpgradeDeferred(offer.reason);
 }
 
+export async function confirmBackupRisk(reason, input = process.stdin, output = process.stderr) {
+  output.write(reason + "\n");
+  if (!input.isTTY) {
+    throw new Error("waitron.sh: no terminal to confirm at — Waitron was not upgraded");
+  }
+  const lines = createInterface({ input, terminal: false });
+  try {
+    output.write(
+      'If this box fails, sales not yet backed up outside it could be lost.\nwaitron.sh: type "upgrade" within 60 seconds to upgrade without an up-to-date backup: ',
+    );
+    const confirmed = await new Promise((resolve) => {
+      const finish = (answer) => {
+        clearTimeout(timer);
+        resolve(answer === "upgrade");
+      };
+      const timer = setTimeout(finish, 60_000);
+      lines.once("line", finish);
+      lines.once("close", finish);
+      lines.once("error", finish);
+    });
+    if (!confirmed) throw new Error("\nwaitron.sh: not confirmed — Waitron was not upgraded");
+    return confirmed;
+  } finally {
+    lines.close();
+  }
+}
+
 // Upgrade writes hold <box>.upgrade.lock. The host socket serialises settings saves separately.
-export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = command } = {}) {
+export async function runUpgradeCli(
+  [verb, boxDirectory, ...prepare],
+  { run = command, confirmBackupRisk: confirm = confirmBackupRisk } = {},
+) {
   if (
     ![
       "apply",
@@ -464,6 +496,7 @@ export async function runUpgradeCli([verb, boxDirectory, ...prepare], { run = co
       run,
       prepareCandidate: async () => JSON.parse((await run(prepare[0], prepare.slice(1))).stdout),
       checkCandidate: () => checkUpgradeCandidate({ boxDirectory, directory, run }),
+      confirmBackupRisk: automatic ? undefined : confirm,
       beforeManualStop: manual
         ? async () => {
             if (await releaseHeld(boxDirectory, manual, run))

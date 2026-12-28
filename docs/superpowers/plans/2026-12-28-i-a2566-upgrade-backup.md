@@ -19,7 +19,7 @@ Source read at `2391a152b1`, no rehearsal yet. Searched box scripts, server, str
 
 ## PR 1 · Upgrade by hand
 
-- [ ] Ask the running server through a container-local socket via Docker exec. Bound both ends. Count append-only sales before the request, just before stopping and under the stopped lock before installation. If sales changed, ask for consent while still open or reopen the old version after stopping. Skip comparisons with typed consent or an already stopped server. Report cancellation and cause in waitron.sh without announcing readiness.
+- [ ] Ask the running server through a container-local socket via Docker exec. Bound both ends. Count append-only sales before the request, just before stopping and under the stopped lock before installation. If sales changed, ask for consent while still open or reopen the old version after stopping. Skip comparisons with typed consent or no remote backup. An already stopped server skips both backup and confirmation so it can be repaired. Report cancellation and cause in waitron.sh without announcing readiness.
 - [ ] Confirm the live upload position. Retry short checks until the deadline when live is the only route. Otherwise wait for earlier work and start an ordinary manual backup. Require a successful S3 or Cloud upload from this run. No download or restore rehearsal.
 - [ ] Fail then pass `host.test.mjs` (late sale, refusal, consent), `backup-supervisor.test.ts` (mixed destinations, busy run) and `upgrade-backup.e2e.test.ts` (missing versus broken settings, catch-up, failed upload). Check cancellation in `scripts/waitron-sh.test.mjs`. Run existing `cloud-archive-target.test.ts`.
 
@@ -34,6 +34,7 @@ files:
 - apps/server/src/boot.ts
 - apps/server/src/stream-host*.ts
 - apps/server/src/backup-supervisor*.ts
+- docs/backlog.md
 - deploy/waitron.sh
 - scripts/waitron-sh.test.mjs
 - docs/superpowers/plans/2026-12-28-i-a2566-upgrade-backup.md

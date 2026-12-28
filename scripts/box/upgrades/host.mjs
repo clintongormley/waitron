@@ -226,6 +226,49 @@ async function appIsRunning(compose, run) {
   );
 }
 
+const saleDuringBackup =
+  "A receipt or invoice was issued during the upgrade, so the backup outside this box may not include it.";
+
+function saleCount(state) {
+  const db = new DatabaseSync(join(state, "venue", "venue.db"), { readOnly: true });
+  try {
+    return db.prepare("select count(*) as total from sales").get().total;
+  } finally {
+    db.close();
+  }
+}
+
+async function manualBackup(state, compose, run, confirm) {
+  const waiting = setTimeout(
+    () =>
+      process.stderr.write(
+        "Waiting for an up-to-date backup outside this box. This can take up to 20 minutes.\n",
+      ),
+    1000,
+  );
+  let reason = "Waitron could not confirm an up-to-date backup outside this box.";
+  try {
+    const before = saleCount(state);
+    const client = 'require("node:net").connect("\\0waitron-upgrade-backup").pipe(process.stdout)';
+    const { stdout } = await run(
+      "docker",
+      [...compose, "exec", "-T", "app", "node", "-e", client],
+      undefined,
+      { timeout: 20 * 60_000 + 5_000 },
+    );
+    if (stdout === "unconfigured") return;
+    if (stdout === "current") {
+      if (before === saleCount(state)) return before;
+      reason = saleDuringBackup;
+    }
+  } catch {
+    // An older server may have no backup socket.
+  } finally {
+    clearTimeout(waiting);
+  }
+  if (!(await confirm(reason))) throw new Error(reason);
+}
+
 function assertUpgradeQuiet(stateDirectory, now) {
   const db = new DatabaseSync(join(stateDirectory, "venue", "venue.db"), { readOnly: true });
   try {
@@ -312,6 +355,7 @@ export async function createUpgradeHost({
   prepareCandidate,
   beforeAutomaticStop,
   beforeManualStop,
+  confirmBackupRisk,
   run = command,
 }) {
   const compose = composeFor(boxDirectory);
@@ -378,6 +422,7 @@ export async function createUpgradeHost({
     if (error.code !== "ENOENT") throw error;
   }
   const tags = [];
+  let backedUpSales;
   let releaseState;
   const release = () => {
     releaseState?.();
@@ -453,6 +498,8 @@ export async function createUpgradeHost({
             .split(/\s+/)
             .filter(Boolean);
           await beforeAutomaticStop?.();
+          if (confirmBackupRisk && (await appIsRunning(compose, run)))
+            backedUpSales = await manualBackup(paths[0], compose, run, confirmBackupRisk);
           await beforeManualStop?.();
           const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
@@ -484,6 +531,8 @@ export async function createUpgradeHost({
         if (!releaseState) {
           releaseState = await holdUpgradeState(paths[0]);
           await assertNoGoLive(paths[0]); // One may have begun during the download.
+          if (backedUpSales !== undefined && backedUpSales !== saleCount(paths[0]))
+            throw new Error(saleDuringBackup);
           if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], Date.now());
         }
       },
