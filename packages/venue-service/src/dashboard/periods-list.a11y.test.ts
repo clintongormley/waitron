@@ -12,6 +12,7 @@ import {
 import type { PeriodsList } from "./periods-list.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "./periods-list.js";
+const restaurantTab = "/venue-operations/department/restaurant/view/periods";
 
 afterEach(() => {
   cleanup();
@@ -104,6 +105,7 @@ function paintedIn(nowhere: boolean): PaintedInRow[] {
 async function mount(state: string, theme: "light" | "dark", inWindow = false) {
   const wrapper = await mountThemed("<div></div>", theme);
   const screen = document.createElement("periods-list") as PeriodsList;
+  screen.departmentId = "restaurant";
   screen.api = new OpeningHoursApi((async (path: string, method: string) => {
     if (path.endsWith("/delete-impact"))
       return {
@@ -251,7 +253,7 @@ describe.each(["en", "es"] as const)("Periods row menus in the window (%s)", (lo
       await table.updateComplete;
       const root = table.shadowRoot!;
       const bins = [...root.querySelectorAll("wt-row-actions")];
-      expect(bins).toHaveLength(4);
+      expect(bins).toHaveLength(3);
       if (width === 390) expect(screen.scrollWidth).toBeLessThanOrEqual(screen.clientWidth + 1);
       for (const bin of bins) {
         bin.scrollIntoView({ block: "nearest", inline: "nearest" });
@@ -272,5 +274,5 @@ describe.each(["en", "es"] as const)("Periods row menus in the window (%s)", (lo
 
 beforeEach(async () => {
   await page.viewport(1280, 900);
-  history.replaceState({}, "", "/periods");
+  history.replaceState({}, "", restaurantTab);
 });

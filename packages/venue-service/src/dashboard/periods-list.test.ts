@@ -12,6 +12,7 @@ import { OpeningHoursApi, type PaintedInRow } from "./opening-hours-client.js";
 import type { PeriodDialog } from "./period-dialog.js";
 import type { PeriodRow, PeriodsList } from "./periods-list.js";
 import { seasonTints } from "./season-tint.js";
+const restaurantTab = "/venue-operations/department/restaurant/view/periods";
 
 import "./periods-list.js";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
@@ -19,7 +20,7 @@ import { VENUE_SERVICE_STRINGS } from "./strings.js";
 const hosts: HTMLElement[] = [];
 beforeEach(async () => {
   setLocale("en");
-  history.replaceState({}, "", "/periods");
+  history.replaceState({}, "", restaurantTab);
   await page.viewport(1280, 900);
 });
 afterEach(() => {
@@ -132,8 +133,10 @@ async function mount(
   request: DashboardRequest = answering(),
   readOnly = false,
   liveData?: LiveData,
+  departmentId: string | null = "restaurant",
 ) {
   const el = document.createElement("periods-list") as PeriodsList;
+  if (departmentId !== null) el.departmentId = departmentId;
   el.api = new OpeningHoursApi(request, liveData);
   el.readOnly = readOnly;
   applyTokens(el);
@@ -167,28 +170,25 @@ function cell(grid: WtDataTable<PeriodRow>, rowId: string, column: string) {
   const index = grid.columns.findIndex((c) => c.key === column);
   return row?.querySelectorAll("td")[index] ?? null;
 }
-const keys = (grid: WtDataTable<PeriodRow>) => grid.rows.map((row) => `${row.kind}:${row.id}`);
+const keys = (grid: WtDataTable<PeriodRow>) => grid.rows.map((row) => `period:${row.id}`);
 
-it("groups each active department's periods under it in one table, and leaves out inactive ones", async () => {
+it("shows no periods until a department is selected", async () => {
+  const el = await mount(undefined, false, undefined, null);
+  await expect.poll(() => table(el)?.loading).toBe(false);
+  expect(table(el)!.rows).toEqual([]);
+});
+
+it("lists only the open department's periods", async () => {
   const el = await mount();
   const grid = await loaded(el);
-  expect(el.shadowRoot!.querySelector(".intro")?.textContent?.trim()).toBe(
+  expect(el.shadowRoot!.querySelector<HTMLElement>(".intro")?.innerText.trim()).toBe(
     "You set when each period runs on the Calendar.",
   );
-  expect(keys(grid)).toEqual([
-    "department:restaurant",
-    "period:p1",
-    "period:p2",
-    "department:bar",
-    "period:p3",
-  ]);
-  expect(grid.rowParent!(grid.rows[1]!)).toBe("department:restaurant");
-  expect(grid.rowParent!(grid.rows[0]!)).toBeNull();
-  expect(grid.rowCollapsible!(grid.rows[0]!)).toBe(false);
+  expect(keys(grid)).toEqual(["period:p1", "period:p2"]);
   expect(grid.shadowRoot!.querySelector(".tree-spacer")).toBeNull();
 });
 
-it("shows the running period and an empty department in shared phone rows", async () => {
+it("shows the running period in shared phone rows", async () => {
   await page.viewport(390, 844);
   const data = model(true);
   data.departments[0]!.runningPeriodId = "p1";
@@ -212,12 +212,9 @@ it("shows the running period and an empty department in shared phone rows", asyn
   );
   expect(lunch.querySelector('[part="phone-row-end"]')?.textContent?.trim()).toBe("Now");
   expect(lunch.closest("tr")!.querySelector("a.row-activate, wt-row-actions")).toBeNull();
-  const empty = summary("department:bar")!;
-  expect(empty.querySelector('[part="phone-row-title"]')?.textContent).toContain("Closed now");
-  expect(empty.querySelector('[part="phone-row-detail"]')?.textContent?.trim()).toBe("No periods");
 });
 
-it.each([390, 732])("aligns the department band and period rows at %ipx", async (width) => {
+it.each([390, 732])("aligns period names and hours at %ipx", async (width) => {
   await page.viewport(width, 844);
   const el = await mount(answering(withWinterHours));
   const tableWidth = width - 32;
@@ -227,25 +224,13 @@ it.each([390, 732])("aligns the department band and period rows at %ipx", async 
   expect(grid.getBoundingClientRect().width).toBe(tableWidth);
 
   const introLink = el.shadowRoot!.querySelector(".intro a")!;
-  const department = cell(grid, "department:restaurant", "period")!;
-  const title = department.querySelector('[part="phone-row-title"]')!;
   const lunch = cell(grid, "period:p1", "period")!;
   const swatch = lunch.querySelector("[part~=swatch]")!;
   const hours = lunch.querySelector("[part~=phone-hours]")!;
-  const left = title.getBoundingClientRect().left;
+  const left = swatch.getBoundingClientRect().left;
 
   expect.soft(introLink.getBoundingClientRect().height).toBeGreaterThan(0);
-  expect.soft(swatch.getBoundingClientRect().left).toBeCloseTo(left, 1);
   expect.soft(hours.getBoundingClientRect().left).toBeCloseTo(left, 1);
-  expect.soft(getComputedStyle(title)).toMatchObject({
-    fontSize: "15px",
-    fontWeight: "600",
-    lineHeight: "21px",
-  });
-  expect.soft(getComputedStyle(cell(grid, "department:bar", "period")!)).toMatchObject({
-    paddingBlockStart: "8px",
-    paddingBlockEnd: "8px",
-  });
 });
 
 it("moves the desktop and phone Now marks when the passive minute read returns", async () => {
@@ -261,74 +246,42 @@ it("moves the desktop and phone Now marks when the passive minute read returns",
     const grid = await loaded(el);
     const marks = () => [...grid.shadowRoot!.querySelectorAll('[part="now"]')];
     const runningRows = () => marks().map((mark) => mark.closest("tr")?.dataset.rowKey);
-    expect(runningRows()).toEqual(["period:p1", "period:p3"]);
+    expect(runningRows()).toEqual(["period:p1"]);
     expect(getComputedStyle(marks()[0]!, "::before").width).toBe("4px");
     await page.viewport(390, 844);
     await expect.poll(() => marks()[0]?.parentElement?.part.contains("phone-row-end")).toBe(true);
-    expect(runningRows()).toEqual(["period:p1", "period:p3"]);
+    expect(runningRows()).toEqual(["period:p1"]);
     expect(getComputedStyle(marks()[0]!, "::before").width).toBe("4px");
     data.departments[0]!.runningPeriodId = "p2";
     data.departments[2]!.runningPeriodId = null;
     await vi.advanceTimersByTimeAsync(60_000);
     await expect.poll(runningRows).toEqual(["period:p2"]);
-    expect(cell(grid, "department:bar", "period")?.textContent).toContain("Closed now");
     data.clockReadable = false;
     await vi.advanceTimersByTimeAsync(60_000);
     await expect.poll(runningRows).toEqual([]);
-    expect(cell(grid, "department:bar", "period")?.textContent).not.toContain("Closed now");
     await page.viewport(1280, 900);
     await expect.poll(() => grid.hasAttribute("phone-rows")).toBe(false);
     expect(runningRows()).toEqual([]);
-    expect(cell(grid, "department:bar", "period")?.textContent).not.toContain("Closed now");
   } finally {
     vi.useRealTimers();
   }
 });
 
-it("M3: department rows are group headings, bold on a shaded band across every cell, and an empty department says No periods", async () => {
+it.each([390, 1280])("shows No periods on an empty department tab at %i px", async (width) => {
+  await page.viewport(width, 844);
   const data = model();
-  data.departments = [
-    ...data.departments,
-    {
-      id: "kiosk",
-      name: "Terrace kiosk",
-      active: true,
-      runningPeriodId: null,
-      zones: [],
-      periods: [],
-      seasonWeeks: [],
-    },
-  ];
+  data.departments[0]!.periods = [];
   const el = await mount(answering(() => data));
-  const grid = await loaded(el);
-  const cells = (key: string) => [
-    ...grid.shadowRoot!.querySelectorAll<HTMLElement>(`tr[data-row-key="${key}"] td`),
-  ];
-  for (const key of ["department:restaurant", "department:bar", "department:kiosk"])
-    for (const td of cells(key)) expect(td.part.contains("department-cell"), key).toBe(true);
-  for (const td of cells("period:p1")) expect(td.getAttribute("part")).toBeNull();
-  expect(cells("department:restaurant")[0]!.getAttribute("colspan")).toBe("5");
-  const band = getComputedStyle(cells("department:bar")[0]!).backgroundColor;
-  expect(band).not.toBe("rgba(0, 0, 0, 0)");
-  expect(getComputedStyle(cells("department:bar").at(-1)!).backgroundColor).toBe(band);
-  expect(getComputedStyle(cells("period:p3")[0]!).backgroundColor).not.toBe(band);
-  expect(Number(getComputedStyle(cells("department:bar")[0]!).fontWeight)).toBeGreaterThanOrEqual(
-    600,
-  );
-  expect(cell(grid, "department:kiosk", "period")!.textContent).toContain("No periods");
-  expect(cell(grid, "department:kiosk", "period")!.textContent).toContain("Closed now");
-  expect(
-    grid.shadowRoot!.querySelector('tr[data-row-key="department:kiosk"]')?.nextElementSibling,
-  ).toBeNull();
-  expect(cell(grid, "department:bar", "period")!.textContent).not.toContain("No periods");
-  setLocale("es");
-  el.requestUpdate();
-  await el.updateComplete;
-  await grid.updateComplete;
-  expect(cell(grid, "department:kiosk", "period")!.textContent).toContain(
-    VENUE_SERVICE_STRINGS.es["period.no_periods"],
-  );
+  await expect
+    .poll(() => table(el)?.shadowRoot?.querySelector(".empty-read-message")?.textContent?.trim())
+    .toBe("No periods");
 });
+
+function withThirdPeriod(data: OpeningHoursModel) {
+  data.departments[0]!.periods = [...data.departments[0]!.periods, ...data.departments[2]!.periods];
+  data.departments[2]!.periods = [];
+  return data;
+}
 
 function withWinterHours(): OpeningHoursModel {
   const read = model();
@@ -357,10 +310,13 @@ function withWinterHours(): OpeningHoursModel {
 it("shows the current season's grouped hours and distinguishes periods open only elsewhere", async () => {
   const grid = await loaded(
     await mount(
-      answering(withWinterHours, () => [
-        ...paintedIn(),
-        { periodId: "p3", seasons: [{ id: "summer", name: "Summer" }], specialDays: [] },
-      ]),
+      answering(
+        () => withThirdPeriod(withWinterHours()),
+        () => [
+          ...paintedIn(),
+          { periodId: "p3", seasons: [{ id: "summer", name: "Summer" }], specialDays: [] },
+        ],
+      ),
     ),
   );
   expect(grid.columns.find(({ key }) => key === "hours")?.label).toBe("Hours in Winter (now)");
@@ -384,7 +340,7 @@ it("shows the current season's grouped hours and distinguishes periods open only
     .toContain("No hours yet.");
   expect(cell(grid, "period:p3", "hours")?.textContent?.trim()).toBe("—");
   expect(cell(grid, "period:p2", "hours")?.querySelector("a")?.getAttribute("href")).toBe(
-    "/opening-hours/view/season/season/winter/department/restaurant/paint/p2?back=/periods",
+    "/opening-hours/view/season/season/winter/department/restaurant/paint/p2?back=%2Fvenue-operations%2Fdepartment%2Frestaurant%2Fview%2Fperiods",
   );
   const viewer = await loaded(await mount(answering(withWinterHours), true));
   await expect
@@ -529,9 +485,9 @@ it("Open in lists the seasons in order, then the special days, each linking to i
     "Company dinners",
   ]);
   expect(chips.map((chip) => chip.getAttribute("href"))).toEqual([
-    "/opening-hours/view/season/season/summer/department/restaurant?back=/periods",
-    "/opening-hours/view/season/season/winter/department/restaurant?back=/periods",
-    "/opening-hours/view/special-day/special-day/sd1?back=/periods",
+    "/opening-hours/view/season/season/summer/department/restaurant?back=%2Fvenue-operations%2Fdepartment%2Frestaurant%2Fview%2Fperiods",
+    "/opening-hours/view/season/season/winter/department/restaurant?back=%2Fvenue-operations%2Fdepartment%2Frestaurant%2Fview%2Fperiods",
+    "/opening-hours/view/special-day/special-day/sd1?back=%2Fvenue-operations%2Fdepartment%2Frestaurant%2Fview%2Fperiods",
   ]);
   expect(chips.map((chip) => chip.getAttribute("aria-label"))).toEqual([
     "Lunch in Summer",
@@ -550,7 +506,7 @@ it("an unused period shows its colour and a plain name, and says Nowhere yet; a 
     answering(() => {
       const m = model();
       m.departments[0]!.periods[1]!.colour = "green";
-      return m;
+      return withThirdPeriod(m);
     }),
   );
   const grid = await loaded(el);
@@ -595,15 +551,11 @@ it("shows nothing in Open in while the painted-in read has not answered", async 
   expect(getComputedStyle(name("period:p1")).color).toBe(unanswered);
 });
 
-it.each(["en", "es"])("heading and Add period share the top row (%s)", async (locale) => {
+it.each(["en", "es"])("Calendar text and Add period share the top row (%s)", async (locale) => {
   setLocale(locale);
   const el = await mount();
   await loaded(el);
-  const heading = el.shadowRoot!.querySelector("h1")!;
-  expect(heading, "Periods has a page heading").not.toBeNull();
-  expect(heading.textContent!.trim()).toBe(
-    locale === "en" ? "Periods" : VENUE_SERVICE_STRINGS.es["period.title"],
-  );
+  const heading = el.shadowRoot!.querySelector(".intro")!;
   expect(table(el)?.hasAttribute("phone-rows")).toBe(false);
   const h = heading.getBoundingClientRect();
   const add = el.shadowRoot!.querySelector("[data-test=add-period]")!.getBoundingClientRect();
@@ -615,45 +567,34 @@ it.each(["en", "es"])("heading and Add period share the top row (%s)", async (lo
 
 const dialogOf = (el: PeriodsList) => el.shadowRoot!.querySelector<PeriodDialog>("period-dialog");
 
-it("a period row opens its page; a department row opens nothing; the pinned actions column holds an Edit/Delete menu per period", async () => {
+it("a period row opens its page; the pinned actions column holds an Edit/Delete menu per period", async () => {
   const read = answering();
   const el = await mount((async (path: string, ...rest: unknown[]) =>
     path.split("?")[0]!.endsWith("/delete-impact")
       ? new Promise(() => {})
       : (read as (...args: unknown[]) => unknown)(path, ...rest)) as DashboardRequest);
   const grid = await loaded(el);
-  for (const row of grid.rows)
-    expect(grid.rowActivation!(row), `${row.kind}:${row.id}`).toBe(
-      row.kind === "period" ? "click" : "none",
-    );
+  for (const row of grid.rows) expect(grid.rowActivation!(row), `period:${row.id}`).toBe("click");
   const activator = (key: string) =>
     grid.shadowRoot!.querySelector(`tr[data-row-key="${key}"] .row-activate`);
   expect(activator("period:p1")?.tagName).toBe("A");
-  expect(activator("period:p1")?.getAttribute("href")).toBe("/periods/period/p1");
+  expect(activator("period:p1")?.getAttribute("href")).toBe(`${restaurantTab}/period/p1`);
   expect(activator("period:p1")!.getAttribute("aria-label")).toBe("Edit Lunch");
-  expect(grid.shadowRoot!.querySelectorAll("a.row-activate")).toHaveLength(3);
-  expect(activator("department:restaurant")).toBeNull();
-  expect(activator("department:bar")).toBeNull();
+  expect(grid.shadowRoot!.querySelectorAll("a.row-activate")).toHaveLength(2);
   await userEvent.click(cell(grid, "period:p1", "customerMenu")!, { force: true });
   await expect.poll(() => dialogOf(el)?.period?.id).toBe("p1");
   dialogOf(el)!.dispatchEvent(new CustomEvent("period-close", { bubbles: true, composed: true }));
   await expect.poll(() => dialogOf(el)).toBeNull();
 
   expect(grid.columns.find((c) => c.key === "actions")?.pinned).toBe("end");
-  for (const key of ["department:restaurant", "department:bar"])
-    expect(
-      grid.shadowRoot!.querySelector(`tr[data-row-key="${key}"] [data-test=delete-period]`),
-      key,
-    ).toBeNull();
-  expect(grid.shadowRoot!.querySelectorAll("[data-test=delete-period]")).toHaveLength(3);
+  expect(grid.shadowRoot!.querySelectorAll("[data-test=delete-period]")).toHaveLength(2);
   for (const [key, name] of [
     ["period:p1", "Lunch"],
     ["period:p2", "Christmas set menu"],
-    ["period:p3", "All day"],
   ]) {
     const bins = cell(grid, key!, "actions")!.querySelectorAll("[data-test=delete-period]");
     const action = cell(grid, key!, "actions")!.querySelector("[data-test=edit-period]")!;
-    expect(action.getAttribute("href")).toBe(`/periods/period/${key!.slice(7)}`);
+    expect(action.getAttribute("href")).toBe(`${restaurantTab}/period/${key!.slice(7)}`);
     expect(action.getAttribute("href")).toBe(
       action.closest("tr")!.querySelector("a.row-activate")!.getAttribute("href"),
     );
@@ -663,7 +604,7 @@ it("a period row opens its page; a department row opens nothing; the pinned acti
       cell(grid, key!, "actions")!.querySelector("[data-test=edit-period]")!.textContent!.trim(),
     ).toBe("Edit");
   }
-  expect(grid.shadowRoot!.querySelectorAll("wt-row-actions")).toHaveLength(3);
+  expect(grid.shadowRoot!.querySelectorAll("wt-row-actions")).toHaveLength(2);
   expect(el.shadowRoot!.querySelector("wt-row-actions")).toBeNull();
   const bin = cell(grid, "period:p1", "actions")!.querySelector<HTMLElementTagNameMap["wt-button"]>(
     "[data-test=delete-period]",
@@ -676,7 +617,7 @@ it("a period row opens its page; a department row opens nothing; the pinned acti
     .poll(() => el.shadowRoot!.querySelector("period-delete-dialog")?.period?.id)
     .toBe("p1");
   expect(dialogOf(el)).toBeNull();
-  expect(el.shadowRoot!.querySelector("h1")!.textContent!.trim()).toBe("Periods");
+  expect(grid.getAttribute("aria-label")).toBe("Periods");
   expect(el.shadowRoot!.querySelector("[data-test=add-period]")!.textContent!.trim()).toBe(
     "Add period",
   );
@@ -744,7 +685,6 @@ it("at 390px period rows keep their swatches and menus inside the available widt
     name.selectNodeContents(long.querySelector('[part="name"]')!);
     expect(swatches[1]!.right).toBeLessThan(name.getClientRects()[0]!.left);
     expect(swatches.map(({ width, height }) => [width, height])).toEqual([
-      [14, 14],
       [14, 14],
       [14, 14],
     ]);
@@ -827,13 +767,14 @@ it("a venue viewer sees the list and its links but no Add and no actions column"
   const grid = await loaded(el);
   expect(grid.columns.some((c) => c.key === "actions")).toBe(false);
   expect(el.shadowRoot!.querySelector("[data-test=add-period]")).toBeNull();
-  expect(keys(grid)).toHaveLength(5);
+  expect(keys(grid)).toHaveLength(2);
   await expect.poll(() => grid.shadowRoot!.querySelectorAll("a[part~=chip]").length).toBe(3);
   expect(grid.shadowRoot!.querySelectorAll(".row-activate")).toHaveLength(0);
 });
 
 it("names a missing menu by its recorded id", async () => {
   const data = model();
+  withThirdPeriod(data);
   data.menus = [{ id: "lunch", name: "Lunch menu", active: true, includes: [] }];
   const el = await mount(answering(() => data));
   const grid = await loaded(el);
@@ -869,7 +810,7 @@ it("recovers a failed first read and ignores reads that answer after removal", a
   await new Promise((done) => setTimeout(done, 0));
   await el.updateComplete;
   expect(table(el)).toBe(grid);
-  expect(keys(grid)).toHaveLength(5);
+  expect(keys(grid)).toHaveLength(2);
 });
 
 it("shows one panel when seasons and special days cannot be read, and Try again reads it again", async () => {
@@ -989,7 +930,7 @@ const PAINTED_IN_PAGE = "page: The seasons and special days of each period could
 const PLANS_IN_PAGE = "page: Floor plans could not be loaded.";
 
 it.each([false, true])(
-  "the keyboard follows Try again from the table to the page, and goes to the heading once every read is back (live data: %s)",
+  "the keyboard follows Try again from the table to the page, and goes to the introduction once every read is back (live data: %s)",
   async (live) => {
     const { el, settle } = await mountHeld(live);
     for (const name of ["periods", "painted", "floorPlans"] as const) await settle(name, false);
@@ -1001,9 +942,9 @@ it.each([false, true])(
     await settle("painted", true);
     await expect.poll(() => keyboardAt(el)).toBe(PLANS_IN_PAGE);
     await settle("floorPlans", true);
-    await expect.poll(() => keyboardAt(el)).toBe("h1");
+    await expect.poll(() => keyboardAt(el)).toBe("p");
     expect(failedWords(el)).toEqual([]);
-    expect(getComputedStyle(el.shadowRoot!.querySelector("h1")!).outlineStyle).toBe("none");
+    expect(getComputedStyle(el.shadowRoot!.querySelector(".intro")!).outlineStyle).toBe("solid");
   },
 );
 
@@ -1032,7 +973,7 @@ it.each([false, true])(
     await expect.poll(() => failedWords(el)).toEqual(["Periods could not be loaded."]);
     await pressTryAgain(el);
     await settle("periods", true);
-    await expect.poll(() => keyboardAt(el)).toBe("h1");
+    await expect.poll(() => keyboardAt(el)).toBe("p");
   },
 );
 
@@ -1111,7 +1052,7 @@ it("the keyboard is not put on a Try again the table is about to take away", asy
   await settled();
   release();
   await expect.poll(() => failedWords(el)).toEqual([]);
-  await expect.poll(() => keyboardAt(el)).toBe("h1");
+  await expect.poll(() => keyboardAt(el)).toBe("p");
 });
 
 it("leaves the keyboard on a control the person goes to while its move waits for the table", async () => {
@@ -1161,7 +1102,7 @@ it.each([false, true])(
 );
 
 it("on a period's page, the keyboard goes from Try again to that page's heading, and stays in the form when it is there", async () => {
-  history.replaceState({}, "", "/periods/period/p1");
+  history.replaceState({}, "", `${restaurantTab}/period/p1`);
   const { el, settle } = await mountHeld(false);
   await settle("periods", true);
   await settle("floorPlans", true);
@@ -1172,7 +1113,7 @@ it("on a period's page, the keyboard goes from Try again to that page's heading,
     .toEqual(["The seasons and special days of each period could not be loaded."]);
   await pressTryAgain(el);
   await settle("painted", true);
-  await expect.poll(() => keyboardAt(el)).toBe("h1");
+  await expect.poll(() => keyboardAt(el)).toBe("h2");
   expect(deepActiveElement()!.textContent!.trim()).toBe("Lunch");
 
   el.api.rereadWatches();
@@ -1209,9 +1150,7 @@ it("with no departments, a failed periods read replaces the empty sentence with 
     }),
   );
   const sentence = () => table(el)?.shadowRoot?.querySelector(".empty-read-message") ?? null;
-  await expect
-    .poll(() => sentence()?.textContent)
-    .toBe("No departments yet. Add one in Departments.");
+  await expect.poll(() => sentence()?.textContent).toBe("No periods");
   expect(failedWords(el)).toEqual([]);
   const grid = table(el)!;
   const toolbar = grid.shadowRoot!.querySelector("[part=toolbar]")!;
@@ -1257,17 +1196,17 @@ it.each([1280, 390])(
       ["No periods", "No hours yet.", "Set hours", "Nowhere yet"].filter((words) =>
         shown().includes(words),
       );
-    const forPeriods = ["No periods"];
+
     const link = ["Set hours"];
     const forPainted = ["No hours yet.", ...link, ...(phone ? [] : ["Nowhere yet"])];
     const readThings = () => {
-      for (const words of ["Restaurant", "Lunch", "Christmas set menu", "Bar", "Lunch menu"])
+      for (const words of ["Lunch", "Christmas set menu", "Lunch menu"])
         expect(shown()).toContain(words);
       for (const words of ["20:00–00:30", "Summer", "Winter", "Company dinners"])
         expect(shown()).toContain(words);
       expect(grid.shadowRoot!.querySelectorAll("wt-row-actions")).toHaveLength(2);
     };
-    await expect.poll(absences).toEqual([...forPeriods, ...forPainted]);
+    await expect.poll(absences).toEqual(forPainted);
     readThings();
 
     down.periods = true;
@@ -1282,13 +1221,13 @@ it.each([1280, 390])(
     await expect
       .poll(() => failedWords(el))
       .toEqual(["The seasons and special days of each period could not be loaded."]);
-    await expect.poll(absences).toEqual([...forPeriods, ...link]);
+    await expect.poll(absences).toEqual(link);
     readThings();
 
     down.painted = false;
     el.api.rereadWatches();
     await expect.poll(() => failedWords(el)).toEqual([]);
-    await expect.poll(absences).toEqual([...forPeriods, ...forPainted]);
+    await expect.poll(absences).toEqual(forPainted);
     readThings();
   },
 );
@@ -1416,13 +1355,11 @@ it("Spanish: the heading, the add button, the column headings and the not-painte
   setLocale("es");
   const el = await mount();
   const grid = await loaded(el);
-  expect(el.shadowRoot!.querySelector("h1")!.textContent!.trim()).toBe(
-    VENUE_SERVICE_STRINGS.es["period.title"],
-  );
+  expect(grid.getAttribute("aria-label")).toBe(VENUE_SERVICE_STRINGS.es["period.title"]);
   expect(el.shadowRoot!.querySelector("[data-test=add-period]")!.textContent!.trim()).toBe(
     VENUE_SERVICE_STRINGS.es["period.add_button"],
   );
-  const headers = [...grid.shadowRoot!.querySelectorAll("tbody th")].map((th) =>
+  const headers = [...grid.shadowRoot!.querySelectorAll("thead th")].map((th) =>
     th.textContent!.trim(),
   );
   expect(headers).toEqual(
@@ -1593,8 +1530,12 @@ it("Floor plan follows Staff-only menus, shows a fixed set and shows the inherit
   expect(getComputedStyle(inherited!).color).not.toBe(
     getComputedStyle(cell(grid, "period:p1", "floorPlan")!).color,
   );
+  el.departmentId = "bar";
+  await el.updateComplete;
+  await grid.updateComplete;
   expect(cell(grid, "period:p3", "floorPlan")!.textContent!.trim()).toBe("—");
-  expect(cell(grid, "department:restaurant", "floorPlan")).toBeNull();
+
+  el.departmentId = "restaurant";
   setLocale("es");
   el.requestUpdate();
   await el.updateComplete;
@@ -1656,7 +1597,7 @@ it("says when the floor plan sets cannot be read", async () => {
   await expect.poll(() => failedWords(el)).toEqual(["Floor plans could not be loaded."]);
   const grid = table(el)!;
   expect(failedPanels(el)[0]!.getRootNode()).toBe(el.shadowRoot);
-  expect(keys(grid)).toHaveLength(5);
+  expect(keys(grid)).toHaveLength(2);
   expect(getComputedStyle(grid.shadowRoot!.querySelector("tbody")!).opacity).toBe("1");
 });
 
@@ -1679,6 +1620,10 @@ it.each([
         return data;
       }),
     );
+    if (venue === "one period") {
+      el.departmentId = "bar";
+      history.replaceState({}, "", "/venue-operations/department/bar/view/periods");
+    }
     const grid = await loaded(el);
     down = true;
     el.api.rereadWatches();
@@ -1778,7 +1723,7 @@ it("shows a fixed default by name and a missing plan ID as a dash", async () => 
   expect(cell(grid, "period:p2", "floorPlan")!.textContent!.trim()).toBe("—");
 });
 
-beforeEach(() => history.replaceState({}, "", "/periods"));
+beforeEach(() => history.replaceState({}, "", restaurantTab));
 
 it("offers localized remembered column choices for waitron.periods.table", async () => {
   setLocale("es-ES");

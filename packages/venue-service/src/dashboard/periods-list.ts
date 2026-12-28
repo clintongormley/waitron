@@ -19,7 +19,6 @@ import {
   DialogEntryHistory,
   ListRefusalActions,
   baseStyles,
-  leftToBrowser,
   leaveCoordinatorFor,
   navigationGuardFor,
   pageTitleStyles,
@@ -55,15 +54,13 @@ import "./period-delete-dialog.js";
 
 type Department = OpeningHoursModel["departments"][number];
 type Period = Department["periods"][number];
-type ListedPeriod = Period & {
-  kind: "period";
+export type PeriodRow = Period & {
   departmentId: string;
   zones: Department["zones"];
   hours: PeriodHours[];
   running: boolean;
 };
-type DepartmentPeriods = { department: Department; periods: ListedPeriod[] };
-export type PeriodRow = ({ kind: "department" } & Department) | ListedPeriod;
+type DepartmentPeriods = { department: Department; periods: PeriodRow[] };
 
 type Deletion = {
   period: Period;
@@ -91,11 +88,9 @@ export class PeriodsList extends LitElement {
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) draftParent?: object;
   @property({ attribute: false }) pageReadFailed = false;
-  @property() departmentId?: string;
+  @property() departmentId = "";
   private get activeDepartments() {
-    return (this.model?.departments ?? []).filter(
-      (d) => d.active && (this.departmentId === undefined || d.id === this.departmentId),
-    );
+    return (this.model?.departments ?? []).filter((d) => d.active && d.id === this.departmentId);
   }
   @state() private model?: OpeningHoursModel;
   @state() private painted?: Map<string, PaintedIn>;
@@ -131,37 +126,29 @@ export class PeriodsList extends LitElement {
     basePath: "",
     primary: "dashboard",
     children: {
-      periods: { view: "view", period: "period" },
       "venue-operations": { department: "department", view: "view", period: "period" },
     },
   });
   private readonly editHistory = new DialogEntryHistory(this.url, "period");
   private navigate(id: "new" | null, replace = false) {
-    void Promise.resolve(
-      this.url.write(
-        this.departmentId === undefined
-          ? { dashboard: "periods", view: id === "new" ? "new" : null, period: null }
-          : { period: id },
-        replace,
-      ),
-    ).then(() => this.restoreAddress());
+    void Promise.resolve(this.url.write({ period: id }, replace)).then(() => this.restoreAddress());
   }
   private get listPath() {
     return departmentPeriodsPath(this.departmentId);
   }
   private get back() {
-    return this.departmentId === undefined ? this.listPath : encodeURIComponent(this.listPath);
+    return encodeURIComponent(this.listPath);
   }
   private periodHoursHref(seasonId: string, departmentId: string, periodId: string) {
     return `${seasonPainterPath({ seasonId, departmentId, paint: periodId })}?back=${this.back}`;
   }
   private get hiddenTab() {
-    return this.departmentId !== undefined && this.url.read("view") !== "periods";
+    return this.url.read("view") !== "periods";
   }
   private openSavedPeriod(periodId: string, departmentId: string) {
     if (this.hiddenTab) return this.showList();
     const season = this.currentSeason();
-    if (!season || (this.departmentId !== undefined && leaveCoordinatorFor(this)?.isDirty())) {
+    if (!season || leaveCoordinatorFor(this)?.isDirty()) {
       this.navigate(null, true);
       return;
     }
@@ -171,22 +158,18 @@ export class PeriodsList extends LitElement {
     else history.replaceState(history.state, "", href);
   }
   private restoreAddress() {
-    if (this.departmentId !== undefined) {
-      if (
-        this.url.read("dashboard") !== "venue-operations" ||
-        this.url.read("department") !== this.departmentId ||
-        this.url.read("view") !== "periods"
-      )
-        return;
-    } else if (this.url.read("dashboard") !== "periods") return;
-    const id = this.url.read("period") ?? (this.url.read("view") === "new" ? "new" : null);
+    if (
+      this.url.read("dashboard") !== "venue-operations" ||
+      this.url.read("department") !== this.departmentId ||
+      this.hiddenTab
+    )
+      return;
+    const id = this.url.read("period");
     if (!this.model || (id !== null && id === this.closingPeriod)) return;
     this.closingPeriod = undefined;
-    const department = this.activeDepartments.find((d) =>
-      id === "new" ? d.id === this.departmentId : d.periods.some((p) => p.id === id),
-    );
+    const department = this.activeDepartments[0];
     const period = department?.periods.find((p) => p.id === id);
-    const missing = id === "new" ? this.departmentId !== undefined && !department : !period;
+    const missing = id === "new" ? !department : !period;
     if (id !== null && (this.readOnly || missing)) {
       this.periods.dismiss();
       this.showList();
@@ -217,10 +200,7 @@ export class PeriodsList extends LitElement {
     this.closingPeriod = id;
     // Let the removed editor unregister its draft before the guarded history move.
     await this.updateComplete;
-    const outcome = await this.editHistory.close(
-      id,
-      this.departmentId === undefined ? ["view"] : [],
-    );
+    const outcome = await this.editHistory.close(id, []);
     if (outcome && outcome !== "proceeded" && this.closingPeriod === id) {
       this.closingPeriod = undefined;
       this.showList();
@@ -238,7 +218,7 @@ export class PeriodsList extends LitElement {
 
   constructor() {
     super();
-    new RetryFocus(this, "h1, h2, .intro");
+    new RetryFocus(this, "h2, .intro");
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (!changed.has("readOnly")) return;
@@ -315,7 +295,7 @@ export class PeriodsList extends LitElement {
           >`,
     );
   }
-  private hoursCell(row: ListedPeriod, phone = false) {
+  private hoursCell(row: PeriodRow, phone = false) {
     if (row.hours.length > 3) return html`<span part="muted">${t("period.hours_vary")}</span>`;
     if (row.hours.length)
       return phone
@@ -350,7 +330,7 @@ export class PeriodsList extends LitElement {
         : nothing
     }`;
   }
-  private paintedInCell(row: ListedPeriod, phone = false) {
+  private paintedInCell(row: PeriodRow, phone = false) {
     const painted = this.painted?.get(row.id);
     if (!painted) return nothing;
     if (!painted.seasons.length && !painted.specialDays.length)
@@ -398,7 +378,6 @@ export class PeriodsList extends LitElement {
     return this.planned.departments;
   }
   private floorPlanCell(row: PeriodRow) {
-    if (row.kind !== "period") return nothing;
     const sets = this.plannedDepartments()?.get(row.departmentId)?.sets ?? [];
     if (row.floorPlanSetId === null) {
       const inherited = sets.find(({ isDefault }) => isDefault);
@@ -407,7 +386,6 @@ export class PeriodsList extends LitElement {
     return sets.find(({ id }) => id === row.floorPlanSetId)?.name ?? "—";
   }
   private actions(row: PeriodRow) {
-    if (row.kind !== "period") return nothing;
     return html`<wt-row-actions label=${`${row.name}: ${t("menu.actions")}`}>
       ${itemEditLink({
         test: "edit-period",
@@ -430,16 +408,16 @@ export class PeriodsList extends LitElement {
   }
 
   private async edit(row: PeriodRow, opener?: HTMLElement) {
-    if (row.kind !== "period" || this.deleting || this.readOnly) return;
-    await this.editHistory.push(row.id, this.departmentId === undefined ? ["view"] : []);
+    if (this.deleting || this.readOnly) return;
+    await this.editHistory.push(row.id, []);
     this.restoreAddress();
     if (this.address === row.id) this.editOpener = opener;
   }
 
-  private swatch(row: ListedPeriod) {
+  private swatch(row: PeriodRow) {
     return html`<span part=${`swatch colour-${row.colour}`} data-colour=${row.colour}></span>`;
   }
-  private menus(row: ListedPeriod, phone = false) {
+  private menus(row: PeriodRow, phone = false) {
     const staff = phone && this.staffMenus(row);
     return phoneRowJoined(
       [
@@ -456,15 +434,11 @@ export class PeriodsList extends LitElement {
       phone ? " · " : ", ",
     );
   }
-  private staffMenus(row: ListedPeriod): string {
+  private staffMenus(row: PeriodRow): string {
     return row.staffMenuIds.map((id) => this.menuName(id)).join(", ");
   }
-  private closedMark(department: Department) {
-    return this.model?.clockReadable && department.runningPeriodId === null
-      ? html`<span part="closed-now">${t("period.closed_now")}</span>`
-      : nothing;
-  }
-  private nowMark(row: ListedPeriod) {
+
+  private nowMark(row: PeriodRow) {
     return row.running ? html`<span part="now">${t("period.now")}</span>` : nothing;
   }
   /** The one panel's words for this page's reads: an unreachable box first, else the first
@@ -504,16 +478,8 @@ export class PeriodsList extends LitElement {
       "row-refusal",
     );
   }
-  #saysNoPeriods(department: Department) {
-    return department.periods.length === 0 && !this.readError;
-  }
+
   private phoneRow(row: PeriodRow) {
-    if (row.kind === "department") {
-      return {
-        title: html`${row.name}${this.closedMark(row)}`,
-        detail: this.#saysNoPeriods(row) ? t("period.no_periods") : nothing,
-      };
-    }
     const hours = this.hoursCell(row, true);
     return {
       title: html`<span part="period-name"
@@ -534,9 +500,8 @@ export class PeriodsList extends LitElement {
       const week = seasonWeek(department.seasonWeeks, season?.id ?? "");
       return {
         department,
-        periods: department.periods.map((period): ListedPeriod => ({
+        periods: department.periods.map((period): PeriodRow => ({
           ...period,
-          kind: "period",
           departmentId: department.id,
           zones: department.zones,
           hours: periodHours(week, period.id),
@@ -549,21 +514,12 @@ export class PeriodsList extends LitElement {
     const inTable = this.address === null && groups.length === 0 && this.readError !== undefined;
     const pagePanel =
       this.pageReadFailed || inTable || panelInWindow ? nothing : this.#renderFailure(failure);
-    const scoped = this.departmentId !== undefined;
-    const rows: PeriodRow[] = groups.flatMap<PeriodRow>(({ department, periods }) =>
-      scoped ? periods : [{ ...department, kind: "department" }, ...periods],
-    );
+    const rows = groups.flatMap(({ periods }) => periods);
     const columns: DataTableColumn<PeriodRow>[] = [
       {
         key: "period",
         label: t("period.column.period"),
         cell: (row) => {
-          if (row.kind === "department")
-            return html`${row.name}${this.closedMark(row)}${
-              this.#saysNoPeriods(row)
-                ? html`<span part="no-periods">${t("period.no_periods")}</span>`
-                : nothing
-            }`;
           return html`<span part="period-name"
               >${this.swatch(row)}<span part=${row.running ? "name running-name" : "name"}
                 >${row.name}</span
@@ -580,19 +536,19 @@ export class PeriodsList extends LitElement {
               { season: season.name },
             )
           : t("period.hours"),
-        cell: (row) => (row.kind === "period" ? this.hoursCell(row) : nothing),
+        cell: (row) => this.hoursCell(row),
       },
       {
         key: "customerMenu",
         choosable: "shown",
         label: t("period.customer_menu"),
-        cell: (row) => (row.kind === "period" ? this.menus(row) : nothing),
+        cell: (row) => this.menus(row),
       },
       {
         key: "staffMenus",
         choosable: "shown",
         label: t("opening.staff_menus"),
-        cell: (row) => (row.kind === "period" ? this.staffMenus(row) || "—" : nothing),
+        cell: (row) => this.staffMenus(row) || "—",
       },
       ...(this.plannedDepartments()?.size
         ? [
@@ -608,7 +564,7 @@ export class PeriodsList extends LitElement {
         key: "paintedIn",
         choosable: "shown",
         label: t("period.painted_in"),
-        cell: (row) => (row.kind === "period" ? this.paintedInCell(row) : nothing),
+        cell: (row) => this.paintedInCell(row),
       },
       ...(this.readOnly
         ? []
@@ -624,7 +580,7 @@ export class PeriodsList extends LitElement {
     const heading = this.address
       ? this.address === "new"
         ? t("period.add")
-        : model?.departments.flatMap((d) => d.periods).find((p) => p.id === this.address)?.name
+        : rows.find((p) => p.id === this.address)?.name
       : t("period.title");
     const help = html`<wt-help-tooltip
       placement="inline"
@@ -638,41 +594,16 @@ export class PeriodsList extends LitElement {
       ${t(this.readOnly ? "period.viewer_calendar_before" : "period.calendar_before")}<a
         href=${hoursPath()}
         >${t("period.calendar_link")}</a
-      >${t("period.calendar_after")}${scoped ? help : nothing}
+      >${t("period.calendar_after")}${help}
     </p>`;
     const back = () => void this.shadowRoot!.querySelector("period-dialog")!.requestClose();
     const toolbar = html`<div class="toolbar">
       ${
-        scoped && !this.address
+        !this.address
           ? intro
           : html`<div>
-              ${
-                this.address
-                  ? scoped
-                    ? parentLink({
-                        href: this.listPath,
-                        label: t("period.title"),
-                        landmark: t("period.title"),
-                        back,
-                      })
-                    : html`<nav aria-label=${t("period.title")}>
-                        <a
-                          class="parent"
-                          href=${this.listPath}
-                          @click=${(event: MouseEvent) => {
-                            if (leftToBrowser(event)) return;
-                            event.preventDefault();
-                            back();
-                          }}
-                          >${t("period.title")}</a
-                        ><span aria-hidden="true"> ›</span>
-                      </nav>`
-                  : nothing
-              }
-              <div class="title">
-                ${scoped ? html`<h2>${heading}</h2>` : html`<h1>${heading}</h1>`}
-                ${this.address ? nothing : help}
-              </div>
+              ${parentLink({ href: this.listPath, label: t("period.title"), landmark: t("period.title"), back })}
+              <div class="title"><h2>${heading}</h2></div>
             </div>`
       }
       ${
@@ -680,23 +611,17 @@ export class PeriodsList extends LitElement {
           ? nothing
           : html`<wt-button
               data-test="add-period"
-              ?disabled=${!model || (this.departmentId !== undefined && !groups.length)}
+              ?disabled=${!model || !groups.length}
               @click=${() => this.model && !this.deleting && this.navigate("new")}
               >${t("period.add_button")}</wt-button
             >`
       }
     </div>`;
-    if (
-      scoped &&
-      !this.address &&
-      !rows.length &&
-      this.readError &&
-      (this.pageReadFailed || !inTable)
-    )
+    if (!this.address && !rows.length && this.readError && (this.pageReadFailed || !inTable))
       return html`${toolbar}${pagePanel}`;
     return html`${toolbar} ${this.address === null ? nothing : pagePanel}
       <div class="periods" ?hidden=${this.address !== null}>
-        ${scoped ? nothing : intro} ${this.address === null ? pagePanel : nothing}
+        ${this.address === null ? pagePanel : nothing}
         <wt-data-table
           wrap-to-fit
           lang=${formatLocale()}
@@ -714,44 +639,21 @@ export class PeriodsList extends LitElement {
           columnPositionLabel=${tableText("table.column_position")}
           .columns=${columns}
           .phoneRow=${(row: PeriodRow) => this.phoneRow(row)}
-          .emptyMessage=${t(scoped ? "period.no_periods" : "menu.no_departments")}
+          .emptyMessage=${t("period.no_periods")}
           .rows=${rows}
           .loading=${!model && !inTable}
           .readError=${inTable && !this.pageReadFailed ? { ...failure!, retry: this.#reread } : undefined}
-          .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
-          .rowParent=${scoped ? undefined : (row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
-          hide-tree-spacer
-          .rowCollapsible=${() => false}
-          .rowRepeatsHeadings=${
-            scoped
-              ? undefined
-              : (row: PeriodRow) =>
-                  row.kind === "department" &&
-                  (row.periods.length > 0 ||
-                    (this.address === null &&
-                      this.periodNotice !== undefined &&
-                      row.id === groups[0]?.department.id))
-          }
-          .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
-          .rowCellParts=${(row: PeriodRow) =>
-            row.kind !== "department"
-              ? scoped && this.readOnly && row.running
-                ? "running-cell"
-                : ""
-              : row.id === groups[0]?.department.id
-                ? "department-cell first-department-cell"
-                : "department-cell"}
+          .rowKey=${(row: PeriodRow) => `period:${row.id}`}
+          .rowCellParts=${(row: PeriodRow) => (this.readOnly && row.running ? "running-cell" : "")}
           .rowHref=${(row: PeriodRow) =>
-            !this.readOnly && row.kind === "period"
-              ? departmentPeriodsPath(this.departmentId, row.id)
-              : null}
+            !this.readOnly ? departmentPeriodsPath(this.departmentId, row.id) : null}
           .rowClick=${this.readOnly ? undefined : (row: PeriodRow, opener: HTMLElement) => this.edit(row, opener)}
           .rowClickLabel=${(row: PeriodRow) => format("painter.edit_period", { name: row.name })}
-          .rowActivation=${(row: PeriodRow) => (row.kind === "period" ? "click" : "none")}
+          .rowActivation=${() => "click"}
           >${this.#renderLinkRefusal()}</wt-data-table
         >
       </div>
-      ${model && !this.readOnly ? this.periods.render(scoped) : nothing} ${deletion}`;
+      ${model && !this.readOnly ? this.periods.render(true) : nothing} ${deletion}`;
   }
 
   /** Closes the delete dialog once its period is gone, else reads what deleting it changes again
