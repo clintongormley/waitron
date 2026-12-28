@@ -530,3 +530,29 @@ it("direct entry serves recovery for a short sales file beside a log", async () 
   expect(serveResolution).toHaveBeenCalledOnce();
   unchanged();
 });
+
+it.each([false, true])(
+  "counts newer sales in the log but never an older total (fuller main file %s)",
+  async (fuller) => {
+    const f = await heldSetup({ crash: { walBytes: 0, invoices: 2 } });
+    if (fuller) {
+      const file = venueDb(f);
+      const wal = await readFile(file + "-wal");
+      checkpointed(file);
+      // Each sale commits separately. Restore the log only through its first commit.
+      const frame = 24 + wal.readUInt32BE(8);
+      let offset = 32;
+      while (!wal.readUInt32BE(offset + 4)) offset += frame;
+      await writeFile(file + "-wal", wal.subarray(0, offset + frame));
+    }
+    const entry = await resolveFirstSetupEntry(f.roots, {});
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+      claimed: true,
+      resolution: true,
+      mayHaveSales: true,
+      salesReadable: true,
+      ...(!fuller && { unsentRecords: 2 }),
+    });
+  },
+);

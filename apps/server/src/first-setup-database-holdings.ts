@@ -74,7 +74,7 @@ const codeOf = (error: unknown) => {
 export async function readSetupDatabase(
   roots: Pick<FirstSetupRoots, "stateDir" | "venueDir">,
   modules: readonly WaitronModule[],
-  onComplete?: (connection: DatabaseSync) => Promise<void>,
+  onFullestRead?: (connection: DatabaseSync) => Promise<void>,
 ): Promise<SetupDatabaseRead> {
   const database = join(roots.venueDir, VENUE_FILE);
   let scratch: string | undefined;
@@ -136,7 +136,9 @@ export async function readSetupDatabase(
     const holdings =
       opened.kind === "wal" ? larger(read, await readMainFile(database, modules)) : read;
     if (damage === undefined) {
-      await onComplete?.(connection);
+      // An older log can hide newer records in the main file and understate the unsent count.
+      if (read.kept === holdings.kept && read.records === holdings.records)
+        await onFullestRead?.(connection);
       return { kind: "read", holdings };
     }
     // Another database's journal rolled into the copy fails an intact database in the same way.
