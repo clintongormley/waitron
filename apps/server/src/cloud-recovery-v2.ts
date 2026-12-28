@@ -1,3 +1,4 @@
+import { readRestoreFlow } from "./restore-flow.js";
 import { AppError } from "@waitron/shared";
 import { MAX_CLOUD_ARCHIVE_BYTES } from "./cloud-backup-limits.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
@@ -381,4 +382,28 @@ export function livePoint(source: unknown, venueId: string) {
     summary: { id: source.sourceDigest, venueId, capturedAt: source.recoverableAt, modules: {} },
     live: { venueId, sourceNodeId: source.sourceNodeId, recoverableAt: source.recoverableAt },
   };
+}
+
+export async function stageCloudRecovery<T>(
+  stateDir: string,
+  state: SavedCloudRecoveryState,
+  stage: () => Promise<T>,
+): Promise<T> {
+  const binding = { requestId: state.requestId, pointId: state.pointId };
+  try {
+    // A published restore needs its mark even if setup stops before stage returns.
+    state.phase = "staged";
+    await saveCloudRecoveryState(stateDir, state);
+    return await stage();
+  } catch (error) {
+    const saved = await readRestoreFlow(stateDir).then(
+      (flow) => isDeepStrictEqual(flow?.request?.managedCloud, binding),
+      () => true,
+    );
+    if (!saved) {
+      delete state.phase;
+      await saveCloudRecoveryState(stateDir, state).catch(() => undefined);
+    }
+    throw error;
+  }
 }

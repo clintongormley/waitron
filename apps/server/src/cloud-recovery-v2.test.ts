@@ -206,10 +206,12 @@ describe("live Cloud selection", () => {
       expiresAt: new Date(Date.now() + 30000).toISOString(),
     };
     let granted = source;
+    let reviewed = source;
     f.rewrite = (action, result) => {
       if (action === "points") return { ...result, live: source };
       const info = { version: 2, source, operationExpiresAt: operationExpiresAt() };
-      if (action === "select" || action === "info") return info;
+      if (action === "info") return { ...info, source: reviewed };
+      if (action === "select") return info;
       if (action !== "read") return result;
       const kit = { version: 2, streamId: point.venueId, pointerSignerPublicKey: "signer", bucket };
       return {
@@ -250,6 +252,24 @@ describe("live Cloud selection", () => {
       bucket.bucket = "different";
       await expect(store.credentials!()).rejects.toMatchObject(cloudUnavailable);
     });
+    bucket.bucket = "backup";
+    const place = vi.fn(async () => {});
+    reviewed = { ...source, recoverableAt: new Date(0).toISOString() };
+    await expect(client.readLive(source.sourceDigest, place, "stage")).rejects.toMatchObject(
+      cloudUnavailable,
+    );
+    expect(place).not.toHaveBeenCalled();
+    reviewed = source;
+    await expect(
+      client.readLive(
+        source.sourceDigest,
+        async () => {
+          throw refused;
+        },
+        "stage",
+      ),
+    ).rejects.toBe(refused);
+    expect((await f.saved()).phase).toBeUndefined();
     for (const invalid of [
       { prefix: "other/" },
       { endpoint: "http://store.example.test" },
@@ -263,6 +283,9 @@ describe("live Cloud selection", () => {
       Object.assign(bucket, original);
     }
     await expect(stat(scratch)).rejects.toMatchObject({ code: "ENOENT" });
+    await client.readLive(source.sourceDigest, place, "stage");
+    expect(place).toHaveBeenCalledOnce();
+    expect((await f.saved()).phase).toBe("staged");
     expect(JSON.stringify(await f.saved())).not.toContain("temporary-secret");
   });
   it("offers the remaining choices after a live upload and passes through expiry", async () => {
