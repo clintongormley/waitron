@@ -218,7 +218,7 @@ it("explains a malformed start on the first Save", async () => {
   await change(el, "dayCutover", "bad");
   expect(save(el).disabled).toBe(false);
   await click(el, "save");
-  expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("Enter a time from 00:00 to 23:59.");
+  expect(q<WtInput>(el, "[name=dayCutover]")!.error).toBe("Enter a valid time.");
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
   expect(save(el).disabled).toBe(true);
 });
@@ -235,7 +235,7 @@ it("marks a blank start silently and explains a malformed time without previewin
   expect(el.shadowRoot!.activeElement).toBe(field);
   expect(save(el).disabled).toBe(true);
   await change(el, "dayCutover", "bad");
-  expect(field.error).toBe("Enter a time from 00:00 to 23:59.");
+  expect(field.error).toBe("Enter a valid time.");
   expect(q<WtFormActions>(el, "wt-form-actions")!.error).toBe("");
   expect(save(el).disabled).toBe(true);
   expect(api.previewBusinessDayStart).not.toHaveBeenCalled();

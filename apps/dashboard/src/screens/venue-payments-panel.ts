@@ -1,6 +1,11 @@
-import { isUnreachableReadError, type VenueConnectionFailure } from "@waitron/dashboard-kit";
+import {
+  invalidFieldsMessage,
+  isUnreachableReadError,
+  type VenueConnectionFailure,
+} from "@waitron/dashboard-kit";
 import { css, html, LitElement, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { requiredMarker } from "@waitron/ui-core/field-styles";
 import { DEFAULT_TIP_RATES, formatAbsoluteDate, parseSuggestedTipRates } from "@waitron/shared";
 import {
   baseStyles,
@@ -78,6 +83,9 @@ export class VenuePaymentsPanel extends LitElement {
       }
       .suggested-tips {
         margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
+      }
+      .required-label {
+        color: var(--wt-color-danger);
       }
       .rate-fields {
         display: grid;
@@ -157,6 +165,7 @@ export class VenuePaymentsPanel extends LitElement {
   @state() private readError: { error: unknown } | null = null;
   @state() private saveError = "";
   @state() private fieldError?: { field: string; code: string };
+  readonly #rateFeedback = new FormFeedback(this);
   readonly #feedback = new FormFeedback(this);
   @state() private editor?: { department: Department; choice: TipChoice | null; error: string };
   #departmentScope?: DraftScope<TipChoice | null>;
@@ -227,6 +236,7 @@ export class VenuePaymentsPanel extends LitElement {
   }
 
   #resetDraft(view: PaymentSettingsView): void {
+    this.#rateFeedback.reset();
     this.#read = view;
     this.#initialChoice =
       this.sharing?.departments.length === 1 ? this.sharing.departments[0]!.choice : null;
@@ -255,6 +265,7 @@ export class VenuePaymentsPanel extends LitElement {
   }
 
   #clearErrors(): void {
+    this.#rateFeedback.reset();
     this.#feedback.reset();
     this.fieldError = undefined;
     this.saveError = "";
@@ -262,6 +273,7 @@ export class VenuePaymentsPanel extends LitElement {
 
   #change(draft: TipsDraft): void {
     if (this.saving) return;
+    if (!draft.tipsEnabled) this.#rateFeedback.reset();
     if (sameChoice(draft.choice, this.#initialChoice)) this.#feedback.reset();
     this.draft = draft;
     this.fieldError = undefined;
@@ -276,17 +288,32 @@ export class VenuePaymentsPanel extends LitElement {
     void this.#feedback.focus(this.renderRoot);
   }
 
+  #rates(draft: TipsDraft) {
+    return draft.tipsEnabled
+      ? draft.tipRates.map((rate) => parseDecimalInput(rate) ?? rate.trim())
+      : null;
+  }
+
+  #rateError(draft: TipsDraft) {
+    const rates = this.#rates(draft);
+    if (!rates) return;
+    const parsed = parseSuggestedTipRates(rates);
+    if (parsed.ok) return;
+    const field = fieldName(parsed.index ?? 0);
+    const missing = parsed.code === "payment.tip_rates_required";
+    if (missing ? this.#rateFeedback.attempted : this.#rateFeedback.checksNumber(field))
+      return { field, code: parsed.code };
+  }
+
   async #save(): Promise<void> {
     const draft = this.draft;
     if (draft === undefined || this.saving || saveActionState(this.#scope).unchanged) return;
     this.#clearErrors();
-    const rates = draft.tipsEnabled
-      ? draft.tipRates.map((rate) => parseDecimalInput(rate) ?? rate.trim())
-      : null;
-    const parsed = rates === null ? null : parseSuggestedTipRates(rates);
-    if (parsed?.ok === false) {
+    this.#rateFeedback.press();
+    const rates = this.#rates(draft);
+    if (this.#rateError(draft)) {
       if (!sameChoice(draft.choice, this.#initialChoice)) this.#feedback.press();
-      this.#refuseField(fieldName(parsed.index ?? 0), parsed.code);
+      void this.#feedback.focus(this.renderRoot);
       return;
     }
     const choice = draft.choice;
@@ -368,17 +395,26 @@ export class VenuePaymentsPanel extends LitElement {
       : nothing;
   }
 
+  #displayedRateError(draft: TipsDraft) {
+    return (
+      this.#rateError(draft) ??
+      (rateSlots.some((i) => fieldName(i) === this.fieldError?.field) ? this.fieldError : undefined)
+    );
+  }
+
   private renderRates(draft: TipsDraft) {
-    const error = rateSlots.some((i) => fieldName(i) === this.fieldError?.field)
-      ? this.fieldError
-      : undefined;
+    const error = this.#displayedRateError(draft);
+    const missing = error?.code === "payment.tip_rates_required";
     return html`<div
       class="suggested-tips"
       role="group"
       aria-labelledby="tips-label"
-      aria-describedby=${error ? "tips-error tips-hint" : "tips-hint"}
+      aria-describedby=${error && !missing ? "tips-required tips-error tips-hint" : "tips-required tips-hint"}
     >
-      <div id="tips-label">${t("venue_settings.tip_rates_label")}</div>
+      <span hidden id="tips-required">${t("content_languages.required")}</span>
+      <div id="tips-label" class=${missing ? "required-label" : ""}>
+        ${t("venue_settings.tip_rates_label")}${requiredMarker(true)}
+      </div>
       <div class="rate-fields">
         ${rateSlots.map(
           (index) =>
@@ -391,22 +427,25 @@ export class VenuePaymentsPanel extends LitElement {
               variant="outlined"
               decimal-locale=${currentLocale()}
               .value=${draft.tipRates[index]!}
-              ?invalid=${error?.field === fieldName(index)}
+              ?invalid=${missing || error?.field === fieldName(index)}
               ?keep-editing=${error?.field === fieldName(index)}
               ?disabled=${this.saving}
+              @focusout=${() => this.#rateFeedback.leaveNumber(fieldName(index))}
               @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector("wt-form-actions wt-button"))}
-              @wt-change=${(event: CustomEvent<{ value: string }>) =>
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                this.#rateFeedback.editNumber(fieldName(index));
                 this.#change({
                   ...draft,
                   tipRates: draft.tipRates.map((rate, i) =>
                     i === index ? event.detail.value : rate,
                   ),
-                })}
+                });
+              }}
             ></wt-price-input>`,
         )}
       </div>
       ${
-        error && this.#feedback.shows(error.field)
+        error && !missing && this.#feedback.shows(error.field)
           ? html`<p id="tips-error" class="error" role="alert">
               ${
                 error.code === "management.request_invalid"
@@ -653,8 +692,8 @@ export class VenuePaymentsPanel extends LitElement {
                       ?disabled=${disabled}
                       label=${t("venue_settings.tip_from")}
                       .value=${choice.from}
-                      .badInputMessage=${t("venue_settings.tip_invalid_date")}
-                      .error=${this.#feedback.attempted && !choice.from ? EMPTY_REQUIRED : this.#feedback.attempted && choice.from > sharing.today ? t("venue_settings.tip_future") : this.fieldError?.field === "from" ? t("venue_settings.tip_invalid_date") : ""}
+                      .badInputMessage=${t("attendance_export.invalid_date")}
+                      .error=${this.#feedback.attempted && !choice.from ? EMPTY_REQUIRED : this.#feedback.attempted && choice.from > sharing.today ? t("venue_settings.tip_future") : this.fieldError?.field === "from" ? t("attendance_export.invalid_date") : ""}
                       @wt-change=${(e: CustomEvent<{ value: string }>) => {
                         this.#datedChoice = { ...choice, from: e.detail.value };
                         change(this.#datedChoice);
@@ -679,10 +718,23 @@ export class VenuePaymentsPanel extends LitElement {
     const error = this.saveError;
     const message =
       error === "venue_settings.payments_refreshed" ? t(error) : error && codeMessage(error);
-    return html`<wt-form-actions .error=${message}>
+    const draft = this.draft!;
+    const fields = new Set<string>();
+    if (draft.tipsEnabled && this.sharing?.departments.length === 1) {
+      if (this.#displayedRateError(draft)) fields.add("tipRates");
+      if (this.fieldError && !this.editor) fields.add(this.fieldError.field.split(".")[0]!);
+      const choice = draft.choice;
+      if (this.#feedback.attempted && choice) {
+        if (!choice.personIds.length) fields.add("personIds");
+        if (!choice.from || choice.from > this.sharing.today) fields.add("from");
+      }
+    }
+    return html`<wt-form-actions
+      .error=${this.#feedback.message({ request: message }, fields, invalidFieldsMessage)}
+    >
       <wt-button
         variant=${action.variant}
-        ?disabled=${action.unchanged || this.saving || (this.#feedback.attempted && this.#invalidChoice(this.draft!.choice))}
+        ?disabled=${action.unchanged || this.saving || !!this.#rateError(this.draft!) || (this.#feedback.attempted && this.#invalidChoice(this.draft!.choice))}
         ?loading=${this.saving}
         @click=${() => void this.#save()}
         >${t("action.save")}</wt-button

@@ -41,11 +41,7 @@ function minutes(time: string): number {
 function timeErrors({ start, end }: Draft): Partial<Record<HourField, string>> {
   if (!start && !end) return {};
   const hourError = (value: string) =>
-    !value
-      ? EMPTY_REQUIRED
-      : !TIME.test(value)
-        ? t("box_status.upgrade_settings.invalid_time")
-        : undefined;
+    !value ? EMPTY_REQUIRED : !TIME.test(value) ? t("backup.schedule.invalid_time") : undefined;
   const startError = hourError(start);
   const endError = hourError(end);
   if (startError || endError) return { start: startError, end: endError };

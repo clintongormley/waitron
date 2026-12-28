@@ -1511,7 +1511,7 @@ export const en = {
   "printers.probe_registered": "Printer reachable. This printer is already added.",
   "printers.probe_page_printer":
     "Printer reachable. It's an office printer, not a receipt printer: see its row below.",
-  "printers.port_invalid": "Enter a whole port number from 1 to 65535",
+  "printers.port_invalid": "Enter a whole port number from 1 to 65535.",
   "printers.device_required": "Enter the device ID",
   "printers.poll_required": "Enter the cloud polling ID",
   "printers.poll_hint": "Identifies a cloud-connected printer that fetches its own jobs.",
@@ -1770,7 +1770,6 @@ export const en = {
   "venue_details.unset": "Not set",
   "venue_details.required": "Enter a value.",
   "venue_details.length": "Use at most 200 characters.",
-  "venue_details.cutover": "Enter a time from 00:00 to 23:59.",
   "venue_details.postcode_invalid": "This postcode is not valid.",
   "venue_details.postcode_province": "This postcode is in another province.",
   "venue_details.province_help": "You can’t change the province here.",
@@ -1798,7 +1797,6 @@ export const en = {
   "venue_settings.tip_people": "Who takes part",
   "venue_settings.tip_nobody": "Nobody yet",
   "venue_settings.tip_from": "Applies from",
-  "venue_settings.tip_invalid_date": "The date is not valid.",
   "venue_settings.tip_future": "The date cannot be after today.",
   "venue_settings.tip_unset": "Not chosen",
   "venue_settings.tip_department": "Who gets the tips: {department}",
@@ -2878,7 +2876,7 @@ export const en = {
   "printers.bluetooth_hide_others": "Hide other devices",
   "printers.bluetooth_pair_title": "Pair a Bluetooth device",
   "printers.bluetooth_pin": "PIN",
-  "printers.bluetooth_pin_hint": "The printer's PIN, often 0000 or 1234 — see its manual.",
+  "printers.bluetooth_pin_hint": "Often 0000 or 1234",
   "printers.bluetooth_pin_invalid":
     "Enter 1 to 16 letters, numbers or symbols, with no spaces or accents.",
   "printers.bluetooth_pairing": "Pairing…",
@@ -5434,7 +5432,6 @@ export const en = {
   "box_status.upgrade_settings.automatic": "Allow automatic installation",
   "box_status.upgrade_settings.hours_help":
     "Use the venue’s local time in HH:MM. The box skips offered installs when both times are empty.",
-  "box_status.upgrade_settings.invalid_time": "Enter a time in HH:MM.",
   "box_status.upgrade_settings.short_window": "The times must be at least 60 minutes apart.",
   "box_status.upgrade_settings.read_failed": "The box could not read upgrade settings.",
   "box_status.upgrade_settings.save_unavailable": "The box could not confirm the save.",
@@ -7066,7 +7063,7 @@ export const es: Record<StringKey, string> = {
   "printers.probe_registered": "Impresora accesible. Esta impresora ya está añadida.",
   "printers.probe_page_printer":
     "Impresora accesible. Es una impresora de oficina, no de tickets: mira su fila abajo.",
-  "printers.port_invalid": "Introduce un número entero de puerto entre 1 y 65535",
+  "printers.port_invalid": "Introduce un número entero de puerto entre 1 y 65535.",
   "printers.device_required": "Introduce el ID del dispositivo",
   "printers.poll_required": "Introduce el ID de consulta en la nube",
   "printers.poll_hint":
@@ -7265,7 +7262,6 @@ export const es: Record<StringKey, string> = {
   "venue_details.unset": "Sin definir",
   "venue_details.required": "Introduce un valor.",
   "venue_details.length": "Usa como máximo 200 caracteres.",
-  "venue_details.cutover": "Introduce una hora entre 00:00 y 23:59.",
   "venue_details.postcode_invalid": "Este código postal no es válido.",
   "venue_details.postcode_province": "Este código postal está en otra provincia.",
   "venue_details.province_help": "Aquí no puedes cambiar la provincia.",
@@ -7293,7 +7289,6 @@ export const es: Record<StringKey, string> = {
   "venue_settings.tip_people": "Quién participa",
   "venue_settings.tip_nobody": "Nadie todavía",
   "venue_settings.tip_from": "Se aplica desde",
-  "venue_settings.tip_invalid_date": "La fecha no es válida.",
   "venue_settings.tip_future": "La fecha no puede ser posterior a hoy.",
   "venue_settings.tip_unset": "Sin elegir",
   "venue_settings.tip_department": "Quién recibe las propinas: {department}",
@@ -8448,8 +8443,7 @@ export const es: Record<StringKey, string> = {
   "printers.bluetooth_hide_others": "Ocultar otros dispositivos",
   "printers.bluetooth_pair_title": "Emparejar un dispositivo Bluetooth",
   "printers.bluetooth_pin": "PIN",
-  "printers.bluetooth_pin_hint":
-    "El PIN de la impresora, a menudo 0000 o 1234; consulta su manual.",
+  "printers.bluetooth_pin_hint": "A menudo 0000 o 1234",
   "printers.bluetooth_pin_invalid":
     "Escribe de 1 a 16 letras, números o símbolos, sin espacios ni acentos.",
   "printers.bluetooth_pairing": "Emparejando…",
@@ -11087,7 +11081,6 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.automatic": "Permitir la instalación automática",
   "box_status.upgrade_settings.hours_help":
     "Usa la hora local del establecimiento en formato HH:MM. El servidor omite la instalación de actualizaciones ofrecidas si dejas ambas horas en blanco.",
-  "box_status.upgrade_settings.invalid_time": "Introduce una hora en formato HH:MM.",
   "box_status.upgrade_settings.short_window":
     "Las horas deben estar separadas al menos 60 minutos.",
   "box_status.upgrade_settings.read_failed":

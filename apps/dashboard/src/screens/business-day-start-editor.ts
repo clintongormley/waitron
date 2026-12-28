@@ -267,7 +267,7 @@ export class BusinessDayStartEditor extends LitElement {
     const errors: Partial<Record<keyof Draft, string>> = {};
     if (!this.draft!.dayCutover.trim()) errors.dayCutover = EMPTY_REQUIRED;
     else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.draft!.dayCutover))
-      errors.dayCutover = t("venue_details.cutover");
+      errors.dayCutover = t("backup.schedule.invalid_time");
     return errors;
   }
   #key(): string {

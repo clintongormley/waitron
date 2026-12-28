@@ -989,8 +989,9 @@ export class ServersScreen extends LitElement {
   async #confirm(): Promise<void> {
     const target = this.target;
     if (!target || this.#working) return;
-    this.confirmationTried = true;
-    if (this.#undeclared(target.action, target.row) || this.#unticked(target.action, target.row)) {
+    this.confirmationTried =
+      this.#undeclared(target.action, target.row) || this.#unticked(target.action, target.row);
+    if (this.confirmationTried) {
       await this.updateComplete;
       const dialog = this.renderRoot.querySelector(`[data-test="${target.action}-dialog"]`);
       if (dialog) await focusFirstInvalid(dialog);

@@ -837,6 +837,10 @@ describe("servers screen retiring a joined spare", () => {
     await confirmRemove(el);
     expect(await messageIn(dialog(el))).toBe(codeMessage("membership.standby_joined"));
     expect(DECLARATIONS.map((name) => declaration(el, name)?.checked)).toEqual([false, false]);
+    expect(DECLARATIONS.map((name) => declaration(el, name)?.invalid)).toEqual([false, false]);
+    expect(confirmButton(el).disabled).toBe(false);
+    await confirmRemove(el);
+    expect(api.removeServer).toHaveBeenCalledOnce();
     expect(confirmButton(el).disabled).toBe(true);
     for (const name of DECLARATIONS) await declare(el, name);
     await confirmRemove(el);

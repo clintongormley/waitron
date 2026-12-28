@@ -374,7 +374,7 @@ describe("the details form's Save, for the address", () => {
     port.shadowRoot!.querySelector("input")!.blur();
     await el.updateComplete;
     expect(port.error).toBe(t("printers.port_invalid"));
-    expect(await state(el, detailsEditTest("save"))).toEqual(ready);
+    expect(await state(el, detailsEditTest("save"))).toEqual(blocked);
     await press(el, detailsEditTest("save"));
     expect(await state(el, detailsEditTest("save"))).toEqual(blocked);
   });

@@ -1757,15 +1757,14 @@ export class PrintersScreen extends LitElement {
       discoveredPrinterLabel(device)
     ).trim();
     this.#printerNameFeedback.press();
-    if (!name) {
-      this.#focusFirstInvalid("[data-test=name-printer-modal]");
-      return;
-    }
     const purpose =
       this.namingPrinter === device && this.canManageStationPrinters
         ? this.printerPurpose
         : emptyPurpose();
-    if (!validPurpose(purpose)) return;
+    if (!name || !validPurpose(purpose)) {
+      this.#focusFirstInvalid("[data-test=name-printer-modal]");
+      return;
+    }
     const assignments = submittedPurpose(purpose);
     const opening = this.#printerNameOpening;
     const addOpening = this.#addPrinterOpening;
@@ -3067,7 +3066,7 @@ export class PrintersScreen extends LitElement {
     const feedback = this.#detailEditFeedback;
     const port = network && feedback.checksNumber("port") && draft.port.trim();
     return {
-      name: feedback.attempted && !draft.name.trim() ? EMPTY_REQUIRED : (draft.nameRefusal ?? ""),
+      name: feedback.attempted && !draft.name.trim() ? EMPTY_REQUIRED : "",
       host: feedback.attempted && network && !draft.host.trim() ? EMPTY_REQUIRED : "",
       port:
         port && (!/^\d+$/.test(port) || Number(port) < 1 || Number(port) > 65535)
@@ -3428,8 +3427,8 @@ export class PrintersScreen extends LitElement {
         required
         ?disabled=${draft.saving}
         .value=${draft.name}
-        .invalid=${errors.name !== ""}
-        .error=${errors.name}
+        .invalid=${errors.name !== "" || !!draft.nameRefusal}
+        .error=${draft.nameRefusal ?? errors.name}
         @wt-change=${change("name")}
       ></wt-input>
       ${
@@ -3485,7 +3484,7 @@ export class PrintersScreen extends LitElement {
 
   #renderDetailEditActions(errors: DetailEditErrors, save: () => void): TemplateResult {
     const draft = this.detailEdit!;
-    const invalid = this.#detailEditFeedback.attempted && hasErrors(errors);
+    const invalid = hasErrors(errors);
     const action = saveActionState(this.#detailEditScope);
     return html`<wt-form-actions
       slot="footer"
@@ -4475,7 +4474,9 @@ export class PrintersScreen extends LitElement {
       this.purposeRefused.name ??
       (this.#printerNameFeedback.attempted && !name.trim() ? EMPTY_REQUIRED : "");
     const action = saveActionState(this.#printerNameScope, { savableAtOpen: true });
-    const purposeValid = validPurpose(this.printerPurpose);
+    const invalid =
+      this.#printerNameFeedback.attempted &&
+      (!validPurpose(this.printerPurpose) || nameError === EMPTY_REQUIRED);
     return html`<wt-modal
       size="standard"
       data-test="name-printer-modal"
@@ -4518,6 +4519,7 @@ export class PrintersScreen extends LitElement {
                 value: this.printerPurpose,
                 choices: this.#purposeChoices,
                 read: this.#purposeRead,
+                attempted: this.#printerNameFeedback.attempted,
                 disabled: this.submitting,
                 error: this.purposeRefused,
                 change: (field, ids) => {
@@ -4538,10 +4540,10 @@ export class PrintersScreen extends LitElement {
           >${t("action.back")}</wt-button
         >
         <wt-button
-          variant=${purposeValid ? action.variant : "secondary"}
+          variant=${action.variant}
           data-test="confirm-add-printer"
           ?loading=${this.submitting}
-          ?disabled=${this.submitting || action.unchanged || !purposeValid || nameError !== ""}
+          ?disabled=${this.submitting || action.unchanged || invalid}
           @click=${() => void this.#registerDiscovered(d)}
           >${t("printers.purpose_add")}</wt-button
         >

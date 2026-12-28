@@ -137,9 +137,7 @@ it("marks missing and invalid upgrade times in Valencian", async () => {
 
   await edit(dialog, "start", "25:00");
   await edit(dialog, "end", "");
-  await expect
-    .poll(() => field(dialog, "start").error)
-    .toBe(words["box_status.upgrade_settings.invalid_time"]);
+  await expect.poll(() => field(dialog, "start").error).toBe(words["backup.schedule.invalid_time"]);
   await expect.poll(() => field(dialog, "end").error).toBe(EMPTY_REQUIRED);
 });
 
@@ -201,8 +199,8 @@ function pending() {
 
 it.each([
   ["start", "", "05:00", EMPTY_REQUIRED],
-  ["start", "3am", "05:00", "Enter a time in HH:MM."],
-  ["end", "03:00", "5:00", "Enter a time in HH:MM."],
+  ["start", "3am", "05:00", "Enter a valid time."],
+  ["end", "03:00", "5:00", "Enter a valid time."],
 ] as const)("marks the %s time for %j to %j", async (name, start, end, sentence) => {
   const { dialog, fetchImpl } = await open();
   await edit(dialog, "start", start);

@@ -1449,8 +1449,14 @@ describe("guided printer calibration", () => {
     expect(api.createPrinter).not.toHaveBeenCalled();
     q(el, 'input[name="print-receipts"]')!.click();
     await flush(el);
+    expect(isDisabled(el, "[data-test=confirm-add-printer]")).toBe(false);
+    q(el, "[data-test=confirm-add-printer]")!.click();
+    await flush(el);
+    expect(api.createPrinter).not.toHaveBeenCalled();
     expect(isDisabled(el, "[data-test=confirm-add-printer]")).toBe(true);
     const profiles = q(el, 'wt-combobox[name="profileIds"]') as WtCombobox;
+    expect(profiles.invalid).toBe(true);
+    await expect.poll(() => profiles.matches(":focus-within")).toBe(true);
     expect(profiles.options).toEqual([{ value: "till", label: "Till" }]);
     await chooseOptions(profiles, ["till"]);
     q(el, 'input[name="print-kitchen-tickets"]')!.click();
@@ -17462,8 +17468,14 @@ describe("office printers in discovery", () => {
     expect(q(el, 'input[name="print-kitchen-tickets"]')).toBeNull();
     q(el, 'input[name="print-invoices"]')!.click();
     await flush(el);
+    expect(isDisabled(el, "[data-test=confirm-add-page-printer]")).toBe(false);
+    q(el, "[data-test=confirm-add-page-printer]")!.click();
+    await flush(el);
+    expect(api.registerPagePrinter).not.toHaveBeenCalled();
     expect(isDisabled(el, "[data-test=confirm-add-page-printer]")).toBe(true);
     const profiles = q(el, 'wt-combobox[name="profileIds"]') as WtCombobox;
+    expect(profiles.invalid).toBe(true);
+    await expect.poll(() => profiles.matches(":focus-within")).toBe(true);
     expect(profiles.options).toEqual([{ value: "till", label: "Till" }]);
     await chooseOptions(profiles, ["till"]);
     typeField(el, "[data-test=page-printer-add-modal] wt-input[name=name]", "Back office");
@@ -19847,9 +19859,9 @@ describe("an A4 printer's details", () => {
     expect(listPagePrinters).toHaveBeenCalledTimes(reads);
   });
 
-  it("puts a refusal that names the name field under it, until the name changes", async () => {
-    const { el } = await openA4({
-      updatePagePrinter: vi.fn().mockRejectedValueOnce({
+  it("puts a refusal that names the name field under it and allows retry", async () => {
+    const { el, api } = await openA4({
+      updatePagePrinter: vi.fn().mockRejectedValue({
         code: "management.request_invalid",
         params: { field: "name" },
       }),
@@ -19861,6 +19873,9 @@ describe("an A4 printer's details", () => {
     const field = nameField(el)!;
     expect(field.error).toBe(codeMessage("management.request_invalid"));
     expect(await formMessageOf(editActions(el))).toBeNull();
+    expect(saveButton(el).disabled).toBe(false);
+    await clickIn(el, "[data-test=save-printer-details]");
+    expect(api.updatePagePrinter).toHaveBeenCalledTimes(2);
     await typeName(el, "Upstairs 2");
     expect(field.error).toBe("");
   });

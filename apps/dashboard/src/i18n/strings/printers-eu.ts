@@ -328,8 +328,7 @@ export const basquePrinters = {
   "printers.bluetooth_paired": "Parekatuta",
   "printers.bluetooth_pairing": "Parekatzen…",
   "printers.bluetooth_pin": "PINa",
-  "printers.bluetooth_pin_hint":
-    "Inprimagailuaren PINa, sarritan 0000 edo 1234. Ikusi eskuliburua.",
+  "printers.bluetooth_pin_hint": "Sarritan 0000 edo 1234",
   "printers.bluetooth_pin_invalid":
     "Idatzi 1 eta 16 letra, zenbaki edo ikur artean, zuriunerik eta azenturik gabe.",
   "printers.bluetooth_reason.bluetooth_unavailable":
@@ -486,7 +485,7 @@ export const basquePrinters = {
     "Bere lanak jasotzen dituen hodeira konektatutako inprimagailua identifikatzen du.",
   "printers.poll_required": "Idatzi hodeiko kontsulten IDa",
   "printers.port": "Ataka",
-  "printers.port_invalid": "Idatzi 1etik 65535era bitarteko zenbaki oso bat atakarako",
+  "printers.port_invalid": "Idatzi 1etik 65535era bitarteko zenbaki oso bat atakarako.",
   "printers.portable": "Inprimagailu eramangarria",
   "printers.print_test_page": "Inprimatu proba-orria",
   "printers.prints_booking_payments": "Erreserben ordainketak",

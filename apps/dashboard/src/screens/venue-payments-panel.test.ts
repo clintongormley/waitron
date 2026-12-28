@@ -108,7 +108,7 @@ it("saves an equal split with offers off and starts the next edit today", async 
   input.focus();
   await userEvent.keyboard("01");
   expect(input.validity.badInput).toBe(true);
-  await expect.element(page.getByText("The date is not valid.")).toBeVisible();
+  await expect.element(page.getByText("Enter a valid date.")).toBeVisible();
   await expect.element(save).toBeDisabled();
   date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-27" } }));
   await expect.element(save).toBeDisabled();
@@ -198,6 +198,29 @@ it("saves the decimal rates and fills the boxes from the saved answer", async ()
   await expect.element(third).toHaveValue("");
 });
 
+it("marks all empty suggested tips as one required group and focuses the first", async () => {
+  const { el, savePaymentSettings } = await mount(undefined, async () => ({
+    ...initial,
+    tipsEnabled: true,
+  }));
+  const rates = page.getByRole("textbox", { name: /Suggested tip/ });
+  for (const rate of rates.all()) await rate.fill("");
+  const save = page.getByRole("button", { name: "Save" });
+  await save.click();
+  await expect.poll(() => rates.first().element().matches(":focus")).toBe(true);
+  expect(el.shadowRoot!.querySelector("#tips-label [data-required]")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("#tips-error")).toBeNull();
+  expect(page.getByRole("group", { name: "Suggested tips" }).element()).toHaveAccessibleDescription(
+    /Required/,
+  );
+  for (const rate of rates.all())
+    await expect.element(rate).toHaveAttribute("aria-invalid", "true");
+  await expect.element(save).toBeDisabled();
+  expect(savePaymentSettings).not.toHaveBeenCalled();
+  await rates.last().fill("8");
+  await expect.element(save).toBeEnabled();
+});
+
 it("marks the offending box and shows its refusal below the three boxes", async () => {
   const { el, savePaymentSettings } = await mount(undefined, async () => ({
     ...initial,
@@ -205,7 +228,8 @@ it("marks the offending box and shows its refusal below the three boxes", async 
   }));
   const third = page.getByRole("textbox", { name: "Suggested tip 3" });
   await third.fill("12.345");
-  await page.getByRole("button", { name: "Save", exact: true }).click();
+  await page.getByRole("heading", { name: "Payments" }).click();
+  await expect.element(page.getByRole("button", { name: "Save" })).toBeDisabled();
   await expect.element(third).toHaveAttribute("aria-invalid", "true");
   await expect
     .element(page.getByText("A suggested tip must be a number with at most two decimal places."))
@@ -455,7 +479,7 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
     .toEqual([]);
 });
 
-it("lets staff save tip offers after reverting a change to an empty sharing list", async () => {
+async function emptySharingList() {
   const savePaymentSettings = vi
     .fn()
     .mockResolvedValue({ ...initial, tipsEnabled: true, revision: 4 });
@@ -476,15 +500,36 @@ it("lets staff save tip offers after reverting a change to an empty sharing list
   const save = page.getByRole("button", { name: "Save" });
   await page.getByRole("switch", { name: "Offer tips at the till" }).click();
   const third = page.getByRole("textbox", { name: "Suggested tip 3" });
-  await third.fill("12.345");
-  await save.click();
   const people = el.shadowRoot!.querySelector("wt-combobox")!;
-  expect(people.error).toBe("");
+  return { el, savePaymentSettings, people, save, third };
+}
+
+it("leaves an unchanged empty sharing list alone when a tip is wrong", async () => {
+  const { people, third, save } = await emptySharingList();
+  await third.fill("12.345");
+  await userEvent.keyboard("{Enter}");
   await expect.element(third).toHaveAttribute("aria-invalid", "true");
+  expect(people.error).toBe("");
+  await expect.element(save).toBeDisabled();
+});
+
+it("lets staff save tip offers after reverting a change to an empty sharing list", async () => {
+  const { el, savePaymentSettings, people, save, third } = await emptySharingList();
   await page.getByRole("radio", { name: "Shared" }).click();
-  await save.click();
+  await third.fill("12.345");
+  await userEvent.keyboard("{Enter}");
+  await el.updateComplete;
+  await expect.poll(() => third.element().matches(":focus")).toBe(true);
+  expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("2 fields are not valid.");
   expect(people.error).toBe(EMPTY_REQUIRED);
   await expect.element(third).toHaveAttribute("aria-invalid", "true");
+  await page.getByRole("combobox").click();
+  await page.getByRole("option", { name: "Ana" }).click();
+  await page.getByRole("heading", { name: "Payments" }).click();
+  expect(people.error).toBe("");
+  await expect.element(third).toHaveAttribute("aria-invalid", "true");
+  await expect.element(save).toBeDisabled();
+  people.dispatchEvent(new CustomEvent("wt-change", { detail: { values: [] } }));
   await third.fill("15");
   expect(people.error).toBe(EMPTY_REQUIRED);
   await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
