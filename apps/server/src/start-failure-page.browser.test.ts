@@ -6,9 +6,10 @@ import { AppError } from "@waitron/shared";
 import { BOX_LANGUAGES } from "./guide-pages.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
+import { START_FAILURE_CAUSE_WORDS, START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { FRESH, refusedAtStart } from "./recovery-state.js";
 import { recoveryApp, type RecoveryDeps } from "./recovery-surface.js";
+import { REPORT_ASK_MS } from "./start-failure-page.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 
 const roots = { stateDir: "/nonexistent/state", venueDir: "/nonexistent/venue" };
@@ -138,6 +139,48 @@ it("saves the report from its own page, in the language of the page it was opene
   await page.getByRole("link", { name: words.back }).click();
   expect(await page.title()).toBe(RECOVERY_PAGE_WORDS["es-ES"].heading);
   expect(await root.getAttribute("lang")).toBe("es-ES");
+});
+
+it.each([
+  [null, ""],
+  ["storage.disk_full", START_FAILURE_CAUSE_WORDS["es-ES"].unusable],
+])("adds the report's line by itself once Waitron has it (%s)", async (lastErrorCode, before) => {
+  let accepted = false;
+  const acceptedFor = vi.fn(async (code: string | null) => accepted && code === lastErrorCode);
+  const state = { ...FRESH, level: "recovery" as const, failures: 3, lastErrorCode };
+  const { page } = await open("/?box-language=es-ES", { state, reports: { acceptedFor } });
+  await page.evaluate(() => (document.title = "not reloaded"));
+  const line = page.getByRole("status");
+  const bottom = () => page.locator("main").evaluate((el) => el.getBoundingClientRect().bottom);
+  const asked = (times: number) =>
+    vi.waitFor(() => expect(acceptedFor.mock.calls.length).toBeGreaterThan(times), 10_000);
+  const empty = await bottom();
+  await asked(1);
+  expect(await line.textContent()).toBe(before);
+  if (!before) {
+    await line.evaluate((el) => el.remove());
+    expect(await bottom()).toBe(empty);
+    await page.reload();
+    await page.evaluate(() => (document.title = "not reloaded"));
+  }
+  accepted = true;
+  const sent = RECOVERY_PAGE_WORDS["es-ES"].reportSent;
+  await vi.waitFor(
+    async () => expect(await line.textContent()).toBe(`${before} ${sent}`.trim()),
+    10_000,
+  );
+  expect(await page.title()).toBe("not reloaded");
+  const calls = acceptedFor.mock.calls.length;
+  await page.waitForTimeout(REPORT_ASK_MS * 1.5);
+  expect(acceptedFor.mock.calls.length).toBe(calls);
+});
+
+it("asks for no report's line where nothing sends reports", async () => {
+  const { page } = await open();
+  const asked = vi.fn();
+  page.on("request", asked);
+  await page.waitForTimeout(REPORT_ASK_MS * 1.5);
+  expect([await page.getByRole("status").count(), asked.mock.calls]).toEqual([0, []]);
 });
 
 it("keeps Dark after a reload, until Follow device", async () => {

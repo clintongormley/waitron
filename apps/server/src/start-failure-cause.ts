@@ -144,13 +144,16 @@ function otherBoxWays(
   return only && steps ? [{ title: words.recoverElsewhere, ...another }] : [];
 }
 
-/** `sent`: Waitron has this failure's report. `wayOut`: a way out of this box stands below.
+/** Stands for the report's sentence in a line that the page may still be given. */
+export const REPORT_TO_COME = "{report}";
+
+/** `sent`: Waitron has this failure's report; undefined where it never will. `wayOut`: a way out of this box stands below.
  *  `box`: what this box is set up for. `place`: which of the restaurant's boxes this one is. */
 export function startFailureText(
   state: RecoveryState,
   locale: SupportedLocale,
   given: {
-    sent: boolean;
+    sent: boolean | undefined;
     wayOut: boolean;
     box?: DeploymentEnvironment | undefined;
     place?: StartFailureBox | undefined;
@@ -160,7 +163,7 @@ export function startFailureText(
   const { title, line, unusable, retry = false } = layout;
   const words = wordsIn(locale);
   const own = line ? [words[line]] : [];
-  const sent = given.sent ? [words.reportSent] : [];
+  const sent = given.sent === undefined ? [] : [given.sent ? words.reportSent : REPORT_TO_COME];
   const stop = unusable && !given.wayOut ? [words.unusable] : [];
   let lines = retry ? [...own, ...sent] : [...sent, ...own, ...stop];
   if (stop.length > 0 && !line) lines = [[...stop, ...sent].join(" ")];

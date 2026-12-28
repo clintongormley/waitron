@@ -93,7 +93,8 @@ async function shown(app: Hono | undefined) {
   const plain = html.replace(/<\/?strong>/g, "");
   const texts = (pattern: RegExp) => [...plain.matchAll(pattern)].map((match) => match[1]!);
   return {
-    lines: texts(/<p class="line">(.*?)<\/p>/g),
+    // The report's line stands empty until Waitron has the report.
+    lines: texts(/<p class="line"[^>]*>(.*?)<\/p>/g).filter((line) => line !== ""),
     ways: texts(/<(?:h2|li)>(.*?)<\/(?:h2|li)>/g),
   };
 }

@@ -117,6 +117,7 @@ cursor: pointer;
 .row .icon { color: var(--wt-color-text-muted); --icon: ${ARROW_ICON}; }
 .code { display: none; }
 .line { max-width: 65ch; }
+.line:empty { margin: 0; }
 h2 { margin: var(--wt-space-5) 0 var(--wt-space-2); }
 h2 + .line { margin-block-start: 0; }
 .steps { margin: var(--wt-space-3) 0 0; padding-inline-start: var(--wt-space-5); display: grid; gap: var(--wt-space-2); }
@@ -134,6 +135,8 @@ h2 + .line { margin-block-start: 0; }
 
 const hideWithoutScripts = (part: string) =>
   `<noscript><style>${part} { display: none; }</style></noscript>`;
+
+export const REPORT_ASK_MS = 3000;
 
 // Changing the language of a form's answer stays in this document: asking for it again would send
 // the form again.
@@ -187,6 +190,16 @@ document.addEventListener("keydown", ({ key }) => {
   if (menu) close(menu);
 });
 mark();
+// It never asks for the page itself, which would put off the box's next start.
+setInterval(async () => {
+  const line = document.querySelector("[data-report]");
+  if (!line) return;
+  const answer = await fetch("/recovery-api/report-sent?${BOX_LANGUAGE}=" + root.lang).catch(() => {});
+  const sentence = answer?.status === 200 && (await answer.text());
+  if (!sentence || !("report" in line.dataset)) return;
+  delete line.dataset.report;
+  line.textContent = (line.textContent + " " + sentence).trim();
+}, ${REPORT_ASK_MS});
 })();</script>`;
 
 export const REPORT_QUERY = "report";

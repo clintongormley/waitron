@@ -30,7 +30,7 @@ import {
 } from "./i18n/recovery-actions.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
-import { causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
+import { REPORT_TO_COME, causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, type BoxMessage } from "./guide-pages.js";
@@ -110,6 +110,11 @@ interface PageParts {
   /** A finished choice's line, in place of everything below the title. */
   answer?: string;
 }
+const lineOf = (line: string) =>
+  line.endsWith(REPORT_TO_COME)
+    ? `<p class="line" role="status" data-report>${escapeHtml(line.slice(0, -REPORT_TO_COME.length).trim())}</p>\n`
+    : `<p class="line">${escapeHtml(line)}</p>\n`;
+
 /** `place`: read once, when the page is built. */
 type PageDeps = RecoveryDeps & { place?: Promise<StartFailureBox> | undefined };
 
@@ -121,11 +126,13 @@ async function renderPage(
   const { state = deps.state, section = "", above = "", rows = "", answer } = parts;
   const page = RECOVERY_PAGE_WORDS[locale];
   if (answer !== undefined) return { title: page.heading, body: answer };
-  const sent = (await deps.reports?.acceptedFor(state.lastErrorCode)) ?? false;
+  // A page over a cause of its own has no report: Waitron was told of the start's failure only.
+  const ownCause = state.lastErrorCode !== deps.state.lastErrorCode;
+  const sent = ownCause ? undefined : await deps.reports?.acceptedFor(state.lastErrorCode);
   const box = deps.environment && (await boxEnvironment(deps.environment));
   const place = await deps.place;
   const text = startFailureText(state, locale, { sent, wayOut: rows !== "", box, place });
-  const lines = text.lines.map((line) => `<p class="line">${escapeHtml(line)}</p>\n`).join("");
+  const lines = text.lines.map(lineOf).join("");
   const retry = text.retry
     ? `<form method="post" action="/recovery-api/retry" class="box-form">
 <button type="submit">${escapeHtml(page.retry)}</button>
@@ -395,6 +402,12 @@ export function recoveryApp(given: RecoveryDeps) {
       "X-Content-Type-Options": "nosniff",
     }),
   );
+
+  app.get("/recovery-api/report-sent", async (c) => {
+    c.header("Cache-Control", "no-store");
+    if (!(await deps.reports?.acceptedFor(deps.state.lastErrorCode))) return c.body(null, 204);
+    return c.text(RECOVERY_PAGE_WORDS[boxMessageLocale(c)].reportSent);
+  });
 
   // Named one by one, to leave out the clear count and the trigger names.
   app.get("/recovery-api/status", (c) => {

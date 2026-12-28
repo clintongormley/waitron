@@ -53,6 +53,7 @@ describe("recovery page idle retry", () => {
     const { app, onRetry } = listening(options);
     vi.advanceTimersByTime(299_999);
     await app.request("/recovery-api/status");
+    await app.request("/recovery-api/report-sent");
     await app.request("/favicon.ico");
     await app.request("/", { method: "HEAD" });
     await app.request("/api/node/enrol-self", { method: "POST" });
