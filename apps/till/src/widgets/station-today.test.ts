@@ -944,10 +944,12 @@ it("refreshes dishes that arrived after the closing read and asks before retryin
   const choice = d.shadowRoot!.querySelector('wt-combobox[name="openDishes"]');
   expect(choice).not.toBeNull();
   expect(d.shadowRoot!.textContent).toContain("1 unfinished dish");
-  expect(
-    d.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!.disabled,
-  ).toBe(true);
+  const submit = d.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!;
+  expect(submit.disabled).toBe(false);
   confirm(d);
+  await d.updateComplete;
+  expect(submit.disabled).toBe(true);
+  expect(choice).toHaveProperty("invalid", true);
   expect(writes).toBe(1);
   choice!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "leave" } }));
   await d.updateComplete;

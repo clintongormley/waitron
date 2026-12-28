@@ -162,19 +162,53 @@ files:
 
 ### 2b · Remaining till forms
 
-The watcher split this work from part 2 on 28 December at 13:27 and added five windows at 14:40. Allow 100–180 product lines and 90–160 test lines for seats, allergies, weighed amounts, device zones and full-screen Pay, plus 60–110 product lines and 50–90 test lines for Add a few words, Name this order, Takeaway VAT, Close a station for today and Dishes with no station.
+The watcher split this work from part 2 on 28 December at 13:27 and added five windows at 14:40. The watcher cleared up to 980 changed lines on 28 December at 19:51, including Check before sending and the Takeaway VAT button. Against `b91edc897c` the till and shared control add 275 lines and remove 118. Tests add 419 and remove 79. Test support is unchanged.
+
+Cover seats, allergies, weighed amounts, device zones, full-screen Pay, Add a few words, Name this order, Takeaway VAT, Close a station for today and Dishes with no station. A partly entered time-off date keeps its sentence. Check switching Pay steps after a refused tip, the zone circles in high contrast and a new question when dishes arrive during station closing.
 
 Use the same first press, focus and correction checks as part 2. Use the list name for allergens, borders for missing kinds of gluten or nuts, and the visible instruction above the dishes in full-screen Pay. Choose dishes works until the first failed press. Keep required dish options unchanged.
 
 ```
 Land-check:
-product: 160-290
-tests: 140-250
+product: 275-275
+tests: 419-419
 files:
+- apps/till/src/i18n/strings.ts
+- apps/till/src/i18n/strings/floor-eu.ts
+- apps/till/src/i18n/strings/floor.ts
+- apps/till/src/i18n/strings/schedule-and-transfers.ts
+- apps/till/src/i18n/strings/shifts-eu.ts
+- apps/till/src/i18n/strings/table-allergies.ts
+- apps/till/src/screens/till-counter-screen.menu.test.ts
+- apps/till/src/screens/till-schedule-screen.test.ts
+- apps/till/src/screens/till-schedule-screen.ts
+- apps/till/src/till-app-bill-payments.test.ts
+- apps/till/src/till-app-current-bill-pay.test.ts
+- apps/till/src/till-app.test.ts
+- apps/till/src/widgets/bill-pay-charge.ts
+- apps/till/src/widgets/bill-pay-dialog.ts
+- apps/till/src/widgets/cancel-sheet.test.ts
+- apps/till/src/widgets/cancel-sheet.ts
+- apps/till/src/widgets/dead-ends-section.ts
+- apps/till/src/widgets/edit-dead-ends-dialog.ts
+- apps/till/src/screens/station-choices.ts
+- apps/till/src/state/till-app-types.ts
+- apps/till/src/till-app-drafts.test.ts
+- apps/till/src/widgets/discount-sheet.test.ts
+- apps/till/src/widgets/discount-sheet.ts
+- apps/till/src/widgets/extra-cancel-sheet.test.ts
+- apps/till/src/widgets/extra-cancel-sheet.ts
+- apps/till/src/widgets/floor-question.ts
+- apps/till/src/widgets/guest-allergen-grid.ts
+- apps/till/src/widgets/party-allergy-steps.ts
+- apps/till/src/widgets/presented-pay-dialog.test.ts
+- apps/till/src/widgets/presented-pay-dialog.ts
+- docs/superpowers/plans/2026-12-28-a2565-empty-required.md
 - apps/till/src/widgets/reason-steps*.ts
 - apps/till/src/widgets/bill-name-dialog*.ts
 - apps/till/src/widgets/custom-item-rates-dialog*.ts
 - apps/till/src/widgets/station-today-dialog*.ts
+- apps/till/src/widgets/station-today.test.ts
 - apps/till/src/widgets/dead-ends-dialog*.ts
 - apps/till/src/widgets/today-seats-dialog*.ts
 - apps/till/src/widgets/split-joined-dialog*.ts

@@ -98,9 +98,16 @@ it("an empty destination list blocks a host press without emitting a request", a
   const heard: unknown[] = [];
   el.addEventListener("station-today-confirm", (e) => heard.push(e));
   const submit = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!;
-  expect([submit.variant, submit.disabled]).toEqual(["secondary", true]);
+  expect([submit.variant, submit.disabled]).toEqual(["primary", false]);
   submit.click();
   expect(heard).toEqual([]);
+  const missing = el.shadowRoot!.querySelector("wt-combobox")!;
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(missing);
+  expect(
+    missing.shadowRoot!.querySelector('[aria-invalid="true"][aria-required="true"]'),
+  ).not.toBeNull();
+  expect(missing.error).toBe("");
+  expect([submit.variant, submit.disabled]).toEqual(["secondary", true]);
 });
 it("a busy dialog keeps its action colour and refuses a duplicate host press", async () => {
   const el = await mount({ busy: true });
@@ -123,6 +130,14 @@ it("clears a rejected destination's field on a different choice", async () => {
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
 
+it("asks about newly arrived dishes before marking the choice", async () => {
+  const el = await mount();
+  const submit = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!;
+  submit.click();
+  el.openDishCount = 3;
+  await el.updateComplete;
+  expect(submit.disabled).toBe(false);
+});
 it("warns about unfinished dishes and blocks closing until their disposition is chosen", async () => {
   const el = await mount({ openDishCount: 3 });
   expect(el.shadowRoot!.textContent).toContain("3 unfinished dishes");
@@ -140,11 +155,19 @@ it("warns about unfinished dishes and blocks closing until their disposition is 
   const heard: unknown[] = [];
   el.addEventListener("station-today-confirm", (e) => heard.push((e as CustomEvent).detail));
   const submit = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!;
-  expect([submit.variant, submit.disabled]).toEqual(["secondary", true]);
+  expect([submit.variant, submit.disabled]).toEqual(["primary", false]);
   submit.click();
   expect(heard).toEqual([]);
+  const missing = choice!;
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(missing);
+  expect(
+    missing.shadowRoot!.querySelector('[aria-invalid="true"][aria-required="true"]'),
+  ).not.toBeNull();
+  expect(missing.error).toBe("");
+  expect([submit.variant, submit.disabled]).toEqual(["secondary", true]);
   choice!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "leave" } }));
   await el.updateComplete;
+  expect(missing.invalid).toBe(false);
   expect([submit.variant, submit.disabled]).toEqual(["primary", false]);
   submit.click();
   expect(heard).toEqual([{ sendsToStationId: "pass", openDishes: "leave" }]);

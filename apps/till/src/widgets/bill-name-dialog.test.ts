@@ -166,6 +166,29 @@ describe("A803 bill name draft", () => {
     expect(seen.named).toEqual([{ name: "Clint" }]);
   });
 
+  it("marks a cleared Counter name on Save and accepts a correction", async () => {
+    const el = await mountDialog({ counter: true, value: "Sam" });
+    const seen = captured(el);
+    expect(save(el).disabled).toBe(true);
+    await type(el, "   ");
+    expect(save(el).disabled).toBe(false);
+    nativeInput(el).blur();
+    save(el).click();
+    await el.updateComplete;
+    expect(seen.named).toEqual([]);
+    expect(save(el).disabled).toBe(true);
+    expect(nativeInput(el).required).toBe(true);
+    expect(nativeInput(el).getAttribute("aria-invalid")).toBe("true");
+    expect(nativeInput(el).hasAttribute("aria-describedby")).toBe(false);
+    await expect.poll(() => field(el).shadowRoot!.activeElement).toBe(nativeInput(el));
+
+    await type(el, "Anna");
+    expect(field(el).error).toBe("");
+    expect(save(el).disabled).toBe(false);
+    save(el).click();
+    expect(seen.named).toEqual([{ name: "Anna" }]);
+  });
+
   it("sends null for an empty or blank name, which clears it", async () => {
     const el = await mountDialog({ value: "Desserts" });
     const seen = captured(el);

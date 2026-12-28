@@ -17,7 +17,7 @@ import { currentLocale, setLocale, t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import { refusalText } from "./pay-refusal.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import type { WtFormActions } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtFormActions } from "@waitron/ui";
 import "./presented-pay-dialog.js";
 import {
   SECOND_READER,
@@ -563,9 +563,16 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     await pick(unchosen, "manual");
     const none = capture<PresentedPayDetail>(unchosen, "presented-pay");
     await type(unchosen, "externalRef", "4821");
+    pastEarlyPress();
     enter(unchosen);
     await unchosen.updateComplete;
     expect(none).toEqual([]);
+    expect(picker(unchosen)!.error).toBe(EMPTY_REQUIRED);
+    await expect.poll(() => root(unchosen).activeElement).toBe(picker(unchosen));
+    expect(charge(unchosen).disabled).toBe(true);
+    await userEvent.click(root(unchosen).querySelector("[data-other-card-declined]")!);
+    await pick(unchosen, "manual");
+    expect(picker(unchosen)!.error).toBe("");
 
     const el = await openOther();
     const paid = capture<PresentedPayDetail>(el, "presented-pay");

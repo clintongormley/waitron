@@ -261,7 +261,6 @@ export const basqueFloor = {
   "floor.seats_keep_guests": "Taldeak {n} mahaikide izaten jarraituko du.",
   "floor.seats_keep_one_guest": "Taldeak mahaikide bakarra izaten jarraituko du.",
   "floor.seats_label": "Eserlekuak",
-  "floor.seats_missing": "Eserleku kopururik ez",
   "floor.seats_not_set": "Eserlekuak zehaztu gabe",
   "floor.seats_one": "Eserleku bat",
   "floor.seats_question": "Zenbat eserleku?",

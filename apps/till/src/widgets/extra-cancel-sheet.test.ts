@@ -1,6 +1,7 @@
 // Layer: the extra's Cancel sheet's steps, taps and events. The host previews, applies and asks for
 // a PIN; these check only which step shows what and what each tap sends.
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
@@ -186,6 +187,13 @@ it("a reason needing a note steps to few words, named back to the reason and the
   expect(previews).toEqual([]);
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
   expect(sheet(el).backLabel).toBe("Other · Cheese (with Croquetas)");
+  await tap(el, "[data-few-words-confirm]");
+  expect(previews).toEqual([]);
+  expect(root(el).querySelector("wt-input")!.error).toBe(EMPTY_REQUIRED);
+  expect(root(el).querySelector("[data-few-words-confirm]")).toHaveProperty("disabled", true);
+  sheet(el).dispatchEvent(new CustomEvent("wt-step-sheet-back"));
+  await tap(el, '[data-reason="Other"]');
+  expect(root(el).querySelector("wt-input")!.error).toBe("");
   const confirm = find<HTMLElement & { variant: string }>(el, "[data-few-words-confirm]")!;
   expect(confirm.variant).toBe("danger");
   expect(confirm.textContent!.trim()).toBe("Cancel Cheese (with Croquetas)");

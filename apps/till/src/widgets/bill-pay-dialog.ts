@@ -1220,11 +1220,11 @@ export class TillBillPayDialog extends LitElement {
     const receipt = this.#charge.receiptQuote();
     if (this.ownReceipt === null && receipt !== null && this.#charge.ownReceiptAsked(receipt))
       this.ownReceipt = false;
+    this.#feedback.attempted = false;
     if (method === "cash") {
       this.#charge.openCash();
       this.tendered = "";
       this.cashTyped = false;
-      this.#feedback.attempted = false;
       this.#methodBeforeCash = this.method;
     } else {
       this.#beforeManual = this.#draft();
@@ -1235,7 +1235,6 @@ export class TillBillPayDialog extends LitElement {
     this.payHistory?.enterPayChild(method === "cash" ? "cash" : "other-card");
     this.#changedDraft();
   }
-
   get canTrackRefundAcknowledgment(): boolean {
     if (this.paymentsOnly) return true;
     if (this.confirmationLocked) return false;
@@ -1327,6 +1326,7 @@ export class TillBillPayDialog extends LitElement {
       return;
     }
     if (phase === "items" || phase === "items-review") {
+      this.#feedback.attempted = false;
       this.itemsReview = false;
       if (phase === "items-review") {
         this.delivery.clear();

@@ -2,7 +2,7 @@ import { render } from "lit";
 import { emptyZones } from "../screens/till-device-settings.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { DeviceZonesDialog } from "./device-zones-dialog.js";
-import { page, userEvent } from "vitest/browser";
+import { commands, page, userEvent } from "vitest/browser";
 import type { DeviceZoneSelection, DeviceZoneSelectionInput } from "@waitron/venue-service";
 import { composedContains } from "@waitron/ui/src/tabbable.js";
 import { drawn } from "../../test/drawn.js";
@@ -138,7 +138,20 @@ it("unchanged Save is quiet and sends nothing, including after reverting set mem
   expect(saved).toEqual([]);
 });
 
-it("hiding the starting zone requires an explicit visible replacement and explains an invalid save", async () => {
+it("keeps a ring in contrast mode", async () => {
+  await commands.emulateForcedColors("active");
+  try {
+    const { el } = await mount();
+    await userEvent.click(input(el, "shown-zone", "bar")!);
+    await userEvent.click(save(el)!);
+    const circle = input(el, "starting-zone", "bar")!;
+    expect(getComputedStyle(circle).boxShadow).toBe("none");
+    expect(getComputedStyle(circle).borderStyle).toBe("dashed");
+  } finally {
+    await commands.emulateForcedColors(null);
+  }
+});
+it("hiding the starting zone requires an explicit visible replacement and focuses the missing choice", async () => {
   const { el, saved } = await mount();
   expect(input(el, "shown-zone", "bar")).toBeTruthy();
   await userEvent.click(input(el, "shown-zone", "bar")!);
@@ -146,7 +159,13 @@ it("hiding the starting zone requires an explicit visible replacement and explai
   expect(input(el, "starting-zone", "room")!.checked).toBe(false);
   await userEvent.click(save(el)!);
   expect(saved).toEqual([]);
-  expect(el.shadowRoot!.querySelector("[data-start-error]")!.textContent).toContain("Choose");
+  expect(startError(el).hidden).toBe(true);
+  expect(el.shadowRoot!.activeElement).toBe(input(el, "starting-zone", "room"));
+  const circle = input(el, "starting-zone", "room")!;
+  expect(circle.required).toBe(true);
+  const danger = getComputedStyle(el.shadowRoot!.querySelector(".required")!).color;
+  expect(getComputedStyle(circle).boxShadow).toContain(danger);
+  expect(getComputedStyle(input(el, "starting-zone", "bar")!).boxShadow).toContain(danger);
   expect(bottom(el)).toBe("");
   expect(save(el)!.disabled).toBe(true);
   await userEvent.click(input(el, "starting-zone", "room")!);
@@ -156,24 +175,26 @@ it("hiding the starting zone requires an explicit visible replacement and explai
 
 it("an empty subset marks both groups and stays protected until corrected", async () => {
   const { el, saved } = await mount();
-  el.style.setProperty("--wt-font-size-sm", "13px");
-  el.style.setProperty("--wt-space-1", "5px");
   expect(input(el, "shown-zone", "bar")).toBeTruthy();
   await userEvent.click(input(el, "shown-zone", "bar")!);
   await userEvent.click(input(el, "shown-zone", "room")!);
   await userEvent.click(save(el)!);
-  expect(el.shadowRoot!.querySelector("[data-zones-error]")!.textContent).not.toBe("");
-  expect(el.shadowRoot!.querySelector("[data-start-error]")!.textContent).not.toBe("");
   expect(saved).toEqual([]);
-  for (const [name, message] of [
-    ["shown-zone", zonesError(el)],
-    ["starting-zone", startError(el)],
-  ] as const) {
-    expect(input(el, name, "bar")!.getAttribute("aria-describedby")).toBe(message.id);
-    expect(message.checkVisibility()).toBe(true);
-    const { fontSize, marginTop } = getComputedStyle(message);
-    expect({ fontSize, marginTop }, name).toEqual({ fontSize: "13px", marginTop: "5px" });
-  }
+  expect(el.shadowRoot!.activeElement).toBe(input(el, "shown-zone", "bar"));
+  const shown = el.shadowRoot!.querySelector("#shown-heading")!;
+  const start = el.shadowRoot!.querySelector("#start-heading")!;
+  const danger = getComputedStyle(shown.querySelector(".required")!).color;
+  expect(getComputedStyle(shown).color).toBe(danger);
+  expect(getComputedStyle(start).color).toBe(danger);
+  expect(zonesError(el).hidden && startError(el).hidden).toBe(true);
+  const bar = input(el, "shown-zone", "bar")!;
+  expect(bar.getAttribute("aria-invalid")).toBe("true");
+  expect(shown.getAttribute("aria-description")).toBe(t("form.required"));
+  expect(bar.hasAttribute("aria-description")).toBe(false);
+  await userEvent.click(bar);
+  expect(getComputedStyle(shown).color).not.toBe(danger);
+  expect(getComputedStyle(start).color).toBe(danger);
+  expect(save(el)!.disabled).toBe(true);
 });
 
 it("a write refusal keeps edits and permits retry without editing", async () => {
@@ -263,13 +284,15 @@ it("a request refusal stays in the footer when a zone has its own error", async 
   el.refusal = { code: "device_zones.changed" };
   await el.updateComplete;
   expect(bottom(el)).toBe(codeMessage("device_zones.changed"));
-  expect(startError(el).textContent).toBe(t("device_zones.choose_start"));
+  expect(input(el, "starting-zone", "room")!.getAttribute("aria-invalid")).toBe("true");
 });
 
 it("a refreshed scope preserves dirty choices and refuses a newly forbidden zone", async () => {
   const { el, saved } = await mount();
   expect(input(el, "starting-zone", "room")).toBeTruthy();
   await userEvent.click(input(el, "starting-zone", "room")!);
+  el.style.setProperty("--wt-font-size-sm", "13px");
+  el.style.setProperty("--wt-space-1", "5px");
   el.selection = { ...selection, snapshot: "narrowed", zones: [selection.zones[0]!] };
   await el.updateComplete;
   save(el)!.dispatchEvent(new Event("click"));
@@ -277,6 +300,15 @@ it("a refreshed scope preserves dirty choices and refuses a newly forbidden zone
   expect(saved).toEqual([]);
   expect(el.shadowRoot!.querySelector("[data-zones-error]")!.textContent).not.toBe("");
   expect(el.shadowRoot!.querySelector("[data-start-error]")!.textContent).not.toBe("");
+  for (const [name, message] of [
+    ["shown-zone", zonesError(el)],
+    ["starting-zone", startError(el)],
+  ] as const) {
+    expect(input(el, name, "bar")!.getAttribute("aria-describedby")).toBe(message.id);
+    expect(message.checkVisibility()).toBe(true);
+    const { fontSize, marginTop } = getComputedStyle(message);
+    expect({ fontSize, marginTop }, name).toEqual({ fontSize: "13px", marginTop: "5px" });
+  }
   expect(input(el, "shown-zone", "room")!.disabled).toBe(false);
   await userEvent.click(input(el, "shown-zone", "room")!);
   await userEvent.click(input(el, "starting-zone", "bar")!);

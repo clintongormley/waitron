@@ -102,12 +102,15 @@ export class TillStationTodayDialog extends LitElement {
       !this.isConnected ||
       !this.active ||
       this.busy ||
-      !this.#choice() ||
-      (this.openDishCount > 0 && this.openDishes === undefined) ||
       saveActionState(this.#scope, { savableAtOpen: this.savableAtOpen }).unchanged
     )
       return;
     this.#feedback.dismiss("destination");
+    if (!this.#choice() || (this.openDishCount > 0 && this.openDishes === undefined)) {
+      this.#feedback.press();
+      void this.#feedback.focus(this.renderRoot);
+      return;
+    }
     this.dispatchEvent(
       new CustomEvent("station-today-confirm", {
         detail: {
@@ -144,7 +147,10 @@ export class TillStationTodayDialog extends LitElement {
 
   override render() {
     const action = saveActionState(this.#scope, { savableAtOpen: this.savableAtOpen });
-    const missing = !this.#choice() || (this.openDishCount > 0 && this.openDishes === undefined);
+    const missingDestination = this.#feedback.attempted && !this.#choice();
+    const missingDishes =
+      this.#feedback.attempted && this.openDishCount > 0 && this.openDishes === undefined;
+    const missing = missingDestination || missingDishes;
     const fieldRefusal = this.refusal === "station.destination_invalid";
     const refusal =
       this.refusal === null || (fieldRefusal && !this.#feedback.shows("destination"))
@@ -166,6 +172,7 @@ export class TillStationTodayDialog extends LitElement {
           .options=${this.destinations.map((d) => ({ value: d.id, label: d.isDefault ? t("station_today.default_choice").replace("{station}", () => d.name) : d.name }))}
           .value=${this.#choice()}
           .disabled=${this.busy}
+          .invalid=${missingDestination}
           .error=${fieldRefusal ? refusal : ""}
           @wt-change=${(e: CustomEvent<{ value: string }>) => {
             e.stopPropagation();
@@ -193,6 +200,7 @@ export class TillStationTodayDialog extends LitElement {
                   ]}
                   .value=${this.openDishes ?? ""}
                   .disabled=${this.busy}
+                  .invalid=${missingDishes}
                   @wt-change=${(e: CustomEvent<{ value: string }>) => {
                     e.stopPropagation();
                     if (!this.isConnected || !this.active || this.busy) return;

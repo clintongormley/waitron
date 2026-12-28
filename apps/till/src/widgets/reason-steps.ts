@@ -1,7 +1,7 @@
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import type { FailedReadView } from "../state/first-read.js";
 import { firstReadNotice } from "./first-read-notice.js";
-import { formMessage, formMessageStyles } from "@waitron/ui";
+import { EMPTY_REQUIRED, formMessage, formMessageStyles, submitOnEnter } from "@waitron/ui";
 import { css, html, nothing, type TemplateResult } from "lit";
 import { directive, Directive, PartType, type ElementPart, type PartInfo } from "lit/directive.js";
 import { live } from "lit/directives/live.js";
@@ -88,6 +88,8 @@ export function reasonStep(view: ReasonStepView): TemplateResult {
 export interface FewWordsStepView {
   refusal: string;
   note: string;
+  attempted: boolean;
+  missing: () => void;
   /** The button's words. */
   confirm: string;
   busy: boolean;
@@ -123,16 +125,25 @@ export function noteField(
 /** The few-words step, drawn inside a `wt-step-sheet`: the note and one button. */
 export function fewWordsStep(view: FewWordsStepView): TemplateResult {
   const note = view.note.trim();
-  return html`<div class="few-words">
-    ${noteField(view)} ${formMessage(view.refusal)}
+  const missing = note === "" && (view.attempted || view.error !== "");
+  return html`<div
+    class="few-words"
+    @keydown=${(event: KeyboardEvent) =>
+      submitOnEnter(event, (event.currentTarget as HTMLElement).querySelector("wt-button"))}
+  >
+    ${noteField({ ...view, error: view.error || (missing ? EMPTY_REQUIRED : "") })}
+    ${formMessage(view.refusal)}
     <wt-button
       data-few-words-confirm
       variant=${view.variant ?? "danger"}
       size="lg"
-      .disabled=${note === ""}
+      .disabled=${missing}
       .loading=${view.busy}
-      @click=${() => {
-        if (note !== "" && !view.busy) view.send(note);
+      @click=${(event: Event) => {
+        if (view.busy) return;
+        if (note !== "") return view.send(note);
+        view.missing();
+        (event.currentTarget as HTMLElement).parentElement!.querySelector("wt-input")!.focus();
       }}
       >${view.confirm}</wt-button
     >

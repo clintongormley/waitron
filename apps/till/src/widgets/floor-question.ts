@@ -34,6 +34,10 @@ export const floorQuestionStyles = css`
     font-size: var(--wt-font-size-xl);
     overflow-wrap: anywhere;
   }
+  .question[data-invalid],
+  h2[data-invalid] {
+    color: var(--wt-color-danger);
+  }
   wt-count-row {
     --wt-count-row-inset: 0;
     --wt-stepper-round-size: var(--wt-till-floor-seat-button-size);
@@ -85,6 +89,8 @@ export function floorSeatCount({
 }) {
   return html`<wt-count-row
       name="seats"
+      required
+      .requiredLabel=${t("form.required")}
       variant="round"
       .min=${1}
       .max=${SEATS_MAX}

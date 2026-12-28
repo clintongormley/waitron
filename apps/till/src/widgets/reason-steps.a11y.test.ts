@@ -81,6 +81,8 @@ describe.each(["light", "dark"] as const)("Reason steps accessibility (%s)", (th
         busy: false,
         refusal: "",
         error: "",
+        attempted: false,
+        missing: () => {},
         input: () => {},
         send: () => {},
         ...over,

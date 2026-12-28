@@ -1,7 +1,14 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
-import { baseStyles, focusFirstInvalid, draftScopeFor, saveActionState } from "@waitron/ui";
+import {
+  baseStyles,
+  EMPTY_REQUIRED,
+  fieldFeedbackStyles,
+  focusFirstInvalid,
+  draftScopeFor,
+  saveActionState,
+} from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-step-sheet.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -18,6 +25,7 @@ export class TillTodaySeatsDialog extends LitElement {
   static override styles = [
     baseStyles,
     floorQuestionStyles,
+    fieldFeedbackStyles,
     css`
       .question {
         margin: 0;
@@ -79,7 +87,7 @@ export class TillTodaySeatsDialog extends LitElement {
 
   #actionState() {
     return saveActionState(this.#scope, {
-      savableAtOpen: this.action === "join" && seatsFrom(this.value) !== null,
+      savableAtOpen: this.action === "join",
     });
   }
 
@@ -89,7 +97,7 @@ export class TillTodaySeatsDialog extends LitElement {
 
   #error(): string {
     if (!this.#invalid()) return "";
-    return this.value.trim() === "" ? t("floor.seats_missing") : t("floor.seats_invalid");
+    return this.value.trim() === "" ? EMPTY_REQUIRED : t("floor.seats_invalid");
   }
 
   #onCount(event: CustomEvent<{ value: number | null }>): void {
@@ -151,7 +159,9 @@ export class TillTodaySeatsDialog extends LitElement {
     >
       <h2 slot="heading">${this.heading}</h2>
       <div class="fields">
-        <p class="question">${t("floor.seats_question")}</p>
+        <p class="question" ?data-invalid=${invalid}>
+          ${t("floor.seats_question")}<span class="required" aria-hidden="true">*</span>
+        </p>
         ${floorSeatCount({
           value: this.value,
           error: this.#error(),

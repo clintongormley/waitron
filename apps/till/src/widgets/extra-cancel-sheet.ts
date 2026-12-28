@@ -74,6 +74,7 @@ export class TillExtraCancelSheet extends LitElement {
   @state() private step: Step = "reasons";
   @state() private reason: AdjustmentReason | null = null;
   @state() private note = "";
+  @state() private noteAttempted = false;
   @state() private shownRefusal = "";
   @state() private shownRefusalStep: RefusalStep = null;
   readonly #placement = new ApprovalPlacement(this, () => this.approval !== null);
@@ -84,6 +85,7 @@ export class TillExtraCancelSheet extends LitElement {
       this.step = "reasons";
       this.reason = null;
       this.note = "";
+      this.noteAttempted = false;
       this.shownRefusal = "";
       this.#asked = null;
     }
@@ -130,6 +132,7 @@ export class TillExtraCancelSheet extends LitElement {
     }
     this.reason = reason;
     this.note = "";
+    this.noteAttempted = false;
     this.shownRefusal = "";
     this.step = "few-words";
   }
@@ -230,6 +233,10 @@ export class TillExtraCancelSheet extends LitElement {
             : step === "few-words"
               ? fewWordsStep({
                   refusal: noteRefused ? "" : this.shownRefusal,
+                  attempted: this.noteAttempted,
+                  missing: () => {
+                    this.noteAttempted = true;
+                  },
                   note: this.note,
                   confirm: this.#cancelWords(),
                   busy: this.busy,

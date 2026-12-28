@@ -3460,6 +3460,8 @@ describe("till-app: a bill payment's refusals and retries", () => {
 
     expect(inDialog(el, "wt-form-actions")!.error).toBe(codeMessage("bill.received_exceeds_total"));
     expect(paymentStart(el)).toBeNull();
+    await press(el, "[data-items-continue]");
+    expect(inDialog(el, "[data-pay-lines]")?.getAttribute("aria-invalid")).toBe("true");
     expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
     expect(shownBalance(el)).toEqual(balanceShows("80.00", "0.00", "80.00"));
     expect(dialog(el)!.shadowRoot!.querySelector('[data-pay-line="1"]')).toBeNull();

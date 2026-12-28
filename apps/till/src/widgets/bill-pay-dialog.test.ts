@@ -602,6 +602,7 @@ it("shows the configured machines and goes back without recording a declined cha
   ] as const;
   const el = await mount({ quiet: true, way: "whole", handheld: true, takesManualCard: true });
   el.otherCardMachines = machines;
+  await showCardQuote(el, "120.00");
   const confirmed = capture(el, "bill-pay-confirm");
   await pageAt(390, 844);
   onTestFinished(resetPage);
@@ -616,6 +617,12 @@ it("shows the configured machines and goes back without recording a declined cha
   const picker = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
     'wt-combobox[name="otherCardMachineId"]',
   );
+  pastEarlyPress();
+  expect(record.disabled).toBe(false);
+  await click(el, "[data-pay-continue]");
+  expect(confirmed).toEqual([]);
+  expect(picker!.error).toBe(EMPTY_REQUIRED);
+  await expect.poll(() => root(el).activeElement).toBe(picker);
   expect(picker?.options.map(({ label }) => label)).toEqual(["Bar terminal", "Terrace terminal"]);
   await userEvent.click(picker!.shadowRoot!.querySelector<HTMLElement>(".trigger")!);
   const popup = picker!.shadowRoot!.querySelector("#panel")!;
@@ -630,6 +637,7 @@ it("shows the configured machines and goes back without recording a declined cha
   expect(confirmed).toEqual([]);
   await click(el, "[data-quiet-pay-manual]");
   expect(field(el, "externalRef")?.value).toBe("");
+  expect(button(el, "[data-pay-continue]").disabled).toBe(false);
 });
 
 it("a refusal that the bill changed after the terminal was charged leaves Other card machine with the message, and forgets the operation number", async () => {
@@ -1393,6 +1401,51 @@ describe("till-bill-pay-dialog: the bill's balance", () => {
 });
 
 describe("till-bill-pay-dialog: paying for items", () => {
+  it.each(["whole", "review"])(
+    "clears a refused tip from %s before picking dishes",
+    async (source) => {
+      const el = await mount({
+        quiet: true,
+        way: source === "whole" ? "whole" : "items",
+        cardReader: "simulator",
+      });
+      if (source === "review") await pick(el, "line", "1");
+      await showCardQuote(el, source === "whole" ? "120.00" : "34.00");
+      if (source === "review") await click(el, "[data-items-continue]");
+      await click(el, "[data-quiet-pay-tip]");
+      await type(el, "cardTip", "0.001");
+      await click(el, "[data-quiet-pay-card]");
+      expect(field(el, "cardTip")!.error).toBe(t("bill_pay.tip_invalid"));
+      if (source === "whole") await click(el, '[data-quiet-pay-way="items"]');
+      else {
+        root(el).querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+        await el.updateComplete;
+        await pick(el, "line", "1");
+      }
+      expect(button(el, "[data-items-continue]").disabled).toBe(false);
+    },
+  );
+  it("opens a fresh Items list after leaving an empty choice", async () => {
+    const el = await mount({ quiet: true, way: "whole" });
+    await click(el, '[data-quiet-pay-way="items"]');
+    await click(el, "[data-items-continue]");
+    root(el).querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+    await el.updateComplete;
+    await click(el, '[data-quiet-pay-way="items"]');
+    expect(button(el, "[data-items-continue]").disabled).toBe(false);
+  });
+
+  it("does not mark a new tip while typing after correcting an empty dish choice", async () => {
+    const el = await mount({ quiet: true, cardReader: "simulator" });
+    await click(el, "[data-items-continue]");
+    await pick(el, "line", "1");
+    await showCardQuote(el, "34.00");
+    await click(el, "[data-items-continue]");
+    await click(el, "[data-quiet-pay-tip]");
+    await type(el, "cardTip", "0.001");
+    expect(field(el, "cardTip")!.error).toBe("");
+  });
+
   it("reviews the current Items price separately and keeps the picks on Back", async () => {
     const el = await mount({
       quiet: true,
@@ -1406,7 +1459,19 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expect(top()).toMatchObject({ heading: "Items", backLabel: "Pay" });
     expect(top().subtitle).toContain(money("120.00"));
     expect(root(el).querySelector("[data-quiet-pay-card]")).toBeNull();
+    expect(next().disabled).toBe(false);
+    const question = root(el).querySelector(".items-question")!;
+    const normal = getComputedStyle(question).color;
+    await click(el, "[data-items-continue]");
     expect(next().disabled).toBe(true);
+    expect(question.querySelector('.required[aria-hidden="true"]')?.textContent).toBe("*");
+    expect(getComputedStyle(question).color).toBe(tokenColour(root(el), "--wt-color-danger"));
+    const items = root(el).querySelector("[data-pay-lines]")!;
+    expect(items.getAttribute("aria-invalid")).toBe("true");
+    expect(text(root(el).getElementById(items.getAttribute("aria-describedby")!))).toBe(
+      t("form.required"),
+    );
+    await expect.poll(() => root(el).activeElement).toBe(payDishRow(el, 1));
     const panel = root(el).querySelector("wt-full-screen-panel")!;
     const expectFullWidth = (row: Element) => {
       const bounds = row.getBoundingClientRect();
@@ -1417,6 +1482,8 @@ describe("till-bill-pay-dialog: paying for items", () => {
     expectFullWidth(payDishRow(el, 1)!);
 
     await pick(el, "line", "1");
+    expect(getComputedStyle(question).color).toBe(normal);
+    expect(next().disabled).toBe(true);
     const reads = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
     await showCardQuote(el, "34.00");
     expect(text(next())).toContain(money("34.00"));
@@ -5330,6 +5397,8 @@ describe("till-bill-pay-dialog: items paid on a bill of their own", () => {
         items.getBoundingClientRect().top,
       ];
       const empty = geometry();
+      expect(next.disabled).toBe(false);
+      await click(el, "[data-items-continue]");
       expect(next.disabled).toBe(true);
       await pick(el, "line", "1");
       expect(geometry()).toEqual(empty);

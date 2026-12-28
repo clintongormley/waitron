@@ -136,6 +136,7 @@ export class TillCancelSheet extends LitElement {
   @state() private quantity = "";
   @state() private started: boolean | null = null;
   @state() private note = "";
+  @state() private noteAttempted = false;
   @state() private sending = false;
   @state() private tapped: Tapped | null = null;
   @state() private shownRefusal = "";
@@ -209,6 +210,7 @@ export class TillCancelSheet extends LitElement {
       this.started = this.preparationStarted ? true : null;
       this.step = { kind: "answers" };
       this.note = "";
+      this.noteAttempted = false;
       this.sending = false;
       this.tapped = null;
     }
@@ -253,6 +255,7 @@ export class TillCancelSheet extends LitElement {
     if (reason === null) this.#send({ kind: "reason", reasonId: null }, answer);
     else if (reason.noteRequired) {
       this.note = "";
+      this.noteAttempted = false;
       this.step = { kind: "few-words", answer, reason };
     } else this.#send({ kind: "reason", reasonId: reason.id }, answer, reason);
   }
@@ -459,6 +462,10 @@ export class TillCancelSheet extends LitElement {
                 })
               : fewWordsStep({
                   refusal: this.shownRefusalField === "note" ? "" : this.shownRefusal,
+                  attempted: this.noteAttempted,
+                  missing: () => {
+                    this.noteAttempted = true;
+                  },
                   note: this.note,
                   confirm:
                     step.answer.choice.outcome === "refund"

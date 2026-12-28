@@ -127,6 +127,9 @@ it("a reverted destination clears dirty protection while incomplete choices rema
   const { app, form } = await mount();
   await choose(form, "0", "Kitchen");
   expect(unload()).toBe(true);
+  submit(form);
+  await form.updateComplete;
+  expect(app.submitted).toEqual([]);
   expect(
     form.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-continue]")!
       .disabled,

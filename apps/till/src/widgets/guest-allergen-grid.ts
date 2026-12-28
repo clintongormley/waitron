@@ -59,6 +59,7 @@ export class GuestAllergenGrid implements ReactiveController {
   choices(
     guest: AllergyGuestInput,
     index: number,
+    required: boolean,
     toggleCode: (code: AllergenCode, pressed: boolean) => void,
     toggleKind: (code: AllergenCode, kind: Kind, pressed: boolean) => void,
   ) {
@@ -84,6 +85,9 @@ export class GuestAllergenGrid implements ReactiveController {
           html`<div
             class="allergen-kinds toggle-pills"
             role="group"
+            tabindex="-1"
+            aria-invalid=${required && !guest.allergens[code]?.kinds?.length ? "true" : "false"}
+            aria-describedby="allergy-required"
             aria-label=${allergenName(code, locale)}
           >
             ${allergenKindChoices(code, (kind) => {

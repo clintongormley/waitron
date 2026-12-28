@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import type { TillProduct } from "../api/menu-api.js";
 import { t } from "../i18n/t.js";
 import { refreshProductDeclarations } from "../state/menu-refresh.js";
@@ -117,16 +118,17 @@ function addWeight(options: WeighedDishOptions, product: TillProduct): void {
 export function renderWeighing(options: WeighedDishOptions) {
   // `view === "weighing"` is only ever entered with a product set (see selectWeighedDish).
   const product = options.getSelected() as TillProduct;
-  const invalid = storedAmount(options.getEntry(), product) === null;
+  const entry = options.getEntry();
+  const invalid = storedAmount(entry, product) === null;
   const refusal = amountRefusal(product);
   const blocked = quantityBlocked(options);
-  const error = options.feedback.error(invalid ? refusal : "");
+  const error = options.feedback.error(!entry ? EMPTY_REQUIRED : invalid ? refusal : "");
   const canAdd = !error && !blocked;
   const weight = amountEntry({
     name: "quantity",
     label: lineProductName(product),
     unit: typedUnitName(product),
-    value: options.getEntry(),
+    value: entry,
     placeholder: " ",
     required: true,
     error,

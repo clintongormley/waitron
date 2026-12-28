@@ -260,18 +260,54 @@ it("a reason needing a note steps to few words, with a primary button, then to H
   await tap(el, '[data-reason="Noted"]');
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
   expect(sheet(el).backLabel).toBe("Noted · 1 Burger");
-  const confirm = find(el, "[data-few-words-confirm]")!;
+  const confirm = find<HTMLElementTagNameMap["wt-button"]>(el, "[data-few-words-confirm]")!;
   expect(confirm.getAttribute("variant")).toBe("primary");
   expect(confirm.textContent!.trim()).toBe(t("adjust.continue"));
-  find(el, "wt-input")!.dispatchEvent(
+  const note = find<HTMLElementTagNameMap["wt-input"]>(el, "wt-input")!;
+  expect(confirm.disabled).toBe(false);
+  await tap(el, "[data-few-words-confirm]");
+  expect(previews).toEqual([]);
+  expect(note.error).toBe(EMPTY_REQUIRED);
+  expect(note.matches(":focus-within")).toBe(true);
+  expect(confirm.disabled).toBe(true);
+  note.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: " cold " }, bubbles: true, composed: true }),
   );
+  await settle(el);
+  expect(note.error).toBe("");
+  expect(confirm.disabled).toBe(false);
   await tap(el, "[data-few-words-confirm]");
   expect(find(el, "[data-discount-confirm]")).not.toBeNull();
   expect(previews).toEqual([{ action: "comp", reasonId: "Noted", note: "cold" }]);
   sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
   await settle(el);
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
+});
+
+it("Enter marks a missing note and picking the reason again starts fresh", async () => {
+  const { el, previews } = await mount({ target: single });
+  await tap(el, '[data-reason="Noted"]');
+  const field = find<HTMLElementTagNameMap["wt-input"]>(el, "wt-input")!;
+  field.shadowRoot!.querySelector("input")!.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key: "Enter",
+      bubbles: true,
+      composed: true,
+      cancelable: true,
+    }),
+  );
+  await settle(el);
+  expect(field.error).toBe(EMPTY_REQUIRED);
+  expect(field.matches(":focus-within")).toBe(true);
+  expect(find<HTMLElementTagNameMap["wt-button"]>(el, "[data-few-words-confirm]")!.disabled).toBe(
+    true,
+  );
+  expect(previews).toEqual([]);
+  sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
+  await tap(el, '[data-reason="Noted"]');
+  expect(find<HTMLElementTagNameMap["wt-button"]>(el, "[data-few-words-confirm]")!.disabled).toBe(
+    false,
+  );
 });
 
 it("a Free-only reason needing a note sends from its few words, its button saying what it does", async () => {

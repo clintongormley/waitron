@@ -332,9 +332,14 @@ describe("till-app", () => {
       dialog.shadowRoot!.querySelector<TillDeadEndsSection>("till-dead-ends-section")!;
     expect(section.answer.deadEnds.map((deadEnd) => deadEnd.key)).toEqual(["0", "1"]);
     expect(section.choices.size).toBe(0);
-    expect(dialog.shadowRoot!.querySelector<HTMLButtonElement>("[data-continue]")!.disabled).toBe(
-      true,
-    );
+    const proceed =
+      dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-continue]")!;
+    expect(proceed.disabled).toBe(false);
+    proceed.click();
+    await expect
+      .poll(() => section.shadowRoot!.querySelectorAll("wt-combobox[invalid]").length)
+      .toBe(2);
+    expect(proceed.disabled).toBe(true);
 
     expect(second).not.toHaveBeenCalled();
     expect(c.store.lines).toHaveLength(2);

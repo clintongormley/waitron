@@ -51,6 +51,7 @@ import type { AllergyPatch, PartyAllergyRead } from "@waitron/module";
 import type { Dining } from "@waitron/shared";
 
 export type EditDeadEnds = {
+  attempted?: boolean;
   answer: DeadEndAnswer;
   change: ChangeLineDetail;
   composition: BillComposition;

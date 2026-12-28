@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
@@ -249,6 +250,13 @@ it("a reason needing a note steps to a few words, which sends the trimmed note",
   expect(calls).toEqual([]);
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
   expect(sheet(el).backLabel).toBe("Other · 1 Croquetas");
+  await tap(el, "[data-few-words-confirm]");
+  expect(calls).toEqual([]);
+  expect(root(el).querySelector("wt-input")!.error).toBe(EMPTY_REQUIRED);
+  expect(root(el).querySelector("[data-few-words-confirm]")).toHaveProperty("disabled", true);
+  sheet(el).dispatchEvent(new CustomEvent("wt-step-sheet-back"));
+  await tap(el, '[data-reason="other"]');
+  expect(root(el).querySelector("wt-input")!.error).toBe("");
   const input = root(el).querySelector("wt-input")!;
   input.dispatchEvent(
     new CustomEvent("wt-change", { detail: { value: "  burnt  " }, bubbles: true, composed: true }),

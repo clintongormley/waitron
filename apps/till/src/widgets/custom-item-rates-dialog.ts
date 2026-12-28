@@ -11,7 +11,7 @@ import { keyed } from "lit/directives/keyed.js";
 import {
   baseStyles,
   draftScopeFor,
-  saveActionState,
+  focusFirstInvalid,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
@@ -67,6 +67,7 @@ export class TillCustomItemRatesDialog extends LitElement {
   @property({ attribute: false }) rates: readonly string[] = [];
 
   @state() private draft: Draft = {};
+  @state() private attempted = false;
   @state() private active = true;
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -114,8 +115,13 @@ export class TillCustomItemRatesDialog extends LitElement {
     this.#scope?.changed();
   }
 
-  #choose(): void {
-    if (!this.isConnected || !this.active || !this.#ready()) return;
+  async #choose(): Promise<void> {
+    if (!this.isConnected || !this.active || !this.items.length || !this.rates.length) return;
+    if (!this.#ready()) {
+      this.attempted = true;
+      await focusFirstInvalid(this.shadowRoot!);
+      return;
+    }
     const rates = Object.fromEntries(
       this.items.map(({ key }) => [key, stringToBasisPoints(this.#rateOf(key))]),
     );
@@ -150,7 +156,7 @@ export class TillCustomItemRatesDialog extends LitElement {
 
   override render() {
     const ready = this.#ready();
-    const { unchanged } = saveActionState(this.#scope);
+    const disabled = !this.items.length || !this.rates.length || (this.attempted && !ready);
     const options = takeawayRateOptions(this.rates);
     return html`<wt-dialog
       ${trackDialog()}
@@ -171,6 +177,7 @@ export class TillCustomItemRatesDialog extends LitElement {
               search="never"
               preserve-order
               required
+              .invalid=${this.attempted && this.#rateOf(key) === ""}
               .options=${options}
               .value=${this.#rateOf(key)}
               @wt-change=${(event: CustomEvent<{ value: string }>) => {
@@ -194,9 +201,9 @@ export class TillCustomItemRatesDialog extends LitElement {
         </wt-button>
         <wt-button
           data-rates-choose
-          variant=${ready && !unchanged ? "primary" : "secondary"}
-          ?disabled=${!ready}
-          @click=${() => this.#choose()}
+          variant=${disabled ? "secondary" : "primary"}
+          ?disabled=${disabled}
+          @click=${() => void this.#choose()}
         >
           ${t("action.choose")}
         </wt-button>

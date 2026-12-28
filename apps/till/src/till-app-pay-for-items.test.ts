@@ -1943,6 +1943,8 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
 
     expect(api.payForItems).toHaveBeenCalledWith("wo-4", expect.anything(), expect.anything());
     expect(formError(el)).toBe(t("bill_pay.card_declined"));
+    await press(el, "[data-items-continue]");
+    expect(inDialog(el, "[data-pay-lines]")?.getAttribute("aria-invalid")).toBe("true");
     expect(inDialog(el, "[data-items-continue]")?.disabled).toBe(true);
     expect(tableOrder(el).orderId).toBe("wo-5");
     expect(text(tableOrder(el).shadowRoot!.querySelector("[data-bill-gone]"))).toBe(

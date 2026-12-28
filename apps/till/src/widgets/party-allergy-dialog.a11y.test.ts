@@ -139,7 +139,7 @@ for (const width of [390, 1024])
         expect(label.getClientRects()).toHaveLength(1);
         await expectNoA11yViolations(host);
         await capture(el, `alert-${locale}-${theme}-${width}`);
-        el.fieldRefusal = { guestIndex: 0, field: "who", message: t("allergy.who_invalid") };
+        el.fieldRefusal = { guestIndex: 0, field: "who", message: t("table.name_too_long") };
         await el.updateComplete;
         await expectNoA11yViolations(host);
         await capture(el, `refusal-${locale}-${theme}-${width}`);

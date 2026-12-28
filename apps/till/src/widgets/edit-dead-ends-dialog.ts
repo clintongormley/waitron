@@ -1,7 +1,7 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import type { WtDialog } from "@waitron/ui";
-import type { DeadEndAnswer } from "../api/drafts-api.js";
+import type { EditDeadEnds } from "../state/till-app-types.js";
 import { t } from "../i18n/t.js";
 import { trackDialog } from "./track-dialog.js";
 
@@ -14,10 +14,11 @@ export interface EditDeadEndsHandlers {
 }
 
 export function renderEditDeadEnds(
-  pending: { answer: DeadEndAnswer; change: object; stationId?: string },
+  pending: EditDeadEnds,
   handlers: EditDeadEndsHandlers,
 ): TemplateResult | typeof nothing {
   const { current } = handlers;
+  const unanswered = pending.attempted === true && pending.stationId === undefined;
   return html`${keyed(
     pending.change,
     html`<wt-dialog
@@ -32,6 +33,7 @@ export function renderEditDeadEnds(
       }}
     >
       <till-dead-ends-section
+        .attempted=${pending.attempted === true}
         .answer=${pending.answer}
         .choices=${new Map(pending.stationId === undefined ? [] : [["0", pending.stationId]])}
         .allowRemove=${false}
@@ -54,9 +56,9 @@ export function renderEditDeadEnds(
           >${t("action.cancel")}</wt-button
         >
         <wt-button
-          variant=${pending.stationId === undefined ? "secondary" : "primary"}
+          variant=${unanswered ? "secondary" : "primary"}
           data-edit-dead-ends-retry
-          ?disabled=${pending.stationId === undefined}
+          ?disabled=${unanswered}
           @click=${(event: Event) => {
             if ((event.currentTarget as HTMLElement).isConnected) handlers.retry();
           }}

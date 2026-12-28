@@ -4,6 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { trackDialog } from "./track-dialog.js";
 import {
   baseStyles,
+  EMPTY_REQUIRED,
   focusFirstInvalid,
   submitOnEnter,
   draftScopeFor,
@@ -115,13 +116,10 @@ export class TillBillNameDialog extends LitElement {
     this.renderRoot.querySelector<HTMLElement>("wt-input")!.focus();
   }
 
-  #tooLong(): boolean {
-    return this.value.trim().length > PARTY_NAME_MAX;
-  }
-
-  #fieldError(): string {
-    if (this.attempted && this.#tooLong()) return t("table.name_too_long");
-    return this.refusal;
+  #validationError(): string {
+    const name = this.value.trim();
+    if (this.counter && !name) return EMPTY_REQUIRED;
+    return name.length > PARTY_NAME_MAX ? t("table.name_too_long") : "";
   }
 
   #onInput(event: CustomEvent<{ value: string }>): void {
@@ -137,7 +135,7 @@ export class TillBillNameDialog extends LitElement {
     if (saveActionState(this.#scope).unchanged) return;
     this.attempted = true;
     this.refusal = "";
-    if (this.#tooLong()) {
+    if (this.#validationError()) {
       await focusFirstInvalid(this.shadowRoot!);
       return;
     }
@@ -167,7 +165,7 @@ export class TillBillNameDialog extends LitElement {
   }
 
   override render() {
-    const error = this.#fieldError();
+    const error = this.attempted ? this.#validationError() : "";
     const saveAction = saveActionState(this.#scope);
     const heading = t(this.counter ? "counter.name_order" : "table.action_name_bill");
     const title = this.counter
@@ -198,7 +196,8 @@ export class TillBillNameDialog extends LitElement {
             .maxlength=${PARTY_NAME_MAX}
             .label=${t("table.name_label")}
             .value=${live(this.value)}
-            .error=${error}
+            ?required=${this.counter}
+            .error=${error || this.refusal}
             @wt-change=${(event: CustomEvent<{ value: string }>) => this.#onInput(event)}
             @keydown=${(event: KeyboardEvent) =>
               submitOnEnter(event, this.shadowRoot!.querySelector<HTMLElement>("[data-name-save]"))}
@@ -209,7 +208,7 @@ export class TillBillNameDialog extends LitElement {
             <wt-button
               data-name-save
               variant=${saveAction.variant}
-              ?disabled=${(this.counter && !this.value.trim()) || saveAction.unchanged || (this.attempted && this.#tooLong())}
+              ?disabled=${saveAction.unchanged || error !== ""}
               @click=${() => void this.#save()}
             >
               ${t("table.name_save")}

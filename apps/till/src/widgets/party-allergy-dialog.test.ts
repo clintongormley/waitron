@@ -1,5 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
-import type { WtButton, WtChoiceTile, WtInput, WtTextarea } from "@waitron/ui";
+import {
+  EMPTY_REQUIRED,
+  type WtButton,
+  type WtChoiceTile,
+  type WtInput,
+  type WtTextarea,
+} from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import type { PartyAllergyRead, AllergyPatch } from "@waitron/module";
 import {
@@ -9,6 +15,7 @@ import {
   pageAt,
   resetPage,
   usePhoneFont,
+  tokenColour,
 } from "./test-helpers.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -521,7 +528,7 @@ describe("A669 allergy dialog", () => {
     const results = confirmations(el);
     await click(el, "[data-allergies]");
     const guest = el.shadowRoot!.querySelector('[data-guest="0"]')!;
-    const allergenError = () => guest.querySelector("#guest-0-error")!;
+    const allergenError = () => guest.querySelector("#guest-0-error");
     await click(el, "[data-primary]");
     expect(
       el
@@ -531,11 +538,18 @@ describe("A669 allergy dialog", () => {
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       true,
     );
-    expect(allergenError()).toMatchTextContent("No allergen is chosen.");
+    const who = guest.querySelector("wt-input")!;
+    expect(who.error).toBe(EMPTY_REQUIRED);
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(who);
+    const danger = tokenColour(el.shadowRoot!, "--wt-color-danger");
+    const legend = guest.querySelector("legend")!;
+    expect(getComputedStyle(legend).color).toBe(danger);
+    expect(allergenError()).toBeNull();
     await fill(el, "guest-0-who", "  Seat 4  ");
     const gluten = guest.querySelector('[data-code="gluten"]')!;
     expect(gluten.tagName).toBe("BUTTON");
-    expect(guest.querySelector("legend")!.textContent).toBe("Allergic to *");
+    expect(legend.textContent?.trim()).toBe("Allergic to*");
+    expect(getComputedStyle(legend.querySelector(".required")!).color).toBe(danger);
     expect(gluten).toHaveAttribute("aria-pressed", "false");
     await click(el, '[data-guest="0"] [data-code="gluten"]');
     expect(gluten).toHaveAttribute("aria-pressed", "true");
@@ -545,11 +559,15 @@ describe("A669 allergy dialog", () => {
     const kindWidth = kinds.getBoundingClientRect().width;
     expect(kindWidth).toBeGreaterThan(0);
     expect(kindWidth).toBe(kinds.parentElement!.getBoundingClientRect().width);
-    expect(allergenError()).toMatchTextContent("No kind is chosen for Cereals containing gluten.");
+    expect(allergenError()).toBeNull();
+    expect(getComputedStyle(legend).color).not.toBe(danger);
+    for (const kind of kinds.querySelectorAll("button"))
+      expect(getComputedStyle(kind).borderColor).toBe(danger);
     expect((el.shadowRoot!.querySelector("[data-primary]") as HTMLButtonElement).disabled).toBe(
       true,
     );
     await click(el, '[data-guest="0"] [data-kind="wheat"]');
+    expect(getComputedStyle(kinds.querySelector("button")!).borderColor).not.toBe(danger);
     await fill(el, "guest-0-note", "Avoid cross contact");
     await click(el, "[data-add]");
     await fill(el, "guest-1-who", "Red hat");
@@ -1033,20 +1051,18 @@ describe("A669 allergy dialog", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-dish]")).not.toBeNull();
   });
-  it("focuses missing allergen choices after Who is filled", async () => {
+  it.each(["", "nuts"])("focuses the first missing allergy choice for '%s'", async (code) => {
     const el = await mount();
-    el.style.setProperty("--wt-font-size-sm", "13px");
-    el.style.setProperty("--wt-space-1", "5px");
     await click(el, "[data-allergies]");
     await fill(el, "guest-0-who", "Seat 1");
+    if (code) await click(el, '[data-code="nuts"]');
     await click(el, "[data-primary]");
-    const root = el.shadowRoot!;
-    const choices = root.querySelector("fieldset")!;
-    const message = root.getElementById(choices.getAttribute("aria-describedby")!)!;
-    expect(root.activeElement).toBe(choices);
-    expect(message.checkVisibility()).toBe(true);
-    const { fontSize, marginTop } = getComputedStyle(message);
-    expect({ fontSize, marginTop }).toEqual({ fontSize: "13px", marginTop: "5px" });
+    const group = el.shadowRoot!.querySelector(code ? ".allergen-kinds" : ".allergen-fieldset")!;
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    const message = el.shadowRoot!.getElementById(group.getAttribute("aria-describedby")!)!;
+    expect(message.textContent).toBe(t("form.required"));
+    expect(message.checkVisibility()).toBe(false);
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(group.querySelector("button"));
   });
   it("focuses the newly added guest without replacing the first guest", async () => {
     const el = await mount();

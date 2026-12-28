@@ -1,7 +1,7 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { stalledRead } from "../../test/stalled-read.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { WtButton, WtCombobox } from "@waitron/ui";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
@@ -483,6 +483,21 @@ describe("till-schedule-screen", () => {
     submit.click();
     await flush(el);
     expect(api.requestSwap).not.toHaveBeenCalled();
+  });
+
+  it.each(["abs-from", "abs-to"])("explains a partly entered %s date", async (name) => {
+    const { el } = await mount(stubApi());
+    setInput(el, name === "abs-from" ? ".abs-to" : ".abs-from", "2026-07-01");
+    await el.updateComplete;
+    expect(root(el).querySelector(".abs-submit")).toHaveProperty("disabled", false);
+    const field = root(el).querySelector("." + name)!.shadowRoot!;
+    const input = field.querySelector("input")!;
+    input.focus();
+    await userEvent.keyboard("01");
+    expect(input.validity.badInput).toBe(true);
+    root(el).querySelector<HTMLElement>(".abs-submit")!.click();
+    await el.updateComplete;
+    expect(field.querySelector("[data-error]")?.textContent).toBe("Enter a valid date.");
   });
 
   it("does not request time off until both dates are given", async () => {

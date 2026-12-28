@@ -62,6 +62,7 @@ export const itemsPayStyles = css`
     color: var(--wt-color-text-muted);
   }
 
+  .items-question[data-invalid],
   .choice[aria-invalid="true"] > legend {
     color: var(--wt-color-danger);
   }

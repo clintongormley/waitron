@@ -180,6 +180,8 @@ function fewWords(over: Partial<FewWordsStepView> = {}) {
     busy: false,
     refusal: "",
     error: "",
+    attempted: false,
+    missing: () => {},
     input: (note) => typed.push(note),
     send: (note) => sent.push(note),
     ...over,
@@ -202,7 +204,8 @@ it("the few-words step's button sends the trimmed note", async () => {
 it("the few-words step's button cannot send a blank note", async () => {
   const { view, sent } = fewWords({ note: "   " });
   const host = await draw(fewWordsStep(view));
-  expect(host.querySelector("wt-button")!.disabled).toBe(true);
+  expect(host.querySelector("wt-button")!.disabled).toBe(false);
+  await tap(host, "[data-few-words-confirm]");
   expect(sent).toEqual([]);
 });
 

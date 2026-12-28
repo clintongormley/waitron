@@ -1418,7 +1418,8 @@ What each element sends, and what its code does not show at a glance:
   elements directly in `pills` to get the pill styling.
 - `wt-answer-row`: `current` sets `aria-current`, not `aria-pressed`. Native `click`. `opens` is reflected as an attribute and draws the `chevron` on a bordered surface. `payment-icon` (`card`, `cash`, or `calendar` for a booking's payment) draws the payment's icon before the label. `busy` holds back taps and Enter or Space, including a press begun while busy and ended after.
 - `wt-count-row`: it shows only the `value` its page sets. `error` marks the host `aria-invalid`, so
-  `focusFirstInvalid` finds it. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is
+  `focusFirstInvalid` finds it. Pass `EMPTY_REQUIRED` to mark the label and stepper in red
+  and keep the required description without a sentence. `wt-count-change` — `{ value }`; the stepper's own `wt-change` is
   stopped.
 - In [row-selection.ts](../../apps/till/src/widgets/row-selection.ts), `draftSelectBox` draws the shared
   `tickBox` for `true`, `false` or `"mixed"`. Give the row button its own accessible name and checked state.
@@ -2764,8 +2765,8 @@ form's own checks disable the action.
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
   column with a visible heading, that heading carries the `*` while any row's field is required;
 - when a required value is missing on submission, pass `EMPTY_REQUIRED` as `error` on
-  `wt-input`, `wt-textarea`, `wt-combobox`, `wt-file-input` and `wt-number-stepper`.
-  Keep the marker out of `wt-count-row`, `wt-slider` and `wt-colour-chooser` because they display it.
+  `wt-input`, `wt-textarea`, `wt-combobox`, `wt-file-input`, `wt-count-row` and `wt-number-stepper`.
+  Keep the marker out of `wt-slider` and `wt-colour-chooser` because they display it.
   For dates and times, set `badInputMessage` on `wt-input` to explain an incomplete or impossible
   entry when the form has no usable value but the field still shows what you typed.
   Count it as an error even though `bottomMessage` leaves it out. When someone enters a value

@@ -1,3 +1,4 @@
+import { focusFirstInvalid } from "@waitron/ui";
 import type { DraftScope, LeaveReason, LeaveCoordinator } from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
 import type { EditDeadEnds } from "../state/till-app-types.js";
@@ -95,7 +96,10 @@ export class StationChoices {
   #makeAt: MakeAtChoice | null = null;
 
   constructor(
-    private readonly host: Pick<LitElement, "isConnected" | "renderRoot" | "requestUpdate">,
+    private readonly host: Pick<
+      LitElement,
+      "isConnected" | "renderRoot" | "requestUpdate" | "updateComplete"
+    >,
     private readonly store: WorkingOrderStore,
     private readonly callbacks: StationChoicesCallbacks,
   ) {}
@@ -695,7 +699,15 @@ export class StationChoices {
   }
 
   #retryEditDeadEnd(pending: EditDeadEnds): void {
-    if (!this.#editDeadEndsCurrent(pending) || pending.stationId === undefined) return;
+    if (!this.#editDeadEndsCurrent(pending)) return;
+    if (pending.stationId === undefined) {
+      this.editDeadEnds = { ...pending, attempted: true };
+      void this.host.updateComplete.then(() => {
+        const dialog = this.host.renderRoot.querySelector("[data-edit-dead-ends]");
+        if (dialog && this.#editDeadEndsCurrent(pending)) void focusFirstInvalid(dialog);
+      });
+      return;
+    }
     this.#editDeadEndsScope?.commit(pending.stationId);
     this.releaseEditDeadEnds();
     this.editDeadEnds = null;
