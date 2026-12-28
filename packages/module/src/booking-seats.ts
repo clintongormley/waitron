@@ -42,6 +42,7 @@ export interface IssueBookingAdvanceRequest {
   tableId: string | null;
   amount: Decimal;
   place: string;
+  note?: string;
   /** The venue day the money arrived, `YYYY-MM-DD`. */
   receivedOn: string;
   bookingDate: string;
@@ -106,6 +107,7 @@ export interface CreditBookingAdvancesRequest {
   outcome: "kept" | "given_back";
   /** Drawer printer id or outside_waitron for a return. */
   place?: string;
+  note?: string;
   /** The dashboard session whose person must hold `sale.rectify`. */
   authz: { managementSessionId: string };
   personId: string;
@@ -116,6 +118,7 @@ export interface GiveBackBookingAdvanceRequest {
   saleId: string;
   payment: ConfirmedAdvance;
   place: string;
+  note?: string;
   /** The dashboard session whose person must hold `sale.rectify`. */
   authz: { managementSessionId: string };
   personId: string;

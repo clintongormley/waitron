@@ -1124,6 +1124,11 @@ describe("recordBookingAdvance", () => {
         recordBookingAdvance(tx, id, { ...input, place: randomUUID() }, core.bookingAdvances),
       ),
     ).rejects.toMatchObject({ code: "submission.id_reused" });
+    await expect(
+      scoped((tx) =>
+        recordBookingAdvance(tx, id, { ...input, note: "Transfer" }, core.bookingAdvances),
+      ),
+    ).rejects.toMatchObject({ code: "submission.id_reused" });
     expect(again).toEqual(first);
     expect(core.issued).toHaveLength(1);
     await expect(

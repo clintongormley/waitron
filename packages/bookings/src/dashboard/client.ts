@@ -57,6 +57,7 @@ export interface PaymentDeliveryWays {
 
 export interface BookingPaymentInput {
   place: string;
+  note?: string;
   /** Two decimals, such as `1000.00`. */
   amount: string;
   /** `YYYY-MM-DD`. */
@@ -146,7 +147,12 @@ export class BookingApi {
    * any it named. */
   cancelBooking(
     id: string,
-    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back"; place?: string },
+    req: {
+      payments: ConfirmedPayment[];
+      deposit?: "keep" | "give_back";
+      place?: string;
+      note?: string;
+    },
   ): Promise<CloseAnswer> {
     return this.#request<CloseAnswer>(`/management-api/bookings/${id}/cancel`, "POST", req);
   }
@@ -154,7 +160,12 @@ export class BookingApi {
   /** As {@link cancelBooking}. */
   markNoShow(
     id: string,
-    req: { payments: ConfirmedPayment[]; deposit?: "keep" | "give_back"; place?: string },
+    req: {
+      payments: ConfirmedPayment[];
+      deposit?: "keep" | "give_back";
+      place?: string;
+      note?: string;
+    },
   ): Promise<CloseAnswer> {
     return this.#request<CloseAnswer>(`/management-api/bookings/${id}/no-show`, "POST", req);
   }
@@ -164,7 +175,7 @@ export class BookingApi {
   refundBookingPayment(
     id: string,
     saleId: string,
-    req: { amount: string; invoiceNumber: string; place: string },
+    req: { amount: string; invoiceNumber: string; place: string; note?: string },
   ): Promise<CloseAnswer> {
     return this.#request<CloseAnswer>(
       `/management-api/bookings/${id}/payments/${saleId}/give-back`,

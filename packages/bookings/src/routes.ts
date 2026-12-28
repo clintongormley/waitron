@@ -203,8 +203,13 @@ function requireGiveBack(saleId: string, body: Record<string, unknown>): Confirm
   return { saleId, amount: decimal(amount), invoiceNumber };
 }
 
-function requirePaymentPlace(value: unknown): string {
-  return value === "outside_waitron" ? value : requireBodyUuid(value, "place").toLowerCase();
+function paymentPlace(body: Record<string, unknown>): { place: string; note?: string } {
+  if (body.place !== "outside_waitron") {
+    return { place: requireBodyUuid(body.place, "place").toLowerCase() };
+  }
+  const note = body.note === undefined ? "" : requireString(body.note, "note").trim();
+  if (note.length > 200) throw new AppError("management.request_invalid", { field: "note" });
+  return { place: body.place, ...(note && { note }) };
 }
 
 function requirePurpose(v: unknown): BookingAdvancePurpose {
@@ -376,7 +381,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const body = await readJsonBody<Record<string, unknown>>(c);
         const input = {
           amount: requireAmount(body.amount),
-          place: requirePaymentPlace(body.place),
+          ...paymentPlace(body),
           receivedOn: requirePeriod(body.receivedOn, "receivedOn"),
           invoice: requireInvoice(body.invoice),
           delivery: requireDelivery(body.delivery),
@@ -440,14 +445,14 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
         const saleId = requireUuidParam(c.req.param("saleId"), "SaleId");
         const body = requireBodyObject(await readJsonBody<unknown>(c));
         const payment = requireGiveBack(saleId, body);
-        const place = requirePaymentPlace(body.place);
+        const refund = paymentPlace(body);
         const correctives = await gated(
           sessionId,
           (tx, { authorizedBy }) =>
             refundBookingPayment(tx, id, saleId, {
               core: core.bookingAdvances,
               payment,
-              place,
+              ...refund,
               managementSessionId: sessionId,
               personId: authorizedBy,
             }),
@@ -472,7 +477,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
           const body = requireBodyObject(await readJsonBody<unknown>(c));
           const payments = requirePayments(body.payments);
           const deposit = requireDeposit(body.deposit, payments.length > 0);
-          const place = deposit === "give_back" ? requirePaymentPlace(body.place) : undefined;
+          const refund = deposit === "give_back" ? paymentPlace(body) : {};
           const correctives = await gated(
             sessionId,
             (tx, { authorizedBy }) =>
@@ -482,7 +487,7 @@ export const BOOKINGS_ROUTES: ModuleRoutes = {
                 managementSessionId: sessionId,
                 personId: authorizedBy,
                 ...(deposit === undefined ? {} : { deposit }),
-                ...(place === undefined ? {} : { place }),
+                ...refund,
               }),
             core.bookingAdvances.withIssuance,
             deposit === "give_back" ? "sale.refund" : undefined,

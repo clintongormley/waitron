@@ -186,6 +186,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
           saleIds: [req.saleId],
           payments: [req.payment],
           place: req.place,
+          note: req.note,
           outcome: "given_back",
           authz: req.authz,
           personId: req.personId,
