@@ -246,7 +246,7 @@ it("returns to the opening page after changing a linked department’s tab", asy
   const form = editor.shadowRoot!.querySelector("department-settings")!;
   await selectDepartmentTab(form, "details");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
-  emit(editor, "closed", { departmentId: "d1" });
+  editor.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-editor]")!.click();
   await expect.poll(() => location.pathname).toBe(openerPath);
 });
 
