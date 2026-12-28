@@ -616,3 +616,49 @@ it("shows today's collection times and preserves the pending address through a r
   await userEvent.click(root.querySelector('[slot="cancel"]')!);
   await expect.poll(() => input().value).toBe("deli");
 });
+
+it.each(["rename", "disable"])(
+  "lets staff stop a collection link change before saving (%s)",
+  async (change) => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const doc = { ...view.doc, enabled: true, zoneId: "bar", address: "deli" };
+    const current = { ...view, doc };
+    const { el } = await mountDialog({
+      provider: {
+        watch(update) {
+          update(current);
+          return () => {};
+        },
+        read: async () => current,
+        save,
+      },
+    });
+    const root = el.shadowRoot!;
+    await expect.poll(() => root.querySelector("wt-input")).not.toBeNull();
+    if (change === "rename")
+      await userEvent.fill(
+        root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+        "terrace",
+      );
+    else
+      await userEvent.click(
+        root.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button[value=off]")!,
+      );
+    await userEvent.click(saveButton(root));
+    expect(save).not.toHaveBeenCalled();
+    const confirm = page.getByRole("dialog", {
+      name: change === "rename" ? "Change the collection link?" : "Turn off online collection?",
+    });
+    await expect.element(confirm).toBeVisible();
+    await page.getByRole("button", { name: "Stop", exact: true }).click();
+    await expect.element(confirm).not.toBeInTheDocument();
+    expect(save).not.toHaveBeenCalled();
+    await userEvent.click(saveButton(root));
+    await expect.element(confirm).toBeVisible();
+    await page.getByRole("button", { name: "Save", exact: true }).last().click();
+    expect(save).toHaveBeenCalledExactlyOnceWith(
+      { ...doc, ...(change === "rename" ? { address: "terrace" } : { enabled: false }) },
+      3,
+    );
+  },
+);

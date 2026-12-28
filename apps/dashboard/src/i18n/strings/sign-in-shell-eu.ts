@@ -149,6 +149,8 @@ export const basqueSignInAndShell = {
   "collection.capacity": "{limit} eskaera {minutes} minutuan behin",
   "collection.load_failed": "Ezin izan dira eskatzeko moduak kargatu.",
   "collection.read_failed": "Ezin izan da bilketa kargatu.",
+  "collection.change_link": "Bilketa-esteka aldatu nahi duzu?",
+  "collection.turn_off": "Lineako bilketa desaktibatu nahi duzu?",
   "collection.online": "Lineako eskaerak",
   "collection.on": "Aktibatuta",
   "collection.off": "Desaktibatuta",

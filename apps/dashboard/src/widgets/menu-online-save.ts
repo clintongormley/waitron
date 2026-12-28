@@ -1,4 +1,4 @@
-import { onlineAddressInput } from "./online-address-input.js";
+import { onlineAddressInput, onlineLinkConfirmation } from "./online-address-input.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { saveFileUrl } from "@waitron/ui/src/save-file.js";
 import { dashboardReadNotice } from "./dashboard-read-notice.js";
@@ -27,7 +27,6 @@ import {
   type DraftScope,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-switch.js";
-import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-disclosure.js";
 import { CopyFeedback } from "@waitron/ui/src/copy-feedback.js";
 import { printEquipmentLabel } from "@waitron/ui/src/print-label.js";
@@ -934,31 +933,13 @@ export class MenuOnlineSave implements ReactiveController {
           >${t("action.save")}</wt-button
         >
       </wt-form-actions>
-      <wt-modal
-        size="compact"
-        .open=${this.#confirming}
-        heading=${t(this.draft?.enabled ? "customer_menu.change_live_link" : "customer_menu.take_offline")}
-        description=${t("customer_menu.old_links_stop")}
-        @wt-close=${() => this.#closeConfirmation()}
-      >
-        <wt-form-actions slot="footer">
-          <wt-button
-            slot="cancel"
-            variant="secondary"
-            autofocus
-            @click=${() => this.#closeConfirmation()}
-          >
-            ${t("customer_menu.keep_live_link")}
-          </wt-button>
-          <wt-button
-            variant="danger"
-            @click=${() => {
-              this.#closeConfirmation();
-              if (!blocked) void this.#save(false);
-            }}
-            >${t("action.save")}</wt-button
-          >
-        </wt-form-actions>
-      </wt-modal>`;
+      ${onlineLinkConfirmation(
+        this.#confirming,
+        t(this.draft?.enabled ? "customer_menu.change_live_link" : "customer_menu.take_offline"),
+        () => this.#closeConfirmation(),
+        () => {
+          if (!blocked) void this.#save(false);
+        },
+      )}`;
   }
 }

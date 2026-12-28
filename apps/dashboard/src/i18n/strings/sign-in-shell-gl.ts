@@ -149,6 +149,8 @@ export const galicianSignInAndShell = {
   "collection.capacity": "{limit} cada {minutes} min",
   "collection.load_failed": "Non se puideron cargar as formas de pedir.",
   "collection.read_failed": "Non se puido cargar a recollida.",
+  "collection.change_link": "Queres cambiar a ligazón de recollida?",
+  "collection.turn_off": "Queres desactivar a recollida en liña?",
   "collection.online": "Pedidos en liña",
   "collection.on": "Activados",
   "collection.off": "Desactivados",

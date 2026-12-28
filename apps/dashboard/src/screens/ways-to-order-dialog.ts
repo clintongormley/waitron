@@ -3,7 +3,7 @@ import {
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { formatTimeRange, foldForSearch, isCustomerMenuAddress } from "@waitron/shared";
-import { onlineAddressInput } from "../widgets/online-address-input.js";
+import { onlineAddressInput, onlineLinkConfirmation } from "../widgets/online-address-input.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { CollectionProvider, CollectionView } from "@waitron/dashboard-kit";
@@ -97,6 +97,7 @@ export class CollectionDialog extends LitElement {
   @state() private draft?: Draft;
   @state() private saving = false;
 
+  @state() private confirming = false;
   @state() private taken = false;
   @state() private error = "";
   readonly #feedback = new FormFeedback(this);
@@ -152,6 +153,7 @@ export class CollectionDialog extends LitElement {
   #close() {
     this.#leave?.scope.dispose();
     this.#leave = undefined;
+    this.confirming = false;
     this.draft = undefined;
     this.error = "";
     this.saving = false;
@@ -187,7 +189,7 @@ export class CollectionDialog extends LitElement {
       limit: bad(d.limit, Number.MAX_SAFE_INTEGER),
     };
   }
-  async #submit() {
+  async #submit(confirmed = false) {
     const d = this.draft;
     const scope = this.#leave?.scope;
     if (!scope || !d || this.saving || saveActionState(scope).unchanged) return;
@@ -195,6 +197,16 @@ export class CollectionDialog extends LitElement {
     this.#feedback.press();
     if (Object.values(this.#invalid(d)).some(Boolean)) {
       await this.#feedback.focus(this.renderRoot);
+      return;
+    }
+    const saved = this.#view.doc;
+    if (
+      !confirmed &&
+      saved.enabled &&
+      saved.address &&
+      (!d.enabled || d.address.toLowerCase() !== saved.address)
+    ) {
+      this.confirming = true;
       return;
     }
     this.saving = true;
@@ -346,6 +358,12 @@ export class CollectionDialog extends LitElement {
           >${t("action.save")}</wt-button
         >
       </wt-form-actions>
+      ${onlineLinkConfirmation(
+        this.confirming,
+        t(d.enabled ? "collection.change_link" : "collection.turn_off"),
+        () => (this.confirming = false),
+        () => void this.#submit(true),
+      )}
     `;
     if (this.provider) return html`${notice}${fields}`;
     return html`<wt-dialog

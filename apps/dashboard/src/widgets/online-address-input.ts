@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-modal.js";
 import { html } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
 import { t } from "../i18n/t.js";
@@ -24,4 +25,33 @@ export function onlineAddressInput(
     .error=${error}
     @wt-change=${(event: CustomEvent<{ value: string }>) => edit(event.detail.value)}
   ></wt-input>`;
+}
+
+export function onlineLinkConfirmation(
+  open: boolean,
+  heading: string,
+  close: () => void,
+  save: () => void,
+) {
+  return html`<wt-modal
+    size="compact"
+    .open=${open}
+    heading=${heading}
+    description=${t("customer_menu.old_links_stop")}
+    @wt-close=${() => close()}
+  >
+    <wt-form-actions slot="footer">
+      <wt-button slot="cancel" variant="secondary" autofocus @click=${() => close()}>
+        ${t("customer_menu.keep_live_link")}
+      </wt-button>
+      <wt-button
+        variant="danger"
+        @click=${() => {
+          close();
+          save();
+        }}
+        >${t("action.save")}</wt-button
+      >
+    </wt-form-actions>
+  </wt-modal>`;
 }
