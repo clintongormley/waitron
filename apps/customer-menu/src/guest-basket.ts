@@ -8,6 +8,7 @@ import {
   savedPicks,
   orderable,
   restoreBasket,
+  rememberDish,
   type DishEntry,
   type SavedEntry,
   type BasketLine,
@@ -57,6 +58,8 @@ type Dish = Extract<GuestMember, { kind: "product" }>;
 export class GuestBasket {
   #counts = new Map<string, DishEntry | SetSelection>();
   isEmpty = () => !this.#counts.size;
+  #payMenu?: PublicGuestMenu;
+  #lost: string[] = [];
   #nextSet = 0;
   #selection?: SetSelection;
   #draft?: DishDraft;
@@ -86,7 +89,7 @@ export class GuestBasket {
         if (saved) this.#contact = saved;
       }
       const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
-      this.#nextSet = restoreBasket(menu, entries, this.#counts);
+      this.#nextSet = restoreBasket(menu, entries, this.#counts, false, this.#lost);
     } catch {
       this.#counts.clear();
     }
@@ -113,20 +116,17 @@ export class GuestBasket {
   private get storageKey() {
     return this.#key(this.edition);
   }
-
   #key(edition: string) {
     return this.standalone && location.pathname.startsWith("/_order/")
       ? basketKey(edition)
       : undefined;
   }
-
   currentMember(menu: PublicGuestMenu, member: GuestMember) {
     if (member.kind === "product" && member.menuItemId)
       return findGuestDish(menu.members, (dish) => dish.menuItemId === member.menuItemId);
     if (member.kind === "set_menu" && member.setMenuId)
       return findSet(menu.members, member.setMenuId);
   }
-
   changeEdition(edition: string) {
     const previousKey = this.storageKey;
     this.edition = edition;
@@ -134,13 +134,11 @@ export class GuestBasket {
     this.#rejected.clear();
     this.#save(previousKey);
   }
-
   #rejected = new Set<string>();
   #check?: checks.BasketCheck;
   #needsWaiter?: boolean;
   #contact = { name: "", email: "" };
   #validate = false;
-
   get sending() {
     return this.#collectionAt !== undefined && this.#check?.what === "checking";
   }
@@ -223,17 +221,16 @@ export class GuestBasket {
     this.#party.checked(current.warnings, send && ["checked", "price"].includes(current.what));
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
-
   #entries(ids: Iterable<string>) {
     return Array.from(ids, (id): SavedEntry => {
       const entry = this.#counts.get(id)!;
       return entry instanceof SetSelection
         ? { set: entry.menu.setMenuId!, picks: entry.picks }
-        : entry;
+        : rememberDish(this.#payMenu, entry);
     });
   }
-
   #save(previousKey?: string) {
+    this.#lost = [];
     this.#check = undefined;
     if (!this.storageKey) return;
     try {
@@ -247,7 +244,6 @@ export class GuestBasket {
       // Browsers can deny storage.
     }
   }
-
   #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {
     if (count) this.#counts.set(id, { offer, picks, count });
     else {
@@ -259,7 +255,6 @@ export class GuestBasket {
     this.#save();
     this.refresh(this.isEmpty());
   }
-
   get rejectedExtra() {
     return this.#rejected.size ? this.#check?.what : undefined;
   }
@@ -291,6 +286,7 @@ export class GuestBasket {
     refusalCode?: string,
     more?: More,
   ) {
+    this.#payMenu = table?.payFirst ? menu : undefined;
     if (pass && table) this.#party.resume(pass);
     const { text, language } = words;
     if (collectionAt !== this.#collectionAt) {
@@ -965,6 +961,7 @@ export class GuestBasket {
           </wt-foot-button-bar>`
         : nothing,
       order: html`${missing}
+        ${this.#lost.map((name) => html`<wt-notice duration="0" lang=${language}>${name} · ${text.unavailableOne}</wt-notice>`)}
         <section class="guest-order">
           ${lines.map((line, i) => {
             const { id, dish, description } = line;

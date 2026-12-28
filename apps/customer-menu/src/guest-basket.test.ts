@@ -1013,6 +1013,33 @@ const hamMenu = {
   ordering: { edition: "lunch", maxQuantity: 50 },
 };
 
+it("names a lunch dish when its quantity or choices cannot carry over to dinner", () => {
+  const dinner = {
+    ...menu,
+    ordering: { edition: "dinner", maxQuantity: 2 },
+    members: [{ ...soup, productId: "tomato" }],
+  };
+  const entry = {
+    offer: "lunch-soup",
+    productId: "tomato",
+    name: "Lunch soup",
+    count: 1,
+    picks: { answers: {}, extras: {} },
+  };
+  const changes: Partial<DishEntry>[] = [
+    { count: 3 },
+    { picks: { answers: { side: "bread" }, extras: {} } },
+    { picks: { answers: {}, extras: { "side/cheese": 1 } } },
+  ];
+  for (const change of changes) {
+    const removed: string[] = [];
+    const counts = new Map<string, DishEntry>();
+    restoreBasket(dinner, [{ ...entry, ...change }], counts, false, removed);
+    expect(removed).toEqual(["Lunch soup"]);
+    expect(counts.size).toBe(0);
+  }
+});
+
 const cut = { offer: "ham", count: 0.2, unitId: "mass", picks: { answers: {}, extras: {} } };
 
 it.each([false, true])(
