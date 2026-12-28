@@ -62,7 +62,7 @@ export const DASHBOARD_WIDGET_KEEPS = {
     reason: DASHBOARD_WORDING,
     findings: 2,
   },
-  "apps/dashboard/src/widgets/extra-list-form.test.ts": { reason: DASHBOARD_WORDING, findings: 15 },
+  "apps/dashboard/src/widgets/extra-list-form.test.ts": { reason: DASHBOARD_WORDING, findings: 14 },
   "apps/dashboard/src/widgets/form-fields.test.ts": { reason: DASHBOARD_WORDING, findings: 10 },
   "apps/dashboard/src/widgets/image-upload.test.ts": { reason: DASHBOARD_WORDING, findings: 2 },
   "apps/dashboard/src/widgets/invoice-email-dialog.test.ts": {
