@@ -20,7 +20,8 @@ import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import { t } from "./strings.js";
 import { format } from "./hours-view.js";
 import { effectiveOrderStart } from "../zone-order-start.js";
-import { counterZoneRefusal, refusalOf } from "./refusal.js";
+import { zoneFieldError, zoneValues } from "./department-zones.js";
+import { refusalOf } from "./refusal.js";
 import { formFooterStyles } from "./form-footer-styles.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -148,14 +149,8 @@ export class ZoneEditDialog extends LitElement {
       }
       return;
     }
-    const policy = this.model.salePolicies.zones.find((value) => value.zoneId === row.id);
-    const source: ZoneEditInput = {
-      name: row.name,
-      orderStart: effectiveOrderStart(policy?.orderStart),
-      paidWhen: policy?.paidWhen ?? null,
-      collectionNumber: policy?.collectionNumber ?? null,
-      tablePayFirst: policy?.tablePayFirst ?? false,
-    };
+    const values = zoneValues(this.model, row);
+    const source = { ...values, orderStart: effectiveOrderStart(values.orderStart) };
     if (this.opened !== row.id) {
       this.scope?.dispose();
       this.scope = undefined;
@@ -270,7 +265,7 @@ export class ZoneEditDialog extends LitElement {
       if (this.current(id, generation)) this.emit("saved", id);
     } catch (error) {
       if (!this.current(id, generation)) return;
-      const { code, params } = (error ?? {}) as { code?: string; params?: { field?: Field } };
+      const { code } = refusalOf(error);
       if (code === "zone.name_taken" && this.draft?.name.trim() !== submitted.name) return;
       if (code === "zone.collection_waiting") {
         if (this.draft?.orderStart === submitted.orderStart)
@@ -285,25 +280,15 @@ export class ZoneEditDialog extends LitElement {
             : format("venue.bill_payment_waiting", { orderNumber: String(details?.orderNumber) });
         return;
       }
-      const counter = counterZoneRefusal(error, "orderStart");
-      if (counter !== undefined && this.draft?.orderStart !== submitted.orderStart) return;
-      const field =
-        counter !== undefined
-          ? "orderStart"
-          : code === "zone.name_taken"
-            ? "name"
-            : code === "management.request_invalid" &&
-                ["name", ...policyFields, "tablePayFirst"].includes(params?.field ?? "")
-              ? params!.field
-              : undefined;
-      if (field) {
-        this.refused = {
-          [field]:
-            counter ??
-            (field === "tablePayFirst" && refusalOf(error).params?.reason === "tableOrdering"
-              ? t("table_codes.ordering_active")
-              : t(code === "zone.name_taken" ? "venue.zone_name_taken" : "venue.field_refused")),
-        };
+      const refusal = zoneFieldError(error);
+      if (
+        refusal &&
+        code === "zone.counter_has_tables" &&
+        this.draft?.orderStart !== submitted.orderStart
+      )
+        return;
+      if (refusal) {
+        this.refused = { [refusal.field]: refusal.message };
         void this.updateComplete.then(() => {
           if (this.current(id, generation)) focusFirstInvalid(this.shadowRoot!);
         });
