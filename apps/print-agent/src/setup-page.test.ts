@@ -429,6 +429,21 @@ describe("createSetupApp — mutations", () => {
     expect(configure).toHaveBeenCalledWith({ serverUrl: "https://box.test", name: "Barra" });
   });
 
+  it("returns focus to an empty box address without a browser prompt or an error sentence", async () => {
+    const response = await request(
+      createSetupApp(deps()),
+      "/setup",
+      { method: "POST", body: new URLSearchParams({ serverUrl: "  " }) },
+      "192.168.20.5",
+    );
+    expect(response.status).toBe(400);
+    const html = await response.text();
+    expect(html).toMatch(/<form[^>]*action="\/setup"[^>]* novalidate/);
+    expect(html).toMatch(/<input id="serverUrl"[^>]* required autofocus aria-invalid="true">/);
+    expect(html).not.toContain('id="serverUrl-error"');
+    expect(html).not.toContain("Enter the box's address, starting with https://");
+  });
+
   it("uses the default name and refuses invalid or file-valued fields", async () => {
     const configure = vi.fn(async () => true);
     const app = createSetupApp(deps({ configure }));

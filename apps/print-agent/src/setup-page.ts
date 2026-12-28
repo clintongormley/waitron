@@ -257,11 +257,12 @@ function formCard(
     return `<p>${words.addressFixed}</p>
 <dl><dt lang="${words.lang}">${words.addressLabel}</dt><dd>${escapeHtml(savedUrl)}</dd></dl>${line}`;
   }
+  const explain = invalid && savedUrl !== "";
   return `<p>${words.addressPrompt}</p>${line}
-<form method="post" action="/setup">
+<form method="post" action="/setup" novalidate>
   <label for="serverUrl" lang="${words.lang}">${words.addressLabel}</label>
-  <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required${invalid ? ' aria-invalid="true" aria-describedby="serverUrl-error"' : ""}>
-  ${invalid ? `<p id="serverUrl-error">${words.invalidAddress}</p>` : ""}
+  <input id="serverUrl" name="serverUrl" type="url" placeholder="https://box.local" value="${escapeHtml(savedUrl)}" required${invalid ? ' autofocus aria-invalid="true"' : ""}${explain ? ' aria-describedby="serverUrl-error"' : ""}>
+  ${explain ? `<p id="serverUrl-error">${words.invalidAddress}</p>` : ""}
   <label for="name">${words.name}</label>
   <input id="name" name="name" type="text" value="${name}">
   <button type="submit">${words.save}</button>
