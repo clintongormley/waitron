@@ -2241,6 +2241,12 @@ The bundle cancellation case now uses the same cleanup allowance because it shar
 setting. Its original seven loaded runs passed; that case's historical failure was not reproduced.
 These settings supersede the historical bounds below and the 12 November plan's cache exception.
 
+**28 December 2026 (A2422):** the native case's work limit and its 4,000 ms bound now start when
+the child records its start, not when the attempt begins. The "deadline" cases in
+`fiscal-certificate-diagnosis-api.verifactu.test.ts` and `fiscal-certificate-diagnosis-parent.test.ts`
+start their limit when the request arrives. Startup inside the limit is still covered by "includes
+startup in the work deadline and never releases late evidence".
+
 Earlier sightings and retained logs: run 43532895318 (#3121),
 `~/waitron-campaign/ci-logs/pr3121-run43532895318-test-server-12.log`;
 43585179122 (#3003), `~/waitron-campaign-b/ci-logs/pr3003-run43585179122-test-server-1.log`;

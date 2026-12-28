@@ -46,6 +46,7 @@ await runCertificateDiagnosisEntry(() => ({ diagnoseInChild: async (input, signa
     open: (...args) => {
       if (input.phase === "opening") {
         report({ stage: "local", category: "unknown", httpStatus: null });
+        writeFileSync(input.marker + ".opening", "held");
         Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 60000);
       }
       return openCertificateFile(...args);
