@@ -37,6 +37,8 @@ export async function readFindBillOptions(
     sql`select id, display_name as name from persons where id in (
         ${findTransactionsRelation(inZones, { columns: ["operator_id"] })}
         select distinct operator_id from transactions
+        union select bp.requested_by from bill_payments bp
+          where ${inZones?.(sql`bp.working_order_id`) ?? sql`1`}
       ) or id in (${keptTipRelation(inZones)}
         select kept_by from shares where working_order_id in (select working_order_id from transactions)
       ) order by name,id`,

@@ -181,7 +181,7 @@ const idsOf = ({ rows }: Page) => rows.map(({ transactionId }) => transactionId)
 describe("payment rows", () => {
   const filter = { type: "payments", preset: "any" };
   it("finds each original charge on a split receipt even after a refund", async () => {
-    const saleId = await sale({}, [700, 510]);
+    const { saleId } = await receipt({ label: "Terrace 4", orderNumber: 198 }, {}, [700, 510]);
     const refund = await refundOf(saleId, "2026-10-15T12:15:00.000Z");
     const { search } = await tillWithList();
     expect((await search("", { ...filter, status: "received" })).total).toBe(2);
@@ -193,7 +193,15 @@ describe("payment rows", () => {
         rows: [
           {
             issuedAt: OLD,
-            payment: { saleId, amount, total: "12.10", method: "cash", state: "received" },
+            payment: {
+              saleId,
+              place: "Terrace 4",
+              orderNumber: 198,
+              amount,
+              total: "12.10",
+              method: "cash",
+              state: "received",
+            },
           },
         ],
       });
@@ -230,11 +238,24 @@ describe("payment rows", () => {
         })),
       ),
     );
+    const options = await send(venue.app, venue.cookie, "GET", "/api/find-bill/options");
+    expect(options.json).toMatchObject({
+      transactionStaff: expect.arrayContaining([expect.objectContaining({ id: venue.operatorId })]),
+    });
     const { search } = await tillWithList();
     for (const state of states)
       expect(await search("", { ...filter, status: state })).toMatchObject({
         total: 1,
-        rows: [{ payment: { workingOrderId, state, total: "18.00" } }],
+        rows: [
+          {
+            payment: {
+              workingOrderId,
+              state,
+              total: "18.00",
+              bill: { workingOrderId, orderStatus: "open" },
+            },
+          },
+        ],
       });
     expect(await search("7.50", filter)).toMatchObject({
       total: 1,

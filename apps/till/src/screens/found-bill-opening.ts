@@ -17,7 +17,7 @@ import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
-import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
+import type { BillRow, FoundPayment, TransactionOpen } from "../api/find-bill-types.js";
 import type { EquipmentChange } from "../api/device-session-api.js";
 import type { StringKey } from "../i18n/strings.js";
 import type { CancellingItem } from "../state/bill-windows.js";
@@ -200,7 +200,8 @@ export class FoundBillOpening {
       this.host.setRefundableTenders([]);
       this.host.documentDelivery().resetRefundPrint();
       if (refundId === null) {
-        if (!cancellation || row.giveBack === false) void this.#readRefundableTenders();
+        if (!cancellation || row.giveBack === false)
+          void this.#readRefundableTenders(false, row.paymentId);
         else {
           const receipt = this.host.historicalReceipt;
           await this.#readRefundableTenders();
@@ -262,14 +263,14 @@ export class FoundBillOpening {
       );
   }
 
-  async #readRefundableTenders(afterRefund = false): Promise<void> {
+  async #readRefundableTenders(afterRefund = false, paymentId?: string): Promise<void> {
     const receipt = this.host.historicalReceipt;
     if (receipt?.kind !== "invoice") return;
     const session = this.host.operatorSession();
     const api = this.host.api();
     const read = ++this.#tenderRefundRead;
     const bill = receipt.workingOrderId ?? this.host.result()?.workingOrderId;
-    this.#history = closedBillHistory(api, bill);
+    this.#history = closedBillHistory(api, bill, paymentId);
     const current = () =>
       this.host.isConnected() &&
       this.host.historicalReceipt === receipt &&
@@ -450,6 +451,20 @@ export class FoundBillOpening {
       @find-bill-open=${(event: CustomEvent<{ row: BillRow; timeZone?: string }>) =>
         bills.selectBill(this.host, this, event.detail)}
       @give-back-signed-out=${() => void this.host.onLogout()}
+      @find-payment-open=${({
+        detail,
+      }: CustomEvent<Pick<FoundPayment, "payment"> & { found: string }>) => {
+        const { saleId, workingOrderId, id, state } = detail.payment;
+        if (!saleId || this.host.drill?.kind !== "find-bill") return;
+        this.host.deferredClose().foundSelectionChanged();
+        void this.openHistoricalReceipt({
+          saleId,
+          workingOrderId,
+          refundId: null,
+          found: detail.found,
+          paymentId: state === "received" ? id : undefined,
+        });
+      }}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
       @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
     ></till-find-bill-screen>`;

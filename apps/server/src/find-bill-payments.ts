@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { receivedBeforeTip, type Transaction } from "@waitron/db";
 import { rawCentsToDecimal } from "@waitron/shared";
+import { tableNames } from "./receipt-order.js";
 import { deductedBySql } from "./closed-bill-money.js";
 import { cardSaleMoment, type CardTiming } from "./sale-day.js";
 import {
@@ -27,6 +28,8 @@ type Charge = CardTiming &
     staffId: string | null;
     name: string | null;
     outside: number;
+    place: string | null;
+    orderNumber: number | null;
   };
 
 export async function paymentRows(
@@ -40,7 +43,7 @@ export async function paymentRows(
 ) {
   const amount = amountSearchCents(query.q)?.cents;
   const digits = /^\d{4}$/.test(query.q);
-  const direct = sql`c.amount = ${amount ?? null} or p.card_last4 = ${digits ? query.q : null}`;
+  const direct = sql`c.amount = ${amount ?? null} or pay.card_last4 = ${digits ? query.q : null}`;
   if (query.type === "all" && !near && amount === undefined) return [];
   const match =
     !query.q || near
@@ -67,15 +70,18 @@ export async function paymentRows(
       and not exists(select 1 from bill_advances a where a.advance_sale_id=t.sale_id)
   )
   select c.id,c.workingOrderId,c.saleId,c.state,c.method,c.at,c.staffId,u.display_name as name,
+    coalesce(${tableNames},nullif(wo.label,''),p.name) as place,wo.order_number as orderNumber,
     cast(c.amount as text) as amount,cast(c.tip as text) as tip,
     cast(s.total + ${deductedBySql(sql`s.id`)} as text) as total,
-    p.card_last4 as last4,p.provider is 'manual' and c.state='received' as outside,
-    p.provider_checkout_started_at as providerCheckoutStartedAt,p.resolution_outcome as resolutionOutcome,
-    p.created_at as createdAt,p.settled_at as settledAt
+    pay.card_last4 as last4,pay.provider is 'manual' and c.state='received' as outside,
+    pay.provider_checkout_started_at as providerCheckoutStartedAt,pay.resolution_outcome as resolutionOutcome,
+    pay.created_at as createdAt,pay.settled_at as settledAt
   from charges c left join sales s on s.id=c.saleId
+  left join working_orders wo on wo.id=c.workingOrderId
+  left join parties p on p.id=wo.party_id left join dining_tables dt on dt.id=wo.delivery_table_id
   left join persons u on u.id=c.staffId
-  left join payments p on c.method='card' and (p.bill_payment_id=c.link or
-    (c.link is null and p.bill_payment_id is null and p.sale_id=c.saleId and p.state in ('captured','refunded','partially_refunded')))
+  left join payments pay on c.method='card' and (pay.bill_payment_id=c.link or
+    (c.link is null and pay.bill_payment_id is null and pay.sale_id=c.saleId and pay.state in ('captured','refunded','partially_refunded')))
   where (${match}) and ${inZones ? saleScopeInZones(sql`c.saleId`, inZones) : sql`1`}`);
   const exact = new Set(found?.exact);
   const independent = new Set(visits);
@@ -108,6 +114,9 @@ export async function paymentRows(
         payment: {
           id,
           workingOrderId,
+          place: row.place,
+          orderNumber: row.orderNumber,
+          bill: bill?.orderStatus === "settled" ? undefined : bill,
           saleId,
           state,
           method,

@@ -332,7 +332,11 @@ Si **Local** perd la connexió amb el servidor, tria **Torna-ho a provar** per t
 Toca **Comptes** a la barra inferior.
 
 Toca **Oberts** i tria **Pagats** per buscar comptes cobrats o **A punt per lliurar** per veure comandes de taulell.
-Per veure les devolucions, toca **Comptes** al costat de l’estat i tria **Devolucions**.
+Per buscar un pagament, toca **Comptes** al costat de l’estat i tria **Pagaments**. Toca **Estat**
+per veure només les **Devolucions** o consultar un pagament fallit o rebutjat.
+
+Busca l’import que surt a l’extracte del client, amb la propina inclosa. Si només saps l’hora,
+escriu 21:15 per veure els pagaments de 21:05 a 21:25. Toca un pagament per obrir el compte o el tiquet.
 
 Per defecte, **Oberts** mostra primer els comptes més recents, sense límit de data. Si abans tries una data, **Oberts** la manté. Toca una taula,
 una comanda aparcada o pendent de lliurar, un compte sense pagar o una devolució en curs.

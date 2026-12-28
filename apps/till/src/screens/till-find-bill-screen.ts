@@ -47,6 +47,7 @@ import { DialogKeysFit } from "../widgets/compact-keys.js";
 import { typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
 import {
   findBillRow,
+  paymentRow,
   findBillRowStyles,
   foundLine,
   showsAnotherDay,
@@ -868,28 +869,34 @@ export class TillFindBillScreen extends LitElement {
             this.rows,
             (row) => row.transactionId,
             (row) =>
-              !("type" in row)
-                ? openRow(row, timeZone, disabled, this.snapshot, (name, detail) => {
+              "payment" in row
+                ? paymentRow(row, timeZone, disabled, this.kind === "any", (name, detail) => {
+                    if (this.busy || !this.active) return;
                     this.#opened = row.transactionId;
                     this.#emit(name, detail);
                   })
-                : findBillRow(row, {
-                    timeZone,
-                    disabled,
-                    open: () => {
-                      if (!this.busy && this.active) {
-                        if (row.type === "tip" || row.type === "overpaid") {
-                          void this.#openTip(row, timeZone);
-                          return;
+                : !("type" in row)
+                  ? openRow(row, timeZone, disabled, this.snapshot, (name, detail) => {
+                      this.#opened = row.transactionId;
+                      this.#emit(name, detail);
+                    })
+                  : findBillRow(row, {
+                      timeZone,
+                      disabled,
+                      open: () => {
+                        if (!this.busy && this.active) {
+                          if (row.type === "tip" || row.type === "overpaid") {
+                            void this.#openTip(row, timeZone);
+                            return;
+                          }
+                          this.#opened = row.transactionId;
+                          this.#emit("find-transaction-open", {
+                            row,
+                            found: foundLine(row, timeZone),
+                          });
                         }
-                        this.#opened = row.transactionId;
-                        this.#emit("find-transaction-open", {
-                          row,
-                          found: foundLine(row, timeZone),
-                        });
-                      }
-                    },
-                  }),
+                      },
+                    }),
           )}
         </div>
       </div>

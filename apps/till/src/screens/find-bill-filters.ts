@@ -1,9 +1,10 @@
 import { html, nothing } from "lit";
 import { choiceChip } from "@waitron/ui/src/components/choice-chip.js";
+import { PAYMENT_STATES } from "../state/bill-payment.js";
 import { fill, t } from "../i18n/t.js";
 import type { TransactionsQuery } from "../api/find-bill-types.js";
 
-const kinds = ["any", "bills", "refund"] as const;
+const kinds = ["any", "bills", "payments"] as const;
 const states = [
   "any",
   "open",
@@ -19,10 +20,26 @@ const states = [
   "overpaid",
   "cancelled",
 ] as const;
-export type BillFilter = (typeof states)[number] | (typeof kinds)[number];
+const paymentStates = [
+  "any",
+  "received",
+  "pending",
+  "failed",
+  "declined",
+  "refund",
+  "outside",
+] as const;
+export type BillFilter =
+  (typeof paymentStates)[number] | (typeof states)[number] | (typeof kinds)[number];
 
 export function billQuery(filter: BillFilter): Pick<TransactionsQuery, "type" | "status"> {
   switch (filter) {
+    case "received":
+    case "pending":
+    case "failed":
+    case "declined":
+    case "outside":
+      return { type: "payments", status: filter };
     case "parked":
     case "preparing":
     case "ready":
@@ -41,11 +58,16 @@ export function billFilters(
   searching: boolean,
   choose: (value: BillFilter) => void,
 ) {
-  const kind = filter === "any" || filter === "refund" ? filter : "bills";
+  const kind =
+    filter === "any"
+      ? "any"
+      : filter === "refund" || billQuery(filter).type === "payments"
+        ? "payments"
+        : "bills";
   const names = {
     any: t("find_page.any_kind"),
     bills: t("floor.bills"),
-    refund: t("find_page.refunds"),
+    payments: t("find_page.payments"),
   };
   const kindText = kind === "any" ? t("find_page.any_kind_chip") : names[kind];
   return html`${choiceChip({
@@ -60,11 +82,22 @@ export function billFilters(
       if (key !== kind) choose(key === "bills" && !searching ? "open" : key);
     },
   })}
-  ${filter === "any" || filter === "refund" ? nothing : statusChip(filter === "bills" ? "any" : filter, choose)}`;
+  ${kind === "any" ? nothing : statusChip(filter, kind, choose)}`;
 }
 
-function statusChip(selected: (typeof states)[number], choose: (value: BillFilter) => void) {
+function statusChip(
+  filter: BillFilter,
+  kind: "payments" | "bills",
+  choose: (value: BillFilter) => void,
+) {
+  const selected = filter === "payments" || filter === "bills" ? "any" : filter;
   const names = {
+    received: t(PAYMENT_STATES.received),
+    pending: t(PAYMENT_STATES.pending),
+    failed: t(PAYMENT_STATES.failed),
+    declined: t(PAYMENT_STATES.declined),
+    outside: t("find_page.outside_waitron"),
+    refund: t("find_page.refunds"),
     any: t("find_page.any_status"),
     open: t("find_page.open"),
     parked: t("find_page.parked"),
@@ -92,7 +125,10 @@ function statusChip(selected: (typeof states)[number], choose: (value: BillFilte
     label: fill(t("find_page.status_chip"), { status: chipText }),
     chosen: selected,
     chipText,
-    choices: states.map((key) => ({ key, label: names[key] })),
-    choose: (key) => choose(key === "any" ? "bills" : key),
+    choices: (kind === "payments" ? paymentStates : states).map((key) => ({
+      key,
+      label: names[key],
+    })),
+    choose: (key) => choose(key === "any" ? kind : key),
   });
 }

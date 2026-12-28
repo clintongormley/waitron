@@ -9,14 +9,19 @@ import {
   formatUpcomingDay,
   textSearch,
 } from "@waitron/shared";
-import type { SalePlace, TransactionRow, UpcomingBooking } from "../api/find-bill-types.js";
+import type {
+  FoundPayment,
+  SalePlace,
+  TransactionRow,
+  UpcomingBooking,
+} from "../api/find-bill-types.js";
 import { clockTime, countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 
 import { billNumberLabel } from "../state/bill-state.js";
-import { moneyPlus } from "../state/bill-payment.js";
+import { PAYMENT_STATES, moneyPlus } from "../state/bill-payment.js";
 
 export function tipTitle(row: TransactionRow) {
   return (
@@ -181,9 +186,70 @@ export function findBillRow(
   return documentRow(row, options, where, shown, detail(row, where), wayIcon(row));
 }
 
+export function paymentRow(
+  row: FoundPayment,
+  timeZone: string,
+  disabled: boolean,
+  mixed: boolean,
+  emit: (name: string, detail: unknown) => void,
+) {
+  const p = row.payment;
+  const money = (amount: string) => formatMoney(amount, currentLocale());
+  const place =
+    p.place ||
+    (p.orderNumber == null ? "—" : fill(label("order_number"), { number: String(p.orderNumber) }));
+  const way =
+    p.method === "card" && p.last4
+      ? fill(label("card_digits"), { last4: p.last4 })
+      : p.method === "booking_advance"
+        ? t("bill_pay.method_booking")
+        : label(p.method);
+  const description = [
+    p.state === "received" ? null : t(PAYMENT_STATES[p.state]),
+    way,
+    Number(p.tip) > 0 ? t("bill_pay.tip") + " " + money(p.tip) : null,
+    p.name,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const part =
+    p.total && Number(p.amount) < Number(p.total)
+      ? fill(label("of_total"), { total: money(p.total) })
+      : null;
+  const open = () => {
+    if (p.bill)
+      return emit(
+        "find-bill-open",
+        p.bill.copiedCollection ? { row: p.bill, timeZone } : { row: p.bill },
+      );
+    emit("find-payment-open", {
+      payment: p,
+      found: [place, clockTime(new Date(row.issuedAt), timeZone), p.name]
+        .filter(Boolean)
+        .join(" · "),
+    });
+  };
+  return documentRow(
+    { ...row, type: mixed ? "payment" : "sale", invoiceNumber: null },
+    { timeZone, disabled, open, part },
+    place,
+    money(p.amount),
+    description,
+    p.method === "card" || p.method === "cash" ? p.method : null,
+  );
+}
+
 export function documentRow(
-  row: Pick<TransactionRow, "transactionId" | "issuedAt" | "type" | "invoiceNumber">,
-  options: { timeZone: string; disabled: boolean; open: () => void; reason?: string },
+  row: Pick<TransactionRow, "transactionId" | "issuedAt" | "invoiceNumber"> & {
+    type: TransactionRow["type"] | "payment";
+  },
+  options: {
+    timeZone: string;
+    disabled: boolean;
+    open: () => void;
+    reason?: string;
+    part?: string | null;
+  },
   where: string,
   shown: unknown,
   description: string,
@@ -217,7 +283,7 @@ export function documentRow(
       <span class="detail">${description}</span>
     </span>
     <span class="number" data-number
-      >${row.invoiceNumber ? receiptNumber(row.invoiceNumber) : nothing}</span
+      >${row.invoiceNumber ? receiptNumber(row.invoiceNumber) : (options.part ?? nothing)}</span
     >
   </button>`;
 }

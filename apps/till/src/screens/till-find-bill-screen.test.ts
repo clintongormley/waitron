@@ -503,6 +503,97 @@ it("starts with open bills without reading history and switches on typing and cl
   await vi.waitFor(() => expect(kinds()).toEqual(["open", "all", "open"]));
 });
 
+it("shows the charged amount, tip and bill total, with a badge only among mixed results", async () => {
+  const part = {
+    transactionId: "payment:charge",
+    issuedAt: transactionRow().issuedAt,
+    payment: {
+      id: "charge",
+      saleId: "receipt",
+      workingOrderId: "order",
+      place: "Table 9",
+      amount: "31.20",
+      total: "62.40",
+      tip: "4.20",
+      method: "card",
+      last4: "4242",
+      name: "Sam",
+      state: "received",
+    },
+  };
+  const failed = {
+    ...part,
+    transactionId: "payment:attempt",
+    payment: {
+      ...part.payment,
+      id: "attempt",
+      state: "failed",
+      place: null,
+      orderNumber: 198,
+      bill: billRow(),
+    },
+  };
+  const { el } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : {
+              ...listPage(
+                url.searchParams.get("type") === "open" ? [transactionRow()] : [part, failed],
+              ),
+              dates: resolvedDates,
+            },
+      ),
+    ),
+  );
+  await ready(el);
+  await pick(el, "kind", "any");
+  await ready(el);
+  const charge = () => row(el, part.transactionId);
+  expect(words(charge().querySelector("[data-tag]"))).toBe("Payment");
+  await pick(el, "kind", "payments");
+  await ready(el);
+  expect(charge().querySelector("[data-tag]")).toBeNull();
+  expect(words(charge().querySelector("[data-place]"))).toBe("Table 9");
+  expect(words(charge().querySelector("[data-amount]"))).toBe("€31.20");
+  expect(words(charge().querySelector("[data-way]"))).toBe("Card ··4242 · Tip €4.20 · Sam");
+  expect(words(charge().querySelector("[data-number]"))).toBe("of €62.40");
+  const attempt = row(el, failed.transactionId);
+  expect(words(attempt)).toContain("No. 198");
+  expect(words(attempt)).toContain("Failed");
+  const opened = vi.fn();
+  el.addEventListener("find-bill-open", opened);
+  await userEvent.click(attempt);
+  expect(opened.mock.calls[0]![0].detail.row).toEqual(failed.payment.bill);
+});
+
+it("starts Payments without a status and drops the payment status on returning to Bills", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  await pick(el, "kind", "payments");
+  await ready(el);
+  expect(last().type).toBe("payments");
+  expect(last().status).toBeUndefined();
+  expect(words(sheetOf(el, "status")!.querySelector('[slot="trigger"]'))).toBe("Any status");
+  for (const state of ["received", "pending", "failed", "declined", "outside"]) {
+    await pick(el, "status", state);
+    await ready(el);
+    expect(last()).toMatchObject({ type: "payments", status: state });
+  }
+  await pick(el, "status", "any");
+  await ready(el);
+  expect(last().type).toBe("payments");
+  expect(last().status).toBeUndefined();
+  await pick(el, "status", "failed");
+  await ready(el);
+  await pick(el, "kind", "bills");
+  await ready(el);
+  expect(last().type).toBe("open");
+  expect(last().status).toBeUndefined();
+});
+
 it("keeps Ready while searching and drops its status when leaving Bills", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
@@ -577,12 +668,14 @@ it("switches from Open on a date choice and keeps a chosen kind when clearing", 
   await choose(el, "any");
   await ready(el);
   expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("open");
-  await pick(el, "kind", "refund");
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await pick(el, "status", "refund");
   await ready(el);
   await type(el, "4242");
   await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
   await type(el, "");
-  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(6));
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(7));
   expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("refund");
 });
 
@@ -612,9 +705,9 @@ it("opens on open bills under a top bar and a search band", async () => {
   const field = searchField(el);
   expect(field.getAttribute("variant")).toBe("outlined");
   expect(field.shadowRoot!.querySelector("input")!.getAttribute("aria-label")).toBe(
-    "Name, phone, number, table or amount",
+    "Table, name, amount, card or time",
   );
-  expect(field.getAttribute("placeholder")).toBe("Name, phone, number, table or amount");
+  expect(field.getAttribute("placeholder")).toBe("Table, name, amount, card or time");
   expect(field.shadowRoot!.querySelector('wt-icon[name="menu-search"]')).not.toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
   expect(headings(el)).toEqual([]);
@@ -829,7 +922,9 @@ async function checkTipReversal(
 it("starts history on Any date and keeps a chosen day when switching to Overpaid", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
-  await pick(el, "kind", "refund");
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await pick(el, "status", "refund");
   await ready(el);
   expect.soft(dateChip(el)).toBe("Any date");
   expect.soft(presetsAsked(fetcher).at(-1)).toBe("any");
@@ -929,8 +1024,10 @@ it.each([
   const { el, fetcher } = await mount();
   setLocale(language);
   await ready(el);
-  await pick(el, "kind", "refund");
-  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await pick(el, "status", "refund");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
   await ready(el);
   expect(topBar(el).subtitle).toBe("");
   await choose(el, "custom");
@@ -1145,11 +1242,11 @@ it("removing the screen aborts options and a late options response cannot start 
   expect(requests(fetcher)).toHaveLength(1);
 });
 it.each([
-  ["en-GB", "Name, phone, number, table or amount"],
-  ["es-ES", "Nombre, tel., número, mesa o importe"],
+  ["en-GB", "Table, name, amount, card or time"],
+  ["es-ES", "Mesa, nombre, importe, tarjeta u hora"],
   ["ca-ES", t("find_page.transaction_search", "ca-ES")],
   ["ca-ES-valencia", t("find_page.transaction_search", "ca-ES-valencia")],
-  ["gl-ES", "Nome, tel., número, mesa ou importe"],
+  ["gl-ES", "Mesa, nome, importe, tarxeta ou hora"],
 ])("shows the whole search hint at 390 px in %s", async (language, hint) => {
   const face = await loadPhoneFont();
   try {

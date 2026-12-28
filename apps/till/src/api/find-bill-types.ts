@@ -35,8 +35,19 @@ export type BillsQuery = FindBillQuery & {
 export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
   dates: FindBillDates;
-  type?: TransactionKind | "paid" | "cancelled" | "deferred" | "open" | "all" | "bills";
-  status?: "parked" | "reopened" | "to-pay" | "preparing" | "ready";
+  type?:
+    TransactionKind | "paid" | "cancelled" | "deferred" | "open" | "all" | "bills" | "payments";
+  status?:
+    | "parked"
+    | "reopened"
+    | "to-pay"
+    | "preparing"
+    | "ready"
+    | "received"
+    | "pending"
+    | "failed"
+    | "declined"
+    | "outside";
 };
 export type FindBillPage<Row> = {
   rows: Row[];
@@ -186,7 +197,26 @@ export type OpenRow = { transactionId: string; issuedAt: string } & (
   | { refund: import("./invoice-correction-types.js").WaitingCardRefund }
   | { refundBillId: string; tables: string[]; amount: string; orderNumber: number }
 );
-export type FoundRow = TransactionRow | OpenRow;
+export interface FoundPayment {
+  transactionId: string;
+  issuedAt: string;
+  payment: {
+    id: string;
+    saleId: string | null;
+    workingOrderId: string | null;
+    place: string | null;
+    orderNumber: number | null;
+    bill?: BillRow;
+    state: "received" | "pending" | "failed" | "declined";
+    name: string | null;
+    amount: string;
+    total: string | null;
+    tip: string;
+    method: TenderMethod | "booking_advance";
+    last4: string | null;
+  };
+}
+export type FoundRow = TransactionRow | OpenRow | FoundPayment;
 export type TransactionsPage = FindBillPage<FoundRow> &
   Partial<FindBillOptions> & {
     /** Bookings the search found, the soonest first; absent on every page but the first. */
