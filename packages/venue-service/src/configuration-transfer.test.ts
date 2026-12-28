@@ -151,7 +151,7 @@ describe("the menu timetable rows of a bundle", () => {
         { id: RESTAURANT, is_default: 1 },
         { id: DELI, is_default: 0 },
       ],
-      floor_zones: [{ id: BAR_ZONE, active: 1, department_id: RESTAURANT }],
+      floor_zones: [{ id: BAR_ZONE, active: 1, order_start: "table", department_id: RESTAURANT }],
 
       menus: [{ id: "m-desayunos" }, { id: "m-copas" }, { id: "m-cafe" }, { id: "m-deli" }],
       menu_periods: [
@@ -443,9 +443,21 @@ describe("validateRoutingConfiguration", () => {
         { id: DELI, name: "Deli", active: 0 },
       ],
       floor_zones: [
-        { id: TERRACE, name: "Terrace", active: 1, department_id: RESTAURANT },
-        { id: INSIDE, name: "Inside", active: 1, department_id: DELI },
-        { id: CLOSED_ZONE, name: "Closed", active: 0, department_id: RESTAURANT },
+        {
+          id: TERRACE,
+          name: "Terrace",
+          active: 1,
+          order_start: "table",
+          department_id: RESTAURANT,
+        },
+        { id: INSIDE, name: "Inside", active: 1, order_start: "table", department_id: DELI },
+        {
+          id: CLOSED_ZONE,
+          name: "Closed",
+          active: 0,
+          order_start: "table",
+          department_id: RESTAURANT,
+        },
       ],
 
       kitchen_stations: [
@@ -797,7 +809,9 @@ describe("deleted hierarchy rows in a configuration bundle", () => {
         { id: RESTAURANT, name: "Restaurant", active: 1 },
         { id: DELI, name: "Deli", active: 0 },
       ],
-      floor_zones: [{ id: PATIO, name: "Patio", active: 1, department_id: DELI }],
+      floor_zones: [
+        { id: PATIO, name: "Patio", active: 1, order_start: "table", department_id: DELI },
+      ],
 
       kitchen_stations: [{ id: KITCHEN, is_default: 1, active: 1 }],
     };
@@ -984,8 +998,16 @@ describe("service-period configuration", () => {
 describe("configuration order starts", () => {
   const readOrdering = (table_ordering: string, table_pay_first: number) =>
     VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
-      departments: [{ id: RESTAURANT, order_start: "table" }],
-      floor_zones: [{ id: "seating", department_id: RESTAURANT, table_ordering, table_pay_first }],
+      departments: [{ id: RESTAURANT, order_start: "counter" }],
+      floor_zones: [
+        {
+          id: "seating",
+          order_start: "table",
+          department_id: RESTAURANT,
+          table_ordering,
+          table_pay_first,
+        },
+      ],
     });
   it("imports table ordering with either payment timing", () => {
     expect(() => readOrdering("off", 1)).not.toThrow();
@@ -1003,7 +1025,9 @@ describe("configuration order starts", () => {
   it("accepts a stored zero or one for table payment timing and refuses other kinds", () => {
     const tables = (value: unknown) => ({
       departments: [{ id: RESTAURANT, order_start: "table" }],
-      floor_zones: [{ id: "seating", department_id: RESTAURANT, table_pay_first: value }],
+      floor_zones: [
+        { id: "seating", order_start: "table", department_id: RESTAURANT, table_pay_first: value },
+      ],
     });
     for (const value of [undefined, 0, 1])
       expect(() => VENUE_SERVICE_CONFIGURATION_TRANSFER.validate(tables(value))).not.toThrow();
@@ -1013,11 +1037,11 @@ describe("configuration order starts", () => {
       );
   });
 
-  it("refuses a saved spare in an imported counter zone and accepts a table override", () => {
+  it("refuses a saved spare in an imported counter zone and accepts a table zone", () => {
     const validate = VENUE_SERVICE_CONFIGURATION_TRANSFER.validate!;
-    const zone = { id: "seating", department_id: RESTAURANT, order_start: null as string | null };
+    const zone = { id: "seating", department_id: RESTAURANT, order_start: "counter" };
     const tables = {
-      departments: [{ id: RESTAURANT, order_start: "counter" }],
+      departments: [{ id: RESTAURANT, order_start: "table" }],
       floor_zones: [zone],
       floor_plan_tables: [{ id: "spare", zone_id: zone.id }],
     };
@@ -1027,19 +1051,11 @@ describe("configuration order starts", () => {
   });
 
   it.each(["departments", "floor_zones"])("refuses malformed %s order starts", (table) => {
-    for (const value of [
-      "tab",
-      "",
-      ["table"],
-      1,
-      false,
-      {},
-      ...(table === "departments" ? [null] : []),
-    ]) {
+    for (const value of ["tab", "", ["table"], 1, false, {}, null]) {
       expect(() =>
         VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
           departments: [{ id: RESTAURANT }],
-          floor_zones: [{ id: "zone", department_id: RESTAURANT }],
+          floor_zones: [{ id: "zone", order_start: "table", department_id: RESTAURANT }],
 
           [table]: [
             {
@@ -1052,32 +1068,16 @@ describe("configuration order starts", () => {
       ).toThrowError(refusal(`${table}.order_start`));
     }
   });
-  it.each(["departments", "floor_zones"])(
-    "accepts explicit and absent %s order starts",
-    (table) => {
-      for (const value of [
-        "table",
-        "counter",
-        undefined,
-        ...(table === "floor_zones" ? [null] : []),
-      ]) {
-        expect(() =>
-          VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
-            departments: [{ id: RESTAURANT }],
-            floor_zones: [{ id: "zone", department_id: RESTAURANT }],
-
-            [table]: [
-              {
-                department_id: RESTAURANT,
-                id: table === "departments" ? RESTAURANT : "zone",
-                ...(value === undefined ? {} : { order_start: value }),
-              },
-            ],
-          }),
-        ).not.toThrow();
-      }
-    },
-  );
+  it("requires service on the zone even when the department has a saved choice", () => {
+    const validate = (service: Record<string, unknown>) =>
+      VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
+        departments: [{ id: RESTAURANT, order_start: "table" }],
+        floor_zones: [{ id: "zone", department_id: RESTAURANT, ...service }],
+      });
+    expect(() => validate({})).toThrowError(refusal("floor_zones.order_start"));
+    for (const order_start of ["table", "counter"])
+      expect(() => validate({ order_start })).not.toThrow();
+  });
 });
 
 it.each([
@@ -1133,19 +1133,22 @@ it.each([0, false])(
   },
 );
 
-it.each([["floor_zones", "department_id", { id: "z-live", department_id: "missing" }]])(
-  "refuses a deleted hierarchy child %s.%s with an absent parent",
-  (table, field, row) => {
-    const tables = {
-      departments: [{ id: RESTAURANT, active: 1 }],
-      floor_zones: [{ id: "z-live", active: 1, department_id: RESTAURANT }],
-      [table]: [row],
-    };
-    expect(() => VENUE_SERVICE_CONFIGURATION_TRANSFER.validate(tables)).toThrowError(
-      refusal(`${table}.${field}`),
-    );
-  },
-);
+it.each([
+  [
+    "floor_zones",
+    "department_id",
+    { id: "z-live", order_start: "table", department_id: "missing" },
+  ],
+])("refuses a deleted hierarchy child %s.%s with an absent parent", (table, field, row) => {
+  const tables = {
+    departments: [{ id: RESTAURANT, active: 1 }],
+    floor_zones: [{ id: "z-live", active: 1, order_start: "table", department_id: RESTAURANT }],
+    [table]: [row],
+  };
+  expect(() => VENUE_SERVICE_CONFIGURATION_TRANSFER.validate(tables)).toThrowError(
+    refusal(`${table}.${field}`),
+  );
+});
 
 describe("season weeks in a configuration bundle", () => {
   const { validate } = VENUE_SERVICE_CONFIGURATION_TRANSFER;
@@ -1179,7 +1182,7 @@ describe("season weeks in a configuration bundle", () => {
   function seasonTables(): Tables {
     return {
       departments: [{ id: RESTAURANT }],
-      floor_zones: [{ id: "terrace", active: 1, department_id: RESTAURANT }],
+      floor_zones: [{ id: "terrace", active: 1, order_start: "table", department_id: RESTAURANT }],
 
       menus: [{ id: "m-lunch" }, { id: "m-late" }],
       menu_periods: [
@@ -1511,7 +1514,7 @@ describe("special days in a configuration bundle", () => {
   function specialTables(): Tables {
     return {
       departments: [{ id: RESTAURANT }],
-      floor_zones: [{ id: "terrace", active: 1, department_id: RESTAURANT }],
+      floor_zones: [{ id: "terrace", active: 1, order_start: "table", department_id: RESTAURANT }],
 
       menus: [{ id: "m-bar" }, { id: "m-lunch" }],
       menu_periods: [
@@ -1843,7 +1846,7 @@ it("refuses a zone whose folded department is absent from the bundle", () => {
   expect(() =>
     VENUE_SERVICE_CONFIGURATION_TRANSFER.validate({
       departments: [],
-      floor_zones: [{ id: "z", department_id: "missing" }],
+      floor_zones: [{ id: "z", order_start: "table", department_id: "missing" }],
     }),
   ).toThrowError(refusal("floor_zones.department_id"));
 });

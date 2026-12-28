@@ -1570,7 +1570,7 @@ describe("short names", () => {
 
   it("a short-name change alone moves the revision of the zone's other layouts", async () => {
     const d = await inTx(v, async (tx) => {
-      const dept = await createDepartment(tx, { name: fresh("Dept"), orderStart: "table" });
+      const dept = await createDepartment(tx, { name: fresh("Dept") });
       const inside = await createServiceZone(tx, {
         name: fresh("Inside"),
         departmentId: dept.id,

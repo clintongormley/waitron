@@ -645,9 +645,7 @@ describe("seating from order start", () => {
     const { cfg, zoneId } = await setupVenue();
     const tableId = randomUUID();
     await withTransaction(db, async (tx) => {
-      await tx.execute(
-        sql`update departments set order_start = 'table' where id in (select id from departments )`,
-      );
+      await tx.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
       await tx.execute(
         sql`insert into dining_tables (id, label, zone_id, created_at) values (${tableId}, 'New table service', ${zoneId}, ${nowIso()})`,
       );
@@ -660,24 +658,15 @@ describe("seating from order start", () => {
     });
   });
 
-  it.each([false, true])(
-    "refuses seating in counter service (zone override: %s)",
-    async (zoneOverride) => {
+  it.each(["counter", "table"])(
+    "refuses seating in counter service (stored department service: %s)",
+    async (departmentStart) => {
       const { cfg, zoneId } = await setupVenue();
-      await db.execute(
-        sql`update departments set order_start = 'table' where id in (select id from departments )`,
-      );
       const tableId = randomUUID();
       await withTransaction(db, async (tx) => {
-        if (zoneOverride) {
-          await tx.execute(
-            sql`update floor_zones set order_start = 'counter' where id = ${zoneId}`,
-          );
-        } else {
-          await tx.execute(
-            sql`update departments set order_start = 'counter' where id in (select id from departments )`,
-          );
-        }
+        await tx.execute(
+          sql`update departments set order_start = ${departmentStart} where id = (select department_id from floor_zones where id = ${zoneId})`,
+        );
         await tx.execute(
           sql`insert into dining_tables (id, label, zone_id, created_at) values (${tableId}, 'Counter table', ${zoneId}, ${nowIso()})`,
         );
@@ -696,8 +685,7 @@ describe("openTab service context", () => {
   it("derives the service zone from the table and prices its menu offer", async () => {
     const { cfg, zoneId, premiumCoffeeOfferId } = await setupVenue();
     await withTransaction(db, async (tx) => {
-      await tx.execute(sql`update departments set order_start = 'table'
-        where id in (select id from departments )`);
+      await tx.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
       const table = await tx.execute<{ id: string }>(sql`
         insert into dining_tables (id, label, zone_id, created_at)
         values (${randomUUID()}, 'Offer table', ${zoneId}, ${nowIso()})
@@ -732,8 +720,7 @@ describe("openTab service context", () => {
         )
       ).rows;
       await insertRoute(tx, { zoneId, productId: offer!.product_id, stationId: station.id });
-      await tx.execute(sql`update departments set order_start = 'table'
-        where id in (select id from departments )`);
+      await tx.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
       const table = await tx.execute<{ id: string }>(sql`
         insert into dining_tables (id, label, zone_id, created_at)
         values (${randomUUID()}, 'Round table', ${zoneId}, ${nowIso()})
@@ -758,8 +745,7 @@ describe("openTab service context", () => {
     await withTransaction(db, async (tx) => {
       const department = await tx.execute<{ id: string }>(sql`
         select id from departments `);
-      await tx.execute(sql`update departments set order_start = 'table'
-        where id in (select id from departments )`);
+      await tx.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
       const downstairsZone = await tx.execute<{ id: string }>(sql`
         insert into floor_zones (id, name, department_id, created_at)
         values (${randomUUID()}, 'Downstairs', ${department.rows[0]!.id}, ${nowIso()}) returning id`);
@@ -827,8 +813,7 @@ describe("openTab service context", () => {
   it("stores an explicitly no-preparation offer without creating a kitchen ticket", async () => {
     const { cfg, zoneId, premiumCoffeeOfferId, coffeeId } = await setupVenue();
     await withTransaction(db, async (tx) => {
-      await tx.execute(sql`update departments set order_start = 'table'
-        where id in (select id from departments )`);
+      await tx.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
       await setRoutingCell(
         tx,
         { row: { kind: "product", productId: coffeeId }, zoneId },

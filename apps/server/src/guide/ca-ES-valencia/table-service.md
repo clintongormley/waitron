@@ -1794,10 +1794,10 @@ En **Departaments**, fes clic en una fila per a editar-la. Mantín premuda la te
 al Mac) mentre fas clic en la fila o en **Edita** del seu menú **⋮** per a obrir-la en una pestanya
 nova i conservar la llista en la pestanya actual.
 
-Per a editar una zona, obri el seu departament i tria la zona en **Zones**. Tria **Hereta** en cada opció de servei que vulgues que seguisca el seu
-departament. El botó amb contorn mostra l’opció del departament. Per a la recollida, tria **Servei de
-taulell** o hereta’l per a definir quan paguen els clients i si s’imprimix un tiquet de recollida
-numerat.
+Per a editar una zona, obri el seu departament i tria la zona en **Zones**. Tria el servei
+de cada zona. Per al **Servei de taulell**, indica quan paguen els clients i si s’imprimix un
+tiquet de recollida numerat. Tria **Hereta** en qualsevol dels dos ajustos per a usar l’opció
+del departament, que mostra el botó amb contorn.
 
 Per a canviar quan **Taules** marca una taula sense comanda o sense activitat, obri la pestanya
 **Taules** del departament. Configura els recordatoris dels [torns en espera](kitchen-service.md#request-cooking)

@@ -47,6 +47,7 @@ import {
   setProfileServiceScope,
   setDepartmentTransferSettings,
   setDepartmentSalePolicyField,
+  setZoneSalePolicyOverride,
   departmentTransferRequests,
   departments,
   writePartyAllergy,
@@ -119,11 +120,10 @@ async function ready(destination?: { departmentId: string; zoneId: string }) {
   const f = await withTransaction(suite.db, async (tx) => {
     const a = await createDepartment(tx, {
       name: randomUUID(),
-      orderStart: "table",
     });
     const b =
       destination === undefined
-        ? await createDepartment(tx, { name: randomUUID(), orderStart: "table" })
+        ? await createDepartment(tx, { name: randomUUID() })
         : { id: destination.departmentId };
     for (const department of [a, b])
       await seedDepartmentReceipt(tx, department.id, { operationDescription: "Restaurante" });
@@ -455,7 +455,7 @@ describe("department transfer till writes", () => {
     const f = await ready();
     await withTransaction(suite.db, async (tx) => {
       await setDepartmentSalePolicyField(tx, f.b, "dining", "eat_in");
-      await setDepartmentSalePolicyField(tx, f.b, "orderStart", "counter");
+      await setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter");
       await tx.update(workingOrders).set({ dining: "takeaway" }).where(eq(workingOrders.id, f.tab));
       await tx.insert(workingOrderLines).values({
         workingOrderId: f.tab,
@@ -488,7 +488,7 @@ describe("department transfer till writes", () => {
       const f = await ready();
       await withTransaction(suite.db, async (tx) => {
         await setDepartmentSalePolicyField(tx, f.b, "dining", "takeaway");
-        await setDepartmentSalePolicyField(tx, f.b, "orderStart", orderStart);
+        await setZoneSalePolicyOverride(tx, f.bz, "orderStart", orderStart);
         await tx.update(workingOrders).set({ dining: "eat_in" }).where(eq(workingOrders.id, f.tab));
         await tx.insert(workingOrderLines).values({
           workingOrderId: f.tab,
@@ -782,7 +782,7 @@ describe("department transfer till writes", () => {
 
   it("seats a parked Counter order and sends its burger once", async () => {
     const f = await ready();
-    await inTx(v, (tx) => setDepartmentSalePolicyField(tx, f.a, "orderStart", "counter"));
+    await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter"));
     f.tab = await counterOrder(v, "Burger");
     await inTx(v, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
     const tableId = await v.table(randomUUID(), f.bz);

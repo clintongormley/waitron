@@ -71,7 +71,7 @@ useVenueDb({
     spec = await setupSetMenuSpecVenue(db);
     venue = spec.venue;
     await inTx(venue, async (tx) => {
-      const shop = await createDepartment(tx, { name: "Takeaway shop", orderStart: "counter" });
+      const shop = await createDepartment(tx, { name: "Takeaway shop" });
       await setDepartmentSalePolicyField(tx, shop.id, "dining", "takeaway");
       const zone = await createServiceZone(tx, { name: "Takeaway shop", departmentId: shop.id });
       takeawayZoneId = (await offerProducts(tx, { zone: { zoneId: zone.id } })).zoneId;

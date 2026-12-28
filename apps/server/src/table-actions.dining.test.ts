@@ -41,7 +41,7 @@ useVenueDb({
     await inTx(venue, async (tx) => {
       for (const { id } of await tx.select({ id: departments.id }).from(departments))
         await setDepartmentSalePolicyField(tx, id, "dining", "till_choice");
-      const department = await createDepartment(tx, { name: "Dining room", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Dining room" });
       await setDepartmentSalePolicyField(tx, department.id, "dining", "eat_in");
       const zone = await createServiceZone(tx, {
         name: "Dining room",
@@ -49,7 +49,7 @@ useVenueDb({
       });
       eatInZone = (await offerProducts(tx, { zone: { zoneId: zone.id }, orderStart: "table" }))
         .zoneId;
-      const shop = await createDepartment(tx, { name: "Takeaway shop", orderStart: "table" });
+      const shop = await createDepartment(tx, { name: "Takeaway shop" });
       await setDepartmentSalePolicyField(tx, shop.id, "dining", "takeaway");
       const shopZone = await createServiceZone(tx, {
         name: "Takeaway shop",

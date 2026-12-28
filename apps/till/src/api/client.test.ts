@@ -3943,7 +3943,6 @@ describe("TillApi", () => {
       {
         id: "z1",
         name: "Terrace",
-        displayOrder: 0,
         active: true,
         closesAt: null,
         closed: false,
@@ -3955,7 +3954,6 @@ describe("TillApi", () => {
       {
         id: "z2",
         name: "Interior",
-        displayOrder: 1,
         active: true,
         closesAt: null,
         closed: false,

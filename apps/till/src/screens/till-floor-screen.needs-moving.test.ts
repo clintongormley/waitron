@@ -26,7 +26,6 @@ import type { FloorZone, TableState, TableToday } from "../api/floor-api.js";
 const zone: FloorZone = {
   id: "z1",
   name: "Dining room",
-  displayOrder: 0,
   active: true,
   closesAt: null,
   closed: false,

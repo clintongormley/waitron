@@ -23,7 +23,6 @@ const inMinutes = (m: number) => new Date(now + m * 60_000).toISOString();
 const zone: FloorZone = {
   id: "z1",
   name: "Dining room",
-  displayOrder: 0,
   active: true,
   closesAt: null,
   closed: false,

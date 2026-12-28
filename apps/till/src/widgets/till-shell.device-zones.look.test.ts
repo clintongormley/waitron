@@ -193,7 +193,6 @@ it("fits all eight tables and shows a one-line Spanish hint when zoomed on lands
     {
       id: "z1",
       name: "Dining room",
-      displayOrder: 0,
       active: true,
       closed: false,
       hasPlan: true,

@@ -136,7 +136,6 @@ useVenueDb({
     await inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: "Dining room",
-        orderStart: "table",
       });
       await configureZone(tx, { zoneId: v.tables.zoneId, departmentId: department.id });
       await offerProducts(tx, { zone: "tables" });

@@ -10,7 +10,6 @@ export async function createZone(
     existing ??
     (await createDepartment(tx, {
       name: "Test floor department",
-      orderStart: "table",
     }));
   return createServiceZone(tx, { ...input, departmentId: department.id });
 }

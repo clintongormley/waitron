@@ -256,7 +256,7 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
     ]);
   });
 
-  it("seeds quick-sale and receipt defaults without a zone override", async () => {
+  it("seeds counter service on the zone and inherits payment and ticket settings", async () => {
     await seedVenue(db, {
       name: "Corner Kitchen",
       invoiceLocales: ["en-GB"],
@@ -281,12 +281,15 @@ describe("VENUE_SERVICE_PROVISIONING", () => {
       },
     ]);
     const zone = await db.execute<{
+      order_start: string | null;
       paid_when: string | null;
       collection_number: string | null;
     }>(sql`
-      select paid_when, collection_number
+      select order_start, paid_when, collection_number
       from floor_zones where is_counter_default = 1`);
-    expect(zone.rows).toEqual([{ paid_when: null, collection_number: null }]);
+    expect(zone.rows).toEqual([
+      { order_start: "counter", paid_when: null, collection_number: null },
+    ]);
   });
 
   it("seeds one counter policy idempotently without resetting authored mode", async () => {

@@ -311,8 +311,7 @@ describe("fireLines (routing resolver + snapshot)", () => {
   it("routes a round with repeated products from one venue-service snapshot", async () => {
     const { cfg, zoneId, menuId, premiumCoffeeOfferId, coffeeId, waterId } = await setupVenue();
     await withTransaction(db, async (tx) => {
-      await tx.execute(sql`update departments set order_start = 'table'
-        where id in (select id from departments )`);
+      await tx.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
       const bar = await createStation(tx, { name: "Bar", isDefault: true });
       const kitchen = await createStation(tx, { name: "Kitchen" });
       const product = await tx.execute<{ category_id: string }>(sql`

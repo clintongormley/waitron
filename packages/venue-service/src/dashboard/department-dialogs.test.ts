@@ -1,3 +1,5 @@
+import { t } from "./strings.js";
+import { clickServiceChoice, chooseTableService } from "../testing/service-settings-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
@@ -112,6 +114,7 @@ it.each(dialogs)("$kind starts quiet and saves only a changed draft", async (dia
   expect(request).not.toHaveBeenCalled();
   if (dialog.kind === "add-to-department") await chooseOption(field(el, "departmentId"), "d2");
   else await change(el, "name", "New name");
+  await chooseTableService(el);
   expect(save(el).variant).toBe("primary");
   expect(save(el).disabled).toBe(false);
   save(el).click();
@@ -171,7 +174,8 @@ it("a move cannot save a destination removed by a live read", async () => {
   save(el).click();
   await el.updateComplete;
   expect(request).not.toHaveBeenCalled();
-  expect(destination.error).toBe("This field is required.");
+  expect(destination.invalid).toBe(true);
+  expect(destination.error).toBe("");
   expect(save(el).disabled).toBe(true);
   expect(el.dialog?.kind).toBe("add-to-department");
 });
@@ -200,6 +204,7 @@ it.each(dialogs)("$kind stays open on a real Escape during its request", async (
   );
   if (dialog.kind === "add-to-department") await chooseOption(field(el, "departmentId"), "d2");
   else if (!dialog.kind.startsWith("disable")) await change(el, "name", "Changed");
+  await chooseTableService(el);
   save(el).click();
   await el.updateComplete;
   const modal = el.shadowRoot!.querySelector("wt-modal")!;
@@ -255,6 +260,7 @@ it.each(dialogs)("$kind puts Cancel before the action in native keyboard order",
   const { el } = await mount(dialog);
   if (dialog.kind === "add-to-department") await chooseOption(field(el, "departmentId"), "d2");
   else if (!dialog.kind.startsWith("disable")) await change(el, "name", "Changed");
+  await chooseTableService(el);
   const cancel = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
     "[data-test=cancel-editor]",
   )!;
@@ -274,6 +280,7 @@ it.each(["department", "zone"] as const)(
         throw { code: `${kind}.name_taken`, params: { name: "Taken" } };
       }),
     );
+    await chooseTableService(el);
     await change(el, "name", "Taken");
     save(el).click();
     await expect
@@ -314,7 +321,8 @@ it("refuses an invalid move destination and frees Save once it is corrected", as
   await change(el, "departmentId", "d3");
   save(el).click();
   await el.updateComplete;
-  expect(field(el, "departmentId").error).toBe("This field is required.");
+  expect(field(el, "departmentId").invalid).toBe(true);
+  expect(field(el, "departmentId").error).toBe("");
   await expect
     .poll(() => field(el, "departmentId").shadowRoot!.activeElement)
     .toBe(field(el, "departmentId").shadowRoot!.querySelector("button"));
@@ -434,7 +442,7 @@ it.each([
     index: 1,
     path: "/management-api/venue-service/zones",
     method: "POST",
-    body: { name: "Changed", departmentId: "d1" },
+    body: { name: "Changed", departmentId: "d1", orderStart: "table" },
     detail: { zoneId: "new" },
   },
   {
@@ -452,7 +460,10 @@ it.each([
     const saved = vi.fn();
     el.addEventListener("saved", saved);
     if (dialog.kind === "add-to-department") await chooseOption(field(el, "departmentId"), "d2");
-    else if (!dialog.kind.startsWith("disable")) await change(el, "name", "Changed");
+    else {
+      await change(el, "name", "Changed");
+      await chooseTableService(el);
+    }
     save(el).click();
     await expect.poll(() => saved.mock.calls.length).toBe(1);
     expect(request.mock.calls.at(-1)).toEqual(body ? [path, method, body] : [path, method]);
@@ -494,6 +505,7 @@ it.each(dialogs.slice(0, 2))(
         }),
     );
     const { el } = await mount(dialog, request);
+    await chooseTableService(el);
     await change(el, "name", "Reserved");
     save(el).click();
     await expect.poll(() => request.mock.calls.length).toBe(1);
@@ -554,6 +566,7 @@ it.each(dialogs.slice(0, 2))(
     expect(await state()).toEqual({ variant: "secondary", disabled: true, innerDisabled: true });
     await userEvent.fill(page.elementLocator(native), "Revised name");
     await el.updateComplete;
+    await chooseTableService(el);
     await save(el).updateComplete;
     await userEvent.click(page.elementLocator(save(el).shadowRoot!.querySelector("button")!));
     await expect.poll(() => bottom(el)).toBe("The change could not be saved.");
@@ -604,7 +617,6 @@ it.each(
       await el.updateComplete;
       await control.updateComplete;
     };
-    const required = locale === "es" ? "Este campo es obligatorio." : "This field is required.";
     const adding = dialog.kind === "add-department" || dialog.kind === "add-zone";
     const refusal = adding
       ? locale === "es"
@@ -625,6 +637,7 @@ it.each(
       await el.updateComplete;
       expect(control.error).toBe("");
       expect(request).not.toHaveBeenCalled();
+      await chooseTableService(el);
       await type("Attempted");
       request.mockRejectedValue(new Error("offline"));
       save(el).click();
@@ -633,8 +646,11 @@ it.each(
         .toBe(locale === "es" ? "No se pudo guardar el cambio." : "The change could not be saved.");
       await type("");
     } else save(el).click();
-    await expect.poll(() => control.error).toBe(required);
+    await expect.poll(() => control.invalid).toBe(true);
+    expect(control.error).toBe("");
     await control.updateComplete;
+    expect(control.shadowRoot!.textContent).not.toContain("empty-required");
+    expect(control.shadowRoot!.textContent).not.toContain(t("venue.field_required"));
     expect(native.getAttribute("aria-invalid")).toBe("true");
     await expect.poll(() => control.shadowRoot!.activeElement).toBe(native);
     expect(await bottom(el)).toBe(refusal);
@@ -646,7 +662,7 @@ it.each(
     expect(await bottom(el)).toBe(refusal);
     expect(save(el).disabled).toBe(false);
     await type("");
-    expect(control.error).toBe(required);
+    expect(control.error).toBe("");
     expect(native.getAttribute("aria-invalid")).toBe("true");
     expect(await bottom(el)).toBe(refusal);
     expect(save(el).disabled).toBe(true);
@@ -683,6 +699,7 @@ it.each(
       throw new Error("offline");
     }),
   );
+  await chooseTableService(el);
   await change(el, "name", "Rejected");
   save(el).click();
   await expect.poll(() => bottom(el)).toBe("The change could not be saved.");
@@ -691,7 +708,8 @@ it.each(
     const native = field(el, "name").shadowRoot!.querySelector<HTMLInputElement>("input")!;
     await userEvent.fill(page.elementLocator(native), "");
     await el.updateComplete;
-    expect(field(el, "name").error).toBe("This field is required.");
+    expect(field(el, "name").invalid).toBe(true);
+    expect(field(el, "name").error).toBe("");
     expect(await bottom(el)).toBe("The change could not be saved.");
   }
   el.dialog = undefined;
@@ -729,9 +747,23 @@ it("a refused Add zone keeps its exact submitted department and name", async () 
   );
   await change(el, "name", "Patio");
   save(el).click();
+  await el.updateComplete;
+  expect(request).not.toHaveBeenCalled();
+  const service = el.shadowRoot!.querySelector("wt-segmented-control")!;
+  expect(service.value).toBe("");
+  expect(service.invalid).toBe(true);
+  expect(service.error).toBe("");
+  await clickServiceChoice(service, "counter");
+  expect(service.invalid).toBe(false);
+  expect(service.error).toBe("");
+  save(el).click();
   await expect.poll(() => field(el, "name").error).toBe("A zone with this name already exists.");
   expect(request.mock.calls).toEqual([
-    ["/management-api/venue-service/zones", "POST", { name: "Patio", departmentId: "d1" }],
+    [
+      "/management-api/venue-service/zones",
+      "POST",
+      { name: "Patio", departmentId: "d1", orderStart: "counter" },
+    ],
   ]);
   expect(field(el, "name").value).toBe("Patio");
   expect(el.shadowRoot!.querySelector("wt-modal")).not.toBeNull();

@@ -20,7 +20,6 @@ function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
     id: "z1",
     name: "Comedor",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,
@@ -159,9 +158,9 @@ it("slides a fitted background with travel, pages in chooser order and goes roun
   const el = await mount({
     selectedZoneId: "z1",
     zones: [
-      zone({ id: "z2", name: "Patio", displayOrder: 1 }),
+      zone({ id: "z2", name: "Patio" }),
       zone(),
-      zone({ id: "counter", name: "Counter", displayOrder: 0, serviceMode: "prepay" }),
+      zone({ id: "counter", name: "Counter", serviceMode: "prepay" }),
     ],
     tables: [planned("t1"), planned("t2", { zoneId: "z2" })],
   });
@@ -619,7 +618,7 @@ describe("till-floor-screen on the new map", () => {
 
   it("gives the map the active zone as its fitKey", async () => {
     const el = await mount({
-      zones: [zone(), zone({ id: "z2", name: "Terraza", displayOrder: 1 })],
+      zones: [zone(), zone({ id: "z2", name: "Terraza" })],
       tables: [planned("t1"), planned("t2", { zoneId: "z2" })],
     });
     await floorRooms(el, "z2");
@@ -632,7 +631,7 @@ describe("till-floor-screen on the new map", () => {
       placement: { x: 80, y: 60, width: 2, height: 2, shape: "round", rotation: 0 },
     });
     const el = await mount({
-      zones: [zone(), zone({ id: "z2", name: "Terraza", displayOrder: 1 })],
+      zones: [zone(), zone({ id: "z2", name: "Terraza" })],
       tables: [planned("t1"), planned("t2", { zoneId: "z2", today: far })],
     });
     const map = mapOf(el);

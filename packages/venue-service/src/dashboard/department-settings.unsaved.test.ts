@@ -67,7 +67,6 @@ const model: VenueServiceView = {
     departments: [
       {
         departmentId: "d1",
-        orderStart: "table",
         paidWhen: "prepay",
         collectionNumber: "none",
         printTradingName: false,
@@ -488,7 +487,6 @@ it.each(["tradingName", "receivingProfileId"] as const)(
         {
           name: "Restaurant",
           tradingName: kind === "tradingName" ? "Draft trading name" : "Casa",
-          orderStart: "table",
           paidWhen: "prepay",
           collectionNumber: "none",
           ...(kind === "receivingProfileId"
@@ -551,7 +549,6 @@ it.each(["tradingName", "receivingProfileId"] as const)(
         {
           name: "Restaurant",
           tradingName: kind === "tradingName" ? "Draft trading name" : "Casa",
-          orderStart: "table",
           paidWhen: "prepay",
           collectionNumber: "none",
           ...(kind === "receivingProfileId"
@@ -627,7 +624,6 @@ it("keeps native edits made during Save dirty against the submitted Settings sna
       {
         name: "Restaurant",
         tradingName: "Submitted name",
-        orderStart: "table",
         paidWhen: "prepay",
         collectionNumber: "none",
       },
@@ -711,7 +707,6 @@ it("a native receiving-profile edit during Save retains the submitted baseline a
         {
           name: "Restaurant",
           tradingName: "Casa",
-          orderStart: "table",
           paidWhen: "prepay",
           collectionNumber: "none",
           transfers: { receivingProfileId: "p1", destinationDepartmentIds: [] },

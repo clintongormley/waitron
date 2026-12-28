@@ -234,7 +234,6 @@ async function send(
 const departmentSettings = {
   name: "New dining",
   tradingName: "Dining receipt",
-  orderStart: "counter",
   paidWhen: "ticket_then_pay",
   collectionNumber: "numbered",
 } as const;
@@ -249,7 +248,6 @@ async function settingsFixture(available?: ModuleRouteContext["phonePaymentAvail
   const department = await withTransaction(db, async (tx) => {
     const department = await createDepartment(tx, {
       name: "Dining",
-      orderStart: "table",
     });
     await tx
       .update(departments)
@@ -372,7 +370,6 @@ describe("whole service settings saves", () => {
     const destination = await withTransaction(db, (tx) =>
       createDepartment(tx, {
         name: "Bar",
-        orderStart: "counter",
       }),
     );
     const saved = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
@@ -394,7 +391,6 @@ describe("whole service settings saves", () => {
       ),
     ).toEqual({
       departmentId: fx.departmentId,
-      orderStart: "counter",
       paidWhen: "ticket_then_pay",
       collectionNumber: "numbered",
       printTradingName: true,
@@ -410,15 +406,15 @@ describe("whole service settings saves", () => {
       (
         await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
           ...departmentSettings,
-          orderStart: "table",
+          paidWhen: "prepay",
         })
       ).status,
     ).toBe(200);
     const read = await settingsSnapshot(fx);
     expect(read.transfers).toEqual(transfers);
     expect(
-      (await db.select().from(departments).where(eq(departments.id, fx.departmentId)))[0]!
-        .orderStart,
+      read.model.salePolicies.zones.find((row: { zoneId: string }) => row.zoneId === fx.zoneId)
+        .effective.orderStart,
     ).toBe("table");
     expect(
       read.model.salePolicies.departments.find(
@@ -430,9 +426,10 @@ describe("whole service settings saves", () => {
     ).toBe(200);
 
     expect(
-      (await db.select().from(departments).where(eq(departments.id, fx.departmentId)))[0]!
-        .orderStart,
-    ).toBe("counter");
+      (await settingsSnapshot(fx)).model.salePolicies.zones.find(
+        (row: { zoneId: string }) => row.zoneId === fx.zoneId,
+      ).effective.orderStart,
+    ).toBe("table");
   });
 
   it("saves how the department sells and which way a till-choice order starts", async () => {
@@ -503,9 +500,7 @@ describe("whole service settings saves", () => {
 
   it("refuses a live name clash without writing any settings", async () => {
     const fx = await settingsFixture();
-    const other = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Taken", orderStart: "counter" }),
-    );
+    const other = await withTransaction(db, (tx) => createDepartment(tx, { name: "Taken" }));
     await db.update(departments).set({ active: true }).where(eq(departments.id, other.id));
     const before = await settingsSnapshot(fx);
     const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
@@ -520,14 +515,9 @@ describe("whole service settings saves", () => {
     expect(await settingsSnapshot(fx)).toEqual(before);
   });
 
-  it("both department settings routes refuse counter service while an inheriting zone has tables", async () => {
+  it("both zone settings routes refuse counter service while the zone has tables", async () => {
     const fx = await settingsFixture();
     const zoneName = await withTransaction(db, async (tx) => {
-      await configureZone(tx, {
-        zoneId: fx.zoneId,
-        departmentId: fx.departmentId,
-        orderStart: null,
-      });
       await tx.insert(floorPlanTables).values({ zoneId: fx.zoneId, label: "Spare" });
       const [zone] = await tx
         .select({ name: floorZones.name })
@@ -537,10 +527,10 @@ describe("whole service settings saves", () => {
     });
     const before = await settingsSnapshot(fx);
     for (const [method, resource, body] of [
-      ["PUT", fx.departmentPath, { ...departmentSettings, orderStart: "counter" }],
+      ["PUT", fx.zonePath, zoneSettings],
       [
         "PATCH",
-        `/management-api/venue-service/departments/${fx.departmentId}/sale-policy/orderStart`,
+        `/management-api/venue-service/zones/${fx.zoneId}/sale-policy/orderStart`,
         { value: "counter" },
       ],
     ] as const) {
@@ -555,9 +545,7 @@ describe("whole service settings saves", () => {
 
   it("rolls back the department and sale policy when a transfer names itself", async () => {
     const fx = await settingsFixture();
-    const other = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Bar", orderStart: "counter" }),
-    );
+    const other = await withTransaction(db, (tx) => createDepartment(tx, { name: "Bar" }));
     expect(
       (
         await send(
@@ -592,6 +580,7 @@ describe("whole service settings saves", () => {
     { patch: { unexpected: true }, field: "unexpected" },
     { patch: { receiptPrintMode: "auto" }, field: "receiptPrintMode" },
     { patch: { orderStart: null }, field: "orderStart" },
+    { patch: { orderStart: "counter" }, field: "orderStart" },
     { patch: { paidWhen: ["prepay"] }, field: "paidWhen" },
     { patch: { collectionNumber: ["none"] }, field: "collectionNumber" },
     { patch: { printTradingName: null }, field: "printTradingName" },
@@ -651,13 +640,12 @@ describe("whole service settings saves", () => {
     expect(await transfers.json()).toMatchObject({ error: { code: "department.not_found" } });
   });
 
-  it("saves all four zone overrides and clears all four to inherit", async () => {
+  it("saves zone service and lets payment and collection follow the department", async () => {
     const fx = await settingsFixture();
     expect(
       (
         await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
           ...departmentSettings,
-          orderStart: "table",
         })
       ).status,
     ).toBe(200);
@@ -677,7 +665,7 @@ describe("whole service settings saves", () => {
         },
       ],
       [
-        { orderStart: null, paidWhen: null, collectionNumber: null },
+        { orderStart: "table", paidWhen: null, collectionNumber: null },
         null,
         {
           orderStart: "table",
@@ -727,6 +715,7 @@ describe("whole service settings saves", () => {
     { unexpected: true },
     { paidWhen: ["prepay"] },
     { orderStart: "table_tab" },
+    { orderStart: null },
     { collectionNumber: true },
     { tablePayFirst: null },
     { tablePayFirst: "false" },
@@ -1046,10 +1035,9 @@ describe("venue service management routes", () => {
   it("saves directional transfer settings only for a manager", async () => {
     const fx = await fixture();
     const { source, destination } = await withTransaction(db, async (tx) => ({
-      source: await createDepartment(tx, { name: "Deli", orderStart: "table" }),
+      source: await createDepartment(tx, { name: "Deli" }),
       destination: await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "table",
       }),
     }));
     const path = `/management-api/venue-service/departments/${source.id}/transfers`;
@@ -1103,9 +1091,7 @@ describe("venue service management routes", () => {
     [{ receivingProfileId: null, destinationDepartmentIds: [], surprise: true }, "surprise"],
   ])("refuses malformed transfer settings %j", async (body, field) => {
     const fx = await fixture();
-    const source = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Deli", orderStart: "table" }),
-    );
+    const source = await withTransaction(db, (tx) => createDepartment(tx, { name: "Deli" }));
     const path = `/management-api/venue-service/departments/${source.id}/transfers`;
     const response = await send(fx.app, "PUT", path, fx.managerCookie, body);
     expect(response.status).toBe(400);
@@ -1154,7 +1140,7 @@ describe("venue service management routes", () => {
     async (defaultServiceMode) => {
       const fx = await fixture();
       const department = await withTransaction(db, (tx) =>
-        createDepartment(tx, { name: "Dining", orderStart: "table" }),
+        createDepartment(tx, { name: "Dining" }),
       );
       const before = await (
         await send(fx.app, "GET", "/management-api/venue-service", fx.managerCookie)
@@ -1188,7 +1174,6 @@ describe("venue service management routes", () => {
       createDepartment(tx, {
         name: "Dining",
         tradingName: "Original receipt",
-        orderStart: "table",
       }),
     );
     const before = await db.all(
@@ -1217,8 +1202,8 @@ describe("venue service management routes", () => {
     async (orderStart) => {
       const fx = await fixture();
       const [source, target] = await withTransaction(db, async (tx) => {
-        const source = await createDepartment(tx, { name: "Source", orderStart: "counter" });
-        const target = await createDepartment(tx, { name: "Target", orderStart: "table" });
+        const source = await createDepartment(tx, { name: "Source" });
+        const target = await createDepartment(tx, { name: "Target" });
         await configureZone(tx, { zoneId: fx.zoneId, departmentId: source.id, orderStart });
         await tx.run(
           sql`update floor_zones set paid_when = 'ticket_then_pay', collection_number = 'numbered' where id = ${fx.zoneId}`,
@@ -1251,64 +1236,20 @@ describe("venue service management routes", () => {
     },
   );
 
-  it("saves zone placement with tied ranks and keeps untouched zones in order", async () => {
-    const fx = await fixture();
-    const [source, target, empty] = await withTransaction(db, async (tx) => [
-      await createDepartment(tx, { name: "Source" }),
-      await createDepartment(tx, { name: "Target" }),
-      await createDepartment(tx, { name: "Empty" }),
-    ]);
-    const [first, middle, last] = await withTransaction(db, async (tx) => [
-      await seedZone(tx, { name: "Alpha", departmentId: source.id, displayOrder: 2 }),
-      await seedZone(tx, { name: "Middle", departmentId: target.id, displayOrder: 2 }),
-      await seedZone(tx, { name: "Zulu", departmentId: source.id, displayOrder: 2 }),
-    ]);
-    const path = `/management-api/venue-service/zones/${last.id}`;
-    const order = () =>
-      withTransaction(db, async (tx) =>
-        (await listServiceZones(tx)).map(({ id, departmentId }) => [id, departmentId]),
-      );
-    const move = (departmentId: string, beforeZoneId: string | null) =>
-      send(fx.app, "PUT", path, fx.managerCookie, { departmentId, beforeZoneId });
-
-    expect((await move(source.id, first.id)).status).toBe(204);
-    expect(await order()).toEqual([
-      [last.id, source.id],
-      [first.id, source.id],
-      [middle.id, target.id],
-    ]);
-    expect((await move(target.id, middle.id)).status).toBe(204);
-    expect(await order()).toEqual([
-      [first.id, source.id],
-      [last.id, target.id],
-      [middle.id, target.id],
-    ]);
-    expect((await move(target.id, null)).status).toBe(204);
-    expect((await move(empty.id, null)).status).toBe(204);
-    expect(await order()).toEqual([
-      [first.id, source.id],
-      [middle.id, target.id],
-      [last.id, empty.id],
-    ]);
-  });
-
-  it("keeps the zone's department and ranks when its placement is refused", async () => {
+  it("refuses manual zone positions without changing the department", async () => {
     const fx = await settingsFixture();
-    const target = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Counter", orderStart: "counter" }),
-    );
+    const target = await withTransaction(db, (tx) => createDepartment(tx, { name: "Counter" }));
     const active = await seedZone(db, { name: "Bench", departmentId: target.id, displayOrder: 5 });
     const inactive = await seedZone(db, {
       name: "Retired",
       departmentId: target.id,
       active: false,
     });
-    await db.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, fx.zoneId));
     await db.insert(diningTables).values({ label: "T1", zoneId: fx.zoneId, onFloor: true });
     const path = `/management-api/venue-service/zones/${fx.zoneId}`;
     const read = () => db.select().from(floorZones).orderBy(floorZones.id);
     const before = await read();
-    for (const beforeZoneId of [fx.zoneId, inactive.id, randomUUID(), "abc"]) {
+    for (const beforeZoneId of [active.id, null, fx.zoneId, inactive.id, randomUUID(), "abc"]) {
       const refused = await send(fx.app, "PUT", path, fx.managerCookie, {
         departmentId: target.id,
         beforeZoneId,
@@ -1326,14 +1267,13 @@ describe("venue service management routes", () => {
     expect(await foreignAnchor.json()).toMatchObject({
       error: { code: "management.request_invalid", params: { field: "beforeZoneId" } },
     });
-    const move = { departmentId: target.id, beforeZoneId: active.id };
+    const move = { departmentId: target.id };
     expect((await send(fx.app, "PUT", path, fx.supervisorCookie, move)).status).toBe(403);
-    const refused = await send(fx.app, "PUT", path, fx.managerCookie, move);
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({
-      error: { code: "zone.counter_has_tables", params: { field: "departmentId" } },
-    });
     expect(await read()).toEqual(before);
+    expect((await send(fx.app, "PUT", path, fx.managerCookie, move)).status).toBe(204);
+    expect(await read()).toEqual(
+      before.map((row) => (row.id === fx.zoneId ? { ...row, departmentId: target.id } : row)),
+    );
   });
 
   it.each(["prepay", "table_tab", "ticket_then_pay", null])(
@@ -1341,7 +1281,7 @@ describe("venue service management routes", () => {
     async (serviceMode) => {
       const fx = await fixture();
       const department = await withTransaction(db, (tx) =>
-        createDepartment(tx, { name: "Dining", orderStart: "table" }),
+        createDepartment(tx, { name: "Dining" }),
       );
       await withTransaction(db, (tx) =>
         configureZone(tx, {
@@ -1372,9 +1312,7 @@ describe("venue service management routes", () => {
 
   it("refuses the retired invoice-first style without changing departments or zones", async () => {
     const fx = await fixture();
-    const department = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Dining", orderStart: "table" }),
-    );
+    const department = await withTransaction(db, (tx) => createDepartment(tx, { name: "Dining" }));
     await withTransaction(db, (tx) =>
       configureZone(tx, { zoneId: fx.zoneId, departmentId: department.id }),
     );
@@ -1412,73 +1350,44 @@ describe("venue service management routes", () => {
     }
   });
 
-  it.each([undefined, -2_147_483_648, 2_147_483_647])(
-    "creates a floor zone with display order %s and assigns its department in one request",
-    async (displayOrder) => {
-      const fx = await fixture();
-      const department = (await (
-        await send(fx.app, "POST", "/management-api/venue-service/departments", fx.managerCookie, {
-          name: "Terrace service",
-        })
-      ).json()) as { id: string };
-      await seedZone(db, { name: "Patio", departmentId: department.id, displayOrder: 7 });
-      await db.update(floorZones).set({ displayOrder: 11 }).where(eq(floorZones.id, fx.zoneId));
-      await seedZone(db, {
-        name: "Old room",
-        departmentId: department.id,
-        displayOrder: 99,
-        active: false,
-      });
+  it.each(["table", "counter"])("creates a zone with its own %s service", async (orderStart) => {
+    const fx = await fixture();
+    const { id: departmentId } = await withTransaction(db, (tx) =>
+      createDepartment(tx, { name: "Dining" }),
+    );
+    const response = await send(
+      fx.app,
+      "POST",
+      "/management-api/venue-service/zones",
+      fx.managerCookie,
+      { name: "Garden", departmentId, orderStart },
+    );
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    expect(await db.select().from(floorZones).where(eq(floorZones.id, id))).toMatchObject([
+      { name: "Garden", active: true, departmentId, orderStart },
+    ]);
+  });
 
-      const response = await send(
-        fx.app,
-        "POST",
-        "/management-api/venue-service/zones",
-        fx.managerCookie,
-        { name: "Garden", departmentId: department.id, displayOrder },
-      );
-      expect(response.status).toBe(201);
-      const { id } = (await response.json()) as { id: string };
-      expect(await db.select().from(floorZones).where(eq(floorZones.id, id))).toMatchObject([
-        {
-          name: "Garden",
-          active: true,
-          displayOrder: displayOrder ?? 12,
-        },
-      ]);
-      expect(await db.select().from(floorZones).where(eq(floorZones.id, id))).toMatchObject([
-        { departmentId: department.id },
-      ]);
-      expect(db.all(sql`select order_start from floor_zones where id = ${id}`)).toEqual([
-        { order_start: null },
-      ]);
-    },
-  );
-
-  it.each([-2_147_483_649, 2_147_483_648, 1e300, null, 0.5, "1"])(
-    "refuses an invalid zone display order %s without writing a zone",
-    async (displayOrder) => {
+  it.each([undefined, null, "department", { value: "table" }])(
+    "refuses zone service %j without creating a zone",
+    async (orderStart) => {
       const fx = await fixture();
-      const department = await withTransaction(db, (tx) =>
-        createDepartment(tx, { name: "Order department", orderStart: "counter" }),
+      const { id: departmentId } = await withTransaction(db, (tx) =>
+        createDepartment(tx, { name: "Dining" }),
       );
       const response = await send(
         fx.app,
         "POST",
         "/management-api/venue-service/zones",
         fx.managerCookie,
-        { name: "Invalid order", departmentId: department.id, displayOrder },
+        { name: "Garden", departmentId, orderStart },
       );
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({
-        error: { code: "management.request_invalid", params: { field: "displayOrder" } },
+        error: { code: "management.request_invalid", params: { field: "orderStart" } },
       });
-      expect(
-        await db
-          .select()
-          .from(floorZones)
-          .where(sql`true`),
-      ).toMatchObject([{ name: "Terrace" }]);
+      expect(await db.select().from(floorZones)).toMatchObject([{ name: "Terrace" }]);
     },
   );
 
@@ -1502,7 +1411,7 @@ describe("venue service management routes", () => {
     async (active) => {
       const fx = await fixture();
       const department = await withTransaction(db, (tx) =>
-        createDepartment(tx, { name: "Disabled department", orderStart: "counter" }),
+        createDepartment(tx, { name: "Disabled department" }),
       );
       await withTransaction(db, async (tx) => {
         await tx
@@ -1551,7 +1460,7 @@ describe("venue service management routes", () => {
       "POST",
       "/management-api/venue-service/zones",
       fx.managerCookie,
-      { name: "Orphan garden", departmentId: crypto.randomUUID() },
+      { name: "Orphan garden", orderStart: "table", departmentId: crypto.randomUUID() },
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: "department.not_found" } });
@@ -1572,7 +1481,7 @@ describe("venue service management routes", () => {
       "POST",
       "/management-api/venue-service/zones",
       fx.managerCookie,
-      { name: "   ", departmentId: department.id },
+      { name: "   ", orderStart: "table", departmentId: department.id },
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
@@ -1593,7 +1502,7 @@ describe("venue service management routes", () => {
       "POST",
       "/management-api/venue-service/zones",
       fx.managerCookie,
-      { name: "Terrace", departmentId: department.id },
+      { name: "Terrace", orderStart: "table", departmentId: department.id },
     );
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: { code: "zone.name_taken" } });
@@ -1620,7 +1529,7 @@ describe("venue service management routes", () => {
         "POST",
         "/management-api/venue-service/zones",
         fx.managerCookie,
-        { name: "Rollback garden", departmentId: department.id },
+        { name: "Rollback garden", orderStart: "table", departmentId: department.id },
       );
       expect(response.status).toBe(500);
       expect(
@@ -1821,7 +1730,7 @@ describe("venue service management routes", () => {
   it("persists department and zone collection settings and the department receipt-heading switch", async () => {
     const fx = await fixture();
     const department = await withTransaction(db, async (tx) => {
-      const row = await createDepartment(tx, { name: "Restaurant", orderStart: "counter" });
+      const row = await createDepartment(tx, { name: "Restaurant" });
       await configureZone(tx, { zoneId: fx.zoneId, departmentId: row.id });
       return row;
     });
@@ -1906,21 +1815,22 @@ describe("venue service management routes", () => {
     ).toBe(403);
   });
 
-  it("writes order start through both policy routes and refuses unknown values", async () => {
+  it("accepts service changes only for zones and refuses unknown values", async () => {
     const fx = await fixture();
     const department = await withTransaction(db, async (tx) => {
-      const row = await createDepartment(tx, { name: "Start route", orderStart: "counter" });
+      const row = await createDepartment(tx, { name: "Start route" });
       await configureZone(tx, { zoneId: fx.zoneId, departmentId: row.id });
       return row;
     });
-    for (const [path, value] of [
-      [
-        `/management-api/venue-service/departments/${department.id}/sale-policy/orderStart`,
-        "table",
-      ],
-      [`/management-api/venue-service/zones/${fx.zoneId}/sale-policy/orderStart`, "counter"],
-    ] as const) {
-      expect((await send(fx.app, "PATCH", path, fx.managerCookie, { value })).status).toBe(204);
+    const departmentPath = `/management-api/venue-service/departments/${department.id}/sale-policy/orderStart`;
+    const zonePath = `/management-api/venue-service/zones/${fx.zoneId}/sale-policy/orderStart`;
+    expect(
+      (await send(fx.app, "PATCH", departmentPath, fx.managerCookie, { value: "table" })).status,
+    ).toBe(400);
+    expect(
+      (await send(fx.app, "PATCH", zonePath, fx.managerCookie, { value: "counter" })).status,
+    ).toBe(204);
+    for (const path of [departmentPath, zonePath]) {
       const bad = await send(fx.app, "PATCH", path, fx.managerCookie, { value: "tab" });
       expect(bad.status).toBe(400);
       expect(await bad.json()).toEqual({
@@ -1928,17 +1838,16 @@ describe("venue service management routes", () => {
       });
     }
     expect(db.all(sql`select order_start from departments where id=${department.id}`)).toEqual([
-      { order_start: "table" },
+      { order_start: "counter" },
     ]);
     expect(db.all(sql`select order_start from floor_zones where id=${fx.zoneId}`)).toEqual([
       { order_start: "counter" },
     ]);
-    const zonePath = `/management-api/venue-service/zones/${fx.zoneId}/sale-policy/orderStart`;
     expect((await send(fx.app, "PATCH", zonePath, fx.managerCookie, { value: null })).status).toBe(
-      204,
+      400,
     );
     expect(db.all(sql`select order_start from floor_zones where id=${fx.zoneId}`)).toEqual([
-      { order_start: null },
+      { order_start: "counter" },
     ]);
   });
 
@@ -1949,7 +1858,6 @@ describe("venue service management routes", () => {
       const department = await withTransaction(db, async (tx) => {
         const row = await createDepartment(tx, {
           name: "Receipt boundary",
-          orderStart: "counter",
         });
         await configureZone(tx, {
           zoneId: fx.zoneId,
@@ -1984,7 +1892,6 @@ describe("venue service management routes", () => {
     const department = await withTransaction(db, async (tx) => {
       const row = await createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "counter",
       });
       await configureZone(tx, {
         zoneId: fx.zoneId,
@@ -2289,7 +2196,6 @@ describe("venue service management routes", () => {
     const department = await withTransaction(db, (tx) =>
       createDepartment(tx, {
         name: "Restaurant",
-        orderStart: "table",
       }),
     );
     await withTransaction(db, (tx) =>
@@ -2313,7 +2219,7 @@ describe("venue service management routes", () => {
   it("lists only the venue's live departments and zones for a manager", async () => {
     const fx = await fixture();
     const department = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Restaurant", orderStart: "table" }),
+      createDepartment(tx, { name: "Restaurant" }),
     );
     await withTransaction(db, (tx) =>
       configureZone(tx, { zoneId: fx.zoneId, departmentId: department.id }),
@@ -2337,9 +2243,7 @@ describe("venue service management routes", () => {
 
   it("marks every listed zone active, which the device profile form filters on", async () => {
     const fx = await fixture();
-    const department = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Deli", orderStart: "counter" }),
-    );
+    const department = await withTransaction(db, (tx) => createDepartment(tx, { name: "Deli" }));
     await withTransaction(db, (tx) =>
       configureZone(tx, { zoneId: fx.zoneId, departmentId: department.id }),
     );
@@ -2371,17 +2275,6 @@ describe("venue service management routes", () => {
     );
     expect(created.status).toBe(201);
     const department = (await created.json()) as { id: string };
-    expect(
-      (
-        await send(
-          fx.app,
-          "PATCH",
-          `/management-api/venue-service/departments/${department.id}/sale-policy/orderStart`,
-          fx.managerCookie,
-          { value: "table" },
-        )
-      ).status,
-    ).toBe(204);
     expect(
       (
         await send(
@@ -2644,7 +2537,7 @@ describe("routing cell route", () => {
 
   async function servedZone(fx: Fixture): Promise<void> {
     await withTransaction(db, async (tx) => {
-      const department = await createDepartment(tx, { name: "Dining", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Dining" });
       await configureZone(tx, { zoneId: fx.zoneId, departmentId: department.id });
     });
   }
@@ -3151,7 +3044,6 @@ describe("a routing cell's period choices on the routes", () => {
     const { lunch, lager, downstairs, department } = await withTransaction(db, async (tx) => {
       const dining = await createDepartment(tx, {
         name: "Dining",
-        orderStart: "table",
       });
       await configureZone(tx, { zoneId: fx.zoneId, departmentId: dining.id });
       const product = await createProduct(tx, {
@@ -3419,7 +3311,7 @@ it("answers live department name clashes with 409", async () => {
 });
 
 describe("name-only department creation", () => {
-  it("accepts a name alone and defaults trading name and counter service", async () => {
+  it("accepts a name alone and defaults trading name without department service", async () => {
     const fx = await fixture();
     const response = await send(
       fx.app,
@@ -3443,7 +3335,7 @@ describe("name-only department creation", () => {
       model.salePolicies.departments.find(
         (row: { departmentId: string }) => row.departmentId === made.id,
       ),
-    ).toMatchObject({ orderStart: "counter" });
+    ).not.toHaveProperty("orderStart");
   });
   it.each([null, "invalid", [], 1])(
     "refuses explicitly invalid style %j without creating a department",
@@ -3474,7 +3366,6 @@ describe("name-only department creation", () => {
       createDepartment(tx, {
         name: "Closed",
         tradingName: "Shop",
-        orderStart: "counter",
       }),
     );
     await db.update(departments).set({ active: false }).where(eq(departments.id, row.id));
@@ -3564,7 +3455,7 @@ it("the station planning route returns the configured period ranges for a non-de
   const f = await fixture();
   const expected = await withTransaction(db, async (tx) => {
     const cfg = {};
-    const departmentId = (await createDepartment(tx, { name: "Dining", orderStart: "table" })).id;
+    const departmentId = (await createDepartment(tx, { name: "Dining" })).id;
     await configureZone(tx, { zoneId: f.zoneId, departmentId });
     const product = await createProduct(tx, {
       name: randomUUID(),
@@ -3649,9 +3540,7 @@ it.each(["create", "rename"])("allows department route %s onto a deleted name", 
 
 it("saves combined department settings onto a deleted name", async () => {
   const fx = await settingsFixture();
-  const old = await withTransaction(db, (tx) =>
-    createDepartment(tx, { name: "Taken", orderStart: "counter" }),
-  );
+  const old = await withTransaction(db, (tx) => createDepartment(tx, { name: "Taken" }));
   await db.update(departments).set({ active: false }).where(eq(departments.id, old.id));
   const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
     ...departmentSettings,
@@ -3669,12 +3558,8 @@ it("saves combined department settings onto a deleted name", async () => {
 describe("permanent department delete contracts", () => {
   it("delete returns a full recomputed impact and retires the old preview path", async () => {
     const fx = await fixture();
-    await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Dining", orderStart: "table" }),
-    );
-    const department = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Events", orderStart: "table" }),
-    );
+    await withTransaction(db, (tx) => createDepartment(tx, { name: "Dining" }));
+    const department = await withTransaction(db, (tx) => createDepartment(tx, { name: "Events" }));
     const path = `/management-api/venue-service/departments/${department.id}`;
     const expected = {
       target: { id: department.id, name: "Events" },
@@ -3706,9 +3591,7 @@ describe("permanent department delete contracts", () => {
   });
   it("active presence refuses mixed renames without changing departments or zones", async () => {
     const fx = await fixture();
-    const department = await withTransaction(db, (tx) =>
-      createDepartment(tx, { name: "Dining", orderStart: "table" }),
-    );
+    const department = await withTransaction(db, (tx) => createDepartment(tx, { name: "Dining" }));
     const before = {
       departments: await db.select().from(departments),
       zones: await db.select().from(floorZones),
@@ -3743,7 +3626,7 @@ describe("atomic zone editor save", () => {
       edited,
       {
         name: "Garden",
-        orderStart: null,
+        orderStart: "table",
         paidWhen: null,
         collectionNumber: null,
       },
@@ -3796,6 +3679,7 @@ describe("atomic zone editor save", () => {
     ["name", null],
     ["name", " "],
     ["orderStart", "table_tab"],
+    ["orderStart", null],
     ["paidWhen", ["prepay"]],
     ["collectionNumber", false],
     ["receiptPrintMode", "never"],
@@ -3918,7 +3802,6 @@ describe("department editor owns service settings separately from receipt policy
     const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
       name: "Service edit",
       tradingName: "Shop",
-      orderStart: "counter",
       paidWhen: "ticket_then_pay",
       collectionNumber: "numbered",
     });
@@ -3930,7 +3813,6 @@ describe("department editor owns service settings separately from receipt policy
       ),
     ).toEqual({
       departmentId: fx.departmentId,
-      orderStart: "counter",
       paidWhen: "ticket_then_pay",
       collectionNumber: "numbered",
       printTradingName: false,
@@ -3949,7 +3831,6 @@ describe("department editor owns service settings separately from receipt policy
       const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
         name: "Service edit",
         tradingName: "Shop",
-        orderStart: "counter",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
         [field]: field === "receiptPrintMode" ? "auto" : true,
@@ -3973,7 +3854,6 @@ it("editing a department preserves its previously read receipt defaults", async 
   const response = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
     name: "Repaired",
     tradingName: "Repair",
-    orderStart: "counter",
     paidWhen: "ticket_then_pay",
     collectionNumber: "numbered",
   });
@@ -3985,7 +3865,6 @@ it("editing a department preserves its previously read receipt defaults", async 
     ),
   ).toEqual({
     departmentId: fx.departmentId,
-    orderStart: "counter",
     paidWhen: "ticket_then_pay",
     collectionNumber: "numbered",
     printTradingName: true,
@@ -4097,7 +3976,7 @@ it("A724: the station planning route returns last orders at its period's own end
   const f = await fixture();
   const expected = await withTransaction(db, async (tx) => {
     const cfg = {};
-    const departmentId = (await createDepartment(tx, { name: "Dining", orderStart: "table" })).id;
+    const departmentId = (await createDepartment(tx, { name: "Dining" })).id;
     await configureZone(tx, { zoneId: f.zoneId, departmentId });
     const product = await createProduct(tx, {
       name: randomUUID(),
@@ -4252,6 +4131,15 @@ describe("folder routing preview route", () => {
 describe("table ordering", () => {
   const url = "/management-api/venue-service/table-ordering";
 
+  it("excludes zones without a service and refuses to enable table ordering there", async () => {
+    const { app, managerCookie, zoneId } = await settingsFixture();
+    await db.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, zoneId));
+    expect(await (await send(app, "GET", url, managerCookie)).json()).toEqual([]);
+    expect((await send(app, "PUT", url + "/" + zoneId, managerCookie, { mode: "on" })).status).toBe(
+      400,
+    );
+  });
+
   it("limits reading and changing the area to venue configuration and saves only available ways", async () => {
     const { app, managerCookie, staffCookie, zoneId } = await settingsFixture();
     const save = (mode: string, cookie = managerCookie) =>
@@ -4313,33 +4201,25 @@ describe("table ordering", () => {
     expect((await save(deviceId)).status).toBe(400);
   });
 
-  it("clears ordering when an area switches to counter service directly or through its department", async () => {
+  it("clears ordering only when the zone switches to counter service", async () => {
     const fx = await settingsFixture();
-    const change = async (target: string, value: string | null) => {
+    const change = async (target: string, value: string, expected = 204) => {
       const path = "/management-api/venue-service/" + target + "/sale-policy/orderStart";
-      expect((await send(fx.app, "PATCH", path, fx.managerCookie, { value })).status).toBe(204);
+      expect((await send(fx.app, "PATCH", path, fx.managerCookie, { value })).status).toBe(
+        expected,
+      );
     };
     const zone = "zones/" + fx.zoneId;
-    const department = "departments/" + fx.departmentId;
     const mode = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
-    for (const target of [department, zone]) {
-      await change(zone, target === department ? null : "table");
-      expect(
-        (
-          await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, {
-            mode: "on",
-          })
-        ).status,
-      ).toBe(204);
-      if (target === zone) {
-        await change(department, "counter");
-        expect(await mode()).toMatchObject([{ mode: "on" }]);
-      }
-      await change(target, "counter");
-      expect(await mode()).toEqual([]);
-      await change(target, "table");
-      expect(await mode()).toMatchObject([{ mode: "off" }]);
-    }
+    expect(
+      (await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "on" })).status,
+    ).toBe(204);
+    await change("departments/" + fx.departmentId, "counter", 400);
+    expect(await mode()).toMatchObject([{ mode: "on" }]);
+    await change(zone, "counter");
+    expect(await mode()).toEqual([]);
+    await change(zone, "table");
+    expect(await mode()).toMatchObject([{ mode: "off" }]);
   });
 
   it.each(["settings", "service-settings"])(

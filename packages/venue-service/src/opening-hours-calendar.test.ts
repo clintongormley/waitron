@@ -68,7 +68,6 @@ async function venue(closedOn: readonly (readonly number[])[] = [[1]]) {
       const department = (
         await createDepartment(tx, {
           name: `Dining ${index}${suffix}`,
-          orderStart: "table",
         })
       ).id;
       const lunch = (
@@ -310,8 +309,7 @@ async function monthVenue() {
     const menuId = (await createMenu(tx, { name: `Menu ${randomUUID()}` })).id;
     const { document } = await buildMenuDocument(tx, menuId);
     await publishMenu(tx, menuId, menuDocumentHash(document), "person-1");
-    const department = async (name: string) =>
-      (await createDepartment(tx, { name, orderStart: "table" })).id;
+    const department = async (name: string) => (await createDepartment(tx, { name })).id;
     const period = async (departmentId: string, name: string) =>
       (await saveMenuPeriod(tx, departmentId, { name, menuId, staffMenuIds: [] })).id;
     const everyDay = (periodId: string, startsAt: string, endsAt: string) =>
@@ -431,8 +429,8 @@ describe("the Opening hours month read", () => {
           departmentId: v.diningDepartment,
           ranges: [{ periodId: v.lunch, startsAt: "12:00", endsAt: "16:00" }],
           zones: [
-            { zoneId: v.terrace, closed: [] },
             { zoneId: v.bar, closed: [] },
+            { zoneId: v.terrace, closed: [] },
           ],
         },
       ],
@@ -456,8 +454,8 @@ describe("the Opening hours month read", () => {
           departmentId: v.diningDepartment,
           ranges: [{ periodId: v.dinner, startsAt: "20:00", endsAt: "23:30" }],
           zones: [
-            { zoneId: v.terrace, closed: [{ startsAt: "20:00", endsAt: "22:00" }] },
             { zoneId: v.bar, closed: [] },
+            { zoneId: v.terrace, closed: [{ startsAt: "20:00", endsAt: "22:00" }] },
           ],
         },
       ],
@@ -484,8 +482,8 @@ describe("the Opening hours month read", () => {
             { periodId: v.dinner, startsAt: "20:30", endsAt: "23:30" },
           ],
           zones: [
-            { zoneId: v.terrace, closed: [] },
             { zoneId: v.bar, closed: [{ startsAt: "19:00", endsAt: "20:00" }] },
+            { zoneId: v.terrace, closed: [] },
           ],
         },
       ],
@@ -557,8 +555,8 @@ describe("the Opening hours month read", () => {
           departmentId: v.diningDepartment,
           ranges: [],
           zones: [
-            { zoneId: v.terrace, closed: [] },
             { zoneId: v.bar, closed: [] },
+            { zoneId: v.terrace, closed: [] },
           ],
         },
       ],
@@ -822,8 +820,8 @@ describe("the season days read", () => {
               departmentId: v.diningDepartment,
               ranges: [{ periodId: v.dinner, startsAt: "20:00", endsAt: "23:30" }],
               zones: [
-                { zoneId: v.terrace, closed: [] },
                 { zoneId: v.bar, closed: [] },
+                { zoneId: v.terrace, closed: [] },
               ],
             },
           ],
@@ -838,8 +836,8 @@ describe("the season days read", () => {
               departmentId: v.diningDepartment,
               ranges: [{ periodId: v.lunch, startsAt: "12:00", endsAt: "16:00" }],
               zones: [
-                { zoneId: v.terrace, closed: [] },
                 { zoneId: v.bar, closed: [] },
+                { zoneId: v.terrace, closed: [] },
               ],
             },
           ],
@@ -854,8 +852,8 @@ describe("the season days read", () => {
               departmentId: v.diningDepartment,
               ranges: [{ periodId: v.dinner, startsAt: "20:00", endsAt: "23:30" }],
               zones: [
-                { zoneId: v.terrace, closed: [{ startsAt: "20:00", endsAt: "22:00" }] },
                 { zoneId: v.bar, closed: [] },
+                { zoneId: v.terrace, closed: [{ startsAt: "20:00", endsAt: "22:00" }] },
               ],
             },
           ],
@@ -903,8 +901,7 @@ describe("a past day's range around a start change", () => {
       const menuId = (await createMenu(tx, { name: `Menu ${randomUUID()}` })).id;
       const { document } = await buildMenuDocument(tx, menuId);
       await publishMenu(tx, menuId, menuDocumentHash(document), "person-1");
-      const diningDepartment = (await createDepartment(tx, { name: "Dining", orderStart: "table" }))
-        .id;
+      const diningDepartment = (await createDepartment(tx, { name: "Dining" })).id;
       const period = async (name: string) =>
         (await saveMenuPeriod(tx, diningDepartment, { name, menuId, staffMenuIds: [] })).id;
       const lunch = await period("Lunch");

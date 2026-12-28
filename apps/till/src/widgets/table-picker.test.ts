@@ -46,7 +46,6 @@ const zone = (id: string, over: Partial<FloorZone> = {}): FloorZone => ({
   closed: false,
   id,
   name: id,
-  displayOrder: 0,
   active: true,
   hasPlan: true,
   layoutSetName: null,

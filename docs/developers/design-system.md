@@ -1029,6 +1029,8 @@ discount in a several-discount sheet has its own named radio group.
 `wt-segmented-control` draws its choices at `--wt-font-size-md`. On rows that stay in view, it
 balances labels that wrap and uses less side padding on a phone to leave longer words room.
 A row with `scroll-overflow` keeps standard wrapping and side padding.
+Use `invalid` to mark a missing choice in red without a sentence. This control also accepts
+`EMPTY_REQUIRED` in `error` for the same result. A refusal in `error` displays its message.
 To let the group follow a value, give it a first option with `value: ""`
 and `inherited: true`, the current `inheritedValue`, and a localised `inherited-suffix`. By default
 the arrows and Home/End move focus and emit `wt-change`; Enter and Space activate without reaching
@@ -3482,6 +3484,13 @@ dark side by side, each panel driven by its own `applyTokens` call — the same 
 behaviour `multi-root.test.ts` asserts. Check both before committing.
 
 ## Shared screen helpers
+
+### Zone tabs
+
+`buildZoneTabs(zones, closedLabel)` in [floor.ts](../../packages/ui/src/floor.ts) returns
+a key and display name for each zone. Supply `id`, `name` and an optional `closed` flag.
+It sorts by name with `compareNamedLabels` before adding the optional translated label
+to closed zones.
 
 ### Touch measures
 

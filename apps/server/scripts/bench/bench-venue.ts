@@ -504,7 +504,6 @@ async function benchDepartments(tx: Transaction): Promise<string[]> {
       (
         await createDepartment(tx, {
           name: `Bench department ${ids.length + 1}`,
-          orderStart: "table",
         })
       ).id,
     );

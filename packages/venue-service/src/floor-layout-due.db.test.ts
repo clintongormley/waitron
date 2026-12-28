@@ -49,8 +49,8 @@ async function fixture(dinnerEnd = "23:00", repeatLunch = false) {
       dayCutover: "06:00:00",
     });
     const cfg = {};
-    const restaurant = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id;
-    const bar = (await createDepartment(tx, { name: "Bar", orderStart: "table" })).id;
+    const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
+    const bar = (await createDepartment(tx, { name: "Bar" })).id;
     const dining = await newZone(tx, "Dining");
     const terrace = await newZone(tx, "Terrace");
     const garden = await newZone(tx, "Garden");

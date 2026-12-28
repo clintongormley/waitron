@@ -8,7 +8,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import type { FloorPlanSets } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import { compareNamedLabels, AppError } from "@waitron/shared";
 import "./errors.js";
 
 /**
@@ -222,11 +222,11 @@ async function readLayouts(
 
 async function zonesShowing(tx: Transaction, setId: string): Promise<string[]> {
   const rows = await tx
-    .select({ zoneId: floorZones.id })
+    .select({ id: floorZones.id, name: floorZones.name })
     .from(floorZones)
     .where(eq(floorZones.todaySetId, setId))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
-  return rows.map((row) => row.zoneId);
+    .then((rows) => rows.sort(compareNamedLabels));
+  return rows.map((row) => row.id);
 }
 
 export function floorPlanSetsFor(): FloorPlanSets {

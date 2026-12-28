@@ -40,8 +40,8 @@ it("deletes through the real core seat when the optional bookings table was neve
     simplifiedInvoiceLimit: null,
   };
   const f = await withTransaction(suite.db, async (tx) => {
-    await createDepartment(tx, { name: "Keep", orderStart: "table" });
-    const department = await createDepartment(tx, { name: "Delete", orderStart: "table" });
+    await createDepartment(tx, { name: "Keep" });
+    const department = await createDepartment(tx, { name: "Delete" });
     const zone = await createServiceZone(tx, { name: "Terrace", departmentId: department.id });
     const table = await createTable(tx, { label: "1", zoneId: zone.id });
     return { departmentId: department.id, zoneId: zone.id, tableId: table.id };

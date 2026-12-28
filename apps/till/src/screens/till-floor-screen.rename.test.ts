@@ -11,7 +11,6 @@ import type { FloorAnswer, FloorZone, TableState, TableToday } from "../api/floo
 const zone: FloorZone = {
   id: "z1",
   name: "Dining room",
-  displayOrder: 0,
   active: true,
   closesAt: null,
   closed: false,
@@ -614,7 +613,7 @@ describe("till-floor-screen: Rename", () => {
   it("closes Rename when a live read changes its group after the group moves to another room", async () => {
     const api = stubApi();
     const el = await mount([...group(), table("other", "Other", 20)], api);
-    el.zones = [zone, { ...zone, id: "z2", name: "Terrace", displayOrder: 1 }];
+    el.zones = [zone, { ...zone, id: "z2", name: "Terrace" }];
     await el.updateComplete;
     const opened = await pressRename(el, "bar");
     await typeName(opened, "Window");

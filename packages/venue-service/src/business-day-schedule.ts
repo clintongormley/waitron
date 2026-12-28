@@ -31,7 +31,6 @@ interface Placement {
   departmentId: string;
   departmentName: string;
   zoneName?: string;
-  zoneOrder?: number;
   periodName?: string;
   zoneId?: string;
   weekday: number | null;
@@ -88,7 +87,6 @@ export async function businessDayClockConflicts(
       departmentId: floorZones.departmentId,
       departmentName: departments.name,
       zoneName: floorZones.name,
-      zoneOrder: floorZones.displayOrder,
       zoneId: floorZones.id,
       weekday: openingHours.weekday,
       seasonId: openingHours.seasonId,
@@ -118,7 +116,6 @@ export async function businessDayClockConflicts(
       departmentName: departments.name,
       zoneId: floorZones.id,
       zoneName: floorZones.name,
-      zoneOrder: floorZones.displayOrder,
       periodId: openingHours.periodId,
       periodName: menuPeriods.name,
       startsAt: openingHours.startsAt,
@@ -140,9 +137,7 @@ export async function businessDayClockConflicts(
       {
         departmentId: row.departmentId,
         departmentName: row.departmentName,
-        ...(row.zoneId === null
-          ? {}
-          : { zoneId: row.zoneId, zoneName: row.zoneName!, zoneOrder: row.zoneOrder! }),
+        ...(row.zoneId === null ? {} : { zoneId: row.zoneId, zoneName: row.zoneName! }),
         ...(row.periodId === null ? {} : { periodId: row.periodId, periodName: row.periodName! }),
         specialDayId: day.specialDayId,
         specialDayName: day.name,
@@ -188,7 +183,6 @@ export async function businessDayClockConflicts(
       placement.departmentName,
       placement.departmentId,
       placement.zoneId === undefined ? 0 : 1,
-      placement.zoneOrder ?? 0,
       placement.zoneName ?? "",
       placement.zoneId ?? "",
       placement.specialDayDateId === null ? `0:${day}` : `1:${placement.date}`,

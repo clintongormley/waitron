@@ -98,7 +98,8 @@ describe.each(["light", "dark"] as const)("department dialogs (%s)", (theme) => 
         new CustomEvent("wt-change", { detail: { value: " " }, bubbles: true, composed: true }),
       );
       await el.updateComplete;
-      expect(box.error).toBe("This field is required.");
+      expect(box.invalid).toBe(true);
+      expect(box.error).toBe("");
       expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
       await box.updateComplete;
       expect(box.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");

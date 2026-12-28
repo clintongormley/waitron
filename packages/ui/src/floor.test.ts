@@ -31,15 +31,26 @@ test("snapRotation normalizes a negative rotation into the [0, 360) contract", (
   expect(snapRotation(-360)).toBe(0);
 });
 
-test("buildZoneTabs orders the zone tabs by displayOrder", () => {
+test("buildZoneTabs orders the zone tabs by name", () => {
   const zones = [
-    { id: "z2", name: "Terrace", displayOrder: 2 },
+    { id: "z2", name: "Terrace", displayOrder: 0 },
     { id: "z1", name: "Dining room", displayOrder: 1 },
   ];
   const tabs = buildZoneTabs(zones);
   expect(tabs).toEqual([
     { key: "z1", name: "Dining room" },
     { key: "z2", name: "Terrace" },
+  ]);
+});
+
+test("closing a zone labels its tab without moving it behind a longer name", () => {
+  const zones = [
+    { id: "inside", name: "Bar - inside" },
+    { id: "bar", name: "Bar", closed: true },
+  ];
+  expect(buildZoneTabs(zones, "Closed")).toEqual([
+    { key: "bar", name: "Bar · Closed" },
+    { key: "inside", name: "Bar - inside" },
   ]);
 });
 
@@ -197,11 +208,11 @@ test("toFloorTable carries the consumer's signal chips through the occupancy hal
   expect(table.chips).toEqual(chips);
 });
 
-test("buildZoneTabs is the zones in display order, and nothing else", () => {
+test("buildZoneTabs is the zones in name order, and nothing else", () => {
   expect(
     buildZoneTabs([
-      { id: "b", name: "B", displayOrder: 2 },
-      { id: "a", name: "A", displayOrder: 1 },
+      { id: "b", name: "B" },
+      { id: "a", name: "A" },
     ]),
   ).toEqual([
     { key: "a", name: "A" },

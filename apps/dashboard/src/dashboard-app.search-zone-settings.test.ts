@@ -46,9 +46,7 @@ it.each(["en-GB", "es-ES"])("%s Zone name opens its editor", async (locale) => {
     zones: zones.slice(0, 1),
   });
   await searchSettings(app, t("venue.order_start"));
-  expect(searchResult(app, "venue-service:department:orderStart")?.textContent).toContain(
-    t("venue.department_tab.service"),
-  );
+  expect(searchResult(app, "venue-service:department:orderStart")).toBeNull();
   expect(searchResult(app, "venue-service:zone:orderStart")?.textContent).toContain(
     t("venue.edit_zone"),
   );

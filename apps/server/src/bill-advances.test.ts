@@ -552,7 +552,6 @@ describe("an advance in Find a bill (ruling L2)", () => {
       const department = await createDepartment(tx, {
         name: `Terrace ${randomUUID()}`,
         tradingName: "Terrace",
-        orderStart: "table",
       });
       return (
         await createServiceZone(tx, { name: `Zone ${randomUUID()}`, departmentId: department.id })

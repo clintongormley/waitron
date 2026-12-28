@@ -476,7 +476,7 @@ describe("a custom item nobody chose a rate for, moved between bills", () => {
   it("an unchosen custom item on a bill moved to a table of a takeaway-only department files the dine-in rate, and nothing asks", async () => {
     const v = await counterVenue();
     const deliTables = await inTx(v.venue, async (tx) => {
-      const deli = (await createDepartment(tx, { name: "Deli", orderStart: "table" })).id;
+      const deli = (await createDepartment(tx, { name: "Deli" })).id;
       const zone = await seedZone(tx, { name: "Deli tables", departmentId: deli });
       const offered = await offerProducts(tx, { zone: { zoneId: zone.id }, orderStart: "table" });
       await setDepartmentSalePolicyField(tx, deli, "dining", "takeaway");

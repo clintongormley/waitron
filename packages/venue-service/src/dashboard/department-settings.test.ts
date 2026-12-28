@@ -70,7 +70,6 @@ const model: VenueServiceView = {
     departments: [
       {
         departmentId: "d1",
-        orderStart: "table",
         paidWhen: "prepay",
         collectionNumber: "none",
         printTradingName: false,
@@ -341,7 +340,6 @@ it("opens quiet with Cancel before Save and sends all settings in one request", 
     new CustomEvent("service-settings-change", {
       detail: {
         value: {
-          orderStart: "counter",
           paidWhen: "ticket_then_pay",
           collectionNumber: "numbered",
         },
@@ -369,7 +367,6 @@ it("opens quiet with Cancel before Save and sends all settings in one request", 
       body: {
         name: "Restaurant revised",
         tradingName: "Casa revised",
-        orderStart: "counter",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
         transfers: { receivingProfileId: "p2", destinationDepartmentIds: ["d2"] },
@@ -379,9 +376,11 @@ it("opens quiet with Cancel before Save and sends all settings in one request", 
   await expect.poll(() => save(el).disabled).toBe(true);
 });
 it("lists exactly differing stored overrides as zone links", async () => {
-  const { el } = await mount();
+  const view = structuredClone(model);
+  view.salePolicies.zones[0]!.paidWhen = "ticket_then_pay";
+  const { el } = await mount(view);
   const links = [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("[data-zone]")];
-  expect(links.map((a) => a.textContent!.trim())).toEqual(["Terrace (Counter service)"]);
+  expect(links.map((a) => a.textContent!.trim())).toEqual(["Terrace (Paid at collection)"]);
   expect(links.map((a) => a.getAttribute("href"))).toEqual([
     "/venue-operations/department/d1/view/zones/zone/z1",
   ]);
@@ -534,7 +533,6 @@ it("a name refusal retains its draft without offering Enable", async () => {
 it.each([
   "name",
   "tradingName",
-  "orderStart",
   "paidWhen",
   "collectionNumber",
   "receivingProfileId",
@@ -550,9 +548,9 @@ it.each([
   const error =
     name === "destinationDepartmentIds"
       ? el.shadowRoot!.querySelector("[data-field-error=destinationDepartmentIds]")?.textContent
-      : ["orderStart", "paidWhen", "collectionNumber"].includes(name)
+      : ["paidWhen", "collectionNumber"].includes(name)
         ? el.shadowRoot!.querySelector("dashboard-service-settings-fields")!.errors[
-            name as "orderStart"
+            name as "paidWhen" | "collectionNumber"
           ]
         : field(el, name).getAttribute("error");
   expect(error).toContain("This value was not accepted.");
@@ -696,7 +694,6 @@ it("undoing a service or destination change returns Save to quiet without depend
       new CustomEvent("service-settings-change", {
         detail: {
           value: {
-            orderStart: "table",
             paidWhen,
             collectionNumber: "none",
           },
@@ -733,7 +730,6 @@ it("a service-setting change updates the differing-zone readout while null overr
     new CustomEvent("service-settings-change", {
       detail: {
         value: {
-          orderStart: "table",
           paidWhen: "ticket_then_pay",
           collectionNumber: "none",
         },
@@ -747,7 +743,7 @@ it("a service-setting change updates the differing-zone readout while null overr
     [...el.shadowRoot!.querySelectorAll<HTMLAnchorElement>("[data-zone]")].map((a) =>
       a.textContent!.trim(),
     ),
-  ).toEqual(["Terrace (Counter service)", "Same (Paid before preparation)"]);
+  ).toEqual(["Same (Paid before preparation)"]);
 });
 it("a request failure naming no field stays at the bottom and allows retry", async () => {
   const { el } = await mount(structuredClone(model), { code: "connection.failed" });
@@ -936,7 +932,6 @@ it("a null request failure stays at the bottom without marking a field", async (
 });
 it("differing-zone summaries name paid timing and collection choices independently", async () => {
   const view = structuredClone(model);
-  view.salePolicies.zones[0]!.orderStart = "table";
   view.salePolicies.zones[0]!.paidWhen = "ticket_then_pay";
   view.salePolicies.zones[0]!.collectionNumber = "numbered";
   const { el } = await mount(view);
@@ -948,7 +943,6 @@ it("differing-zone summaries name paid timing and collection choices independent
     new CustomEvent("service-settings-change", {
       detail: {
         value: {
-          orderStart: "counter",
           paidWhen: "ticket_then_pay",
           collectionNumber: "numbered",
         },
@@ -959,7 +953,7 @@ it("differing-zone summaries name paid timing and collection choices independent
   );
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-zone=z3]")!.textContent).toBe(
-    "Same (Table service, Paid before preparation, Don't print)",
+    "Same (Paid before preparation, Don't print)",
   );
 });
 it("a pristine refresh without transfers applies the latest trading name", async () => {
@@ -980,7 +974,6 @@ it.each(["table_tab", "ticket_then_pay"] as const)(
     Object.assign(view.departments[0]!, { defaultServiceMode: mode });
     const { el } = await mount(view);
     expect(el.shadowRoot!.querySelector("dashboard-service-settings-fields")!.value).toMatchObject({
-      orderStart: "counter",
       paidWhen: "prepay",
       collectionNumber: "none",
     });
@@ -1054,7 +1047,9 @@ it("a destination deactivated while transfers remain shown can be corrected with
   await expect.poll(() => save(el).disabled).toBe(true);
 });
 it("owned zone links emit through the dashboard capture boundary while plain links remain shell-owned", async () => {
-  const { el } = await mount();
+  const view = structuredClone(model);
+  view.salePolicies.zones[0]!.paidWhen = "ticket_then_pay";
+  const { el } = await mount(view);
   const shell: string[] = [];
   const zones: unknown[] = [];
   el.addEventListener("zone-change", (e) => zones.push((e as CustomEvent).detail));
@@ -1087,8 +1082,7 @@ it("owned zone links emit through the dashboard capture boundary while plain lin
 });
 
 it.each([
-  ["orderStart", "counter", "paidWhen", "ticket_then_pay"],
-  ["paidWhen", "ticket_then_pay", "orderStart", "counter"],
+  ["paidWhen", "ticket_then_pay", "collectionNumber", "numbered"],
   ["collectionNumber", "numbered", "paidWhen", "ticket_then_pay"],
 ] as const)(
   "a refused %s survives a different service edit until its own value changes",
@@ -1103,12 +1097,15 @@ it.each([
     const message = "This value was not accepted.";
     await expect.poll(() => service.errors[refused]).toBe(message);
     await service.updateComplete;
-    await chooseOption(
-      service.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-        `[name=${other}]`,
-      )!,
-      value,
-    );
+    if (other === "collectionNumber")
+      service.shadowRoot!.querySelector("wt-switch")!.shadowRoot!.querySelector("input")!.click();
+    else
+      await chooseOption(
+        service.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+          `[name=${other}]`,
+        )!,
+        value,
+      );
     await el.updateComplete;
     expect(service.errors[refused]).toBe(message);
     expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
@@ -1391,7 +1388,9 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
   expect(el.shadowRoot!.querySelector("wt-tabs wt-form-actions")).toBeNull();
 });
 it("the Service tab holds Orders and payment", async () => {
-  const { el } = await mount();
+  const view = structuredClone(model);
+  view.salePolicies.zones[0]!.collectionNumber = "numbered";
+  const { el } = await mount(view);
   const events = tabEvents(el);
   await selectDepartmentTab(el, "service");
   expect(el.tab).toBe("service");
@@ -1442,8 +1441,7 @@ it("a draft typed on two tabs is sent by one Save", async () => {
     new CustomEvent("service-settings-change", {
       detail: {
         value: {
-          orderStart: "counter",
-          paidWhen: "prepay",
+          paidWhen: "ticket_then_pay",
           collectionNumber: "none",
         },
       },
@@ -1455,7 +1453,10 @@ it("a draft typed on two tabs is sent by one Save", async () => {
   save(el).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]!.path).toBe("/management-api/venue-service/departments/d1/settings");
-  expect(writes[0]!.body).toMatchObject({ name: "Restaurant revised", orderStart: "counter" });
+  expect(writes[0]!.body).toMatchObject({
+    name: "Restaurant revised",
+    paidWhen: "ticket_then_pay",
+  });
   await el.updateComplete;
   expect(writes).toHaveLength(1);
 });
@@ -1510,7 +1511,7 @@ it("a refusal naming a Transfers field shows the Transfers tab and marks it", as
 it("a refusal naming a Service field shows the Service tab, marks it and focuses the field", async () => {
   const { el } = await mount(structuredClone(model), {
     code: "management.request_invalid",
-    params: { field: "orderStart" },
+    params: { field: "paidWhen" },
   });
   await change(el, "name", "Revised");
   const events = tabEvents(el);
@@ -1530,22 +1531,8 @@ it("a refusal naming a Service field shows the Service tab, marks it and focuses
   expect(service).not.toBeNull();
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(service);
   expect(service.shadowRoot!.activeElement).toBe(
-    service.shadowRoot!.querySelector("[name=orderStart]"),
+    service.shadowRoot!.querySelector("[name=paidWhen]"),
   );
-});
-it("names the zone whose tables prevent a switch to counter service", async () => {
-  const { el } = await mount(structuredClone(model), {
-    code: "zone.counter_has_tables",
-    params: { field: "orderStart", zoneName: "Terrace" },
-  });
-  await change(el, "name", "Revised");
-  save(el).click();
-  await expect.poll(() => el.tab).toBe("service");
-  const service = shownPanel(el).querySelector("dashboard-service-settings-fields")!;
-  expect(service.errors.orderStart).toBe(
-    "Terrace has tables, and Counter service needs a zone without tables.",
-  );
-  expect(save(el).disabled).toBe(false);
 });
 it("a refusal landing while the name is blank marks Details and Transfers and shows Details", async () => {
   const { el } = await mount();
@@ -1827,7 +1814,7 @@ it("hides each switch's visible hint from screen readers, which hear it as the s
   }
 });
 
-function diningBox(el: DepartmentSettings, name: "orderStart" | "dining" | "diningStartsAs") {
+function diningBox(el: DepartmentSettings, name: "dining" | "diningStartsAs") {
   return el
     .shadowRoot!.querySelector("dashboard-service-settings-fields")!
     .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
@@ -1836,7 +1823,7 @@ function diningBox(el: DepartmentSettings, name: "orderStart" | "dining" | "dini
 }
 async function chooseDining(
   el: DepartmentSettings,
-  name: "orderStart" | "dining" | "diningStartsAs",
+  name: "dining" | "diningStartsAs",
   value: string,
 ) {
   await chooseOption(diningBox(el, name)!, value);
@@ -1853,13 +1840,17 @@ it.each([
   view.zones = view.zones.filter((zone) => zone.id === "z2");
   view.zones[0]!.serviceMode = from === "counter" ? "prepay" : "table_tab";
   Object.assign(view.salePolicies.departments[0]!, {
-    orderStart: from,
     dining: "till_choice",
     diningStartsAs: "takeaway",
   });
   const { el } = await mount(view);
   await selectDepartmentTab(el, "service");
-  await chooseDining(el, "orderStart", to);
+  expect(diningBox(el, "diningStartsAs")?.value).toBe(from === "counter" ? "takeaway" : undefined);
+  const next = structuredClone(view);
+  next.zones[0]!.serviceMode = to === "counter" ? "prepay" : "table_tab";
+  el.model = next;
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector("dashboard-service-settings-fields")!.updateComplete;
   expect(diningBox(el, "dining")?.value).toBe("till_choice");
   expect(diningBox(el, "diningStartsAs")?.value).toBe(to === "counter" ? "takeaway" : undefined);
 });
@@ -1893,7 +1884,6 @@ it("with takeaway VAT the Service tab asks how the department sells and saves th
   expect(writes[0]!.body).toEqual({
     name: "Restaurant",
     tradingName: "Casa",
-    orderStart: "table",
     paidWhen: "prepay",
     collectionNumber: "none",
     dining: "till_choice",
@@ -1948,7 +1938,7 @@ it("shows only How it sells when the only counter belongs to another department"
   await selectDepartmentTab(el, "service");
   const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   await fields.updateComplete;
-  expect(fields.shadowRoot!.querySelector("[name=orderStart]")).not.toBeNull();
+  expect(fields.shadowRoot!.querySelector("[name=orderStart]")).toBeNull();
   expect.soft(diningBox(el, "dining")?.value).toBe("till_choice");
   expect.soft(diningBox(el, "diningStartsAs")).toBeNull();
   await change(el, "tradingName", "Casa revised");
@@ -1969,7 +1959,7 @@ it("without takeaway VAT draws neither choice and a save names neither", async (
   await selectDepartmentTab(el, "service");
   const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   await fields.updateComplete;
-  expect(fields.shadowRoot!.querySelector("[name=orderStart]")).not.toBeNull();
+  expect(fields.shadowRoot!.querySelector("[name=orderStart]")).toBeNull();
   expect(diningBox(el, "dining")).toBeNull();
   expect(diningBox(el, "diningStartsAs")).toBeNull();
   await change(el, "tradingName", "Casa revised");

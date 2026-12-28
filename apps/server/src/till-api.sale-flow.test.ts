@@ -93,26 +93,23 @@ describe("malformed zone ids and simulation outcomes on the sale routes", () => 
 });
 
 describe("sale-policy order flow routes", () => {
-  it.each([false, true])(
-    "counter service refuses seating and stays in the counter list (zone override: %s)",
-    async (zoneOverride) => {
+  it.each(["counter", "table"])(
+    "counter service refuses seating and stays in the counter list (stored department service: %s)",
+    async (departmentStart) => {
       const app = new Hono();
       mountTillApi(app, deps(suite.db), collect([]));
       const cookie = `${SESSION_COOKIE}=${await openSession(suite.db)}; ${sessionDeviceCookie}`;
       const zone = await withTransaction(suite.db, async (tx) => {
         const department = await createDepartment(tx, {
           name: `Counter flow ${randomUUID()}`,
-          orderStart: "table",
         });
         const zone = await createServiceZone(tx, {
           name: `Counter flow ${randomUUID()}`,
           departmentId: department.id,
+          orderStart: "counter",
         });
         await tx.execute(
-          sql`update departments set order_start = ${zoneOverride ? "table" : "counter"} where id = (select department_id from floor_zones where id = ${zone.id})`,
-        );
-        await tx.execute(
-          sql`update floor_zones set order_start = ${zoneOverride ? "counter" : null} where id = ${zone.id}`,
+          sql`update departments set order_start = ${departmentStart} where id = ${department.id}`,
         );
         return zone;
       });
@@ -149,18 +146,13 @@ describe("sale-policy order flow routes", () => {
       const zoneId = await withTransaction(suite.db, async (tx) => {
         const department = await createDepartment(tx, {
           name: `Pay flow ${randomUUID()}`,
-          orderStart: "counter",
         });
         const zone = await createServiceZone(tx, {
           name: `Pay flow ${randomUUID()}`,
           departmentId: department.id,
+          orderStart: start,
         });
-        await tx.execute(
-          sql`update departments set order_start = ${start} where id = (select department_id from floor_zones where id = ${zone.id})`,
-        );
-        await tx.execute(
-          sql`update floor_zones set order_start = null, paid_when = ${paidWhen} where id = ${zone.id}`,
-        );
+        await tx.execute(sql`update floor_zones set paid_when = ${paidWhen} where id = ${zone.id}`);
         await offerMenuThroughZone(tx, zone.id, waterProduct.menuId, {
           makeDefault: true,
         });

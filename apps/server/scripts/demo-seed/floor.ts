@@ -1,15 +1,14 @@
 // Demo floor-plan content for the Casa Delgado seed: plausibility rather than accuracy is the bar.
 
-import type { DemoPlainText } from "@waitron/country";
+import type { CountryDemoZone, DemoPlainText } from "@waitron/country";
 import type { SeedLocale } from "./locale.js";
 import type { Placement } from "../../src/floor-reset-plan.js";
 
 /** `key` joins a {@link SeedTable} to its zone; it has no DB counterpart (the real
  *  `floor_zones.id` is minted at seed time). */
-export interface SeedZone {
+export interface SeedZone extends CountryDemoZone {
   key: "dining" | "terrace" | "bar";
   name: Record<SeedLocale, string>;
-  displayOrder: number;
 }
 
 export interface SeedTable {

@@ -140,30 +140,28 @@ describe("a joined table's parts", () => {
 });
 
 describe("zone CRUD", () => {
-  it("creates, lists (ordered by display_order, active-only), renames, deactivates a zone", async () => {
+  it("lists active zones by name and moves a renamed zone into place", async () => {
     await setupVenue();
-    const { id } = await asApp((tx) => createZone(tx, { name: "Dining room", displayOrder: 1 }));
-    await asApp((tx) => createZone(tx, { name: "Terrace", displayOrder: 0 }));
-    // Ordered by display_order: Terrace (0) before Dining room (1).
+    await asApp((tx) => createZone(tx, { name: "Room 10", displayOrder: 0 }));
+    const { id } = await asApp((tx) => createZone(tx, { name: "Room 2", displayOrder: 1 }));
+    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Room 2", "Room 10"]);
+    await asApp((tx) => updateZone(tx, id, { name: "Upstairs" }));
     expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual([
-      "Terrace",
-      "Dining room",
+      "Room 10",
+      "Upstairs",
     ]);
-    await asApp((tx) => updateZone(tx, id, { name: "Lounge", displayOrder: 2 }));
-    // Renamed and reordered (Terrace 0, Lounge 2), both still active.
-    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Terrace", "Lounge"]);
     await asApp(async (tx) =>
       tx.execute(sql`update floor_zones set active = false where id = ${id}`),
     );
     // Inactive hidden.
-    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Terrace"]);
+    expect((await asApp((tx) => listZones(tx))).map((z) => z.name)).toEqual(["Room 10"]);
   });
 
-  it("listZones returns exactly the FloorZone shape (id/name/displayOrder/active — no createdAt)", async () => {
+  it("listZones returns exactly the FloorZone shape (id/name/active — no createdAt)", async () => {
     await setupVenue();
     const { id } = await asApp((tx) => createZone(tx, { name: "Dining room", displayOrder: 3 }));
     const [z] = await asApp((tx) => listZones(tx));
-    expect(z).toEqual({ id, name: "Dining room", displayOrder: 3, active: true });
+    expect(z).toEqual({ id, name: "Dining room", active: true });
   });
 
   it("hides deleted zones even when management requests inactive entries", async () => {
@@ -181,8 +179,8 @@ describe("zone CRUD", () => {
 
   it("createZone defaults displayOrder to 0 when omitted", async () => {
     await setupVenue();
-    await asApp((tx) => createZone(tx, { name: "Solo" }));
-    const [z] = await asApp((tx) => listZones(tx));
+    const { id } = await asApp((tx) => createZone(tx, { name: "Solo" }));
+    const [z] = await db.select().from(floorZones).where(eq(floorZones.id, id));
     expect(z).toMatchObject({ name: "Solo", displayOrder: 0 });
   });
 
@@ -215,7 +213,7 @@ describe("zone CRUD", () => {
       generateId.mockRestore();
     }
     expect(await asApp((tx) => listZones(tx))).toEqual([
-      { id: existing.id, name: "Terrace", displayOrder: 0, active: true },
+      { id: existing.id, name: "Terrace", active: true },
     ]);
   });
 
@@ -239,32 +237,21 @@ describe("zone CRUD", () => {
       await db.execute(sql`drop trigger test_zone_key_clash`);
     }
     expect(await asApp((tx) => listZones(tx))).toEqual([
-      { id: existing.id, name: "Terrace", displayOrder: 0, active: true },
+      { id: existing.id, name: "Terrace", active: true },
     ]);
   });
 
-  it("updateZone keeps a name-key refusal internal when the patch supplies no name", async () => {
+  it("updateZone leaves the saved position untouched on rename", async () => {
     await setupVenue();
-    const existing = await asApp((tx) => createZone(tx, { name: "Terrace" }));
-    await db.execute(sql`create trigger test_zone_name_clash before update on floor_zones
-      when new.name = old.name
-      begin
-        insert into floor_zones (id, name, department_id, created_at)
-        values ('name-clash-control', old.name, old.department_id, old.created_at);
-      end`);
-    try {
-      await expect(
-        asApp((tx) => updateZone(tx, existing.id, { displayOrder: 4 })),
-      ).rejects.toMatchObject({
-        errcode: 2067,
-        message: "UNIQUE constraint failed: floor_zones.name",
-      });
-    } finally {
-      await db.execute(sql`drop trigger test_zone_name_clash`);
-    }
-    expect(await asApp((tx) => listZones(tx))).toEqual([
-      { id: existing.id, name: "Terrace", displayOrder: 0, active: true },
-    ]);
+    const { id } = await asApp((tx) => createZone(tx, { name: "Terrace", displayOrder: 3 }));
+    const patch = { name: "Patio", displayOrder: 4 };
+    await asApp((tx) => updateZone(tx, id, patch));
+    expect(
+      await db
+        .select({ name: floorZones.name, displayOrder: floorZones.displayOrder })
+        .from(floorZones)
+        .where(eq(floorZones.id, id)),
+    ).toEqual([{ name: "Patio", displayOrder: 3 }]);
   });
 
   it("updateZone surfaces a name collision as zone.name_taken", async () => {

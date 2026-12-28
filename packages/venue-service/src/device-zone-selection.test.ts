@@ -27,8 +27,8 @@ async function fixture() {
       name: randomUUID(),
       invoiceLocales: ["en-GB"],
     });
-    const restaurant = await createDepartment(tx, { name: "Restaurant", orderStart: "table" });
-    const deli = await createDepartment(tx, { name: "Deli", orderStart: "counter" });
+    const restaurant = await createDepartment(tx, { name: "Restaurant" });
+    const deli = await createDepartment(tx, { name: "Deli" });
     const dining = await createServiceZone(tx, {
       name: "Dining",
       departmentId: restaurant.id,
@@ -37,7 +37,11 @@ async function fixture() {
       name: "Terrace",
       departmentId: restaurant.id,
     });
-    const counter = await createServiceZone(tx, { name: "Counter", departmentId: deli.id });
+    const counter = await createServiceZone(tx, {
+      name: "Counter",
+      departmentId: deli.id,
+      orderStart: "counter",
+    });
     const profiles = await seedDeviceProfiles(
       tx,
       [0, 1, 2].map((n) => ({ name: `${randomUUID()} ${n}`, formFactor: "pos" as const })),

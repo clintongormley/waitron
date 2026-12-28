@@ -39,7 +39,7 @@ async function venue() {
       invoiceLocales: ["es-ES"],
     });
     const cfg = {};
-    const departmentId = (await createDepartment(db, { name: "Dining", orderStart: "table" })).id;
+    const departmentId = (await createDepartment(db, { name: "Dining" })).id;
     const zone = async (name: string, displayOrder: number, active = true) => {
       const z = await seedZone(db, { name, displayOrder });
       await configureZone(db, { zoneId: z!.id, departmentId });
@@ -47,8 +47,8 @@ async function venue() {
         await db.update(floorZones).set({ active: false }).where(eq(floorZones.id, z!.id));
       return z!.id;
     };
-    const terrace = await zone("Terrace", 2);
-    const bar = await zone("Bar", 1);
+    const terrace = await zone("Room 10", 0);
+    const bar = await zone("Room 2", 1);
     const disabled = await zone("Disabled", 0, false);
     return { cfg, departmentId, terrace, bar, disabled };
   });
@@ -93,12 +93,12 @@ describe("zone closed times", () => {
     expect(model.departments.find((d) => d.id === v.departmentId)!.zones).toEqual([
       {
         id: v.bar,
-        name: "Bar",
+        name: "Room 2",
         seasonWeeks: inEverySeason(week([{ startsAt: "06:00", endsAt: "06:00" }])),
       },
       {
         id: v.terrace,
-        name: "Terrace",
+        name: "Room 10",
         seasonWeeks: inEverySeason(week([])),
       },
     ]);
@@ -109,7 +109,7 @@ describe("zone closed times", () => {
   it("refuses a switched-off department's zone without changing its rows", async () => {
     const b = await venue();
     await tx((db) => replaceZoneClosedWeek(db, b.terrace, week(), 1));
-    await tx((db) => createDepartment(db, { name: "Other", orderStart: "counter" }));
+    await tx((db) => createDepartment(db, { name: "Other" }));
     await tx((db) =>
       (async () => {
         await db.execute(

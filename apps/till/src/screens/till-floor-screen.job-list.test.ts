@@ -323,7 +323,7 @@ it.each([true, false])("Bar collects across rooms (All zones: %s)", async (allZo
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
     zones: [
       { ...zone, hasPlan: true },
-      { ...zone, id: "z2", name: "Terrace", displayOrder: 1 },
+      { ...zone, id: "z2", name: "Terrace" },
     ],
     tables: [
       seated({ signals: [ready] }),

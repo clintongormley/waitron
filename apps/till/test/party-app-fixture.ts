@@ -29,7 +29,6 @@ import type { ZoneOffers } from "../src/api/menu-api.js";
 export const zone: FloorZone = {
   id: "z1",
   name: "Comedor",
-  displayOrder: 0,
   active: true,
   closesAt: null,
   closed: false,

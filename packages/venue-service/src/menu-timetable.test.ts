@@ -953,17 +953,15 @@ async function venue(options: { timetable?: boolean; unpublished?: MenuName[] } 
         .returning({ id: floorZones.id })
     )[0]!.id;
   return scoped(async (tx) => {
-    const restaurant = (
-      await createDepartment(tx, { name: `Restaurant${suffix}`, orderStart: "table" })
-    ).id;
-    const deli = (await createDepartment(tx, { name: `Deli${suffix}`, orderStart: "counter" })).id;
+    const restaurant = (await createDepartment(tx, { name: `Restaurant${suffix}` })).id;
+    const deli = (await createDepartment(tx, { name: `Deli${suffix}` })).id;
     const bar = await zone("Bar", 0, restaurant);
     const diningRoom = await zone("Dining room", 1, restaurant);
     const terrace = await zone("Terrace", 2, restaurant);
     const counter = await zone("Deli counter", 3, deli);
     for (const zoneId of [bar, diningRoom, terrace])
       await configureZone(tx, { zoneId, departmentId: restaurant });
-    await configureZone(tx, { zoneId: counter, departmentId: deli });
+    await configureZone(tx, { zoneId: counter, departmentId: deli, orderStart: "counter" });
     const menuRows = {} as Record<MenuName, string>;
     for (const name of MENU_NAMES) {
       menuRows[name] = (
@@ -2233,11 +2231,11 @@ describe("the offers a zone lists at an instant", () => {
         .flatMap((d) => d.periods)
         .find((p) => p.id === v.periods.noon)!;
       expect.soft(noon.zoneMenus?.map((z) => z.zoneId)).toEqual([v.bar, v.terrace]);
-      for (const [displayOrder, first, second] of [
-        [5, v.terrace, v.bar],
-        [0, v.bar, v.terrace],
+      for (const [name, first, second] of [
+        ["Upstairs", v.terrace, v.bar],
+        ["Bar", v.bar, v.terrace],
       ] as const) {
-        await tx.update(floorZones).set({ displayOrder }).where(eq(floorZones.id, v.bar));
+        await tx.update(floorZones).set({ name }).where(eq(floorZones.id, v.bar));
         const preview = (await readMenuDeletePeriods(tx, menuId)).find((p) => p.id === noon.id)!;
         expect.soft(preview.zones?.map((z) => z.id)).toEqual([first, second]);
       }

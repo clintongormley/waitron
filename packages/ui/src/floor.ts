@@ -1,4 +1,4 @@
-import type { TimingBand } from "@waitron/shared";
+import { compareNamedLabels, type TimingBand } from "@waitron/shared";
 
 /** The rotate handle's increment in degrees: a placed table rotates in 15° detents. */
 export const ROTATION_STEP = 15;
@@ -57,11 +57,13 @@ export interface ZoneTab {
 }
 
 export function buildZoneTabs(
-  zones: readonly { id: string; name: string; displayOrder: number }[],
+  zones: readonly { id: string; name: string; closed?: boolean }[],
+  closedLabel?: string,
 ): ZoneTab[] {
-  return [...zones]
-    .sort((a, b) => a.displayOrder - b.displayOrder)
-    .map((zone) => ({ key: zone.id, name: zone.name }));
+  return [...zones].sort(compareNamedLabels).map((zone) => ({
+    key: zone.id,
+    name: zone.closed && closedLabel ? `${zone.name} · ${closedLabel}` : zone.name,
+  }));
 }
 
 /** A pick naming a tab that no longer exists falls back to the first tab, or the floor would go blank. */

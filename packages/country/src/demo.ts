@@ -191,7 +191,7 @@ export type CountryDemoData<L extends string = string> = ReadonlyDemo<CountryDem
 export interface CountryDemoZone {
   readonly key: string;
   readonly name: DemoPlainText;
-  readonly displayOrder: number;
+  readonly orderStart: "table" | "counter";
 }
 export interface CountryDemoRawTable {
   readonly label: DemoPlainText;

@@ -54,10 +54,9 @@ async function venue() {
     }
     const suffix = existing.revision === 0 ? "" : ` ${randomUUID()}`;
     const cfg = {};
-    const a = await createDepartment(tx, { name: `Deli${suffix}`, orderStart: "table" });
+    const a = await createDepartment(tx, { name: `Deli${suffix}` });
     const b = await createDepartment(tx, {
       name: `Restaurant${suffix}`,
-      orderStart: "table",
     });
     const az = await createServiceZone(tx, {
       name: `Deli counter${suffix}`,
@@ -1377,7 +1376,7 @@ describe("departmental tab transfers", () => {
       await withTransaction(suite.db, async (tx) => {
         await setDepartmentSalePolicyField(tx, v.a, "dining", "till_choice");
         await setDepartmentSalePolicyField(tx, v.b, "dining", restaurant.dining);
-        await setDepartmentSalePolicyField(tx, v.b, "orderStart", restaurant.orderStart);
+        await service.setZoneSalePolicyOverride(tx, v.bz, "orderStart", restaurant.orderStart);
         await tx
           .update(workingOrders)
           .set({ serviceMode: "prepay" })
@@ -1547,11 +1546,11 @@ describe("combined department transfer settings", () => {
   it("saves a usable receiving profile with the department fields", async () => {
     const v = await venue();
     await withTransaction(suite.db, async (tx) => {
+      await service.setZoneSalePolicyOverride(tx, v.bz, "orderStart", "counter");
       await service.setDepartmentSalePolicyField(tx, v.b, "printTradingName", true);
       await service.saveDepartmentEditSettings(tx, v.b, {
         name: "New restaurant",
         tradingName: "Receipt name",
-        orderStart: "counter",
         paidWhen: "ticket_then_pay",
         collectionNumber: "numbered",
         transfers: { receivingProfileId: v.profile, destinationDepartmentIds: [v.a] },
@@ -1594,7 +1593,6 @@ describe("combined department transfer settings", () => {
         await service.saveDepartmentEditSettings(tx, v.a, {
           name: "New deli",
           tradingName: "Changed receipt",
-          orderStart: "counter",
           paidWhen: "ticket_then_pay",
           collectionNumber: "numbered",
           transfers: { receivingProfileId: v.profile, destinationDepartmentIds: [v.b] },

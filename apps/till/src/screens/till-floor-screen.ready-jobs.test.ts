@@ -72,10 +72,9 @@ const ready = (...byStation: ReadyStation[]): TableSignal => ({
   ),
 });
 
-const zone = (id: string, name: string, displayOrder: number): FloorZone => ({
+const zone = (id: string, name: string): FloorZone => ({
   id,
   name,
-  displayOrder,
   active: true,
   closesAt: null,
   closed: false,
@@ -105,7 +104,7 @@ async function mountFloor(
   over: Partial<TillFloorScreen> = {},
 ): Promise<TillFloorScreen> {
   const { el } = await mountWidget<TillFloorScreen>("till-floor-screen", {
-    zones: [zone("z1", "Dining room", 0)],
+    zones: [zone("z1", "Dining room")],
     tables,
     now,
     handheld: true,

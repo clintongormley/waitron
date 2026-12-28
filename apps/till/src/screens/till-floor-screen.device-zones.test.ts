@@ -12,7 +12,6 @@ const originalWidth = innerWidth,
 const zone = (id: string, over: Partial<FloorZone> = {}): FloorZone => ({
   id,
   name: id,
-  displayOrder: 0,
   active: true,
   closed: false,
   closesAt: null,

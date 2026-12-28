@@ -16,7 +16,6 @@ function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
     id: "z1",
     name: "Comedor",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,
@@ -485,14 +484,14 @@ describe("till-floor-screen's guest count and re-read", () => {
 describe("hierarchy deletion snapshots", () => {
   it("removes the deleted zone tab and draws the first surviving zone", async () => {
     const el = await mount({
-      zones: [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })],
+      zones: [zone(), zone({ id: "z2", name: "Terrace" })],
       tables: [
         planned("t1"),
         table({ id: "t2", zoneId: "z2", label: "Surviving table", today: today() }),
       ],
     });
     await floorRooms(el, "z1");
-    el.zones = [zone({ id: "z2", name: "Terrace", displayOrder: 1 })];
+    el.zones = [zone({ id: "z2", name: "Terrace" })];
     el.tables = [table({ id: "t2", zoneId: "z2", label: "Surviving table", today: today() })];
     await el.updateComplete;
     expect((await floorRooms(el)).map((row) => row.dataset.floorOverviewZone)).toEqual(["z2"]);

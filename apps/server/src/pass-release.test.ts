@@ -713,7 +713,7 @@ async function signedInTillPass(venue: Venue, name: string) {
 /** Limits the profile's service to a department of its own, so the party's zone is not its. */
 async function serveElsewhere(profileId: string): Promise<void> {
   await withTransaction(db, async (tx) => {
-    const deli = await createDepartment(tx, { name: "Deli", orderStart: "counter" });
+    const deli = await createDepartment(tx, { name: "Deli" });
     const zone = await createServiceZone(tx, {
       name: "Deli counter",
       departmentId: deli.id,
@@ -1881,7 +1881,7 @@ describe("A773 pass release: races", () => {
     zones: {
       code: "service_zone.not_allowed",
       narrow: async (tx: Transaction, _venue: Venue, profileId: string) => {
-        const deli = await createDepartment(tx, { name: "Deli", orderStart: "counter" });
+        const deli = await createDepartment(tx, { name: "Deli" });
         const zone = await createServiceZone(tx, {
           name: "Deli counter",
           departmentId: deli.id,

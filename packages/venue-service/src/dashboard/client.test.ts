@@ -20,29 +20,33 @@ function jsonResponse(body: unknown, status = 200): Response {
 }
 
 describe("VenueServiceApi", () => {
-  it("createZone POSTs { name, departmentId } and returns the id (201)", async () => {
+  it("createZone POSTs the name, department and table service and returns the id (201)", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: "z1" }, 201));
     const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
-    expect(await api.createZone({ name: "Dining room", departmentId: "d1" })).toEqual({ id: "z1" });
+    expect(
+      await api.createZone({ name: "Dining room", departmentId: "d1", orderStart: "table" }),
+    ).toEqual({ id: "z1" });
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/venue-service/zones", {
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Dining room", departmentId: "d1" }),
+      body: JSON.stringify({ name: "Dining room", departmentId: "d1", orderStart: "table" }),
     });
   });
 
-  it("createZone can carry an optional displayOrder", async () => {
+  it("createZone sends counter service", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse({ id: "z2" }, 201));
     const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
-    expect(await api.createZone({ name: "Terrace", departmentId: "d1", displayOrder: 3 })).toEqual({
+    expect(
+      await api.createZone({ name: "Terrace", departmentId: "d1", orderStart: "counter" }),
+    ).toEqual({
       id: "z2",
     });
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/venue-service/zones", {
       method: "POST",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Terrace", departmentId: "d1", displayOrder: 3 }),
+      body: JSON.stringify({ name: "Terrace", departmentId: "d1", orderStart: "counter" }),
     });
   });
 
@@ -51,11 +55,11 @@ describe("VenueServiceApi", () => {
       .fn()
       .mockResolvedValue(jsonResponse({ error: { code: "zone.name_taken" } }, 409));
     const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
-    await expect(api.createZone({ name: "Dining room", departmentId: "d1" })).rejects.toMatchObject(
-      {
-        code: "zone.name_taken",
-      },
-    );
+    await expect(
+      api.createZone({ name: "Dining room", departmentId: "d1", orderStart: "table" }),
+    ).rejects.toMatchObject({
+      code: "zone.name_taken",
+    });
   });
 
   it("loads transfer settings and choices and sends the exact directional settings", async () => {
@@ -286,7 +290,6 @@ describe("combined settings requests", () => {
     const input: DepartmentSettingsInput = {
       name: "Dining",
       tradingName: "Receipt",
-      orderStart: "table",
       paidWhen: "ticket_then_pay",
       collectionNumber: "numbered",
       needsClearing: false,
@@ -312,7 +315,6 @@ describe("combined settings requests", () => {
         {
           name: "Dining",
           tradingName: "Receipt",
-          orderStart: "table",
           paidWhen: "ticket_then_pay",
           collectionNumber: "numbered",
           needsClearing: false,
@@ -324,14 +326,14 @@ describe("combined settings requests", () => {
     ]);
   });
 
-  it("sends four inherited zone settings in one PUT and preserves a refusal", async () => {
+  it("sends zone service with inherited payment and ticket choices in one PUT and preserves a refusal", async () => {
     const fetchImpl = vi
       .fn()
       .mockResolvedValue(jsonResponse({ error: { code: "service_zone.not_found" } }, 404));
     const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
     await expect(
       api.saveZoneServiceSettings("z1", {
-        orderStart: null,
+        orderStart: "counter",
         paidWhen: null,
         collectionNumber: null,
       }),
@@ -347,7 +349,7 @@ describe("combined settings requests", () => {
         "/management-api/venue-service/zones/z1/service-settings",
         "PUT",
         {
-          orderStart: null,
+          orderStart: "counter",
           paidWhen: null,
           collectionNumber: null,
         },
@@ -541,7 +543,7 @@ it("saves a zone editor with its name and raw nullable overrides in one request"
   const api = new VenueServiceApi(createRequest({ fetchImpl: fetchImpl as typeof fetch }));
   await api.saveZoneSettings("z1", {
     name: "Garden",
-    orderStart: null,
+    orderStart: "counter",
     paidWhen: "prepay",
     collectionNumber: null,
   });
@@ -557,7 +559,7 @@ it("saves a zone editor with its name and raw nullable overrides in one request"
       "PUT",
       {
         name: "Garden",
-        orderStart: null,
+        orderStart: "counter",
         paidWhen: "prepay",
         collectionNumber: null,
       },

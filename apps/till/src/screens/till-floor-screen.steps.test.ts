@@ -24,7 +24,6 @@ function zone(hasPlan: boolean): FloorZone {
   return {
     id: "z1",
     name: "Dining room",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,

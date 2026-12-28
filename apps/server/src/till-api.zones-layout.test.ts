@@ -123,7 +123,7 @@ async function updateToDue(zoneId: string, at: Date): Promise<void> {
 /** A layout row of the zone in another department's set, which a lookup by zone alone counts. */
 async function unlinkedPlanRow(zoneId: string): Promise<void> {
   await inTx(v, async (tx) => {
-    const other = await createDepartment(tx, { name: randomUUID(), orderStart: "table" });
+    const other = await createDepartment(tx, { name: randomUUID() });
     const set = {
       id: await addFloorPlanSet(tx, { departmentId: other.id, name: "Other department" }),
     };
@@ -274,7 +274,6 @@ describe("hasPlan says the department has a set", () => {
     const zoneId = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       return (
         await createServiceZone(tx, {
@@ -313,7 +312,6 @@ describe("GET /api/zones reads one moment", () => {
     const zoneId = await inTx(v, async (tx) => {
       const department = await createDepartment(tx, {
         name: `Dept ${randomUUID().slice(0, 8)}`,
-        orderStart: "table",
       });
       const zone = await createServiceZone(tx, {
         name: `Shut ${randomUUID().slice(0, 8)}`,

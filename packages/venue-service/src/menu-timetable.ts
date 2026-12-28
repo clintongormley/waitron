@@ -1,7 +1,7 @@
 import { periodMenus } from "./period-menus.js";
 import { collectionCounters } from "./collection-management.js";
 import { readCollectionSettings } from "./collection-settings.js";
-import { firstUnusedCalendarColour } from "@waitron/shared";
+import { compareNamedLabels, firstUnusedCalendarColour } from "@waitron/shared";
 import {
   writeHours,
   sameScheduleRanges,
@@ -695,7 +695,7 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
             affected.map((choice) => choice.zoneId),
           ),
         )
-        .orderBy(asc(floorZones.displayOrder), asc(floorZones.id))
+        .then((rows) => rows.sort(compareNamedLabels))
     : [];
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
   const fullMenus = await tx

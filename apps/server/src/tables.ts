@@ -2,7 +2,7 @@
 // its codes.
 import "./errors.js";
 import { and, eq, isNotNull, or, sql } from "drizzle-orm";
-import { AppError } from "@waitron/shared";
+import { compareNamedLabels, AppError } from "@waitron/shared";
 import { tableInService, diningTables, floorZones, refusalOn, UNIQUE_VIOLATION } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 
@@ -46,7 +46,6 @@ export async function listTables(
 export interface FloorZone {
   id: string;
   name: string;
-  displayOrder: number;
   active: boolean;
 }
 
@@ -59,38 +58,32 @@ export async function listZones(
     .select({
       id: floorZones.id,
       name: floorZones.name,
-      displayOrder: floorZones.displayOrder,
       active: floorZones.active,
     })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(floorZones.displayOrder);
+    .then((rows) => rows.sort(compareNamedLabels));
 }
 
 export async function updateZone(
   tx: Transaction,
   id: string,
-  patch: { name?: string; displayOrder?: number },
+  patch: { name: string },
 ): Promise<void> {
   const [target] = await tx
     .select({ id: floorZones.id })
     .from(floorZones)
     .where(and(eq(floorZones.id, id), eq(floorZones.active, true)));
   if (target === undefined) throw new AppError("zone.not_found", { zoneId: id });
-  const set: { name?: string; displayOrder?: number } = {};
-  if (patch.name !== undefined) set.name = patch.name;
-  if (patch.displayOrder !== undefined) set.displayOrder = patch.displayOrder;
-
   let updated: { id: string }[];
   try {
     updated = await tx
       .update(floorZones)
-      .set(set)
+      .set({ name: patch.name })
       .where(eq(floorZones.id, id))
       .returning({ id: floorZones.id });
   } catch (error) {
     if (
-      patch.name !== undefined &&
       refusalOn(error, UNIQUE_VIOLATION, {
         table: "floor_zones",
         columns: ["name"],

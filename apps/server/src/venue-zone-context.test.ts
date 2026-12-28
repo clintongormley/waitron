@@ -233,7 +233,7 @@ describe("retained clock candidate validation", () => {
     );
     await withTransaction(suite.db, async (tx) => {
       const menu = await createMenu(tx, { name: "Test menu" });
-      const department = await createDepartment(tx, { name: "Dining", orderStart: "counter" });
+      const department = await createDepartment(tx, { name: "Dining" });
       const period = await saveMenuPeriod(tx, department.id, {
         name: "Lunch",
         menuId: menu.id,

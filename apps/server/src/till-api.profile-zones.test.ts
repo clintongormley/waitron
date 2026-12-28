@@ -460,7 +460,7 @@ beforeAll(async () => {
       departmentId: restaurantId,
       orderStart: "counter",
     });
-    const deli = await createDepartment(tx, { name: "Deli", orderStart: "counter" });
+    const deli = await createDepartment(tx, { name: "Deli" });
     const deliCounter = await createServiceZone(tx, {
       name: "Deli counter",
       departmentId: deli.id,

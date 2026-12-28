@@ -166,7 +166,7 @@ export interface FloorCollectionChoice {
 }
 
 export interface CounterFloorContext {
-  zones: readonly Pick<FloorZone, "id" | "name" | "displayOrder" | "closed">[];
+  zones: readonly Pick<FloorZone, "id" | "name" | "closed">[];
   tables: readonly TableState[];
   ready: readonly CounterReadyZone[];
   counters?: readonly CounterZoneSummary[];
@@ -182,12 +182,11 @@ export function counterFloorContext(
   return {
     zones: configuredZones
       .filter(({ id }) => floorZoneIds?.includes(id))
-      .map(({ id, name }, listed) => {
+      .map(({ id, name }) => {
         const live = liveZones.find((zone) => zone.id === id);
         return {
           id,
           name,
-          displayOrder: live?.displayOrder ?? listed,
           closed: live?.closed === true,
         };
       }),
@@ -198,12 +197,7 @@ export function counterFloorContext(
 }
 
 function counterZoneTabs(context: CounterFloorContext | undefined): ZoneTab[] {
-  return buildZoneTabs(
-    (context?.zones ?? []).map((zone) => ({
-      ...zone,
-      name: zone.closed ? `${zone.name} · ${t("floor.closed")}` : zone.name,
-    })),
-  );
+  return buildZoneTabs(context?.zones ?? [], t("floor.closed"));
 }
 
 /** The floor's zone cycle, as a counter's list pages through it. */

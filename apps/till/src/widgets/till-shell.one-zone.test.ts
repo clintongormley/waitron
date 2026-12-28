@@ -96,7 +96,7 @@ it("counts only zones in a counter list's paging dots, never the kitchen or To c
     allowedZoneCount: 3,
     floorKitchenRows: kitchen,
     counterFloorContext: {
-      zones: [{ id: "room", name: "Comedor", displayOrder: 0, closed: false }],
+      zones: [{ id: "room", name: "Comedor", closed: false }],
       tables: [],
       ready: [],
     },

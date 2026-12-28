@@ -897,7 +897,6 @@ describe("the lines read as the guest's bill shows it", () => {
       const created = await createDepartment(tx, {
         name: `Guest bill ${suffix}`,
         tradingName: department.tradingName,
-        orderStart: "table",
       });
       await tx
         .update(departments)

@@ -36,7 +36,7 @@ import { floorDeletionFor } from "./floor-delete.js";
 import { type ZonePlanSave, readLayout, saveLayout } from "./floor-plan.js";
 import type { ManagementApiDeps } from "./management-api-deps.js";
 import { run, runBodyTables, runTableLabels } from "./management-api-errors.js";
-import { withVenueAuth, parseDisplayOrder } from "./management-request-fields.js";
+import { withVenueAuth } from "./management-request-fields.js";
 import { tableCodes } from "./guest-visit.js";
 import { TABLE_LABEL_NOTE } from "./i18n/table-label.js";
 import { drawTableLabels } from "./table-label.js";
@@ -127,25 +127,17 @@ export function mountManagementFloorRoutes(app: Hono, deps: ManagementApiDeps, l
     run(c, log, async () => {
       const sessionId = requireManagementSession(c);
       const id = requireZoneId(c.req.param("id"));
-      const body = await readJsonBody<{ name?: unknown; displayOrder?: unknown; active?: unknown }>(
-        c,
-      );
-      if (typeof body !== "object" || body === null || Array.isArray(body)) {
-        throw new AppError("management.request_invalid", { field: "body" });
+      const body = await readJsonBody<unknown>(c);
+      if (!isRecord(body)) throw new AppError("management.request_invalid", { field: "body" });
+      for (const field of ["active", "displayOrder"]) {
+        if (Object.hasOwn(body, field)) throw new AppError("management.request_invalid", { field });
       }
-      if (Object.hasOwn(body, "active"))
-        throw new AppError("management.request_invalid", { field: "active" });
-      const patch: { name?: string; displayOrder?: number } = {};
-      if (body.name !== undefined) {
-        if (typeof body.name !== "string")
-          throw new AppError("management.request_invalid", { field: "name" });
-        patch.name = body.name;
-      }
-      if (body.displayOrder !== undefined)
-        patch.displayOrder = parseDisplayOrder(body.displayOrder);
+      const { name } = body;
+      if (name !== undefined && typeof name !== "string")
+        throw new AppError("management.request_invalid", { field: "name" });
       await withVenueAuth(deps, sessionId, async (tx) => {
-        await requireLiveZone(tx, id);
-        if (Object.keys(patch).length > 0) await updateZone(tx, id, patch);
+        if (name === undefined) await requireLiveZone(tx, id);
+        else await updateZone(tx, id, { name });
       });
       return c.body(null, 204);
     }),

@@ -1,20 +1,19 @@
 import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
 import type { CollectionSettings } from "./collection-settings.js";
 import { listDepartmentReceiptReadiness } from "./department-receipts.js";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { readDepartmentDeleteImpact, deleteDepartment } from "./service-delete.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import {
   AppError,
   DINING_POLICIES,
   DININGS,
-  int4InRange,
   NO_ORDER_WARN_MINUTES,
   QUIET_WARN_MINUTES,
   type Dining,
   type DiningPolicy,
 } from "@waitron/shared";
-import { departments, floorZones, withTransaction, type Transaction } from "@waitron/db";
+import { departments, withTransaction, type Transaction } from "@waitron/db";
 import { authorizeManager, holds, type PersonAuthority } from "@waitron/identity";
 import type { ModuleRouteContext, ModuleRoutes } from "@waitron/module";
 import {
@@ -34,7 +33,6 @@ import {
   type DepartmentEditInput,
   type ZoneServiceSettingsInput,
   configureZone,
-  reorderServiceZone,
   createServiceZone,
   createDepartment,
   listDepartments,
@@ -172,12 +170,7 @@ const DINING_POLICY = new Set<unknown>(DINING_POLICIES);
 const DINING = new Set<unknown>(DININGS);
 
 function requireSalePolicyField(field: string, value: unknown, zone: boolean) {
-  if (
-    zone &&
-    value === null &&
-    (field === "orderStart" || field === "paidWhen" || field === "collectionNumber")
-  )
-    return null;
+  if (zone && value === null && (field === "paidWhen" || field === "collectionNumber")) return null;
   if (field === "orderStart" && (value === "table" || value === "counter")) return value;
   if (field === "paidWhen" && PAID_WHEN.has(value as string))
     return value as "prepay" | "ticket_then_pay";
@@ -226,13 +219,6 @@ function requireTransferSettings(value: unknown) {
     requireBodyUuid(id, "destinationDepartmentIds"),
   );
   return { receivingProfileId, destinationDepartmentIds };
-}
-
-function requireDisplayOrder(value: unknown): number {
-  if (!int4InRange(value)) {
-    throw new AppError("management.request_invalid", { field: "displayOrder" });
-  }
-  return value;
 }
 
 function requirePeriodColour(value: unknown): CalendarColour {
@@ -675,7 +661,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         onlyKeys(body, [
           "name",
           "tradingName",
-          "orderStart",
           "paidWhen",
           "collectionNumber",
           "dining",
@@ -697,11 +682,6 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const input: DepartmentEditInput = {
           name: requireName(body.name, "name"),
           tradingName: requireName(body.tradingName, "tradingName"),
-          orderStart: requireSalePolicyField(
-            "orderStart",
-            body.orderStart,
-            false,
-          ) as DepartmentEditInput["orderStart"],
           paidWhen: requireSalePolicyField(
             "paidWhen",
             body.paidWhen,
@@ -844,16 +824,10 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
         const field = c.req.param("field");
         const body = await readJsonBody<Record<string, unknown>>(c);
+        if (field === "orderStart") throw new AppError("management.request_invalid", { field });
         const value = requireSalePolicyField(field, body.value, false);
         await gated(sessionId, async (tx) => {
-          if (field === "orderStart")
-            await setDepartmentSalePolicyField(
-              tx,
-              departmentId,
-              "orderStart",
-              value as "table" | "counter",
-            );
-          else if (field === "paidWhen")
+          if (field === "paidWhen")
             await setDepartmentSalePolicyField(
               tx,
               departmentId,
@@ -931,19 +905,12 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           throw new AppError("management.request_invalid", { field: "body" });
         const name = requireString(body.name, "name").trim();
         if (name === "") throw new AppError("management.request_invalid", { field: "name" });
-        const zone = await gated(sessionId, async (tx) => {
+        const zone = await gated(sessionId, (tx) => {
+          onlyKeys(body, ["name", "departmentId", "orderStart"]);
           const departmentId = requireBodyUuid(body.departmentId, "departmentId");
-          let displayOrder: number;
-          if (body.displayOrder === undefined) {
-            const [latest] = await tx
-              .select({ order: max(floorZones.displayOrder) })
-              .from(floorZones)
-              .where(eq(floorZones.active, true));
-            displayOrder = (latest?.order ?? -1) + 1;
-          } else {
-            displayOrder = requireDisplayOrder(body.displayOrder);
-          }
-          return createServiceZone(tx, { name, departmentId, displayOrder });
+          const orderStart = requireSalePolicyField("orderStart", body.orderStart, false) as
+            "table" | "counter";
+          return createServiceZone(tx, { name, departmentId, orderStart });
         });
         return c.json(zone, 201);
       }),
@@ -954,18 +921,10 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const sessionId = requireManagementSession(c);
         const zoneId = requireUuidParam(c.req.param("zoneId"), "ServiceZoneId");
         const body = await readJsonBody<Record<string, unknown>>(c);
-        onlyKeys(body, ["departmentId", "beforeZoneId"]);
+        onlyKeys(body, ["departmentId"]);
         await gated(sessionId, async (tx) => {
           const departmentId = requireBodyUuid(body.departmentId, "departmentId");
-          if (body.beforeZoneId === undefined) {
-            await configureZone(tx, { zoneId, departmentId });
-          } else {
-            const beforeZoneId =
-              body.beforeZoneId === null
-                ? null
-                : requireBodyUuid(body.beforeZoneId, "beforeZoneId");
-            await reorderServiceZone(tx, { zoneId, departmentId, beforeZoneId });
-          }
+          await configureZone(tx, { zoneId, departmentId });
         });
         return c.body(null, 204);
       }),
@@ -980,12 +939,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const value = requireSalePolicyField(field, body.value, true);
         await gated(sessionId, async (tx) => {
           if (field === "orderStart")
-            await setZoneSalePolicyOverride(
-              tx,
-              zoneId,
-              "orderStart",
-              value as "table" | "counter" | null,
-            );
+            await setZoneSalePolicyOverride(tx, zoneId, "orderStart", value as "table" | "counter");
           else if (field === "paidWhen")
             await setZoneSalePolicyOverride(
               tx,

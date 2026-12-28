@@ -35,7 +35,7 @@ describe.each(["light", "dark"] as const)("service fields accessibility (%s)", (
       collectionNumber: "numbered",
     } as const;
     el.value = state.includes("zone")
-      ? { orderStart: null, paidWhen: null, collectionNumber: null }
+      ? { orderStart: "counter", paidWhen: null, collectionNumber: null }
       : department;
     if (state.includes("zone")) el.follows = { ...department, orderStart: "counter" };
     if (state.includes("selling")) {

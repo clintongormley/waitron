@@ -50,8 +50,8 @@ async function venue() {
   });
   const zone = await seedZone(db, { name: "Dining room", displayOrder: 0 });
   return scoped(async (tx) => {
-    const restaurant = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id;
-    const bar = (await createDepartment(tx, { name: "Bar", orderStart: "counter" })).id;
+    const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
+    const bar = (await createDepartment(tx, { name: "Bar" })).id;
     await configureZone(tx, { zoneId: zone!.id, departmentId: restaurant });
     const period = async (departmentId: string, name: string) => {
       const menuId = (await createMenu(tx, { name: `${name}` })).id;

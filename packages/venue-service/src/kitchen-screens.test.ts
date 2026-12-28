@@ -85,7 +85,7 @@ async function seedStation(name: string) {
 
 /**
  * Stations Grill, Cold and Pastry, shown Cold, Grill, Pastry; zones Terrace, Dining room and
- * Counter, shown Terrace, Dining room, Counter; a kitchen display profile and a till profile.
+ * Counter, shown Counter, Dining room, Terrace; a kitchen display profile and a till profile.
  */
 async function seedVenueWithStations() {
   await seedFixtureVenue();
@@ -96,7 +96,6 @@ async function seedVenueWithStations() {
   const zones = await scoped(async (tx) => {
     const restaurant = await createDepartment(tx, {
       name: "Restaurant",
-      orderStart: "table",
     });
     const dining = await createServiceZone(tx, {
       name: "Dining room",
@@ -149,7 +148,7 @@ describe("a profile's kitchen screens", () => {
     },
   );
 
-  it("stores each screen kind, stations by name and zones in display order", async () => {
+  it("stores each screen kind and lists stations and zones by name", async () => {
     const venue = await seedVenueWithStations();
     for (const [kind, input, expected] of [
       [
@@ -159,8 +158,8 @@ describe("a profile's kitchen screens", () => {
       ],
       [
         "pass",
-        { stationIds: null, zoneIds: [venue.counter, venue.terrace] },
-        { stationIds: null, zoneIds: [venue.terrace, venue.counter], showNonPassStations: true },
+        { stationIds: null, zoneIds: [venue.terrace, venue.counter] },
+        { stationIds: null, zoneIds: [venue.counter, venue.terrace], showNonPassStations: true },
       ],
       [
         "pass_monitor",
@@ -404,7 +403,7 @@ describe("a kitchen screen added to a profile", () => {
     await expect(screensOf(venue.kds)).resolves.toEqual({
       pass: {
         stationIds: [venue.cold, venue.grill],
-        zoneIds: [venue.terrace, venue.dining],
+        zoneIds: [venue.dining, venue.terrace],
         showNonPassStations: true,
       },
     });

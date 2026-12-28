@@ -107,7 +107,7 @@ async function prepareSale(config: ServerConfig) {
       });
       const preview = await previewMenu(tx, menu.id);
       await publishMenu(tx, menu.id, preview.hash, person!.id);
-      const department = await createDepartment(tx, { name, orderStart: "counter" });
+      const department = await createDepartment(tx, { name });
       const zone = await createServiceZone(tx, {
         name,
         departmentId: department.id,

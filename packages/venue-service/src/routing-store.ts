@@ -26,7 +26,7 @@ import {
   readOfferedExtraItemIds,
   staffPresentationName,
 } from "@waitron/menu";
-import { AppError, normaliseUuid, compareStationNames } from "@waitron/shared";
+import { compareNamedLabels, AppError, normaliseUuid, compareStationNames } from "@waitron/shared";
 import { liveDocumentsByZone, resolveZoneContext } from "./operations.js";
 import {
   cellKey,
@@ -101,7 +101,7 @@ function activeZones(tx: Transaction) {
     .select({ id: floorZones.id, name: floorZones.name })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .then((rows) => rows.sort(compareNamedLabels));
 }
 
 /** Refuses an address or target no ordinary write may store; returns the canonical spelling. */

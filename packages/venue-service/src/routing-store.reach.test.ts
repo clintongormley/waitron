@@ -47,7 +47,6 @@ async function fixture(tx: Transaction) {
   const cfg = {};
   const department = await createDepartment(tx, {
     name: "Dining",
-    orderStart: "table",
   });
   const zones: string[] = [];
   for (const name of ["Terrace", "Patio"]) {

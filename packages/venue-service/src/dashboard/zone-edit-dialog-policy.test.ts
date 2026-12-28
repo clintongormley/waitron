@@ -30,10 +30,10 @@ afterEach(() => {
   el?.remove();
   setLocale("en");
 });
-async function mount(zone = "z2", departmentOrderStart: "table" | "counter" = "table") {
+async function mount(zone = "z2", service?: "table" | "counter") {
   el = document.createElement("zone-edit-dialog");
   const model = structuredClone(zonesModel);
-  model.salePolicies.departments[0]!.orderStart = departmentOrderStart;
+  if (service) model.salePolicies.zones.find((row) => row.zoneId === zone)!.orderStart = service;
   el.model = model;
   el.zoneId = zone;
   applyTokens(el);
@@ -47,7 +47,7 @@ const button = (id: string) =>
     id === "cancel-editor" ? "wt-button[slot=cancel]" : `[data-test=${id}]`,
   )!;
 const fields = () => el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
-it("saves Pay before sending for an inheriting table zone and leaves counter zones alone", async () => {
+it("saves Pay before sending for a table zone and leaves counter zones alone", async () => {
   await mount("z1");
   expect(el.shadowRoot!.querySelector("wt-switch[name=tablePayFirst]")).toBeNull();
   el.zoneId = "z2";
@@ -74,7 +74,7 @@ it("saves Pay before sending for an inheriting table zone and leaves counter zon
     .toEqual([
       {
         name: "Bar",
-        orderStart: null,
+        orderStart: "table",
         paidWhen: null,
         collectionNumber: null,
         tablePayFirst: true,
@@ -139,19 +139,19 @@ it("shows the inherited row values, clears to null and saves the service setting
     ),
   ).toEqual(["Cancel", "Save"]);
   await change({
-    orderStart: null,
+    orderStart: "counter",
     paidWhen: null,
     collectionNumber: null,
   });
   await fields().updateComplete;
   const combos = [...fields().shadowRoot!.querySelectorAll("wt-segmented-control")];
-  expect(combos.map((c) => c.value)).toEqual(["", "", ""]);
+  expect(combos.map((c) => c.value)).toEqual(["counter", "", ""]);
   await Promise.all(combos.map((control) => control.updateComplete));
   expect(
     combos.map((control) =>
       control.shadowRoot!.querySelector("[data-followed]")?.textContent?.trim(),
     ),
-  ).toEqual(["Counter service", "Paid before preparation", "Don't print"]);
+  ).toEqual([undefined, "Paid before preparation", "Don't print"]);
   expect(button("save-editor").disabled).toBe(false);
   expect(button("save-editor").variant).toBe("primary");
   button("save-editor").click();
@@ -162,7 +162,7 @@ it("shows the inherited row values, clears to null and saves the service setting
       method: "PUT",
       body: {
         name: "Same",
-        orderStart: null,
+        orderStart: "counter",
         paidWhen: null,
         collectionNumber: null,
       },
@@ -267,18 +267,17 @@ it.each(["prepay", "ticket_then_pay", "table_tab"] as const)(
     el.model = structuredClone(el.model!);
     await el.updateComplete;
     expect(fields().follows).toEqual({
-      orderStart: "counter",
       paidWhen: "prepay",
       collectionNumber: "none",
     });
   },
 );
-it("a removed zone releases its form, while a zone with no policy starts by inheriting", async () => {
+it("a removed zone releases its form, while a zone with no policy starts with Table and inherited payment choices", async () => {
   await mount("z4");
   await el.updateComplete;
   expect(fields().value).toEqual({
     name: "Other",
-    orderStart: null,
+    orderStart: "table",
     paidWhen: null,
     collectionNumber: null,
   });
@@ -304,13 +303,13 @@ it("an unshown field refusal stays at the bottom instead of marking a service fi
 });
 
 it.each([
-  ["orderStart", "", "paidWhen", "ticket_then_pay"],
+  ["orderStart", "table", "paidWhen", "ticket_then_pay"],
   ["paidWhen", "ticket_then_pay", "collectionNumber", "numbered"],
   ["collectionNumber", "numbered", "paidWhen", "ticket_then_pay"],
 ] as const)(
   "a refused %s survives a different service edit until its own value changes",
   async (refused, corrected, other, value) => {
-    await mount("z2", "counter");
+    await mount("z2");
     el.api = settingsApi((async () => {
       throw { code: "management.request_invalid", params: { field: refused } };
     }) as DashboardRequest);
@@ -339,7 +338,7 @@ it.each([
     await el.updateComplete;
     expect(fields().errors[refused]).toBeUndefined();
     expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
-    expect(button("save-editor").disabled).toBe(false);
+    expect(button("save-editor").disabled).toBe(refused === "orderStart");
   },
 );
 
@@ -350,7 +349,7 @@ it.each([
 ] as const)(
   "native %s edits during Save remain dirty against the submitted zone snapshot",
   async (kind, submitted, newer) => {
-    await mount("z3", kind === "orderStart" ? "table" : "counter");
+    await mount("z3");
     el.model = {
       ...el.model!,
       salePolicies: {
@@ -359,7 +358,7 @@ it.each([
           zone.zoneId === "z3"
             ? {
                 ...zone,
-                orderStart: null,
+                orderStart: "counter",
                 paidWhen: null,
                 collectionNumber: null,
               }
@@ -403,7 +402,7 @@ it.each([
     await pick(submitted);
     await el.updateComplete;
     expect(await state()).toEqual(ready);
-    await pick("");
+    await pick(kind === "orderStart" ? "counter" : "");
     await el.updateComplete;
     expect(await state()).toEqual(quiet);
     await pick(submitted);
@@ -433,7 +432,7 @@ it.each([
           method: "PUT",
           body: {
             name: "Same",
-            orderStart: null,
+            orderStart: "counter",
             paidWhen: null,
             collectionNumber: null,
             [kind]: submitted,
@@ -458,7 +457,7 @@ it.each([
         method: "PUT",
         body: {
           name: "Same",
-          orderStart: null,
+          orderStart: "counter",
           paidWhen: null,
           collectionNumber: null,
           [kind]: newer,
@@ -477,7 +476,9 @@ it.each([
   "a refused zone %s clears back to inheritance without another write",
   async (name, changed) => {
     await mount("z3", "counter");
-    el.model = { ...el.model!, salePolicies: { ...el.model!.salePolicies, zones: [] } };
+    el.model!.salePolicies.zones[2]!.paidWhen = null;
+    el.model!.salePolicies.zones[2]!.collectionNumber = null;
+    el.model = structuredClone(el.model!);
     await el.updateComplete;
     const writes: unknown[] = [];
     el.api = settingsApi((async (path, method, body) => {
@@ -501,7 +502,7 @@ it.each([
         method: "PUT",
         body: {
           name: "Same",
-          orderStart: null,
+          orderStart: "counter",
           paidWhen: null,
           collectionNumber: null,
           [name]: changed,

@@ -49,7 +49,7 @@ async function fixture(db: Transaction, setMenuOnly = false) {
     invoiceLocales: ["en-GB"],
   });
   const cfg = {};
-  const department = (await createDepartment(db, { name: "Dining", orderStart: "table" })).id;
+  const department = (await createDepartment(db, { name: "Dining" })).id;
   const [terrace] = await db
     .insert(floorZones)
     .values({ ...cfg, name: "Terrace", departmentId: department })
@@ -139,7 +139,7 @@ const specialDay = (db: Transaction, input: SpecialDayInput) =>
   saveSpecialDay(db, null, input, at, 1);
 /** A second department whose Monday 15:00-17:00 service reaches the station through its own zone. */
 async function paintableTakeaway(db: Transaction, f: Awaited<ReturnType<typeof fixture>>) {
-  const takeaway = (await createDepartment(db, { name: "Takeaway", orderStart: "table" })).id;
+  const takeaway = (await createDepartment(db, { name: "Takeaway" })).id;
   const [counter] = await db
     .insert(floorZones)
     .values({ ...f.cfg, name: "Counter", departmentId: takeaway })
@@ -656,7 +656,7 @@ it("keeps cross-midnight service ranges", async () =>
 it("keeps each active department's ranges, cut by its own zone", async () =>
   tx(async (db) => {
     const f = await fixture(db);
-    const second = (await createDepartment(db, { name: "Takeaway", orderStart: "table" })).id;
+    const second = (await createDepartment(db, { name: "Takeaway" })).id;
     const [zone] = await db
       .insert(floorZones)
       .values({ ...f.cfg, name: "Counter", departmentId: second })

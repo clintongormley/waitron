@@ -121,7 +121,6 @@ it("successful Save closes before its host is asked to refresh", async () => {
       {
         name: "Restaurant revised",
         tradingName: "Casa",
-        orderStart: "table",
         paidWhen: "prepay",
         collectionNumber: "none",
       },

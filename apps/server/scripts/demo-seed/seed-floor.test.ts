@@ -241,7 +241,7 @@ describe("seedFloor", () => {
       });
 
       const { rows: zones } = await tx.execute<{ name: string; active: number }>(
-        sql`select name, active from floor_zones  order by display_order`,
+        sql`select name, active from floor_zones  order by name`,
       );
       const { rows: tables } = await tx.execute<{
         label: string;
@@ -260,12 +260,12 @@ describe("seedFloor", () => {
     });
 
     expect(res.zones.map((z) => z.name)).toEqual([
-      "Dining room",
-      "Terrace",
-      "Downstairs bar",
-      "Upstairs bar",
-      "Deli counter",
       "Bar seating",
+      "Deli counter",
+      "Dining room",
+      "Downstairs bar",
+      "Terrace",
+      "Upstairs bar",
     ]);
     expect(res.zones.every((z) => z.active === 1)).toBe(true);
 
@@ -288,9 +288,9 @@ describe("seedFloor", () => {
         dataSet: CASA_DELGADO_ES,
       });
       return tx.all(sql`
-        select z.name, z.is_counter_default, coalesce(z.order_start, dep.order_start) as order_start,
+        select z.name, z.is_counter_default, z.order_start,
           d.label, d.on_floor
-        from floor_zones z join departments dep on dep.id = z.department_id
+        from floor_zones z
         left join dining_tables d on d.zone_id = z.id
         where z.name in ('Downstairs bar', 'Bar seating')
         order by z.is_counter_default desc, d.label
@@ -593,7 +593,7 @@ describe("seedFloor", () => {
         });
         const { rows } = await tx.execute<{ name: string; trading_name: string }>(
           sql`select d.name, d.trading_name from departments d
-               order by d.order_start desc`,
+               order by d.name desc`,
         );
         return rows;
       });

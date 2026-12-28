@@ -51,9 +51,10 @@ async function fixture() {
     modules: ALL_MODULES,
   });
   const { department, zone } = await withTransaction(source.db, async (tx) => {
-    const department = await createDepartment(tx, { name: "Terrace", orderStart: "table" });
+    const department = await createDepartment(tx, { name: "Terrace" });
     const zone = await createServiceZone(tx, {
       name: "Garden",
+      orderStart: "table",
       departmentId: department.id,
     });
     return { department, zone };
@@ -83,6 +84,7 @@ it("imports complete policies and resolves inherited values for the imported zon
   );
   const [zone] = await target.db.select().from(floorZones).where(eq(floorZones.name, "Garden"));
   expect(zone!.id).toBe(f.zone.id);
+  expect(zone!.orderStart).toBe("table");
   expect(await withTransaction(target.db, (tx) => resolveSalePolicy(tx, zone!.id))).toMatchObject({
     zoneId: zone!.id,
     departmentName: "Terrace",

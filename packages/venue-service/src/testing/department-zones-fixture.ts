@@ -55,7 +55,6 @@ export const zonesModel: VenueServiceView = {
     departments: [
       {
         departmentId: "d1",
-        orderStart: "table",
         paidWhen: "prepay",
         collectionNumber: "none",
         printTradingName: false,

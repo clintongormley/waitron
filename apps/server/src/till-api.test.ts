@@ -1901,20 +1901,17 @@ describe("/api/zones + served route + /api/tables/state occupancy fields", () =>
     ]);
     expect(round.status).toBe(200);
 
-    // GET /api/zones lists the active zone (session-gated, by display_order).
     const zonesRes = await app.request("/api/zones", { headers: { cookie } });
     expect(zonesRes.status).toBe(200);
     const zones = (await zonesRes.json()) as {
       id: string;
       name: string;
-      displayOrder: number;
       active: boolean;
     }[];
     expect(zones.map((z) => z.name)).toContain("Dining area");
     expect(zones).toContainEqual({
       id: zoneId,
       name: "Dining area",
-      displayOrder: 0,
       active: true,
       closed: false,
       closesAt: null,

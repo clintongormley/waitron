@@ -107,6 +107,7 @@ export const VENUE_SERVICE_PROVISIONING: ModuleProvisioning = {
           .insert(floorZones)
           .values({
             name: starterName(STARTER_ZONE_NAMES, COUNTER_ZONE_NAME, staffLanguage),
+            orderStart: "counter",
             displayOrder: 0,
             active: true,
             departmentId,

@@ -112,7 +112,6 @@ async function fixture(tx: Transaction, suffix = "") {
   const cfg = {};
   const department = await createDepartment(tx, {
     name: "Dining",
-    orderStart: "table",
   });
   const [terrace] = await tx
     .insert(floorZones)
@@ -293,7 +292,7 @@ describe("maker descriptions and the deciding cell", () => {
 });
 
 describe("stored preparation rules", () => {
-  it("routingModel returns active-zone columns in display order, the category tree, active top-level products by main category, explicit cells and active station names", async () =>
+  it("routingModel returns active-zone columns by name, the category tree, active top-level products by main category, explicit cells and active station names", async () =>
     scoped(async (tx) => {
       const f = await fixture(tx);
       await tx.run(
@@ -324,8 +323,8 @@ describe("stored preparation rules", () => {
       expect(model.zones.some((zone) => zone.id === garden!.id)).toBe(false);
       expect({ ...model, cells: sortCells(model.cells) }).toEqual({
         zones: [
-          { id: inside!.id, name: "Upstairs", departmentId: f.department },
           { id: f.terrace, name: "Terrace", departmentId: f.department },
+          { id: inside!.id, name: "Upstairs", departmentId: f.department },
         ],
         categories: [
           { id: f.beer, name: "Beer", parentId: f.drinks },
@@ -1697,7 +1696,6 @@ describe("routing previews", () => {
           .returning();
         const takeaway = await createDepartment(tx, {
           name: "Takeaway",
-          orderStart: "table",
         });
         await configureZone(tx, { zoneId: patio!.id, departmentId: takeaway.id });
         await serveAndPublish(tx, f, [f.burger]);
@@ -1881,7 +1879,6 @@ describe("routing previews", () => {
       const zone = async (name: string) => {
         const department = await createDepartment(tx, {
           name: `${name} service`,
-          orderStart: "table",
         });
         const [row] = await tx
           .insert(floorZones)
@@ -2987,7 +2984,7 @@ describe("routing during a service period", () => {
         const f = await periodFixture(tx);
         let periodId = f.afternoon;
         if (missing === "foreign") {
-          const other = await createDepartment(tx, { name: "Bar", orderStart: "counter" });
+          const other = await createDepartment(tx, { name: "Bar" });
           periodId = (
             await saveMenuPeriod(tx, other.id, {
               name: "Staff lunch",
@@ -3108,7 +3105,7 @@ describe("saving a cell's period choices", () => {
     const lunch = await period(f.department, "Lunch", lunchMenu);
     const brunch = await period(f.department, "Brunch", breadMenu);
     const staffLunch = await period(f.department, "Staff lunch", breadMenu, [lunchMenu]);
-    const barDepartment = (await createDepartment(tx, { name: "Bar", orderStart: "table" })).id;
+    const barDepartment = (await createDepartment(tx, { name: "Bar" })).id;
     const [patio] = await tx
       .insert(floorZones)
       .values({ ...f.cfg, departmentId: f.department, name: "Patio" })

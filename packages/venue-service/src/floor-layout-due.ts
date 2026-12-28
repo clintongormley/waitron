@@ -1,4 +1,3 @@
-import { effectiveOrderStart } from "./zone-order-start.js";
 import { and, eq, inArray, or } from "drizzle-orm";
 import {
   floorPlanSets,
@@ -245,7 +244,6 @@ export async function dueFloorLayouts(
             zoneId: floorZones.id,
             departmentId: floorZones.departmentId,
             zoneOrderStart: floorZones.orderStart,
-            departmentOrderStart: departments.orderStart,
           })
           .from(floorZones)
           .innerJoin(departments, eq(departments.id, floorZones.departmentId))
@@ -259,9 +257,7 @@ export async function dueFloorLayouts(
               ),
             ),
           );
-  const placed = zoneRows.filter(
-    (row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table",
-  );
+  const placed = zoneRows.filter((row) => row.zoneOrderStart !== "counter");
   const departmentOf = new Map(placed.map((row) => [row.zoneId, row.departmentId]));
   const departmentIds = [...new Set(placed.map((row) => row.departmentId))];
   const onlyStartedPeriods = zones.every(({ resetForStartedPeriod }) => resetForStartedPeriod);

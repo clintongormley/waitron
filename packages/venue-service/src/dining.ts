@@ -84,8 +84,7 @@ export async function resolveOrderDining(
 ): Promise<Dining> {
   const [zone] = await tx
     .select({
-      zoneOrderStart: floorZones.orderStart,
-      departmentOrderStart: departments.orderStart,
+      orderStart: floorZones.orderStart,
       dining: departments.dining,
       diningStartsAs: departments.diningStartsAs,
     })
@@ -98,10 +97,7 @@ export async function resolveOrderDining(
     zone.dining === "eat_in"
       ? { policy: "eat_in", startsAs: "eat_in" }
       : diningStartOf(
-          {
-            ...zone,
-            orderStart: effectiveOrderStart(zone.zoneOrderStart, zone.departmentOrderStart),
-          },
+          { ...zone, orderStart: effectiveOrderStart(zone.orderStart) },
           await venueChargesTakeawayVat(tx),
           source,
         );

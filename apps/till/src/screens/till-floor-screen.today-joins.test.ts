@@ -15,7 +15,6 @@ function zone(over: Partial<FloorZone> = {}): FloorZone {
   return {
     id: "z1",
     name: "Comedor",
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,
@@ -437,7 +436,7 @@ describe("till-floor-screen: dragging on today's plan — joins and seating", ()
         { ...planned("T3", 2), zoneId: "z2" },
       ],
       api,
-      [zone(), zone({ id: "z2", name: "Terrace", displayOrder: 1 })],
+      [zone(), zone({ id: "z2", name: "Terrace" })],
     );
     el.canChangeToday = true;
     await drop(el, { tableId: "F1", x: 17, y: 3, targetId: "F2" });
@@ -1038,7 +1037,7 @@ describe("till-floor-screen: joins and the room's revision", () => {
         terrace,
       ],
       api,
-      [zone(), zone({ id: "z2", name: "Terraza", displayOrder: 1 })],
+      [zone(), zone({ id: "z2", name: "Terraza" })],
     );
     await drop(el, { tableId: "t1", x: 17, y: 3, targetId: "t2" });
     await settle(el);

@@ -10,7 +10,6 @@ import { and, eq, isNull } from "drizzle-orm";
 import { resolveZoneContext } from "./operations.js";
 import { readDeviceZoneSelection } from "./device-zone-selection.js";
 import { activeServiceZones } from "./operations-service-zones.js";
-import { effectiveOrderStart } from "./zone-order-start.js";
 
 async function orderTills(tx: Transaction, deviceId?: string) {
   const rows = await tx
@@ -44,7 +43,7 @@ async function orderTills(tx: Transaction, deviceId?: string) {
 export async function tableOrderingAreas(tx: Transaction) {
   const tills = await orderTills(tx);
   return (await activeServiceZones(tx))
-    .filter((row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table")
+    .filter((row) => row.zoneOrderStart === "table")
     .map(({ id, name, tablePayFirst, tableOrdering, orderDeviceId }) => {
       const choices = tills
         .filter((till) => till.selectedZoneIds.includes(id))
@@ -82,8 +81,10 @@ export async function saveTableOrdering(
       !(await orderTills(tx, deviceId)).some((till) => till.selectedZoneIds.includes(zoneId)))
   )
     throw new AppError("management.request_invalid", { field: "deviceId" });
-  await tx
+  const [saved] = await tx
     .update(floorZones)
     .set({ tableOrdering: mode, orderDeviceId: deviceId })
-    .where(eq(floorZones.id, zoneId));
+    .where(and(eq(floorZones.id, zoneId), eq(floorZones.orderStart, "table")))
+    .returning({ id: floorZones.id });
+  if (!saved) throw new AppError("management.request_invalid", { field: "mode" });
 }

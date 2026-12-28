@@ -10,7 +10,7 @@ export const DEMO_ZONES = [
       "ca-ES-valencia": "Menjador",
       gl: "Comedor",
     },
-    displayOrder: 0,
+    orderStart: "table",
   },
   {
     key: "terrace",
@@ -21,7 +21,7 @@ export const DEMO_ZONES = [
       "ca-ES-valencia": "Terrassa",
       gl: "Terraza",
     },
-    displayOrder: 1,
+    orderStart: "table",
   },
   {
     key: "bar",
@@ -32,7 +32,7 @@ export const DEMO_ZONES = [
       "ca-ES-valencia": "Bar de baix",
       gl: "Bar de abaixo",
     },
-    displayOrder: 2,
+    orderStart: "counter",
   },
 ] as const satisfies readonly CountryDemoZone[];
 

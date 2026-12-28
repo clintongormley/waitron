@@ -33,7 +33,7 @@ afterEach(async () => {
 });
 
 const zones = [
-  { ...zone, id: "z1", name: "Terrace", displayOrder: 0, hasPlan: true },
+  { ...zone, id: "z1", name: "Atrium", displayOrder: 0, hasPlan: true },
   { ...zone, id: "z2", name: "Bar", displayOrder: 1, hasPlan: true },
   { ...zone, id: "z3", name: "Patio", displayOrder: 2, hasPlan: true },
 ];
@@ -218,7 +218,7 @@ for (const [width, height] of [
     );
     expect(sides.map((side) => arrow(side)!.getAttribute("aria-label"))).toEqual([
       "Previous: Patio",
-      "Next: Terrace",
+      "Next: Atrium",
     ]);
 
     previous!.focus();
@@ -605,7 +605,7 @@ it("one counter alone draws no paging line", async () => {
   expect(arrowNames(el)).toEqual([null, null]);
 });
 
-it("runs the seating areas in their own display order on the counter's loop, as on the floor's", async () => {
+it("runs the seating areas in name order on the counter's loop, as on the floor's", async () => {
   const el = await venue(390, 844, free, { ...twoCounters, seating: ["z3", "z1", "z2"] });
   await toFloor(el);
   await openRoom(el, "z3");
@@ -616,7 +616,7 @@ it("runs the seating areas in their own display order on the counter's loop, as 
   await userEvent.click(arrowOf(el, "next")!);
   await vi.waitFor(() => expect(shown(el)).toBe(ALL));
   await settle(el);
-  expect(arrowNames(el)).toEqual(["Previous: c2", "Next: Terrace"]);
+  expect(arrowNames(el)).toEqual(["Previous: c2", "Next: Atrium"]);
 });
 
 it("at 1024×768 a counter's list draws its dots without arrows, and Right opens the next counter", async () => {

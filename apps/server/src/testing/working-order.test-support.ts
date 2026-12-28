@@ -164,13 +164,10 @@ export async function setupVenue(
         (id, name, trading_name, created_at)
       values (${departmentId}, 'Restaurant', 'Restaurant', ${createdAt})`);
       await tx.execute(sql`
-      insert into floor_zones (id, name, department_id, created_at)
-      values (${zoneId}, 'Counter', ${departmentId}, ${createdAt})`);
-      await tx.execute(
-        sql`update floor_zones set department_id = ${departmentId}, is_counter_default = true where id = ${zoneId}`,
-      );
+      insert into floor_zones (id, name, department_id, created_at, order_start, is_counter_default)
+      values (${zoneId}, 'Counter', ${departmentId}, ${createdAt}, 'counter', true)`);
       await tx.execute(sql`
-      update departments set order_start = 'counter', paid_when = ${orderFlow === "ticket_then_pay" ? "ticket_then_pay" : "prepay"}
+      update departments set paid_when = ${orderFlow === "ticket_then_pay" ? "ticket_then_pay" : "prepay"}
       where id = ${departmentId}`);
 
       await offerMenuThroughZone(tx, zoneId, cat.id, {
@@ -224,8 +221,8 @@ export async function secondArea(menuId: string): Promise<string> {
   return withTransaction(db, async (tx) => {
     const zoneId = randomUUID();
     await tx.execute(sql`
-      insert into floor_zones (id, name, department_id, created_at)
-      select ${zoneId}, 'Terrace', department_id, ${nowIso()} from floor_zones limit 1`);
+      insert into floor_zones (id, name, department_id, created_at, order_start)
+      select ${zoneId}, 'Terrace', department_id, ${nowIso()}, order_start from floor_zones limit 1`);
     await offerMenuThroughZone(tx, zoneId, menuId);
     return zoneId;
   });

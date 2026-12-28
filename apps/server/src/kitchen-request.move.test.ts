@@ -164,8 +164,8 @@ async function transferredCounterOrder(
     () => {},
   );
   const f = await withTransaction(db, async (tx) => {
-    const a = await createDepartment(tx, { name: randomUUID(), orderStart: "table" });
-    const b = await createDepartment(tx, { name: randomUUID(), orderStart: "table" });
+    const a = await createDepartment(tx, { name: randomUUID() });
+    const b = await createDepartment(tx, { name: randomUUID() });
     for (const department of [a, b])
       await seedDepartmentReceipt(tx, department.id, { operationDescription: "Restaurante" });
     const az = await createServiceZone(tx, { name: randomUUID(), departmentId: a.id });

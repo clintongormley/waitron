@@ -167,6 +167,6 @@ it.each(["light", "dark"] as const)(
         return [row.getAttribute("data-mark"), dot.backgroundColor, dot.outlineStyle];
       },
     );
-    expect(dots).toEqual(expected);
+    expect(dots).toEqual(expected.sort(([a], [b]) => a!.localeCompare(b!)));
   },
 );

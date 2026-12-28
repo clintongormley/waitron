@@ -4,9 +4,9 @@ import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { seedZone } from "@waitron/db/testing/seed.js";
 import { createZone as createTableZone } from "./testing/service-zone.js";
 import type { ModuleRouteContext, TableRemoval } from "@waitron/module";
-import { AppError } from "@waitron/shared";
+import { AppError, compareNamedLabels } from "@waitron/shared";
 import { randomUUID } from "node:crypto";
-import { asc, eq, sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { beforeAll, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
@@ -247,7 +247,6 @@ beforeAll(async () => {
     await withTransaction(suite.db, (tx) =>
       createDepartment(tx, {
         name: unique("Test department"),
-        orderStart: "table",
       }),
     )
   ).id;
@@ -261,7 +260,10 @@ async function req(path: string, init: RequestInit, cookie?: string): Promise<Re
   if (path === "/venue-service/zones" && init.method === "POST" && typeof init.body === "string") {
     const body: unknown = JSON.parse(init.body);
     if (body !== null && typeof body === "object" && !Array.isArray(body)) {
-      init = { ...init, body: JSON.stringify({ departmentId: testDepartmentId, ...body }) };
+      init = {
+        ...init,
+        body: JSON.stringify({ departmentId: testDepartmentId, orderStart: "table", ...body }),
+      };
     }
   }
   return app.request(`/management-api${path}`, {
@@ -325,28 +327,8 @@ describe("/management-api/zones", () => {
     expect(list.some((z) => z.name === name)).toBe(false);
   });
 
-  it.each([-2_147_483_648, -1, 2_147_483_647])(
-    "zone creation keeps the signed displayOrder %s",
-    async (displayOrder) => {
-      const response = await req(
-        "/venue-service/zones",
-        {
-          method: "POST",
-          body: JSON.stringify({ name: unique("Signed order"), displayOrder }),
-        },
-        managerCookie,
-      );
-      expect(response.status).toBe(201);
-      const { id } = (await response.json()) as { id: string };
-      const zones = (await (await req("/zones", { method: "GET" }, managerCookie)).json()) as {
-        id: string;
-        displayOrder: number;
-      }[];
-      expect(zones.find((zone) => zone.id === id)?.displayOrder).toBe(displayOrder);
-    },
-  );
-  it.each([-2_147_483_649, 2_147_483_648, 1e300])(
-    "zone creation refuses out-of-range displayOrder %s",
+  it.each([-2_147_483_649, -2_147_483_648, -1, 2_147_483_647, 2_147_483_648, 1e300, null, "1"])(
+    "zone creation refuses manual position %j",
     async (displayOrder) => {
       const name = unique("Order refused");
       const response = await req(
@@ -368,29 +350,16 @@ describe("/management-api/zones", () => {
     },
   );
 
-  it("POST without displayOrder puts the zone after existing zones", async () => {
-    const existing = await req(
-      "/venue-service/zones",
-      {
-        method: "POST",
-        body: JSON.stringify({ name: unique("Patio"), displayOrder: 2_147_483_647 }),
-      },
-      managerCookie,
-    );
-    expect(existing.status).toBe(201);
-    const created = await req(
-      "/venue-service/zones",
-      { method: "POST", body: JSON.stringify({ name: unique("Garden") }) },
-      managerCookie,
-    );
-    expect(created.status).toBe(201);
-    const { id } = (await created.json()) as { id: string };
+  it("lists a new zone by name even when it was created last", async () => {
+    const patio = await createZone(unique("Patio"));
+    const garden = await createZone(unique("Garden"));
     const list = (await (await req("/zones", { method: "GET" }, managerCookie)).json()) as {
       id: string;
-      displayOrder: number;
     }[];
-    expect(list.at(-1)).toMatchObject({ id });
-    expect(list.at(-1)!.displayOrder).toBeGreaterThan(2_147_483_647);
+    expect(list.map((z) => z.id).filter((id) => id === garden || id === patio)).toEqual([
+      garden,
+      patio,
+    ]);
   });
 
   it("POST with a duplicate name → 409 zone.name_taken", async () => {
@@ -451,12 +420,28 @@ describe("/management-api/zones", () => {
     });
   });
 
-  it("PATCH edits name/displayOrder (204), then GET reflects it", async () => {
-    const id = await createZone(unique("Reserved"));
+  it("PATCH edits name (204), then GET reflects it", async () => {
+    const original = unique("Reserved");
+    const id = await createZone(original);
     const newName = unique("Reserved-edited");
-    const patch = await req(
+    const refused = await req(
       `/zones/${id}`,
       { method: "PATCH", body: JSON.stringify({ name: newName, displayOrder: 7 }) },
+      managerCookie,
+    );
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      error: { code: "management.request_invalid", params: { field: "displayOrder" } },
+    });
+    expect(
+      await suite.db
+        .select({ name: floorZones.name })
+        .from(floorZones)
+        .where(eq(floorZones.id, id)),
+    ).toEqual([{ name: original }]);
+    const patch = await req(
+      `/zones/${id}`,
+      { method: "PATCH", body: JSON.stringify({ name: newName }) },
       managerCookie,
     );
     expect(patch.status).toBe(204);
@@ -465,9 +450,8 @@ describe("/management-api/zones", () => {
     const list = (await (await req("/zones", { method: "GET" }, managerCookie)).json()) as {
       id: string;
       name: string;
-      displayOrder: number;
     }[];
-    expect(list.find((z) => z.id === id)).toMatchObject({ name: newName, displayOrder: 7 });
+    expect(list.find((z) => z.id === id)).toMatchObject({ name: newName });
   });
 
   it("PATCH an unknown id → 404 zone.not_found; a malformed :id → 404 too (isUuid guard)", async () => {
@@ -829,7 +813,6 @@ describe("/management-api/tables", () => {
       const departmentId = await withTransaction(suite.db, async (tx) => {
         const department = await createDepartment(tx, {
           name: unique("Dept"),
-          orderStart: "table",
         });
         await configureZone(tx, { zoneId, departmentId: department.id });
         return department.id;
@@ -2126,17 +2109,22 @@ describe("/management-api/stations (KDS-1 config)", () => {
     onTestFinished(() =>
       withTransaction(suite.db, (tx) => setStationsWaitForPass(tx, false, [grill])),
     );
-    const ownZone = await createZone(unique("Pass coverage"));
-    onTestFinished(async () => {
-      const removed = await req(`/zones/${ownZone}`, { method: "DELETE" }, managerCookie);
-      expect(removed.status).toBe(200);
-    });
+    for (const name of ["Pass coverage 10", "Pass coverage 2"]) {
+      const ownZone = await createZone(name);
+      onTestFinished(async () => {
+        const removed = await req(`/zones/${ownZone}`, { method: "DELETE" }, managerCookie);
+        expect(removed.status).toBe(200);
+      });
+    }
     const zones = await suite.db
       .select({ id: floorZones.id, name: floorZones.name })
       .from(floorZones)
       .where(eq(floorZones.active, true))
-      .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+      .then((rows) => rows.sort(compareNamedLabels));
     expect(zones.length).toBeGreaterThan(1);
+    expect(
+      zones.filter((zone) => zone.name.startsWith("Pass coverage ")).map((zone) => zone.name),
+    ).toEqual(["Pass coverage 2", "Pass coverage 10"]);
     const res = await req("/stations/pass-coverage", { method: "GET" }, managerCookie);
     expect(res.status).toBe(200);
     const gaps = (await res.json()) as { stationId: string }[];

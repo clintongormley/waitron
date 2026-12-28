@@ -149,7 +149,7 @@ export class ZoneEditDialog extends LitElement {
     const policy = this.model.salePolicies.zones.find((value) => value.zoneId === row.id);
     const source: ZoneEditInput = {
       name: row.name,
-      orderStart: policy?.orderStart ?? null,
+      orderStart: effectiveOrderStart(policy?.orderStart),
       paidWhen: policy?.paidWhen ?? null,
       collectionNumber: policy?.collectionNumber ?? null,
       tablePayFirst: policy?.tablePayFirst ?? false,
@@ -192,12 +192,7 @@ export class ZoneEditDialog extends LitElement {
       this.draft = copy(source);
       this.scope.commit(source);
     }
-    if (
-      effectiveOrderStart(
-        this.draft!.orderStart,
-        this.departmentPolicy(row.departmentId)?.orderStart,
-      ) === "table"
-    )
+    if (this.draft!.orderStart === "table")
       for (const field of counterFields) {
         const saved = this.baseline![field];
         if (this.draft![field] !== saved || this.refused[field] !== undefined)
@@ -316,8 +311,7 @@ export class ZoneEditDialog extends LitElement {
     const generation = this.generation,
       current = () => this.current(zone.id, generation);
     const department = this.departmentPolicy(zone.departmentId);
-    const follows: ServiceSettingsValue = {
-      orderStart: department?.orderStart ?? "counter",
+    const follows = {
       paidWhen: department?.paidWhen ?? "prepay",
       collectionNumber: department?.collectionNumber ?? "none",
     };
@@ -374,15 +368,12 @@ export class ZoneEditDialog extends LitElement {
               for (const field of policyFields)
                 if (this.draft![field] !== event.detail.value[field])
                   this.changed(field, event.detail.value[field]);
-              if (
-                this.draft!.tablePayFirst &&
-                effectiveOrderStart(this.draft!.orderStart, follows.orderStart) === "counter"
-              )
+              if (this.draft!.tablePayFirst && this.draft!.orderStart === "counter")
                 this.changed("tablePayFirst", false);
             }}
           ></dashboard-service-settings-fields>
           ${
-            effectiveOrderStart(this.draft.orderStart, follows.orderStart) === "table"
+            this.draft.orderStart === "table"
               ? html`<div>
                   <wt-switch
                     name="tablePayFirst"

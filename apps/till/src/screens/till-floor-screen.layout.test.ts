@@ -20,7 +20,6 @@ function zone(id: string, name: string, layoutDue: Offer): FloorZone {
   return {
     id,
     name,
-    displayOrder: 0,
     active: true,
     closesAt: null,
     closed: false,
@@ -111,7 +110,7 @@ afterEach(() => {
 describe("till-floor-screen: the layout banner", () => {
   it("says the period's layout is ready, above the map and the list", async () => {
     setLocale("en-GB");
-    const { el } = await mount([zone("z1", "Terrace", dinner), zone("z2", "Bar", null)]);
+    const { el } = await mount([zone("z1", "Terrace", dinner), zone("z2", "Upstairs", null)]);
     expect(statusText(el)).toBe("Dinner layout is ready.");
     expect(updateButton(el)!.textContent!.trim()).toBe("Update layout");
     const map = el.shadowRoot!.querySelector("wt-floor-map")!;
@@ -143,7 +142,7 @@ describe("till-floor-screen: the layout banner", () => {
 
   it("shows the active zone's offer only", async () => {
     setLocale("en-GB");
-    const { el } = await mount([zone("z1", "Terrace", null), zone("z2", "Bar", dinner)], {
+    const { el } = await mount([zone("z1", "Terrace", null), zone("z2", "Upstairs", dinner)], {
       tables: [table("t1", "z1", {}), table("t2", "z2", {})],
     });
     expect(bannerOf(el)).toBeNull();

@@ -1518,7 +1518,7 @@ describe("DashboardApi — purchase invoices", () => {
 
 describe("DashboardApi — floor plan (zones + tables)", () => {
   it("listZones GETs /management-api/zones with credentials", async () => {
-    const rows = [{ id: "z1", name: "Dining room", displayOrder: 0, active: true }];
+    const rows = [{ id: "z1", name: "Dining room", active: true }];
     const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(rows));
     const api = new DashboardApi("", fetchImpl);
     expect(await api.listZones()).toEqual(rows);
@@ -1532,14 +1532,12 @@ describe("DashboardApi — floor plan (zones + tables)", () => {
   it("updateZone PATCHes the addressed zone's mutable slice (empty 204 body)", async () => {
     const fetchImpl = vi.fn().mockResolvedValue(emptyResponse());
     const api = new DashboardApi("", fetchImpl);
-    await expect(
-      api.updateZone("z1", { name: "Lounge", displayOrder: 2 }),
-    ).resolves.toBeUndefined();
+    await expect(api.updateZone("z1", { name: "Lounge" })).resolves.toBeUndefined();
     expect(fetchImpl).toHaveBeenCalledWith("/management-api/zones/z1", {
       method: "PATCH",
       credentials: "include",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ name: "Lounge", displayOrder: 2 }),
+      body: JSON.stringify({ name: "Lounge" }),
     });
   });
 

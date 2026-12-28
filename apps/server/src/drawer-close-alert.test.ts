@@ -75,7 +75,7 @@ async function openingHours(openingWeekday: number, departments: [string, string
   await withTransaction(store.db, async (tx) => {
     const [menu] = await tx.insert(menus).values({ name: "Dinner menu" }).returning();
     for (const [name, endsAt] of departments) {
-      const { id: department } = await createDepartment(tx, { name, orderStart: "table" });
+      const { id: department } = await createDepartment(tx, { name });
       const { id: periodId } = await saveMenuPeriod(tx, department, {
         name: "Dinner",
         menuId: menu!.id,

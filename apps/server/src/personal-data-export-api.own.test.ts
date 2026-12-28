@@ -208,10 +208,9 @@ describe("the own personal-data download", () => {
     const at = "2026-11-21T19:00:00.000Z";
     const files = await download(["core", "identity", "venue-service"], {}, (personId) =>
       withTransaction(suite.db, async (tx) => {
-        const source = await createDepartment(tx, { name: "Counter", orderStart: "table" });
+        const source = await createDepartment(tx, { name: "Counter" });
         const destination = await createDepartment(tx, {
           name: "Dining room",
-          orderStart: "table",
         });
         const order = await seedWorkingOrder(tx, { orderNumber: 21 });
         await tx.insert(orderEvents).values({

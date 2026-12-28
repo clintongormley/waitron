@@ -34,6 +34,7 @@ import {
   saveMenuPeriod,
   setRoutingCell,
   setStationToday,
+  setZoneSalePolicyOverride,
   updateDepartment,
   updateMenuPeriod,
 } from "@waitron/venue-service";
@@ -275,7 +276,7 @@ const orderRows = (id: string) =>
 
 const sendAtTable = (v: MealVenue, lines: Line[], lateSend?: LateSendConfirmation) =>
   withTransaction(suite.db, async (tx) => {
-    await updateDepartment(tx, v.restaurant, { orderStart: "table" });
+    await setZoneSalePolicyOverride(tx, v.diningZone, "orderStart", "table");
     const table = await createTable(tx, { label: randomUUID(), zoneId: v.diningZone });
     const cfg = { ...v.cfg, origin: { source: "readiness_test", deviceId: null } } as const;
     const { tabId, partyId } = await openPartyTab(tx, cfg, { tableId: table.id });
@@ -1317,7 +1318,7 @@ describe("extras added later to a stored dish", () => {
     const db = suite.db;
     const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
     const { billId, code } = await withTransaction(db, async (tx) => {
-      await updateDepartment(tx, v.restaurant, { orderStart: "table" });
+      await setZoneSalePolicyOverride(tx, v.diningZone, "orderStart", "table");
       await tx.update(floorZones).set({ tableOrdering: "on" });
       const table = await createTable(tx, { label: randomUUID(), zoneId: v.diningZone });
       const cfg = { ...v.cfg, origin: { source: "readiness_test", deviceId: null } } as const;

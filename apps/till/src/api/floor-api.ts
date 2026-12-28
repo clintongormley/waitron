@@ -40,7 +40,6 @@ export interface FloorZone {
   closed: boolean;
   id: string;
   name: string;
-  displayOrder: number;
   active: boolean;
   /** The zone's department has a floor plan set. */
   hasPlan: boolean;
@@ -439,7 +438,7 @@ export class FloorApi extends InvoiceDeliveryApi {
     );
   }
 
-  /** The venue's ACTIVE floor-plan zones, by display order → `GET /api/zones`. */
+  /** The venue's ACTIVE floor-plan zones, by name → `GET /api/zones`. */
   listZones(options: ReadOptions = {}): Promise<FloorZone[]> {
     return this.#request<FloorZone[]>("/api/zones", "GET", undefined, options.signal);
   }

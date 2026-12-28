@@ -105,7 +105,7 @@ useVenueDb({
     });
     mailApp = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
     const profileId = await withTransaction(db, async (tx) => {
-      const department = await createDepartment(tx, { name: "Interior", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Interior" });
       const zone = await createServiceZone(tx, { name: "Interior", departmentId: department.id });
       const [profile] = await seedDeviceProfiles(tx, {
         name: "Zoned till",

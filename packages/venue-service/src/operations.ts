@@ -1,7 +1,7 @@
 import { clearZoneMenus } from "./service-delete-settings.js";
 import { offeredKey } from "@waitron/menu/src/placement-offer.js";
 import { createHash } from "node:crypto";
-import { effectiveOrderStart, type OrderStart } from "./zone-order-start.js";
+import type { OrderStart } from "./zone-order-start.js";
 import { activeServiceZones, applyCounterService } from "./operations-service-zones.js";
 import { rangeSpanInDay } from "./service-day.js";
 import { stopInstant } from "./last-orders.js";
@@ -56,7 +56,7 @@ import type {
   ZoneSelling,
   ZoneSetMenus,
 } from "@waitron/module";
-import { AppError, type HardwareUnit } from "@waitron/shared";
+import { compareNamedLabels, AppError, type HardwareUnit } from "@waitron/shared";
 import {
   publishedOffers,
   servedSetMenus,
@@ -119,7 +119,6 @@ export async function listServiceZones(
   return rows.map(
     ({
       zoneOrderStart,
-      departmentOrderStart,
       zonePaidWhen,
       departmentPaidWhen,
       tablePayFirst,
@@ -130,10 +129,7 @@ export async function listServiceZones(
       departmentName,
     }) => {
       const paidWhen = zonePaidWhen ?? departmentPaidWhen ?? "prepay";
-      const serviceMode: ServiceMode =
-        effectiveOrderStart(zoneOrderStart, departmentOrderStart) === "table"
-          ? "table_tab"
-          : paidWhen;
+      const serviceMode: ServiceMode = zoneOrderStart !== "counter" ? "table_tab" : paidWhen;
       return {
         id,
         name,
@@ -175,7 +171,6 @@ export async function createDepartment(
   input: {
     name: string;
     tradingName?: string;
-    orderStart?: OrderStart;
   },
 ): Promise<Department> {
   await requireDepartmentName(tx, input.name);
@@ -184,7 +179,6 @@ export async function createDepartment(
     .values({
       name: input.name,
       tradingName: input.tradingName ?? input.name,
-      orderStart: input.orderStart ?? "counter",
     })
     .returning({
       id: departments.id,
@@ -204,7 +198,6 @@ export async function updateDepartment(
   input: {
     name?: string;
     tradingName?: string;
-    orderStart?: OrderStart;
     needsClearing?: boolean;
     lateSendNeedsManager?: boolean;
     estimatedMarginBp?: number | null;
@@ -215,7 +208,6 @@ export async function updateDepartment(
   if (
     input.name !== undefined ||
     input.tradingName !== undefined ||
-    input.orderStart !== undefined ||
     input.needsClearing !== undefined ||
     input.lateSendNeedsManager !== undefined ||
     input.estimatedMarginBp !== undefined
@@ -225,7 +217,6 @@ export async function updateDepartment(
       .set({
         ...(input.name === undefined ? {} : { name: input.name }),
         ...(input.tradingName === undefined ? {} : { tradingName: input.tradingName }),
-        ...(input.orderStart === undefined ? {} : { orderStart: input.orderStart }),
         ...(input.needsClearing === undefined ? {} : { needsClearing: input.needsClearing }),
         ...(input.lateSendNeedsManager === undefined
           ? {}
@@ -235,8 +226,6 @@ export async function updateDepartment(
           : { estimatedMarginBp: input.estimatedMarginBp }),
       })
       .where(eq(departments.id, departmentId));
-  if (input.orderStart === "counter")
-    await applyCounterService(tx, eq(floorZones.departmentId, departmentId), "orderStart");
 }
 
 export type VenueReadinessIssue =
@@ -319,7 +308,7 @@ export async function listVenueReadiness(
     .from(floorZones)
     .leftJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(eq(floorZones.active, true))
-    .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
+    .then((rows) => rows.sort(compareNamedLabels));
 
   issues.push(
     ...zones.flatMap((zone): VenueReadinessIssue[] => {
@@ -417,63 +406,13 @@ export async function configureZone(
     );
 }
 
-export async function reorderServiceZone(
-  tx: Transaction,
-  {
-    zoneId,
-    departmentId,
-    beforeZoneId,
-  }: {
-    zoneId: string;
-    departmentId: string;
-    beforeZoneId: string | null;
-  },
-): Promise<void> {
-  const zones = await tx
-    .select({
-      id: floorZones.id,
-      departmentId: floorZones.departmentId,
-      displayOrder: floorZones.displayOrder,
-    })
-    .from(floorZones)
-    .where(eq(floorZones.active, true))
-    .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
-  const original = zones.findIndex((zone) => zone.id === zoneId);
-  if (original < 0) throw new AppError("service_zone.not_found", { zoneId });
-  const moved = zones[original]!;
-  const peers = zones.filter((zone) => zone.departmentId === departmentId && zone.id !== zoneId);
-  const anchor =
-    beforeZoneId === null ? peers.at(-1) : peers.find((zone) => zone.id === beforeZoneId);
-  if (beforeZoneId !== null && anchor === undefined)
-    throw new AppError("management.request_invalid", { field: "beforeZoneId" });
-
-  if (moved.departmentId !== departmentId) {
-    await configureZone(tx, { zoneId, departmentId });
-  } else {
-    await assertDepartment(tx, departmentId);
-    const next = zones.slice(original + 1).find((zone) => zone.departmentId === departmentId);
-    if ((next?.id ?? null) === beforeZoneId) return;
-  }
-
-  // An empty department gives no reference for changing the venue-wide position.
-  if (anchor !== undefined) {
-    zones.splice(original, 1);
-    const position = zones.indexOf(anchor) + (beforeZoneId === null ? 1 : 0);
-    zones.splice(position, 0, moved);
-  }
-  for (const [displayOrder, zone] of zones.entries()) {
-    if (zone.displayOrder !== displayOrder)
-      await tx.update(floorZones).set({ displayOrder }).where(eq(floorZones.id, zone.id));
-  }
-}
-
 export async function createServiceZone(
   tx: Transaction,
   input: {
     name: string;
     departmentId: string;
     displayOrder?: number;
-    orderStart?: OrderStart | null;
+    orderStart?: OrderStart;
   },
 ): Promise<{ id: string }> {
   const [department] = await tx
@@ -490,7 +429,7 @@ export async function createServiceZone(
         name: input.name,
         displayOrder: input.displayOrder ?? 0,
         departmentId: input.departmentId,
-        orderStart: input.orderStart ?? null,
+        orderStart: input.orderStart ?? "table",
       })
       .returning({ id: floorZones.id });
     zoneId = zone!.id;
@@ -519,7 +458,6 @@ export async function resolveZoneContext(
       departmentName: departments.name,
       tablePayFirst: floorZones.tablePayFirst,
       zoneOrderStart: floorZones.orderStart,
-      departmentOrderStart: departments.orderStart,
       zonePaidWhen: floorZones.paidWhen,
       departmentPaidWhen: departments.paidWhen,
     })
@@ -529,7 +467,7 @@ export async function resolveZoneContext(
       and(eq(floorZones.id, zoneId), eq(departments.active, true), eq(floorZones.active, true)),
     );
   if (row === undefined) throw new AppError("service_zone.not_found", { zoneId });
-  const table = effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table";
+  const table = row.zoneOrderStart !== "counter";
   return {
     zoneId: row.zoneId,
     departmentId: row.departmentId,
@@ -564,7 +502,6 @@ export async function resolveSalePolicy(
       departmentId: departments.id,
       departmentName: departments.name,
       tradingName: departments.tradingName,
-      departmentOrderStart: departments.orderStart,
       departmentPaidWhen: departments.paidWhen,
       departmentCollectionNumber: departments.collectionNumber,
       printTradingName: departments.printTradingName,
@@ -583,7 +520,7 @@ export async function resolveSalePolicy(
     departmentId: row.departmentId,
     departmentName: row.departmentName,
     tradingName: row.tradingName,
-    orderStart: effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart),
+    orderStart: row.zoneOrderStart ?? "table",
     paidWhen: row.zonePaidWhen ?? row.departmentPaidWhen,
     collectionNumber: row.zoneCollectionNumber ?? row.departmentCollectionNumber,
     printTradingName: row.printTradingName,
@@ -603,7 +540,7 @@ export async function saleReceiptHeader(tx: Transaction, zoneId: string | null) 
 
 type DepartmentPolicyField = Pick<
   DepartmentSalePolicyRow,
-  "orderStart" | "paidWhen" | "collectionNumber" | "printTradingName" | "dining" | "diningStartsAs"
+  "paidWhen" | "collectionNumber" | "printTradingName" | "dining" | "diningStartsAs"
 >;
 type ZoneSalePolicyRow = Pick<
   typeof floorZones.$inferSelect,
@@ -619,7 +556,6 @@ export async function listSalePolicies(tx: Transaction) {
   const departmentRows = await tx
     .select({
       departmentId: departments.id,
-      orderStart: departments.orderStart,
       paidWhen: departments.paidWhen,
       collectionNumber: departments.collectionNumber,
       printTradingName: departments.printTradingName,
@@ -651,7 +587,7 @@ export async function listSalePolicies(tx: Transaction) {
         tablePayFirst: false,
       };
       const inherited = departmentsById.get(zone.departmentId);
-      const orderStart = effectiveOrderStart(raw.orderStart, inherited?.orderStart);
+      const orderStart = raw.orderStart ?? "table";
       return {
         ...raw,
         effective: {
@@ -672,8 +608,6 @@ export async function setDepartmentSalePolicyField<K extends keyof DepartmentPol
   field: K,
   value: DepartmentPolicyField[K],
 ): Promise<void> {
-  if (field === "orderStart")
-    return updateDepartment(tx, departmentId, { orderStart: value as OrderStart });
   await assertDepartment(tx, departmentId);
   await tx
     .update(departments)
@@ -700,7 +634,7 @@ export async function setZoneSalePolicyOverride<K extends keyof ZonePolicyField>
 
 export interface DepartmentEditInput
   extends
-    Pick<DepartmentPolicyField, "orderStart" | "paidWhen" | "collectionNumber">,
+    Pick<DepartmentPolicyField, "paidWhen" | "collectionNumber">,
     Partial<Pick<DepartmentPolicyField, "dining" | "diningStartsAs">> {
   name: string;
   tradingName: string;
@@ -720,7 +654,6 @@ export async function saveDepartmentEditSettings(
   await updateDepartment(tx, departmentId, {
     name: input.name,
     tradingName: input.tradingName,
-    orderStart: input.orderStart,
     ...(input.needsClearing === undefined ? {} : { needsClearing: input.needsClearing }),
     ...(input.lateSendNeedsManager === undefined
       ? {}
@@ -862,7 +795,6 @@ async function zonePeriodMembership(tx: Transaction, zoneId?: string) {
     .select({
       zoneId: floorZones.id,
       zoneStart: floorZones.orderStart,
-      departmentStart: departments.orderStart,
       menuId: menuPeriods.menuId,
       zoneMenus: menuPeriods.zoneMenus,
       staffMenuIds: menuPeriods.staffMenuIds,
@@ -879,8 +811,8 @@ async function zonePeriodMembership(tx: Transaction, zoneId?: string) {
     )
     .orderBy(asc(menuPeriods.name), asc(menuPeriods.id));
   const customer = periods.flatMap((period) => {
-    const { zoneId, periodId, zoneStart, departmentStart } = period;
-    const counter = effectiveOrderStart(zoneStart, departmentStart) === "counter";
+    const { zoneId, periodId, zoneStart } = period;
+    const counter = zoneStart === "counter";
     return periodMainMenus(period, { zoneId, counter }).map((menuId) => ({
       zoneId,
       periodId,
@@ -1094,7 +1026,6 @@ export async function menuState(
     .select({
       departmentId: floorZones.departmentId,
       zoneStart: floorZones.orderStart,
-      departmentStart: departments.orderStart,
     })
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
@@ -1120,7 +1051,7 @@ export async function menuState(
     zoneId,
     zone.departmentId,
     at,
-    effectiveOrderStart(zone.zoneStart, zone.departmentStart),
+    zone.zoneStart ?? "table",
   );
   const published = await zoneLiveDocuments(tx, zoneId);
   const ended = new Map(service.endedMenus.map((menu) => [menu.menuId, menu]));

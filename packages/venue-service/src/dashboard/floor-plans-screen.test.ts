@@ -159,9 +159,9 @@ it("keeps the first set and a zone with no tables reachable, but excludes a depa
   const { root } = await mountScreen({ model });
   const counter = section(root, "Counter kitchen");
   expect(counter?.textContent ?? "").toContain("Counter kitchen has no table-service zones");
-  expect(
-    text(counter.querySelector('a[href="/venue-operations/department/counter/view/service"]')!),
-  ).toBe("Change how its orders start");
+  expect(text(counter.querySelector('a[href="/venue-operations/department/counter"]')!)).toBe(
+    "Change how its orders start",
+  );
   expect(counter.querySelector("table, wt-button, wt-row-actions")).toBeNull();
   expect(counter.textContent).not.toContain("Existing");
   expect(text(section(root, "Deli"))).toContain(

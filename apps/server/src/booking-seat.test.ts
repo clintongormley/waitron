@@ -265,8 +265,12 @@ describe("bookings seat route → real seatTable", () => {
     const v = await setupVenue();
     const app = mountApp(v.ctx);
     const { tableId, zoneId } = await withTransaction(db, async (tx: Transaction) => {
-      const counter = await createDepartment(tx, { name: "Counter", orderStart: "counter" });
-      const zone = await createServiceZone(tx, { name: "Bar", departmentId: counter.id });
+      const counter = await createDepartment(tx, { name: "Counter" });
+      const zone = await createServiceZone(tx, {
+        name: "Bar",
+        departmentId: counter.id,
+        orderStart: "counter",
+      });
       const { id } = await createTable(tx, { label: "B1", zoneId: zone.id });
       return { tableId: id, zoneId: zone.id };
     });
@@ -620,7 +624,6 @@ describe("booking writes check the floor plan due at the booked time", () => {
     const tableId = await withTransaction(db, async (tx) => {
       const department = await createDepartment(tx, {
         name: "Terrace service",
-        orderStart: "table",
       });
       const { id: zoneId } = await createServiceZone(tx, {
         name: "Terrace",

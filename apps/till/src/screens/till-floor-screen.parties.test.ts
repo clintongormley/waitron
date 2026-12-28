@@ -91,7 +91,6 @@ async function mountFloor(
       {
         id: "z1",
         name: "Dining room",
-        displayOrder: 0,
         active: true,
         closesAt: null,
         closed: false,
@@ -839,7 +838,6 @@ describe("till-floor-screen: a party's release reminder", () => {
         {
           id: "z1",
           name: "Dining room",
-          displayOrder: 0,
           active: true,
           closesAt: null,
           closed: false,

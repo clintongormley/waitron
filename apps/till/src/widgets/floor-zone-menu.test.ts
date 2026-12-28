@@ -23,7 +23,6 @@ beforeEach(() => setLocale("en"));
 const terrace: FloorZone = {
   id: "z1",
   name: "Terrace",
-  displayOrder: 0,
   active: true,
   closesAt: null,
   closed: false,

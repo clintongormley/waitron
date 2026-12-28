@@ -118,7 +118,7 @@ beforeEach(async () => {
 });
 async function target() {
   return run(async (tx) => {
-    const department = await createDepartment(tx, { name: "Events", orderStart: "table" });
+    const department = await createDepartment(tx, { name: "Events" });
     const zone = await createServiceZone(tx, {
       name: "Garden",
       departmentId: department.id,
@@ -440,7 +440,6 @@ describe("stale floor identifiers", () => {
     const f = await run(async (tx) => {
       const department = await createDepartment(tx, {
         name: randomUUID(),
-        orderStart: "table",
       });
       const zone = await createServiceZone(tx, {
         name: randomUUID(),

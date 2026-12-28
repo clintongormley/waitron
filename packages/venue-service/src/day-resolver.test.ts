@@ -62,7 +62,7 @@ async function venue(options: { oneSeason?: boolean } = {}) {
     dayCutover: "06:00",
   });
   const departmentId = await scoped(
-    async (tx) => (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id,
+    async (tx) => (await createDepartment(tx, { name: "Restaurant" })).id,
   );
   const zones = await db
     .insert(floorZones)
@@ -190,7 +190,7 @@ describe("resolveDepartmentDays", () => {
       timeZone: "Europe/Madrid",
     });
     const departmentId = await scoped(
-      async (tx) => (await createDepartment(tx, { name: "Bar", orderStart: "table" })).id,
+      async (tx) => (await createDepartment(tx, { name: "Bar" })).id,
     );
     const days = await scoped((tx) =>
       resolveDepartmentDays(tx, departmentId, ["2030-11-30"], CLOCK),
@@ -368,7 +368,7 @@ describe("a day plan shared between resolvers", () => {
       [WEDNESDAY]: [{ periodId: v.breakfast, startsAt: "09:00", endsAt: "12:00" }],
     });
     const second = await scoped(async (tx) => {
-      const id = (await createDepartment(tx, { name: "Second", orderStart: "table" })).id;
+      const id = (await createDepartment(tx, { name: "Second" })).id;
       const period = (
         await saveMenuPeriod(tx, id, {
           name: "Second dinner",
@@ -579,7 +579,7 @@ describe("special-day paint over the season", () => {
       zonePaint: { [v.terraza]: [{ kind: "closed", startsAt: "12:00", endsAt: "13:00" }] },
     });
     const later = await scoped(async (tx) => {
-      const id = (await createDepartment(tx, { name: "Later", orderStart: "table" })).id;
+      const id = (await createDepartment(tx, { name: "Later" })).id;
       const period = (
         await saveMenuPeriod(tx, id, {
           name: "Later dinner",
@@ -692,7 +692,7 @@ describe("special-day paint over the season", () => {
   it("closes Deli by all-day paint while Restaurant keeps its overnight hours", async () => {
     const v = await autumnAndWinter();
     const deli = await scoped(async (tx) => {
-      const { id } = await createDepartment(tx, { name: "Deli", orderStart: "table" });
+      const { id } = await createDepartment(tx, { name: "Deli" });
       const period = await saveMenuPeriod(tx, id, {
         name: "Deli service",
         menuId: v.menus.Dinner!,

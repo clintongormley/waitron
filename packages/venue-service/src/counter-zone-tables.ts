@@ -1,13 +1,6 @@
 import { and, eq, exists, or, type SQL } from "drizzle-orm";
-import {
-  departments,
-  diningTables,
-  floorPlanTables,
-  floorZones,
-  type Transaction,
-} from "@waitron/db";
+import { diningTables, floorPlanTables, floorZones, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
-import { effectiveOrderStart } from "./zone-order-start.js";
 import "./errors.js";
 
 export async function assertNoCounterTables(
@@ -15,17 +8,15 @@ export async function assertNoCounterTables(
   affectedZones: SQL,
   field: "orderStart" | "departmentId",
 ): Promise<void> {
-  const rows = await tx
+  const [counter] = await tx
     .select({
       zoneName: floorZones.name,
-      zoneOrderStart: floorZones.orderStart,
-      departmentOrderStart: departments.orderStart,
     })
     .from(floorZones)
-    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(
       and(
         affectedZones,
+        eq(floorZones.orderStart, "counter"),
         eq(floorZones.active, true),
         or(
           exists(
@@ -43,10 +34,7 @@ export async function assertNoCounterTables(
         ),
       ),
     )
-    .orderBy(floorZones.displayOrder, floorZones.name, floorZones.id);
-  const firstCounter = rows.find(
-    (row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "counter",
-  );
-  if (firstCounter !== undefined)
-    throw new AppError("zone.counter_has_tables", { field, zoneName: firstCounter.zoneName });
+    .limit(1);
+  if (counter !== undefined)
+    throw new AppError("zone.counter_has_tables", { field, zoneName: counter.zoneName });
 }

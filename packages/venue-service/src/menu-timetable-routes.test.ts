@@ -76,12 +76,12 @@ async function routed() {
   let counterZone: string;
   const made = await scoped(async (tx) => {
     await ensureDefaultSeasons(tx);
-    const restaurant = (await createDepartment(tx, { name: "Restaurant", orderStart: "table" })).id;
-    const deli = (await createDepartment(tx, { name: "Deli", orderStart: "counter" })).id;
+    const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
+    const deli = (await createDepartment(tx, { name: "Deli" })).id;
     barZone = await zone("Bar", restaurant);
     counterZone = await zone("Deli counter", deli);
     await configureZone(tx, { zoneId: barZone, departmentId: restaurant });
-    await configureZone(tx, { zoneId: counterZone, departmentId: deli });
+    await configureZone(tx, { zoneId: counterZone, departmentId: deli, orderStart: "counter" });
     const menu = async (name: string) => {
       const id = (await createMenu(tx, { name: `${name} ${fixtureId}` })).id;
       const { document } = await buildMenuDocument(tx, id);

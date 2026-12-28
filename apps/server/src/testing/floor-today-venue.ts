@@ -158,7 +158,6 @@ export async function setsDepartment(
   return withTransaction(v.db, async (tx) => {
     const department = await createDepartment(tx, {
       name: name("Dept"),
-      orderStart: "table",
     });
     const zone = await createServiceZone(tx, {
       name: name("Inside"),

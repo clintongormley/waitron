@@ -1703,10 +1703,10 @@ quan atenguis clients asseguts i la zona de recollida a **Taulell** quan lliuris
 A **Departaments**, fes clic en una fila per editar-la. Mantén premuda la tecla Ctrl (Cmd al Mac) mentre fas clic a
 la fila o a **Edita** al menú **⋮** per obrir-la en una pestanya nova i conservar la llista a la pestanya actual.
 
-Per editar una zona, obre el seu departament i tria la zona a **Zones**. Tria **Hereta** en els ajustos de servei que vols que segueixin els del
-departament. El botó amb contorn mostra l’opció del departament. Per a la recollida, tria
-**Servei de taulell** o hereta l’opció per establir quan paguen els clients i si cal imprimir un tiquet de
-recollida numerat.
+Per editar una zona, obre el seu departament i tria la zona a **Zones**. Tria el servei de
+cada zona. Per al **Servei de taulell**, indica quan paguen els clients i si cal imprimir un
+tiquet de recollida numerat. Tria **Hereta** en qualsevol dels dos ajustos per fer servir
+l’opció del departament, que mostra el botó amb contorn.
 
 Per canviar quan **Taules** avisa d’una taula sense comanda o sense activitat, obre la pestanya
 **Taules** del departament. Configura els recordatoris dels [torns de plats en espera](kitchen-service.md#request-cooking) a
