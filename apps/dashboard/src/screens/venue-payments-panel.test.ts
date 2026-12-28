@@ -1,7 +1,7 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { PaymentSettingsView } from "../api/payments-api.js";
@@ -104,6 +104,11 @@ it("saves an equal split with offers off and starts the next edit today", async 
   await page.getByRole("heading", { name: "Payments" }).click();
   expect(people.error).toBe("");
   expect(date().error).toBe(EMPTY_REQUIRED);
+  const input = date().shadowRoot!.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("01");
+  expect(input.validity.badInput).toBe(true);
+  await expect.element(page.getByText("The date is not valid.")).toBeVisible();
   await expect.element(save).toBeDisabled();
   date().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "2026-12-27" } }));
   await expect.element(save).toBeDisabled();
@@ -448,6 +453,72 @@ it("keeps an open edit on Deli when Bar appears and reloads a refused list", asy
   await expect
     .poll(() => el.shadowRoot!.querySelector("wt-combobox")!.values, { timeout: 1000 })
     .toEqual([]);
+});
+
+it("lets staff save tip offers after reverting a change to an empty sharing list", async () => {
+  const savePaymentSettings = vi
+    .fn()
+    .mockResolvedValue({ ...initial, tipsEnabled: true, revision: 4 });
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
+    api: {
+      getPaymentSettings: async () => initial,
+      savePaymentSettings,
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [{ id: "p", displayName: "Ana" }],
+        departments: [
+          { id: "d", name: "Deli", choice: { method: "own", personIds: [], from: "2026-12-01" } },
+        ],
+      }),
+    } as unknown as DashboardApi,
+  });
+  const save = page.getByRole("button", { name: "Save" });
+  await page.getByRole("switch", { name: "Offer tips at the till" }).click();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  await save.click();
+  const people = el.shadowRoot!.querySelector("wt-combobox")!;
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  await page.getByRole("radio", { name: "Each waiter keeps their own" }).click();
+  expect(people.error).toBe("");
+  await expect.element(save).toBeEnabled();
+  await save.click();
+  expect(savePaymentSettings).toHaveBeenCalledWith({ ...initial, tipsEnabled: true });
+});
+
+it("keeps a department's missing people marked when payment settings refresh", async () => {
+  const liveData = new LiveData();
+  const getPaymentSettings = vi
+    .fn()
+    .mockResolvedValueOnce(initial)
+    .mockResolvedValue({ ...initial, tipsEnabled: true, revision: 4 });
+  const { el } = await mountWidget<VenuePaymentsPanel>("dashboard-venue-payments-panel", {
+    canConfigure: true,
+    api: {
+      liveData,
+      getPaymentSettings,
+      tipSharing: async () => ({
+        today: "2026-12-26",
+        people: [{ id: "p", displayName: "Ana" }],
+        departments: ["Cafe", "Deli"].map((name) => ({ id: name, name, choice: null })),
+      }),
+    } as unknown as DashboardApi,
+  });
+  await page.getByRole("button", { name: /Deli/ }).click();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  const save = page.getByRole("button", { name: "Save" }).last();
+  await save.click();
+  const people = el.shadowRoot!.querySelector("wt-combobox")!;
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  liveData.invalidate([{ type: "settings.payments" }]);
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-switch")!.checked).toBe(true);
+  expect(people.error).toBe(EMPTY_REQUIRED);
+  await expect.element(save).toBeDisabled();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  await page.getByRole("button", { name: /Cafe/ }).click();
+  await page.getByRole("radio", { name: "Shared" }).click();
+  expect(el.shadowRoot!.querySelector("wt-combobox")!.error).toBe("");
+  await expect.element(save).toBeEnabled();
 });
 
 it("marks a refused department list and clears the refresh warning on reopening", async () => {

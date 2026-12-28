@@ -227,7 +227,7 @@ export class VenuePaymentsPanel extends LitElement {
   }
 
   #resetDraft(view: PaymentSettingsView): void {
-    this.#feedback.reset();
+    if (!this.editor) this.#feedback.reset();
     this.#read = view;
     this.#initialChoice =
       this.sharing?.departments.length === 1 ? this.sharing.departments[0]!.choice : null;
@@ -263,6 +263,7 @@ export class VenuePaymentsPanel extends LitElement {
 
   #change(draft: TipsDraft): void {
     if (this.saving) return;
+    if (sameChoice(draft.choice, this.#initialChoice)) this.#feedback.reset();
     this.draft = draft;
     this.fieldError = undefined;
     this.saveError = "";

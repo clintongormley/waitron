@@ -80,6 +80,10 @@ it("focuses the missing network and only disables Join after the first press", a
   expect(password.error).toBe(EMPTY_REQUIRED);
   expect(join.disabled).toBe(true);
   expect(joinBoxNetwork).not.toHaveBeenCalled();
+  await type(password, "password first");
+  await el.updateComplete;
+  expect(join.disabled).toBe(true);
+  await type(password, "");
   await chooseOption(choice, "426172:wpa-psk");
   expect(choice.error).toBe("");
   expect(join.disabled).toBe(true);
