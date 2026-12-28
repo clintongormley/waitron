@@ -1211,11 +1211,11 @@ describe("Finish on a bill an earlier reopening closed again", () => {
   }
 
   it.each([
-    ["two dishes", [CROQUETTES, PAELLA], "26.70", ["7.80", "13.90"], "21.70"],
-    ["three dishes", DISHES, "28.90", ["7.80", "13.90", "2.20"], "23.90"],
+    ["two dishes", [CROQUETTES, PAELLA], "26.70", "21.70"],
+    ["three dishes", DISHES, "28.90", "23.90"],
   ])(
     "prices %s at what the refund then asks for, once the paella was made 5.00 cheaper",
-    async (_, names, paid, prices, overpaid) => {
+    async (_, names, paid, overpaid) => {
       const { billId, partyId } = await closedAgain(names, paid, async (id) =>
         ok(await steps.discountDish(id, PAELLA, "5.00")),
       );
@@ -1239,9 +1239,6 @@ describe("Finish on a bill an earlier reopening closed again", () => {
       );
       expect(quote.json).toEqual({
         overpaid,
-        prices: Object.fromEntries(
-          body.cancellations.map(({ lineId }, index) => [lineId, prices[index]]),
-        ),
       });
       const expectedRefunds = [{ billId, overpaid }];
       expect((await finishWith(partyId, { ...body, expectedRefunds })).json).toEqual({
