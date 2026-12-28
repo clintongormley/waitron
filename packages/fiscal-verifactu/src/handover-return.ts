@@ -188,9 +188,8 @@ export async function readReturnedOriginals(
     order by id`);
   // The swap files the credit just before the full invoice, on one chain, so a return holding the
   // full invoice's record holds the credit's too, or the receiver already does.
-  // Ids follow the box's clock, and a later move is refused until the one before it is stored.
   const reissues = tx.all<ReturnRow>(sql`select * from sale_reissues
-    where invoice_sale_id in ${saleIds} order by rowid`);
+    where invoice_sale_id in ${saleIds} order by id`);
   return {
     records,
     sales,
