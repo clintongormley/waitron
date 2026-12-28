@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { IssuanceRefusal } from "@waitron/core";
 import {
   advanceOutcomes,
   drawerEntries,
@@ -12,7 +13,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { addDay, decimal } from "@waitron/shared";
+import { addDay, AppError, decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -20,6 +21,7 @@ import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { tenderRefundBySubmission } from "./settled-bill-payable.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { startOnlinePayment } from "./online-payment.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
@@ -32,6 +34,8 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
+import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import {
   adminTillCookie,
@@ -303,6 +307,86 @@ async function corrections(billId: string) {
 }
 
 describe("Finish with a dish never served", () => {
+  const day = dayCloseReopenedSteps(() => advanceVenue);
+  it.each(["manual close", "day close"])(
+    "keeps the cash refund when filing is refused and corrects once at %s",
+    async (how) => {
+      const { billId, partyId } = await paidTable(["cash 28.90"]);
+      const filed = fiscalRecordCount(venue());
+      ok(await finish(partyId, [billId], [CROQUETTES]));
+      const [payment] = (await balanceOf(billId)).payments;
+      const submissionId = randomUUID();
+      const giveBack = () => refund(billId, payment!.id, "7.80", { submissionId });
+      const record = vi.spyOn(venue().backend, "recordCorrection").mockRejectedValueOnce(
+        new IssuanceRefusal(new AppError("fiscal.fingerprint_mismatch", {}), {
+          origin: venue().cfg.origin,
+          detectedAt: new Date(),
+        }),
+      );
+      try {
+        ok(await giveBack());
+        expect(record).toHaveBeenCalledOnce();
+      } finally {
+        record.mockRestore();
+      }
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2890 });
+      expect(await statusOf(venue(), billId)).toBe("open");
+      expect(fiscalRecordCount(venue())).toBe(filed);
+
+      if (how === "manual close") await steps.closeReopenedByPrint(billId);
+      else expect(await newDayCloseJob(venue(), await day.nextDayClose()).pass()).toBeNull();
+      const corrected = await day.correctionsOf(billId);
+      expect(corrected).toMatchObject([{ total: -780, leaves: 2110 }]);
+      ok(await giveBack());
+      await closedHolding(billId, 2110);
+      expect(await day.correctionsOf(billId)).toEqual(corrected);
+    },
+  );
+
+  it("corrects at day close without paying out, then refunds without another correction", async () => {
+    const pays = ["cash 28.90"];
+    const { billId, partyId } = await paidTable(pays);
+    ok(await finish(partyId, [billId], [CROQUETTES]));
+    expect(await newDayCloseJob(venue(), await day.nextDayClose()).pass()).toBeNull();
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2890, declared: 2110 });
+    const corrected = await day.correctionsOf(billId);
+    expect(corrected).toMatchObject([{ total: -780, leaves: 2110 }]);
+    await press(billId, pays, "cash: 7.80 of cash 28.90");
+    await closedHolding(billId, 2110);
+    expect(await day.correctionsOf(billId)).toEqual(corrected);
+  });
+
+  it("waits for clock confirmation after the reader refunds the dish, then files without paying twice", async () => {
+    const { billId, partyId } = await paidTable(["reader 28.90"]);
+    ok(await finish(partyId, [billId], [CROQUETTES]));
+    const [payment] = (await balanceOf(billId)).payments;
+    const { card, backend } = venue();
+    const before = card.refundCalls.length;
+    const filed = fiscalRecordCount(venue());
+    let confirmed = false;
+    const holds = () => !confirmed && card.refundCalls.length > before;
+    const app = venue().appWith({
+      backend: gateSeatOnStartClock(backend, holds),
+      clockUnconfirmed: holds,
+    });
+    const submissionId = randomUUID();
+    card.scriptNextRefund({ made: "completed", answer: "made" });
+    const giveBack = () => refund(billId, payment!.id, "7.80", { submissionId, app });
+    expect(await giveBack()).toMatchObject({ status: 200, json: { refund: { state: "pending" } } });
+    expect(card.refundCalls).toHaveLength(before + 1);
+    expect(await statusOf(venue(), billId)).toBe("open");
+    expect(fiscalRecordCount(venue())).toBe(filed);
+
+    confirmed = true;
+    expect(await giveBack()).toMatchObject({
+      status: 200,
+      json: { refund: { state: "completed" } },
+    });
+    expect(card.refundCalls).toHaveLength(before + 1);
+    await closedHolding(billId, 2110);
+    expect(await day.correctionsOf(billId)).toMatchObject([{ total: -780, leaves: 2110 }]);
+  });
+
   // Several presses are split by "; ". `filed` names the bill's own receipt first.
   it.each`
     pays                                           | unserved        | back                                                             | kept    | filed
