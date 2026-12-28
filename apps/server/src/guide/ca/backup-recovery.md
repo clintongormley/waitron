@@ -171,7 +171,7 @@ Per a Waitron Cloud, tria **Restaura des d’una còpia de seguretat** i despré
 mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova l’aprovació**.
 
 El servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
-Comprova’n la data i l’hora. Escriu la **Clau mestra** d’aquesta còpia o tria el paquet de recuperació. També pots
+Si hi ha més de cinc còpies, tria **Mostra’n més** per veure còpies anteriors. Comprova’n la data i l’hora. Escriu la **Clau mestra** d’aquesta còpia o tria el paquet de recuperació. També pots
 canviar de còpia després de triar **Revisa la còpia**. Si la pàgina mostra «Vols restaurar aquesta còpia de seguretat?»,
 tria primer **Enrere**. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**. Si
 encara no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi hagi una.
@@ -198,9 +198,9 @@ teva ubicació figura com a **Desconeguda**, el servidor no sap quan s’hi van 
 Hi poden faltar vendes i canvis recents. La restauració substitueix la base de dades d’aquest servidor.
 Perdràs les vendes i els canvis posteriors a la còpia.
 
-Si la pàgina mostra **Còpia en directe**, la còpia contínua de la teva ubicació es va actualitzar després de crear
-el fitxer que has triat. Tria **Fes servir la còpia en directe** per revisar aquesta
-còpia, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer. Si el servidor no pot
+Si Waitron Cloud ofereix una còpia contínua més recent, tria **Fes servir la còpia contínua** per revisar-la amb la mateixa aprovació. **Enrere** et torna a la llista.
+
+Per a un fitxer, si la pàgina mostra **Còpia contínua**, la còpia de la teva ubicació es va actualitzar després de crear el fitxer que has triat. Tria **Fes servir la còpia contínua** per revisar-la, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer. Si el servidor no pot
 consultar aquesta ubicació, la pàgina no n’indica res.
 
 A **Abans de restaurar**, marca cada casella només quan hagis comprovat que l’afirmació és certa.
@@ -210,7 +210,7 @@ A **Abans de restaurar**, marca cada casella només quan hagis comprovat que l�
 - Ningú més està configurant ni restaurant un servidor d’aquesta empresa.
 
 Tria **Restaura la còpia**. Si veus «Pot ser que el servidor anterior encara funcioni», comprova que està apagat
-definitivament abans de marcar la casella addicional. Si restaures des de la teva ubicació de la còpia de seguretat,
+definitivament abans de marcar la casella addicional, si apareix. Si veus aquest avís en revisar una còpia contínua de Cloud, no hi ha cap casella per marcar. Mantén apagat el servidor anterior, espera 11 minuts des de la darrera pujada i torna a triar **Revisa la còpia**. Si restaures des de la teva ubicació de la còpia de seguretat,
 pot ser que ja et demani aquesta confirmació en triar **Revisa la còpia**.
 
 Si veus «Aquest servidor no pot restaurar aquesta còpia», **Tria una altra còpia** et torna a

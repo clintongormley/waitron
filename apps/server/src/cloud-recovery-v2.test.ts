@@ -192,6 +192,28 @@ describe("live Cloud selection", () => {
     sourceDigest: "b".repeat(64),
     recoverableAt: point.capturedAt,
   };
+  it("puts a newer scheduled backup ahead of a stalled continuous copy", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, live: true });
+    const recoverableAt = "2026-09-23T12:00:00.000Z";
+    f.rewrite = (action, result) =>
+      action === "points"
+        ? {
+            ...result,
+            live: { ...source, recoverableAt },
+            points: [
+              { ...point, retention: "weekly" },
+              { ...older, retention: "monthly" },
+            ],
+          }
+        : result;
+    await client.start();
+    expect((await client.points()).points).toMatchObject([
+      { id: point.id, kind: "weekly" },
+      { id: source.sourceDigest, capturedAt: recoverableAt, kind: "continuous" },
+      { id: older.id, kind: "monthly" },
+    ]);
+  });
   it("renews temporary access only for the same approved live copy and location", async () => {
     const f = await fixture();
     const client = createCloudRecoveryClient({ ...f.options, live: true });
@@ -341,6 +363,7 @@ describe("live Cloud selection", () => {
     };
     await client.start();
     const summary = {
+      kind: "continuous",
       id: source.sourceDigest,
       venueId: point.venueId,
       capturedAt: point.capturedAt,

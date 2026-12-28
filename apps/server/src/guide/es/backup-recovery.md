@@ -157,7 +157,7 @@ Para Waitron Cloud, elige **Iniciar la recuperación desde Cloud**, introduce el
 muestra la página en tu cuenta de Waitron Cloud (**Abrir Waitron Cloud**) y aprueba allí la
 solicitud. En el servidor, elige **Comprobar la aprobación**. El servidor selecciona la copia
 indicada en la aprobación de Cloud o la copia comprobada más reciente si no se indicó ninguna.
-Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
+Si hay más de cinco copias, elige **Mostrar más** para ver copias anteriores. Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
 su paquete de recuperación. También puedes elegir otra copia después de pulsar **Revisar copia**.
 Si la página muestra «¿Restaurar esta copia de seguridad?», pulsa antes **Volver**. Selecciona la
 otra copia, introduce su clave maestra y vuelve a pulsar **Revisar copia**. Si todavía no hay copias
@@ -182,10 +182,9 @@ En «¿Restaurar esta copia de seguridad?», comprueba la fecha de la copia. Si 
 copia de seguridad. Pueden faltar ventas y cambios recientes. La restauración sustituye la base de datos
 de este servidor. Se pierden las ventas y los cambios posteriores a la copia.
 
-Si la página muestra **Copia en directo**, la copia continua de tu ubicación de la copia de seguridad
-se actualizó después de crear el archivo que elegiste. Elige **Usar la
-copia en directo** para revisar esa copia, con su ubicación y su clave maestra ya rellenadas.
-**Volver** te devuelve al archivo. Si el servidor no puede consultar esa ubicación, la página no dice nada.
+Si Waitron Cloud ofrece una copia continua más reciente, elige **Usar la copia continua** para revisarla con la misma aprobación. **Volver** te devuelve a la lista.
+
+Para un archivo, si la página muestra **Copia continua**, la copia de tu ubicación de la copia de seguridad se actualizó después de crear el archivo que elegiste. Elige **Usar la copia continua** para revisarla, con su ubicación y su clave maestra ya rellenadas. **Volver** te devuelve al archivo. Si el servidor no puede consultar esa ubicación, la página no dice nada.
 
 En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que se cumple.
 
@@ -194,7 +193,7 @@ En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que s
 - Nadie más está configurando ni restaurando un servidor de esta empresa.
 
 Elige **Restaurar la copia**. Si aparece «Puede que el servidor anterior siga funcionando»,
-comprueba que está apagado para siempre antes de marcar la casilla adicional. Si usas la
+comprueba que está apagado para siempre antes de marcar la casilla adicional, si aparece. Si ves este aviso al revisar una copia continua de Cloud, no hay casilla que marcar. Mantén apagado el servidor anterior, espera 11 minutos desde la última subida y vuelve a elegir **Revisar copia**. Si usas la
 ubicación de la copia de seguridad, esta pregunta puede aparecer ya al elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve

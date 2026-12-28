@@ -46,6 +46,34 @@ function location(file: DriveFileChoice): string {
 
 const pageSize = 5;
 
+export function backupLimit(selected: number, limit = pageSize): number {
+  return Math.max(limit, Math.ceil((selected + 1) / pageSize) * pageSize);
+}
+
+export function moreBackups(
+  host: LitElement,
+  total: number,
+  visible: number,
+  disabled: boolean,
+  reveal: (limit: number) => void,
+): TemplateResult | typeof nothing {
+  if (total <= visible) return nothing;
+  return html`<wt-button
+    class="more"
+    data-test="show-more"
+    variant="ghost"
+    size="sm"
+    ?disabled=${disabled}
+    @click=${async () => {
+      reveal(visible + pageSize);
+      host.requestUpdate();
+      await host.updateComplete;
+      host.renderRoot.querySelectorAll<HTMLInputElement>("input[type=radio]")[visible]?.focus();
+    }}
+    >${t("restore.show_more")}</wt-button
+  >`;
+}
+
 interface Row {
   choice: BackupFileChoice;
   name: string;
@@ -89,10 +117,6 @@ export class SetupDriveBackups extends LitElement {
       fieldset:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
-      }
-      .more {
-        display: block;
-        margin-block-end: var(--wt-space-2);
       }
       .required {
         color: var(--wt-color-danger);
@@ -359,7 +383,7 @@ export class SetupDriveBackups extends LitElement {
       ...(this.rows ?? []),
     ];
     const selected = rows.findIndex((row) => this.#checked(row));
-    this.#limit = Math.max(this.#limit, Math.ceil((selected + 1) / pageSize) * pageSize);
+    this.#limit = backupLimit(selected, this.#limit);
     const visible = this.spare ? rows.length : this.#limit;
     return html`<fieldset
       class="backup-choices"
@@ -384,26 +408,9 @@ export class SetupDriveBackups extends LitElement {
               ${rows.slice(0, visible).map((row) => this.#row(row, showBox))}
             </ul>`
       }
-      ${
-        rows.length > visible
-          ? html`<wt-button
-              class="more"
-              data-test="show-more"
-              variant="ghost"
-              size="sm"
-              ?disabled=${this.disabled}
-              @click=${async () => {
-                this.#limit = visible + pageSize;
-                this.requestUpdate();
-                await this.updateComplete;
-                this.renderRoot
-                  .querySelectorAll<HTMLInputElement>("input[type=radio]")
-                  [visible]?.focus();
-              }}
-              >${t("restore.show_more")}</wt-button
-            >`
-          : nothing
-      }
+      ${moreBackups(this, rows.length, visible, this.disabled, (limit) => {
+        this.#limit = limit;
+      })}
       ${
         this.looking
           ? rows.length

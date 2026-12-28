@@ -5796,6 +5796,17 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     });
   });
 
+  it("shows a full disk on the Cloud restore page", async () => {
+    const el = await approvedCloudApp({
+      restoreFromCloud: vi
+        .fn()
+        .mockRejectedValue({ code: "restore.stream_disk_full", status: 507 }),
+    });
+    cloudRecoveryAction(el, "restore", pointId, true);
+    await flush(el);
+    expect(await bottomOf(await cloudScreen(el))).toBe(shellEn["shell.restore.space"]);
+  });
+
   it.each([[{}], [{ field: "kit" }], [{ field: 5 }]])(
     "says the server rejected the details when its request check names no field, or one other than oldBoxGone or pointId (%o)",
     async (params) => {

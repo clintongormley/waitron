@@ -15,7 +15,9 @@ export const restoreEn = {
   "restore.facts.keep":
     "The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.",
   "restore.facts.date_unknown": "Unknown",
-  "restore.facts.live_backup": "Live backup",
+  "restore.facts.live_backup": "Continuous copy",
+  "restore.facts.weekly": "Weekly backup",
+  "restore.facts.monthly": "Monthly backup",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "More about this backup",
   "restore.facts.key_note":
@@ -35,9 +37,9 @@ export const restoreEn = {
   "restore.review.alone_why": "Two invoices could get the same number.",
   "restore.review.alone_missing":
     "Confirm that nobody else is setting up or restoring a box for this business.",
-  "restore.review.newer_live_copy": "The live backup is newer than this backup.",
-  "restore.review.live_newer": "The live backup was updated after this file was made.",
-  "restore.review.use_live": "Use the live backup instead",
+  "restore.review.newer_live_copy": "The continuous copy is newer than this backup.",
+  "restore.review.live_newer": "The continuous copy was updated after this file was made.",
+  "restore.review.use_live": "Use the continuous copy instead",
   "restore.review.other_key": "This backup needs another master key",
   "restore.cannot.heading": "This box cannot restore this backup",
   "restore.cannot.reason": "It cannot use the backup's invoicing settings.",
@@ -105,6 +107,7 @@ export const restoreEn = {
   "restore_bucket.check.old_box": "Your answer about the old box was not accepted.",
   "restore_bucket.back": "Back",
 
+  "cloud_restore.recent": "The old box may still be working.",
   "cloud_restore.heading": "Restore from Waitron Cloud",
   "cloud_restore.start": "Start Cloud recovery",
   "cloud_restore.expired": "This recovery request has expired.",
@@ -181,7 +184,9 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.facts.keep":
     "Puede que la AEAT tampoco tenga esas ventas. Conserva los tickets en papel y el dinero del cajón.",
   "restore.facts.date_unknown": "Desconocida",
-  "restore.facts.live_backup": "Copia en directo",
+  "restore.facts.live_backup": "Copia continua",
+  "restore.facts.weekly": "Copia semanal",
+  "restore.facts.monthly": "Copia mensual",
   "restore.facts.mode": "Modo",
   "restore.facts.more": "Más sobre esta copia",
   "restore.facts.key_note":
@@ -204,9 +209,9 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Dos facturas podrían tener el mismo número.",
   "restore.review.alone_missing":
     "Confirma que nadie más está configurando ni restaurando un servidor de esta empresa.",
-  "restore.review.newer_live_copy": "La copia en directo es más reciente que esta copia.",
-  "restore.review.live_newer": "La copia en directo se actualizó después de crear este archivo.",
-  "restore.review.use_live": "Usar la copia en directo",
+  "restore.review.newer_live_copy": "La copia continua es más reciente que esta copia.",
+  "restore.review.live_newer": "La copia continua se actualizó después de crear este archivo.",
+  "restore.review.use_live": "Usar la copia continua",
   "restore.review.other_key": "Esta copia necesita otra clave maestra",
   "restore.cannot.heading": "Este servidor no puede restaurar esta copia",
   "restore.cannot.reason": "No puede usar la configuración de facturación de la copia.",
@@ -277,6 +282,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box": "No se ha aceptado tu respuesta sobre el servidor anterior.",
   "restore_bucket.back": "Volver",
 
+  "cloud_restore.recent": "Puede que el servidor anterior siga funcionando.",
   "cloud_restore.heading": "Restaurar desde Waitron Cloud",
   "cloud_restore.start": "Iniciar la recuperación desde Cloud",
   "cloud_restore.expired": "Esta solicitud de recuperación ha caducado.",
@@ -355,7 +361,9 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.facts.keep":
     "Potser l’AEAT tampoc no té aquestes vendes. Conserva els tiquets en paper i els diners del calaix.",
   "restore.facts.date_unknown": "Desconeguda",
-  "restore.facts.live_backup": "Còpia en directe",
+  "restore.facts.live_backup": "Còpia contínua",
+  "restore.facts.weekly": "Còpia setmanal",
+  "restore.facts.monthly": "Còpia mensual",
   "restore.facts.mode": "Mode",
   "restore.facts.more": "Més sobre aquesta còpia",
   "restore.facts.key_note":
@@ -376,10 +384,10 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.review.alone_why": "Dues factures podrien tenir el mateix número.",
   "restore.review.alone_missing":
     "Confirma que ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
-  "restore.review.newer_live_copy": "La còpia en directe és més recent que aquesta còpia.",
+  "restore.review.newer_live_copy": "La còpia contínua és més recent que aquesta còpia.",
   "restore.review.live_newer":
-    "La còpia en directe es va actualitzar després de crear aquest fitxer.",
-  "restore.review.use_live": "Fes servir la còpia en directe",
+    "La còpia contínua es va actualitzar després de crear aquest fitxer.",
+  "restore.review.use_live": "Fes servir la còpia contínua",
   "restore.review.other_key": "Aquesta còpia necessita una altra clau mestra",
   "restore.cannot.heading": "Aquest servidor no pot restaurar aquesta còpia",
   "restore.cannot.reason": "No pot fer servir la configuració de facturació de la còpia.",
@@ -450,6 +458,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box": "No s’ha acceptat la resposta sobre el servidor antic.",
   "restore_bucket.back": "Enrere",
 
+  "cloud_restore.recent": "Pot ser que el servidor anterior encara funcioni.",
   "cloud_restore.heading": "Restaura des de Waitron Cloud",
   "cloud_restore.start": "Inicia la recuperació de Cloud",
   "cloud_restore.expired": "La sol·licitud de recuperació ha caducat.",
@@ -540,6 +549,7 @@ export const restoreValencia = {
   "restore_bucket.find": "Cerca còpies",
   "restore_bucket.empty": "No s’ha trobat cap còpia de seguretat en esta ubicació.",
   "restore_bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
+  "cloud_restore.recent": "Pot ser que el servidor anterior encara funcione.",
   "cloud_restore.enter_code": "Introduïx este codi en el compte de Waitron Cloud:",
   "cloud_restore.open_cloud": "Obri Waitron Cloud",
   "cloud_restore.no_checked_copies":
@@ -559,9 +569,8 @@ export const restoreValencia = {
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’esta empresa.",
   "restore.review.alone_missing":
     "Confirma que ningú més està configurant ni restaurant un servidor d’esta empresa.",
-  "restore.review.newer_live_copy": "La còpia en directe és més recent que esta còpia.",
-  "restore.review.live_newer":
-    "La còpia en directe es va actualitzar després de crear este fitxer.",
+  "restore.review.newer_live_copy": "La còpia contínua és més recent que esta còpia.",
+  "restore.review.live_newer": "La còpia contínua es va actualitzar després de crear este fitxer.",
   "restore.review.other_key": "Esta còpia necessita una altra clau mestra",
   "restore.cannot.heading": "Este servidor no pot restaurar esta còpia",
 } satisfies Partial<typeof restoreCa>;

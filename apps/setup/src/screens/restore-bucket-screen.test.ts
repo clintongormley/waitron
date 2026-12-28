@@ -347,7 +347,7 @@ describe("the backup location's page before", () => {
     });
     press(el);
     await checkShown(el);
-    expect(await bottomIn(checkOf(el)!)).toBe("The live backup is newer than this backup.");
+    expect(await bottomIn(checkOf(el)!)).toBe("The continuous copy is newer than this backup.");
     inCheck(el, "[data-test=use-live]")!.click();
     await vi.waitFor(() =>
       expect(previewBucketRestore).toHaveBeenCalledWith(

@@ -379,7 +379,13 @@ export function livePoint(source: unknown, venueId: string) {
   )
     throw new AppError("cloud.unavailable", {});
   return {
-    summary: { id: source.sourceDigest, venueId, capturedAt: source.recoverableAt, modules: {} },
+    summary: {
+      kind: "continuous" as const,
+      id: source.sourceDigest,
+      venueId,
+      capturedAt: source.recoverableAt,
+      modules: {},
+    },
     live: { venueId, sourceNodeId: source.sourceNodeId, recoverableAt: source.recoverableAt },
   };
 }

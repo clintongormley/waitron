@@ -63,6 +63,7 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ attribute: false }) masterKey = "";
   @property({ attribute: false }) bucket?: RecoveryBucket;
   @property({ attribute: false }) cloudPointId?: string;
+  @property({ attribute: false }) newerCloudCopyAt?: string;
   @property({ attribute: false }) selectionId?: string;
   @property({ type: Boolean }) reviewDisabled = false;
   /** The person's answer to the old-box question, given before Review. */
@@ -88,6 +89,8 @@ export class SetupRecoveryCopy extends LitElement {
     | "environment"
     | "file"
     | "capacity"
+    | "recent"
+    | "space"
     | "interrupted"
     | "unreadable"
     | "manifest"
@@ -499,38 +502,41 @@ export class SetupRecoveryCopy extends LitElement {
           (error?.code === "restore.stream_source_live" ||
             error?.code === "restore.stream_source_unchecked");
         // File and bucket restores take the copy's own environment; only Cloud refuses one.
-        this.error = oldBoxQuestion
-          ? undefined
-          : error?.code === "restore.copy_changed" && this.#fileSource
-            ? "changed"
-            : error?.code === "restore.manifest_invalid"
-              ? error.params?.reason === "unsupported"
-                ? "unsupported"
-                : "manifest"
-              : error?.code === "restore.connection_interrupted"
-                ? "interrupted"
-                : fileRefusal(error) === "unreadable"
-                  ? "unreadable"
-                  : error?.code === "restore.archive_resource_limit"
-                    ? "capacity"
-                    : this.#fileSource && refusedKeyName(error) !== undefined
-                      ? "namedKey"
-                      : error?.code === "promotion.break_glass_invalid" || field === "masterKey"
-                        ? "key"
-                        : cloudPointId !== undefined &&
-                            error?.code === "restore.environment_mismatch"
-                          ? "environment"
-                          : error?.code === "backup.artifact_invalid" ||
-                              error?.code === "backup.archive_invalid" ||
-                              error?.code === "recovery.passphrase_invalid" ||
-                              fileRefusal(error) === "file"
-                            ? "file"
-                            : error?.code === "provisioning.database_ahead" ||
-                                error?.code === "restore.schema_too_new"
-                              ? "version"
-                              : error?.code === "restore.stream_pointer_missing"
-                                ? "noCopy"
-                                : "failed";
+        if (cloudPointId && error?.code === "restore.stream_source_live") this.error = "recent";
+        else if (cloudPointId && error?.code === "restore.stream_disk_full") this.error = "space";
+        else
+          this.error = oldBoxQuestion
+            ? undefined
+            : error?.code === "restore.copy_changed" && this.#fileSource
+              ? "changed"
+              : error?.code === "restore.manifest_invalid"
+                ? error.params?.reason === "unsupported"
+                  ? "unsupported"
+                  : "manifest"
+                : error?.code === "restore.connection_interrupted"
+                  ? "interrupted"
+                  : fileRefusal(error) === "unreadable"
+                    ? "unreadable"
+                    : error?.code === "restore.archive_resource_limit"
+                      ? "capacity"
+                      : this.#fileSource && refusedKeyName(error) !== undefined
+                        ? "namedKey"
+                        : error?.code === "promotion.break_glass_invalid" || field === "masterKey"
+                          ? "key"
+                          : cloudPointId !== undefined &&
+                              error?.code === "restore.environment_mismatch"
+                            ? "environment"
+                            : error?.code === "backup.artifact_invalid" ||
+                                error?.code === "backup.archive_invalid" ||
+                                error?.code === "recovery.passphrase_invalid" ||
+                                fileRefusal(error) === "file"
+                              ? "file"
+                              : error?.code === "provisioning.database_ahead" ||
+                                  error?.code === "restore.schema_too_new"
+                                ? "version"
+                                : error?.code === "restore.stream_pointer_missing"
+                                  ? "noCopy"
+                                  : "failed";
         this.#notifyRefusal(error);
       }
     } finally {
@@ -553,6 +559,8 @@ export class SetupRecoveryCopy extends LitElement {
       changed: this.#changedKey,
       noCopy: "shell.bucket.pointer_missing",
       capacity: "shell.restore.archive_resource_limit",
+      recent: "cloud_restore.recent",
+      space: "shell.restore.space",
       interrupted: "shell.restore.connection_interrupted",
       unreadable: "shell.restore.drive_file_unreadable",
       version:
@@ -583,6 +591,7 @@ export class SetupRecoveryCopy extends LitElement {
       ? nothing
       : html`<setup-restore-check
           .preview=${preview}
+          .newerCloudCopyAt=${this.newerCloudCopyAt}
           .fromStorage=${!!this.#downloaded}
           source=${this.#fileSource ? "file" : this.bucket !== undefined ? "location" : "cloud"}
           .masterKey=${this.masterKey}

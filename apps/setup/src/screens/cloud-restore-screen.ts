@@ -24,6 +24,7 @@ import type { RestoreCheckBackDetail, RestoreCheckConfirmedDetail } from "./rest
 import { RestoreReturn } from "./restore-return.js";
 import type { CloudRecoveryView, RecoveryBackupPreview } from "../api/client.js";
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
+import { backupLimit, moreBackups } from "../widgets/drive-backups.js";
 import { backupChoiceStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -68,8 +69,12 @@ export class SetupCloudRestoreScreen extends LitElement {
       fieldset {
         margin-block: var(--wt-space-4);
       }
-      .backup-choices ul {
+      .backup-choices ul:last-child {
         margin-block-end: 0;
+      }
+      .where {
+        grid-column: 2;
+        color: var(--wt-color-text-muted);
       }
       a {
         display: inline-flex;
@@ -101,6 +106,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
+  #limit = backupLimit(-1);
   @state() private masterKey = "";
   @state() private previewKeyRefusal?: ApiError;
   private readonly feedback = new FormFeedback(this);
@@ -118,6 +124,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   /** The backup the refused send named, for the approval on screen. */
   #refusedSourceId?: string;
   #returnChoiceFocus = false;
+  #reviewChoice?: { requestId: string; id: string };
   /** Choose another backup is on its way back to the list; cleared once the focus has moved. */
   #choosingAnother = false;
 
@@ -133,7 +140,7 @@ export class SetupCloudRestoreScreen extends LitElement {
 
   #currentApprovalBinding(): string | undefined {
     return this.view?.state === "approved" && this.view.point
-      ? JSON.stringify([this.view.requestId, this.view.point])
+      ? JSON.stringify([this.view.requestId, { ...this.view.point, kind: undefined }])
       : undefined;
   }
 
@@ -148,6 +155,13 @@ export class SetupCloudRestoreScreen extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
+    if (changed.has("view")) {
+      const selected = this.view?.points?.findIndex((p) => p.id === this.view?.point?.id) ?? -1;
+      this.#limit = backupLimit(
+        selected,
+        changed.get("view")?.requestId === this.view?.requestId ? this.#limit : undefined,
+      );
+    }
     const binding = this.#currentApprovalBinding();
     if (binding !== this.#approvalBinding) {
       const confirmation =
@@ -156,14 +170,21 @@ export class SetupCloudRestoreScreen extends LitElement {
         this.retryConfirmation?.approvalBinding === binding
           ? this.retryConfirmation
           : undefined;
-      this.masterKey = confirmation?.masterKey ?? "";
+      const next = this.#reviewChoice;
+      const switching =
+        next !== undefined &&
+        next.requestId === this.view?.requestId &&
+        next.id === this.view.point?.id &&
+        !this.view.selectionNotice;
+      if (!switching) this.masterKey = confirmation?.masterKey ?? "";
       this.previewKeyRefusal = undefined;
       this.#syncKeyField = true;
       this.#refusedSourceId = confirmation?.sourceId;
-      this.#return.arrive(confirmation?.reviewAgain ?? false);
+      this.#return.arrive(switching || !!confirmation?.reviewAgain);
       this.feedback.reset();
       this.#approvalBinding = binding;
     }
+    if (changed.has("view") || (changed.has("busy") && !this.busy)) this.#reviewChoice = undefined;
   }
 
   override updated(changed: PropertyValues<this>): void {
@@ -176,11 +197,17 @@ export class SetupCloudRestoreScreen extends LitElement {
       const root = this.shadowRoot!;
       // Chromium 160 leaves focus on a just-disabled control for a frame or two before <body>.
       if (document.activeElement === document.body || root.activeElement?.matches(":disabled")) {
-        (
-          this.#chosenCopy ??
-          root.querySelector<HTMLElement>("[name=backup-copy]:enabled") ??
-          root.querySelector<HTMLElement>("[data-test=open-cloud]")
-        )?.focus();
+        if (this.#return.returned) {
+          const review = root.querySelector<LitElement>("[data-test=review]");
+          void review?.updateComplete.then(() => {
+            if (document.activeElement === document.body) review.focus();
+          });
+        } else
+          (
+            this.#chosenCopy ??
+            root.querySelector<HTMLElement>("[name=backup-copy]:enabled") ??
+            root.querySelector<HTMLElement>("[data-test=open-cloud]")
+          )?.focus();
       }
     }
     if (changed.has("invalidField") && this.#keyRefusal !== undefined) {
@@ -249,8 +276,17 @@ export class SetupCloudRestoreScreen extends LitElement {
   }
 
   #copy(): TemplateResult {
+    const view = this.view!;
+    const point = view.point!;
+    const first = view.points?.[0];
+    const newer =
+      view.selectionNotice !== "fixed" &&
+      first?.kind === "continuous" &&
+      Date.parse(first.capturedAt) > Date.parse(point.capturedAt)
+        ? first
+        : undefined;
     return html`<setup-recovery-copy
-      .kept=${this.#return.returned}
+      .kept=${this.#return.returned && this.#refusedSourceId !== undefined}
       .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
       .refusal=${this.refusal}
       .liveSince=${this.liveSince}
@@ -259,7 +295,16 @@ export class SetupCloudRestoreScreen extends LitElement {
       .refusedSourceId=${this.#refusedSourceId}
       .api=${this.api}
       .boxAddress=${this.boxAddress}
-      .cloudPointId=${this.view!.point!.id}
+      .cloudPointId=${point.id}
+      .newerCloudCopyAt=${newer?.capturedAt}
+      @use-live-backup=${(event: Event) => {
+        event.stopPropagation();
+        if (!newer || this.busy) return;
+        this.#returnChoiceFocus = true;
+        this.#reviewChoice = { requestId: view.requestId, id: newer.id };
+        this.#return.copy?.back();
+        this.#dispatchAction({ action: "select", pointId: newer.id });
+      }}
       .masterKey=${this.masterKey}
       .selectionId=${this.#currentApprovalBinding()}
       .reviewDisabled=${this.busy}
@@ -285,6 +330,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   #pageBefore(): TemplateResult {
     const approved = this.view?.state === "approved" && this.view.point;
     const choices = this.view?.state === "approved" ? this.view.points : undefined;
+    const visible = choices?.slice(0, this.#limit);
     const notice = this.view?.selectionNotice;
     const selectionLocked = this.busy || this.#return.reviewing || notice === "fixed";
     const keyRefusal = this.#keyRefusal;
@@ -357,11 +403,11 @@ export class SetupCloudRestoreScreen extends LitElement {
                   >${t("cloud_restore.check")}</wt-button
                 >
                 ${
-                  choices?.length
+                  visible?.length
                     ? html`<fieldset class="backup-choices" ?disabled=${selectionLocked}>
                         <legend>${t("cloud_restore.choose_copy")}</legend>
                         <ul>
-                          ${choices.map(
+                          ${visible.map(
                             (point) =>
                               html`<li>
                                 <label>
@@ -383,10 +429,20 @@ export class SetupCloudRestoreScreen extends LitElement {
                                   <time datetime=${point.capturedAt}
                                     >${localTime(point.capturedAt) ?? point.capturedAt}</time
                                   >
+                                  ${point.kind ? html`<span class="where"> ${point.kind === "continuous" ? t("restore.facts.live_backup") : t(`restore.facts.${point.kind}`)}</span>` : nothing}
                                 </label>
                               </li>`,
                           )}
                         </ul>
+                        ${moreBackups(
+                          this,
+                          choices!.length,
+                          visible.length,
+                          selectionLocked,
+                          (limit) => {
+                            this.#limit = limit;
+                          },
+                        )}
                       </fieldset>`
                     : choices && !this.retryRead
                       ? emptyReadMessage(t("cloud_restore.no_checked_copies"))

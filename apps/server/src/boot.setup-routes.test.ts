@@ -1447,10 +1447,11 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
   }, 120_000);
 
   it.each([
-    ["", "copy"],
-    ["production", "production"],
-    ["preproduction", "preproduction"],
-  ])("records the Cloud restore mode with WAITRON_ENV set to '%s'", async (setting, expected) => {
+    ["", "copy", false],
+    ["production", "production", false],
+    ["preproduction", "preproduction", false],
+    ["preproduction", "preproduction", true],
+  ] as const)("Cloud restore %s as %s, rehearsal %s", async (setting, expected, rehearsal) => {
     beforeServerStarts();
     const venue = await freshVenue();
     const runtime = await import("./backup-verification-target.js");
@@ -1479,10 +1480,12 @@ describe("startServer — setup-mode routes that hand work to the boot's own wir
         async ({ post, stateDir }) => {
           const reply = await post("/setup-api/cloud-recovery/start", { method: "POST" });
           expect(reply.status).toBe(503);
-          expect(
-            JSON.parse(await readFile(join(stateDir, "cloud/recovery.json"), "utf8")).environment,
-          ).toBe(expected);
+          const saved = JSON.parse(await readFile(join(stateDir, "cloud/recovery.json"), "utf8"));
+          expect(saved.environment).toBe(expected);
+          if (rehearsal) expect(saved.live).toBeNull();
+          else expect(saved).not.toHaveProperty("live");
         },
+        { seams: rehearsal ? { stream: { cloud: true } } : {} },
       );
     } finally {
       sent.mockRestore();

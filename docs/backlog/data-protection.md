@@ -45,11 +45,14 @@ compliance”.
 
 ## A2330 — a restaurant's Cloud backups stop at two sizes it never chose
 
-- Keep the live Cloud copy in rehearsal. Before PR 7, repeat the local replacement
-  rehearsal in Test Cloud with temporary read-only access. Check that the replacement
-  can resume uploads under Cloud’s writer rules (waitron-cloud #1825).
-  If you close the box before it gets access, the last sale stays on its disk alone until the
-  next start with access (settle or accept before PR 7).
+- Keep the continuous copy to Waitron Cloud in rehearsal. Before switching it on for
+  restaurants, finish the Backups controls and alerts, check the last confirmed time across
+  an offline shutdown and restart, and wait for Cloud Billing to apply renewals and lapses.
+  In the Cloud portal, show the existing warning when a signed copy is dated over a minute
+  ahead. With a weekly backup available and the continuous copy two minutes ahead, check
+  that the warning appears and clears when the time is acceptable.
+  The local replacement rehearsal used imitation storage. Amazon’s enforcement of temporary
+  read-only access remains untested.
 
 - Cloud still refuses a backup above 512 MiB compressed, about six months of trading
   (`MAX_OBJECT_BYTES` in Cloud’s `packages/backups/src/object-transfer.ts`). Even a smaller copy

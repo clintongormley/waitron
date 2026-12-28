@@ -32,7 +32,7 @@ afterEach(() => {
 const { bucket: BUCKET, masterKey: KEY } = REVIEWED_BUCKET;
 const SECRET = BUCKET.secretAccessKey;
 const WRITTEN = "2026-12-12T20:14:00.000Z";
-const NEWER = "The live backup was updated after this file was made.";
+const NEWER = "The continuous copy was updated after this file was made.";
 const LIVE_REFUSAL = { code: "restore.stream_source_live", params: { lastChangeAt: WRITTEN } };
 const FIELDS = Object.keys(BUCKET) as (keyof typeof BUCKET)[];
 
