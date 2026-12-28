@@ -4,6 +4,8 @@ import type { GiveBackView } from "./give-back-read.js";
 import { republishMenus, publishWorkingMenu } from "./testing/publish-menu.js";
 import { sections, requireMenuRoot } from "@waitron/menu";
 import {
+  cancelItemHttp,
+  cancelReasonId,
   refundableCancel,
   cancelLine,
   COMP_BILL_REASON,
@@ -34,6 +36,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   cashPayment,
+  refundAsManager,
   send,
   customerNameOf,
   provisionBillVenue,
@@ -414,20 +417,60 @@ it("shows only the extra as cancelled when the dish stays on the bill", async ()
   });
 });
 
+async function octopusInvoice() {
+  const db = suite.db;
+  const venue = await provisionBillVenue(db);
+  const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
+  const lineId = await lineIdOf(venue, tabId, 1);
+  await db.insert(kitchenCourses).values({ id: "main", name: "Mains", displayOrder: 2 });
+  await db
+    .update(workingOrderLines)
+    .set({ courseId: "main" })
+    .where(eq(workingOrderLines.id, lineId));
+  await db.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" });
+  await invoice.chooseFullInvoice(venue, tabId);
+  return { db, venue, tabId, lineId };
+}
+
+it("shows a paid cancellation once before and after the ordinary overpayment refund", async () => {
+  const { db, venue, tabId, lineId } = await octopusInvoice();
+  const payment = await takeCashContribution(venue, tabId, "30.00");
+  const cookie = await withTransaction(db, (tx) => invoice.adminTillCookie(tx, venue));
+  const reasonId = await withTransaction(db, cancelReasonId);
+  const answer = await cancelItemHttp(db, venue.app, cookie, tabId, 1, undefined, { reasonId });
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+  const dishes = {
+    courses: [{ dishes: [{ name: customerNameOf("Croquettes"), price: "10.00" }] }],
+    cancelledDishes: [
+      {
+        courseId: "main",
+        courseName: "Mains",
+        displayOrder: 2,
+        lineId,
+        name: customerNameOf("Octopus"),
+        quantity: 1,
+        price: "0.00",
+      },
+    ],
+  };
+  const guestBill = async () => {
+    const bill = await readBill(tabId, venue.zoneId);
+    expect(bill.history?.total ?? bill.total).toBe("10.00");
+    expect(bill).toMatchObject(dishes);
+    return bill.history?.payments;
+  };
+  expect(await guestBill()).toMatchObject([{ applied: "30.00", refunds: [] }]);
+  const refund = await refundAsManager(venue, tabId, payment, "20.00", { overpaid: true });
+  expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+  expect(await guestBill()).toMatchObject([
+    { applied: "30.00", refunds: [{ state: "completed", appliedAmount: "20.00" }] },
+  ]);
+});
+
 it.each(["dishes", "goodwill"] as const)(
   "shows a paid dish taken off with Refund at zero before and after giving back money for %s",
   async (purpose) => {
-    const db = suite.db;
-    const venue = await provisionBillVenue(db);
-    const { tabId } = await seatedWith(venue, "Octopus", "Croquettes");
-    const lineId = await lineIdOf(venue, tabId, 1);
-    await db.insert(kitchenCourses).values({ id: "main", name: "Mains", displayOrder: 2 });
-    await db
-      .update(workingOrderLines)
-      .set({ courseId: "main" })
-      .where(eq(workingOrderLines.id, lineId));
-    await db.update(taxpayer).set({ taxpayerDomicile: "2 Main Street, Madrid" });
-    await invoice.chooseFullInvoice(venue, tabId);
+    const { db, venue, tabId, lineId } = await octopusInvoice();
     expect(await cashPayment(venue, venue.cookie, tabId, "30.00")).toMatchObject({ status: 200 });
     const cancel = await refundableCancel(db, venue.cfg, tabId, 1, venue.adminId);
     expect(await readBill(tabId, venue.zoneId)).toMatchObject({
