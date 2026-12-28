@@ -2354,9 +2354,9 @@ describe("a Litestream left running by a server that died", () => {
       const gone = once(leftover, "exit");
       writeFileSync(join(configDir, "litestream.pid"), `${leftover.pid}\n`);
       await h.supervisor.start();
+      expect((await gone)[1]).toBe("SIGTERM");
       await h.clock.until(() => h.litestream.running() !== undefined);
       expect(h.logs.some((line) => line.event === "stream.leftover_stopped")).toBe(true);
-      expect((await gone)[1]).toBe("SIGTERM");
     },
   );
 
