@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { leaveCoordinatorFor } from "@waitron/ui";
+import { EMPTY_REQUIRED, leaveCoordinatorFor } from "@waitron/ui";
 import { SetupApp, type Screen } from "./setup-app.js";
 import type { DriveBackupList, SetupApi } from "./api/client.js";
 import type { SetupDriveBackups } from "./widgets/drive-backups.js";
@@ -370,7 +370,7 @@ describe("setup archive restore unsaved changes", () => {
     q(form, "[data-test=review]").click();
     await form.updateComplete;
     expect(q<HTMLElement & { error: string }>(form, "[data-test=master-key]").error).toBe(
-      "Enter the master key.",
+      EMPTY_REQUIRED,
     );
   });
   it.each(["success", "refusal"])(

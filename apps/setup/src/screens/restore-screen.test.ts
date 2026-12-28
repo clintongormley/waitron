@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { canFilm } from "@waitron/ui";
+import { EMPTY_REQUIRED, canFilm } from "@waitron/ui";
 import { invalidFieldsMessage, setLocale } from "../i18n/t.js";
 import { SetupApi, type DriveFileChoice } from "../api/client.js";
 import type { SetupDriveBackups } from "../widgets/drive-backups.js";
@@ -79,7 +79,7 @@ async function bottomOf(el: SetupRestoreScreen): Promise<string> {
   return actions.shadowRoot!.querySelector("[data-error]")?.textContent?.trim() ?? "";
 }
 
-/** The messages shown under the fields, in page order: the screen's own paragraphs, and each
+/** Field errors, including marks without text, in page order: the screen's own paragraphs, and each
  * shared field's `error`. */
 function fieldMessages(el: SetupRestoreScreen): string[] {
   return [
@@ -258,7 +258,11 @@ describe("SetupRestoreScreen", () => {
     q(el, "[data-test=review]")!.click();
     await el.updateComplete;
     await picker.updateComplete;
-    expect(shown()).toBe("Choose a backup file.");
+    expect(picker.error).toBe(EMPTY_REQUIRED);
+    expect(shown()).toBe("");
+    const group = picker.shadowRoot!.querySelector("fieldset")!;
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(group.hasAttribute("aria-describedby")).toBe(false);
   });
 
   it("a Look again that finds the file gone while Review backup is answered drops that review", async () => {
@@ -292,7 +296,7 @@ describe("SetupRestoreScreen", () => {
     await el.updateComplete;
     await picker.updateComplete;
     expect(previewRestore).toHaveBeenCalledTimes(1);
-    expect(picker.error).toBe("Choose a backup file.");
+    expect(picker.error).toBe(EMPTY_REQUIRED);
   });
 
   it("Restore sends the chosen drive file", async () => {
@@ -357,7 +361,7 @@ describe("SetupRestoreScreen", () => {
     await copy.updateComplete;
     q(el, "[data-test=review]")!.click();
     await el.updateComplete;
-    expect(picker.error).toBe("Choose a backup file.");
+    expect(picker.error).toBe(EMPTY_REQUIRED);
     await copy.review();
     expect(previewRestore).not.toHaveBeenCalled();
   });
@@ -381,9 +385,9 @@ describe("SetupRestoreScreen", () => {
   });
 
   it.each([
-    ["the backup file", { masterKey: true }, "Choose a backup file."],
-    ["the master key", { file: true }, "Enter the master key."],
-  ])("lists only %s when it is the one decision missing", async (_, decisions, message) => {
+    ["the backup file", { masterKey: true }, EMPTY_REQUIRED],
+    ["the master key", { file: true }, EMPTY_REQUIRED],
+  ])("marks only %s when it is the one decision missing", async (_, decisions, message) => {
     const { api, previewRestore } = fakeFileRestoreApi();
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", { api });
     await fill(el, decisions);
@@ -407,19 +411,19 @@ describe("SetupRestoreScreen", () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
       q(el, "[data-test=review]")!.click();
       await el.updateComplete;
-      expect(fieldMessages(el)).toHaveLength(2);
+      expect(fieldMessages(el)).toEqual([EMPTY_REQUIRED, EMPTY_REQUIRED]);
       expect(await bottomOf(el)).toBe("2 fields are not valid.");
       expect(q(el, "wt-form-error-summary")).toBeNull();
       expect(q(el, "[data-test=review]")!.hasAttribute("disabled")).toBe(true);
       await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=file]")));
     });
 
-    it("clears each message as its decision is made, and gives Review backup back when the last is", async () => {
+    it("clears each mark as its decision is made, and gives Review backup back when the last is", async () => {
       const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
       q(el, "[data-test=review]")!.click();
       await el.updateComplete;
       await fill(el, { file: true });
-      expect(fieldMessages(el)).toEqual(["Enter the master key."]);
+      expect(fieldMessages(el)).toEqual([EMPTY_REQUIRED]);
       expect(q(el, "[data-test=review]")!.hasAttribute("disabled")).toBe(true);
       await fill(el, { masterKey: true });
       expect(fieldMessages(el)).toEqual([]);
@@ -435,7 +439,7 @@ describe("SetupRestoreScreen", () => {
       await fill(el, { masterKey: true });
       expect(fieldMessages(el)).toEqual([]);
       await typeKey(el, "");
-      expect(fieldMessages(el)).toEqual(["Enter the master key."]);
+      expect(fieldMessages(el)).toEqual([EMPTY_REQUIRED]);
       expect(q(el, "[data-test=review]")!.hasAttribute("disabled")).toBe(true);
     });
 
@@ -601,7 +605,7 @@ describe("SetupRestoreScreen", () => {
 describe("SetupRestoreScreen in Spanish", () => {
   afterEach(() => setLocale("en-GB"));
 
-  it("asks for the backup and the key in Spanish", async () => {
+  it("marks both missing fields and counts them in Spanish", async () => {
     setLocale("es-ES");
     const { el } = await mountWidget<SetupRestoreScreen>("setup-restore-screen", {});
     expect(q(el, "h1")!.textContent).toBe("Restaurar desde una copia de seguridad");
@@ -611,10 +615,7 @@ describe("SetupRestoreScreen in Spanish", () => {
     expect(q(el, "[data-test=review]")!.textContent).toBe("Revisar copia");
     q(el, "[data-test=review]")!.click();
     await el.updateComplete;
-    expect(fieldMessages(el)).toEqual([
-      "Elige un archivo de copia de seguridad.",
-      "Escribe la clave maestra.",
-    ]);
+    expect(fieldMessages(el)).toEqual([EMPTY_REQUIRED, EMPTY_REQUIRED]);
     expect(await bottomOf(el)).toBe("2 campos no son válidos.");
   });
 
@@ -1164,7 +1165,7 @@ describe("the backup file's check page", () => {
       await review(el);
       await tickAll(el);
       await restoreWithStickGone(el);
-      expect(fieldMessages(el)).toEqual(["Choose a backup file."]);
+      expect(fieldMessages(el)).toEqual([EMPTY_REQUIRED]);
       expect(await bottomOf(el)).toBe("The backup file could not be read. 1 field is not valid.");
       expect(prepareRecovery).not.toHaveBeenCalled();
       expect(requests).toEqual([]);

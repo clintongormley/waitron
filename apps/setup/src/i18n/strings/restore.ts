@@ -49,7 +49,6 @@ export const restoreEn = {
   "restore.backup_file_help_label": "Help with backup file",
   "restore.backup_file_help":
     "The list shows the backup files on USB sticks or drives plugged into this box, and the file you upload. Choose the backup from the box you are recovering. A file over 4\u00a0GB needs a USB stick.",
-  "restore.backup_file_missing": "Choose a backup file.",
   "restore.backup": "Backup",
   "restore.show_more": "Show more",
   "restore.drive.look_again": "Look again",
@@ -69,7 +68,6 @@ export const restoreEn = {
   "restore.upload.not_backup": "The file is not a Waitron backup.",
   "restore.upload.no_space": "The box does not have enough free space for this file.",
   "restore.upload.in_progress": "The box is already receiving a file.",
-  "restore.master_key_missing": "Enter the master key.",
   "restore.before": "Before you restore",
   "restore.acknowledge_help": "A backup may be older than a box that is still running.",
   "restore.review_first": "The backup review is incomplete.",
@@ -82,7 +80,6 @@ export const restoreEn = {
   "restore_bucket.empty": "No backups were found at this location.",
   "restore_bucket.progress": "Downloading backup: {done} of {size}",
   "restore_bucket.downloading": "Downloading backup…",
-  "restore_bucket.choose": "Choose a backup.",
   "restore_bucket.incomplete": "Newer backups may be missing from this list.",
   "restore_bucket.gone": "The selected backup is no longer available.",
   "restore_bucket.heading": "Restore from my backup location",
@@ -213,7 +210,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file_help_label": "Ayuda sobre el archivo de copia de seguridad",
   "restore.backup_file_help":
     "La lista muestra los archivos de copia de seguridad de las memorias USB o discos conectados a este servidor, y el archivo que subas. Elige la copia del servidor que estás recuperando. Un archivo de más de 4\u00a0GB necesita una memoria USB.",
-  "restore.backup_file_missing": "Elige un archivo de copia de seguridad.",
   "restore.backup": "Copia de seguridad",
   "restore.show_more": "Mostrar más",
   "restore.drive.look_again": "Buscar de nuevo",
@@ -233,7 +229,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.upload.not_backup": "El archivo no es una copia de seguridad de Waitron.",
   "restore.upload.no_space": "El servidor no tiene espacio libre suficiente para este archivo.",
   "restore.upload.in_progress": "El servidor ya está recibiendo un archivo.",
-  "restore.master_key_missing": "Escribe la clave maestra.",
   "restore.before": "Antes de restaurar",
   "restore.acknowledge_help":
     "Una copia puede ser más antigua que un servidor que sigue funcionando.",
@@ -247,7 +242,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "No se ha encontrado ninguna copia de seguridad en esta ubicación.",
   "restore_bucket.progress": "Descargando la copia: {done} de {size}",
   "restore_bucket.downloading": "Descargando la copia…",
-  "restore_bucket.choose": "Elige una copia de seguridad.",
   "restore_bucket.incomplete": "Pueden faltar copias más recientes en esta lista.",
   "restore_bucket.gone": "La copia de seguridad seleccionada ya no está disponible.",
   "restore_bucket.heading": "Restaurar desde mi ubicación de la copia de seguridad",
@@ -382,7 +376,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.backup_file_help_label": "Ajuda sobre el fitxer de còpia de seguretat",
   "restore.backup_file_help":
     "La llista mostra les còpies de les memòries USB o les unitats connectades a aquest servidor, i el fitxer que pugis. Tria la còpia del servidor que vols recuperar. Un fitxer de més de 4\u00a0GB necessita una memòria USB.",
-  "restore.backup_file_missing": "Tria un fitxer de còpia de seguretat.",
   "restore.backup": "Còpia de seguretat",
   "restore.show_more": "Mostra’n més",
   "restore.drive.look_again": "Torna a cercar",
@@ -402,7 +395,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.upload.not_backup": "El fitxer no és una còpia de seguretat de Waitron.",
   "restore.upload.no_space": "El servidor no té prou espai lliure per a aquest fitxer.",
   "restore.upload.in_progress": "El servidor ja està rebent un fitxer.",
-  "restore.master_key_missing": "Introdueix la clau mestra.",
   "restore.before": "Abans de restaurar",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tenir dades més recents que la còpia.",
@@ -416,7 +408,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "No s’ha trobat cap còpia de seguretat en aquesta ubicació.",
   "restore_bucket.progress": "S’està baixant la còpia: {done} de {size}",
   "restore_bucket.downloading": "S’està baixant la còpia…",
-  "restore_bucket.choose": "Tria una còpia de seguretat.",
   "restore_bucket.incomplete": "En aquesta llista hi poden faltar còpies més recents.",
   "restore_bucket.gone": "La còpia de seguretat seleccionada ja no està disponible.",
   "restore_bucket.heading": "Restaura des de la meva ubicació de la còpia de seguretat",
@@ -519,7 +510,6 @@ export const restoreValencia = {
     "No s’ha trobat cap fitxer de còpia de seguretat a les memòries USB o les unitats connectades a este servidor de reserva.",
   "restore.upload.sending": "S’està pujant… {sent} de {total}. No tanques esta pàgina.",
   "restore.upload.no_space": "El servidor no té prou espai lliure per a este fitxer.",
-  "restore.master_key_missing": "Introduïx la clau mestra.",
   "restore.acknowledge_help":
     "Un servidor encara en funcionament pot tindre dades més recents que la còpia.",
   "restore_bucket.folder_required":

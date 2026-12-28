@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
-import type { WtButton, WtMasterKeyInput } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtButton, type WtMasterKeyInput } from "@waitron/ui";
 import { localTime, setLocale } from "../i18n/t.js";
 import { encodeMasterKeyCode } from "@waitron/shared";
 import {
@@ -105,7 +105,7 @@ const madeRow = (el: SetupRestoreBucketScreen) =>
   );
 const LOSS = () =>
   `Sales and changes made after ${localTime(LAST_WRITE, "absolute")} are not in this backup.The tax agency may not have those sales either. Keep the paper receipts and the cash in the drawer.`;
-/** The messages shown under the fields, in page order. */
+/** Field errors, including marks without text, in page order. */
 function fieldMessages(el: SetupRestoreBucketScreen): string[] {
   return [
     ...el.shadowRoot!.querySelectorAll<HTMLElement & { error?: string }>(
@@ -445,9 +445,7 @@ describe("the backup location's page before", () => {
     expect(await bottomOf(el)).toBe("4 fields are not valid.");
     expect(q(el, "wt-master-key-input")).toBeNull();
     expect(el.shadowRoot!.querySelectorAll("[required]")).toHaveLength(4);
-    expect(fieldMessages(el)).toEqual(
-      Array<string>(4).fill("The backup location details are incomplete or invalid."),
-    );
+    expect(fieldMessages(el)).toEqual(Array<string>(4).fill(EMPTY_REQUIRED));
     expect(q<WtButton>(el, "[data-test=find]")!.disabled).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=bucket]")));
   });
@@ -479,7 +477,7 @@ describe("the backup location's page before", () => {
     expect(q<WtButton>(el, "[data-test=find]")!.disabled).toBe(false);
     enterLocation(el, { ...REVIEWED_BUCKET.bucket, bucket: " " });
     await el.updateComplete;
-    expect(fieldMessages(el)).toEqual(["The backup location details are incomplete or invalid."]);
+    expect(fieldMessages(el)).toEqual([EMPTY_REQUIRED]);
     expect(q<WtButton>(el, "[data-test=find]")!.disabled).toBe(true);
   });
 
@@ -547,16 +545,28 @@ describe("the backup location's page before", () => {
     await vi.waitFor(() => expect(q(el, "setup-drive-backups")).not.toBeNull());
     const button = q<WtButton>(el, "[data-test=review]")!;
     expect(button.disabled).toBe(false);
-    await typeMasterKey(el, REVIEWED_BUCKET.masterKey);
     press(el);
+    await el.updateComplete;
+    expect(q<WtMasterKeyInput>(el, "wt-master-key-input")!.error).toBe(EMPTY_REQUIRED);
+    expect(await bottomOf(el)).toBe("2 fields are not valid.");
     const list = q(el, "setup-drive-backups")!;
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(list));
-    expect(text(list.shadowRoot!.querySelector("[data-test=error]"))).toBe("Choose a backup.");
+    const group = list.shadowRoot!.querySelector("fieldset")!;
+    expect(group.querySelector("[data-test=error]")).toBeNull();
+    expect(group.hasAttribute("aria-describedby")).toBe(false);
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    const first = group.querySelector("input")!;
+    expect(first.required).toBe(true);
+    expect(first.getAttribute("aria-invalid")).toBe("true");
+    expect(list.shadowRoot!.activeElement).toBe(first);
+    await typeMasterKey(el, REVIEWED_BUCKET.masterKey);
     expect(await bottomOf(el)).toBe("1 field is not valid.");
     expect(button.disabled).toBe(true);
     list.shadowRoot!.querySelectorAll<HTMLInputElement>("input")[1]!.click();
     await el.updateComplete;
     expect(button.disabled).toBe(false);
+    expect(group.getAttribute("aria-invalid")).toBe("false");
+    expect(first.getAttribute("aria-invalid")).not.toBe("true");
     const notice = list.shadowRoot!.querySelector("[data-test=notice]");
     expect(text(notice)).toBe(incomplete ? "Newer backups may be missing from this list." : "");
     press(el);
@@ -630,11 +640,7 @@ describe("the backup location's page before", () => {
     await vi.waitFor(() => expect(native.type).toBe("text"));
     press(el);
     await el.updateComplete;
-    expect(fieldMessages(el)).toEqual(
-      Array<string>(4).fill(
-        "Los datos de la ubicación de la copia de seguridad están incompletos o no son válidos.",
-      ),
-    );
+    expect(fieldMessages(el)).toEqual(Array<string>(4).fill(EMPTY_REQUIRED));
     expect(q(el, "wt-master-key-input")).toBeNull();
     expect(await bottomOf(el)).toBe("4 campos no son válidos.");
   });

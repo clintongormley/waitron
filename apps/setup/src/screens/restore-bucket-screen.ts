@@ -5,6 +5,7 @@ import type { StorageBackup } from "../api/restore-storage.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   baseStyles,
   pageTitleStyles,
@@ -458,9 +459,11 @@ export class SetupRestoreBucketScreen extends LitElement {
       ? t("restore_bucket.folder_required")
       : refused === field
         ? this.errorMessage
-        : this.previewField === field || (this.feedback.attempted && this.#missing(field))
+        : this.previewField === field
           ? t("restore_bucket.check.bucket")
-          : undefined;
+          : this.feedback.attempted && this.#missing(field)
+            ? EMPTY_REQUIRED
+            : undefined;
   }
 
   #renderBucketField(field: BucketLocationField, error: string | undefined) {
@@ -494,7 +497,7 @@ export class SetupRestoreBucketScreen extends LitElement {
           : this.previewField === "masterKey"
             ? t("restore.check.master_key")
             : this.feedback.attempted && this.masterKey === ""
-              ? t("restore.master_key_missing")
+              ? EMPTY_REQUIRED
               : undefined;
     const fieldErrors = new Map(
       bucketFields.map((field) => [field, this.#bucketFieldError(field, refused)]),
@@ -541,7 +544,7 @@ export class SetupRestoreBucketScreen extends LitElement {
           ? bucketFields.map((field) => this.#renderBucketField(field, fieldErrors.get(field)))
           : html`
               <setup-drive-backups
-                .error=${missingChoice ? t("restore_bucket.choose") : ""}
+                .error=${missingChoice ? EMPTY_REQUIRED : ""}
                 .notice=${this.results.incomplete ? t("restore_bucket.incomplete") : ""}
                 .storage=${{ ...this.results, choose: (row: StorageBackup) => this.#choose(row) }}
                 .disabled=${this.#return.reviewing || !!this.search}

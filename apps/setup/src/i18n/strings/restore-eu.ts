@@ -55,14 +55,12 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.empty": "Ez da segurtasun-kopiarik aurkitu kokaleku honetan.",
   "restore_bucket.progress": "Segurtasun-kopia deskargatzen: {done} / {size}",
   "restore_bucket.downloading": "Segurtasun-kopia deskargatzen…",
-  "restore_bucket.choose": "Aukeratu segurtasun-kopia bat.",
   "restore_bucket.incomplete": "Baliteke zerrenda honetan kopia berriagoak falta izatea.",
   "restore_bucket.gone": "Aukeratutako segurtasun-kopia jada ez dago erabilgarri.",
   "restore.backup_file": "Segurtasun-kopiaren fitxategia",
   "restore.backup_file_help_label": "Segurtasun-kopiaren fitxategiari buruzko laguntza",
   "restore.backup_file_help":
     "Zerrendan Waitron zerbitzari honetara konektatutako USB memorietako edo diskoetako segurtasun-kopiak eta igotzen duzun fitxategia ageri dira. Aukeratu berreskuratzen ari zaren Waitron zerbitzariaren kopia. 4\u00a0GB baino gehiagoko fitxategietarako USB memoria behar da.",
-  "restore.backup_file_missing": "Aukeratu segurtasun-kopiaren fitxategi bat.",
   "restore.drive.look_again": "Bilatu berriro",
   "restore.upload.action": "Igo fitxategi bat",
   "restore.upload.sending": "Igotzen… {total}(e)tik {sent}. Utzi orri hau irekita.",
@@ -80,7 +78,6 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore.drive.failed": "Waitron zerbitzariak ezin izan ditu USB unitateak irakurri.",
   "restore.drive.load_failed": "Ezin izan dira babeskopia-fitxategiak kargatu.",
   "restore.drive.list_failed": "Eragiketak huts egin du, saiatu berriro.",
-  "restore.master_key_missing": "Idatzi gako nagusia.",
   "restore.before": "Leheneratu aurretik",
   "restore.acknowledge_help":
     "Baliteke martxan dagoen Waitron zerbitzari batek kopiak baino datu berriagoak izatea.",

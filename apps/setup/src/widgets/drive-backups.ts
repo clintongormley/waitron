@@ -3,7 +3,7 @@ import { readStyles, loadingRead, failedRead } from "./read-state.js";
 import { LitElement, type PropertyValues, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
-import { baseStyles, uniqueId } from "@waitron/ui";
+import { EMPTY_REQUIRED, baseStyles, uniqueId } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import { formatBytes, shortNodeId } from "@waitron/shared";
 import {
@@ -118,10 +118,12 @@ export class SetupDriveBackups extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
+      fieldset[aria-invalid="true"] legend,
       .required {
         color: var(--wt-color-danger);
       }
-      fieldset[aria-invalid="true"] ul {
+      fieldset[aria-invalid="true"] ul,
+      fieldset[aria-invalid="true"] li + li {
         border-color: var(--wt-color-danger);
       }
       .first,
@@ -343,6 +345,7 @@ export class SetupDriveBackups extends LitElement {
           type="radio"
           name="drive-file"
           aria-label=${[name, under, when, bytes].filter((part) => part !== undefined).join(", ")}
+          aria-invalid=${this.error === "" ? nothing : "true"}
           ?required=${this.required}
           ?disabled=${this.disabled}
           .checked=${live(this.#checked(row))}
@@ -385,11 +388,14 @@ export class SetupDriveBackups extends LitElement {
     const selected = rows.findIndex((row) => this.#checked(row));
     this.#limit = backupLimit(selected, this.#limit);
     const visible = this.spare ? rows.length : this.#limit;
+    const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
     return html`<fieldset
       class="backup-choices"
-      tabindex="-1"
+      role="radiogroup"
+      aria-required=${String(this.required)}
+      tabindex=${this.error === EMPTY_REQUIRED && rows.length ? nothing : "-1"}
       aria-invalid=${this.error === "" ? "false" : "true"}
-      aria-describedby=${this.error === "" ? nothing : this.#errorId}
+      aria-describedby=${hasMessage ? this.#errorId : nothing}
     >
       <legend data-test="label">
         <span>${t(this.storage ? "restore.backup" : "restore.backup_file")}</span>${
@@ -434,7 +440,7 @@ export class SetupDriveBackups extends LitElement {
                 </div>`
               : nothing
       }
-      ${this.error === "" ? nothing : html`<p class="error" id=${this.#errorId} data-test="error">${this.error}</p>`}
+      ${!hasMessage ? nothing : html`<p class="error" id=${this.#errorId} data-test="error">${this.error}</p>`}
       ${
         this.notice === ""
           ? nothing
