@@ -23,10 +23,12 @@ import { readUpcoming } from "./find-bill-upcoming.js";
 import type { Logger } from "./logger.js";
 import { leftUnservedByDayClose } from "./left-by-day-close.js";
 import { partyRevision } from "./parties.js";
+import { markCorrectionsDue } from "./reopened-bill-read.js";
+import { requestCfg } from "./request-config.js";
 import type { Run } from "./till-api-errors.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { requireSession } from "./till-session.js";
-import { readOrderRevision } from "./working-order-context.js";
+import { readOrderRevision, saleDepsOf } from "./working-order-context.js";
 import { VENUE_SERVICE } from "./modules.js";
 import {
   checkZones,
@@ -93,6 +95,11 @@ async function foundCancel(
 }
 
 export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run: Run): void {
+  const correctionsDue = (
+    session: Parameters<typeof requestCfg>[1],
+    bills: Parameters<typeof markCorrectionsDue>[2],
+  ) => markCorrectionsDue(saleDepsOf(deps, log), requestCfg(deps.cfg, session), bills);
+
   app.get("/api/bills", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c);
@@ -110,6 +117,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           !session.visit && profileAllows(session.device, "take-orders"),
         ),
       );
+      await correctionsDue(session, result.rows);
       return c.json(result);
     }),
   );
@@ -134,6 +142,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           ...(await foundCancel(tx, id, bill, deps.cfg.nodeId)),
         };
       });
+      await correctionsDue(session, [result]);
       return c.json(result);
     }),
   );
@@ -216,6 +225,10 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           upcoming: await readUpcoming(tx, seat, hits, deviceProfileId, now, query),
         };
       });
+      await correctionsDue(
+        session,
+        result.rows.flatMap((row) => ("bill" in row ? [row.bill] : [])),
+      );
       return c.json(result);
     }),
   );

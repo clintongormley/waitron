@@ -27,6 +27,7 @@ import { billCopiesOf, billDocumentsOf, type ReceiptCopy } from "./receipt-versi
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import type { Run } from "./till-api-errors.js";
+import { readBillReopening, readReopenedAway } from "./reopened-bill-read.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import {
   overridePinAttempts,
@@ -42,7 +43,8 @@ import { checkZones } from "./zone-access.js";
 import "./errors.js";
 
 /** Reopen a closed bill, and close a reopened one. Each answers the bill as {@link readBill} reads it,
- * except that a Counter order, once closed, is read sent or paid. */
+ * except that a Counter order, once closed, is read sent or paid, and that a reopened bill whose table
+ * has finished also says `atTable: false`. */
 export function mountBillReopenApi(
   app: Hono,
   deps: TillApiDeps,
@@ -50,6 +52,21 @@ export function mountBillReopenApi(
   run: Run,
   pinThrottle: PinThrottle,
 ): void {
+  app.get("/api/working-orders/:id/reopening", (c) =>
+    run(c, log, async () => {
+      const session = await requireSession(deps, c, { permission: "payment.take" });
+      await assertRequestDevice(deps, c, session);
+      assertMayReopenPrinted(session.device, { stopsDishes: false });
+      const cfg = requestCfg(deps.cfg, session);
+      const id = requireUuidId(c.req.param("id"), "working_order.not_found").toLowerCase();
+      const answer = await withTransaction(deps.db, async (tx) => {
+        await checkZones(tx, session, [{ orderId: id }]);
+        return readBillReopening(tx, deps, cfg, log, id);
+      });
+      return c.json(answer);
+    }),
+  );
+
   app.post("/api/working-orders/:id/reopen", (c) =>
     run(c, log, async () => {
       const session = await requireSession(deps, c, { permission: "payment.take" });
@@ -81,7 +98,8 @@ export function mountBillReopenApi(
           );
           await holdReceiptDiscountsAgain(tx, id);
           // Read before the commit, so an answer that cannot be read leaves the bill closed.
-          return readBill(tx, cfg, id, partyId);
+          const bill = await readBill(tx, cfg, id, partyId);
+          return (await readReopenedAway(tx, [id])).has(id) ? { ...bill, atTable: false } : bill;
         }),
       );
       return c.json(answer);

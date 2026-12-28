@@ -270,6 +270,7 @@ import { setStationsWaitForPass } from "./testing/pass-waiting.js";
  * | GET  /api/working-orders/:id/deferred-closure           | order                  | refuses GET .../deferred-closure                     |
  * | POST /api/working-orders/:id/copied-bill-answer      | order, inside the write | refuses POST .../copied-bill-answer              |
  * | POST /api/working-orders/:id/reopen                     | order, inside the write | refuses POST /api/working-orders/:id/reopen      |
+ * | GET  /api/working-orders/:id/reopening                  | order                  | reopened-bill-read.test.ts: "cannot read or reopen another zone's bill, and still can its own" |
  * | POST /api/working-orders/:id/close-reopened             | order, inside the write | refuses POST .../close-reopened                  |
  * | POST /api/working-orders/:id/adjustments, /preview      | order                  | refuses POST .../adjustments, /preview               |
  * | DELETE /api/working-orders/:id/discounts/:discountId    | order                  | refuses DELETE .../discounts/:discountId; "lets the Deli remove a discount on its own order" |
