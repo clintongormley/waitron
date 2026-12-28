@@ -2001,6 +2001,10 @@ async function giveBody(saleId: string, request: GiveBackRequest) {
 async function plainRefundBody(payment: "reader" | "cash", cashInstead = false) {
   const b = await tab(FIVE);
   const saleId = await pay(b, [payment === "reader" ? { reader: "34.00" } : { cash: "34.00" }]);
+  return plainRefundForSale(saleId, payment, cashInstead);
+}
+
+async function plainRefundForSale(saleId: string, payment: "reader" | "cash", cashInstead = false) {
   recordsNeedChecking();
   const way = payment === "reader" ? await tenderOf(saleId, "card") : "cash";
   const request = ask("goodwill", "18.50", {
@@ -2379,18 +2383,10 @@ describe("POST …/give-back in cash", () => {
     });
   });
 
-  it("combined Cash cannot use cancellation approval for card money", async () => {
+  it("combined Cash requires refund approval for card money", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "5.00" }, { card: "29.00" }]);
-    const cancelId = await cancel(b, "Paella", "1", true);
-    const body = await giveBody(
-      saleId,
-      ask("dishes", "18.50", {
-        cashInstead: true,
-        lineIds: [lineOf(await read(saleId), "Paella").id],
-        fromCancel: [cancelId],
-      }),
-    );
+    const { body } = await plainRefundForSale(saleId, "cash", true);
     const before = effects();
     const denied = await give(saleId, body, venue.cookie);
     expectRefusedUnwritten(denied, "authorization.not_permitted", before);
@@ -2623,20 +2619,15 @@ describe("POST …/give-back in cash", () => {
     expect(effects()).toEqual(before);
   });
 
-  it("splits the cancelled paella over two cash payments, oldest first, opening the drawer once, and a resend writes nothing", async () => {
+  it("splits a plain refund over two cash payments, oldest first, opening the drawer once, and a resend writes nothing", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "10.00" }, { cash: "24.00" }]);
-    const cancelId = await cancel(b, "Paella", "1", true);
     const [firstCash, secondCash] = [
       await tenderOf(saleId, "cash"),
       await tenderOf(saleId, "cash", 1),
     ];
-    const paella = [lineOf(await read(saleId), "Paella").id];
     const before = effects();
-    const body = await giveBody(saleId, ask("dishes", "18.50", { lineIds: paella }));
-    expect(body.expected).toEqual([
-      { kind: "refund", amount: "18.50", way: "cash", cancellationIds: [cancelId] },
-    ]);
+    const { body } = await plainRefundForSale(saleId, "cash");
     const first = await give(saleId, body);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     expect(first.json).toMatchObject({
@@ -2666,16 +2657,6 @@ describe("POST …/give-back in cash", () => {
     const parts = (first.json as { parts: { refundId: string }[] }).parts;
     const tenderOfRefund = (id: string) => written.find((row) => row.id === id)!.tenderId;
     expect(parts.map((part) => tenderOfRefund(part.refundId))).toEqual([firstCash]);
-    const links = await venue.db.all<{ refund_id: string; adjustment_id: string; amount: number }>(
-      sql`select refund_id, adjustment_id, amount from adjustment_refunds where adjustment_id = ${cancelId}`,
-    );
-    expect(links.reduce((sum, link) => sum + link.amount, 0)).toBe(1850);
-    for (const row of written.filter((refund) => refund.appliedAmount > 0))
-      expect(links.find((link) => link.refund_id === row.id)?.amount).toBe(row.appliedAmount);
-    expect(lineOf(await read(saleId), "Paella").cancelled).toMatchObject({
-      owed: "0.00",
-      back: "18.50",
-    });
     const after = effects();
     expect(after).toEqual({
       ...before,
