@@ -34,6 +34,7 @@ import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { cancelOn, openSuccessorInstallation, recordTakeover } from "../test/takeover-fixture.js";
 import { withoutIdentityTriggers } from "../test/sif-fixture.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
+import { readFilingOverview } from "./filing-overview.js";
 import { appendToChain, readChainHead } from "./chain.js";
 import type { ChainRange } from "./handover-unreturned.js";
 import { currentSif } from "./registro-sif.js";
@@ -1374,6 +1375,33 @@ it.each([
       openedAt: new Date("2026-07-20T17:22:00.000Z"),
     }),
   ]);
+});
+
+it("counts a returned refusal the old box already sent again only where its new record is", async () => {
+  const source = await original("Source", 1, copyBase);
+  const again = altaFor(source, source.saleId, 1, 2);
+  again.input.IDEmisorFactura = source.issuerTaxId;
+  again.input.NumSerieFactura = "Source/1";
+  again.input.Subsanacion = "S";
+  await withTransaction(suite.db, (tx) =>
+    appendToChain(tx, source.nodeId, { ...again, correctsRegistroId: source.recordId }),
+  );
+  await suite.db
+    .execute(sql`insert into verifactu_submissions (registro_id, estado, codigo_error, proximo_intento_en)
+    select id, case when id = ${source.recordId} then 'rechazado' else 'pendiente' end,
+      case when id = ${source.recordId} then '1161' end, '2026-07-20T17:21:00.000Z'
+    from verifactu_records where node_id = ${source.nodeId}`);
+  const returned = await withTransaction(suite.db, (tx) =>
+    readReturnedOriginals(tx, source.nodeId),
+  );
+  const now = new Date("2026-07-20T17:22:00.000Z");
+  await withTransaction(receiver.db, (tx) =>
+    receiveReturnedOriginals(tx, source.nodeId, returned, now),
+  );
+  const { progress } = await withTransaction(receiver.db, (tx) =>
+    readFilingOverview(tx, { nodeId: null, limit: 200 }),
+  );
+  expect(progress.counts).toMatchObject({ pendiente: 1, rechazado: 0 });
 });
 
 it("withholds confirmation for changed commercial facts even when the record is identical", async () => {
