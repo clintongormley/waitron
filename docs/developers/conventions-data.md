@@ -5812,7 +5812,7 @@ An extras item's `maxQuantity` keeps an explicit null as no cap on that item, wh
 defaults to one (`parseExtraListInput`, `packages/menu/src/extra-contract.ts`); the case
 `defaults an absent item maximum to one and preserves an explicit null` pins both. The setup
 request's `taxpayerDomicile` reads an explicit null the same as an absent field, as no registered
-business address, which a demo sends (`parseVenue`, `apps/server/src/setup-provision-input.ts`); the case
+business address, which a demo sends (`parseVenueDetails`, `apps/server/src/setup-provision-input.ts`); the case
 `provisions a demo whose taxpayer domicile is %s, as no address`, run for absent and for null, pins
 both. Prepare and Live refuse it absent, null, empty or blank, pinned by
 `refuses %s with a taxpayer domicile that is %s before provisioning`. Measured 2026-10-12: widening
@@ -7451,10 +7451,10 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
 
 - **Restore and promotion start a new chain under a new installation name**, and so does Go live
   ([its differences](#restore-and-promotion-start-a-new-chain-under-a-new-installation-name)).
-  Setup/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
+  Setup/Go live/restore/promotion/conflict switch use five symbols for the box's UTC minute, after a second
   clock agrees within 30 seconds. The box's internet time service saying it is synchronised carries
   on by itself, and AEAT's time is not read for it (owner, 2026-11-11: "Instead we rely on NTP";
-  2026-11-13: "b", AEAT no longer counts); another machine's clock counts only once the person
+  2026-11-13: "b", AEAT no longer counts); Go live accepts nothing else; another machine's clock counts only once the person
   proved on that page (the browser's hold on first setup, `X-Waitron-Setup-Owner`, the backup's master key on restore, a
   `node.manage` sign-in on promotion, the venue's current master key on the conflict switch) confirms
   both times or sets the box's clock from that machine (owner, 2026-11-13: "we should never just
@@ -7481,11 +7481,11 @@ a password grant in `packages/provisioning/src/first-setup-command.ts`.
   it (owner, 2026-10-29, A1207), except that an attempt whose own pick is ahead of the box's clock is
   refused until the clock reaches it. Start again keeps no record of the names it deletes (owner,
   2026-10-29, A1206): a box and the machine confirming its clock, wrong by the same amount, can
-  repeat a name. Restore and the conflict switch wait 90–150 seconds, a first setup the same less the time since its page was last opened; promotion does not wait. [Detail](conventions-data.md).
+  repeat a name. Restore and the conflict switch wait 90–150 seconds, a first setup the same less the time since its page was last opened, Go live the same less the time since the run started; promotion does not wait. [Detail](conventions-data.md).
   Only preproduction throwaway skips
   second-clock/history checks; refuse it outside preproduction. On a development box (`WAITRON_ENV=dev`) a preproduction first setup on the setup page takes the box's own clock as its second clock (owner, 2026-11-17); the person still confirms it there. Restore takes one source;
   working-time chain continues from its head. Guards:
-  hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name suites (the
+  go-live-refusals/go-live-build/hour-selection/hour-clock/hour-clock-time-service/hour-setup-clock/hour-setup-defaults/hosted-hour-recovery/start-clock-waiting/minute-selection-unknown-name suites (the
   last weaker than its name) and `packages/workforce/src/restore-continuation.test.ts`, weaker
   than the rule: the server checks the `confirmed` flag, not that the page showed both times.
 
@@ -7937,7 +7937,7 @@ practice, checks again and that its details are unchanged, calls `finish()`, the
 keep the result (`save`). If any step fails, practice sells again without a restart, unless the
 caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page
 succeeds), somebody's own Shut down is under way, or the server is closing. Tests:
-`go-live.test.ts`. A password sign-in to the Dashboard is refused during its stop until the stop
+`go-live.test.ts`, and `go-live-api.boot.test.ts` for the routes. A password sign-in to the Dashboard is refused during its stop until the stop
 fails, because one with a recovery code would leave the code unused in live. A Google sign-in or
 link already begun still finishes, in practice only; no test covers that. Test: "a Dashboard sign-in
 is refused while a Go live is checked and once it is saved" in `admin-shutdown-own-work.test.ts`.
@@ -8029,9 +8029,11 @@ write that makes the box live. The next start moves the files, before the server
   key (`apps/server/src/go-live-pack-note.ts`): nobody has the recovery pack yet. While that is still
   live's current key, or the note cannot be read or holds no key id, the job leaves the slots and key files alone, so
   that practice's pack still opens the disk, and the Dashboard shows
-  `backup.recovery_pack_not_received`. A new master key ends both, except for such a damaged note. The note goes once the page
-  says that it holds the pack (`POST /api/box/go-live/pack/received`), after an undone `save` and on
-  the way back. No start reads it.
+  `backup.recovery_pack_not_received`. A new master key ends both, except for such a damaged note. The box removes the note
+  when the page says that it holds the pack (`POST /api/box/go-live/pack/received`), after an undone
+  `save` and on the way back. If the disk refuses the page's removal, the note and
+  its alert stay, the log says `go_live.pack_note_kept`, and the box still restarts. If the page says nothing, the box restarts 30 seconds after the save and
+  the note stays. Tests: `apps/server/src/go-live-api.boot.test.ts`. No start reads it.
 
 Tests: `apps/server/src/go-live-swap.boot.test.ts` starts the real server as live, as practice again
 and after a process was killed at four points, and compares each restaurant's own files. It does

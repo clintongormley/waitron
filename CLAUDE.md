@@ -499,7 +499,7 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   start of a release the checked upgrade installed, whose note names that producer (owner,
   2026-11-06), once that start's time is confirmed (owner, 2026-11-22); every other full start, neither a
   mirror's nor fenced, whose open chain's latest record names another producer refuses
-  `sif.producer_changed`**, so a stray setting opens nothing. A restore, a promotion or a conflict switch opens its own. The publish job refuses a new tax number
+  `sif.producer_changed`**, so a stray setting opens nothing. A restore, a promotion, a Go live or a conflict switch opens its own. The publish job refuses a new tax number
   unless `WAITRON_PRODUCER_CHANGE_ALLOWED` holds it. Guards:
   `apps/server/src/boot.producer-change.test.ts`, `apps/server/src/boot.identity-change.test.ts`,
   `packages/fiscal-verifactu/src/identity-change.test.ts`,
