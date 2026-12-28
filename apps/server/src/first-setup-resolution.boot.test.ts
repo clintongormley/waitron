@@ -28,7 +28,14 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { establishNodeIdentity } from "./node-identity.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
-import { CORE_MIGRATIONS, LOG_FILE_NAME, withTransaction, writeNodeMembership } from "@waitron/db";
+import { generateNodeKeyPair } from "@waitron/membership";
+import {
+  setNodePublicKey,
+  CORE_MIGRATIONS,
+  LOG_FILE_NAME,
+  withTransaction,
+  writeNodeMembership,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { startServerOrFirstSetupResolution } from "./first-setup-launch.js";
@@ -1106,8 +1113,14 @@ it.each(MODES)(
 
 describe("settings recovery", () => {
   const solo = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
-  async function soloSettings(copy = false) {
+  async function soloSettings(
+    copy: boolean | "empty" | "keyless" | "mismatch" | "spare" | "unfinished" = false,
+  ) {
     const { root, ...roots } = await startingBox("settings");
+    if (copy === "unfinished") {
+      await startAgainAttempt(root);
+      await rm(join(roots.venueDir, START_AGAIN_MARKER_FILE));
+    }
     const id = await seedNode(solo.db);
     const env = {
       WAITRON_NODE_ID: id,
@@ -1116,13 +1129,24 @@ describe("settings recovery", () => {
     const file = join(roots.venueDir, "node.db");
     await solo.node.archiveTo(file);
     await establishNodeIdentity({ ownerDb: solo.db, node: solo.node, ring: loadKeyRing(env) }, id);
-    await writeNodeMembership(solo.db, signedMembershipDoc(1, { signerNodeId: id }));
+    await writeNodeMembership(
+      solo.db,
+      signedMembershipDoc(1, { signerNodeId: copy === "spare" ? "other" : id }),
+    );
     let keyName: string | undefined;
     if (copy) {
       keyName = (await mintMasterKey(solo.db, { bytes: HELD_MASTER_KEY })).name;
       await mintMasterKey(solo.db);
+      if (copy === "mismatch") await setNodePublicKey(solo.db, id, generateNodeKeyPair().publicKey);
       const packet = sealNodeState(
-        [await nodeDumpEntry(solo.node, root)],
+        [
+          copy === "empty" || copy === "keyless"
+            ? {
+                name: "node.dump",
+                bytes: copy === "empty" ? Buffer.alloc(0) : await readFile(file),
+              }
+            : await nodeDumpEntry(solo.node, root),
+        ],
         sealingPublicKey(HELD_MASTER_KEY),
       );
       await withTransaction(solo.db, (tx) => writeSealedStateRow(tx, id, packet, new Date()));
@@ -1181,6 +1205,31 @@ describe("settings recovery", () => {
     await writeFile(join(roots.stateDir, name), "{}");
     expect(await settingsRecovery(roots, env)).toBeUndefined();
   });
+
+  it("leaves a box whose chart names another main on the normal startup path", async () => {
+    const { start } = await soloSettings("spare");
+    expect((await start()).kind).toBe("normal");
+  });
+
+  it("keeps an unfinished setup on its own path even with a usable copy", async () => {
+    const { roots, env, start } = await soloSettings("unfinished");
+    expect((await settingsRecovery(roots, env))?.status.copy).toBe(true);
+    expect((await start()).kind).toBe("normal");
+  });
+
+  it.each(["empty", "keyless", "mismatch"] as const)(
+    "rejects an unusable copy (%s) before moving the original",
+    async (kind) => {
+      const { roots, env, file } = await soloSettings(kind);
+      const original = await readFile(file);
+      const attempt = await settingsRecovery(roots, env);
+      if (!attempt) throw new Error("Missing repair");
+      await expect(attempt.restore(HELD_MASTER_KEY_TEXT)).rejects.toMatchObject({
+        code: "backup.artifact_invalid",
+      });
+      expect(await readFile(file)).toEqual(original);
+    },
+  );
 
   it("refuses settings recovery over HTTP even with forwarded HTTPS", async () => {
     const { roots, env } = await soloSettings(true);

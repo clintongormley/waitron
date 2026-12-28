@@ -147,11 +147,19 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
         try {
           const staged = join(dir, NODE_FILE);
           await writeFile(staged, dump.bytes, { mode: 0o600, flag: "wx" });
+          const ring = loadKeyRing(env);
           const key = await readImmutableNodeDb(staged, (node) =>
-            readNodeIdentityKey(node, loadKeyRing(env), id),
-          );
+            readNodeIdentityKey(node, ring, id),
+          ).catch((error: unknown) => {
+            if (
+              damageOf(error) ||
+              (error instanceof AppError && error.code === "credentials.missing")
+            )
+              throw new AppError("backup.artifact_invalid", { reason: "node.dump" });
+            throw error;
+          });
           if (nodeSigningPublicKey(key) !== expected)
-            throw new AppError("node.identity_mismatch", {});
+            throw new AppError("backup.artifact_invalid", { reason: "node.identity_mismatch" });
           await keepSettings(venueDir);
           await publishNodeDb(staged, venueDir);
         } finally {
