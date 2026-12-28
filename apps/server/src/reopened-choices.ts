@@ -1,8 +1,9 @@
 import { and, eq, exists, inArray, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
+import { readWaitingCustomers } from "@waitron/core";
 import { billReopenings, sales, standingDocumentId, type Transaction } from "@waitron/db";
 import { latestVersionIdSql } from "./latest-version-sql.js";
-import type { InvoiceChoiceRow } from "./working-order-invoice.js";
+import { recipientColumns, type InvoiceChoiceRow } from "./working-order-invoice.js";
 
 /** A full-invoice customer as the till names one: legal name and address are not compared. */
 export interface InvoiceIdentity {
@@ -47,8 +48,8 @@ export async function readReopenedChoices(
   return new Map([...invoices].map(([id, now]) => [id, withDelivery(now, stored.get(id)!)]));
 }
 
-/** The type and customer the latest version of each bill's invoice names. Leaves out a bill never
- * reopened, whose stored choice stands. */
+/** The type and customer each bill's invoice names: the customer waiting on the bill, else the one
+ * its latest version names. Leaves out a bill never reopened, whose stored choice stands. */
 export async function readReopenedInvoices(
   tx: Transaction,
   billIds: readonly string[],
@@ -79,10 +80,16 @@ export async function readReopenedInvoices(
         ),
       ),
     );
+  const reopened = named.map((row) => row.billId!);
+  const waiting = await readWaitingCustomers(tx, reopened);
   return new Map(
-    named.map(({ billId, ...recipient }) => [
-      billId!,
-      { invoiceType: recipient.recipientTaxId === null ? "F2" : "F1", ...recipient },
-    ]),
+    named.map(({ billId, ...latestNames }) => {
+      const customer = waiting.get(billId!)?.customer;
+      const recipient = customer === undefined ? latestNames : recipientColumns(customer);
+      return [
+        billId!,
+        { invoiceType: recipient.recipientTaxId === null ? "F2" : "F1", ...recipient },
+      ];
+    }),
   );
 }
