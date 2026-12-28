@@ -37,15 +37,10 @@ export function moveOrderDraft(page: MenuPage, draftKey: string) {
   if (draft && saveCollectionValue(key, draft)) sessionStorage.removeItem(draftKey);
 }
 
-export function applySnapshot(
-  page: HTMLElementTagNameMap["customer-menu-page"],
-  snapshot: CustomerMenuSnapshot,
+export function applyMenuAppearance(
+  doc: Document,
+  { appearance, fontUrls }: Pick<CustomerMenuSnapshot, "appearance" | "fontUrls">,
 ) {
-  const doc = page.ownerDocument;
-  page.menu = snapshot.menu;
-  const { defaultLanguage, photos, menu, photoUrls, logoUrl, fontUrls, appearance } = snapshot;
-  doc.documentElement.lang = menu.language;
-  doc.title = menu.name;
   const prepared =
     appearance?.scheme === "light" || appearance?.scheme === "dark" ? appearance : undefined;
   doc.documentElement.style.colorScheme = prepared?.scheme ?? "light";
@@ -54,6 +49,19 @@ export function applySnapshot(
     if (url) addMenuFont(doc, hash, url);
   }
 
+  return prepared;
+}
+
+export function applySnapshot(
+  page: HTMLElementTagNameMap["customer-menu-page"],
+  snapshot: CustomerMenuSnapshot,
+) {
+  const doc = page.ownerDocument;
+  page.menu = snapshot.menu;
+  const { defaultLanguage, photos, menu, photoUrls, logoUrl } = snapshot;
+  doc.documentElement.lang = menu.language;
+  doc.title = menu.name;
+  const prepared = applyMenuAppearance(doc, snapshot);
   page.defaultLanguage = defaultLanguage;
   page.photos = photos;
   page.appearance = prepared;

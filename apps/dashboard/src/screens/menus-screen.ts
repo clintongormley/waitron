@@ -747,6 +747,7 @@ export class MenusScreen extends LitElement {
     if (
       changed.has("menus") ||
       changed.has("menuCloud") ||
+      changed.has("contentLanguages") ||
       changed.has("statuses") ||
       changed.has("statusesError")
     )
@@ -754,9 +755,10 @@ export class MenusScreen extends LitElement {
         .filter(({ kind, active }) => kind !== "set_menu" && active)
         .map((menu): MenuRow => {
           const status = this.statusesError ? "failed" : (this.statuses?.[menu.id] ?? "loading");
+          const language = this.contentLanguages?.defaultLanguage;
           const onlineUrl =
             typeof status !== "string" && status.state !== "unpublished"
-              ? customerMenuPublicUrl(this.menuCloud, menu.onlineAddress)
+              ? customerMenuPublicUrl(this.menuCloud, menu.onlineAddress, language)
               : undefined;
           return { ...menu, status, onlineUrl };
         });

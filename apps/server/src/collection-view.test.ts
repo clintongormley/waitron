@@ -2035,6 +2035,7 @@ it("says what can be collected before opening, open, closed and off, in one read
   await suite.db.update(floorZones).set({ active: false }).where(eq(floorZones.id, lunch.zoneId));
   const empty = { menus: [], menuVersionId: null, ...none };
   expect(await live()).toMatchObject({ ...empty, ordering, venue: { phone: null } });
+  expect((await menu(undefined, "en", true))?.menu.language).toBe("en");
   expect((await menu(undefined, undefined, true))?.menu).toMatchObject({
     members: [],
     ordering: expect.any(Object),

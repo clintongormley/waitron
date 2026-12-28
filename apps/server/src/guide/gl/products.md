@@ -579,6 +579,10 @@ Con **Imprime o código QR** podes poñelo nun cartel. Para amosar a carta na t�
 **Copia o código** e pégao onde queiras que apareza. Se unha mensaxe de **En liña** indica un axuste da nube
 e amosa unha ligazón aos servizos na nube, ábrea para comprobar o axuste.
 
+Usa o código QR para as cartas impresas. Non inclúe o código de idioma, polo que a clientela
+ve a carta no idioma predeterminado. Para compartila en inglés, por exemplo, ábrea en inglés
+e copia o enderezo do navegador, como `/en/menu/lunch`.
+
 Para compartir un prato, ábreo na carta pública e copia o enderezo do navegador. Para compartilo
 noutro idioma, cambia de idioma co prato aberto e copia o novo enderezo.
 

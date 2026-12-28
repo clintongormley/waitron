@@ -49,7 +49,7 @@ export const basqueCloudServices = {
   "cloud.organisation": "Erakundea",
   "cloud.business": "Enpresa titularra",
   "cloud.menu_links_end":
-    "{menu} — Konektatzean, /{address} helbideko estekek eta inprimatutako QR kodeek funtzionatzeari utziko diote.",
+    "{menu} — Konektatzean, /{address} amaiera duten helbideetako estekek eta inprimatutako QR kodeek funtzionatzeari utziko diote.",
   "cloud.skipped_menu": "Benetako salmentetara igarotzean, {menu} ez da sarean jarri.",
   "cloud.demo_expired": "Clouden erakustaldia iraungi da.",
   "cloud.demo_ended": "Erakustaldi honen Clouderako sarbidea amaitu da.",

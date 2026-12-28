@@ -111,8 +111,29 @@ async function buildView(
   const photos = new Map<string, Photo>();
   const fonts = new Set<string>();
   const previews = new Map<string, { path: string; width: number }>();
-  const venueName = online.length ? (await readVenueSettings(db)).doc.name : "";
-  const view = { menus: snapshots, photos, fonts, previews, venueName };
+  const venue = online.length ? (await readVenueSettings(db)).doc : undefined;
+  async function menuStyle(menuId: string | null) {
+    const appearance = prepareMenuAppearance(
+      SERVER_THEME_DEFAULTS,
+      await customerMenuAppearanceFor(db, menuId),
+    );
+    const fontUrls = Object.fromEntries(
+      (appearance?.fontHashes ?? []).map((hash) => {
+        if (menuId !== null) fonts.add(hash);
+        return [hash, `${CUSTOMER_FONTS}${hash}.woff2`];
+      }),
+    );
+    return { appearance, ...(appearance?.fontHashes && { fontUrls }) };
+  }
+  const view = {
+    frontStyle: order ? undefined : await menuStyle(null),
+    menus: snapshots,
+    photos,
+    fonts,
+    previews,
+    venueName: venue?.name ?? "",
+    venueAddress: venue ? addressLines(venue).join(", ") : null,
+  };
   if (online.length === 0) return { view, expiresAt: Infinity };
   const menuIds = online.map(({ id }) => id);
   // An edition can fall due during the rebuild, so read the deadline before the versions.
@@ -123,16 +144,7 @@ async function buildView(
     const edition = live.get(id);
     const address = order ? "" : publicAddress;
     if (!edition || address === null || (order && order.edition !== edition.versionId)) continue;
-    const appearance = prepareMenuAppearance(
-      SERVER_THEME_DEFAULTS,
-      await customerMenuAppearanceFor(db, id),
-    );
-    const fontUrls = Object.fromEntries(
-      (appearance?.fontHashes ?? []).map((hash) => {
-        fonts.add(hash);
-        return [hash, `${CUSTOMER_FONTS}${hash}.woff2`];
-      }),
-    );
+    const { appearance, fontUrls } = await menuStyle(id);
     const localized = languages.languages.map((language) =>
       publicGuestMenu(
         edition.document,
@@ -414,7 +426,7 @@ export function createPublicMenuView(
           photoUrls: {},
           menu: {
             name: (await readVenueSettings(db)).doc.name,
-            language: defaultLanguage,
+            language: language && languages.includes(language) ? language : defaultLanguage,
             languages: [...languages],
             members: [],
             ordering: { edition: "", maxQuantity: 0 },
@@ -454,10 +466,22 @@ export function createPublicMenuView(
   }
 
   const assets = async () => ordered?.view ?? (await orderView())?.view;
-  const hasFont = async (hash: string) =>
-    (await collectionAsset((view) => view.fonts.has(hash))) ||
-    (await assets())?.fonts.has(hash) ||
-    (await read()).fonts.has(hash);
+  async function hasFont(hash: string) {
+    const view = await read();
+    if (view.fonts.has(hash)) return true;
+    if (view.frontStyle?.appearance?.fontHashes?.includes(hash)) {
+      if (view.menus.size > 1) return true;
+      if (
+        area?.collection &&
+        cfg &&
+        (await readCollectionLive(db, venueLocale, area.now())).ordering.state !== "off"
+      )
+        return true;
+    }
+    return (
+      (await collectionAsset((menu) => menu.fonts.has(hash))) || (await assets())?.fonts.has(hash)
+    );
+  }
   const photoFor = async (path: string) =>
     (await collectionAsset((view) => view.photos.get(path))) ??
     (await assets())?.photos.get(path) ??

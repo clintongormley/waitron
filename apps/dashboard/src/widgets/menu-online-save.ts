@@ -3,6 +3,7 @@ import { dashboardReadNotice } from "./dashboard-read-notice.js";
 import { FirstListRead } from "./first-list-read.js";
 import { invalidFieldsMessage, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
+  customerMenuPath,
   CUSTOMER_MENU_PHOTO_SIZES,
   isCustomerMenuAddress,
   printSectionsFor,
@@ -766,7 +767,7 @@ export class MenuOnlineSave implements ReactiveController {
             aria-label=${t("customer_menu.download_qr")}
             .disabled=${!qr}
             @click=${() => {
-              if (qr) saveFileUrl(qr, `${new URL(url).pathname.slice(1)}-qr.png`);
+              if (qr) saveFileUrl(qr, `${new URL(url).pathname.split("/").at(-1)}-qr.png`);
             }}
             >${t("action.download")}</wt-button
           >
@@ -806,6 +807,7 @@ export class MenuOnlineSave implements ReactiveController {
 
   settings(
     menuName: string,
+    defaultLanguage: string,
     status: MenuStatus | null,
     previewHref: string,
     openPreview: ((event: MouseEvent) => void) | undefined,
@@ -820,7 +822,7 @@ export class MenuOnlineSave implements ReactiveController {
     const host = cloud?.status === "ready" ? new URL(cloud.origin).hostname : undefined;
     const url =
       status && !unpublished && this.#saved?.enabled
-        ? customerMenuPublicUrl(cloud, this.#saved.address)
+        ? customerMenuPublicUrl(cloud, this.#saved.address, defaultLanguage)
         : undefined;
     this.#setPublicUrl(url);
     const preview = html`<a href=${previewHref} @click=${openPreview}
@@ -871,7 +873,7 @@ export class MenuOnlineSave implements ReactiveController {
                   this.#edit({ enabled: event.detail.checked })}
               ></wt-switch>
               <div class="online-address" ?data-host=${host !== undefined}>
-                ${host ? html`<p>${host}/</p>` : nothing}
+                ${host ? html`<p>${host}${customerMenuPath(defaultLanguage, "")}</p>` : nothing}
                 <wt-input
                   name="customer-menu-address"
                   label=${t("customer_menu.address")}

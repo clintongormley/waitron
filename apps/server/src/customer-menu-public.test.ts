@@ -47,10 +47,10 @@ import {
   writeContentLanguages,
 } from "@waitron/menu";
 import * as menuPackage from "@waitron/menu";
-import { AppError, guestMenuWords, type CustomerMenuPhotoSize } from "@waitron/shared";
+import { AppError, type CustomerMenuPhotoSize } from "@waitron/shared";
 import { replaceZoneClosedWeek, replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import { eq } from "drizzle-orm";
-import { chromium } from "playwright";
+
 import sharp from "sharp";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
@@ -272,7 +272,7 @@ it("renders only the exact public photo recipe and withdraws it when photos are 
   expect(await view.readPhoto(path)).toBeNull();
 });
 
-async function putDinnerOnline(person: string, names?: { en: string }) {
+async function putDinnerOnline(person: string, names?: { en: string; es?: string }) {
   await withTransaction(suite.db, async (tx) => {
     const dinner = await createMenu(tx, { name: "Dinner", names });
     await publishMenu(tx, dinner.id, (await previewMenu(tx, dinner.id)).hash, person);
@@ -376,16 +376,70 @@ async function httpsFixture(
   };
 }
 
+it("distinguishes a menu named en from the English front page and keeps printed aliases", async () => {
+  const { menu, view, person } = await fixture();
+  await withTransaction(suite.db, async (tx) => {
+    await writeContentLanguages(tx, { defaultLanguage: "es", languages: ["es", "en"] });
+    await saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, address: "en" });
+  });
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+  );
+  const redirects = async (path: string, target: string) => {
+    const response = await ask(app, path);
+    expect(response.status, path).toBe(302);
+    expect(response.headers.get("location"), path).toBe(target);
+  };
+  await redirects("/menu/en", "/carta/en");
+  await redirects("/carta/en", "/es/carta/en");
+  await redirects("/carta", "/es/carta/en");
+  await redirects("/en/carta/en", "/en/menu/en");
+  await redirects("/en", "/en/menu/en");
+  await putDinnerOnline(person);
+  for (const path of ["/en", "/en/menu"]) {
+    const front = await ask(app, path);
+    expect(front.status).toBe(200);
+    const html = await front.text();
+    expect(html).toContain('"front":');
+    expect(html).toContain('"address":"en"');
+    expect(html).toContain('"address":"dinner"');
+    expect(html).not.toContain('"ordering":');
+  }
+  for (const path of ["/dinner", "/dinner/en", "/en/menu/en/extra", "/fr"])
+    expect((await ask(app, path)).status, path).toBe(404);
+});
+
+it("serves a language-first dish preview and preserves the dish across a word redirect", async () => {
+  const { menu, view, productId } = await fixture(true);
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, address: "comida" }),
+  );
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => true,
+    () => {},
+  );
+  const path = `/en/menu/comida/dish/${productId}`;
+  expect((await ask(app, `/en/carta/comida/dish/${productId}`)).headers.get("location")).toBe(path);
+  const dish = await ask(app, path);
+  expect(dish.status).toBe(200);
+  expect(await dish.text()).toContain('property="og:title" content="Soup"');
+});
+
 it("serves the guest snapshot and exact HTTPS reads, with relative redirects and no staff routes", async () => {
   const { ask } = await httpsFixture();
-  for (const path of ["/", "/lunch"])
-    expect(await ask(path)).toMatchObject({ status: 302, headers: { location: "/lunch/en" } });
-  expect(await ask("/lunch/es")).toMatchObject({
+  for (const path of ["/", "/menu/lunch"])
+    expect(await ask(path)).toMatchObject({ status: 302, headers: { location: "/en/menu/lunch" } });
+  expect(await ask("/es/carta/lunch")).toMatchObject({
     status: 200,
     body: expect.stringContaining('"language":"es"'),
     headers: { "cache-control": "public, max-age=60" },
   });
-  expect(await ask("/lunch/es", "HEAD")).toMatchObject({ status: 200, body: "" });
+  expect(await ask("/es/carta/lunch", "HEAD")).toMatchObject({ status: 200, body: "" });
   expect(await ask("/_customer-menu/assets/menu-123.js")).toMatchObject({
     status: 200,
     body: "export {};",
@@ -394,31 +448,33 @@ it("serves the guest snapshot and exact HTTPS reads, with relative redirects and
   for (const path of [
     "/management-api/session",
     "/management-api/session?source=social",
-    "/lunch/fr",
-    "/lunch/en/dish/1",
-    "/lunch/en/dish/E63762B0-DA86-4F4E-920B-23DE0E97AB33",
-    "/lunch/en/dish/10000000-0000-4000-8000-000000000001/",
-    "/lunch/fr/dish/10000000-0000-4000-8000-000000000001",
+    "/fr/menu/lunch",
+    "/en/menu/lunch/dish/1",
+    "/en/menu/lunch/dish/E63762B0-DA86-4F4E-920B-23DE0E97AB33",
+    "/en/menu/lunch/dish/10000000-0000-4000-8000-000000000001/",
+    "/fr/menu/lunch/dish/10000000-0000-4000-8000-000000000001",
     "/_customer-menu/THIRD-PARTY-NOTICES.txt",
     "/_customer-menu/assets/menu-456.js",
   ])
     expect((await ask(path)).status, path).toBe(404);
-  expect((await ask("/lunch/en", "POST")).status).toBe(404);
-  expect((await ask("/lunch/en", "GET", "other.waitron.local")).status).toBe(404);
-  expect((await ask("/lunch/en", "GET", "staff.waitron.local", "other.waitron.local")).status).toBe(
-    404,
-  );
+  expect((await ask("/en/menu/lunch", "POST")).status).toBe(404);
+  expect((await ask("/en/menu/lunch", "GET", "other.waitron.local")).status).toBe(404);
+  expect(
+    (await ask("/en/menu/lunch", "GET", "staff.waitron.local", "other.waitron.local")).status,
+  ).toBe(404);
 });
 
 it("previews the saved menu link with the venue's name and the preview photo", async () => {
   const { ask, photo } = await httpsFixture();
-  const saved = await ask((await ask("/lunch")).headers.location as string);
+  const saved = await ask((await ask("/menu/lunch")).headers.location as string);
   expect(saved.status).toBe(200);
   expect(saved.body).toContain('<meta property="og:title" content="Lunch">');
   expect(saved.body).toContain(
     '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
   );
-  expect(saved.body).toContain('<meta property="og:url" content="https://guest.example/lunch/en">');
+  expect(saved.body).toContain(
+    '<meta property="og:url" content="https://guest.example/en/menu/lunch">',
+  );
   expect(saved.body).toContain(
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`,
   );
@@ -426,7 +482,7 @@ it("previews the saved menu link with the venue's name and the preview photo", a
 
 it("shares the published dish in its language over HTTPS", async () => {
   const { ask, productId, photo } = await httpsFixture();
-  const path = `/lunch/es/dish/${productId}`;
+  const path = `/es/carta/lunch/dish/${productId}`;
   const dish = await ask(path);
   expect(dish.status).toBe(200);
   expect(dish.body).toContain("<title>Soup &quot;Special&quot;</title>");
@@ -448,12 +504,14 @@ it("shares the published dish in its language over HTTPS", async () => {
 
 it("serves the menu preview for a stale dish and uses its published photos", async () => {
   const { ask, menu, photo, productId } = await httpsFixture();
-  const missing = "/lunch/es/dish/10000000-0000-4000-8000-000000000001";
+  const missing = "/es/carta/lunch/dish/10000000-0000-4000-8000-000000000001";
   const stale = await ask(missing);
   expect(stale.status).toBe(200);
-  expect(stale.body).toBe((await ask("/lunch/es")).body);
+  expect(stale.body).toBe((await ask("/es/carta/lunch")).body);
   expect(stale.body).toContain('<meta property="og:title" content="Menu">');
-  expect(stale.body).toContain('<meta property="og:url" content="https://guest.example/lunch/es">');
+  expect(stale.body).toContain(
+    '<meta property="og:url" content="https://guest.example/es/carta/lunch">',
+  );
   expect(stale.body).toContain(
     '<meta property="og:description" content="Venue &amp; &quot;Terrace&quot;">',
   );
@@ -461,7 +519,7 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`,
   );
 
-  const dish = `/lunch/es/dish/${productId}`;
+  const dish = `/es/carta/lunch/dish/${productId}`;
   await withTransaction(suite.db, async (tx) => {
     await tx
       .update(customerMenuStyles)
@@ -469,7 +527,7 @@ it("serves the menu preview for a stale dish and uses its published photos", asy
       .where(eq(customerMenuStyles.isDefault, true));
   });
   const image = `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${photo!.filename}/preview/5000-5000-100.webp">`;
-  expect((await ask("/lunch/es")).body).toContain(image);
+  expect((await ask("/es/carta/lunch")).body).toContain(image);
   expect((await ask(missing)).body).toContain(image);
   expect((await ask(dish)).body).toContain(image);
 
@@ -487,7 +545,7 @@ it("serves the link preview enlarged to at least 600 wide, and keeps it out of t
     async () => true,
     () => {},
   );
-  const page = await (await ask(app, "/lunch/en")).text();
+  const page = await (await ask(app, "/en/menu/lunch")).text();
   expect(page).toContain('"photoUrls"');
   expect(page).not.toContain("/preview/");
   const response = await ask(
@@ -516,11 +574,11 @@ it("previews the menu with a dish photo over a logo whose stored copy is narrowe
   const image = (filename: string) =>
     `<meta property="og:image" content="https://guest.example/_customer-menu/photos/v1/${filename}/preview/5000-5000-100.webp">`;
   await useLogo(299);
-  expect((await ask("/lunch/en")).body).toContain(image(photo!.filename));
+  expect((await ask("/en/menu/lunch")).body).toContain(image(photo!.filename));
   await useLogo(300, 4000);
-  expect((await ask("/lunch/en")).body).toContain(image(photo!.filename));
+  expect((await ask("/en/menu/lunch")).body).toContain(image(photo!.filename));
   const wide = await useLogo(300);
-  expect((await ask("/lunch/en")).body).toContain(image(wide));
+  expect((await ask("/en/menu/lunch")).body).toContain(image(wide));
 });
 
 it.each([
@@ -533,7 +591,7 @@ it.each([
   ],
 ] as const)("serves text previews when the public origin %s", async (_label, origin) => {
   const { ask } = await httpsFixture(origin);
-  const menu = await ask("/lunch/en");
+  const menu = await ask("/en/menu/lunch");
   expect(menu.status).toBe(200);
   expect(menu.body).toContain('<meta property="og:title" content="Lunch">');
   expect(menu.body).toContain(
@@ -557,7 +615,7 @@ it("serves uploaded fonts through the customer listener only while their menu is
     await writeCustomerMenuStyle(tx, menu.id, style!.id, { headingFontFile: font });
   });
   expect(new Set(changes)).toEqual(new Set(["customer_menu_styles"]));
-  const page = await ask("/lunch/en");
+  const page = await ask("/en/menu/lunch");
   expect(page.body).toContain(path);
   expect(page.body).not.toContain(font.name);
   expect(await ask(path, "HEAD")).toMatchObject({ status: 200, body: "" });
@@ -578,7 +636,7 @@ it("serves uploaded fonts through the customer listener only while their menu is
 
 it("strips queries only from page paths", async () => {
   const { ask, photo } = await httpsFixture();
-  for (const path of ["/", "/lunch", "/lunch/en"])
+  for (const path of ["/", "/menu/lunch", "/en/menu/lunch"])
     expect(await ask(path + "?source=social")).toMatchObject({
       status: 302,
       headers: { location: path },
@@ -594,20 +652,20 @@ it("strips queries only from page paths", async () => {
 
 it("keeps the customer socket on the staff certificate renewal path", async () => {
   const { ask, renew } = await httpsFixture();
-  expect((await ask("/lunch/en")).status).toBe(200);
+  expect((await ask("/en/menu/lunch")).status).toBe(200);
   await renew();
-  expect((await ask("/lunch/en")).status).toBe(200);
+  expect((await ask("/en/menu/lunch")).status).toBe(200);
 });
 
 it("refuses even installed assets after the serving gate closes", async () => {
   const { ask, setRemoteAccess, stepDown } = await httpsFixture();
   expect((await ask("/_customer-menu/assets/menu-123.js")).status).toBe(200);
   setRemoteAccess(false);
-  expect((await ask("/lunch/en")).status).toBe(404);
+  expect((await ask("/en/menu/lunch")).status).toBe(404);
   stepDown();
-  expect((await ask("/lunch/en")).status).toBe(404);
+  expect((await ask("/en/menu/lunch")).status).toBe(404);
   setRemoteAccess(true);
-  for (const path of ["/_customer-menu/assets/menu-123.js", "/lunch/en"])
+  for (const path of ["/_customer-menu/assets/menu-123.js", "/en/menu/lunch"])
     expect(await ask(path)).toMatchObject({
       status: 503,
       headers: { "cache-control": "no-store" },
@@ -689,12 +747,32 @@ it("lists every published menu on the front page, and finds nothing for an unkno
   expect(front.headers.get("cache-control")).toBe("public, max-age=60");
   const html = await front.text();
   expect(html).toContain('<html lang="en">');
-  expect(html).toMatch(/<main>\s*<header class="box-page-header">.*aria-label="Waitron"/);
+  expect(html).toContain("<title>Venue &amp; &quot;Terrace&quot;</title>");
   expect(html).toContain(
-    '<ul><li><a href="/dinner/en">Dinner &amp; &lt;late&gt;</a></li><li><a href="/lunch/en">Lunch</a></li></ul>',
+    '"menus":[{"address":"dinner","name":"Dinner & \\u003clate>"},{"address":"lunch","name":"Lunch"}]',
   );
-  for (const path of ["/supper", "/supper/en", "/_customer-menu/photos/v1/missing.webp"])
+  for (const path of ["/menu/supper", "/en/menu/supper", "/_customer-menu/photos/v1/missing.webp"])
     expect((await ask(app, path)).status, path).toBe(404);
+});
+
+it("orders by the displayed name and uses the house style on every list address", async () => {
+  const { person, view } = await fixture();
+  await putDinnerOnline(person, { en: "Supper", es: "Evening" });
+  await withTransaction(suite.db, (tx) =>
+    tx
+      .update(customerMenuStyles)
+      .set({ appearance: { pageColor: "#fff1dd" } })
+      .where(eq(customerMenuStyles.isDefault, true)),
+  );
+  const app = cloudApp(await guestBuild(), view);
+  for (const path of ["/menu", "/", "/en", "/es", "/es/carta"]) {
+    const html = await (await ask(app, path)).text();
+    const names = path.startsWith("/es") ? ["Evening", "Menu"] : ["Lunch", "Supper"];
+    expect(html, path).toContain('"front":');
+    const { front } = JSON.parse(/id="customer-menu-data">(.*?)<\/script>/.exec(html)![1]!);
+    expect(front.menus.map((entry: { name: string }) => entry.name)).toEqual(names);
+    expect(front.appearance.tokens["--wt-color-bg"]).toBe("#fff1dd");
+  }
 });
 
 it.each([
@@ -704,7 +782,6 @@ it.each([
   ["ca-ES-valencia", "es"],
   ["gl", "es"],
 ])("ends the front page's list with the report link in %s", async (language, lang) => {
-  const words = guestMenuWords(language, "en").text.reportContent!;
   const { person, view } = await fixture();
   await withTransaction(suite.db, (tx) =>
     writeContentLanguages(tx, { defaultLanguage: language, languages: [language] }),
@@ -716,15 +793,15 @@ it.each([
     (
       await cloudApp(root, view, cloudOrigin, publicOrigin).request("https://staff.example/")
     ).text();
-  expect(await front()).toMatch(/<\/ul>\s*<\/main>/);
+  expect(await front()).toContain('"front":');
   expect(await front()).not.toContain("report");
   expect(publicOrigin).not.toHaveBeenCalled();
   const html = await front(cloudOrigin);
   expect(html).not.toContain("staff.example");
-  expect(html).toMatch(
-    new RegExp(
-      `</ul><a class="report-link" lang="[a-z]+" href="https://cloud\\.example/report#menu=https%3A%2F%2Fguest\\.example%2F&amp;lang=${lang}" target="_top">${words}</a>\\s*</main>`,
-    ),
+  expect(html).toContain(
+    '"reportUrl":"https://cloud.example/report#menu=https%3A%2F%2Fguest.example%2F&lang=' +
+      lang +
+      '"',
   );
 });
 
@@ -739,37 +816,8 @@ it.each([
   const response = await app.request("https://staff.example/");
   expect(response.status).toBe(200);
   const html = await response.text();
-  expect(html).toContain('href="https://cloud.example/report#lang=en"');
+  expect(html).toContain('"reportUrl":"https://cloud.example/report#lang=en"');
   expect(html).not.toContain("staff.example");
-});
-
-it("draws the front page's report link small, muted and easy to tap", async () => {
-  const { person, view } = await fixture();
-  await putDinnerOnline(person);
-  const app = cloudApp(await guestBuild(), view, cloudOrigin);
-  const html = await (await ask(app, "/")).text();
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.setContent(html);
-    const look = (name: string) =>
-      page.getByRole("link", { name }).evaluate((element) => {
-        const { fontSize, color, textDecorationLine } = getComputedStyle(element);
-        const { height, left } = element.getBoundingClientRect();
-        return { fontSize: parseFloat(fontSize), color, textDecorationLine, height, left };
-      });
-    const report = await look("Report illegal content");
-    const menu = await look("Dinner");
-    expect(report.height).toBeGreaterThanOrEqual(44);
-    expect(report.textDecorationLine).toBe("underline");
-    expect(report.fontSize).toBeLessThan(menu.fontSize);
-    expect(report.color).not.toBe(menu.color);
-    expect(report.left).toBe(
-      await page.locator(".box-page-header").evaluate((el) => el.getBoundingClientRect().left),
-    );
-  } finally {
-    await browser.close();
-  }
 });
 
 it("gives the guest page the Cloud address only where the box has one", async () => {
@@ -777,7 +825,7 @@ it("gives the guest page the Cloud address only where the box has one", async ()
   const root = await guestBuild();
   const snapshot = async (cloudOrigin?: string) => {
     const app = cloudApp(root, view, cloudOrigin);
-    const body = await (await ask(app, "/lunch/en")).text();
+    const body = await (await ask(app, "/en/menu/lunch")).text();
     return JSON.parse(/id="customer-menu-data">(.*?)<\/script>/.exec(body)![1]!) as object;
   };
   expect(await snapshot(cloudOrigin)).toHaveProperty("cloudOrigin", cloudOrigin);
@@ -813,9 +861,9 @@ it("asks guests to retry once eight requests are already waiting", async () => {
     },
     () => {},
   );
-  const first = Array.from({ length: 8 }, () => ask(app, "/lunch/en"));
+  const first = Array.from({ length: 8 }, () => ask(app, "/en/menu/lunch"));
   await vi.waitFor(() => expect(waiting).toBe(8));
-  const refused = await ask(app, "/lunch/en");
+  const refused = await ask(app, "/en/menu/lunch");
   expect(refused.status).toBe(429);
   expect(refused.headers.get("retry-after")).toBe("1");
   release();
@@ -858,7 +906,7 @@ it("answers 503 when the box steps down while a menu or photo is being read", as
     () => {},
     () => serving,
   );
-  expect((await ask(app, "/lunch/en")).status).toBe(503);
+  expect((await ask(app, "/en/menu/lunch")).status).toBe(503);
   serving = true;
   const photoPath = `/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`;
   const refused = await ask(app, photoPath);
@@ -903,7 +951,7 @@ it("logs a failed menu read and answers 503", async () => {
     async () => true,
     log,
   );
-  expect((await ask(app, "/lunch/en")).status).toBe(503);
+  expect((await ask(app, "/en/menu/lunch")).status).toBe(503);
   expect(log).toHaveBeenCalledWith("warn", "server.customer_menu_read_failed", {
     errorCode: "storage.disk_full",
   });
@@ -921,7 +969,7 @@ it("answers 503 when a menu read takes longer than four seconds", async () => {
   onTestFinished(() => {
     vi.useRealTimers();
   });
-  const answer = ask(app, "/lunch/en");
+  const answer = ask(app, "/en/menu/lunch");
   await vi.advanceTimersByTimeAsync(3999);
   let settled = false;
   void Promise.resolve(answer).then(() => (settled = true));
@@ -993,14 +1041,14 @@ it("shares an area's live read only after admission, apart from browsing traffic
 });
 
 async function collectionApp(venue?: { name: string }) {
-  const { view } = await fixture(!!venue);
+  const { view, menu } = await fixture(!!venue);
   const origin = "https://guest.example";
   const collection = {
     order: async (key: string, language?: string) =>
       key === "correct"
         ? { order: { number: 42, language } }
         : ({ status: 410, error: "order.closed" } as const),
-    live: async () => ({ times: [], venue }),
+    live: async (): Promise<object> => ({ times: [], venue }),
     check: vi.fn(async (): Promise<object> => ({ total: "14.00" })),
     send: vi.fn<(...sent: unknown[]) => Promise<object>>(async () => ({ orderKey: "key" })),
   };
@@ -1014,7 +1062,8 @@ async function collectionApp(venue?: { name: string }) {
         ordering: {
           zoneId: "garden",
           read: async () => ({}),
-          menu: async () => (await view.read()).menus.get("lunch")?.get("en"),
+          menu: async (_, language) =>
+            (await view.read()).menus.get("lunch")?.get(language ?? "en"),
           visitor: { code: "garden", label: "Garden" },
           collection: offered,
         },
@@ -1035,7 +1084,7 @@ async function collectionApp(venue?: { name: string }) {
         typeof body === "string" || body instanceof ReadableStream ? body : JSON.stringify(body),
       duplex: "half",
     } as RequestInit);
-  return { app, make, collection, post, stop: () => (serving = false) };
+  return { app, make, collection, menu, post, stop: () => (serving = false) };
 }
 const dish = {
   ...{ kind: "dish", key: "a", quantity: 1, menuItemId: crypto.randomUUID(), variantId: null },
@@ -1180,7 +1229,7 @@ it("works on two collection checks and two orders at once, and 300 of each a min
     const busy = [post(path, collected), post(path, collected)];
     await vi.waitFor(() => expect(work).toHaveBeenCalledTimes(2));
     await refusedWith(await post(path, collected), "1");
-    if (path === "check") expect((await ask(app, "/lunch/en")).status).toBe(200);
+    if (path === "check") expect((await ask(app, "/en/menu/lunch")).status).toBe(200);
     else {
       release();
       await Promise.all(busy);
@@ -1350,7 +1399,7 @@ it("reports only the area's live menu and availability without taking the write 
     expect((await ask(app, photo)).status).toBe(200);
   }
   expect((await ask(app, "/")).status).toBe(404);
-  expect((await ask(app, "/lunch/en")).status).toBe(404);
+  expect((await ask(app, "/en/menu/lunch")).status).toBe(404);
   expect((await ask(app, menuPath + "/de")).status).toBe(404);
   const stale = await ask(app, "/_order/api/menu/" + crypto.randomUUID() + "/en");
   expect(stale.status).toBe(404);
@@ -1426,7 +1475,7 @@ it("keeps menu capacity during payment reads and withholds their results after s
     const busy = await ask(app, url);
     expect(busy.status).toBe(429);
     expect(await busy.json()).toEqual({ error: { code: "limit.reached", params: {} } });
-    expect((await ask(app, "/lunch/en")).status).toBe(200);
+    expect((await ask(app, "/en/menu/lunch")).status).toBe(200);
   } finally {
     serving = false;
     release();
@@ -2405,13 +2454,125 @@ it("leaves room for a new menu visit when dish photos reach their limit", async 
   onTestFinished(() => clock.mockRestore());
   const picture = () =>
     ask(app, `/_customer-menu/photos/v1/${photo!.filename}/square/5000-5000-100.webp`);
-  const burst = await Promise.all([...Array.from({ length: 8 }, picture), ask(app, "/lunch/en")]);
+  const burst = await Promise.all([
+    ...Array.from({ length: 8 }, picture),
+    ask(app, "/en/menu/lunch"),
+  ]);
   expect(burst.map((r) => r.status)).toEqual([200, 200, 200, 200, 200, 200, 429, 429, 200]);
   clock.mockReturnValue(performance.now() + 1000);
   for (let n = 0; n < 90; n++) expect((await picture()).status).toBe(200);
   const refused = await picture();
   expect(refused.status).toBe(429);
   expect(refused.headers.get("retry-after")).toBe("1");
-  for (let n = 0; n < 30; n++) expect((await ask(app, "/lunch/en")).status).toBe(200);
-  expect((await ask(app, "/lunch/en")).status).toBe(429);
+  for (let n = 0; n < 30; n++) expect((await ask(app, "/en/menu/lunch")).status).toBe(200);
+  expect((await ask(app, "/en/menu/lunch")).status).toBe(429);
+});
+
+it("reports collection separately from table visits, including paused and closed counters", async () => {
+  const { make, collection, stop } = await collectionApp();
+  const venue = { name: "Terrace", phone: "+34 123 456 789" };
+  const ordering = { state: "paused" };
+  const live = async () => ({ ordering, venue, languages: ["en", "es"], defaultLanguage: "en" });
+  const app = await make({ ...collection, live });
+  for (const [path, code] of [
+    ["/_order/collect", 200],
+    ["/pedir", 302],
+    ["/es/pedir", 200],
+    ["/fr/order", 404],
+    ["/en", 200],
+    ["/", 200],
+  ] as const) {
+    for (const method of ["GET", "HEAD"]) {
+      const response = await app.request(path, { method });
+      expect(response.status, path).toBe(code);
+      expect(response.headers.get("X-Waitron-Collection"), path).toBe("1");
+      expect(response.headers.get("X-Waitron-Collection-Phone"), path).toBe(venue.phone);
+      if (method === "HEAD") expect(await response.text()).toBe("");
+    }
+  }
+  expect((await ask(app, "/pedir")).headers.get("location")).toBe("/order");
+  expect((await ask(app, "/es/order")).headers.get("location")).toBe("/es/pedir");
+  const spanish = await ask(app, "/es/pedir");
+  expect(spanish.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+  expect(await spanish.text()).toContain('"language":"es"');
+  for (const path of ["/_order/t/garden", "/en/menu/lunch", "/_order/api/live/collect"]) {
+    const reply = await ask(app, path);
+    expect(reply.headers.has("X-Waitron-Collection"), path).toBe(false);
+    expect(reply.headers.has("X-Waitron-Collection-Phone"), path).toBe(false);
+  }
+  ordering.state = "closed";
+  expect((await ask(app, "/")).headers.get("X-Waitron-Collection")).toBe("1");
+  venue.phone = "";
+  expect((await ask(app, "/")).headers.has("X-Waitron-Collection-Phone")).toBe(false);
+  venue.phone = "123456789";
+  ordering.state = "off";
+  for (const path of ["/", "/en", "/order", "/_order/collect"]) {
+    const reply = await ask(app, path);
+    expect(reply.headers.get("X-Waitron-Collection"), path).toBe("0");
+    expect(reply.headers.has("X-Waitron-Collection-Phone"), path).toBe(false);
+    if (path === "/order") expect(reply.status).toBe(404);
+    if (path === "/") expect(reply.headers.get("location")).toBe("/en/menu/lunch");
+  }
+  stop();
+  const down = await ask(app, "/");
+  expect(down.status).toBe(503);
+  expect(down.headers.has("X-Waitron-Collection")).toBe(false);
+});
+
+it("offers collection beside published menus or by itself and keeps embedding read-only", async () => {
+  const { make, collection, menu } = await collectionApp();
+  const live = async () => ({
+    venue: { name: "Terrace", address: "Main Street" },
+    ordering: { state: "open" },
+    now: { readyAt: "2026-12-27T13:20:00Z" },
+    languages: ["en", "es"],
+    defaultLanguage: "en",
+  });
+  const app = await make({ ...collection, live });
+  const front = async (path: string) => {
+    const response = await ask(app, path);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("content-security-policy")).toContain("frame-ancestors 'none'");
+    return response.text();
+  };
+  const page = await front("/es");
+  expect(page).toContain('"language":"es"');
+  expect(page).toContain('"address":"lunch"');
+  expect(page).toContain("Main Street");
+  expect(page).toContain("2026-12-27T13:20:00Z");
+  expect((await ask(app, "/menu")).headers.get("location")).toBe("/en/menu/lunch");
+  expect((await ask(app, "/en/menu/lunch")).headers.has("content-security-policy")).toBe(false);
+  await withTransaction(suite.db, (tx) =>
+    saveCustomerMenuOnlineSettings(tx, menu.id, { ...online, enabled: false }),
+  );
+  expect(await front("/")).toContain('"menus":[]');
+  const later = await make({
+    ...collection,
+    live: async () => ({
+      ...(await live()),
+      now: null,
+      times: [{ at: "2026-12-27T14:00:00Z" }, { at: "2026-12-27T15:00:00Z" }],
+    }),
+  });
+  const before = await (await ask(later, "/")).text();
+  expect(before).toContain("2026-12-27T14:00:00Z");
+  expect(before).not.toContain("2026-12-27T15:00:00Z");
+  expect((await ask(app, "/menu")).status).toBe(404);
+  const off = await make();
+  const missing = await off.request("/", { method: "HEAD" });
+  expect(missing.status).toBe(404);
+  expect(missing.headers.get("X-Waitron-Collection")).toBe("0");
+});
+
+it("leaves Cloud's collection contact alone on a refused host", async () => {
+  const { view } = await fixture();
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    view,
+    async () => false,
+    () => {},
+  );
+  const reply = await ask(app, "/");
+  expect(reply.status).toBe(404);
+  expect(reply.headers.has("X-Waitron-Collection")).toBe(false);
 });

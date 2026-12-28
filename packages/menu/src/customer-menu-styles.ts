@@ -258,25 +258,28 @@ export async function manageCustomerMenuStyle(
 
 export async function customerMenuAppearanceFor(
   tx: Transaction,
-  menuId: string,
+  menuId: string | null,
 ): Promise<CustomerMenuStyleAppearance | undefined> {
-  const [style] = await tx
-    .select({
-      appearance: customerMenuStyles.appearance,
-      logoImage: customerMenuStyles.logoImage,
-      ...fontColumns,
-    })
-    .from(menus)
-    .innerJoin(
-      customerMenuStyles,
-      or(
-        eq(menus.customerMenuStyleId, customerMenuStyles.id),
-        and(isNull(menus.customerMenuStyleId), eq(customerMenuStyles.isDefault, true)),
-      ),
-    )
-    .leftJoin(headingFont, eq(customerMenuStyles.headingFontHash, headingFont.hash))
-    .leftJoin(textFont, eq(customerMenuStyles.textFontHash, textFont.hash))
-    .where(eq(menus.id, menuId));
+  const [style] =
+    menuId === null
+      ? await selectStyles(tx).where(eq(customerMenuStyles.isDefault, true))
+      : await tx
+          .select({
+            appearance: customerMenuStyles.appearance,
+            logoImage: customerMenuStyles.logoImage,
+            ...fontColumns,
+          })
+          .from(menus)
+          .innerJoin(
+            customerMenuStyles,
+            or(
+              eq(menus.customerMenuStyleId, customerMenuStyles.id),
+              and(isNull(menus.customerMenuStyleId), eq(customerMenuStyles.isDefault, true)),
+            ),
+          )
+          .leftJoin(headingFont, eq(customerMenuStyles.headingFontHash, headingFont.hash))
+          .leftJoin(textFont, eq(customerMenuStyles.textFontHash, textFont.hash))
+          .where(eq(menus.id, menuId));
   return (
     style &&
     withResources(

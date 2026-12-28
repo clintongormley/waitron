@@ -92,32 +92,7 @@ export function orderPlace(
         <wt-icon name="chevron-right" size="lg" aria-hidden="true"></wt-icon></button
       >${page.orderState === "failed" ? formMessage(words.text.checkFailed!) : page.lostTime ? formMessage(warning) : nothing}`;
   }
-  let timing;
-  if (closed && collection?.ordering.opensAt) {
-    const {
-      at,
-      timeZone,
-      ordering: { opensAt },
-    } = collection;
-    const day = calendarDateKey(opensAt, timeZone);
-    const today = calendarDateKey(at, timeZone);
-    const paused = collection.ordering.state === "paused";
-    const template =
-      day === today
-        ? paused
-          ? words.text.collectionBack
-          : words.text.collectionToday
-        : Date.parse(day) - Date.parse(today) === 86_400_000
-          ? paused
-            ? words.text.collectionBackTomorrow
-            : words.text.collectionTomorrow
-          : paused
-            ? words.text.collectionBackOn
-            : words.text.collectionOpens;
-    timing = template!
-      .replace("{day}", formatDayAndMonth(day, words.language))
-      .replace("{time}", formatClockTime(opensAt, timeZone, words.language));
-  }
+  const timing = closed && collection && collectionOpening(collection, words);
   return html`<div class="place" role="status" ?data-closed=${closed}>
     <wt-icon name="bag" size="lg" aria-hidden="true"></wt-icon>
     <div>
@@ -260,4 +235,37 @@ export function tableOrders(
     menu,
     page,
   );
+}
+
+export function collectionOpening(
+  collection: Pick<CollectionAvailability, "at" | "timeZone" | "ordering">,
+  words: ReturnType<typeof guestMenuWords>,
+) {
+  let timing;
+  if (collection.ordering.opensAt) {
+    const {
+      at,
+      timeZone,
+      ordering: { opensAt },
+    } = collection;
+    const day = calendarDateKey(opensAt, timeZone);
+    const today = calendarDateKey(at, timeZone);
+    const paused = collection.ordering.state === "paused";
+    const template =
+      day === today
+        ? paused
+          ? words.text.collectionBack
+          : words.text.collectionToday
+        : Date.parse(day) - Date.parse(today) === 86_400_000
+          ? paused
+            ? words.text.collectionBackTomorrow
+            : words.text.collectionTomorrow
+          : paused
+            ? words.text.collectionBackOn
+            : words.text.collectionOpens;
+    timing = template!
+      .replace("{day}", formatDayAndMonth(day, words.language))
+      .replace("{time}", formatClockTime(opensAt, timeZone, words.language));
+  }
+  return timing;
 }

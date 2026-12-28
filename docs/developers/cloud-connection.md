@@ -535,14 +535,36 @@ shares `customer-menu.sock` with the tunnel companion, which forwards customer t
 independently of staff HTTPS on port `443`. [Box listener](../../apps/server/src/customer-menu-public.ts)
 · [Tunnel companion](../../deploy/tunnel/peer.sh)
 
-Send GET or HEAD. A visit to `/lunch` returns a relative redirect to `/lunch/en` when
-English is the default. A language path serves only a stored enabled language. At `/`, one
-online menu redirects and several produce a list. A query on any of these published page
+Send GET or HEAD. Print the link without a language code so the restaurant can change
+its default language later. With English as the default, `/menu/lunch` redirects to
+`/en/menu/lunch`. With Spanish, Catalan, Valencian or Galician as the default, use
+`/carta/lunch`. Both words work on printed links. The box redirects the other word to
+the current one. A guest who chooses a language gets its word, as in `/es/carta/lunch`.
+Languages without their own word use the restaurant's default word, or `menu` if
+the default has none.
+
+Only enabled languages have pages. For example, `/en` opens the English front page,
+while `/carta/en` names a menu called `en`. The menu list opens the only menu directly
+when there is just one. A query on any of these published page
 paths redirects to that same path with the query removed. Forward relative redirects and
 their cache headers. The box uses the new edition when a scheduled publication falls due.
 An absent or switched-off menu returns 404. [Route contract](../superpowers/plans/2026-11-28-h-a1637-public-customer-menu.md#what-cloud-can-request)
 
-The page can be embedded on another site. Each menu, dish and list of menus links to
+With collection enabled, `/` and language roots show the collection link and any
+published menus together. Use `/order`, `/pedir` or `/demanar` for the ordering page.
+The box redirects aliases to the word for the selected language. The guest app uses
+the existing collection basket at `/_order/collect`.
+
+On the front page and collection entry pages, forward the box's
+`X-Waitron-Collection` value to the gateway even on HEAD, redirects and 404s.
+A paused or closed counter still sends `1` and its public number in
+`X-Waitron-Collection-Phone` when available. If the collection header is missing,
+keep the last answer. Clear the number when the box sends `0` or sends `1`
+without a phone number. Keep the table contact separate. Deploy Cloud D801 and D802
+before connecting a box that serves these paths.
+
+You can embed read-only menus on another site. The combined front page and ordering
+pages refuse embedding. Each menu, dish and list of menus links to
 `/report` at `WAITRON_CLOUD_ORIGIN`, so check that page answers before you make a menu public.
 The link replaces the whole browser page. In a sandboxed frame, the link needs permission to
 replace the page: add `allow-top-navigation-by-user-activation`. With only

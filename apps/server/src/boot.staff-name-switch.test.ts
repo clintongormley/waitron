@@ -297,7 +297,7 @@ async function expectGuestBoot(
     if (production) await expect(stat(staff)).rejects.toMatchObject({ code: "ENOENT" });
     else expect((await stat(staff)).isSocket()).toBe(true);
     const read = (
-      path = "/lunch/en",
+      path = "/en/menu/lunch",
       method = "GET",
       headers: Record<string, string> = {},
       payload?: string,
@@ -328,7 +328,7 @@ async function expectGuestBoot(
     expect(await read()).toMatchObject({
       status: 200,
       body: expect.stringContaining(
-        'property="og:url" content="https://menu.example.test/lunch/en"',
+        'property="og:url" content="https://menu.example.test/en/menu/lunch"',
       ),
     });
     const published = await read();

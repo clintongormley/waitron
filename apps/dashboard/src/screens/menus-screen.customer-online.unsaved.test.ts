@@ -909,7 +909,7 @@ it("fits the public host beside the address text", async () => {
     { ...initial, enabled: true },
     vi.fn(async () => ({ status: "ready", origin: "https://casa-delgado.menu.example" })),
   );
-  const host = page.getByText("casa-delgado.menu.example/", { exact: true });
+  const host = page.getByText("casa-delgado.menu.example/menu/", { exact: true });
   await expect.element(host).toBeVisible();
   const input = address().element();
   const bounds = input.getBoundingClientRect();
@@ -1030,14 +1030,14 @@ it.each([
     });
     settleStatus(ready);
     await expect
-      .element(page.getByRole("link", { name: "https://cafe.example.test/lunch" }))
-      .toHaveAttribute("href", "https://cafe.example.test/lunch");
+      .element(page.getByRole("link", { name: "https://cafe.example.test/menu/lunch" }))
+      .toHaveAttribute("href", "https://cafe.example.test/menu/lunch");
   },
 );
 
 it("copies the saved address and withholds sharing when availability changes", async () => {
   const origin = "https://cafe.example.test";
-  const url = "https://cafe.example.test/lunch";
+  const url = "https://cafe.example.test/menu/lunch";
   const live = new LiveData();
   const cloud = vi.fn(async () => ({ status: "ready", origin }));
   await open(undefined, { ...initial, enabled: true }, cloud, live);
@@ -1159,7 +1159,7 @@ it("copies the saved address in the inline embed code", async () => {
     await copyCode.click();
     await expect.element(failure).not.toBeInTheDocument();
     expect(copy).toHaveBeenLastCalledWith(
-      '<iframe src="https://cafe.example.test/lunch" title="Customer menu" loading="lazy"></iframe>',
+      '<iframe src="https://cafe.example.test/menu/lunch" title="Customer menu" loading="lazy"></iframe>',
     );
     await expect.element(page.getByRole("button", { name: "Copied" })).toBeVisible();
     await expect.element(page.getByRole("button", { name: "Copy link" })).toBeVisible();

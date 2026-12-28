@@ -3,7 +3,7 @@ import { visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { watchFirstRead } from "@waitron/ui/src/first-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { shortLanguageCode } from "@waitron/ui/src/i18n/language-chooser.js";
+import { menuLanguages, showFront, type MenuFront } from "./customer-menu-front.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
@@ -30,7 +30,12 @@ import {
   type PaymentStatus,
 } from "./collection-checkout.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
-import { formatMoney, contentLanguageDisplayName, guestMenuWords } from "@waitron/shared";
+import {
+  customerMenuPath,
+  parseCustomerMenuPath,
+  formatMoney,
+  guestMenuWords,
+} from "@waitron/shared";
 import { tableRefusal } from "./customer-menu-page-basket.js";
 import {
   orderAnnouncement,
@@ -130,10 +135,21 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   if (!data || !main) return;
   const snapshot = JSON.parse(data) as
     | CustomerMenuSnapshot
+    | { front: MenuFront }
     | { venue?: CustomerMenuSnapshot; payment: PaymentStatus & { paymentId: string } };
+  if ("front" in snapshot) return showFront(main, snapshot.front);
   if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
   dropOtherEnvironment(served, order?.environment);
+  // Basket storage is keyed by pathname, including on return from payment.
+  const entry = order?.place === "collect" && parseCustomerMenuPath(location.pathname);
+  if (entry && entry.ordering) {
+    history.replaceState(
+      null,
+      "",
+      "/_order/collect" + (entry.language ? "#" + encodeURIComponent(entry.language) : ""),
+    );
+  }
   if (order?.place === "collect" && location.pathname.startsWith("/_order/o/")) {
     const key = location.pathname.slice("/_order/o/".length);
     history.replaceState(null, "", "/_order/collect" + location.hash);
@@ -148,6 +164,18 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
     language !== menu.language &&
     menu.languages.includes(language)
   ) {
+    if (order.place === "collect" && !menu.ordering.edition) {
+      // The empty week has no translated items or edition to fetch.
+      showMenu(
+        doc,
+        main,
+        { ...snapshot, menu: { ...menu, language } },
+        false,
+        undefined,
+        previousOrder,
+      );
+      return;
+    }
     const hash = location.hash;
     void fetch("/_order/api/menu/" + menu.ordering.edition + "/" + encodeURIComponent(language))
       .then(async (reply) => {
@@ -195,7 +223,7 @@ function showMenu(
   const languagePath = (language: string) =>
     order
       ? location.pathname + "#" + encodeURIComponent(language)
-      : `/${encodeURIComponent(address)}/${encodeURIComponent(language)}`;
+      : customerMenuPath(defaultLanguage, address, language);
   page.publicMenuPath = languagePath(menu.language);
   page.cloudOrigin = cloudOrigin;
   liveMenu.applySnapshot(page, snapshot);
@@ -935,27 +963,8 @@ function showMenu(
     });
   }
   if (menu.languages.length > 1 && (!pending || pending.waiting)) {
-    const words = guestMenuWords(menu.language, defaultLanguage);
-    const chooser = doc.createElement("nav");
-    chooser.lang = words.language;
-    chooser.setAttribute("aria-label", words.text.languages!);
-    for (const language of menu.languages) {
-      const link = doc.createElement("a");
-      link.href = languagePath(language);
-      link.hreflang = link.lang = language;
-      link.textContent = contentLanguageDisplayName(language, language);
-      if (language === menu.language) link.setAttribute("aria-current", "page");
-      chooser.append(link);
-    }
-    const languages = doc.createElement("details");
-    languages.slot = "header-actions";
-    languages.className = "menu-languages";
-    const summary = doc.createElement("summary");
-    summary.lang = words.language;
-    const label = shortLanguageCode(menu.language);
-    summary.setAttribute("aria-label", `${words.text.languages!} · ${label}`);
-    summary.textContent = label;
-    languages.append(summary, chooser);
+    const languages = menuLanguages(doc, menu, defaultLanguage, languagePath);
+    const chooser = languages.querySelector("nav")!;
     page.onDishChange = (dishId) => {
       languages.open = false;
       const suffix = dishId === undefined ? "" : `/dish/${dishId}`;

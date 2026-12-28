@@ -287,6 +287,10 @@ describe("customerMenuAppearanceFor", () => {
 
     expect(await read(f.menuId)).toEqual({ ...terraceAppearance, logoImage: terraceLogo });
     expect(await read(f.brunch.id)).toEqual({ ...defaultAppearance, logoImage: houseLogo });
+    expect(await app((tx) => customerMenuAppearanceFor(tx, null))).toEqual({
+      ...defaultAppearance,
+      logoImage: houseLogo,
+    });
     expect(await read("missing-menu")).toBeUndefined();
   });
 });
