@@ -1827,12 +1827,12 @@ After failed starts reach the existing recovery level, a page that names no caus
 
 ### Wrong-environment recovery (A1501, 11 November 2026)
 
-A failed start recorded as `deployment.environment_mismatch` offers Start again and Stop on the
-recovery page, with no **Try again**. Stop records no choice. If the host setting is wrong, correct it; the box
+A failed start recorded as `deployment.environment_mismatch` offers Open setup and Stop on the
+recovery page, with no **Try again**. Stop records no choice and shows the form again. If the host setting is wrong, correct it; the box
 tries again after five minutes without a page visit, report download or form submission. Over
 HTTPS, an active administrator's password authorises setting the installed venue's files aside;
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.
-The box restarts into ordinary first setup, where you can start fresh or choose another backup.
+The box restarts into ordinary first setup, where you can recover from backup or set up again.
 
 The Move inventory derives from `STATE_LAYOUT` and `FIRST_SETUP_HOST_FILES`, keeping locks,
 records, logs and spare files. An unjoined box keeps its TLS authority; a joined box sets that

@@ -80,6 +80,7 @@ async function fixture(
     state,
     logDir: stateDir,
     onRetry: async () => {},
+    box: { roots: { stateDir, venueDir }, baseEnv: {} },
     failedStart: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: restart },
     environment: { roots: { stateDir, venueDir }, baseEnv: {}, onFinished: async () => {} },
   });
@@ -153,6 +154,7 @@ it("opens Start without bookings from its row, in both languages, with Stop", as
   const stopped = await (await f.request("choice=keep")).text();
   expect(stopped).toContain("<h1>Waitron did not start</h1>");
   expect(stopped).toContain('bookings="');
+  expect(stopped).not.toContain("Nothing was changed");
   expect((await readRecoveryState(f.stateDir)).failures).toBe(3);
 });
 it("draws no row, and no page behind one, over HTTP", async () => {
@@ -171,11 +173,15 @@ it.each([
   ["provisioning.schema_mismatch", false],
   ["sif.producer_changed", false],
   ["append_only.triggers_changed", false],
-])("after %s, draws the row: %s, and its page opens", async (lastErrorCode, drawn) => {
+  ["server.config_missing", false],
+  [null, false, "replaced.json"],
+])("after %s, draws the row and opens its page: %s %s", async (lastErrorCode, drawn, mark = "") => {
   const f = await fixture({}, { ...FRESH, failures: 3, level: "recovery", lastErrorCode });
+  if (mark) await writeFile(join(f.stateDir, mark), "{}");
   const first = await (await f.request(undefined, true, "en-GB", "/")).text();
   expect(first.includes("<strong>Start without bookings</strong>")).toBe(drawn);
-  expect(await (await f.request()).text()).toContain('action="/recovery-api/bookings/off');
+  const asked = await (await f.request()).text();
+  expect(asked.includes('action="/recovery-api/bookings/off')).toBe(drawn);
 });
 it.each([false, true])(
   "does not offer or run recovery with Bookings off=%s or a stopped server",

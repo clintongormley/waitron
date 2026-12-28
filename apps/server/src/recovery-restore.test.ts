@@ -138,17 +138,17 @@ it("offers the discard form for unreadable state in both languages, with a safe 
   }
 });
 it.each([
-  ["staged", "before", "dataKept"],
-  ["placing", "after", "dataLost"],
+  ["staged", "dataKept", START_FAILURE_FRAME_WORDS["es-ES"].dataKept],
+  ["placing", "dataLost", RESTORE_DISCARD_WORDS["es-ES"].after],
 ] as const)(
   "never calls the box a till on the Spanish %s discard page and answer",
-  async (phase, key, row) => {
+  async (phase, row, detail) => {
     const f = await fixture(phase);
     expect(await (await f.request("/", undefined, "es-ES")).text()).toContain(
       START_FAILURE_FRAME_WORDS["es-ES"][row],
     );
     const page = await (await f.request("/?discard", undefined, "es-ES")).text();
-    expect(page).toContain(RESTORE_DISCARD_WORDS["es-ES"][key]);
+    expect(page).toContain(`<p>${detail}</p>`);
     expect(page).not.toMatch(/\bcaja\b/i);
     const answer = await (
       await f.request(
@@ -192,7 +192,7 @@ it("keeps the restore waiting when the identity check fails for a reason other t
   expect(answer.status).toBe(409);
   const html = await answer.text();
   expect(html).toContain(
-    formLine("The restore could not be thrown away completely. The box remains stopped."),
+    formLine("The recovery could not be discarded completely. The box remains stopped."),
   );
   expect(html).toContain(formLine(recoveryFailureExpectedTextEs.restoreDiscard));
   expect(log).toHaveBeenCalledWith("warn", "recovery.restore_discard_move_failed", {
@@ -261,7 +261,7 @@ it.each(["placing", "first-start", "unreadable"] as const)(
       await writeFile(join(f.venueDir, name), "partial");
     await mkdir(join(f.venueDir, ".venue.db-litestream"));
     const page = await (await f.request("/?discard")).text();
-    expect(page).toContain("previous database");
+    expect(page).toContain("All data on this box will be lost. The box then opens setup");
     const answer = await f.discard();
     expect(answer.status).toBe(200);
     expect(await answer.text()).toContain("restore again");

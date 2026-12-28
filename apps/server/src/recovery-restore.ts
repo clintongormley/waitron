@@ -1,5 +1,6 @@
 import { discardRestoreSetAside } from "./restore-file-placement.js";
 import { RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
+import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import type { Hono } from "hono";
 import { AppError } from "@waitron/shared";
 import { lockVenueDatabase } from "@waitron/db";
@@ -57,6 +58,7 @@ export async function renderRestoreDiscard(
   offered: () => Promise<DiscardOffer>,
 ): Promise<ChoiceDrawn> {
   const text = RESTORE_DISCARD_WORDS[view.locale];
+  const { dataKept } = START_FAILURE_FRAME_WORDS[view.locale];
   const moved = view.message?.kind === "moved";
   const offer = view.stopped || moved ? undefined : await offered();
   if (!moved && !(view.secure && offer)) return choiceClosed(view, text);
@@ -65,7 +67,7 @@ export async function renderRestoreDiscard(
     path: "/recovery-api/restore/discard",
     variant: "danger",
     completed: text.done,
-    text: { ...text, detail: text[offer ?? "after"] },
+    text: { ...text, detail: offer === "before" ? dataKept : text.after },
     focusStop: true,
   });
   return { form };

@@ -388,6 +388,7 @@ it("offers the way back only for a live restaurant that never sold", LONG, async
   const stopped = await ask(BACK, { body: { choice: "keep" } });
   expect(stopped.status).toBe(200);
   expect(stopped.html).toMatch(row);
+  expect(stopped.html).not.toContain("Nothing was changed");
   expect(await swapFile()).toBe(saved);
 
   const refused = async (sentence: string) => {
@@ -400,7 +401,7 @@ it("offers the way back only for a live restaurant that never sold", LONG, async
     expect(html).toMatch(new RegExp(`<span>${sentence}</span></p>\\s*<form [^>]*/retry[?"]`));
     expect(await swapFile()).toBe(before);
   };
-  const OPENED = "This box has already opened for sales.";
+  const OPENED = "This box has already opened for sales, so it cannot go back to Preparation.";
   const FAILED = "Request unsuccessful, please try again.";
   await rename(at("trading.env"), at(`${NEW}/trading.env`));
   await refused(FAILED);

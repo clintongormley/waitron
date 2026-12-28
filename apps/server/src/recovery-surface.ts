@@ -23,11 +23,7 @@ import { readVariable, type SupportedLocale } from "@waitron/shared";
 import { loadBoxEnv } from "./box-env.js";
 import type { StartAgainSurvey, chooseStartAgainLeftovers } from "@waitron/provisioning";
 import type { Statfs } from "./free-bytes.js";
-import {
-  ENVIRONMENT_RECOVERY_WORDS,
-  GO_BACK_WORDS,
-  RESTORE_DISCARD_WORDS,
-} from "./i18n/recovery-actions.js";
+import { GO_BACK_WORDS, RESTORE_DISCARD_WORDS } from "./i18n/recovery-actions.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { REPORT_TO_COME, causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
@@ -254,9 +250,8 @@ export function recoveryApp(given: RecoveryDeps) {
       return renderPage(deps, locale, {
         answer: renderEnvironmentSection({ ...environmentAnswer, locale }),
       });
-    const section = view.stopped
-      ? `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].stopped)}</p>`
-      : renderEnvironmentSection(view);
+    const box = deps.environment && (await boxEnvironment(deps.environment));
+    const section = renderEnvironmentSection({ ...view, realSales: box === "preproduction" });
     return renderPage(deps, locale, { ...around, section });
   };
 
@@ -270,7 +265,11 @@ export function recoveryApp(given: RecoveryDeps) {
     };
     const start = secure ? failedStart : undefined;
     return {
-      bookings: once(async () => start !== undefined && bookingsOffered(start).catch(() => false)),
+      bookings: once(async () => {
+        if (start === undefined || !causeUnknown(deps.state)) return false;
+        if ((await deps.place)?.is === "replaced") return false;
+        return bookingsOffered(start).catch(() => false);
+      }),
       goBack: once(async () => start !== undefined && goBackOffered(start.roots)),
       reset: once(async () => (start === undefined ? undefined : reset?.())),
       discard: once(
@@ -282,8 +281,7 @@ export function recoveryApp(given: RecoveryDeps) {
   const rowsFor = async ({ locale, secure, offers }: View) => {
     const words = START_FAILURE_FRAME_WORDS[locale];
     const rows = [];
-    const replaced = (await deps.place)?.is === "replaced";
-    if (causeUnknown(deps.state) && !replaced && (await offers.bookings()))
+    if (await offers.bookings())
       rows.push({ query: "bookings", name: words.withoutBookings, detail: words.bookingsKept });
     if (await offers.goBack()) {
       const { move: name, detail } = GO_BACK_WORDS[locale];

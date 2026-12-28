@@ -13,7 +13,6 @@ import { soldIn } from "./go-live-check.js";
 import { readStopped } from "./go-live-swap-start.js";
 import { formLine } from "./guide-pages.js";
 import { finishedPage } from "./start-failure-page.js";
-import { escapeHtml } from "./html-page.js";
 import {
   BOOKINGS_RECOVERY_WORDS,
   ENVIRONMENT_RECOVERY_WORDS,
@@ -54,7 +53,7 @@ export async function renderGoBack(
   const { locale, message } = view;
   const text = GO_BACK_WORDS[locale];
   const shared = ENVIRONMENT_RECOVERY_WORDS[locale];
-  if (view.stopped) return { above: `<p>${escapeHtml(shared.stopped)}</p>\n` };
+  if (view.stopped) return { above: "" };
   if (message?.kind !== "moved" && !(await offered())) {
     if (message === undefined) return { above: "" };
     const said = message.kind === "notOffered" ? text.opened : bottomText(message, locale);

@@ -340,7 +340,7 @@ by itself after a failed start (`restart: unless-stopped`, `deploy/compose.yml`)
 starts in a row (`RECOVERY_AT`, `apps/server/src/recovery-state.ts`) it shows the start-failure
 page (`apps/server/src/recovery-surface.test.ts`). After five minutes without a page visit,
 report download or form submission, the box retries automatically. Choose **Try again**, where the page has it, to try sooner.
-If the page says the restore could not be thrown away completely, automatic retries stop.
+If the page says the recovery could not be discarded completely, automatic retries stop.
 You see **Discard
 this recovery** only when
 the restore holds administrator password checks from the selected backup and the page is open over

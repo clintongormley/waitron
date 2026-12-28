@@ -251,7 +251,6 @@ it.each([
   await runEntry(deps);
   const [onFullDisk, app] = deps.serveRecovery.mock.calls.map(([served]) => served);
   expect(await shown(onFullDisk)).toEqual(BOTH);
-  // With the pages behind the rows: Try again alone, and not on a full disk.
   const ways = async (served: Hono) =>
     (await reportAndPage(served)).both.match(/class="row"|(?<=action=").*?(?=[?"])/g);
   expect(await ways(onFullDisk!)).toBeNull();

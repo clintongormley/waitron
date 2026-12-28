@@ -43,10 +43,9 @@ export type AdministratorView = {
  * Try again when that page takes its place. */
 export type ChoiceDrawn = { form: string; style?: string } | { above: string };
 export function choiceClosed(
-  { locale, message, stopped }: AdministratorView,
-  text: { stopped: string; notFinished: string; unavailable: string },
+  { locale, message }: AdministratorView,
+  text: { notFinished: string; unavailable: string },
 ): ChoiceDrawn {
-  if (stopped) return { above: `<p>${escapeHtml(text.stopped)}</p>\n` };
   if (message === undefined) return { above: "" };
   if (message.kind === "notFinished") return { above: formLine(text.notFinished) };
   const insecure = message.kind === "insecure";
@@ -176,6 +175,8 @@ export function renderEnvironmentSection(input: {
   variant?: "secondary" | "danger";
   /** Gives Stop the focus when the form opens. */
   focusStop?: boolean;
+  /** The data set aside is from real sales. */
+  realSales?: boolean;
 }): string {
   const { locale, secure, message } = input;
   const shared = START_AGAIN_PAGE_WORDS[locale];
@@ -206,7 +207,7 @@ export function renderEnvironmentSection(input: {
     default:
       if (message !== undefined) error = bottomText(message, locale);
   }
-  const explanation = `<p>${escapeHtml(text.detail)}</p>${input.text === undefined ? `<p>${escapeHtml(shared.moveUnsent)}</p>` : ""}`;
+  const explanation = `<p>${escapeHtml(text.detail)}</p>${input.realSales ? `<p>${escapeHtml(ENVIRONMENT_RECOVERY_WORDS[locale].unsent)}</p>` : ""}`;
   if (!secure)
     return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>

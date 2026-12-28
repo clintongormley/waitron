@@ -44,6 +44,7 @@ import { withRecoveryLock } from "./recovery-lock.js";
 import { formLine } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
 import { mountEnvironmentChoice, type EnvironmentView } from "./recovery-environment.js";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
 
 const suite = useVenueDb({ migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS] });
@@ -74,7 +75,8 @@ it.each([
       await surface.request("https://box.test/", {}, { incoming: { socket } })
     ).text();
     expect(secure).toContain('action="/recovery-api/environment/start-again');
-    expect(secure).toContain(">Start again</button>");
+    expect(secure).toMatch(/<button class="danger"[^>]*>Open setup</);
+    expect(secure.includes("does not send invoices")).toBe(host === "preproduction");
     expect(secure).toContain(">Stop</button>");
   } finally {
     socket.destroy();
@@ -279,6 +281,7 @@ it("Stop writes no choice or password counter and a corrected host can retry", a
   const before = (await readdir(f.stateDir)).sort();
   const response = await post(app, { choice: "keep" });
   expect(response.status).toBe(200);
+  expect(await response.text()).toContain('action="/recovery-api/environment/start-again');
   expect(await readFile(join(f.venueDir, "venue.db"))).toEqual(f.original);
   expect((await readdir(f.stateDir)).sort()).toEqual(before);
   expect(f.exit).not.toHaveBeenCalled();
@@ -320,8 +323,8 @@ it("offers the password and safe Stop in English and Spanish only over HTTPS", a
   const f = await recoveryFixture();
   const app = await f.boot();
   for (const [locale, move, stop] of [
-    ["en-GB", "Start again", "Stop"],
-    ["es-ES", "Empezar de nuevo", "Parar"],
+    ["en-GB", "Open setup", "Stop"],
+    ["es-ES", ENVIRONMENT_RECOVERY_WORDS["es-ES"].move, "Parar"],
   ]) {
     const socket = new TLSSocket(new Socket());
     try {
