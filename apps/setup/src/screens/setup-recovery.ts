@@ -50,6 +50,8 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean) {
   return stopped && current() ? "stopped" : false;
 }
 
+import { fieldStyles } from "../form-styles.js";
+import { settingsSpare } from "../i18n/settings-spare.js";
 import { RestoreSettings, type RecoveryHost } from "./restore-settings.js";
 import { css, html, nothing } from "lit";
 import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
@@ -67,11 +69,18 @@ import type { ApiError } from "../api/client.js";
 export class SetupRecovery {
   static styles = [
     pageTitleStyles,
+    fieldStyles,
     tickListStyles,
     oldBoxStyles,
     css`
       .recovery-write time {
         white-space: nowrap;
+      }
+      .spare-steps {
+        margin: var(--wt-space-3) 0 0;
+        padding-inline-start: var(--wt-space-5);
+        display: grid;
+        gap: var(--wt-space-2);
       }
       .recovery-choices + wt-form-actions {
         margin-block-start: var(--wt-space-4);
@@ -215,19 +224,31 @@ export class SetupRecovery {
         </section>`;
       const settings = status.settings;
       const canRepair = settings?.copy && !this.repair.unusable;
+      const spare = settings?.spare ? settingsSpare(currentLocale()) : undefined;
+      const steps = spare
+        ? html`<h2 class="confirm-heading">${spare.title}</h2>
+            <ol class="spare-steps">
+              ${spare.steps.map((step) => html`<li>${step}</li>`)}
+            </ol>`
+        : nothing;
       const heading = html`<h1 data-test="recovery-title" tabindex="-1">${title}</h1>
         ${
           settings
             ? html`${formMessage(this.repair.unusable ? words.settingsUnusable : words.settingsFault)}
-                <p>${canRepair ? words.settingsUntil : words.settingsUntilChoice}</p>`
+                <p>
+                  ${canRepair ? words.settingsUntil : (spare?.stopped ?? words.settingsUntilChoice)}
+                </p>`
             : nothing
         }`;
       if (canRepair)
         return html`<section data-test="screen-first-owner">
-          ${this.repair.waiting ? nothing : heading} ${this.repair.render(host, inspection, focus)}
+          ${this.repair.waiting ? nothing : html`${heading}${steps}`}
+          ${this.repair.render(host, inspection, focus, () => arrive("retry"), spare?.alternative)}
         </section>`;
+      const summary = html`${heading} ${count ? html`<p>${count}</p>` : nothing}`;
+      if (spare) return html`<section data-test="screen-first-owner">${summary}${steps}</section>`;
       return html`<section data-test="screen-first-owner">
-        ${heading} ${count ? html`<p>${count}</p>` : nothing} ${formMessage(error)}
+        ${summary} ${formMessage(error)}
         <div class="recovery-choices" ?inert=${sending}>
           <wt-choice-row
             data-test="recover-backup"

@@ -26,7 +26,7 @@ export class RestoreSettings {
   private attempted = false;
   private wrong?: string | null;
   private expectedName?: string;
-  private failed = false;
+  private failure?: "shell.configuration.disk_full" | "shell.provision.failed";
   private sending = false;
   private restarting = false;
   private slow = false;
@@ -35,6 +35,8 @@ export class RestoreSettings {
     host: RecoveryHost,
     inspection: FirstSetupResolutionSnapshot,
     focus: (name: string) => Promise<void>,
+    refresh: () => void,
+    alternative?: string,
   ) {
     const words = initialOwnerWords(currentLocale());
     const field = keyFieldWords();
@@ -43,7 +45,7 @@ export class RestoreSettings {
     const submit = async () => {
       if (this.sending) return;
       this.attempted = true;
-      this.failed = false;
+      this.failure = undefined;
       update();
       const input = root.querySelector("wt-master-key-input")!;
       if (!this.key) return input.focus();
@@ -55,6 +57,7 @@ export class RestoreSettings {
       } catch (error) {
         this.sending = false;
         const refusal = error as ApiError;
+        if (refusal.code === "setup.attempt_conflict") return refresh();
         if (refusal.code === "backup.artifact_invalid") {
           this.unusable = true;
           this.key = "";
@@ -71,7 +74,10 @@ export class RestoreSettings {
           await input.shadowRoot!.querySelector("wt-input")!.updateComplete;
           input.focus();
         } else {
-          this.failed = true;
+          this.failure =
+            refusal.code === "storage.disk_full"
+              ? "shell.configuration.disk_full"
+              : "shell.provision.failed";
           update();
         }
         return;
@@ -101,10 +107,11 @@ export class RestoreSettings {
     if (host.page.protocol !== "https:")
       return html`<p>${words.secureSetup}</p>
         <a data-test="secure-connection" href="/setup/connection">${words.secureConnection}</a>`;
-    return html`<h2 class="confirm-heading before-restore">${words.settingsRestoreHeading}</h2>
+    return html`<h2 class="confirm-heading">${alternative ?? words.settingsRestoreHeading}</h2>
       <p>${words.settingsNothingLost}</p>
       <p>${words.settingsNeedKey}</p>
       <wt-master-key-input
+        class="field"
         required
         .copy=${field}
         .readPack=${loadRecoveryPackReader}
@@ -118,7 +125,7 @@ export class RestoreSettings {
           event.stopPropagation();
           this.key = event.detail.masterKey ?? "";
           this.wrong = undefined;
-          this.failed = false;
+          this.failure = undefined;
           update();
         }}
       ></wt-master-key-input>
@@ -140,12 +147,12 @@ export class RestoreSettings {
           getSelected: () => this.checked,
           change: (selected) => {
             this.checked = new Set(selected);
-            this.failed = false;
+            this.failure = undefined;
             update();
           },
         })}
       </fieldset>
-      <wt-form-actions .error=${this.failed ? t("shell.provision.failed") : ""}>
+      <wt-form-actions .error=${this.failure ? t(this.failure) : ""}>
         <wt-button
           variant="primary"
           data-test="restore-settings"
