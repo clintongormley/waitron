@@ -1,3 +1,4 @@
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -239,5 +240,45 @@ it("a new-bucket form another read replaced opens Change quiet over the stored b
   await settle(el);
   q(el, "[data-test=change]")!.click();
   await settle(el);
+  expect(await state(el)).toEqual(quiet);
+});
+
+it("switches from personal storage to Cloud without testing or resubmitting credentials", async () => {
+  const personal: StreamSettingsView = { ...ON, cloudAvailable: true };
+  const cloud = {
+    ...ON,
+    bucket: null,
+    revision: null,
+    status: { ...ON.status, toCloud: true as const },
+  };
+  const api = stubApi(personal, {
+    turnOffStream: vi.fn(async () => {
+      vi.mocked(api.getStreamSettings).mockResolvedValue(cloud);
+      return cloud;
+    }),
+  });
+  const el = await mount(api);
+  expect(q(el, "[data-test=turn-off]")).toBeNull();
+  q(el, "[data-test=change]")!.click();
+  expect(await state(el)).toEqual(quiet);
+  const choice = () => q<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox")!;
+  expect(choice().value).toBe("own");
+  await chooseOption(choice(), "cloud");
+  expect(await state(el)).toEqual(ready);
+  expect(q(el, "wt-input, [data-test=test], [data-test=encryption-setting]")).toBeNull();
+  await press(el);
+  expect(api.turnOffStream).toHaveBeenCalledOnce();
+  expect(api.saveStreamSettings).not.toHaveBeenCalled();
+  expect(q(el, "[data-test=location]")?.textContent?.trim()).toBe("Waitron Cloud");
+  expect(q(el, "[data-test=settings-incomplete], [data-test=turn-off]")).toBeNull();
+  q(el, "[data-test=change]")!.click();
+  expect(await state(el)).toEqual(quiet);
+  expect(choice().value).toBe("cloud");
+  await chooseOption(choice(), "own");
+  expect(await state(el)).toEqual(ready);
+  expect(q(el, "[data-test=test]")).not.toBeNull();
+  await press(el);
+  expect(errors(el).length).toBeGreaterThan(0);
+  await chooseOption(choice(), "cloud");
   expect(await state(el)).toEqual(quiet);
 });

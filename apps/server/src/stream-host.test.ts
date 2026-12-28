@@ -937,6 +937,7 @@ describe("the live copy's wiring", () => {
         const rt = runtime({ configureCloud });
         try {
           await rt.start();
+          expect(await rt.cloudAvailable()).toBe(false);
           expect(configureCloud).not.toHaveBeenCalled();
         } finally {
           await rt.stop();
@@ -999,6 +1000,7 @@ describe("the live copy's wiring", () => {
           const personal = litestream.running();
           await rt.reconnectCloud();
           expect(litestream.running()).toBe(personal);
+          expect(await rt.cloudAvailable()).toBe(true);
           expect(configureCloud).not.toHaveBeenCalled();
           now += 2000;
           await rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)));

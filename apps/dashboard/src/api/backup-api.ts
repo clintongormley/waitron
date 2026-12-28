@@ -172,6 +172,7 @@ export { isInstant, type MadeRecoveryPack, type RecoveryPackStatus } from "@wait
 /** `GET /api/backup/stream` — LOCAL copy of `apps/server/src/stream-api.ts`'s `StreamSettingsView`.
  * Never carries the secret access key. */
 export interface StreamSettingsView {
+  cloudAvailable?: true;
   isPrimary: boolean;
   configured: boolean;
   bucket: {

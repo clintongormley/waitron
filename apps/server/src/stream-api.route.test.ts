@@ -1463,6 +1463,23 @@ describe("stream settings routes", () => {
       }
     });
 
+    it("offers Cloud while the current copy still uses personal storage", async () => {
+      await storeBucketSettings();
+      try {
+        const { app } = harness({
+          stream: { reload: vi.fn(), status: () => STREAMING, cloudAvailable: async () => true },
+        });
+        const cookie = await login(app);
+        const res = await app.request("/api/backup/stream", { headers: { cookie } });
+        expect(await res.json()).toMatchObject({
+          cloudAvailable: true,
+          bucket: { bucket: BUCKET.bucket },
+        });
+      } finally {
+        await clearBucket();
+      }
+    });
+
     it("restarts the Cloud copy without personal storage credentials", async () => {
       await clearBucket();
       const reload = vi.fn(async () => {});

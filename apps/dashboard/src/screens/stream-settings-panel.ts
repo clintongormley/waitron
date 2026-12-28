@@ -20,6 +20,7 @@ import {
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import { DashboardQueries } from "../api/query-controller.js";
 import type { DashboardApi } from "../api/client.js";
@@ -39,6 +40,12 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 
 type Field = keyof StreamBucketBody;
+type Destination = "cloud" | StreamBucketBody;
+
+function sameDestination(a: Destination, b: Destination): boolean {
+  if (a === "cloud" || b === "cloud") return a === b;
+  return (Object.keys(EMPTY) as Field[]).every((field) => a[field] === b[field]);
+}
 
 const EMPTY: StreamBucketBody = {
   endpoint: "",
@@ -196,6 +203,7 @@ export class StreamSettingsPanel extends LitElement {
 
   @state() private settings?: StreamSettingsView;
   @state() private draft: StreamBucketBody = { ...EMPTY };
+  @state() private cloud = false;
   @state() private editing = false;
   readonly #feedback = new FormFeedback(this);
   /** Fields the server refused, each shown until the owner changes it. */
@@ -209,19 +217,20 @@ export class StreamSettingsPanel extends LitElement {
   @state() private turnOffArmed = false;
   @state() private busy = false;
 
-  #scope?: DraftScope<StreamBucketBody>;
+  #scope?: DraftScope<Destination>;
   #leave?: LeaveCoordinator;
   #generation = 0;
 
   #trackForm(): void {
     if (this.#scope) return;
-    const { coordinator, scope } = draftScopeFor<StreamBucketBody>(this, {
+    const { coordinator, scope } = draftScopeFor<Destination>(this, {
       id: this,
-      current: () => this.#body(),
-      snapshot: (body) => ({ ...body }),
-      equal: (a, b) => (Object.keys(EMPTY) as Field[]).every((field) => a[field] === b[field]),
+      current: () => this.#destination(),
+      snapshot: (body) => (body === "cloud" ? body : { ...body }),
+      equal: sameDestination,
       restore: (body) => {
-        this.draft = { ...body };
+        this.cloud = body === "cloud";
+        this.draft = { ...(body === "cloud" ? EMPTY : body) };
       },
     });
     this.#leave = coordinator;
@@ -246,7 +255,7 @@ export class StreamSettingsPanel extends LitElement {
   async #focus(action?: string): Promise<void> {
     await this.updateComplete;
     this.shadowRoot!.querySelector<HTMLElement>(
-      action ? `[data-test=${action}]` : "wt-input",
+      action ? `[data-test=${action}]` : "wt-combobox, wt-input",
     )?.focus({ preventScroll: true });
   }
 
@@ -355,6 +364,7 @@ export class StreamSettingsPanel extends LitElement {
   }
 
   #validate(): Partial<Record<Field, string>> {
+    if (this.#useCloud) return {};
     const errors: Partial<Record<Field, string>> = {};
     for (const f of BUCKET_FIELDS) {
       if (missingBucketField(this.draft, f, true)) errors[f.field] = t(f.requiredKey!);
@@ -364,6 +374,18 @@ export class StreamSettingsPanel extends LitElement {
       errors.endpoint = t("stream.form.endpoint_invalid");
     }
     return errors;
+  }
+
+  get #offerCloud(): boolean {
+    return !!(this.settings?.cloudAvailable || this.settings?.status.toCloud);
+  }
+
+  get #useCloud(): boolean {
+    return this.#offerCloud && this.cloud;
+  }
+
+  #destination(): Destination {
+    return this.#useCloud ? "cloud" : this.#body();
   }
 
   #body(): StreamBucketBody {
@@ -418,16 +440,17 @@ export class StreamSettingsPanel extends LitElement {
     this.submitting = true;
     const generation = this.#generation;
     const current = () => this.isConnected && generation === this.#generation;
-    const submitted = this.#body();
+    const submitted = this.#destination();
     try {
-      const settings = await this.api.saveStreamSettings(submitted);
+      const settings =
+        submitted === "cloud"
+          ? await this.api.turnOffStream()
+          : await this.api.saveStreamSettings(submitted);
       if (!current()) return;
       this.settings = settings;
       this.#scope?.commit(submitted);
       this.api.liveData.invalidate([{ type: "backup_status" }]);
-      this.editing = (Object.keys(EMPTY) as Field[]).some(
-        (field) => this.#body()[field] !== submitted[field],
-      );
+      this.editing = !sameDestination(this.#destination(), submitted);
       if (!this.editing) {
         this.draft = { ...EMPTY };
         this.#releaseForm();
@@ -497,6 +520,7 @@ export class StreamSettingsPanel extends LitElement {
   #startEdit(): void {
     // A new-bucket form a read replaced keeps its scope, whose baseline is not the stored bucket.
     this.#releaseForm();
+    this.cloud = !!this.settings!.status.toCloud;
     const b = this.settings!.bucket;
     this.draft = {
       endpoint: b?.endpoint ?? "",
@@ -552,7 +576,7 @@ export class StreamSettingsPanel extends LitElement {
         s.configured
           ? html`<div class="box">
               ${this.#renderStatus(s)}
-              ${s.bucket === null ? html`<p data-test="settings-incomplete">${t("stream.settings_incomplete")}</p>` : nothing}
+              ${s.bucket === null && !s.status.toCloud ? html`<p data-test="settings-incomplete">${t("stream.settings_incomplete")}</p>` : nothing}
               ${
                 retry
                   ? html`<div class="retry">
@@ -577,10 +601,12 @@ export class StreamSettingsPanel extends LitElement {
           ? this.#renderForm(s.configured, refusal)
           : html` <div class="box">
               ${
-                s.bucket
+                s.bucket || s.status.toCloud
                   ? html`<div>
                       <p class="hint">${t("stream.location")}</p>
-                      <p class="location" data-test="location">${s.bucket.bucket}</p>
+                      <p class="location" data-test="location">
+                        ${s.bucket?.bucket ?? "Waitron Cloud"}
+                      </p>
                     </div>`
                   : nothing
               }
@@ -593,13 +619,17 @@ export class StreamSettingsPanel extends LitElement {
                 ${t("backup.front.change_location")}</wt-button
               >
               ${retry && this.failure?.restart ? nothing : formMessage(refusal)}
-              ${turnOffActions({
-                armed: this.turnOffArmed,
-                disabled: this.busy,
-                label: t(this.turnOffArmed ? "stream.turn_off_confirm" : "stream.turn_off"),
-                cancel: () => this.#clearMessages(),
-                press: () => void this.#turnOff(),
-              })}
+              ${
+                this.#offerCloud
+                  ? nothing
+                  : turnOffActions({
+                      armed: this.turnOffArmed,
+                      disabled: this.busy,
+                      label: t(this.turnOffArmed ? "stream.turn_off_confirm" : "stream.turn_off"),
+                      cancel: () => this.#clearMessages(),
+                      press: () => void this.#turnOff(),
+                    })
+              }
             </div>`
       }
     `;
@@ -729,7 +759,27 @@ export class StreamSettingsPanel extends LitElement {
     return html`
       <div class="box form" @keydown=${(event: KeyboardEvent) => submitOnEnter(event, save())}>
         <h2>${t("backup.destination.title")}</h2>
-        ${BUCKET_FIELDS.map((f) => this.#renderField(f, errors[f.field] ?? ""))}
+        ${
+          this.#offerCloud
+            ? html`<wt-combobox
+                name="where"
+                search="never"
+                label=${t("stream.location")}
+                .options=${[
+                  { value: "cloud", fixed: true, label: "Waitron Cloud" },
+                  { value: "own", label: t("backup.destination.choice_custom") },
+                ]}
+                .value=${this.cloud ? "cloud" : "own"}
+                @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                  this.cloud = event.detail.value === "cloud";
+                  this.#resetForm();
+                  this.#clearMessages();
+                  this.#scope?.changed();
+                }}
+              ></wt-combobox>`
+            : nothing
+        }
+        ${this.#useCloud ? nothing : BUCKET_FIELDS.map((f) => this.#renderField(f, errors[f.field] ?? ""))}
         ${
           this.testPassed
             ? html`<p class="passed" data-test="test-passed" role="status">
@@ -737,7 +787,7 @@ export class StreamSettingsPanel extends LitElement {
               </p>`
             : nothing
         }
-        <p data-test="encryption-setting">${t("stream.form.encryption_setting")}</p>
+        ${this.#useCloud ? nothing : html`<p data-test="encryption-setting">${t("stream.form.encryption_setting")}</p>`}
         <wt-form-actions .error=${refusal}>
           ${
             canCancel
@@ -750,14 +800,18 @@ export class StreamSettingsPanel extends LitElement {
                 >`
               : nothing
           }
-          <wt-button
-            slot="secondary"
-            variant="secondary"
-            data-test="test"
-            ?disabled=${this.submitting || invalid}
-            @click=${() => void this.#test()}
-            >${t("stream.form.test")}</wt-button
-          >
+          ${
+            this.#useCloud
+              ? nothing
+              : html`<wt-button
+                  slot="secondary"
+                  variant="secondary"
+                  data-test="test"
+                  ?disabled=${this.submitting || invalid}
+                  @click=${() => void this.#test()}
+                  >${t("stream.form.test")}</wt-button
+                >`
+          }
           <wt-button
             variant=${saveAction.variant}
             data-test="save"

@@ -362,6 +362,18 @@ export class StreamHost {
     );
   }
 
+  async cloudAvailable(): Promise<boolean> {
+    const { db, nodeId, configureCloud, isPrimary } = this.#deps;
+    if (
+      !configureCloud ||
+      !isPrimary() ||
+      !cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc)
+    )
+      return false;
+    const membership = await readNodeMembership(db);
+    return membership !== null && hasOnlyPrimary(membership, nodeId);
+  }
+
   copyingToCloud(): boolean {
     return this.#cloud;
   }

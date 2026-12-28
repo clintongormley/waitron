@@ -48,7 +48,7 @@ export interface StreamApiDeps {
   /** Test and Save are refused while this box has a pair link. */
   nodeId: string;
   ring: KeyRing;
-  stream: Pick<StreamHost, "reload" | "status">;
+  stream: Pick<StreamHost, "reload" | "status"> & Partial<Pick<StreamHost, "cloudAvailable">>;
   isPrimary: () => boolean;
 
   readRecoveryKey: () => Promise<string | undefined>;
@@ -73,6 +73,7 @@ export interface StreamApiDeps {
 
 /** What `GET /api/backup/stream` answers. Never the secret access key. */
 export interface StreamSettingsView {
+  cloudAvailable?: true;
   isPrimary: boolean;
   configured: boolean;
   bucket: {
@@ -202,6 +203,9 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
     return {
       isPrimary: deps.isPrimary(),
       configured: configured || !!status.toCloud,
+      ...(configured && !("toSpare" in status) && (await deps.stream.cloudAvailable?.())
+        ? { cloudAvailable: true }
+        : {}),
       bucket:
         bucket === null
           ? null
