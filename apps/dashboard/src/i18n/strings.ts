@@ -5457,6 +5457,7 @@ export const en = {
   "box_status.upgrade.question": "Upgrade without a new backup?",
   "box_status.upgrade.wait": "Wait for a backup",
   "box_status.upgrade.confirm": "Allow upgrade",
+  "box_status.upgrade.not_recorded": "Your request could not be recorded, so nothing was changed.",
   "box_status.upgrade.replaced": "Version {version} is no longer offered.",
   "box_status.upgrade.when":
     "The box upgrades to {version} at the next allowed time, between {start} and {end}.",
@@ -11141,6 +11142,8 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade.question": "¿Actualizar sin una copia nueva?",
   "box_status.upgrade.wait": "Esperar a una copia",
   "box_status.upgrade.confirm": "Permitir la actualización",
+  "box_status.upgrade.not_recorded":
+    "No se ha podido registrar tu solicitud, así que no se ha cambiado nada.",
   "box_status.upgrade.replaced": "La versión {version} ya no se ofrece.",
   "box_status.upgrade.when":
     "El servidor se actualizará a la versión {version} a la próxima hora permitida, entre las {start} y las {end}.",

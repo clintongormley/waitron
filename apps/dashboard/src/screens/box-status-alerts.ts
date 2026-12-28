@@ -52,7 +52,7 @@ export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string
     ${paragraphs}
     ${
       row.allowed
-        ? html`<p class="line">${row.allowed}</p>
+        ? html`<p class="alert">${row.allowed}</p>
             ${obstacle}`
         : nothing
     }

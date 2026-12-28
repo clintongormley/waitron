@@ -110,7 +110,7 @@ Cuando no pasa nada, cada fila dice:
 
 Consulta **Última actualización ofrecida** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior.
-Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una.
+Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una o el permiso sigue vigente.
 Si recibes un correo sobre una actualización revertida,
 abre **Sistema → Estado del servidor** y consulta esta fila.
 
@@ -122,7 +122,10 @@ Una copia nueva por sí sola no quita el aviso. Se refiere al último intento de
 Si la actualización no puede esperar, elige **Actualizar sin una copia nueva**. Comprueba la
 versión y el horario antes de pulsar **Permitir la actualización**. Si el servidor se estropea
 durante la instalación, podrías perder las ventas posteriores a la última copia fuera del
-servidor. El permiso solo vale para esa versión. Para retirarlo antes de que empiece la
+servidor. El permiso solo vale para esa versión.
+El servidor intenta antes hacer una copia. Si desactivas la instalación automática o borras
+el horario, también se retira el permiso.
+Para retirarlo antes de que empiece la
 instalación, elige **Esperar a una copia**.
 
 Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos registros esperan, y si

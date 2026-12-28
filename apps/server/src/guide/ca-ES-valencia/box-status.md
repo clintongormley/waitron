@@ -111,7 +111,7 @@ Quan tot va bé, veuràs estes dades.
 
 Consulta **Última actualització oferta** per a saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.
-Abans de la primera actualització automàtica, esta fila només apareix mentres hi ha un avís sobre una actualització.
+Abans de la primera actualització automàtica, esta fila només apareix mentres hi ha un avís sobre una actualització o el permís continua vigent.
 Si reps un correu que t’avisa que s’ha
 tornat a la versió anterior, obri **Sistema → Estat del servidor** i comprova esta fila.
 
@@ -120,11 +120,14 @@ confirmada fora d’este servidor. Si només veus la versió, no se sap l’hora
 Tria **Ves a Còpies de seguretat** per a revisar l’emmagatzematge.
 Una còpia nova per si sola no lleva l’avís. Fa referència a l’últim intent d’actualització.
 
-Si l’actualització no pot esperar, tria **Actualitzar sense una còpia nova**. Comprova la
-versió i l’horari abans de prémer **Permetre l’actualització**. Si el servidor s’espatlla
+Si l’actualització no pot esperar, tria **Actualitza sense una còpia nova**. Comprova la
+versió i l’horari abans de prémer **Permet l’actualització**. Si el servidor s’espatlla
 durant la instal·lació, pots perdre les vendes posteriors a l’última còpia fora del servidor.
-El permís només val per a esta versió. Per a retirar-lo abans que comence la instal·lació,
-tria **Esperar una còpia**.
+El permís només val per a esta versió.
+El servidor intenta abans fer una còpia. Si desactives la instal·lació automàtica o esborres
+l’horari, també es retira el permís.
+Per a retirar-lo abans que comence la instal·lació,
+tria **Espera una còpia**.
 
 Si falla un enviament, **Hisenda** indica quants registres esperen i si el servidor ho torna
 a provar a soles o n’hi ha algun de parat. **Pendents d’enviar des de** indica quan es va

@@ -279,15 +279,15 @@ export class BoxStatusScreen extends LitElement {
         this.upgradeQuestion = undefined;
         this.#focusUpgrade = allow ? "wait" : "allow";
       }
-      this.api.liveData.refresh();
     } catch (error) {
       const code = codeOf(error);
       this.upgradeError =
-        code === "upgrade.settings_unavailable"
-          ? t("box_status.upgrade_settings.save_unavailable")
+        code === "upgrade.request_not_recorded"
+          ? t("box_status.upgrade.not_recorded")
           : codeMessage(code);
     } finally {
       this.deciding = false;
+      this.api.liveData.refresh();
     }
   }
 
@@ -830,7 +830,7 @@ export class BoxStatusScreen extends LitElement {
       <div class="name">${t(`box_status.part.${row.id}` as StringKey)}</div>
       <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
         ${renderBoxStatusAlertWords(row, this.canOpen)}
-        ${row.id === "upgrade" && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
+        ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
         ${
           disk && health.disk.reclaimable.backupRunning
             ? html`<p class="aside" data-test="backup-running">

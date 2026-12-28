@@ -100,10 +100,12 @@ export const galicianBoxStatus = {
     "Neste servidor só podes consultar a configuración das actualizacións.",
   "box_status.upgrade.allowed": "Actualización á versión {version} permitida sen unha copia nova",
   "box_status.upgrade.by": "Permitida por {name}, {time}",
-  "box_status.upgrade.allow": "Actualizar sen unha copia nova",
-  "box_status.upgrade.question": "Actualizar sen unha copia nova?",
-  "box_status.upgrade.wait": "Agardar por unha copia",
-  "box_status.upgrade.confirm": "Permitir a actualización",
+  "box_status.upgrade.allow": "Actualiza sen unha copia nova",
+  "box_status.upgrade.question": "Queres actualizar sen unha copia nova?",
+  "box_status.upgrade.wait": "Agarda por unha copia",
+  "box_status.upgrade.confirm": "Permite a actualización",
+  "box_status.upgrade.not_recorded":
+    "Non se puido rexistrar a túa solicitude e non se cambiou nada.",
   "box_status.upgrade.replaced": "Xa non se ofrece a versión {version}.",
   "box_status.upgrade.when":
     "O servidor actualizarase á versión {version} na próxima hora permitida, entre as {start} e as {end}.",

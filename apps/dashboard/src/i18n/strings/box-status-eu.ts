@@ -104,6 +104,8 @@ export const basqueBoxStatus = {
   "box_status.upgrade.question": "Segurtasun-kopia berririk gabe eguneratu nahi duzu?",
   "box_status.upgrade.wait": "Itxaron segurtasun-kopiari",
   "box_status.upgrade.confirm": "Baimendu eguneratzea",
+  "box_status.upgrade.not_recorded":
+    "Ezin izan da zure eskaera erregistratu eta ez da ezer aldatu.",
   "box_status.upgrade.replaced": "{version} bertsioa dagoeneko ez da eskaintzen.",
   "box_status.upgrade.when":
     "Zerbitzaria {version} bertsiora eguneratuko da baimendutako hurrengo tartean, {start} eta {end} artean.",

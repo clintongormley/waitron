@@ -710,6 +710,7 @@ describe("dashboard-box-status-screen", () => {
     const setBoxUpgradePermission = vi
       .fn()
       .mockRejectedValueOnce({ code: "upgrade.settings_unavailable" })
+      .mockRejectedValueOnce({ code: "upgrade.request_not_recorded" })
       .mockReturnValue(pending.promise);
     const api = stubApi({ setBoxUpgradePermission }, health({ upgradeBackup: offer }), [
       alert("upgrade.waiting", "box", { params: { reason: "backup" } }),
@@ -734,7 +735,11 @@ describe("dashboard-box-status-screen", () => {
     const confirm = dialog.querySelector("[variant=danger]")!;
     await userEvent.click(confirm);
     expect(dialog.querySelector("wt-form-actions")!.error).toBe(
-      "The box could not confirm the save.",
+      "Request unsuccessful, please try again.",
+    );
+    await userEvent.click(confirm);
+    expect(dialog.querySelector("wt-form-actions")!.error).toBe(
+      "Your request could not be recorded, so nothing was changed.",
     );
     await userEvent.click(confirm);
     expect(confirm.hasAttribute("loading")).toBe(true);
@@ -744,7 +749,7 @@ describe("dashboard-box-status-screen", () => {
       .poll(() => dialog.querySelector("wt-form-actions")!.error)
       .toBe("Version 1.5.0 is no longer offered.");
     expect(confirm.hasAttribute("disabled")).toBe(true);
-    expect(api.getBoxHealth).toHaveBeenCalledTimes(2);
+    expect(api.getBoxHealth).toHaveBeenCalledTimes(4);
   });
 
   it("keeps permission visible on a refused withdrawal and hides the action during installation", async () => {
@@ -754,6 +759,13 @@ describe("dashboard-box-status-screen", () => {
       end: "04:00",
       permission: { name: "Sam", at: "2026-10-21T03:45:00Z", reason: "busy" },
     };
+    const previous = {
+      attemptId: "a",
+      finishedAt: "2026-10-19T03:45:00Z",
+      fromVersion: "1.3.0",
+      toVersion: "1.4.0",
+      status: "upgraded",
+    } as const;
     const pending = deferred<unknown>();
     const api = stubApi(
       {
@@ -762,25 +774,33 @@ describe("dashboard-box-status-screen", () => {
           throw { code: "upgrade.settings_unavailable" };
         },
       },
-      health({ upgradeBackup: offer }),
+      health({ lastOfferedUpgrade: previous, upgradeBackup: offer }),
     );
     const { el } = await mount(api);
     el.canManageUpgrades = true;
     await el.updateComplete;
     const wait = () => q(el, "[data-test=upgrade-wait]");
     expect(text(wait())).toBe("Wait for a backup");
+    expect(text(q(el, "[data-test=row-upgrade] .alert"))).toContain("Upgrade to 1.5.0 allowed");
     await userEvent.click(wait()!);
     expect(wait()!.hasAttribute("loading")).toBe(true);
     pending.resolve(undefined);
     await expect
       .poll(() => text(q(el, "[data-test=row-upgrade]")))
-      .toContain("The box could not confirm the save.");
+      .toContain("Request unsuccessful, please try again.");
+    expect(api.getBoxHealth).toHaveBeenCalledTimes(2);
     expect(text(q(el, "[data-test=row-upgrade]"))).toContain("Allowed by Sam");
     vi.mocked(api.getBoxHealth).mockResolvedValue(
       health({ upgradeBackup: { ...offer, installing: true } }),
     );
     api.liveData.refresh();
     await expect.poll(wait).toBeNull();
+    vi.mocked(api.getBoxHealth).mockResolvedValue(health({ lastOfferedUpgrade: previous }));
+    api.liveData.refresh();
+    await expect
+      .poll(() => text(q(el, "[data-test=row-upgrade]")))
+      .not.toContain("Request unsuccessful");
+    expect(text(q(el, "[data-test=row-upgrade]"))).toContain("1.4.0");
   });
 
   it("shows permission and the obstacle above the hours without an alert dot", async () => {

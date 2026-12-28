@@ -104,7 +104,7 @@ Cando todo vai ben, ves o seguinte.
 
 En **Última actualización ofrecida** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior.
-Antes da primeira actualización automática, esta fila só aparece mentres hai un aviso sobre unha.
+Antes da primeira actualización automática, esta fila só aparece mentres hai un aviso sobre unha ou o permiso segue vixente.
 Se recibes un correo sobre unha actualización que se desfixo,
 abre **Sistema → Estado do servidor** e consulta esta fila.
 
@@ -113,11 +113,14 @@ confirmada fóra deste servidor. Se só ves a versión, descoñécese a hora da 
 Escolle **Vai a Copias de seguridade** para revisar o almacenamento.
 Unha copia nova por si soa non quita o aviso. Refírese ao último intento de actualización.
 
-Se a actualización non pode agardar, escolle **Actualizar sen unha copia nova**. Comproba a
-versión e o horario antes de premer **Permitir a actualización**. Se o servidor se avaría
+Se a actualización non pode agardar, escolle **Actualiza sen unha copia nova**. Comproba a
+versión e o horario antes de premer **Permite a actualización**. Se o servidor se avaría
 durante a instalación, podes perder as vendas posteriores á última copia fóra do servidor.
-O permiso só vale para esa versión. Para retiralo antes de que comece a instalación,
-escolle **Agardar por unha copia**.
+O permiso só vale para esa versión.
+O servidor tenta antes facer unha copia. Se desactivas a instalación automática ou borras
+o horario, tamén se retira o permiso.
+Para retiralo antes de que comece a instalación,
+escolle **Agarda por unha copia**.
 
 Se falla un envío, **Axencia Tributaria** indica cantos rexistros agardan e se o servidor
 volve tentalo automaticamente ou hai algún retido. **Pendentes de enviar desde** indica

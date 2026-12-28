@@ -623,7 +623,38 @@ describe("one overnight upgrade", () => {
     expect(deps.upgradeSettings.setUpgradePermission).not.toHaveBeenCalled();
   });
 
-  it("records each change once under the signed-in person and refreshes even on a duplicate or replaced offer", async () => {
+  it("refuses an unrecorded request but still withdraws and reports the log failure", async () => {
+    const { app, deps, logs } = mount(suite.db);
+    try {
+      suite.db.run(sql`CREATE TEMP TRIGGER reject_log BEFORE INSERT ON activity_log
+      BEGIN SELECT RAISE(ABORT, 'no activity space'); END`);
+      const host = deps.upgradeSettings;
+      host.setUpgradePermission.mockResolvedValue("saved");
+      const refused = await decide(app, manager, true);
+      expect(host.setUpgradePermission).not.toHaveBeenCalled();
+      expect(await refused.json()).toMatchObject({
+        error: { code: "upgrade.request_not_recorded" },
+      });
+      expect(await (await decide(app, manager, false)).json()).toEqual({ result: "saved" });
+      expect(host.setUpgradePermission).toHaveBeenCalledExactlyOnceWith(version, manager.id, false);
+      expect(logs).toContainEqual([
+        "error",
+        "upgrade.withdrawal_log_failed",
+        { version, personId: manager.id },
+      ]);
+    } finally {
+      suite.db.run(sql`DROP TRIGGER IF EXISTS reject_log`);
+    }
+  });
+
+  it("keeps the disk full refusal for a request", async () => {
+    const { app, deps } = mount(lockRefusingDb(DISK_FULL()));
+    const refused = await decide(app, manager, true);
+    expect(await refused.json()).toMatchObject({ error: { code: "storage.disk_full" } });
+    expect(deps.upgradeSettings.setUpgradePermission).not.toHaveBeenCalled();
+  });
+
+  it("records each request and successful withdrawal under the signed-in person and refreshes even on a duplicate or replaced offer", async () => {
     const { app, deps } = mount(suite.db);
     const host = deps.upgradeSettings;
     for (const [result, person, allow] of [
@@ -644,8 +675,10 @@ describe("one overnight upgrade", () => {
       .from(activityLog)
       .where(eq(activityLog.subjectId, "box-1"));
     expect(rows).toMatchObject([
-      { kind: "upgrade.allowed", personId: manager.id, data: { version } },
+      { kind: "upgrade.allow_requested", personId: manager.id, data: { version } },
+      { kind: "upgrade.allow_requested", personId: admin.id, data: { version } },
       { kind: "upgrade.withdrawn", personId: admin.id, data: { version } },
+      { kind: "upgrade.allow_requested", personId: manager.id, data: { version } },
     ]);
   });
 });

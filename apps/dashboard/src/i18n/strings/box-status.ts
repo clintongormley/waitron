@@ -101,10 +101,12 @@ export const catalanBoxStatus = {
     "En aquest servidor, la configuració de les actualitzacions és de només lectura.",
   "box_status.upgrade.allowed": "Actualització a la versió {version} permesa sense una còpia nova",
   "box_status.upgrade.by": "Permesa per {name}, {time}",
-  "box_status.upgrade.allow": "Actualitzar sense una còpia nova",
-  "box_status.upgrade.question": "Voleu actualitzar sense una còpia nova?",
-  "box_status.upgrade.wait": "Esperar una còpia",
-  "box_status.upgrade.confirm": "Permetre l’actualització",
+  "box_status.upgrade.allow": "Actualitza sense una còpia nova",
+  "box_status.upgrade.question": "Vols actualitzar sense una còpia nova?",
+  "box_status.upgrade.wait": "Espera una còpia",
+  "box_status.upgrade.confirm": "Permet l’actualització",
+  "box_status.upgrade.not_recorded":
+    "No s’ha pogut registrar la teva sol·licitud i no s’ha canviat res.",
   "box_status.upgrade.replaced": "La versió {version} ja no s’ofereix.",
   "box_status.upgrade.when":
     "El servidor s’actualitzarà a la versió {version} a la pròxima hora permesa, entre les {start} i les {end}.",
@@ -329,6 +331,8 @@ export const catalanBoxStatus = {
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
+  "box_status.upgrade.not_recorded":
+    "No s’ha pogut registrar la teua sol·licitud i no s’ha canviat res.",
   "box_status.upgrade.risk":
     "Si el servidor s’espatlla durant l’actualització, es poden perdre les vendes posteriors a l’última còpia fora d’este servidor.",
   "box_status.upgrade.risk_time":

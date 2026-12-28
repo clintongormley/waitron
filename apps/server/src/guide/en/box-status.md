@@ -99,7 +99,7 @@ When nothing is wrong, each row says:
 
 Check **Last offered upgrade** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one.
-Before the first automatic upgrade, this row shows only while there is a warning about one.
+Before the first automatic upgrade, this row shows only while there is a warning about one or your permission is in effect.
 If you receive an email about an upgrade
 that rolled back, open **System → Box status** and check this row.
 
@@ -111,6 +111,8 @@ A new backup alone doesn’t clear the warning. It refers to the last upgrade at
 If the upgrade can’t wait, choose **Upgrade without a new backup**. Check the version and
 hours before you choose **Allow upgrade**. If the box fails during installation, you could lose
 sales made since the last backup outside the box. Your permission covers only this version.
+The box still tries a backup first. Turning off automatic installation or clearing the hours
+also withdraws your permission.
 To withdraw it before installation starts, choose **Wait for a backup**.
 
 After a send to the tax agency has failed, the **Tax agency** row says how many records are

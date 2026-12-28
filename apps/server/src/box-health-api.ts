@@ -78,6 +78,7 @@ const STATUS: Record<string, ContentfulStatusCode> = {
   "upgrade.settings_stale": 409,
   "upgrade.settings_busy": 409,
   "upgrade.settings_unavailable": 503,
+  "upgrade.request_not_recorded": 500,
 };
 
 /** When a full disk refuses the transaction (its last-seen stamp or its change-log drain), the same
@@ -212,18 +213,30 @@ export function mountBoxHealthApi(app: Hono, deps: BoxHealthApiDeps, log: Logger
         throw new AppError("management.request_invalid", { field: "permission" });
       const host = deps.upgradeSettings;
       if (!host?.setUpgradePermission) throw new AppError("upgrade.settings_unavailable", {});
+      // The host cannot roll back with SQLite. Record the request before granting permission,
+      // but never let a failed activity write prevent or obscure a withdrawal.
+      const record = (kind: "upgrade.allow_requested" | "upgrade.withdrawn") =>
+        withTransaction(deps.db, (tx) =>
+          recordActivity(tx, { kind, subjectId: host.nodeId, personId, data: { version } }),
+        );
+      if (allow) {
+        try {
+          await record("upgrade.allow_requested");
+        } catch (error) {
+          if (diskFullIn(error)) throw new AppError("storage.disk_full", {});
+          throw new AppError("upgrade.request_not_recorded", {});
+        }
+      }
       const result = await host.setUpgradePermission(version, personId, allow);
       host.clear();
       if (result === "unavailable") throw new AppError("upgrade.settings_unavailable", {});
-      if (result === "saved")
-        await withTransaction(deps.db, (tx) =>
-          recordActivity(tx, {
-            kind: allow ? "upgrade.allowed" : "upgrade.withdrawn",
-            subjectId: host.nodeId,
-            personId,
-            data: { version },
-          }),
-        );
+      if (!allow && result === "saved") {
+        try {
+          await record("upgrade.withdrawn");
+        } catch {
+          log("error", "upgrade.withdrawal_log_failed", { version, personId });
+        }
+      }
       return c.json({ result }, 200);
     }),
   );
