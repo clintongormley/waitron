@@ -239,7 +239,8 @@ export const closeCorrectionAt = (re: SQL): SQL => sql`iif(${re}.reopened_by_clo
   (select issued_at from sales where working_order_id = ${re}.working_order_id), ${re}.reopened_at)`;
 
 /** When the sale `alias` counts: one the day close filed, when its bill was opened, or at
- * {@link closeCorrectionAt}, unless it is late ({@link closedAfterReport}); any other, when issued. */
+ * {@link closeCorrectionAt}, unless it is late ({@link closedAfterReport}); any other, when issued. Not
+ * for another box's returned correction, which {@link saleInTradingWindow} dates by its receipt. */
 export function saleCountsAt(alias: string): SQL {
   const sale = (column: string) => sql.raw(`${alias}.${column}`);
   const inTime = sql`case ${sale("source")} when 'business_day_close' then coalesce(
