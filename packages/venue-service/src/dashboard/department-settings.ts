@@ -282,6 +282,7 @@ export class DepartmentSettings extends LitElement {
   @property({ attribute: false }) api?: VenueServiceApi;
   @property({ attribute: false }) model?: VenueServiceView;
   @property({ attribute: false }) publishSaved?: (model: VenueServiceModel) => void;
+  @property({ attribute: false }) pageReadFailed = false;
   @property() departmentId = "";
   @property({ type: Boolean }) refreshing = false;
   @property() tab: DepartmentTab = "details";
@@ -1142,6 +1143,7 @@ export class DepartmentSettings extends LitElement {
           this.api && (this.tab === "periods" || this.periods)
             ? html`<periods-list
                 slot="periods"
+                .pageReadFailed=${this.pageReadFailed}
                 .api=${this.api.openingHours}
                 .departmentId=${this.departmentId}
               ></periods-list>`
@@ -1151,6 +1153,7 @@ export class DepartmentSettings extends LitElement {
           this.api && this.tab === "floor-plans"
             ? html`<dashboard-floor-plans-screen
                 slot="floor-plans"
+                .pageReadFailed=${this.pageReadFailed}
                 .api=${this.api}
                 .departmentId=${this.departmentId}
               ></dashboard-floor-plans-screen>`

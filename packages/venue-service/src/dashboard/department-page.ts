@@ -40,6 +40,7 @@ export class DepartmentPage extends LitElement {
   @property({ attribute: false }) api!: VenueServiceApi;
   @property({ attribute: false }) model!: VenueServiceView;
   @property({ attribute: false }) publishSaved?: (model: VenueServiceModel) => void;
+  @property({ attribute: false }) pageReadFailed = false;
   @property() departmentId = "";
   @property({ type: Boolean }) refreshing = false;
   @property() tab: DepartmentTab = "details";
@@ -125,6 +126,7 @@ export class DepartmentPage extends LitElement {
             .model=${this.model}
             .publishSaved=${this.#publishSaved}
             .departmentId=${department.id}
+            .pageReadFailed=${this.pageReadFailed}
             .refreshing=${this.refreshing}
             .tab=${this.tab}
             .receiptEditor=${this.receiptEditor}

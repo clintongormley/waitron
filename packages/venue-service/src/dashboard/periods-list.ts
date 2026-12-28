@@ -88,6 +88,7 @@ export class PeriodsList extends LitElement {
   @property({ attribute: false }) api!: OpeningHoursApi;
   @property({ type: Boolean }) readOnly = false;
   @property({ attribute: false }) draftParent?: object;
+  @property({ attribute: false }) pageReadFailed = false;
   @property() departmentId?: string;
   private get activeDepartments() {
     return (this.model?.departments ?? []).filter(
@@ -539,7 +540,8 @@ export class PeriodsList extends LitElement {
     const deletion = model && !this.readOnly ? this.renderDeletion(groups, season?.name) : nothing;
     const panelInWindow = deletion !== nothing && !!this.deleting?.readError;
     const inTable = this.address === null && groups.length === 0 && this.readError !== undefined;
-    const pagePanel = inTable || panelInWindow ? nothing : this.#renderFailure(failure);
+    const pagePanel =
+      this.pageReadFailed || inTable || panelInWindow ? nothing : this.#renderFailure(failure);
     const scoped = this.departmentId !== undefined;
     const rows: PeriodRow[] = groups.flatMap<PeriodRow>(({ department, periods }) =>
       scoped ? periods : [{ ...department, kind: "department" }, ...periods],
@@ -691,7 +693,7 @@ export class PeriodsList extends LitElement {
           .emptyMessage=${t(scoped ? "period.no_periods" : "menu.no_departments")}
           .rows=${rows}
           .loading=${!model && !inTable}
-          .readError=${inTable ? { ...failure!, retry: this.#reread } : undefined}
+          .readError=${inTable && !this.pageReadFailed ? { ...failure!, retry: this.#reread } : undefined}
           .rowKey=${(row: PeriodRow) => `${row.kind}:${row.id}`}
           .rowParent=${scoped ? undefined : (row: PeriodRow) => (row.kind === "period" ? `department:${row.departmentId}` : null)}
           hide-tree-spacer

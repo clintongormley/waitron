@@ -1,4 +1,4 @@
-import { LitElement, html } from "lit";
+import { LitElement, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { currentLocale } from "@waitron/dashboard-kit";
 import { UrlStateController } from "@waitron/ui";
@@ -92,6 +92,7 @@ export class DepartmentViewer extends LitElement {
         this.api.rereadFloorPlanSets();
       },
       this.error,
+      t("floor_plans.load_error"),
     );
     if (!this.hours) return this.error ? notice : this.#first.render();
     if (!department)
@@ -121,12 +122,14 @@ export class DepartmentViewer extends LitElement {
           floor
             ? html`<dashboard-floor-plans-screen
                 slot="floor-plans"
+                .pageReadFailed=${notice !== nothing}
                 .api=${this.api}
                 .departmentId=${id}
                 .readOnly=${true}
               ></dashboard-floor-plans-screen>`
             : html`<periods-list
                 slot="periods"
+                .pageReadFailed=${notice !== nothing}
                 .api=${this.api.openingHours}
                 .departmentId=${id}
                 .readOnly=${true}

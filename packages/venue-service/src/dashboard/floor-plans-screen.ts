@@ -270,6 +270,7 @@ export class FloorPlansScreen extends LitElement {
   ];
   @property({ attribute: false }) api!: VenueServiceApi;
   @property({ type: Boolean }) readOnly = false;
+  @property({ attribute: false }) pageReadFailed = false;
   @property() departmentId?: string;
   private get page() {
     return this.departmentId === undefined
@@ -929,7 +930,9 @@ export class FloorPlansScreen extends LitElement {
     const model = this.model;
     const copy = readStateCopy(currentLocale());
     const failure =
-      this.readError && readFailure(this.readError.error, t("floor_plans.load_error"), "");
+      !this.pageReadFailed &&
+      this.readError &&
+      readFailure(this.readError.error, t("floor_plans.load_error"), "");
     return html`${phoneRowLayoutProbe}
     ${
       this.departmentId === undefined

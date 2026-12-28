@@ -84,9 +84,10 @@ export function venueReadPanel(
   failure: { error: unknown } | null,
   retry: () => void,
   hours?: { error: unknown } | null,
+  subject = t("venue.load_error"),
 ) {
   const panel = panelReadFailure(
-    failure ? readFailure(failure.error, t("venue.load_error"), "") : undefined,
+    failure ? readFailure(failure.error, subject, "") : undefined,
     hours ? readFailure(hours.error, t("opening.load_error"), "") : undefined,
   );
   if (!panel) return nothing;
@@ -726,7 +727,13 @@ export class VenueDepartmentsShell extends LitElement {
       failure,
       () => {
         if (hours) this.api.openingHours.rereadWatches();
-        if (failure) void this.retry();
+        if (failure) {
+          if (onPage) {
+            this.api.openingHours.rereadWatches();
+            this.api.rereadFloorPlanSets();
+          }
+          void this.retry();
+        }
       },
       hours,
     );
@@ -778,6 +785,7 @@ export class VenueDepartmentsShell extends LitElement {
           : keyed(
               department.id,
               html`<department-page
+                .pageReadFailed=${!!failure}
                 data-own-click
                 .api=${this.api}
                 .publishSaved=${this.#publishSaved}
