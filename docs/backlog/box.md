@@ -1711,6 +1711,12 @@ backup failure until the key is back. Recovery from that copy (A2561) needs the 
 that sealed it, even if the venue has since changed the master key. See `boot.restore.test.ts`
 and the refresh in `boot.ts`.
 
+If the main box loses its settings and cannot read the master keys or its saved copy,
+it stops before trading. The settings page offers no repair from that copy. If the box
+cannot read its membership either, a previous join or an unreadable join marker triggers
+the same start refusal as an unreadable venue database. See the settings recovery cases
+in `apps/server/src/first-setup-resolution.boot.test.ts`.
+
 From SQLite slice 2 Task 9b (#642, `waitron-restore restore --from-bucket`):
 
 - A setup-wizard restore whose placement fails is not retried and is not reported on the setup

@@ -80,6 +80,11 @@ async function needsResolution(
   return { claimed: true, unresolved, retry: false };
 }
 
+function databaseRefusal(roots: FirstSetupRoots): StartRefused {
+  const code = "provisioning.database_unreachable";
+  return { kind: "refused", code, roots, error: new AppError(code, { attempts: 0 }) };
+}
+
 export async function resolveFirstSetupEntry(
   roots: FirstSetupRoots,
   environment: Readonly<Record<string, string | undefined>>,
@@ -112,10 +117,7 @@ export async function resolveFirstSetupEntry(
         roots,
         ...(await resolutionApp(roots, environment, requestRestart, log, spare)),
       };
-    const code = "provisioning.database_unreachable";
-    const error = new AppError(code, { attempts: 0 });
-    const refusal: StartRefused = { kind: "refused", code, roots, error };
-    return refusal;
+    return databaseRefusal(roots);
   }
   return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
 }
@@ -287,7 +289,7 @@ async function resolveLegacyFirstSetupEntry(
   const settings = async () => {
     const pair = await host.store.readResumable();
     if (pair && !pair.publicationComplete) return;
-    return settingsRecovery(roots, environment);
+    return settingsRecovery(roots, environment, log);
   };
   const lost = await settings().catch((error: unknown) => {
     log("warn", "settings.inspection_failed", {
@@ -295,6 +297,12 @@ async function resolveLegacyFirstSetupEntry(
     });
   });
   if (lost) {
+    if (
+      "unknownRole" in lost &&
+      lost.unknownRole &&
+      (await joinedAnotherBox(roots.stateDir).catch(() => true))
+    )
+      return databaseRefusal(roots);
     void spare?.reports?.keepSending("credentials.missing");
     return {
       kind: "resolution" as const,

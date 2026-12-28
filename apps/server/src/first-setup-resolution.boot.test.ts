@@ -29,7 +29,9 @@ import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { establishNodeIdentity } from "./node-identity.js";
-import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { markJoined } from "./box-tls-install.js";
+import * as sealed from "./sealed-state.js";
+import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { generateNodeKeyPair } from "@waitron/membership";
 import {
@@ -1174,6 +1176,104 @@ describe("settings recovery", () => {
       });
     },
   );
+
+  async function damageTable(venueDir: string, table: "master_keys" | "node_membership") {
+    const file = join(venueDir, "venue.db");
+    const db = new DatabaseSync(file);
+    const row = db.prepare("select rootpage from sqlite_schema where name=?").get(table)!;
+    db.close();
+    const bytes = await readFile(file);
+    bytes[(Number(row.rootpage) - 1) * bytes.readUInt16BE(16)] = 0;
+    await writeFile(file, bytes);
+    using check = new DatabaseSync(file, { readOnly: true });
+    expect(() => check.prepare("select * from " + table).all()).toThrow(/malformed/);
+  }
+
+  async function expectNoCopy(
+    result: Awaited<ReturnType<typeof resolveFirstSetupEntry>>,
+    spare = false,
+  ) {
+    if (result.kind !== "resolution") throw new Error(result.kind);
+    expect(await (await result.app.request("/setup-api/first-setup/status")).json()).toMatchObject({
+      settings: { copy: false, spare },
+    });
+  }
+
+  it.each(["solo", "main", "spare", "healthy"])("damaged master keys on a %s box", async (kind) => {
+    const { roots, env, file, start } = await soloSettings(true);
+    if (kind === "main" || kind === "spare") {
+      const other = await seedNode(solo.db);
+      await setNodePublicKey(solo.db, other, generateNodeKeyPair().publicKey);
+      const here = { nodeId: env.WAITRON_NODE_ID, contactUrl: "https://here" };
+      const there = { nodeId: other, contactUrl: "https://there" };
+      await holdChartNamingMainBox(
+        solo.db,
+        kind === "main" ? here : there,
+        kind === "main" ? there : here,
+      );
+      await rm(join(roots.venueDir, "venue.db"));
+      await solo.db.archiveTo(join(roots.venueDir, "venue.db"));
+    }
+    if (kind === "healthy") {
+      await rm(file);
+      await solo.node.archiveTo(file);
+    } else await writeFile(file, "");
+    await damageTable(roots.venueDir, "master_keys");
+    if (kind === "healthy" || kind === "spare") expect((await start()).kind).toBe("normal");
+    else await expectNoCopy(await start(), kind === "main");
+  });
+
+  it("keeps a missing venue on the normal setup path", async () => {
+    const { roots, file, start } = await soloSettings();
+    await rm(file);
+    await rm(join(roots.venueDir, "venue.db"));
+    expect((await start()).kind).toBe("normal");
+  });
+
+  it("stops on unreadable membership and refuses a box that joined", async () => {
+    const { roots, file, start } = await soloSettings(true);
+    await rm(file);
+    await damageTable(roots.venueDir, "node_membership");
+    await expectNoCopy(await start());
+    await markJoined(roots.stateDir, "other");
+    expect(await start()).toMatchObject({
+      kind: "refused",
+      code: "provisioning.database_unreachable",
+    });
+  });
+
+  it("stops and warns if the copy read fails", async () => {
+    const { roots, env, file } = await soloSettings(true);
+    await writeFile(file, "bad database");
+    const log = vi.fn();
+    vi.spyOn(sealed, "readSealedStateRow").mockRejectedValueOnce(new Error("read failed"));
+    await expectNoCopy(await resolveFirstSetupEntry(roots, env, undefined, log));
+    expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", expect.anything());
+  });
+
+  it("refuses a previously offered repair when the copy becomes unreadable", async () => {
+    const { roots, env, file } = await soloSettings(true);
+    const before = await readFile(file);
+    const first = await startIn("supervised", roots, env, {
+      readRecoveryState,
+      writeRecoveryState,
+    });
+    const url = "/setup-api/first-setup/resolution";
+    const { inspectionId, revision, ownerGeneration } = JSON.parse(
+      (await overHttps(first.port, url)).body,
+    );
+    vi.spyOn(sealed, "readSealedStateRow").mockRejectedValueOnce(new Error("read failed"));
+    const reply = await overHttps(first.port, url + "/settings", "en-GB", "POST", {
+      inspectionId,
+      revision,
+      ownerGeneration,
+      confirmed: true,
+      masterKey: HELD_MASTER_KEY_TEXT,
+    });
+    expect(JSON.parse(reply.body)).toMatchObject({ error: { code: "setup.attempt_conflict" } });
+    expect(await readFile(file)).toEqual(before);
+    expect(first.restart).not.toHaveBeenCalled();
+  });
 
   it("logs an unreadable settings path", async () => {
     const { roots, env, file } = await soloSettings();
