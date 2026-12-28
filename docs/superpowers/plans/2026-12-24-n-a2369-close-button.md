@@ -635,7 +635,7 @@ _2026-12-28: built with the waiting customer in one `service_commands` row per b
 does not show the customer or **Change** yet; that is a later pull request._
 
 _Later on 2026-12-28: at a table, the bill shows its full invoice's customer with **Change** above its closing buttons, and on Pay while it
-still owes. While its document is a receipt with no customer waiting, **Full invoice** in the bill's **⋮** opens the same page._
+still owes. **Full invoice** in the bill's **⋮** opens the same page, also on an overpaid bill, which shows no name._
 
 Product 350-700, tests 700-1,400. Its own read comes later, with its Land-check block naming files.
 

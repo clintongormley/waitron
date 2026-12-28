@@ -263,11 +263,13 @@ owes: the bill is then paid as usual. A [deferred payment](table-service.md#defe
 another customer too.
 
 If the bill has been reopened and its receipt or invoice still stands, naming a customer issues nothing yet.
-To make the receipt a full invoice, open the bill at its table and choose **⋮** → **Full invoice**. Enter the
-details and choose **Use full invoice**. The bill stays open and shows the customer's name with **Change**, above
-the buttons that close the bill, or on **Pay** while money is still owed. Until the bill closes, you can choose
-**Change** to correct the details or name another customer. If the receipt should stay a receipt after all, choose
-**Change**, then **Receipt instead**. Only your last choice is issued.
+To make the receipt a full invoice, or to change the customer of a full invoice, open the bill at its table and
+choose **⋮** → **Full invoice**. Enter the details and choose **Use full invoice**, or **Change customer** if the
+bill already has a full invoice. The bill stays open and shows the customer's name with **Change**, above the
+buttons that close the bill, or on **Pay** while money is still owed. An overpaid bill does not show the name.
+Until the bill closes, you can correct the details or name another customer: choose **Change**, or **⋮** →
+**Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
+choose **Receipt instead**. Only your last choice is issued.
 
 Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment, a
 refund or extra money kept as a tip leaves it paid exactly

@@ -3,14 +3,14 @@ import { madeEarlier } from "./full-invoice-reissue-flow.js";
 import { readInvoiceDeliveryOptions } from "./screens/invoice-details-view.js";
 import type { TillApp } from "./till-app.js";
 
-/** The screen showing a reopened bill, which its Change opened from and goes back to. */
+/** The screen showing a reopened bill. */
 export interface BillOrigin {
   readonly backLabel: string;
   readonly billName: string;
   panel(): { panelInset: number; overPay: boolean };
   /** Greys the bill's buttons while `run` runs and the bill is then read again. */
   hold(run: () => Promise<unknown>): Promise<void>;
-  /** Hands focus back to Change, or near it once the bill has a receipt. */
+  /** Hands focus to Change, or to the bill's ⋮ where the bill shows no Change. */
   focus(): void;
 }
 

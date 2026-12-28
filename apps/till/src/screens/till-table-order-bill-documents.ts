@@ -360,13 +360,10 @@ export class TableOrderBillDocuments {
   ): Record<"invoice" | "receipt" | "reopen", TemplateResult | typeof nothing> {
     const { host } = this.options;
     const target = { workingOrderId: bill.workingOrderId };
-    const receipt =
-      host.takesOrders &&
-      bill.receiptAvailable &&
-      bill.invoiceType === "F2" &&
-      bill.latestCustomer === undefined;
-    const paid = isPaid(bill) && receipt;
-    const reopened = owing(bill) && bill.reopened === true && receipt;
+    const issued = host.takesOrders && bill.receiptAvailable;
+    const paid =
+      isPaid(bill) && issued && bill.invoiceType === "F2" && bill.latestCustomer === undefined;
+    const reopened = owing(bill) && bill.reopened === true && issued;
     const reopens =
       (bill.status === "placed" ||
         (isPaid(bill) &&

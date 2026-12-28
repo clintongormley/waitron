@@ -1425,12 +1425,12 @@ describe("Table and bill actions", () => {
 
   it.each<[string, Parameters<typeof mountScreen>[0], Partial<PartyBill>, boolean]>([
     ["a receipt with nobody waiting", {}, {}, true],
-    ["a full invoice, or a customer waiting", {}, { invoiceType: "F1" }, false],
+    ["a full invoice, or a customer waiting", {}, { invoiceType: "F1" }, true],
     ["no receipt", {}, { receiptAvailable: false }, false],
     ["no right to take orders", { takesOrders: false }, {}, false],
     ["full invoices off", { fullInvoices: false }, {}, false],
   ])(
-    "offers Full invoice on a reopened bill as its receipt allows: %s",
+    "offers Full invoice on a reopened bill whatever its document is: %s",
     async (_, till, over, is) => {
       const issued = { invoiceNumber: "A-1", receiptAvailable: true, reopened: true };
       const reopened = partyBill("wo-2", 2, "0.00", { ...issued, ...over });

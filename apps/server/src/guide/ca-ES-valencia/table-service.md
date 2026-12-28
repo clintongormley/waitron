@@ -264,11 +264,13 @@ el mateix: el compte es cobra després com sempre. Una factura de [pagament ajor
 a un altre client.
 
 Si el compte s’ha reobert i el seu tiquet o la seua factura continua vigent, indicar un client encara no emet res.
-Per a passar el tiquet a factura completa, obri el compte en la seua taula i tria **⋮** → **Factura completa**.
-Introduïx les dades i tria **Fes servir la factura completa**. El compte continua obert i mostra el nom del client
-amb **Canvia**, damunt dels botons que tanquen el compte, o en **Cobra** mentre queden diners per pagar. Fins que el
-compte no es tanque, pots triar **Canvia** per a corregir les dades o indicar un altre client. Si al final el tiquet
-ha de continuar sent un tiquet, tria **Canvia** i després **Fes un tiquet**. Només s’emet l’última tria.
+Per a passar el tiquet a factura completa, o per a canviar el client d’una factura completa, obri el compte en la
+seua taula i tria **⋮** → **Factura completa**. Introduïx les dades i tria **Fes servir la factura completa**, o
+**Canvia el client** si el compte ja té una factura completa. El compte continua obert i mostra el nom del client
+amb **Canvia**, damunt dels botons que tanquen el compte, o en **Cobra** mentre queden diners per pagar. Si s’ha
+pagat de més, el compte no mostra el nom. Fins que el compte no es tanque, pots corregir les dades o indicar un
+altre client: tria **Canvia**, o una altra vegada **⋮** → **Factura completa**. Si al final el tiquet ha de continuar
+sent un tiquet, obri les dades de la mateixa manera i tria **Fes un tiquet**. Només s’emet l’última tria.
 
 Tot s’emet quan tanques el compte amb els seus botons o amb **Tanca la taula**, o quan un cobrament, una
 devolució o els diners de més que es deixen de propina el deixen pagat exactament

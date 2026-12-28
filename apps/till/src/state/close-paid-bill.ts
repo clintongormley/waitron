@@ -437,8 +437,8 @@ export class PaidBillClose {
     await this.hold(billId, () => change(signal).finally(done).catch(failed));
   }
 
-  /** Greys the bill's buttons, if they have been drawn, while `run` changes the bill and reads it
-   * again; runs nothing while a close or another change is out. */
+  /** Greys the bill's buttons while `run` changes the bill and reads it again; runs nothing
+   * while a close or another change is out. */
   async hold(billId: string, run: () => Promise<void>): Promise<void> {
     const view = this.#current(billId);
     if (!view) return run();
