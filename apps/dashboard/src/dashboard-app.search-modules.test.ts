@@ -601,6 +601,9 @@ it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
 );
 it("Painted in opens its painter through the shell and Close returns to Periods", async () => {
   const { el } = await mount();
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-operations]")!,
+  );
   await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-periods]")!);
   const chip = () =>
     el
