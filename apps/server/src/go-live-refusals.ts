@@ -10,6 +10,7 @@ import {
   refunds,
   tableExists,
   type Database,
+  type Transaction,
   type VenueDatabase,
 } from "@waitron/db";
 import { holds, readPersonAuthority } from "@waitron/identity";
@@ -130,9 +131,10 @@ export async function moneyOpen(db: Database): Promise<boolean> {
 
 type DetailsDeps = Pick<GoLiveRefusalDeps, "practice" | "practiceNodeId" | "now">;
 
-async function businessDayWaiting({ practice, now }: DetailsDeps): Promise<boolean> {
-  const clock = await practice.venue.withReadTransaction((tx) => readVenueClock(tx));
-  return splitBusinessDayChanges(clock, businessDayAt(clock, now())).waiting.length > 0;
+async function refuseWaitingBusinessDay(tx: Transaction, now: Date): Promise<void> {
+  const clock = await readVenueClock(tx);
+  if (splitBusinessDayChanges(clock, businessDayAt(clock, now)).waiting.length > 0)
+    refuseGoLive("business_day_waiting");
 }
 
 async function spaceLow({ config, statfs }: GoLiveRefusalDeps): Promise<boolean> {
@@ -142,10 +144,14 @@ async function spaceLow({ config, statfs }: GoLiveRefusalDeps): Promise<boolean>
   return free !== null && free < START_FREE_SPACE_FLOOR + (await stat(file)).size + log;
 }
 
+export function assertPreparation(config: GoLiveRefusalDeps["config"]): void {
+  if (config.onboardingIntent !== "prepare" || config.devMode) refuseGoLive("not_preparation");
+}
+
 /** Refuses what must not go live. Asked before the wait and again once practice has stopped. */
 export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
   const { practice, config } = deps;
-  if (config.onboardingIntent !== "prepare" || config.devMode) refuseGoLive("not_preparation");
+  assertPreparation(config);
   refuseUnreleasedBuild("production", deps.release ?? builtRelease());
   // One the host sets would win over live's own `trading.env`.
   if (BOX_FILE_VARIABLES["trading.env"].some((name) => !isUnset(readVariable(deps.baseEnv, name))))
@@ -153,7 +159,7 @@ export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string)
   await personGoingLive(practice.venue, personId);
   if (await anotherBox(deps)) refuseGoLive("another_box");
   if (await changeUnfinished(config.stateDir)) refuseGoLive("change_unfinished");
-  if (await businessDayWaiting(deps)) refuseGoLive("business_day_waiting");
+  await practice.venue.withReadTransaction((tx) => refuseWaitingBusinessDay(tx, deps.now()));
   if (await moneyOpen(practice.venue)) refuseGoLive("money_open");
   if (readerCheckRunning(practice.venue)) refuseGoLive("reader_test");
   if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
@@ -172,15 +178,15 @@ export type PracticeDetails = Awaited<ReturnType<typeof readDetails>>;
 const FILING_MODULES = ALL_MODULES.filter(({ fiscal }) => fiscal !== undefined);
 
 /** Practice's own business details and the modules it has on. */
-export async function readDetails(deps: DetailsDeps) {
-  const { practice, practiceNodeId, now } = deps;
-  // The bundle answers this with a refusal that names a field.
-  if (await businessDayWaiting(deps)) refuseGoLive("business_day_waiting");
-  const { venue } = await practice.venue.withReadTransaction((tx) =>
-    buildConfigurationBundle(tx, { nodeId: practiceNodeId }, FILING_MODULES, now(), {}),
-  );
-  const modules = enabledModules(ALL_MODULES, await readModuleConfig(practice.venue));
-  return { venue, modules: modules.map(({ name }) => name) };
+export async function readDetails({ practice, practiceNodeId: nodeId, now }: DetailsDeps) {
+  const at = now();
+  return practice.venue.withReadTransaction(async (tx) => {
+    // The bundle answers this with a refusal that names a field.
+    await refuseWaitingBusinessDay(tx, at);
+    const { venue } = await buildConfigurationBundle(tx, { nodeId }, FILING_MODULES, at, {});
+    const modules = enabledModules(ALL_MODULES, await readModuleConfig(tx));
+    return { venue, modules: modules.map(({ name }) => name) };
+  });
 }
 
 /** Refuses when practice's details are no longer those of the first look. */

@@ -7932,8 +7932,11 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 `prepareLive` (`apps/server/src/go-live-build.ts`) makes it. Tests: `go-live-build.test.ts`.
 
 `createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it, started by `POST /api/box/go-live`
-(`go-live-api.ts`); no screen calls that yet. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
-practice, checks again and that its details are unchanged, calls `finish()`, then has the caller
+(`go-live-api.ts`); no screen calls that yet. The press takes practice's own business details as they
+are at that moment; a name, tax ID or address in the request is not read. While a run is on,
+`GET /api/box/go-live` also gives its step: `checking`, `waiting` with the time left, or `saving`.
+The shutdown status carries `goLive: true` while the stop is a Go live's. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
+practice, checks again and that its details are unchanged since the press, calls `finish()`, then has the caller
 keep the result (`save`). If any step fails, practice sells again without a restart, unless the
 caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page
 succeeds), somebody's own Shut down is under way, or the server is closing. Tests:
@@ -7957,7 +7960,8 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   repeat an invoice number. Test: "a run that failed after it had a name, tried again at once, tests
   under another invoice number, waits and takes another name".
 - The mail login comes from practice unless typed, and so does the certificate if country and tax ID
-  match. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
+  match. A press always uses practice's country and tax ID; only a direct call to `prepareLive` or
+  `createGoLive` can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
   new certificate is refused, because the tax agency's test was made with the other. Test: "a
   certificate replaced in practice during the wait is refused: the test was made with the other".
   Opening hours move to live's start of day. Tests: "with another tax ID practice's

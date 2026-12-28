@@ -1,6 +1,6 @@
 import "./errors.js";
 import type { Context, Hono } from "hono";
-import { readTaxpayer, type Database } from "@waitron/db";
+import type { Database } from "@waitron/db";
 import {
   authorizeManager,
   requireFreshManagementSignIn,
@@ -69,14 +69,6 @@ export function mountGoLiveApi(
     run(c, log, async () => {
       await authorize(c);
       return c.json(goLive.view());
-    }),
-  );
-
-  app.get(`${GO_LIVE_PATH}/page`, (c) =>
-    run(c, log, async () => {
-      await authorize(c);
-      const { legalName, taxId } = (await db.withReadTransaction(readTaxpayer))!;
-      return c.json({ legalName, taxId });
     }),
   );
 

@@ -53,8 +53,8 @@ export interface LiveBuildDeps {
   log: Logger;
   now: () => Date;
   testClock?: ModuleOperationHost["testClock"];
-  /** Told of each wait for a name as it begins. */
-  onWait?: (remainingMs: number) => void;
+  /** Told of each wait for a name: how long as it begins, and undefined once it ends. */
+  onWait?: (remainingMs: number | undefined) => void;
   /** Set only by a test: waits out the count before a name may be chosen. */
   wait?: (ms: number, signal: AbortSignal) => Promise<void>;
 }
@@ -209,7 +209,7 @@ async function chooseNames(
       }
       const { remainingMs } = waiting as { remainingMs: number };
       deps.onWait?.(remainingMs);
-      await wait(remainingMs, signal);
+      await wait(remainingMs, signal).finally(() => deps.onWait?.(undefined));
     }
   }
   return owner;

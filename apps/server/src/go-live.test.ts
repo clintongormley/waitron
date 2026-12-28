@@ -332,7 +332,7 @@ it("closing during the wait ends the run, and waits until its folder is gone", a
   expect(await gone).toBe(true);
 });
 
-it("a change to practice between the press and the first look is refused", async () => {
+it("a change to practice after the press, before the run begins, is refused", async () => {
   const box = await practiceBox();
   await correctAddress();
   expect(await box.ending()).toBe("details_changed");

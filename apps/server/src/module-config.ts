@@ -4,6 +4,7 @@ import {
   saveSettings,
   withTransaction,
   type Database,
+  type Transaction,
   type VenueDatabase,
 } from "@waitron/db";
 import {
@@ -14,7 +15,7 @@ import {
 } from "@waitron/module";
 import { ALL_MODULES, MODULES_SETTINGS } from "./modules.js";
 
-export async function readModuleConfig(db: Database): Promise<ModuleConfig> {
+export async function readModuleConfig(db: Database | Transaction): Promise<ModuleConfig> {
   return parseModuleConfig((await readSettings(db, MODULES_SETTINGS)).doc, ALL_MODULES);
 }
 

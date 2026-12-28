@@ -303,24 +303,19 @@ export function createAdminShutdown(deps: {
     return { current, archive };
   }
 
-  const ownerOf = (current: Attempt): { goLive?: true } =>
-    current.work === undefined ? {} : { goLive: true };
-
   const controls = {
     middleware,
     status: (): OwnedShutdownStatus =>
-      attempt === undefined ? { phase: "idle" } : { ...attempt.state, ...ownerOf(attempt) },
-    view: (): ShutdownView =>
       attempt === undefined
         ? { phase: "idle" }
-        : {
-            ...attempt.state,
-            ...attempt.mode,
-            ...ownerOf(attempt),
-            ...(attempt.state.phase === "paused" && attempt.failedDestination !== undefined
-              ? { failedDestination: attempt.failedDestination }
-              : undefined),
-          },
+        : { ...attempt.state, ...(attempt.work && { goLive: true }) },
+    view: (): ShutdownView => ({
+      ...controls.status(),
+      ...attempt?.mode,
+      ...(attempt?.state.phase === "paused" && attempt.failedDestination !== undefined
+        ? { failedDestination: attempt.failedDestination }
+        : undefined),
+    }),
     start(actor?: PersonActor, mode: ShutdownMode = {}): void {
       begin({ mode, actor });
     },
