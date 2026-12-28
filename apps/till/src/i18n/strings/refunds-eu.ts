@@ -293,6 +293,8 @@ export const basqueRefunds = {
   "find_page.refund_row_left": "Itzultzeko",
   "find_page.found": "{n} aurkitu dira",
   "find_page.recent_payments": "{n} emaitza azken {limit} ordainketetan",
+  "find_page.recent_refunds": "{n} emaitza azken {limit} itzulketetan",
+  "find_page.recent_mixed": "{n} emaitza · azken {limit} ordainketak eta {limit} itzulketak",
   "find_page.found_one": "1 aurkitu da",
   "find_page.coming_up": "Hurrengoak",
   "find_page.past": "Aurrekoak",

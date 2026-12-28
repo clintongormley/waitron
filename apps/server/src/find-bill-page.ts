@@ -16,7 +16,6 @@ import { resolveFindBillDates } from "./find-bill-dates.js";
 import { openCandidates } from "./find-bill-bills.js";
 import { openRefunds } from "./find-bill-refunds.js";
 import {
-  MOST_FOUND,
   idSet,
   amountSearchCents,
   readMixedTransactions,
@@ -94,12 +93,10 @@ export async function readOpenPage(
     query.dates.preset === "unchosen" && (near || found)
       ? null
       : resolveFindBillDates(clock, query.dates, now);
-  const payments =
+  const { payments, limited } =
     query.type === "payments" || query.type === "all"
       ? await paymentRows(tx, query, inZones, byBill, window, near, chargeMatches, [...visits])
-      : [];
-  const limited = query.type === "payments" && !window && payments.length > MOST_FOUND;
-  if (limited) payments.push(...payments.splice(MOST_FOUND).filter((row) => row.exact));
+      : { payments: [], limited: false };
   const parts = payments.filter(({ payment }) => {
     if (query.type !== "all" || payment.state !== "received" || payment.amount !== payment.total)
       return true;

@@ -760,16 +760,25 @@ export class TillFindBillScreen extends LitElement {
   get #recentPayments() {
     return (
       this.uncounted &&
-      billQuery(this.kind).type === "payments" &&
+      (this.kind === "any" || this.kind === "refund" || billQuery(this.kind).type === "payments") &&
       /^\d{2}:\d{2}$/.test(this.search.trim())
     );
   }
   #resultCount(found: number): string {
     if (this.#recentPayments)
-      return fill(label("recent_payments"), {
-        n: String(found),
-        limit: formatDecimalNumber(1000, currentLocale(), 0),
-      });
+      return fill(
+        label(
+          this.kind === "any"
+            ? "recent_mixed"
+            : this.kind === "refund"
+              ? "recent_refunds"
+              : "recent_payments",
+        ),
+        {
+          n: String(found),
+          limit: formatDecimalNumber(1000, currentLocale(), 0),
+        },
+      );
     if (!this.uncounted) return countText(found, "find_page.found", "find_page.found_one");
     const thousands = Math.floor(found / 1000) * 1000;
     return fill(label("found"), {

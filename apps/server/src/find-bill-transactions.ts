@@ -586,7 +586,7 @@ export async function readMixedTransactions<
       ${query.staffId ? sql`and r.requested_by=${query.staffId}` : sql.empty()}
       ${inZones ? sql`and ${saleScopeInZones(refundedSale, inZones)}` : sql.empty()}
       order by r.completed_at desc,r.id desc limit ${MOST_FOUND + 1}`);
-    moreRefunds = limitPayments && rows.length > MOST_FOUND;
+    moreRefunds = rows.length > MOST_FOUND;
     recentRefunds = idSet(
       rows
         .slice(0, MOST_FOUND)

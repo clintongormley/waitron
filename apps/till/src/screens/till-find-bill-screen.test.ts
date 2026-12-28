@@ -2326,6 +2326,12 @@ it("names the window for a time search within recent payments", async () => {
   await ready(el);
   await type(el, "14:00");
   await vi.waitFor(() => expect(resultCount(el)).toBe("16 found among the latest 1,000 payments"));
+  await pick(el, "status", "refund");
+  await vi.waitFor(() => expect(resultCount(el)).toBe("16 found among the latest 1,000 refunds"));
+  await pick(el, "kind", "any");
+  await vi.waitFor(() =>
+    expect(resultCount(el)).toBe("16 found · latest 1,000 payments and 1,000 refunds"),
+  );
 });
 it.each([
   ["en-GB", "1,000+ found"],

@@ -109,6 +109,8 @@ export const galicianFindBill = {
   "find_page.refund_row_left": "Por devolver",
   "find_page.found": "{n} resultados",
   "find_page.recent_payments": "{n} resultados entre os últimos {limit} pagamentos",
+  "find_page.recent_refunds": "{n} resultados entre as últimas {limit} devolucións",
+  "find_page.recent_mixed": "{n} resultados · últimos {limit} pagamentos e {limit} devolucións",
   "find_page.found_one": "1 resultado",
   "find_page.coming_up": "Próximas",
   "find_page.past": "Anteriores",

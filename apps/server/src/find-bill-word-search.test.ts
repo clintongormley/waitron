@@ -848,7 +848,7 @@ describe("with the list ready", () => {
 describe("with more than a thousand matches", () => {
   /** `count` receipts at a table named Terrace 1187, the first the newest; the two newest are in a
    * zone the counter's device may not see. */
-  async function terrace(count: number, oldestSettledAt = OLD, varied = false) {
+  async function terrace(count: number, oldestSettledAt = OLD, varied = false, isolate = false) {
     const [{ orderId, saleId }] = [await receipt({ label: "Terrace 1187", zoneId: venue.zoneId })];
     const made = await inTx(venue, async (tx) => {
       const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, orderId));
@@ -860,7 +860,7 @@ describe("with more than a thousand matches", () => {
           ...order!,
           id: workingOrderId,
           orderNumber: i === count - 2 ? 1187 : 600_000 + i,
-          zoneId: i === 0 ? venue.zoneId : venue.counterZone,
+          zoneId: (isolate ? i !== count - 2 : i === 0) ? venue.zoneId : venue.counterZone,
         });
         await tx.insert(sales).values({
           ...template!,
@@ -876,7 +876,24 @@ describe("with more than a thousand matches", () => {
           : i === count - 2
             ? oldestSettledAt
             : OLD;
-        await tx.insert(tenders).values({ saleId: id, method: "cash", amount: 1210, settledAt });
+        const manual = varied && i === count - 2;
+        await tx
+          .insert(tenders)
+          .values({ saleId: id, method: manual ? "card" : "cash", amount: 1210, settledAt });
+        if (manual)
+          await tx
+            .insert(payments)
+            .values({
+              workingOrderId,
+              saleId: id,
+              source: "device",
+              deviceId: venue.deviceId,
+              provider: "manual",
+              paymentRef: randomUUID(),
+              amount: 1210,
+              state: "captured",
+              settledAt,
+            });
         await tx.insert(saleSettlements).values({ saleId: id, settledAt });
         ids.push(id);
       }
@@ -922,33 +939,35 @@ describe("with more than a thousand matches", () => {
     expect(idsOf(await search("21:09", { ...all, staffId: venue.supervisorId }))).toContainEqual(
       expect.stringMatching(/^payment:/),
     );
-    expect(idsOf(await search("21:09", all))).not.toContainEqual(
-      expect.stringMatching(/^payment:/),
-    );
+    const pay = { type: "payments", preset: "any" };
+    expect((await search("7.00", pay)).total).toBe(1);
+    expect((await search("", { ...pay, status: "failed" })).total).toBe(1);
+    expect((await search("", { ...pay, status: "outside" })).total).toBe(1);
+    const anyKind = await search("21:09", all);
+    expect(anyKind.more).toBe(true);
+    expect(idsOf(anyKind)).not.toContainEqual(expect.stringMatching(/^payment:/));
     expect(page.rows.at(0)).toMatchObject({ payment: { saleId: made[50] } });
     expect(page.rows.at(-1)).toMatchObject({ payment: { saleId: made[70] } });
   });
 
   it("checks time within the newest thousand refunds after staff filtering", async () => {
-    const ids = await terrace(1001);
+    const ids = await terrace(1001, "2026-10-14T18:00:00.000Z", false, true);
     const old = "2026-10-14T19:00:00.000Z";
     const first = await refundOf(ids.at(-1)!, old);
     await inTx(venue, async (tx) => {
       const [sample] = await tx.select().from(refunds);
       for (const row of await tx.select().from(tenders)) {
         if (row.saleId === ids.at(-1)) continue;
-        await tx
-          .insert(refunds)
-          .values({
-            ...sample!,
-            id: randomUUID(),
-            submissionId: randomUUID(),
-            saleId: row.saleId,
-            tenderId: row.id,
-            requestedBy: venue.operatorId,
-            createdAt: OLD,
-            completedAt: OLD,
-          });
+        await tx.insert(refunds).values({
+          ...sample!,
+          id: randomUUID(),
+          submissionId: randomUUID(),
+          saleId: row.saleId,
+          tenderId: row.id,
+          requestedBy: venue.operatorId,
+          createdAt: OLD,
+          completedAt: OLD,
+        });
       }
     });
     const { search } = await tillWithList();
@@ -956,7 +975,16 @@ describe("with more than a thousand matches", () => {
     expect(idsOf(await search("21:00", { ...params, staffId: venue.supervisorId }))).toEqual([
       "refund:" + first,
     ]);
-    expect(await search("21:00", params)).toMatchObject({ total: 0, more: true });
+    for (const type of ["payments", "all", "refund"])
+      expect
+        .soft(await search("21:00", { ...params, type }))
+        .toMatchObject({ total: 0, more: true });
+    await onlyCounter(venue);
+    expect(idsOf(await search("21:00", params))).toContain("refund:" + first);
+    expect(await search("", { ...params, status: "received" })).toMatchObject({
+      total: 1,
+      rows: [{ payment: { saleId: ids.at(-1) } }],
+    });
   });
   it("limits Payments after filtering, with an exact number ahead of newer charges", async () => {
     const made = await terrace(1003, OLD, true);

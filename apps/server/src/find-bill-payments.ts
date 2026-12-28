@@ -46,7 +46,8 @@ export async function paymentRows(
   const amount = amountSearchCents(query.q)?.cents;
   const digits = /^\d{4}$/.test(query.q);
   const direct = sql`c.amount = ${amount ?? null} or pay.card_last4 = ${digits ? query.q : null}`;
-  if (query.type === "all" && !near && !digits && amount === undefined) return [];
+  if (query.type === "all" && !near && !digits && amount === undefined)
+    return { payments: [], limited: false };
   const match =
     !query.q || near
       ? sql`1`
@@ -161,9 +162,15 @@ export async function paymentRows(
     );
     if (result.rows.length) rows = (await read(idSet(result.rows.map((row) => row.id)))).rows;
   } else rows = (await read()).rows;
-  if (limit && query.type === "all") rows = rows.slice(0, MOST_FOUND);
+  const limited = limit && rows.length > MOST_FOUND;
+  if (limited)
+    rows.push(
+      ...rows
+        .splice(MOST_FOUND)
+        .filter((row) => includeExact && row.saleId && exact.has(row.saleId)),
+    );
   const independent = new Set(visits);
-  return rows.flatMap((row) => {
+  const payments = rows.flatMap((row) => {
     const issuedAt = row.at;
     if (dates && near && !near(issuedAt)) return [];
     const { id, workingOrderId, saleId, state, method, last4, name, staffId } = row;
@@ -212,4 +219,5 @@ export async function paymentRows(
       },
     ];
   });
+  return { payments, limited };
 }
