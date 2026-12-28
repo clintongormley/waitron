@@ -1,5 +1,11 @@
 import { sql } from "drizzle-orm";
-import { cameBackSql, correctivesOf, newestVersionFirst, type Transaction } from "@waitron/db";
+import {
+  cameBackSql,
+  correctivesOf,
+  movedOn,
+  newestVersionFirst,
+  type Transaction,
+} from "@waitron/db";
 import { listedWithoutOrder } from "./orders-list.js";
 
 type Corrected = Record<"filed" | "code", string> & Record<"number" | "receipt", number>;
@@ -49,8 +55,8 @@ export const differsUnsaid = (tx: Transaction) =>
           where said.working_order_id = back.working_order_id))
     group by back.working_order_id`);
 
-/** A credit and its invoice are one issue. Rank before excluding handled alerts so
- * handling one document cannot change which invoice the others name. */
+/** A credit and its invoice are one issue; an invoice since moved to another customer is none.
+ * Rank before excluding handled alerts so handling one document cannot change which invoice the others name. */
 export function issuedByBothBoxes(tx: Transaction) {
   return tx.all<{
     filed: string;
@@ -70,7 +76,8 @@ export function issuedByBothBoxes(tx: Transaction) {
     standingNumber: number;
   }>(sql`
     with issues(original, kind, id) as (
-      select original_sale_id, 'invoice', invoice_sale_id from sale_reissues
+      select ri.original_sale_id, 'invoice', ri.invoice_sale_id from sale_reissues ri
+        where not ${movedOn(sql`ri.invoice_sale_id`)}
       union all select corrects_sale_id, 'replacement', id from sales where replaces_original = 1
       union all select repeats_sale_id, 'repeat', id from sales where repeats_sale_id is not null
       union all select own.id, 'sameSale', sold.id from ${SOLD_BY_BOTH}

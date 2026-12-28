@@ -34,6 +34,7 @@ import { inTx, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { repeatRefused, replaceRefused } from "./testing/customer-fix.js";
 import * as sale from "./testing/full-invoice-give-back.js";
 import { printOrderForTest } from "./testing/issue-order.js";
+import { LIGHTHOUSE, moveTo } from "./testing/moved-deferred-invoice.js";
 import {
   billRevisionOf,
   closeReopening,
@@ -442,6 +443,26 @@ it.each(["Lighthouse SA", "Harbour SL"])(
     expect(await vatForYear(spare, saleId)).toMatchObject({ baseTotal: "22.73", taxTotal: "2.27" });
   },
 );
+
+it("names each box's last invoice once when this box moved the bill twice and the old box once", async () => {
+  const venue = await preparedVenue();
+  const billId = await tabWith(venue, "Steak");
+  await sale.chooseFullInvoice(venue, billId);
+  await sale.payPart(venue, billId, { cash: "25.00" });
+  const saleId = await sale.saleOf(venue, billId);
+  const spare = await takeOver(venue, "N", undefined, true);
+  await inTx(spare, (tx) =>
+    tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+  );
+  await moveTo({ venue }, saleId);
+  const other = { ...LIGHTHOUSE, taxId: "B65410011", legalName: "Corner Bakery SL" };
+  await moveTo({ venue: spare }, await moveTo({ venue: spare }, saleId), other);
+
+  await comesBack(venue, spare);
+
+  const numbers = { original: "F/1", returned: "F/2", standing: "NX/2" };
+  expect(await alerts(spare)).toMatchObject([{ params: { invoiceInvoice: true, ...numbers } }]);
+});
 
 it("refunds on the third box after changing the customer on the second box’s invoice", async () => {
   const { venue, saleId } = await sold("receipt");

@@ -49,16 +49,6 @@ export function ownCorrectivesOf(corrective: SQL, saleId: SQL): SQL {
           where correctives_of_r.corrects_sale_id = ${saleId} and correctives_of_r.replaces_original = 1))`;
 }
 
-/**
- * A condition true when `originalSaleId`, a `sale_reissues` row's original, is a receipt: the link
- * made a receipt a full invoice. False when the original is a full invoice (it names a customer),
- * which the link invoiced again, to another customer or to the same one with corrected details.
- */
-export function originalIsReceipt(originalSaleId: SQLWrapper): SQL {
-  return sql`exists (select 1 from sales original_is_receipt_o
-    where original_is_receipt_o.id = ${originalSaleId} and original_is_receipt_o.counterparty_tax_id is null)`;
-}
-
 /** The id of the document the credit `creditSaleId` cancelled when a bill was invoiced again: the
  * receipt, or the full invoice, even where the credit corrects that invoice's replacement. */
 export function documentCancelledBy(creditSaleId: SQLWrapper): SQL<string | null> {

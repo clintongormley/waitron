@@ -10,7 +10,6 @@ import {
   firstOfRepeatsSql,
   linkFromReceipt,
   movedOn,
-  originalIsReceipt,
   ownCorrectivesOf,
 } from "./correctives-of.js";
 import { triggerRaised } from "./constraint-target.js";
@@ -315,7 +314,7 @@ describe("ownCorrectivesOf", () => {
   });
 });
 
-describe("originalIsReceipt", () => {
+describe("linkFromReceipt", () => {
   it("holds for a receipt made a full invoice, never for a full invoice moved to another customer", async () => {
     const sell = await seller();
     const receipt = await sell(900);
@@ -333,7 +332,7 @@ describe("originalIsReceipt", () => {
 
     const result = await suite.db.execute<{ id: string; fromReceipt: number }>(
       sql`select ri.invoice_sale_id as id,
-            ${originalIsReceipt(sql`ri.original_sale_id`)} as fromReceipt
+            ${linkFromReceipt(sql`ri.credit_sale_id`)} as fromReceipt
           from sale_reissues ri`,
     );
 

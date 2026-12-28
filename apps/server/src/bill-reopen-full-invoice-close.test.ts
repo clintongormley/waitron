@@ -650,6 +650,25 @@ async function moveThenPrint(billId: string, invoiceId: string): Promise<string>
   )!.id;
 }
 
+it("traces each row of a receipt's full invoice, moved after its middle dish was given back, to its own dish", async () => {
+  const { party, invoiceId } = await reopenedMadeFullInvoice();
+  ok(await closeReopened(party.tabId, "unchanged"));
+  await giveBack(invoiceId, "12.00", "12.00");
+  const movedId = await moveTo({ venue }, invoiceId);
+  const dishes = await dishesOf(venue, party.tabId);
+  const rows = venue.db.all<{ id: string; name: string }>(
+    sql`select id, name from sale_lines where sale_id = ${movedId} order by line_no`,
+  );
+  const ownId = brandSaleId(await fixture.saleOf(venue, party.tabId));
+  const ids = rows.map(({ id }) => id);
+  const traced = await inTx(venue, (tx) => dishLinesOfRows(tx, ownId, ids));
+  const nameOf = (dish: string) => dishes.find(({ id }) => id === dish)!.name;
+  expect(rows.map(({ id, name }) => [name, traced.get(id)!.map(nameOf)])).toEqual([
+    ["Steak", ["Steak"]],
+    [TORTE, [TORTE]],
+  ]);
+});
+
 describe("Change customer on a reopened full invoice whose dishes changed", () => {
   it("files, once the bill closes, the R4 for the dish moved off first, then credits what is left and invoices it to the new customer", async () => {
     const { party, billId, invoiceId } = await reopenedFullInvoice("Steak", "House salad", TORTE);

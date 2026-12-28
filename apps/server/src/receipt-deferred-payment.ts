@@ -1,5 +1,5 @@
 import { sql, type SQL } from "drizzle-orm";
-import { originalIsReceipt, saleReissues, sales, tenders, type Transaction } from "@waitron/db";
+import { movedOn, saleReissues, sales, tenders, type Transaction } from "@waitron/db";
 import { readBankAccount } from "@waitron/provisioning";
 import { centsToDecimal } from "@waitron/shared";
 import { closedBillMoney } from "./closed-bill-money.js";
@@ -66,8 +66,8 @@ export function deferredTenderQuery(saleId: string): SQL {
     where t.method = 'deferred'
       and not exists (select 1 from ${sales} later where later.restates_sale_id = ${saleId})
       and not exists (
-        select 1 from versions v cross join ${saleReissues} m on m.original_sale_id = v.id
-        where not ${originalIsReceipt(sql`m.original_sale_id`)}
+        select 1 from versions v cross join ${sales} m on m.id = v.id
+        where m.counterparty_tax_id is not null and ${movedOn(sql`v.id`)}
       )
     limit 1
   `;

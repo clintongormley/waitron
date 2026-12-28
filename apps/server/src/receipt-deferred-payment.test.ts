@@ -16,7 +16,7 @@ import {
 } from "./testing/deferred-close-fixture.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { reissue } from "./testing/reissued-receipt.js";
-import { movedDeferredInvoice, moveTo } from "./testing/moved-deferred-invoice.js";
+import { LIGHTHOUSE, movedDeferredInvoice, moveTo } from "./testing/moved-deferred-invoice.js";
 import { setOrderInvoiceChoice } from "./testing/order-writer-fixture.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { FULL_INVOICE_FIXTURE } from "./testing/full-invoice-fixture.js";
@@ -214,6 +214,18 @@ describe("readDeferredPayment", () => {
     expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, moved.invoiceSaleId))).toBeDefined();
   });
 
+  it("asks only the last customer of a receipt's full invoice moved twice to pay, and still answers the receipt", async () => {
+    const receipt = brandSaleId((await deferredSale()).id);
+    const first = (await reissue(t.venue, receipt)).invoiceSaleId;
+    const second = await moveTo(t, first);
+    const other = { ...LIGHTHOUSE, taxId: "B65410011", legalName: "Corner Bakery SL" };
+    const last = await moveTo(t, second, other);
+    for (const id of [first, second])
+      expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, id))).toBeUndefined();
+    for (const id of [receipt, last])
+      expect(await inTx(t.venue, (tx) => readDeferredPayment(tx, id))).toBeDefined();
+  });
+
   it("finds tenders through their sale's index, never by reading the whole table", async () => {
     // A box gathers no planner statistics, so the plan is what this engine picks without them.
     const plan = await inTx(t.venue, async (tx) =>
@@ -231,9 +243,11 @@ describe("readDeferredPayment", () => {
     );
     expect(steps.filter((step) => /^SCAN x\b/u.test(step))).toEqual([]);
     expect(steps).toContainEqual(
-      expect.stringMatching(/^SEARCH m USING (COVERING )?INDEX sale_reissues_original_key/u),
+      expect.stringMatching(
+        /^SEARCH moved_on (EXISTS )?USING (COVERING )?INDEX sale_reissues_original_key/u,
+      ),
     );
-    expect(steps.filter((step) => /^SCAN m\b/u.test(step))).toEqual([]);
+    expect(steps.filter((step) => /^SCAN (m|moved_on|moved_from)\b/u.test(step))).toEqual([]);
     expect(steps).toContainEqual(
       expect.stringMatching(/^SEARCH later USING (COVERING )?INDEX sales_one_restatement_uq/u),
     );

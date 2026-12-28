@@ -261,8 +261,7 @@ export function partPaymentsAmong(tx: Transaction, saleIds: readonly string[]) {
  * How each part payment in `rows` was paid and the table's ticket that took it off (`takenOff`,
  * from {@link advancesTakenOff}), and each such ticket's part payments in the order they were
  * issued, whatever the order of `rows`. A part payment made a full invoice is taken off as that
- * full invoice, whose row carries the part payment's cell too. A table's ticket made a full
- * invoice keeps its "takes off" cell, and the full invoice's row carries the same one.
+ * full invoice, whose row carries the part payment's cell too.
  */
 export function linkPaymentsOnAccount(
   rows: readonly PartPaymentRow[],
@@ -285,16 +284,14 @@ export function linkPaymentsOnAccount(
       fullInvoice === null
         ? formatInvoiceNumber(row.code, row.number)
         : formatInvoiceNumber(row.fullInvoiceCode!, fullInvoice.number);
-    for (const taker of final.reissuedAs === undefined
-      ? [final.saleId]
-      : [final.saleId, final.reissuedAs])
-      takesOff.set(taker, [...(takesOff.get(taker) ?? []), number]);
+    takesOff.set(final.saleId, [...(takesOff.get(final.saleId) ?? []), number]);
   }
   return { advances, takesOff };
 }
 
 /** {@link linkPaymentsOnAccount} of the part payments among, made into or taken off by the sales
- * `saleIds`, read once per third of {@link SQL_VARIABLE_LIMIT} sales (each id is bound three times). */
+ * `saleIds`, read once per third of {@link SQL_VARIABLE_LIMIT} sales (each id is bound three times).
+ * Every full invoice a table's ticket was made into or moved to carries the ticket's "takes off" cell. */
 async function readPaymentsOnAccount(
   tx: Transaction,
   saleIds: readonly string[],
@@ -304,10 +301,20 @@ async function readPaymentsOnAccount(
   for (let start = 0; start < saleIds.length; start += third)
     for (const row of await partPaymentsAmong(tx, saleIds.slice(start, start + third)))
       rows.push(row);
-  return linkPaymentsOnAccount(
+  const linked = linkPaymentsOnAccount(
     rows,
     await advancesTakenOff(tx, [...new Set(rows.map((row) => row.saleId))]),
   );
+  const tickets = [...linked.takesOff.keys()];
+  for (let start = 0; start < tickets.length; start += SQL_VARIABLE_LIMIT)
+    for (const link of await tx
+      .select({ ticket: saleReissues.originalSaleId, invoice: saleReissues.invoiceSaleId })
+      .from(saleReissues)
+      .where(
+        inArray(saleReissues.originalSaleId, tickets.slice(start, start + SQL_VARIABLE_LIMIT)),
+      ))
+      linked.takesOff.set(link.invoice, linked.takesOff.get(link.ticket)!);
+  return linked;
 }
 
 /** What became of the booking payments the correctives among `saleIds` credited, by corrective. */

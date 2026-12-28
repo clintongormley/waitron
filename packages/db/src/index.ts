@@ -38,7 +38,6 @@ export {
   firstOfRepeatsSql,
   linkFromReceipt,
   movedOn,
-  originalIsReceipt,
   ownCorrectivesOf,
 } from "./correctives-of.js";
 export { newestVersionFirst, standingDocumentId } from "./standing-document.js";

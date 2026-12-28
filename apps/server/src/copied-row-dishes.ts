@@ -5,7 +5,7 @@ import {
   rowsAddedByCorrections,
 } from "@waitron/core";
 import {
-  originalIsReceipt,
+  linkFromReceipt,
   saleLineDishes,
   saleLines,
   saleReissues,
@@ -111,7 +111,7 @@ async function sourcesOfSale(
           .select({
             originalId: saleReissues.originalSaleId,
             creditId: saleReissues.creditSaleId,
-            receipt: originalIsReceipt(saleReissues.originalSaleId).mapWith(Boolean),
+            receipt: linkFromReceipt(saleReissues.creditSaleId).mapWith(Boolean),
           })
           .from(saleReissues)
           .where(eq(saleReissues.invoiceSaleId, saleId));

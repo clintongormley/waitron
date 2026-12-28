@@ -1,7 +1,7 @@
 import { sql, type SQL } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { formatInvoiceNumber, versionNamedBySql } from "@waitron/core";
-import { firstOfRepeatsSql, originalIsReceipt, sales, type Transaction } from "@waitron/db";
+import { firstOfRepeatsSql, linkFromReceipt, sales, type Transaction } from "@waitron/db";
 import { validatedRangeWindow } from "@waitron/reporting";
 import { rawCentsToDecimal, type Decimal } from "@waitron/shared";
 import { invoiceTypeSql } from "./invoice-typing.js";
@@ -140,7 +140,7 @@ export function taxOfficeInvoicesSql(filter: TaxOfficeFilter): SQL {
         then ${versionNamedBySql(sql`s.id`, sql`s.corrects_sale_id`)} else s.corrects_sale_id end)
     left join invoice_series cs on cs.id = c.series_id
     left join sale_reissues ri on ri.invoice_sale_id = s.id
-      and ${originalIsReceipt(sql`ri.original_sale_id`)}
+      and ${linkFromReceipt(sql`ri.credit_sale_id`)}
     left join sales r on r.id = coalesce(s.credits_sale_id, ri.original_sale_id)
     left join invoice_series rs on rs.id = r.series_id
     where ${sql.join(filterClauses(filter), sql` and `)}
