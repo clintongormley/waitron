@@ -99,9 +99,11 @@ export interface FinishRefund {
   receiptListed?: Omit<ClosingCorrection, "way" | "recipient">;
 }
 
-/** `open` when a bill comes to less than its payments on account and what was already given back: it
- * stays reopened until its refund closes it, and the table open until Finish is asked again. */
-export type FinishPartyAnswer = { state: "closed" | "open"; refunds?: FinishRefund[] };
+export type FinishPartyAnswer = {
+  state: "closed" | "open";
+  refunds?: FinishRefund[];
+  changedBillIds?: string[];
+};
 
 export async function finishPartyService(
   tx: Transaction,
@@ -276,8 +278,12 @@ async function finish(
     if (byLine.get(dish.lineId)!.refundHandoff !== true) await cancel(dish, "keep_charge");
   const refunds: FinishRefund[] = [];
   const waiting = new Map<string, Decimal>();
+  for (const quote of args.expectedRefunds ?? []) {
+    if (!reopened.has(quote.billId)) throw refused();
+  }
   if (reopening !== undefined) {
     const { deps, sessionId, sameDay, cfg: deviceCfg } = reopening;
+    let owes = false;
     for (const [billId, ticked] of reopened) {
       const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
       await reopenBill(
@@ -297,12 +303,17 @@ async function finish(
       );
       for (const [i, dish] of ticked.entries()) await cancel(dish, "remove_charge", shares?.[i]);
       const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
+      for (const quote of args.expectedRefunds ?? []) {
+        if (quote.billId === billId && quote.overpaid !== centsToDecimal(overpaid)) throw refused();
+      }
+      if (overpaid < 0) owes = true;
       if (waits || (overpaid > 0 && (await bookingCanGoBack(tx, billId))))
         waiting.set(billId, centsToDecimal(overpaid));
-      // A discount that no longer holds is written as the preview priced it, not refused: a
-      // broken-up menu's own goes, and an amount is cut down to what is left.
-      else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, false);
     }
+    if (owes) return { state: "open", changedBillIds: [...reopened.keys()] };
+    for (const billId of reopened.keys())
+      if (!waiting.has(billId))
+        await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, false);
     const money = await closedBillMoney(tx, [...reopened.keys()]);
     for (const billId of reopened.keys()) {
       const left = waiting.get(billId);
@@ -320,10 +331,6 @@ async function finish(
         ...(receiptListed && { receiptListed }),
       });
     }
-  }
-  for (const quote of args.expectedRefunds ?? []) {
-    const actual = refunds.find(({ billId }) => billId === quote.billId)?.overpaid ?? "0.00";
-    if (!reopened.has(quote.billId) || actual !== quote.overpaid) throw refused();
   }
   if (waiting.size > 0) return { state: "open", refunds };
   const closed = await finishTable(
