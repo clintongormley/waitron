@@ -197,11 +197,11 @@ export interface HeldOrder {
   total: string;
   /** The receipt language staff chose for the order; absent while the venue's own applies. */
   receiptLanguage?: string;
-  /** The invoice the order is set to issue: `F1` once a full invoice has been chosen for it. */
+  /** `F1` for a full invoice: chosen for the order, or, once reopened, what its invoice now is. */
   invoiceType: "F1" | "F2";
   /** The customer a full invoice names; absent on a simplified invoice or one without a customer. */
   recipient?: NonNullable<PartyBill["recipient"]>;
-  /** How the invoice is to be delivered; absent while no delivery has been chosen. */
+  /** How the invoice is to be delivered; absent while none is chosen for the customer it names. */
   invoiceDelivery?: InvoiceDeliveryChoice;
   /** Only on a placed order whose invoice is issued. */
   invoiced?: true;

@@ -88,7 +88,7 @@ export function billInvoiceDelivery(choice: StagedInvoiceDelivery): BillInvoiceD
   return { medium: "receipt", ...printer, ...saving };
 }
 
-/** The customer a bill's stored choice names; null unless every required column holds a value. */
+/** The customer a bill's invoice choice names; null unless every required column holds a value. */
 export function storedBillRecipient(row: InvoiceChoiceRow): PartyBill["recipient"] {
   return row.recipientTaxId !== null &&
     row.recipientLegalName !== null &&

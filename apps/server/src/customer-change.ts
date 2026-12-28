@@ -68,7 +68,7 @@ export interface CustomerChangeView {
   alwaysMoves: boolean;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move: as `delivery`, but by default never to
-   * the address the original went to, which is the old customer's ({@link moveToCustomer}). */
+   * the address the original went to, which is the old customer's ({@link fileCustomer}). */
   moveDelivery: CorrectiveChoice;
 }
 
@@ -204,11 +204,8 @@ export async function readCustomerChange(
 }
 
 /**
- * Corrects the details of the customer `ids.saleId`'s latest version names with an R4 "S"
- * (`recordCustomerCorrection`), then sends it the way `ask.delivery` names, else the
- * way the give-back form would show (`readShownCorrectiveDelivery`); another customer, or any
- * change to an invoice holding a correction by differences, moves the invoice instead
- * (`moveToCustomer`). A bill of the invoice still reopened is closed first
+ * Files the customer `ask.recipient` on `ids.saleId` ({@link fileCustomer}). A bill of the invoice
+ * still reopened is closed first
  * ({@link closeReopenedBillsFirst}). Refused before anything is written on a bill copied from the old box whose
  * table's payment is unanswered (`copied_bill.unanswered`), while a give-back is open or a card
  * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that

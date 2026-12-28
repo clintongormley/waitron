@@ -53,7 +53,6 @@ const MOVES = new Set(["sale.customer_different", "sale.customer_fix_after_diffe
 
 export const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.code);
 
-/** Whose name the documents and their sending carry, and what allows the filing. */
 interface CustomerFiler {
   personId: string;
   authz: AuthzInput;
@@ -194,10 +193,8 @@ async function moveToCustomer(
   return { correctiveSaleId: creditSaleId, delivery, invoiceSaleId };
 }
 
-/**
- * Makes the receipt `id` a full invoice to `ask.recipient` (`recordReissue`), releases a collection
- * number waiting for the receipt, and sends both documents ({@link deliver}).
- */
+/** Makes the receipt `id` a full invoice to `ask.recipient` (`recordReissue`), releases a collection
+ * number waiting for the receipt, and sends both documents ({@link deliver}). */
 export async function makeFullInvoice(
   tx: Transaction,
   deps: Pick<CustomerChangeDeps, "backend" | "clock">,
@@ -205,11 +202,8 @@ export async function makeFullInvoice(
   id: SaleId,
   ask: { recipient: InvoiceRecipient; delivery: StagedInvoiceDelivery | null },
   personId: string,
-): Promise<{
-  creditSaleId: SaleId;
-  invoiceSaleId: SaleId;
-  sent: InvoiceDeliveryAttempt | null;
-}> {
+): Promise<{ creditSaleId: SaleId; invoiceSaleId: SaleId; sent: InvoiceDeliveryAttempt | null }> {
+  const clock = await prepareIssueClock(tx, cfg, deps.clock);
   const { address, ...counterparty } = ask.recipient;
   const [receipt] = await tx
     .select({ locale: sales.locale, invoiceLocales: sales.invoiceLocales })
@@ -224,7 +218,7 @@ export async function makeFullInvoice(
     counterparty,
     recipientAddress: address,
     operatorId: personId,
-    clock: await prepareIssueClock(tx, cfg, deps.clock),
+    clock,
     // The caller has read the sale.
     locale: receipt!.locale,
     invoiceLocales: receipt!.invoiceLocales,
@@ -242,8 +236,8 @@ export async function makeFullInvoice(
  * to the chosen A4 printer and the credit at the device's receipt printer; by email, the full invoice
  * then the credit, under `reissueCreditRequestKey`, to the same address. Receipt paper prints only
  * where the device's profile may print receipts. Either document that queued nothing, whatever the
- * reason, is recorded as sent no way, so it shows as undelivered. Answers the full invoice's
- * attempt, null when it queued nothing.
+ * reason, is recorded as sent no way, so it shows as undelivered, unless that record fails too.
+ * Answers the full invoice's attempt, null when it queued nothing.
  */
 async function deliver(
   tx: Transaction,

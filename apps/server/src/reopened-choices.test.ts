@@ -1,10 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
-import { taxpayer } from "@waitron/db";
+import { taxpayer, workingOrders } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { readFindBill, readFindBills } from "./find-bill-bills.js";
+import { parseBillsQuery } from "./find-bill-query.js";
 import { readPartyBills } from "./parties.js";
 import { checkItemsInvoice } from "./pay-for-items-invoice.js";
 import { readBillChoices } from "./party-bill-choices.js";
@@ -18,10 +20,12 @@ import {
   printed,
   reopenInPlace,
   serve,
+  split,
 } from "./testing/split-after-print-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readHeldOrder } from "./working-order-held-read.js";
+import { recipientColumns } from "./working-order-invoice.js";
 
 let venue: OrderVenue;
 let adminCookie: string;
@@ -48,6 +52,15 @@ const HARBOUR = {
   address: "2 Main Street, 28013 Madrid, Madrid",
   countryCode: "ES",
 };
+const VISITOR = {
+  taxId: "X1234567",
+  legalName: "Jean Dupont",
+  address: "1 Rue de Rivoli, 75001 Paris",
+  countryCode: "FR",
+  identifierType: "passport",
+  identifierCountryCode: "FR",
+};
+const EMAILED = { medium: "email", recipient: "customer@example.test" } as const;
 type Party = { partyId: string; tabId: string };
 
 const ok = (answer: Answer) => expect(answer.status, JSON.stringify(answer.json)).toBe(200);
@@ -58,6 +71,20 @@ async function invoiced(...names: string[]): Promise<Party> {
   await fixture.chooseFullInvoice(venue, party.tabId);
   await printed(venue, party);
   return party;
+}
+
+/** A table's bill printed as a full invoice to `recipient`, its email saved as how it goes. */
+async function emailed(recipient: typeof HARBOUR): Promise<Party> {
+  const party = await seatedWith(venue, TORTE);
+  await venue.db
+    .update(workingOrders)
+    .set({
+      invoiceType: "F1",
+      ...recipientColumns(recipient),
+      invoiceDelivery: { ...EMAILED, personId: venue.operatorId },
+    })
+    .where(eq(workingOrders.id, party.tabId));
+  return printed(venue, party);
 }
 
 const reopen = async ({ tabId }: Party) => ok(await reopenInPlace(venue, tabId));
@@ -136,6 +163,21 @@ describe("the customer a reopened bill's reads name", () => {
     );
   });
 
+  it.each([
+    ["document type", { identifierType: "residence-country-id" }, null],
+    ["issuing country", { identifierCountryCode: "GB" }, null],
+    ["legal name", { legalName: "Jean Dupont Martin" }, EMAILED],
+  ])("keeps the old email only for the same customer: another %s", async (_, change, delivery) => {
+    const party = await emailed(VISITOR);
+    const recipient = { ...VISITOR, ...change };
+    const path = `/api/transactions/${await fixture.saleOf(venue, party.tabId)}/customer-change`;
+    ok(await send(venue.app, adminCookie, "POST", path, { submissionId: randomUUID(), recipient }));
+
+    await reopen(party);
+
+    expect(await shown(party)).toEqual(fullTo(recipient, delivery));
+  });
+
   it("stays the order's own on a bill never reopened", async () => {
     const party = await invoiced(TORTE);
     const open = await seatedWith(venue, TORTE);
@@ -192,7 +234,52 @@ it("refuses a till still showing the old customer of a reopened bill, and serves
   ok(await payShowing(party.tabId, { taxId: LIGHTHOUSE.taxId }));
 });
 
-it("starts Pay for items' new bill as a full invoice where the bill's reads say it does, on a split copy whose receipt was made a full invoice", async () => {
+it.each([
+  ["moved to another customer", () => invoiced(TORTE), move, LIGHTHOUSE.taxId],
+  [
+    "made a full invoice",
+    async () => printed(venue, await seatedWith(venue, TORTE)),
+    makeFull,
+    fixture.CUSTOMER_TAX_ID,
+  ],
+])(
+  "takes a payment naming the invoice Find a bill shows, once reopened and %s",
+  async (_, print, change, taxId) => {
+    const party = await print();
+    await reopen(party);
+    await change(party);
+
+    const rows = await inTx(venue, async (tx) => {
+      const page = await readFindBills(tx, parseBillsQuery(new URLSearchParams()));
+      return [
+        await readFindBill(tx, party.tabId),
+        page.rows.find((row) => row.workingOrderId === party.tabId)!,
+      ];
+    });
+
+    for (const { invoiceType, recipient } of rows) {
+      ok(await payShowing(party.tabId, recipient && { taxId: recipient.taxId }));
+      expect({ invoiceType, taxId: recipient?.taxId }).toEqual({ invoiceType: "F1", taxId });
+    }
+  },
+);
+
+it.each([
+  ["its own email while it names the same customer", async () => {}, HARBOUR, EMAILED],
+  ["no email once it was moved to another", move, LIGHTHOUSE, null],
+])("gives a bill reopened to split %s", async (_, change, recipient, delivery) => {
+  const party = await emailed(HARBOUR);
+  await change(party);
+
+  const answer = await split(venue, party.tabId, venue.cookie);
+
+  ok(answer);
+  expect(await shown({ ...party, tabId: answer.json.billId as string })).toEqual(
+    fullTo(recipient, delivery),
+  );
+});
+
+it("marks a split copy whose receipt was made a full invoice as starting Pay for items with one, and accepts a choice for it", async () => {
   const party = await seatedWith(venue, TORTE, "House salad");
   const source = await printed(venue, await seatedWith(venue, TORTE));
   ok(await serve(venue, party, party.tabId));

@@ -543,8 +543,7 @@ function requestedChoice(request: CloseDeferredRequest): string {
   });
 }
 
-/** The bill's staged invoice choice, or what its issued invoice froze; of a bill once reopened, what
- * its reads name ({@link readReopenedChoices}). */
+/** The bill's staged choice, what its invoice froze, or, once reopened, {@link readReopenedChoices}. */
 async function deferredCloseChoice(
   tx: Transaction,
   order: typeof workingOrders.$inferSelect,

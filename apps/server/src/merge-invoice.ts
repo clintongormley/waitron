@@ -4,15 +4,15 @@ import { workingOrders, type Transaction } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import { refusePendingItemsPayment } from "./working-order-edit-state.js";
 import { ORDER_INVOICE_CHOICE } from "./invoice-selection.js";
-import { readReopenedChoices } from "./reopened-choices.js";
+import {
+  identityOf,
+  readReopenedChoices,
+  sameIdentity,
+  type InvoiceIdentity,
+} from "./reopened-choices.js";
 import type { InvoiceChoiceColumns } from "./working-order-invoice.js";
 
-/** A full-invoice customer as the till names one: legal name and address are not compared. */
-export interface InvoiceIdentity {
-  taxId: string;
-  identifierType: string | null;
-  identifierCountryCode: string | null;
-}
+export type { InvoiceIdentity };
 
 /** Which bill's invoice a merged bill, or the bill every dish moves to, keeps, and each bill's
  * customer as the till saw it. */
@@ -80,24 +80,6 @@ export function parseMergeInvoiceChoice(value: unknown): MergeInvoiceChoice | un
   const into = value.into === null ? null : requireIdentity(value.into);
   if (value.keep === "into" && into === null) invalid();
   return { keep: value.keep, into, from: requireIdentity(value.from) };
-}
-
-function identityOf(bill: BillInvoice): InvoiceIdentity | null {
-  if (bill.invoiceType !== "F1" || bill.recipientTaxId === null) return null;
-  return {
-    taxId: bill.recipientTaxId,
-    identifierType: bill.recipientIdentifierType,
-    identifierCountryCode: bill.recipientIdentifierCountryCode,
-  };
-}
-
-function sameIdentity(a: InvoiceIdentity | null, b: InvoiceIdentity | null): boolean {
-  if (a === null || b === null) return a === b;
-  return (
-    a.taxId === b.taxId &&
-    a.identifierType === b.identifierType &&
-    a.identifierCountryCode === b.identifierCountryCode
-  );
 }
 
 /**

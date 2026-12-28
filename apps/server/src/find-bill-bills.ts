@@ -29,6 +29,7 @@ import type { OrderZoneCondition } from "./zone-access.js";
 import { recordedTableNamesSql } from "./orders-list-places.js";
 import { readPendingOff, type PendingOff } from "./bill-discounts-off-sql.js";
 import { onOldReceipt } from "./bill-payment-rows.js";
+import { readReopenedInvoices } from "./reopened-choices.js";
 import { newestCustomerJoin } from "./newest-customer.js";
 import { deductedBySql, heldCentsSql, usedCentsSql, keptCentsSql } from "./closed-bill-money.js";
 import "./errors.js";
@@ -258,7 +259,20 @@ async function projectBills(tx: Transaction, raw: RawBill[], now: Date): Promise
     )
     .orderBy(persons.displayName, workingOrderLines.creditedTo);
   const earlierDay = earlierBusinessDayCheck(await readVenueClock(tx), now);
-  return raw.map((row) => {
+  const ids = raw.map((row) => row.id);
+  const reopened = await readReopenedInvoices(tx, ids);
+  return raw.map((stored) => {
+    const invoice = reopened.get(stored.id);
+    const row = {
+      ...stored,
+      ...(invoice && {
+        invoice_type: invoice.invoiceType,
+        recipient_tax_id: invoice.recipientTaxId,
+        recipient_legal_name: invoice.recipientLegalName,
+        recipient_identifier_type: invoice.recipientIdentifierType,
+        recipient_identifier_country_code: invoice.recipientIdentifierCountryCode,
+      }),
+    };
     const { names, sittingWith } =
       row.place == null
         ? { names: places.get(row.id)!.places.names, sittingWith: places.get(row.id)!.sittingWith }

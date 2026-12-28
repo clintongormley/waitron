@@ -1,9 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { correctionTargetNamesACustomer } from "@waitron/core";
-import { billReopenings, workingOrders, type Transaction } from "@waitron/db";
+import { workingOrders, type Transaction } from "@waitron/db";
 import type { SaleId } from "@waitron/shared";
 import { readReopenedChoices } from "./reopened-choices.js";
-import { INVOICE_CHOICE_SELECT } from "./working-order-invoice.js";
+import { readInvoiceChoiceColumns } from "./working-order-invoice.js";
 
 /**
  * What a reopened bill's correction of `request.correctsSaleId` adds when that invoice is a full
@@ -37,12 +37,8 @@ export async function carryReopenedInvoiceCustomer(
   fromBillId: string,
   toBillId: string,
 ): Promise<void> {
-  const open = await tx
-    .select({ id: workingOrders.id, ...INVOICE_CHOICE_SELECT })
-    .from(billReopenings)
-    .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
-    .where(and(eq(billReopenings.workingOrderId, fromBillId), isNull(billReopenings.closedAt)));
-  const choice = (await readReopenedChoices(tx, open)).get(fromBillId);
+  const from = { id: fromBillId, ...(await readInvoiceChoiceColumns(tx, fromBillId)) };
+  const choice = (await readReopenedChoices(tx, [from])).get(fromBillId);
   if (choice?.invoiceType !== "F1") return;
   await tx.update(workingOrders).set(choice).where(eq(workingOrders.id, toBillId));
 }
