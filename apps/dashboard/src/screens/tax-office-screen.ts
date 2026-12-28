@@ -105,7 +105,6 @@ const FIELD_OF: Record<string, { control: string; message: StringKey }> = {
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 const keyOf = (filter: Filter) => JSON.stringify(FILTER_KEYS.map((name) => filter[name] ?? null));
 
-/** The current month on the browser's own calendar. */
 function monthRange(offset = 0): { from: string; to: string } {
   const now = new Date();
   const month = now.getMonth() + offset;
@@ -117,7 +116,6 @@ function monthRange(offset = 0): { from: string; to: string } {
   };
 }
 
-/** Every invoice the venue issued, for the tax office: find, open, download and print any one. */
 @customElement("dashboard-tax-office-screen")
 export class TaxOfficeScreen extends LitElement {
   constructor() {
@@ -712,6 +710,7 @@ export class TaxOfficeScreen extends LitElement {
       name,
       label: t(label),
       boundLabel: t(bound),
+      badInputMessage: required ? t("venue_settings.tip_invalid_date") : "",
       value: this.filter[name] ?? "",
       required,
       error:

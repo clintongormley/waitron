@@ -734,6 +734,8 @@ Use `wt-date-range-filter` for preset date ranges. Give each filter a heading th
 what its dates apply to. The chip opens an anchored menu on the dashboard and a sheet when
 you set `bottom-sheet` on the till. The screen owns the dates behind each preset, decides
 which bounds are required and applies the filter when it gets `wt-date-preset` or `wt-date-edit`.
+Set `badInputMessage` on each required date that uses `EMPTY_REQUIRED` so a partly typed
+date keeps its explanation.
 When a long preset crowds the other filters, set `chipText` for that preset. The sheet and
 accessible label keep the full wording. Leave it unset to show the selected range.
 

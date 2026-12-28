@@ -256,6 +256,7 @@ export class ConflictRecovery extends LitElement {
       if (code === "promotion.break_glass_invalid") {
         this.offline = false;
         this.noParallel = false;
+        this.isolationAttempted = false;
         this.active = null;
         this.selection = null;
         this.toConfirm = null;

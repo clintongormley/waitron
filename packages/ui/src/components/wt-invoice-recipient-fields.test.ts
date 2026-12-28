@@ -378,6 +378,8 @@ it.each<[string, Record<string, string>, Record<string, string>]>([
     { identifierType: "passport", identifierCountryCode: "FR", taxId: " " },
     { taxId: EMPTY_REQUIRED },
   ],
+  ["an unknown address country", { countryCode: "ZZ" }, { countryCode: labels.countryRequired }],
+  ["a wrong Spanish postcode", { postalCode: "123" }, { postalCode: labels.postalCodeInvalid }],
   ["a blank country", { countryCode: "" }, { countryCode: EMPTY_REQUIRED }],
   ["a wrong tax number", { taxId: "B123" }, { taxId: labels.taxIdInvalid }],
   ["spaces for a name", { legalName: "   " }, { legalName: EMPTY_REQUIRED }],

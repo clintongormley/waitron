@@ -224,6 +224,22 @@ it("clears a refused master key and lets the operator authenticate again", async
   ]);
 });
 
+it("starts the confirmations unmarked after a refused key and a fresh inspection", async () => {
+  const { screen } = await mount(async (body) => {
+    if (body.command.kind === "prepare") throw { code: "promotion.break_glass_invalid" };
+    return { kind: "status", active: [active], event: { kind: "none" } };
+  });
+  await inspect(screen);
+  await compare(screen);
+  await vi.waitFor(() => expect(nativeKey(screen).value).toBe(""));
+  await inspect(screen);
+  expect(screen.shadowRoot!.querySelector("wt-switch[invalid]")).toBeNull();
+  expect(screen.shadowRoot!.querySelector("[data-action=compare]")).toHaveProperty(
+    "disabled",
+    false,
+  );
+});
+
 it("the conflict page sends the decoded key", async () => {
   const { screen, calls } = await mount(async () => ({
     kind: "status",
@@ -1137,9 +1153,8 @@ it("waits five seconds after a slow preview reply and cancels the next check on 
   await keyInput(screen).updateComplete;
   expect(screen.shadowRoot!.querySelector("[data-wait]")).toBeNull();
   expect(calls).toHaveLength(count);
-  expect(keyInput(screen).shadowRoot!.textContent).not.toContain(
-    "Enter the venue's current master key.",
-  );
+  expect(keyField(screen).error).toBe("");
+  expect(nativeKey(screen).getAttribute("aria-invalid")).not.toBe("true");
 });
 
 it.each(["status", "clock-challenge", "compare-clocks", "select", "preview-selection"])(

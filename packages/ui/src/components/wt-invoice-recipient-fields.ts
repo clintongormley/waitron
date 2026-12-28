@@ -845,6 +845,7 @@ export class WtInvoiceRecipientFields extends LitElement {
     const options = this.#printerChoices();
     const errors = this.#sendErrors();
     const required = this.labels.printerRequired === true;
+    // The refusal explains why a printer left the list, so it takes precedence over a missing choice.
     const refusedPrinter = this.refusalField === "printer" ? this.refusal : "";
     return html`${this.hideSendHeading ? nothing : html`<h2 class="send-heading" data-send-heading>${this.labels.sendHeading}</h2>`}
     ${deliveryChoice({
