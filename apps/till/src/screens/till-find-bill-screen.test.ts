@@ -518,19 +518,25 @@ it("keeps Ready while searching and drops its status when leaving Bills", async 
 });
 
 it("choosing Open keeps Yesterday until Any date is selected", async () => {
-  const { el, fetcher } = await mount(answering([transactionRow()]));
-  await ready(el);
+  const { el, fetcher } = await mount(answering([]));
+  const empty = () =>
+    vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-list-empty]")).not.toBeNull());
+  await empty();
   await pick(el, "status", "paid");
   await choose(el, "yesterday");
-  await ready(el);
+  await empty();
   await pick(el, "status", "open");
-  await ready(el);
+  await empty();
   const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
   expect(last()).toMatchObject({ type: "open", preset: "yesterday" });
   expect(dateChip(el)).toBe("Yesterday");
+  expect.soft(words(el.shadowRoot!.querySelector("[data-list-empty]"))).toBe("No results");
   await choose(el, "any");
-  await ready(el);
+  await empty();
   expect(last()).toMatchObject({ type: "open", preset: "any" });
+  await type(el, "1187");
+  await vi.waitFor(() => expect(last().q).toBe("1187"));
+  expect(last().type).toBe("all");
 });
 
 it("narrows typed words to Open until a date is chosen", async () => {

@@ -524,11 +524,16 @@ describe("with more than a thousand matches", () => {
     for (const type of ["all", "bills"]) {
       const first = await search("", { type, preset: "any" });
       expect.soft(first, type).toMatchObject({ total: 1_000, more: true });
+      const exact = await search("1187", { type, preset: "any" });
+      expect(idsOf(exact)[0]).toBe(`sale:${made.at(-1)}`);
+      expect(exact).toMatchObject({ total: 1_001, more: true });
     }
     const paid = { type: "paid", preset: "any" };
-    const quiet = await search("", { ...paid, staffId: venue.supervisorId });
-    expect(quiet).toMatchObject({ total: 0, rows: [] });
-    expect(quiet).not.toHaveProperty("more");
+    for (const type of ["all", "bills", "paid"]) {
+      const quiet = await search("", { type, preset: "any", staffId: venue.supervisorId });
+      expect(quiet).toMatchObject({ total: 0, rows: [] });
+      expect(quiet).not.toHaveProperty("more");
+    }
     const first = await search("", paid);
     expect(first).toMatchObject({ total: 1_000, more: true });
     const visible = made.slice(2, -1).sort().reverse();

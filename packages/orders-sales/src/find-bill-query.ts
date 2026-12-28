@@ -76,7 +76,7 @@ export function parseTransactionsQuery(params: URLSearchParams): TransactionsQue
       "custom",
       "any",
       "unchosen",
-    ]) ?? "today";
+    ]) ?? (params.get("type") === "open" ? "any" : "today");
   let dates: FindBillDates;
   if (preset === "custom") {
     const from = params.get("from");

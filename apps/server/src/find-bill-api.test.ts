@@ -194,12 +194,25 @@ describe("Find a bill list routes", () => {
   it("Open keeps old debts, narrows by staff and zone and uses only open staff options", async () => {
     const { tabId } = await departed(venue, TORTE);
     const other = await parkedBy(venue, venue.adminId, "Small beer");
+    const reading = { ...venue.clock.now(), instant: new Date(Date.now() + 3 * 86_400_000) };
+    const later = venue.appAt({ ...venue.clock, now: () => reading });
     const date = "preset=custom&from=2027-01-03&to=2027-01-03";
     expect(await get("/api/transactions?type=open&" + date)).toMatchObject({
       status: 200,
       json: { total: 0 },
     });
-    const own = await get("/api/transactions?type=open&preset=any&staffId=" + venue.operatorId);
+    expect(
+      await send(later, venue.cookie, "GET", "/api/transactions?type=open&preset=today"),
+    ).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
+    const own = await send(
+      later,
+      venue.cookie,
+      "GET",
+      "/api/transactions?type=open&staffId=" + venue.operatorId,
+    );
     expect(own.status).toBe(200);
     const debt = { workingOrderId: tabId, collectionStatus: "left_without_paying" };
     expect(own.json).toMatchObject({ total: 1, rows: [{ bill: debt }] });

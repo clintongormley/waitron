@@ -380,7 +380,7 @@ const listedFor = (found: FoundSales | undefined, amountMatch: SQL) =>
     ? sql`1`
     : sql`(r.sale_id in ${found.unlessAmount} or ${amountMatch} is not null)`;
 
-/** The newest `MOST_FOUND` rows of what was found, or undefined when there are no more than that.
+/** The newest `MOST_FOUND` rows of what was found.
  * What is not listed, such as a row of a hidden zone, is left out before the cut, so it neither
  * takes a place nor counts. */
 async function newestFound(
@@ -390,16 +390,21 @@ async function newestFound(
   byPayment: boolean,
   inZones?: OrderZoneCondition,
   filter: SQL = sql`1`,
-  paid?: TransactionsQuery,
+  query?: TransactionsQuery,
 ) {
   const exact = found?.exact ?? [];
+  const paid = query?.type === "paid";
+  const staff = query?.staffId;
   const candidates = paid
     ? sql`select sale_id as id, sale_id, settled_at as at from sale_settlements
         where ${found ? sql`sale_id in ${found.all}` : sql`1`}
-        ${paid.staffId ? sql`and sale_id in (select id from sales where operator_id = ${paid.staffId})` : sql.empty()}`
-    : sql`select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s ${found ? sql`where id in ${found.all}` : sql.empty()}
+        ${staff ? sql`and sale_id in (select id from sales where operator_id = ${staff})` : sql.empty()}`
+    : sql`select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s
+        where ${found ? sql`id in ${found.all}` : sql`1`}
+        ${staff ? sql`and s.operator_id = ${staff}` : sql.empty()}
       union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
-        left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed')
+        left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed'
+          ${staff ? sql`and r.requested_by = ${staff}` : sql.empty()})
         ${found ? sql`where sale_id in ${found.all}` : sql.empty()}`;
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
@@ -417,9 +422,9 @@ async function newestFound(
     kept.push(...rows.filter((row) => listed.has(row.id)));
     if (rows.length < FOUND_BATCH) break;
   }
-  if (kept.length <= MOST_FOUND) return undefined;
   const newest = kept.slice(0, MOST_FOUND);
   return {
+    more: kept.length > MOST_FOUND,
     saleIds: idSet([...newest.map((row) => row.sale_id), ...exact]),
     kept: sql`(r.id in ${idSet(newest.map((row) => row.id))} or r.sale_id in ${idSet(exact)})`,
   };
@@ -566,7 +571,7 @@ export async function readMixedTransactions<
           byPayment,
           inZones,
           filtered(query, dates, clock),
-          query.type === "paid" ? query : undefined,
+          query,
         )
       : found === undefined ||
           dates !== null ||
@@ -729,7 +734,7 @@ export async function readMixedTransactions<
   return {
     rows: keys.map((key) => (key.kind === "live" ? open[key.saleId]! : projected[index++]!)),
     total: counted[0]!.total,
-    ...(newest === undefined ? {} : { more: true as const }),
+    ...(newest?.more ? { more: true as const } : {}),
     page: query.page,
     pageSize: 50,
     dates,
