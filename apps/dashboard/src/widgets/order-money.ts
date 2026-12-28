@@ -10,6 +10,11 @@ import {
   formatMoney,
   subtractDecimal,
 } from "@waitron/shared";
+import {
+  paymentLineStyles,
+  paymentNote,
+  paymentNoteText,
+} from "@waitron/ui/src/booking-payment-line.js";
 import * as ui from "@waitron/ui";
 import { billMoneyWords, fill } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { currentLocale, t, fill as label } from "../i18n/t.js";
@@ -271,6 +276,7 @@ export const moneyStyles = [
   ui.refundStepStyles,
   ui.fieldFeedbackStyles,
   ui.billHistoryStyles,
+  paymentLineStyles,
   css`
     wt-dialog::part(dialog) {
       width: min(90vw, calc(var(--wt-space-6) * 15));
@@ -346,6 +352,7 @@ export function history(balance: OrderMoney) {
       ${ui.paymentHistory(balance, currentLocale(), balance.timeZone, {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
+        paymentNote: ({ note }) => paymentNoteText(note, currentLocale()),
         refundNote: ({ reason, drawer }, keptTipOnly) =>
           [
             !keptTipOnly &&
@@ -402,7 +409,7 @@ export function orderPayments(detail: OrderDetailDto, date: (value: string) => s
   return html`<section>
     <h3>${t("orders.detail.payments")}</h3>
     <ul>
-      ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+      ${detail.tenders.map((tender) => (tender.method === "deferred" ? html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>` : html`<li>${tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card")} ${money(tender.amount)} · ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}</li>`))}${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${t("orders.detail.before_invoice")} · ${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
     </ul>
   </section>`;
 }

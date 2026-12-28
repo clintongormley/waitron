@@ -194,9 +194,13 @@ export function drawerWarning(
     : nothing;
 }
 
+export function paymentNoteText(note: string | undefined, locale: string) {
+  return note ? `${words(locale)["payment.note"]}: ${note}` : "";
+}
+
 export function paymentNote(note: string | undefined, locale: string) {
   return note
-    ? html`<span part="booking-payment-note">${words(locale)["payment.note"]}: ${note}</span>`
+    ? html`<span part="booking-payment-note">${paymentNoteText(note, locale)}</span>`
     : nothing;
 }
 
