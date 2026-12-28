@@ -233,8 +233,7 @@ export const closeCorrectionAt = (re: SQL): SQL => sql`iif(${re}.reopened_by_clo
 /**
  * `leaveOutCredits` tests `credits_sale_id` here, under the named `sales_issued_idx`: on `s`, with
  * no planner statistics, SQLite drives the read from `sales_one_credit_uq`, whose null entries are
- * nearly every sale ever made. A receipt's credit has no working order, so only the ordinary half
- * can hold one.
+ * nearly every sale ever made.
  */
 function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL {
   return sql`s.id in (
@@ -250,14 +249,17 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     cross join sales correction on correction.id = re.corrective_sale_id
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
     union all
-    -- One that came back from another box names no reopening here: the sale it changes dates it, and
-    -- a full invoice that sale was made into does not. A sale that box's day close issued counts on
-    -- no day here, so neither does its correction. The unary + keeps the planner on
+    -- A returned receipt has no order ID here. Use its issue day even if the bill was copied.
+    select receipt.id from sales receipt indexed by sales_issued_idx
+    where ${window(sql`receipt.issued_at`)} and receipt.source = 'business_day_close'
+      and receipt.working_order_id is null and receipt.corrects_sale_id is null
+    union all
+    -- A returned correction names no reopening here. The original receipt dates it,
+    -- even when it became a full invoice later. The unary + keeps the planner on
     -- sales_corrects_idx: off it, it reads every sale to find those the day close filed.
     select back.id from sales own indexed by sales_issued_idx
     cross join sales back on ${correctivesOf(sql`back`, sql`own.id`)}
     where ${window(sql`own.issued_at`)} and own.corrects_sale_id is null
-      and (own.source <> 'business_day_close' or own.working_order_id is not null)
       and not exists (select 1 from sale_reissues made indexed by sale_reissues_invoice_key
         where made.invoice_sale_id = own.id)
       and +back.source = 'business_day_close' and ${cameBackSql(sql`back`)}

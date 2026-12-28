@@ -1438,6 +1438,8 @@ the old day's sales, money or bills closed, unless the box itself then closes th
   and 31 December drops from €40.00 to €30.00. The box closing a bill also puts the invoice number on the old day's
   separate-terminal list. Moving the sale to the day the box closes the bill ends the need for the rule above.
 - Still to build: a sale filed under "No department" and records returned by an old box can still change a finished day.
+  After an emergency switch, a late return of a day-close receipt or its automatic correction can
+  change VAT for the finished day the receipt was issued.
   So can Best sellers, when a bill is reopened again on a later day
   ([limit](dashboard.md#decisions-and-deliberate-limits)).
 - Still to build: a deposit charged before a VAT rate changes, and found only by the next day's check, is invoiced at the

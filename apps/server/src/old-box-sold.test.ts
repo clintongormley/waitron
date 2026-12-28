@@ -1,12 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
-import { expect, it } from "vitest";
+import { expect, it, onTestFinished, vi } from "vitest";
 import { markIncidentHandled } from "@waitron/core";
 import { readVenueClock } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { filedRecordsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { computeDailyClose } from "@waitron/reporting";
+import { computeDailyClose, computeVatSummaryForPeriod } from "@waitron/reporting";
 import { businessDayAt } from "@waitron/shared";
 import { listAccountantExport } from "./accountant-export.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
@@ -72,6 +72,52 @@ const dayClose: Step = async (box) => {
   const { at } = await on(box).nextDayClose();
   expect(await newDayCloseJob(box.venue, { at }).pass()).toBeNull();
 };
+
+it.each(["before", "after"])(
+  "counts a returned day-close receipt once for a table seated %s the last copy",
+  async (when) => {
+    const old = await provisionOldBox(main.db);
+    const seat = async () => {
+      await table(old);
+      serveSent(old.venue);
+    };
+    if (when === "before") await seat();
+    const now = await takeOverOnCopy(old);
+    if (when === "after") await seat();
+    const {
+      at,
+      rule: { venueClock: clock },
+    } = await on(old).nextDayClose();
+    const fromBusinessDay = businessDayAt(clock, new Date());
+    const toBusinessDay = businessDayAt(clock, at);
+    expect(await newDayCloseJob(old.venue, { at }).pass()).toBeNull();
+    vi.setSystemTime(at);
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    await returnedTo(now, old);
+    await returnedTo(now, old);
+    const agency = standInAgency();
+    await agency.file(now);
+    expect(agency.holds(now)).toBe("30.00");
+
+    const daily = (box: AdvanceVenue, businessDay: string) =>
+      inTx(box.venue, (tx) => computeDailyClose(tx, { ...clock, businessDay }));
+    const original = await daily(old, fromBusinessDay);
+    const opening = await daily(now, fromBusinessDay);
+    const issue = await daily(now, toBusinessDay);
+    expect(issue.vat.grossTotal).toBe("30.00");
+    expect(issue.vat.byRate).toEqual(original.vat.byRate);
+    expect(issue.counts.sales).toBe(1);
+    expect(opening.counts.sales).toBe(0);
+    expect(opening.vat.grossTotal).toBe("0.00");
+    const period = await inTx(now.venue, (tx) =>
+      computeVatSummaryForPeriod(tx, { ...clock, fromBusinessDay, toBusinessDay }),
+    );
+    expect(period.grossTotal).toBe("30.00");
+  },
+);
+
 async function told(old: AdvanceVenue, now: AdvanceVenue) {
   for (let pass = 0; pass < 2; pass++) {
     await returnedTo(now, old);
