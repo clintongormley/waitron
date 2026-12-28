@@ -1,4 +1,5 @@
 import { roundedShortfall } from "@waitron/shared/src/i18n/disk-space.js";
+import { centsToDecimal, formatRecentMinute } from "@waitron/shared";
 import {
   alertMessage as registeredMessage,
   alertWords,
@@ -6,6 +7,14 @@ import {
   registerAlertWords,
 } from "@waitron/dashboard-kit";
 import {
+  INCLUDED_TIP,
+  RECEIPT_ISSUED,
+  MISSING,
+  MORE_MONEY,
+  PAYMENT_STARTED,
+  REFUND_STARTED,
+  TOOK,
+  REFUNDED,
   ALERT_MESSAGES,
   ALERT_WORDS,
   OVERPAID_RECEIPTS,
@@ -32,6 +41,41 @@ export function alertMessage(
       locale ?? currentLocale(),
     );
     if (reason) return `${t("backup.fault.disk_low.first", locale)}. ${reason}`;
+  }
+  if (code === "bill.returned_payment_conflict" && Array.isArray(params.lines)) {
+    const l = locale ?? currentLocale();
+    const rows = params.lines.map(
+      ({
+        orderNumber,
+        orderLabel,
+        at,
+        cents,
+        method,
+        refunded,
+        pending,
+        tipCents,
+        refundedCents,
+        receipt,
+      }) => {
+        const amount = centsToDecimal(cents);
+        const what = pending
+          ? alertWords(refunded ? REFUND_STARTED : PAYMENT_STARTED, { amount }, l)
+          : alertWords(refunded ? REFUNDED : TOOK, { taken: amount, finished: amount }, l);
+        const how = t(method === "cash" ? "orders.detail.cash" : "orders.detail.card", l);
+        const tip = tipCents
+          ? " " + alertWords(INCLUDED_TIP, { tip: centsToDecimal(tipCents) }, l)
+          : "";
+        const returned = refundedCents
+          ? " " + alertWords(REFUNDED, { finished: centsToDecimal(refundedCents) }, l)
+          : "";
+        const issued = receipt ? " " + alertWords(RECEIPT_ISSUED, { invoice: receipt }, l) : "";
+        return `#${orderNumber} · ${orderLabel ?? t("orders.counter", l)} · ${formatRecentMinute(at, l)} · ${how} · ${what}${tip}${returned}${issued}`;
+      },
+    );
+    if (params.overflow) rows.push(alertWords(MORE_MONEY, {}, l));
+    else if (params.more)
+      rows.push(t("business_day.conflicts_more", l).replace("{count}", String(params.more)));
+    return [alertWords(MISSING, {}, l), ...rows].join("\n");
   }
   const message = registeredMessage(code, params, locale);
   if (code !== "bill.overpaid") return message;

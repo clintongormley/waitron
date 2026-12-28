@@ -31,6 +31,7 @@ const INCIDENT_CODE_SOURCES = [
   "apps/server/src/refused-correction-job.ts",
   "apps/server/src/reopened-bill-settle.ts",
   "apps/server/src/reset-alert.ts",
+  "apps/server/src/return-money-alert.ts",
   "apps/server/src/return-payment-differences.ts",
   "apps/server/src/stop-alert.ts",
   "packages/core/src/record-correction.ts",

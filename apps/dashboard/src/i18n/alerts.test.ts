@@ -2806,3 +2806,49 @@ it("names the bill and both amounts set aside after a switch", () => {
   }
   expect(new Set(others).size).toBe(5);
 });
+
+it("Missing money in six languages names each payment and refund and counts omitted entries", () => {
+  const entry = { orderNumber: 57, orderLabel: "T8", at: "2026-09-14T12:05:00Z" };
+  const lines = [
+    {
+      ...entry,
+      cents: 3000,
+      method: "card",
+      refunded: false,
+      receipt: "R/91",
+      refundedCents: 1000,
+      tipCents: 200,
+    },
+    { ...entry, cents: 500, method: "cash", refunded: true },
+    { ...entry, cents: 2500, method: "card", refunded: false, pending: true },
+    { ...entry, cents: 700, method: "card", refunded: true, pending: true },
+  ];
+  for (const locale of ["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"]) {
+    const words = alertMessage("bill.returned_payment_conflict", { lines, more: 231 }, locale);
+    for (const part of [
+      "57",
+      "T8",
+      "12:05",
+      "231",
+      "R/91",
+      t("orders.detail.cash", locale),
+      t("orders.detail.card", locale),
+    ])
+      expect(words).toContain(part);
+    expect(words).toMatch(/30[.,]00/);
+    expect(words).toMatch(/5[.,]00/);
+    if (locale === "en") {
+      expect(words).toContain(
+        "started a payment of €25.00. It is not known whether it went through.",
+      );
+      expect(words).toContain(
+        "started a refund of €7.00. It is not known whether it went through.",
+      );
+      expect(words).toContain("took €30.00");
+      expect(words).toContain("That includes a €2.00 tip.");
+      expect(words).toContain("refunded €10.00");
+      expect(words).toContain("Receipt R/91 already issued");
+      expect(words).toContain("refunded €5.00");
+    }
+  }
+});

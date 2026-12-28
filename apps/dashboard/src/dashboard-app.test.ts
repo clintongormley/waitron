@@ -9211,12 +9211,12 @@ describe("alerts in the shell", () => {
 
   /** Mounts a manager whose first alerts read holds one alert, then raises one more so the pop-up
    * opens. Returns the element and its live data so a test can raise more. */
-  async function mountWithPopup() {
+  async function mountWithPopup(next = alert("2", "error")) {
     const liveData = new LiveData();
     const listAlerts = vi
       .fn()
       .mockResolvedValueOnce({ visible: true, alerts: [alert("1")] })
-      .mockResolvedValue({ visible: true, alerts: [alert("1"), alert("2", "error")] });
+      .mockResolvedValue({ visible: true, alerts: [alert("1"), next] });
     const api = alertsApi({ listAlerts, liveData });
     const { el, host } = await mountWidget<DashboardApp>("dashboard-app", {
       api,
@@ -9614,6 +9614,13 @@ describe("alerts in the shell", () => {
     } finally {
       record.mockRestore();
     }
+  });
+
+  it("shows only the heading of the missing money list in the pop-up", async () => {
+    const params = { lines: [], more: 231 };
+    const code = "bill.returned_payment_conflict";
+    const { el } = await mountWithPopup({ ...alert("2"), code, params });
+    expect(toast(el).message).toBe("Money not recorded on this box");
   });
 
   it("pops up a new alert, and opens the panel when the pop-up is pressed", async () => {

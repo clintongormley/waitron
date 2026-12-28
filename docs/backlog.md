@@ -1033,7 +1033,8 @@ Not in any track until the standalone primary is done.
   (`tenders.bill_payment_id`; run, 27 December 2026).
   In server tests the new box can refund €5 against a full invoice or replacement issued only on
   the old box. Oversized returns can still omit the dishes. Bill payments and tip history stay
-  behind. Top sellers and category sales can overstate sales after a refund on the old box (A2463).
+  behind. After an emergency switch, the Alerts page lists missing payments and refunds.
+  Top sellers and category sales can overstate sales after a refund on the old box (A2463).
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 
 - **A1660 piece 5: cancelling an old receipt after an emergency switch.** Not built: filing a

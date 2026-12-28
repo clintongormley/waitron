@@ -1,3 +1,4 @@
+import { returnMoney } from "./return-money-alert.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { Hono } from "hono";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
@@ -1581,6 +1582,13 @@ describe("A1515 a bill left owing less than it was paid", () => {
       ).toEqual([
         { amount: 500, direct: paymentId, meal: null },
         { amount: 1000, direct: null, meal: paymentId },
+      ]);
+      const { money } = (await returnMoney(venue.db)) as {
+        money: { lines: { orderId: string }[] };
+      };
+      expect(money.lines.filter((line) => line.orderId === billId)).toMatchObject([
+        { cents: 500, refunded: true, orderLabel: expect.stringMatching(/^Table s/) },
+        { id: paymentId, cents: 500, refunded: false },
       ]);
       const alerts = await inTx(venue, async (tx) => excessRefunds(tx));
       expect(alerts.some((alert) => alert.paymentId === paymentId)).toBe(false);

@@ -1,3 +1,4 @@
+import { returnMoney } from "./return-money-alert.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -1093,10 +1094,18 @@ describe("the day close on dishes moved off a reopened bill", () => {
 
   it("settles an empty bill in a finished table that holds money", async () => {
     const { empty } = await emptyBillLeftAlone((bill) => storeCash(venue(), bill, "5.00"));
+    venue().db.run(sql`update working_orders set label = null where id = ${empty}`);
 
     await dayClose();
 
     expect(await statusOf(venue(), empty)).toBe("settled");
+    expect(await returnMoney(venue().db)).toMatchObject({
+      money: {
+        lines: expect.arrayContaining([
+          expect.objectContaining({ orderId: empty, orderLabel: expect.any(String) }),
+        ]),
+      },
+    });
   });
 
   it("does not end an emptied bill in a finished table that was reopened after the day began", async () => {

@@ -13,10 +13,10 @@ export type IncidentSeverity = "warning" | "error";
  * Incidents: problems recorded as they happen, shown as alerts on the management dashboard to anyone
  * holding the permission for their area, who can mark them handled there.
  *
- * An incident is a record of what happened and is not rewritten, but for the number of bills in an
- * open `bill.closed_at_day_end`, which later closes of that night raise. Marking it handled, with an
- * optional note, and adding a note once to a handled incident that has none are the only other
- * permitted changes. **Nothing in the database enforces that.** This engine has no roles and no grants, and
+ * Staff may mark an incident handled and add a note once. While open, a
+ * `bill.closed_at_day_end` can count further bills closed that night, and a
+ * `bill.returned_payment_conflict` without a sale can collect further missing payments and refunds.
+ * **Nothing in the database enforces that.** This engine has no roles and no grants, and
  * no trigger on this table guards it (its only triggers are the change feed's,
  * `packages/db/src/change-feed.ts`), so the rule is the code's to keep.
  *

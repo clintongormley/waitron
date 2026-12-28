@@ -2,6 +2,8 @@ import { css, html, nothing } from "lit";
 import { navigationGuardFor } from "@waitron/ui";
 import { itemEditLink } from "@waitron/ui/src/item-edit-link.js";
 import type { AlertView } from "../api/servers-api.js";
+import { alertWords } from "@waitron/dashboard-kit";
+import { MISSING } from "../i18n/alert-messages.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { fill, t } from "../i18n/t.js";
 import {
@@ -86,7 +88,10 @@ export function alertToastView({
 }) {
   const messageAlert = notice?.messageAlert;
   const message = messageAlert
-    ? wholeTimesText(alertMessage(messageAlert.code, messageAlert.params))
+    ? messageAlert.code === "bill.returned_payment_conflict" &&
+      Array.isArray(messageAlert.params.lines)
+      ? alertWords(MISSING, {})
+      : wholeTimesText(alertMessage(messageAlert.code, messageAlert.params))
     : notice === null
       ? ""
       : fill("alerts.toast_many", { count: String(notice.count) });

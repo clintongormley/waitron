@@ -1,3 +1,4 @@
+import { returnMoney } from "./return-money-alert.js";
 import { trimTrailingSlashes } from "./trim-trailing-slashes.js";
 import {
   appendHandoverEventTx,
@@ -240,6 +241,8 @@ async function sendBatches(
   const link = await linkOnce();
   if (!link) return { state: "waiting" };
   const { target, fromRestriction, venue, keyOf, authority } = link;
+  const fiscal = deps.modules.find((m) => m.fiscal)?.name;
+  const lastInvoice = others ? -1 : batches.map((b) => b.module).lastIndexOf(fiscal ?? "");
   let lastReceipt = "";
   let recordClash = false;
   let paymentClash = false;
@@ -257,6 +260,7 @@ async function sendBatches(
       nonce,
       ...(others ? { part: "others" } : {}),
       ...batch,
+      ...(index === lastInvoice ? await returnMoney(deps.db) : {}),
     };
     const signed = JSON.stringify(await signAsThisBox(deps, "return-batch", body));
     let answer: Awaited<ReturnType<typeof postToBox>>;

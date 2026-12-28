@@ -1,3 +1,4 @@
+import { warnMissingMoney } from "./return-money-alert.js";
 import { stopReturnedCollection } from "./collection-cancel.js";
 import { savePaymentDifference } from "./return-payment-differences.js";
 import { peerBodyLimit } from "./peer-route-limits.js";
@@ -98,6 +99,9 @@ export function mountReturnRecordsApi(
                   }
                 : {},
           });
+          // A return after two switches can arrive without a direct takeover from this box.
+          if (activation?.scenario !== "controlled")
+            await warnMissingMoney(tx, body.money, now, log);
           if (typeof complete !== "boolean") return complete;
           if (takeover !== undefined && complete)
             await recordReturnBatchTx(tx, {

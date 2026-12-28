@@ -1,3 +1,4 @@
+import { returnMoney } from "./return-money-alert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
@@ -1028,6 +1029,17 @@ describe("what is left of an advance, on the bill's payments", () => {
     });
 
     await correct(advanceId, "10.00", [{ rate: "10.00", base: "9.09", tax: "0.91" }]);
+    expect(await returnMoney(venue().db)).toMatchObject({
+      money: {
+        lines: expect.arrayContaining([
+          expect.objectContaining({
+            cents: 3000,
+            receipt: expect.any(String),
+            refundedCents: 1000,
+          }),
+        ]),
+      },
+    });
     expect(await shownAdvance(billId)).toMatchObject({ left: "20.00", tipLeft: "0.00" });
 
     await correct(advanceId, "20.00", [{ rate: "10.00", base: "18.18", tax: "1.82" }]);

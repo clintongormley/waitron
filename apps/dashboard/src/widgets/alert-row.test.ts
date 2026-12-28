@@ -294,3 +294,32 @@ describe("dashboard-alert-row", () => {
     await expect.poll(() => location.pathname).toBe(`/fiscal-filing/case/${recordId}`);
   });
 });
+
+it("Only held orders open from missing money and only with Orders access", async () => {
+  const line = { at: event.since, method: "card", cents: 3000, refunded: false };
+  const alert = {
+    ...event,
+    code: "bill.returned_payment_conflict",
+    area: "bills",
+    screen: "orders",
+    params: {
+      lines: [
+        { ...line, orderNumber: 12, orderId: "absent", held: false },
+        { ...line, orderNumber: 17, orderId: "here", held: true },
+        { ...line, orderNumber: 17, orderId: "here", held: true, refunded: true },
+        { ...line, orderNumber: 18, orderId: "there", held: true },
+      ],
+    },
+  };
+  const { el } = await mountRow({ alert });
+  expect(qa(el, "[data-money-line]")).toHaveLength(4);
+  const links = () => qa(el, "[data-test=alert-go-to]");
+  expect(links()).toHaveLength(0);
+  el.canOpen = (screen) => screen === "orders";
+  await el.updateComplete;
+  expect(links().map((link) => link.shadowRoot!.querySelector("a")?.getAttribute("href"))).toEqual([
+    "/orders/order/here",
+    "/orders/order/there",
+  ]);
+  expect(links()[0]!.textContent).toContain("17");
+});

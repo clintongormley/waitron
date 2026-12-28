@@ -91,9 +91,13 @@ export class AlertsScreen extends LitElement {
         );
         overflow-wrap: anywhere;
       }
+      [data-test="open-alerts-table"]::part(alert-message) {
+        max-inline-size: 60ch;
+      }
       wt-data-table::part(alert-actions) {
         display: flex;
-        flex-wrap: wrap;
+        flex-direction: column;
+        align-items: flex-start;
         gap: var(--wt-space-2);
         inline-size: max-content;
         max-inline-size: 40cqi;

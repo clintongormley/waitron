@@ -1,5 +1,5 @@
 import "./errors.js";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   orderTableLabels,
   parties,
@@ -9,6 +9,10 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { AppError, partyReceiptLabel } from "@waitron/shared";
+
+export const tableNames = sql`coalesce((select group_concat(j.value, ', ') from json_each(p.table_names) j),
+        (select group_concat(d.label, ', ') from party_tables pt join dining_tables d on d.id = pt.table_id
+          where pt.party_id = wo.party_id), dt.label, wo.delivery_table_label)`;
 
 /** A split copies the source's label for receipts, including a place it used to have. */
 export async function readSplitOrderLabel(tx: Transaction, id: string): Promise<string | null> {

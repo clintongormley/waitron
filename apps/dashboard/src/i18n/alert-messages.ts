@@ -3190,3 +3190,82 @@ export const SETTLE_OVERPAID = {
     "gl-ES": "Resólvea en «Busca unha conta» nun punto de venda.",
   },
 };
+
+export const INCLUDED_TIP = {
+  en: "That includes a {tip:money} tip.",
+  es: "Incluye {tip:money} de propina.",
+  "ca-ES": "Inclou {tip:money} de propina.",
+  "ca-ES-valencia": "Inclou {tip:money} de propina.",
+  "eu-ES": "{tip:money} eskupekoa barne.",
+  "gl-ES": "Inclúe {tip:money} de propina.",
+};
+
+export const PAYMENT_STARTED = {
+  en: "The old box started a payment of {amount:money}. It is not known whether it went through.",
+  es: "El servidor anterior inició un cobro de {amount:money}. No se sabe si se completó.",
+  "ca-ES":
+    "El servidor anterior va iniciar un cobrament de {amount:money}. No se sap si es va completar.",
+  "ca-ES-valencia":
+    "El servidor anterior va iniciar un cobrament de {amount:money}. No se sap si es va completar.",
+  "eu-ES":
+    "Aurreko Waitron zerbitzariak {amount:money} kobratzeko eskaera hasi zuen. Ez dakigu kobratu den.",
+  "gl-ES":
+    "O servidor anterior iniciou un cobramento de {amount:money}. Non se sabe se se completou.",
+};
+
+export const REFUND_STARTED = {
+  en: "The old box started a refund of {amount:money}. It is not known whether it went through.",
+  es: "El servidor anterior inició una devolución de {amount:money}. No se sabe si se completó.",
+  "ca-ES":
+    "El servidor anterior va iniciar una devolució de {amount:money}. No se sap si es va completar.",
+  "ca-ES-valencia":
+    "El servidor anterior va iniciar una devolució de {amount:money}. No se sap si es va completar.",
+  "eu-ES":
+    "Aurreko Waitron zerbitzariak {amount:money} itzultzeko eskaera hasi zuen. Ez dakigu itzuli den.",
+  "gl-ES":
+    "O servidor anterior iniciou unha devolución de {amount:money}. Non se sabe se se completou.",
+};
+
+export const TOOK = {
+  en: "The old box took {taken:money}.",
+  es: "El servidor anterior cobró {taken:money}.",
+  "ca-ES": "El servidor anterior va cobrar {taken:money}.",
+  "ca-ES-valencia": "El servidor anterior va cobrar {taken:money}.",
+  "eu-ES": "Aurreko Waitron zerbitzariak {taken:money} kobratu zituen.",
+  "gl-ES": "O servidor anterior cobrou {taken:money}.",
+};
+
+export const REFUNDED = {
+  en: "The old box refunded {finished:money}.",
+  es: "El servidor anterior devolvió {finished:money}.",
+  "ca-ES": "El servidor anterior va retornar {finished:money}.",
+  "ca-ES-valencia": "El servidor anterior va retornar {finished:money}.",
+  "eu-ES": "Aurreko Waitron zerbitzariak {finished:money} itzuli zituen.",
+  "gl-ES": "O servidor anterior devolveu {finished:money}.",
+};
+
+export const MISSING = {
+  en: "Money not recorded on this box",
+  es: "Dinero que no consta en este servidor",
+  "ca-ES": "Diners que no consten en aquest servidor",
+  "ca-ES-valencia": "Diners que no consten en este servidor",
+  "eu-ES": "Waitron zerbitzari honetan erregistratu gabeko dirua",
+  "gl-ES": "Diñeiro que non consta neste servidor",
+};
+export const MORE_MONEY = {
+  en: "and more",
+  es: "y más",
+  "ca-ES": "i més",
+  "ca-ES-valencia": "i més",
+  "eu-ES": "eta gehiago",
+  "gl-ES": "e máis",
+};
+
+export const RECEIPT_ISSUED = {
+  en: "Receipt {invoice} already issued.",
+  es: "Ticket {invoice} ya emitido.",
+  "ca-ES": "Tiquet {invoice} ja emès.",
+  "ca-ES-valencia": "Tiquet {invoice} ja emés.",
+  "eu-ES": "{invoice} tiketa dagoeneko jaulki da.",
+  "gl-ES": "Tícket {invoice} xa emitido.",
+};
