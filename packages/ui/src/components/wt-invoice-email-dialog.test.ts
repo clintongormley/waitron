@@ -253,22 +253,25 @@ it("opens with an address given, sends it unchanged, and Cancel does not ask abo
   expect(ask).not.toHaveBeenCalled();
 });
 
-it("marks a cleared address without a sentence and explains a malformed replacement", async () => {
-  await mount("<div></div>");
-  const { field, send, actions } = await mountInvoiceEmailForm(host, {
-    withDrafts: true,
-    recipient: "ana@example.com",
-  });
-  await fillEmail(field!, "");
-  expect(send.disabled).toBe(false);
-  send.click();
-  const input = field!.shadowRoot!.querySelector("input")!;
-  await expect.poll(() => input.getAttribute("aria-invalid")).toBe("true");
-  expect(field!.shadowRoot!.querySelector("[data-error]")).toBeNull();
-  expect(actions.error).toBe("");
-  expect(send.disabled).toBe(true);
-  await fillEmail(field!, "ana@");
-  expect(field!.error).toBe(labels.invalid);
-  await fillEmail(field!, "ana@example.org");
-  expect(send.disabled).toBe(false);
-});
+it.each(["", "\u00a0  "])(
+  "marks a blank address %j without a sentence and explains a malformed replacement",
+  async (blank) => {
+    await mount("<div></div>");
+    const { field, send, actions } = await mountInvoiceEmailForm(host, {
+      withDrafts: true,
+      recipient: "ana@example.com",
+    });
+    await fillEmail(field!, blank);
+    expect(send.disabled).toBe(false);
+    send.click();
+    const input = field!.shadowRoot!.querySelector("input")!;
+    await expect.poll(() => input.getAttribute("aria-invalid")).toBe("true");
+    expect(field!.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    expect(actions.error).toBe("");
+    expect(send.disabled).toBe(true);
+    await fillEmail(field!, "ana@");
+    expect(field!.error).toBe(labels.invalid);
+    await fillEmail(field!, "ana@example.org");
+    expect(send.disabled).toBe(false);
+  },
+);

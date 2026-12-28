@@ -80,6 +80,7 @@ export function fixMyHoursFields(context: FixFieldsContext) {
       <wt-input
         name=${`attendanceTime${index}`}
         type="time"
+        .badInputMessage=${hoursText(locale, "attendance.time_required")}
         ?required=${!row.optional}
         .label=${hoursText(locale, labels[row.kind ?? "in"])}
         .value=${live(row.time)}

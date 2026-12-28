@@ -2737,7 +2737,11 @@ form's own checks disable the action.
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
   column with a visible heading, that heading carries the `*` while any row's field is required;
-- when a required value is missing on submission, pass `EMPTY_REQUIRED` as the field's `error`.
+- when a required value is missing on submission, pass `EMPTY_REQUIRED` as `error` on
+  `wt-input`, `wt-textarea`, `wt-combobox`, `wt-file-input` and `wt-number-stepper`.
+  Keep the marker out of `wt-count-row`, `wt-slider` and `wt-colour-chooser` because they display it.
+  For dates and times, set `badInputMessage` on `wt-input` to explain an incomplete or impossible
+  entry when the form has no usable value but the field still shows what you typed.
   Count it as an error even though `bottomMessage` leaves it out. When someone enters a value
   in the wrong format, pass a sentence explaining the problem. Keep any refusal from the box
   even if handling it clears the field.

@@ -1114,6 +1114,51 @@ it("saves just the second shift's departments without asking the worker or requi
   });
 });
 
+it.each([
+  ["attendanceTime4", "20", "Enter a valid time."],
+  ["attendanceDate4", "31022026", "Choose a valid date."],
+])("explains incomplete or impossible input in %s", async (name, keys, sentence) => {
+  const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
+  await page.getByRole("button", { name: "Add a shift" }).click();
+  const control = field(el, name);
+  control.focus();
+  await userEvent.keyboard(keys);
+  const root = control.shadowRoot!;
+  expect(root.querySelector("input")!.validity.badInput).toBe(true);
+  await userEvent.click(save(el));
+  expect(root.querySelector("[part=error]")?.textContent).toBe(sentence);
+});
+
+it("explains a missing spring hour typed for a department change", async () => {
+  const view = dayWithShifts();
+  view.date = "2026-03-28";
+  view.tipDepartments = tipDepartments;
+  const start = "2026-03-28T21:00:00.000Z";
+  const end = "2026-03-29T04:00:00.000Z";
+  view.record.sessions = [
+    { ...view.record.sessions[0]!, startedAt: start, endedAt: end, workDate: view.date },
+  ];
+  view.record.entries = view.record.entries.slice(0, 2);
+  view.record.entries[0]!.entry.eventAt = start;
+  view.record.entries[1]!.entry.eventAt = end;
+  view.record.entries[1]!.entry.offsetMinutes = 120;
+  view.tipShifts = [
+    {
+      entryId: "time-0",
+      start: Date.parse(start),
+      end: Date.parse(end),
+      changes: [{ at: 0, departments: ["bar"] }],
+    },
+  ];
+  const { el } = await mount({ managerDay: { name: "Javier", view } });
+  await page.getByRole("button", { name: "Add a change of department" }).click();
+  await fill(el, "change-time-0-1", "02:30");
+  await userEvent.click(save(el));
+  const root = field(el, "change-time-0-1").shadowRoot!;
+  expect(root.querySelector("input")!.value).toBe("02:30");
+  expect(root.querySelector("[part=error]")?.textContent).toBe("Enter a valid time.");
+});
+
 it("keeps department changes ordered within the shift and asks for a reason when hours also change", async () => {
   const { el, sent } = await departmentDialog(false, ["bar"], []);
   const add = page.getByRole("button", { name: "Add a change of department" }).first();
@@ -1122,6 +1167,13 @@ it("keeps department changes ordered within the shift and asks for a reason when
   await userEvent.click(save(el));
   expect(sent).toEqual([]);
   expect(el.shadowRoot!.querySelectorAll("wt-combobox")[2]!.error).toBe("");
+  const department = el.shadowRoot!.querySelectorAll("wt-combobox")[1]!;
+  expect(department.error).toBe(EMPTY_REQUIRED);
+  expect(department.required).toBe(true);
+  const label = department.previousElementSibling!;
+  expect(getComputedStyle(label).color).toBe(
+    getComputedStyle(label.querySelector("strong")!).color,
+  );
   const name = "change-time-0-1";
   const change = field(el, name) as HTMLElementTagNameMap["wt-input"];
   expect.soft(change.error).toBe(EMPTY_REQUIRED);

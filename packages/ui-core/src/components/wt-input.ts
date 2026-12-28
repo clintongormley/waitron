@@ -264,6 +264,7 @@ export class WtInput extends LitElement {
   @property({ type: Number }) maxlength?: number;
   @property({ type: Number }) step?: number;
   @property() error = "";
+  @property() badInputMessage = "";
   /** Shown as the placeholder unless one is given, and kept as the input's description because a
    * placeholder disappears once the field holds a value. */
   @property() hint = "";
@@ -314,7 +315,7 @@ export class WtInput extends LitElement {
     const locale = this.inputLocale;
     this.value = locale ? readDecimalInput(input, locale) : input.value;
     if (!this.value) this.maskPassword();
-    if (locale) this.requestUpdate();
+    if (locale || this.badInputMessage) this.requestUpdate();
     dispatchWtChange(this, event, { value: this.value });
     // A host may put back its own form of what was typed, such as a key in groups of four.
     this.#typedValue = this.value;
@@ -404,14 +405,20 @@ export class WtInput extends LitElement {
     const decoration = this.fieldDecoration;
     const listbox = decoration?.listbox;
     const locale = this.inputLocale;
-    const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
+    // Native date and time inputs can display a partial value while reporting an empty string.
+    const message =
+      this.error !== EMPTY_REQUIRED
+        ? this.error
+        : this.value || this.shadowRoot?.querySelector("input")?.validity.badInput
+          ? this.badInputMessage
+          : "";
     const description = this.helpText || this.hint;
     const inherited = this.inherited?.value ? this.inherited : undefined;
     const inherits = inherited !== undefined && this.value === "";
     const describedBy = [
       ...(description ? [this.hintId] : []),
       ...(inherits ? [this.inheritedId] : []),
-      ...(hasMessage ? [this.errorId] : []),
+      ...(message ? [this.errorId] : []),
       ...(decoration?.extraDescriptionIds ?? []),
     ];
     const inputId = this.name || this.generatedInputId;
@@ -533,7 +540,7 @@ export class WtInput extends LitElement {
       }
       ${description ? html`<p id=${this.hintId} class=${this.helpText ? "help-text" : "hint"} part=${this.helpText ? "help-text" : nothing} data-hint>${description}</p>` : nothing}
       ${inherits ? inheritedDescription(this.inheritedId, typeof placeholder === "string" ? placeholder : inherited.value, inherited.suffix) : nothing}
-      ${hasMessage ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
+      ${message ? html`<p id=${this.errorId} class="error" part="error" data-error>${message}</p>` : nothing}
     `;
   }
 }

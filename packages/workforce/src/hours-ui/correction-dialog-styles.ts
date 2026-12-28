@@ -161,6 +161,7 @@ export const correctionDialogStyles = css`
     color: var(--wt-color-text-muted);
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
+  .clock-label[data-invalid],
   .clock-label strong {
     color: var(--wt-color-danger);
   }

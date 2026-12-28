@@ -113,6 +113,8 @@ files:
 - packages/ui/src/i18n/bill-money-strings*.ts
 - packages/workforce/src/hours-ui/attendance-correction-dialog*.ts
 - packages/workforce/src/hours-ui/correction-draft.ts
+- packages/workforce/src/hours-ui/correction-dialog-styles.ts
+- apps/till/src/till-app.hours-approval.test.ts
 - packages/workforce/src/hours-ui/fix-my-hours-fields.ts
 - packages/workforce/src/hours-ui/strings.ts
 - apps/till/src/screens/till-find-bill-screen.test.ts

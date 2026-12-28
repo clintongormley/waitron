@@ -643,6 +643,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         .variant=${this.managerDay ? "outlined" : "filled"}
         name=${`attendanceDate${index}`}
         type="date"
+        .badInputMessage=${this.#t("attendance.date_required")}
         ?required=${!row.optional}
         .label=${label}
         .value=${live(row.date)}
@@ -738,6 +739,7 @@ export class AttendanceCorrectionDialog extends LitElement {
           <wt-input
             name=${`attendanceTime${index}`}
             type="time"
+            .badInputMessage=${this.#t("attendance.time_required")}
             ?required=${!row.optional}
             .label=${`${label}${dateSuffix}`}
             .variant=${manager ? "outlined" : "filled"}

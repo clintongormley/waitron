@@ -153,20 +153,25 @@ export function departmentFields(
     change(tips.find((s) => s.entryId === id)!.changes);
     update(tips);
   };
-  const select = (index: number) =>
-    html`<div>
-      <span class="clock-label" aria-hidden="true">${hoursText(locale, "hours.department")}</span>
+  const select = (index: number) => {
+    const missing = showErrors && !shift.changes[index]!.departments.length;
+    return html`<div>
+      <span class="clock-label" ?data-invalid=${missing} aria-hidden="true"
+        >${hoursText(locale, "hours.department")} <strong>*</strong></span
+      >
       <wt-combobox
         multiple
+        required
         hide-label
         .disabled=${disabled}
         .label=${hoursText(locale, "hours.department")}
         .options=${options}
         .values=${shift.changes[index]!.departments}
-        .error=${showErrors && !shift.changes[index]!.departments.length ? hoursText(locale, "hours.choose_department") : ""}
+        .error=${missing ? EMPTY_REQUIRED : ""}
         @wt-change=${(e: CustomEvent<{ values: string[] }>) => edit((rows) => (rows[index]!.departments = e.detail.values))}
       ></wt-combobox>
     </div>`;
+  };
   const date = local(shift.start, zone).slice(0, 10);
   return html`${select(0)}
     ${shift.changes.map(({ at }, i) => {
@@ -183,6 +188,7 @@ export function departmentFields(
             <div class="time-field">
               <wt-input
                 type="time"
+                .badInputMessage=${hoursText(locale, "attendance.time_required")}
                 required
                 variant="outlined"
                 .disabled=${disabled}
