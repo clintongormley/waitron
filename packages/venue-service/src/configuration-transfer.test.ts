@@ -987,10 +987,10 @@ describe("configuration order starts", () => {
       departments: [{ id: RESTAURANT, order_start: "table" }],
       floor_zones: [{ id: "seating", department_id: RESTAURANT, table_ordering, table_pay_first }],
     });
-  it("imports table ordering only for compatible payment settings", () => {
+  it("imports table ordering with either payment timing", () => {
     expect(() => readOrdering("off", 1)).not.toThrow();
     expect(() => readOrdering("on", 0)).not.toThrow();
-    expect(() => readOrdering("on", 1)).toThrowError(refusal("floor_zones.table_ordering"));
+    expect(() => readOrdering("on", 1)).not.toThrow();
   });
   it.each(["once_seated", "on_their_own", "unknown"])(
     "refuses table ordering mode %s",

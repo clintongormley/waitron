@@ -750,6 +750,7 @@ export async function saveZoneSettings(
   tx: Transaction,
   zoneId: string,
   input: ZoneEditInput,
+  phonePaymentAvailable?: (tx: Transaction) => Promise<boolean>,
 ): Promise<void> {
   if (!(await listServiceZones(tx)).some((zone) => zone.id === zoneId))
     throw new AppError("service_zone.not_found", { zoneId });
@@ -768,13 +769,14 @@ export async function saveZoneSettings(
       throw new AppError("zone.name_taken", { name: input.name });
     throw error;
   }
-  await saveZoneServiceSettings(tx, zoneId, input);
+  await saveZoneServiceSettings(tx, zoneId, input, phonePaymentAvailable);
 }
 
 export async function saveZoneServiceSettings(
   tx: Transaction,
   zoneId: string,
   input: ZoneServiceSettingsInput,
+  phonePaymentAvailable?: (tx: Transaction) => Promise<boolean>,
 ): Promise<void> {
   await setZoneSalePolicyOverride(tx, zoneId, "orderStart", input.orderStart);
   await setZoneSalePolicyOverride(tx, zoneId, "paidWhen", input.paidWhen);
@@ -786,14 +788,12 @@ export async function saveZoneServiceSettings(
   const [saved] = await tx
     .update(floorZones)
     .set({ tablePayFirst: input.tablePayFirst })
-    .where(
-      and(
-        eq(floorZones.id, zoneId),
-        input.tablePayFirst ? eq(floorZones.tableOrdering, "off") : undefined,
-      ),
-    )
-    .returning({ id: floorZones.id });
-  if (!saved)
+    .where(eq(floorZones.id, zoneId))
+    .returning({ ordering: floorZones.tableOrdering });
+  if (
+    !saved ||
+    (input.tablePayFirst && saved.ordering === "on" && !(await phonePaymentAvailable?.(tx)))
+  )
     throw new AppError("management.request_invalid", {
       field: "tablePayFirst",
       reason: "tableOrdering",

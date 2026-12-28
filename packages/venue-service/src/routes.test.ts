@@ -82,6 +82,7 @@ interface Fixture {
 async function fixture(
   operationDescriptionRequired?: boolean,
   operationDescriptionDefault?: string,
+  phonePaymentAvailable?: ModuleRouteContext["phonePaymentAvailable"],
 ): Promise<Fixture> {
   await seedTaxpayer(db);
   await seedVenueSettings(db, {
@@ -145,6 +146,7 @@ async function fixture(
     app,
     {
       db,
+      phonePaymentAvailable,
       cfg: Object.assign(
         {},
         { operationDescriptionRequired },
@@ -242,8 +244,8 @@ const zoneSettings = {
   collectionNumber: "numbered",
 } as const;
 
-async function settingsFixture() {
-  const fx = await fixture();
+async function settingsFixture(available?: ModuleRouteContext["phonePaymentAvailable"]) {
+  const fx = await fixture(undefined, undefined, available);
   const department = await withTransaction(db, async (tx) => {
     const department = await createDepartment(tx, {
       name: "Dining",
@@ -4340,7 +4342,35 @@ describe("table ordering", () => {
     }
   });
 
-  it("refuses ordering in a pay-before-sending area and omits counter areas", async () => {
+  it.each(["settings", "service-settings"])(
+    "phone orders and pay before sending enable in either order via %s",
+    async (route) => {
+      const fx = await settingsFixture(async () => true);
+      const order = () =>
+        send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "on" });
+      const payment = () =>
+        send(
+          fx.app,
+          "PUT",
+          `/management-api/venue-service/zones/${fx.zoneId}/${route}`,
+          fx.managerCookie,
+          {
+            ...(route === "settings" ? { name: "Terrace" } : {}),
+            orderStart: "table",
+            paidWhen: null,
+            collectionNumber: null,
+            tablePayFirst: true,
+          },
+        );
+      for (const change of route === "settings" ? [order, payment] : [payment, order])
+        expect((await change()).status).toBe(204);
+      expect(await (await send(fx.app, "GET", url, fx.managerCookie)).json()).toMatchObject([
+        { id: fx.zoneId, mode: "on", tablePayFirst: true },
+      ]);
+    },
+  );
+
+  it("refuses ordering in a pay-before-sending area without phone payment and omits counter areas", async () => {
     const fx = await settingsFixture();
     const policy = (orderStart: string, tablePayFirst: boolean) =>
       send(fx.app, "PUT", fx.zonePath, fx.managerCookie, {

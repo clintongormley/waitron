@@ -65,10 +65,14 @@ export async function saveTableOrdering(
   zoneId: string,
   mode: unknown,
   deviceId: unknown,
+  phonePaymentAvailable?: (tx: Transaction) => Promise<boolean>,
 ) {
+  if (mode !== "off" && mode !== "on")
+    throw new AppError("management.request_invalid", { field: "mode" });
+  const zone = await resolveZoneContext(tx, zoneId);
   if (
-    (mode !== "off" && mode !== "on") ||
-    (await resolveZoneContext(tx, zoneId)).serviceMode !== "table_tab"
+    zone.serviceMode !== "table_tab" ||
+    (mode === "on" && zone.tablePayFirst && !(await phonePaymentAvailable?.(tx)))
   )
     throw new AppError("management.request_invalid", { field: "mode" });
   if (
@@ -78,15 +82,8 @@ export async function saveTableOrdering(
       !(await orderTills(tx, deviceId)).some((till) => till.selectedZoneIds.includes(zoneId)))
   )
     throw new AppError("management.request_invalid", { field: "deviceId" });
-  const [saved] = await tx
+  await tx
     .update(floorZones)
     .set({ tableOrdering: mode, orderDeviceId: deviceId })
-    .where(
-      and(
-        eq(floorZones.id, zoneId),
-        mode === "off" ? undefined : eq(floorZones.tablePayFirst, false),
-      ),
-    )
-    .returning({ id: floorZones.id });
-  if (!saved) throw new AppError("management.request_invalid", { field: "mode" });
+    .where(eq(floorZones.id, zoneId));
 }

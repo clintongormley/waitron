@@ -766,7 +766,9 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const zoneId = requireUuidParam(c.req.param("zoneId"), "ServiceZoneId");
         const body = await readJsonBody<Record<string, unknown>>(c);
         onlyKeys(body, ["mode", "deviceId"]);
-        await gated(sessionId, (tx) => saveTableOrdering(tx, zoneId, body.mode, body.deviceId));
+        await gated(sessionId, (tx) =>
+          saveTableOrdering(tx, zoneId, body.mode, body.deviceId, ctx.phonePaymentAvailable),
+        );
         return c.body(null, 204);
       }),
     );
@@ -787,7 +789,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
               managementSessionId: sessionId,
               permission: "venue.configure",
             });
-          await saveZoneSettings(tx, zoneId, { name, ...policy });
+          await saveZoneSettings(tx, zoneId, { name, ...policy }, ctx.phonePaymentAvailable);
         });
         return c.body(null, 204);
       }),
@@ -800,7 +802,9 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const body = await readJsonBody<Record<string, unknown>>(c);
         onlyKeys(body, ["orderStart", "paidWhen", "collectionNumber", "tablePayFirst"]);
         const input = zoneSettingsBody(body);
-        await gated(sessionId, (tx) => saveZoneServiceSettings(tx, zoneId, input));
+        await gated(sessionId, (tx) =>
+          saveZoneServiceSettings(tx, zoneId, input, ctx.phonePaymentAvailable),
+        );
         return c.body(null, 204);
       }),
     );

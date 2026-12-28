@@ -377,6 +377,7 @@ import { certificateReminderJob } from "./certificate-reminder-worker.js";
 import { certificateReminderMail } from "./certificate-reminder-mail.js";
 import { resetBeforeFirstDrain } from "./restart-reset.js";
 import { fiscalReconciliationJob } from "./fiscal-reconciliation.js";
+import { phonePaymentAvailable } from "./table-payment.js";
 import { guestPaymentRoutes } from "./online-payment.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
@@ -2859,6 +2860,12 @@ async function bootServer(
       holders.mode.current === "primary" && holders.singletonRole.current === "primary" && !fenced,
   });
   const routeCtx: ModuleRouteContext = {
+    phonePaymentAvailable: (tx) =>
+      phonePaymentAvailable(tx, {
+        log,
+        paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+        invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
+      }),
     recordGeneration: moduleRecordGeneration({
       nodeId: tradingContext.nodeId,
       environment: config.environment,
