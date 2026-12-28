@@ -105,7 +105,7 @@ it("refuses a day before the earliest under From once Save is pressed, and holds
   expect(save().disabled).toBe(false);
 });
 
-it("gives a partial date typed in the real date field the words for a missing day", async () => {
+it("explains a partial date typed in the real date field", async () => {
   const { el, rate, from, save, saved } = await fixture();
   await chooseOption(rate(), "21");
   const native = from().shadowRoot!.querySelector("input")!;

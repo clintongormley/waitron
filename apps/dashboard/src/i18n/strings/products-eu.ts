@@ -131,7 +131,6 @@ export const basqueProducts = {
   "editor.color_none": "Kolorerik gabe",
   "editor.color_used_by": "{colour}, hauek erabiltzen dute: {names}",
   "editor.name": "Izena",
-  "editor.name_required": "Izena falta da.",
   "editor.price_invalid":
     "Prezioak zero edo handiagoa izan behar du, eta gehienez bi hamartar izan ditzake.",
   "editor.dine_in_vat": "Bertan hartzeko: % {rate} (janari eta edari guztiak)",

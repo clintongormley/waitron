@@ -506,7 +506,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const style = this.#selected;
     if (this.#fontRequests.size || this.busy || !style) return;
     const name = this.copyName?.trim();
-    if (name === undefined && saveActionState(this.#scope).unchanged) return;
+    if (saveActionState(this.#scope).unchanged) return;
     if (!this.#valid()) return;
     this.busy = true;
     this.refusal = undefined;
@@ -910,7 +910,7 @@ export class MenuCustomerStyleDialog extends LitElement {
     const cannotSubmit =
       this.#fontRequests.size > 0 ||
       (naming
-        ? missingName || (renaming && this.#selected?.name === name)
+        ? missingName || (renaming ? this.#selected?.name === name : action.unchanged)
         : !confirming && !use && (action.unchanged || invalid));
     const variant = confirming || use || (naming && !renaming && name) ? "primary" : action.variant;
     const nameField = naming

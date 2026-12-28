@@ -17,7 +17,6 @@ export const galicianMenuStructure = {
   "add_products.no_matches": "Ningún produto coincide coa categoría e a busca.",
   "add_products.all_in_section": "Todos os produtos xa están nesta sección.",
   "sections.internal_name": "Nome interno",
-  "sections.internal_name_required": "Introduce un nome interno.",
   "sections.internal_name_help": "Nome que ve o persoal.",
   "sections.add_products": "Engade produtos",
   "sections.add_products_heading": "Engade produtos a {name}",

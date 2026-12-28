@@ -6,10 +6,8 @@ import { codeMessage } from "../i18n/codes.js";
 import { t } from "../i18n/t.js";
 
 export function refusalText(field: string, error: unknown, raw: unknown): string {
-  if (["name", "internalName", "price"].includes(field) && typeof raw === "string" && !raw.trim())
-    return EMPTY_REQUIRED;
-  if (field === "name") return t("editor.name_required");
-  if (field === "internalName") return t("sections.internal_name_required");
+  if (field === "name" || field === "internalName") return EMPTY_REQUIRED;
+  if (field === "price" && typeof raw === "string" && !raw.trim()) return EMPTY_REQUIRED;
   if (field === "price") return t("editor.price_invalid");
   return codeMessage(
     (error as AppError<"menu_patch.invalid">).params.reason ?? "menu_patch.invalid",

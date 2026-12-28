@@ -24,7 +24,6 @@ export const basqueMenuStructure = {
   "add_products.no_matches": "Ez dago kategoriarekin eta bilaketarekin bat datorren produkturik.",
   "add_products.all_in_section": "Produktu guztiak atal honetan daude dagoeneko.",
   "sections.internal_name": "Barneko izena",
-  "sections.internal_name_required": "Barneko izena falta da.",
   "sections.internal_name_help": "Langileek ikusten duten izena.",
   "sections.add_products": "Gehitu produktuak",
   "sections.add_products_heading": "Gehitu produktuak «{name}» atalera",

@@ -121,7 +121,6 @@ export const catalanProducts = {
   "editor.color_none": "Sense color",
   "editor.color_used_by": "{colour}, en ús a {names}",
   "editor.name": "Nom",
-  "editor.name_required": "Cal un nom.",
   "editor.price_invalid": "El preu ha de ser zero o més i tenir dos decimals com a màxim.",
   "editor.dine_in_vat": "Consum al local: {rate} % (tot el menjar i la beguda)",
   "editor.takeaway_vat": "IVA per emportar",

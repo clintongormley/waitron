@@ -122,7 +122,6 @@ export const galicianProducts = {
   "editor.color_none": "Sen cor",
   "editor.color_used_by": "{colour}, en uso en {names}",
   "editor.name": "Nome",
-  "editor.name_required": "Cómpre un nome.",
   "editor.price_invalid": "O prezo debe ser cero ou máis e ter como máximo dous decimais.",
   "editor.dine_in_vat": "Consumo no local: {rate} % (toda a comida e a bebida)",
   "editor.takeaway_vat": "IVE para levar",

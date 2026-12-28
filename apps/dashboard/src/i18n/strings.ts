@@ -3416,7 +3416,6 @@ export const en = {
   "invoice_customer.read_only":
     "This is a read-only copy of the box, so a customer's data cannot be downloaded here.",
   "editor.name": "Name",
-  "editor.name_required": "Enter a name.",
   "editor.price_invalid": "Enter a nonnegative price with at most two decimal places.",
   "editor.dine_in_vat": "Eaten here: {rate}% (all food and drink)",
   "editor.takeaway_vat": "VAT when taken away",
@@ -4381,7 +4380,6 @@ export const en = {
   "add_products.all_in_section": "Every product is already in this section.",
   "sections.internal_name": "Internal name",
   "sections.customer_name": "Customer-facing name",
-  "sections.internal_name_required": "Enter an internal name.",
   "sections.internal_name_help": "The name staff see.",
   "sections.customer_names": "Customer-facing names",
   "sections.add_products": "Add products",
@@ -9044,7 +9042,6 @@ export const es: Record<StringKey, string> = {
   "invoice_customer.read_only":
     "Esta es una copia de solo lectura del servidor, así que aquí no se pueden descargar los datos de un cliente.",
   "editor.name": "Nombre",
-  "editor.name_required": "Introduce un nombre.",
   "editor.price_invalid": "Introduce un precio no negativo con un máximo de dos decimales.",
   "editor.dine_in_vat": "Para comer aquí: {rate} % (toda la comida y bebida)",
   "editor.takeaway_vat": "IVA para llevar",
@@ -10024,7 +10021,6 @@ export const es: Record<StringKey, string> = {
   "add_products.all_in_section": "Todos los productos ya están en esta sección.",
   "sections.internal_name": "Nombre interno",
   "sections.customer_name": "Nombre para el cliente",
-  "sections.internal_name_required": "Introduce un nombre interno.",
   "sections.internal_name_help": "El nombre que ve el personal.",
   "sections.customer_names": "Nombres para el cliente",
   "sections.add_products": "Añadir productos",
