@@ -531,7 +531,7 @@ it("opens on open bills under a top bar and a search band", async () => {
   const { el, fetcher } = await mount();
   await ready(el);
   expect(requests(fetcher).map((url) => Object.fromEntries(url.searchParams))).toEqual([
-    { q: "", page: "0", preset: "today", type: "open" },
+    { q: "", page: "0", preset: "any", type: "open" },
   ]);
   expect(el.shadowRoot!.querySelector("wt-data-table")).toBeNull();
   expect(el.shadowRoot!.querySelector("h1")).toBeNull();
@@ -751,6 +751,21 @@ async function checkTipReversal(
   );
   await vi.waitFor(() => expect(sheet()).toBeNull());
 }
+
+it("starts history on Any date and keeps a chosen day when switching to Overpaid", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "kind", "refund");
+  await ready(el);
+  expect.soft(dateChip(el)).toBe("Any date");
+  expect.soft(presetsAsked(fetcher).at(-1)).toBe("any");
+  await choose(el, "yesterday");
+  await ready(el);
+  await pick(el, "kind", "overpaid");
+  await ready(el);
+  expect(dateChip(el)).toBe("Yesterday");
+  expect(presetsAsked(fetcher).at(-1)).toBe("yesterday");
+});
 
 it("Overpaid searches all dates for kept tips including bills without a receipt", async () => {
   const tip = transactionRow({
@@ -2062,14 +2077,14 @@ it("typing looks at any date, and clearing goes back to Open", async () => {
   await ready(el);
   expect(dateChip(el)).toBe("Any date");
   expect(topBar(el).subtitle).toBe("");
-  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", "today"]);
+  expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", "any"]);
 });
 it("the chip says Today while the box answers for Today only", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
   await type(el, "marta");
   await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
-  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen"]);
+  expect(presetsAsked(fetcher)).toEqual(["any", "unchosen"]);
   expect(dateChip(el)).toBe("Today");
   await choose(el, "any");
   await ready(el);
@@ -2097,7 +2112,7 @@ it("chooses Today over the any date that typed words brought", async () => {
   await type(el, "marta");
   await vi.waitFor(() => expect(topBar(el).subtitle).toBe("1 found"));
   await choose(el, "today");
-  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", "today"]));
+  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", "today"]));
   expect(dateChip(el)).toBe("Today");
 });
 it.each([
@@ -2719,7 +2734,7 @@ function rangedPages(ready: boolean) {
 async function searchRanged(el: Screen, fetcher: ReturnType<typeof findBillApi>["fetcher"]) {
   await ready(el);
   await type(el, "marta");
-  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["today", "unchosen"]));
+  await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["any", "unchosen"]));
   await ready(el);
 }
 it.each([
@@ -2732,7 +2747,7 @@ it.each([
   box.ready = !searchReady;
   await showMore(el, 2);
   await showMore(el, 3);
-  expect(presetsAsked(fetcher)).toEqual(["today", "unchosen", range, range]);
+  expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", range, range]);
   expect(shownIds(el)).toEqual([`${range}-0`, `${range}-1`, `${range}-2`]);
   expect(dateChip(el)).toBe(chip);
 });
@@ -2946,7 +2961,7 @@ it.each([
     expect(Object.fromEntries(requests(fetcher)[1]!.searchParams)).toEqual({
       q: "",
       page: "0",
-      preset: "today",
+      preset: "any",
       type: "open",
       [param]: choice,
     });

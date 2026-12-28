@@ -614,7 +614,7 @@ export class TillFindBillScreen extends LitElement {
     }
     let dates = this.dates;
     if (dates.preset === "unchosen") {
-      if (!this.#searching) dates = { preset: "today" };
+      if (!this.#searching) dates = { preset: "any" };
       else if (page > 0) dates = { preset: anyDate ? "any" : "today" };
     }
     return this.api.listTransactions(
@@ -676,7 +676,7 @@ export class TillFindBillScreen extends LitElement {
   get #shownPreset(): (typeof presets)[number] {
     if (this.kind === "open") return "any";
     if (this.dates.preset !== "unchosen") return this.dates.preset;
-    return this.#searching && this.answeredAnyDate ? "any" : "today";
+    return !this.#searching || this.answeredAnyDate ? "any" : "today";
   }
   #setDates(preset: (typeof presets)[number]): void {
     if (preset === this.dates.preset) return;
@@ -702,7 +702,6 @@ export class TillFindBillScreen extends LitElement {
     this.chosenKind = kind === "open" && !this.#searching ? undefined : kind;
     if (kind === "open") this.dates = { preset: "unchosen" };
     if (kind === previous) return;
-    if (kind === "overpaid") this.dates = { preset: "any" };
     this.#schedule();
   }
   #filterChips() {

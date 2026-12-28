@@ -352,9 +352,9 @@ En el campo de búsqueda de arriba puedes escribir el nombre, el teléfono o el 
 un cliente, una mesa, un número de pedido, de ticket o de factura, las cuatro últimas cifras de una
 tarjeta o un importe, como 80,52. También sirven el nombre y el teléfono de una reserva.
 
-Al escribir, se busca en todas las fechas y el botón debajo de la búsqueda indica **Cualquier fecha**.
-Para buscar solo en ciertos días, elígelos con ese botón o elige **Desde / Hasta** e introduce ambas
-fechas. Tu elección se mantiene al escribir.
+En **Cuentas** se busca en todas las fechas al empezar. Para acotar la búsqueda, toca **Fechas** y
+elige un periodo o elige **Desde / Hasta** e introduce ambas fechas. Las fechas se mantienen al
+escribir o al elegir **Pagado de más**.
 
 Un número encuentra primero el pedido, el ticket o la factura con ese número exacto. Si escribes dos
 cifras o más, también encuentra los números más largos que empiezan por ellas: 118 encuentra el pedido 1187.
@@ -371,7 +371,7 @@ sigue pendiente de entrega, abre las opciones del ticket para imprimirlo o envia
 correo electrónico. Si no se realizó, comprueba cuánto queda por cobrar antes de cobrar de nuevo.
 
 Para buscar importes pagados de más, toca el botón de tipo y elige **Pagado de más**.
-La búsqueda abarca todas las fechas. Abre la fila **Propina** para ver quién la registró y cuándo.
+Abre la fila **Propina** para ver quién la registró y cuándo.
 Elige **Devolver** para ver cómo puedes devolver el dinero. Para devolver menos, escribe una cantidad menor en **Importe a devolver**.
 Si está disponible, **Efectivo** ya está seleccionado. Elige una tarjeta para ver cuánto puedes devolverle. Puedes devolver dinero a una sola tarjeta por vez.
 Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver hasta 5 € en efectivo o hasta 2 € a la tarjeta.

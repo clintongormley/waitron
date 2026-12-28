@@ -336,9 +336,9 @@ Al camp de cerca de dalt pots escriure el nom, el telèfon o el correu d’un cl
 número de comanda, de tiquet o de factura, els quatre últims dígits d’una targeta o un import, com ara
 80,52. També serveixen el nom i el telèfon d’una reserva.
 
-Quan escrius, se cerca en totes les dates i el botó de sota de la cerca indica **Qualsevol data**. Per
-cercar només en uns dies concrets, tria’ls amb aquest botó o tria **Des de / Fins a** i introdueix totes
-dues dates. La teva tria es manté quan escrius.
+D’entrada es cerca en totes les dates. Per acotar la cerca, toca **Dates** i tria un període o
+tria **Des de / Fins a** i introdueix totes dues dates. Les dates es mantenen quan escrius o tries
+**Pagat de més**.
 
 Un número troba primer la comanda, el tiquet o la factura amb aquest número exacte. Si escrius dos dígits
 o més, també troba els números més llargs que comencen així: 118 troba la comanda 1187.
@@ -348,7 +348,7 @@ i tria **Qualsevol data** per tornar a **Obertes**. Si has triat un tipus, es ma
 Amb **Personal** pots veure els comptes d’una persona.
 
 Per trobar imports pagats de més, toca el botó de tipus i tria **Pagat de més**.
-La cerca inclou totes les dates. Obre la fila **Propina** per veure qui la va registrar i quan.
+Obre la fila **Propina** per veure qui la va registrar i quan.
 Tria **Retorna** per veure com pots retornar els diners. Per retornar menys, introdueix un import més petit a **Import per retornar**.
 Si està disponible, **Efectiu** ja està seleccionat. Tria una targeta per veure quant hi pots retornar. Pots retornar diners a una sola targeta cada vegada.
 Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar fins a 5 € en efectiu o fins a 2 € a la targeta.
