@@ -68,7 +68,7 @@ export interface StreamStatus {
    * hears, and only `stop()` ends the hearing.
    */
   lagMs: number;
-  /** The newest file seen in the live generation, by the bucket's clock. */
+  /** With position checks, the box time just before the last successful check. */
   lastConfirmedUploadAt: string | null;
   /** First daily prune unable to read this generation's clock marker; absent once read. */
   pruneBlockedSince?: string;
@@ -297,7 +297,7 @@ export class StreamSupervisor {
   readonly #commits = new CommitLog();
   /** Set by `start()`, which `stop()` requires before it does anything. */
   #unsubscribe!: () => void;
-  /** The newest file seen in the live generation, by the bucket's clock. */
+  #resumed = false;
   #newestUploadAt: Date | null = null;
   /** The bucket's clock minus {@link SupervisorDeps.monotonic}'s reading. */
   #skewMs = 0;
@@ -332,7 +332,7 @@ export class StreamSupervisor {
   status(): StreamStatus {
     return {
       ...this.#status,
-      lagMs: this.#lagWith(this.#newestUploadAt).lagMs,
+      lagMs: this.#lagWith(this.#deps.prepareShutdownSync ? null : this.#newestUploadAt).lagMs,
       lastConfirmedUploadAt: this.#newestUploadAt?.toISOString() ?? null,
     };
   }
@@ -369,6 +369,8 @@ export class StreamSupervisor {
     if (this.#controller !== undefined) return;
     // The store calls this as soon as the commit is made, so the steady clock's reading here is the
     // commit's time.
+    // A restart may have an unsent sale even if nobody sells again.
+    if (this.#deps.prepareShutdownSync) this.#commits.record(this.#monotonic());
     this.#unsubscribe = this.#deps.onCommit(() => this.#commits.record(this.#monotonic()));
     const controller = new AbortController();
     this.#controller = controller;
@@ -509,6 +511,7 @@ export class StreamSupervisor {
             const { body } = previous.pointer;
             // A shutdown may have left changes that no upload has confirmed yet.
             this.#commits.record(this.#monotonic());
+            this.#resumed = true;
             this.#skewMs = offset;
             this.#bucketClockRead = true;
             await this.#startChild(body.generation, false, signal);
@@ -609,7 +612,8 @@ export class StreamSupervisor {
       }
       signal.throwIfAborted();
       if (listed.some((object) => FULL_COPY.test(object.key.slice(prefix.length)))) {
-        this.#newestUploadAt = newestOf(listed, this.#newestUploadAt);
+        if (!this.#deps.prepareShutdownSync)
+          this.#newestUploadAt = newestOf(listed, this.#newestUploadAt);
         return;
       }
       await this.#unlessStopped(signal, this.#sleep(OPEN_POLL_MS, signal));
@@ -740,6 +744,7 @@ export class StreamSupervisor {
         if (reading === mine) reading = undefined;
       });
     };
+    if (this.#deps.prepareShutdownSync && !this.#resumed) readBucket();
     for (;;) {
       const walBytes = await this.#untilOverLimit(TICK_MS, signal, () => {
         this.#pruneDaily(generation, signal);
@@ -757,58 +762,53 @@ export class StreamSupervisor {
     return this.#deps.cloud ? 5 * 60_000 : 0;
   }
 
-  /**
-   * Reads the live generation's newest file and forgets the commits it covers, then
-   * checks the bucket when that is due: after a failed read, or with a problem named, at most every
-   * ten minutes; otherwise daily. `read` is cancelled once the run has stopped, once the stream
-   * pauses, or once a newer read has replaced this one; a listing answered after that changes nothing
-   * and starts no check: it may be older than the newer read's.
-   */
   async #readBucket(generation: string, signal: AbortSignal, read: AbortSignal): Promise<void> {
-    const answer = await this.#newestUpload(generation, read);
-    if (read.aborted) return;
-    if (answer.ok) {
-      this.#unreadableLoggedAt = null;
-      this.#newestUploadAt = answer.newest;
-    } else {
-      this.#noteUnreadable(answer.failure);
-    }
-    this.#commits.settle(this.#lagWith(this.#newestUploadAt).coveredUpTo);
-    const now = this.#monotonic();
-    if (!answer.ok || this.#status.bucketProblem !== null) {
-      await this.#classifyBucket(false, signal);
-    } else if (now - this.#lastProbeAt >= PROBE_EVERY_MS) {
-      this.#lastProbeAt = now;
-      await this.#classifyBucket(true, signal);
-    }
-  }
-
-  /**
-   * Level 0 each time; level 1 as well once a commit has waited longer than level 0 is sure to keep
-   * a file, since it may have been compacted and tidied between two reads.
-   */
-  async #newestUpload(
-    generation: string,
-    signal: AbortSignal,
-  ): Promise<{ ok: true; newest: Date | null } | { ok: false; failure: FailureFields }> {
+    let failed = false;
     try {
       let newest = await newestUpload(
         this.#store,
         generation,
         { level: 0, floor: this.#newestUploadAt },
-        { signal },
+        { signal: read },
       );
-      if (this.#lagWith(newest).lagMs > L0_RETENTION_MS) {
-        newest = await newestUpload(
-          this.#store,
-          generation,
-          { level: 1, floor: newest },
-          { signal },
-        );
+      if (read.aborted) return;
+      if (this.#deps.prepareShutdownSync) {
+        // A repack or a partial upload can be newer than a sale it omits.
+        // A sale during sync must wait for the next check.
+        if (this.#commits.pending().length) {
+          const before = this.#instant();
+          const current = await this.checkShutdownUpload(read);
+          if (read.aborted) return;
+          if (current) {
+            this.#commits.settle(before.steady);
+            this.#newestUploadAt = new Date(before.wall);
+          }
+        }
+      } else {
+        if (this.#lagWith(newest).lagMs > L0_RETENTION_MS) {
+          newest = await newestUpload(
+            this.#store,
+            generation,
+            { level: 1, floor: newest },
+            { signal: read },
+          );
+          if (read.aborted) return;
+        }
+        this.#newestUploadAt = newest;
+        this.#commits.settle(this.#lagWith(newest).coveredUpTo);
       }
-      return { ok: true, newest };
+      this.#unreadableLoggedAt = null;
     } catch (error) {
-      return { ok: false, failure: failureFields(error) };
+      if (read.aborted) return;
+      failed = true;
+      this.#noteUnreadable(failureFields(error));
+    }
+    const now = this.#monotonic();
+    if (failed || this.#status.bucketProblem !== null) {
+      await this.#classifyBucket(false, signal);
+    } else if (now - this.#lastProbeAt >= PROBE_EVERY_MS) {
+      this.#lastProbeAt = now;
+      await this.#classifyBucket(true, signal);
     }
   }
 

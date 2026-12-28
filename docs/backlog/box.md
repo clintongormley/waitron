@@ -448,6 +448,10 @@ loose ends below. Coordinate naming with A917 and failover addressing with A947.
 
 ## Loose ends left by SQLite slice 2 Task 7 (#619, how current the bucket copy is).
 
+- Restore dates a copy by its newest file (`apps/server/src/restore-storage.ts:91`). Repacking old
+  transactions can make that date later than a missing sale. Check the date shown during restore.
+- Retire the file-time estimate in `packages/stream/src/supervisor.ts` when the remaining rehearsals
+  use Litestream’s position check. The server enables it in `apps/server/src/stream-host.ts:582`.
 - A commit that changes no row but writes to the side file, such as a schema change or a pragma
   such as `user_version`, is not reported, so the lag can read low.
 - An update that writes the same value, straight after a schema-only commit, is still reported,

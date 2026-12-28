@@ -11,7 +11,7 @@ export const COMMIT_GRANULARITY_MS = 10_000;
 export interface LagInput {
   /** Commits not yet known to be in the bucket, oldest first, as [first, last]. */
   pending: readonly (readonly [number, number])[];
-  /** The newest file seen in the live generation, by the bucket's clock; null before any. */
+  /** Use null when position checks already settled the confirmed commits. */
   newestUploadAt: Date | null;
   /** The bucket's clock minus this timeline, measured from a write this box made. */
   skewMs: number;
@@ -23,7 +23,7 @@ export interface LagInput {
  * which the bucket is taken to hold everything. Zero when nothing waits — never "time since the
  * last upload", which would call a quiet night stale.
  *
- * A file is stamped when its upload finished, and holds data written some time before, so a commit
+ * Without a sync socket a file is stamped when its upload finished, and holds data written some time before, so a commit
  * landing in between counts as covered: the figure can be understated by the time between a file's
  * newest data and its upload. It is also understated by commits the store does not report (see
  * `StoreHandle.onCommit` in `@waitron/store`).

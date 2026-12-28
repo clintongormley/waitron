@@ -2699,6 +2699,106 @@ describe("freshness", () => {
     masterKeyId: "0123456789abcdef",
   };
 
+  function positions() {
+    const state = {
+      local: 1,
+      uploaded: 1,
+      hold: false,
+      commands: [] as FakeChild[],
+      sync(args: readonly string[], env: Readonly<Record<string, string>>) {
+        const reply = { db_path: args.at(-1), txid: state.local, replica_txid: state.uploaded };
+        const command = new FakeChild(args, env, JSON.stringify(reply), []);
+        state.commands.push(command);
+        if (!state.hold) command.exit(0);
+        return command;
+      },
+    };
+    return state;
+  }
+
+  it("keeps an offline sale waiting after restart when only older transactions are repacked", async () => {
+    const position = positions();
+    const h = await streaming({ cloud: true, recovery, sync: position.sync });
+    await h.supervisor.stop();
+    const meta = join(h.directory, ".venue.db-litestream", "ltx", "0");
+    mkdirSync(meta, { recursive: true });
+    writeFileSync(join(meta, "0000000000000001-0000000000000001.ltx"), "state");
+    h.clock.advance(2 * MINUTE);
+    position.local = 2;
+    const next = h.successor();
+    await next.start();
+    await h.clock.until(() => next.status().state === "streaming");
+    expect(next.status().generation).toBe(h.generation);
+    h.clock.advance(2000);
+    h.store.upload(l1(h.generation, 1));
+    for (let tick = 0; tick < 16; tick++) await h.clock.next();
+    await h.clock.asleep();
+    expect.soft(next.status().lastConfirmedUploadAt).toBeNull();
+    expect(next.status().lagMs).toBeGreaterThanOrEqual(15 * MINUTE);
+    await h.store.delete(fullCopyOf(h.generation));
+    h.store.upload(l1(h.generation, 2));
+    position.uploaded = 2;
+    for (let tick = 0; tick < 5; tick++) await h.clock.next();
+    await vi.waitFor(() => expect(next.status().lagMs).toBe(0));
+    expect(next.status().lastConfirmedUploadAt).toBe(h.clock.now().toISOString());
+  });
+
+  it("does not clear the second sale when the first upload arrives after both sales", async () => {
+    const position = positions();
+    const h = await streaming({ sync: position.sync });
+    await vi.waitFor(() => expect(h.supervisor.status().lastConfirmedUploadAt).not.toBeNull());
+    const first = h.supervisor.status().lastConfirmedUploadAt;
+    h.clock.advance(1000);
+    h.commit();
+    h.clock.advance(2000);
+    h.commit();
+    position.local = 3;
+    position.uploaded = 2;
+    h.clock.advance(4000);
+    h.store.upload(l0(h.generation, 2));
+    for (let tick = 0; tick < 16; tick++) await h.clock.next();
+    await h.clock.asleep();
+    expect.soft(h.supervisor.status().lastConfirmedUploadAt).toBe(first);
+    expect(h.supervisor.status().lagMs).toBeGreaterThan(15 * MINUTE);
+    position.uploaded = 3;
+    await h.clock.next();
+    await vi.waitFor(() => expect(h.supervisor.status().lagMs).toBe(0));
+  });
+
+  it("counts a restart with storage down even before another sale", async () => {
+    const h = await harness({ sync: positions().sync });
+    h.store.down = true;
+    await h.supervisor.start();
+    await h.clock.until(() => h.clock.monotonic() > 16 * MINUTE);
+    expect(h.supervisor.status().lagMs).toBeGreaterThan(15 * MINUTE);
+  });
+
+  it("confirms the opening copy immediately and leaves a sale during the check waiting", async () => {
+    const position = positions();
+    position.hold = true;
+    const h = await harness({ sync: position.sync, bucketAheadMs: 30 * MINUTE });
+    await h.supervisor.start();
+    await h.clock.until(() => h.litestream.running() !== undefined);
+    h.commit();
+    h.store.upload(fullCopyOf(h.supervisor.status().generation!));
+    await h.clock.until(() => h.supervisor.status().state === "streaming");
+    expect(h.supervisor.status().lastConfirmedUploadAt).toBeNull();
+    await vi.waitFor(() => expect(position.commands).toHaveLength(1));
+    const at = h.clock.now().toISOString();
+    h.clock.advance(20000);
+    h.commit();
+    h.clock.step(-MINUTE);
+    h.clock.advance(2000);
+    position.commands[0]!.exit(0);
+    await vi.waitFor(() => expect(h.supervisor.status().lastConfirmedUploadAt).toBe(at));
+    expect(h.supervisor.status().lagMs).toBe(2000);
+    await h.clock.next();
+    await vi.waitFor(() => expect(position.commands).toHaveLength(2));
+    await h.supervisor.stop();
+    expect(h.supervisor.status().lastConfirmedUploadAt).toBe(at);
+    expect(h.supervisor.status().lagMs).toBeGreaterThan(2000);
+  });
+
   it.each([true, false])(
     "measures stalled sales after Cloud resume with a later commit %s",
     async (later) => {

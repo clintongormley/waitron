@@ -172,9 +172,7 @@ export async function refuseIfSourceLive(args: {
 }): Promise<Date | null | undefined> {
   if (args.oldBoxGone) return undefined;
   const call = { signal: args.signal };
-  // Every level, not only the two the supervisor reads: compaction to higher levels and the weekly
-  // full copy run on their own schedules, and nothing here has established that a live
-  // generation's newest file is always at level 0 or 1.
+  // Compaction and the weekly full copy can write to higher levels independently.
   const newest = await newestUpload(args.store, args.generation, {}, call);
   if (newest === null) return null;
   const skewMs = await measureBucketSkew(args.store, args.now, call);
