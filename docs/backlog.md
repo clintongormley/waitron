@@ -167,7 +167,7 @@ that bundle's heading in the area's file: take a bundle as one pull request.
   [till plan](superpowers/plans/2026-12-26-f-a2361-finish-table.md#till-pr--owner-lands).
 
 - **A2011: every receipt or invoice Waitron issues is printed or emailed** (fiscal, the owner lands
-  it). In **Find a bill**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
+  it). In **Bills**, you can choose a full invoice for a sent Counter order before taking payment on a till that can take orders and payments. **A2298** remains open for parked, unsent Counter orders on phones. For those orders, an issued receipt or a till without order rights, make the receipt a full invoice after payment. Keep the delivery choice in the table menu until **Print the bill** offers it. Check the remaining final payments and delayed card answers. Left open by A2011
   parts 1, 2, 3a, 3b, 3f, 3l and 3m. Check delivery after **Back** during a card payment at a table,
   and after **Check again** at the Counter with and without **Back**.
   Cover a late receipt request that fails again on the next sign-in.
@@ -230,7 +230,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   [Detail](backlog/fiscal.md#a447-a-part-payment-whose-payer-wants-a-receipt-is-an-advance).
 
 - **A2178. Take a booking's deposit or advance payment on Waitron's card reader, then offer Refund to card on No-show, Cancel and Refund** (owner, 2026-12-20: "Build now, card later"). Fiscal: the owner lands it.
-  A booking payment recorded outside Waitron says **Other** on the receipt and emailed document, as in Find a bill.
+  A booking payment recorded outside Waitron says **Other** on the receipt and emailed document, as in Bills.
 
 - **A448. Whether a customer's email address alone satisfies TRLGDCU art. 63.3 for an emailed full invoice.**
   [Detail](backlog/fiscal.md#decisions-and-deliberate-limits) _2026-10-12: the product no longer asks for consent at all — A231q's tasks C1a and C1b
@@ -526,12 +526,12 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
   balance, you can choose a replacement on table Pay or Counter. The box checks the
   device’s zones before reporting a late decline or overpayment. When a counted card covers the balance,
   Pay shows **Paid** without a tick and keeps **Check again**. Open a fully held bill in
-  **Find a bill** for the same choices. Pay warns you before you replace
+  **Bills** for the same choices. Pay warns you before you replace
   an unanswered card. After a cash replacement, **Check again** on **Paid** checks
-  the original card. On table Pay, at the Counter and in **Find a bill**, the receipt shows the last
+  the original card. On table Pay, at the Counter and in **Bills**, the receipt shows the last
   check when available and updates when the reader answers. Reopening a bill shows the declined payment and,
   when different, the amount still owed.
-  In **Find a bill**, you can choose **Split equally** or **An amount** on an unpaid bill.
+  In **Bills**, you can choose **Split equally** or **An amount** on an unpaid bill.
   After the first equal share, choose **Next: Guest 2** to take the next share.
   If you leave **Check again** with **Back**, a late confirmation can still trigger a
   [receipt request](superpowers/plans/2026-12-22-a2229-guest-two.md).
@@ -565,7 +565,7 @@ _Formerly the kitchen entries in the opening part of the old Track A (before A1)
 - **Small files in the till, after the device screens redesign (SPLIT-TILL-APP-REST, lane D).**
   Counter tender and reader retries live in `till-counter-tender.ts`. Bill payment confirmation,
   Stop and the result share `bill-payment-results.ts`. Table Order and Counter now
-  open Pay through `bill-payment-checks.ts`. Find a bill keeps selection, the collection window
+  open Pay through `bill-payment-checks.ts`. Bills keeps selection, the collection window
   and the receipt in `found-bill-opening.ts`. Language choices and content language refreshes
   share `till-languages.ts`. The Bill Pay dialog uses `bill-pay-charge.ts` for price checks, Cash,
   Other card machine, the second card question, waiting for the reader and confirmation.
@@ -1007,7 +1007,7 @@ Not in any track until the standalone primary is done.
   paid over on several cards, where the amount left does not go down when SumUp returned one of
   them, so cash from another card can give back too much; a table left open when the payment on
   account that holds the money was the one returned; the Dashboard, which refuses that cash without
-  saying why; and Find a bill, which still says the money is left to refund. Fix Find a bill before
+  saying why; and Bills, which still says the money is left to refund. Fix Bills before
   opening online ordering to restaurants (words in the
   [plan](superpowers/plans/2026-12-25-a1342-refund-already-returned.md#what-stays-open)).
   A trial that counted the old box's refund on the new box (24 December 2026, not landed;
@@ -1506,7 +1506,7 @@ Spain-hosting assumption; wider country policy belongs to Cloud.
 | Q27–Q29 (paying a bill in parts, a table that leaves without paying, how a comp or discount shows)    | parts: server built (#721), the till does not use it yet; comps and discounts built (#916); leaving without paying built on the owner's decision (B17)                                                     | S3, S6 (A447); S10 **answered** (adviser 1.10) |
 | Q31 (correct an issued ticket by differences or by substitution)                                      | `recordCorrection` files a receipt's or full invoice's correction by substitution (`"S"`) when it stays above zero, by differences (`"I"`) to zero, after a correction by differences, after a correction of the invoice a replacement replaced, when a restated rate would be below zero, leave VAT on no base or no VAT where the base carries a cent (owner's choice, 11 Dec; the record check accepts both), or have VAT 10.00 or more from base × rate (the check refuses more than 10.00), when the restated total reaches 100,000,000.00, or when its lines would take a line past its price or put back more than was taken (2026-11-28 design, D1–D3; A1642 PR 3; full invoices, as an R1 on `full_corrective` naming the stored customer, A1642 PR 4); the whole-order cancel credit and A802's part corrections call it                                                                                                              | **Answered**: the business's choice (art. 15.5; AEAT FAQ) |
 | Q32 (how a cancelled order's already-issued simplified invoice is undone)                             | **Close without paying** cancels the receipt of a bill nothing was served on, never paid and naming no customer; any other cancel with nothing served credits it in full with an R5 (C126), whatever AEAT has answered (A1619); one with anything served is refused, and **Close without paying** refuses a receipt AEAT refused that nothing replaced, or one filed under another installation that AEAT has not finally answered | S7 |
-| Q42 (a bill paid later by transfer: invoice now, or a proforma and the invoice on payment; F1 and F2) | the till's server closes such a bill as a deferred payment, invoice issued at the meal (`POST /api/working-orders/:id/close-deferred`, A275); the open bill's, the presented bill's and the Counter's Pay windows send it (A275 Task 7), and so does Find a bill's collection window for a bill waiting for payment or whose guests left without paying (full invoice plan PR 9b; A1972). The bill payment route accepts cash and card | Option 2 not lawful for a consumer; deposits S8, unpaid debts S6 |
+| Q42 (a bill paid later by transfer: invoice now, or a proforma and the invoice on payment; F1 and F2) | the till's server closes such a bill as a deferred payment, invoice issued at the meal (`POST /api/working-orders/:id/close-deferred`, A275); the open bill's, the presented bill's and the Counter's Pay windows send it (A275 Task 7), and so does the collection window in Bills for a bill waiting for payment or whose guests left without paying (full invoice plan PR 9b; A1972). The bill payment route accepts cash and card | Option 2 not lawful for a consumer; deposits S8, unpaid debts S6 |
 
 **The laboral advisor** (a _graduado social / gestoría_) has its own list in
 [asesor-laboral-questions.md](compliance/asesor-laboral-questions.md). Nothing there blocks the build;
