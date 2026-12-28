@@ -596,11 +596,11 @@ export async function readBillBalance(
       ? await reopenedMoneyAt(tx, workingOrderId, due)
       : undefined;
   const totalAtPay =
-    reopened?.returnedTotal === undefined
+    reopened?.returnedAdjustment === undefined
       ? issued
         ? subtractDecimal(meal, inAdvance)
         : meal
-      : centsToDecimal(reopened.returnedTotal);
+      : addDecimal(meal, centsToDecimal(reopened.returnedAdjustment));
   const funds = fundsOf(workingOrderId, totalAtPay, current);
   const alreadyRefunded = reopened && money(centsToDecimal(reopened.handedBack));
   const owed =

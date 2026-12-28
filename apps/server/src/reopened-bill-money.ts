@@ -22,7 +22,8 @@ import {
 /** A reopened bill's price after advances and give-backs, or the total
  * left by the other box's returned corrections. Negative owed means overpaid. */
 export interface ReopenedBillMoney {
-  returnedTotal?: number;
+  /** Apply the difference to the whole meal so its deposit stays in the displayed total. */
+  returnedAdjustment?: number;
   due: number;
   kept: number;
   owed: number;
@@ -32,6 +33,7 @@ type SaleMoney = {
   kept: number;
   own: string;
   invoice: string | null;
+  hasAdvance: number;
   givenBack: number;
   handedBack: number;
   advanceReturned: number;
@@ -61,9 +63,9 @@ async function readOnSale(
         (select case when v.restates_sale_id is null then v.id else v.corrects_sale_id end
           from bill_reopenings br join sales v on v.id = br.reopened_version_id
           where br.working_order_id = s.working_order_id and br.closed_at is null
-          and not exists (select 1 from bill_advances a join bill_payments p on p.id = a.bill_payment_id
-            where p.working_order_id = br.working_order_id)
           and exists (select 1 from handover_activations)) as invoice,
+        exists (select 1 from bill_advances a join bill_payments p on p.id = a.bill_payment_id
+          where p.working_order_id = s.working_order_id) as hasAdvance,
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack",
         ${handedBackCentsSql(sql`s.id`)} as "handedBack",
@@ -79,6 +81,7 @@ async function readOnSale(
       {
         own: row.own,
         invoice: row.invoice,
+        hasAdvance: row.hasAdvance,
         kept: Number(row.kept),
         givenBack: Number(row.givenBack),
         handedBack: Number(row.handedBack),
@@ -139,7 +142,8 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
   if (!sale.invoice) return;
   const invoice = saleId(sale.invoice);
   const returned = await readReturnedCorrections(tx, billId, invoice);
-  if (!returned.closedThere && !returned.some) return;
+  const useClose = returned.closedThere && !sale.hasAdvance;
+  if (!useClose && !returned.some) return;
   if (
     (await correctionTargetFor(tx, saleId(sale.own))) !== invoice ||
     (await correctionTargetFor(tx, invoice)) !== invoice
@@ -148,7 +152,7 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
 
   const closed = (await closedBillMoney(tx, [billId])).get(billId)!;
   const total = closed.kept + closed.owed;
-  if (returned.closedThere) return total;
+  if (useClose) return total;
 
   // A change of price alone leaves the same dishes. Compare with the last price
   // represented by lines here, before corrections that arrived without them.
@@ -161,7 +165,12 @@ function moneyAt(
   returnedTotal?: number,
 ): ReopenedBillMoney {
   const due = returnedTotal ?? decimalToCents(liveDue) + advanceReturned - givenBack;
-  return { due, kept, owed: due - kept, ...(returnedTotal === undefined ? {} : { returnedTotal }) };
+  return {
+    due,
+    kept,
+    owed: due - kept,
+    ...(returnedTotal === undefined ? {} : { returnedAdjustment: due - decimalToCents(liveDue) }),
+  };
 }
 
 /** What the reopened bill is overpaid ({@link ReopenedBillMoney}), or undefined when it is not. */

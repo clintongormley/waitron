@@ -1928,15 +1928,30 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     return (await send(box.app, box.cookie, "GET", `/api/parties/${partyId}/bills`)).json;
   }
 
-  it("A2473 keeps a new price on the same dishes after a returned refund", async () => {
+  it("A2473 counts refunds before and after the last copy once", async () => {
     const bill = await paid37();
-    const { billId } = bill;
+    await goodwill(bill, "3.00");
     const spare = await switched(bill, () => goodwill(bill));
     await comesBack(bill.venue, spare);
+    expect(corrections(spare)).toEqual(["old -3.00", "old -5.00"]);
+    ok(await reopenInPlace(spare, bill.billId));
+    expect(await money(spare, bill.billId)).toBe("open 29.00 29.00 0.00 0.00");
+    ok(await printReopened(spare, bill.billId));
+    expect(await money(spare, bill.billId)).toBe("settled 29.00 29.00 0.00 0.00");
+  });
+
+  it("A2473 counts the deposit once after a returned refund on the balance", async () => {
+    const { bill } = await withDeposit();
+    const { venue, billId, saleId } = bill;
+    const spare = await switched(bill, () => refund(venue, saleId, "5.00"));
+    await comesBack(venue, spare);
     ok(await reopenInPlace(spare, billId));
-    spare.db.run(sql`update working_order_lines set unit_price_gross = 2600, line_total = 2600
-      where working_order_id = ${billId} and unit_price_gross = 2500`);
-    expect(await money(spare, billId)).toBe("open 38.00 32.00 6.00 0.00");
+    expect.soft(await money(spare, billId)).toBe("open 66.50 66.50 0.00 0.00");
+    expect
+      .soft(await tableBalance(spare, billId))
+      .toMatchObject([{ workingOrderId: billId, total: "66.50", outstanding: "0.00" }]);
+    ok(await printReopened(spare, billId));
+    expect(await money(spare, billId)).toBe("settled 66.50 66.50 0.00 0.00");
   });
 
   it("A2473 Pay agrees with close after the other box gave back 5.00", async () => {
@@ -1950,7 +1965,12 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       { workingOrderId: billId, total: "32.00", outstanding: "0.00" },
     ]);
     const grouped = await inTx(spare, (tx) => reopenedBillMoney(tx, [billId]));
-    expect(grouped.get(billId)).toEqual({ due: 3200, kept: 3200, owed: 0, returnedTotal: 3200 });
+    expect(grouped.get(billId)).toEqual({
+      due: 3200,
+      kept: 3200,
+      owed: 0,
+      returnedAdjustment: -500,
+    });
     const answer = await send(
       spare.app,
       spare.cookie,
