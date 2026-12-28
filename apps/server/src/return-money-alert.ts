@@ -41,7 +41,8 @@ export async function returnMoney(tx: Transaction): Promise<Record<string, Canon
       from refunds r left join tenders t on t.id = r.tender_id
       left join bill_advances a on a.advance_sale_id = r.sale_id
       join unreturned b on b.id = coalesce(r.bill_payment_id, t.bill_payment_id, a.bill_payment_id)
-      where (not b.receipted or (b.held > 0 and r.bill_payment_id = b.id and r.sale_id is null))
+      where (not b.receipted or ((b.held > 0 or r.kept_tip_amount > 0)
+          and r.bill_payment_id = b.id and r.sale_id is null))
         and ((r.state = 'completed' and r.method in ('cash','card','outside_waitron'))
           or (r.state = 'pending' and r.method = 'card'))
     order by at desc, refunded, id`);

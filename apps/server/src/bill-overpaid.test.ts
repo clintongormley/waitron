@@ -50,6 +50,7 @@ import {
   inTx,
   partyRevisionOf,
   provisionBillVenue,
+  refundAsManager,
   send,
   seatedWith,
   statusOf,
@@ -3071,3 +3072,21 @@ it("limits the offered refund to what the provider has left on the card", async 
   });
   expect(result.json).toMatchObject({ refund: { state: "completed" } });
 });
+
+it.each(["cash", "outside_waitron"] as const)(
+  "lists a tip kept after day close and given back by %s in the switch warning",
+  async (method) => {
+    const { billId, paymentId } = await overpaidBill("cash");
+    const { closedAt } = await closeBillOnNextDay(venue, billId);
+    const app = venue.appAt(clockAtIso(new Date(closedAt.getTime() + 60_000).toISOString()));
+    expect((await keepAsTip(billId, "5.00", randomUUID(), app)).status).toBe(200);
+    const outside = method === "outside_waitron" && { outside: true as const };
+    const refund = { keptTip: true, tip: "5.00", ...outside } as const;
+    const answer = await refundAsManager({ ...venue, app }, billId, paymentId, "0.00", refund);
+    expect(answer.status).toBe(200);
+    const { money } = (await returnMoney(venue.db)) as { money: { lines: { orderId: string }[] } };
+    expect(money.lines.filter((line) => line.orderId === billId)).toMatchObject([
+      { cents: 500, tipCents: 500, method, refunded: true },
+    ]);
+  },
+);

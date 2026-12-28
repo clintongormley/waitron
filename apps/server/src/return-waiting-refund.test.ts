@@ -798,17 +798,20 @@ it("Missing money includes an advance even when its receipt came back", async ()
   expect(await moneyAlerts(spare)).toMatchObject([{ params: { lines: [payment] } }]);
 });
 
-it.each(["cash", "reader"] as const)(
+it.each([
+  ["cash", { cash: "13.00" }],
+  ["card", { reader: "13.00" }],
+] as const)(
   "Missing money names a refund of a %s payment made outside Waitron",
-  async (way) => {
+  async (method, part) => {
     const old = await oldBox();
     const id = await tabWith(old, "Steak");
     const spare = await takeOver(old);
-    const paid = await sale.payPart(old, id, { [way]: "13.00" });
+    const paid = await sale.payPart(old, id, part);
     ok(await refundAsManager(old, id, paid!, "5.00", { outside: true }));
     expect(await (await returning(old, spare))()).toBe("confirmed");
     expect((await moneyAlerts(spare))[0]?.params.lines).toMatchObject([
-      { cents: 1300, method: way === "cash" ? "cash" : "card", refunded: false },
+      { cents: 1300, method, refunded: false },
       { cents: 500, method: "outside_waitron", refunded: true },
     ]);
   },
