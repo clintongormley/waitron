@@ -179,6 +179,15 @@ it.each(["revoked", "invalid proof", "configure denied", "offline"])(
   },
 );
 
+it("does not report a Cloud refusal before the box has connected", async () => {
+  const f = await installationFixture(undefined, { unpaired: true });
+  try {
+    await expect(f.client.configureStream(source)).rejects.not.toHaveProperty("$metadata");
+  } finally {
+    await f.close();
+  }
+});
+
 it("resumes the running copy after the same venue reconnects", async () => {
   let token = "first";
   const f = await installationFixture(async (_v, saved, _req, res) => {

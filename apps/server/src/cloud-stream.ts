@@ -9,6 +9,14 @@ import {
   readInstallationReply,
 } from "./cloud-installation.js";
 
+class RevokedRegistration extends AppError<"cloud.binding_conflict"> {}
+
+export function captureConflict(state: SavedCloudState | undefined) {
+  return state?.lifecycle?.revoked
+    ? new RevokedRegistration("cloud.binding_conflict", {})
+    : new AppError("cloud.binding_conflict", {});
+}
+
 export class StreamAccessRefused extends CloudAccessRefused {
   // The storage probe recognises denied credentials by the SDK's forbidden response.
   readonly $metadata = { httpStatusCode: 403 };
@@ -114,7 +122,7 @@ export function streamConfigurator(
         if (
           refused ||
           error instanceof CloudAccessRefused ||
-          (error instanceof AppError && error.code === "cloud.binding_conflict")
+          error instanceof RevokedRegistration
         ) {
           refused = true;
           throw new StreamAccessRefused();

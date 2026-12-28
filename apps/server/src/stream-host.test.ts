@@ -849,6 +849,10 @@ describe("the live copy's wiring", () => {
           await vi.waitFor(() =>
             expect(rt.status()).toMatchObject({ bucketProblem: { reason: "access_denied" } }),
           );
+          expect(streamService(rt, () => true).describe()).toMatchObject({
+            running: false,
+            reason: "access_denied",
+          });
           deny = false;
           await rt.reload();
           await vi.waitFor(() => expect(binary.running()).toBeDefined(), { timeout: 10000 });

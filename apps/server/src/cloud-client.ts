@@ -1,4 +1,4 @@
-import { streamConfigurator } from "./cloud-stream.js";
+import { captureConflict, streamConfigurator } from "./cloud-stream.js";
 import { cloudHandoverConnection } from "./cloud-handover-connection.js";
 import {
   readCloudSignInAttempt,
@@ -435,10 +435,9 @@ export function createCloudConnection(input: CloudConnectionOptions) {
   async function captureState(signal?: AbortSignal) {
     const state = await read();
     if (!state?.view?.registration || isCloudDemo(state) || state.lifecycle?.revoked)
-      throw new AppError("cloud.binding_conflict", {});
+      throw captureConflict(state);
     await installationClient(state, save, options).refresh(signal);
-    if (state.lifecycle?.revoked || isCloudDemo(state))
-      throw new AppError("cloud.binding_conflict", {});
+    if (state.lifecycle?.revoked || isCloudDemo(state)) throw captureConflict(state);
     return state;
   }
   const registrationOf = (state: SavedCloudState | undefined) =>

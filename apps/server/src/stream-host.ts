@@ -802,9 +802,9 @@ export class StreamHost {
       if (notStarted === undefined) return { state: "off" };
       if (notStarted.reason === "access_denied") {
         return {
-          state: "opening",
+          state: "off",
           generation: null,
-          reason: null,
+          reason: notStarted.reason,
           stateSince: notStarted.stateSince,
           bucketProblem: { reason: notStarted.reason, since: notStarted.stateSince },
           lagMs: 0,
