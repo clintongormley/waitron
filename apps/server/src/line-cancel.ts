@@ -172,7 +172,11 @@ export async function requireBlockingAdvance(
       "adjustment",
     );
   } catch (error) {
-    if (error instanceof AppError && error.code === "bill.below_advances") return;
+    if (
+      error instanceof AppError &&
+      (error.code === "bill.below_advances" || error.code === "advance.exceeds_bill")
+    )
+      return;
     throw error;
   }
   throw invalid("outcome");

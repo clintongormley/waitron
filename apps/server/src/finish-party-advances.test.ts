@@ -6,6 +6,7 @@ import {
   advanceOutcomes,
   drawerEntries,
   incidents,
+  lineServiceCancellations,
   printJobs,
   tenders,
   workingOrders,
@@ -1329,6 +1330,26 @@ describe("a refund of a booking's payment", () => {
     );
     expect(quote.json).toMatchObject({ code: "advance.exceeds_bill" });
     expect(await statusOf(venue(), billId)).toBe("settled");
+
+    const v = venue();
+    ok(await reopenInPlace(v, billId));
+    const before = fiscalRecordCount(v);
+    const cancellations = () =>
+      v.db
+        .select()
+        .from(lineServiceCancellations)
+        .where(eq(lineServiceCancellations.lineId, lineId));
+    expect(await cancelItemHttp(v.db, v.app, v.cookie, billId, 1)).toMatchObject({
+      status: 409,
+      json: { code: "advance.exceeds_bill", params: { mealTotal: "0.00", advances: "6.00" } },
+    });
+    expect(await cancellations()).toEqual([]);
+    ok(
+      await cancelItemHttp(v.db, v.app, v.cookie, billId, 1, undefined, { outcome: "keep_charge" }),
+    );
+    expect(await cancellations()).toMatchObject([{ quantity: 1000, wasStarted: false }]);
+    expect(await balanceOf(billId)).toMatchObject({ total: "6.00", overpaid: "0.00" });
+    expect(fiscalRecordCount(v)).toBe(before);
   });
 
   it.each([
