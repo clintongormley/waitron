@@ -22,6 +22,7 @@ export interface CloudEmailGrant {
   enabled: boolean;
   paid?: boolean;
   collectionMail?: boolean;
+  signInCode?: boolean;
   invoiceBranding?: boolean;
   dailyReportStuckOrders?: boolean;
 }
@@ -277,13 +278,21 @@ interface CloudEmailDetails {
   expiresAt: string;
 }
 
-export interface CloudAccountEmail extends CloudEmailDetails {
-  class: "invitation" | "password_reset" | "email_change";
-  purpose?: "pin_recovery";
-  recipient: string;
-  code?: string;
-  codeExpiresAt?: string;
-}
+export type CloudAccountEmail = CloudEmailDetails & { recipient: string } & (
+    | {
+        class: "invitation" | "password_reset" | "email_change";
+        purpose?: "pin_recovery";
+        code?: string;
+        codeExpiresAt?: string;
+      }
+    | {
+        class: "password_reset";
+        purpose: "sign_in";
+        dashboardOrigin: string;
+        codeExpiresAt?: never;
+        code: string;
+      }
+  );
 export const cloudEmailLocale = (locale: string) => (locale.startsWith("es") ? "es-ES" : "en-GB");
 
 /** Cloud refuses an empty label; pass `empty` as "" where the notice can leave the name out. */
@@ -582,6 +591,9 @@ async function sendCloudMail(
     !state.view?.registration ||
     state.lifecycle?.revoked ||
     !state.lifecycle?.lease ||
+    (message.class === "password_reset" &&
+      message.purpose === "sign_in" &&
+      (!grant.enabled || grant.signInCode !== true)) ||
     (paid && (!grant.enabled || grant.paid !== true)) ||
     (typedRetry && !paid)
   )
