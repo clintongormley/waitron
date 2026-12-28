@@ -1068,6 +1068,7 @@ export async function runLiveReplacement(
   const grants: number[] = [];
   const credentials = async () => {
     grants.push(Date.now());
+    if (grants.length === 2) await delay(2100);
     const expiration = new Date(Date.now() + 2000);
     return { accessKeyId, secretAccessKey, sessionToken: "", expiration };
   };
