@@ -1,7 +1,7 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import { nextDate } from "../record-dates.js";
-import { html, nothing } from "lit";
+import { html, noChange, nothing } from "lit";
 import { originalEntry } from "../effective-entries.js";
 import type { AttendanceDayView, AttendanceChange } from "../attendance-contract.js";
 import { countedRows, type FixRow } from "./fix-my-hours-rows.js";
@@ -156,7 +156,7 @@ export function departmentFields(
   const select = (index: number) => {
     const missing = showErrors && !shift.changes[index]!.departments.length;
     return html`<div>
-      <span class="clock-label" ?data-invalid=${missing} aria-hidden="true"
+      <span class="clock-label" aria-hidden="true"
         >${hoursText(locale, "hours.department")} <strong>*</strong></span
       >
       <wt-combobox
@@ -167,7 +167,7 @@ export function departmentFields(
         .label=${hoursText(locale, "hours.department")}
         .options=${options}
         .values=${shift.changes[index]!.departments}
-        .error=${missing ? EMPTY_REQUIRED : ""}
+        error=${missing ? EMPTY_REQUIRED : ""}
         @wt-change=${(e: CustomEvent<{ values: string[] }>) => edit((rows) => (rows[index]!.departments = e.detail.values))}
       ></wt-combobox>
     </div>`;
@@ -194,8 +194,8 @@ export function departmentFields(
                 .disabled=${disabled}
                 name=${"change-time-" + (saved ? draft.tips!.indexOf(saved) : draft.tips!.length) + "-" + i}
                 .label=${hoursText(locale, "hours.changes_at") + suffix}
-                .value=${at ? local(at, zone).slice(11, 16) : ""}
-                .error=${showErrors && !ordered(shift, i) ? error : ""}
+                .value=${at ? local(at, zone).slice(11, 16) : noChange}
+                error=${showErrors && !ordered(shift, i) ? error : ""}
                 @wt-change=${(e: CustomEvent<{ value: string }>) =>
                   edit((rows) => {
                     const time = e.detail.value;

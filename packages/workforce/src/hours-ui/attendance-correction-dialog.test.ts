@@ -320,6 +320,17 @@ it("marks a blank added shift's empty fields and sends nothing when Save is pres
   expect(el.shadowRoot!.textContent).not.toContain("Worked would be");
   expect(sent).toEqual([]);
   const reason = field(el, "attendanceReason").shadowRoot!;
+  const why = field(el, "attendanceReason").previousElementSibling!;
+  expect
+    .soft(getComputedStyle(reason.querySelector("[part=field]")!).borderColor)
+    .toBe(getComputedStyle(why.querySelector("strong")!).color);
+  const time = field(el, "attendanceTime4");
+  time.focus();
+  await userEvent.keyboard("20");
+  const text = () => time.shadowRoot!.querySelector("[part=error]")?.textContent;
+  expect.soft(text()).toBe("Enter a valid time.");
+  await userEvent.keyboard("{ArrowLeft}{Backspace}");
+  expect.soft(text()).toBeUndefined();
   const control = reason.querySelector("textarea")!;
   await userEvent.click(page.elementLocator(control));
   await userEvent.keyboard("{Home}");
@@ -1116,8 +1127,8 @@ it("saves just the second shift's departments without asking the worker or requi
 
 it.each([
   ["attendanceTime4", "20", "Enter a valid time."],
-  ["attendanceDate4", "31022026", "Choose a valid date."],
-])("explains incomplete or impossible input in %s", async (name, keys, sentence) => {
+  ["attendanceDate4", "{Backspace}", "Choose a valid date."],
+])("explains incomplete input in %s", async (name, keys, sentence) => {
   const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
   await page.getByRole("button", { name: "Add a shift" }).click();
   const control = field(el, name);
@@ -1152,6 +1163,7 @@ it("explains a missing spring hour typed for a department change", async () => {
   ];
   const { el } = await mount({ managerDay: { name: "Javier", view } });
   await page.getByRole("button", { name: "Add a change of department" }).click();
+  await fill(el, "change-time-0-1", "01:30");
   await fill(el, "change-time-0-1", "02:30");
   await userEvent.click(save(el));
   const root = field(el, "change-time-0-1").shadowRoot!;
@@ -1171,9 +1183,16 @@ it("keeps department changes ordered within the shift and asks for a reason when
   expect(department.error).toBe(EMPTY_REQUIRED);
   expect(department.required).toBe(true);
   const label = department.previousElementSibling!;
-  expect(getComputedStyle(label).color).toBe(
-    getComputedStyle(label.querySelector("strong")!).color,
-  );
+  const red = getComputedStyle(label.querySelector("strong")!).color;
+  expect
+    .soft(getComputedStyle(department.shadowRoot!.querySelector("[part=field]")!).borderColor)
+    .toBe(red);
+  expect
+    .soft(
+      getComputedStyle(field(el, "change-time-0-1").parentElement!.previousElementSibling!).color,
+    )
+    .toBe(red);
+  expect(getComputedStyle(label).color).toBe(red);
   const name = "change-time-0-1";
   const change = field(el, name) as HTMLElementTagNameMap["wt-input"];
   expect.soft(change.error).toBe(EMPTY_REQUIRED);

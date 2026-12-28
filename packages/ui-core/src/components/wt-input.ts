@@ -311,6 +311,10 @@ export class WtInput extends LitElement {
 
   private readonly inheritedId = uniqueId("wt-input-inherited");
 
+  private requestUpdateForInput() {
+    if (this.error === EMPTY_REQUIRED) this.requestUpdate();
+  }
+
   private onInput(event: Event, input = event.target as HTMLInputElement): void {
     const locale = this.inputLocale;
     this.value = locale ? readDecimalInput(input, locale) : input.value;
@@ -448,7 +452,7 @@ export class WtInput extends LitElement {
         id=${inputId}
         part=${decoration?.inputPart ?? "native"}
         name=${this.name || nothing}
-        .value=${locale ? live(this.formatInputValue(this.value)) : this.value}
+        .value=${locale ? live(this.formatInputValue(this.value)) : this.badInputMessage ? live(this.value) : this.value}
         type=${locale || revealed ? "text" : this.type}
         inputmode=${this.inputMode || (locale ? "decimal" : nothing)}
         autocomplete=${decoration?.autocomplete ?? (this.autocomplete || DEFAULT_AUTOCOMPLETE[this.type] || nothing)}
@@ -470,6 +474,8 @@ export class WtInput extends LitElement {
         aria-controls=${listbox?.id ?? nothing}
         aria-activedescendant=${listbox?.activeId ?? nothing}
         @input=${this.onInput}
+        @keyup=${this.badInputMessage ? this.requestUpdateForInput : nothing}
+        @focusout=${this.badInputMessage ? this.requestUpdateForInput : nothing}
         @keydown=${listbox?.onKeydown ?? (search ? this.onSearchKeydown : nothing)}
         @blur=${listbox?.onBlur}
       />

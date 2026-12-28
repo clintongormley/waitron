@@ -41,6 +41,9 @@ export const correctionDialogStyles = css`
   .manager-fields :is(wt-textarea, wt-combobox):focus-within::part(field) {
     border-color: var(--wt-color-primary);
   }
+  .manager-fields :is(wt-textarea, wt-combobox)[error]:not([error=""])::part(field) {
+    border-color: var(--wt-color-danger);
+  }
   .manager-fields :is(wt-textarea, wt-combobox)[error=""]:not([invalid])::part(field) {
     --wt-focus-ring: none;
   }
@@ -161,7 +164,7 @@ export const correctionDialogStyles = css`
     color: var(--wt-color-text-muted);
     font-size: calc((var(--wt-font-size-sm) + var(--wt-font-size-md)) / 2);
   }
-  .clock-label[data-invalid],
+  .clock-label:has(+ [error]:not([error=""]), + .time-field > [error]:not([error=""])),
   .clock-label strong {
     color: var(--wt-color-danger);
   }

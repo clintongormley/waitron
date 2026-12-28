@@ -648,7 +648,7 @@ export class AttendanceCorrectionDialog extends LitElement {
         .label=${label}
         .value=${live(row.date)}
         .disabled=${this.busy || this.blocked}
-        .error=${this.#feedback.attempted ? error : ""}
+        error=${this.#feedback.attempted ? error : ""}
         @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, index, "date")}
       ></wt-input>`;
   }
@@ -745,7 +745,7 @@ export class AttendanceCorrectionDialog extends LitElement {
             .variant=${manager ? "outlined" : "filled"}
             .value=${live(row.time)}
             .disabled=${this.busy || this.blocked}
-            .error=${this.#feedback.attempted ? errors.rows[index]!.time : ""}
+            error=${this.#feedback.attempted ? errors.rows[index]!.time : ""}
             @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit(event, index, "time")}
           ></wt-input
           >${dateSuffix ? html`<span class="day-offset" aria-hidden="true">${dateSuffix.trim()}</span>` : nothing}
