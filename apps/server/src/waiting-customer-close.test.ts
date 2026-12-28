@@ -1360,12 +1360,10 @@ describe("changing the customer of a reopened bill", () => {
         offered: true,
         reopened: true,
       });
-
-      const customer = LIGHTHOUSE_FIXED;
-      const body = { submissionId: randomUUID(), recipient: customer, reopened: true };
+      const body = { submissionId: randomUUID(), recipient: LIGHTHOUSE_FIXED, reopened: true };
       await okd(send(venue().app, adminCookie, "POST", path, body));
 
-      expect(await waitingFor(tabId)).toEqual(customer);
+      expect(await waitingFor(tabId)).toEqual(LIGHTHOUSE_FIXED);
     },
   );
 
