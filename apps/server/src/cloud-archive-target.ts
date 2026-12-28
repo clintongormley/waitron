@@ -55,6 +55,7 @@ export interface CloudArchiveTarget {
   >;
   /** The last stored time this box's file holds, whether or not Cloud is still connected. */
   readLastStoredAt?(): Promise<number | null>;
+  reconcile?(signal: AbortSignal): Promise<CloudArchiveOutcome | undefined>;
   roomNeeded(plaintextBytes: number): Promise<number>;
   store(input: CloudArchiveInput): Promise<CloudArchiveOutcome>;
 }
@@ -177,7 +178,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
   const now = deps.now ?? (() => new Date());
   let running = false;
 
-  return {
+  const target: CloudArchiveTarget = {
     id: "cloud",
     async readCaptureState() {
       const status = await deps.connection?.status();
@@ -216,10 +217,18 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
       }
       return ciphertextBytes + waiting;
     },
+    reconcile: (signal) => delivery.run(signal),
     async store(input) {
+      return (await delivery.run(input.signal, input)) ?? unavailable();
+    },
+  };
+  const delivery = {
+    async run(
+      signal: AbortSignal,
+      input?: CloudArchiveInput,
+    ): Promise<CloudArchiveOutcome | undefined> {
       const { connection } = deps;
       if (running || !connection) return { stored: false, errorCode: "cloud.unavailable" };
-      const { signal } = input;
       const allowed = () => {
         if (signal.aborted || !deps.isPrimary()) unavailable();
       };
@@ -283,6 +292,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
           let grant = await reserve(pending);
           let metadata = pending.metadata;
           if (!metadata) {
+            if (!input) unavailable();
             await rm(file, { force: true });
             const scratch = join(deps.stateDir, SCRATCH_DIR);
             await mkdir(scratch, { recursive: true, mode: 0o700 });
@@ -336,6 +346,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
         };
 
         const previous = state.pending;
+        let reconciled = false;
         if (previous?.metadata) {
           const metadata = previous.metadata;
           allowed();
@@ -347,12 +358,19 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
             allowed();
             if (pendingExpired(previous, now().getTime())) await clearPending();
             else if (previous.uploaded) throw error;
-            else await deliver(previous);
+            else {
+              await deliver(previous);
+              reconciled = true;
+            }
           }
-          if (published) await complete(previous, metadata);
+          if (published) {
+            await complete(previous, metadata);
+            reconciled = true;
+          }
         } else if (previous && pendingExpired(previous, now().getTime())) {
           await clearPending();
         }
+        if (!input) return reconciled ? { stored: true, errorCode: null } : undefined;
         if (input.plaintextBytes < 1 || input.plaintextBytes > MAX_CLOUD_EXPANDED_BYTES)
           unavailable();
         let pending = state.pending;
@@ -370,4 +388,5 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
       }
     },
   };
+  return target;
 }

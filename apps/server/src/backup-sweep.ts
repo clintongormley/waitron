@@ -509,22 +509,8 @@ async function stageBackup(
     const { target, readClock } = deps.cloud;
     let cloudEntries: ArchiveInputEntry[];
     let cloudBytes: number;
-    const report = (result: Awaited<ReturnType<CloudArchiveTarget["store"]>>) => {
-      if (!result.stored && deps.signal.aborted) return;
-      if (deps.outcomes)
-        recordBackupOutcome(deps.outcomes, target.id, result.stored, stamp.toISOString());
-      deps.log(
-        result.stored ? "info" : "warn",
-        result.stored ? "backup.destination_completed" : "backup.destination_failed",
-        { destination: target.id, errorCode: result.errorCode },
-      );
-      deps.onDestinationResult?.({
-        id: target.id,
-        stored: result.stored,
-        uploadErrorCode: result.errorCode,
-        pruneErrorCode: null,
-      });
-    };
+    const report = (result: Awaited<ReturnType<CloudArchiveTarget["store"]>>) =>
+      reportCloud(deps, stamp, result);
     if (encryptedDir) {
       await rm(encryptedDir, { recursive: true, force: true });
       encryptedDir = undefined;
@@ -861,6 +847,61 @@ export function createBackupSchedule(
   };
 }
 
+function reportCloud(
+  deps: BackupRunDeps,
+  stamp: Date,
+  result: Awaited<ReturnType<CloudArchiveTarget["store"]>>,
+) {
+  if (!result.stored && deps.signal.aborted) return;
+  if (deps.outcomes)
+    recordBackupOutcome(deps.outcomes, "cloud", result.stored, stamp.toISOString());
+  deps.log(
+    result.stored ? "info" : "warn",
+    result.stored ? "backup.destination_completed" : "backup.destination_failed",
+    { destination: "cloud", errorCode: result.errorCode },
+  );
+  deps.onDestinationResult?.({
+    id: "cloud",
+    stored: result.stored,
+    uploadErrorCode: result.errorCode,
+    pruneErrorCode: null,
+  });
+}
+
+async function weeklyUploadDue(
+  deps: Omit<BackupSweepDeps, "sleep">,
+  cloud: NonNullable<BackupSweepDeps["cloud"]>,
+): Promise<boolean> {
+  const now = () => deps.now?.() ?? new Date();
+  try {
+    let saved = await cloud.target.readCaptureState?.();
+    if (saved?.weeklyVenueId && saved.pending) {
+      const result = await cloud.target.reconcile?.(deps.signal);
+      if (!result) return true;
+      reportCloud(deps, now(), result);
+      if (!result.stored) return false;
+      saved = await cloud.target.readCaptureState?.();
+    }
+    if (!saved?.weeklyVenueId || saved.storedAt == null || saved.pending) return true;
+    const clock = await cloud.readClock();
+    const at = now().getTime();
+    return (
+      saved.storedAt > at ||
+      at >=
+        weeklyCloudDueMs(
+          deps.schedule,
+          clock,
+          new Date(saved.storedAt),
+          saved.weeklyVenueId,
+          deps.jitterSeed,
+        )
+    );
+  } catch (error) {
+    reportCloud(deps, now(), { stored: false, errorCode: codeOf(error) });
+    return false;
+  }
+}
+
 async function tick(
   deps: Omit<BackupSweepDeps, "sleep">,
   kind: ActiveBackupRun["kind"],
@@ -871,28 +912,11 @@ async function tick(
       kind === "scheduled" &&
       cloud?.liveCopy?.() &&
       !deps.outcomes?.failed.has("stream") &&
-      !deps.outcomes?.failed.has("spare")
+      !deps.outcomes?.failed.has("spare") &&
+      !(await weeklyUploadDue(deps, cloud))
     ) {
-      const saved = await cloud.target.readCaptureState?.().catch(() => undefined);
-      if (saved?.weeklyVenueId && saved.storedAt != null && !saved.pending) {
-        const clock = await cloud.readClock().catch(() => undefined);
-        const now = (deps.now?.() ?? new Date()).getTime();
-        if (
-          clock &&
-          saved.storedAt <= now &&
-          now <
-            weeklyCloudDueMs(
-              deps.schedule,
-              clock,
-              new Date(saved.storedAt),
-              saved.weeklyVenueId,
-              deps.jitterSeed,
-            )
-        ) {
-          if (!deps.backends.length) return;
-          return await runOnce({ ...deps, cloud: undefined });
-        }
-      }
+      if (!deps.backends.length || deps.signal.aborted) return;
+      return await runOnce({ ...deps, cloud: undefined });
     }
     await runOnce(deps);
   } catch (err) {

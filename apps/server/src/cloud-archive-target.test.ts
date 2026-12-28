@@ -637,3 +637,32 @@ it("uses the registered venue for a weekly file after restart", async () => {
     weeklyVenueId: f.status.registration!.venueId,
   });
 });
+
+it("reconciles weekly publication across restart and requests fresh bytes only after expiry", async () => {
+  const f = await fixture();
+  f.status.installation!.weekly = true;
+  f.loseReply();
+  const first = f.input();
+  expect(await createCloudArchiveTarget(f.deps).store(first)).toEqual(failed);
+  f.advance(25 * 3600000);
+  const target = createCloudArchiveTarget(f.deps);
+  expect(await target.reconcile?.(first.signal)).toEqual({ stored: true, errorCode: null });
+  expect(await target.readCaptureState?.()).toMatchObject({
+    pending: false,
+    storedAt: first.at.getTime(),
+  });
+  expect(f.reservations).toHaveLength(1);
+  const upload = f.deps.upload;
+  f.deps.upload = async () => {
+    throw Error("offline");
+  };
+  expect(await target.store(f.input())).toEqual(failed);
+  expect(await target.reconcile?.(first.signal)).toEqual(failed);
+  f.advance(86400000);
+  f.deps.upload = upload;
+  expect(await target.reconcile?.(first.signal)).toBeUndefined();
+  expect(await target.readCaptureState?.()).toMatchObject({ pending: false });
+  expect((await target.store(f.input())).stored).toBe(true);
+  expect(f.uploads).toHaveLength(2);
+  expect(f.uploads).not.toContain(f.reservations[1]);
+});

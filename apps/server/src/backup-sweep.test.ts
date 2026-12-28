@@ -733,6 +733,11 @@ describe("runOnce (fan-out)", () => {
       pending: false,
       weeklyVenueId: "venue",
     };
+    const readCaptureState = vi.fn(async () => saved);
+    const reconcile = vi.fn(async () => {
+      saved.pending = false;
+      return { stored: true, errorCode: null };
+    });
     const restart = (backends: StorageBackend[], resumeCloudDeadline = true) =>
       createBackupSchedule({
         ...base,
@@ -750,7 +755,8 @@ describe("runOnce (fan-out)", () => {
             id: "cloud",
             roomNeeded: async () => 0,
             store,
-            readCaptureState: async () => saved,
+            reconcile,
+            readCaptureState,
           },
         },
       });
@@ -758,6 +764,18 @@ describe("runOnce (fan-out)", () => {
       restart(backends, resume).pass(base.now(), base.signal);
     await pass([]);
     expect(archive).not.toHaveBeenCalled();
+    saved.pending = true;
+    await pass([]);
+    expect(reconcile).toHaveBeenCalledOnce();
+    expect(archive).not.toHaveBeenCalled();
+    readCaptureState.mockRejectedValueOnce(Error("state unreadable"));
+    await pass([], false);
+    expect(outcomes.failed.has("cloud")).toBe(true);
+    expect(archive).not.toHaveBeenCalled();
+    readCaptureState.mockRejectedValueOnce(Error("state unreadable"));
+    const independent = new FakeBackend("local");
+    await pass([independent], false);
+    expect(independent.objects.size).toBe(1);
     await pass([local], false);
     expect(local.objects.size).toBe(1);
     expect(store).not.toHaveBeenCalled();
