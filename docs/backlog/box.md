@@ -153,8 +153,12 @@ written since ([plan](../superpowers/plans/2026-12-27-a-a950-go-back.md) and
 [when it stays](../../deploy/README.md#rehearsing-an-offered-install)). The rehearsal `upgrade-goes-back` passed in
 the emulator that day, and so did `upgrade-power-cut`. With a backup bucket only the going back was tried, not
 the power cut while the new version opens. The going back with a bucket passed once more on `main` with the
-check of the saved copy ([#7532](https://github.com/clintongormley/waitron/pull/7532)). Still open: the whole
-path on a real box with a signed offer.
+check of the saved copy ([#7532](https://github.com/clintongormley/waitron/pull/7532)). Three later runs of it
+failed before the going back: the copy to the bucket never started (twice), and the old server did not close
+in time (once). On 28 December, with the cures for both
+([#7649](https://github.com/clintongormley/waitron/pull/7649) and
+[#7663](https://github.com/clintongormley/waitron/pull/7663)), it passed. Still open: the whole path on a real
+box with a signed offer.
 
 **Historical design summary, 2026-10-29; retained receipts, superseded delivery requirements.**
 The approved design (27 October 2026, replaced on 9 November) follows the
