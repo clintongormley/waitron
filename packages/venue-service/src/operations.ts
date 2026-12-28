@@ -1,3 +1,4 @@
+import { waitingCollections } from "./department-collections.js";
 import { clearZoneMenus } from "./service-delete-settings.js";
 import { offeredKey } from "@waitron/menu/src/placement-offer.js";
 import { createHash } from "node:crypto";
@@ -621,8 +622,17 @@ export async function setZoneSalePolicyOverride<K extends keyof ZonePolicyField>
   field: K,
   value: ZonePolicyField[K],
 ): Promise<void> {
-  if (!(await listServiceZones(tx)).some((zone) => zone.id === zoneId)) {
-    throw new AppError("service_zone.not_found", { zoneId });
+  const zone = (await listServiceZones(tx)).find((row) => row.id === zoneId);
+  if (!zone) throw new AppError("service_zone.not_found", { zoneId });
+  if (field === "orderStart" && value === "table" && zone.serviceMode !== "table_tab") {
+    const waiting = await waitingCollections(tx, [zoneId], new Date(), "table");
+    if (waiting.length)
+      throw new AppError("zone.collection_waiting", {
+        zoneId,
+        zoneName: zone.name,
+        count: waiting.length,
+        displayName: waiting.flatMap((row) => row.targets.map((target) => target.name)).join(", "),
+      });
   }
   await tx
     .update(floorZones)

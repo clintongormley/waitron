@@ -178,6 +178,7 @@ are relative to this file.
 - **App and package styles keep text upright**, including placeholders and inherited values (owner, 2026-11-24, A1570).
   Guard: `scripts/no-italic-styles.test.ts`, weaker than its name: it reads written CSS declarations as text.
 - **Inherited field values use the shared cue** (owner, A1570). Keep “Same as…” and “(default)” out of inheritance wording.
+  The closed By zone summary says “Same as the department” when the whole section inherits its settings (A2523, round 7).
   Guard: `scripts/inherited-value-wording.test.ts`, weaker than its name.
   [Limits](../../docs/developers/conventions-ui.md#inherited-value-wording).
 - **Text in the brand colour reads `--wt-color-primary-text`; `--wt-color-primary` paints fills,

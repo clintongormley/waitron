@@ -39,3 +39,22 @@ export async function applyCounterService(
       .set({ tableOrdering: "off" })
       .where(inArray(floorZones.id, counters));
 }
+
+export async function clearLoneCounterOverrides(tx: Transaction, departmentId: string) {
+  const counters = await tx
+    .select({ id: floorZones.id })
+    .from(floorZones)
+    .where(
+      and(
+        eq(floorZones.departmentId, departmentId),
+        eq(floorZones.active, true),
+        eq(floorZones.orderStart, "counter"),
+      ),
+    )
+    .limit(2);
+  if (counters.length === 1)
+    await tx
+      .update(floorZones)
+      .set({ paidWhen: null, collectionNumber: null })
+      .where(eq(floorZones.id, counters[0]!.id));
+}

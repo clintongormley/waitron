@@ -955,7 +955,7 @@ del pedido para volver más tarde. Toca **Revisada** en los mismos sitios cuando
 clientes; el aviso no vuelve hasta que pase de nuevo todo el tiempo sin actividad.
 
 Para cambiar cuánto tiempo puede pasar sin actividad, ajusta **Mesa sin actividad** en la pestaña
-**Mesas** del departamento en el panel. Elige **Desactivado** para quitar el aviso y pulsa
+**Servicio de mesa** del departamento en el panel. Elige **Desactivado** para quitar el aviso y pulsa
 **Guardar**.
 
 ## Marchar un grupo en espera {#held-course-warning}
@@ -1721,16 +1721,17 @@ Si la pestaña **Traslados** del panel no puede cargar los ajustes de un departa
 
 ## Vender para tomar aquí o para llevar {#eat-here-or-take-away}
 
-Si la comida para llevar tiene otro tipo de IVA, abre la pestaña **Servicio** del departamento
-en el panel. **Cómo se vende** ofrece **Para tomar
-aquí**, **Para llevar** o **Se elige en la caja**. Si el departamento tiene **Mostrador** y eliges **Se elige en la caja**, **Empieza como**
-fija la opción inicial de los pedidos de mostrador. Los pedidos abiertos conservan su opción.
+Si la comida para llevar tiene otro IVA, abre **Servicio en mostrador** en el departamento
+y busca **Los pedidos son**. Si no hay mostrador, abre **Datos**, donde la opción se llama
+**Los pedidos sin mesa son**. Elige **Para tomar aquí**, **Para llevar** o **Preguntar**. Con
+**Preguntar**, el personal elige en cada pedido. En **Empieza como**, indica la opción habitual
+del mostrador. Los pedidos abiertos conservan su opción.
 
 En el **Mostrador**, elige **Para tomar aquí** o **Para llevar** al pulsar **Cobrar**, incluso
 si solo sirves una bebida. Si envías el pedido primero, elige al pulsar **Enviar**. Al cobrar, la caja
 conserva esa elección.
 
-Con **Se elige en la caja**, también eliges al pulsar **Cobrar** si el pedido no tiene mesa, incluso en el comedor.
+Con **Preguntar**, también eliges al pulsar **Cobrar** si el pedido no tiene mesa, incluso en el comedor.
 
 Cada cuenta nueva en una mesa es **Para tomar aquí**. Si un cliente de una mesa pide
 algo para llevar, véndelo en el **Mostrador**.
@@ -1775,19 +1776,19 @@ Toca la fila para abrir la mesa.
 ## Configurar las mesas del bar y la recogida {#bar-seating}
 
 Si atiendes a clientes sentados en el bar y también entregas pedidos para recoger, abre el
-departamento en **Departamentos** y usa **Añadir zona** para crear dos zonas. Elige **Servicio de mesa** para las mesas y **Servicio en
-mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
+departamento en **Departamentos** y usa **Datos → Añadir zona** para crear dos zonas. Elige **De mesa** para las mesas y **En mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
 de mesas en **Mesas** cuando atiendas a clientes sentados y la zona de recogida en
 **Mostrador** cuando entregues pedidos.
 En **Departamentos**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic en la fila o en **Editar** en su menú **⋮** para abrirla en otra pestaña y conservar la lista en la actual.
 
-Para editar una zona, abre su departamento y elígela en **Zonas**. Elige el servicio de cada
-zona. Para el **Servicio en mostrador**, indica cuándo se cobra y si se imprime un tique
-de recogida numerado. Elige **Heredar** en cualquiera de los dos ajustes para usar la opción
-del departamento, que muestra el botón con borde.
+Cambia el servicio de cada zona en **Datos** y pulsa **Guardar** y vuelve a abrir el departamento
+para ver las pestañas de esos servicios. En **Servicio en mostrador**, elige cuándo se cobra y si se imprime un tique de
+recogida numerado. Si tienes varios mostradores, abre uno en **Por zona** para cambiar
+cualquiera de los dos ajustes. Elige **Heredar** para volver a usar la opción del departamento.
+Si solo queda un mostrador, usa los dos ajustes del departamento.
 
-Para cambiar cuándo se avisa de una mesa sin pedido o sin actividad, abre la pestaña **Mesas**
+Para cambiar cuándo se avisa de una mesa sin pedido o sin actividad, abre la pestaña **Servicio de mesa**
 del departamento. Configura los avisos de [platos retenidos](kitchen-service.md#request-cooking)
 en **Orden de platos** y los de [platos retrasados](kitchen-service.md#service-lifetime) en
 **Estaciones de preparación**.

@@ -1,4 +1,3 @@
-import { chooseTableService } from "../testing/service-settings-fixture.js";
 import {
   departmentSave,
   departmentCancel,
@@ -153,15 +152,11 @@ it.each([
   expect(el.dialog!.kind).toBe(kind);
   expect("row" in el.dialog! && el.dialog!.row.id).toBe(id);
 });
-async function detailsAddZone(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
+async function zoneRows(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
   const form = await departmentForm(shell);
-  const list = form.shadowRoot!.querySelector("departments-list")!;
+  const list = form.shadowRoot!.querySelector("department-zone-rows")!;
   await list.updateComplete;
-  const action = list.shadowRoot!.querySelector<HTMLElement>("[data-test=add-zone-d1]")!;
-  await userEvent.click(action);
-  const el = await dialogs(shell);
-  expect(el.dialog).toEqual({ kind: "add-zone", departmentId: "d1" });
-  return { list, action, el };
+  return { form, list, root: list.shadowRoot! };
 }
 it("unknown action ids do not open a dialog or write", async () => {
   const { shell, request } = await mount();
@@ -262,41 +257,44 @@ it("refresh completion retains a newer externally delivered model", async () => 
   expect(shell.model.departments[0]!.name).toBe("New live name");
 });
 
-it("Cancel returns focus to Add zone on Details", async () => {
-  const { shell } = await mount("/venue-operations/department/d1");
-  const { list, action, el } = await detailsAddZone(shell);
-  departmentCancel(el).click();
-  await expect.poll(() => el.dialog).toBeUndefined();
-  await expect.poll(() => list.shadowRoot!.activeElement).toBe(action);
+it.each([0, 2])("saves a new zone with the department with %i prior zones", async (count) => {
+  const model = view();
+  model.zones = model.zones.slice(0, count);
+  model.floorZones = model.floorZones.slice(0, count);
+  const { shell, loaded, request } = await mount("/venue-operations/department/d1", model);
+  const next = structuredClone(model);
+  next.zones.push({ ...view().zones[0]!, id: "new", name: "Garden", serviceMode: "table_tab" });
+  next.floorZones.push({ id: "new", name: "Garden", active: true });
+  loaded(next);
+  const { form, root } = await zoneRows(shell);
+  await userEvent.click(root.querySelector("[data-test=add-zone]")!);
+  await userEvent.fill(
+    [...root.querySelectorAll("wt-input")].at(-1)!.shadowRoot!.querySelector("input")!,
+    "Garden",
+  );
+  await userEvent.click(
+    [...root.querySelectorAll("wt-segmented-control")]
+      .at(-1)!
+      .shadowRoot!.querySelector("[role=radio]")!,
+  );
+  expect(location.pathname).toBe("/venue-operations/department/d1");
+  const counter = count ? ["service"] : [];
+  expect(form.offeredTabs).toEqual(["details", ...counter, "periods"]);
+  departmentSave(form).click();
+  await expect.poll(() => shell.model.zones.find((row) => row.id === "new")?.name).toBe("Garden");
+  await expect
+    .poll(() => form.offeredTabs)
+    .toEqual(["details", "tables", ...counter, "periods", "floor-plans"]);
+  expect(request.mock.calls.filter((call) => call[1] !== "GET")).toEqual([
+    [
+      "/management-api/venue-service/departments/d1/settings",
+      "PUT",
+      expect.objectContaining({
+        zones: [{ name: "Garden", orderStart: "table", paidWhen: null, collectionNumber: null }],
+      }),
+    ],
+  ]);
 });
-it.each([0, 2])(
-  "adding a zone returns focus to Add zone on Details with %i prior zones",
-  async (count) => {
-    const model = view();
-    model.zones = model.zones.slice(0, count);
-    model.floorZones = model.floorZones.slice(0, count);
-    const { shell, loaded, request } = await mount("/venue-operations/department/d1", model);
-    const next = structuredClone(model);
-    next.zones.push({ ...view().zones[0]!, id: "new", name: "Garden" });
-    next.floorZones.push({ id: "new", name: "Garden", active: true });
-    loaded(next);
-    const { list, action, el } = await detailsAddZone(shell);
-    await chooseTableService(el);
-    await saveName(el, "Garden");
-    await expect.poll(() => el.dialog).toBeUndefined();
-    await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-    expect(location.pathname).toBe("/venue-operations/department/d1");
-    expect(shell.model.zones.find((row) => row.id === "new")!.name).toBe("Garden");
-    expect(request.mock.calls.filter((call) => call[1] === "POST")).toEqual([
-      [
-        "/management-api/venue-service/zones",
-        "POST",
-        { name: "Garden", departmentId: "d1", orderStart: "table" },
-      ],
-    ]);
-    await expect.poll(() => list.shadowRoot!.activeElement).toBe(action);
-  },
-);
 it.each(["cancel", "save"] as const)(
   "department Edit %s restores the originating row-menu trigger",
   async (ending) => {
@@ -319,38 +317,21 @@ it.each(["cancel", "save"] as const)(
     await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
   },
 );
-it("cancelling zone Edit returns focus to the originating zone menu", async () => {
+it("cancelling a zone deletion restores focus to its bin without navigating", async () => {
   const { shell } = await mount("/venue-operations/department/d1");
-  const { table } = await listTable(await departmentForm(shell));
-  const action = table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-zone-z1]")!;
-  const menu = action.closest("wt-row-actions")!;
-  await menu.updateComplete;
-  const trigger = menu.shadowRoot!.querySelector<HTMLButtonElement>("button")!;
-  await userEvent.click(page.elementLocator(trigger));
-  const push = vi.spyOn(history, "pushState");
-  action.focus();
-  await userEvent.keyboard("{Enter}");
-  expect(push).toHaveBeenCalledTimes(1);
+  const { root } = await zoneRows(shell);
+  const bin = root.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!;
+  await userEvent.click(bin);
+  const dialog = await dialogs(shell);
+  expect(dialog.dialog?.kind).toBe("delete-zone");
+  emit(dialog, "closed", {});
   await expect
-    .poll(() => location.pathname)
-    .toBe("/venue-operations/department/d1/view/zones/zone/z1");
-  const editor = shell.shadowRoot!.querySelector("zone-edit-dialog")!;
-  await editor.updateComplete;
-  const cancel = editor.shadowRoot!.querySelector("wt-button[slot=cancel]")!;
-  await userEvent.click(page.elementLocator(cancel));
-  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
-  const returned = await listTable(await departmentForm(shell));
-  const restored = returned.table
-    .shadowRoot!.querySelector("[data-test=edit-zone-z1]")!
-    .closest("wt-row-actions")!;
-  await restored.updateComplete;
-  await expect
-    .poll(() => restored.shadowRoot!.activeElement)
-    .toBe(restored.shadowRoot!.querySelector("button"));
-  history.forward();
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z1");
-  emit(shell.shadowRoot!.querySelector("zone-edit-dialog")!, "closed", { zoneId: "z1" });
-  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+    .poll(
+      () =>
+        bin.getRootNode() instanceof ShadowRoot && (bin.getRootNode() as ShadowRoot).activeElement,
+    )
+    .toBe(bin);
+  expect(location.pathname).toBe("/venue-operations/department/d1");
 });
 it("a late refresh refusal does not hide a newer successfully delivered snapshot", async () => {
   const { shell } = await mount();
@@ -419,14 +400,12 @@ it.each(["department", "zone"] as const)(
   "a removed %s editor returns to Add without writing",
   async (kind) => {
     const { shell, request } = await mount(
-      kind === "zone" ? "/venue-operations/department/d1" : "/venue-operations",
+      kind === "zone" ? "/venue-operations/department/d1/view/zones/zone/z1" : "/venue-operations",
     );
-    const { table } = await listTable(kind === "zone" ? await departmentForm(shell) : shell);
-    table
-      .shadowRoot!.querySelector<HTMLElement>(
-        `[data-test=${kind === "department" ? "open-department-d1" : "edit-zone-z1"}]`,
-      )!
-      .click();
+    if (kind === "department")
+      (await listTable(shell)).table
+        .shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!
+        .click();
     const selector = kind === "department" ? "department-page" : "zone-edit-dialog";
     await expect.poll(() => shell.shadowRoot!.querySelector(selector)).not.toBeNull();
     const next = view();
@@ -493,28 +472,18 @@ it("removing a zone's department closes its editor and returns to Add", async ()
     .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
   expect(request.mock.calls.filter(([, method]) => method !== "GET")).toEqual([]);
 });
-it("closing a zone editor never focuses a row menu reused for another identity", async () => {
+it("a refresh drops a removed zone without applying its edits to the next row", async () => {
   const { shell } = await mount("/venue-operations/department/d1");
-  const { table } = await listTable(await departmentForm(shell));
-  table.shadowRoot!.querySelector<HTMLElement>("[data-test=edit-zone-z1]")!.click();
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).not.toBeNull();
+  const { root, form } = await zoneRows(shell);
+  await userEvent.fill(root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!, "New");
   const next = view();
-  next.zones = next.zones.filter((row) => row.id !== "z1");
-  next.floorZones = next.floorZones.filter((row) => row.id !== "z1");
+  next.zones.shift();
+  next.floorZones.shift();
   shell.model = next;
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeNull();
-  const { list } = await listTable(shell);
   await expect
-    .poll(() => list.shadowRoot!.activeElement)
-    .toBe(list.shadowRoot!.querySelector("[data-test=add-department]"));
-  expect(table.isConnected).toBe(false);
-  const departments = await listTable(shell);
-  departments.table
-    .shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!
-    .click();
-  const reopened = await listTable(await departmentForm(shell));
-  expect(reopened.table.shadowRoot!.querySelector("[data-test=edit-zone-z1]")).toBeNull();
-  expect(reopened.table.shadowRoot!.querySelector("[data-test=edit-zone-z2]")).not.toBeNull();
+    .poll(() => [...root.querySelectorAll("wt-input")].map((input) => input.value))
+    .toEqual(["z2"]);
+  expect(form.hasUnsavedChanges).toBe(false);
 });
 it.each(["success", "failure"] as const)(
   "a retained newer dialog draft survives the successful write's %s refresh",
@@ -674,35 +643,14 @@ it("a retained zone draft cannot save twice while its first write is refreshing"
   expect(field.isConnected).toBe(true);
 });
 
-it("saving a renamed zone returns focus to its row on Details after the rows reorder", async () => {
-  const { shell, loaded } = await mount();
-  const { table } = await listTable(shell);
-  table.shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!.click();
-  const details = await listTable(await departmentForm(shell));
-  await userEvent.click(
-    details.table.shadowRoot!.querySelector<HTMLElement>('[data-row-key="zone:z1"] .row-activate')!,
-  );
-  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).not.toBeNull();
-  const editor = shell.shadowRoot!.querySelector("zone-edit-dialog")!;
-  await editor.updateComplete;
-  const next = view();
-  next.zones[0]!.name = next.floorZones[0]!.name = "Zoo";
-  loaded(next);
-  emit(editor.shadowRoot!.querySelector("[name=name]")!, "wt-change", { value: "Zoo" });
-  await editor.updateComplete;
-  departmentSave(editor).click();
-  await expect.poll(() => shell.model.zones[0]!.name).toBe("Zoo");
-  expect(location.pathname).toBe("/venue-operations/department/d1");
-  const returned = await listTable(await departmentForm(shell));
-  const root = returned.table.shadowRoot!;
-  await expect
-    .poll(() => root.activeElement?.closest("tr")?.getAttribute("data-row-key"))
-    .toBe("zone:z1");
-});
-it("returns to Add zone when a deleted row disappears from Details", async () => {
+it("returns to Add zone after deletion and preserves other edits", async () => {
   const { shell, loaded } = await mount("/venue-operations/department/d1");
-  const { list, table } = await listTable(await departmentForm(shell));
-  table.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-zone-z1]")!.click();
+  const { list, root, form } = await zoneRows(shell);
+  await userEvent.fill(
+    root.querySelectorAll("wt-input")[1]!.shadowRoot!.querySelector("input")!,
+    "Zoo",
+  );
+  await userEvent.click(root.querySelector("wt-row-actions")!.shadowRoot!.querySelector("button")!);
   const dialog = await dialogs(shell);
   expect(dialog.dialog?.kind).toBe("delete-zone");
   const next = view();
@@ -713,7 +661,9 @@ it("returns to Add zone when a deleted row disappears from Details", async () =>
   await expect.poll(() => shell.model.zones.length).toBe(1);
   await expect
     .poll(() => list.shadowRoot!.activeElement)
-    .toBe(list.shadowRoot!.querySelector("[data-test=add-zone-d1]"));
+    .toBe(root.querySelector("[data-test=add-zone]"));
+  expect(root.querySelector("wt-input")!.value).toBe("Zoo");
+  expect(form.hasUnsavedChanges).toBe(true);
 });
 it("places focus on the department heading after Try again succeeds", async () => {
   const { shell } = await mount("/venue-operations/department/d1");

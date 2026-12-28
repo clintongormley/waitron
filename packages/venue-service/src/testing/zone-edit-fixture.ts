@@ -45,6 +45,8 @@ export async function mountZoneEditor(
       }) as DashboardRequest),
   );
   el.model = structuredClone(zonesModel);
+  el.model.salePolicies.zones[2]!.orderStart = "counter";
+  el.model.zones[2]!.serviceMode = "prepay";
   el.zoneId = "z1";
   await el.updateComplete;
   const modal = el.shadowRoot?.querySelector("wt-modal");

@@ -29,7 +29,7 @@ it.each([
       name: "Zone " + i,
       departmentId: "bar",
       departmentName: "Bar",
-      serviceMode: "table_tab",
+      serviceMode: i === 0 ? "prepay" : "table_tab",
     })),
     departments: [
       { id: "bar", name: "Bar" },
@@ -70,10 +70,8 @@ it.each([
     0,
   );
   if (tab === "details") {
-    const table = form
-      .shadowRoot!.querySelector("departments-list")!
-      .shadowRoot!.querySelector("wt-data-table")!;
-    const menus = [...table.shadowRoot!.querySelectorAll("wt-row-actions")];
+    const zones = form.shadowRoot!.querySelector("department-zone-rows")!;
+    const menus = [...zones.shadowRoot!.querySelectorAll("wt-row-actions")];
     const target = menus.find((menu) => {
       const rect = menu.getBoundingClientRect();
       return rect.top >= save.top && rect.left < save.right;

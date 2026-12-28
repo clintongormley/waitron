@@ -104,7 +104,7 @@ it.each([
     "Unavailable",
   );
 });
-it("finds How it sells only where takeaway VAT applies, and Starts as only in departments chosen on the till", async () => {
+it("finds Orders are for only where takeaway VAT applies, and Starts as only in departments chosen on the till", async () => {
   const model = structuredClone(zonesModel);
   Object.assign(
     model.salePolicies.departments.find((row) => row.departmentId === "d1")!,
@@ -126,10 +126,28 @@ it("finds How it sells only where takeaway VAT applies, and Starts as only in de
     model.zones.find((zone) => zone.id === "z1")!,
     { active: false },
   );
-  expect((await resolve("dining", ctx)).map((row) => row.id)).toEqual(["d1", "d2"]);
+  expect((await resolve("dining", ctx)).map((row) => row.path)).toEqual([
+    "/venue-operations/department/d1",
+    "/venue-operations/department/d2/view/service",
+  ]);
   expect(await resolve("diningStartsAs", ctx)).toEqual([]);
   model.zones = model.zones.filter((zone) => zone.id !== "z1");
   model.salePolicies.zones = model.salePolicies.zones.filter((zone) => zone.zoneId !== "z1");
   expect((await resolve("dining", ctx)).map((row) => row.id)).toEqual(["d1", "d2"]);
   expect(await resolve("diningStartsAs", ctx)).toEqual([]);
+});
+
+it("opens Pay before sending once per table department instead of offering zone windows", async () => {
+  expect(await resolve("tablePayFirst", context().ctx)).toEqual([
+    {
+      id: "room / west",
+      label: "Restaurant",
+      path: "/venue-operations/department/room%20%2F%20west/view/tables",
+    },
+  ]);
+  expect(
+    VENUE_SERVICE_DASHBOARD.searchDestinations!.some(
+      (item) => item.id === "venue-service:zone:tablePayFirst",
+    ),
+  ).toBe(false);
 });

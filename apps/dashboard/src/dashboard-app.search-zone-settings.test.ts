@@ -38,31 +38,42 @@ const zones = [
   },
 ];
 const zoneEditor = (app: Parameters<typeof deep>[0]) =>
-  deep(app, "zone-edit-dialog") as HTMLElementTagNameMap["zone-edit-dialog"] | null;
+  deep(app, "department-zone-rows") as HTMLElementTagNameMap["department-zone-rows"] | null;
+it.each(["venue.counter_paid_when", "venue.print_collection_ticket"] as const)(
+  "offers a single Counter service result for %s",
+  async (key) => {
+    const { app } = await mountReceiptApp({ path: "/venue-operations", zones: zones.slice(0, 1) });
+    await searchSettings(app, t(key));
+    const results = [...app.shadowRoot!.querySelectorAll("[data-search-destination]")].filter(
+      (row) => row.textContent?.includes(t(key)),
+    );
+    expect(results).toHaveLength(1);
+    expect(results[0]!.textContent).toContain(t("venue.department_tab.service"));
+  },
+);
 it.each(["en-GB", "es-ES"])("%s Zone name opens its editor", async (locale) => {
   const { app } = await mountReceiptApp({
     locale,
     path: "/venue-operations",
     zones: zones.slice(0, 1),
   });
-  await searchSettings(app, t("venue.order_start"));
-  expect(searchResult(app, "venue-service:department:orderStart")).toBeNull();
-  expect(searchResult(app, "venue-service:zone:orderStart")?.textContent).toContain(
-    t("venue.edit_zone"),
+  await searchSettings(app, t("venue.zone_service"));
+  expect(searchResult(app, "venue-service:department:orderStart")?.textContent).toContain(
+    t("venue.department_tab.details"),
   );
   await searchSettings(app, t("venue.zone_name"));
-  expect(searchResult(app, "venue-service:zone:name")).toBeTruthy();
-  await userEvent.click(searchResult(app, "venue-service:zone:name")!);
-  await expect.poll(() => zoneEditor(app.shadowRoot!)?.zoneId).toBe("z1");
+  expect(searchResult(app, "venue-service:department:zoneName")).toBeTruthy();
+  await userEvent.click(searchResult(app, "venue-service:department:zoneName")!);
+  await expect.poll(() => zoneEditor(app.shadowRoot!)?.departmentId).toBe("bar");
   await expect
-    .poll(() => zoneEditor(app.shadowRoot!)?.shadowRoot?.querySelector("[name=name]"))
+    .poll(() => zoneEditor(app.shadowRoot!)?.shadowRoot?.querySelector("[name=zoneName]"))
     .toBeTruthy();
-  expect(location.pathname).toBe("/venue-operations/department/bar/view/zones/zone/z1");
+  expect(location.pathname).toBe("/venue-operations/department/bar");
   expect(searchBox(app).value).toBe("");
 });
-it("same-zone search preserves its edited draft", async () => {
+it("same-department zone search preserves its edited draft", async () => {
   const { app } = await mountReceiptApp({
-    path: "/venue-operations/department/bar/view/zones/zone/z1",
+    path: "/venue-operations/department/bar",
     zones,
     departments: [
       { id: "bar", name: "Bar" },
@@ -70,10 +81,10 @@ it("same-zone search preserves its edited draft", async () => {
     ],
   });
   await expect
-    .poll(() => zoneEditor(app.shadowRoot!)?.shadowRoot?.querySelector("[name=name]"))
+    .poll(() => zoneEditor(app.shadowRoot!)?.shadowRoot?.querySelector("[name=zoneName]"))
     .toBeTruthy();
   const name = () =>
-    zoneEditor(app.shadowRoot!)!.shadowRoot!.querySelector<WtInput>("[name=name]")!;
+    zoneEditor(app.shadowRoot!)!.shadowRoot!.querySelector<WtInput>("[name=zoneName]")!;
   name().dispatchEvent(
     new CustomEvent("wt-change", {
       detail: { value: "Edited terrace" },
@@ -83,15 +94,15 @@ it("same-zone search preserves its edited draft", async () => {
   );
   await expect.poll(() => leaveCoordinatorFor(app)!.isDirty()).toBe(true);
   await searchSettings(app, "Zone name");
-  expect(searchResult(app, "venue-service:zone:name")).toBeTruthy();
-  searchResult(app, "venue-service:zone:name")!.click();
+  expect(searchResult(app, "venue-service:department:zoneName")).toBeTruthy();
+  searchResult(app, "venue-service:department:zoneName")!.click();
   await expect.poll(() => settingChooser(app)?.querySelector("wt-combobox")).toBeTruthy();
-  await chooseSettingRow(app, "z1");
+  await chooseSettingRow(app, "bar");
   await userEvent.click(
     settingChooser(app)!.querySelector<HTMLElement>("[data-test=setting-open]")!,
   );
   await expect.poll(() => settingChooser(app)).toBeNull();
-  expect(zoneEditor(app.shadowRoot!)?.zoneId).toBe("z1");
+  expect(zoneEditor(app.shadowRoot!)?.departmentId).toBe("bar");
   expect(name().value).toBe("Edited terrace");
   expect(leaveCoordinatorFor(app)!.isDirty()).toBe(true);
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);

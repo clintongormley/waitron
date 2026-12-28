@@ -6,17 +6,16 @@ export function offeredDepartmentTabs(
   departmentId: string,
   receipts = false,
 ): DepartmentTab[] {
-  const tables = model?.zones.some(
-    (zone) =>
-      zone.departmentId === departmentId &&
-      zone.active !== false &&
-      zone.serviceMode === "table_tab",
+  const zones = model?.zones.filter(
+    (zone) => zone.departmentId === departmentId && zone.active !== false,
   );
+  const tables = zones?.some((zone) => zone.serviceMode === "table_tab");
+  const counters = zones?.some((zone) => zone.serviceMode !== "table_tab");
   const transfers = (model?.departments.filter((d) => d.active).length ?? 0) >= 2;
   return [
     "details",
-    "service",
     ...(tables ? (["tables"] as const) : []),
+    ...(counters ? (["service"] as const) : []),
     "periods",
     ...(tables ? (["floor-plans"] as const) : []),
     ...(receipts ? (["receipt"] as const) : []),

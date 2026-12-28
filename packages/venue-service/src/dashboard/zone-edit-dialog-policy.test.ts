@@ -6,6 +6,7 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { VenueServiceApi } from "./client.js";
 import { zonesModel } from "../testing/department-zones-fixture.js";
+import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import "./zone-edit-dialog.js";
 function settingsApi(request: DashboardRequest) {
   return new VenueServiceApi(((path, method, body, options) => {
@@ -47,6 +48,21 @@ const button = (id: string) =>
     id === "cancel-editor" ? "wt-button[slot=cancel]" : `[data-test=${id}]`,
   )!;
 const fields = () => el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
+it("only offers service for a lone counter, even with other table zones", async () => {
+  setLocale("es");
+  await mount("z1");
+  await fields().updateComplete;
+  expect(
+    [...fields().shadowRoot!.querySelectorAll("wt-segmented-control")].map((c) =>
+      c.getAttribute("name"),
+    ),
+  ).toEqual(["orderStart"]);
+  const service = fields().shadowRoot!.querySelector("wt-segmented-control")!;
+  expect(service.options.map((option) => option.label)).toEqual([
+    VENUE_SERVICE_STRINGS.es["venue.table_service"],
+    VENUE_SERVICE_STRINGS.es["venue.department_tab.service"],
+  ]);
+});
 it("saves Pay before sending for a table zone and leaves counter zones alone", async () => {
   await mount("z1");
   expect(el.shadowRoot!.querySelector("wt-switch[name=tablePayFirst]")).toBeNull();
@@ -57,8 +73,7 @@ it("saves Pay before sending for a table zone and leaves counter zones alone", a
   )!;
   expect(control).not.toBeNull();
   await control.updateComplete;
-  const hint =
-    "Dishes go to the kitchen once the bill is paid. Use Finish table to free the seats.";
+  const hint = "Dishes go to the kitchen once the bill is paid.";
   expect(control.shadowRoot!.querySelector("input")!).toHaveAccessibleDescription(hint);
   expect(el.shadowRoot!.textContent).toContain(hint);
   const writes: unknown[] = [];
@@ -245,7 +260,7 @@ it("keeps a draft over a live refresh, but a pristine editor takes new values", 
   expect(button("save-editor").disabled).toBe(false);
 });
 it("a refused setting focuses its native control", async () => {
-  await mount("z1");
+  await mount("z2", "counter");
   el.api = settingsApi((async () => {
     throw { code: "management.request_invalid", params: { field: "paidWhen" } };
   }) as DashboardRequest);
@@ -537,4 +552,21 @@ it("explains why Pay before sending cannot be switched on with table ordering", 
   el.style.outlineColor = "var(--wt-color-danger)";
   expect(getComputedStyle(error()!).color).toBe(getComputedStyle(el).outlineColor);
   expect(error()!.textContent).toBe("Guests can order from their phones in this zone.");
+});
+
+it("keeps the Table draft and names the online orders awaiting collection", async () => {
+  await mount("z3", "counter");
+  el.api = settingsApi((async (_path, method) => {
+    if (method === "GET") return { tables: [] };
+    throw {
+      code: "zone.collection_waiting",
+      params: { zoneName: "Counter", displayName: "#47 · Sam, #52 · Lee", count: 2 },
+    };
+  }) as DashboardRequest);
+  await change({ orderStart: "table" });
+  button("save-editor").click();
+  await expect
+    .poll(() => el.shadowRoot!.querySelector("wt-form-actions")!.error)
+    .toBe("Counter has online orders that have not been collected: #47 · Sam, #52 · Lee.");
+  expect(fields().value.orderStart).toBe("table");
 });

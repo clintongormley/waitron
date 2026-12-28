@@ -5,7 +5,7 @@ import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
 import { applyTokens, LeaveController } from "@waitron/ui";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
-import { VenueServiceApi, type VenueServiceView } from "./client.js";
+import { VenueServiceApi, type DepartmentSettingsInput, type VenueServiceView } from "./client.js";
 import { VenueOperationsLoader } from "./venue-operations-loader.js";
 import { zonesModel } from "../testing/department-zones-fixture.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
@@ -39,16 +39,25 @@ async function mount() {
   stored.departments = [stored.departments[0]!];
   stored.zones = [stored.zones[0]!, stored.zones[1]!];
   stored.salePolicies.zones = [stored.salePolicies.zones[0]!, stored.salePolicies.zones[1]!];
+  stored.zones[1]!.serviceMode = "prepay";
+  stored.salePolicies.zones[1] = {
+    ...structuredClone(stored.salePolicies.zones[0]!),
+    zoneId: "z2",
+  };
   const writes: { path: string; method: string; body: unknown }[] = [];
   const api = new VenueServiceApi((async (path, method = "GET", body) => {
     if (method === "GET")
       return structuredClone(path === "/management-api/venue-service" ? stored : stored.floorZones);
     writes.push({ path, method, body: structuredClone(body) });
     if (path === "/management-api/venue-service/departments/d1/settings") {
-      Object.assign(stored.salePolicies.departments[0]!, body);
+      const { zones, ...department } = body as DepartmentSettingsInput;
+      Object.assign(stored.salePolicies.departments[0]!, department);
+      for (const zone of zones ?? [])
+        Object.assign(
+          stored.salePolicies.zones.find((row) => row.zoneId === zone.id)!,
+          zone,
+        );
       return structuredClone(stored);
-    } else if (path === "/management-api/venue-service/zones/z1/settings") {
-      Object.assign(stored.salePolicies.zones[0]!, body);
     } else throw new Error(`Unexpected write: ${method} ${path}`);
   }) as DashboardRequest);
   app = document.createElement("a10-policy-app") as PolicyApp;
@@ -107,100 +116,74 @@ it.each([
     departmentSave(settings).click();
     await expect.poll(() => shell.model.salePolicies.departments[0]![field]).toBe(changed);
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-    expect(writes).toEqual([
-      {
-        path: "/management-api/venue-service/departments/d1/settings",
-        method: "PUT",
-        body: {
-          name: "Restaurant",
-          tradingName: "Casa",
-          paidWhen: "prepay",
-          collectionNumber: "none",
-          [field]: changed,
-        },
-      },
-    ]);
-    const openZone = async () => {
-      shell
-        .shadowRoot!.querySelector("departments-list")!
-        .dispatchEvent(
-          new CustomEvent("edit-zone", { detail: { zoneId: "z1" }, bubbles: true, composed: true }),
-        );
-      await shell.updateComplete;
-      await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")).toBeTruthy();
-      const zone = shell.shadowRoot!.querySelector("zone-edit-dialog")!;
-      await zone.updateComplete;
-      return zone;
-    };
-    let zones = await openZone();
-    let fields = zones.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
-    await fields.updateComplete;
-    let combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-      `[name=${field}]`,
-    )!;
-    const ring = () => combo.shadowRoot!.querySelector("[data-followed]");
-    await combo.updateComplete;
-    expect(
-      fields
-        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-          "wt-segmented-control[name=orderStart]",
-        )!
-        .options.map((option) => option.value),
-    ).toEqual(["table", "counter"]);
-    expect(ring()?.textContent?.trim()).toBe(changedLabel);
-    expect(combo.value).toBe("");
-    expect(departmentSave(zones).disabled).toBe(true);
-    await pick(fields, field, override);
-    await zones.updateComplete;
-    departmentSave(zones).click();
-    await expect.poll(() => shell.model.salePolicies.zones[0]![field]).toBe(override);
-    await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-    expect(writes[1]).toEqual({
-      path: "/management-api/venue-service/zones/z1/settings",
+    const write = (zones?: unknown[]) => ({
+      path: "/management-api/venue-service/departments/d1/settings",
       method: "PUT",
       body: {
-        name: "Terrace",
-        orderStart: "counter",
-        paidWhen: null,
-        collectionNumber: null,
-        [field]: override,
+        name: "Restaurant",
+        tradingName: "Casa",
+        paidWhen: "prepay",
+        collectionNumber: "none",
+        [field]: changed,
+        ...(zones ? { zones } : {}),
       },
     });
-    zones = await openZone();
-    fields = zones.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
-    await fields.updateComplete;
-    combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-      `[name=${field}]`,
-    )!;
-    expect(combo.value).toBe(override);
-    await combo.updateComplete;
-    expect(combo.shadowRoot!.querySelector('[aria-checked="true"]')?.textContent?.trim()).toBe(
+    expect(writes).toEqual([write()]);
+    const terrace = {
+      id: "z1",
+      name: "Terrace",
+      orderStart: "counter",
+      paidWhen: null,
+      collectionNumber: null,
+    };
+    const openZone = async () => {
+      await expect.poll(() => shell.shadowRoot!.querySelector("departments-list")).not.toBeNull();
+      const list = shell.shadowRoot!.querySelector("departments-list")!;
+      list.dispatchEvent(new CustomEvent("open-department", { detail: { departmentId: "d1" } }));
+      await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
+      const current = shell
+        .shadowRoot!.querySelector("department-page")!
+        .shadowRoot!.querySelector("department-settings")!;
+      await selectDepartmentTab(current, "service");
+      const row = [...current.shadowRoot!.querySelectorAll("wt-disclosure")].find(
+        (item) => item.heading === "Terrace",
+      )!;
+      row.open = true;
+      await row.updateComplete;
+      return { current, fields: row.querySelector("dashboard-service-settings-fields")! };
+    };
+    let { current, fields } = await openZone();
+    const control = () =>
+      fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
+        `[name=${field}]`,
+      )!;
+    const ring = () => control().shadowRoot!.querySelector("[data-followed]");
+    await control().updateComplete;
+    expect(ring()?.textContent?.trim()).toBe(changedLabel);
+    expect(control().value).toBe("");
+    expect(departmentSave(current).disabled).toBe(true);
+    await pick(fields, field, override);
+    await current.updateComplete;
+    departmentSave(current).click();
+    await expect.poll(() => shell.model.salePolicies.zones[0]![field]).toBe(override);
+    await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
+    expect(writes[1]).toEqual(write([{ ...terrace, [field]: override }]));
+    ({ current, fields } = await openZone());
+    expect(control().value).toBe(override);
+    await control().updateComplete;
+    expect(control().shadowRoot!.querySelector('[aria-checked="true"]')?.textContent?.trim()).toBe(
       overrideLabel,
     );
     expect(ring()).toBeNull();
     await pick(fields, field, "");
-    await zones.updateComplete;
-    departmentSave(zones).click();
+    await current.updateComplete;
+    departmentSave(current).click();
     await expect.poll(() => shell.model.salePolicies.zones[0]![field]).toBeNull();
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-    zones = await openZone();
-    fields = zones.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
-    await fields.updateComplete;
-    combo = fields.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
-      `[name=${field}]`,
-    )!;
-    expect(writes[2]).toEqual({
-      path: "/management-api/venue-service/zones/z1/settings",
-      method: "PUT",
-      body: {
-        name: "Terrace",
-        orderStart: "counter",
-        paidWhen: null,
-        collectionNumber: null,
-      },
-    });
-    expect(combo.value).toBe("");
-    await combo.updateComplete;
+    ({ fields } = await openZone());
+    expect(writes[2]).toEqual(write([terrace]));
+    expect(control().value).toBe("");
+    await control().updateComplete;
     expect(ring()?.textContent?.trim()).toBe(changedLabel);
     expect(app.leave.coordinator.isDirty()).toBe(false);
     expect(writes).toHaveLength(3);

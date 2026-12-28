@@ -41,7 +41,7 @@ function setupIssue(content: unknown) {
   return html`<span part="setup-issue"><span>${content}</span></span>`;
 }
 
-function periodsIssue(departmentId: string) {
+export function periodsIssue(departmentId: string) {
   return setupIssue(
     html`${t("venue.readiness.department_no_periods")}
       <a part="link setup-link" href=${departmentPeriodsPath(departmentId)}
@@ -50,6 +50,24 @@ function periodsIssue(departmentId: string) {
   );
 }
 
+export function zoneSetup(id: string, issue: VenueReadinessIssue) {
+  if (issue.code === "zone.menu_unpublished" && issue.zoneId === id)
+    return setupIssue(
+      html`${t("venue.readiness.zone_menu_unpublished")}
+        <a part="link setup-link" href="/menus">${t("venue.readiness.publish_menu")}</a>`,
+    );
+  if (issue.code === "zone.menu_empty" && issue.zoneId === id)
+    return setupIssue(
+      html`${format("venue.readiness.menu_empty", { menu: issue.menuName })}
+        <a
+          part="link setup-link"
+          href=${`/menus/menu/${encodePathSegment(issue.menuId)}/view/structure`}
+          aria-label=${format("venue.readiness.add_menu_products", { menu: issue.menuName })}
+          >${t("venue.readiness.add_products")}</a
+        >`,
+    );
+  return nothing;
+}
 function sharedDateIssue(issue: Extract<VenueReadinessIssue, { code: "special_day.date_shared" }>) {
   const parts = {
     "{otherLink}": html`<a href=${specialDayPainterPath({ specialDayId: issue.otherSpecialDayId })}
@@ -66,10 +84,42 @@ function sharedDateIssue(issue: Extract<VenueReadinessIssue, { code: "special_da
     .map((part) => (Object.hasOwn(parts, part) ? parts[part as keyof typeof parts] : part));
 }
 
+export const setupIssueStyles = css`
+  [part~="setup-issue"],
+  wt-data-table::part(setup-issue) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--wt-space-2);
+    max-inline-size: calc(2 * var(--wt-cell-name-max-width));
+    margin-block-start: var(--wt-space-1);
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-md);
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  /* Its own line when it does not fit beside the note, wrapping only when wider than that line. */
+  [part~="setup-link"],
+  wt-data-table::part(setup-link) {
+    display: inline-block;
+    max-inline-size: 100%;
+  }
+  [part~="setup-issue"]::before,
+  wt-data-table::part(setup-issue)::before {
+    content: "";
+    --note-dot-size: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
+    inline-size: var(--note-dot-size);
+    block-size: var(--note-dot-size);
+    margin-block-start: calc((1lh - var(--note-dot-size)) / 2);
+    border-radius: var(--wt-radius-full);
+    background: var(--wt-color-warning);
+  }
+`;
+
 @customElement("departments-list")
 export class DepartmentsList extends LitElement {
   static override styles = [
     baseStyles,
+    setupIssueStyles,
 
     css`
       :host {
@@ -127,34 +177,6 @@ export class DepartmentsList extends LitElement {
       }
       [part~="setup-issue"] {
         margin-block-end: var(--wt-space-3);
-      }
-      [part~="setup-issue"],
-      wt-data-table::part(setup-issue) {
-        display: grid;
-        grid-template-columns: auto minmax(0, 1fr);
-        gap: var(--wt-space-2);
-        max-inline-size: calc(2 * var(--wt-cell-name-max-width));
-        margin-block-start: var(--wt-space-1);
-        color: var(--wt-color-text);
-        font-size: var(--wt-font-size-md);
-        white-space: normal;
-        overflow-wrap: anywhere;
-      }
-      /* Its own line when it does not fit beside the note, wrapping only when wider than that line. */
-      [part~="setup-link"],
-      wt-data-table::part(setup-link) {
-        display: inline-block;
-        max-inline-size: 100%;
-      }
-      [part~="setup-issue"]::before,
-      wt-data-table::part(setup-issue)::before {
-        content: "";
-        --note-dot-size: calc(var(--wt-space-2) + var(--wt-space-1) / 2);
-        inline-size: var(--note-dot-size);
-        block-size: var(--note-dot-size);
-        margin-block-start: calc((1lh - var(--note-dot-size)) / 2);
-        border-radius: var(--wt-radius-full);
-        background: var(--wt-color-warning);
       }
       /* As tall as its words plus the gap above a note, so it lines up with the dot and leaves the
          name above it pressable. */
@@ -262,21 +284,7 @@ export class DepartmentsList extends LitElement {
       if (issue.code === "department.no_periods" && issue.departmentId === row.id)
         return periodsIssue(row.id);
     } else {
-      if (issue.code === "zone.menu_unpublished" && issue.zoneId === row.id)
-        return setupIssue(
-          html`${t("venue.readiness.zone_menu_unpublished")}
-            <a part="link setup-link" href="/menus">${t("venue.readiness.publish_menu")}</a>`,
-        );
-      if (issue.code === "zone.menu_empty" && issue.zoneId === row.id)
-        return setupIssue(
-          html`${format("venue.readiness.menu_empty", { menu: issue.menuName })}
-            <a
-              part="link setup-link"
-              href=${`/menus/menu/${encodePathSegment(issue.menuId)}/view/structure`}
-              aria-label=${format("venue.readiness.add_menu_products", { menu: issue.menuName })}
-              >${t("venue.readiness.add_products")}</a
-            >`,
-        );
+      return zoneSetup(row.id, issue);
     }
     return nothing;
   }

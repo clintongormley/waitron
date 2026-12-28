@@ -1,6 +1,6 @@
 import { afterEach, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
-import * as settings from "./department-settings.js";
+import * as settings from "./department-setting-search.js";
 import { t } from "./strings.js";
 import {
   cleanupDepartmentEditors,

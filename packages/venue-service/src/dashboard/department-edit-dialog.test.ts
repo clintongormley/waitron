@@ -27,7 +27,7 @@ afterEach(() => {
 it("puts the selected tab's sole action row in the page footer", async () => {
   const { el, form } = await mount();
   await supplyReceiptEditor(el, form);
-  for (const tab of ["details", "service", "tables", "receipt", "transfers"] as const) {
+  for (const tab of ["details", "tables", "service", "receipt", "transfers"] as const) {
     await selectDepartmentTab(form, tab);
     const rows = el.shadowRoot!.querySelectorAll("wt-form-actions");
     expect(rows).toHaveLength(1);
@@ -78,7 +78,7 @@ it.each([
 it("gives Zones and the settings sections the same small muted heading", async () => {
   const { form } = await mount();
   const root = form.shadowRoot!;
-  const zones = root.querySelector("departments-list")!;
+  const zones = root.querySelector("department-zone-rows")!;
   await zones.updateComplete;
   const headings = [zones.shadowRoot!.querySelector("h2")!, ...root.querySelectorAll(".panel h2")];
   const sample = document.createElement("span");
@@ -291,8 +291,8 @@ it("offers Receipts between Tables and Transfers when an editor is supplied, wit
   const tabs = [...strip.shadowRoot!.querySelectorAll("[role=tab]")];
   const expected = [
     ["details", "Details"],
-    ["service", "Service"],
-    ["tables", "Tables"],
+    ["tables", "Table service"],
+    ["service", "Counter service"],
     ["periods", "Periods"],
     ["floor-plans", "Floor plans"],
     ["receipt", "Receipts"],
@@ -317,7 +317,7 @@ it("no editor, no Receipts tab, within the page", async () => {
     [...strip.shadowRoot!.querySelectorAll("[role=tab]")].map((tab) =>
       tab.getAttribute("data-key"),
     ),
-  ).toEqual(["details", "service", "tables", "periods", "floor-plans", "transfers"]);
+  ).toEqual(["details", "tables", "service", "periods", "floor-plans", "transfers"]);
   expect(form.shadowRoot!.querySelector("[slot=receipt]")).toBeNull();
   expect(form.getBoundingClientRect().right).toBeLessThanOrEqual(innerWidth);
 });
@@ -474,8 +474,8 @@ it("a receipt refusal naming a field while Details shows selects Receipts, repla
   await form.shadowRoot!.querySelector("wt-tabs")!.updateComplete;
   expect(tabMarks(form)).toEqual([
     ["details", undefined],
-    ["service", undefined],
     ["tables", undefined],
+    ["service", undefined],
     ["periods", undefined],
     ["floor-plans", undefined],
     ["receipt", "needs fixing"],

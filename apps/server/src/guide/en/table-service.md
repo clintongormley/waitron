@@ -923,7 +923,7 @@ Tables, in the menu that opens when you hold the table on Tables, or at the top 
 back later. Tap **Checked** in the same places once you have seen the guests; the warning comes back
 only after the full quiet time.
 
-To change how long the table can go quiet, set **Quiet table** on the department's **Tables** tab in
+To change how long the table can go quiet, set **Quiet table** on the department's **Table service** tab in
 the dashboard. Choose **Off** to turn the warning off there, then select **Save**.
 
 ## Fire a held course {#held-course-warning}
@@ -1651,15 +1651,17 @@ there. You keep your edits on the other tabs.
 
 ## Sell food eaten here or taken away {#eat-here-or-take-away}
 
-Where takeaway food attracts a different VAT rate, open the department’s **Service** tab in the
-Dashboard. **How it sells** offers **Eaten in**, **Taken
-away** or **Chosen on the till**. If the department has a **Counter** and you choose **Chosen on the till**, **Starts as** sets the default
-for Counter orders. Open orders keep their original choice.
+Where takeaway food is charged a different VAT, open **Counter service** in the department
+and look for **Orders are for**. If the department has no counter, open **Details**,
+where it is called **Orders without a table are for**.
+Choose **Eat-in**, **Take-away** or **Ask**. With **Ask**, staff
+choose for each order. Set **Starts as** to the usual choice for counter orders. Open orders
+keep their original choice.
 
 At the **Counter**, choose **Eat here** or **Take away** when you press **Pay**, even for
 a drink you pour yourself. If you send the order first, choose at **Send**. Pay keeps that choice.
 
-With **Chosen on the till**, you also choose at **Pay** if the order has no table, even in a dining room.
+With **Ask**, you also choose at **Pay** if the order has no table, even in a dining room.
 
 Every new bill at a table is **Eat here**. If a guest at a table wants something to take
 away, sell it at the **Counter**.
@@ -1699,19 +1701,20 @@ food has waited. The wait turns amber after the time set under
 ## Set up bar seating and pickup {#bar-seating}
 
 If you serve guests seated at a bar and also hand over pickup orders there, open the department in
-**Departments** and use **Add zone** to make two zones. Choose **Table service** for the seats and **Counter service** for
+**Departments** and use **Details → Add zone** to make two zones. Choose **Table service** for the seats and **Counter service** for
 pickup. Draw the seats in **Floor plans**. On the till, choose the seating zone from **Tables**
 when you serve seated guests, and the pickup zone from **Counter** when you hand over orders.
 In **Departments**, click a row to edit it. Hold Ctrl (Command on Mac) while clicking
 the row or **Edit** in its **⋮** menu to open it in a new tab and keep your list in the current tab.
 
-To edit a zone, open its department and choose the zone under **Zones**. Choose the service
-for each zone. For **Counter service**, choose when customers pay and whether to print a
-numbered collection ticket. Choose **Inherit** for either setting to use the department’s
-choice, shown by the outlined button.
+Change each zone’s service in **Details** and choose **Save** and reopen the department
+to see the tabs for those services. Under **Counter service**, choose when customers pay and whether to print a numbered
+collection ticket. With two or more counters, open one under **By zone** to change either
+setting. Choose **Inherit** to follow the department again. If only one counter remains, it uses
+both department settings.
 
 To change when **Tables** flags a table with no order or no activity, open the department's
-**Tables** tab. Set reminders for [held courses](kitchen-service.md#request-cooking) in
+**Table service** tab. Set reminders for [held courses](kitchen-service.md#request-cooking) in
 **Courses** and for [late dishes](kitchen-service.md#service-lifetime) in **Prep stations**.
 
 ## Move between rooms {#floor-view}

@@ -1018,7 +1018,7 @@ Podes facelo na fila da mesa na lista de Mesas, no menú que se abre ao manter p
 Mesas ou na parte superior do pedido. Cando pases pola mesa, toca **Revisada** neses mesmos sitios.
 O aviso só volve aparecer cando transcorra de novo todo o tempo sen actividade.
 
-Para cambiar ese tempo, axusta **Mesa sen actividade** na lapela **Mesas** do departamento no
+Para cambiar ese tempo, axusta **Mesa sen actividade** na lapela **Servizo de mesa** do departamento no
 panel de control. Para quitar o aviso, escolle **Desactivado**. Despois escolle **Garda**.
 
 ## Enviar á cociña unha quenda de pratos en espera {#held-course-warning}
@@ -1775,17 +1775,17 @@ escolle alí **Téntao de novo**. Consérvanse os cambios das demais lapelas.
 
 ## Vender comida para comer aquí ou para levar {#eat-here-or-take-away}
 
-Se a comida para levar ten un IVE distinto, abre a lapela **Servizo** do departamento no panel
-de control. **Modalidade de venda** ofrece **Para tomar no
-local**, **Para levar** ou **Escóllese no punto de venda**. Se o departamento ten **Mostrador** e escolles **Escóllese no punto de venda**,
-**Opción inicial** determina como comezan os pedidos de mostrador. Os pedidos abertos conservan
-a súa modalidade.
+Se a comida para levar ten un IVE distinto, abre **Servizo de mostrador** no departamento
+e busca **Os pedidos son**. Se non hai mostrador, abre **Detalles**, onde a opción se chama
+**Os pedidos sen mesa son**. Escolle **Para tomar no local**, **Para levar** ou **Preguntar**. Con
+**Preguntar**, o persoal escolle en cada pedido. En **Opción inicial**, indica a opción habitual
+do mostrador. Os pedidos abertos conservan a súa opción.
 
 No **Mostrador**, escolle **Para comer aquí** ou **Para levar** cando premas **Cobra**, mesmo
 para unha bebida que sirvas ti. Se envías primeiro o pedido, escolle ao premer **Envía**.
 **Cobra** conserva esa elección.
 
-Con **Escóllese no punto de venda**, tamén escolles ao premer **Cobra** se o pedido non ten mesa, mesmo no comedor.
+Con **Preguntar**, tamén escolles ao premer **Cobra** se o pedido non ten mesa, mesmo no comedor.
 
 Cada conta nova nunha mesa é **Para comer aquí**. Se un cliente dunha mesa pide algo
 para levar, véndeo no **Mostrador**.
@@ -1827,7 +1827,7 @@ Toca a fila para abrir a mesa.
 ## Configurar as prazas da barra e a recollida {#bar-seating}
 
 Se na barra serves comensais sentados e tamén entregas pedidos para recoller, abre o departamento
-en **Departamentos** e preme **Engade unha zona** para crear dúas zonas. Escolle **Servizo de mesa** para os asentos e **Servizo de mostrador**
+en **Departamentos** e preme **Detalles → Engade unha zona** para crear dúas zonas. Escolle **De mesa** para os asentos e **De mostrador**
 para a recollida. Debuxa os asentos en **Planos de sala**. No punto de venda, escolle a zona dos
 asentos en **Mesas** para atender a quen está sentado e a de recollida en **Mostrador** para
 entregar os pedidos.
@@ -1836,13 +1836,14 @@ En **Departamentos**, preme nunha fila para editala. Para abrila noutra lapela e
 a lista na actual, mantén premida Ctrl (Comando no Mac) mentres premes na fila ou en **Edita**
 no seu menú **⋮**.
 
-Para editar unha zona, abre o seu departamento e escolle a zona en **Zonas**. Escolle o
-servizo de cada zona. Para o **Servizo de mostrador**, indica cando pagan os clientes e se se
-imprime un tícket de recollida numerado. Escolle **Herdar** en calquera dos dous axustes para
-usar a opción do departamento, que indica o botón co bordo marcado.
+Cambia o servizo de cada zona en **Detalles** e preme **Garda** e volve abrir o departamento
+para ver as lapelas deses servizos. En **Servizo de mostrador**, escolle cando pagan os clientes e se se imprime un tícket
+de recollida numerado. Se tes varios mostradores, abre un en **Por zona** para cambiar calquera
+dos dous axustes. Escolle **Herdar** para volver usar a opción do departamento. Se só queda un
+mostrador, usa os dous axustes do departamento.
 
 Para cambiar cando **Mesas** sinala unha mesa sen pedido ou sen actividade, abre a lapela
-**Mesas** do departamento. Configura os recordatorios das [quendas de pratos en espera](kitchen-service.md#request-cooking)
+**Servizo de mesa** do departamento. Configura os recordatorios das [quendas de pratos en espera](kitchen-service.md#request-cooking)
 en **Orde dos pratos** e os dos [pratos con atraso](kitchen-service.md#service-lifetime) en
 **Estacións de preparación**.
 

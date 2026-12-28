@@ -61,6 +61,7 @@ export interface DepartmentSettingsInput extends Pick<
 > {
   name: string;
   tradingName: string;
+  zones?: (ZoneEditInput & { id?: string })[];
   noOrderWarnMinutes?: number | null;
   quietWarnMinutes?: number | null;
   needsClearing?: boolean;

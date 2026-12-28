@@ -1,3 +1,4 @@
+import { counterZones, tablePayments } from "./department-service-zones.js";
 import { marginInput, sameMargin } from "./department-margin.js";
 import "./floor-plans-screen.js";
 import { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
@@ -23,7 +24,6 @@ import {
   bottomMessage,
   draftScopeFor,
   focusFirstInvalid,
-  leftToBrowser,
   saveActionState,
   submitOnEnter,
   type DraftScope,
@@ -38,8 +38,9 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
-import { offersDiningStart } from "./service-settings-fields.js";
-import "./departments-list.js";
+import "./service-settings-fields.js";
+import "./department-zone-rows.js";
+import * as zone from "./department-zones.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import type {
   DepartmentSettingsInput,
@@ -49,7 +50,6 @@ import type {
   VenueServiceView,
 } from "./client.js";
 import { t } from "./strings.js";
-import { zonePath } from "./zone-paths.js";
 export { offeredDepartmentTabs, type DepartmentTab } from "./department-tabs.js";
 export type ReceiptEditorPanel = ReturnType<DashboardPanelRenderer> | undefined;
 export const offersReceiptEditor = (editor: ReceiptEditorPanel) => editor != null;
@@ -67,13 +67,14 @@ interface ReceiptEditor {
 }
 /** `operationDescription` is the receipt record's, present while the receipt editor offers it; it
  * is saved through that editor, never with the department's settings. */
-type DepartmentDraft = Omit<DepartmentSettingsInput, "estimatedMargin"> &
+type DepartmentDraft = Omit<DepartmentSettingsInput, "estimatedMargin" | "zones"> &
   Required<
     Pick<
       DepartmentSettingsInput,
       "needsClearing" | "lateSendNeedsManager" | "noOrderWarnMinutes" | "quietWarnMinutes"
     >
   > & {
+    zones: zone.ZoneDraft[];
     operationDescription?: string;
     /** The field's text; `""` is none. */
     estimatedMargin: string;
@@ -83,6 +84,7 @@ const DINING_FIELDS = ["dining", "diningStartsAs"] as const;
 const SERVICE_FIELDS = [...POLICY_FIELDS, ...DINING_FIELDS] as const;
 type Field = keyof DepartmentDraft | "receivingProfileId" | "destinationDepartmentIds";
 const fieldTab: Record<Field, DepartmentTab> = {
+  zones: "details",
   name: "details",
   tradingName: "details",
   estimatedMargin: "details",
@@ -99,7 +101,12 @@ const fieldTab: Record<Field, DepartmentTab> = {
   receivingProfileId: "transfers",
   destinationDepartmentIds: "transfers",
 };
-export const departmentSettingFields = (
+export function diningTab(tabs: DepartmentTab[]) {
+  return tabs.includes("service") ? "service" : "details";
+}
+const tabFor = (field: Field, tabs: DepartmentTab[]) =>
+  field === "dining" ? diningTab(tabs) : fieldTab[field];
+export const departmentFields = (
   [
     ["name", "venue.name"],
     ["tradingName", "venue.trading_name"],
@@ -123,19 +130,11 @@ export const departmentSettingFields = (
   requiresDescription: name === "operationDescription",
   requiresTakeawayVat: name === "dining" || name === "diningStartsAs",
 }));
-const copy = (value: DepartmentDraft): DepartmentDraft => ({
-  ...value,
-  ...(value.transfers
-    ? {
-        transfers: {
-          ...value.transfers,
-          destinationDepartmentIds: [...value.transfers.destinationDepartmentIds],
-        },
-      }
-    : {}),
-});
+const copy = (value: DepartmentDraft): DepartmentDraft => structuredClone(value);
 const equal = (a: DepartmentDraft, b: DepartmentDraft) =>
-  a.operationDescription === b.operationDescription && settingsEqual(a, b);
+  a.operationDescription === b.operationDescription &&
+  zone.sameZones(a.zones, b.zones) &&
+  settingsEqual(a, b);
 const settingsEqual = (a: DepartmentDraft, b: DepartmentDraft) =>
   a.name.trim() === b.name.trim() &&
   a.tradingName.trim() === b.tradingName.trim() &&
@@ -204,7 +203,10 @@ export class DepartmentSettings extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      departments-list::part(zones-heading),
+
+      wt-disclosure dashboard-service-settings-fields {
+        padding-block-end: var(--wt-space-3);
+      }
       .panel h2 {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
@@ -216,12 +218,9 @@ export class DepartmentSettings extends LitElement {
       .clearing-section {
         row-gap: 0;
       }
-      .clearing-setting > wt-switch::part(label) {
-        margin-inline-start: calc(-1 * var(--wt-space-2));
-      }
       .clearing-setting > .hint {
         margin-block-start: calc(-1 * var(--wt-space-3));
-        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-1));
+        margin-inline-start: calc(var(--wt-tap-min) + var(--wt-space-3));
       }
       .warning-setting {
         display: grid;
@@ -273,6 +272,22 @@ export class DepartmentSettings extends LitElement {
   }
   @state() private draft?: DepartmentDraft;
   @state() private busy = false;
+  private resetFeedback() {
+    this.feedback.reset();
+    this.zoneError = undefined;
+    this.zoneRows?.clearUndo();
+    this.refused = {};
+    this.failure = "";
+  }
+  private get zoneRows() {
+    return this.shadowRoot?.querySelector("department-zone-rows");
+  }
+  @state() private zoneError?: ReturnType<typeof zone.zoneRefusal>;
+  private get zoneErrorTab() {
+    const field = this.zoneError?.field;
+    if (field === "paidWhen" || field === "collectionNumber") return "service";
+    return field === "tablePayFirst" ? "tables" : "details";
+  }
   private readonly feedback = new FormFeedback(this);
   @state() private refused: Partial<Record<Field, string>> = {};
   @state() private failure = "";
@@ -352,7 +367,9 @@ export class DepartmentSettings extends LitElement {
     this.emit("department-tab-change", { tab, replace });
   }
   private showFirstInvalid(
-    marked = new Set(Object.keys(this.shownErrors).map((field) => fieldTab[field as Field])),
+    marked = new Set(
+      Object.keys(this.shownErrors).map((field) => tabFor(field as Field, this.offeredTabs)),
+    ),
   ) {
     const first = this.offeredTabs.find((tab) => marked.has(tab));
     if (first && first !== this.tab) this.selectTab(first, true);
@@ -438,6 +455,7 @@ export class DepartmentSettings extends LitElement {
     const policy = this.model!.salePolicies.departments.find((p) => p.departmentId === row.id);
     const timings = this.model!.warningMinutesByDepartment[row.id];
     const source: DepartmentDraft = {
+      zones: zone.departmentZones(this.model!, row.id),
       name: row.name,
       tradingName: row.tradingName,
       estimatedMargin: this.model!.estimatedMarginByDepartment[row.id] ?? "",
@@ -459,9 +477,7 @@ export class DepartmentSettings extends LitElement {
       this.generation = {};
       this.transferGeneration = {};
       this.busy = false;
-      this.feedback.reset();
-      this.refused = {};
-      this.failure = "";
+      this.resetFeedback();
       this.transferFailure = "";
       this.profiles = [];
       this.transferLoading = false;
@@ -509,9 +525,7 @@ export class DepartmentSettings extends LitElement {
         equal,
         restore: (value) => {
           this.draft = copy(value);
-          this.feedback.reset();
-          this.refused = {};
-          this.failure = "";
+          this.resetFeedback();
         },
       });
       this.scope = scope;
@@ -521,7 +535,11 @@ export class DepartmentSettings extends LitElement {
     if (this.scope && !this.busy) {
       const draft = copy(this.draft!),
         baseline = copy(this.baseline!);
-      const tablesHidden = !offered.includes("tables");
+      if (!zone.sameZones(baseline.zones, source.zones)) {
+        draft.zones = zone.refreshZones(draft.zones, baseline.zones, source.zones);
+        baseline.zones = source.zones;
+        this.zoneError = undefined;
+      }
       for (const field of [
         "name",
         "tradingName",
@@ -541,7 +559,7 @@ export class DepartmentSettings extends LitElement {
             : field === "name" || field === "tradingName"
               ? draft[field].trim() === baseline[field].trim()
               : draft[field] === baseline[field];
-        if (untouched || (tablesHidden && fieldTab[field] === "tables")) {
+        if (untouched || !offered.includes(tabFor(field, offered))) {
           Object.assign(draft, { [field]: source[field] });
           Object.assign(baseline, { [field]: source[field] });
         }
@@ -622,6 +640,7 @@ export class DepartmentSettings extends LitElement {
   private changed(field: Field, value: unknown) {
     if (!this.department?.active) return;
     this.descriptionFocusDue = false;
+    if (field === "zones") this.zoneError = undefined;
     if (field === "receivingProfileId")
       this.draft = {
         ...this.draft!,
@@ -649,6 +668,9 @@ export class DepartmentSettings extends LitElement {
           ? (receipt?.descriptionProblem?.(value) ?? "")
           : EMPTY_REQUIRED;
     return {
+      ...(this.draft && zone.missingZoneFields(this.draft.zones, this.baseline!.zones)
+        ? { zones: t("venue.field_required") }
+        : {}),
       ...(this.draft?.name.trim() ? {} : { name: EMPTY_REQUIRED }),
       ...(description ? { operationDescription: description } : {}),
       ...(this.draft?.tradingName.trim() ? {} : { tradingName: EMPTY_REQUIRED }),
@@ -657,31 +679,22 @@ export class DepartmentSettings extends LitElement {
         : {}),
     };
   }
-  private get showsDining() {
-    return !!this.model?.takeawayVat;
-  }
   private get showsDiningStart() {
-    return offersDiningStart(this.model, this.departmentId);
+    return !!this.model?.takeawayVat && this.offeredTabs.includes("service");
   }
   private fieldRefusal(error: unknown, submitted: DepartmentSettingsInput) {
     const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
     let field: Field | undefined;
     let message = t("venue.field_refused");
-    const fields: Field[] = [
-      "name",
-      "tradingName",
-      "estimatedMargin",
-      "paidWhen",
-      "collectionNumber",
-      ...(this.showsDining ? DINING_FIELDS : []),
-      "noOrderWarnMinutes",
-      "quietWarnMinutes",
-      "needsClearing",
-      "lateSendNeedsManager",
-      ...(this.draft?.transfers
-        ? (["receivingProfileId", "destinationDepartmentIds"] as const)
-        : []),
-    ];
+    const fields: Field[] = departmentFields
+      .filter(
+        ({ name, requiresTakeawayVat, requiresDescription }) =>
+          !requiresDescription &&
+          (!requiresTakeawayVat ||
+            (name === "dining" ? this.model?.takeawayVat : this.showsDiningStart)) &&
+          (fieldTab[name] !== "transfers" || this.draft?.transfers),
+      )
+      .map(({ name }) => name);
     if (code === "management.request_invalid" && fields.includes(params?.field as Field))
       field = params!.field as Field;
     if (code === "department.name_taken") {
@@ -718,6 +731,8 @@ export class DepartmentSettings extends LitElement {
     )
       return;
     this.feedback.press();
+    this.zoneRows?.clearUndo();
+    this.zoneError = undefined;
     this.refused = {};
     this.failure = "";
     if (Object.keys(this.fieldErrors(this.receipt)).length) {
@@ -729,14 +744,16 @@ export class DepartmentSettings extends LitElement {
     kept.name = kept.name.trim();
     kept.tradingName = kept.tradingName.trim();
     if (!this.showsTransfers) delete kept.transfers;
-    const { operationDescription, estimatedMargin, ...rest } = kept;
+    const { operationDescription, estimatedMargin, zones, ...rest } = kept;
+    const changes = zone.zoneChanges(zones, this.baseline!.zones);
     const submitted: DepartmentSettingsInput = sameMargin(
       estimatedMargin,
       this.baseline!.estimatedMargin,
     )
       ? rest
       : { ...rest, estimatedMargin: marginInput(estimatedMargin)! };
-    if (!this.showsDining) delete submitted.dining;
+    if (changes.length) submitted.zones = changes.map((change) => change.input);
+    if (!this.model?.takeawayVat) delete submitted.dining;
     if (!this.showsDiningStart || submitted.dining !== "till_choice")
       delete submitted.diningStartsAs;
     const description =
@@ -757,7 +774,7 @@ export class DepartmentSettings extends LitElement {
     this.busy = true;
     let written = false;
     try {
-      if (!settingsEqual(kept, this.baseline!)) {
+      if (changes.length || !settingsEqual(kept, this.baseline!)) {
         try {
           const answer = await this.api.saveDepartmentSettings(id, submitted);
           publish?.(answer);
@@ -771,10 +788,15 @@ export class DepartmentSettings extends LitElement {
           if (!this.showsTransfers) delete committed.transfers;
           this.baseline = committed;
           this.model = { ...this.model!, ...answer };
+          committed.zones = zone.departmentZones(this.model, id);
+          this.draft = { ...this.draft!, zones: committed.zones };
           this.scope?.commit(committed);
           written = true;
         } catch (error) {
-          if (this.current(id, generation)) this.fieldRefusal(error, submitted);
+          if (!this.current(id, generation)) return;
+          this.zoneError = zone.zoneRefusal(changes, error);
+          if (this.zoneError) this.showFirstInvalid(new Set([this.zoneErrorTab]));
+          else this.fieldRefusal(error, submitted);
           return;
         }
       }
@@ -804,9 +826,7 @@ export class DepartmentSettings extends LitElement {
     const proceed = () => {
       if (this.current(id, generation)) {
         this.draft = copy(this.baseline!);
-        this.feedback.reset();
-        this.refused = {};
-        this.failure = "";
+        this.resetFeedback();
         this.emit("cancelled", { departmentId: id });
       }
     };
@@ -835,43 +855,21 @@ export class DepartmentSettings extends LitElement {
     });
     return !!this.current(id, generation) && outcome === "proceeded";
   }
-  private get differing() {
-    const draft = this.draft!;
-    return (this.model?.zones ?? [])
-      .filter((z) => z.departmentId === this.departmentId)
-      .flatMap((zone) => {
-        const overrides = this.model!.salePolicies.zones.find((p) => p.zoneId === zone.id);
-        if (!overrides) return [];
-        const labels = POLICY_FIELDS.filter(
-          (field) => overrides[field] !== null && overrides[field] !== draft[field],
-        ).map((field) => {
-          switch (field) {
-            case "paidWhen":
-              return t(
-                overrides.paidWhen === "prepay"
-                  ? "venue.paid_before_preparation"
-                  : "venue.paid_at_collection",
-              );
-            case "collectionNumber":
-              return t(
-                overrides.collectionNumber === "numbered" ? "venue.print" : "venue.dont_print",
-              );
-          }
-        });
-        return labels.length ? [{ zone, labels }] : [];
-      });
-  }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
     if (this.tab === "periods" || this.tab === "floor-plans") return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
-    const count = slot === "footer" ? 0 : Object.keys(this.shownErrors).length;
+    const { zones, ...errors } = this.shownErrors;
+    const invalidZones = zones
+      ? zone.missingZoneFields(this.draft.zones, this.baseline!.zones)
+      : Number(!!this.zoneError);
+    const count = slot === "footer" ? 0 : Object.keys(errors).length + invalidZones;
     return html`<wt-form-actions
       slot=${slot ?? nothing}
       .showError=${slot !== "footer"}
       .error=${bottomMessage(this.failure, invalidFieldsMessage(count))}
-      ><wt-button
+      >${this.zoneRows?.renderUndo()}<wt-button
         slot="cancel"
         variant="secondary"
         data-test="cancel-editor"
@@ -932,9 +930,26 @@ export class DepartmentSettings extends LitElement {
       disabled = !row.active;
     const serviceErrors: Partial<Record<keyof ServiceSettingsValue, string>> = {};
     for (const field of SERVICE_FIELDS) if (errors[field]) serviceErrors[field] = errors[field];
-    const marked = new Set(Object.keys(errors).map((field) => fieldTab[field as Field]));
+    const marked = new Set(
+      Object.keys(errors).map((field) => tabFor(field as Field, this.offeredTabs)),
+    );
+    if (this.zoneError) marked.add(this.zoneErrorTab);
     if (this.receipt?.invalid) marked.add("receipt");
     const offered = this.offeredTabs;
+    const counter = diningTab(offered) === "service";
+    const serviceFields = html`<dashboard-service-settings-fields
+      .value=${{ ...draft }}
+      .errors=${serviceErrors}
+      .takeawayVat=${!!this.model?.takeawayVat}
+      .only=${counter ? undefined : "dining"}
+      ?disabled=${disabled}
+      @service-settings-change=${(e: CustomEvent<{ value: ServiceSettingsValue }>) => {
+        e.stopPropagation();
+        for (const field of this.model?.takeawayVat ? SERVICE_FIELDS : POLICY_FIELDS)
+          if (this.draft![field] !== e.detail.value[field])
+            this.changed(field, e.detail.value[field]);
+      }}
+    ></dashboard-service-settings-fields>`;
     const tabs: TabItem[] = offered.map((key) => ({
       key,
       label:
@@ -946,11 +961,6 @@ export class DepartmentSettings extends LitElement {
       ...(marked.has(key) ? { marked: t("venue.tab_needs_fixing") } : {}),
     }));
     return html`<div class="form wide">
-      ${
-        !row.active
-          ? html`<p class="readonly">${t("venue.enable_department_settings")}</p> `
-          : nothing
-      }
       <wt-tabs
         ?sticky=${this.externalActions}
         label=${t("venue.department")}
@@ -1027,7 +1037,22 @@ export class DepartmentSettings extends LitElement {
                   }}
                 ></wt-input>`
           }
-          ${disabled ? nothing : html`<departments-list .model=${this.model} .zonesFor=${row.id}></departments-list>`}
+          ${
+            disabled
+              ? nothing
+              : html`<department-zone-rows
+                  .model=${this.model}
+                  .departmentId=${row.id}
+                  .rows=${draft.zones}
+                  .attempted=${!!errors.zones}
+                  .refusal=${this.zoneError}
+                  .disabled=${this.pending}
+                  @zones-change=${(e: CustomEvent<{ rows: zone.ZoneDraft[] }>) => {
+                    this.changed("zones", e.detail.rows);
+                  }}
+                ></department-zone-rows>`
+          }
+          ${!counter && this.model?.takeawayVat ? serviceFields : nothing}
           <section aria-label=${t("venue.courses_and_kitchen")}>
             <h2>${t("venue.courses_and_kitchen")}</h2>
             <div>
@@ -1049,43 +1074,10 @@ export class DepartmentSettings extends LitElement {
           </section>
         </div>
         <div class="panel" slot="service" @keydown=${this.submitOnEnter}>
-          <section aria-label=${t("venue.orders_and_payment")}>
-            <h2>${t("venue.orders_and_payment")}</h2>
-            <dashboard-service-settings-fields
-              .value=${{ ...draft }}
-              .errors=${serviceErrors}
-              .takeawayVat=${this.showsDining}
-              .showDiningStart=${this.showsDiningStart}
-              ?disabled=${disabled}
-              @service-settings-change=${(e: CustomEvent<{ value: ServiceSettingsValue }>) => {
-                e.stopPropagation();
-                for (const field of this.showsDining ? SERVICE_FIELDS : POLICY_FIELDS)
-                  if (this.draft![field] !== e.detail.value[field])
-                    this.changed(field, e.detail.value[field]);
-              }}
-            ></dashboard-service-settings-fields>
-            ${
-              this.differing.length
-                ? html`<p data-test="zones-that-differ">
-                    ${t("venue.zones_that_differ")}:
-                    ${this.differing.map(
-                      ({ zone, labels }, index) =>
-                        html`${index ? ", " : nothing}<a
-                            data-own-click
-                            data-zone=${zone.id}
-                            href=${zonePath(row.id, zone.id)}
-                            @click=${(e: MouseEvent) => {
-                              if (leftToBrowser(e)) return;
-                              e.preventDefault();
-                              this.emit("zone-change", { zoneId: zone.id });
-                            }}
-                            >${zone.name} (${labels.join(", ")})</a
-                          >`,
-                    )}
-                  </p>`
-                : nothing
-            }
+          <section aria-label=${t("venue.department_tab.service")}>
+            ${counter ? serviceFields : nothing}
           </section>
+          ${counterZones(this.baseline!.zones, draft, this.zoneErrorTab === "service" ? this.zoneError : undefined, this.pending, (rows) => this.changed("zones", rows))}
         </div>
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.floor_warnings")}>
@@ -1116,6 +1108,7 @@ export class DepartmentSettings extends LitElement {
               ${errors.needsClearing ? html`<p class="error" data-field-error="needsClearing">${errors.needsClearing}</p>` : nothing}
             </div>
           </section>
+          ${tablePayments(this.baseline!.zones, draft.zones, this.zoneError, this.pending, (rows) => this.changed("zones", rows))}
         </div>
         ${
           this.api && (this.tab === "periods" || this.periods)

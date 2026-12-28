@@ -1,3 +1,5 @@
+import { clearLoneCounterOverrides } from "./operations-service-zones.js";
+import { waitingCollections } from "./department-collections.js";
 import { and, asc, eq, inArray, or } from "drizzle-orm";
 import {
   floorPlanSets,
@@ -50,13 +52,7 @@ function uniqueRefusals(rows: readonly DeleteImpactRefusal[]): DeleteImpactRefus
   }));
 }
 
-async function selection(
-  tx: Transaction,
-  floor: FloorDeletion,
-  kind: Kind,
-  id: string,
-  now: Date,
-): Promise<{ impact: DeleteImpact; zoneIds: string[]; departmentId: string | null }> {
+async function selection(tx: Transaction, floor: FloorDeletion, kind: Kind, id: string, now: Date) {
   const [department] =
     kind === "department"
       ? await tx
@@ -151,6 +147,7 @@ async function selection(
       });
   }
 
+  refusals.push(...(await waitingCollections(tx, zoneIds, now, "delete")));
   const transfers = await tx
     .select()
     .from(departmentTransferRequests)
@@ -224,6 +221,7 @@ async function selection(
     },
     zoneIds,
     departmentId,
+    counterDepartment: zone?.orderStart === "counter" ? zone.departmentId : null,
   };
 }
 
@@ -252,7 +250,13 @@ async function remove(
   id: string,
   now: Date,
 ): Promise<DeleteImpact> {
-  const { impact, zoneIds, departmentId } = await selection(tx, floor, kind, id, now);
+  const { impact, zoneIds, departmentId, counterDepartment } = await selection(
+    tx,
+    floor,
+    kind,
+    id,
+    now,
+  );
   const first = impact.refusals[0];
   if (first !== undefined)
     throw new AppError(
@@ -276,6 +280,7 @@ async function remove(
   await clearServiceDeleteSettings(tx, zoneIds, departmentId);
   if (zoneIds.length > 0)
     await tx.update(floorZones).set({ active: false }).where(inArray(floorZones.id, zoneIds));
+  if (counterDepartment !== null) await clearLoneCounterOverrides(tx, counterDepartment);
   if (departmentId !== null) {
     await removeIdFromJson(tx, staffRoles.worksInDepartmentIds, departmentId);
     await tx.update(departments).set({ active: false }).where(eq(departments.id, departmentId));

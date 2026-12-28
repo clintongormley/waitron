@@ -224,7 +224,7 @@ export class DepartmentDialogs extends LitElement {
         return;
       }
       accepted = true;
-      this.impact = impact;
+      this.impact = department ? impact : { ...impact, removes: [] };
       this.impactLoading = false;
       this.impactFailure = "";
     };
@@ -538,7 +538,7 @@ export class DepartmentDialogs extends LitElement {
               ? html`<wt-segmented-control
                   name="orderStart"
                   required
-                  label=${t("venue.department_tab.service")}
+                  label=${t("venue.zone_service")}
                   .options=${zoneServiceOptions()}
                   .value=${this.draft.orderStart ?? ""}
                   .invalid=${!!missing.orderStart}

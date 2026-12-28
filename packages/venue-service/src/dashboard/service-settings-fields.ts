@@ -1,16 +1,21 @@
-import type { VenueServiceView } from "./client.js";
-import { effectiveOrderStart } from "../zone-order-start.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, fieldFeedbackStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import type { Dining, DiningPolicy } from "@waitron/shared";
+import { effectiveOrderStart } from "../zone-order-start.js";
 import { t } from "./strings.js";
 
-export const zoneServiceOptions = () => [
-  { value: "table" as const, label: t("venue.table_service") },
-  { value: "counter" as const, label: t("venue.counter_service") },
+export const zoneServiceOptions = (context?: "details") => [
+  {
+    value: "table" as const,
+    label: t(context === "details" ? "venue.zone_table" : "venue.table_service"),
+  },
+  {
+    value: "counter" as const,
+    label: t(context === "details" ? "venue.zone_counter" : "venue.department_tab.service"),
+  },
 ];
 
 export interface ServiceSettingsValue {
@@ -22,18 +27,6 @@ export interface ServiceSettingsValue {
   diningStartsAs?: Dining;
 }
 type Field = keyof ServiceSettingsValue;
-
-export function offersDiningStart(model: VenueServiceView | undefined, departmentId: string) {
-  return (
-    !!model?.takeawayVat &&
-    model.zones.some(
-      (zone) =>
-        zone.departmentId === departmentId &&
-        zone.active !== false &&
-        zone.serviceMode !== "table_tab",
-    )
-  );
-}
 
 @customElement("dashboard-service-settings-fields")
 export class ServiceSettingsFields extends LitElement {
@@ -54,8 +47,8 @@ export class ServiceSettingsFields extends LitElement {
   @property({ attribute: false }) follows?: ServiceSettingsValue;
   @property({ attribute: false }) errors: Partial<Record<Field, string>> = {};
   @property({ type: Boolean }) disabled = false;
+  @property({ attribute: false }) only?: "counter" | "service" | "dining";
   @property({ attribute: false }) takeawayVat = false;
-  @property({ attribute: false }) showDiningStart = true;
 
   #change<K extends Field>(event: Event, field: K, value: ServiceSettingsValue[K]) {
     event.stopPropagation();
@@ -92,15 +85,16 @@ export class ServiceSettingsFields extends LitElement {
 
   #selling() {
     if (!this.takeawayVat || this.follows !== undefined) return nothing;
-    return html`${this.#choice("dining", t("venue.dining"), [
+    const label = this.only === "dining" ? t("venue.dining_without_table") : t("venue.dining");
+    return html`${this.#choice("dining", label, [
       { value: "eat_in", label: t("venue.dining_eat_in") },
       { value: "takeaway", label: t("venue.dining_takeaway") },
       { value: "till_choice", label: t("venue.dining_till_choice") },
     ])}
     ${
-      this.showDiningStart && this.value.dining === "till_choice"
+      this.only !== "dining" && this.value.dining === "till_choice"
         ? this.#choice("diningStartsAs", t("venue.dining_starts_as"), [
-            { value: "eat_in", label: t("venue.dining_starts_eat_in") },
+            { value: "eat_in", label: t("venue.dining_eat_in") },
             { value: "takeaway", label: t("venue.dining_takeaway") },
           ])
         : nothing
@@ -148,9 +142,10 @@ export class ServiceSettingsFields extends LitElement {
   }
 
   override render() {
+    if (this.only === "dining") return this.#selling();
     return html`
-      ${this.follows === undefined ? nothing : this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
-      ${this.#counterChoices()} ${this.#selling()}
+      ${this.only === "counter" || this.follows === undefined ? nothing : this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
+      ${this.#selling()} ${this.only === "service" ? nothing : this.#counterChoices()}
     `;
   }
 }

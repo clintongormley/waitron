@@ -49,6 +49,15 @@ const allowed = new Map<string, readonly Exception[]>([
       ["drawer_close.same_as_last", "en", "Same as the last close."],
     ],
   ],
+  [
+    "packages/venue-service/src/dashboard/strings.ts",
+    [
+      ["venue.same_as_department", "en", "Same as the department"],
+      ["venue.same_as_department", "es", "Igual que el departamento"],
+      ["venue.same_as_department", "", "Igual que el departament"],
+      ["venue.same_as_department", "", "Igual que o departamento"],
+    ],
+  ],
 ]);
 
 function locationOf(literal: ts.StringLiteralLike): { key: string; language: string } {

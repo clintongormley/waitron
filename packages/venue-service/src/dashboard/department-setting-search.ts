@@ -1,12 +1,37 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
 import { encodePathSegment } from "@waitron/ui";
-import { offersDiningStart } from "./service-settings-fields.js";
 import { VenueServiceApi } from "./client.js";
 import {
-  departmentSettingFields,
+  departmentFields,
+  diningTab,
   offeredDepartmentTabs,
   offersReceiptEditor,
 } from "./department-settings.js";
+
+export const departmentSettingFields = [
+  ...departmentFields,
+  {
+    name: "zoneName",
+    labelKey: "venue.zone_name",
+    tab: "details",
+    requiresDescription: false,
+    requiresTakeawayVat: false,
+  } as const,
+  {
+    name: "orderStart",
+    labelKey: "venue.zone_service",
+    tab: "details",
+    requiresDescription: false,
+    requiresTakeawayVat: false,
+  } as const,
+  {
+    name: "tablePayFirst",
+    labelKey: "venue.table_pay_first",
+    tab: "tables",
+    requiresDescription: false,
+    requiresTakeawayVat: false,
+  } as const,
+];
 
 export const departmentSettingSearchDestinations: readonly DashboardSettingSearchDestination[] =
   departmentSettingFields.map((field) => ({
@@ -14,14 +39,14 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
     id: `venue-service:department:${field.name}`,
     screen: "venue-operations",
     labelKey: field.labelKey,
-    locationKey: `venue.department_tab.${field.tab}`,
+    locationKey: field.name === "dining" ? "venue.department" : `venue.department_tab.${field.tab}`,
     async resolve(ctx) {
       const model = await new VenueServiceApi(ctx.request, ctx.liveData).background.load();
       const departments = model.departments.filter(
         (row) =>
           row.active &&
           (!field.requiresTakeawayVat || model.takeawayVat) &&
-          offeredDepartmentTabs(model, row.id).includes(field.tab),
+          (field.name === "dining" || offeredDepartmentTabs(model, row.id).includes(field.tab)),
       );
       const first = departments[0];
       if (!first) return [];
@@ -39,15 +64,18 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
         field.name === "diningStartsAs"
           ? departments.filter(
               (row) =>
-                offersDiningStart(model, row.id) &&
                 model.salePolicies.departments.find((policy) => policy.departmentId === row.id)
                   ?.dining === "till_choice",
             )
           : departments;
-      return shown.map((row) => ({
-        id: row.id,
-        label: row.name,
-        path: `/venue-operations/department/${encodePathSegment(row.id)}${field.tab === "details" ? "" : `/view/${field.tab}`}`,
-      }));
+      return shown.map((row) => {
+        const tab =
+          field.name === "dining" ? diningTab(offeredDepartmentTabs(model, row.id)) : field.tab;
+        return {
+          id: row.id,
+          label: row.name,
+          path: `/venue-operations/department/${encodePathSegment(row.id)}${tab === "details" ? "" : `/view/${tab}`}`,
+        };
+      });
     },
   }));
