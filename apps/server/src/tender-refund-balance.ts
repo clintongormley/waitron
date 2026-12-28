@@ -126,6 +126,7 @@ async function bookingPaymentRefundable(
   tx: Transaction,
   saleId: string,
   paid: number,
+  closed: boolean,
 ): Promise<boolean> {
   const [onBill] = await tx
     .select({
@@ -146,13 +147,16 @@ async function bookingPaymentRefundable(
   return (
     onBill !== undefined &&
     (onBill.status !== "settled" ||
-      advanceExcesses(tx, onBill.billId).some(({ paymentId }) => paymentId === onBill.id))
+      (closed &&
+        advanceExcesses(tx, onBill.billId).some(({ paymentId }) => paymentId === onBill.id)))
   );
 }
 
 export async function readRefundableTenders(
   tx: Transaction,
   saleId: string,
+  /** Whether to list a booking's payment once the bill that took it off is closed. */
+  { closedBooking = true } = {},
 ): Promise<RefundableTender[]> {
   await resolveTransactionScope(tx, saleId);
   const [settlement] = await tx
@@ -255,7 +259,7 @@ export async function readRefundableTenders(
       row.method === "cash" ||
       row.method === "card" ||
       (row.method === "other" &&
-        (await bookingPaymentRefundable(tx, saleId, decimalToCents(row.amount))));
+        (await bookingPaymentRefundable(tx, saleId, decimalToCents(row.amount), closedBooking)));
     if (!refundable) continue;
     const returns = ledger.filter(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",

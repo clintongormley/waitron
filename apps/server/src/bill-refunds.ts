@@ -487,6 +487,7 @@ export async function refundPayment(
           if (earlier.refund.state === "pending") {
             await refuseUntilRefundable(tx, deps.backend, cfg.nodeId, reading);
             toFile = advanceCorrectionId;
+            if (toFile !== undefined) releaseFiling = holdCorrectionFiling(deps.db, toFile);
             return {
               kind: "resume" as const,
               refundId: earlier.refund.id,

@@ -146,10 +146,8 @@ export function parseOrdersQuery(query: (name: string) => string | undefined): {
 }
 
 export interface OrdersApiDeps {
-  money?: Pick<
-    BillRefundDeps,
-    "admission" | "clock" | "refundProviderFor" | "clockUnconfirmed" | "invoiceEmailAvailable"
-  >;
+  money?: Pick<BillRefundDeps, "admission" | "clock" | "refundProviderFor" | "clockUnconfirmed"> &
+    Required<Pick<BillRefundDeps, "invoiceEmailAvailable">>;
   db: Database;
   backend: FiscalBackend;
   cfg: { nodeId: string };

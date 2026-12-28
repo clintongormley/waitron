@@ -1432,6 +1432,7 @@ function dashboardOrders(
         admission,
         clock,
         refundProviderFor: (name) => venue.pool.get(name),
+        invoiceEmailAvailable: async () => false,
       },
       invoiceEmailAvailable: async () => false,
     },

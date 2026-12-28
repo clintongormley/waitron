@@ -116,6 +116,8 @@ async function closedOver({ invoice, guest = "cash" }: Paid = {}): Promise<Close
     "Set dinner",
     { quantity: guest === "none" ? "2" : "3", amount: "10.00", invoice },
   );
+  // A later receipt than Acme's, so which one the bill takes off first is not chance.
+  if (guest === "own receipt") at(12, "12:01");
   const early =
     guest === "own receipt" && (await advances.cardDeposit(bill, "5.00", "reader", ownInvoice));
   await takeOff(bill, acme);
@@ -421,7 +423,7 @@ describe("Refund on the till on a closed bill below its booking's payment", () =
     expect(await figures(made)).toEqual(settledAt(700));
   });
 
-  it("offers nothing on Acme's own invoice, before and after", async () => {
+  it("offers nothing on Acme's own invoice or its payment, before and after", async () => {
     const made = await closedOver();
     for (const refunded of [false, true]) {
       if (refunded) ok(await press(made.bill, "cash", "8.00"));
@@ -431,6 +433,8 @@ describe("Refund on the till on a closed bill below its booking's payment", () =
       expect(view).toMatchObject({ choices: { dishes: none, goodwill: none, extra: none } });
       expect(view).not.toHaveProperty("billExtra");
       if (refunded) expect(view.ways).toEqual([]);
+      const payments = `/api/transactions/${made.acme}/refundable-tenders`;
+      expect((await send(venue().app, venue().cookie, "GET", payments)).json).toEqual([]);
       expect(
         await advances.previewGiveBack(made.acme, { purpose: "goodwill", amount: "1.00" }),
       ).toMatchObject({
@@ -442,13 +446,22 @@ describe("Refund on the till on a closed bill below its booking's payment", () =
 
   it("shows the whole extra in Find a bill", async () => {
     const { bill } = await closedOver();
-    const path = `/api/transactions/${await receipts.ownSale(bill)}/give-back`;
-    const extra = async () => ok(await send(venue().app, venue().cookie, "GET", path)).json;
-    expect(await extra()).toMatchObject({
+    const extra = async (of: string) => {
+      const path = `/api/transactions/${await receipts.ownSale(of)}/give-back`;
+      return ok(await send(venue().app, venue().cookie, "GET", path)).json;
+    };
+    expect(await extra(bill)).toMatchObject({
       billExtra: { overpaid: "8.00", held: "0.00", destinations: [{ maximum: "8.00" }, {}] },
     });
     ok(await press(bill, "cash", "8.00"));
-    expect(await extra()).not.toHaveProperty("billExtra");
+    expect(await extra(bill)).not.toHaveProperty("billExtra");
+
+    at(12);
+    const waiting = await closedOver({ guest: "own receipt" });
+    await answeredLate(waiting, "2.00");
+    expect(await extra(waiting.bill)).toMatchObject({
+      billExtra: { overpaid: "8.00", pending: true },
+    });
   });
 
   it("lets a waiter with no PIN give a guest's early payment back only to its card", async () => {
@@ -581,15 +594,26 @@ describe("the document that corrects a refund on a closed bill", () => {
     });
   });
 
-  it.each(kinds)("a %s pressed on the till prints there only", async (kind) => {
+  it.each([
+    ["full", "once"],
+    ["ticket", "once"],
+    ["ticket", "again, its first answer lost"],
+  ] as const)("a %s pressed on the till %s prints there only", async (kind, pressed) => {
     await venuePrinters();
     const made = await closedOver({ invoice: kind, guest: "own receipt" });
     emailOn = true;
     venue().db.run(sql`update print_jobs set status = 'done'`);
     venue().db.run(sql`update invoice_deliveries set status = 'sent'`);
     await receipts.email(made.guest!, "guest@example.test");
+    const submissionId = randomUUID();
+    if (pressed !== "once") {
+      const answer = { kind: "uncertain", reason: "timeout" } as const;
+      venue().card.scriptNextRefund({ made: "completed", answer });
+      ok(await tillRefund(made.bill, made.guest!, "5.00", { submissionId }));
+      expect(corrected(made.guest!)).toEqual([]);
+    }
     beforeFiling = recover;
-    ok(await tillRefund(made.bill, made.guest!, "5.00"));
+    ok(await tillRefund(made.bill, made.guest!, "5.00", { submissionId }));
     ok(await tillRefund(made.bill, made.acme, "3.00", { outside: true }));
     await recover();
 
