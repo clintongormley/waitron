@@ -151,7 +151,7 @@ export function sharePaidScreen(paid: SharePaid): TemplateResult {
     ${atReader ? html`<div slot="result">${pendingRow ? paid.payments : paid.result}</div>` : nothing}
     <div class="share-paid">
       <div class="share-paid-notices">${paid.notices}</div>
-      ${shareList(run, run.left, nextShare, balance.outstanding, "split_equally.next")}
+      ${shareList(run, run.left, nextShare, balance.outstanding, undefined, "split_equally.next")}
       <wt-button variant="link" data-paid-change-count @click=${paid.changeCount}
         >${t("split_equally.change_count")}</wt-button
       >

@@ -13,8 +13,9 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-share-list.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { moneyPlus, refundableOf } from "../state/bill-payment.js";
+import { moneyPlus, refundableOf, typedMoney } from "../state/bill-payment.js";
 import type { PaidShare, ShareRun } from "../state/share-run.js";
+import type { PayWay } from "./bill-pay-confirmation.js";
 
 const money = (amount: string): string => formatMoney(decimal(amount), currentLocale());
 
@@ -85,6 +86,20 @@ function sharesInTurn(left: Decimal, n: number): Decimal[] {
   return shares;
 }
 
+/** What Pay asks for on `way` before the box has priced it, null while that is not known.
+ * `guests` still to pay is null while it is not a number. */
+export function unpricedAmount(
+  way: PayWay,
+  balance: BillBalance | null,
+  typed: string,
+  guests: number | null,
+): Decimal | null {
+  if (way === "contribution") return typedMoney(typed);
+  if (way === "items" || balance === null) return null;
+  const available = decimal(balance.outstanding);
+  return way === "share" && guests !== null ? equalShare(available, guests) : available;
+}
+
 /** The tip under the paying guest's share, `busy` while it cannot be changed. */
 export interface ShareTip {
   amount: string;
@@ -113,8 +128,8 @@ export function shareList(
   stillToPay: number,
   paying: string,
   outstanding: string,
-  detail?: "split_equally.next",
   tip?: ShareTip,
+  detail?: "split_equally.next",
 ): TemplateResult {
   const rest = sharesInTurn(decimal(outstanding), stillToPay).slice(1);
   return html`<wt-share-list

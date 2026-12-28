@@ -418,7 +418,10 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
 
     expect([payTopBar(el).heading, payTopBar(el).subtitle]).toEqual(["Guest 1 of 3", "Bill 1"]);
     expect(amount(el)).toBe(money("26.88"));
-    expect(breakdown(el)).toBe(`Share ${money("24.44")} + tip ${money("2.44")}`);
+    expect(breakdown(el)).toBeUndefined();
+    expect(root(el).querySelector("[data-share-tip] .share-tip-amount")!.textContent).toBe(
+      money("2.44"),
+    );
     expect(rows(el)).toEqual([
       ["Guest 1", "paying now", money("24.44"), "current"],
       ["Guest 2", "to pay", money("24.43"), "due"],
@@ -426,6 +429,22 @@ describe("till-bill-pay-dialog: the share's Pay on a table", () => {
     ]);
     expect(root(el).querySelector("[data-quiet-pay-way]")).toBeNull();
     expect(root(el).querySelector("[data-pay-payments]")).toBeNull();
+  });
+
+  it("says the share and its tip in one line, with no row, where cards are recorded from another card machine", async () => {
+    const el = await mount({
+      receiptGuests: 3,
+      tipsEnabled: true,
+      cardReader: "none",
+      takesManualCard: false,
+    });
+    const quotes = capture<TablePayQuoteRequest>(el, "bill-pay-quote");
+    el.quoteContext = "table bill";
+    await choose(el, "share");
+    await splitAmong(el, 3);
+    await quoted(el, quotes, "24.44");
+    expect(breakdown(el)).toBe(`Share ${money("24.44")} + tip ${money("2.44")}`);
+    expect(root(el).querySelector("[data-share-tip]")).toBeNull();
   });
 
   it("re-shares what is left when a dish is added mid-split", async () => {

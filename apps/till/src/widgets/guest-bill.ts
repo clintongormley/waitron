@@ -103,7 +103,7 @@ export class TillGuestBill extends LitElement {
         --wt-action-font-size: var(--wt-font-size-md);
         --wt-button-padding-inline: var(--wt-space-1);
       }
-      wt-foot-button-bar wt-button[data-guest-custom-back]:not([slot]) {
+      wt-foot-button-bar wt-button:is([data-guest-custom-back], [data-guest-tip-back]):not([slot]) {
         --wt-action-font-size: var(--wt-font-size-md);
         --wt-action-text: var(--wt-color-primary-text);
       }
@@ -366,10 +366,15 @@ export class TillGuestBill extends LitElement {
     if (step === "custom")
       return guestCustomFoot(labels, customDone, () => this.#custom(false), sideways);
     if (step === "tip") return guestTipBack(labels, "tip", () => this.#openTip(false));
-    if (step === "share")
-      return html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
+    if (step === "share") {
+      const none = html`<wt-button variant="secondary" data-guest-done @click=${this.#done}
         >${labels.noTip}</wt-button
       >`;
+      if (!this.share!.changes) return none;
+      const back = () => this.#skip();
+      const unknown = this.share!.amount === null;
+      return mainLast(sideways, none, guestTipBack(labels, "tip", back, sideways, unknown));
+    }
     if (!this.#tipShown)
       return html`<wt-button variant="primary" data-guest-done @click=${this.#done}
         >${labels.handBack}</wt-button
@@ -575,7 +580,7 @@ export class TillGuestBill extends LitElement {
         <div class="top">
           ${view.languages.length > 1 ? this.#languageChip(language, labels.language) : nothing}
           ${
-            step === "tip" || step === "custom"
+            step === "tip" || step === "custom" || share?.changes
               ? nothing
               : html`<wt-button
                   class="skip"

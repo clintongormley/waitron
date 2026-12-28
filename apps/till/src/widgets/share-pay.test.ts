@@ -26,7 +26,7 @@ async function drawn(tip?: Partial<ShareTip>) {
   applyTokens(host);
   root.adoptedStyleSheets = quietPayStyles.map((style) => style.styleSheet!);
   const row = tip && { amount: "1.83", busy: false, change: () => {}, ...tip };
-  render(shareList(new ShareRun(), 4, "18.33", "73.30", undefined, row), root);
+  render(shareList(new ShareRun(), 4, "18.33", "73.30", row), root);
   const list = root.querySelector<WtShareList>("wt-share-list")!;
   await list.updateComplete;
   const change = root.querySelector<WtButton>("[data-share-tip-change]");

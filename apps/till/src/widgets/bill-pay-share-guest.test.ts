@@ -259,7 +259,7 @@ describe("a share handed back with a tip", () => {
     const table = new TableTip();
     const guests = new ShareGuests(() => table);
     guests.ask("share");
-    guests.handedBack(tip, "24.44");
+    guests.handedBack(tip, null, "24.44");
     return guests;
   };
 
@@ -283,11 +283,18 @@ describe("a share handed back with a tip", () => {
     }
   });
 
+  it("changes a tip no guest chose, such as one typed before the till took cards by reader", () => {
+    const guests = new ShareGuests(() => new TableTip());
+    guests.ask("share", { change: "5" });
+    const share = { amount: "24.44", guest: 1, guests: 3, opens: null };
+    expect(guests.asked(share)).toEqual({ ...share, opens: { tip: "5" }, changes: true });
+  });
+
   it("is held to the dishes it was chosen on", () => {
     const table = new TableTip();
     const guests = new ShareGuests(() => table);
     guests.ask("items");
-    guests.handedBack("1.77", "17.70");
+    guests.handedBack("1.77", 10, "17.70");
     expect(guests.tippedOn).toBe("items");
     expect(guests.repriced("15.00")).toBe(true);
   });
