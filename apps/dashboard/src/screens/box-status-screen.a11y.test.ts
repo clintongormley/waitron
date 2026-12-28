@@ -27,6 +27,7 @@ function health(overrides: Partial<BoxHealth> = {}): BoxHealth {
       { id: "p2", name: "Kitchen" },
     ],
     readers: [],
+    role: "main",
     canFree: true,
     disk: {
       freeBytes: 1_800_000_000,

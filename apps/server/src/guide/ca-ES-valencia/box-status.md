@@ -17,8 +17,7 @@ Obri **Sistema → Estat del servidor**, just a sobre de **Diagnòstics**. Nomé
 si pots gestionar el sistema. S’actualitza aproximadament cada 15 segons. La pots deixar oberta,
 però les actualitzacions automàtiques no compten com a activitat i la sessió pot caducar.
 
-Si el servidor només conserva una còpia de lectura d’un altre servidor, no pots prémer
-**Allibera**. A **Espai al disc** veuràs el motiu.
+En un servidor de reserva o substituït només veus Rellotge, Espai al disc i Xarxa, sense pestanyes. Pots reiniciar un servidor substituït. Cap dels dos ofereix **Allibera** ni permet canviar la xarxa wifi.
 
 Si tens un problema al tauler i en vols conservar un fitxer, tria la bafarada amb el signe
 d’exclamació de la barra superior (**Informa d’un problema**). Si no veus el botó, obri el tauler per HTTPS.

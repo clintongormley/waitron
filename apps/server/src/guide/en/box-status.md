@@ -33,8 +33,7 @@ see it.
 The page reads the box again about every 15 seconds, so you can leave it open. These automatic
 reads do not count as activity, so an open page does not keep you signed in.
 
-On a box that only keeps a read-only copy of another box, the **Free** button cannot be pressed,
-and the page says why under **Disk space**.
+On a spare or replaced box, you see only Clock, Disk space and Network, without tabs. You can restart a replaced box. Neither box offers **Free** or Wi-Fi changes.
 
 ## Read the box’s log {#diagnostics}
 

@@ -233,7 +233,7 @@ export function boxStatusRows(
     const rowAlerts = alertsOn.get(id)!;
     const stopped = notices.filter((notice) => notice.severity === "error");
     const state: PartState =
-      stopped.length > 0 || waitingOn(id, health)
+      (stopped.length > 0 || waitingOn(id, health)) && (id !== "disk" || health.role === "main")
         ? "stopped"
         : notices.length > 0 ||
             rowAlerts.length > 0 ||

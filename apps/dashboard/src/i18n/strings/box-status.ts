@@ -91,6 +91,8 @@ export const catalanBoxStatus = {
   "box_status.part.upgrade": "Versió de Waitron",
   "box_status.upgrades.on": "Activades, entre les {start} i les {end}",
   "box_status.upgrades.off": "Desactivades",
+  "box_status.role.spare": "Aquest és el servidor de reserva. No ven.",
+  "box_status.role.replaced": "Aquest servidor s’ha substituït. No ven.",
   "box_status.upgrades.spare": "Desactivades mentre hi hagi un servidor de reserva",
   "box_status.upgrades.change": "Canvia",
   "box_status.upgrade_settings.title": "Actualitzacions automàtiques",
@@ -343,6 +345,8 @@ export const catalanBoxStatus = {
 } satisfies Partial<Record<BoxStatusKey, string>>;
 
 export const valencianBoxStatus = {
+  "box_status.role.spare": "Este és el servidor de reserva. No ven.",
+  "box_status.role.replaced": "Este servidor s’ha substituït. No ven.",
   "box_status.upgrades.spare": "Desactivades mentre hi haja un servidor de reserva",
   "box_status.readers.other": "Es cobra amb targeta en {name}",
   "box_status.upgrade.not_recorded":

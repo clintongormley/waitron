@@ -37,8 +37,7 @@ La página vuelve a leer el servidor más o menos cada 15 segundos, así que pue
 Estas lecturas automáticas no cuentan como actividad, así que tener la página abierta no mantiene
 tu sesión iniciada.
 
-En un servidor que solo guarda una copia de solo lectura de otro servidor, el botón **Liberar** no se puede
-pulsar, y la página explica por qué bajo **Espacio en disco**.
+En un servidor de reserva o sustituido solo ves Reloj, Espacio en disco y Red, sin pestañas. Puedes reiniciar un servidor sustituido. Ninguno ofrece **Liberar** ni permite cambiar la red wifi.
 
 ## Consulta el registro del servidor {#diagnostics}
 

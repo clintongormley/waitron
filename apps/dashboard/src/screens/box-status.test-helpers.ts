@@ -26,6 +26,7 @@ export function boxHealthSample(
     },
     printers: [{ id: "p1", name: "Bar" }],
     readers: [{ id: "r1", name: "Reader 1" }],
+    role: "main",
     canFree: true,
     ...overrides,
     disk: {

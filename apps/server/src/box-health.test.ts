@@ -126,6 +126,7 @@ describe("collectBoxHealth", () => {
       printers: [],
       readers: [],
       canFree: true,
+      role: "main",
       disk: {
         freeBytes: 5_000,
         totalBytes: 100_000,
@@ -402,6 +403,18 @@ describe("collectBoxHealth", () => {
     }
     await vi.waitFor(() => expect(done).toBe(true));
     await reading;
+  });
+
+  it.each([
+    [undefined, "spare"],
+    ["sell-only", "replaced"],
+    ["evicted", "removed"],
+  ] as const)("identifies a read-only box with standing %s as %s", async (standing, role) => {
+    const health = await collectBoxHealth(
+      suite.db,
+      stubReaders({ canFree: () => false, standing }),
+    );
+    expect(health.role).toBe(role);
   });
 
   it("passes whether a free-space deletion may run through", async () => {

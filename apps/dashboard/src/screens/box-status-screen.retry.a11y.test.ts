@@ -30,6 +30,7 @@ function health(outbox: NonNullable<BoxHealth["outbox"]>): BoxHealth {
     },
     printers: [{ id: "p1", name: "Bar" }],
     readers: [],
+    role: "main",
     canFree: true,
     disk: {
       freeBytes: 1_800_000_000,

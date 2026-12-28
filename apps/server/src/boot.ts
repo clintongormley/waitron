@@ -478,7 +478,7 @@ import {
   type MainSilenceWatch,
 } from "./main-silence-watch.js";
 import { readSelectedCopy, readStagedCopy } from "./handover-copy-selection.js";
-import { servingPrimaryNodeId } from "@waitron/membership";
+import { servingPrimaryNodeId, standingOf } from "@waitron/membership";
 import { readFilingModule } from "./node-config.js";
 import { offeredOperationDescriptionDefault } from "./operation-description-default.js";
 import type { TradingContext } from "./trading-context.js";
@@ -3494,6 +3494,7 @@ async function bootServer(
           free: () => freeBytes(config.venueDir),
           leftovers: () => surveyLeftovers(leftoverDeps),
           paymentsEnabled,
+          standing: heldMembership ? standingOf(heldMembership, node.nodeId) : undefined,
           canFree: () => !isReadOnly(),
         }),
       restart,

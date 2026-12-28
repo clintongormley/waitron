@@ -4,7 +4,9 @@ import { dashboardPath } from "../navigation.js";
 import {
   boxPanel,
   healthPage,
+  healthSummary,
   loadingTabs,
+  localChecks,
   recoveryControl,
   focusBoxRow,
   boxStatusTabs,
@@ -80,7 +82,6 @@ import { focusedRetryPanel, refocusGoneRetry } from "./box-status-retry-focus.js
 import { wifiRequestError } from "./box-wifi-dialog.js";
 import {
   boxStatusAbsoluteTime,
-  boxStatusRecentTime,
   boxStatusRows,
   cloudConnectionEnded,
   ssidName,
@@ -875,7 +876,7 @@ export class BoxStatusScreen extends LitElement {
         ${renderBoxStatusAlertWords(row, this.canOpen)}
         ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
         ${
-          disk && health.disk.reclaimable.backupRunning
+          disk && health.canFree && health.disk.reclaimable.backupRunning
             ? html`<p class="aside" data-test="backup-running">
                 ${t("box_status.free_backup_running")}
               </p>`
@@ -906,11 +907,6 @@ export class BoxStatusScreen extends LitElement {
                 }`
             : nothing
         }
-        ${
-          disk && !health.canFree
-            ? html`<p class="aside" data-test="read-only">${t("box_status.free_read_only")}</p>`
-            : nothing
-        }
         ${disk && health.disk.notLocked ? html`<p class="detail">${t("box_status.disk.not_locked")}</p>` : nothing}
         ${
           outbox?.awaitingCertificate === true &&
@@ -937,7 +933,7 @@ export class BoxStatusScreen extends LitElement {
         ${this.#stopping || outbox === null ? nothing : this.#retryAction(health)}
         ${this.#screensOf(row, health).map((screen) => this.#goToButton(screen))}
         ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
-        ${!this.#stopping && disk ? this.#freeAction(health) : nothing}
+        ${!this.#stopping && disk && health.canFree ? this.#freeAction(health) : nothing}
         ${!this.#stopping && row.id === "clock" ? this.#clockActions(health, row) : nothing}
       </div>
     </li>`;
@@ -958,20 +954,20 @@ export class BoxStatusScreen extends LitElement {
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? [], this.practice);
     const kept = this.#keptUnderPanel();
+    if (health.role !== "main")
+      return localChecks(
+        health.role,
+        rows,
+        kept ? this.#pageNotice(false) : nothing,
+        (row) => this.#renderRow(row, health),
+        this.#renderNetwork(),
+        this.#renderRestart(),
+      );
     const phase = this.#stopping?.phase;
     const selling =
       phase === "paused" || phase === "stalled" ? "stopped" : phase ? "hidden" : undefined;
     const header = html`
-      <p class="legend" data-test="legend">
-        ${wholeTimes(fill("box_status.legend", { time: boxStatusRecentTime(health.at) }))}
-      </p>
-      ${
-        this.freedBytes === null
-          ? nothing
-          : html`<p role="status">
-              ${fill("box_status.freed", { size: formatBytes(this.freedBytes, currentLocale()) })}
-            </p>`
-      }
+      ${healthSummary(health.at, this.freedBytes)}
       ${this.#stopping && !this.#stopping.goLive ? this.#renderShutdown() : nothing}
       ${
         alerts === null || other === 0
@@ -1433,7 +1429,7 @@ export class BoxStatusScreen extends LitElement {
       pending,
       this.networkAccepted,
       this.#networkBusy(),
-      !!this.#stopping,
+      !!this.#stopping || this.health?.canFree === false,
       () =>
         this.renderRoot.querySelector("dashboard-box-wifi-dialog")?.show(network!.wired.connected),
       () => {

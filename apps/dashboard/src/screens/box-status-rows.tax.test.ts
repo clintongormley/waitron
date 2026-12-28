@@ -30,6 +30,7 @@ function health(overrides: Partial<BoxHealth> = {}): BoxHealth {
     },
     printers: [],
     readers: null,
+    role: "main",
     canFree: false,
     disk: {
       freeBytes: null,

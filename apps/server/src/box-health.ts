@@ -1,3 +1,4 @@
+import type { NodeStanding } from "@waitron/membership";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { isReceiptPrinter, printers, sales, type Database, type Transaction } from "@waitron/db";
 import type { ShutdownView } from "./admin-shutdown.js";
@@ -60,6 +61,7 @@ export interface BoxHealth {
   /** Null when the payments module is off: its table does not exist. */
   readers: { id: string; name: string }[] | null;
   otherCardMachines?: string[];
+  role: "main" | "spare" | "replaced" | "removed";
   /** False on a mirror or fenced node, whose read-only gate refuses a free-space deletion. */
   canFree: boolean;
   disk: DiskUsage & {
@@ -107,6 +109,7 @@ export interface BoxHealthReaders {
   leftovers: () => Promise<LeftoverSurvey>;
   /** Boot's own test of whether the payments migration set is applied. */
   paymentsEnabled: boolean;
+  standing?: NodeStanding | undefined;
   canFree: () => boolean;
 }
 
@@ -237,6 +240,7 @@ export async function collectBoxHealth(
   delete stream.pruneBlockedSince;
 
   const waiting = readers.startClock?.() ?? null;
+  const canFree = readers.canFree();
   return {
     at,
     sales: { lastAt: rows.lastAt },
@@ -257,7 +261,14 @@ export async function collectBoxHealth(
     printers: rows.printers,
     readers: rows.readers,
     ...(rows.otherCardMachines.length ? { otherCardMachines: rows.otherCardMachines } : {}),
-    canFree: readers.canFree(),
+    canFree,
+    role: canFree
+      ? "main"
+      : readers.standing === "evicted"
+        ? "removed"
+        : readers.standing === "sell-only"
+          ? "replaced"
+          : "spare",
     disk: {
       ...usage,
       ...(notLocked ? { notLocked: true } : {}),

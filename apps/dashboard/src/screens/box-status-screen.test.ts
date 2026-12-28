@@ -1632,14 +1632,45 @@ describe("dashboard-box-status-screen", () => {
     expect(q(quiet.el, "[data-test=checks-unavailable]")).toBeNull();
   });
 
-  it("draws the button quiet on a read-only copy, and says why", async () => {
-    const api = stubApi({}, health({ canFree: false }));
+  it.each([
+    ["spare", "This is the spare box. It does not sell."],
+    ["replaced", "This box has been replaced. It does not sell."],
+    ["removed", "Removed"],
+  ] as const)("shows only local checks on a %s box", async (role, words) => {
+    openTab("selling");
+    const api = stubApi(
+      {
+        getBoxNetwork: async () => ({
+          wired: { connected: true, address: "192.0.2.8" },
+          wifi: { connectedSsidHex: null, savedSsidHex: "426172" },
+          change: null,
+          bootCopy: { state: "absent", reason: "cable-only", failure: null },
+        }),
+      },
+      health({
+        role,
+        canFree: false,
+        notices: [
+          { key: "full", code: "storage.disk_full", severity: "error", owner: "box", params: {} },
+        ],
+      }),
+    );
     const { el } = await mount(api);
-    expect(freeButton(el)!.getAttribute("variant")).toBe("secondary");
-    expect(freeButton(el)!.hasAttribute("disabled")).toBe(true);
-    expect(text(q(el, "[data-test=read-only]"))).toBe(t("box_status.free_read_only"));
-    freeButton(el)!.click();
+    el.canRestart = true;
     await el.updateComplete;
+    expect(q(el, "wt-tabs")).toBeNull();
+    expect(text(q(el, "[data-test=box-role]"))).toBe(words);
+    expect(qa(el, ".rows li").map((node) => node.getAttribute("data-test"))).toEqual([
+      "row-clock",
+      "row-disk",
+    ]);
+    expect(q(el, "[data-test=row-disk]")?.getAttribute("data-state")).toBe("attention");
+    expect(text(q(el, "[data-test=box-network]"))).toContain("192.0.2.8");
+    expect(
+      q(el, "[data-test=wifi-scan], [data-test=wifi-forget], [data-test=automatic-upgrades]"),
+    ).toBeNull();
+    expect(!!q(el, "[data-test=box-restart]")).toBe(role !== "spare");
+    expect(freeButton(el)).toBeNull();
     expect(api.freeBoxSpace).not.toHaveBeenCalled();
   });
 });
@@ -1662,6 +1693,7 @@ describe("dashboard-box-status-screen's layout", () => {
       const params = { freeBytes: 1_800_000_000 };
       const answer = health(
         {
+          role: state === "spare" ? "spare" : "main",
           canFree: state !== "spare",
           notices:
             state === "low"
@@ -1759,12 +1791,12 @@ describe("dashboard-box-status-screen's layout", () => {
     );
   });
 
-  it("keeps the read-only sentence as close to the details as the details are to the line", async () => {
-    const { el } = await mount(stubApi({}, health({ canFree: false })));
+  it("keeps the disk figures below the line on a spare without a Free explanation", async () => {
+    const { el } = await mount(stubApi({}, health({ role: "spare", canFree: false })));
     const detail = box(el, "[data-test=row-disk] .detail");
     const line = box(el, "[data-test=row-disk] .line");
-    const aside = box(el, "[data-test=row-disk] [data-test=read-only]");
-    expect(aside.top - detail.bottom).toBe(detail.top - line.bottom);
+    expect(detail.top).toBeGreaterThanOrEqual(line.bottom);
+    expect(q(el, "[data-test=row-disk] .aside")).toBeNull();
   });
 });
 
@@ -3473,6 +3505,12 @@ it("opens Selling first, then shows Disk space under Box with the worst spoken s
   expect(location.pathname).toBe("/box-status/view/box");
   expect(q(el, "[data-test=row-disk]")?.checkVisibility()).toBe(true);
   expect(q(el, "[data-test=row-sales]")?.checkVisibility()).toBe(false);
+});
+
+it("focuses the linked disk row on a spare without tabs", async () => {
+  history.replaceState(null, "", "/box-status/view/box/row/disk");
+  const { el } = await mount(stubApi({}, health({ role: "spare", canFree: false })));
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=row-disk] .name"));
 });
 
 it("focuses the named row when a link opens Box status before health arrives", async () => {

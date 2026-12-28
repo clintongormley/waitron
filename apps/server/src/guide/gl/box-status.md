@@ -33,8 +33,7 @@ Só ven esta opción as persoas que poden xestionar o sistema.
 A páxina consulta o servidor cada 15 segundos aproximadamente. Podes deixala aberta.
 As consultas automáticas non contan como actividade, polo que non manteñen a sesión aberta.
 
-Se o servidor só conserva unha copia de só lectura doutro servidor, non podes premer **Libera**.
-En **Espazo no disco** ves o motivo.
+Nun servidor de reserva ou substituído só ves Reloxo, Espazo no disco e Rede, sen lapelas. Podes reiniciar un servidor substituído. Ningún dos dous ofrece **Libera** nin permite cambiar a rede wifi.
 
 ## Consulta o rexistro de actividade do servidor {#diagnostics}
 

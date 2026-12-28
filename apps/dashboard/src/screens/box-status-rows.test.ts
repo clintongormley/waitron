@@ -47,6 +47,7 @@ function quietHealth(overrides: Partial<BoxHealth> = {}): BoxHealth {
     },
     printers: [{ id: "p1", name: "Bar" }],
     readers: [{ id: "r1", name: "Reader 1" }],
+    role: "main",
     canFree: true,
     disk: {
       freeBytes: 1_800_000_000,
