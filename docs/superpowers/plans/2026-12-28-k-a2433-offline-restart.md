@@ -24,9 +24,14 @@ Use a disposable copy under `mktemp -d` in a Linux container under load with pin
 
 First reproduce line 939 by letting the first writer reach level 1 before stopping and level 2 repack on resume. Require two passes with the fix, logging level 2 repacking before the sale upload in each, then remove the forced timing. Require 20/20 first-attempt passes, one executed case each. In the disposable copy, use the same proxy endpoint throughout. Before resume, hold PUTs to `/${generation}/0000/`. Require `sawUpload()` and a level-1 repack of the old transaction. Release in `finally` immediately before `writer.stop()`. Require the old case to pass and the revised one to time out before the jump. Without evidence of the repack, the control is inconclusive. Remove the control and run all of `apps/server/src/stream-loop.e2e.test.ts`.
 
+## Review decision, 28 December 21:15
+
+The watcher cleared one change to the time limits above. Give the offline case 300 seconds overall. Its seven waits and three restore allowances can total 230 seconds before other work. Keep every inner limit and the other cases at 120 seconds overall. Keep this writer’s existing setting. PR #7709 tests the production setting in `supervisor.test.ts`, “keeps an offline sale waiting after restart when only older transactions are repacked”.
+
 Land-check:
 product: 0-0
-tests: 20-40
+tests: 20-50
 files:
+- apps/server/src/stream-loop.e2e.test.ts
 - apps/server/src/testing/stream-loop-scenario.ts
 - docs/superpowers/plans/2026-12-28-k-a2433-offline-restart.md

@@ -185,26 +185,28 @@ describe("the stream loop: stream, rebuild from the bucket, sell under a fresh c
 
 const replacements =
   process.env.WAITRON_LARGE_CLOUD_BACKUP_TEST === "1" ? ["blank replacement" as const] : [];
-it.for([false, true, "offline" as const, ...replacements])(
-  "resumes Cloud and restores the sale with immediate stop %s",
-  { timeout: 120000 },
-  async (immediate, ctx) => {
-    if (!litestream.ok || !versitygw.ok) {
-      if (REQUIRED) throw new Error(missing.join("; "));
-      return ctx.skip(missing.join("; "));
-    }
-    const folder = await mkdtemp(join(tmpdir(), "waitron-cloud-loop-"));
-    try {
-      const server = await startS3TestServer({ bin: versitygw.bin, root: join(folder, "s3") });
-      try {
-        if (immediate === "blank replacement")
-          await runLiveReplacement(folder, litestream.bin, server);
-        else await runCloudRestart(folder, litestream.bin, server, immediate);
-      } finally {
-        await server.stop();
+for (const immediate of [false, true, "offline", ...replacements] as const) {
+  it(
+    `resumes Cloud and restores the sale with immediate stop ${immediate}`,
+    { timeout: immediate === "offline" ? 300000 : 120000 },
+    async (ctx) => {
+      if (!litestream.ok || !versitygw.ok) {
+        if (REQUIRED) throw new Error(missing.join("; "));
+        return ctx.skip(missing.join("; "));
       }
-    } finally {
-      await rm(folder, { recursive: true, force: true });
-    }
-  },
-);
+      const folder = await mkdtemp(join(tmpdir(), "waitron-cloud-loop-"));
+      try {
+        const server = await startS3TestServer({ bin: versitygw.bin, root: join(folder, "s3") });
+        try {
+          if (immediate === "blank replacement")
+            await runLiveReplacement(folder, litestream.bin, server);
+          else await runCloudRestart(folder, litestream.bin, server, immediate);
+        } finally {
+          await server.stop();
+        }
+      } finally {
+        await rm(folder, { recursive: true, force: true });
+      }
+    },
+  );
+}
