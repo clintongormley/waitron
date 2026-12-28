@@ -565,8 +565,8 @@ con Cloud. Elige **Desactivar** para descartar los que
 queden pendientes de envío.
 
 El servidor también informa cuando Waitron no arranca. Este informe contiene los mismos datos y,
-si el error es desconocido, el nombre de la función de Waitron donde se detuvo. Se desactiva con la
-misma opción.
+si el error es desconocido, puede incluir el nombre de la función de Waitron donde se detuvo. Se
+desactiva con la misma opción.
 
 ## Aprobar la recuperación del propietario de Cloud {#cloud-owner-recovery}
 

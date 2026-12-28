@@ -249,7 +249,7 @@ A lista `logs` do exemplo sempre está baleira, porque os informes automáticos 
 
 Cando se conecta a Waitron Cloud, o servidor envía os códigos de erro, as súas orixes, a versión de Waitron, as datas e horas e o número de incidencias baixo o rexistro deste servidor en Cloud. Se se repite a mesma incidencia aberta, conta unha soa vez. O servidor garda os informes mentres non poida contactar con Cloud. Escolle **Desactiva** para descartar os que aínda estean pendentes de envío.
 
-O servidor tamén informa cando Waitron non se inicia. Este informe contén os mesmos datos e, se o erro é descoñecido, o nome da función de Waitron onde se detivo. Desactívase coa mesma opción.
+O servidor tamén informa cando Waitron non se inicia. Este informe contén os mesmos datos e, se o erro é descoñecido, pode incluír o nome da función de Waitron onde se detivo. Desactívase coa mesma opción.
 
 ## Aproba a recuperación da conta propietaria de Cloud {#cloud-owner-recovery}
 

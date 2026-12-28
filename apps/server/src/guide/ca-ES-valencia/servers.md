@@ -567,8 +567,8 @@ Si una incidència oberta es repetix, només compta una vegada. El servidor cons
 mentre no pot contactar amb Cloud. Si desactives els informes d’errors, es descarten els pendents.
 
 El servidor també informa quan Waitron no s’inicia. Este informe conté les mateixes dades i, si
-l’error és desconegut, el nom de la funció de Waitron on s’ha parat. Es desactiva amb la mateixa
-opció.
+l’error és desconegut, pot incloure el nom de la funció de Waitron on s’ha parat. Es desactiva amb
+la mateixa opció.
 
 ## Aprova la recuperació del compte del propietari a Cloud {#cloud-owner-recovery}
 
