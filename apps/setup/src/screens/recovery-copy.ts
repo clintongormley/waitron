@@ -588,14 +588,14 @@ export class SetupRecoveryCopy extends LitElement {
     const kept = this.kept && this.#refusedBackup;
     const otherKey = kept ? this.otherKey : undefined;
     const changed = this.fileChanged || (this.kept && !kept);
-    const { liveSince } = this;
+    const { liveSince, mainFor = this.oldBoxGone ? null : undefined } = this;
     return preview === undefined
       ? nothing
       : html`<setup-restore-check
           .preview=${preview}
           .newerCloudCopyAt=${this.newerCloudCopyAt}
           .copyChanged=${changed}
-          .main=${preview.successorNodeId == null ? this.oldBoxGone || this.mainFor !== undefined : this.mainFor === preview.successorNodeId}
+          .mainFor=${mainFor}
           .fromStorage=${!!this.#downloaded}
           source=${this.#fileSource ? "file" : this.bucket !== undefined ? "location" : "cloud"}
           .masterKey=${this.masterKey}

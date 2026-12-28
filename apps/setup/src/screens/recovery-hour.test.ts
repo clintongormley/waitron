@@ -187,6 +187,20 @@ it.each([
   },
 );
 it("asks again for another replacement with the same displayed number", async () => {
-  const { check } = await mounted("archive", replacement, replacement.slice(0, -1) + "3");
+  const { el, check } = await mounted("archive", replacement, replacement.slice(0, -1) + "3");
   expect(check.shadowRoot!.querySelector("[data-test=successor-heading]")).not.toBeNull();
+  const root = check.shadowRoot!;
+  expect(root.querySelector("[data-test=restore]")).toBeNull();
+  expect(root.querySelector("[data-test=spare]")).not.toBeNull();
+  const confirmed = vi.fn();
+  el.addEventListener("restore-check-confirmed", confirmed);
+  root.querySelector("[data-test=main]")!.shadowRoot!.querySelector("button")!.click();
+  await check.updateComplete;
+  expect(root.querySelector("[data-test=successor-gone]")).toBeNull();
+  await confirmRestore(check);
+  await vi.waitFor(() => expect(confirmed).toHaveBeenCalledOnce());
+  expect(confirmed.mock.calls[0]![0].detail).toMatchObject({
+    oldBoxGone: true,
+    credentials: { recoveryContext: { successorGone: true } },
+  });
 });

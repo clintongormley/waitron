@@ -153,7 +153,7 @@ export class SetupRestoreCheck extends LitElement {
     eventId: string,
     pressCurrent: () => boolean,
   ) => Promise<void>;
-  @property({ type: Boolean }) main = false;
+  @property({ attribute: false }) mainFor?: string | null;
   @property({ type: Boolean }) copyChanged = false;
   @state() private recheck = false;
   /** When the old box last wrote to its backup location, from the box's refusal. */
@@ -254,11 +254,11 @@ export class SetupRestoreCheck extends LitElement {
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
     }
     if (changed.has("preview")) {
-      this.recheck = this.copyChanged;
+      this.recheck = this.copyChanged || (this.mainFor !== undefined && !this.#main);
       const opensOnSuccessor =
-        !this.main && this.successorRefused && this.preview?.successorNodeId !== undefined;
+        !this.#main && this.successorRefused && this.preview?.successorNodeId !== undefined;
       this.#oldBoxPrompt.review(this.preview, {
-        main: this.main || this.copyChanged,
+        main: this.#main || this.recheck,
         focusQuestion: opensOnSuccessor,
       });
       if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
@@ -302,6 +302,11 @@ export class SetupRestoreCheck extends LitElement {
           );
     // A control drawn by this update has no inner control to take the focus until it renders.
     if (target) void Promise.resolve(target.updateComplete).then(() => target.focus());
+  }
+
+  get #main(): boolean {
+    const successor = this.preview?.successorNodeId;
+    return this.mainFor !== undefined && (successor == null || successor === this.mainFor);
   }
 
   get #askingOldBox(): boolean {
@@ -368,7 +373,7 @@ export class SetupRestoreCheck extends LitElement {
     const binding = recoveryBinding(preview);
     const press = ++this.#press;
     const current = () => this.isConnected && press === this.#press;
-    const oldBoxGone = this.recheck || this.#askingOldBox ? this.draft.oldBoxGone : this.main;
+    const oldBoxGone = this.recheck || this.#askingOldBox ? this.draft.oldBoxGone : this.#main;
     const { draft } = this;
     const unchanged = () => current() && this.draft === draft;
     this.checking = true;
@@ -541,7 +546,7 @@ export class SetupRestoreCheck extends LitElement {
    */
   #redLine(answer: string): string {
     const questioned =
-      this.#askingOldBox || (!this.main && this.preview?.successorNodeId !== undefined);
+      this.#askingOldBox || (!this.#main && this.preview?.successorNodeId !== undefined);
     if (this.#liveBackup === undefined || questioned) return answer;
     if (answer && !this.answeredSince) return answer;
     return t(
