@@ -485,8 +485,8 @@ export async function reconcilePayments(
 const PAYMENT_CHECK = jobOrigin("payment_check");
 
 /** One aggregate incident per class, returning how many were really inserted. Aggregate because
- * the open-incident dedup keys on `(source, device, code, sale_id, working_order_id)` and these rows
- * share the payment check's source and name no sale or bill, so per-payment incidents would collapse into one. A held
+ * the open-incident dedup keys on `(source, device, code, sale_id, working_order_id)` and a found refund, and these rows
+ * share the payment check's source and name no sale, bill or found refund, so per-payment incidents would collapse into one. A held
  * payment is named by the held alert instead of the orphan and drift ones. */
 async function raiseRowIncidents(
   tx: Transaction,

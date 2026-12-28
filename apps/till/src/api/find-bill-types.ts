@@ -127,7 +127,7 @@ export interface KeptTipShare {
   refunds: {
     amount: string;
     method: "cash" | "card" | "outside_waitron";
-    by: string;
+    by?: string;
     at: string;
   }[];
 }

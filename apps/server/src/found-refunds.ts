@@ -31,8 +31,8 @@ export function listedRefundsById<T extends Pick<ListedRefund, "providerRefundRe
 }
 
 /** Those of `listed` this box did not send and has not recorded; none while a card refund of its
- * own waits for its answer, as one of them could be that one. A provider may list our refund under
- * another id than it answered the send with, so ours is told from an equal one by when it was sent. */
+ * own waits for its answer, as one of them could be that one. A refund of ours confirmed by hand
+ * has no provider id, so ours is told from an equal one by when it was sent. */
 export async function newProviderRefunds(
   tx: Transaction,
   payment: Pick<typeof payments.$inferSelect, "id" | "provider" | "paymentRef" | "billPaymentId">,

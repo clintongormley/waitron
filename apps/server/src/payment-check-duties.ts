@@ -107,7 +107,8 @@ export function paymentCheckPass(
 }
 
 /** Goes through the answers the checks saved over the scheduler's whole horizon, not only the last
- * one: a day checked is never asked about again, even when this box could store nothing on it. */
+ * one: a day whose check is finished is not asked about again, even when this box could store
+ * nothing on it. */
 async function storeFromSavedAnswers(
   { db, clock, cfg, timings, log }: Parameters<typeof paymentCheckPass>[0],
   gates: ReconcileMoneyGates,

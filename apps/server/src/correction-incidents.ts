@@ -6,7 +6,8 @@ import { jobOrigin } from "@waitron/shared";
 const ORIGIN = jobOrigin("payment_check");
 
 /** The payment check's open, unhandled alert of `code` on the ticket `saleId`: the rows
- * `recordIncidentOnce` finds already open, by `incidents_open_dedup`'s own key. */
+ * `recordIncidentOnce` finds already open, by `incidents_open_dedup`'s own key, for a code whose
+ * params name no `foundRefundId`. */
 export function openAlert(db: Transaction, code: string, saleId: string | SQLWrapper) {
   return db
     .select({ id: incidents.id, params: incidents.params })
