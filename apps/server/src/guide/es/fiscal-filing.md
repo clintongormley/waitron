@@ -64,14 +64,6 @@ enviar, aquella cuyo correo o impresión falló y la que espera en una impresora
 imprimir una sustitución o enviarla por correo desde una caja, ábrela en **Buscar cuenta**, donde la de
 una factura completa también puede ir a la impresora de oficina.
 
-Para cualquier otro rechazo, el caso muestra el mensaje de la AEAT y un solo botón, **Enviar de
-nuevo**. Lo pulsa un administrador y el servidor vuelve a enviar la misma factura, con el mismo
-número, la misma fecha y los mismos importes. El caso se cierra en ese momento. Si la AEAT vuelve a
-rechazar la factura, se abre un caso nuevo. Si el mensaje dice que un NIF «no está identificado en
-el censo», enviar de nuevo solo sirve cuando la AEAT ya tiene ese número; si el NIF del cliente es
-incorrecto, la AEAT vuelve a rechazar la factura. Los duplicados y las anulaciones no tienen este
-botón.
-
 Cuando la AEAT rechazó una rectificación porque su fecha era futura, el caso no pide ningún día:
 **Enviar el rectificativo** o, si corrige una factura completa, **Enviar la factura rectificativa**
 emite de nuevo la rectificación, con fecha de hoy.
@@ -87,6 +79,13 @@ rechazada es el abono emitido al pasar un ticket a factura completa, Remisión a
 ofrece su rectificativo cuando la AEAT ya tiene ese ticket y esa factura completa. Si la AEAT
 también rechazó la factura completa, el abono solo puede sustituirse cuando la factura completa
 esté corregida; si Waitron no puede corregirla, tu asesor fiscal decide qué emitir.
+
+Cuando la AEAT rechazó una factura o una rectificación por cualquier otro motivo, el caso muestra el
+mensaje de la AEAT y un solo botón, **Enviar de nuevo**. Lo pulsa un administrador y el servidor
+vuelve a enviar la misma factura, con el mismo número, la misma fecha y los mismos importes. El caso
+se cierra en ese momento. Si la AEAT vuelve a rechazar la factura, se abre un caso nuevo. Si el
+mensaje dice que un NIF «no está identificado en el censo», enviar de nuevo solo sirve cuando la
+AEAT ya tiene ese número; si el NIF del cliente es incorrecto, la AEAT vuelve a rechazar la factura.
 
 Si la AEAT rechaza un ticket ya anulado en Waitron, su caso sigue abierto junto a un caso
 **Anulación apartada**, y Remisión a la AEAT no ofrece ninguna corrección para ninguno de los dos.

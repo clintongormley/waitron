@@ -1997,10 +1997,11 @@ AEAT message names `DescripcionOperacion`, and had the server also refuse a chan
 recipients, correction type, corrected invoice or replaced invoice with
 `fiscal.remedy_printed_fact_changed` (campaign `questions.md`, 2026-11-14 00:01 and 00:27).
 _2026-12-28 (A2554): the owner's answer of 28 December 02:31 ("Yes, and test it") replaces the page's
-half of this. Any refused registration or correction with no other fix gets **Send again**, which files
-the same number, date and amounts as a correction record; never a duplicate (`3000`), a cancellation,
-or an invoice cancelled in Waitron. What the server refuses to change is unchanged. AEAT's test service
-(verifactu run 52204634213) took such a resend of a refused correction, refused one of an accepted
+half of this. A registration or correction refused for any reason but a future date, with no other
+fix, gets **Send again**, which files the same number, date and amounts as a correction record; never a
+duplicate (`3000`), a cancellation, an invoice cancelled in Waitron, or one AEAT may hold another
+version of. What the server refuses to change is unchanged. AEAT's test service (verifactu run
+52204634213) took such a resend of a refused correction, refused one of an accepted
 receipt with `3000`, and refused a full invoice to an unregistered Spanish number with `1239`, so a
 customer's number that is really wrong would be refused again._
 

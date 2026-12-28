@@ -63,13 +63,6 @@ ou a impresión ou se está á espera dunha impresora desactivada en Waitron. Pa
 electrónico desde un punto de venda, ábrea en **Busca unha conta**. Se é dunha factura
 completa, tamén podes enviala á impresora de oficina.
 
-Para calquera outro rexeitamento, o caso amosa a mensaxe da AEAT e un só botón, **Envía de novo**.
-Cando un administrador o preme, o servidor volve enviar a mesma factura, co mesmo número, a mesma
-data e os mesmos importes. O caso péchase nese momento. Se a AEAT volve rexeitar a factura, ábrese
-un caso novo. Se a mensaxe di que un NIF «no está identificado en el censo», enviar de novo só serve
-cando a AEAT xa ten ese número. Se o NIF do cliente é incorrecto, a AEAT volve rexeitar a factura.
-Os duplicados e as anulacións non teñen este botón.
-
 Se a AEAT rexeitou unha rectificación por levar unha data futura, o caso non pide ningún día:
 **Envía a substitución** volve emitir a rectificación, con data de hoxe.
 
@@ -82,6 +75,13 @@ Se a factura simplificada rexeitada é o abono que se emitiu ao converter un tí
 factura completa, **Envío á AEAT** só ofrece substituílo cando a AEAT xa ten tanto o tícket
 como a factura completa. Se tamén rexeitou a factura completa, primeiro hai que corrixila.
 Se Waitron non pode corrixila, a asesoría fiscal decide que emitir.
+
+Se a AEAT rexeitou unha factura ou unha rectificación por calquera outro motivo, o caso amosa a
+mensaxe da AEAT e un só botón, **Envía de novo**. Cando un administrador o preme, o servidor volve
+enviar a mesma factura, co mesmo número, a mesma data e os mesmos importes. O caso péchase nese
+momento. Se a AEAT volve rexeitar a factura, ábrese un caso novo. Se a mensaxe di que un NIF «no
+está identificado en el censo», enviar de novo só serve cando a AEAT xa ten ese número. Se o NIF do
+cliente é incorrecto, a AEAT volve rexeitar a factura.
 
 Se a AEAT rexeita un tícket xa anulado en Waitron, o caso segue aberto xunto a outro de
 **Anulación apartada**. Envío á AEAT non ofrece unha corrección para ningún dos dous.
