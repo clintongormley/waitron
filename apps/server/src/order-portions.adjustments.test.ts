@@ -1,3 +1,4 @@
+import { refundAdjustmentCash } from "./testing/full-invoice-give-back.js";
 import { openTillSession } from "./testing/session-device.js";
 import { paySavedBillInCash } from "./testing/bill-payment-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
@@ -6,7 +7,6 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   adjustmentLines,
-  adjustmentRefunds,
   adjustments,
   createAdjustmentReason,
   type AdjustmentAction,
@@ -3216,35 +3216,6 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     return row!.refundValue;
   }
 
-  async function refundLinked(
-    sale: { saleId: string; tenderId: string },
-    appliedAmount: string,
-    cancellationIds: string[],
-  ) {
-    const answer = await send(
-      venue.app,
-      venue.cookie.manager,
-      "POST",
-      `/api/transactions/${sale.saleId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: sale.tenderId,
-        appliedAmount,
-        tipAmount: "0.00",
-        reason: "Dish never served",
-        cancellationIds,
-      },
-    );
-    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
-    const links = await inTx(venue, (tx) =>
-      tx
-        .select()
-        .from(adjustmentRefunds)
-        .where(eq(adjustmentRefunds.refundId, (answer.json as { id: string }).id)),
-    );
-    return links.map((row) => ({ adjustmentId: row.adjustmentId, amount: row.amount }));
-  }
-
   const cancelledOf = (lineIds: readonly string[]) =>
     inTx(venue, async (tx) =>
       Object.fromEntries(
@@ -3392,7 +3363,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     });
   });
 
-  it("A803 portions: a keep-charge cancel of 1 of a paid row of three burgers, refund ticked, caps €12.00 and links the row's first portion; a second one naming the two not cancelled caps €12.00 too; a €20.00 refund naming both links 1200 and 800", async () => {
+  it("A803 portions: a keep-charge cancel of 1 of a paid row of three burgers, refund ticked, caps €12.00 and links the row's first portion; a second one naming the two not cancelled caps €12.00 too; a €20.00 correction succeeds", async () => {
     const bill = await portionsBill(burgerRow("3"));
     const members = await dishesNamed(bill.billId, "Burger");
     const sale = await paid(bill);
@@ -3417,10 +3388,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     expect(await cancelledOf(members)).toEqual({ [members[1]!]: 1000, [members[2]!]: 1000 });
 
     expect([await capOf(one), await capOf(two)]).toEqual([1200, 1200]);
-    expect(await refundLinked(sale, "20.00", [one, two])).toEqual([
-      { adjustmentId: one, amount: 1200 },
-      { adjustmentId: two, amount: 800 },
-    ]);
+    await refundAdjustmentCash(venue, sale.saleId, "20.00");
   });
 
   it("A803 portions: a keep-charge cancel of 1 of a row of three records one cancel on the row's first portion with the row's count, as one line of three does", async () => {
@@ -3439,7 +3407,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     });
   });
 
-  it("A803 portions: after a don't-charge cancel of 1 of a row of seven, a keep-charge cancel of 1 is valued €12.00 and a €12.00 refund links 1200", async () => {
+  it("A803 portions: after a don't-charge cancel of 1 of a row of seven, a keep-charge cancel of 1 is valued €12.00 and a €12.00 correction succeeds", async () => {
     const bill = await portionsBill(burgerRow("7"));
     const members = await dishesNamed(bill.billId, "Burger");
     await cancelOn(bill, members[0]!, {
@@ -3459,7 +3427,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     });
     const id = answer.refundLinks![0]!.adjustmentId;
     expect(await capOf(id)).toBe(1200);
-    expect(await refundLinked(sale, "12.00", [id])).toEqual([{ adjustmentId: id, amount: 1200 }]);
+    await refundAdjustmentCash(venue, sale.saleId, "12.00");
   });
 
   it("A803 portions: a request whose lineIds still name an already cancelled portion takes the last one still active", async () => {

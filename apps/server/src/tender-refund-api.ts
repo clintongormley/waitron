@@ -17,7 +17,7 @@ import type { Logger } from "./logger.js";
 import { requestCfg } from "./request-config.js";
 import { checkAccess, withTenderRefundAuthorization } from "./tender-refund-authorization.js";
 import { readSaleRefundableTenders } from "./correction-refundable-tenders.js";
-import { authorizeStoredTenderRefund, correctionOfLeg } from "./tender-refund-reservation.js";
+import { correctionOfLeg } from "./tender-refund-reservation.js";
 import { refundSettledTender, toTenderRefundView } from "./tender-refunds.js";
 import {
   claimTenderRefund,
@@ -62,6 +62,7 @@ function parseRequest(body: Record<string, unknown>): TenderRefundRequest {
   for (const field of strings) if (typeof body[field] !== "string") throw invalid(field);
   if (body.manualConfirmed !== undefined && typeof body.manualConfirmed !== "boolean")
     throw invalid("manualConfirmed");
+  if (body.cancellationIds !== undefined) throw invalid("cancellationIds");
   const correctionId = body.invoiceCorrectionId;
   if (correctionId !== undefined && (typeof correctionId !== "string" || !isUuid(correctionId)))
     throw invalid("invoiceCorrectionId");
@@ -74,9 +75,6 @@ function parseRequest(body: Record<string, unknown>): TenderRefundRequest {
     ...(body.manualConfirmed === undefined
       ? {}
       : { manualConfirmed: body.manualConfirmed as boolean }),
-    ...(body.cancellationIds === undefined
-      ? {}
-      : { cancellationIds: body.cancellationIds as string[] }),
     ...(correctionId === undefined
       ? {}
       : {
@@ -286,7 +284,7 @@ export function mountTenderRefundApi(
           },
           async (tx, authorize) => {
             const current = await readRefund(tx, id);
-            await authorizeStoredTenderRefund(tx, current, authorize);
+            await authorize();
             if (current.state === "pending")
               await deps.backend.refuseUntilRecordable(tx, deps.clock.now());
             if (

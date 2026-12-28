@@ -1,25 +1,17 @@
 import { remainingKeptTip } from "./kept-tip-shares.js";
 import { and, eq, or, sql } from "drizzle-orm";
-import { linkRefundToCancels, readCancelsForRefund } from "@waitron/adjustments";
 import {
-  admittedAsFullInvoice,
-  correctionTargetNamesACustomer,
-  readCorrectionAdmission,
-} from "@waitron/core";
-import {
-  adjustmentRefunds,
   invoiceCorrectionRefunds,
   billAdvances,
   refunds,
   saleLines,
-  sales,
   tenders,
   type Transaction,
 } from "@waitron/db";
 import { refuseUncorrectableAdvance } from "./advance-reopening.js";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
 import type { FiscalBackend, TrustedReading } from "@waitron/fiscal";
-import { authorizeApproval, type Authorization } from "@waitron/identity";
+import type { Authorization } from "@waitron/identity";
 import { assertReversible, payments } from "@waitron/payments";
 import {
   AppError,
@@ -28,12 +20,10 @@ import {
   decimalToCents,
   isUuid,
   saleId as brandSaleId,
-  type Decimal,
 } from "@waitron/shared";
 import { invalid } from "./bill-allocation.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import {
-  AS_ADMITTED,
   checkCorrectionLeg,
   linkRefundToCorrection,
   readCorrectionRow,
@@ -50,11 +40,7 @@ import {
 import { readRefundableTenders } from "./tender-refund-balance.js";
 import { matchTenderRefundCapture } from "./tender-refund-capture.js";
 import { canonicaliseUuid } from "./till-session.js";
-import type {
-  CustomerRequestConfig,
-  DeviceRequestConfig,
-  SaleOriginConfig,
-} from "./trading-context.js";
+import type { CustomerRequestConfig, SaleOriginConfig } from "./trading-context.js";
 import type { TenderRefundReservationRequest } from "./tender-refund-types.js";
 import "./errors.js";
 
@@ -68,82 +54,6 @@ function uuid(value: unknown, field: string): string {
   return canonicaliseUuid(value)!;
 }
 
-function cancellationIdsOf(value: unknown): string[] | undefined {
-  if (value === undefined) return undefined;
-  if (!Array.isArray(value) || value.length === 0 || value.length > 100)
-    throw invalid("cancellationIds");
-  const ids = value.map((id: unknown) => {
-    if (typeof id !== "string" || !isUuid(id)) throw invalid("cancellationIds");
-    return canonicaliseUuid(id)!;
-  });
-  if (new Set(ids).size !== ids.length) throw invalid("cancellationIds");
-  return ids;
-}
-
-async function cancelsForSale(tx: Transaction, saleId: string, ids: readonly string[]) {
-  const [sale] = await tx
-    .select({ workingOrderId: sales.workingOrderId })
-    .from(sales)
-    .where(eq(sales.id, saleId));
-  const found = new Map((await readCancelsForRefund(tx, ids)).map((row) => [row.id, row]));
-  return ids.map((id) => {
-    const cancel = found.get(id);
-    if (
-      cancel === undefined ||
-      cancel.action !== "cancel" ||
-      !cancel.refundHandoff ||
-      cancel.refundValue === null ||
-      cancel.workingOrderId !== sale?.workingOrderId
-    )
-      throw invalid("cancellationIds");
-    return { ...cancel, refundValue: cancel.refundValue };
-  });
-}
-
-/** The cancels' one authoriser, who stands in for a covered refund only while they still hold
- * `sale.refund`: their roles may have changed since they authorised the cancel. */
-async function refundAuthoriserOf(
-  tx: Transaction,
-  authorisers: ReadonlySet<string>,
-): Promise<string | undefined> {
-  const [personId] = authorisers;
-  if (authorisers.size !== 1 || personId === undefined) return undefined;
-  try {
-    await authorizeApproval(tx, { personId, permission: "sale.refund" });
-    return personId;
-  } catch (error) {
-    if (error instanceof AppError && error.code === "authorization.not_permitted") return undefined;
-    throw error;
-  }
-}
-
-export async function allocateToCancels(
-  tx: Transaction,
-  saleId: string,
-  ids: readonly string[],
-  amount: number,
-) {
-  let left = amount;
-  let canStillTake = 0;
-  const links: { adjustmentId: string; amount: Decimal }[] = [];
-  const authorisers = new Set<string>();
-  for (const cancel of await cancelsForSale(tx, saleId, ids)) {
-    const open = Math.max(0, decimalToCents(cancel.refundValue) - decimalToCents(cancel.linked));
-    canStillTake += open;
-    const share = Math.min(open, left);
-    if (share > 0) {
-      links.push({ adjustmentId: cancel.id, amount: centsToDecimal(share) });
-      authorisers.add(cancel.approvedBy ?? cancel.requestedBy);
-    }
-    left -= share;
-  }
-  return {
-    links,
-    canStillTake,
-    cancelledBy: await refundAuthoriserOf(tx, authorisers),
-  };
-}
-
 /** What a refund request is checked against on a repeat of its submission id. */
 export function refundPrint(fields: {
   saleId: string;
@@ -155,7 +65,6 @@ export function refundPrint(fields: {
   drawer?: string;
   cashInstead?: true;
   outside?: true;
-  cancellationIds?: readonly string[];
   invoiceCorrectionId?: string;
   extraOf?: number;
 }): string {
@@ -169,72 +78,11 @@ export function refundPrint(fields: {
     ...(fields.drawer === undefined ? {} : { drawer: fields.drawer }),
     ...(fields.cashInstead ? { cashInstead: true } : {}),
     ...(fields.outside ? { outside: true } : {}),
-    ...(fields.cancellationIds === undefined
-      ? {}
-      : { cancellationIds: [...fields.cancellationIds].sort() }),
     ...(fields.invoiceCorrectionId === undefined
       ? {}
       : { invoiceCorrectionId: fields.invoiceCorrectionId }),
     ...(fields.extraOf === undefined ? {} : { extraOf: centsToDecimal(fields.extraOf) }),
   });
-}
-
-/** Whether `refund` was asked for naming no cancels, whatever it was linked to. */
-function namedNoCancels(refund: typeof refunds.$inferSelect): boolean {
-  return [false, true].some(
-    (manualConfirmed) =>
-      refund.fingerprint ===
-      refundPrint({
-        saleId: refund.saleId!,
-        tenderId: refund.tenderId!,
-        appliedAmount: refund.appliedAmount,
-        tipAmount: refund.tipAmount,
-        reason: refund.reason,
-        manualConfirmed,
-      }),
-  );
-}
-
-/**
- * Refuses a refund outside Correct invoice of `upTo` cents of payment money on the sale beyond what
- * it may give back now: what the cancels it pays for still owe (`owed`) plus what Correct invoice
- * could not give back. On a full invoice the cancels' money is the corrective's too, so `owed`
- * counts for nothing there; the regime's admission alone says whether it is one. While Correct
- * invoice waits, the refusal is why it waits.
- */
-async function refuseBeyondPlainRoom(
-  tx: Transaction,
-  nodeId: DeviceRequestConfig["nodeId"],
-  fiscal: RefundFiscal,
-  saleId: string,
-  tenderId: string,
-  upTo: number,
-  owed: number,
-): Promise<void> {
-  const sale = brandSaleId(saleId);
-  if (upTo <= owed && !(await correctionTargetNamesACustomer(tx, sale))) return;
-  const admission = await readCorrectionAdmission(tx, fiscal.backend, sale, nodeId);
-  const fullInvoice = await admittedAsFullInvoice(tx, fiscal.backend, sale, nodeId, {
-    ...AS_ADMITTED,
-    admission,
-  });
-  const plainRoom = fullInvoice ? 0 : owed;
-  if (upTo <= plainRoom) return;
-  const room = (amounts: { refundable: number; correctable: number }) =>
-    plainRoom + amounts.refundable - amounts.correctable;
-  // The read runs its clock check only once `upTo` is past the room, so a refusal it throws is this
-  // refund's.
-  const read = await readCorrectableNow(
-    tx,
-    fiscal.backend,
-    { nodeId },
-    fiscal.reading,
-    sale,
-    (amounts) => upTo > room(amounts),
-    admission,
-  );
-  if (read.waiting !== null) throw read.waiting;
-  if (upTo > room(read.amounts)) throw new AppError("tender.refund_needs_correction", { tenderId });
 }
 
 /** The fiscal backend and the clock reading a refund outside Correct invoice is checked with. */
@@ -257,36 +105,8 @@ export async function correctionOfLeg(
 }
 
 type RefundActor = { requestedBy: string } & (
-  { authorizedBy: string } | { authorize: (cancelledBy?: string) => Promise<Authorization> }
+  { authorizedBy: string } | { authorize: () => Promise<Authorization> }
 );
-
-export async function authorizeStoredTenderRefund(
-  tx: Transaction,
-  refund: typeof refunds.$inferSelect,
-  authorize: (cancelledBy?: string) => Promise<Authorization> | void,
-): Promise<void> {
-  const links = await tx
-    .select()
-    .from(adjustmentRefunds)
-    .where(eq(adjustmentRefunds.refundId, refund.id));
-  // No cancel's approval covers a correction's leg.
-  const cancels =
-    links.length === 0 || (await correctionOfLeg(tx, refund.id)) !== undefined
-      ? []
-      : await cancelsForSale(
-          tx,
-          refund.saleId!,
-          links.map((row) => row.adjustmentId),
-        );
-  const authorisers = new Set(cancels.map((row) => row.approvedBy ?? row.requestedBy));
-  const covered =
-    cancels.length > 0 &&
-    !namedNoCancels(refund) &&
-    refund.tipAmount === 0 &&
-    links.reduce((total, row) => total + row.amount, 0) === refund.appliedAmount &&
-    (await refundAuthoriserOf(tx, authorisers)) === refund.authorizedBy;
-  await authorize(covered ? (refund.authorizedBy ?? undefined) : undefined);
-}
 
 export async function isPartPayment(tx: Transaction, saleId: string): Promise<boolean> {
   const [advance] = await tx
@@ -366,9 +186,6 @@ export async function reserveTenderRefund(
 ): Promise<{
   refund: typeof refunds.$inferSelect;
   replayed: boolean;
-  /** What the named cancels could still take before this refund; only on a new refund naming
-   * cancels. */
-  cancelsCanStillTake?: string;
 }> {
   const submissionId = uuid(request.submissionId, "submissionId");
   const tenderId = uuid(request.tenderId, "tenderId");
@@ -386,7 +203,6 @@ export async function reserveTenderRefund(
   }
   if (request.manualConfirmed !== undefined && typeof request.manualConfirmed !== "boolean")
     throw invalid("manualConfirmed");
-  const cancellationIds = cancellationIdsOf(request.cancellationIds);
   const correctionLink =
     request.invoiceCorrection === undefined
       ? undefined
@@ -406,7 +222,6 @@ export async function reserveTenderRefund(
     ...(request.drawer === undefined ? {} : { drawer: request.drawer }),
     ...(request.cashInstead ? { cashInstead: true } : {}),
     ...(request.outside ? { outside: true } : {}),
-    ...(cancellationIds === undefined ? {} : { cancellationIds }),
     ...(correctionLink === undefined ? {} : { invoiceCorrectionId: correctionLink.id }),
     ...(request.extraOf === undefined ? {} : { extraOf: moneyCents(request.extraOf, "extraOf") }),
   });
@@ -417,7 +232,7 @@ export async function reserveTenderRefund(
     .where(and(eq(refunds.saleId, saleId), eq(refunds.submissionId, submissionId)));
   if (earlier !== undefined) {
     assertRefundReplay(earlier, print, submissionId);
-    if ("authorize" in actor) await authorizeStoredTenderRefund(tx, earlier, actor.authorize);
+    if ("authorize" in actor) await actor.authorize();
     return { refund: earlier, replayed: true };
   }
   const notToCard = request.cashInstead || request.outside;
@@ -544,46 +359,26 @@ export async function reserveTenderRefund(
             appliedCents: appliedAmount,
             tipCents: tipAmount,
             collectionCancellation: fiscal.collectionCancellation === true,
-            cancellationIds,
           },
           correctionRead,
         );
-  const allocation =
-    cancellationIds === undefined
-      ? undefined
-      : await allocateToCancels(tx, saleId, cancellationIds, appliedAmount);
-  if (plain && !mayLeaveOwing)
-    await refuseBeyondPlainRoom(
+  if (plain && !mayLeaveOwing) {
+    const exceedsUncorrectable = (amounts: { refundable: number; correctable: number }) =>
+      appliedAmount > amounts.refundable - amounts.correctable;
+    const read = await readCorrectableNow(
       tx,
-      cfg.nodeId,
-      fiscal,
-      saleId,
-      tenderId,
-      appliedAmount,
-      allocation?.canStillTake ?? 0,
+      fiscal.backend,
+      cfg,
+      fiscal.reading,
+      brandSaleId(saleId),
+      exceedsUncorrectable,
     );
-  const covered =
-    allocation !== undefined && tipAmount === 0 && appliedAmount <= allocation.canStillTake;
-  let authorizedBy: string | null;
-  if ("authorize" in actor) {
-    try {
-      authorizedBy = (await actor.authorize(covered ? allocation.cancelledBy : undefined))
-        .authorizedBy;
-    } catch (error) {
-      if (
-        error instanceof AppError &&
-        error.code === "authorization.not_permitted" &&
-        request.override === undefined &&
-        allocation !== undefined &&
-        appliedAmount > allocation.canStillTake
-      )
-        throw new AppError("tender.refund_exceeds_cancelled", {
-          tenderId,
-          cancelled: centsToDecimal(allocation.canStillTake),
-        });
-      throw error;
-    }
-  } else authorizedBy = actor.authorizedBy;
+    if (read.waiting !== null) throw read.waiting;
+    if (exceedsUncorrectable(read.amounts))
+      throw new AppError("tender.refund_needs_correction", { tenderId });
+  }
+  const authorizedBy =
+    "authorize" in actor ? (await actor.authorize()).authorizedBy : actor.authorizedBy;
   const refund = await insertRefundReservation(tx, cfg, {
     saleId,
     tenderId,
@@ -600,8 +395,6 @@ export async function reserveTenderRefund(
     providerPaymentRef,
     createdAt,
   });
-  const links = allocation?.links;
-  if (links !== undefined) await linkRefundToCancels(tx, { tenderRefundId: refund.id, links });
   if (correctionLink !== undefined)
     await linkRefundToCorrection(tx, {
       invoiceCorrectionId: correctionLink.id,
@@ -609,11 +402,5 @@ export async function reserveTenderRefund(
       requestId: correctionLink.requestId,
       createdAt,
     });
-  return {
-    refund,
-    replayed: false,
-    ...(allocation === undefined
-      ? {}
-      : { cancelsCanStillTake: centsToDecimal(allocation.canStillTake) }),
-  };
+  return { refund, replayed: false };
 }

@@ -1,3 +1,4 @@
+import { refundAdjustmentCash } from "./testing/full-invoice-give-back.js";
 import { randomUUID } from "node:crypto";
 import { and, asc, eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
@@ -244,21 +245,7 @@ async function refundNewCancels(t: Ticket) {
       .where(eq(adjustments.workingOrderId, t.billId))
   ).filter((row) => row.action === "cancel" && !refundedCancels.has(row.id));
   const cents = fresh.reduce((total, row) => total + row.cents!, 0);
-  const refund = await send(
-    venue.app,
-    venue.cookie.manager,
-    "POST",
-    `/api/transactions/${t.saleId}/refunds`,
-    {
-      submissionId: randomUUID(),
-      tenderId: t.tenderId,
-      appliedAmount: (cents / 100).toFixed(2),
-      tipAmount: "0.00",
-      reason: "Brought back",
-      cancellationIds: fresh.map((row) => row.id),
-    },
-  );
-  expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+  await refundAdjustmentCash(venue, t.saleId, (cents / 100).toFixed(2));
   for (const row of fresh) refundedCancels.add(row.id);
 }
 
@@ -347,21 +334,7 @@ describe("a free item holding a share comes back with the last paid dish", () =>
       { lineId: water.id, adjustmentId: idOf(water.id) },
     ]);
 
-    const refund = await send(
-      venue.app,
-      venue.cookie.manager,
-      "POST",
-      `/api/transactions/${t.saleId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: t.tenderId,
-        appliedAmount: "10.00",
-        tipAmount: "0.00",
-        reason: "Brought back",
-        cancellationIds: [idOf(salad.id), idOf(water.id)],
-      },
-    );
-    expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+    await refundAdjustmentCash(venue, t.saleId, "10.00");
   });
 
   it("refuses the salad's Cancel and refund that leaves the water out", async () => {
@@ -496,29 +469,7 @@ describe("a free item holding a share comes back with the last paid dish", () =>
       { lineId: first.id, refundValue: 909 },
       { lineId: water.id, refundValue: 182 },
     ]);
-    const ids = (
-      await venue.db
-        .select({ id: adjustments.id, action: adjustments.action })
-        .from(adjustments)
-        .where(eq(adjustments.workingOrderId, t.billId))
-    )
-      .filter((row) => row.action === "cancel")
-      .map((row) => row.id);
-    const refund = await send(
-      venue.app,
-      venue.cookie.manager,
-      "POST",
-      `/api/transactions/${t.saleId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: t.tenderId,
-        appliedAmount: "20.00",
-        tipAmount: "0.00",
-        reason: "Brought back",
-        cancellationIds: ids,
-      },
-    );
-    expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+    await refundAdjustmentCash(venue, t.saleId, "20.00");
   });
 
   it("hands back every filed cent of a salads row that does not split evenly, the water with the last", async () => {
@@ -559,28 +510,7 @@ describe("a free item holding a share comes back with the last paid dish", () =>
     expect(cancels.map((row) => row.refundValue)).toEqual([937, 938, 938, 187]);
     expect(cancels.at(-1)).toEqual({ lineId: water.id, refundValue: 187 });
     expect(cancels.reduce((total, row) => total + row.refundValue!, 0)).toBe(3000);
-    const refund = await send(
-      venue.app,
-      venue.cookie.manager,
-      "POST",
-      `/api/transactions/${t.saleId}/refunds`,
-      {
-        submissionId: randomUUID(),
-        tenderId: t.tenderId,
-        appliedAmount: "30.00",
-        tipAmount: "0.00",
-        reason: "Brought back",
-        cancellationIds: (
-          await venue.db
-            .select({ id: adjustments.id, action: adjustments.action })
-            .from(adjustments)
-            .where(eq(adjustments.workingOrderId, t.billId))
-        )
-          .filter((row) => row.action === "cancel")
-          .map((row) => row.id),
-      },
-    );
-    expect(refund.status, JSON.stringify(refund.json)).toBe(200);
+    await refundAdjustmentCash(venue, t.saleId, "30.00");
   });
 
   it.each([3, 4, 7])(

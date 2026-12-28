@@ -275,3 +275,26 @@ export async function refundableCancelFor(
   const rows = await venue.db.select().from(adjustments).where(eq(adjustments.lineId, line!.id));
   return rows.find((row) => row.action === "cancel")!.id;
 }
+
+export async function refundAdjustmentCash(
+  venue: Pick<import("./adjustment-venue.js").AdjustmentVenue, "app" | "cookie" | "reasonId">,
+  saleId: string,
+  amount: string,
+) {
+  const cookie = venue.cookie.manager;
+  const body = await giveBackBody(
+    venue,
+    cookie,
+    saleId,
+    ask("goodwill", amount),
+    venue.reasonId.houseVoid,
+  );
+  const answer = await send(
+    venue.app,
+    cookie,
+    "POST",
+    `/api/transactions/${saleId}/give-back`,
+    body,
+  );
+  expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+}

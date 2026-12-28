@@ -207,13 +207,7 @@ function request(tenderId: string, patch: Partial<TenderRefundRequest> = {}): Te
 }
 const operator = () => ({ personId, sessionId, attempts });
 const override = () => ({ personId: managerId, pin: PIN });
-async function reserve(
-  t: Target,
-  req = request(t.tenderId),
-  config = cfg,
-  op = operator(),
-  cancelledBy?: string,
-) {
+async function reserve(t: Target, req = request(t.tenderId), config = cfg, op = operator()) {
   return withTenderRefundAuthorization(
     store.db,
     clock,
@@ -222,7 +216,7 @@ async function reserve(
     req,
     op,
     async (tx, authorize) => {
-      const authorization = await authorize(cancelledBy);
+      const authorization = await authorize();
       const held = await reserveTenderRefund(
         tx,
         config,
@@ -416,25 +410,19 @@ describe("settled-tender refund authorization before reservation", () => {
       authorization: { viaOverride: false },
     });
   });
-  it("a standalone terminal cannot use saved cancellation authority instead of a fresh PIN", async () => {
+  it("staff need a fresh PIN even after confirming a standalone refund", async () => {
     const t = await target("card", "manual");
     await role("staff");
-    await expect(
-      reserve(t, request(t.tenderId, { manualConfirmed: true }), cfg, operator(), managerId),
-    ).rejects.toMatchObject({ code: "authorization.not_permitted" });
+    await expect(reserve(t, request(t.tenderId, { manualConfirmed: true }))).rejects.toMatchObject({
+      code: "authorization.not_permitted",
+    });
     expect(await rows()).toEqual([]);
   });
-  it("saved cancellation authority does not rescue an explicitly unqualified approving PIN", async () => {
+  it("an explicitly unqualified approving PIN cannot reserve a refund", async () => {
     const t = await target();
     await role("staff");
     await expect(
-      reserve(
-        t,
-        request(t.tenderId, { override: { personId, pin: PIN } }),
-        cfg,
-        operator(),
-        managerId,
-      ),
+      reserve(t, request(t.tenderId, { override: { personId, pin: PIN } })),
     ).rejects.toMatchObject({ code: "authorization.not_permitted" });
     expect(await rows()).toEqual([]);
   });
