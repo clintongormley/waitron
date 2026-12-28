@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { readWaitingCustomers } from "@waitron/core";
@@ -283,6 +284,36 @@ describe.each([
     expect(venue.db.get(records)).toEqual({ n: 1 });
   });
 });
+
+it.each([
+  ["another customer", LIGHTHOUSE, 2],
+  ["the same customer's name", { ...HARBOUR, legalName: "Harbour Foods SL" }, 1],
+])(
+  "files the first of two tills' changes sent at once, %s, and refuses the second",
+  async (_, to, filed) => {
+    const bill = await invoiced(false, () => undefined);
+    const { latestNumber } = await bill.form();
+    const { length } = bill.documents();
+    const tillOf = (recipient: typeof HARBOUR, shown: unknown = latestNumber) => {
+      const body = { submissionId: randomUUID(), recipient, latestNumber: shown };
+      return () =>
+        send(venue.app, admin, "POST", `/api/transactions/${bill.saleId}/customer-change`, body);
+    };
+    const first = tillOf(to);
+    const pressed = await Promise.all([first(), tillOf(BAKERY)()]);
+
+    expect(pressed).toEqual([
+      { status: 200, json: expect.anything() },
+      { status: 409, json: { code: "bill.changed", params: { workingOrderId: bill.tabId } } },
+    ]);
+    expect(await first()).toEqual(pressed[0]);
+    expect(await tillOf(BAKERY, 7)()).toMatchObject({
+      status: 400,
+      json: { params: { field: "latestNumber" } },
+    });
+    expect(bill.documents()).toHaveLength(length + filed);
+  },
+);
 
 it("files one updated invoice when AEAT refused the move of an invoice replaced and then refunded", async () => {
   const bill = await invoiced(false, refusesUnknown);

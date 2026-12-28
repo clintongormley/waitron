@@ -1,3 +1,4 @@
+import type { CustomerChangeView } from "../customer-change.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -74,7 +75,12 @@ export async function answeredBill(
     });
     saleId = (made.json as { invoiceSaleId: string }).invoiceSaleId;
   }
-  const path = `/api/transactions/${saleId}/customer-change`;
+  const pageOf = (id: string) => `/api/transactions/${id}/customer-change`;
+  const formOn = async (id: string) =>
+    (await send(venue.app, admin, "GET", pageOf(id))).json as Pick<
+      CustomerChangeView,
+      "latestNumber" | "neverMoves" | "refusal"
+    >;
   return {
     ...party,
     saleId,
@@ -82,18 +88,13 @@ export async function answeredBill(
     newest,
     filed,
     answer,
-    form: async () => (await send(venue.app, admin, "GET", path)).json,
-    /** Presses Change customer on the page of the document `from`. */
+    form: () => formOn(saleId),
+    /** Presses Change customer on the page of the document `from`, naming the number it shows. */
     change: async (recipient: Customer, correctiveDelivery?: object, from = saleId) => {
       const mail = venue.appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
-      const press = { submissionId: randomUUID(), recipient, correctiveDelivery };
-      const { json } = await send(
-        mail,
-        admin,
-        "POST",
-        `/api/transactions/${from}/customer-change`,
-        press,
-      );
+      const { latestNumber } = await formOn(from);
+      const press = { submissionId: randomUUID(), recipient, latestNumber, correctiveDelivery };
+      const { json } = await send(mail, admin, "POST", pageOf(from), press);
       return (json.kind ?? json.code) as string;
     },
     /** What AEAT accepted, less what each document says it replaces. */
