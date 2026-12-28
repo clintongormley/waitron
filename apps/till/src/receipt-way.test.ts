@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { cardRefusal } from "./state/bill-payment.js";
 import { deferred } from "../test/clock-app.js";
@@ -430,6 +431,7 @@ it("marks a missing printer and keeps the refusal above both landscape actions",
   await userEvent.click(segmentedButton(root, ways, "email")!);
   await userEvent.click(root.querySelector<HTMLElement>("[data-quiet-pay-cash]")!);
   await expect.poll(() => address(root)?.shadowRoot?.activeElement?.tagName).toBe("INPUT");
+  expect(address(root)).toHaveProperty("error", EMPTY_REQUIRED);
 });
 
 it("keeps the typed address on an unread balance", async () => {

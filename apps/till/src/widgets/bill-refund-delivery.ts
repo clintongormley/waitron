@@ -1,5 +1,5 @@
+import { deliveryEmailError } from "./delivery-email-error.js";
 import { compareDecimal, decimal, isValidEmail, isZeroDecimal } from "@waitron/shared";
-import { EMPTY_REQUIRED } from "@waitron/ui";
 import { deliveryChoice } from "@waitron/ui/src/components/wt-delivery-choice.js";
 import { css, html, nothing, type LitElement } from "lit";
 import { ref } from "lit/directives/ref.js";
@@ -198,11 +198,7 @@ export class BillRefundDelivery {
         showWays: mode === "both",
         email: this.#address(this.draft),
         emailOptional: mode === "email",
-        emailError: this.#invalid
-          ? this.recipient()
-            ? t("invoice.email_invalid")
-            : EMPTY_REQUIRED
-          : "",
+        emailError: this.#invalid ? deliveryEmailError(this.recipient()) : "",
         onWay: ({ detail }) => {
           this.#reveals = true;
           this.#change({ byEmail: detail.value === "email" });

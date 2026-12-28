@@ -1,3 +1,4 @@
+import { deliveryEmailError } from "./delivery-email-error.js";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -434,7 +435,7 @@ export class TillCorrectiveSheet extends LitElement {
     ];
   }
   override render() {
-    const error = this.attempted && this.#invalid() ? t("invoice.email_invalid") : "";
+    const error = this.attempted && this.#invalid() ? deliveryEmailError(this.draft.email) : "";
     const doneState = this.#doneState();
     return html`<wt-dialog
       ${trackDialog()}

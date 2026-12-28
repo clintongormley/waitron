@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { formatMoney } from "@waitron/shared";
@@ -142,7 +143,7 @@ describe("till-deferred-close-dialog", () => {
       await expect.poll(visible).toBe(true);
       expect(field.getBoundingClientRect().top - ways.getBoundingClientRect().bottom).toBe(8);
       confirmButton(el).click();
-      await expect.poll(() => field.error).toBe(t("invoice.email_invalid"));
+      await expect.poll(() => field.error).toBe(EMPTY_REQUIRED);
       await expect.poll(visible).toBe(true);
     },
   );

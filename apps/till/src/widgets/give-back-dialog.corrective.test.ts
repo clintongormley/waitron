@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
@@ -470,7 +471,8 @@ describe("Change", () => {
     done(el).click();
     await sheet(el)!.updateComplete;
     expect(sheet(el)).not.toBeNull();
-    expect(emailError(el)).toBe("Enter an email address such as name@example.com.");
+    expect(emailError(el)).toBe(EMPTY_REQUIRED);
+    expect(done(el).disabled).toBe(true);
     expect(sheetBottom(el)).toBe("");
   });
 

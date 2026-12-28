@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { pastEarlyPress, usePressClock } from "./early-press.test-helpers.js";
 import { payDishCheckbox } from "../../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -155,6 +156,12 @@ it.each([true, false])(
     const input = choice(el)!
       .querySelector('wt-input[name="email"]')!
       .shadowRoot!.querySelector("input")!;
+    pastEarlyPress();
+    await userEvent.click(el.shadowRoot!.querySelector("[data-quiet-pay-card]")!);
+    expect(choice(el)!.querySelector('wt-input[name="email"]')).toHaveProperty(
+      "error",
+      EMPTY_REQUIRED,
+    );
     await userEvent.fill(input, "guest@example.org");
     pastEarlyPress();
     await userEvent.click(el.shadowRoot!.querySelector("[data-quiet-pay-card]")!);

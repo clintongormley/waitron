@@ -3112,8 +3112,8 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   them (Recommended)"; the built pages, owner, 23 Dec 2026 11:31, "Land it when green
   (Recommended)"; A2289, #6880). Print still takes the money: Paid then says "No receipt printer
   assigned" and offers email (owner, 22 Dec 2026, "Take the money (Recommended)", in place of the
-  drawings' red line). With Email chosen, a wrong or empty address gets its red sentence on the
-  first press, and all four ways to pay go pale until it is valid. After any refused payment on the
+  drawings' red line). With Email chosen, on the first press an empty address turns red,
+  and a wrong one also gets its red sentence. All four ways to pay go pale until it is valid. After any refused payment on the
   same bill, the choice and the address stay; Back out of Pay, sign-out and another bill clear them
   (the watcher, 23 Dec 2026 00:42; not an owner decision). Where the device can neither print nor
   email a receipt, one quiet line says "The receipt cannot be printed or emailed." and the payment
