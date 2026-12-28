@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { optionAnswersKey } from "./index.js";
+import { optionAnswersKey, optionSnapshotNames } from "./index.js";
 
 describe("optionAnswersKey", () => {
   const rare = { listName: { en: "Cooking" }, labelName: { en: "Rare", es: "Poco hecho" } };
@@ -25,4 +25,18 @@ describe("optionAnswersKey", () => {
   it("keeps a null value and a plain value as they are", () => {
     expect(optionAnswersKey([{ a: null, b: 1 }])).toBe(JSON.stringify(['{"a":null,"b":1}']));
   });
+});
+
+it("gives an answer's six names without its list id, leaving the order's own copy alone", () => {
+  const names = {
+    listName: { en: "Cooking" },
+    listCustomerName: { en: "How would you like it?" },
+    listKitchenName: "COOK",
+    labelName: { en: "Rare" },
+    labelCustomerName: null,
+    labelKitchenName: "R",
+  };
+  const answer = { listId: "list-1", ...names };
+  expect(optionSnapshotNames(answer)).toStrictEqual(names);
+  expect(answer).toStrictEqual({ listId: "list-1", ...names });
 });
