@@ -6213,26 +6213,18 @@ describe("eaten here or taken away", () => {
   const label = (el: TillTableOrderScreen) =>
     el.shadowRoot!.querySelector("[data-dining-label]")?.textContent?.trim();
 
-  it("offers the switch for an unsaved bill in a department that leaves the way to the till", async () => {
-    const { el } = await mount({
-      dining: "eat_in",
-      diningChoice: null,
-      diningStart: { policy: "till_choice", startsAs: "eat_in" },
-    });
-    const control = segmented(el)!;
-    expect(control.value).toBe("eat_in");
-    expect(control.options.map((option) => option.label)).toEqual(["Eat here", "Take away"]);
-    expect(label(el)).toBeUndefined();
-  });
-
-  it("offers the switch for a bill the server still lets switch", async () => {
-    const { el } = await mount({
-      dining: "takeaway",
-      diningChoice: "open",
-      diningStart: { policy: "eat_in", startsAs: "eat_in" },
-    });
-    expect(segmented(el)?.value).toBe("takeaway");
-  });
+  it.each([null, "open"] as const)(
+    "does not offer a table switch with choice %s",
+    async (diningChoice) => {
+      const { el } = await mount({
+        dining: "takeaway",
+        diningChoice,
+        diningStart: { policy: "till_choice", startsAs: "eat_in" },
+      });
+      expect(segmented(el)).toBeNull();
+      expect(label(el)).toBe("Take away");
+    },
+  );
 
   it("labels a bill whose way is locked", async () => {
     const { el } = await mount({
@@ -6302,20 +6294,8 @@ describe("eaten here or taken away", () => {
   });
 
   it.each(["light", "dark"] as const)(
-    "the switch and the label pass an accessibility check (%s)",
+    "the takeaway label passes an accessibility check (%s)",
     async (theme) => {
-      const switching = await mountWidget<TillTableOrderScreen>(
-        "till-table-order-screen",
-        {
-          lines: [],
-          dining: "takeaway",
-          diningChoice: "open",
-          diningStart: { policy: "till_choice", startsAs: "eat_in" },
-        },
-        theme,
-      );
-      await segmented(switching.el)!.updateComplete;
-      await expectNoA11yViolations(segmented(switching.el)!);
       const labelled = await mountWidget<TillTableOrderScreen>(
         "till-table-order-screen",
         { lines: [], dining: "takeaway", diningChoice: "locked", diningStart: null },
@@ -6324,28 +6304,4 @@ describe("eaten here or taken away", () => {
       await expectNoA11yViolations(labelled.el.shadowRoot!.querySelector("[data-dining-label]")!);
     },
   );
-
-  it("asks for Take away with the screen's dining-change event", async () => {
-    const { el } = await mount({
-      dining: "eat_in",
-      diningChoice: "open",
-      diningStart: { policy: "till_choice", startsAs: "eat_in" },
-    });
-    const changes: unknown[] = [];
-    const outer: unknown[] = [];
-    el.parentElement!.addEventListener("dining-change", (event) =>
-      changes.push((event as CustomEvent<{ dining: string }>).detail),
-    );
-    el.parentElement!.addEventListener("wt-change", (event) => outer.push(event));
-    await leaveMenuSheet(el);
-    const control = segmented(el)!;
-    await control.updateComplete;
-    await userEvent.click(
-      [...control.shadowRoot!.querySelectorAll("button")].find(
-        (button) => button.textContent?.trim() === "Take away",
-      )!,
-    );
-    expect(changes).toEqual([{ dining: "takeaway" }]);
-    expect(outer).toEqual([]);
-  });
 });

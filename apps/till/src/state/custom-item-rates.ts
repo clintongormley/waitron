@@ -1,5 +1,4 @@
 import type { Dining } from "@waitron/shared";
-import type { TabLine } from "../api/kitchen-api.js";
 import type { CustomItemRate } from "../api/order-types.js";
 import type { RateItem } from "../widgets/custom-item-rates-dialog.js";
 import type { OrderLine, WorkingOrderStore } from "./working-order.js";
@@ -78,34 +77,6 @@ function numberAlike(question: RateQuestion): RateQuestion {
     item.name = `${item.name} (${n})`;
   }
   return question;
-}
-
-/** Items for a table bill: one per dish as it was rung, so its portions share a rate, a comped
- * portion included; items that share a name are numbered in the order they were rung. */
-export function tableRateQuestion(
-  lineIds: readonly string[],
-  lines: readonly TabLine[],
-  fallbackName: string,
-): RateQuestion {
-  const question: RateQuestion = { items: [], lineIds: {}, unsaved: {} };
-  for (const id of lineIds) {
-    const line = lines.find((each) => each.id === id);
-    const key = line?.portionGroup === undefined ? `line:${id}` : `group:${line.portionGroup}`;
-    if (question.lineIds[key] === undefined) {
-      question.items.push(
-        line === undefined
-          ? { key, name: fallbackName }
-          : {
-              key,
-              name: line.name ?? fallbackName,
-              price: line.listUnitPriceGross ?? line.unitPriceGross,
-            },
-      );
-      question.lineIds[key] = [];
-    }
-    question.lineIds[key]!.push(id);
-  }
-  return numberAlike(question);
 }
 
 /**

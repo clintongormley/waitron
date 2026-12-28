@@ -1,13 +1,10 @@
 import type { LitElement } from "lit";
 import type { Dining } from "@waitron/shared";
-import type { PartyBill, TableParty } from "../api/floor-api.js";
-import type { TabLine } from "../api/kitchen-api.js";
-import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
-import type { BillEditExpected } from "../api/order-types.js";
+import type { PartyBill } from "../api/floor-api.js";
+import type { DiningChoice } from "../api/menu-api.js";
 import { t } from "../i18n/t.js";
 import * as customRates from "../state/custom-item-rates.js";
-import { asRefusal, DRAFT_REFUSALS } from "../state/draft-sync.js";
-import { counterError, draftRefusalError } from "../state/refusal-errors.js";
+import { counterError } from "../state/refusal-errors.js";
 import { STORED_WAY_CHANGED } from "../state/table-refusals.js";
 import type { UnreadDiningChoice } from "../widgets/dining-choice.js";
 import type { CounterPlacementOptions, TillCounterPlacement } from "./till-counter-placement.js";
@@ -19,34 +16,16 @@ interface Options extends Pick<
 > {
   loading: TillCounterOrderLoading;
   counterPlacement: TillCounterPlacement;
-  partylessDining(): Dining | null;
-  tableDining(): ZoneDining | null;
   partyBills(): PartyBill[];
-  activeTabId(): string | undefined;
-  orderParty(): TableParty | null;
-  orderVisit(): number;
-  tabLines(): TabLine[];
   renderRoot(): LitElement["renderRoot"];
-  setPartylessDining(value: Dining): void;
-  billChoiceEdit(id: string): BillEditExpected | null;
-  onTableRefusal(error: unknown, live: () => boolean): Promise<void>;
-  refreshDraft(): Promise<void>;
-  loadPartyBills(): Promise<unknown>;
-  requestUpdate(): void;
 }
 
 export class TillDiningSwitch {
   constructor(private readonly options: Options) {}
 
-  /** A table bill's own way as the party's bills read it; a bill not read yet starts as the zone
-   * starts a new order, and a table with no bill yet as staff chose. */
   tableBillDining(billId: string | undefined): Dining {
     return (
-      (billId === undefined
-        ? this.options.partylessDining()
-        : this.options.partyBills().find((bill) => bill.workingOrderId === billId)?.dining) ??
-      this.options.tableDining()?.startsAs ??
-      "eat_in"
+      this.options.partyBills().find((bill) => bill.workingOrderId === billId)?.dining ?? "eat_in"
     );
   }
 
@@ -54,16 +33,14 @@ export class TillDiningSwitch {
 
   onDiningChange(event: CustomEvent<{ dining: Dining }>): Promise<void> {
     event.stopPropagation();
-    return (event.target as Element | null)?.localName === "till-table-order-screen"
-      ? this.switchTableDining(event.detail.dining)
-      : this.switchCounterDining(event.detail.dining);
+    return this.switchCounterDining(event.detail.dining);
   }
 
   /** A refused switch leaves the screen's control on the way the order still has. */
   #redrawDining(): void {
     for (const screen of this.options
       .renderRoot()
-      .querySelectorAll<LitElement>("till-table-order-screen, till-counter-screen"))
+      .querySelectorAll<LitElement>("till-counter-screen"))
       screen.requestUpdate();
   }
 
@@ -122,54 +99,6 @@ export class TillDiningSwitch {
     } finally {
       this.#diningSwitching = false;
     }
-  }
-
-  /** A table with no bill yet holds the way until its first bill is made; a bill is switched on
-   * the server under the bill's editing, and the party's bills are read again either way. */
-  async switchTableDining(dining: Dining): Promise<void> {
-    const billId = this.options.activeTabId();
-    if (billId === undefined) {
-      this.options.setPartylessDining(dining);
-      this.options.requestUpdate();
-      return;
-    }
-    const bill = this.options.partyBills().find((each) => each.workingOrderId === billId);
-    const party = this.options.orderParty();
-    if (bill === undefined || party === null || this.#diningSwitching) {
-      this.#redrawDining();
-      return;
-    }
-    const visit = this.options.orderVisit();
-    const live = () =>
-      visit === this.options.orderVisit() && this.options.orderParty()?.id === party.id;
-    const expectedEdit = this.options.billChoiceEdit(billId);
-    if (expectedEdit === null) {
-      this.#redrawDining();
-      return;
-    }
-    this.options.say(undefined);
-    this.#diningSwitching = true;
-    try {
-      await customRates.switchAskingRates(
-        (...rates) =>
-          this.options.api().switchDining(billId, dining, bill.revision, expectedEdit, ...rates),
-        (lineIds) =>
-          customRates.tableRateQuestion(lineIds, this.options.tabLines(), t("custom_item.title")),
-        this.options.rates.ask,
-        live,
-      );
-    } catch (error) {
-      if (!live()) return;
-      const refused = asRefusal(error);
-      if (refused !== undefined && DRAFT_REFUSALS.has(refused.refused)) {
-        this.options.say(draftRefusalError(refused));
-        await this.options.refreshDraft();
-      } else await this.options.onTableRefusal(error, live);
-    } finally {
-      this.#diningSwitching = false;
-    }
-    if (live()) await this.options.loadPartyBills();
-    this.#redrawDining();
   }
 
   /** Whether the server still lets a table bill switch its way: null while no bill is saved, and

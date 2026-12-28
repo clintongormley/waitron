@@ -9,18 +9,14 @@ import type { TillApi } from "./api/client.js";
 import type { ZoneOffers } from "./api/menu-api.js";
 import { cleanupWidgets, mountWidget, startCounterBasket } from "./widgets/test-helpers.js";
 import { currentLocale, setLocale } from "./i18n/t.js";
-import { answeredPartyAllergy } from "../test/answered-party-allergy.js";
 import {
-  billOf,
   emit,
   flush,
   invoiceOf,
   lock,
   offers,
-  openTable,
   resetBillPayDrafts,
   stubApi,
-  tableOrder,
   till,
 } from "../test/bill-pay-app.js";
 
@@ -515,100 +511,6 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
     expect(switchDining).toHaveBeenCalledTimes(2);
     expect(counter().store.dining).toBe("eat_in");
     expect(appRefusal(el)).not.toBeNull();
-  });
-});
-
-describe("switching a table's bill to takeaway with a custom item whose rate nobody chose", () => {
-  const listedCake = (id: string, portionGroup = "cake") => ({
-    id,
-    lineNo: id === L1 ? 1 : 2,
-    stationId: null,
-    changesAfterSending: null,
-    movable: true,
-    name: "Birthday cake",
-    productId: HIDDEN,
-    parentProductId: null,
-    parentLineNo: null,
-    quantity: "1.000",
-    priceQuantity: "1.000",
-    unitPrecision: 0,
-    unitPriceGross: "12.50",
-    servedAt: null,
-    courseId: null,
-    sentAt: null,
-    firedAt: null,
-    state: null,
-    groupId: null,
-    note: null,
-    listId: null,
-    menuItemId: null,
-    portion: true,
-    portionGroup,
-    custom: true,
-  });
-
-  async function tableApp(
-    switchDining: ReturnType<typeof vi.fn>,
-    lines = [listedCake(L1), listedCake(L2)],
-  ) {
-    const api = stubApi({
-      getTill: vi.fn().mockResolvedValue({ ...till, takeawayVat: true, takeawayVatRates: RATES }),
-      listZoneOffers: vi.fn().mockResolvedValue(tillChoice),
-      getPartyBills: vi.fn().mockResolvedValue([billOf({ diningChoice: "open", revision: 5 })]),
-      getTabLines: vi.fn().mockResolvedValue({ revision: 5, lines }),
-      switchDining,
-    });
-    const { el } = await mountWidget<TillApp>("till-app", { api });
-    Object.assign(api, answeredPartyAllergy(el));
-    await openTable(el);
-    await flush(el);
-    return { el, api };
-  }
-
-  it("asks one rate for the item's portions, by its name, and switches again with it", async () => {
-    const switchDining = vi
-      .fn()
-      .mockRejectedValueOnce({ ...RATE_REQUIRED, workingOrderId: "wo-4", lineIds: [L1, L2] })
-      .mockResolvedValueOnce({ revision: 6 });
-    const { el } = await tableApp(switchDining);
-    emit(tableOrder(el), "dining-change", { dining: "takeaway" });
-    const dialog = await ratesReady(el);
-    expect(askedNames(dialog)).toEqual(["Birthday cake"]);
-    await chooseRates(el, dialog, ["21.00"]);
-    expect(switchDining).toHaveBeenCalledTimes(2);
-    expect(switchDining.mock.calls[1]!.slice(0, 3)).toEqual(["wo-4", "takeaway", 5]);
-    expect(switchDining.mock.calls[1]![4]).toEqual([
-      { lineId: L1, takeawayRateBp: 2100 },
-      { lineId: L2, takeawayRateBp: 2100 },
-    ]);
-  });
-
-  it("asks two cakes rung apart one rate each, numbered, and switches with both", async () => {
-    const switchDining = vi
-      .fn()
-      .mockRejectedValueOnce({ ...RATE_REQUIRED, workingOrderId: "wo-4", lineIds: [L1, L2] })
-      .mockResolvedValueOnce({ revision: 6 });
-    const { el } = await tableApp(switchDining, [listedCake(L1, "a"), listedCake(L2, "b")]);
-    emit(tableOrder(el), "dining-change", { dining: "takeaway" });
-    const dialog = await ratesReady(el);
-    expect(askedNames(dialog)).toEqual(["Birthday cake (1)", "Birthday cake (2)"]);
-    await chooseRates(el, dialog, ["21.00", "10.00"]);
-    expect(switchDining.mock.calls[1]![4]).toEqual([
-      { lineId: L1, takeawayRateBp: 2100 },
-      { lineId: L2, takeawayRateBp: 1000 },
-    ]);
-  });
-
-  it("Cancel switches nothing more and says nothing", async () => {
-    const switchDining = vi
-      .fn()
-      .mockRejectedValue({ ...RATE_REQUIRED, workingOrderId: "wo-4", lineIds: [L1] });
-    const { el } = await tableApp(switchDining);
-    emit(tableOrder(el), "dining-change", { dining: "takeaway" });
-    await cancelRates(el, await ratesReady(el));
-    expect(switchDining).toHaveBeenCalledOnce();
-    expect(tableOrder(el).dining).toBe("eat_in");
-    expect(appRefusal(el)).toBeNull();
   });
 });
 

@@ -1,4 +1,3 @@
-import { waitForTableExit } from "../test/open-test-table.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -52,24 +51,10 @@ afterEach(() => {
 });
 
 const banner = (el: TillApp) => appRefusal(el);
-const switchToEatIn = (el: TillApp) =>
-  el.shadowRoot!.querySelector<HTMLElement>("[data-switch-eat-in]");
-
 function segmented(screen: Element) {
   return screen.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
     "wt-segmented-control[name='dining']",
   );
-}
-
-async function chooseWay(el: TillApp, screen: Element, words: string): Promise<void> {
-  const control = segmented(screen)!;
-  await control.updateComplete;
-  await userEvent.click(
-    [...control.shadowRoot!.querySelectorAll("button")].find(
-      (button) => button.textContent?.trim() === words,
-    )!,
-  );
-  await flush(el);
 }
 
 /** A switch the server takes, answering the next revision. */
@@ -369,109 +354,19 @@ describe("a table bill's way of selling (A1522)", () => {
     return { el, api: api as TillApi & Record<string, ReturnType<typeof vi.fn>>, getPartyBills };
   }
 
-  it("Take away on a saved bill switches it on the server with the bill's revision and edit", async () => {
-    const { el, api } = await tableApp();
-    expect(tableOrder(el).diningChoice).toBe("open");
-    expect(segmented(tableOrder(el))?.closest("[data-draft-pane] .order-lead")).not.toBeNull();
-
-    await chooseWay(el, tableOrder(el), "Take away");
-    await flush(el);
-
-    expect(api.switchDining).toHaveBeenCalledExactlyOnceWith(
-      "wo-4",
-      "takeaway",
-      5,
-      expect.objectContaining({ billId: "wo-4" }),
-    );
-    expect(tableOrder(el).dining).toBe("takeaway");
-    expect(segmented(tableOrder(el))!.value).toBe("takeaway");
-  });
-
-  it("a switch refused as locked is worded, and the bills read again show the stored way", async () => {
-    const getPartyBills = vi
-      .fn()
-      .mockResolvedValue([billOf({ diningChoice: "open", revision: 5 })]);
-    const { el } = await tableApp({
-      getPartyBills,
-      switchDining: vi.fn(async () => {
-        getPartyBills.mockResolvedValue([billOf({ diningChoice: "locked", revision: 6 })]);
-        throw { code: "order.dining_locked", reason: "paid" };
-      }),
-    });
-
-    await chooseWay(el, tableOrder(el), "Take away");
-    await flush(el);
-
-    expect(banner(el)?.textContent).toContain(codeMessage("order.dining_locked"));
-    expect(tableOrder(el).diningChoice).toBe("locked");
-    expect(tableOrder(el).dining).toBe("eat_in");
-    expect(segmented(tableOrder(el))).toBeNull();
-  });
-
-  it("a second choice while a switch is out sends nothing more", async () => {
-    const reply = deferred<{ revision: number }>();
-    const { el, api } = await tableApp({ switchDining: vi.fn(() => reply.promise) });
-
-    emit(tableOrder(el), "dining-change", { dining: "takeaway" });
-    emit(tableOrder(el), "dining-change", { dining: "eat_in" });
-    reply.resolve({ revision: 6 });
-    await flush(el);
-
-    expect(api.switchDining).toHaveBeenCalledExactlyOnceWith(
-      "wo-4",
-      "takeaway",
-      5,
-      expect.objectContaining({ billId: "wo-4" }),
-    );
-  });
-
-  it("a refusal arriving after leaving the table says nothing and reads no bills", async () => {
-    const reply = deferred<{ revision: number }>();
-    const { el, getPartyBills } = await tableApp({ switchDining: vi.fn(() => reply.promise) });
-    emit(tableOrder(el), "dining-change", { dining: "takeaway" });
-    emit(tableOrder(el), "back-to-floor");
-    await waitForTableExit(el);
-    await flush(el);
-    const reads = getPartyBills.mock.calls.length;
-
-    reply.reject({ code: "order.dining_locked", reason: "paid" });
-    await flush(el);
-
-    expect(banner(el)).toBeNull();
-    expect(getPartyBills).toHaveBeenCalledTimes(reads);
-  });
-
-  it("a switch refused because the bill's draft changed elsewhere says so and reads the draft again", async () => {
-    const { el, api, getPartyBills } = await tableApp({
-      switchDining: vi.fn().mockRejectedValue({ code: "draft.out_of_date" }),
-    });
-    const listDrafts = vi.spyOn(api, "listDrafts");
-
-    await chooseWay(el, tableOrder(el), "Take away");
-    await flush(el);
-
-    expect(banner(el)?.textContent?.trim()).toBe(t("table.draft_changed_elsewhere"));
-    const refused = vi.mocked(api.switchDining).mock.invocationCallOrder[0]!;
-    const billsRead = getPartyBills.mock.invocationCallOrder.find((order) => order > refused)!;
-    expect(
-      listDrafts.mock.invocationCallOrder.filter((order) => order > refused && order < billsRead),
-    ).toHaveLength(1);
-    expect(tableOrder(el).dining).toBe("eat_in");
-  });
-
-  it("a switch while the bill's draft could not be read sends nothing and says the draft is out of date", async () => {
-    const { el, api } = await tableApp({
-      listDrafts: vi.fn().mockRejectedValue(new Error("network")),
-    });
-    expect(banner(el)?.textContent?.trim()).toBe(t("table.draft_read_failed"));
-
-    await chooseWay(el, tableOrder(el), "Take away");
-    await flush(el);
-
-    expect(api.switchDining).not.toHaveBeenCalled();
-    expect(banner(el)?.textContent).toContain(codeMessage("draft.out_of_date"));
-    expect(segmented(tableOrder(el))!.value).toBe("eat_in");
-  });
+  it.each(["eat_in", "takeaway"] as const)(
+    "never switches a saved %s bill even with a Counter choice",
+    async (dining) => {
+      const { el } = await tableApp({}, dining);
+      const screen = tableOrder(el);
+      expect(segmented(screen)).toBeNull();
+      expect(screen.dining).toBe(dining);
+      if (dining === "takeaway")
+        expect(screen.shadowRoot!.querySelector("[data-dining-label]")?.textContent?.trim()).toBe(
+          "Take away",
+        );
+    },
+  );
 
   it("dishes moved to a bill sold the other way are refused in their own words", async () => {
     const { el } = await tableApp({
@@ -496,22 +391,6 @@ describe("a table bill's way of selling (A1522)", () => {
 
     expect(banner(el)?.textContent).toContain(codeMessage("order.dining_differs"));
   });
-
-  it.each([["order.dining_fixed", { dining: "eat_in" }]])(
-    "a switch refused %s says so in its own words",
-    async (code, params) => {
-      const { el } = await tableApp({
-        switchDining: vi.fn().mockRejectedValue({ code, ...params }),
-      });
-
-      await chooseWay(el, tableOrder(el), "Take away");
-      await flush(el);
-
-      expect(banner(el)?.textContent).toContain(codeMessage(code, undefined, { dining: "eat_in" }));
-      expect(switchToEatIn(el)).toBeNull();
-      expect(segmented(tableOrder(el))!.value).toBe("eat_in");
-    },
-  );
 });
 
 function deferred<T>() {

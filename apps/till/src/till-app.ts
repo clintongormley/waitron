@@ -1156,7 +1156,6 @@ export class TillApp extends TillStartup {
   readonly #dishEdited = () => this.#refusals.dishChanged(this.#printBill, this.errorKey);
   /** The draft of an order with no party, which is never saved. */
   #partylessDraft = endingRefusals(new WorkingOrderStore(), this.#dishEdited);
-  #partylessDining: Dining | null = null;
   readonly #partylessOwner = {};
   #partylessScope?: DraftScope<string>;
   #partylessUnsubscribe?: () => void;
@@ -1199,7 +1198,6 @@ export class TillApp extends TillStartup {
     this.#partylessUnsubscribe = undefined;
     this.#partylessDraft.clear();
     this.#partylessDraft = endingRefusals(new WorkingOrderStore(), this.#dishEdited);
-    this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
   readonly #openingHost: TableBillNavigationHost = {
@@ -1222,7 +1220,6 @@ export class TillApp extends TillStartup {
     orderVisit: () => this.#orderVisit,
     nextOrderVisit: () => ++this.#orderVisit,
     partylessDraft: () => this.#partylessDraft,
-    partylessDining: () => this.#partylessDining,
     draftSync: () => this.#draftSync,
     draftReady: () => this.#draftReady,
     tableZoneId: () => this.#tableZoneId,
@@ -1283,8 +1280,6 @@ export class TillApp extends TillStartup {
     chooseBill: (billId) => this.#tableReads.chooseBill(billId),
     refreshFloor: () => this.#floorRead.refresh(),
     reloadOrder: () => this.#tableReads.reloadOrder(),
-    tableBillDining: (billId) => this.#dining.tableBillDining(billId),
-    switchTableDining: (dining) => this.#dining.switchTableDining(dining),
     loadStations: () => this.#stationChoices.loadStations(),
     openingTableId: () => this.openingTableId,
     newlySeated: (table) => this.#tableOpener.newlySeated(table),
@@ -3119,22 +3114,10 @@ export class TillApp extends TillStartup {
     rates: this.#rates,
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
-    partylessDining: () => this.#partylessDining,
-    tableDining: () => this.#tableDining,
     partyBills: () => this.partyBills,
-    activeTabId: () => this.activeTabId,
-    orderParty: () => this.orderParty,
-    orderVisit: () => this.#orderVisit,
-    tabLines: () => this.tabLines,
     renderRoot: () => this.renderRoot,
-    setPartylessDining: (value) => (this.#partylessDining = value),
     say: (value) => (this.errorKey = value),
     counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
-    billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
-    onTableRefusal: (error, live) => this.#tableChecks.onTableRefusal(error, live),
-    refreshDraft: () => this.#tableDraftFlow.refresh(),
-    loadPartyBills: () => this.#tableReads.loadPartyBills(),
-    requestUpdate: () => this.requestUpdate(),
   });
 
   #onCounterKitchenNote(event: CustomEvent<SaveKitchenNoteDetail>): void {

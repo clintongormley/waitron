@@ -1,4 +1,3 @@
-import type { Dining } from "@waitron/shared";
 import { navigationGuardFor } from "@waitron/ui";
 import type { TillApi } from "../api/client.js";
 import type { TillCourse } from "../api/device-session-api.js";
@@ -58,7 +57,6 @@ export interface TillTableOpeningHost {
   orderVisit(): number;
   nextOrderVisit(): number;
   partylessDraft(): WorkingOrderStore;
-  partylessDining(): Dining | null;
   draftSync(): DraftSync | undefined;
   draftReady(): boolean;
   tableZoneId(): string | undefined;
@@ -120,8 +118,6 @@ export interface TillTableOpeningHost {
   chooseBill(billId: string): void;
   refreshFloor(): Promise<boolean>;
   reloadOrder(): Promise<void>;
-  tableBillDining(billId: string | undefined): Dining;
-  switchTableDining(dining: Dining): Promise<void>;
   loadStations(): Promise<void>;
 }
 
@@ -366,7 +362,6 @@ export class TillTableOpening {
           lines: unassigned.lines.slice(),
           carrier: this.host.sessionPersonId(),
           resume: this.host.menuOffers().closedTable.carry(),
-          dining: this.host.partylessDining(),
         }
       : undefined;
     const offerRequest = ++this.#tableOfferRequest;
@@ -436,7 +431,6 @@ export class TillTableOpening {
       lines: OrderLine[];
       carrier: string;
       resume: (() => void) | undefined;
-      dining: Dining | null;
     },
     shownEarly = false,
     billId?: string,
@@ -672,12 +666,6 @@ export class TillTableOpening {
           return;
         }
         await this.host.reloadOrder();
-        if (left() || session !== this.host.operatorSession()) return;
-        // The new bill was made the way a table's first bill starts; the way staff chose before
-        // seating is switched on it before anything is sent.
-        const chosen = carried?.dining ?? null;
-        if (chosen !== null && chosen !== this.host.tableBillDining(this.host.activeTabId()))
-          await this.host.switchTableDining(chosen);
         if (left() || session !== this.host.operatorSession()) return;
       }
       if (left()) return;
