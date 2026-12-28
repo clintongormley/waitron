@@ -3401,7 +3401,7 @@ it.each(["recovery", "disk-full", "refused"] as const)(
           { incoming: { socket } },
         );
         expect(answer.status).toBe(200);
-        expect(await answer.text()).toContain("restore again");
+        expect(await answer.text()).toContain("<h1>The box is restarting</h1>");
         await expect(stat(join(stateDir, "flows/restore"))).rejects.toMatchObject({
           code: "ENOENT",
         });

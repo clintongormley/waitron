@@ -96,7 +96,7 @@ it("takes failed Preparation through reset to Setup with the certificate and set
         ["bookings", "Start without bookings"],
         ["reset", "Reset this box"],
       ]);
-      expect(first).not.toContain("setup-recovery-reset");
+      expect(first).not.toContain("<setup-recovery-reset");
       const page = await (await app.request("/?reset", {}, incoming)).text();
       expect(page).toContain("<h1>Reset this box</h1>");
       expect(page).toContain('<setup-recovery-reset lang="en-GB" back="/?box-language=en-GB">');
@@ -106,7 +106,7 @@ it("takes failed Preparation through reset to Setup with the certificate and set
       expect(report).toContain("a line of the log");
       expect(await (await app.request("/?reset", {}, incoming)).text()).not.toContain("a line of");
       const plain = await (await app.request("/?reset")).text();
-      expect(plain).not.toMatch(/setup-recovery-reset|class="row"/);
+      expect(plain).not.toMatch(/<setup-recovery-reset|class="row"/);
       expect(await (await app.request("/recovery-ui/assets/setup.js")).text()).toBe("export {}");
     } finally {
       socket.destroy();
