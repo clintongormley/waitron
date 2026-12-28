@@ -96,7 +96,7 @@ export interface SavedCloudState extends CloudInstallationCredentials {
     confirmedBy?: string;
     automatic?: true;
     refused?: true;
-    businessConflict?: "billing_business_change" | "business_match_ambiguous";
+    retryReason?: "billing_business_change" | "permission_denied" | "backup_settings_missing";
     sourceInstallationId: string;
     nodeId: string;
     tunnelPublicKey: string;

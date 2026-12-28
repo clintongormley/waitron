@@ -42,15 +42,18 @@ confirms the saved organisation and business. If Cloud already registered the bo
 job uses that reply. The Live registration can name a different business in the same
 organisation. A browser-approved import has no automatic flag.
 
-While you wait, **Cloud services** shows **Not connected to Waitron Cloud**. The job
-tries again each minute. A missing request or a key conflict leaves the job checking
-status only and gives you **Start again** on the primary. That asks for a fresh tunnel
-key and, once it arrives, starts a request for browser approval. A failing job appears
-in the bell after ten minutes and at least three failures. A successful pass clears it.
+On the main box, **Cloud services** shows **Connecting to Waitron Cloud** while
+the job tries each minute. You can keep selling. If the request is missing or a key
+conflicts, the job checks status only. The card says the connection wasn’t completed.
+**Start again** asks for a fresh tunnel key and then starts a request for browser approval.
 
-If Cloud still bills another business or finds more than one business with your tax ID,
-you can keep selling. **Open Waitron Cloud** opens your account. **Try again** on the
-primary checks the same request immediately. The job continues to retry each minute.
+If the plan belongs to another business, the account has no active owner or the
+backup settings are missing, the card names the problem. **Open Waitron Cloud**
+opens your account. **Try again** checks the same request immediately.
+The job continues to retry each minute.
+
+After ten minutes and at least three failures, the bell opens **Cloud services**.
+A successful pass clears the alert.
 
 ## Submit the box's tunnel key
 

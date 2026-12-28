@@ -863,10 +863,12 @@ export const en = {
 
   "nav.cloud": "Cloud services",
   "cloud.access_disconnected": "Not connected to Waitron Cloud",
+  "cloud.connecting": "Connecting to Waitron Cloud",
+  "cloud.sales_continue": "You can keep selling.",
   "cloud.billing_business_change":
-    "Waitron Cloud still bills this restaurant under another business.",
-  "cloud.business_match_ambiguous": "More than one business in Waitron Cloud has this tax ID.",
-  "cloud.sales_continue": "You can keep selling while the box reconnects.",
+    "This restaurant’s plan in Waitron Cloud still belongs to another business.",
+  "cloud.permission_denied": "This Waitron Cloud account has no active owner.",
+  "cloud.backup_settings_missing": "The backup settings are missing in Waitron Cloud.",
   "cloud.try_again": "Try again",
   "cloud.replacement_intro": "Reconnect this restored box to its restaurant in Cloud.",
   "cloud.replacement_request": "Request reconnection",
@@ -6428,10 +6430,13 @@ export const es: Record<StringKey, string> = {
 
   "nav.cloud": "Servicios Cloud",
   "cloud.access_disconnected": "Sin conexión con Waitron Cloud",
+  "cloud.connecting": "Conectando con Waitron Cloud",
+  "cloud.sales_continue": "Puedes seguir vendiendo.",
   "cloud.billing_business_change":
-    "Waitron Cloud sigue facturando a este restaurante a nombre de otra empresa.",
-  "cloud.business_match_ambiguous": "Hay más de una empresa con este NIF en Waitron Cloud.",
-  "cloud.sales_continue": "Puedes seguir vendiendo mientras el servidor vuelve a conectarse.",
+    "El plan de este restaurante en Waitron Cloud todavía pertenece a otro negocio.",
+  "cloud.permission_denied": "Esta cuenta de Waitron Cloud no tiene ningún propietario activo.",
+  "cloud.backup_settings_missing":
+    "Falta la configuración de las copias de seguridad en Waitron Cloud.",
   "cloud.try_again": "Reintentar",
   "cloud.replacement_intro":
     "Vuelve a conectar este servidor restaurado con su restaurante en Cloud.",

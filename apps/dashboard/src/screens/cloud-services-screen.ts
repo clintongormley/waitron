@@ -53,12 +53,7 @@ import {
 } from "./cloud-service-rows.js";
 import { backupFrontStyles } from "./backup-front-styles.js";
 import { cloudStopQuestion, remoteOffQuestion, focusCancel } from "./cloud-stop-question.js";
-import {
-  cloudRequestAction,
-  cloudVenueRefused,
-  automaticSwitch,
-  cloudSignup,
-} from "./cloud-venue-refused.js";
+import * as pairing from "./cloud-venue-refused.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import {
   dashboardReadError,
@@ -166,6 +161,9 @@ export class CloudServicesScreen extends LitElement {
         display: inline-flex;
         align-items: center;
         min-height: var(--wt-tap-min);
+      }
+      .act > .form-message {
+        --wt-form-message-margin: 0 0 var(--wt-space-3);
       }
       .form-message a {
         min-height: 0;
@@ -1165,7 +1163,7 @@ export class CloudServicesScreen extends LitElement {
               ? html`<div class="actions reconnection-actions">${action()}${connect}</div>`
               : nothing
             : html`<div class="act">
-                <div class="buttons">${connect} ${cloudSignup(s)}</div>
+                <div class="buttons">${connect} ${pairing.cloudSignup(s)}</div>
               </div>`
         }
       `;
@@ -1185,8 +1183,10 @@ export class CloudServicesScreen extends LitElement {
     const checking = s.configured && (s.state === "awaiting_cloud" || s.state === "awaiting_local");
     if (s.automaticGoLive)
       return html`<wt-card>
-        ${this.#detailNotice("status")} ${stateLine(t("cloud.access_disconnected"))} ${secondary}
-        ${reports} ${this.#errorLine(error)} ${automaticSwitch(s, button, this.api)}
+        ${this.#detailNotice("status")}
+        ${stateLine(t(s.isPrimary && s.automaticGoLive === "waiting" ? "cloud.connecting" : "cloud.access_disconnected"))}
+        ${s.isPrimary ? html`<p>${t("cloud.sales_continue")}</p>` : secondary} ${reports}
+        ${this.#errorLine(error)} ${pairing.automaticSwitch(s, button, this.api)}
       </wt-card>`;
     if (connected && installation?.state !== "revoked")
       return html`<div class="page">
@@ -1232,14 +1232,14 @@ export class CloudServicesScreen extends LitElement {
                               }`
                       }
                       ${cloudEndingMenus(s)}
-                      ${cloudVenueRefused(s, this.requestUnavailable || this.busy)}
+                      ${pairing.cloudVenueRefused(s, this.requestUnavailable || this.busy)}
                       ${this.#errorLine(error)}
                       <wt-form-actions
                         >${button("check", t("cloud.check"), () => this.api.checkCloudConnection())}
                         ${s.state === "awaiting_local" && s.isPrimary ? html`<wt-button id="confirm" variant="primary" .disabled=${this.busy && !this.#connecting} .loading=${this.busy && !!this.#connecting} @click=${() => this.#complete(s)}>${t("cloud.confirm")}</wt-button>` : nothing}
                       </wt-form-actions>
                       ${s.isPrimary && !s.expiresAt ? button("retry-start", t("cloud.retry_start"), () => this.api.startCloudConnection()) : nothing}
-                      ${cloudRequestAction(s, this.requestUnavailable, button, this.api, this.busy, (request) => this.#run(request))}
+                      ${pairing.cloudRequestAction(s, this.requestUnavailable, button, this.api, this.busy, (request) => this.#run(request))}
                     `
             }`
       }

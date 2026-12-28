@@ -93,17 +93,23 @@ export function automaticSwitch(
   api: DashboardApi,
 ) {
   const reason = s.automaticGoLive;
-  if (!reason || reason === "waiting") return nothing;
-  if (reason === "refused")
-    return s.isPrimary
-      ? button("restart", t("cloud.restart"), () => api.startCloudConnection(true))
-      : nothing;
-  return html` ${formMessage(t(`cloud.${reason}`))}
-    <p>${t("cloud.sales_continue")}</p>
-    <wt-form-actions>
-      ${s.isPrimary ? button("retry-switch", t("cloud.try_again"), () => api.refreshCloudConnection()) : nothing}
-      <a id="cloud-account" href=${s.accountUrl!} target="_blank" rel="noopener noreferrer"
-        >${t("suggestions.open_cloud")}</a
-      >
-    </wt-form-actions>`;
+  if (!s.isPrimary || !reason || reason === "waiting") return nothing;
+  const restart = reason === "refused";
+  return html`<div class="act">
+    ${formMessage(t(restart ? "cloud.sign_in_retry" : `cloud.${reason}`))}
+    <div class="buttons">
+      ${
+        restart
+          ? button("restart", t("cloud.restart"), () => api.startCloudConnection(true))
+          : html`${button("retry-switch", t("cloud.try_again"), () => api.refreshCloudConnection())}
+              <wt-button
+                id="cloud-account"
+                variant="secondary"
+                href=${s.accountUrl!}
+                target="_blank"
+                >${t("suggestions.open_cloud")}</wt-button
+              >`
+      }
+    </div>
+  </div>`;
 }

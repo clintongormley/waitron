@@ -107,8 +107,8 @@ it.each([true, "placement_conflict"] as const)(
 
 it.each([
   ["billing_business_change", "cloud.binding_conflict"],
-  ["business_match_ambiguous", "cloud.binding_conflict"],
-  ["backup_settings_missing", "cloud.unavailable"],
+  ["permission_denied", "cloud.binding_conflict"],
+  ["backup_settings_missing", "cloud.binding_conflict"],
   ["pairing_unavailable", "cloud.request_unavailable"],
 ])("checks status before retrying %s", async (error, code) => {
   const f = await pending();
@@ -117,7 +117,9 @@ it.each([
     .spyOn(globalThis, "fetch")
     .mockImplementation((url, init) =>
       String(url).endsWith("/complete")
-        ? Promise.resolve(Response.json({ error }, { status: 400 }))
+        ? Promise.resolve(
+            Response.json({ error }, { status: error === "permission_denied" ? 403 : 400 }),
+          )
         : send(url, init),
     );
   try {
@@ -127,7 +129,7 @@ it.each([
   } finally {
     spy.mockRestore();
   }
-  if (error === "billing_business_change" || error === "business_match_ambiguous") {
+  if (error !== "pairing_unavailable") {
     const client = createCloudConnection(f.options);
     expect(await client.status()).toMatchObject({
       automaticGoLive: error,
@@ -237,13 +239,13 @@ it("shows a bell alert after ten minutes of failed switches and clears it on rec
     sleep: async () => {
       const source = jobFailingAlertSource({ views: () => runner.views(), now });
       const alerts = await source.read({ tx: {} as never, now: now() });
-      seen.push(alerts.map((a) => a.key));
+      seen.push(alerts.map((a) => a.key + "/" + a.screen));
       if (minute === 10) f.accept();
       if (++minute === 12) control.abort();
     },
   });
   await done;
-  expect(seen.slice(9)).toEqual([[], ["job.failing:cloud.connection"], []]);
+  expect(seen.slice(9)).toEqual([[], ["job.failing:cloud.connection/cloud"], []]);
   expect(f.finish).toHaveBeenCalledOnce();
 });
 
@@ -361,7 +363,7 @@ it("keeps the bell failure when completion returns no registration", async () =>
 it("reports a changed source on Try again and retires the billing message on a different refusal", async () => {
   const f = await pending();
   const { file, saved } = f;
-  saved.goLive.businessConflict = "billing_business_change";
+  saved.goLive.retryReason = "billing_business_change";
   await writeFile(file, JSON.stringify(saved));
   const client = createCloudConnection({
     ...f.options,

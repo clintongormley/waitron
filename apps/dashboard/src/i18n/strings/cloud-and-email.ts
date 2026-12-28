@@ -3,10 +3,13 @@ import { catalanSignInAndShell } from "./sign-in-shell.js";
 
 export const catalanCloudAndEmail = {
   "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
+  "cloud.connecting": "S’està connectant a Waitron Cloud",
+  "cloud.sales_continue": "Pots continuar venent.",
   "cloud.billing_business_change":
-    "Waitron Cloud encara factura aquest restaurant a nom d’una altra empresa.",
-  "cloud.business_match_ambiguous": "Hi ha més d’una empresa amb aquest NIF a Waitron Cloud.",
-  "cloud.sales_continue": "Pots continuar venent mentre el servidor es torna a connectar.",
+    "El pla d’aquest restaurant a Waitron Cloud encara pertany a una altra empresa.",
+  "cloud.permission_denied": "Aquest compte de Waitron Cloud no té cap propietari actiu.",
+  "cloud.backup_settings_missing":
+    "Falta la configuració de les còpies de seguretat a Waitron Cloud.",
   "cloud.try_again": "Torna-ho a provar",
   "cloud.replacement_intro":
     "Torna a connectar aquest servidor restaurat amb el seu restaurant a Cloud.",
@@ -309,10 +312,13 @@ export const valencianCloudAndEmail = {
   "cloud.other_business":
     "A Waitron Cloud, este local pertany a una empresa diferent de la triada.",
   "cloud.access_disconnected": "Sense connexió amb Waitron Cloud",
+  "cloud.connecting": "S’està connectant a Waitron Cloud",
+  "cloud.sales_continue": "Pots continuar venent.",
   "cloud.billing_business_change":
-    "Waitron Cloud encara factura este restaurant a nom d’una altra empresa.",
-  "cloud.business_match_ambiguous": "Hi ha més d’una empresa amb este NIF a Waitron Cloud.",
-  "cloud.sales_continue": "Pots continuar venent mentre el servidor es torna a connectar.",
+    "El pla d’este restaurant a Waitron Cloud encara pertany a una altra empresa.",
+  "cloud.permission_denied": "Este compte de Waitron Cloud no té cap propietari actiu.",
+  "cloud.backup_settings_missing":
+    "Falta la configuració de les còpies de seguretat a Waitron Cloud.",
   "cloud.try_again": "Torna-ho a provar",
   "cloud.open": "Obri Cloud",
   "cloud.replacement_reissue": "Obtín una nova sol·licitud de reconnexió",

@@ -205,8 +205,7 @@ export async function requestPairing<T>(
           throw new AppError("cloud.registration_conflict", {});
         if (
           reportBindingConflict &&
-          (value.error === "business_match_ambiguous" ||
-            value.error === "billing_business_change" ||
+          (retryableRefusal(value.error) ||
             value.error === "binding_conflict" ||
             value.error === "placement_conflict")
         )
@@ -221,6 +220,14 @@ export async function requestPairing<T>(
   }
 }
 
+function retryableRefusal(reason: unknown) {
+  return (
+    reason === "billing_business_change" ||
+    reason === "permission_denied" ||
+    reason === "backup_settings_missing"
+  );
+}
+
 export function pairingKeyConflict(error: AppError) {
   return error.reason === "placement_conflict" || error.reason === "binding_conflict";
 }
@@ -229,9 +236,7 @@ export function pairingRefusal(error: unknown) {
   return (
     error instanceof AppError &&
     error.code === "cloud.binding_conflict" &&
-    (pairingKeyConflict(error) ||
-      error.reason === "billing_business_change" ||
-      error.reason === "business_match_ambiguous")
+    (pairingKeyConflict(error) || retryableRefusal(error.reason))
   );
 }
 
@@ -283,17 +288,14 @@ export async function finishAutomaticPairing(
     if (
       !checking &&
       error.code === "cloud.unavailable" &&
-      attempt.businessConflict &&
+      attempt.retryReason &&
       !state.view?.registration
     ) {
-      delete attempt.businessConflict;
+      delete attempt.retryReason;
       await save(state);
     }
-    if (
-      (error.reason === "billing_business_change" || error.reason === "business_match_ambiguous") &&
-      attempt.businessConflict !== error.reason
-    ) {
-      attempt.businessConflict = error.reason;
+    if (retryableRefusal(error.reason) && attempt.retryReason !== error.reason) {
+      attempt.retryReason = error.reason;
       await save(state);
     }
     // At expiry a refused complete can still be renewed by the next signed status.
@@ -301,7 +303,7 @@ export async function finishAutomaticPairing(
       !attempt.refused &&
       ((checking && error.code === "cloud.request_unavailable") || pairingKeyConflict(error))
     ) {
-      delete attempt.businessConflict;
+      delete attempt.retryReason;
       attempt.refused = true;
       await save(state);
     }

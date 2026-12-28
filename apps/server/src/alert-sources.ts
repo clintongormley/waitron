@@ -1188,7 +1188,7 @@ export function jobFailingAlertSource(deps: {
             params: { job: name },
             severity: view.judged ? "error" : "warning",
             since: view.throwingSince,
-            screen: "box-status",
+            screen: name === "cloud.connection" ? "cloud" : "box-status",
           },
         ];
       });

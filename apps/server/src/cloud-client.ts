@@ -788,7 +788,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
           if (
             state?.goLive?.automatic &&
             !state.view?.registration &&
-            ((signal && isPrimary) || (authorize && state.goLive.businessConflict))
+            ((signal && isPrimary) || (authorize && state.goLive.retryReason))
           ) {
             if (!uuid(state.goLive.confirmedBy)) throw new AppError("cloud.binding_conflict", {});
             const checkPrimary = async () => {
