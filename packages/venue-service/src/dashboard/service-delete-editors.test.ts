@@ -283,7 +283,7 @@ it.each(["week", "zone-week"])(
   },
 );
 
-it("department deletion closes the department dialog with its Receipts tab while another department draft survives", async () => {
+it("department deletion closes the department page with its Receipts tab while another department draft survives", async () => {
   await mount();
   const survivor = await settings("d2");
   history.replaceState(null, "", "/venue-operations/department/d1/view/receipt");
@@ -297,7 +297,7 @@ it("department deletion closes the department dialog with its Receipts tab while
     html`<section data-test="contributed-receipt" data-department=${subject.id}>${panel}</section>`;
   app.append(page);
   await page.updateComplete;
-  const dialog = page.shadowRoot!.querySelector("department-edit-dialog")!;
+  const dialog = page.shadowRoot!.querySelector("department-page")!;
   await dialog.updateComplete;
   const form = dialog.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
@@ -309,7 +309,7 @@ it("department deletion closes the department dialog with its Receipts tab while
   ).toBe("d1");
   page.model = { ...page.model, departments: page.model.departments.filter((d) => d.id !== "d1") };
   await page.updateComplete;
-  await expect.poll(() => page.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => page.shadowRoot!.querySelector("department-page")).toBeNull();
   expect(form.isConnected).toBe(false);
   expect(
     survivor

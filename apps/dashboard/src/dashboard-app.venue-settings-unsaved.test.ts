@@ -576,25 +576,20 @@ for (const locale of ["en-GB", "es-ES"]) {
   }
 }
 
-it("the Receipts tab's Escape protects the appearance before closing", async () => {
+it("the Receipts tab's Departments link protects the appearance before closing", async () => {
   const { app, editor: el } = await mountReceiptTab();
-  const dialog = departmentDialog(app)!.shadowRoot!.querySelector("wt-modal")!;
+  const dialog = departmentDialog(app)!;
   await editReceipt(el, "headerSubtitle-es-ES", "Edited heading");
   const input = receiptField(el, "headerSubtitle-es-ES");
   for (const decision of ["keep", "discard"] as const) {
-    await userEvent.keyboard("{Escape}");
+    dialog.shadowRoot!.querySelector("a")!.click();
     const warning = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
     await expect.poll(() => warning.open).toBe(true);
     await warning.updateComplete;
-    const closed =
-      decision === "discard"
-        ? new Promise((resolve) => dialog.addEventListener("wt-close", resolve, { once: true }))
-        : undefined;
     await userEvent.click(
       page.elementLocator(warning.shadowRoot!.querySelector(`[data-choice=${decision}]`)!),
     );
-    await closed;
-    await expect.poll(() => dialog.open).toBe(decision === "keep");
+    await expect.poll(() => dialog.isConnected).toBe(decision === "keep");
     if (decision === "keep") expect(input.value).toBe("Edited heading");
   }
   await expect.poll(() => input.isConnected).toBe(false);

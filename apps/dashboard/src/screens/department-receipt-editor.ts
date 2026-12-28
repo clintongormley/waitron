@@ -106,11 +106,11 @@ export class DepartmentReceiptEditor extends LitElement {
       .preview .read-kept {
         contain: inline-size;
       }
-      h3,
+      h2,
       p {
         margin: 0;
       }
-      h3 {
+      h2 {
         font-size: var(--wt-font-size-md);
       }
       .language-heading {
@@ -896,14 +896,14 @@ export class DepartmentReceiptEditor extends LitElement {
               ${this.model.languages.map(
                 (language) =>
                   html`<div class="language-heading">
-                      <h3 lang=${language}>${receiptLanguageName(language)}</h3>
+                      <h2 lang=${language}>${receiptLanguageName(language)}</h2>
                       ${warnings.includes(language) ? html`<span aria-label=${t("receipts.translation_warning")}>⚠</span>` : nothing}
                     </div>
                     ${this.#text("headerSubtitle", language)}${this.#text("footerMessage", language)}`,
               )}
             </div>
             <section class="preview" aria-label=${t("receipts.preview")}>
-              <h3>${t("receipts.preview")}</h3>
+              <h2>${t("receipts.preview")}</h2>
               <wt-combobox
                 name="previewLanguage"
                 label=${t("receipts.preview_language")}

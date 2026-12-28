@@ -69,14 +69,14 @@ it.each([
   else if (suffix.includes("/zone/"))
     expect(shell.shadowRoot!.querySelector("zone-edit-dialog")!.zoneId).toBe("z1");
   else if (suffix === "/department/d1")
-    expect(shell.shadowRoot!.querySelector("department-edit-dialog")!.departmentId).toBe("d1");
+    expect(shell.shadowRoot!.querySelector("department-page")!.departmentId).toBe("d1");
   expect(location.search).toBe("?source=saved");
 });
 it("row actions open protected editors and receipt content while preserving the list", async () => {
   const shell = await mount();
   emit(shell, "open-department", { departmentId: "d2" });
   await expect
-    .poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")?.departmentId)
+    .poll(() => shell.shadowRoot!.querySelector("department-page")?.departmentId)
     .toBe("d2");
   history.replaceState(null, "", "/venue-operations?source=saved");
   window.dispatchEvent(new PopStateEvent("popstate"));
@@ -108,12 +108,12 @@ it("a successful editor write followed by a failed refresh closes and reports on
       ? []
       : { receivingProfileId: null, destinationDepartmentIds: [], profiles: [] };
   }) as DashboardRequest);
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   expect(editor, "the row editor is open").not.toBeNull();
   editor.dispatchEvent(
     new CustomEvent("saved", { detail: { departmentId: "d1" }, bubbles: true, composed: true }),
   );
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   await expect
     .poll(() => shell.shadowRoot!.querySelector('[role="alert"]')?.textContent?.trim())
     .toBe("The venue configuration could not be loaded.");
@@ -149,8 +149,8 @@ function oneDepartment() {
   return model;
 }
 async function departmentSettings(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const form = editor.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
@@ -313,7 +313,7 @@ it("closing from the Service tab returns focus to that row's menu", async () => 
   await selectDepartmentTab(form, "service");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1/view/service");
   departmentCancel(form).click();
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   const menu = table
     .shadowRoot!.querySelector("[data-test=open-department-d1]")!
     .closest("wt-row-actions")!;
@@ -349,7 +349,7 @@ it("the list's tax-agency description button opens Details and focuses the descr
     table.shadowRoot!.querySelector<HTMLElement>("[data-test=description-setup-d2]")!,
   );
   const form = await departmentSettings(shell);
-  expect(shell.shadowRoot!.querySelector("department-edit-dialog")!.departmentId).toBe("d2");
+  expect(shell.shadowRoot!.querySelector("department-page")!.departmentId).toBe("d2");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/d2");
   expect(form.tab).toBe("details");
   const field = () =>
@@ -381,7 +381,7 @@ it("closing a dialog opened from the description link returns focus to that row'
   const form = await departmentSettings(shell);
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/d2");
   departmentCancel(form).click();
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   const menu = table
     .shadowRoot!.querySelector("[data-test=open-department-d2]")!
     .closest("wt-row-actions")!;
@@ -389,10 +389,10 @@ it("closing a dialog opened from the description link returns focus to that row'
     .poll(() => menu.shadowRoot!.activeElement)
     .toBe(menu.shadowRoot!.querySelector("button"));
 });
-it("/view/receipt opens the department dialog on its Receipts tab", async () => {
+it("/view/receipt opens the department page on its Receipts tab", async () => {
   const shell = await mount("/venue-operations/department/d1/view/receipt");
   const form = await departmentSettings(shell);
-  expect(shell.shadowRoot!.querySelector("department-edit-dialog")!.departmentId).toBe("d1");
+  expect(shell.shadowRoot!.querySelector("department-page")!.departmentId).toBe("d1");
   expect(form.tab).toBe("receipt");
   expect(form.shadowRoot!.querySelector("[data-test=receipt-panel]")!.textContent).toBe("d1");
   const panels = (root: ShadowRoot): Element[] => [
@@ -408,10 +408,10 @@ it("/view/receipt opens the department dialog on its Receipts tab", async () => 
 });
 it("an editor losing its department returns to the list with the refusal", async () => {
   const shell = await mount("/venue-operations/department/d1/view/receipt");
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   editor.dispatchEvent(new CustomEvent("gone", { detail: { departmentId: "d1" } }));
   await expect.poll(() => location.pathname).toBe("/venue-operations");
-  expect(shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  expect(shell.shadowRoot!.querySelector("department-page")).toBeNull();
   const notice = shell.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-banner"]>(
     '[slot="row-refusal"] wt-banner[variant="floating-dismissible"][role="alert"]',
   );

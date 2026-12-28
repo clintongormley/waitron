@@ -397,7 +397,7 @@ it("marks exactly the offered languages missing authored translations, including
     }),
   );
   const missing = () =>
-    [...receiptRoot(el).querySelectorAll("h3")]
+    [...receiptRoot(el).querySelectorAll("h2")]
       .filter((heading) => heading.parentElement!.querySelector("[aria-label]"))
       .map((heading) => heading.lang);
   expect(missing()).toEqual([]);

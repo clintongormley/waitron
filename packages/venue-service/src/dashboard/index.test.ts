@@ -86,7 +86,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
     );
   });
 
-  it("create() answers navigationScopes from the open department dialog", async () => {
+  it("create() answers navigationScopes from the open department page", async () => {
     const view = {
       departments: [{ id: "d1", name: "Restaurant", tradingName: "Casa", active: true }],
       zones: [],
@@ -133,7 +133,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       expect(
         screen
           .shadowRoot!.querySelector("venue-departments-shell")
-          ?.shadowRoot!.querySelector("department-edit-dialog"),
+          ?.shadowRoot!.querySelector("department-page"),
       ).toBeTruthy(),
     );
     expect(handle.navigationScopes!(at("/venue-operations/department/d1/view/service"))).toEqual(

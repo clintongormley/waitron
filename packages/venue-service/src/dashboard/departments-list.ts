@@ -408,7 +408,7 @@ export class DepartmentsList extends LitElement {
     ></wt-data-table>`;
     if (this.zonesFor)
       return html` <div class="toolbar">
-          <h3>${t("venue.list_zones")}</h3>
+          <h2 part="zones-heading">${t("venue.list_zones")}</h2>
           <wt-button
             variant="secondary"
             icon="menu-add"

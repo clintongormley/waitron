@@ -304,7 +304,7 @@ it("shows warnings above Needs clearing", async () => {
   expect(panel.querySelector('a[href="/prep-stations"]')?.textContent?.trim()).toBe(
     "Prep stations",
   );
-  expect([...panel.querySelectorAll("section h3")].map((heading) => heading.textContent)).toEqual([
+  expect([...panel.querySelectorAll("section h2")].map((heading) => heading.textContent)).toEqual([
     "Warnings on the floor plan",
     "After the party leaves",
   ]);
@@ -1375,7 +1375,7 @@ it("the Service tab holds Orders and payment", async () => {
   expect(events).toEqual([{ tab: "service", replace: false }]);
   const panel = shownPanel(el);
   const section = panel.querySelector("section")!;
-  expect(section.querySelector("h3")!.textContent!.trim()).toBe("Orders and payment");
+  expect(section.querySelector("h2")!.textContent!.trim()).toBe("Orders and payment");
   expect(section.querySelector("dashboard-service-settings-fields")).not.toBeNull();
   expect(section.querySelector("[data-test=zones-that-differ]")).not.toBeNull();
   expect(panel.querySelector("[name=name]")).toBeNull();
@@ -1391,7 +1391,7 @@ it("names the tabs and the Orders and payment heading in Spanish", async () => {
     VENUE_SERVICE_STRINGS.es["venue.department_tab.tables"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.transfers"],
   ]);
-  expect(el.shadowRoot!.querySelector("[slot=service] h3")!.textContent!.trim()).toBe(
+  expect(el.shadowRoot!.querySelector("[slot=service] h2")!.textContent!.trim()).toBe(
     VENUE_SERVICE_STRINGS.es["venue.orders_and_payment"],
   );
 });
@@ -1574,7 +1574,7 @@ it("shows Needs clearing under After the party leaves on the Tables tab, off for
   const section = needsClearing(el).closest("section")!;
   expect(panel.contains(section)).toBe(true);
   expect(section.getAttribute("aria-label")).toBe("After the party leaves");
-  expect(section.querySelector("h3")!.textContent!.trim()).toBe("After the party leaves");
+  expect(section.querySelector("h2")!.textContent!.trim()).toBe("After the party leaves");
   const sections = [...panel.querySelectorAll("section")];
   expect(sections.indexOf(section)).toBe(1);
   expect(needsClearing(el).label).toBe("Needs clearing");
@@ -1673,7 +1673,7 @@ it("reads in Spanish", async () => {
   setLocale("es");
   const { el } = await mount();
   const section = needsClearing(el).closest("section")!;
-  expect(section.querySelector("h3")!.textContent!.trim()).toBe(
+  expect(section.querySelector("h2")!.textContent!.trim()).toBe(
     VENUE_SERVICE_STRINGS.es["venue.after_party_leaves"],
   );
   expect(needsClearing(el).label).toBe(VENUE_SERVICE_STRINGS.es["venue.needs_clearing"]);

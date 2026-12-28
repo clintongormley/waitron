@@ -18,7 +18,7 @@ import type { VenueServiceApi, VenueServiceModel, VenueServiceView } from "./cli
 import { t } from "./strings.js";
 import { closeLinkedPainter } from "./opening-hours-paths.js";
 import "./departments-list.js";
-import "./department-edit-dialog.js";
+import "./department-page.js";
 import {
   offeredDepartmentTabs,
   offersReceiptEditor,
@@ -508,7 +508,7 @@ export class VenueDepartmentsShell extends LitElement {
       return;
     this.#editorOrigin = { kind: "department", id };
     await this.updateComplete;
-    await this.shadowRoot?.querySelector("department-edit-dialog")?.focusDescription();
+    await this.shadowRoot?.querySelector("department-page")?.focusDescription();
   }
   async #tabChange(event: CustomEvent<{ tab: DepartmentTab; replace: boolean }>) {
     event.stopPropagation();
@@ -578,7 +578,7 @@ export class VenueDepartmentsShell extends LitElement {
     await this.updateComplete;
     if (!atDestination()) return;
     if (refresh) await this.#refreshAfterWrite();
-    const editor = this.shadowRoot?.querySelector("department-edit-dialog");
+    const editor = this.shadowRoot?.querySelector("department-page");
     await editor?.updateComplete;
     const form = editor?.shadowRoot?.querySelector("department-settings");
     await form?.updateComplete;
@@ -664,7 +664,8 @@ export class VenueDepartmentsShell extends LitElement {
             : nothing
           : keyed(
               department.id,
-              html`<department-edit-dialog
+              html`<department-page
+                data-own-click
                 .api=${this.api}
                 .publishSaved=${this.#publishSaved}
                 .model=${this.model}
@@ -677,7 +678,7 @@ export class VenueDepartmentsShell extends LitElement {
                 @gone=${this.#editorClosed}
                 @saved=${this.#editorSaved}
                 @written=${this.#written}
-              ></department-edit-dialog>`,
+              ></department-page>`,
             )
         : nothing
     }`;

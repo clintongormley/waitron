@@ -430,7 +430,7 @@ The exceptions:
   the cases in `apps/till/src/widgets/sent-row-unfold.test.ts` that call `expectStateRowTaps`.
 - `wt-relative-time`'s words are an inline button below `--wt-tap-min`, under criterion 2.5.8's
   exception for a target in a sentence.
-- Departments and zones' setup note "Set up the tax-agency description" is a link-style button as
+- The Departments setup note "Set up the tax-agency description" is a link-style button as
   tall as its words plus `--wt-space-1` above and below, so the department's name above it and the
   note below it stay pressable. On one line in the default font that is about 25px,
   above the 24px minimum of WCAG 2.2 criterion 2.5.8.

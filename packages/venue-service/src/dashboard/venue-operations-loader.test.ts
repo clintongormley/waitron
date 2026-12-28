@@ -130,8 +130,8 @@ async function renameDepartment(shell: HTMLElementTagNameMap["venue-departments-
     departmentId: "d1",
   });
   await shell.updateComplete;
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeTruthy();
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeTruthy();
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const dialog = editor.shadowRoot!.querySelector("department-settings")!;
   await dialog.updateComplete;
@@ -196,7 +196,7 @@ it("the initial read opens the department list actively and later live reads are
 });
 it("a live read updates the heading without resetting the dirty Settings draft", async () => {
   const { shell, value, liveData, request } = await mount("/venue-operations/department/d1");
-  const page = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const page = shell.shadowRoot!.querySelector("department-page")!;
   await page.updateComplete;
   const settings = page.shadowRoot!.querySelector("department-settings")!;
   await settings.updateComplete;
@@ -204,9 +204,7 @@ it("a live read updates the heading without resetting the dirty Settings draft",
   await settings.updateComplete;
   value(model("New heading"));
   await invalidate(liveData, request);
-  await expect
-    .poll(() => page.shadowRoot!.querySelector("wt-modal")!.heading)
-    .toBe("Edit department: New heading");
+  await expect.poll(() => page.shadowRoot!.querySelector("h1")!.textContent).toBe("New heading");
   expect(
     settings.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.value,
   ).toBe("My draft");
@@ -393,7 +391,7 @@ it("live recovery clears a refresh failure without clearing a later action refus
 });
 it("a reconnected load wrapper reads passively and retains its Settings draft", async () => {
   const { shell, loader, app, request } = await mount("/venue-operations/department/d1");
-  const page = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const page = shell.shadowRoot!.querySelector("department-page")!;
   await page.updateComplete;
   const settings = page.shadowRoot!.querySelector("department-settings")!;
   await settings.updateComplete;
@@ -608,7 +606,7 @@ it("receipt changes refresh department description setup passively", async () =>
 });
 
 async function openSettings(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const form = editor.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
@@ -620,11 +618,11 @@ function submit(form: HTMLElementTagNameMap["department-settings"]) {
   departmentSave(form).click();
 }
 async function reopen(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   emit(shell.shadowRoot!.querySelector("departments-list")!, "open-department", {
     departmentId: "d1",
   });
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeTruthy();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeTruthy();
   return openSettings(shell);
 }
 it.each(["live", "one-off"] as const)(
@@ -649,7 +647,7 @@ it.each(["live", "one-off"] as const)(
       )
       .toBe(true);
     if (kind === "one-off") {
-      emit(shell.shadowRoot!.querySelector("department-edit-dialog")!, "written");
+      emit(shell.shadowRoot!.querySelector("department-page")!, "written");
       await expect.poll(() => reads(request)).toBe(2);
     }
     readFailure(true);

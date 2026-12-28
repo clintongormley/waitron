@@ -201,23 +201,28 @@ export async function mountReceiptApp(
     .toBeTruthy();
   return { app, host, api, fetchImpl };
 }
-export async function mountReceiptTab(options: Parameters<typeof mountReceiptApp>[0] = {}) {
+export async function mountReceiptTab(options: Parameters<typeof mountReceiptApp>[0] = {}): Promise<
+  Awaited<ReturnType<typeof mountReceiptApp>> & {
+    editor: NonNullable<ReturnType<typeof receiptTabEditor>>;
+    department: HTMLElementTagNameMap["department-page"];
+  }
+> {
   const mounted = await mountReceiptApp(options);
   await expect
     .poll(() => receiptTabEditor(mounted.app)?.shadowRoot?.querySelector("[name=email]"))
     .toBeTruthy();
   const editor = receiptTabEditor(mounted.app)!;
-  const modal = departmentDialog(mounted.app)!.shadowRoot!.querySelector("wt-modal")!;
-  await expect.poll(() => modal.shadowRoot?.querySelector("dialog")?.matches(":modal")).toBe(true);
-  return { ...mounted, editor, modal };
+  const department = departmentDialog(mounted.app)!;
+  await department.updateComplete;
+  return { ...mounted, editor, department };
 }
 export function receiptTabEditor(app: DashboardApp) {
   return deep(app.shadowRoot!, "dashboard-department-receipt-editor") as
     HTMLElementTagNameMap["dashboard-department-receipt-editor"] | null;
 }
 export function departmentDialog(app: DashboardApp) {
-  return deep(app.shadowRoot!, "department-edit-dialog") as
-    HTMLElementTagNameMap["department-edit-dialog"] | null;
+  return deep(app.shadowRoot!, "department-page") as
+    HTMLElementTagNameMap["department-page"] | null;
 }
 export function departmentForm(app: DashboardApp) {
   return deep(app.shadowRoot!, "department-settings") as

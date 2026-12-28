@@ -91,14 +91,16 @@ it("Open pushes the selected department page and keeps unrelated query values", 
     departmentId: "d2",
   });
   await shell.updateComplete;
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
-  const page = shell.shadowRoot!.querySelector("department-edit-dialog");
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
+  const page = shell.shadowRoot!.querySelector("department-page");
   expect(page).not.toBeNull();
   expect(page!.departmentId).toBe("d2");
   await page!.updateComplete;
-  expect(page!.shadowRoot!.querySelector("wt-modal")!.heading).toBe(
-    "Edit department: Department d2",
-  );
+  expect(page!.shadowRoot!.querySelector("wt-modal")).toBeNull();
+  expect(page!.shadowRoot!.querySelector("h1")?.textContent).toBe("Department d2");
+  const parent = page!.shadowRoot!.querySelector("nav a");
+  expect(parent?.textContent).toBe("Departments");
+  expect(parent?.getAttribute("href")).toBe("/venue-operations");
   expect(shell.shadowRoot!.querySelector("departments-list")).toBeNull();
   expect(location.pathname).toBe("/venue-operations/department/d2");
   expect(location.search).toBe("?dev=1&source=saved");
@@ -107,13 +109,13 @@ it("Open pushes the selected department page and keeps unrelated query values", 
 it("a direct department address selects Settings without replacing history", async () => {
   const replace = vi.spyOn(history, "replaceState");
   const shell = await mount("/venue-operations/department/d1");
-  expect(shell.shadowRoot!.querySelector("department-edit-dialog")!.departmentId).toBe("d1");
+  expect(shell.shadowRoot!.querySelector("department-page")!.departmentId).toBe("d1");
   expect(replace).toHaveBeenCalledTimes(1);
 });
 it("a zone row opens its exact editor and a department row removes the zone path", async () => {
   const shell = await mount("/venue-operations/department/d1");
   const push = vi.spyOn(history, "pushState");
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const settings = editor.shadowRoot!.querySelector("department-settings")!;
   await settings.updateComplete;
@@ -125,14 +127,14 @@ it("a zone row opens its exact editor and a department row removes the zone path
     departmentId: "d1",
   });
   await expect
-    .poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")?.departmentId)
+    .poll(() => shell.shadowRoot!.querySelector("department-page")?.departmentId)
     .toBe("d1");
   expect(location.pathname).toBe("/venue-operations/department/d1");
   expect(push).toHaveBeenCalledTimes(2);
 });
 it("Settings' differing-zone link opens the exact protected zone editor", async () => {
   const shell = await mount("/venue-operations/department/d1");
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const settings = editor.shadowRoot!.querySelector("department-settings")!;
   emit(settings, "zone-change", { zoneId: "z2" });
@@ -206,11 +208,11 @@ it.each(["Back", "Close"] as const)("returns to the row link after %s", async (a
     'tr[data-row-key="department:d1"] .row-activate',
   )!;
   row.click();
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
   expect(location.pathname).toBe("/venue-operations/department/d1");
   if (action === "Back") history.back();
   else
-    emit(shell.shadowRoot!.querySelector("department-edit-dialog")!, "closed", {
+    emit(shell.shadowRoot!.querySelector("department-page")!, "closed", {
       departmentId: "d1",
     });
   await expect.poll(() => table.shadowRoot!.activeElement).toBe(row);
@@ -221,8 +223,8 @@ it("Close from a zone reached through a department tab returns to the list entry
   const shell = await mount(undefined, undefined, true);
   const list = shell.shadowRoot!.querySelector("departments-list")!;
   emit(list, "open-department", { departmentId: "d1" });
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const settings = editor.shadowRoot!.querySelector("department-settings")!;
   emit(settings, "department-tab-change", { tab: "service", replace: false });
@@ -254,9 +256,9 @@ it("Close and a live removal of the same editor return to the list once", async 
   const shell = await mount(undefined, undefined, true);
   const list = shell.shadowRoot!.querySelector("departments-list")!;
   emit(list, "open-department", { departmentId: "d1" });
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
   const back = vi.spyOn(history, "back");
-  emit(shell.shadowRoot!.querySelector("department-edit-dialog")!, "closed", {
+  emit(shell.shadowRoot!.querySelector("department-page")!, "closed", {
     departmentId: "d1",
   });
   const next = model();

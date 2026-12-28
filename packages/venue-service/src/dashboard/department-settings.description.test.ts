@@ -68,13 +68,13 @@ it.each([
   },
 );
 it("a Details Save with only the description changed sends the description alone and closes", async () => {
-  const { el, form, modal, editor, writes } = await mountWithDescription();
+  const { el, form, editor, writes } = await mountWithDescription();
   const saved = vi.fn();
   el.addEventListener("saved", saved);
   await editDepartmentField(form, "operationDescription", "Counter service");
   expect(form.hasUnsavedChanges).toBe(true);
   await userEvent.click(page.elementLocator(departmentSave(form)));
-  await expect.poll(() => modal.open).toBe(false);
+  await expect.poll(() => form.isConnected).toBe(false);
   expect(editor.descriptionSaves).toEqual(["Counter service"]);
   expect(writes).toEqual([]);
   expect(saved).toHaveBeenCalledTimes(1);
@@ -88,7 +88,7 @@ it("Enter in the description saves it exactly once", async () => {
   expect(writes).toEqual([]);
 });
 it("a Details Save with settings and description changed sends the settings first, then the description", async () => {
-  const { form, modal, editor, writes } = await mountWithDescription();
+  const { form, editor, writes } = await mountWithDescription();
   const seen: number[] = [];
   const original = editor.saveOperationDescription.bind(editor);
   vi.spyOn(editor, "saveOperationDescription").mockImplementation(async (value) => {
@@ -98,7 +98,7 @@ it("a Details Save with settings and description changed sends the settings firs
   await editDepartmentField(form, "name", "Restaurant renamed");
   await editDepartmentField(form, "operationDescription", "Counter service");
   await userEvent.click(page.elementLocator(departmentSave(form)));
-  await expect.poll(() => modal.open).toBe(false);
+  await expect.poll(() => form.isConnected).toBe(false);
   expect(writes).toHaveLength(1);
   expect(writes[0]![0]).toMatch(/\/settings$/);
   expect(writes[0]![2]).not.toHaveProperty("operationDescription");
@@ -106,16 +106,16 @@ it("a Details Save with settings and description changed sends the settings firs
   expect(editor.descriptionSaves).toEqual(["Counter service"]);
 });
 it("a settings change alone sends no description", async () => {
-  const { form, modal, editor, writes } = await mountWithDescription();
+  const { form, editor, writes } = await mountWithDescription();
   await editDepartmentField(form, "name", "Restaurant renamed");
   await userEvent.click(page.elementLocator(departmentSave(form)));
-  await expect.poll(() => modal.open).toBe(false);
+  await expect.poll(() => form.isConnected).toBe(false);
   expect(writes).toHaveLength(1);
   expect(writes[0]![2]).not.toHaveProperty("operationDescription");
   expect(editor.descriptionSaves).toEqual([]);
 });
 it("a refused description shows its refusal under the field and stays unsaved while the settings change stands", async () => {
-  const { el, form, modal, editor, writes } = await mountWithDescription();
+  const { el, form, editor, writes } = await mountWithDescription();
   editor.descriptionRefusal = "That description was refused";
   const saved = vi.fn();
   const written = vi.fn();
@@ -132,13 +132,13 @@ it("a refused description shows its refusal under the field and stays unsaved wh
     .toBe(field.shadowRoot!.querySelector("input"));
   expect(field.value).toBe("Rejected service");
   expect(form.tab).toBe("details");
-  expect(modal.open).toBe(true);
+  expect(form.isConnected).toBe(true);
   expect(saved).not.toHaveBeenCalled();
   expect(writes).toHaveLength(1);
   expect(editor.descriptionSaves).toEqual(["Rejected service"]);
   expect(form.hasUnsavedChanges).toBe(true);
   const actions = departmentActions(form);
-  expect(actions.error).toBe("");
+  expect(actions.error).toBe("1 field is not valid.");
   // The settings part is committed: putting the description back leaves nothing unsaved.
   await editDepartmentField(form, "operationDescription", "Dining service");
   expect(field.error).toBe("");
@@ -186,7 +186,7 @@ it("an invalid description is explained inline and blocks the save", async () =>
   await userEvent.click(page.elementLocator(departmentSave(form)));
   const field = descriptionField(form)!;
   await expect.poll(() => field.error).toBe("Description required");
-  expect(departmentActions(form).error).toBe("");
+  expect(departmentActions(form).error).toBe("1 field is not valid.");
   expect(departmentSave(form).disabled).toBe(true);
   await expect
     .poll(() => field.shadowRoot!.activeElement)

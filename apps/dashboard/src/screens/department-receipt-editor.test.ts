@@ -31,7 +31,7 @@ it("opens with required description, bare languages and no inherited content or 
   expect(el.savedOperationDescription).toBe("Dining service");
   expect(receiptRoot(el).querySelector("[name=operationDescription]")).toBeNull();
   expect(
-    [...receiptRoot(el).querySelectorAll("h3[lang]")].map((h) => h.textContent!.trim()),
+    [...receiptRoot(el).querySelectorAll("h2[lang]")].map((h) => h.textContent!.trim()),
   ).toEqual(["Spanish", "Catalan"]);
   expect(receiptField(el, "headerSubtitle-ca-ES").hint).not.toBe("Bar");
   expect(receiptRoot(el).querySelector("dashboard-image-upload")!.inheritedImage).toBeNull();

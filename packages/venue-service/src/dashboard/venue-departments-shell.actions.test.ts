@@ -123,8 +123,8 @@ async function listTable(shell: HTMLElement) {
   return { list, table };
 }
 async function departmentForm(shell: HTMLElementTagNameMap["venue-departments-shell"]) {
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).not.toBeNull();
-  const editor = shell.shadowRoot!.querySelector("department-edit-dialog")!;
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).not.toBeNull();
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
   await editor.updateComplete;
   const form = editor.shadowRoot!.querySelector("department-settings")!;
   await form.updateComplete;
@@ -303,7 +303,7 @@ it.each(["cancel", "save"] as const)(
     expect(push).toHaveBeenCalledTimes(1);
     if (ending === "save") await saveDepartmentName(form, "New name");
     else departmentCancel(form).click();
-    await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+    await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
     await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
   },
@@ -412,7 +412,8 @@ it.each(["department", "zone"] as const)(
         `[data-test=${kind === "department" ? "open-department-d1" : "edit-zone-z1"}]`,
       )!
       .click();
-    await expect.poll(() => shell.shadowRoot!.querySelector(`${kind}-edit-dialog`)).not.toBeNull();
+    const selector = kind === "department" ? "department-page" : "zone-edit-dialog";
+    await expect.poll(() => shell.shadowRoot!.querySelector(selector)).not.toBeNull();
     const next = view();
     if (kind === "department") next.departments = next.departments.filter((row) => row.id !== "d1");
     else {
@@ -420,7 +421,7 @@ it.each(["department", "zone"] as const)(
       next.floorZones = [];
     }
     shell.model = next;
-    await expect.poll(() => shell.shadowRoot!.querySelector(`${kind}-edit-dialog`)).toBeNull();
+    await expect.poll(() => shell.shadowRoot!.querySelector(selector)).toBeNull();
     const { list } = await listTable(shell);
     await expect
       .poll(() => list.shadowRoot!.activeElement)
@@ -527,7 +528,7 @@ it.each(["success", "failure"] as const)(
       )
       .toBe(1);
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
-    expect(shell.shadowRoot!.querySelector("department-edit-dialog")?.departmentId).toBe("d1");
+    expect(shell.shadowRoot!.querySelector("department-page")?.departmentId).toBe("d1");
     expect(box.value).toBe("Newer");
     expect(box.isConnected).toBe(true);
     expect(location.pathname).toBe("/venue-operations/department/d1");
@@ -597,7 +598,7 @@ it("a retained dialog cannot write again while its successful write is refreshin
   next.departments[0]!.name = "Newer";
   loaded(next);
   save.click();
-  await expect.poll(() => shell.shadowRoot!.querySelector("department-edit-dialog")).toBeNull();
+  await expect.poll(() => shell.shadowRoot!.querySelector("department-page")).toBeNull();
   await expect.poll(() => shell.model.departments[0]!.name).toBe("Newer");
   expect(request.mock.calls.filter((call) => call[1] === "PUT")).toHaveLength(2);
 });

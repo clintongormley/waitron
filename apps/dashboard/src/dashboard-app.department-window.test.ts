@@ -21,7 +21,7 @@ it.each([
   const viewport = { width: innerWidth, height: innerHeight };
   onTestFinished(() => page.viewport(viewport.width, viewport.height));
   await page.viewport(width, 844);
-  const { app, modal, editor } = await mountReceiptTab({
+  const { app, department, editor } = await mountReceiptTab({
     locale,
     departments: [
       { id: "bar", name: "Bar" },
@@ -33,18 +33,17 @@ it.each([
   await tabs.updateComplete;
   await userEvent.click(page.elementLocator(tabs.shadowRoot!.querySelector(`[data-key=${tab}]`)!));
   await expect.poll(() => form.tab).toBe(tab);
-  await modal.updateComplete;
-  const body = modal.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  await department.updateComplete;
+  const body = department.shadowRoot!.querySelector<HTMLElement>(".body")!;
   const panel = form.shadowRoot!.querySelector<HTMLElement>(`[slot=${tab}]`)!;
   const filler = document.createElement("div");
   filler.style.height = "1800px";
   panel.append(filler);
-  const heading = modal.shadowRoot!.querySelector("h2")!;
+  const heading = department.shadowRoot!.querySelector("h1")!;
   const strip = tabs.shadowRoot!.querySelector(".tab-row")!;
-  const actions = modal.querySelector("wt-form-actions[slot=footer]")!;
-  expect(
-    modal.shadowRoot!.querySelector<HTMLSlotElement>('slot[name="footer"]')!.assignedElements(),
-  ).toEqual([actions]);
+  const rows = department.shadowRoot!.querySelectorAll("wt-form-actions");
+  expect(rows).toHaveLength(1);
+  const actions = rows[0]!;
   const controls = [...actions.querySelectorAll("wt-button")];
   expect(controls).toHaveLength(2);
   expect(editor.shadowRoot!.querySelectorAll("wt-form-actions")).toHaveLength(0);
