@@ -657,7 +657,7 @@ export function createSetupRecoveryPreparation(
           scratch: dirname(copy.databasePath),
           point: { id: pointId },
           requestId: input.requestId,
-          until: Math.min(input.until, Date.now() + STAGED_RECOVERY_UNUSED_MS),
+          until: input.until,
         };
         await replace(entry);
         return await use(entry);

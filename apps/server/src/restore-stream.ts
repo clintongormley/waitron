@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { backupKey, loadKeyRing, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { readStreamId, readVenue, taxpayer, type Transaction } from "@waitron/db";
+import { readCloudVenueId, readVenue, taxpayer, type Transaction } from "@waitron/db";
 import { DatabaseSync } from "node:sqlite";
 import { assertCopyNotAhead } from "./spare-copy.js";
 import { AppError, decodeMasterKeyCode, hasCode, isAppError } from "@waitron/shared";
@@ -374,7 +374,7 @@ async function readRestoredCopy(args: {
       ? await readSealedStateRow(db, nodeId)
       : null;
     if (sealed === null) throw new AppError("restore.stream_state_missing", { nodeId });
-    if (args.cloudStreamId && (await readStreamId(db)) !== args.cloudStreamId)
+    if (args.cloudStreamId && (await readCloudVenueId(db)) !== args.cloudStreamId)
       throw new AppError("cloud.unavailable", {});
     return { sealed, venue: await readRestoredVenue(db, nodeId) };
   } finally {

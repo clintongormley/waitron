@@ -101,6 +101,7 @@ const suite = useVenueDb({
 });
 
 const T = {
+  cloudVenueId: "c0000000-0000-4000-8000-000000000003",
   streamId: "c0000000-0000-4000-8000-000000000002",
   seriesId: "c0000000-0000-4000-8000-000000000004",
   nodeId: "c0000000-0000-4000-8000-000000000008",
@@ -160,7 +161,9 @@ beforeAll(async () => {
     name: VENUE.venueName,
     invoiceLocales: ["es"],
   });
-  await withTransaction(db, (tx) => saveVenueFields(tx, { streamId: T.streamId }, null));
+  await withTransaction(db, (tx) =>
+    saveVenueFields(tx, { streamId: T.streamId, cloudVenueId: T.cloudVenueId }, null),
+  );
   await seedBusinessDay(db, {});
   await db.insert(nodes).values({ id: T.nodeId, name: "Node 1" });
   await db.insert(invoiceSeries).values({ id: T.seriesId, nodeId: T.nodeId, code: "FA" });
@@ -286,7 +289,7 @@ function refusePointerRead(store: ObjectStore, status: 403 | 500): ObjectStore {
   };
 }
 
-function approvedCopy(lastChangeAt: Date, streamId = T.streamId) {
+function approvedCopy(lastChangeAt: Date, streamId = T.cloudVenueId) {
   return {
     streamId,
     sourceNodeId: T.nodeId,
@@ -302,7 +305,7 @@ function approvedCopy(lastChangeAt: Date, streamId = T.streamId) {
 
 it("refuses a correctly signed Cloud stream containing a different restaurant", async () => {
   const lastChangeAt = new Date(NOW.getTime() - 11 * 60000);
-  const streamId = T.seriesId;
+  const streamId = T.streamId;
   const deps = await prepareDeps(await bucket({ lastChangeAt, streamId }));
   await expect(
     previewCloudStream({ ...deps, cloud: approvedCopy(lastChangeAt, streamId) }),
@@ -313,10 +316,10 @@ it("refuses a correctly signed Cloud stream containing a different restaurant", 
 it("uses one reviewed Cloud rebuild for setup and refuses preparation after expiry", async () => {
   const lastChangeAt = new Date(NOW.getTime() - 11 * 60000);
   const cloud = approvedCopy(lastChangeAt);
-  const deps = await prepareDeps(await bucket({ lastChangeAt }));
+  const deps = await prepareDeps(await bucket({ lastChangeAt, streamId: T.cloudVenueId }));
   const rebuild = vi.fn((args: RestoreGenerationArgs) => copyFixture(args));
   const source = { kind: "cloud" as const, pointId: cloud.sourceDigest, masterKey: MASTER_KEY };
-  const until = Date.now() + 60000;
+  const until = Date.now() + 90 * 60000;
   const service = createSetupRecoveryPreparation({
     stateDir: deps.stateDir,
     venueDir: await fresh("waitron-review-"),
@@ -374,8 +377,13 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     await expect(prepare(false)).rejects.toMatchObject({ code: "restore.stream_source_unchecked" });
     await expect(prepare(true)).rejects.toMatchObject({ code: "module.operation_invalid" });
     expect(rebuild).toHaveBeenCalledTimes(1);
-    const clock = vi.spyOn(Date, "now").mockReturnValue(until);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(until - 40 * 60000);
     try {
+      await service.previewLive(source.pointId, MASTER_KEY);
+      clock.mockReturnValue(until - 20 * 60000);
+      await service.previewLive(source.pointId, MASTER_KEY);
+      expect(rebuild).toHaveBeenCalledTimes(1);
+      clock.mockReturnValue(until);
       await expect(prepare(true)).rejects.toMatchObject({ code: "restore.copy_changed" });
       await expect(stat(dirname(file))).rejects.toMatchObject({ code: "ENOENT" });
       expect(rebuild).toHaveBeenCalledTimes(1);
@@ -396,7 +404,7 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
 describe("prepareStreamRestore", () => {
   it("requires both shutdown confirmation and ten quiet minutes on the approved Cloud copy without probing", async () => {
     const lastChangeAt = new Date(NOW.getTime() - 11 * 60_000);
-    const store = await bucket({ lastChangeAt });
+    const store = await bucket({ lastChangeAt, streamId: T.cloudVenueId });
     const put = vi.spyOn(store, "put");
     const remove = vi.spyOn(store, "delete");
     const deps = await prepareDeps(store, { oldBoxGone: true });
@@ -471,7 +479,7 @@ describe("prepareStreamRestore", () => {
         openStore: () => ({ ...store, list: async () => [] }),
       }),
     ).rejects.toMatchObject({ code: "cloud.unavailable" });
-    const resumed = await bucket({ lastChangeAt: NOW });
+    const resumed = await bucket({ lastChangeAt: NOW, streamId: T.cloudVenueId });
     await expect(
       prepareStreamRestore({ ...deps, cloud, openStore: () => resumed }),
     ).rejects.toMatchObject({ code: "cloud.unavailable" });
