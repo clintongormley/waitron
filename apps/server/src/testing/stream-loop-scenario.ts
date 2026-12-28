@@ -881,14 +881,6 @@ export async function runCloudRestart(
   const phases = immediate === "offline" ? ["first", "offline", "resume"] : ["first", "sale"];
   for (const phase of phases) {
     offline = phase === "offline";
-    if (offline) {
-      // A short restart reports level zero. Restore also sees later compactions of the same sale.
-      lastReported = (await newestUpload(store, generation, { level: 0 }))?.toISOString();
-      expect(lastReported).toBeDefined();
-      original = await confirmed();
-      expect(original).toBeDefined();
-      await delay(1100);
-    }
     if (phase === "resume") {
       expect(await confirmed()).toBe(original);
       const old = join(folder, "before-restart.db");
@@ -955,6 +947,12 @@ export async function runCloudRestart(
         const issued = grants;
         if (offline) {
           await vi.waitFor(() => expect(denied).toBeGreaterThan(0), { timeout: 20000 });
+          // A short restart reports level zero. Restore also sees later compactions of the same sale.
+          lastReported = (await newestUpload(store, generation, { level: 0 }))?.toISOString();
+          expect(lastReported).toBeDefined();
+          original = await confirmed();
+          expect(original).toBeDefined();
+          await delay(1100);
         } else {
           await delay(2100);
           expect(grants).toBeGreaterThan(atStart);
