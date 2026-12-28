@@ -446,7 +446,9 @@ a copy of the bill.
 **A2530. Recheck edits after a refund.** After a €5 refund on a €37 bill, adding a €3 beer
 on the spare can put €8 due on Pay.
 Adding that beer to the €50 bill can turn €13 due into €9 overpaid. Print refused both
-edits in server tests on 28 December.
+edits in server tests on 28 December. Also check a deposit bill open at the last copy.
+If the old box returned €11 and then €5 more, does Pay still ask for €5 after staff
+answer the copied bill question?
 
 From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
 same version, and the earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's

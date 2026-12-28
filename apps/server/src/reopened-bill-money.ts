@@ -142,6 +142,7 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
   if (!sale.invoice) return;
   const invoice = saleId(sale.invoice);
   const returned = await readReturnedCorrections(tx, billId, invoice);
+  // Day close can deduct only part of a deposit, so compare prices for advances.
   const useClose = returned.closedThere && !sale.hasAdvance;
   if (!useClose && !returned.some) return;
   if (
@@ -164,12 +165,13 @@ function moneyAt(
   { kept, givenBack, advanceReturned }: SaleMoney,
   returnedTotal?: number,
 ): ReopenedBillMoney {
-  const due = returnedTotal ?? decimalToCents(liveDue) + advanceReturned - givenBack;
+  const live = decimalToCents(liveDue) - givenBack;
+  const due = (returnedTotal ?? live) + advanceReturned;
   return {
     due,
     kept,
     owed: due - kept,
-    ...(returnedTotal === undefined ? {} : { returnedAdjustment: due - decimalToCents(liveDue) }),
+    ...(returnedTotal === undefined ? {} : { returnedAdjustment: returnedTotal - live }),
   };
 }
 

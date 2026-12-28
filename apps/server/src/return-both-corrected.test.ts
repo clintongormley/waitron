@@ -1928,6 +1928,25 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     return (await send(box.app, box.cookie, "GET", `/api/parties/${partyId}/bills`)).json;
   }
 
+  it("A2473 refuses a second payout after a refund from the deposit", async () => {
+    const { bill } = await withDeposit();
+    const { venue, billId, paid } = bill;
+    const spare = await switched(bill, async () => {
+      await takeOff(venue, billId);
+      await printIfOpen(venue, billId);
+    });
+    await comesBack(venue, spare);
+    ok(await reopenInPlace(spare, billId));
+    expect(await money(spare, billId)).toBe("open 60.50 71.50 -11.00 11.00");
+    const payout = () => refundAsManager(spare, billId, paid, "11.00", { overpaid: true });
+    ok(await payout());
+    expect.soft(await money(spare, billId)).toBe("open 60.50 60.50 0.00 0.00");
+    expect(await payout()).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed", params: { overpaid: "0.00" } },
+    });
+  });
+
   it("A2473 counts refunds before and after the last copy once", async () => {
     const bill = await paid37();
     await goodwill(bill, "3.00");
@@ -1935,7 +1954,15 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     await comesBack(bill.venue, spare);
     expect(corrections(spare)).toEqual(["old -3.00", "old -5.00"]);
     ok(await reopenInPlace(spare, bill.billId));
-    expect(await money(spare, bill.billId)).toBe("open 29.00 29.00 0.00 0.00");
+    const url = `/api/working-orders/${bill.billId}/payments`;
+    expect((await send(spare.app, spare.cookie, "GET", url)).json).toMatchObject({
+      alreadyRefunded: "3.00",
+      total: "32.00",
+      received: "32.00",
+      outstanding: "0.00",
+      overpaid: "0.00",
+    });
+    expect(await tableBalance(spare, bill.billId)).toMatchObject([{ total: "32.00" }]);
     ok(await printReopened(spare, bill.billId));
     expect(await money(spare, bill.billId)).toBe("settled 29.00 29.00 0.00 0.00");
   });
