@@ -76,6 +76,11 @@ a new case opens. When the message says a tax number «no está identificado en 
 again helps only once AEAT has that number; if the customer's number is wrong, AEAT refuses the
 invoice again. Use **Change customer** on the till instead.
 
+When AEAT answers with a technical error of its own (code 1241, 1243, 1256 or 1288), no case opens.
+The record waits and the box sends the same one again by itself: after a minute, then at longer
+gaps, up to an hour, until AEAT gives another answer. Later records are still sent. If it is the
+oldest record waiting and is more than 4 hours old, an alert in the bell shows the code.
+
 When AEAT refuses a receipt already cancelled in Waitron, its case stays open beside a
 **Cancellation set aside** case, and Fiscal filing offers no fix for either.
 

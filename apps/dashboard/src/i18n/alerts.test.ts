@@ -2367,6 +2367,16 @@ it.each([
   },
 );
 
+it.each(["en", "es", "ca-ES", "ca-ES-valencia", "eu-ES", "gl-ES"])(
+  "names AEAT's code, and not the certificate, when AEAT's own fault keeps a record waiting (%s)",
+  (locale) => {
+    const params = { count: 1, hours: 7, agencyFault: true, codigo: "1243" };
+    const text = alertMessage("fiscal.submission_delayed", params, locale);
+    expect(text).toMatch(/\b1243\b.*\b7\b.*\b1\b/);
+    expect(text).not.toMatch(/certifi|ziurtagiri/i);
+  },
+);
+
 it("shows the differing-records words, and the missing-records words when recordsMissing is true", () => {
   const params = { nodeId: "old-box", orderId: "order-1" };
   expect(alertMessage("chain.set_aside_on_reset", { ...params, recordsMissing: false }, "en")).toBe(

@@ -1338,6 +1338,19 @@ export const ALERT_MESSAGES: Readonly<
       "ca-ES":
         "Fa {hours} hores que hi ha {count} registre fiscal pendent d’arribar a l’Agència Tributària. Si l’espera continua, comprova la validesa del certificat fiscal.",
     },
+    variants: {
+      agencyFault: {
+        mode: "replace",
+        en: "The tax agency (AEAT) answered the oldest waiting fiscal record with a technical error of its own (code {codigo}). It has waited {hours} hours, and the box keeps sending it again. Fiscal records waiting: {count}.",
+        es: "La AEAT ha respondido al registro fiscal en espera más antiguo con un error técnico propio (código {codigo}). Lleva {hours} horas en espera y el servidor lo sigue enviando. Registros fiscales en espera: {count}.",
+        "ca-ES":
+          "L’Agència Tributària (AEAT) ha respost al registre fiscal pendent més antic amb un error tècnic propi (codi {codigo}). Fa {hours} hores que espera i el servidor el continua enviant. Registres fiscals pendents: {count}.",
+        "eu-ES":
+          "Zerga Agentziak (AEAT) bere errore tekniko batekin erantzun dio zain dagoen zerga-erregistro zaharrenari ({codigo} kodea). {hours} ordu daramatza zain, eta Waitron zerbitzariak bidaltzen jarraitzen du. Zain dauden zerga-erregistroak: {count}.",
+        "gl-ES":
+          "A Axencia Tributaria (AEAT) respondeu ao rexistro fiscal pendente máis antigo cun erro técnico propio (código {codigo}). Leva {hours} horas á espera e o servidor segue enviándoo. Rexistros fiscais pendentes: {count}.",
+      },
+    },
   },
   "fiscal.submission_stopped": {
     ...SUBMISSION_STOPPED_WORDS,

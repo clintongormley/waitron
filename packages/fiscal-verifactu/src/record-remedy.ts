@@ -11,6 +11,7 @@ import { lookupConflict } from "./history.js";
 import { FISCAL_REMEDY } from "./permissions.js";
 import type { Entorno } from "./registro-row.js";
 import { handleRefusalAlert } from "./refusal-alert.js";
+import { AGENCY_FAULT_CODES } from "./put-right.js";
 import { queueSubmission } from "./queue-submission.js";
 import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { verifactuRecords } from "./schema/verifactu-records.js";
@@ -184,6 +185,7 @@ export async function applyRecordCorrection(
     (delivery.estado === "rechazado" && (await lookupConflict(tx, request.registroId)) !== null) ||
     (delivery.estado === "rechazado" &&
       (delivery.codigoError === null ||
+        AGENCY_FAULT_CODES.includes(delivery.codigoError) ||
         filingCase.evidence.codigo === null ||
         String(filingCase.evidence.codigo) !== delivery.codigoError)) ||
     // A waiting cancellation would wait for this correction while blocking it in the queue.

@@ -85,6 +85,12 @@ diu que un NIF «no está identificado en el censo», tornar a enviar només ser
 este número. Si el NIF del client és incorrecte, l’AEAT torna a rebutjar la factura. Usa **Canvia el client**
 en la caixa.
 
+Si l’AEAT respon amb un error tècnic propi (codi 1241, 1243, 1256 o 1288), no s’obri cap cas. El
+registre espera i el servidor torna a enviar el mateix per si sol: al cap d’un minut i després cada
+vegada més espaiat, fins a una hora, fins que l’AEAT done una altra resposta. Els registres posteriors
+es continuen enviant. Si és el registre pendent més antic i té més de 4 hores, una alerta de la
+campana mostra el codi.
+
 Si l’AEAT rebutja un tiquet ja anul·lat a Waitron, el cas queda obert al costat d’un cas
 d’**Anul·lació apartada**. Enviament fiscal no oferix cap correcció per a cap dels dos casos.
 

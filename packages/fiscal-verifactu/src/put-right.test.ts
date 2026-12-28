@@ -260,16 +260,16 @@ describe("putRightFor, code 1100 (a field has a wrong value or type)", () => {
 });
 
 describe("putRightFor, sending the same invoice again", () => {
-  it("offers to send again a receipt refused 1243 and a full invoice refused 1121", () => {
-    expect(putRightFor(refused(1243))).toEqual(RESEND);
+  it("offers to send again a receipt refused 1239 and a full invoice refused 1121", () => {
+    expect(putRightFor(refused(1239))).toEqual(RESEND);
     expect(putRightFor(refused(1121, { tipoFactura: "F1" }))).toEqual(RESEND);
   });
   it("offers no resend while AEAT may hold another version of the invoice", () => {
     const none = { kind: "none", why: "not-yet" };
-    expect(putRightFor({ ...refused(1243), everyFilingRefused: false })).toEqual(none);
+    expect(putRightFor({ ...refused(1239), everyFilingRefused: false })).toEqual(none);
   });
   it.each([
-    ["resend", refused(1243)],
+    ["resend", refused(1239)],
     ["description fix", refused(1100, { mensajeError: DESCRIPTION_MESSAGE })],
   ])("offers no %s once a look-up found the invoice at AEAT", (_, view) => {
     expect(putRightFor({ ...view, lookups: [{}] })).toEqual({ kind: "none", why: "not-yet" });
@@ -318,6 +318,9 @@ describe("putRightFor, cases no fix applies to", () => {
     expect(
       putRightFor({ ...description, record: { ...description.record, tipoRegistro: "anulacion" } }),
     ).toEqual({ kind: "none", why: "not-yet" });
+  });
+  it.each([1241, 1243, 1256, 1288])("offers nothing for AEAT's own fault %i", (code) => {
+    expect(putRightFor(refused(code))).toEqual({ kind: "none", why: "not-yet" });
   });
   it("offers nothing for a duplicate (3000)", () => {
     expect(putRightFor(refused(3000, { mensajeError: DESCRIPTION_MESSAGE }))).toEqual({

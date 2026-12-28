@@ -31,6 +31,10 @@ export interface PutRightCase {
   > | null;
 }
 
+/** AEAT's own technical faults with one record. The same record is sent again by itself (./drain.ts),
+ * never a new one: AEAT may hold it, and would then hold a different one under its number. */
+export const AGENCY_FAULT_CODES: readonly string[] = ["1241", "1243", "1256", "1288"];
+
 const NOT_YET: PutRight = { kind: "none", why: "not-yet" };
 const REISSUED: PutRight = { kind: "none", why: "reissued" };
 
@@ -62,6 +66,7 @@ export function putRightFor(
     view.submission?.estado !== "rechazado" ||
     code === null ||
     String(code) !== view.submission.codigoError ||
+    AGENCY_FAULT_CODES.includes(String(code)) ||
     view.record.tipoRegistro !== "alta"
   )
     return NOT_YET;
