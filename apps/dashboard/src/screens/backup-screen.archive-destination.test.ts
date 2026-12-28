@@ -1939,17 +1939,23 @@ describe("a folder on this box and a bucket together", () => {
   });
 
   it("neither a folder nor a bucket is held by the form's own check until the folder is back with a path", async () => {
-    const { el, api } = await openConfigure();
+    const { el, api } = await mount({ ...OFF_WITH_KEY, cloudBackups: "available" });
+    await vi.waitFor(() => expect(q(el, "[data-test=apply]")).not.toBeNull());
     await setFolder(el, false);
     expect(await buttonState(el, "apply")).toEqual(["primary", false]);
     q(el, "[data-test=apply]")!.click();
     await el.updateComplete;
     await settle();
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(choice(el)!.error).toBe(t("backup.destination.nothing_chosen"));
+    expect(choice(el)!.error).toBe(EMPTY_REQUIRED);
+    expect(el.shadowRoot!.activeElement).toBe(choice(el));
+    expect(q(el, "[data-test=archive-cloud]")).toHaveProperty("invalid", true);
+    expect(q(el, "[data-test=archive-folder-on]")).toHaveProperty("invalid", true);
     expect(await bottomOf(el, "apply-actions")).toBe("1 field is not valid.");
     expect(await buttonState(el, "apply")).toEqual(["primary", true]);
     await setFolder(el, true);
+    expect(q(el, "[data-test=archive-cloud]")).toHaveProperty("invalid", false);
+    expect(q(el, "[data-test=archive-folder-on]")).toHaveProperty("invalid", false);
     expect(choice(el)!.error).toBe("");
     expect(await buttonState(el, "apply")).toEqual(["primary", false]);
   });
@@ -1960,7 +1966,7 @@ describe("a folder on this box and a bucket together", () => {
     q(el, "[data-test=apply]")!.click();
     await el.updateComplete;
     await settle();
-    expect(choice(el)!.error).toBe(t("backup.destination.nothing_chosen"));
+    expect(choice(el)!.error).toBe(EMPTY_REQUIRED);
     await choose(el, "custom-s3");
     await fillCustom(el, "SECRET-1");
     expect(choice(el)!.error).toBe("");
@@ -1978,7 +1984,7 @@ describe("a folder on this box and a bucket together", () => {
     await el.updateComplete;
     await settle();
     expect(api.applyBackup).not.toHaveBeenCalled();
-    expect(choice(el)!.error).toBe(t("backup.destination.nothing_chosen"));
+    expect(choice(el)!.error).toBe(EMPTY_REQUIRED);
   });
 
   it("a missing bucket field beside a filled folder marks only the bucket field", async () => {

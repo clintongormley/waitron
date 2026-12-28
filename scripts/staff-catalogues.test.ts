@@ -5047,7 +5047,7 @@ it("quotes the Basque till controls in Dashboard alerts", () => {
 it("names the same Basque backup destination in settings and failure details", () => {
   const words = dashboardCatalogues["eu-ES"];
   const destination = words["backup_evidence.part.destination"]!;
-  expect(words["backup.destination.nothing_chosen"]).toContain(destination);
+  expect(words["backup.front.change_destination"]).toContain(destination);
   expect(words["backup.destination.prune_failed"]!.toLowerCase()).toContain(destination);
 });
 

@@ -868,6 +868,35 @@ describe("backup-screen failures and filled-in settings", () => {
     );
   });
 
+  it("holds an empty Pick days schedule until a day is ticked", async () => {
+    const { el, api } = await mountWith(ENABLED);
+    const days = q(el, "[data-test=days-mode]")!;
+    await chooseOption(days, "weekdays");
+    await el.updateComplete;
+    const first = q(el, "[data-test=weekday-1]")!;
+    for (const n of [1, 2, 3, 4, 5]) q(el, `[data-test=weekday-${n}]`)!.click();
+    await el.updateComplete;
+    const save = q(el, "[data-test=save-settings]")!;
+    expect(save).toHaveProperty("disabled", false);
+    save.click();
+    await el.updateComplete;
+    expect(api.applyBackup).not.toHaveBeenCalled();
+    await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(first));
+    expect(days).toHaveProperty("error", EMPTY_REQUIRED);
+    expect(archiveAlertText(el)).toBe("1 campo no es válido.");
+    expect(save).toHaveProperty("disabled", true);
+    first.click();
+    await el.updateComplete;
+    expect(days).toHaveProperty("error", "");
+    expect(save).toHaveProperty("disabled", false);
+    save.click();
+    await vi.waitFor(() =>
+      expect(api.applyBackup).toHaveBeenCalledWith(
+        expect.objectContaining({ schedule: { kind: "wall-clock", days: [1], at: "auto" } }),
+      ),
+    );
+  });
+
   it("places the daily refusal under the schedule and fixes the draft when asked", async () => {
     const { el, api } = await mountWith({
       ...ENABLED,

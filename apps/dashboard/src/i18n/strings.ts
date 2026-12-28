@@ -3164,7 +3164,6 @@ export const en = {
   "backup.destination.label": "Backup folder",
   "backup.destination.bucket": "Off-box storage",
   "backup.destination.bucket_none": "None",
-  "backup.destination.nothing_chosen": "Choose a backup destination.",
   "backup.destination.choice_local": "A folder on this box",
   "backup.destination.remove_cloud": "Remove Waitron Cloud",
   "backup.destination.stop_cloud_copy": "Saving also stops the continuous copy to Waitron Cloud.",
@@ -8781,7 +8780,6 @@ export const es: Record<StringKey, string> = {
   "backup.destination.label": "Carpeta de copias",
   "backup.destination.bucket": "Almacenamiento fuera del servidor",
   "backup.destination.bucket_none": "Ninguno",
-  "backup.destination.nothing_chosen": "Elige un destino para las copias.",
   "backup.destination.choice_local": "Una carpeta de este servidor",
   "backup.destination.remove_cloud": "Quitar Waitron Cloud",
   "backup.destination.stop_cloud_copy":

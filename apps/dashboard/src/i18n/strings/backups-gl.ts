@@ -75,7 +75,6 @@ export const galicianBackups = {
   "backup.destination.label": "Cartafol das copias de seguridade",
   "backup.destination.bucket": "Almacenamento fóra do servidor",
   "backup.destination.bucket_none": "Ningún",
-  "backup.destination.nothing_chosen": "Escolle un destino para as copias de seguridade.",
   "backup.destination.choice_local": "Un cartafol neste servidor",
   "backup.destination.remove_cloud": "Retira Waitron Cloud",
   "backup.destination.stop_cloud_copy":

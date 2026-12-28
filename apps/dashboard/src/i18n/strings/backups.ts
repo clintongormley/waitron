@@ -54,7 +54,6 @@ export const catalanBackups = {
   "backup.destination.label": "Carpeta de còpies de seguretat",
   "backup.destination.bucket": "Emmagatzematge fora del servidor",
   "backup.destination.bucket_none": "Cap",
-  "backup.destination.nothing_chosen": "Tria una destinació per a les còpies de seguretat.",
   "backup.destination.choice_local": "Una carpeta d’aquest servidor",
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
   "backup.destination.stop_cloud_copy":

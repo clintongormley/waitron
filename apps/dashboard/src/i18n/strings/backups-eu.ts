@@ -78,7 +78,6 @@ export const basqueBackups = {
   "backup.destination.label": "Segurtasun-kopien karpeta",
   "backup.destination.bucket": "Zerbitzaritik kanpoko biltegiratzea",
   "backup.destination.bucket_none": "Bat ere ez",
-  "backup.destination.nothing_chosen": "Aukeratu segurtasun-kopien helmuga.",
   "backup.destination.choice_local": "Zerbitzari honetako karpeta bat",
   "backup.destination.remove_cloud": "Kendu Waitron Cloud",
   "backup.destination.stop_cloud_copy":

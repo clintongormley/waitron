@@ -250,7 +250,7 @@ describe.each(["light", "dark"] as const)("backup-screen a11y (%s theme)", (them
     q(el, "[data-test=apply]")!.click();
     await flush(el);
     const box = q(el, "[data-test=archive-destination]") as HTMLElementTagNameMap["wt-combobox"];
-    expect(box.error).toBe(t("backup.destination.nothing_chosen"));
+    expect(box.error).toBe(EMPTY_REQUIRED);
     await expectNoA11yViolations(host);
   });
 
