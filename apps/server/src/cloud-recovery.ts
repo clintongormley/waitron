@@ -1,3 +1,5 @@
+import { liveAccess } from "./cloud-recovery-live.js";
+import type { PrepareStreamDeps } from "./restore-stream.js";
 import { readCloudResponseBytes, signCloudPayload } from "./cloud-signed-request.js";
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { generateKeyPairSync, randomInt, randomUUID } from "node:crypto";
@@ -327,7 +329,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       publicKey: key.publicKey.export({ type: "spki", format: "der" }).toString("base64url"),
     };
   }
-  function proof(state: SavedState, action: RecoveryAction, value = "") {
+  function proof(state: SavedState, action: RecoveryAction, value = "", issuedAt = Date.now()) {
     assertCurrent(state);
     const bytes =
       state.version === 2
@@ -342,7 +344,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     state.publicKey,
                     state.code,
                     state.target.digest,
-                    Date.now(),
+                    issuedAt,
                     ...(state.live !== undefined ? ["live"] : []),
                   ]
                 : [
@@ -352,7 +354,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     action,
                     value,
                     state.target.digest,
-                    Date.now(),
+                    issuedAt,
                   ],
             ),
           )
@@ -366,7 +368,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     action,
                     state.publicKey,
                     state.code,
-                    Date.now(),
+                    issuedAt,
                   ]
                 : [
                     "waitron-cloud-recovery-v1",
@@ -374,7 +376,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
                     state.requestId,
                     action,
                     value,
-                    Date.now(),
+                    issuedAt,
                   ],
             ),
           );
@@ -383,7 +385,12 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       signature: signCloudPayload(bytes, state.privateKey),
     };
   }
-  async function post(state: SavedState, action: RecoveryAction, value = ""): Promise<unknown> {
+  async function post(
+    state: SavedState,
+    action: RecoveryAction,
+    value = "",
+    issuedAt = Date.now(),
+  ): Promise<unknown> {
     let body: string;
     try {
       body = JSON.stringify(
@@ -392,7 +399,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
               version: 2,
               ...(action === "start" || action === "status" ? {} : { id: state.requestId }),
               target: state.target,
-              ...proof(state, action, value),
+              ...proof(state, action, value, issuedAt),
             }
           : action === "start" || action === "status"
             ? proof(state, action)
@@ -856,6 +863,38 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         const state = fresh();
         await save(state);
         return statusOf(state, "start");
+      });
+    },
+    async readLive<T>(
+      sourceDigest: string,
+      use: (input: {
+        bucket: PrepareStreamDeps["bucket"];
+        cloud: NonNullable<PrepareStreamDeps["cloud"]>;
+        requestId: string;
+        until: number;
+      }) => Promise<T>,
+    ): Promise<T> {
+      return locked(async () => {
+        const state = await choiceState();
+        const selected = state.live;
+        if (!selected || state.pointId !== sourceDigest) conflict();
+        const { venueId, sourceNodeId, recoverableAt } = selected;
+        const { bucket, until, ...identity } = await liveAccess(venueId, async () => {
+          const issuedAt = Date.now();
+          const { reply, deadline } = approvedResult(
+            await post(state, "read", sourceDigest, issuedAt),
+          );
+          const current = livePoint(reply.source, venueId);
+          if (current.summary.id !== sourceDigest || !isDeepStrictEqual(current.live, selected))
+            unavailable();
+          return { code: reply.recoveryKit, until: Date.parse(deadline), issuedAt };
+        });
+        return use({
+          bucket,
+          until,
+          requestId: state.requestId,
+          cloud: { ...identity, sourceDigest, sourceNodeId, recoverableAt },
+        });
       });
     },
     async preview<T>(

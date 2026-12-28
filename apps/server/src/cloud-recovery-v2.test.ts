@@ -192,6 +192,53 @@ describe("live Cloud selection", () => {
     sourceDigest: "b".repeat(64),
     recoverableAt: point.capturedAt,
   };
+  it("renews temporary access only for the same approved live copy and location", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, live: true });
+    const bucket = {
+      endpoint: "https://store.example.test",
+      region: "local",
+      bucket: "backup",
+      prefix: "streams/" + point.venueId + "/",
+      accessKeyId: "access",
+      secretAccessKey: "temporary-secret",
+      sessionToken: "first",
+      expiresAt: new Date(Date.now() + 30000).toISOString(),
+    };
+    let granted = source;
+    f.rewrite = (action, result) => {
+      if (action === "points") return { ...result, live: source };
+      const info = { version: 2, source, operationExpiresAt: operationExpiresAt() };
+      if (action === "select" || action === "info") return info;
+      if (action !== "read") return result;
+      const kit = { version: 2, streamId: point.venueId, pointerSignerPublicKey: "signer", bucket };
+      return {
+        ...info,
+        source: granted,
+        recoveryKit:
+          "WAITRON-RECOVERY-KIT-2:" + Buffer.from(JSON.stringify(kit)).toString("base64url"),
+      };
+    };
+    await client.start();
+    await client.select(source.sourceDigest, point.venueId);
+    await client.readLive(source.sourceDigest, async ({ bucket: store, cloud }) => {
+      expect(f.calls.at(-1)?.payload.slice(3, 5)).toEqual(["read", source.sourceDigest]);
+      expect(cloud).toMatchObject({
+        issuedAt: f.calls.at(-1)?.payload[6],
+        streamId: point.venueId,
+        pointerSignerPublicKey: "signer",
+        sourceDigest: source.sourceDigest,
+      });
+      bucket.sessionToken = "renewed";
+      expect(await store.credentials!()).toMatchObject({ sessionToken: "renewed" });
+      granted = { ...source, sourceDigest: "c".repeat(64) };
+      await expect(store.credentials!()).rejects.toMatchObject(cloudUnavailable);
+      granted = source;
+      bucket.bucket = "different";
+      await expect(store.credentials!()).rejects.toMatchObject(cloudUnavailable);
+    });
+    expect(JSON.stringify(await f.saved())).not.toContain("temporary-secret");
+  });
   it("resumes a selected live copy without another listing and rejects a changed source", async () => {
     const f = await fixture();
     const options = { ...f.options, live: true };

@@ -1,3 +1,4 @@
+import { isLiveCopyId } from "./cloud-restore-request.js";
 import { readJsonBody, type Logger } from "@waitron/server-kit";
 import { isUuid } from "@waitron/shared";
 import type { Hono } from "hono";
@@ -31,7 +32,7 @@ export function mountSetupCloudRecoverySessionRoutes(
       const body = await readJsonBody<{ pointId?: unknown; venueId?: unknown }>(c);
       const pointId = asString(body.pointId, "pointId");
       const venueId = asString(body.venueId, "venueId");
-      if (!isUuid(pointId)) invalidRequest("pointId");
+      if (!isUuid(pointId) && !isLiveCopyId(pointId)) invalidRequest("pointId");
       if (!isUuid(venueId)) invalidRequest("venueId");
       return c.json(await recovery.select(pointId.toLowerCase(), venueId.toLowerCase()));
     });

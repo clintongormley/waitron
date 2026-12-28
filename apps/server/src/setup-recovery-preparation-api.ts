@@ -1,3 +1,4 @@
+import { isLiveCopyId } from "./cloud-restore-request.js";
 import type { Context, Hono } from "hono";
 import { isSecure } from "./encrypted-connection.js";
 import type { OperationBinding, OperationClient } from "@waitron/module";
@@ -97,7 +98,11 @@ function fileOrCloudSource(value: Record<string, unknown> | undefined): FileOrCl
     return { kind: "staged", stagedId: stagedId(raw.stagedId) };
   }
   const raw = exact(value, ["kind", "pointId", "masterKey"]);
-  if (raw.kind !== "cloud" || typeof raw.pointId !== "string" || !isUuid(raw.pointId))
+  if (
+    raw.kind !== "cloud" ||
+    typeof raw.pointId !== "string" ||
+    (!isUuid(raw.pointId) && !isLiveCopyId(raw.pointId))
+  )
     invalid("pointId");
   return {
     kind: "cloud",

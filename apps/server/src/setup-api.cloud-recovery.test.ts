@@ -179,11 +179,16 @@ describe("setup Cloud recovery", () => {
     const invalid = await select([pointId]);
     expect(invalid.status).toBe(400);
     expect((await select(pointId, "wrong venue")).status).toBe(400);
+    expect((await select("a".repeat(63))).status).toBe(400);
+    expect((await select("g".repeat(64))).status).toBe(400);
     expect(cloudRecovery.select).not.toHaveBeenCalled();
     const selected = await select(pointId);
     expect(selected.status).toBe(200);
     expect(await selected.json()).toEqual(view);
     expect(cloudRecovery.select).toHaveBeenCalledWith(pointId, view.point!.venueId);
+    const digest = "b".repeat(64);
+    expect((await select(digest)).status).toBe(200);
+    expect(cloudRecovery.select).toHaveBeenLastCalledWith(digest, view.point!.venueId);
   });
   it("starts and refreshes through a browser-safe view", async () => {
     const { app, cloudRecovery } = setup();
@@ -268,7 +273,7 @@ describe("setup Cloud recovery", () => {
       }
     },
   );
-  it("answers 409 to a preview of a snapshot other than the approved one", async () => {
+  it.each([pointId, "b".repeat(64)])("refuses preview of unapproved %s", async (pointId) => {
     const f = await approvedCloudRecovery();
     try {
       const response = await f.app.request("/setup-api/cloud-recovery/preview", {

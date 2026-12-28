@@ -24,7 +24,7 @@ import { createReadStream } from "node:fs";
 import { openingKeyFor } from "./backup-file-key.js";
 import type { JoinedBox } from "./box-join-attempt.js";
 import { labelContactUrl } from "./box-name.js";
-import { cloudRestorePointId } from "./cloud-restore-request.js";
+import { cloudRestorePointId, cloudReviewPointId } from "./cloud-restore-request.js";
 import { isSecure } from "./encrypted-connection.js";
 import { errnoOf } from "./errno.js";
 import { sentFromThisOrigin } from "./own-page.js";
@@ -743,7 +743,7 @@ export function mountSetupOperationRoutes(
     return runRestore(c, log, async () => {
       try {
         const body = await readJsonBody<{ pointId?: unknown; masterKey?: unknown }>(c);
-        const pointId = cloudRestorePointId(body.pointId);
+        const pointId = cloudReviewPointId(body.pointId);
         c.header("Cache-Control", "no-store");
         const answer = await preview(
           pointId,
