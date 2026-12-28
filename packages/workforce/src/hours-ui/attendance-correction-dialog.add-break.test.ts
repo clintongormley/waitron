@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, html } from "lit";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -72,7 +73,6 @@ async function sendWithBreak(
   return sent;
 }
 const OUTSIDE = "The break must be inside its shift.";
-const REQUIRED = "Enter a valid time.";
 
 describe("Fix my hours Add a break", () => {
   it("puts an empty break before the clock-out with the cursor in Break start, changing neither Worked nor Send", async () => {
@@ -228,7 +228,7 @@ describe("Fix my hours Add a break", () => {
     await fill(el, "attendanceReason", "Stayed later.");
     await click(el, send(el));
     expect(sent).toEqual([]);
-    expect(errors(el)).toEqual(["", "", REQUIRED, ""]);
+    expect(errors(el)).toEqual(["", "", EMPTY_REQUIRED, ""]);
     expect(el.shadowRoot!.activeElement).toBe(times(el)[2]);
   });
 
@@ -244,7 +244,7 @@ describe("Fix my hours Add a break", () => {
     await fill(el, "attendanceReason", "Stayed later.");
     await click(el, send(el));
     expect(errors(el).map(Boolean)).toEqual([false, true, true, true]);
-    expect(errors(el).slice(1, 3)).toEqual([REQUIRED, REQUIRED]);
+    expect(errors(el).slice(1, 3)).toEqual([EMPTY_REQUIRED, EMPTY_REQUIRED]);
   });
 
   it("refuses a break after a recorded one until that one's end is filled, and accepts one before it", async () => {

@@ -10,6 +10,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   formMessage,
   MediaQueryController,
@@ -384,18 +385,22 @@ export class AttendanceCorrectionDialog extends LitElement {
   }
   #errors() {
     const rows = this.draft.rows.map((row) => ({
-      date: isSkipped(row) || validDate(row.date) ? "" : this.#t("attendance.date_required"),
+      date:
+        isSkipped(row) || validDate(row.date)
+          ? ""
+          : row.date === ""
+            ? EMPTY_REQUIRED
+            : this.#t("attendance.date_required"),
       time: isSkipped(row)
         ? ""
         : !validTime(row.time)
-          ? this.#t("attendance.time_required")
+          ? row.time === ""
+            ? EMPTY_REQUIRED
+            : this.#t("attendance.time_required")
           : validDate(row.date) && offsetChoices(row, this.#zone).length === 0
             ? this.#t("attendance.time_skipped")
             : "",
-      offset:
-        offsetChoices(row, this.#zone).length > 1 && row.offset === ""
-          ? this.#t("attendance.offset_required")
-          : "",
+      offset: offsetChoices(row, this.#zone).length > 1 && row.offset === "" ? EMPTY_REQUIRED : "",
     }));
     const changes = draftChanges(this.draft.rows, this.#zone);
     const fixDay = this.#fixDay();
@@ -427,7 +432,7 @@ export class AttendanceCorrectionDialog extends LitElement {
       reason: onlyTips
         ? ""
         : reason === ""
-          ? this.#t("attendance.reason_required")
+          ? EMPTY_REQUIRED
           : reason.length > 500
             ? this.#t("attendance.reason_long")
             : "",

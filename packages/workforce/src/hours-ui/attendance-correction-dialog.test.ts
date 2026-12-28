@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
@@ -306,10 +307,15 @@ it("marks a blank added shift's empty fields and sends nothing when Save is pres
   const error = (name: string) =>
     (field(el, name) as HTMLElementTagNameMap["wt-input" | "wt-textarea"]).error;
   expect([error("attendanceTime4"), error("attendanceTime5"), error("attendanceReason")]).toEqual([
-    hoursViewEnglish["attendance.time_required"],
-    hoursViewEnglish["attendance.time_required"],
-    hoursViewEnglish["attendance.reason_required"],
+    EMPTY_REQUIRED,
+    EMPTY_REQUIRED,
+    EMPTY_REQUIRED,
   ]);
+  for (const name of ["attendanceTime4", "attendanceTime5", "attendanceReason"]) {
+    const root = field(el, name).shadowRoot!;
+    expect(root.querySelector("input, textarea")!.getAttribute("aria-invalid")).toBe("true");
+    expect(root.querySelector("[part=error]")).toBeNull();
+  }
   expect([error("attendanceDate4"), error("attendanceDate5")]).toEqual(["", ""]);
   expect(el.shadowRoot!.textContent).not.toContain("Worked would be");
   expect(sent).toEqual([]);
@@ -759,7 +765,7 @@ describe("attendance correction time and reason", () => {
     ["Dashboard", true],
     ["Till", false],
   ] as const)(
-    "%s does not guess tomorrow when an end precedes a start and explains each invalid field at submit",
+    "%s does not guess tomorrow when an end precedes a start and marks each invalid field at submit",
     async (_, dashboard) => {
       const { el } = await mount({ dashboard, initialChanges: missing });
       const sent = watch(el);
@@ -772,8 +778,8 @@ describe("attendance correction time and reason", () => {
       expect((field(el, "attendanceTime1") as unknown as { error: string }).error).toContain(
         "after",
       );
-      expect((field(el, "attendanceReason") as unknown as { error: string }).error).toContain(
-        "reason",
+      expect((field(el, "attendanceReason") as unknown as { error: string }).error).toBe(
+        EMPTY_REQUIRED,
       );
       expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
       expect(save(el).hasAttribute("disabled")).toBe(true);
@@ -796,7 +802,7 @@ describe("attendance correction time and reason", () => {
       error: string;
     };
     expect(chooser.options.map((o) => o.label)).toEqual(["02:30 +02:00", "02:30 +01:00"]);
-    expect(chooser.error).toContain("Choose");
+    expect(chooser.error).toBe(EMPTY_REQUIRED);
     await userEvent.click(chooser.shadowRoot!.querySelector<HTMLElement>("button.trigger")!);
     await userEvent.click(
       [...chooser.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")].find((option) =>
@@ -893,6 +899,19 @@ describe("attendance correction time and reason", () => {
     expect(getComputedStyle(box, "::after").borderBottomWidth).toBe("2px");
     expect(style.outlineStyle).toBe("none");
     expect(box.getBoundingClientRect().height).toBe(height);
+  });
+
+  it("marks the blank date and time without sentences and focuses the date", async () => {
+    const { el } = await mount({ initialChanges: [missing[0]!] });
+    await fill(el, "attendanceReason", "Forgot");
+    await userEvent.click(save(el));
+    const date = field(el, "attendanceDate0");
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(date);
+    for (const control of [date, field(el, "attendanceTime0")]) {
+      expect(control.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+      expect(control.shadowRoot!.querySelector("[part=error]")).toBeNull();
+    }
+    expect(save(el).disabled).toBe(true);
   });
 
   it("a skipped spring minute is refused without rolling it forward", async () => {
@@ -1105,7 +1124,7 @@ it("keeps department changes ordered within the shift and asks for a reason when
   expect(el.shadowRoot!.querySelectorAll("wt-combobox")[2]!.error).toBe("");
   const name = "change-time-0-1";
   const change = field(el, name) as HTMLElementTagNameMap["wt-input"];
-  expect.soft(change.error).toBe("Enter a valid time.");
+  expect.soft(change.error).toBe(EMPTY_REQUIRED);
   await fill(el, name, "12:00");
   expect.soft(change.error).toBe("The change must be inside the shift.");
   expect(save(el).disabled).toBe(true);

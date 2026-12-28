@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { localTimeOccurrences, offsetMinutes } from "@waitron/venue-service/hours-occurrences";
 import { nextDate } from "../record-dates.js";
 import { html, nothing } from "lit";
@@ -172,10 +173,8 @@ export function departmentFields(
       if (!i) return nothing;
       const suffix = at ? dayOffsetSuffix(local(at, zone).slice(0, 10), date) : "";
       const error = !at
-        ? "attendance.time_required"
-        : i === 1
-          ? "hours.change_outside"
-          : "hours.change_order";
+        ? EMPTY_REQUIRED
+        : hoursText(locale, i === 1 ? "hours.change_outside" : "hours.change_order");
       return html` <div class="time-row break-pair">
           <div>
             <span class="clock-label" aria-hidden="true"
@@ -190,7 +189,7 @@ export function departmentFields(
                 name=${"change-time-" + (saved ? draft.tips!.indexOf(saved) : draft.tips!.length) + "-" + i}
                 .label=${hoursText(locale, "hours.changes_at") + suffix}
                 .value=${at ? local(at, zone).slice(11, 16) : ""}
-                .error=${showErrors && !ordered(shift, i) ? hoursText(locale, error) : ""}
+                .error=${showErrors && !ordered(shift, i) ? error : ""}
                 @wt-change=${(e: CustomEvent<{ value: string }>) =>
                   edit((rows) => {
                     const time = e.detail.value;
