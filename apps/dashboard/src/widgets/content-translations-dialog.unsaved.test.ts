@@ -339,7 +339,7 @@ function suggestionApi(page: TranslationItemPage, suggestions: ContentSuggestion
       waitingFixes: 0,
       run: null,
       suggestions: suggestions.slice(query.after ? 100 : 0, query.after ? 200 : 100),
-      next: !query.after && suggestions.length > 100 ? "suggestions-100" : null,
+      next: !query.after && suggestions.length > 100 ? "product:dish-99" : null,
       service: "on" as const,
       cloudOrigin: null,
     })),
@@ -442,5 +442,48 @@ it("fills at most 100 of 150 suggestions and closes without asking", async () =>
     form.shadowRoot!.querySelector("[data-test=suggestion-capacity]")!.textContent!.trim(),
   ).toBe(fill("suggestions.capacity", { shown: "100" }));
   expect(app.leave.coordinator.isDirty()).toBe(false);
+  await closeUnasked(app, form);
+});
+
+it("leaves both names of a dish blank when only one more suggestion fits", async () => {
+  const both = ["en", "es"].map((language) => savedCell("dish", language));
+  const rows = [
+    { ...result.rows[0]!, cells: both },
+    ...Array.from({ length: 99 }, (_, n) => ({
+      ...result.rows[0]!,
+      id: `dish-${n}`,
+      cells: [savedCell(`dish-${n}`)],
+    })),
+  ];
+  const first = rows.slice(1).map((row, n) => soup(`s${n}`, row.id, `CLIENT-es Soup ${n}`));
+  const second = both.map(({ language }) => ({
+    ...soup(`dish-${language}`, "dish", `CLIENT-${language} Soup`),
+    language,
+    cell: { kind: "product" as const, id: "dish", language, field: "name" as const },
+  }));
+  const api = suggestionApi({ ...result, rows }, []);
+  const empty = await api.getContentSuggestions();
+  vi.mocked(api.getContentSuggestions).mockImplementation(async (query = {}) =>
+    query.after
+      ? { ...empty, suggestions: second }
+      : { ...empty, suggestions: first, next: "product:dish-98" },
+  );
+  const { app, form } = await mountWith(api);
+  expect(form.shadowRoot!.querySelector("[data-test=suggestion-capacity]")).toBeNull();
+  form.shadowRoot!.querySelector<HTMLElement>("[data-test=next-suggestions]")!.click();
+  await vi.waitFor(() =>
+    expect(
+      form.shadowRoot!.querySelector("[data-test=suggestion-capacity]")?.textContent?.trim(),
+    ).toBe(fill("suggestions.capacity", { shown: "99" })),
+  );
+  const names = ["en", "es"].map((language) =>
+    form
+      .shadowRoot!.querySelector("dashboard-content-translation-window")!
+      .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        `[name=translation-product-dish-${language}-name]`,
+      ),
+  );
+  expect(names.map((input) => input?.value)).toEqual(["", ""]);
+  expect(form["reader"]!.drafts.waitingCount).toBe(2);
   await closeUnasked(app, form);
 });
