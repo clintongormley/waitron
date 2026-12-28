@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
-import { LeaveController } from "@waitron/ui";
+import { EMPTY_REQUIRED, LeaveController } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { WorkingOrderStore } from "../state/working-order.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -99,7 +99,7 @@ describe("the Counter's form, collecting an issued order: Cash", () => {
     await pressCash(form);
     expect(cashFoot(form).disabled).toBe(false);
     await pressCashFoot(form);
-    expect(cashField(form)!.error).toBe(t("amount.required"));
+    expect(cashField(form)!.error).toBe(EMPTY_REQUIRED);
     expect(app.collected).toEqual([]);
   });
 

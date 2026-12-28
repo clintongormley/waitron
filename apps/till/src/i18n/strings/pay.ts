@@ -90,7 +90,6 @@ export const catalanPay = {
   "bill_pay.items_question": "Toca els plats que paga aquest comensal",
   "bill_pay.items_recipient_invalid":
     "Les dades del client per a la factura completa no són vàlides.",
-  "bill_pay.items_required": "Tria com a mínim un plat.",
   "bill_pay.items_review": "Plats que es cobren",
   "bill_pay.items_select": "Tria els plats",
   "bill_pay.items_set_menu_dish":

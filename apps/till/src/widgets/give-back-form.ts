@@ -1,4 +1,4 @@
-import { wayLines } from "@waitron/ui";
+import { EMPTY_REQUIRED, wayLines } from "@waitron/ui";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
@@ -192,7 +192,7 @@ export function formErrors(
 ): Map<Field, string> {
   const errors = new Map<Field, string>();
   if (details && purpose === "dishes" && draft.lineIds.length === 0)
-    errors.set("dishes", t("bill_pay.items_required"));
+    errors.set("dishes", EMPTY_REQUIRED);
   const amount = typedMoney(draft.amount);
   if (
     amount === null ||

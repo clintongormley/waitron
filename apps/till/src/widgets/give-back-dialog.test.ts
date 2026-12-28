@@ -2256,8 +2256,13 @@ describe("Give back", () => {
           new KeyboardEvent("keydown", { key: "Enter", bubbles: true, composed: true }),
         );
     await el.updateComplete;
-    await expect.poll(() => el.shadowRoot!.activeElement).toBe(group);
-    expect(text(group.querySelector(".error"))).toBe(t("bill_pay.items_required"));
+    const first = group.querySelector("wt-dish-pick-row:not([disabled])")!;
+    await expect
+      .poll(() => first.shadowRoot!.activeElement)
+      .toBe(first.shadowRoot!.querySelector('input[type="checkbox"]')!);
+    expect(group.getAttribute("aria-invalid")).toBe("true");
+    expect(group.querySelector(".error")).toBeNull();
+    expect(text(group.querySelector("#dishes-error"))).toBe(t("form.required"));
     expect(api.previewGiveBack).not.toHaveBeenCalled();
     expect(root(el).querySelector("[data-how]")).toBeNull();
     expect(nextButton(el).disabled).toBe(true);

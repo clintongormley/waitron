@@ -1,3 +1,4 @@
+import { focusPaymentError } from "./dish-pick-feedback.js";
 import { offerReaderChoice } from "./pay-device-sheet.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
 import { otherCardEntry, otherCardPay } from "./other-card-pay.js";
@@ -289,7 +290,7 @@ export class BillPayCharge {
     if (this.heldForEquipment(onReader) || this.#lacksShownReader(onReader)) return;
     this.opts.feedback().press("refusal", "late");
     if (this.ownErrors().size > 0) {
-      await this.opts.feedback().focus(this.pay.shadowRoot!);
+      await focusPaymentError(this.opts.feedback(), this.pay.shadowRoot!);
       return;
     }
     if (

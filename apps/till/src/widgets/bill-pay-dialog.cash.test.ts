@@ -24,7 +24,7 @@ import {
 import { currentLocale, setLocale, t } from "../i18n/t.js";
 import "./bill-pay-dialog.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
-import type { WtFormActions } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtFormActions } from "@waitron/ui";
 import { AmountFeedback } from "./till-amount-entry.js";
 import { cashPay, cashPayStyles } from "./cash-pay.js";
 import type { TillBillPayDialog } from "./bill-pay-dialog.js";
@@ -383,7 +383,8 @@ it("opens Cash from Pay at the bill's amount, with nothing chosen", async () => 
   expect(text(foot(el))).toBe(t("bill_pay.take"));
   foot(el).click();
   await el.updateComplete;
-  expect(cashField(el).error).toBe(t("amount.required"));
+  expect(cashField(el).error).toBe(EMPTY_REQUIRED);
+  expect(text(find(el, "[data-cash-status]"))).toBe("");
   await expect.poll(deepActive).toBe(cashField(el).shadowRoot!.querySelector("input"));
   expect(foot(el).disabled).toBe(true);
 });
@@ -2290,10 +2291,7 @@ it("checks a blank contribution on Pay before advancing and clears that check on
   expect(pay).toHaveProperty("disabled", false);
   pay.click();
   await el.updateComplete;
-  expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty(
-    "error",
-    "An amount is required.",
-  );
+  expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("error", EMPTY_REQUIRED);
   expect(pay).toHaveProperty("disabled", true);
   find(el, "[data-amount-pay] wt-top-bar")!.dispatchEvent(
     new CustomEvent("wt-back", { bubbles: true, composed: true }),
