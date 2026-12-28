@@ -1,7 +1,6 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { MenuSummary, MenuStructure } from "../api/menu-api.js";
-import { t } from "../i18n/t.js";
 import { AddToMenus, placementMenus } from "./add-to-menus.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 
@@ -157,13 +156,13 @@ it("a press after ticking asks for the ticked places", async () => {
   expect(submit.mock.calls[0]![0].detail.sectionIds).toEqual(["s-drinks", "root-dinner"]);
 });
 
-it("unticking every place after a press quiets Add and says nothing is chosen", async () => {
+it("unticking every place after a press quiets Add without a message", async () => {
   const { el } = await mount();
   await tick(el, "s-drinks");
   await press(el);
   await tick(el, "s-drinks");
   expect(await addState(el)).toEqual(quiet);
-  expect(noneChosen(el)!.textContent!.trim()).toBe(t("add_to_menus.none_chosen"));
+  expect(noneChosen(el)).toBeNull();
 });
 
 it("a refused place leaves Add enabled, with the refused place still ticked", async () => {

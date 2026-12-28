@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "../i18n/t.js";
 import {
@@ -44,8 +45,8 @@ it("changes only its named nutrition field and copies the supplied kind arrays",
 it("marks both missing kind groups and accepts null, none and valid declarations", () => {
   setLocale("en");
   expect(nutritionErrors({ gluten: {}, nuts: { kinds: [] } })).toEqual({
-    "allergens-gluten": "Choose which cereals",
-    "allergens-nuts": "Choose which nuts",
+    "allergens-gluten": EMPTY_REQUIRED,
+    "allergens-nuts": EMPTY_REQUIRED,
   });
   expect(nutritionErrors(null)).toEqual({});
   expect(nutritionErrors({})).toEqual({});

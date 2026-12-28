@@ -16,7 +16,6 @@ export const catalanProductDialogs = {
   "extras.has_variants": "Té variants i no pot ser un extra",
   "extras.has_variants_remove": "Té variants i no pot ser un extra.",
   "extras.items": "Productes que s’ofereixen",
-  "extras.items_required": "Una llista activa ha de tenir almenys un producte.",
   "extras.kitchen_name": "Nom per a l’estació de preparació",
   "extras.max_picks": "Màxim d’eleccions",
   "extras.max_picks_too_low": "El màxim no pot ser inferior al mínim.",
@@ -24,7 +23,6 @@ export const catalanProductDialogs = {
   "extras.max_quantity": "Quantitat màxima",
   "extras.min_picks": "Mínim d’eleccions",
   "extras.name": "Nom",
-  "extras.name_required": "Introdueix un nom.",
   "extras.new_product": "Producte nou…",
   "extras.no_products_found": "Cap producte coincideix amb la cerca.",
   "extras.picks_heading": "Nombre d’eleccions",
@@ -34,7 +32,6 @@ export const catalanProductDialogs = {
   "extras.portion": "Ració",
   "extras.portion_invalid":
     "La quantitat ha de ser positiva i respectar els decimals de la unitat.",
-  "extras.portion_required": "Indica la quantitat que correspon a una elecció.",
   "extras.portion_whole": "La quantitat ha de ser un nombre enter superior a 0.",
   "extras.portion_saved_warning":
     "La ració desada ({amount}) té més decimals dels que admet ara la unitat. Es conserva fins que es modifica.",
@@ -53,7 +50,6 @@ export const catalanProductDialogs = {
   "kitchen.add_course": "Afegeix un ordre de plat",
   "kitchen.course_actions": "Accions de l’ordre de plat",
   "kitchen.course_name": "Nom",
-  "kitchen.course_name_required": "Introdueix un nom per a l’ordre de plat.",
   "kitchen.delete_course": "Vols eliminar {name}?",
   "kitchen.delete_course_ends": "Què s’acaba",
   "kitchen.delete_course_products": "{count} productes aniran a la cuina tan bon punt es demanin.",
@@ -77,11 +73,8 @@ export const catalanProductDialogs = {
   "options.edit_option": "Edita l’opció",
   "options.edit_unavailable": "Aquesta opció ja no està disponible.",
   "options.kitchen_name": "Nom per a l’estació de preparació",
-  "options.label_name_required": "Introdueix un nom per a aquesta opció.",
-  "options.labels_required": "Una llista activa ha de tenir almenys una opció disponible.",
   "options.list_options": "Opcions de la llista",
   "options.name": "Nom",
-  "options.name_required": "Introdueix un nom.",
   "options.new_option": "Opció nova",
   "options.new_option_hint": "Escriu un nom i prem Retorn",
   "options.option_actions": "Accions de l’opció",
@@ -108,8 +101,6 @@ export const catalanProductDialogs = {
   "units.precision_usage_warning":
     "Canviar els decimals afecta les racions d’aquestes llistes d’extres i cartes:",
   "units.selling": "Venda",
-  "units.staff_abbreviation_required": "Introdueix l’abreviatura per al personal.",
-  "units.staff_name_required": "Introdueix el nom per al personal.",
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianProductDialogs = {
@@ -119,8 +110,6 @@ export const valencianProductDialogs = {
   "extras.create": "Afig una llista d’extres",
   "extras.duplicate_product": "Este producte ja està en la llista.",
   "extras.items": "Productes que s’oferixen",
-  "extras.items_required": "Una llista activa ha de tindre almenys un producte.",
-  "extras.name_required": "Introduïx un nom.",
   "extras.no_products_found": "Cap producte coincidix amb la busca.",
   "extras.picks_invalid": "El nombre d’eleccions ha de ser enter i dins del límit permés.",
   "extras.quantity_invalid": "La quantitat ha de ser un enter entre 1 i el límit permés.",
@@ -128,7 +117,6 @@ export const valencianProductDialogs = {
   "extras.reorder": "Arrossega per a reordenar",
   "extras.search_product": "Busca productes",
   "kitchen.add_course": "Afig un ordre de plat",
-  "kitchen.course_name_required": "Introduïx un nom per a l’ordre de plat.",
   "kitchen.delete_course_products":
     "{count} productes aniran a la cuina tan prompte com es demanen.",
   "kitchen.delete_course_products_one": "1 producte anirà a la cuina tan prompte com es demane.",
@@ -139,9 +127,6 @@ export const valencianProductDialogs = {
   "kitchen.reorder_course": "Arrossega per a reordenar",
   "options.create": "Afig una llista d’opcions",
   "options.edit_unavailable": "Esta opció ja no està disponible.",
-  "options.label_name_required": "Introduïx un nom per a esta opció.",
-  "options.labels_required": "Una llista activa ha de tindre almenys una opció disponible.",
-  "options.name_required": "Introduïx un nom.",
   "options.reorder": "Arrossega per a reordenar",
   "units.create": "Afig una unitat",
   "units.for_guests": "En els tiquets i en la carta dels clients",
@@ -157,6 +142,4 @@ export const valencianProductDialogs = {
     "No s’ha pogut comprovar quines llistes d’extres i cartes usen esta unitat.",
   "units.precision_usage_warning":
     "Canviar els decimals afecta les racions d’estes llistes d’extres i cartes:",
-  "units.staff_abbreviation_required": "Introduïx l’abreviatura per al personal.",
-  "units.staff_name_required": "Introduïx el nom per al personal.",
 } satisfies Partial<Record<keyof typeof catalanProductDialogs, string>>;

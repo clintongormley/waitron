@@ -12,6 +12,7 @@ import {
   draftScopeFor,
   focusFirstInvalid,
   formatDecimalInput,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -272,17 +273,13 @@ export class UnitForm extends LitElement {
     const precision = Number(this.precision);
     const errors: Partial<Record<UnitField, string>> = {};
     if (this.staffName.trim() === "") {
-      errors.staffName = t("units.staff_name_required");
+      errors.staffName = EMPTY_REQUIRED;
     }
     if (this.staffAbbreviation.trim() === "") {
-      errors.staffAbbreviation = t("units.staff_abbreviation_required");
+      errors.staffAbbreviation = EMPTY_REQUIRED;
     }
-    if (
-      this.precision.trim() === "" ||
-      !Number.isInteger(precision) ||
-      precision < 0 ||
-      precision > 3
-    ) {
+    if (this.precision.trim() === "") errors.precision = EMPTY_REQUIRED;
+    else if (!Number.isInteger(precision) || precision < 0 || precision > 3) {
       errors.precision = t("units.precision_invalid");
     }
     return errors;

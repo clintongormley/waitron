@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
@@ -313,7 +314,7 @@ describe("unit-form", () => {
     });
   });
 
-  it("marks the staff pair and precision as required and explains every error", async () => {
+  it("marks the empty staff pair and precision without sentences", async () => {
     const { el } = await mountWidget<UnitForm>("dashboard-unit-form", {
       open: true,
       locales: ["es", "en"],
@@ -323,13 +324,13 @@ describe("unit-form", () => {
     await el.updateComplete;
 
     for (const [testId, message] of [
-      ["staffName", t("units.staff_name_required")],
-      ["staffAbbreviation", t("units.staff_abbreviation_required")],
+      ["staffName", EMPTY_REQUIRED],
+      ["staffAbbreviation", EMPTY_REQUIRED],
     ])
       expect(el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.getAttribute("error")).toBe(
         message,
       );
-    expect(precisionBox(el).error).toBe(t("units.precision_invalid"));
+    expect(precisionBox(el).error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
     expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-test=staffName]")!.hasAttribute("required")).toBe(
@@ -749,12 +750,12 @@ describe("unit-form", () => {
     change(el, "staffName", "box");
     await el.updateComplete;
     expect(errorOf(el, "staffName")).toBe("");
-    expect(errorOf(el, "staffAbbreviation")).toBe(t("units.staff_abbreviation_required"));
+    expect(errorOf(el, "staffAbbreviation")).toBe(EMPTY_REQUIRED);
     expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
     change(el, "staffName", " ");
     await el.updateComplete;
-    expect(errorOf(el, "staffName")).toBe(t("units.staff_name_required"));
+    expect(errorOf(el, "staffName")).toBe(EMPTY_REQUIRED);
 
     change(el, "staffName", "box");
     change(el, "staffAbbreviation", "cj");
@@ -854,7 +855,7 @@ describe("unit-form", () => {
     await el.updateComplete;
     saveOf(el).click();
     await el.updateComplete;
-    expect(errorOf(el, "staffName")).toBe(t("units.staff_name_required"));
+    expect(errorOf(el, "staffName")).toBe(EMPTY_REQUIRED);
     el.open = false;
     await el.updateComplete;
     el.open = true;

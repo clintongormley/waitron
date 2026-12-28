@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -661,11 +662,11 @@ describe("renaming", () => {
     await press(el, "Enter");
     await settle(el);
     expect(api.updateCourse).not.toHaveBeenCalled();
-    expect(field(el)!.error).toBe(t("kitchen.course_name_required"));
+    expect(field(el)!.error).toBe(EMPTY_REQUIRED);
     leaveField(el);
     await settle(el);
     expect(api.updateCourse).not.toHaveBeenCalled();
-    expect(field(el)!.error).toBe(t("kitchen.course_name_required"));
+    expect(field(el)!.error).toBe(EMPTY_REQUIRED);
     await typeName(el, "Tapas");
     expect(field(el)!.error).toBe("");
     expect(alertLine(el)).toBeNull();
@@ -1011,7 +1012,7 @@ describe("adding", () => {
     await press(el, "Enter");
     await settle(el);
     expect(api.createCourse).not.toHaveBeenCalled();
-    expect(field(el)!.error).toBe(t("kitchen.course_name_required"));
+    expect(field(el)!.error).toBe(EMPTY_REQUIRED);
   });
 
   it("shows a taken name under the new field, localised and never the raw code", async () => {
@@ -1661,16 +1662,20 @@ describe("layout", () => {
       try {
         const { el } = await mountWidget<CourseList>(
           "dashboard-course-list",
-          { api: stubApi() },
+          {
+            api: stubApi({
+              updateCourse: vi.fn().mockRejectedValue({ code: "course.name_taken" }),
+            }),
+          },
           theme,
         );
         await vi.waitFor(() => expect(rowIds(el).length).toBeGreaterThan(0));
         expect(el.parentElement!.getAttribute("data-theme")).toBe(theme);
         await openRename(el, "c1");
-        await typeName(el, "   ");
+        await typeName(el, "Taken");
         await press(el, "Enter");
         await settle(el);
-        expect(field(el)!.error).toBe(t("kitchen.course_name_required"));
+        expect(field(el)!.error).toBe(codeMessage("course.name_taken"));
         const row = q(el, 'tr[data-course="c1"]')!;
         const handle = q(el, '[data-test="drag-c1"]')!;
         const middle = (box: DOMRect) => (box.top + box.bottom) / 2;
@@ -1688,7 +1693,7 @@ describe("layout", () => {
           expect(trigger.right).toBeLessThanOrEqual(tableRight);
           expect(trigger.right).toBeLessThanOrEqual(window.innerWidth);
         }
-        expect(refusal.textContent).toBe(t("kitchen.course_name_required"));
+        expect(refusal.textContent).toBe(codeMessage("course.name_taken"));
         expect(refusal.getBoundingClientRect().top).toBeGreaterThanOrEqual(fieldBox.bottom);
         expect(row.getBoundingClientRect().height).toBeGreaterThan(
           handle.getBoundingClientRect().height * 1.5,

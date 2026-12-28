@@ -6,9 +6,7 @@ import {
   formMessage,
   formMessageStyles,
   baseStyles,
-  fieldFeedbackStyles,
   draftScopeFor,
-  FormFeedback,
   saveActionState,
 } from "@waitron/ui";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
@@ -79,7 +77,6 @@ export class AddToMenus extends LitElement {
     FirstListRead.styles,
     dashboardReadNoticeStyles,
     baseStyles,
-    fieldFeedbackStyles,
     formMessageStyles,
     css`
       :host {
@@ -156,7 +153,6 @@ export class AddToMenus extends LitElement {
   @property({ attribute: false }) retryLoad?: () => Promise<void>;
   @property({ attribute: false }) failures: PlacementFailure[] = [];
   @state() private selected: ReadonlySet<string> = new Set();
-  readonly #feedback = new FormFeedback(this);
   /** Every place in the order shown, each section once. */
   #placeIds: string[] = [];
   #places = new Map<string, { name: string; topLevel: boolean }>();
@@ -187,7 +183,6 @@ export class AddToMenus extends LitElement {
       this.#scope = undefined;
       this.#baseline = undefined;
       this.selected = new Set();
-      this.#feedback.reset();
     }
     if (changed.has("failures") && this.failures.length) {
       this.selected = new Set(this.failures.map(({ sectionId }) => sectionId));
@@ -237,10 +232,6 @@ export class AddToMenus extends LitElement {
     this.#hasShared = hasShared;
   }
 
-  get #noneChosen(): boolean {
-    return this.#feedback.attempted && this.selected.size === 0;
-  }
-
   #placeName(sectionId: string): string {
     const place = this.#places.get(sectionId);
     if (!place) return t("members.missing");
@@ -259,12 +250,8 @@ export class AddToMenus extends LitElement {
     event.stopPropagation();
     if (this.busy) return;
     if (saveActionState(this.#scope).unchanged) return;
-    this.#feedback.press();
     const sectionIds = this.#placeIds.filter((id) => this.selected.has(id));
-    if (!sectionIds.length) {
-      void this.#feedback.focus(this.shadowRoot!);
-      return;
-    }
+    if (!sectionIds.length) return;
     this.dispatchEvent(
       new CustomEvent("wt-submit", { detail: { sectionIds }, bubbles: true, composed: true }),
     );
@@ -296,7 +283,6 @@ export class AddToMenus extends LitElement {
         value=${sectionId}
         .checked=${this.selected.has(sectionId)}
         .disabled=${this.busy}
-        aria-invalid=${this.#noneChosen ? "true" : "false"}
         @change=${(event: Event) => this.#toggle(event, sectionId)}
       />
       <span class="name">${name}</span>
@@ -348,22 +334,12 @@ export class AddToMenus extends LitElement {
       ${this.#hasShared ? html`<p class="notice">${t("add_to_menus.shared_note")}</p>` : nothing}
       ${this.menus.map(
         (menu) =>
-          html`<fieldset
-            data-menu=${menu.id}
-            aria-describedby=${this.#noneChosen ? "none-chosen" : nothing}
-          >
+          html`<fieldset data-menu=${menu.id}>
             <legend>${menu.name}</legend>
             ${this.#pick(menu.rootSectionId, t("add_to_menus.top_level"), menu.sharedWith)}
             ${menu.sections.length ? this.#tree(menu.sections) : nothing}
           </fieldset>`,
-      )}
-      ${
-        this.#noneChosen
-          ? html`<p class="error" id="none-chosen" data-test="none-chosen">
-              ${t("add_to_menus.none_chosen")}
-            </p>`
-          : nothing
-      }`;
+      )}`;
   }
 
   override render() {
@@ -399,7 +375,7 @@ export class AddToMenus extends LitElement {
                 variant=${addAction.variant}
                 data-test="add-to-menus"
                 .loading=${this.busy}
-                .disabled=${addAction.unchanged || this.busy || this.#noneChosen}
+                .disabled=${addAction.unchanged || this.busy || this.selected.size === 0}
                 @click=${(event: Event) => this.#confirm(event)}
                 >${t("add_to_menus.confirm")}</wt-button
               >`

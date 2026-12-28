@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -118,8 +119,12 @@ export class CategoryCreateForm extends LitElement {
   #submit = (event: Event): void => {
     event.stopPropagation();
     const name = this.draft.name.trim();
-    if (!this.open || this.busy || !name || this.#action().unchanged) return;
+    if (!this.open || this.busy || this.#action().unchanged) return;
     this.#feedback.press(...Object.keys(this.fieldErrors));
+    if (!name) {
+      void this.#feedback.focus(this.shadowRoot!);
+      return;
+    }
     this.dispatchEvent(
       new CustomEvent("wt-submit", {
         detail: { value: { ...this.draft, name } },
@@ -141,6 +146,8 @@ export class CategoryCreateForm extends LitElement {
 
   override render() {
     const errors = this.#feedback.remaining(this.fieldErrors);
+    const missing = this.#feedback.attempted && !this.draft.name.trim();
+    if (missing) errors.name = EMPTY_REQUIRED;
     const marked = new Set(fieldKeys.filter((key) => errors[key]));
     const action = this.#action();
     const inheritedColor = categoryColor(
@@ -215,7 +222,7 @@ export class CategoryCreateForm extends LitElement {
           data-test="add"
           variant=${action.variant}
           ?loading=${this.busy}
-          ?disabled=${action.unchanged || !this.draft.name.trim() || this.busy}
+          ?disabled=${action.unchanged || missing || this.busy}
           @click=${this.#submit}
           >${t("folders.add_category")}</wt-button
         >

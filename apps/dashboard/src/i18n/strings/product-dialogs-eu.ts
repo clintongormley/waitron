@@ -18,7 +18,6 @@ export const basqueProductDialogs = {
   "extras.has_variants": "Aldaerak ditu eta ezin da gehigarria izan",
   "extras.has_variants_remove": "Aldaerak ditu eta ezin da gehigarria izan.",
   "extras.items": "Eskaintzen diren produktuak",
-  "extras.items_required": "Zerrenda aktibo batek gutxienez produktu bat behar du.",
   "extras.kitchen_name": "Sukaldeko partidarako izena",
   "extras.max_picks": "Gehienezko hautapenak",
   "extras.max_picks_too_low": "Gehienekoa ezin da gutxienekoa baino txikiagoa izan.",
@@ -27,7 +26,6 @@ export const basqueProductDialogs = {
   "extras.max_quantity": "Gehienezko kantitatea",
   "extras.min_picks": "Gutxieneko hautapenak",
   "extras.name": "Izena",
-  "extras.name_required": "Izena falta da.",
   "extras.new_product": "Produktu berria…",
   "extras.no_products_found": "Ez dago bilaketarekin bat datorren produkturik.",
   "extras.picks_heading": "Hautapen kopurua",
@@ -38,7 +36,6 @@ export const basqueProductDialogs = {
   "extras.portion": "Anoa",
   "extras.portion_invalid":
     "Kantitateak positiboa izan behar du eta produktuaren unitateak onartzen dituen hamartarrak errespetatu behar ditu.",
-  "extras.portion_required": "Hautapen bati dagokion kantitatea falta da.",
   "extras.portion_whole": "Kantitateak 0 baino handiagoa den zenbaki osoa izan behar du.",
   "extras.portion_saved_warning":
     "Gordetako anoak ({amount}) unitateak orain onartzen dituen baino hamartar gehiago ditu. Aldatu arte bere horretan geratuko da.",
@@ -58,7 +55,6 @@ export const basqueProductDialogs = {
   "kitchen.add_course": "Gehitu plater-taldea",
   "kitchen.course_actions": "Plater-taldearen ekintzak",
   "kitchen.course_name": "Izena",
-  "kitchen.course_name_required": "Plater-taldearen izena falta da.",
   "kitchen.delete_course": "«{name}» ezabatu?",
   "kitchen.delete_course_ends": "Amaituko den lana",
   "kitchen.delete_course_products":
@@ -84,11 +80,8 @@ export const basqueProductDialogs = {
   "options.edit_option": "Editatu aukera",
   "options.edit_unavailable": "Aukera hau ez dago jada erabilgarri.",
   "options.kitchen_name": "Sukaldeko partidarako izena",
-  "options.label_name_required": "Aukeraren izena falta da.",
-  "options.labels_required": "Zerrenda aktibo batek gutxienez aukera bat behar du erabilgarri.",
   "options.list_options": "Zerrenda honetako aukerak",
   "options.name": "Izena",
-  "options.name_required": "Izena falta da.",
   "options.new_option": "Aukera berria",
   "options.new_option_hint": "Idatzi izen bat eta sakatu Sartu",
   "options.option_actions": "Aukeraren ekintzak",
@@ -116,6 +109,4 @@ export const basqueProductDialogs = {
   "units.precision_usage_warning":
     "Hamartarrak aldatzeak gehigarri-zerrenda eta karta hauetako anoetan du eragina:",
   "units.selling": "Salmenta",
-  "units.staff_abbreviation_required": "Barneko laburdura falta da.",
-  "units.staff_name_required": "Barneko izena falta da.",
 } satisfies Partial<Record<StringKey, string>>;

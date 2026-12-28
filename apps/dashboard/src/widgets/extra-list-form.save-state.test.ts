@@ -1,11 +1,10 @@
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { registerIcons } from "@waitron/ui";
+import { EMPTY_REQUIRED, registerIcons } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
 import { ExtraListForm } from "./extra-list-form.js";
 import type { ExtraList, ExtraListInput, Product } from "../api/client.js";
-import { t } from "../i18n/t.js";
 
 registerIcons(DASHBOARD_ICONS);
 afterEach(cleanupWidgets);
@@ -335,10 +334,8 @@ it("a changed new list that fails its own checks shows the errors after a press 
   expect(await saveState(el)).toEqual(ready);
   await press(el);
   expect(submit).not.toHaveBeenCalled();
-  expect(field(el, "name").error).toBe(t("extras.name_required"));
-  expect(el.shadowRoot!.querySelector('[data-test="items-error"]')!.textContent).toBe(
-    t("extras.items_required"),
-  );
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
+  expect(field<HTMLElementTagNameMap["wt-combobox"]>(el, "add-product").error).toBe(EMPTY_REQUIRED);
   expect(await saveState(el)).toEqual(blocked);
   await type(el, "name", "Extras");
   await addItem(el, "Bacon");

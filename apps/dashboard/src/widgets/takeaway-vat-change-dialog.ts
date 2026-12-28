@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatAbsoluteDate, formatDayAndMonth } from "@waitron/shared";
@@ -228,8 +229,11 @@ export class TakeawayVatChangeDialog extends LitElement {
   /** A partial native date reaches the dialog as an empty value. */
   #ownErrors(): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
-    if (!this.rates.includes(this.draft.rate)) errors.rate = t("takeaway_vat_change.rate_required");
-    if (!isCalendarDate(this.draft.from))
+    if (!this.draft.rate) errors.rate = EMPTY_REQUIRED;
+    else if (!this.rates.includes(this.draft.rate))
+      errors.rate = t("takeaway_vat_change.rate_required");
+    if (!this.draft.from && !this.dayMoved) errors.from = EMPTY_REQUIRED;
+    else if (!isCalendarDate(this.draft.from))
       errors.from = t(
         this.dayMoved ? "takeaway_vat_change.day_moved" : "takeaway_vat_change.day_required",
       );
@@ -378,6 +382,7 @@ export class TakeawayVatChangeDialog extends LitElement {
               <wt-input
                 name="takeawayVatFrom"
                 type="date"
+                .badInputMessage=${t("attendance_export.invalid_date")}
                 required
                 label=${t("takeaway_vat_change.from")}
                 .value=${this.draft.from}

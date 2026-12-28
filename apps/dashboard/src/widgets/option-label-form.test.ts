@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { registerIcons } from "@waitron/ui";
@@ -177,7 +178,7 @@ it("refuses a blank name beside the name and emits nothing", async () => {
   await click(el, "save");
 
   expect(submitted).toEqual([]);
-  expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
+  expect(field(el, "label-name").error).toBe(EMPTY_REQUIRED);
   expect(field(el, "label-name").invalid).toBe(true);
   expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
@@ -358,7 +359,7 @@ it("re-checks every change after a failed submission, and Save works again once 
   await type(el, "label-kitchen-name", "WD");
   await type(el, "label-name", " ");
   await click(el, "save");
-  expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
+  expect(field(el, "label-name").error).toBe(EMPTY_REQUIRED);
 
   await type(el, "label-name", "Rare");
   expect(field(el, "label-name").error).toBe("");
@@ -366,7 +367,7 @@ it("re-checks every change after a failed submission, and Save works again once 
   expect(saveOf(el).hasAttribute("disabled")).toBe(false);
 
   await type(el, "label-name", " ");
-  expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
+  expect(field(el, "label-name").error).toBe(EMPTY_REQUIRED);
   expect(await bottomOf(el)).toBe("");
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 });
@@ -456,7 +457,7 @@ it("starts again when reopened: no messages, Save quiet, and working after an ed
   await type(el, "label-kitchen-name", "WD");
   await type(el, "label-name", " ");
   await click(el, "save");
-  expect(field(el, "label-name").error).toBe(t("options.label_name_required"));
+  expect(field(el, "label-name").error).toBe(EMPTY_REQUIRED);
   expect(saveOf(el).hasAttribute("disabled")).toBe(true);
 
   el.open = false;

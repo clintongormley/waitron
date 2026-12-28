@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import type { DataTableColumn } from "@waitron/ui";
@@ -754,6 +755,9 @@ describe("scheduling a publication", () => {
     ] as const) {
       const input = field(el, name);
       expect(input.type).toBe(type);
+      expect(input.badInputMessage).toBe(
+        name === "date" ? "Enter a valid date." : "Enter a valid time.",
+      );
       expect(input.label).toBe(label);
       expect(input.required).toBe(true);
       expect(input.shadowRoot!.querySelector("label [data-required]")).not.toBeNull();
@@ -766,26 +770,26 @@ describe("scheduling a publication", () => {
     expect(await bottom(el)).toBe("");
   });
 
-  it("explains empty fields beside each and at the bottom, focuses the first, and holds the action until both are filled", async () => {
+  it("marks empty fields without a sentence, focuses the first, and holds the action until both are filled", async () => {
     const api = stubApi();
     const el = await mount(api, { preview: draftPreview() });
     await openSchedule(el);
     await enter(el, "time", "12:00");
     await submit(el);
     expect(api.scheduleMenuPublication).not.toHaveBeenCalled();
-    expect(field(el, "date").error).toBe("Choose a date.");
+    expect(field(el, "date").error).toBe(EMPTY_REQUIRED);
     expect(field(el, "time").error).toBe("");
     expect(await bottom(el)).toBe("");
     expect(el.shadowRoot!.activeElement).toBe(field(el, "date"));
     expect(submitButton(el).disabled).toBe(true);
     await enter(el, "time", "");
-    expect(field(el, "date").error).toBe("Choose a date.");
-    expect(field(el, "time").error).toBe("Choose a time.");
+    expect(field(el, "date").error).toBe(EMPTY_REQUIRED);
+    expect(field(el, "time").error).toBe(EMPTY_REQUIRED);
     expect(await bottom(el)).toBe("");
     expect(submitButton(el).disabled).toBe(true);
     await enter(el, "date", "2026-10-10");
     expect(field(el, "date").error).toBe("");
-    expect(field(el, "time").error).toBe("Choose a time.");
+    expect(field(el, "time").error).toBe(EMPTY_REQUIRED);
     expect(submitButton(el).disabled).toBe(true);
     await enter(el, "time", "12:00");
     expect(field(el, "time").error).toBe("");
@@ -1267,7 +1271,7 @@ describe("placing a schedule refusal by what it carries", () => {
     const el = await scheduleAt(api, "2026-10-10", "12:00");
     await enter(el, "time", "");
     expect(await bottom(el)).toBe(codeMessage("menu.changed_since_preview"));
-    expect(field(el, "time").error).toBe("Choose a time.");
+    expect(field(el, "time").error).toBe(EMPTY_REQUIRED);
   });
 
   it("falls back without reading the list when the refusal names no editions", async () => {
@@ -1946,7 +1950,7 @@ describe("changing a queued version's time", () => {
     await openMove(el, "v-lunch-2");
     await enter(el, "time", "");
     await submit(el);
-    expect(field(el, "time").error).toBe("Choose a time.");
+    expect(field(el, "time").error).toBe(EMPTY_REQUIRED);
     expect(await bottom(el)).toBe("");
     expect(submitButton(el).disabled).toBe(true);
     expect(api.rescheduleMenuPublication).not.toHaveBeenCalled();

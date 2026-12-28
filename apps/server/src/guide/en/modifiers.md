@@ -68,8 +68,9 @@ an arrow, or to enter a name. The closed line shows only the names you entered. 
 
 Each list has an **Active** switch, and the list reads **Active** or **Disabled** on
 its page. An active list needs something to answer it with, so the form refuses to save an
-active extras list with no products on it, or an active options list with no available option. It
-tells you to add one (or, for options, add or enable one), or to disable this list.
+active extras list with no products on it, or an active options list with no available option.
+For extras, add a product. For options, add an option or enable an existing one. You can also
+disable the list until it's ready.
 
 Choosing a **Default** affects new selections. If that option sells out, it stays marked in
 the list but the till leaves the choice blank until the option is available again. You can

@@ -204,6 +204,12 @@ it("renames the chosen style once its name changes, and stays on it", async () =
   await expect.element(button("Rename")).toBeDisabled();
   await nameField().fill("Terrace ");
   await expect.element(button("Rename")).toBeDisabled();
+  await nameField().fill("");
+  expect(button("Rename").element()).not.toHaveAttribute("disabled");
+  await button("Rename").click();
+  await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
+  expect(focusedIn(el)).toBe("name");
+  await expect.element(button("Rename")).toBeDisabled();
   await nameField().fill("Garden");
   await button("Rename").click();
   await expect.element(styleChoice("Garden")).toBeVisible();
@@ -393,6 +399,10 @@ it("keeps the edited colours when naming a new style is cancelled", async () => 
   await page.getByRole("textbox", { name: "Page colour", exact: true }).fill("#ffffff");
   await button("Save as new style…").click();
   await expect.element(nameField()).toBeVisible();
+  await expect.element(nameField()).not.toHaveAttribute("aria-invalid", "true");
+  await button("Save as new style").click();
+  await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");
+  await expect.element(button("Save as new style")).toBeDisabled();
   await button("Cancel").click();
   await expect.element(nameField()).not.toBeInTheDocument();
   await expect
@@ -420,6 +430,7 @@ it("shows a new style's name refusal beside its name field and keeps the typed n
     },
   });
   await button("Save as new style…").click();
+  expect(button("Save as new style").element()).toHaveAttribute("disabled");
   await nameField().fill("Default");
   await button("Save as new style").click();
   await expect.element(nameField()).toHaveAttribute("aria-invalid", "true");

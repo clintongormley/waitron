@@ -110,11 +110,6 @@ export const galicianTax = {
   "purchase.line_kind": "Tipo",
   "purchase.add_line": "Engade unha liña",
   "purchase.remove_line": "Elimina a liña",
-  "purchase.supplier_tax_id_required": "Introduce o NIF do provedor.",
-  "purchase.supplier_name_required": "Introduce o nome do provedor.",
-  "purchase.supplier_invoice_number_required": "Introduce o número da factura.",
-  "purchase.issued_on_required": "Introduce a data de emisión da factura.",
-  "purchase.received_on_required": "Introduce a data de recepción da factura.",
   "purchase.amount_invalid":
     "Introduce un importe de 0 ou máis, con ata dous decimais e sen ceros de máis ao principio.",
   "purchase.percentage_invalid":

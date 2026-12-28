@@ -121,7 +121,6 @@ export const catalanProducts = {
   "editor.color_none": "Sense color",
   "editor.color_used_by": "{colour}, en ús a {names}",
   "editor.name": "Nom",
-  "editor.name_required": "Cal un nom.",
   "editor.price_invalid": "El preu ha de ser zero o més i tenir dos decimals com a màxim.",
   "editor.dine_in_vat": "Consum al local: {rate} % (tot el menjar i la beguda)",
   "editor.takeaway_vat": "IVA per emportar",
@@ -136,7 +135,6 @@ export const catalanProducts = {
   "editor.takeaway_vat_changes_shown_again": "Es tornen a mostrar els tipus d’IVA del producte.",
   "editor.takeaway_vat_changes_stale":
     "Pot ser que els tipus d’IVA que es mostren no estiguin al dia.",
-  "editor.variant_name_required": "Cal un nom per a la variant.",
   "editor.variants": "Variants",
   "editor.variant": "Variant",
   "editor.edit_variant": "Edita la variant",
@@ -295,7 +293,6 @@ export const catalanProducts = {
     "Si afegeixes un producte aquí, també s’afegeix a totes les cartes que inclouen aquesta carta.",
   "add_to_menus.load_error": "S’ha desat {name}, però no s’ha afegit a cap carta.",
   "add_to_menus.failed": "No s’ha pogut afegir {name} a {place}. {reason}",
-  "add_to_menus.none_chosen": "No has triat cap lloc.",
   "add_to_menus.confirm": "Afegeix a les cartes",
   "add_to_menus.skip": "Omet",
   "inherit.label": "Hereta",

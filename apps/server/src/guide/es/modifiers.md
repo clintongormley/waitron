@@ -73,8 +73,8 @@ solo los nombres que has escrito. Consulta [idiomas](content-and-images.md).
 Cada lista tiene un interruptor **Activa**, y en su página la lista pone **Activa** o
 **Deshabilitada**. Una lista activa necesita algo con lo que responderla, así que el formulario no
 guarda una lista de extras activa sin productos ni una lista de opciones activa sin ninguna opción
-disponible. Te pide que añadas uno (o, para las opciones, que añadas o habilites una), o que
-deshabilites la lista.
+disponible. Añade un producto o añade o habilita una opción. Si aún estás preparando la lista,
+deshabilítala hasta que esté lista.
 
 La opción **Predeterminada** se aplica a las nuevas selecciones. Si se agota, sigue marcada en
 la lista, pero la caja deja la selección en blanco hasta que vuelva a estar disponible. Puedes

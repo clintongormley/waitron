@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi, SetMenuLine } from "../api/client.js";
@@ -34,13 +35,10 @@ it("refuses to save an added line until it has a course, then saves both lines",
   await expect.element(course).toBeVisible();
   const save = page.getByRole("button", { name: "Save" });
   await save.click();
-  await expect
-    .element(
-      page.getByText(
-        "Choose at least one available course and select each course only once per line.",
-      ),
-    )
-    .toBeVisible();
+  expect((course.element().getRootNode() as ShadowRoot).host).toMatchObject({
+    required: true,
+    error: EMPTY_REQUIRED,
+  });
   await expect.element(course).toHaveAttribute("aria-invalid", "true");
   expect(saveSetMenuLines).not.toHaveBeenCalled();
 
@@ -177,6 +175,11 @@ it("shows the server's refusal and keeps the edited count", async () => {
 it("leaves a malformed count visible and shows its error when leaving the field", async () => {
   const { saveSetMenuLines } = await mount([{ id: "first", count: 2, courseIds: ["starters"] }]);
   const count = page.getByRole("textbox", { name: "Number of dishes", exact: true });
+  await count.fill("");
+  (count.element() as HTMLInputElement).blur();
+  await expect
+    .poll(() => (count.element().getRootNode() as ShadowRoot).host)
+    .toHaveProperty("error", EMPTY_REQUIRED);
   await count.fill("1e1");
   (count.element() as HTMLInputElement).blur();
   await expect.element(count).toHaveAttribute("aria-invalid", "true");

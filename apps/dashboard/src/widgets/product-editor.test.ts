@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { typedTextBox } from "@waitron/ui/src/test-helpers.js";
 import { calendarColourName } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1069,6 +1070,8 @@ it("shows a refused unit beside the price's own error on the price field once th
   expect(unitChooser(el).open).toBe(false);
   expect(priceInput(el).error).toBe("That unit is gone");
   await input(el, "unit-price", "");
+  expect(priceInput(el).error).toBe("That unit is gone");
+  await input(el, "unit-price", "-1");
   const price = priceInput(el);
   expect(price.error).toBe(`${t("editor.price_invalid")} That unit is gone`);
   await price.updateComplete;
@@ -1389,6 +1392,19 @@ it("retains a dirty draft through child open, lookup refresh and cancellation", 
   expect(submit.mock.calls[0]![0].detail.value.name).toBe("Dirty coffee");
 });
 
+it("marks a blank base price without a sentence", async () => {
+  const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
+    open: true,
+    locales: ["en"],
+    units: [],
+  });
+  await input(el, "name", "Coffee");
+  await input(el, "unit-price", "");
+  save(el);
+  await el.updateComplete;
+  expect(priceInput(el).error).toBe(EMPTY_REQUIRED);
+});
+
 it("explains missing required fields together and retains entered values", async () => {
   const { el } = await mountWidget<ProductEditor>("dashboard-product-editor", {
     open: true,
@@ -1401,7 +1417,7 @@ it("explains missing required fields together and retains entered values", async
   save(el);
   await el.updateComplete;
   expect(submit).not.toHaveBeenCalled();
-  expect(errorOf(el, "name")).toBe(t("editor.name_required"));
+  expect(errorOf(el, "name")).toBe(EMPTY_REQUIRED);
   expect(errorOf(el, "unit-price")).toBe(t("editor.price_invalid"));
   expect(await bottomOf(el)).toBe("");
   expect(el.shadowRoot!.querySelector("wt-form-error-summary")).toBeNull();
@@ -1462,7 +1478,7 @@ it("re-checks every change after a failed submission, and Save works again once 
   expect(saveButton(el).hasAttribute("disabled")).toBe(true);
 
   await input(el, "name", "");
-  expect(errorOf(el, "name")).toBe(t("editor.name_required"));
+  expect(errorOf(el, "name")).toBe(EMPTY_REQUIRED);
 
   await input(el, "name", "Tea");
   await input(el, "unit-price", "2.50");
@@ -1669,7 +1685,7 @@ it("starts again when reopened: no messages and Save quiet", async () => {
   await edit(el);
   save(el);
   await el.updateComplete;
-  expect(errorOf(el, "name")).toBe(t("editor.name_required"));
+  expect(errorOf(el, "name")).toBe(EMPTY_REQUIRED);
   expect(saveButton(el).variant).toBe("primary");
   expect(saveButton(el).hasAttribute("disabled")).toBe(true);
   el.open = false;
@@ -5721,7 +5737,7 @@ it("marks a product's missing takeaway rate inline and refuses to save until one
   save(el);
   await el.updateComplete;
   expect(submit).not.toHaveBeenCalled();
-  expect(combobox(el, "takeaway-tax")!.error).toBe(t("editor.takeaway_vat_required"));
+  expect(combobox(el, "takeaway-tax")!.error).toBe(EMPTY_REQUIRED);
   await chooseOption(combobox(el, "takeaway-tax")!, "21.00");
   await el.updateComplete;
   expect(combobox(el, "takeaway-tax")!.error).toBe("");
@@ -6336,7 +6352,14 @@ it("refuses a variant with no name on its row, and saves nothing", async () => {
   expect(submit).not.toHaveBeenCalled();
   const table = variantTable(el)!;
   await table.updateComplete;
-  expect(table.errors).toEqual({ 1: t("editor.variant_name_required") });
+  expect(table.shadowRoot!.querySelector("[data-test=row-1]")!.classList.contains("invalid")).toBe(
+    true,
+  );
+  expect(table.shadowRoot!.querySelector("[data-test=error-1]")).toBeNull();
+  expect(table.shadowRoot!.querySelector("[data-test=row-1]")!.getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  expect(table.errors).toEqual({ 1: EMPTY_REQUIRED });
 });
 
 const appearance = (el: ProductEditor) =>

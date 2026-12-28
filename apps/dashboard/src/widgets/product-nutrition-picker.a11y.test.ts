@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { registerIcons, type WtIcon } from "@waitron/ui";
+import { EMPTY_REQUIRED, registerIcons, type WtIcon } from "@waitron/ui";
 import { DASHBOARD_ICONS } from "../icons.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
 import { ProductNutritionPicker } from "./product-nutrition-picker.js";
@@ -24,7 +24,7 @@ const values: {
   {
     label: "missing kinds",
     value: { allergens: { gluten: {}, nuts: {} }, dietaryDeclarations: ["vegetarian"] },
-    errors: { "allergens-gluten": "Choose which cereals", "allergens-nuts": "Choose which nuts" },
+    errors: { "allergens-gluten": EMPTY_REQUIRED, "allergens-nuts": EMPTY_REQUIRED },
   },
   { label: "busy", value: { allergens: { eggs: {} }, dietaryDeclarations: ["halal"] }, busy: true },
 ];

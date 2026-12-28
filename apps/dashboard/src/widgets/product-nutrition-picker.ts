@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, css, html, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import {
@@ -5,6 +6,7 @@ import {
   allergenKindChoices,
   baseStyles,
   fieldFeedbackStyles,
+  visuallyHiddenStyles,
   togglePill,
   togglePillStyles,
   type TogglePillOptions,
@@ -39,6 +41,12 @@ export class ProductNutritionPicker extends LitElement {
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-normal);
+      }
+      .visually-hidden {
+        ${visuallyHiddenStyles}
+      }
+      .kinds .toggle-pill[aria-invalid="true"] {
+        border-color: var(--wt-color-danger);
       }
       .kinds {
         flex: 1 0 calc(100% - var(--wt-space-3));
@@ -154,6 +162,10 @@ export class ProductNutritionPicker extends LitElement {
   }
 
   #error(field: string): TemplateResult | typeof nothing {
+    if (this.errors[field] === EMPTY_REQUIRED)
+      return html`<span class="visually-hidden" id=${`${field}-error`}
+        >${t("content_languages.required")}</span
+      >`;
     return this.errors[field]
       ? html`<p class="error" role="alert" id=${`${field}-error`}>${this.errors[field]}</p>`
       : nothing;

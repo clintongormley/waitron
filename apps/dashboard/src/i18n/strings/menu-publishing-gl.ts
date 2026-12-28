@@ -24,8 +24,6 @@ export const galicianMenuPublishing = {
     "A carta da vista previa publicarase o día e á hora que escollas, segundo o reloxo do local ({zone}).",
   "menu_publications.date_label": "Data",
   "menu_publications.time_label": "Hora",
-  "menu_publications.date_required": "Escolle unha data.",
-  "menu_publications.time_required": "Escolle unha hora.",
   "menu_publications.schedule_action": "Programa",
   "menu_publications.late_refusal": "Non se puido confirmar un cambio anterior na programación.",
   "menu_publications.time_skipped": "O reloxo do local non marca as {time} o día {date}.",

@@ -131,7 +131,6 @@ export const basqueProducts = {
   "editor.color_none": "Kolorerik gabe",
   "editor.color_used_by": "{colour}, hauek erabiltzen dute: {names}",
   "editor.name": "Izena",
-  "editor.name_required": "Izena falta da.",
   "editor.price_invalid":
     "Prezioak zero edo handiagoa izan behar du, eta gehienez bi hamartar izan ditzake.",
   "editor.dine_in_vat": "Bertan hartzeko: % {rate} (janari eta edari guztiak)",
@@ -146,7 +145,6 @@ export const basqueProducts = {
   "editor.takeaway_vat_download_report": "Deskargatu txostena",
   "editor.takeaway_vat_changes_shown_again": "Produktuaren BEZ-tasak berriro ageri dira.",
   "editor.takeaway_vat_changes_stale": "Baliteke ageri diren BEZ-tasak eguneratuta ez egotea.",
-  "editor.variant_name_required": "Aldaeraren izena falta da.",
   "editor.variants": "Aldaerak",
   "editor.variant": "Aldaera",
   "editor.edit_variant": "Editatu aldaera",
@@ -295,7 +293,6 @@ export const basqueProducts = {
     "Hemen produktu bat gehitzen baduzu, hau barne hartzen duten karta guztietan ere gehituko da.",
   "add_to_menus.load_error": "{name} gorde da, baina ez da ezein kartatan gehitu.",
   "add_to_menus.failed": "Ezin izan da {name} hemen gehitu: {place}. {reason}",
-  "add_to_menus.none_chosen": "Ez duzu lekurik aukeratu.",
   "add_to_menus.confirm": "Gehitu kartetara",
   "add_to_menus.skip": "Saltatu",
   "inherit.label": "Heredatu",

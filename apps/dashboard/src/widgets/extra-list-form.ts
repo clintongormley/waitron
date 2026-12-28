@@ -1,11 +1,12 @@
 import { isUnreachableReadError } from "@waitron/dashboard-kit";
 import { firstReadNotice } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { fieldStyles } from "@waitron/ui-core/field-styles";
+import { fieldStyles, requiredMarker } from "@waitron/ui-core/field-styles";
 import { unitPresentation } from "@waitron/menu/src/unit-presentation.js";
 import { sameValue } from "./product-editor-model.js";
 import {
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   type DraftScope,
@@ -203,6 +204,9 @@ export class ExtraListForm extends LitElement {
         inset-inline-end: var(--wt-space-1);
         inset-block-start: var(--wt-space-2);
         white-space: nowrap;
+      }
+      .card-label.invalid {
+        color: var(--wt-color-danger);
       }
       .card-label {
         display: none;
@@ -649,7 +653,7 @@ export class ExtraListForm extends LitElement {
 
   #validate(): Record<string, string> {
     const validation: Record<string, string> = {};
-    if (!this.name.trim()) validation.name = t("extras.name_required");
+    if (!this.name.trim()) validation.name = EMPTY_REQUIRED;
     // A blank minimum is the contract's own default of 0 (`row.minPicks === undefined ? 0`), which
     // makes the list optional.
     const minPicks = this.#minPicks();
@@ -674,7 +678,7 @@ export class ExtraListForm extends LitElement {
         if (!item.portion?.trim())
           validation[`item-${index}-portion`] = this.#typedPortion(item)?.trim()
             ? this.#portionRefusal(item.productId)
-            : t("extras.portion_required");
+            : EMPTY_REQUIRED;
         else if (item.portion !== this.#savedPortion(item.id)) {
           try {
             assertQuantityPrecision(
@@ -699,7 +703,7 @@ export class ExtraListForm extends LitElement {
     // An active list is asked on every order of a dish carrying it and there is nothing to answer
     // it with when it offers no product. An inactive list is never asked, so it may be empty — the
     // same split the server makes.
-    if (this.active && this.items.length === 0) validation.items = t("extras.items_required");
+    if (this.active && this.items.length === 0) validation.items = EMPTY_REQUIRED;
     return validation;
   }
 
@@ -906,7 +910,10 @@ export class ExtraListForm extends LitElement {
       <td role="cell" data-test=${`item-${index}-portion-cell`}>
         ${
           this.#asksPortion(item)
-            ? html`<span class="card-label" aria-hidden="true">${t("extras.portion")}</span
+            ? html`<span
+                  class=${errors[`item-${index}-portion`] ? "card-label invalid" : "card-label"}
+                  aria-hidden="true"
+                  >${t("extras.portion")}${requiredMarker(true)}</span
                 ><wt-price-input
                   name=${`item-${index}-portion`}
                   decimal-locale=${currentLocale()}
@@ -1041,7 +1048,7 @@ export class ExtraListForm extends LitElement {
           </tbody>
         </table>
       </div>
-      ${errors.items ? html`<p class="error" data-test="items-error">${errors.items}</p>` : nothing}
+      ${errors.items && errors.items !== EMPTY_REQUIRED ? html`<p class="error" data-test="items-error">${errors.items}</p>` : nothing}
       <div class="item-actions">
         <wt-combobox
           class="picker"
@@ -1057,7 +1064,8 @@ export class ExtraListForm extends LitElement {
               : t("extras.no_products_found")
           }
           .disabled=${this.busy}
-          .error=${this.productPickerError}
+          .required=${this.active && this.items.length === 0}
+          .error=${this.productPickerError || (errors.items === EMPTY_REQUIRED ? EMPTY_REQUIRED : "")}
           .hint=${this.productPickerHint}
           .options=${[
             ...offered.map((product) => ({

@@ -2058,7 +2058,6 @@ export class MenusScreen extends LitElement {
     return html`<dashboard-section-details-form
       data-test="menu-form"
       .nameLabel=${t("menus.name")}
-      .nameRequired=${t("menus.name_required")}
       .validateName=${(name: string) => {
         if (this.menuForm?.id && name === this.menuForm.name) return "";
         return this.menus.some(

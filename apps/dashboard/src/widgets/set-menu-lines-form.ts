@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -125,12 +126,10 @@ export class SetMenuLinesForm extends LitElement {
     const errors: Record<string, string> = {};
     for (const { id, count, courseIds } of this.draft) {
       const amount = Number(count);
-      if (!/^\d+$/.test(count) || amount < 1 || amount > 99)
+      if (!count.trim()) errors[amountField(id)] = EMPTY_REQUIRED;
+      else if (!/^\d+$/.test(count) || amount < 1 || amount > 99)
         errors[amountField(id)] = codeMessage("set_menu.invalid", undefined, { field: "count" });
-      if (courseIds.length === 0)
-        errors[coursesField(id)] = codeMessage("set_menu.invalid", undefined, {
-          field: "courseIds",
-        });
+      if (courseIds.length === 0) errors[coursesField(id)] = EMPTY_REQUIRED;
     }
     return errors;
   }
@@ -198,6 +197,7 @@ export class SetMenuLinesForm extends LitElement {
         )}
         <wt-combobox
           name="course"
+          .required=${courseIds.length === 0}
           label=${names.length ? t("menus.set_menu_or_course") : t("menus.set_menu_choose_course")}
           searchPlaceholder=${t("categories.combobox_search")}
           noResultsLabel=${t("categories.combobox_no_results")}

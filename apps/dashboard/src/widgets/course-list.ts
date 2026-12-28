@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { guideHref } from "../help-guide.js";
 import {
   rowActionTail,
@@ -395,7 +396,7 @@ export class CourseList extends LitElement {
     const name = edit.name.trim();
     if (name === "") {
       if (edit.id === NEW && via === "leave") this.#close(edit, false);
-      else this.#mark(edit, t("kitchen.course_name_required"));
+      else this.#mark(edit, EMPTY_REQUIRED);
       return;
     }
     if (edit.id !== NEW && name === this.courses.find((course) => course.id === edit.id)?.name) {

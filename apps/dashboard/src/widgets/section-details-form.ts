@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LocaleChangeController } from "../state/locale-controller.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -73,7 +74,6 @@ export class SectionDetailsForm extends LitElement {
   @property({ attribute: false }) draftParent?: object;
   @property() heading = "";
   @property() nameLabel = "";
-  @property() nameRequired = "";
   @property({ attribute: false }) validateName?: (name: string) => string;
   @property({ attribute: false }) api?: ImageUploader;
   @property({ attribute: false }) refusal: unknown = null;
@@ -152,7 +152,7 @@ export class SectionDetailsForm extends LitElement {
   #validate(): Record<string, string> {
     const error = this.internalName.trim()
       ? this.validateName?.(this.internalName.trim())
-      : this.nameRequired || t("sections.internal_name_required");
+      : EMPTY_REQUIRED;
     return error ? { internalName: error } : {};
   }
 

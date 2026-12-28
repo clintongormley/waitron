@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import type { AllergenDeclaration } from "../api/orders-api.js";
 import {
   validateAllergens,
@@ -43,7 +44,7 @@ export function nutritionErrors(value: AllergenDeclaration): Record<string, stri
       validateAllergens({ [code]: entry });
     } catch (error) {
       const field = codeOf(error) === "allergen.kinds_required" ? `allergens-${code}` : "allergens";
-      errors[field] = allergenRefusalText(error);
+      errors[field] = field === "allergens" ? allergenRefusalText(error) : EMPTY_REQUIRED;
     }
   }
   return errors;

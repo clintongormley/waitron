@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
 import { userEvent } from "vitest/browser";
@@ -45,6 +46,20 @@ async function open(seed?: string) {
     add: root.querySelector<HTMLElementTagNameMap["wt-button"]>('[data-test="add"]')!,
   };
 }
+
+it("marks a cleared suggestion on Add and clears the mark on correction", async () => {
+  const { el, add, name, input } = await open();
+  await userEvent.fill(input, " ");
+  expect(add.disabled).toBe(false);
+  await userEvent.click(add);
+  await expect.poll(() => name.error).toBe(EMPTY_REQUIRED);
+  expect(input.getRootNode()).toHaveProperty("activeElement", input);
+  expect(el.submit).not.toHaveBeenCalled();
+  expect(add.disabled).toBe(true);
+  await userEvent.fill(input, "Soup");
+  expect(name.error).toBe("");
+  expect(add.disabled).toBe(false);
+});
 
 it("can add its suggested name without editing it", async () => {
   const { el, input, add } = await open();

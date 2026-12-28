@@ -75,8 +75,8 @@ Coa sección pechada só ves os nomes que escribiches. Consulta a guía de [idio
 
 Cada lista ten un interruptor **Activa**. Na súa páxina verás **Activa** ou **Desactivada**.
 Para gardar unha lista activa tes que ofrecer algo que se poida escoller. Se a lista de extras
-non ten produtos, o formulario pídeche que engadas un ou desactives a lista. Se a lista de opcións
-non ten ningunha dispoñible, pídeche que engadas ou actives unha ou que desactives a lista.
+non ten produtos, engade un. Se a lista de opcións non ten ningunha dispoñible, engade ou activa
+unha. Se aínda estás a preparar a lista, desactívaa ata que estea lista.
 
 A opción que marques como **Predeterminada** aplícase ás novas seleccións. Se se esgota, segue
 marcada na lista, pero o punto de venda deixa a selección en branco ata que volva estar dispoñible.

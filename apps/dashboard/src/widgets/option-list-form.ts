@@ -4,6 +4,7 @@ import {
   itemEditLink,
   rowActionTail,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   ListRefusalActions,
   saveActionState,
@@ -334,9 +335,9 @@ export class OptionListForm extends LitElement {
 
   #validate(): Record<string, string> {
     const validation: Record<string, string> = {};
-    if (!this.name.trim()) validation.name = t("options.name_required");
+    if (!this.name.trim()) validation.name = EMPTY_REQUIRED;
     if (this.active && !this.labels.some((label) => label.available))
-      validation.labels = t("options.labels_required");
+      validation.labels = EMPTY_REQUIRED;
     return validation;
   }
 
@@ -728,13 +729,15 @@ export class OptionListForm extends LitElement {
         </table>
       </div>
       ${
-        errors.labels
+        errors.labels && errors.labels !== EMPTY_REQUIRED
           ? html`<p class="error" data-test="labels-error">${errors.labels}</p>`
           : nothing
       }
       <div class="new-option-row">
         <wt-input
           name="new-option"
+          .required=${this.active && !this.labels.some((label) => label.available)}
+          .error=${errors.labels === EMPTY_REQUIRED && !pendingName ? EMPTY_REQUIRED : ""}
           label=${t("options.new_option")}
           hint=${t("options.new_option_hint")}
           .value=${this.newOption}
@@ -787,8 +790,7 @@ export class OptionListForm extends LitElement {
     const fields = this.#fields(errors);
     const byLabel = this.#errorsByLabel(errors);
     const validation = this.#feedback.attempted ? this.#validate() : {};
-    if (validation.labels) fieldKeys.delete("labels");
-    const bottom = this.#feedback.message({ ...errors, labels: validation.labels }, fieldKeys);
+    const bottom = this.#feedback.message({ ...errors, labels: undefined }, fieldKeys);
     const invalid = Object.keys(validation).length > 0 || this.#pendingOptionName !== "";
     const saveAction = saveActionState(this.#scope);
     return html`<wt-modal

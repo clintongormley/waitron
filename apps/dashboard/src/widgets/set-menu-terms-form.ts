@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -152,9 +153,10 @@ export class SetMenuTermsForm extends LitElement {
 
   #validate(): Record<string, string> {
     const errors: Record<string, string> = {};
-    if (!this.draft.name.trim()) errors.name = t("menus.set_menu_name_required");
+    if (!this.draft.name.trim()) errors.name = EMPTY_REQUIRED;
     const price = this.draft.setPrice;
-    if (!isProductPrice(price) || stringToCents(price) > MAX_SET_MENU_AMOUNT_CENTS)
+    if (!price.trim()) errors.setPrice = EMPTY_REQUIRED;
+    else if (!isProductPrice(price) || stringToCents(price) > MAX_SET_MENU_AMOUNT_CENTS)
       errors.setPrice = codeMessage("set_menu.invalid", undefined, { field: "setPrice" });
     return errors;
   }

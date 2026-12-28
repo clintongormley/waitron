@@ -53,11 +53,6 @@ export const catalanReceiptsAndPurchases = {
   "purchase.line_kind": "Classe",
   "purchase.add_line": "Afegeix una línia",
   "purchase.remove_line": "Elimina la línia",
-  "purchase.supplier_tax_id_required": "Falta el NIF del proveïdor.",
-  "purchase.supplier_name_required": "Falta el nom del proveïdor.",
-  "purchase.supplier_invoice_number_required": "Falta el número de factura.",
-  "purchase.issued_on_required": "Falta la data d’emissió de la factura.",
-  "purchase.received_on_required": "Falta la data de recepció de la factura.",
   "purchase.amount_invalid":
     "L’import ha de ser igual o superior a 0, amb un màxim de dos decimals i sense zeros sobrers al principi.",
   "purchase.percentage_invalid":

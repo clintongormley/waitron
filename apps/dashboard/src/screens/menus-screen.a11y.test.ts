@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { chooseMenuColour } from "../widgets/test-helpers.js";
 import { useLocale } from "../testing/locale-setup.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -397,7 +398,7 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
     const name = q(el, '[data-test="menu-form"]').shadowRoot!.querySelector(
       'wt-input[name="internalName"]',
     )!;
-    expect((name as HTMLElementTagNameMap["wt-input"]).error).toBe(t("menus.name_required"));
+    expect((name as HTMLElementTagNameMap["wt-input"]).error).toBe(EMPTY_REQUIRED);
     await expectNoA11yViolations(host);
   });
 
@@ -529,9 +530,7 @@ describe.each(["light", "dark"] as const)("menus screen (%s)", (theme) => {
         const name = q(el, '[data-test="section-form"]').shadowRoot!.querySelector(
           'wt-input[name="internalName"]',
         )!;
-        expect((name as HTMLElementTagNameMap["wt-input"]).error).toBe(
-          t("sections.internal_name_required"),
-        );
+        expect((name as HTMLElementTagNameMap["wt-input"]).error).toBe(EMPTY_REQUIRED);
       }
       await expectNoA11yViolations(host);
     },

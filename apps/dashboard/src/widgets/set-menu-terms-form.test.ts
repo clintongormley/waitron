@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type { DashboardApi } from "../api/client.js";
@@ -165,13 +166,22 @@ it("sends only the changed term when renaming an existing set menu", async () =>
   );
 });
 
+it("marks a cleared price without a sentence", async () => {
+  const { root, updateMenuDetails } = await mount();
+  change(root, "setPrice", "");
+  await vi.waitFor(() => expect(save(root).disabled).toBe(false));
+  save(root).click();
+  await vi.waitFor(() => expect(root.querySelector("wt-price-input")!.error).toBe(EMPTY_REQUIRED));
+  expect(updateMenuDetails).not.toHaveBeenCalled();
+});
+
 it("refuses a blank name beside the name and sends nothing", async () => {
   const { root, updateMenuDetails } = await mount();
   change(root, "name", "   ");
   await vi.waitFor(() => expect(save(root).disabled).toBe(false));
   save(root).click();
   const name = root.querySelector<HTMLElementTagNameMap["wt-input"]>('[name="name"]')!;
-  await vi.waitFor(() => expect(name.error).toBe("Enter a name for the set menu."));
+  await vi.waitFor(() => expect(name.error).toBe(EMPTY_REQUIRED));
   expect(updateMenuDetails).not.toHaveBeenCalled();
 });
 

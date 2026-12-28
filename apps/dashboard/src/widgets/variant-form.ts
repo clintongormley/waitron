@@ -4,6 +4,7 @@ import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import { comparablePrice, sameValue } from "./product-editor-model.js";
 import {
   baseStyles,
+  EMPTY_REQUIRED,
   FormFeedback,
   submitOnEnter,
   draftScopeFor,
@@ -151,7 +152,7 @@ export class VariantForm extends LitElement {
   /** Keyed in render order, so the first key is the field focus lands in. */
   #validate(): Record<string, string> {
     const errors: Record<string, string> = {};
-    if (!this.name.trim()) errors.name = t("editor.variant_name_required");
+    if (!this.name.trim()) errors.name = EMPTY_REQUIRED;
     if (this.unitPrice.trim() !== "" && !isProductPrice(this.unitPrice))
       errors.unitPrice = t("editor.price_invalid");
     return errors;

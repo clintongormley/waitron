@@ -138,12 +138,15 @@ it("nutrition keeps incomplete kinds dirty and marks both fields after an attemp
   const picker = await open(el);
   expect(submit).not.toHaveBeenCalled();
   expect(fold.open).toBe(true);
-  expect(picker.shadowRoot!.querySelector("#allergens-gluten-error")!.textContent).toBe(
-    "Choose which cereals",
-  );
-  expect(picker.shadowRoot!.querySelector("#allergens-nuts-error")!.textContent).toBe(
-    "Choose which nuts",
-  );
+  for (const kind of ["gluten", "nuts"]) {
+    const pill = picker.shadowRoot!.querySelector<HTMLElement>(`[name="allergens-${kind}"]`)!;
+    expect(pill.getAttribute("aria-invalid")).toBe("true");
+    const description = picker.shadowRoot!.getElementById(pill.getAttribute("aria-describedby")!)!;
+    expect(description.textContent).toBe("Required");
+    expect(description.classList.contains("visually-hidden")).toBe(true);
+    description.style.color = "var(--wt-color-danger)";
+    expect(getComputedStyle(pill).borderTopColor).toBe(getComputedStyle(description).color);
+  }
   expect(saveButton(el).disabled).toBe(true);
   await expect
     .poll(() => picker.shadowRoot!.activeElement?.getAttribute("name"))

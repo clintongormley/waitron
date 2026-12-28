@@ -61,7 +61,6 @@ export const catalanSetMenus = {
     "{name} compta com a {course}, però cap línia no inclou aquest ordre de plat.",
   "menus.set_menu_dish_without_course": "{name} no té cap ordre de plat.",
   "menus.set_menu_dish_by_measure": "{name} ara es ven a pes o per mesura.",
-  "menus.set_menu_name_required": "Falta el nom del menú tancat.",
   "menus.set_menu_name_taken": "Una altra carta o un altre menú tancat ja té aquest nom.",
   "menus.set_menu_delete_product_count_one": "Aquest menú tancat inclou 1 producte.",
   "menus.set_menu_delete_product_count": "Aquest menú tancat inclou {count} productes.",
