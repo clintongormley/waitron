@@ -622,6 +622,9 @@ export const customerMenuPageStyles = [
       font-size: calc(1.4 * var(--wt-font-size-xl));
       margin-block-end: var(--wt-space-1);
     }
+    .detail > wt-notice {
+      display: block;
+    }
     .detail > :is(.place, wt-notice) {
       margin-block-end: var(--wt-space-3);
     }
@@ -926,8 +929,8 @@ export const customerMenuPageStyles = [
         grid-column: 1;
         grid-row: 3;
       }
-      header > .form-message ~ wt-notice {
-        grid-row: 4;
+      header > :is(.form-message, wt-notice) ~ wt-notice {
+        grid-row: auto;
       }
       header > search {
         align-self: end;

@@ -965,7 +965,7 @@ export class CustomerMenuPage extends LitElement {
                 ${detailImage ? html`<img @error=${this.standalone ? retryPhoto : nothing} src=${detailImage} alt="" />` : nothing}
               </div>
               ${staticHtml`<${titleTag} class="menu-title" tabindex="-1">${detail.member.name}</${titleTag}>`}
-              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${allergenNotice}${this.#reportLink(words, detail.member)}`}
+              ${detail.member.kind === "basket" ? html`${place}${notice}${order?.order}${placeCard.timeFoot(this, words)}` : html`${this.orderState === "closed" ? place : nothing}${notice[0]}${detailContent(subtitleTag, detail.member, words, menu.language, this.excluded, filtered, choices, dishWarning(words, detailSoldOut, basket && detail.member.kind === "product" && detail.member.counted === false && !detail.member.measure), setChoices)}${allergenNotice}${this.#reportLink(words, detail.member)}`}
               ${choices?.foot ?? setChoices?.foot}${choices?.warning}
             </div>`
           : nothing

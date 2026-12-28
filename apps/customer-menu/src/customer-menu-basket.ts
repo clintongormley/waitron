@@ -73,16 +73,12 @@ export type SavedEntry =
 
 type BasketCounts = Map<string, DishEntry | SetSelection>;
 
-export function takeMissingOffers(
-  menu: PublicGuestMenu,
-  previous: PublicGuestMenu,
-  counts: BasketCounts,
-) {
+export function takeMissing(menu: PublicGuestMenu, old: PublicGuestMenu, counts: BasketCounts) {
   const missing = [];
   for (const [id, entry] of counts) {
     if (!("offer" in entry)) continue;
     if (findGuestDish(menu.members, (item) => item.menuItemId === entry.offer)) continue;
-    missing.push(rememberDish(previous, entry));
+    missing.push(rememberDish(old, entry));
     counts.delete(id);
   }
   return missing;
