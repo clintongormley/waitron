@@ -2,6 +2,7 @@ import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import * as disk from "./disk-usage.js";
 import { writeBackupRoomNote } from "./backup-room-note.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
@@ -307,7 +308,20 @@ it("shows the largest disk uses first on full-disk starts and resets only", asyn
     now: () => new Date(),
     log: vi.fn(),
   });
+  const logDir = join(root, "logs");
+  await mkdir(logDir);
+  await writeFile(join(logDir, "box.log"), Buffer.alloc(8000));
+  const read = disk.readDiskUsage;
+  const measured = vi
+    .spyOn(disk, "readDiskUsage")
+    .mockImplementation((args) =>
+      read({ ...args, statfs: async () => ({ blocks: 100000, bfree: 0, bavail: 0, frsize: 1 }) }),
+    );
+  onTestFinished(() => {
+    measured.mockRestore();
+  });
   const deps = {
+    logDir,
     box: { roots: { stateDir, venueDir }, baseEnv: { WAITRON_NODE_ID: nodeId } },
     state: { ...FRESH, level: "recovery" as const, lastErrorCode: "storage.disk_full" },
   };
@@ -319,7 +333,8 @@ it("shows the largest disk uses first on full-disk starts and resets only", asyn
     "This restaurant's data and photos",
     "Backups on this box",
   ]);
-  expect((await page.locator("dl dd").allTextContents()).slice(1)).toEqual([
+  expect(await page.locator("dl dd").allTextContents()).toEqual([
+    "40 kB",
     "30 kB",
     "20 kB",
     "10 kB",
@@ -330,20 +345,11 @@ it("shows the largest disk uses first on full-disk starts and resets only", asyn
   expect(await page.locator("dl dd").last().textContent()).toBe("10 kB");
   await page.setViewportSize({ width: 320, height: 844 });
   await page.goto("https://box.example/?box-language=es-ES");
-  expect.soft(await page.locator("html").evaluate((el) => el.scrollWidth)).toBe(320);
-  expect
-    .soft(
-      await page
-        .locator("dl dd")
-        .first()
-        .evaluate((el) => el.offsetHeight),
-    )
-    .toBe(
-      await page
-        .locator("dl dd")
-        .last()
-        .evaluate((el) => el.offsetHeight),
-    );
+  expect(await page.locator("html").evaluate((el) => el.scrollWidth)).toBe(320);
+  const heights = await page
+    .locator("dl dd")
+    .evaluateAll((cells) => cells.map((cell) => cell.clientHeight));
+  expect(new Set(heights).size).toBe(1);
   const box = { roots: deps.box.roots, baseEnv: { WAITRON_LOCAL_BACKUPS_DIR: dir } };
   serve(startOf({ ...deps, box }));
   await page.goto("https://box.example/");
