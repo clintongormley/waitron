@@ -115,7 +115,7 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box":
     "Ez da aurreko Waitron zerbitzariari buruz eman duzun erantzuna onartu.",
   "restore_bucket.back": "Atzera",
-  "cloud_restore.recent": "Goizegi da etengabeko kopia leheneratzeko, duela gutxi eguneratu baita.",
+  "cloud_restore.recent": "Baliteke aurreko Waitron zerbitzaria oraindik martxan egotea.",
   "cloud_restore.heading": "Leheneratu Waitron Cloudetik",
   "cloud_restore.start": "Hasi berreskuratzea Cloudetik",
   "cloud_restore.expired": "Berreskuratze-eskaera hau iraungi da.",

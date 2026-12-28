@@ -1055,7 +1055,7 @@ export class SetupApp extends LitElement {
   @state() private restoreOtherKey?: { keyName?: string };
   /** Set when a send was refused because the replacement box was not confirmed off. */
   @state() private restoreSuccessorRefused = false;
-  /** Handed to the archive screen with a refusal, or on Back from the file's live backup, so the owner's entries are kept. */
+  /** Handed to the archive screen with a refusal, or on Back from the file's continuous copy, so the owner's entries are kept. */
   @state() private restoreRequest?: KeptRestoreRequest;
   #archiveRestoreAttempt = 0;
   #bucketRestoreAttempt = 0;

@@ -509,8 +509,8 @@ export class SetupRestoreCheck extends LitElement {
   }
 
   /**
-   * `answer`, or that the live backup is newer when nothing said since the last change stands.
-   * While a question below the ticks shows its own red sentence, the live backup's stays away.
+   * `answer`, or that the continuous copy is newer when nothing said since the last change stands.
+   * While a question below the ticks shows its own red sentence, the continuous copy's stays away.
    */
   #redLine(answer: string): string {
     const questioned = this.#askingOldBox || this.preview?.successorNodeId !== undefined;

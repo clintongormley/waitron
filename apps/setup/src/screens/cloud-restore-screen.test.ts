@@ -184,7 +184,19 @@ describe("Cloud restore screen", () => {
   it("names the dated copies, leaves nightly rows unlabelled and reveals older choices", async () => {
     const view = approvedView();
     const points = (
-      ["weekly", "continuous", "monthly", undefined, undefined, undefined] as const
+      [
+        "weekly",
+        "continuous",
+        "monthly",
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+        undefined,
+      ] as const
     ).map((kind, i) => ({
       ...view.point,
       id: String(i),
@@ -200,8 +212,12 @@ describe("Cloud restore screen", () => {
     );
     q(el, "[data-test=show-more]")!.click();
     await el.updateComplete;
-    expect(rows()).toHaveLength(6);
+    expect(rows()).toHaveLength(10);
     expect(el.shadowRoot!.activeElement).toBe(rows()[5]!.querySelector("input"));
+    q(el, "[data-test=show-more]")!.click();
+    await el.updateComplete;
+    expect(rows()).toHaveLength(11);
+    expect(el.shadowRoot!.activeElement).toBe(rows()[10]!.querySelector("input"));
     expect(q(el, "[data-test=show-more]")).toBeNull();
   });
   it("reviews the newer continuous copy under the same approval without carrying over the ticks", async () => {
@@ -238,7 +254,72 @@ describe("Cloud restore screen", () => {
       newer.capturedAt,
     );
     expect(ticksOf(el)).toEqual([false, false, false]);
+    expect(await bottomOf(checkOf(el)!)).toBe("");
     expect(inCheck(el, "use-live")).toBeNull();
+  });
+  it("keeps older choices visible and does not recommend a stalled continuous copy", async () => {
+    const view = approvedView();
+    const points = Array.from({ length: 6 }, (_, i) => ({
+      ...view.point,
+      id: String(i),
+      kind: i === 1 ? ("continuous" as const) : ("weekly" as const),
+      capturedAt: new Date(Date.parse(view.point.capturedAt) - i * 86400000).toISOString(),
+    }));
+    const { el } = await mountApproved({ view: { ...view, point: points[5], points } });
+    expect((q(el, "[name=backup-copy]:checked") as HTMLInputElement).value).toBe("5");
+    await reviewed(el);
+    expect(inCheck(el, "use-live")).toBeNull();
+    inCheck(el, "back")!.click();
+    await pageBefore(el);
+    el.view = { ...el.view!, point: points[2] };
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelectorAll("[name=backup-copy]")).toHaveLength(6);
+  });
+  it.each(["fixed", "same time"] as const)("offers no switch for %s", async (reason) => {
+    const view = approvedView();
+    const first = {
+      ...view.point,
+      id: "b".repeat(64),
+      kind: "continuous" as const,
+      capturedAt: reason === "fixed" ? "2026-09-25T10:00:00.000Z" : view.point.capturedAt,
+    };
+    const { el } = await mountApproved({
+      view: {
+        ...view,
+        points: [first, view.point],
+        selectionNotice: reason === "fixed" ? "fixed" : undefined,
+      },
+    });
+    await reviewed(el);
+    expect(inCheck(el, "use-live")).toBeNull();
+  });
+  it("keeps the key when only the retention label changes", async () => {
+    const { el } = await mountApproved();
+    el.view = { ...el.view!, point: { ...el.view!.point!, kind: "monthly" } };
+    await el.updateComplete;
+    expect(el.readConfirmation().masterKey).toBe(KEY);
+  });
+  it("returns focus to the selected backup when switching fails", async () => {
+    const view = approvedView();
+    const newer = {
+      ...view.point,
+      id: "b".repeat(64),
+      kind: "continuous" as const,
+      capturedAt: "2026-09-25T10:00:00.000Z",
+    };
+    const { el, host } = await mountApproved({ view: { ...view, points: [newer, view.point] } });
+    await reviewed(el);
+    host.addEventListener("cloud-restore-action", () => {
+      el.busy = true;
+    });
+    inCheck(el, "use-live")!.click();
+    await pageBefore(el);
+    el.busy = false;
+    await el.updateComplete;
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[name=backup-copy]:checked"));
+    el.view = { ...el.view!, point: newer };
+    await el.updateComplete;
+    expect(el.readConfirmation().masterKey).toBe("");
   });
   it("returns keyboard focus to the radio after a choice is confirmed", async () => {
     const view = approvedView();
@@ -597,7 +678,7 @@ describe("Cloud restore screen", () => {
       "restore.stream_disk_full",
       "The box does not have enough free space to restore this backup, or could not measure its free space.",
     ],
-    ["restore.stream_source_live", "The continuous copy changed too recently to restore it."],
+    ["restore.stream_source_live", "The old box may still be working."],
   ])("says why Cloud could not review the copy for %s", async (code, message) => {
     const { el, previewCloudRestore } = await mountApproved();
     previewCloudRestore.mockRejectedValueOnce({ code });

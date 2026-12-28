@@ -157,7 +157,7 @@ Para Waitron Cloud, elige **Iniciar la recuperación desde Cloud**, introduce el
 muestra la página en tu cuenta de Waitron Cloud (**Abrir Waitron Cloud**) y aprueba allí la
 solicitud. En el servidor, elige **Comprobar la aprobación**. El servidor selecciona la copia
 indicada en la aprobación de Cloud o la copia comprobada más reciente si no se indicó ninguna.
-Elige **Mostrar más** para ver copias anteriores. Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
+Si hay más de cinco copias, elige **Mostrar más** para ver copias anteriores. Comprueba la fecha y la hora de la copia seleccionada. Introduce su **Clave maestra** o elige
 su paquete de recuperación. También puedes elegir otra copia después de pulsar **Revisar copia**.
 Si la página muestra «¿Restaurar esta copia de seguridad?», pulsa antes **Volver**. Selecciona la
 otra copia, introduce su clave maestra y vuelve a pulsar **Revisar copia**. Si todavía no hay copias
@@ -182,7 +182,9 @@ En «¿Restaurar esta copia de seguridad?», comprueba la fecha de la copia. Si 
 copia de seguridad. Pueden faltar ventas y cambios recientes. La restauración sustituye la base de datos
 de este servidor. Se pierden las ventas y los cambios posteriores a la copia.
 
-Si la página muestra **Copia continua**, la copia de tu ubicación de la copia de seguridad se actualizó después de crear el archivo que elegiste. Elige **Usar la copia continua** para revisarla, con su ubicación y su clave maestra ya rellenadas. **Volver** te devuelve al archivo. Si el servidor no puede consultar esa ubicación, la página no dice nada.
+Si Waitron Cloud ofrece una copia continua más reciente, elige **Usar la copia continua** para revisarla con la misma aprobación. **Volver** te devuelve a la lista.
+
+Para un archivo, si la página muestra **Copia continua**, la copia de tu ubicación de la copia de seguridad se actualizó después de crear el archivo que elegiste. Elige **Usar la copia continua** para revisarla, con su ubicación y su clave maestra ya rellenadas. **Volver** te devuelve al archivo. Si el servidor no puede consultar esa ubicación, la página no dice nada.
 
 En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que se cumple.
 

@@ -51,6 +51,10 @@ export const helpLinkStyles = css`
 `;
 
 export const backupChoiceStyles = css`
+  .more {
+    display: block;
+    margin-block-end: var(--wt-space-2);
+  }
   fieldset:where(.backup-choices) {
     margin: 0;
     padding: 0;

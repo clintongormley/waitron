@@ -43,6 +43,8 @@ export interface CloudRestoreRetry extends CloudRestoreConfirmation {
   reviewAgain: boolean;
 }
 
+const pageSize = 5;
+
 @customElement("setup-cloud-restore-screen")
 export class SetupCloudRestoreScreen extends LitElement {
   static override styles = [
@@ -105,7 +107,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   @property({ type: Boolean }) liveUnknown = false;
   /** The send was refused because the replacement box was not confirmed off. */
   @property({ type: Boolean }) successorRefused = false;
-  @state() private expandedRequest?: string;
+  @state() private limit = pageSize;
   @state() private masterKey = "";
   @state() private previewKeyRefusal?: ApiError;
   private readonly feedback = new FormFeedback(this);
@@ -139,7 +141,7 @@ export class SetupCloudRestoreScreen extends LitElement {
 
   #currentApprovalBinding(): string | undefined {
     return this.view?.state === "approved" && this.view.point
-      ? JSON.stringify([this.view.requestId, this.view.point])
+      ? JSON.stringify([this.view.requestId, { ...this.view.point, kind: undefined }])
       : undefined;
   }
 
@@ -154,6 +156,11 @@ export class SetupCloudRestoreScreen extends LitElement {
   override willUpdate(changed: PropertyValues<this>): void {
     if (changed.has("refusal")) this.feedback.newRefusal("refusal");
     if (changed.has("invalidField")) this.feedback.newRefusal("field");
+    if (changed.has("view")) {
+      if (changed.get("view")?.requestId !== this.view?.requestId) this.limit = pageSize;
+      const selected = this.view?.points?.findIndex((p) => p.id === this.view?.point?.id) ?? -1;
+      this.limit = Math.max(this.limit, Math.ceil((selected + 1) / pageSize) * pageSize);
+    }
     const binding = this.#currentApprovalBinding();
     if (binding !== this.#approvalBinding) {
       const confirmation =
@@ -264,15 +271,15 @@ export class SetupCloudRestoreScreen extends LitElement {
   #copy(): TemplateResult {
     const view = this.view!;
     const point = view.point!;
+    const first = view.points?.[0];
     const newer =
-      view.selectionNotice === "fixed"
-        ? undefined
-        : view.points?.find(
-            (p) =>
-              p.kind === "continuous" && Date.parse(p.capturedAt) > Date.parse(point.capturedAt),
-          );
+      view.selectionNotice !== "fixed" &&
+      first?.kind === "continuous" &&
+      Date.parse(first.capturedAt) > Date.parse(point.capturedAt)
+        ? first
+        : undefined;
     return html`<setup-recovery-copy
-      .kept=${this.#return.returned}
+      .kept=${this.#return.returned && this.#refusedSourceId !== undefined}
       .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
       .refusal=${this.refusal}
       .liveSince=${this.liveSince}
@@ -286,6 +293,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       @use-live-backup=${(event: Event) => {
         event.stopPropagation();
         if (!newer || this.busy) return;
+        this.#returnChoiceFocus = true;
         this.#reviewChoice = { requestId: view.requestId, id: newer.id };
         this.#return.copy?.back();
         this.#dispatchAction({ action: "select", pointId: newer.id });
@@ -315,12 +323,7 @@ export class SetupCloudRestoreScreen extends LitElement {
   #pageBefore(): TemplateResult {
     const approved = this.view?.state === "approved" && this.view.point;
     const choices = this.view?.state === "approved" ? this.view.points : undefined;
-    const visible =
-      choices &&
-      this.expandedRequest !== this.view?.requestId &&
-      (!approved || choices.findIndex((p) => p.id === approved.id) < 5)
-        ? choices.slice(0, 5)
-        : choices;
+    const visible = choices?.slice(0, this.limit);
     const notice = this.view?.selectionNotice;
     const selectionLocked = this.busy || this.#return.reviewing || notice === "fixed";
     const keyRefusal = this.#keyRefusal;
@@ -427,12 +430,13 @@ export class SetupCloudRestoreScreen extends LitElement {
                         ${
                           visible.length < choices!.length
                             ? html`<wt-button
+                                class="more"
                                 data-test="show-more"
                                 variant="ghost"
                                 size="sm"
                                 ?disabled=${selectionLocked}
                                 @click=${async () => {
-                                  this.expandedRequest = this.view!.requestId;
+                                  this.limit += pageSize;
                                   await this.updateComplete;
                                   this.shadowRoot!.querySelectorAll<HTMLInputElement>(
                                     "[name=backup-copy]",

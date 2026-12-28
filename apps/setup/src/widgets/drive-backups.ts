@@ -90,10 +90,6 @@ export class SetupDriveBackups extends LitElement {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
       }
-      .more {
-        display: block;
-        margin-block-end: var(--wt-space-2);
-      }
       .required {
         color: var(--wt-color-danger);
       }

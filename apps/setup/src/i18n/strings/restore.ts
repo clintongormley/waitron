@@ -107,7 +107,7 @@ export const restoreEn = {
   "restore_bucket.check.old_box": "Your answer about the old box was not accepted.",
   "restore_bucket.back": "Back",
 
-  "cloud_restore.recent": "The continuous copy changed too recently to restore it.",
+  "cloud_restore.recent": "The old box may still be working.",
   "cloud_restore.heading": "Restore from Waitron Cloud",
   "cloud_restore.start": "Start Cloud recovery",
   "cloud_restore.expired": "This recovery request has expired.",
@@ -282,8 +282,7 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box": "No se ha aceptado tu respuesta sobre el servidor anterior.",
   "restore_bucket.back": "Volver",
 
-  "cloud_restore.recent":
-    "La copia continua se ha actualizado hace demasiado poco para restaurarla.",
+  "cloud_restore.recent": "Puede que el servidor anterior siga funcionando.",
   "cloud_restore.heading": "Restaurar desde Waitron Cloud",
   "cloud_restore.start": "Iniciar la recuperación desde Cloud",
   "cloud_restore.expired": "Esta solicitud de recuperación ha caducado.",
@@ -459,7 +458,7 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore_bucket.check.old_box": "No s’ha acceptat la resposta sobre el servidor antic.",
   "restore_bucket.back": "Enrere",
 
-  "cloud_restore.recent": "La còpia contínua s’ha actualitzat fa massa poc per restaurar-la.",
+  "cloud_restore.recent": "Pot ser que el servidor anterior encara funcioni.",
   "cloud_restore.heading": "Restaura des de Waitron Cloud",
   "cloud_restore.start": "Inicia la recuperació de Cloud",
   "cloud_restore.expired": "La sol·licitud de recuperació ha caducat.",
@@ -550,6 +549,7 @@ export const restoreValencia = {
   "restore_bucket.find": "Cerca còpies",
   "restore_bucket.empty": "No s’ha trobat cap còpia de seguretat en esta ubicació.",
   "restore_bucket.heading": "Restaura des de la meua ubicació de la còpia de seguretat",
+  "cloud_restore.recent": "Pot ser que el servidor anterior encara funcione.",
   "cloud_restore.enter_code": "Introduïx este codi en el compte de Waitron Cloud:",
   "cloud_restore.open_cloud": "Obri Waitron Cloud",
   "cloud_restore.no_checked_copies":

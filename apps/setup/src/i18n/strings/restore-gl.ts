@@ -109,7 +109,7 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
     "Os datos da localización das copias de seguridade están incompletos ou non son válidos.",
   "restore_bucket.check.old_box": "Non se aceptou a túa resposta sobre o servidor anterior.",
   "restore_bucket.back": "Volve",
-  "cloud_restore.recent": "A copia continua actualizouse hai demasiado pouco para restaurala.",
+  "cloud_restore.recent": "É posible que o servidor anterior siga funcionando.",
   "cloud_restore.heading": "Restaura desde Waitron Cloud",
   "cloud_restore.start": "Inicia a recuperación desde Cloud",
   "cloud_restore.expired": "Esta solicitude de recuperación caducou.",
