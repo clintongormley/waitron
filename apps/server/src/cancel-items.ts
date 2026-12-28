@@ -1,5 +1,5 @@
 import { and, eq, inArray } from "drizzle-orm";
-import { workingOrderLines, type Transaction } from "@waitron/db";
+import { workingOrderLines, workingOrders, type Transaction } from "@waitron/db";
 import { AppError, stringToThousandths, thousandthsToDecimal } from "@waitron/shared";
 import type { CheckedApprover } from "./adjustments-apply.js";
 import {
@@ -21,9 +21,17 @@ import {
   type DishLines,
   type SeveralDishesAnswer,
 } from "./several-dishes.js";
-import { assertTabOpen } from "./stored-order-lines.js";
 import type { TradingAdmission } from "./trading-admission.js";
-import type { TradingContext } from "./trading-context.js";
+import { reopenBill } from "./bill-reopen.js";
+import { requireOrderBillEditor } from "./bill-editing.js";
+import {
+  pricedByFinishPreview,
+  readFinishMoney,
+  checkFreeItemPairing,
+} from "./finish-party-service.js";
+import { holdReceiptDiscountsAgain } from "./split-after-print-discounts.js";
+import type { TillSaleDeps } from "./working-order-context.js";
+import type { DeviceRequestConfig } from "./trading-context.js";
 import { readOrderRevision, type OrderAttendance } from "./working-order-context.js";
 import "./errors.js";
 
@@ -52,14 +60,17 @@ export type CancelItemsCommand = Omit<CancelItemsAsk, "approver"> & {
   approver?: CheckedApprover;
 };
 
-/** How much of the dish can still be cancelled on an open bill, in thousandths. */
+/** How much of the dish can still be cancelled in thousandths. */
 function cancellable({ lineId, lineIds }: DishLines, context: CancellationContext): number {
   const ids = lineIds ?? [lineId];
   return context.components
     .filter((row) => ids.includes(row.lineId))
     .reduce(
-      (total, { quantity, cancelledQuantity }) =>
-        total + stringToThousandths(quantity) - stringToThousandths(cancelledQuantity),
+      (total, { quantity, cancelledQuantity, servedQuantity }) =>
+        total +
+        stringToThousandths(quantity) -
+        stringToThousandths(cancelledQuantity) -
+        (context.billStatus === "settled" ? stringToThousandths(servedQuantity) : 0),
       0,
     );
 }
@@ -85,7 +96,13 @@ async function requireUnchanged(
 ): Promise<CancelDish[]> {
   const { billId } = ask.expectedEdit;
   await refuseOtherPartysBill(tx, partyId, billId);
-  const billRevision = await assertTabOpen(tx, billId);
+  const [bill] = await tx
+    .select({ status: workingOrders.status, revision: workingOrders.revision })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, billId));
+  if (bill?.status !== "open" && bill?.status !== "settled")
+    throw new AppError("tab.not_open", { tabId: billId });
+  const billRevision = bill.revision;
   await checkPartyRevision(tx, partyId, ask.expectedPartyRevision, "any");
   if (billRevision !== ask.expectedBillRevision)
     throw new AppError("working_order.out_of_date", {
@@ -141,13 +158,15 @@ async function readRow(
  * charges come off, `complete` runs once, after the last dish. */
 export async function cancelItems(
   tx: Transaction,
-  cfg: TradingContext,
+  cfg: DeviceRequestConfig,
   partyId: string,
   ask: CancelItemsCommand,
   operatorId: string,
   attendance: OrderAttendance | undefined,
   policy: {
     fallbackLocale: string;
+    fiscal: TillSaleDeps;
+    sessionId: string;
     complete: (billId: string) => Promise<TillSaleResult | null>;
   },
 ): Promise<SeveralDishesAnswer> {
@@ -172,12 +191,56 @@ export async function cancelItems(
     },
     async () => {
       let revision = ask.expectedPartyRevision;
-      const dishes = await requireUnchanged(tx, partyId, ask);
+      const checked = await requireUnchanged(tx, partyId, ask);
+      const reopening =
+        ask.outcome === "remove_charge" && checked[0]!.expectedContext.billStatus === "settled";
+      // Once reopened, an ordinary adjustment can remove a served portion. Keep the paid selection.
+      const dishes: CancelDish[] = reopening
+        ? checked.flatMap((dish) => {
+            if (!dish.lineIds) return [dish];
+            const remaining = dish.lineIds.filter(
+              (lineId) => cancellable({ lineId }, dish.expectedContext) > 0,
+            );
+            if (!remaining.length || remaining.length === dish.lineIds.length) return [dish];
+            return remaining.map((lineId) => ({ lineId, expectedContext: dish.expectedContext }));
+          })
+        : checked;
       const portions = (d: CancelDish) =>
         (d.lineIds ?? [d.lineId]).map((id) => ({
           id,
           quantity: cancellable({ lineId: id }, d.expectedContext),
         }));
+      let reopeningApprover: string | null = null;
+      if (reopening) {
+        await requireOrderBillEditor(tx, billId, { operatorId, expectedEdit: ask.expectedEdit });
+        const selected = dishes.flatMap(portions).filter(({ quantity }) => quantity > 0);
+        await checkFreeItemPairing(
+          tx,
+          selected.map(({ id, quantity }) => ({
+            billId,
+            lineId: id,
+            quantity: thousandthsToDecimal(quantity),
+          })),
+          new Set(selected.map(({ id }) => id)),
+        );
+        const { authorizedBy } = await reopenBill(
+          tx,
+          policy.fiscal,
+          cfg,
+          billId,
+          ask.expectedBillRevision,
+          {
+            personId: operatorId,
+            sessionId: policy.sessionId,
+            sameDay: "payment.take",
+            attempts: ask.approver?.attempts,
+          },
+          ask.approver,
+        );
+        reopeningApprover = authorizedBy;
+        if (await pricedByFinishPreview(tx, billId)) await holdReceiptDiscountsAgain(tx, billId);
+        revision = await partyRevision(tx, partyId);
+      }
       const shares =
         ask.outcome === "remove_charge"
           ? await cancellationShares(tx, billId, dishes.map(portions))
@@ -196,7 +259,10 @@ export async function cancelItems(
             expectedBillRevision: await readOrderRevision(tx, billId),
             expectedContext: context,
             ...(lineIds === undefined ? {} : { lineIds }),
-            quantity: cancellableQuantity(dish, context),
+            quantity: cancellableQuantity(
+              dish,
+              reopening ? dishes[index]!.expectedContext : context,
+            ),
             outcome: ask.outcome,
             preparationStarted: wasFired(context) ? ask.preparationStarted : undefined,
             submissionId: dishSubmissionId(ask.submissionId, lineId),
@@ -206,7 +272,11 @@ export async function cancelItems(
           },
           operatorId,
           attendance,
-          { fallbackLocale: policy.fallbackLocale, menuRegroup: shares?.[index] },
+          {
+            fallbackLocale: policy.fallbackLocale,
+            menuRegroup: shares?.[index],
+            reopeningApprover,
+          },
         ));
       };
       for (const [i, { lineId, lineIds }] of dishes.entries()) {
@@ -221,6 +291,7 @@ export async function cancelItems(
             await cancelOne({ lineId: id }, context, i);
         }
       }
+      if (reopening) await readFinishMoney(tx, billId);
       const invoice = ask.outcome === "remove_charge" ? await policy.complete(billId) : null;
       return {
         revision: await partyRevision(tx, partyId),
