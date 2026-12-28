@@ -1589,7 +1589,7 @@ it.each(["removed", "replaced"])("does not retry a %s dish photo", async (reason
   }
 });
 
-it("shows a dish photo refused twice without reloading the menu", async () => {
+it("shows a dish photo refused twice without reloading the menu", async ({ onTestFinished }) => {
   const { customer } = await openMenu(published().menu, "light", true);
   const image = customer.shadowRoot!.querySelector<HTMLImageElement>(".dish-photo img")!;
   await image.decode();
@@ -1609,13 +1609,20 @@ it("shows a dish photo refused twice without reloading the menu", async () => {
     });
   };
   session.on("Fetch.requestPaused", reply);
-  try {
-    await session.send("Fetch.enable", { patterns: [{ urlPattern: url }] });
-    image.src = url;
-    await expect.poll(() => image.naturalWidth, { timeout: 7500 }).toBe(32);
-    expect(requests).toBe(3);
-  } finally {
+  onTestFinished(async () => {
+    vi.useRealTimers();
     session.off("Fetch.requestPaused", reply);
     await session.send("Fetch.disable");
+  });
+  await session.send("Fetch.enable", { patterns: [{ urlPattern: url }] });
+  vi.useFakeTimers({ toFake: ["setTimeout"] });
+  image.src = url;
+  // An image error can precede the first intercepted request.
+  while (requests < 2) {
+    await new Promise((resolve) => image.addEventListener("error", resolve, { once: true }));
+    vi.advanceTimersToNextTimer();
   }
+  await image.decode();
+  expect(image.naturalWidth).toBe(32);
+  expect(requests).toBe(3);
 }, 10000);
