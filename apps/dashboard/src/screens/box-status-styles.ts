@@ -195,8 +195,7 @@ export const boxStatusStyles = css`
     box-sizing: border-box;
     min-block-size: anchor-size(--box-status-first-row block);
   }
-  .health:has(.station-tabs[data-kept]) > :is(.legend, .note),
-  .station-tabs[data-kept] [data-test="fillers"] {
+  .health:has(.station-tabs[data-kept]) > :is(.legend, .note) {
     opacity: var(--wt-opacity-disabled);
   }
   .box-network,

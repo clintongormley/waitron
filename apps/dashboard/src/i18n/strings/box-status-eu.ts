@@ -138,7 +138,9 @@ export const basqueBoxStatus = {
   "box_status.sales.none": "Oraindik ez dago salmentarik",
   "box_status.sales.clock_waiting":
     "Kobrantzak etenda daude zerbitzariaren ordua berretsi arte. Ikusi «Erlojua» lerroa.",
-  "box_status.notice.disk_full": "Ezin da ezer gorde, zerbitzariaren diskoa beteta dago",
+  "box_status.sales.disk_full": "Ezin da salmentarik gorde: diskoa beteta dago",
+  "box_status.disk.full": "Diskoa beteta dago: ezin da ezer gorde",
+  "box_status.disk.low": "Ia beteta: {total} guztira, {free} libre",
   "box_status.notice.clock_unusable":
     "Ezin dira salmentak erregistratu, zerbitzariaren ordua okerra da",
   "box_status.tax.practice": "Praktikako salmentak ez dira bidaltzen",
@@ -242,22 +244,23 @@ export const basqueBoxStatus = {
   "box_status.clock_check_help_guide": "Erlojua egiaztatzeari buruzko informazio gehiago",
   "box_status.disk.free": "{total} guztira, {free} libre",
   "box_status.disk.unreadable": "Zerbitzariak ezin du diskoa neurtu",
-  "box_status.disk.database": "Datu-basea: {size}",
+  "box_status.disk.database": "Zure datuak: {size}",
   "box_status.disk.backups": "Zerbitzari honetako segurtasun-kopiak: {size}",
   "box_status.disk.not_locked":
     "Diskoa blokeatu gabe: hura lapurtzen duenak bertan dagoen guztia irakurri ahal izango du.",
   "box_status.disk.logs": "Erregistro teknikoak: {size}",
-  "box_status.disk.other": "Diskoaren gainerakoa: {size}",
+  "box_status.disk.other": "Gainerako guztia: {size}",
   "box_status.free": "Askatu {size}",
-  "box_status.free_nothing": "Ez dago ezer askatzeko",
+  "box_status.free_help": "Zure salmentak, ezarpenak eta segurtasun-kopiak gorde egiten dira.",
+  "box_status.free_none": "Zerbitzariak ez du bere kabuz ezaba dezakeen ezer.",
+  "box_status.free_deletes":
+    "Hutsegiteen txosten eta erregistro zaharrak eta eten den kopia baten fitxategiak ezabatzen ditu.",
   "box_status.free_read_only":
     "Zerbitzari honek irakurtzeko soilik den kopia bat gordetzen du eta ezin du hemendik lekurik askatu.",
   "box_status.free_backup_running":
     "Segurtasun-kopia bat egiten ari da eta aldi baterako fitxategiak ez dira kontatzen.",
   "box_status.freed": "{size} askatu dira.",
-  "box_status.free_help_label": "Zer ezabatzen du «Askatu» aukerak?",
-  "box_status.free_help":
-    "Hutsegiteen txosten eta erregistro tekniko zaharrak eta eten den segurtasun-kopia baten fitxategiak ezabatzen ditu. Salmentak, ezarpenak eta segurtasun-kopiak gordetzen dira.",
+  "box_status.free_help_label": "Zer gordetzen du «Askatu» aukerak?",
   "box_status.free_help_guide": "Lekua askatzeari buruzko informazio gehiago",
   "box_status.shutdown.title": "Itzali Waitron zerbitzari hau",
   "box_status.shutdown.check_and_shut_down": "Egiaztatu eta itzali",
@@ -332,7 +335,6 @@ export const basqueBoxStatus = {
     "Berrabiarazi abisu batek hala dioenean. Salmenta-puntuko terminalek saltzeari utziko diote Waitron zerbitzaria berriro prest egon arte.",
   "box_status.restart_help_guide":
     "Waitron zerbitzaria berrabiarazteari buruzko informazio gehiago",
-  "box_status.fillers": `Aukeratu zenbat kopia gorde «${basqueSignInAndShell["nav.backup"]}» atalean. Kopia zaharrak ezabatzen dira berria ondo gorde ondoren bakarrik, edo kopia egin aurretik lekurik ez badago. Horrek ez du berehala lekurik askatzen diskoa beteta badago. Gorde datu-basea, segurtasun-kopien zifratze-gakoa eta gordetako kopiak.`,
   "box_status.checks_unavailable":
     "Ezin izan dira egiaztapen batzuk egin. Baliteke orri honek arazo guztiak ez erakustea.",
   "box_status.other_alerts": "Beste {count} abisu",

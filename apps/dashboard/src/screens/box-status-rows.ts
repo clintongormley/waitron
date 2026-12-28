@@ -128,9 +128,8 @@ const NOTICE_PARTS: Readonly<Record<string, readonly PartId[]>> = {
   "fiscal.records_unsent": ["tax"],
 };
 
-/** The words of a red notice, on every row it stops. */
 const STOPPED_WORDS: Readonly<Record<string, StringKey>> = {
-  "storage.disk_full": "box_status.notice.disk_full",
+  "storage.disk_full": "box_status.disk.full",
   "clock.unusable": "box_status.notice.clock_unusable",
 };
 
@@ -242,6 +241,8 @@ export function boxStatusRows(
             (id === "readers" &&
               health.readers?.length === 0 &&
               !health.otherCardMachines?.length) ||
+            (id === "disk" &&
+              (health.disk.freeBytes === null || health.disk.totalBytes === null)) ||
             clockOff(id, health) ||
             (id === "bucket" && bucketFailure !== undefined)
           ? "attention"
@@ -324,6 +325,7 @@ function lineOf(
     const reason =
       stopped.find((notice) => notice.code === "storage.disk_full") ??
       stopped.find((notice) => notice.code === "clock.unusable");
+    if (reason?.code === "storage.disk_full") return t("box_status.sales.disk_full");
     if (reason !== undefined) return t(STOPPED_WORDS[reason.code]!);
     if (health.clock.waiting !== undefined)
       return blocked === undefined
@@ -396,7 +398,10 @@ function factLine(id: PartId, health: BoxHealth, notices: readonly Notice[]): st
       );
     }
     default:
-      return diskLine(health.disk);
+      return diskLine(
+        health.disk,
+        notices.some((n) => n.code === "storage.space_low"),
+      );
   }
 }
 
@@ -433,9 +438,9 @@ function bucketLine(stream: BoxHealth["stream"]): string {
   }
 }
 
-function diskLine(disk: BoxHealth["disk"]): string {
+function diskLine(disk: BoxHealth["disk"], low: boolean): string {
   if (disk.freeBytes === null || disk.totalBytes === null) return t("box_status.disk.unreadable");
-  return fill("box_status.disk.free", {
+  return fill(low ? "box_status.disk.low" : "box_status.disk.free", {
     free: fileSize(disk.freeBytes),
     total: fileSize(disk.totalBytes),
   });
@@ -525,7 +530,9 @@ function diskDetails(disk: BoxHealth["disk"]): string[] {
     ["box_status.disk.other", disk.otherBytes],
   ];
   const parts = sizes.flatMap(([key, bytes]) =>
-    bytes === null ? [] : [fill(key, { size: fileSize(bytes) })],
+    bytes === null || (key === "box_status.disk.backups" && bytes === 0)
+      ? []
+      : [fill(key, { size: fileSize(bytes) })],
   );
   if (parts.length === 0) return [];
   const line = parts.join(" · ");

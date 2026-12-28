@@ -165,13 +165,7 @@ export function boxPanel(
           : notice
       }
     </div>
-    ${
-      tab === "box"
-        ? html`${network}
-            <p class="note" data-test="fillers">${t("box_status.fillers")}</p>
-            ${power}`
-        : nothing
-    }
+    ${tab === "box" ? html`${network} ${power}` : nothing}
     ${tab === "upgrades" ? automatic : nothing}`;
 }
 

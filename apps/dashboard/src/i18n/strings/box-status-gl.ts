@@ -138,8 +138,9 @@ export const galicianBoxStatus = {
   "box_status.sales.none": "Aínda non hai vendas",
   "box_status.sales.clock_waiting":
     "Os cobramentos están en pausa ata que se confirme a hora do servidor. Consulta a fila «Reloxo».",
-  "box_status.notice.disk_full":
-    "Non se pode gardar nada porque o servidor quedou sen espazo no disco",
+  "box_status.sales.disk_full": "Non se poden gardar vendas: o disco está cheo",
+  "box_status.disk.full": "O disco está cheo: non se pode gardar nada",
+  "box_status.disk.low": "Case cheo: quedan {free} libres de {total}",
   "box_status.notice.clock_unusable":
     "Non se poden rexistrar vendas porque a hora do servidor é incorrecta",
   "box_status.tax.practice": "As vendas de práctica non se envían",
@@ -244,21 +245,22 @@ export const galicianBoxStatus = {
   "box_status.clock_check_help_guide": "Máis información sobre como comprobar a hora",
   "box_status.disk.free": "Quedan {free} libres de {total}",
   "box_status.disk.unreadable": "O servidor non pode medir o espazo no disco",
-  "box_status.disk.database": "Base de datos {size}",
+  "box_status.disk.database": "os teus datos {size}",
   "box_status.disk.backups": "copias neste servidor {size}",
   "box_status.disk.not_locked": "Disco sen bloquear: quen o roube poderá ler todo o que hai nel.",
   "box_status.disk.logs": "rexistros de actividade {size}",
-  "box_status.disk.other": "resto do disco {size}",
+  "box_status.disk.other": "todo o demais {size}",
   "box_status.free": "Libera {size}",
-  "box_status.free_nothing": "Non hai espazo que liberar",
+  "box_status.free_help": "Conserva as túas vendas, a configuración e as copias de seguridade.",
+  "box_status.free_none": "O servidor non ten nada que poida eliminar por si só.",
+  "box_status.free_deletes":
+    "Elimina informes de erros e rexistros de actividade antigos, e ficheiros de copias interrompidas.",
   "box_status.free_read_only":
     "Este servidor só garda unha copia de só lectura e non pode liberar espazo desde aquí.",
   "box_status.free_backup_running":
     "Hai unha copia de seguridade en curso e os seus ficheiros temporais non se contan.",
   "box_status.freed": "Liberáronse {size}.",
-  "box_status.free_help_label": "Que se elimina ao liberar espazo",
-  "box_status.free_help":
-    "Elimina informes de erros e rexistros de actividade antigos, e ficheiros de copias de seguridade interrompidas. Consérvanse as vendas, a configuración e as copias de seguridade.",
+  "box_status.free_help_label": "Que se conserva ao liberar espazo",
   "box_status.free_help_guide": "Máis información sobre como liberar espazo",
   "box_status.shutdown.title": "Apaga este servidor",
   "box_status.shutdown.check_and_shut_down": "Comproba e apaga",
@@ -327,7 +329,6 @@ export const galicianBoxStatus = {
   "box_status.restart_help":
     "Reiníciao cando o indique un aviso. Os puntos de venda deixan de vender ata que o servidor volva estar listo.",
   "box_status.restart_help_guide": "Máis información sobre como reiniciar o servidor",
-  "box_status.fillers": `Escolle cantas copias queres conservar en «${galicianSignInAndShell["nav.backup"]}». As antigas só se eliminan despois de gardar unha nova ou antes dunha copia se falta espazo. Isto non libera espazo de inmediato se o disco está cheo. Conserva a base de datos, a chave de cifrado e as copias gardadas.`,
   "box_status.checks_unavailable":
     "Non se puideron facer algunhas comprobacións. É posible que a páxina non amose todos os problemas.",
   "box_status.other_alerts": "{count} avisos máis",

@@ -139,7 +139,9 @@ export const catalanBoxStatus = {
   "box_status.sales.none": "Encara no hi ha vendes",
   "box_status.sales.clock_waiting":
     "Els cobraments esperen que es confirmi l’hora del servidor. Consulta la fila «Rellotge».",
-  "box_status.notice.disk_full": "No es pot desar res: el servidor s’ha quedat sense espai al disc",
+  "box_status.sales.disk_full": "No es poden desar vendes: el disc és ple",
+  "box_status.disk.full": "El disc és ple: no es pot desar res",
+  "box_status.disk.low": "Gairebé ple: {free} lliures de {total}",
   "box_status.notice.clock_unusable":
     "No es poden registrar vendes: l’hora del servidor és incorrecta",
   "box_status.tax.practice": "Les vendes de pràctica no s’envien",
@@ -246,21 +248,22 @@ export const catalanBoxStatus = {
   "box_status.clock_check_help_guide": "Més informació sobre com comprovar el rellotge",
   "box_status.disk.free": "{free} lliures de {total}",
   "box_status.disk.unreadable": "El servidor no pot mesurar l’espai al disc",
-  "box_status.disk.database": "Base de dades {size}",
+  "box_status.disk.database": "les teves dades {size}",
   "box_status.disk.backups": "còpies d’aquest servidor {size}",
   "box_status.disk.not_locked": "Disc sense bloquejar: qui el robi podrà llegir tot el que hi ha.",
   "box_status.disk.logs": "registres d’activitat {size}",
-  "box_status.disk.other": "resta del disc {size}",
+  "box_status.disk.other": "tota la resta {size}",
   "box_status.free": "Allibera {size}",
-  "box_status.free_nothing": "No hi ha res per alliberar",
+  "box_status.free_help": "Conserva les teves vendes, la configuració i les còpies de seguretat.",
+  "box_status.free_none": "El servidor no té res que pugui eliminar tot sol.",
+  "box_status.free_deletes":
+    "Elimina informes d’errors i registres d’activitat antics, i fitxers d’una còpia interrompuda.",
   "box_status.free_read_only":
     "Aquest servidor només conserva una còpia de lectura i no pot alliberar espai des d’aquí.",
   "box_status.free_backup_running":
     "Hi ha una còpia en curs i els seus fitxers temporals no es compten.",
   "box_status.freed": "S’han alliberat {size}.",
-  "box_status.free_help_label": "Què s’elimina quan s’allibera espai",
-  "box_status.free_help":
-    "Elimina informes d’error i registres d’activitat antics, i fitxers de còpies interrompudes. Es conserven les vendes, la configuració i les còpies de seguretat.",
+  "box_status.free_help_label": "Què es conserva quan s’allibera espai",
   "box_status.free_help_guide": "Més informació sobre com alliberar espai",
   "clock.on_break": "En descans",
   "box_status.shutdown.title": "Apaga aquest servidor",
@@ -334,8 +337,6 @@ export const catalanBoxStatus = {
   "box_status.restart_help":
     "Reinicia’l quan ho indiqui un avís. Les caixes deixen de vendre fins que torni.",
   "box_status.restart_help_guide": "Més informació sobre com reiniciar el servidor",
-  "box_status.fillers":
-    "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja és ple. Conserva la base de dades, la clau de xifratge i les còpies desades.",
   "box_status.checks_unavailable":
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostri tots els problemes.",
   "box_status.other_alerts": "{count} avisos més",
@@ -445,8 +446,10 @@ export const valencianBoxStatus = {
   "box_status.state.stopped": "Hi ha alguna cosa que no es pot guardar o cobrar",
   "box_status.sales.clock_waiting":
     "Els cobraments esperen que es confirme l’hora del servidor. Consulta la fila «Rellotge».",
-  "box_status.notice.disk_full":
-    "No es pot guardar res: el servidor s’ha quedat sense espai al disc",
+  "box_status.sales.disk_full": "No es poden guardar vendes: el disc està ple",
+  "box_status.disk.full": "El disc està ple: no es pot guardar res",
+  "box_status.disk.low": "Quasi ple: {free} lliures de {total}",
+  "box_status.disk.database": "les teues dades {size}",
   "box_status.tax.not_filing": "Este servidor no envia registres a Hisenda",
   "box_status.retry_help":
     "Torna a intentar l’enviament dels registres pendents després d’un enviament fallit. Pot ser que encara hagen d’esperar abans d’enviar-se. Els registres parats continuen parats.",
@@ -505,7 +508,8 @@ export const valencianBoxStatus = {
     "Compara el rellotge del servidor amb el d’este dispositiu. Si els cobraments estan en espera i la diferència no supera un minut, es confirma l’hora i es reprenen els cobraments. Si el servidor pot ajustar el seu rellotge, també pots usar l’hora d’este dispositiu. Comprova abans que siga correcta. Esta comprovació no funciona a la pantalla del servidor.",
   "box_status.disk.backups": "còpies d’este servidor {size}",
   "box_status.disk.not_locked": "Disc sense bloquejar: qui el robe podrà llegir tot el que hi ha.",
-  "box_status.free_nothing": "No hi ha res per a alliberar",
+  "box_status.free_help": "Conserva les teues vendes, la configuració i les còpies de seguretat.",
+  "box_status.free_none": "El servidor no té res que puga eliminar tot sol.",
   "box_status.free_read_only":
     "Este servidor només conserva una còpia de lectura i no pot alliberar espai des d’ací.",
   "box_status.restart.what":
@@ -516,8 +520,6 @@ export const valencianBoxStatus = {
     "Este servidor només conserva una còpia de lectura d’un altre servidor i no es pot reiniciar des d’ací.",
   "box_status.restart_help":
     "Reinicia’l quan ho indique un avís. Les caixes deixen de vendre fins que torne.",
-  "box_status.fillers":
-    "Tria quants arxius vols conservar a «Còpies de seguretat». Els arxius antics només s’eliminen quan acaba bé una còpia nova o abans d’una còpia que necessita més espai. Això no allibera un disc que ja està ple. Conserva la base de dades, la clau de xifratge i les còpies guardades.",
   "box_status.checks_unavailable":
     "No s’han pogut fer algunes comprovacions. Pot ser que la pàgina no mostre tots els problemes.",
   "box_status.alerts_unavailable": "No s’han pogut carregar els avisos.",

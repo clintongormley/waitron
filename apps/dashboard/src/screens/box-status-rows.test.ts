@@ -353,10 +353,10 @@ describe("boxStatusRows", () => {
       }),
       details: [
         [
-          fill("box_status.disk.database", { size: "120\u00a0MB" }),
+          "Your data 120\u00a0MB",
           fill("box_status.disk.backups", { size: "300\u00a0MB" }),
           fill("box_status.disk.logs", { size: "40\u00a0MB" }),
-          fill("box_status.disk.other", { size: "29.7\u00a0GB" }),
+          "everything else 29.7\u00a0GB",
         ].join(" · "),
       ],
       screen: null,
@@ -385,11 +385,11 @@ describe("boxStatusRows", () => {
     const { rows } = boxStatusRows(quietHealth({ notices: [DISK_FULL] }), []);
     expect(row(rows, "sales")).toMatchObject({
       state: "stopped",
-      line: t("box_status.notice.disk_full"),
+      line: "Sales cannot be saved: the disk is full",
     });
     expect(row(rows, "disk")).toMatchObject({
       state: "stopped",
-      line: t("box_status.notice.disk_full"),
+      line: "The disk is full: nothing can be saved",
     });
     expect(row(rows, "clock").state).toBe("ok");
   });
@@ -398,7 +398,7 @@ describe("boxStatusRows", () => {
     const { rows } = boxStatusRows(quietHealth({ notices: [CLOCK_UNUSABLE, DISK_FULL] }), []);
     expect(row(rows, "sales")).toMatchObject({
       state: "stopped",
-      line: t("box_status.notice.disk_full"),
+      line: "Sales cannot be saved: the disk is full",
     });
     expect(row(rows, "clock")).toMatchObject({
       state: "stopped",
@@ -423,10 +423,12 @@ describe("boxStatusRows", () => {
     );
     expect(row(rows, "disk")).toMatchObject({
       state: "attention",
-      line: fill("box_status.disk.free", {
-        free: "1.8\u00a0GB",
-        total: "32\u00a0GB",
-      }),
+      line:
+        "Nearly full: " +
+        fill("box_status.disk.free", {
+          free: "1.8\u00a0GB",
+          total: "32\u00a0GB",
+        }),
     });
     expect(row(rows, "sales").state).toBe("ok");
   });
@@ -690,9 +692,18 @@ describe("boxStatusRows", () => {
       [],
     );
     expect(row(rows, "disk")).toMatchObject({
+      state: "attention",
       line: t("box_status.disk.unreadable"),
       details: [],
     });
+  });
+
+  it("omits a zero backup size but keeps the remaining figures", () => {
+    const health = quietHealth();
+    const { rows } = boxStatusRows({ ...health, disk: { ...health.disk, backupsBytes: 0 } }, []);
+    expect(row(rows, "disk").details).toEqual([
+      "Your data 120\u00a0MB · logs 40\u00a0MB · everything else 29.7\u00a0GB",
+    ]);
   });
 
   it("leaves out the disk parts it cannot read", () => {

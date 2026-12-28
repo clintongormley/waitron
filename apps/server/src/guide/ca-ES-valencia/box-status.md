@@ -247,8 +247,7 @@ torna a obrir la pàgina i comprova el resultat.
 ## Com alliberar espai al servidor {#free-space}
 
 A **Espai al disc**, el botó **Allibera** indica quant espai pots recuperar abans de prémer-lo,
-per exemple **Allibera 120 MB**. Quan gairebé no queda res per a eliminar, hi diu **No hi ha res
-per a alliberar** i no el pots prémer.
+per exemple **Allibera 120 MB**. Si quasi no queda res per a alliberar, el botó desapareix. Si el disc està ple o quasi ple i les còpies ocupen espai, pots obrir **Còpies de seguretat** des d’esta fila.
 
 **Allibera** només elimina fitxers que el servidor ja no necessita.
 

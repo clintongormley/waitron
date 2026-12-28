@@ -217,8 +217,7 @@ while it was sending.
 ## Free space on the box {#free-space}
 
 The **Free** button on the **Disk space** row shows how much it can free before you press it, for
-example **Free 120 MB**. When there is almost nothing to free, it reads **Nothing to free** and
-cannot be pressed.
+example **Free 120 MB**. When there’s almost nothing to free, the button disappears. If the disk is low or full and backups take up space, you can open **Backups** from this row.
 
 **Free** deletes only files the box no longer needs:
 

@@ -980,32 +980,31 @@ describe("dashboard-box-status-screen", () => {
       setLocale(locale);
       const api = stubApi(
         {},
-        health({}, { freeBytes: 0, reclaimable: { bytes: 0, backupRunning: false } }),
+        health(
+          {
+            notices: [
+              {
+                key: "full",
+                code: "storage.disk_full",
+                severity: "error",
+                owner: "box",
+                params: {},
+              },
+            ],
+          },
+          { freeBytes: 0, reclaimable: { bytes: 0, backupRunning: false } },
+        ),
       );
-      const { el } = await mount(api);
-      expect(text(freeButton(el))).toBe(t("box_status.free_nothing"));
-      expect(freeButton(el)!.hasAttribute("disabled")).toBe(true);
-      const guidance = text(q(el, "[data-test=fillers]"));
-      expect(guidance).toContain(t("backup.title"));
-      if (locale === "en") {
-        expect(guidance).toContain(
-          "only after a new backup succeeds, or before a backup that is short of room",
-        );
-        expect(guidance).toContain("cannot free a full disk now");
-        expect(guidance).not.toContain("Leave without changes to stop");
-        expect(guidance).toContain("database, backup encryption key and saved backups");
-        expect(guidance).not.toMatch(/installer|installed|support/i);
-      } else {
-        expect(guidance).toBe(es["box_status.fillers"]);
-        expect(guidance).toContain("solo se borran después de guardar una nueva");
-        expect(guidance).toContain("o antes de una copia si falta sitio");
-        expect(guidance).toContain("no libera espacio de inmediato en un disco lleno");
-        expect(guidance).not.toContain("Sal sin hacer cambios para parar");
-        expect(guidance).toContain(
-          "Conserva la base de datos, la clave de cifrado de copias y las copias guardadas",
-        );
-        expect(guidance).not.toMatch(/instal|soporte|encargad|gerente|responsable/i);
-      }
+      const { el } = await mount(api, (screen) => screen === "backup");
+      expect(freeButton(el)).toBeNull();
+      const disk = q(el, "[data-test=row-disk]")!;
+      expect(text(disk)).toContain(
+        locale === "en"
+          ? "The box has nothing it can delete by itself."
+          : "El servidor no tiene nada que pueda borrar por sí solo.",
+      );
+      expect(text(disk.querySelector("[data-test=go-to]"))).toContain(t("nav.backup"));
+      expect(q(el, "[data-test=fillers]")).toBeNull();
       cleanupWidgets();
       expect(api.freeBoxSpace).not.toHaveBeenCalled();
     },
@@ -1029,7 +1028,7 @@ describe("dashboard-box-status-screen", () => {
     expect(text(q(el, "[data-test=legend]"))).toContain(
       t("box_status.legend").split("·")[1]!.trim(),
     );
-    expect(text(q(el, "[data-test=fillers]"))).toBe(t("box_status.fillers"));
+    expect(q(el, "[data-test=fillers]")).toBeNull();
   });
 
   it("never breaks the Updated line's time across two lines", async () => {
@@ -1113,7 +1112,7 @@ describe("dashboard-box-status-screen", () => {
     const big = await mount(stubApi());
     expect(text(freeButton(big.el))).toBe(fill("box_status.free", { size: size(45_000_000) }));
     expect(text(freeButton(big.el))).toBe("Free 45 MB");
-    expect(freeButton(big.el)!.getAttribute("variant")).toBe("primary");
+    expect(freeButton(big.el)!.getAttribute("variant")).toBe("secondary");
     expect(freeButton(big.el)!.hasAttribute("disabled")).toBe(false);
     cleanupWidgets();
 
@@ -1121,16 +1120,15 @@ describe("dashboard-box-status-screen", () => {
       stubApi({}, health({}, { reclaimable: { bytes: 500_000, backupRunning: false } })),
     );
     expect(text(freeButton(least.el))).toBe("Free 1 MB");
-    expect(freeButton(least.el)!.getAttribute("variant")).toBe("primary");
+    expect(freeButton(least.el)!.getAttribute("variant")).toBe("secondary");
     expect(freeButton(least.el)!.hasAttribute("disabled")).toBe(false);
     cleanupWidgets();
 
     const below = await mount(
       stubApi({}, health({}, { reclaimable: { bytes: 499_999, backupRunning: false } })),
     );
-    expect(text(freeButton(below.el))).toBe(t("box_status.free_nothing"));
-    expect(freeButton(below.el)!.getAttribute("variant")).toBe("secondary");
-    expect(freeButton(below.el)!.hasAttribute("disabled")).toBe(true);
+    expect(freeButton(below.el)).toBeNull();
+    expect(text(q(below.el, "[data-test=row-disk]"))).not.toContain("delete");
   });
 
   it("shows box status loading shapes and offers no free-space button before the first answer", async () => {
@@ -1148,7 +1146,7 @@ describe("dashboard-box-status-screen", () => {
     expect(freeButton(el)).toBeNull();
     pending.resolve(health());
     await flush(el);
-    expect(freeButton(el)!.getAttribute("variant")).toBe("primary");
+    expect(freeButton(el)!.getAttribute("variant")).toBe("secondary");
     expect(tab.matches(":focus")).toBe(true);
   });
 
@@ -1180,7 +1178,7 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, `[data-test=box-${pending}-loading] ${notice}`)).not.toBeNull();
   });
 
-  it("frees once per press, stays blue and disabled while sent, then reads the box and the bell again", async () => {
+  it("frees once per press, stays outlined and disabled while sent, then reads the box and the bell again", async () => {
     const sent = deferred<FreedSpaceView>();
     const api = stubApi({ freeBoxSpace: vi.fn().mockReturnValue(sent.promise) });
     const { el } = await mount(api);
@@ -1189,7 +1187,7 @@ describe("dashboard-box-status-screen", () => {
 
     await userEvent.click(freeButton(el)!);
     await el.updateComplete;
-    expect(freeButton(el)!.getAttribute("variant")).toBe("primary");
+    expect(freeButton(el)!.getAttribute("variant")).toBe("secondary");
     expect(freeButton(el)!.hasAttribute("disabled")).toBe(true);
     freeButton(el)!.click();
     await el.updateComplete;
@@ -1319,7 +1317,7 @@ describe("dashboard-box-status-screen", () => {
 
     refreshed.resolve(health({}, { reclaimable: { bytes: 499_999, backupRunning: false } }));
     await flush(el);
-    expect(text(freeButton(el))).toBe(t("box_status.free_nothing"));
+    expect(freeButton(el)).toBeNull();
   });
 
   it("shows a failed refresh after a press as a failed read, not a failed press", async () => {
@@ -1591,12 +1589,15 @@ describe("dashboard-box-status-screen", () => {
     );
   });
 
-  it("explains what free-space deletion removes in a help-mode tooltip", async () => {
+  it("explains deletion beside Free and what is kept in Help", async () => {
     const { el } = await mount(stubApi());
     const tooltip = q(el, "[data-test=row-disk] wt-help-tooltip")!;
     expect(tooltip.getAttribute("mode")).toBe("help-mode");
-    expect(tooltip.getAttribute("aria-label")).toBe(t("box_status.free_help_label"));
-    expect(text(tooltip)).toBe(t("box_status.free_help"));
+    expect(tooltip.getAttribute("aria-label")).toBe("What Free keeps");
+    expect(text(tooltip)).toBe("Your sales, settings and backups are kept.");
+    expect(text(q(el, "[data-test=row-disk] .words"))).toContain(
+      "Deletes old crash reports and logs, and files left by an interrupted backup.",
+    );
   });
 
   it.each([
@@ -1721,7 +1722,7 @@ describe("dashboard-box-status-screen's layout", () => {
       const { el } = await mountAt(358, stubApi({}, answer, alerts));
       const words = q(el, "[data-test=row-disk] .words")!;
       expect(q(el, "[data-test=row-disk]")!.getAttribute("data-state")).toBe(
-        state === "low" ? "attention" : "ok",
+        state === "low" || state === "unknown" ? "attention" : "ok",
       );
       if (state === "unknown") expect(words.querySelectorAll(".detail")).toHaveLength(1);
       if (state === "low") expect(text(words)).toContain(alertMessage(low, params, "en"));
@@ -3135,8 +3136,7 @@ describe("couldn't-load panels across the page's reads", () => {
     );
     expect(at.top).toBeLessThanOrEqual(rows.getBoundingClientRect().top);
     expect(at.bottom).toBeGreaterThan(rows.getBoundingClientRect().top);
-    for (const kept of [q(el, "[data-test=legend]")!, rows, q(el, "[data-test=fillers]")!])
-      expect(opacity(kept)).toBeLessThan(1);
+    for (const kept of [q(el, "[data-test=legend]")!, rows]) expect(opacity(kept)).toBeLessThan(1);
   };
 
   it("floats the panel over the kept rows, greyed, when a later read of the box fails", async () => {

@@ -238,8 +238,7 @@ el resultado.
 ## Libera espacio en el servidor {#free-space}
 
 El botón **Liberar** de la fila **Espacio en disco** muestra cuánto puede liberar antes de que lo
-pulses, por ejemplo **Liberar 120 MB**. Cuando no hay casi nada que liberar, dice **Nada que
-liberar** y no se puede pulsar.
+pulses, por ejemplo **Liberar 120 MB**. Si apenas queda espacio que liberar, el botón desaparece. Si el disco está casi lleno o lleno y las copias ocupan espacio, puedes abrir **Copias de seguridad** desde esta fila.
 
 **Liberar** solo borra archivos que el servidor ya no necesita:
 

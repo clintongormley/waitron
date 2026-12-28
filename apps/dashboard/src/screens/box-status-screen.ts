@@ -134,7 +134,6 @@ export class BoxStatusScreen extends LitElement {
     if (this.health === null) return !this.failingReads.has("getBoxHealth");
     return this.alerts === null && !this.failingReads.has("listAlerts");
   }
-  /** The bell's own list, as last read; null until it has been read once. */
   @state() private alerts: AlertView[] | null = null;
   @state() private failingReads: ReadonlySet<ReadName> = new Set();
   @state() private retrying = false;
@@ -742,11 +741,11 @@ export class BoxStatusScreen extends LitElement {
     >`;
   }
 
-  /** The row's own screen, then its alerts' screens, each once; never this page. */
-  #screensOf(row: PartRow, health: BoxHealth): string[] {
+  #screensOf(row: PartRow, health: BoxHealth, exhausted: boolean): string[] {
     const ended = row.alerts.find(cloudConnectionEnded);
     if (ended?.screen) return this.canOpen(ended.screen) ? [ended.screen] : [];
     const screens = [row.screen, ...row.alerts.map((alert) => alert.screen ?? null)];
+    if (exhausted && health.disk.backupsBytes) screens.push("backup");
     const failure = row.id === "bucket" ? streamFailureAlert(health.stream) : undefined;
     if (
       row.alerts.some(streamAlertSuggestsDiagnostics) ||
@@ -763,18 +762,13 @@ export class BoxStatusScreen extends LitElement {
     ];
   }
 
-  #freeAction(health: BoxHealth): TemplateResult {
-    const can = this.#canFree();
-    const bytes = health.disk.reclaimable.bytes;
-    const label =
-      bytes >= LEAST_TO_FREE
-        ? fill("box_status.free", { size: formatBytes(bytes, currentLocale()) })
-        : t("box_status.free_nothing");
+  #freeAction(bytes: number, urgent: boolean): TemplateResult {
+    const label = fill("box_status.free", { size: formatBytes(bytes, currentLocale()) });
     return html`<span class="free">
       <wt-button
         data-test="free"
-        variant=${can || this.freeing ? "primary" : "secondary"}
-        ?disabled=${!can || this.freeing}
+        variant=${urgent ? "primary" : "secondary"}
+        ?disabled=${!this.#canFree() || this.freeing}
         ?loading=${this.freeing}
         @click=${() => void this.#free()}
         >${label}</wt-button
@@ -855,6 +849,15 @@ export class BoxStatusScreen extends LitElement {
 
   #renderRow(row: PartRow, health: BoxHealth): TemplateResult {
     const disk = row.id === "disk";
+    const cleanup = disk && health.canFree && !this.#stopping;
+    const bytes = health.disk.reclaimable.bytes;
+    const offerFree = cleanup && bytes >= LEAST_TO_FREE;
+    const urgent =
+      disk &&
+      health.notices.some(
+        ({ code }) => code === "storage.space_low" || code === "storage.disk_full",
+      );
+    const exhausted = cleanup && !offerFree && urgent;
     const practiceTax = row.id === "tax" && this.practice;
     const outbox = row.id === "tax" && !this.practice ? health.outbox : null;
     const unmarked =
@@ -907,6 +910,7 @@ export class BoxStatusScreen extends LitElement {
                 }`
             : nothing
         }
+        ${offerFree || exhausted ? html`<p class="aside">${t(offerFree ? "box_status.free_deletes" : "box_status.free_none")}</p>` : nothing}
         ${disk && health.disk.notLocked ? html`<p class="detail">${t("box_status.disk.not_locked")}</p>` : nothing}
         ${
           outbox?.awaitingCertificate === true &&
@@ -931,9 +935,9 @@ export class BoxStatusScreen extends LitElement {
       </div>
       <div class="actions">
         ${this.#stopping || outbox === null ? nothing : this.#retryAction(health)}
-        ${this.#screensOf(row, health).map((screen) => this.#goToButton(screen))}
+        ${this.#screensOf(row, health, exhausted).map((screen) => this.#goToButton(screen))}
         ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
-        ${!this.#stopping && disk && health.canFree ? this.#freeAction(health) : nothing}
+        ${offerFree ? this.#freeAction(bytes, urgent) : nothing}
         ${!this.#stopping && row.id === "clock" ? this.#clockActions(health, row) : nothing}
       </div>
     </li>`;

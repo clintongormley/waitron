@@ -741,7 +741,6 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     expect(t("box_status.clock.admin.sign_in_hint", locale)).toContain(
       `«${t("permission.node.manage", locale)}»`,
     );
-    expect(t("box_status.fillers", locale)).toContain(`«${t("nav.backup", locale)}»`);
     expect(codeMessage("fiscal.awaiting_certificate", locale)).toBe(
       t("box_status.retry_awaiting_certificate", locale),
     );
@@ -767,7 +766,6 @@ it.each(["ca-ES", "ca-ES-valencia"])(
 it.each([
   ["box_status.clock.admin.sign_in_hint", "Per a confirmar o corregir"],
   ["box_status.clock.admin.set.sign_in_again", "per a continuar"],
-  ["box_status.free_nothing", "per a alliberar"],
   ["box_status.clock.confirm_help_host_silent", "per a comparar-les"],
 ] as const)("uses Valencian purpose wording for %s", (key, words) => {
   expect(t(key, "ca-ES-valencia")).toContain(words);

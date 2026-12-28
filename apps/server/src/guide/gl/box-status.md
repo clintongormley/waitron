@@ -227,8 +227,7 @@ e comproba o resultado.
 ## Libera espazo no servidor {#free-space}
 
 Na fila **Espazo no disco**, o botón **Libera** indica canto espazo podes liberar antes de premelo,
-por exemplo **Libera 120 MB**. Se apenas queda nada que eliminar, indica **Non hai espazo que liberar**
-e non podes premelo.
+por exemplo **Libera 120 MB**. Se apenas queda nada que liberar, o botón desaparece. Se o disco está cheo ou case cheo e as copias ocupan espazo, podes abrir **Copias de seguridade** desde esta fila.
 
 **Libera** só elimina ficheiros que o servidor xa non precisa.
 

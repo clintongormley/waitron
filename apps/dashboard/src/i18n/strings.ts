@@ -5498,7 +5498,9 @@ export const en = {
   "box_status.sales.none": "No sales yet",
   "box_status.sales.clock_waiting":
     "Payments wait until the box's time is confirmed: see the Clock row",
-  "box_status.notice.disk_full": "Nothing can be saved: the box is out of disk space",
+  "box_status.sales.disk_full": "Sales cannot be saved: the disk is full",
+  "box_status.disk.full": "The disk is full: nothing can be saved",
+  "box_status.disk.low": "Nearly full: {free} free of {total}",
   "box_status.notice.clock_unusable": "Sales can't be recorded: the box's clock is wrong",
   "box_status.tax.practice": "Practice sales are not sent",
   "box_status.tax.ok": "Sent normally",
@@ -5598,19 +5600,20 @@ export const en = {
   "box_status.clock_check_help_guide": "More about checking the clock",
   "box_status.disk.free": "{free} free of {total}",
   "box_status.disk.unreadable": "The box can't measure its disk",
-  "box_status.disk.database": "Database {size}",
+  "box_status.disk.database": "your data {size}",
   "box_status.disk.backups": "backups on this box {size}",
   "box_status.disk.not_locked": "Disk not locked: anybody who steals it can read everything on it.",
   "box_status.disk.logs": "logs {size}",
-  "box_status.disk.other": "rest of the disk {size}",
+  "box_status.disk.other": "everything else {size}",
   "box_status.free": "Free {size}",
-  "box_status.free_nothing": "Nothing to free",
+  "box_status.free_help": "Your sales, settings and backups are kept.",
+  "box_status.free_none": "The box has nothing it can delete by itself.",
+  "box_status.free_deletes":
+    "Deletes old crash reports and logs, and files left by an interrupted backup.",
   "box_status.free_read_only": "This box only keeps a read-only copy, so it can't free space here.",
   "box_status.free_backup_running": "A backup is running, so its working files are not counted.",
   "box_status.freed": "Freed {size}.",
-  "box_status.free_help_label": "What Free deletes",
-  "box_status.free_help":
-    "Deletes old crash reports and logs, and files left by an interrupted backup. Your sales, settings and backups are kept.",
+  "box_status.free_help_label": "What Free keeps",
   "box_status.free_help_guide": "More about freeing space",
   "box_status.shutdown.title": "Shut down this box",
   "box_status.shutdown.check_and_shut_down": "Check and shut down",
@@ -5678,8 +5681,6 @@ export const en = {
   "box_status.restart_help_label": "When to restart the box",
   "box_status.restart_help": "Use it when an alert says to. Tills stop selling until it is back.",
   "box_status.restart_help_guide": "More about restarting the box",
-  "box_status.fillers":
-    "Choose how many archives to keep on Backups. Older archives are removed only after a new backup succeeds, or before a backup that is short of room; this cannot free a full disk now. Keep your database, backup encryption key and saved backups.",
   "box_status.checks_unavailable":
     "Some checks could not be made, so this page may not show every problem.",
   "box_status.other_alerts": "{count} other alerts",
@@ -11208,7 +11209,9 @@ export const es: Record<StringKey, string> = {
   "box_status.sales.none": "Todavía no hay ventas",
   "box_status.sales.clock_waiting":
     "Los cobros esperan hasta que se confirme la hora del servidor: mira la fila Reloj",
-  "box_status.notice.disk_full": "No se puede guardar nada: el servidor no tiene espacio en disco",
+  "box_status.sales.disk_full": "No se pueden guardar ventas: el disco está lleno",
+  "box_status.disk.full": "El disco está lleno: no se puede guardar nada",
+  "box_status.disk.low": "Casi lleno: {free} libres de {total}",
   "box_status.notice.clock_unusable":
     "No se pueden registrar ventas: la hora del servidor es incorrecta",
   "box_status.tax.practice": "Las ventas de práctica no se envían",
@@ -11314,22 +11317,23 @@ export const es: Record<StringKey, string> = {
   "box_status.clock_check_help_guide": "Más sobre comprobar la hora",
   "box_status.disk.free": "Quedan {free} libres de {total}",
   "box_status.disk.unreadable": "El servidor no puede medir su disco",
-  "box_status.disk.database": "Base de datos {size}",
+  "box_status.disk.database": "tus datos {size}",
   "box_status.disk.backups": "copias en este servidor {size}",
   "box_status.disk.not_locked":
     "Disco sin bloquear: quien lo robe podrá leer todo lo que hay en él.",
   "box_status.disk.logs": "registros de actividad {size}",
-  "box_status.disk.other": "resto del disco {size}",
+  "box_status.disk.other": "todo lo demás {size}",
   "box_status.free": "Liberar {size}",
-  "box_status.free_nothing": "Nada que liberar",
+  "box_status.free_help": "Conserva tus ventas, ajustes y copias de seguridad.",
+  "box_status.free_none": "El servidor no tiene nada que pueda borrar por sí solo.",
+  "box_status.free_deletes":
+    "Borra informes de fallos y registros de actividad antiguos, y archivos que dejó una copia interrumpida.",
   "box_status.free_read_only":
     "Este servidor solo guarda una copia de solo lectura, así que aquí no puede liberar espacio.",
   "box_status.free_backup_running":
     "Hay una copia en curso, así que sus archivos de trabajo no se cuentan.",
   "box_status.freed": "Se han liberado {size}.",
-  "box_status.free_help_label": "Qué borra Liberar",
-  "box_status.free_help":
-    "Borra informes de fallos y registros de actividad antiguos, y archivos que dejó una copia interrumpida. Conserva tus ventas, ajustes y copias de seguridad.",
+  "box_status.free_help_label": "Qué conserva Liberar",
   "box_status.free_help_guide": "Más sobre liberar espacio",
   "box_status.shutdown.title": "Apagar este servidor",
   "box_status.shutdown.check_and_shut_down": "Comprobar y apagar",
@@ -11400,8 +11404,6 @@ export const es: Record<StringKey, string> = {
   "box_status.restart_help":
     "Úsalo cuando una alerta lo indique. Las cajas no pueden vender hasta que vuelva.",
   "box_status.restart_help_guide": "Más sobre reiniciar el servidor",
-  "box_status.fillers":
-    "Elige cuántas copias conservar en Copias de seguridad. Las antiguas solo se borran después de guardar una nueva, o antes de una copia si falta sitio; esto no libera espacio de inmediato en un disco lleno. Conserva la base de datos, la clave de cifrado de copias y las copias guardadas.",
   "box_status.checks_unavailable":
     "Algunas comprobaciones no se han podido hacer, así que esta página puede no mostrar todos los problemas.",
   "box_status.other_alerts": "{count} avisos más",
