@@ -839,7 +839,6 @@ it("a -42.00 correction refused 1153 counts once sent again", async () => {
   await aeat.file();
   expect(await aeat.holds()).toBe("42.00");
   expect(openCases()).toBe(before + 1);
-
   expect(putRightFor(refused)).toEqual({ kind: "resend" });
   const { description } = records.filedInvoicesOf(venue.db, first, new Date())[0]!;
   const kind = "record-correction";

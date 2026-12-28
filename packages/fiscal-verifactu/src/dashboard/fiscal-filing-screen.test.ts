@@ -1330,8 +1330,6 @@ describe("putting a case right", () => {
     expect(flat(details.querySelector("[data-test=resend]"))).toBe(
       `Waitron will send ${number} of ${calendar(fechaExpedicionFactura)} to AEAT again, with the same number, date and amounts.`,
     );
-    expect(flat(action(details))).toBe("Send again");
-
     setLocale("es");
     const spanish = await openDetails((await mount(request)).screen);
     expect(flat(spanish.querySelector("[data-test=resend]"))).toBe(

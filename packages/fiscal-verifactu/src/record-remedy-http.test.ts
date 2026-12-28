@@ -1064,26 +1064,15 @@ it("marks that record's refusal alert handled, and no other alert", async () => 
   const alerts = await suite.db.select().from(incidents);
   const handled = alerts.filter(({ acknowledgedAt }) => acknowledgedAt !== null);
   expect(alerts).toHaveLength(3);
-  expect(handled).toMatchObject([
-    {
-      ...{ code: "fiscal.registro_rechazado", params: { registroId } },
-      ...{ acknowledgedAt: NOW.toISOString(), acknowledgedBy: personId },
-    },
-  ]);
+  const alert = { code: "fiscal.registro_rechazado", params: { registroId } };
+  const mark = { acknowledgedAt: NOW.toISOString(), acknowledgedBy: personId };
+  expect(handled).toMatchObject([{ ...alert, ...mark }]);
 });
 
 it("sends nothing again once a look-up found another record of the invoice at AEAT", async () => {
+  const found = { source: "consulta", fingerprint: "OTHER" } as never;
   await withTransaction(suite.db, (tx) =>
-    retainLookupConflict(
-      tx,
-      body.registroId as string,
-      {
-        source: "consulta",
-        invoice: { IDEmisorFactura: "", NumSerieFactura: "", FechaExpedicionFactura: "" },
-        ...{ reference: null, state: "Correcto", fingerprint: "OTHER", system: null },
-      },
-      NOW,
-    ),
+    retainLookupConflict(tx, body.registroId as string, found, NOW),
   );
   const before = await snapshot();
   const res = await send();

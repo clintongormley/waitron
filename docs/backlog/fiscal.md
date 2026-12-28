@@ -2080,6 +2080,8 @@ So far only on a Veri\*Factu venue: `NoneBackend` has no such check.
 A conflict AEAT reports on a record inherited from a box this one took over from is recorded and does
 not stop this box. Approved with #2570; the note is in the campaign's
 `questions.md`, 2026-11-08 10:44.
+_2026-12-28 (A2554): nor does one on an invoice sent again here that was numbered under an earlier
+identity, as before a restore or an emergency switch; one on this box's own number still stops sales._
 
 ### W41s-7: administrator conflict switching only (owner, 2026-11-01)
 

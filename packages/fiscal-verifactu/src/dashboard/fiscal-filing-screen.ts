@@ -131,8 +131,7 @@ function recordKind(
 
 /** A case only the check against AEAT opened (`retainLookupConflict`) leaves the record's sending
  * unchanged; reply evidence means AEAT's reply refused it. A case's conflict stops issuing only when
- * `readActiveConflicts` lists it, which leaves out a retired identity's conflicts and those on a
- * record of a box this box took over from. */
+ * `readActiveConflicts` lists it. */
 function whatHappensNow(found: FilingCaseView, active: readonly ActiveConflictView[]): string {
   const lookupOnly =
     found.cause === "fiscal.huella_divergente" &&

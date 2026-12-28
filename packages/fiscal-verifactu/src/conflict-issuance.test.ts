@@ -6,13 +6,19 @@ import { invoiceSeries, sales, withTransaction } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { SaleForFiscalRecord } from "@waitron/fiscal";
-import { decimal, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
+import { decimal, jobOrigin, saleId as brandSaleId, seriesId } from "@waitron/shared";
+import { createFakeAeat } from "@waitron/verifactu/testing";
+import { collideAtAeat } from "../test/drain-fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayerWithSif } from "../test/fixtures.js";
+import { recordTakeover } from "../test/takeover-fixture.js";
 import { fixedVersionOf, saleInput, steadyClock } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
+import { drain } from "./drain.js";
 import { openFilingCase, recordCaseEvent } from "./filing-cases.js";
 import type { FilingCaseCause } from "./filing-cases.js";
+import { verifactuIdentities } from "./schema/verifactu-identities.js";
+import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 let backend: VerifactuBackend;
@@ -124,25 +130,35 @@ describe("final fiscal builder conflict check", () => {
     });
 
   it.each([
-    ["stops sales when this identity issued it", false],
-    ["does not stop sales when an earlier identity issued it", true],
-  ])("a conflict on an invoice sent again %s", async (_, restored) => {
-    if (restored) await openNewIdentity();
-    await fixedVersionOf(suite.db, venue.nodeId, original.saleId, "rechazado", "3000");
-    await withTransaction(suite.db, async (tx) => {
-      const { rows } = await tx.execute<{ id: string }>(
-        sql`select id from verifactu_records where corrects_registro_id is not null`,
-      );
-      await openFilingCase(tx, {
-        registroId: rows[0]!.id,
-        cause: "fiscal.huella_divergente",
-        evidence: { codigo: 3000, mensaje: "Registro duplicado", csv: null },
-        now: steadyClock.now().instant,
-      });
-    });
-    const sale = withTransaction(suite.db, (tx) => recordSale(tx, backend, saleInput(venue)));
-    if (restored) await expect(sale).resolves.toMatchObject({ fiscal: { state: "pending" } });
-    else await expect(sale).rejects.toMatchObject({ code: "sif.allocation_invalid" });
+    ["stops sales when this box's identity issued it", "same"],
+    ["does not stop sales after a restore", "restore"],
+    ["does not stop sales on the box that took over", "switch"],
+  ])("another box's 57.00 held under the number of an invoice sent again %s", async (_, by) => {
+    const now = steadyClock.now().instant;
+    const { recordId } = original.fiscal;
+    const { nif } = (await suite.db.select().from(verifactuIdentities))[0]!;
+    let box = venue;
+    if (by === "restore") await openNewIdentity();
+    if (by === "switch") {
+      box = await seedTaxpayerWithSif(suite.db, { nif });
+      await recordTakeover(suite.db, venue.nodeId, box.nodeId);
+      const ownSeries = { nodeId: box.nodeId, code: "B" };
+      const [series] = await suite.db.insert(invoiceSeries).values(ownSeries).returning();
+      box.seriesId = seriesId(series!.id);
+    }
+    await fixedVersionOf(suite.db, box.nodeId, original.saleId, "rechazado", "1243");
+    await suite.db.execute(sql`update verifactu_submissions set
+      proximo_intento_en = ${now.toISOString()}, estado = iif(registro_id = ${recordId}, 'rechazado', 'pendiente')`);
+    const aeat = createFakeAeat({ serverNow: now });
+    const issuer = { legalName: "Waitron SL", nif };
+    await collideAtAeat(suite.db, aeat, issuer, recordId, { ImporteTotal: "57.00" });
+    const resolveClient = async () => aeat.client();
+    await drain({ db: suite.db, resolveClient, environment: "production", skipRetryMs: 1 }, now);
+    const [, resend] = await suite.db.select().from(verifactuSubmissions);
+    expect(resend).toMatchObject({ estado: "rechazado", codigoError: "3000" });
+    const sale = withTransaction(suite.db, (tx) => recordSale(tx, backend, saleInput(box)));
+    if (by === "same") await expect(sale).rejects.toMatchObject({ code: "sif.allocation_invalid" });
+    else await expect(sale).resolves.toMatchObject({ fiscal: { state: "pending" } });
   });
 
   it("does not stop the current identity for a retired identity's conflict", async () => {
