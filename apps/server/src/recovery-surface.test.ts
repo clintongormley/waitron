@@ -1165,6 +1165,40 @@ const DETAIL = [
   "caused by: Error: no such column: new.has_cash_drawer",
 ].join("\n");
 
+it.each([
+  ["a stopped box", refusedWhileRunning, {}],
+  ["a failed start", afterFailure, {}],
+  ["a refused start", refusedAtStart, { refusedAtStart: true as const }],
+])("keeps what only the report says off the page of %s", async (_name, fail, extra) => {
+  const triggers = { missing: ["sales_append_only_update"], altered: ["payments_append_only"] };
+  const app = recoveryApp({
+    knownSecrets: NO_SECRETS,
+    state: fail(FRESH, "append_only.triggers_changed", new Date(2031, 9, 11, 10, 0), triggers),
+    logDir: await logWith([line("server.boot_failed", { detail: "probe detail" })]),
+    onRetry: vi.fn(),
+    freeSpace: async () => 4_321,
+    ...extra,
+  });
+  const { report } = await reportAndPage(app);
+  const names = fail === refusedWhileRunning ? [...triggers.missing, ...triggers.altered] : [];
+  const kept = [
+    "append_only.triggers_changed",
+    "2031",
+    "2026",
+    "4 kB",
+    "probe detail",
+    "boot_failed",
+  ];
+  for (const [, language] of LOCALES) {
+    const { page } = await reportAndPage(app, language);
+    for (const text of [...kept, ...names]) {
+      expect(report).toContain(text);
+      expect(page.body).not.toContain(text);
+    }
+    expect(page.body).not.toMatch(/<pre|<dl|<h2/);
+  }
+});
+
 describe("the last failed start's detail", () => {
   it("is shown in full, line by line, under its own heading, in English to a Spanish browser too", async () => {
     const logDir = await logWith([
@@ -1366,7 +1400,7 @@ describe("a box the running server stopped", () => {
     expect(both).not.toContain("password=s");
   });
 
-  it("wraps long trigger names and scrolls long log lines inside the recovery card", async () => {
+  it("fits a phone in the saved theme, with long trigger names and log lines left to the report", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-log-"));
     await writeFile(join(logDir, "waitron.log"), "log-" + "x".repeat(512));
     const app = recoveryApp({
@@ -1386,12 +1420,7 @@ describe("a box the running server stopped", () => {
     expect(await page.locator("main > header svg").count()).toBe(1);
     expect(await page.locator("html").getAttribute("data-theme")).toBe("dark");
     expect(await page.locator("html").evaluate((root) => root.scrollWidth)).toBe(390);
-    expect(
-      await page.locator("pre").evaluate((pre) => {
-        const { fontSize, overflowX } = getComputedStyle(pre);
-        return [fontSize, overflowX, pre.scrollWidth > pre.clientWidth];
-      }),
-    ).toEqual(["12px", "auto", true]);
+    expect(await page.locator("pre").count()).toBe(0);
   });
 
   it("shows no names for a box that failed to start", async () => {

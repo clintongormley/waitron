@@ -327,7 +327,7 @@ it.each([
   // `node.db` first: the check reads it last.
   for (const file of [...FILES].reverse()) {
     await cut(`${ASIDE}/${file}`, file);
-    expect((await start()).html).toContain(`wrong ${file}`);
+    expect((await start()).report).toContain(`wrong ${file}`);
   }
 });
 

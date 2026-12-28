@@ -1508,7 +1508,7 @@ describe("runEntry", () => {
   });
 
   // Through the real migrator: a migration naming a table the venue does not have.
-  it("shows a refused migration's own line and the engine's reason on the page", async () => {
+  it("shows a refused migration's own line on the page and the engine's reason in the report", async () => {
     const logDir = await mkdtemp(join(tmpdir(), "wt-entry-log-"));
     const venueDir = await mkdtemp(join(tmpdir(), "wt-venue-"));
     const folder = await mkdtemp(join(tmpdir(), "wt-broken-set-"));
@@ -1545,16 +1545,11 @@ describe("runEntry", () => {
 
     const persisted = writeRecoveryState.mock.calls.at(-1)![1];
     expect(persisted.lastErrorCode).toBe("migrations.apply_failed");
-    const body = await (
-      await recoveryApp({
-        knownSecrets: NO_SECRETS,
-        state: persisted,
-        logDir,
-        onRetry: vi.fn(),
-      }).request("/")
-    ).text();
-    expect(body).toContain("The box&#39;s database could not be updated");
-    expect(body).toContain("no such table: devices");
+    const { page, report } = await reportAndPage(
+      recoveryApp({ knownSecrets: NO_SECRETS, state: persisted, logDir, onRetry: vi.fn() }),
+    );
+    expect(page.body).toContain("The box&#39;s database could not be updated");
+    expect(report).toContain("no such table: devices");
   });
 
   it("refuses to start the server when the database is ahead of this image", async () => {

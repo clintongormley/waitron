@@ -1,12 +1,7 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { LOG_FILE_NAME } from "@waitron/db";
-import {
-  builtRelease,
-  formatAbsoluteTime,
-  formatBytes,
-  type SupportedLocale,
-} from "@waitron/shared";
+import { builtRelease, formatAbsoluteTime, formatBytes } from "@waitron/shared";
 import { errnoOf } from "./errno.js";
 import { HOLDER_NAMES } from "./i18n/recovery-page.js";
 import type { RecoveryDeps } from "./recovery-surface.js";
@@ -15,7 +10,7 @@ import { secretMask } from "./recovery-secrets.js";
 
 const MAX_LOG_LINES = 200;
 
-export interface LogView {
+interface LogView {
   /** The log exists, but its secrets cannot all be masked, so none of it is shown. */
   hidden: boolean;
   tail: string[];
@@ -59,12 +54,10 @@ function tailLine(line: string): string {
 }
 
 /**
- * Never throws: a box that failed before it ever wrote a log still has to serve this page. Hides
+ * Never throws: a box that failed before it ever wrote a log still has to serve its report. Hides
  * the log when the secrets cannot be read, or one is too short to mask (`recovery-secrets.ts`).
  */
-export async function readLog(
-  deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">,
-): Promise<LogView> {
+async function readLog(deps: Pick<RecoveryDeps, "logDir" | "knownSecrets">): Promise<LogView> {
   const none = { hidden: false, tail: [], lastFailure: null };
   const hidden = { ...none, hidden: true };
   let text: string;
@@ -94,10 +87,10 @@ export async function readLog(
   };
 }
 
-/** `undefined` means no reader was given, so the page carries no free-space line at all. */
-export type FreeSpaceReading = number | null | undefined;
+/** `undefined` means no reader was given, so the report carries no free-space line at all. */
+type FreeSpaceReading = number | null | undefined;
 
-export async function readFreeSpace(deps: RecoveryDeps): Promise<FreeSpaceReading> {
+async function readFreeSpace(deps: RecoveryDeps): Promise<FreeSpaceReading> {
   if (deps.freeSpace === undefined) return undefined;
   let bytes: number | null;
   try {
@@ -110,8 +103,8 @@ export async function readFreeSpace(deps: RecoveryDeps): Promise<FreeSpaceReadin
   return bytes;
 }
 
-export const shownTime = (at: string, locale: SupportedLocale) =>
-  Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, locale) : at;
+const shownTime = (at: string) =>
+  Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, "en-GB") : at;
 
 function levelLine({ state, uncounted, refusedAtStart }: RecoveryDeps): string {
   if (state.refused === true) return "Stopped while running.";
@@ -132,7 +125,7 @@ function* detailLines(deps: RecoveryDeps, freeBytes: FreeSpaceReading): Generato
   if (missing.length > 0) yield `Missing triggers: ${missing.map(redactSecrets).join(", ")}`;
   if (altered.length > 0) yield `Changed triggers: ${altered.map(redactSecrets).join(", ")}`;
   if (holderKind !== undefined) yield `Stuck program: ${HOLDER_NAMES[holderKind]["en-GB"]}`;
-  const at = lastFailureAt === null ? "never" : shownTime(lastFailureAt, "en-GB");
+  const at = lastFailureAt === null ? "never" : shownTime(lastFailureAt);
   yield `Last error: ${lastErrorCode ?? "none"} at ${at}`;
   const release = builtRelease();
   yield `Version: ${(release.bundled && release.version) || "not a release"}`;
@@ -149,7 +142,7 @@ export async function renderStartFailureReport(deps: RecoveryDeps): Promise<stri
   else {
     if (log.lastFailure !== null) {
       const { at, detail } = log.lastFailure;
-      lines.push(`Why the last start failed (${shownTime(at, "en-GB")})`, detail, "");
+      lines.push(`Why the last start failed (${shownTime(at)})`, detail, "");
     }
     lines.push("Log tail", ...(log.tail.length === 0 ? ["(no log yet)"] : log.tail));
   }

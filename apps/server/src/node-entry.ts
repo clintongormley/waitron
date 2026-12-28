@@ -428,7 +428,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
       reason,
       surveyReason: admission.explained ?? null,
     });
-    // Both lines, so the page's "Why the last start failed" is this refusal, not an earlier start's.
+    // Both lines, so the report's "Why the last start failed" is this refusal, not an earlier start's.
     const page = pageLog(logDir, now, deps.log);
     page("info", "server.boot_started");
     page("error", "server.boot_failed", {

@@ -29,22 +29,6 @@ describe("recovery page wording", () => {
       expect(action).toMatch(/es perd tot .*inclosos els fitxers apartats/);
   });
 
-  it.each([
-    [
-      "en-GB",
-      "(no log yet)",
-      "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
-    ],
-    [
-      "es-ES",
-      "(todavía no hay registro)",
-      "El registro y el motivo por el que falló el último arranque están ocultos: no se pudo leer un archivo de configuración del servidor, o un valor secreto tiene menos de 8 caracteres y no se puede ocultar con seguridad.",
-    ],
-  ] as const)("tells a missing log from a hidden one in %s", (locale, noLog, logHidden) => {
-    expect(RECOVERY_PAGE_WORDS[locale].noLog).toBe(noLog);
-    expect(RECOVERY_PAGE_WORDS[locale].logHidden).toBe(logHidden);
-  });
-
   it("provides the generic line in all preview languages", () => {
     expect(GENERIC_WORDS).toEqual({
       "eu-ES": {

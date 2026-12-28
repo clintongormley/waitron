@@ -92,6 +92,7 @@ cursor: pointer;
 .icon { inline-size: 18px; block-size: 18px; background: currentColor; mask: ${THEME_ICON} center / contain no-repeat; }
 .icon.chevron { inline-size: 12px; block-size: 12px; mask-image: ${CHEVRON_ICON}; }
 .code { display: none; }
+.line { max-width: 65ch; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); margin-block: 25px var(--wt-space-2); }
 .foot .quiet { margin-inline-end: auto; }
 @media (max-width: 640px) {
@@ -204,7 +205,7 @@ export function reportMessage(locale: SupportedLocale): BoxMessage {
   const words = START_FAILURE_FRAME_WORDS[locale];
   return {
     title: words.report,
-    body: `<p>${escapeHtml(words.reportSaved)}</p>
+    body: `<p class="line">${escapeHtml(words.reportSaved)}</p>
 <div class="foot"><a class="quiet" href="${address(locale)}">${escapeHtml(words.back)}</a><a class="box-button" href="/recovery-api/report">${escapeHtml(words.download)}</a></div>`,
   };
 }
