@@ -622,10 +622,7 @@ interface GiveBackFacts {
   /** The part of each way's `extraLeft`, in cents, that is the closed bill's overpayment: given
    * back as payment money, with no correction. */
   overpaidOn: ReadonlyMap<string, number>;
-  /** Whether the corrective is a full invoice's, which takes the cancels' money too. */
   fullInvoice: boolean;
-  /** The cancels on each line whose money is not all given back yet. */
-  cancelIds: ReadonlyMap<string, readonly string[]>;
   /** The lines a correction names for each ticked line: a cancelled dish's family, those of its
    * lines Correct invoice still holds money on. */
   namedFor: (lineId: string) => string[];
@@ -876,7 +873,6 @@ export async function readFacts(
     plainRoom,
     overpaidOn: new Map(waysHere.map(({ way, overpaidHere }) => [way.way, overpaidHere])),
     fullInvoice: correctable.fullInvoice,
-    cancelIds,
     namedFor: (lineId) => familyOf(lineId).filter((id) => leftOf(id) > 0),
     lineValues: new Map(
       filed.map((line) => [

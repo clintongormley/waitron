@@ -114,7 +114,7 @@ const onReader = (rows: readonly RefundRow[]) =>
 
 /**
  * Checks a resend of the press `ask` against the rows its first send wrote, as each write's own
- * replay checks them: every part it names was written with the same money, reason and cancels,
+ * replay checks them: every part it names was written with the same money and reason,
  * and nothing it does not name was. Writes nothing.
  */
 async function checkResend(
@@ -276,7 +276,6 @@ async function checkResend(
           reason,
           ...(row.manual ? { manualConfirmed: true } : {}),
           ...(methods.get(row.tenderId!) === "card" ? { cashInstead: true } : {}),
-          ...(part.cancellationIds === null ? {} : { cancellationIds: part.cancellationIds }),
         },
         { requestedBy: personId, authorizedBy: row.authorizedBy! },
         reading.instant.toISOString(),
@@ -371,9 +370,7 @@ async function resendRights(
 }
 
 /**
- * Gives `body` back on the receipt `saleId` (5.3), in the caller's one transaction: the plain
- * refunds of what cancels still owe, the extra, then one correction of the rest with its leg. In
- * cash the correction is filed here once all its money is back, and a refused filing undoes every
+ * In cash the correction is filed here once all its money is back, and a refused filing undoes every
  * part; the drawer opens once, on the last cash write. On a separate terminal every refund is
  * recorded completed and the correction is left for the caller to file after commit. A first press
  * asks the rights the preview works out (5.4, D9), and is refused `give_back.changed` when its parts
@@ -524,7 +521,6 @@ export async function giveBack(
     plan.parts.map((part) => ({ kind: part.kind, amount: cents(part.amount) })),
     payments,
   ).map((row) => {
-    const part = plan.parts.find((one) => one.kind === row.kind)!;
     return {
       kind: row.kind,
       request: {
@@ -539,9 +535,6 @@ export async function giveBack(
         ...(cashInstead &&
         payments.some((payment) => payment.tenderId === row.tenderId && payment.method === "card")
           ? { cashInstead: true }
-          : {}),
-        ...(part.kind === "refund" && part.cancellationIds !== undefined
-          ? { cancellationIds: part.cancellationIds }
           : {}),
       } satisfies TenderRefundReservationRequest,
     };

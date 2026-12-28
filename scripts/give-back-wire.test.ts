@@ -61,7 +61,7 @@ it("a press the till sends parses on the server as the same request, ids and ove
     reasonId: REASON,
     note: "  wrong dish  ",
     expected: [
-      { kind: "refund", amount: "8.00", way: CARD, cancellationIds: [CANCEL] },
+      { kind: "refund", amount: "8.00", way: CARD },
       { kind: "extra", amount: "1.50", way: CARD },
       { kind: "correction", amount: "12.00", way: CARD, lineIds: [LINE_2, LINE_1] },
     ],
@@ -73,6 +73,14 @@ it("a press the till sends parses on the server as the same request, ids and ove
   expect(bodies).toHaveLength(1);
   expect(bodies[0]!.url).toBe(`/api/transactions/${SALE}/give-back`);
   const body = bodies[0]!.body as Record<string, unknown>;
+  expect(() =>
+    parseGiveBackWrite({
+      ...body,
+      expected: [{ ...ask.expected[0], cancellationIds: [CANCEL] }, ...ask.expected.slice(1)],
+    }),
+  ).toThrow(
+    expect.objectContaining({ code: "management.request_invalid", params: { field: "expected" } }),
+  );
   const parsed = parseGiveBackWrite(body);
   const sentIds = body.submissionIds as Record<string, string>;
   expect(parsed).toEqual({
@@ -81,13 +89,12 @@ it("a press the till sends parses on the server as the same request, ids and ove
     note: "wrong dish",
     ids: sentIds,
     expected: [
-      { kind: "refund", amount: 800, way: CARD, cancellationIds: [CANCEL], lineIds: null },
-      { kind: "extra", amount: 150, way: CARD, cancellationIds: null, lineIds: null },
+      { kind: "refund", amount: 800, way: CARD, lineIds: null },
+      { kind: "extra", amount: 150, way: CARD, lineIds: null },
       {
         kind: "correction",
         amount: 1200,
         way: CARD,
-        cancellationIds: null,
         lineIds: [LINE_1, LINE_2].sort(),
       },
     ],

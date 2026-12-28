@@ -107,7 +107,6 @@ export interface ComparablePart {
   kind: string;
   amount: number;
   way: string;
-  cancellationIds: string[] | null;
   lineIds: string[] | null;
   allocation?: InvoiceCorrectionAllocation;
 }
@@ -127,6 +126,7 @@ export function comparablePartsOf(value: unknown): ComparablePart[] {
       unknown
     >;
     if (
+      cancellationIds !== undefined ||
       typeof kind !== "string" ||
       typeof way !== "string" ||
       (allocation !== undefined && kind !== "correction")
@@ -136,8 +136,6 @@ export function comparablePartsOf(value: unknown): ComparablePart[] {
       kind,
       amount: moneyCents(amount, "expected"),
       way: way.toLowerCase(),
-      cancellationIds:
-        cancellationIds === undefined ? null : sortedIds(cancellationIds, "expected"),
       lineIds: lineIds === undefined ? null : sortedIds(lineIds, "expected"),
       ...(allocation === undefined
         ? {}
