@@ -99,7 +99,7 @@ Select a block to change its role or headcount. Drag its top or bottom edge to c
 
 ## Edit periods and check their hours {#periods}
 
-Open **Periods** under **Venue setup**. Choose a row to edit it, or **Add period** to create one. To keep the list open while you edit on a computer, right-click the row or **Edit** in its **⋮** menu and open the link in a new tab. Use the row’s **⋮** menu to edit or delete it. In a standard week or special day, choose the pencil beside a period to edit its details. Open the pencil link in a new tab to edit the period on **Periods**.
+In **Departments**, choose your department and open **Periods**. Choose a row to edit it, or **Add period** to create one. To keep the list open while you edit on a computer, right-click the row or **Edit** in its **⋮** menu and open the link in a new tab. Use the row’s **⋮** menu to edit or delete it. In a standard week or special day, choose the pencil beside a period to edit its details. Open the pencil link in a new tab to edit the period on **Periods**.
 
 You can save a period before a menu goes on sale. A warning under **Customer menu** or **Online menu** tells you that nothing can be ordered from that menu until then.
 
