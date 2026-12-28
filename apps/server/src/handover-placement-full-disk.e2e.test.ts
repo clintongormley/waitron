@@ -96,7 +96,7 @@ for (const [name, leave] of CASES) {
     const state = await readRecoveryState(b.stateDir);
     expect(state.lastErrorCode).toBe("handover.placement_no_room");
     expect(start.page).toContain("This box&#39;s disk has no room for the copy of the venue");
-    expect(start.page).toContain(`&quot;neededBytes&quot;:${acceptedSize}`);
+    expect(start.report).toContain(`"neededBytes":${acceptedSize}`);
     expect(userVersion(b.live)).toBe(OLD_VERSION);
     expect(sha(b.accepted)).toBe(acceptedDigest);
     expect(existsSync(`${b.live}.incoming`)).toBe(false);

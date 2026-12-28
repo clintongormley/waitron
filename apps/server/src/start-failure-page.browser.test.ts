@@ -92,7 +92,9 @@ it.each([
   expect(lines).toEqual(["0px", "1px", "1px", "1px", "1px"]);
   const chosen = rows.nth(2);
   expect(await styleOf(chosen, "background-color")).toBe(lifted);
-  expect(await chosen.evaluate((el) => getComputedStyle(el, "::before").color)).toBe(tick);
+  expect(await chosen.evaluate((el) => getComputedStyle(el, "::before").backgroundColor)).toBe(
+    tick,
+  );
   expect(await styleOf(rows.locator(".."), "box-shadow")).toContain("24px");
   await rows.first().hover();
   expect(await styleOf(rows.first(), "background-color")).toBe(field);

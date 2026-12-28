@@ -92,12 +92,13 @@ white-space: nowrap;
 cursor: pointer;
 }
 .menu > div > * + * { border-block-start: var(--wt-field-line-width) solid var(--wt-color-border); }
-.menu > div > *::before { content: ""; visibility: hidden; color: var(--wt-color-primary); --icon: ${CHECK_ICON}; }
+.menu > div > *::before { content: ""; visibility: hidden; --icon: ${CHECK_ICON}; }
 .menu > div > :is(span, [aria-pressed="true"])::before { visibility: visible; }
 .menu > div > :is(span, [aria-pressed="true"]) { background: var(--wt-color-surface-lifted); }
 .menu > div > *:hover { background: var(--wt-color-field-fill); }
 .menu > div > *:focus-visible { outline: var(--wt-focus-ring); outline-offset: calc(-1 * var(--wt-focus-offset)); }
 .icon, .menu > div > *::before { flex: none; inline-size: 18px; block-size: 18px; background: currentColor; mask: var(--icon) center / contain no-repeat; }
+.menu > div > *::before { background: var(--wt-color-primary); }
 .theme-menu { --icon: ${DEVICE_ICON}; }
 :root[data-theme="light"] .theme-menu summary, [data-theme-choice="light"] { --icon: ${LIGHT_ICON}; }
 :root[data-theme="dark"] .theme-menu summary, [data-theme-choice="dark"] { --icon: ${DARK_ICON}; }

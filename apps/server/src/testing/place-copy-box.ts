@@ -137,6 +137,7 @@ export function copyPlacedEvents(b: Box): number {
 export interface StartResult {
   started?: StartedServer;
   page?: string;
+  report?: string;
   thrown?: { code?: string; message?: string };
 }
 
@@ -470,6 +471,7 @@ export function placeCopyBoxes(deps: {
         serveStartClockWaiting: () => Promise.reject(new Error("no restore waits here")),
         serveRecovery: async (app) => {
           result.page = await (await app.request("/")).text();
+          result.report = await (await app.request("/recovery-api/report")).text();
         },
         installShutdownHandlers: overrides.installShutdownHandlers ?? (() => {}),
         scheduleStayedUp: () => {},
