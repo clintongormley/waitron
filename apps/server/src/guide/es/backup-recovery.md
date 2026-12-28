@@ -211,7 +211,7 @@ Si la campana o **Estado del servidor** indica que no se están limpiando las co
 ubicación de la copia de seguridad o del servidor de reserva, se conservan esas copias. Waitron lo intenta cada día mientras la
 copia funciona con normalidad y retira el aviso cuando encuentra el marcador. Para pedir un
 marcador nuevo antes, un encargado o administrador puede
-usar **Estado del servidor**, **Reiniciar el servidor** cuando no estéis atendiendo. Esto inicia una
+usar **Estado del servidor → Servidor**, **Reiniciar el servidor** cuando no estéis atendiendo. Esto inicia una
 copia completa con un marcador nuevo; las cajas dejan de vender durante el reinicio.
 
 Si la copia continua indica que no se han podido usar sus ajustes de forma segura, abre

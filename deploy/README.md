@@ -673,7 +673,7 @@ sudo journalctl -u waitron-upgrade.service
 The timer wakes every half hour. While Waitron is running and the time is within the saved hours, it
 runs [`install-offered-upgrade`](#rehearsing-an-offered-install), which may take up to 60 minutes. A
 deferred attempt exits with status 75, which the service does not count as a failure. The timer
-tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night. In **System → Box status → Automatic upgrades**, set the hours in the venue’s
+tries again in half an hour unless it deferred for a failed backup. In that case it waits until the next night. In **System → Box status → Upgrades → Automatic upgrades**, set the hours in the venue’s
 local time. The default is 03:00–05:00. Turning off **Allow automatic installation** keeps the saved
 hours and installs nothing. Clearing both hours also stops installation.
 

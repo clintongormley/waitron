@@ -112,12 +112,18 @@ export const boxStatusStyles = css`
     justify-content: flex-end;
   }
   @container (min-width: 601px) and (max-width: 1100px) {
+    .rows > li:has(.clock-check-action) .actions {
+      justify-content: flex-start;
+    }
     .rows > li:has(.clock-check-action),
     .rows > li:has([data-test="clock-confirm"]) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
   }
-  @container (min-width: 601px) and (max-width: 920px) {
+  @container (min-width: 601px) and (max-width: 880px) {
+    .actions {
+      justify-content: flex-start;
+    }
     :is(.rows > li, .box-network, .box-restart[data-stopping]):has(.actions > *) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
@@ -211,13 +217,26 @@ export const boxStatusStyles = css`
   }
   .spinner {
     grid-area: dot;
+    margin-block-start: var(--wt-space-1);
   }
   .box-restart .words {
     margin: 0;
   }
-  .box-restart .actions {
-    max-inline-size: calc(var(--wt-space-4) * 24);
+  .box-restart [role="status"] {
+    margin: 0;
   }
+  @container (min-width: 881px) {
+    .box-restart[data-stopping] .actions {
+      max-inline-size: calc(var(--wt-space-4) * 31);
+    }
+    .power a {
+      margin-inline-start: calc(-1 * var(--wt-space-1));
+    }
+  }
+  :is(.wifi-action, .restart-action) wt-help-tooltip {
+    inset-inline-end: var(--wt-space-1);
+  }
+
   .box-restart[data-stopping] .actions > [role="alert"] {
     margin: 0 0 var(--wt-space-1);
   }

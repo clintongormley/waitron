@@ -269,6 +269,7 @@ export const catalanBoxStatus = {
   "box_status.shutdown.retry_check": "Torna a comprovar",
   "box_status.shutdown.download_what":
     "Waitron posa la feina en pausa i comprova una còpia de seguretat final en aquest servidor perquè la puguis descarregar.",
+  "box_status.shutdown.checked": "Waitron ha comprovat la còpia de seguretat en aquest servidor.",
   "box_status.shutdown.download":
     "Waitron ha comprovat la còpia de seguretat en aquest servidor. Descarrega-la abans d’apagar-lo.",
   "box_status.shutdown.download_backup": "Descarrega la còpia comprovada",
@@ -395,6 +396,7 @@ export const valencianBoxStatus = {
     "S’està comprovant la còpia contínua després de la còpia de seguretat final. Deixa el servidor encés.",
   "box_status.shutdown.download_what":
     "Waitron posa la faena en pausa i comprova una còpia de seguretat final en este servidor perquè la pugues descarregar.",
+  "box_status.shutdown.checked": "Waitron ha comprovat la còpia de seguretat en este servidor.",
   "box_status.shutdown.download":
     "Waitron ha comprovat la còpia de seguretat en este servidor. Descarrega-la abans d’apagar-lo.",
   "box_status.shutdown.backup_saved": "He guardat la còpia",

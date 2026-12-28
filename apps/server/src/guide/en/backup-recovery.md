@@ -209,7 +209,7 @@ the available steps.
 If the bell or **Box status** says old copies in your backup location or on the spare box are not being
 tidied, they are being kept. Waitron retries daily while the copy is running normally and clears the
 warning when it finds the marker. To request a
-fresh marker sooner, a Manager or Admin can use **Box status**, **Restart the box** when you are not
+fresh marker sooner, a Manager or Admin can use **Box status → Box**, **Restart the box** when you are not
 serving. This starts a full copy with a fresh marker, and tills stop selling during the restart.
 
 If another box replaced this one, switch this box off so only one box serves the venue.

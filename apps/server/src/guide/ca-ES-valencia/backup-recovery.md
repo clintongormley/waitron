@@ -237,7 +237,7 @@ de seguretat o del servidor de reserva, les còpies es conserven. Mentre la còp
 torna a provar cada dia i retira l’avís quan troba el marcador.
 
 Per demanar abans un marcador nou, un encarregat o administrador pot triar **Reinicia el servidor** a **Estat del
-servidor** fora de les hores de servei. Això inicia una còpia completa amb un marcador nou. Les caixes deixen de
+servidor → Servidor** fora de les hores de servei. Això inicia una còpia completa amb un marcador nou. Les caixes deixen de
 vendre durant el reinici.
 
 Si un altre servidor ha substituït este, apaga este servidor perquè només un atenga el local.

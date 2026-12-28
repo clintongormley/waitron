@@ -5607,6 +5607,7 @@ export const en = {
   "box_status.shutdown.retry_check": "Retry check",
   "box_status.shutdown.download_what":
     "Waitron pauses work and checks a final backup on this box for you to download.",
+  "box_status.shutdown.checked": "Waitron checked the backup on this box.",
   "box_status.shutdown.download":
     "Waitron checked the backup on this box. Download it before switching off.",
   "box_status.shutdown.download_backup": "Download checked backup",
@@ -11305,6 +11306,7 @@ export const es: Record<StringKey, string> = {
   "box_status.shutdown.retry_check": "Volver a comprobar",
   "box_status.shutdown.download_what":
     "Waitron pausa el trabajo y comprueba en este servidor una última copia de seguridad que podrás descargar.",
+  "box_status.shutdown.checked": "Waitron ha comprobado la copia de seguridad en este servidor.",
   "box_status.shutdown.download":
     "Waitron ha comprobado la copia de seguridad en este servidor. Descárgala antes de apagarlo.",
   "box_status.shutdown.download_backup": "Descargar la copia comprobada",

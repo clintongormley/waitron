@@ -266,6 +266,7 @@ export const galicianBoxStatus = {
   "box_status.shutdown.retry_check": galicianServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
     "Waitron pon o traballo en pausa e comproba neste servidor unha última copia de seguridade que poderás descargar.",
+  "box_status.shutdown.checked": "Waitron comprobou a copia de seguridade neste servidor.",
   "box_status.shutdown.download":
     "Waitron comprobou a copia de seguridade neste servidor. Descárgaa antes de apagalo.",
   "box_status.shutdown.download_backup": "Descarga a copia comprobada",
@@ -311,7 +312,7 @@ export const galicianBoxStatus = {
     "Waitron reiníciase no servidor. Os puntos de venda deixan de vender ata que o servidor volva estar listo.",
   "box_status.restart.stop": galicianServers["servers.handover_stop"],
   "box_status.restart.confirm": "Reinicia",
-  "box_status.restart.done": "O servidor está a reiniciarse.",
+  "box_status.restart.done": "O servidor estase a reiniciar.",
   "box_status.restart.read_only":
     "Este servidor só garda unha copia de só lectura doutro servidor e non se pode reiniciar desde aquí.",
   "box_status.restart_help_label": "Cando reiniciar o servidor",

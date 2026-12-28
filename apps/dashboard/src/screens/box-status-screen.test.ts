@@ -3676,6 +3676,16 @@ it("leaves room for Spanish waiting clock and Network text just above phone layo
   expect(
     getComputedStyle(q(el, "[data-test=row-clock]")!).gridTemplateRows.split(" "),
   ).toHaveLength(2);
+  host.style.width = "900px";
+  for (const id of ["row-disk", "box-network"]) {
+    const row = q(el, "[data-test=" + id + "]")!;
+    expect
+      .soft(row.querySelector(".actions")!.getBoundingClientRect().top)
+      .toBe(row.querySelector(".words")!.getBoundingClientRect().top);
+  }
+  expect
+    .soft(q(el, "[data-test=row-clock] .actions wt-button")!.getBoundingClientRect().left)
+    .toBe(q(el, "[data-test=row-clock] .words")!.getBoundingClientRect().left);
   host.style.width = "1280px";
   const words = q(el, "[data-test=row-clock] .words")!.getBoundingClientRect();
   const buttons = q(el, "[data-test=row-clock] .actions")!.getBoundingClientRect();
@@ -3796,4 +3806,41 @@ it("places a refused shutdown check above its buttons", async () => {
   await flush(el);
   const error = q(el, ".box-restart [role=alert]")!;
   expect(retry.getBoundingClientRect().top - error.getBoundingClientRect().bottom).toBeCloseTo(12);
+});
+
+it("reports a checked backup without asking a manager to download it", async () => {
+  const { el } = await mount(
+    stubApi(
+      {},
+      health({
+        shutdown: {
+          phase: "download",
+          name: "backup.zip",
+          bytes: 100,
+          delivered: false,
+          available: true,
+        },
+      }),
+    ),
+  );
+  expect(text(q(el, "[data-test=box-shutdown-status]"))).toBe(
+    "Waitron checked the backup on this box.",
+  );
+  expect(q(el, "a[download]")).toBeNull();
+});
+
+it("wraps long shutdown actions before squeezing the Spanish status beside the sidebar", async () => {
+  setLocale("es");
+  const { el, host } = await mount(
+    stubApi(
+      {},
+      health({
+        shutdown: { phase: "paused", paired: true, available: true, errorCode: "backup.failed" },
+      }),
+    ),
+  );
+  host.style.width = "900px";
+  el.canCheckClock = true;
+  await flush(el);
+  expect(q(el, ".box-restart .words")!.getBoundingClientRect().width).toBeGreaterThan(100);
 });

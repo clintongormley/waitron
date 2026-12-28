@@ -1199,7 +1199,7 @@ export class BoxStatusScreen extends LitElement {
     const status = this.health?.shutdown;
     if (status && !this.canCheckClock && status.phase !== "idle")
       return html`<section class="box-restart" data-stopping>
-        ${renderShutdownStatus(status)}
+        ${renderShutdownStatus(status, false)}
       </section>`;
     if (!this.canCheckClock || !status || (!status.available && status.phase === "idle"))
       return nothing;

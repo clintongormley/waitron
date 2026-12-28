@@ -265,6 +265,8 @@ export const basqueBoxStatus = {
   "box_status.shutdown.retry_check": basqueServers["servers.join_check_again"],
   "box_status.shutdown.download_what":
     "Waitronek lana eten eta azken segurtasun-kopia bat egiaztatzen du Waitron zerbitzari honetan, deskarga dezazun.",
+  "box_status.shutdown.checked":
+    "Waitronek Waitron zerbitzari honetako segurtasun-kopia egiaztatu du.",
   "box_status.shutdown.download":
     "Waitronek Waitron zerbitzari honetako segurtasun-kopia egiaztatu du. Deskargatu itzali aurretik.",
   "box_status.shutdown.download_backup": "Deskargatu egiaztatutako segurtasun-kopia",

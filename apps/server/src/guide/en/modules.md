@@ -48,7 +48,7 @@ credentials are saved; it is separate from **Enabled**.
 ## Turn Bookings on or off {#bookings-state}
 
 As an administrator, choose **Turn off** or **Turn on** in the Bookings row menu and confirm.
-**Waiting for restart** means the change is saved. Open **Box status** in System and choose **Restart the box**
+**Waiting for restart** means the change is saved. Open **Box status → Box** in System and choose **Restart the box**
 when you can pause service. Tills reconnect; check and resend any station send interrupted by the restart.
 Your saved bookings stay on this box when Bookings is off.
 
@@ -138,7 +138,7 @@ other payments is still waiting, the booking becomes **Completed** by itself.
 ## Turn Payments or Spanish workforce rules on or off {#module-state}
 
 As an administrator, choose **Turn off** or **Turn on** in the module's row menu and confirm.
-**Waiting for restart** means your choice is saved. Open **Box status** in System and choose
+**Waiting for restart** means your choice is saved. Open **Box status → Box** in System and choose
 **Restart the box** when you can pause service. Check and resend any station send interrupted by the restart.
 
 Before turning Payments off, turn every card provider off, removing its readers first.

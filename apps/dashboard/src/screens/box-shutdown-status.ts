@@ -4,7 +4,10 @@ import type { BoxHealth } from "../api/servers-api.js";
 import { codeMessage } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 
-export function renderShutdownStatus(status: NonNullable<BoxHealth["shutdown"]>) {
+export function renderShutdownStatus(
+  status: NonNullable<BoxHealth["shutdown"]>,
+  canDownload = true,
+) {
   const { phase } = status;
   if (phase === "idle") return nothing;
   const powerOff = phase === "ready" ? status.powerOff : undefined;
@@ -21,17 +24,19 @@ export function renderShutdownStatus(status: NonNullable<BoxHealth["shutdown"]>)
     <h2 class="name">${t("box_status.shutting_down")}</h2>
     <p class="words" role="status" data-test="box-shutdown-status">
       ${
-        powerOff !== undefined
-          ? t(`box_status.shutdown.power_off_${powerOff}`)
-          : phase === "ready" && status.checked === false
-            ? t("box_status.shutdown.unchecked")
-            : t(
-                phase === "checking" && status.paired
-                  ? "box_status.shutdown.checking_pair"
-                  : phase === "checking" && status.directBucket
-                    ? "box_status.shutdown.checking_bucket"
-                    : `box_status.shutdown.${phase}`,
-              )
+        phase === "download" && !canDownload
+          ? t("box_status.shutdown.checked")
+          : powerOff !== undefined
+            ? t(`box_status.shutdown.power_off_${powerOff}`)
+            : phase === "ready" && status.checked === false
+              ? t("box_status.shutdown.unchecked")
+              : t(
+                  phase === "checking" && status.paired
+                    ? "box_status.shutdown.checking_pair"
+                    : phase === "checking" && status.directBucket
+                      ? "box_status.shutdown.checking_bucket"
+                      : `box_status.shutdown.${phase}`,
+                )
       }
       ${powerOff !== undefined ? t("box_status.shutdown.power_off_manual") : nothing}
       ${
