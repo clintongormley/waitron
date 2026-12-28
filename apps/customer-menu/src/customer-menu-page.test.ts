@@ -875,10 +875,9 @@ describe("Customer menu page", () => {
       expect(parseFloat(getComputedStyle(notice).borderBlockStartWidth)).toBeGreaterThan(0);
       const heading = page.getByRole("heading", { name: "Allergens", exact: true }).query();
       expect(Boolean(heading)).toBe(declared);
-      const lastList =
-        heading?.nextElementSibling ?? [...detail.querySelectorAll(".choices")].at(-1)!;
-      expect(lastList.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-        notice.getBoundingClientRect().top,
+      const list = heading?.nextElementSibling ?? [...detail.querySelectorAll(".choices")].at(-1)!;
+      expect(list.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        notice.getBoundingClientRect().y,
       );
     },
   );
