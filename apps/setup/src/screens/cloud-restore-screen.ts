@@ -4,6 +4,7 @@ import { LitElement, type PropertyValues, type TemplateResult, css, html, nothin
 import { customElement, property, state } from "lit/decorators.js";
 import { live } from "lit/directives/live.js";
 import {
+  EMPTY_REQUIRED,
   FormFeedback,
   type MasterKeyChangeDetail,
   baseStyles,
@@ -26,7 +27,7 @@ import type { CloudRecoveryView, RecoveryBackupPreview } from "../api/client.js"
 import { dispatchSetupGoto, type CloudRestoreActionDetail } from "../events.js";
 import { backupLimit, moreBackups } from "../widgets/drive-backups.js";
 import { backupChoiceStyles, errorStyles, fieldStyles } from "../form-styles.js";
-import { invalidFieldsMessage, localTime, t } from "../i18n/t.js";
+import { localTime, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 
 export type CloudField = "oldBoxGone" | "masterKey" | "recoveryOperation";
@@ -349,17 +350,13 @@ export class SetupCloudRestoreScreen extends LitElement {
           ? t("restore.check.master_key")
           : masterKeyFieldWords().wrongKey(previewKeyName)
         : keyMissing
-          ? t("restore.master_key_missing")
+          ? EMPTY_REQUIRED
           : undefined);
     const refusal =
       keyRefusal === undefined
         ? (this.#shownRefusal ?? (notice ? t(`cloud_restore.selection.${notice}`) : null))
         : null;
-    const bottom = bottomMessage(
-      refusal,
-      this.#return.reviewRefusal(refusal),
-      invalidFieldsMessage(Number(keyError !== undefined)),
-    );
+    const bottom = bottomMessage(refusal, this.#return.reviewRefusal(refusal));
     return html`
       <h1>${t("cloud_restore.heading")}</h1>
       ${

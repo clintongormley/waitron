@@ -1200,7 +1200,7 @@ it.each([
     await confirmCheckPage(form);
     const returned = await returnedCloudPage(app, form);
     expect(cloudKeyError(returned)).toBe(line());
-    expect(await pageBottom(returned)).toBe("1 field is not valid.");
+    expect(await pageBottom(returned)).toBe("");
     expect(returned.shadowRoot!.activeElement).toBe(
       returned.shadowRoot!.querySelector("[data-test=master-key]"),
     );

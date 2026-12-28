@@ -1,5 +1,5 @@
 import { es as setupEs } from "./i18n/strings.js";
-import { leaveCoordinatorFor } from "@waitron/ui";
+import { EMPTY_REQUIRED, leaveCoordinatorFor } from "@waitron/ui";
 import type { LitElement } from "lit";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -5359,7 +5359,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await flush(el);
     expect(screen.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
-    expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
+    expect(await bottomOf(screen)).toBe("");
+    expect(screen.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe(EMPTY_REQUIRED);
     cloudRecoveryAction(el, "status");
     await flush(el);
     await screen.updateComplete;
@@ -5390,11 +5391,13 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
       await flush(el);
       expect(screen.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
-      expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
+      expect(await bottomOf(screen)).toBe("");
+      expect(screen.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe(EMPTY_REQUIRED);
       setLocale("es-ES");
       await flush(el);
       await screen.updateComplete;
-      expect(await bottomOf(screen)).toMatch(/[1-9]\d* campos? no (?:es|son) válidos?\./);
+      expect(await bottomOf(screen)).toBe("");
+      expect(screen.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe(EMPTY_REQUIRED);
     } finally {
       setLocale(before);
     }
@@ -5759,7 +5762,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     expect(await bottomOf(screen)).toBe(sentence);
     screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
     await flush(el);
-    expect(await bottomOf(screen)).toBe("1 field is not valid.");
+    expect(await bottomOf(screen)).toBe("");
+    expect(screen.shadowRoot!.querySelector("wt-master-key-input")!.error).toBe(EMPTY_REQUIRED);
     cloudRecoveryAction(el, "restore", pointId, true);
     await flush(el);
     expect(restoreFromCloud).toHaveBeenCalledTimes(3);

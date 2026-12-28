@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
 import { encodeMasterKeyCode } from "@waitron/shared";
-import type { WtButton, WtMasterKeyInput } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtButton, type WtMasterKeyInput } from "@waitron/ui";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import { localTime, setLocale } from "../i18n/t.js";
 import {
@@ -49,7 +49,7 @@ async function bottomOf(page: LitElement): Promise<string> {
 const KEY = REVIEWED_CREDENTIALS.nodeRecoverySecret;
 const keyField = (el: SetupCloudRestoreScreen) =>
   el.shadowRoot!.querySelector<WtMasterKeyInput>("[data-test=master-key]")!;
-/** The line drawn under the key, the field's own for an empty one included; "" when none. */
+
 async function keyLine(el: SetupCloudRestoreScreen): Promise<string> {
   const key = keyField(el);
   await key.updateComplete;
@@ -58,6 +58,14 @@ async function keyLine(el: SetupCloudRestoreScreen): Promise<string> {
   )!;
   await field.updateComplete;
   return field.error;
+}
+async function expectMissingKey(el: SetupCloudRestoreScreen) {
+  expect(await keyLine(el)).toBe(EMPTY_REQUIRED);
+  const root = keyField(el).shadowRoot!.querySelector("wt-input")!.shadowRoot!;
+  const input = root.querySelector("input")!;
+  expect(input.required).toBe(true);
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(root.querySelector("[data-error]")).toBeNull();
 }
 const review = (el: SetupCloudRestoreScreen) =>
   el.shadowRoot!.querySelector<WtButton>("[data-test=review]");
@@ -562,8 +570,8 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     review(el)!.click();
     await el.updateComplete;
-    expect(await keyLine(el)).toBe("Enter the master key.");
-    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    await expectMissingKey(el);
+    expect(await bottomOf(el)).toBe("");
     expect(review(el)!.disabled).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(keyField(el)));
     await typeMasterKey(el, KEY);
@@ -643,8 +651,8 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     review(el)!.click();
     await el.updateComplete;
-    expect(await keyLine(el)).toBe("Enter the master key.");
-    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    await expectMissingKey(el);
+    expect(await bottomOf(el)).toBe("");
     el.view = { ...approvedView(), state: "awaiting_owner", point: undefined };
     await el.updateComplete;
     el.view = approvedView("e8722eb0-3f02-4f35-920b-9b5f6bfb05e9");
@@ -689,7 +697,7 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     expect(await keyLine(el)).toBe(line);
     expect(timesShown(el, line)).toBe(1);
-    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    expect(await bottomOf(el)).toBe("");
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(keyField(el)));
     await typeMasterKey(el, "q");
     await el.updateComplete;
@@ -750,7 +758,7 @@ describe("Cloud restore screen", () => {
     previewCloudRestore.mockRejectedValueOnce({ code: "promotion.break_glass_invalid" });
     review(el)!.click();
     await vi.waitFor(() => expect(keyField(el).error).toBe("The master key was not accepted."));
-    expect(await bottomOf(el)).toBe("1 field is not valid.");
+    expect(await bottomOf(el)).toBe("");
     expect(checkOf(el)).toBeNull();
   });
 });
@@ -925,7 +933,7 @@ describe("Cloud's check page", () => {
         ),
       );
       expect(checkOf(el)).toBeNull();
-      expect(await bottomOf(el)).toBe("1 field is not valid.");
+      expect(await bottomOf(el)).toBe("");
       expect(sent).toEqual([]);
     },
   );
@@ -981,7 +989,8 @@ describe("Cloud restore screen in Spanish", () => {
     await el.updateComplete;
     review(el)!.click();
     await el.updateComplete;
-    expect(await bottomOf(el)).toBe("1 campo no es válido.");
+    await expectMissingKey(el);
+    expect(await bottomOf(el)).toBe("");
   });
 
   it("switches language live, keeping the key already typed", async () => {
