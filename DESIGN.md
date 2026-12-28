@@ -572,6 +572,8 @@ be found is solid teal from the start.
   without its sentence since 28 Dec 2026, A2565).
   The daily report by email opens with Recipients red when it is on and nobody chosen for
   it can receive it any more (lane P, 28 Dec 2026, A2565; not an owner decision).
+  A device profile whose zones have all been deleted also opens with Zones it serves and
+  Starting zone red (as built, #7675; not an owner decision).
   A message by each field: owner, 30 Sep 2026 (C97). A field's
   own message may say what to enter there, as in "Enter an email address." under "ana@" (owner, 6
   Dec 2026). A refusal
@@ -595,6 +597,12 @@ be found is solid teal from the start.
   the border of every choice in a group, and the group's name where one shows; a switch's or a
   tick's label, never the track or the box; for a list of ticks where at least one is needed,
   the list's name.
+  Where any one of several controls will do and none is filled, each of them turns red and
+  together they count as one field: on Scheduled backup with nowhere to save, Off-box
+  storage's name and line and the names of the switches offered, with the cursor on
+  Off-box storage. With Pick days chosen and no day ticked, Days' name and line turn red
+  and the cursor goes to the first day (lane P, 28 Dec 2026, #7675; not an owner
+  decision).
   In a list that needs at least one row, the field that adds a row turns red, and carries the
   star while the list has none it can use: New option in an options list, Product in an extras
   list. Where a button adds the row, the list's heading turns red and the cursor goes to the
