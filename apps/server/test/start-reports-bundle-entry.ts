@@ -24,13 +24,10 @@ class TakePayment {
 
 const openDrawer = () => JSON.parse("{");
 
-function readFloorPlan() {
-  return unzipSync(new Uint8Array(1));
-}
+const readFloorPlan = () => unzipSync(new Uint8Array(1));
 
 function callGuest(name: string) {
-  const guests = { [name]: () => JSON.parse("{") };
-  guests[name]!();
+  ({ [name]: () => JSON.parse("{") })[name]!();
 }
 
 const guest = process.argv[2]!;

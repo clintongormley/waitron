@@ -214,21 +214,17 @@ it("says a report was accepted only for the latest failure since the box ran pro
 });
 
 describe("while the box's Cloud lease has run out", () => {
-  async function expired() {
+  async function expired(more: object = {}) {
     const b = await box();
     await b.cloud.client.refresh();
-    const saved = await b.connection();
+    const saved = { ...(await b.connection()), ...more };
     delete saved.lifecycle.lease;
-    return {
-      ...b,
-      save: (more: object) =>
-        writeFile(b.at(CLOUD_CONNECTION_FILE), JSON.stringify({ ...saved, ...more })),
-    };
+    await writeFile(b.at(CLOUD_CONNECTION_FILE), JSON.stringify(saved));
+    return b;
   }
 
   it("renews it to send the report", async () => {
     const b = await expired();
-    await b.save({});
     await b.reports.noteFailure(full);
     expect(await send(b.reports)).toBe(false);
     expect(b.received).toHaveLength(1);
@@ -236,31 +232,25 @@ describe("while the box's Cloud lease has run out", () => {
 
   it("leaves Cloud's takeover message for the next start", async () => {
     const b = await expired();
-    await b.save({});
     b.cloud.revoke("signed-chart");
     await b.reports.noteFailure(full);
     expect(await send(b.reports)).toBe(true);
     const heard: unknown[] = [];
-    const started = createCloudConnection({
-      ...b.cloud.options,
-      onEmergencyChart: async (chart) => heard.push(chart) > 0,
-    });
-    await started.refresh();
+    const onEmergencyChart = async (chart: unknown) => heard.push(chart) > 0;
+    await createCloudConnection({ ...b.cloud.options, onEmergencyChart }).refresh();
     expect(heard).toEqual(["signed-chart"]);
   });
 
   it("neither withdraws nor renews the spare's permission to take over", async () => {
-    const b = await expired();
-    const key = (format: "base64" | "base64url") =>
-      generateKeyPairSync("ed25519")
-        .publicKey.export({ format: "der", type: "spki" })
-        .toString(format);
+    const der = { format: "der", type: "spki" } as const;
+    const key = () => generateKeyPairSync("ed25519").publicKey.export(der);
     const emergencySpare = {
       ...{ sourceNodeId: randomUUID(), nodeId: randomUUID() },
-      ...{ localPublicKey: key("base64"), cloudPublicKey: key("base64url") },
+      localPublicKey: key().toString("base64"),
+      cloudPublicKey: key().toString("base64url"),
       tunnelPublicKey: randomBytes(32).toString("base64"),
     };
-    await b.save({ remoteAccessEnabled: true, emergencySpare });
+    const b = await expired({ remoteAccessEnabled: true, emergencySpare });
     const before = b.cloud.requests.length;
     await b.reports.noteFailure(full);
     expect(await send(b.reports)).toBe(true);
@@ -328,25 +318,25 @@ describe("the program that starts Waitron", () => {
     const b = await entryBox();
     const online = offline();
     for (let failure = 0; failure < 3; failure++) await expect(b.start(boom)).rejects.toThrow();
-    vi.useFakeTimers({ toFake: ["setTimeout"] });
-    onTestFinished(() => void vi.useRealTimers());
-    const page = vi.fn(async () => {});
-    await b.start(boom, { serveRecovery: page });
-    expect(page).toHaveBeenCalledOnce();
+    expect(await (await openPage(b))()).toContain("Waitron did not start");
     await vi.waitFor(() => expect(vi.getTimerCount()).toBe(1));
     online();
     await vi.advanceTimersByTimeAsync(minute);
     await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ count: 3 }]));
   });
 
-  it("reports starts that hung only when the page comes up", async () => {
-    const b = await entryBox();
-    for (let failure = 1; failure <= 3; failure++) {
+  async function hangs(b: Awaited<ReturnType<typeof entryBox>>, times: number) {
+    for (let failure = 1; failure <= times; failure++) {
       void b.start(hang);
       await vi.waitFor(async () =>
         expect((await readRecoveryState(b.stateDir)).failures).toBe(failure),
       );
     }
+  }
+
+  it("reports starts that hung only when the page comes up", async () => {
+    const b = await entryBox();
+    await hangs(b, 3);
     expect([await b.waiting(), b.received]).toEqual([[], []]);
     await b.start(hang);
     const page = b.restart();
@@ -355,6 +345,16 @@ describe("the program that starts Waitron", () => {
     await page.noteFailure(hung);
     expect([await send(page), await page.acceptedFor(hung)]).toEqual([false, true]);
     expect(b.bodies()).toMatchObject([{ code: hung, count: 3 }]);
+  });
+
+  it("reports hung starts from the page of a start that failed with an error", async () => {
+    const b = await entryBox();
+    await hangs(b, 2);
+    await expect(b.start(boom)).rejects.toThrow();
+    const page = await openPage(b);
+    const crash = { code: "server.start_failed", count: 1 };
+    await vi.waitFor(() => expect(b.bodies()).toMatchObject([crash, { code: hung, count: 2 }]));
+    expect(await page()).toMatch(sentence);
   });
 
   const noSpace = async () => ({ bavail: 0, frsize: 4096 });
@@ -394,23 +394,20 @@ describe("the program that starts Waitron", () => {
     const b = await entryBox();
     const accepted = await openPage(b, diskFull);
     await vi.waitFor(async () => expect(await accepted()).toMatch(sentence));
-    let release = () => {};
-    b.reply.before = () => new Promise<void>((resolve) => (release = resolve));
+    b.reply.before = hang;
     await writeFile(b.at(ENVIRONMENT_RECOVERY_MOVE_FILE), "{");
     const page = await openPage(b);
     await vi.waitFor(() => expect(b.received).toHaveLength(2));
     const began = performance.now();
     expect(await page()).not.toContain("A report has been sent");
     expect(performance.now() - began).toBeLessThan(2_000);
-    release();
   });
 
   it("counts no wait for the clock, no restart it asks for and no folder in use", async () => {
     const b = await entryBox();
     await b.reports.noteFailure(full);
-    await expect(
-      b.start(() => Promise.reject(new AppError("provisioning.database_in_use", { database: "" }))),
-    ).rejects.toThrow();
+    const inUse = new AppError("provisioning.database_in_use", { database: "" });
+    await expect(b.start(() => Promise.reject(inUse))).rejects.toThrow();
     let restart: (() => Promise<void>) | undefined;
     await b.start(serves, { installShutdownHandlers: (o) => void (restart = o.beforeRestart) });
     await restart!();
@@ -428,6 +425,12 @@ describe("the program that starts Waitron", () => {
     build("1.11.0");
     await b.start(serves);
     expect([await b.waiting(), b.received]).toMatchObject([[{ code: full, count: 1 }], []]);
+    b.reply.before = hang;
+    b.stayedUp[0]!();
+    await vi.waitFor(() => expect(b.received).toHaveLength(1));
+    const began = performance.now();
+    await restart!();
+    expect(performance.now() - began).toBeLessThan(2_000);
   });
 
   it.each(["does not answer", "calls the box removed, then does not answer"])(
@@ -443,6 +446,8 @@ describe("the program that starts Waitron", () => {
       const began = performance.now();
       await expect(b.start(boom)).rejects.toThrow("Ana Smith");
       expect(performance.now() - began).toBeLessThan(7_000);
+      if (cloud === "does not answer") expect(await send(b.restart())).toBe(true);
+      expect(performance.now() - began).toBeLessThan(12_000);
       release();
     },
   );
@@ -461,22 +466,20 @@ describe("the program that starts Waitron", () => {
     onTestFinished(() => rm(root, { recursive: true, force: true }));
     const online = offline();
     const nothing = async () => {};
+    const images = { old: { app: "old" }, candidate: { app: "new" }, unhealthyBefore: [] };
+    const waiting = failing === boom ? 1 : 0;
     const result = await applyUpgrade({
       directory: join(root, "attempt"),
       paths: [b.stateDir],
       mode: "automatic",
       host: {
         ...{ stop: nothing, halt: nothing, installCandidate: nothing, cleanup: nothing },
-        prepareImages: async () => ({
-          ...{ old: { app: "old" }, candidate: { app: "new" }, unhealthyBefore: [] },
-        }),
+        prepareImages: async () => images,
         checkCandidate: async () => [{ name: "sale", ok: true }],
         open: async () => {
           build("1.11.0");
           void b.start(failing).catch(() => {});
-          await vi.waitFor(async () =>
-            expect(await b.waiting()).toHaveLength(failing === boom ? 1 : 0),
-          );
+          await vi.waitFor(async () => expect(await b.waiting()).toHaveLength(waiting));
           return ["stopped"];
         },
         start: async () => {
@@ -490,5 +493,6 @@ describe("the program that starts Waitron", () => {
     expect(b.received).toEqual([]);
     b.stayedUp[0]!();
     await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code, version: "1.11.0" }]));
+    expect(await readFile(b.at(START_REPORTS_FILE), "utf8")).not.toContain("starting");
   });
 });

@@ -31,12 +31,13 @@ interface Fault {
   answeredAt?: number;
   accepted?: boolean;
 }
-/** `latest.code` is the start's own code, which for a crash is not the reported one. */
+/** `latest` is the failure the page shows. For a crash its `code` is not the reported one. */
 type State = {
   faults: Fault[];
   latest?: { code: string; reported: string; version: string };
   /** Starts that have neither failed nor stayed up. */
   starting?: { version: string; count: number };
+  since?: unknown;
 };
 
 function isFault(value: Partial<Fault> | null): value is Fault {
@@ -104,7 +105,7 @@ export function createStartReports({
     const faults = Array.isArray(saved?.faults) ? saved.faults.filter(isFault) : [];
     const starting = saved?.starting;
     const valid = typeof starting?.version === "string" && Number.isSafeInteger(starting.count);
-    return { faults, latest: saved?.latest, starting: valid ? starting : undefined };
+    return { ...saved, faults, starting: valid ? starting : undefined };
   }
   let choice: unknown;
   /** Nothing when the choice is off, and what waited is deleted. */
@@ -113,8 +114,9 @@ export function createStartReports({
     choice = saved?.enabled;
     held = choice === false ? undefined : (held ?? (await readState()));
     if (!held) await removeFileDurable(file);
-    // Turned off and on again since: what waited before is dropped.
-    else held.faults = held.faults.filter(({ time }) => !(time < Number(saved?.since)));
+    // Turned off and on again: what waited is dropped. No times are compared: a clock may be slow.
+    else if (saved?.since && saved.since !== held.since)
+      Object.assign(held, { faults: [], since: saved.since });
     return held;
   }
   // What a full disk refuses is still reported from memory.
@@ -125,8 +127,7 @@ export function createStartReports({
     const origin = loadCloudOrigin(baseEnv);
     if (!origin) return undefined;
     const saved = await readJson(join(stateDir, CLOUD_CONNECTION_FILE));
-    // Only the running box may act on a takeover or answer for its spare: a refusal here leaves
-    // both to the next start.
+    // Only the running box acts on a takeover or answers for its spare: refusing leaves both to it.
     const refuse = () => Promise.reject(new AppError("cloud.unavailable", {}));
     const connection = createCloudConnection({
       stateDir,
@@ -166,9 +167,8 @@ export function createStartReports({
       const state = await load();
       if (!state) return false;
       const due = state.faults.filter((f) => f.sending || (f.count > 0 && !isHeld(f)));
-      if (due.length === 0 || choice !== true) return waits(state);
-      const cloud = await connect();
-      if (!cloud) return true;
+      const cloud = due.length > 0 && choice === true && (await connect());
+      if (!cloud) return waits(state);
       const { connection, registration, origin } = cloud;
       // A report's text is fixed once it may have left, so with no internet it goes on counting.
       await fetch(origin, { method: "HEAD", redirect: "manual", signal });
@@ -214,7 +214,8 @@ export function createStartReports({
       if (code === folderInUse) return;
       const reported = code === "unknown" ? await crashCode(error).catch(() => crashed) : code;
       count(state, reported, failed.version, failed.count);
-      state.latest = { code, reported, version: failed.version };
+      const latest = { code, reported, version: failed.version };
+      state.latest = code === BOOT_INCOMPLETE ? (state.latest ?? latest) : latest;
     });
 
   /** Notes `failure`, if any, then sends now and every minute until nothing waits. */
@@ -226,14 +227,14 @@ export function createStartReports({
   return {
     ...{ noteFailure, sendWaiting, keepSending },
 
-    /** Starts that neither failed nor stayed up are counted here only if another version ran them:
-     *  the box went back from it. Any others are counted when the page comes up. */
+    /** Counts unfinished starts only if another version ran them; the page counts the others. */
     noteStarting: () =>
       change((state, version) => {
         const { starting } = state;
         const again = starting?.version === version;
         if (starting && !again) count(state, BOOT_INCOMPLETE, starting.version, starting.count);
         state.starting = { version, count: again ? starting.count + 1 : 1 };
+        delete state.latest;
         mine = true;
       }),
 
@@ -262,7 +263,6 @@ export function createStartReports({
       change((state) => {
         delete state.starting;
         delete state.latest;
-        mine = false;
         state.faults = state.faults.filter((fault) => isWaiting(fault) || isHeld(fault));
         for (const fault of state.faults) delete fault.accepted;
       }),

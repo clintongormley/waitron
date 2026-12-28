@@ -152,8 +152,7 @@ it("copies the choice when it changes and on the next pass where the copy differ
   expect(await copyIn(f.dir)).toBe(true);
 
   const file = join(f.dir, CLOUD_ERROR_REPORTS_FILE);
-  const older = JSON.parse(await readFile(file, "utf8"));
-  delete older.enabled;
+  const older = { ...JSON.parse(await readFile(file, "utf8")), enabled: undefined };
   await writeFile(file, JSON.stringify(older));
   await sender.run(signal());
   expect(JSON.parse(await readFile(file, "utf8"))).toEqual({ ...older, enabled: true });
@@ -162,7 +161,8 @@ it("copies the choice when it changes and on the next pass where the copy differ
 it("drops failed starts from before reports were turned off and on again", async () => {
   build("1.12.0");
   const { dir, reports } = await fixture();
-  const starts = () => createStartReports({ stateDir: dir, baseEnv: {} });
+  const now = () => new Date(Date.now() - 3_600_000);
+  const starts = () => createStartReports({ stateDir: dir, baseEnv: {}, now });
   const running = starts();
   await running.noteFailure("storage.disk_full");
   await reports().setEnabled(true);
@@ -181,9 +181,7 @@ it("never copies a choice the database refused", async () => {
   await suite.db.execute(sql`
     create temp trigger refuse_choice before update on settings begin select raise(abort, 'no'); end
   `);
-  onTestFinished(async () => {
-    await suite.db.execute(sql`drop trigger refuse_choice`);
-  });
+  onTestFinished(() => void suite.db.execute(sql`drop trigger refuse_choice`));
   await expect(sender.setEnabled(true)).rejects.toThrow();
   expect(await copyIn(f.dir)).toBe(false);
 });

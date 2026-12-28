@@ -1507,7 +1507,7 @@ in A129; the receipts are in the profile's header.
 The title and action are fixed strings chosen by the error code, in English and Spanish, and never
 suggest wiping anything — except on the Start again page, where a finished Move's answer takes
 their place and the Move choice holds an approved removal sentence (below), and on the forms
-**Throw this restore away** and **Go back to Preparation**. Between them it says “A report has been
+**Throw this restore away** and **Go back to Preparation**. Between the title and the action the page says “A report has been
 sent to Waitron.” once Cloud has accepted a report of that failure
 ([how](cloud-connection.md#reports-of-failed-starts)). Below them the page shows why the last start failed and the tail of
 `waitron.log`. Owner decision 2026-09-26: a box that failed during a migration showed `unknown` above

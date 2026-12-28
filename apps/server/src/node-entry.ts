@@ -667,7 +667,7 @@ async function runAdmittedEntry(
         operatorTls: transport.operatorTls,
       },
     );
-    void reports.keepSending(state.lastErrorCode === BOOT_INCOMPLETE ? BOOT_INCOMPLETE : undefined);
+    void reports.keepSending(BOOT_INCOMPLETE);
     return;
   }
 
@@ -880,7 +880,7 @@ async function runAdmittedEntry(
     markRestart: server.markRestart,
     close: () => server.close(),
     // A restart the server asked for itself is not a failed start.
-    beforeRestart: () => reports.takeBackStarting().then(takeBackAttempt),
+    beforeRestart: () => (void reports.takeBackStarting(), takeBackAttempt()),
   });
   // A box waiting for its peers has answered, but its start has not finished: a failure after the
   // wait is a failed start, and the wait alone is not staying up.
