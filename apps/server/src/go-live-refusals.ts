@@ -2,6 +2,8 @@ import { stat } from "node:fs/promises";
 import { join } from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { and, eq, inArray, ne, notExists, sql } from "drizzle-orm";
+import { STAYING_PAYMENT_PROVIDER } from "@waitron/composition";
+import { credentialProvisioned } from "@waitron/credentials";
 import {
   billPayments,
   persons,
@@ -16,7 +18,7 @@ import {
 import { holds, readPersonAuthority } from "@waitron/identity";
 import { enabledModules } from "@waitron/module";
 import { readNodeModeRow } from "@waitron/node-db";
-import { IN_PROGRESS_PAYMENT_STATES, payments } from "@waitron/payments";
+import { IN_PROGRESS_PAYMENT_STATES, payments, readPaymentsSettings } from "@waitron/payments";
 import {
   buildConfigurationBundle,
   probeEnvironmentMove,
@@ -74,7 +76,7 @@ export async function personGoingLive(practice: Database, personId: string) {
   const [person] = await practice.select().from(persons).where(eq(persons.id, personId));
   if (
     person?.status !== "active" ||
-    !holds(await readPersonAuthority(practice, personId), "system.manage")
+    !holds(await readPersonAuthority(practice, personId), "node.manage")
   )
     refuseGoLive("person_not_allowed");
   const { email } = person;
@@ -187,6 +189,15 @@ export async function readDetails({ practice, practiceNodeId: nodeId, now }: Det
     const modules = enabledModules(ALL_MODULES, await readModuleConfig(tx));
     return { venue, modules: modules.map(({ name }) => name) };
   });
+}
+
+/** Whether practice has a Stripe login and Stripe is switched on. */
+export async function stripeOn(db: Database): Promise<boolean> {
+  const { doc } = await readPaymentsSettings(db);
+  return (
+    doc.providers[STAYING_PAYMENT_PROVIDER] !== false &&
+    (await credentialProvisioned(db, "payments.stripe"))
+  );
 }
 
 /** Refuses when practice's details are no longer those of the first look. */

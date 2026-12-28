@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { Hono } from "hono";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
-import { writePairLinkTx } from "@waitron/credentials";
+import { putCredential, writePairLinkTx } from "@waitron/credentials";
 import {
   billPayments,
   CORE_MIGRATIONS,
@@ -14,6 +14,7 @@ import {
   invoiceSeries,
   nodes,
   refunds,
+  saveSettings,
   saveVenueFields,
   taxpayer,
   withNodeTransaction,
@@ -26,7 +27,13 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import type { MembershipNode } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { box, recordHandoverRestrictionTx } from "@waitron/node-db";
-import { payments, type CardProviderContribution, type cardReaders } from "@waitron/payments";
+import {
+  payments,
+  PAYMENTS_SETTINGS,
+  readPaymentsSettings,
+  type CardProviderContribution,
+  type cardReaders,
+} from "@waitron/payments";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { markJoined } from "./box-tls-install.js";
 import type { CloudConnectionStatus } from "./cloud-client.js";
@@ -35,6 +42,7 @@ import {
   assertMayGoLive,
   moneyOpen,
   readDetails,
+  stripeOn,
   type GoLiveRefusalDeps,
 } from "./go-live-refusals.js";
 import { writeModuleConfig } from "./module-config.js";
@@ -45,6 +53,7 @@ import { writeRelinquishmentMark } from "./stop-mark.js";
 import { ring } from "./testing/full-practice.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { practiceVenue } from "./testing/practice-export.js";
+import { confineTo } from "./testing/session-holding.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
 const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
@@ -113,6 +122,12 @@ const outcome = (asked: Promise<void>) =>
   );
 const answer = (over: Partial<GoLiveRefusalDeps> = {}) =>
   outcome(assertMayGoLive({ ...deps, ...over }, person));
+it("refuses somebody who may manage the system but not the boxes", async () => {
+  await preparationBox();
+  await confineTo(suite.db, person, ["system.manage"]);
+  expect(await answer()).toBe("person_not_allowed");
+});
+
 const configured = (over: Partial<GoLiveRefusalDeps["config"]>) => ({
   config: { ...deps.config, ...over },
 });
@@ -322,6 +337,25 @@ it("a new start of the business day saved between two reads of practice never fa
     code: "go_live.refused",
     params: { reason: "business_day_waiting" },
   });
+});
+
+it.each([
+  { login: false, switchedOff: false, expected: false },
+  { login: true, switchedOff: false, expected: true },
+  { login: true, switchedOff: true, expected: false },
+])("Stripe with login $login, switched off $switchedOff: $expected", async (given) => {
+  await preparationBox();
+  const value = { secretKey: "k", webhookSecret: "w", successUrl: "s", cancelUrl: "c" };
+  const login = { purpose: "payments.stripe", value, personId: null } as const;
+  if (given.login) await withTransaction(suite.db, (tx) => putCredential(tx, ring, login));
+  if (given.switchedOff)
+    await withTransaction(suite.db, async (tx) => {
+      const { doc, revision } = await readPaymentsSettings(tx);
+      const off = { ...doc, providers: { ...doc.providers, stripe: false } };
+      const saved = { doc: off, expectedRevision: revision, personId: null };
+      await saveSettings(tx, PAYMENTS_SETTINGS, saved);
+    });
+  expect(await stripeOn(suite.db)).toBe(given.expected);
 });
 
 /** The reader check's own routes on practice's database, with a provider the test answers for. */

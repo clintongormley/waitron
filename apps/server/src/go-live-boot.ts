@@ -1,14 +1,16 @@
 import "./errors.js";
 import type { ServerResponse } from "node:http";
+import type { FiscalCertificateSeat } from "@waitron/fiscal";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, isAppError, steadyNow } from "@waitron/shared";
 import type { AdminShutdown } from "./admin-shutdown.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
+import { nameOf } from "./fiscal-certificate-api.js";
 import type { BuiltLive } from "./go-live-build.js";
 import { createGoLiveKeep } from "./go-live-keep.js";
 import { removePackNote } from "./go-live-pack-note.js";
-import { assertPreparation, readDetails } from "./go-live-refusals.js";
+import { assertMayGoLive, assertPreparation, readDetails, stripeOn } from "./go-live-refusals.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { restartAfterResponse } from "./restart-after-response.js";
@@ -16,6 +18,8 @@ import { restartAfterResponse } from "./restart-after-response.js";
 export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait"> & {
   /** Undefined on a box with no Cloud address. */
   cloud: Pick<CloudConnection, "status"> | undefined;
+  /** Undefined where the tax agency takes no certificate. */
+  certificate: Pick<FiscalCertificateSeat, "read"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
   restart: () => void;
   /** How long the page has to say that it holds the pack. */
@@ -34,10 +38,11 @@ const NO_CLOUD: GoLiveDeps["cloud"] = {
 /** Go live as this server runs it: started by a request, which does not wait for it. */
 export function createServerGoLive(deps: ServerGoLiveDeps) {
   const { config, shutdown, log, packWaitMs = 30_000 } = deps;
+  const cloud = deps.cloud ?? NO_CLOUD;
   const steady = deps.testClock?.monotonic ?? steadyNow;
   let waitEnds: number | undefined;
   const goLive = createGoLive({
-    ...{ ...deps, cloud: deps.cloud ?? NO_CLOUD },
+    ...{ ...deps, cloud },
     onWait: (remainingMs) =>
       (waitEnds = remainingMs === undefined ? undefined : steady() + remainingMs),
   });
@@ -67,6 +72,24 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     return run.pack;
   };
   return {
+    /** What the page opens with. `personId` has already been let in. */
+    async page(personId: string) {
+      if (run.status === "running" || run.status === "saved") return { running: true };
+      if (config.onboardingIntent === "live") return { live: true };
+      try {
+        await assertMayGoLive({ ...deps, cloud }, personId);
+        const { legalName, taxId } = (await readDetails(deps)).venue;
+        const { practiceNodeId: nodeId, practice, now } = deps;
+        const db = practice.venue;
+        const seat = { db, nodeId, authorize: async () => {}, nameOf };
+        const certificate = (await deps.certificate?.read(seat, now())) ?? null;
+        return { legalName, taxId, certificate, stripe: await stripeOn(db) };
+      } catch (error) {
+        if (!isAppError(error)) throw error;
+        const { code, params }: { code: string; params: object } = error;
+        return { refusal: { code, params } };
+      }
+    },
     /** Practice as the press finds it: the run's first look. */
     async look() {
       refuseWhileRunning();

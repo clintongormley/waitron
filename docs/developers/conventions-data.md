@@ -7941,8 +7941,14 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 `prepareLive` (`apps/server/src/go-live-build.ts`) makes it. Tests: `go-live-build.test.ts`.
 
 `createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it, started by `POST /api/box/go-live`
-(`go-live-api.ts`); no screen calls that yet. The press takes practice's own business details as they
-are at that moment; a name, tax ID or address in the request is not read. While a run is on,
+(`go-live-api.ts`); no screen calls that yet. These routes need `node.manage`, and the
+press a proof given after the sign-in, not by it nor by a recovery code. Live is made from
+practice's own business details as they are at the press. The request says which name and tax ID
+the page showed (`shown`), only to be refused `details_changed` when practice's differ; no other
+detail in it is read. `GET /api/box/go-live/page` gives what that page opens with: practice's name
+and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
+or the press's reading of the details would give. While a run is on or saved it says only that, and
+asks neither Cloud nor the time service. While a run is on,
 `GET /api/box/go-live` also gives its step: `checking`, `waiting` with the time left, or `saving`.
 The shutdown status carries `goLive: true` while the stop is a Go live's. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
 practice, checks again and that its details are unchanged since the press, calls `finish()`, then has the caller
