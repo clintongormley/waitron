@@ -100,6 +100,11 @@ it.each(["bucket", "cloud"])(
     });
     const { el } = await mount(kind, transport);
     click(el);
+    await vi.waitFor(() => expect(checkPage(el)).toBeTruthy());
+    const root = checkPage(el)!.shadowRoot!;
+    expect(root.querySelector("[data-test=restore]")).toBeNull();
+    expect(root.querySelector("[data-test=spare]")).not.toBeNull();
+    root.querySelector<HTMLElement>("[data-test=main]")!.click();
     await vi.waitFor(() => expect(shown(el)).toContain("Amber Hill"));
     // A location's copy has no date for the newest change it holds unless the box's answer gives
     // one, and the day its folder was started is never shown instead.
@@ -111,6 +116,10 @@ it.each(["bucket", "cloud"])(
     }
     expect(shown(el)).toContain("Saved venue");
     expect(shown(el)).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
+    root.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await checkPage(el)!.updateComplete;
+    expect(root.querySelector("[data-test=main]")).not.toBeNull();
+    await backFromCheckPage(el);
     expect(transport.mock.calls.map(([url]) => String(url))).toEqual([
       kind === "bucket" ? "/setup-api/restore-bucket/preview" : "/setup-api/cloud-recovery/preview",
     ]);
@@ -221,6 +230,8 @@ it("explains when review needs an exact folder and reviews a selected copy", asy
   setLocale("en-GB");
   await folder(el, "restaurant");
   click(el);
+  await vi.waitFor(() => expect(checkPage(el)).toBeTruthy());
+  checkPage(el)!.shadowRoot!.querySelector<HTMLElement>("[data-test=main]")!.click();
   await vi.waitFor(() => expect(shown(el)).toContain("Amber Hill"));
   expect(JSON.parse(transport.mock.calls[1]![1].body)).toMatchObject({
     bucket: { prefix: "restaurant" },

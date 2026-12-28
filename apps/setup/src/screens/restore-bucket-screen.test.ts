@@ -194,7 +194,7 @@ describe("the backup location's page before", () => {
       bucket,
       selectedSourceId: RESTORABLE_PREVIEW.sourceId,
       storage: { bucket, results: { selected, backups: [selected], incomplete: false } },
-      oldBoxGone: false,
+      oldBoxGone: true,
       venueConfirmed: null,
     };
     await el.updateComplete;
@@ -346,6 +346,8 @@ describe("the backup location's page before", () => {
     });
     press(el);
     await checkShown(el);
+    inCheck(el, "[data-test=main]")!.click();
+    await checkOf(el)!.updateComplete;
     expect(await bottomIn(checkOf(el)!)).toBe("The continuous copy is newer than this backup.");
     inCheck(el, "[data-test=use-live]")!.click();
     await vi.waitFor(() =>
@@ -375,6 +377,8 @@ describe("the backup location's page before", () => {
     previewBucketRestore.mockRejectedValueOnce({ code: "restore.stream_folder_required" });
     press(el);
     await checkShown(el);
+    inCheck(el, "[data-test=main]")!.click();
+    await checkOf(el)!.updateComplete;
     inCheck(el, "[data-test=use-live]")!.click();
     await vi.waitFor(async () =>
       expect(await bottomOf(el)).toBe("The backup location details are incomplete or invalid."),
@@ -704,7 +708,7 @@ describe("the old-box question on the page before", () => {
     const { el } = await mountAsked();
     await answer(el);
     await checkShown(el);
-    expect(inCheck(el, "[data-test=old-box-heading]")).toBeNull();
+    expect(inCheck(el, "[data-test=main]")).toBeNull();
   });
 
   it.each(["region", "prefix", "master key"])(
@@ -723,7 +727,7 @@ describe("the old-box question on the page before", () => {
       await confirmCheckPage(el);
       expect(previewBucketRestore.mock.calls.at(-1)![1]).toBe(false);
       await vi.waitFor(() => expect(sent).toHaveLength(1));
-      expect(sent[0]!.request.oldBoxGone).toBe(false);
+      expect(sent[0]!.request.oldBoxGone).toBe(true);
       expect(sent[0]!.answered).toBeUndefined();
     },
   );
@@ -747,8 +751,8 @@ describe("the old-box question on the page before", () => {
 });
 
 describe("the backup location's check page", () => {
-  it("the location's check page has the three ticks and no business tick", async () => {
-    const { el } = await mountFilled();
+  it("the location's check page has the two ticks and no business tick", async () => {
+    const { el } = await mountFilled({ mainFor: null });
     press(el);
     const check = await checkShown(el);
     expect(check.source).toBe("location");
@@ -759,7 +763,7 @@ describe("the backup location's check page", () => {
     ).toBe(true);
     expect(
       [...check.shadowRoot!.querySelectorAll("input[type=checkbox]")].map((b) => b.id),
-    ).toEqual(["restore-before-newer", "restore-before-off", "restore-before-alone"]);
+    ).toEqual(["restore-before-newer", "restore-before-alone"]);
     expect(q(el, "[data-test=review]")).toBeNull();
     expect(text(check.shadowRoot)).toContain("Saved venue (89890001K)");
     expect(text(check.shadowRoot)).not.toContain(REVIEWED_BUCKET.bucket.secretAccessKey);
@@ -786,7 +790,7 @@ describe("the backup location's check page", () => {
     const { request } = sent[0]!;
     expect(request).toEqual({
       ...REVIEWED_BUCKET,
-      oldBoxGone: false,
+      oldBoxGone: true,
       venueConfirmed: RESTORABLE_PREVIEW.taxpayer.taxId,
       nodeRecoverySecret: REVIEWED_BUCKET.masterKey,
       recoveryOperation: expect.any(Object),
@@ -807,11 +811,11 @@ describe("the backup location's check page", () => {
     });
   });
 
-  it.each(["newer", "off", "alone"])("sends nothing while the %s tick is missing", async (id) => {
-    const { el, sent, prepareRecovery } = await mountFilled();
+  it.each(["newer", "alone"])("sends nothing while the %s tick is missing", async (id) => {
+    const { el, sent, prepareRecovery } = await mountFilled({ mainFor: null });
     press(el);
     const check = await checkShown(el);
-    for (const other of ["newer", "off", "alone"])
+    for (const other of ["newer", "alone"])
       if (other !== id) inCheck(el, `#restore-before-${other}`)!.click();
     await check.updateComplete;
     inCheck(el, "[data-test=restore]")!.click();
@@ -893,7 +897,7 @@ describe("the backup location's check page", () => {
 
 describe("when the location was last written", () => {
   it("Backup made is when the location was last written", async () => {
-    const { el, previewBucketRestore } = await mountFilled();
+    const { el, previewBucketRestore } = await mountFilled({ mainFor: null });
     previewBucketRestore.mockResolvedValueOnce({
       ...RESTORABLE_PREVIEW,
       locationWrittenAt: LAST_WRITE,
@@ -961,7 +965,7 @@ describe("a refused send back on the location's page", () => {
     });
     const check = await checkShown(el);
     expect(previewBucketRestore.mock.calls[0]![1]).toBe(false);
-    expect(inCheck(el, "[data-test=old-box-heading]")).toBeNull();
+    expect(inCheck(el, "[data-test=main]")).toBeNull();
     expect(madeRow(el)).toContain(localTime(LAST_WRITE, "absolute"));
     expect(await bottomIn(check)).toBe("The box could not make the new invoice numbers.");
     inCheck(el, "[data-test=restore]")!.click();
@@ -972,7 +976,7 @@ describe("a refused send back on the location's page", () => {
   it("the check page does not ask again what Back and another Review had answered", async () => {
     const { el, previewBucketRestore } = await mount({ request: REQUEST, liveSince: LAST_WRITE });
     await checkShown(el);
-    expect(inCheck(el, "[data-test=old-box-heading]")).not.toBeNull();
+    expect(inCheck(el, "[data-test=main]")).not.toBeNull();
     inCheck(el, "[data-test=back]")!.click();
     await vi.waitFor(() => expect(q(el, "[data-test=review]")).not.toBeNull());
     previewBucketRestore.mockRejectedValueOnce(LIVE);
@@ -981,7 +985,7 @@ describe("a refused send back on the location's page", () => {
     expect(previewBucketRestore.mock.calls[1]![1]).toBe(false);
     await answer(el);
     await checkShown(el);
-    expect(inCheck(el, "[data-test=old-box-heading]")).toBeNull();
+    expect(inCheck(el, "[data-test=main]")).toBeNull();
   });
 
   it("says once what the send and the Review after it were both refused for", async () => {

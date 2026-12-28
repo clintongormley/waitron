@@ -30,9 +30,6 @@ export const restoreEn = {
   "restore.review.newer": "No other working box has newer sales.",
   "restore.review.newer_why": "A spare box may have them. They would be lost.",
   "restore.review.newer_missing": "Confirm that no other working box has newer sales.",
-  "restore.review.off": "The old box and any spare box are switched off.",
-  "restore.review.off_why": "Keep them off. If two boxes sell, it cannot be undone.",
-  "restore.review.off_missing": "Confirm that the old box and any spare are switched off.",
   "restore.review.alone": "Nobody else is setting up or restoring a box for this business.",
   "restore.review.alone_why": "Two invoices could get the same number.",
   "restore.review.alone_missing":
@@ -200,11 +197,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "restore.review.newer_why": "Un servidor de reserva puede tenerlas. Se perderían.",
   "restore.review.newer_missing":
     "Confirma que ningún otro servidor que funcione tiene ventas más recientes.",
-  "restore.review.off": "El servidor anterior y los de reserva están apagados.",
-  "restore.review.off_why":
-    "No los vuelvas a encender. Si venden dos servidores, no se puede deshacer.",
-  "restore.review.off_missing":
-    "Confirma que el servidor anterior y los de reserva están apagados.",
   "restore.review.alone": "Nadie más está configurando ni restaurando un servidor de esta empresa.",
   "restore.review.alone_why": "Dos facturas podrían tener el mismo número.",
   "restore.review.alone_missing":
@@ -377,9 +369,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "restore.review.newer_why": "Un servidor de reserva les pot tenir. Es perdrien.",
   "restore.review.newer_missing":
     "Confirma que cap altre servidor en funcionament té vendes més recents.",
-  "restore.review.off": "El servidor anterior i els de reserva estan apagats.",
-  "restore.review.off_why": "No els tornis a engegar. Si venen dos servidors, no es pot desfer.",
-  "restore.review.off_missing": "Confirma que el servidor anterior i els de reserva estan apagats.",
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
   "restore.review.alone_why": "Dues factures podrien tenir el mateix número.",
   "restore.review.alone_missing":
@@ -565,7 +554,6 @@ export const restoreValencia = {
   "restore.review.heading": "Vols restaurar esta còpia de seguretat?",
   "restore.review.replaces":
     "Este servidor rep la carta, el personal, la configuració i les vendes d’esta còpia. El que ja tinga se substituïx.",
-  "restore.review.off_why": "No els tornes a engegar. Si venen dos servidors, no es pot desfer.",
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’esta empresa.",
   "restore.review.alone_missing":
     "Confirma que ningú més està configurant ni restaurant un servidor d’esta empresa.",

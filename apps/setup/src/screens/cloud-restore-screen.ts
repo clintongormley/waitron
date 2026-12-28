@@ -33,6 +33,7 @@ export type CloudField = "oldBoxGone" | "masterKey" | "recoveryOperation";
 
 /** What a send leaves with the shell, taken back only for the same approved request and copy. */
 export interface CloudRestoreConfirmation {
+  retryFor?: string;
   approvalBinding: string | undefined;
   masterKey: string;
   /** The backup the person confirmed on the check page. */
@@ -150,6 +151,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       approvalBinding: this.#approvalBinding,
       masterKey: this.masterKey,
       sourceId: this.#return.preview?.sourceId,
+      retryFor: this.#return.preview?.successorNodeId ?? undefined,
     };
   }
 
@@ -292,6 +294,7 @@ export class SetupCloudRestoreScreen extends LitElement {
       .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
       .refusal=${this.refusal}
       .mainFor=${this.mainFor}
+      .retryFor=${this.retryConfirmation?.retryFor}
       .liveSince=${this.liveSince}
       .liveUnknown=${this.liveUnknown}
       .successorRefused=${this.successorRefused}

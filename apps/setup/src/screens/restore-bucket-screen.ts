@@ -422,6 +422,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         },
         storage && { ...storage, retained: this.#return.copy?.handedOff },
         answeredAt,
+        preview.successorNodeId,
       );
     if (!this.reviewBucket) return;
     const answered = this.#answeredOldBox;
@@ -437,6 +438,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       },
       answered ? this.asked : undefined,
       storage,
+      preview.successorNodeId,
     );
   }
 
@@ -598,6 +600,7 @@ export class SetupRestoreBucketScreen extends LitElement {
         .selectionId=${this.results?.selected?.kind === "file" ? JSON.stringify([this.results.selected.prefix, this.results.selected.key]) : undefined}
         .masterKey=${this.masterKey}
         .mainFor=${this.mainFor}
+        .retryFor=${this.request?.retryFor}
         .oldBoxGone=${this.#answeredOldBox}
         .answeredLastWriteAt=${this.asked?.liveSince}
         @recovery-preview=${(

@@ -68,6 +68,7 @@ export class SetupRecoveryCopy extends LitElement {
   @property({ attribute: false }) selectionId?: string;
   @property({ type: Boolean }) reviewDisabled = false;
   /** Main chosen during recovery, with null for an unnamed replacement. */
+  @property() retryFor?: string;
   @property({ attribute: false }) mainFor?: string | null;
   /** The person's answer to the old-box question, given before Review. */
   @property({ type: Boolean }) oldBoxGone = false;
@@ -595,7 +596,7 @@ export class SetupRecoveryCopy extends LitElement {
           .preview=${preview}
           .newerCloudCopyAt=${this.newerCloudCopyAt}
           .copyChanged=${changed}
-          .mainFor=${mainFor}
+          .mainFor=${kept && this.retryFor !== undefined ? this.retryFor : mainFor}
           .fromStorage=${!!this.#downloaded}
           source=${this.#fileSource ? "file" : this.bucket !== undefined ? "location" : "cloud"}
           .masterKey=${this.masterKey}

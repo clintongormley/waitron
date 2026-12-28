@@ -33,7 +33,6 @@ import {
   OLDER_DRIVE_BACKUP,
   REVIEWED_BUCKET,
   chooseDriveFile,
-  coveredFrom,
   driveChoice,
   enterBucket,
   fakeDriveList,
@@ -4823,7 +4822,7 @@ describe("restoring a backup file whose old server may still be running", () => 
     masterKey: "k",
   };
 
-  it("at a phone's height shows the whole question above the held buttons when it appears and after an unanswered press", async () => {
+  it("at a phone's height shows the write time and both choices above Back before Restore is available", async () => {
     const previous = [innerWidth, innerHeight];
     try {
       await page.viewport(390, 844);
@@ -4837,11 +4836,11 @@ describe("restoring a backup file whose old server may still be running", () => 
       const screen = await returnedCheckPage(el, form);
       const root = screen.shadowRoot!;
       await vi.waitFor(() =>
-        expect(root.activeElement).toBe(root.querySelector("[data-test=old-box-heading]")),
+        expect(root.activeElement).toBe(root.querySelector("[data-test=successor-heading]")),
       );
       await new Promise(requestAnimationFrame);
       await new Promise(requestAnimationFrame);
-      const heading = root.querySelector<HTMLElement>("[data-test=old-box-heading]")!;
+      const heading = root.querySelector<HTMLElement>("[data-test=successor-heading]")!;
       expect(root.activeElement).toBe(heading);
       const actions = root.querySelector<HTMLElement & { updateComplete: Promise<unknown> }>(
         "wt-form-actions",
@@ -4850,25 +4849,17 @@ describe("restoring a backup file whose old server may still be running", () => 
       const row = actions.getBoundingClientRect();
       expect(actions.shadowRoot!.querySelector("[data-error]")).toBeNull();
       const reason = root.querySelector("[data-test=old-box-reason]")!.getBoundingClientRect();
-      const block = root.querySelector(".old-box-question")!.getBoundingClientRect();
+      const block = root.querySelector("[data-test=main]")!.getBoundingClientRect();
       expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
       expect(reason.top).toBeGreaterThanOrEqual(heading.getBoundingClientRect().bottom);
       expect(reason.bottom).toBeLessThanOrEqual(row.top);
       expect(block.bottom).toBeLessThanOrEqual(row.top);
       expect(row.bottom).toBeLessThanOrEqual(innerHeight);
 
-      root.querySelector<HTMLElement>("[data-test=restore]")!.click();
-      await screen.updateComplete;
-      await actions.updateComplete;
-      await new Promise(requestAnimationFrame);
-      await new Promise(requestAnimationFrame);
-      const box = root.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!;
-      expect(root.activeElement).toBe(box);
-      const error = root.querySelector("#old-box-gone-error")!.getBoundingClientRect();
-      const held = actions.getBoundingClientRect();
-      expect(box.getBoundingClientRect().top).toBeGreaterThanOrEqual(0);
-      expect(error.bottom).toBeLessThanOrEqual(coveredFrom(screen));
-      expect(held.bottom).toBeLessThanOrEqual(innerHeight);
+      expect(root.querySelector("[data-test=restore]")).toBeNull();
+      expect(
+        root.querySelector("[data-test=spare]")!.getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(row.top);
     } finally {
       await page.viewport(previous[0]!, previous[1]!);
     }
@@ -5450,8 +5441,15 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
   }
   const inCloudCheck = (el: SetupApp, selector: string) =>
     cloudCheckOf(el)!.shadowRoot!.querySelector<HTMLInputElement>(selector)!;
+  async function chooseCloudMain(el: SetupApp) {
+    await vi.waitFor(() => expect(inCloudCheck(el, "[data-test=main]")).not.toBeNull());
+    expect(inCloudCheck(el, "[data-test=restore]")).toBeNull();
+    await userEvent.click(
+      inCloudCheck(el, "[data-test=main]").shadowRoot!.querySelector("button")!,
+    );
+  }
   const cloudTicks = (el: SetupApp) =>
-    ["newer", "off", "alone"].map((id) => inCloudCheck(el, `#restore-before-${id}`).checked);
+    ["newer", "alone"].map((id) => inCloudCheck(el, `#restore-before-${id}`).checked);
 
   it.each([
     ["server.internal", false],
@@ -5463,7 +5461,10 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       let refuse!: (reason: unknown) => void;
       const restoreFromCloud = vi
         .fn()
-        .mockRejectedValueOnce(unchecked)
+        .mockRejectedValueOnce({
+          code: "restore.stream_source_live",
+          params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
+        })
         .mockRejectedValueOnce(unchecked)
         .mockImplementationOnce(
           () =>
@@ -5475,15 +5476,9 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
       const el = await approvedCloudApp({ ...cloudBox(), restoreFromCloud });
       const first = await sendCloud(el);
       const second = await cloudBack(el, first);
-      const answerAndRestore = async () => {
-        await vi.waitFor(() => expect(inCloudCheck(el, "[data-test=old-box-gone]")).not.toBeNull());
-        expect(inCloudCheck(el, "[data-test=old-box-gone]").checked).toBe(false);
-        await userEvent.click(inCloudCheck(el, "[data-test=old-box-gone]"));
-        await userEvent.click(inCloudCheck(el, "[data-test=restore]"));
-      };
-      await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
-      expect(cloudTicks(el)).toEqual([true, true, true]);
-      await answerAndRestore();
+      await chooseCloudMain(el);
+      expect(cloudTicks(el)).toEqual([true, true]);
+      await userEvent.click(inCloudCheck(el, "[data-test=restore]"));
       await vi.waitFor(() => expect(restoreFromCloud).toHaveBeenCalledTimes(3));
       refuse({
         code,
@@ -5498,12 +5493,12 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
           returned.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!,
         );
       }
-      await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
-      expect(cloudTicks(el)).toEqual([toCheckPage, toCheckPage, toCheckPage]);
+      await chooseCloudMain(el);
+      expect(cloudTicks(el)).toEqual([toCheckPage, toCheckPage]);
       if (!toCheckPage)
-        for (const id of ["newer", "off", "alone"])
+        for (const id of ["newer", "alone"])
           await userEvent.click(inCloudCheck(el, `#restore-before-${id}`));
-      await answerAndRestore();
+      await userEvent.click(inCloudCheck(el, "[data-test=restore]"));
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("[data-test=screen-done]")).not.toBeNull(),
       );
@@ -5533,10 +5528,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     const screen = await cloudBack(el, await sendCloud(el));
     await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
     expect(inCloudCheck(el, "[data-test=restore]")).toBeNull();
-    await userEvent.click(
-      inCloudCheck(el, "[data-test=main]").shadowRoot!.querySelector("button")!,
-    );
-    expect(cloudTicks(el)).toEqual([true, true, true]);
+    await chooseCloudMain(el);
+    expect(cloudTicks(el)).toEqual([true, true]);
     await userEvent.click(inCloudCheck(el, "[data-test=back]"));
     expect(inCloudCheck(el, "[data-test=spare]")).not.toBeNull();
     await userEvent.click(inCloudCheck(el, "[data-test=back]"));
@@ -5565,7 +5558,8 @@ describe("restoring a Cloud snapshot whose old server may still be running", () 
     await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!);
     await vi.waitFor(() => expect(cloudCheckOf(el)).not.toBeNull());
     expect(box.previewCloudRestore.mock.calls).toEqual([[older.id, MASTER_KEY]]);
-    expect(cloudTicks(el)).toEqual([false, false, false]);
+    await chooseCloudMain(el);
+    expect(cloudTicks(el)).toEqual([false, false]);
   });
 
   it.each([false, true])(
@@ -7039,7 +7033,10 @@ describe("a recovery request refused because another setup holds the server", ()
         MASTER_KEY_FIELD_WORDS.en.wrongKey("2026-11-09 · ABCD"),
       ),
     );
-    checkOf(copy)!.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+    check.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await check.updateComplete;
+    expect(check.shadowRoot!.querySelector("[data-test=main]")).not.toBeNull();
+    check.shadowRoot!.querySelector<HTMLElement>("[data-test=back]")!.click();
     await vi.waitFor(() =>
       expect(host.shadowRoot!.querySelector("[data-test=master-key]")).not.toBeNull(),
     );

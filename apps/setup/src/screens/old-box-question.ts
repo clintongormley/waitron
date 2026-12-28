@@ -1,7 +1,5 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
-import type { ModuleRecoveryCredentials } from "@waitron/module/src/setup-contract.js";
-import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { formMessageStyles, tickGroup } from "@waitron/ui";
 import { format, localTime, t } from "../i18n/t.js";
 import { redLine } from "./red-line.js";
@@ -168,101 +166,4 @@ export function focusOldBoxQuestion(root: ShadowRoot, prefix = "old-box"): void 
   heading.addEventListener("blur", stop);
   for (const type of ["wheel", "touchstart", "keydown"]) addEventListener(type, stop, true);
   settling.observe(root.host);
-}
-
-/**
- * Tracks, for a screen, whether a press was made since the question last appeared, and focuses
- * the old-box question once when it appears unless a refusal arrived with it. `review` decides
- * the replacement question's focus.
- */
-export class OldBoxPrompt {
-  #preview?: RecoveryBackupPreview;
-  #main = false;
-  #confirmed = false;
-  #attempted = false;
-  #focusSuccessor = false;
-
-  /** With `focusQuestion: false`, the page places the focus itself. */
-  review(preview?: RecoveryBackupPreview, { focusQuestion = true, main = false } = {}): void {
-    if (this.#preview === preview) return;
-    this.#preview = preview;
-    this.#main = main;
-    this.forgetSuccessor();
-    this.#focusSuccessor = focusQuestion && this.#unconfirmed;
-  }
-
-  /** Whether the person confirmed the replacement is off, for a page's unsaved changes. */
-  get successorGone(): boolean {
-    return this.#confirmed;
-  }
-
-  /** Clears the answer and the mark a press left, as a new review or a discarded draft does. */
-  forgetSuccessor(): void {
-    this.#confirmed = this.#attempted = false;
-  }
-
-  get #unconfirmed(): boolean {
-    return this.#preview?.successorNodeId !== undefined && !this.#main && !this.#confirmed;
-  }
-
-  get successorInvalid(): boolean {
-    return this.#attempted && this.#unconfirmed;
-  }
-
-  successorQuestion(update: () => void) {
-    if (this.#main) return nothing;
-    return oldBoxQuestion({
-      successorNodeId: this.#preview?.successorNodeId,
-      liveSince: undefined,
-      liveUnknown: false,
-      checked: this.#confirmed,
-      invalid: this.successorInvalid,
-      onChange: (checked) => {
-        this.#confirmed = checked;
-        update();
-      },
-    });
-  }
-
-  credentials(credentials: ModuleRecoveryCredentials): RecoveryRestoreCredentials {
-    if ((!this.#confirmed && !this.#main) || this.#preview?.successorNodeId === undefined)
-      return credentials;
-    return {
-      ...credentials,
-      recoveryContext: { ...credentials.recoveryContext, successorGone: true },
-    };
-  }
-
-  #shown = false;
-  #pressed = false;
-  #appeared = false;
-
-  /** Call from `willUpdate`. */
-  sync(shown: boolean, refused: boolean): void {
-    const appeared = shown && !this.#shown;
-    this.#shown = shown;
-    if (appeared) this.#pressed = false;
-    this.#appeared ||= appeared && !refused;
-  }
-
-  press(): void {
-    this.#attempted = true;
-    if (this.#shown) this.#pressed = true;
-  }
-
-  /** Whether a press was made since the question last appeared; an earlier press never marks its tick. */
-  get pressed(): boolean {
-    return this.#pressed;
-  }
-
-  /** Call from `updated`: focuses the question once after it appeared. */
-  focus(root: ShadowRoot): void {
-    if (this.#focusSuccessor) {
-      this.#focusSuccessor = this.#appeared = false;
-      return focusOldBoxQuestion(root, "successor");
-    }
-    if (!this.#appeared) return;
-    this.#appeared = false;
-    focusOldBoxQuestion(root);
-  }
 }

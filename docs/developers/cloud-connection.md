@@ -642,15 +642,14 @@ for (the user guide's
 the page sends no restore until you have. Review the snapshot capture time before you confirm the
 local restore; later changes are absent from that snapshot.
 
-If the snapshot's database holds bucket settings, choosing **Restore backup** first checks
-the old server's bucket. If the old server wrote to it in the last ten minutes, or that could not
-be checked, the restore stops and the page shows **The old box may still be working**. Tick
-**The old box is switched off for good.** only when that is true, then choose **Restore
-backup** again.
+Before restoring, choose Main only if the other boxes are off for good. If another box
+still runs the restaurant, you can join it as a spare. If a check reports a write at a time
+you haven’t confirmed, the page asks again. A check without a write time can use your
+earlier Main choice. See `apps/setup/src/restore-refusal.ts` and the Cloud cases in
+`apps/setup/src/setup-app.test.ts`.
 
 If the box refuses the restore itself because of the old box, the replacement box or the invoice
-numbers, the ticks under **Before you restore** stay for the same snapshot. After **Back**, after any
-other refusal of the restore itself, or for another snapshot, they are empty.
+numbers, the ticks under **Before you restore** stay for the same snapshot. Going back to the list or selecting another snapshot clears them.
 
 When you restore a checked snapshot on a blank box with no `WAITRON_ENV`, the box takes the
 snapshot’s environment. If you set `WAITRON_ENV`, it must match the snapshot.

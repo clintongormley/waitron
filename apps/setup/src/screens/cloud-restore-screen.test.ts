@@ -68,7 +68,7 @@ const checkOf = (el: SetupCloudRestoreScreen) =>
 const inCheck = <T extends HTMLElement = HTMLElement>(el: SetupCloudRestoreScreen, name: string) =>
   checkOf(el)!.shadowRoot!.querySelector<T>(`[data-test=${name}]`);
 const ticksOf = (el: SetupCloudRestoreScreen) =>
-  ["newer", "off", "alone"].map(
+  ["newer", "alone"].map(
     (id) =>
       checkOf(el)!.shadowRoot!.querySelector<HTMLInputElement>(`#restore-before-${id}`)!.checked,
   );
@@ -91,6 +91,7 @@ async function mountApproved(
 ) {
   const box = fakeFileRestoreApi(options);
   const { el, host } = await mountWidget<SetupCloudRestoreScreen>("setup-cloud-restore-screen", {
+    mainFor: null,
     api: box.api,
     view: approvedView(),
     ...props,
@@ -761,7 +762,7 @@ describe("Cloud's check page", () => {
       pointId: el.view!.point!.id,
       masterKey: KEY,
       nodeRecoverySecret: KEY,
-      oldBoxGone: false,
+      oldBoxGone: true,
       recoveryContext: {
         selectedSourceId: RESTORABLE_PREVIEW.sourceId,
         oldBoxGone: true,
@@ -932,9 +933,9 @@ describe("Cloud's check page", () => {
     async (what) => {
       const { el, sent } = await mountApproved();
       await reviewed(el);
-      for (const id of ["newer", "off", "alone"])
+      for (const id of ["newer", "alone"])
         checkOf(el)!.shadowRoot!.querySelector<HTMLElement>(`#restore-before-${id}`)!.click();
-      expect(ticksOf(el)).toEqual([true, true, true]);
+      expect(ticksOf(el)).toEqual([true, true]);
       el.view =
         what === "point"
           ? approvedView("e8722eb0-3f02-4f35-920b-9b5f6bfb05e9")
@@ -944,7 +945,7 @@ describe("Cloud's check page", () => {
       await typeMasterKey(el, KEY);
       await el.updateComplete;
       await reviewed(el);
-      expect(ticksOf(el)).toEqual([false, false, false]);
+      expect(ticksOf(el)).toEqual([false, false]);
       expect(sent).toEqual([]);
     },
   );
@@ -1027,7 +1028,7 @@ describe("Cloud restore retry confirmations", () => {
     expect(el.shadowRoot!.querySelector<HTMLFieldSetElement>("fieldset")!.disabled).toBe(false);
     await reviewed(el);
     expect(previewCloudRestore.mock.calls).toEqual([[view.point.id, KEY]]);
-    expect(ticksOf(el)).toEqual([false, false, false]);
+    expect(ticksOf(el)).toEqual([false, false]);
   });
 
   it.each(["request", "snapshot", "venue", "capture", "modules", "unapproved"])(
@@ -1059,7 +1060,7 @@ describe("Cloud restore retry confirmations", () => {
       await typeMasterKey(el, KEY);
       await el.updateComplete;
       await reviewed(el);
-      expect(ticksOf(el)).toEqual([false, false, false]);
+      expect(ticksOf(el)).toEqual([false, false]);
       expect(inCheck(el, "old-box-heading")).toBeNull();
     },
   );

@@ -275,6 +275,7 @@ export class SetupRestoreScreen extends LitElement {
       },
       undefined,
       answeredAt,
+      preview.successorNodeId,
     );
   }
 
@@ -383,6 +384,7 @@ export class SetupRestoreScreen extends LitElement {
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}
         .refusal=${this.refusal}
         .mainFor=${this.mainFor}
+        .retryFor=${this.request?.retryFor}
         .liveSince=${this.liveSince}
         .liveUnknown=${this.liveUnknown}
         .otherKey=${this.otherKey}

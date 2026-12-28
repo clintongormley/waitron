@@ -30,10 +30,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "restore.review.newer_why": "Un servidor de reserva pode telo. Perderíanse.",
   "restore.review.newer_missing":
     "Confirma que ningún outro servidor activo ten vendas máis recentes.",
-  "restore.review.off": "O servidor anterior e os de reserva están apagados.",
-  "restore.review.off_why":
-    "Non os volvas encender. Se venden dous servidores, non se pode desfacer.",
-  "restore.review.off_missing": "Confirma que o servidor anterior e os de reserva están apagados.",
   "restore.review.alone":
     "Ninguén máis está configurando nin restaurando un servidor desta empresa.",
   "restore.review.alone_why": "Duas facturas poderían ter o mesmo número.",

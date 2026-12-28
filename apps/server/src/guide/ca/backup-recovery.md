@@ -130,7 +130,7 @@ mostra la pàgina i aprova la sol·licitud. Torna al servidor i tria **Comprova 
 El servidor selecciona la còpia indicada a l’aprovació o, si no se n’ha indicat cap, l’última còpia verificada.
 Si hi ha més de cinc còpies, tria **Mostra’n més** per veure còpies anteriors. Comprova’n la data i l’hora. Escriu la **Clau mestra** d’aquesta còpia o tria el paquet de recuperació. També pots
 canviar de còpia després de triar **Revisa la còpia**. Si la pàgina mostra «Vols restaurar aquesta còpia de seguretat?»,
-tria primer **Enrere**. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**. Si
+tria **Enrere** fins que vegis la llista. Selecciona l’altra còpia, escriu-ne la clau mestra i torna a triar **Revisa la còpia**. Si
 encara no hi ha cap còpia verificada, torna a triar **Comprova l’aprovació** quan n’hi hagi una.
 
 Amb **Afegeix un servidor de reserva**, aquest servidor s’uneix al principal i manté una còpia de les dades del restaurant.
@@ -144,7 +144,9 @@ per obrir la còpia de seguretat.
 Si restaures des d’una memòria USB o una unitat, mantén la pàgina oberta mentre el servidor copia el fitxer. Si es tanca abans
 d’acabar, el servidor deixa de copiar i no restaura res. Torna a obrir la pàgina i repeteix la restauració.
 
-Tria **Revisa la còpia**. Comprova el local, l’empresa, la data i l’hora de la còpia i el **Mode** abans de continuar.
+Tria **Revisa la còpia**. Si t’ho demana, tria **Configura aquest com a servidor Waitron principal** només si el servidor anterior, el que el va substituir i els de reserva estan apagats definitivament. Si un altre servidor continua gestionant el restaurant, tria **Afegeix aquest servidor com a reserva** per unir-t’hi. Si apareix una hora d’escriptura recent, comprova de nou quin servidor continua en marxa abans de triar.
+
+Comprova el local, l’empresa, la data i l’hora de la còpia i el **Mode** abans de continuar.
 El servidor restaurat funcionarà en el mode indicat, **Real** o **Preparació o demostració**. A **Més sobre aquesta
 còpia** trobaràs la resta de dades. Mantén separades la producció i la preproducció. Si el manifest està malmès o
 incomplet, tria una altra còpia completa. Si el format no és compatible, instal·la una versió de Waitron que l’admeti
@@ -163,12 +165,11 @@ consultar aquesta ubicació, la pàgina no n’indica res.
 A **Abans de restaurar**, marca cada casella només quan hagis comprovat que l’afirmació és certa.
 
 - Cap altre servidor en funcionament té vendes més recents.
-- El servidor anterior i els de reserva estan apagats.
 - Ningú més està configurant ni restaurant un servidor d’aquesta empresa.
 
-Tria **Restaura la còpia**. Si veus «Pot ser que el servidor anterior encara funcioni», comprova que està apagat
-definitivament abans de marcar la casella addicional, si apareix. Si veus aquest avís en revisar una còpia contínua de Cloud, no hi ha cap casella per marcar. Mantén apagat el servidor anterior, espera 11 minuts des de la darrera pujada i torna a triar **Revisa la còpia**. Si restaures des de la teva ubicació de la còpia de seguretat,
-pot ser que ja et demani aquesta confirmació en triar **Revisa la còpia**.
+Tria **Restaura la còpia**.
+
+Si veus «Pot ser que el servidor anterior encara funcioni» en revisar una còpia contínua de Cloud, mantén apagat el servidor anterior, espera 11 minuts des de la darrera pujada i torna a triar **Revisa la còpia**.
 
 Si veus «Aquest servidor no pot restaurar aquesta còpia», **Tria una altra còpia** et torna a
 «Uneix-te a un restaurant existent o recupera’l». Per a una còpia de Waitron Cloud, et torna a la llista de

@@ -131,25 +131,23 @@ If the backup has no usable time zone, the clock times show UTC. Recovery keeps 
 
 ### Confirm the backup
 
-On "Restore this backup?", under **Before you restore**, tick "No other working box has newer
-sales.", "The old box and any spare box are switched off." and "Nobody else is setting up or
-restoring a box for this business.", each only once it is true, then choose **Restore backup**. With
-a tick missing the page marks it and sends nothing (`apps/setup/src/screens/restore-check.test.ts`,
-"pressing Restore with nothing ticked marks each tick and counts them").
+If another box still runs the restaurant, choose **Add this box as a spare** to join it.
+Set up this box as the main box only when the old box, its replacement and any spare
+boxes are off for good. Check the number shown if another box took over.
 
-If the box needs a private copy to check the handover and cannot make it, the check stops with
-the copy error. If it finds a handover record or cannot read a handover table, the page says
-"Another box may have taken over". Confirm that any replacement box is switched off for good (the same file's "Restore waits for
-the replacement's own tick when it is %s, then sends the answer").
+On "Restore this backup?", confirm that no other working box has newer sales and nobody
+else is setting up or restoring a box for this business. Choose **Restore backup**.
+If you saw the choice of main or spare, **Back** returns to that choice. Press **Back**
+again to return to the source.
 
-For a location, the box checks for writes at Review and again at the final send unless you
-confirmed the old box is off for good. For a file or Cloud, **Restore backup** checks before
-the countdown (`restore-check.test.ts`,
-"checks the old box when Restore is pressed, before the countdown"). If it does, or the box cannot
-tell, the page says "The old box may still be working": tick "The old box is switched off for good."
-once that is true, and choose **Restore backup** again (the same file's "the top-level answer is true
-only after the box asked and the old-box tick was ticked" and "a check the box could not make asks
-the old-box question too"). A tick taken off, or the other master key changed, while the box copies the file or is
+For a backup location, the box checks for recent writes at Review. For a file or Cloud,
+it checks before the countdown. It checks again when you send the restore. If it reports
+a write at a time you haven’t confirmed, check which box is still running before you choose
+again. Two writes can fall in the same minute. If the check gives no time, your earlier
+choice of main box counts (`apps/setup/src/restore-refusal.ts`, `answeredWrite` and
+`checkThenRetry`, and the refused sends in `apps/setup/src/setup-app-recover.test.ts`).
+
+A tick taken off, or the other master key changed, while the box copies the file or is
 checking stops that press, even if it is put back: choose **Restore backup** again (the same file's
 "a tick withdrawn and put back while the old box is checked needs a new press" and "the other master
 key changed while the old box is checked needs a new press, which sends the new key"). After a press
@@ -188,8 +186,7 @@ minute returns to the check page with its words"). When it is another backup, th
 and says "The backup file changed after you reviewed it." whatever the refusal was (the same file's
 "a send refused because the file changed opens the swapped backup's check page with no ticks" and "a
 send refused because %s opens a swapped backup's check page saying the file changed, with no ticks
-and the title focused"). The replacement box's tick is asked for again at every
-review (the same file's "a send refused because a replacement %s was not confirmed off
+and the title focused"). If the box refuses the replacement confirmation, choose main or spare again (the same file's "a send refused because a replacement %s was not confirmed off
 returns to the check page with the question, unanswered at every review"). When the refusal is about
 another master key, the same backup's page opens with the cursor in that key's empty field, the
 refusal under it and **Restore backup** grey until it is filled (the same file's "a send whose
@@ -205,7 +202,7 @@ the file again before using it (see “the approved Cloud download” in
 
 The page repeats the review automatically when the box asks
 about the old box or its replacement, cannot reserve a minute, or needs another key for a
-location. Check the question before trying again. Only the same copy keeps the three ticks.
+location. Check the question before trying again. Only the same copy keeps both ticks.
 If the copy changes during the countdown, the page returns to the location or Cloud details
 (`apps/setup/src/setup-app-recover.test.ts` and the changed-copy cases in
 `restore-bucket-screen.test.ts` and `cloud-restore-screen.test.ts`).

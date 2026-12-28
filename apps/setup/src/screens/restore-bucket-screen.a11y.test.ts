@@ -108,7 +108,7 @@ describe.each(["light", "dark"] as const)(
       async (_, overrides, restorable) => {
         const { el, host } = await mountWidget<SetupRestoreBucketScreen>(
           "setup-restore-bucket-screen",
-          { api: fakeFileRestoreApi({ preview: checkPreview(overrides) }).api },
+          { mainFor: null, api: fakeFileRestoreApi({ preview: checkPreview(overrides) }).api },
           theme,
         );
         await enterBucket(el);

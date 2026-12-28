@@ -38,7 +38,7 @@ it.each(["light", "dark"] as const)(
     );
     const { el, host } = await mountWidget<SetupRecoveryCopy>(
       "setup-recovery-copy",
-      { api },
+      { api, mainFor: null },
       theme,
     );
     await expectNoA11yViolations(host);

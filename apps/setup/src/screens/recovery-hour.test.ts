@@ -154,7 +154,7 @@ it.each(["archive", "bucket", "cloud"] as const)(
   },
 );
 it("shows a filing backup's mode once in the facts on the check page", async () => {
-  const { check } = await mounted("archive");
+  const { check } = await mounted("archive", replacement);
   const rows = [...check.shadowRoot!.querySelectorAll("dl.details > div > dt")].filter(
     (term) => term.textContent!.trim() === "Mode",
   );

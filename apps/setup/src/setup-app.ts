@@ -2402,7 +2402,10 @@ export class SetupApp extends LitElement {
         this.#endAtReload(held);
         return;
       }
-      this.restoreRequest = withoutRecoveryCredentials(request);
+      this.restoreRequest = {
+        ...withoutRecoveryCredentials(request),
+        retryFor: event.detail.retryFor,
+      };
       const live = oldBoxLiveAnswer(error);
       if (live !== undefined) {
         this.restoreLiveSince = live.liveSince;
@@ -2423,6 +2426,7 @@ export class SetupApp extends LitElement {
       const { storage } = event.detail;
       if (storage && "downloaded" in request.file) {
         this.bucketRequest = {
+          retryFor: event.detail.retryFor,
           storage: code === "restore.copy_changed" ? { ...storage, retained: undefined } : storage,
           bucket: storage.bucket,
           masterKey: request.masterKey,
@@ -2511,6 +2515,7 @@ export class SetupApp extends LitElement {
       }
       this.bucketRequest = {
         ...withoutRecoveryCredentials(request),
+        retryFor: event.detail.retryFor,
         storage: event.detail.storage,
       };
       const live = oldBoxLiveAnswer(error);

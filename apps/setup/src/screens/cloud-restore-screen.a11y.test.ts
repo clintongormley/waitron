@@ -136,7 +136,10 @@ describe.each(["light", "dark"] as const)("Cloud restore screen at phone width (
         code: "restore.stream_source_live",
         params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
       },
-      { code: "restore.stream_source_unchecked", params: {} },
+      {
+        code: "restore.stream_source_unchecked",
+        params: { lastChangeAt: "2026-09-23T11:58:00.000Z", reason: "clock" },
+      },
     ]) {
       const { api, checkRecoverySource } = fakeFileRestoreApi();
       checkRecoverySource.mockRejectedValueOnce(refusal);

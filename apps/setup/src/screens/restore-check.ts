@@ -24,12 +24,7 @@ import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
 import { masterKeyFieldWords } from "../i18n/master-key-words.js";
 import { currentLocale, invalidFieldsMessage, t } from "../i18n/t.js";
-import {
-  OldBoxPrompt,
-  beforeRestoreHeading,
-  oldBoxQuestion,
-  revealUnansweredTick,
-} from "./old-box-question.js";
+import { beforeRestoreHeading, revealUnansweredTick } from "./old-box-question.js";
 import {
   canRestore,
   createRecoveryEntry,
@@ -54,7 +49,7 @@ export type RestoreCheckSource = "file" | "location" | "cloud";
 export interface RestoreCheckConfirmedDetail {
   credentials: RecoveryRestoreCredentials;
   answeredAt?: string;
-  /** True only when the box asked the old-box question and the person ticked it. */
+  /** Main authorises one retry if the source check matches this answer. */
   oldBoxGone: boolean;
 }
 
@@ -63,12 +58,7 @@ export interface RestoreCheckBackDetail {
   chooseAnother: boolean;
 }
 
-/**
- * The page's three ticks. The module's entry takes two of them as the request's
- * `recoveryContext`: `off` is `oldBoxGone` and `alone` is `soleRecovery`. `newer` is the person's
- * word alone; the box has no way to check a spare.
- */
-const TICKS = ["newer", "off", "alone"] as const;
+const TICKS = ["newer", "alone"] as const;
 type Tick = (typeof TICKS)[number];
 
 interface Draft {
@@ -76,11 +66,8 @@ interface Draft {
   oldBoxGone: boolean;
   otherKey: string;
 }
-/** What unsaved changes compare; the replacement's answer itself is the prompt's. */
-type Answers = Draft & { successorGone: boolean };
 const empty = (): Draft => ({ ticks: new Set(), oldBoxGone: false, otherKey: "" });
-const sameAnswers = (a: Answers, b: Answers) =>
-  a.successorGone === b.successorGone &&
+const sameAnswers = (a: Draft, b: Draft) =>
   a.oldBoxGone === b.oldBoxGone &&
   a.otherKey === b.otherKey &&
   a.ticks.size === b.ticks.size &&
@@ -162,7 +149,7 @@ export class SetupRestoreCheck extends LitElement {
   @property() lastWriteAt?: string;
   /** Whether the old box still writes could not be checked. */
   @property({ type: Boolean }) liveUnknown = false;
-  /** A refused request came back: the person had ticked all three. */
+  /** A refused request came back: the person had ticked both. */
   @property({ type: Boolean }) kept = false;
   @property() errorMessage?: string;
   /** A new value means a new refusal: it shows `errorMessage` again after a press dismissed it. */
@@ -184,8 +171,7 @@ export class SetupRestoreCheck extends LitElement {
   @state() private answeredSince = false;
 
   private readonly feedback = new FormFeedback(this);
-  readonly #oldBoxPrompt = new OldBoxPrompt();
-  #scope?: DraftScope<Answers>;
+  #scope?: DraftScope<Draft>;
   #evidenceStale = false;
   readonly #storageChanged = () => {
     this.#evidenceStale = true;
@@ -225,22 +211,16 @@ export class SetupRestoreCheck extends LitElement {
     if (!this.isConnected || this.#scope) return;
     this.#scope = draftScopeFor(this, {
       id: this,
-      current: () => ({ ...this.draft, successorGone: this.#oldBoxPrompt.successorGone }),
+      current: () => this.draft,
       snapshot: (draft) => ({ ...draft, ticks: new Set(draft.ticks) }),
       equal: sameAnswers,
       restore: ({ ticks, oldBoxGone, otherKey }) => {
         this.draft = { ticks: new Set(ticks), oldBoxGone, otherKey };
-        this.#oldBoxPrompt.forgetSuccessor();
         this.shadowRoot?.querySelector("wt-master-key-input")?.clear();
         this.feedback.reset();
       },
     }).scope;
-    this.#commitBaseline();
-  }
-
-  /** No starting point holds the replacement's answer: every review asks for it again. */
-  #commitBaseline(): void {
-    this.#scope?.commit({ ...this.#baseline, successorGone: false });
+    this.#scope?.commit(this.#baseline);
   }
 
   override willUpdate(changed: PropertyValues<this>): void {
@@ -253,37 +233,27 @@ export class SetupRestoreCheck extends LitElement {
       this.#evidenceStale = false;
       this.#evidence = this.preview === undefined ? null : recoveryEvidence(this.preview);
     }
-    if (changed.has("preview")) {
+    if (changed.has("preview") || changed.has("mainFor")) {
       this.recheck =
-        this.copyChanged || this.successorRefused || (this.mainFor !== undefined && !this.#main);
-      this.#oldBoxPrompt.review(this.preview, {
-        main: this.#main || this.recheck,
-        focusQuestion: false,
-      });
-      if (this.recheck) this.#focusAfterUpdate = "h1";
-      else if (opensOnKey) this.#focusAfterUpdate = "[data-test=other-key]";
-      else if (!this.#askingOldBox || this.errorMessage !== undefined)
-        this.#focusAfterUpdate = "h1";
+        this.copyChanged ||
+        this.successorRefused ||
+        (this.#askingOldBox && !this.errorMessage && !this.otherKey) ||
+        (!this.#main && (!this.kept || this.preview?.successorNodeId != null));
+      if (this.recheck) this.draft = { ...this.draft, oldBoxGone: false };
+      this.#focusAfterUpdate = !this.recheck && opensOnKey ? "[data-test=other-key]" : "h1";
     }
     // The person ticked these before the refused send, so coming back changes nothing of theirs.
     if (changed.has("kept") && this.kept) {
       this.draft = { ...this.draft, ticks: new Set(TICKS) };
       this.#baseline = this.draft;
-      this.#commitBaseline();
+      this.#scope?.commit(this.#baseline);
     }
     if (this.#evidence && "locale" in this.#evidence)
       Object.assign(this.#evidence, { locale: currentLocale() });
     if (this.entry) this.entry.locale = currentLocale();
-    this.#oldBoxPrompt.sync(
-      this.#askingOldBox && !this.recheck,
-      opensOnKey ||
-        ((changed.has("refusal") || changed.has("errorMessage")) &&
-          this.errorMessage !== undefined),
-    );
   }
 
   override updated(changed: PropertyValues<this> & Map<PropertyKey, unknown>): void {
-    this.#oldBoxPrompt.focus(this.shadowRoot!);
     // A remounted key field needs the draft when returning from the countdown or Main.
     if (
       this.entry === undefined &&
@@ -326,15 +296,6 @@ export class SetupRestoreCheck extends LitElement {
     return TICKS.filter((tick) => !this.draft.ticks.has(tick));
   }
 
-  get #oldBoxMarked(): boolean {
-    return (
-      this.feedback.attempted &&
-      this.#oldBoxPrompt.pressed &&
-      this.#askingOldBox &&
-      !this.draft.oldBoxGone
-    );
-  }
-
   get #keyMissing(): boolean {
     return this.#askingKey && this.draft.otherKey === "";
   }
@@ -343,17 +304,11 @@ export class SetupRestoreCheck extends LitElement {
   #invalidCount(): number {
     const key = Number(this.#keyMissing);
     if (!this.feedback.attempted) return key;
-    return (
-      key +
-      this.#missingTicks.length +
-      Number(this.#oldBoxMarked) +
-      Number(this.#oldBoxPrompt.successorInvalid)
-    );
+    return key + this.#missingTicks.length;
   }
 
   #pressRestore(preview: RestorablePreview): void {
     this.feedback.press("refusal");
-    this.#oldBoxPrompt.press();
     this.answeredSince = false;
     if (this.checking) return;
     this.checkRefusal = undefined;
@@ -372,7 +327,7 @@ export class SetupRestoreCheck extends LitElement {
     const binding = recoveryBinding(preview);
     const press = ++this.#press;
     const current = () => this.isConnected && press === this.#press;
-    const oldBoxGone = this.recheck || this.#askingOldBox ? this.draft.oldBoxGone : this.#main;
+    const oldBoxGone = this.recheck ? this.draft.oldBoxGone : this.#main || this.kept;
     const { draft } = this;
     const unchanged = () => current() && this.draft === draft;
     this.checking = true;
@@ -408,7 +363,7 @@ export class SetupRestoreCheck extends LitElement {
       masterKey: otherKey !== "" ? otherKey : this.masterKey,
       ...(this.boxAddress === undefined ? {} : { boxAddress: this.boxAddress }),
       confirmed: {
-        oldBoxGone: this.draft.ticks.has("off"),
+        oldBoxGone,
         soleRecovery: this.draft.ticks.has("alone"),
       },
     });
@@ -423,7 +378,13 @@ export class SetupRestoreCheck extends LitElement {
       this.dispatchEvent(
         new CustomEvent<RestoreCheckConfirmedDetail>("restore-check-confirmed", {
           detail: {
-            credentials: this.#oldBoxPrompt.credentials(credentials),
+            credentials:
+              preview.successorNodeId === undefined
+                ? credentials
+                : {
+                    ...credentials,
+                    recoveryContext: { ...credentials.recoveryContext, successorGone: true },
+                  },
             oldBoxGone,
             answeredAt: this.liveSince,
           },
@@ -644,18 +605,6 @@ export class SetupRestoreCheck extends LitElement {
       <p>${t("restore.review.replaces")}</p>
       ${this.#facts(preview, true)} ${restoreMore(preview, this.#evidence)} ${this.#otherKeyField()}
       ${this.#ticks()}
-      ${
-        this.recheck
-          ? nothing
-          : oldBoxQuestion({
-              liveSince: this.#askingOldBox ? this.liveSince : undefined,
-              liveUnknown: this.#askingOldBox && this.liveUnknown,
-              checked: this.draft.oldBoxGone,
-              invalid: this.#oldBoxMarked,
-              onChange: (checked) => this.#edit({ oldBoxGone: checked }),
-            })
-      }
-      ${this.#oldBoxPrompt.successorQuestion(() => this.#edit({}))}
       <wt-form-actions .error=${this.#redLine(bottom)}>
         <wt-button variant="ghost" slot="cancel" data-test="back" @click=${() => this.#back()}
           >${t("restore.back")}</wt-button

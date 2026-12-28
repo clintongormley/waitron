@@ -110,7 +110,7 @@ For Waitron Cloud, choose **Start Cloud recovery**, enter the code the page show
 The box selects the copy named in Cloud approval or the latest checked copy if approval named
 none. If there are more than five backups, choose **Show more** to see older backups. Check the selected copy’s date and time. Enter that copy’s **Master key** or choose its
 recovery pack. You can still choose a different copy after **Review backup**. If the page shows
-"Restore this backup?", choose **Back** first. Select the other copy, enter its master key and
+"Restore this backup?", choose **Back** until you see the list. Select the other copy, enter its master key and
 choose **Review backup** again. If Waitron Cloud has no checked copy yet, choose **Check approval**
 again when a checked copy is available.
 
@@ -121,7 +121,9 @@ When you restore from a USB stick or drive, keep this page open while the box co
 the page closes before the copy finishes, the box stops copying and restores nothing: open the
 page and restore again.
 
-Then choose **Review backup**. The page shows the backup's venue, business, when it was made and
+Then choose **Review backup**. If asked, set up this box as the main box only when the old box, any replacement and all spare boxes are off for good. If another box still runs the restaurant, choose **Add this box as a spare** to join it instead. If you see a recent write time, check again which box is running before you choose.
+
+The page shows the backup's venue, business, when it was made and
 its **Mode**, **Live** or **Preparation or demo**; **More about this backup** shows the rest.
 The restored box runs in that mode. Check those details before continuing. Keep production and
 preproduction separate. If the manifest is damaged or incomplete, choose another complete backup.
@@ -139,12 +141,11 @@ nothing about it.
 Under **Before you restore**, tick each statement only when you know it is true.
 
 - No other working box has newer sales.
-- The old box and any spare box are switched off.
 - Nobody else is setting up or restoring a box for this business.
 
-Choose **Restore backup**. If you see "The old box may still be working", check that it is
-switched off for good before you tick the extra box, if shown. If you see this warning while reviewing a continuous Cloud copy, there is no box to tick. Keep the old box off, wait 11 minutes after the last upload and choose **Review backup** again. For a backup location, you may see this
-question as early as **Review backup**.
+Choose **Restore backup**.
+
+If you see "The old box may still be working" while reviewing a continuous Cloud, keep the old box off, wait 11 minutes after the last upload and choose **Review backup** again.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back
 to "Join or recover an existing restaurant". For Waitron Cloud, it takes you back to the list of
