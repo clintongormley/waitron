@@ -211,7 +211,6 @@ export class GuestBasket {
     this.#party.checked(current.warnings, send && ["checked", "price"].includes(current.what));
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
-
   restoreCollection(menu: PublicGuestMenu, lines: CollectionLines) {
     const key = collectionValue("collection-order-key");
     const paid =
@@ -239,7 +238,6 @@ export class GuestBasket {
     this.#check = undefined;
     saveDraft(this.storageKey, this.#counts, previousKey, this.#payMenu);
   }
-
   #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {
     if (count) this.#counts.set(id, { offer, picks, count });
     else {
@@ -970,6 +968,7 @@ export class GuestBasket {
         <section class="guest-order">
           ${lines.map((line, i) => {
             const { id, dish, description } = line;
+            const item = counts.get(id)!;
             const missing = unavailableLines.get(id);
             const name =
               line.cut ?? dishText({ name: dish.name, quantity: line.count }, language, true);
@@ -980,6 +979,7 @@ export class GuestBasket {
             >
               <span
                 >${display.guestDishRow(name, description, this.sending ? nothing : editDishRow(words, dish.name, (event) => openRow(line, event), { description: [name, description].filter(Boolean).join(", ") }))}
+                ${"limited" in item && item.limited ? html`<span class="description">${text.maximumDish!.replace("{count}", String(item.limited))}</span>` : nothing}
                 ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
               >${missing ? html`<strong class="line-price" lang=${language}>${text.soldOut}</strong>` : html`<span class="line-price">${money(price(line))}</span>`}
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}

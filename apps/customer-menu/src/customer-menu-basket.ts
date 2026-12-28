@@ -67,7 +67,13 @@ export function orderable(dish: Dish) {
   );
 }
 
-export type DishEntry = { offer: string; count: number; unitId?: string; picks: Picks };
+export type DishEntry = {
+  limited?: number;
+  offer: string;
+  count: number;
+  unitId?: string;
+  picks: Picks;
+};
 export type SavedEntry =
   | (DishEntry & { productId?: string; name?: string })
   | { set: string; picks: SetSelection["picks"] };
@@ -138,6 +144,13 @@ export function validAmount(count: number, measure: NonNullable<Dish["measure"]>
   }
 }
 
+function combined(entry: DishEntry, previous: number, max: number) {
+  const count = previous + entry.count;
+  return !entry.unitId && count > max
+    ? { ...entry, count: max, limited: max }
+    : { ...entry, count };
+}
+
 export function restoreBasket(
   menu: PublicGuestMenu,
   entries: SavedEntry[],
@@ -176,17 +189,15 @@ export function restoreBasket(
           ? validAmount(entry.count, measure)
           : Number.isInteger(entry.count) &&
             entry.count > 0 &&
-            entry.count <= menu.ordering!.maxQuantity
+            (replacing || entry.count <= menu.ordering!.maxQuantity)
       ) {
         const line = lineFor(dish, entry.picks, entry.count);
         if (!line.missing && (!(repeating || replacing) || line.excess === undefined)) {
           const restored = replacing ? { ...entry, offer: dish.menuItemId! } : entry;
           const id = measure ? crypto.randomUUID() : line.id;
           const previous = counts.get(id);
-          if (!repeating && entry.name && previous && "offer" in previous) {
-            const count = previous.count + entry.count;
-            if (count > menu.ordering!.maxQuantity) removed.push(entry.name);
-            else counts.set(id, { ...restored, count });
+          if (!repeating && entry.name) {
+            counts.set(id, combined(restored, previous?.count ?? 0, menu.ordering!.maxQuantity));
           } else counts.set(id, restored);
           continue;
         }
@@ -244,7 +255,8 @@ export function mergeCollection(
       };
     }
     const restored = new Map<string, DishEntry | SetSelection>();
-    restoreBasket(menu, [entry], restored, true);
+    const portion = "offer" in entry ? combined(entry, 0, max) : entry;
+    restoreBasket(menu, [portion], restored, true);
     for (const [id, item] of restored) {
       const selected =
         item instanceof SetSelection
@@ -266,11 +278,7 @@ export function mergeCollection(
       )
         continue;
       if (item instanceof SetSelection) counts.set("set-" + ++nextSet, item);
-      else {
-        const count = item.count + (counts.get(id)?.count ?? 0);
-        if (!item.unitId && count > max) continue;
-        counts.set(id, { ...item, count });
-      }
+      else counts.set(id, combined(item, counts.get(id)?.count ?? 0, max));
       added++;
     }
   }

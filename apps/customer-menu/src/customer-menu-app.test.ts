@@ -3518,7 +3518,7 @@ it("merges returned collection dishes into the draft without replacing cuts or s
     row.textContent!.replace(/\s+/g, " ").trim(),
   );
   expect(rows).toEqual([
-    "Roast pepper × 3 €19.50",
+    "Roast pepper × 4 Maximum 4 €26.00",
     "Ham 200 g €1.30",
     "Ham 200 g €1.30",
     "Two courses × 1 Peas × 2, Cake × 1 €18.50",
