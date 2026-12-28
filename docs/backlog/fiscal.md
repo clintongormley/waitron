@@ -1473,9 +1473,10 @@ the old day's sales, money or bills closed.
   return of a day-close receipt or its automatic correction can change VAT for the finished day the receipt was issued.
   So can Best sellers, when a bill is reopened again on a later day
   ([limit](dashboard.md#decisions-and-deliberate-limits)).
-- Still to build: a bill the day close closed at 0.00 with money left over leaves the count of closed bills of its
-  day when staff give that money back later, and joins a later day's (`packages/reporting/src/closed-bills.ts`). A refund
-  found at the card provider does not do this (A2396).
+- A bill the day close closed at 0.00 with money left over stays in its own day's count of closed bills when staff give
+  that money back later (tried on 28 December: cash, card, only part of it, and a bill reopened the next day and closed
+  again). `packages/reporting/src/closed-bills.ts` still goes by the bill's closing time after such a refund, which in
+  those cases is on the same day. Not tried: a bill the box closes only after its day's report is written.
 
 **The recovery pack's paper-block check compares no venue id (owner, 2026-11-09).** The box's recovery key is what counts; the venue name printed on the sheet is for the person to check by eye, though the signed block still carries `recipientVenueId`. The owner's words: "There is only one venue so there is no point comparing the ID. We have the name on the sheet that the user can check, but the important bit for us is the recovery key." (2026-11-24: the node recovery pack this named was removed in A1323 PR 2c; the check itself, `verifyPaperBlockSnapshot`, remains and compares no venue id.)
 
