@@ -125,7 +125,9 @@ export class TableCheckout {
   }
 
   closeOrderForm() {
-    if (this.order && !this.attempt) this.clear();
+    if (!this.order) return;
+    if (this.attempt) this.order = undefined;
+    else this.clear();
   }
 
   payOrder(

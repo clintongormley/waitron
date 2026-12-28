@@ -305,3 +305,68 @@ it.each(["pay", "waiting"])(
     expect(orders.pendingTableOrder()).toBeNull();
   },
 );
+
+it.each(["pay", "expired"])(
+  "discards a late %s reply for the same order during review",
+  async (old) => {
+    const key = "guest-send:" + location.pathname;
+    const submissionId = "first";
+    sessionStorage.setItem(key, JSON.stringify({ waiting: submissionId, payable: true }));
+    let release!: (response: Response) => void;
+    const delayed = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    vi.spyOn(window, "fetch")
+      .mockReturnValueOnce(delayed)
+      .mockResolvedValueOnce(Response.json({ submissionId, state: "waiting" }));
+    const late = orders.tableDecision();
+    await orders.tableDecision();
+    release(
+      old === "pay"
+        ? Response.json({ submissionId, state: "pay" })
+        : new Response(null, { status: 410 }),
+    );
+    await expect(late).rejects.toBeInstanceOf(Error);
+    expect(orders.pendingTableOrder()?.payable).toBe(false);
+    sessionStorage.removeItem(key);
+  },
+);
+
+it("uses the first answer while another check of the same order is still in flight", async () => {
+  const key = "guest-send:" + location.pathname;
+  const submissionId = "first";
+  sessionStorage.setItem(key, JSON.stringify({ waiting: submissionId }));
+  vi.spyOn(window, "fetch")
+    .mockResolvedValueOnce(Response.json({ submissionId, state: "pay" }))
+    .mockResolvedValueOnce(Response.json({ submissionId, state: "withdrawn" }));
+  const first = orders.tableDecision();
+  const next = orders.tableDecision();
+  await expect(first).resolves.toMatchObject({ state: "pay" });
+  await expect(next).resolves.toMatchObject({ state: "withdrawn" });
+});
+
+it.each([true, false])(
+  "updates rows quietly at the same total (free dish removed: %s)",
+  async (free) => {
+    const key = "guest-send:" + location.pathname;
+    const prices = free ? ["14.00"] : ["6.00", "8.00"];
+    const lines = prices.map((price, i) => ({ key: String(i), price }));
+    const rows = free
+      ? [{ price: "14.00" }, { price: "0.00", name: "Bread", count: 1 }]
+      : [{ price: "7.00" }, { price: "7.00" }];
+    const summary = { needsWaiter: true, total: "14.00", rows };
+    const body = JSON.stringify({ dishes: [{ key: "0" }, { key: "1" }] });
+    sessionStorage.setItem(key, JSON.stringify({ waiting: "id", payable: true, summary, body }));
+    vi.spyOn(window, "fetch").mockResolvedValue(
+      Response.json({
+        submissionId: "id",
+        state: "pay",
+        revision: { total: summary.total, lines },
+      }),
+    );
+    const { updated } = await orders.tableDecision();
+    expect(updated?.rows).toMatchObject(lines);
+    expect(orders.orderChanges(updated, { priceChanged: "Changed" }, "en").price).toBeUndefined();
+    sessionStorage.removeItem(key);
+  },
+);

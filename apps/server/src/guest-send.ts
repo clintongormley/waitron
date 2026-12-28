@@ -282,7 +282,7 @@ export async function quoteTableOrder(
   const zone = target.header.place;
   const { menu } = target;
   const offers = await VENUE_SERVICE.listZoneOffers(tx, zone, { at });
-  if (send === "recheck")
+  if (review)
     input.menuVersionId = offers.menus.find((m) => m.id === menu)?.versionId ?? input.menuVersionId;
   const saved = target.partyId
     ? await VENUE_SERVICE.readPartyAllergy(tx, target.partyId)
@@ -321,7 +321,7 @@ export async function quoteTableOrder(
         addDecimal(before, decimal(result.quote.total)),
       );
   }
-  if (send && send !== "recheck") {
+  if (send === true) {
     const { quote } = result;
     if (missedWarning(row.warnings, quote.warnings) || quote.differences.length)
       refuse(409, "order.changed", quote);
@@ -444,6 +444,7 @@ export function acceptTableOrder(
       const review = details.reviewedAt !== undefined;
       const pass = await visitPass(tx, deps.ring, visit);
       const at = deps.now();
+      let allergy = false;
       const checked = await tableAnswer(async () => {
         let request = body;
         let expectedParty = review && partyId ? await survivingParty(tx, partyId) : partyId;
@@ -464,6 +465,15 @@ export function acceptTableOrder(
         const order = await quoteTableOrder(tx, current, pass, request, review ? "review" : true);
         if (order.partyId !== expectedParty || order.tableId !== row.tableId)
           refuse(410, "visit.ended", {});
+        if (review) {
+          allergy = missedWarning(object(body.table, "table").warnings, order.quote.warnings);
+          if (
+            allergy ||
+            order.quote.differences.length ||
+            order.input.menuVersionId !== body.menuVersionId
+          )
+            refuse(409, "order.changed", order.quote);
+        }
         return order;
       });
       if ("error" in checked) {
@@ -474,7 +484,7 @@ export function acceptTableOrder(
           return checked;
         await tx
           .update(guestTableOrders)
-          .set({ pending: null, reason: checked.error.code })
+          .set({ pending: null, reason: allergy ? "allergy" : checked.error.code })
           .where(key);
         await abandonUnusedSeat(tx, row.pending);
         return checked;
@@ -652,7 +662,7 @@ export function payGuestOrder(
             return codes.length ? [{ name: label, allergens, codes }] : [];
           });
           await abandonUnusedSeat(tx, row.pending);
-          await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
+          await tx.update(guestTableOrders).set({ pending: null, reason: "allergy" }).where(key);
           return { billId: null, allergy };
         }
         const priceChanged = body.expectedTotal !== quote.total;
@@ -822,18 +832,30 @@ async function visitOrder(
 ) {
   const now = deps.now();
   const { key, row } = await senderOrder(tx, deps, pass, submissionId, now);
+  const revision = () => {
+    const pending = row.pending;
+    if (!pending?.details.reviewedAt) return {};
+    const dishes = pending.body.dishes as { key: string }[];
+    const prices = pending.details.lines.flatMap(({ price }) => (price === null ? [] : [price]));
+    return {
+      revision: {
+        total: pending.body.expectedTotal as string,
+        lines: dishes.map(({ key }, i) => ({ key, price: prices[i]! })),
+      },
+    };
+  };
   if (row.pending?.approved) {
     if (row.reason === "staff" && row.acceptedBillId)
       return { state: "bill", submissionId, billId: row.acceptedBillId } as const;
     if (!withdraw || !approved || row.acceptedBillId)
-      return { state: "pay", submissionId } as const;
+      return { state: "pay", submissionId, ...revision() } as const;
   }
   if (row.pending && withdraw) {
     await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
     await abandonUnusedSeat(tx, row.pending);
     return { state: "withdrawn", submissionId } as const;
   }
-  if (row.pending) return { state: "waiting", submissionId } as const;
+  if (row.pending) return { state: "waiting", submissionId, ...revision() } as const;
   const changes = row.acceptedBillId ? await checkoutChanges(tx, row.acceptedBillId) : undefined;
   if (row.sentAt || row.reason === "route.dish_not_sent" || changes)
     return {

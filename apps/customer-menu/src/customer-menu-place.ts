@@ -1,4 +1,4 @@
-import { waitingMessage } from "./guest-table-send.js";
+import { orderChanges, waitingMessage } from "./guest-table-send.js";
 import { countedName } from "./customer-menu-dish.js";
 import { visibleTable, tableClosed, heading, tableTabs, billRows } from "./guest-table.js";
 import { formMessage } from "@waitron/ui-core/components/wt-form-actions";
@@ -241,10 +241,13 @@ export function tableOrders(
   const message = page.awaitingPayment
     ? words.text.orderAcceptedPay
     : words.text[waitingMessage(waiting)];
+  const { heading: unavailable, names, price } = orderChanges(waiting, words.text, words.language);
   const bill = (waiting ? visibleTable(page.table) : page.table)?.bill;
   const contents = html`${
     waiting
       ? html`<div class="order-waiting" aria-live="polite" lang=${words.language}>${message}</div>
+          ${unavailable ? html`<div class="paid-list"><strong lang=${words.language}>${unavailable}</strong><span>${names}</span></div>` : nothing}
+          ${price ? html`<strong lang=${words.language}>${price}</strong>` : nothing}
           ${orderRows(waiting, words.text, page.menu!.language)}
           ${bill ? html`<h2 class="subheading order-summary" lang=${words.language}>${bill.name ?? words.text.billNumber!.replace("{n}", String(bill.number))}</h2>` : nothing}`
       : nothing
