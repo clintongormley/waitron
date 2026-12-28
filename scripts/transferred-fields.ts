@@ -162,7 +162,8 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
     id provider provider_ref name held_by_device_id prints_own_slip_automatically created_at
     disabled_at unpaired_at deleted_at`),
   dashboard_sessions: columns(`
-    id token_hash person_id created_at last_seen_at ended_at proved_at proof_method outside_address`),
+    id token_hash person_id created_at last_seen_at ended_at reset_passkey_offer
+    proved_at proof_method outside_address`),
   device_approved_profiles: columns(`device_id device_profile_id starting_zone_id zone_ids`),
   devices: columns(`
     id device_profile_id receipt_printer_id payment_slip_printer_id cash_drawer_printer_id
