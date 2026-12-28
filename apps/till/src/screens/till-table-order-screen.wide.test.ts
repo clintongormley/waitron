@@ -901,14 +901,14 @@ describe.each(kinds)("the side-by-side order’s title on %s", (_, handheld) => 
   }
 
   it.runIf(handheld).each([390, 1180])(
-    "starts the dining lead immediately below the title at %i px when the table is quiet",
+    "starts the saved Take away label immediately below the title at %i px when the table is quiet",
     async (width) => {
       const { el } = await inWideShell(width, 844, {
         handheld,
         ...paying(),
         tables: [quiet],
-        dining: "eat_in",
-        diningChoice: "open",
+        dining: "takeaway",
+        diningChoice: "none",
       });
       await showView(el, "order", { ifShown: true });
       await drawn(el);
