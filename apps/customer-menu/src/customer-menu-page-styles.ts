@@ -281,6 +281,7 @@ export const customerMenuPageStyles = [
     button.place {
       background: transparent;
     }
+    .detail > wt-notice,
     button.set-menu .description,
     button.place strong {
       display: block;
@@ -622,9 +623,6 @@ export const customerMenuPageStyles = [
       font-size: calc(1.4 * var(--wt-font-size-xl));
       margin-block-end: var(--wt-space-1);
     }
-    .detail > wt-notice {
-      display: block;
-    }
     .detail > :is(.place, wt-notice) {
       margin-block-end: var(--wt-space-3);
     }
@@ -933,6 +931,7 @@ export const customerMenuPageStyles = [
         grid-row: auto;
       }
       header > search {
+        grid-area: 1 / 2;
         align-self: end;
       }
       .members {
