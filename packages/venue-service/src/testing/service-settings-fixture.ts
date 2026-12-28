@@ -6,3 +6,8 @@ export async function clickServiceChoice(control: WtSegmentedControl, value: str
   const index = control.options.findIndex((option) => option.value === value);
   await userEvent.click(control.shadowRoot!.querySelectorAll("button")[index]!);
 }
+
+export async function chooseTableService(el: HTMLElementTagNameMap["department-dialogs"]) {
+  if (el.dialog?.kind === "add-zone")
+    await clickServiceChoice(el.shadowRoot!.querySelector("wt-segmented-control")!, "table");
+}

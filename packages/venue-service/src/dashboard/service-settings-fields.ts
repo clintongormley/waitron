@@ -8,6 +8,11 @@ import "@waitron/ui/src/components/wt-switch.js";
 import type { Dining, DiningPolicy } from "@waitron/shared";
 import { t } from "./strings.js";
 
+export const zoneServiceOptions = () => [
+  { value: "table" as const, label: t("venue.table_service") },
+  { value: "counter" as const, label: t("venue.counter_service") },
+];
+
 export interface ServiceSettingsValue {
   orderStart: "table" | "counter" | null;
   paidWhen: "prepay" | "ticket_then_pay" | null;
@@ -166,10 +171,7 @@ export class ServiceSettingsFields extends LitElement {
 
   override render() {
     return html`
-      ${this.#choice("orderStart", t("venue.order_start"), [
-        { value: "table", label: t("venue.table_service") },
-        { value: "counter", label: t("venue.counter_service") },
-      ])}
+      ${this.#choice("orderStart", t("venue.order_start"), zoneServiceOptions())}
       ${this.#counterChoices()} ${this.#selling()}
     `;
   }

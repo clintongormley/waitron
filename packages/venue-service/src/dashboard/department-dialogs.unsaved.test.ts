@@ -1,3 +1,4 @@
+import { chooseTableService } from "../testing/service-settings-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { LitElement, html } from "lit";
 import { page, userEvent } from "vitest/browser";
@@ -202,6 +203,7 @@ it.each(cases)(
     el.addEventListener("written", (event) => written.push((event as CustomEvent).detail));
     const closed = vi.fn();
     el.addEventListener("saved", closed);
+    await chooseTableService(el);
     await change(el, "Submitted name");
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=save-editor]")!.click();
     await expect.poll(() => request.mock.calls.length).toBe(1);
@@ -238,7 +240,7 @@ it.each(cases)(
         : [
             "/management-api/venue-service/zones",
             "POST",
-            { name: "Submitted name", departmentId: "d1" },
+            { name: "Submitted name", departmentId: "d1", orderStart: "table" },
           ],
     ]);
   },
@@ -338,7 +340,7 @@ const acceptedNames = [
     request: [
       "/management-api/venue-service/zones",
       "POST",
-      { name: "Accepted name", departmentId: "d1" },
+      { name: "Accepted name", departmentId: "d1", orderStart: "table" },
     ],
   },
 ];
@@ -348,6 +350,7 @@ it.each(acceptedNames)(
     const el = await mount(dialog);
     const request = vi.fn(async () => ({ id: "new" }));
     el.api = testApi(request);
+    await chooseTableService(el);
     await change(el, " Accepted name ");
     const closing = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
     const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
@@ -395,6 +398,7 @@ it.each(acceptedNames)(
         }),
     );
     el.api = testApi(request);
+    await chooseTableService(el);
     await change(el, " Accepted name ");
     const closing = el.shadowRoot!.querySelector("wt-modal")!.requestClose("escape");
     const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
@@ -465,6 +469,7 @@ it.each(cases)("$kind paints native Save states after a pending name save", asyn
   };
   await field(el).updateComplete;
   const input = field(el).shadowRoot!.querySelector("input")!;
+  await chooseTableService(el);
   await userEvent.fill(page.elementLocator(input), "Submitted name");
   save.click();
   try {

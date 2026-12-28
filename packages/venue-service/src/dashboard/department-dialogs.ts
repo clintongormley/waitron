@@ -1,3 +1,4 @@
+import { zoneServiceOptions } from "./service-settings-fields.js";
 import { LitElement, css, html, nothing } from "lit";
 import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -39,10 +40,12 @@ export type DepartmentDialog =
   | { kind: "delete-department"; row: Department }
   | { kind: "add-zone"; departmentId: string }
   | { kind: "add-to-department" | "delete-zone"; row: FloorZone };
-type Draft = { name: string; departmentId: string };
+type Draft = { name: string; departmentId: string; orderStart?: "table" | "counter" };
 const copy = (value: Draft): Draft => ({ ...value });
 const equal = (a: Draft, b: Draft) =>
-  a.name.trim() === b.name.trim() && a.departmentId === b.departmentId;
+  a.name.trim() === b.name.trim() &&
+  a.departmentId === b.departmentId &&
+  a.orderStart === b.orderStart;
 
 @customElement("department-dialogs")
 export class DepartmentDialogs extends LitElement {
@@ -164,14 +167,17 @@ export class DepartmentDialogs extends LitElement {
   }
   private get errors(): Partial<Record<keyof Draft, string>> {
     if (this.confirming) return {};
+    const errors: Partial<Record<keyof Draft, string>> = {};
+    if (this.dialog?.kind === "add-zone" && !this.draft.orderStart)
+      errors.orderStart = t("venue.field_required");
     const field = this.moving ? "departmentId" : "name";
     if (
       field === "name"
         ? !this.draft.name.trim()
         : !this.choices.some((row) => row.value === this.draft.departmentId)
     )
-      return { [field]: t("venue.field_required") };
-    return {};
+      errors[field] = t("venue.field_required");
+    return errors;
   }
   private current(dialog: DepartmentDialog, generation: object) {
     return this.isConnected && this.dialog === dialog && generation === this.generation;
@@ -310,6 +316,7 @@ export class DepartmentDialogs extends LitElement {
     if (
       code === "management.request_invalid" &&
       ((params?.field === "name" && !this.moving) ||
+        (params?.field === "orderStart" && this.dialog?.kind === "add-zone") ||
         (params?.field === "departmentId" && this.moving))
     )
       field = params.field as keyof Draft;
@@ -376,6 +383,7 @@ export class DepartmentDialogs extends LitElement {
           const row = await this.api.createZone({
             name: submitted.name.trim(),
             departmentId: dialog.departmentId,
+            orderStart: submitted.orderStart!,
           });
           detail = { zoneId: row.id };
           break;
@@ -523,6 +531,23 @@ export class DepartmentDialogs extends LitElement {
                     if (this.current(dialog, generation)) this.changed("name", event.detail.value);
                   }}
                 ></wt-input>`
+          }
+          ${
+            dialog.kind === "add-zone"
+              ? html`<wt-segmented-control
+                  name="orderStart"
+                  required
+                  label=${t("venue.department_tab.service")}
+                  .options=${zoneServiceOptions()}
+                  .value=${this.draft.orderStart ?? ""}
+                  .error=${errors.orderStart ?? ""}
+                  @wt-change=${(event: CustomEvent<{ value: "table" | "counter" }>) => {
+                    event.stopPropagation();
+                    if (this.current(dialog, generation))
+                      this.changed("orderStart", event.detail.value);
+                  }}
+                ></wt-segmented-control>`
+              : nothing
           }
         </div>
         <wt-form-actions slot="footer" .error=${this.failure || this.impactFailure}

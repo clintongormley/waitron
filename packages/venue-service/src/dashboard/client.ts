@@ -424,7 +424,7 @@ export class VenueServiceApi {
   createZone(input: {
     name: string;
     departmentId: string;
-    displayOrder?: number;
+    orderStart: "table" | "counter";
   }): Promise<{ id: string }> {
     return this.request("/management-api/venue-service/zones", "POST", input);
   }

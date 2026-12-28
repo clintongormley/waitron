@@ -1,3 +1,4 @@
+import { clickServiceChoice, chooseTableService } from "../testing/service-settings-fixture.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { applyTokens } from "@waitron/ui";
@@ -112,6 +113,7 @@ it.each(dialogs)("$kind starts quiet and saves only a changed draft", async (dia
   expect(request).not.toHaveBeenCalled();
   if (dialog.kind === "add-to-department") await chooseOption(field(el, "departmentId"), "d2");
   else await change(el, "name", "New name");
+  await chooseTableService(el);
   expect(save(el).variant).toBe("primary");
   expect(save(el).disabled).toBe(false);
   save(el).click();
@@ -200,6 +202,7 @@ it.each(dialogs)("$kind stays open on a real Escape during its request", async (
   );
   if (dialog.kind === "add-to-department") await chooseOption(field(el, "departmentId"), "d2");
   else if (!dialog.kind.startsWith("disable")) await change(el, "name", "Changed");
+  await chooseTableService(el);
   save(el).click();
   await el.updateComplete;
   const modal = el.shadowRoot!.querySelector("wt-modal")!;
@@ -255,6 +258,7 @@ it.each(dialogs)("$kind puts Cancel before the action in native keyboard order",
   const { el } = await mount(dialog);
   if (dialog.kind === "add-to-department") await chooseOption(field(el, "departmentId"), "d2");
   else if (!dialog.kind.startsWith("disable")) await change(el, "name", "Changed");
+  await chooseTableService(el);
   const cancel = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
     "[data-test=cancel-editor]",
   )!;
@@ -274,6 +278,7 @@ it.each(["department", "zone"] as const)(
         throw { code: `${kind}.name_taken`, params: { name: "Taken" } };
       }),
     );
+    await chooseTableService(el);
     await change(el, "name", "Taken");
     save(el).click();
     await expect
@@ -434,7 +439,7 @@ it.each([
     index: 1,
     path: "/management-api/venue-service/zones",
     method: "POST",
-    body: { name: "Changed", departmentId: "d1" },
+    body: { name: "Changed", departmentId: "d1", orderStart: "table" },
     detail: { zoneId: "new" },
   },
   {
@@ -452,7 +457,10 @@ it.each([
     const saved = vi.fn();
     el.addEventListener("saved", saved);
     if (dialog.kind === "add-to-department") await chooseOption(field(el, "departmentId"), "d2");
-    else if (!dialog.kind.startsWith("disable")) await change(el, "name", "Changed");
+    else {
+      await change(el, "name", "Changed");
+      await chooseTableService(el);
+    }
     save(el).click();
     await expect.poll(() => saved.mock.calls.length).toBe(1);
     expect(request.mock.calls.at(-1)).toEqual(body ? [path, method, body] : [path, method]);
@@ -494,6 +502,7 @@ it.each(dialogs.slice(0, 2))(
         }),
     );
     const { el } = await mount(dialog, request);
+    await chooseTableService(el);
     await change(el, "name", "Reserved");
     save(el).click();
     await expect.poll(() => request.mock.calls.length).toBe(1);
@@ -554,6 +563,7 @@ it.each(dialogs.slice(0, 2))(
     expect(await state()).toEqual({ variant: "secondary", disabled: true, innerDisabled: true });
     await userEvent.fill(page.elementLocator(native), "Revised name");
     await el.updateComplete;
+    await chooseTableService(el);
     await save(el).updateComplete;
     await userEvent.click(page.elementLocator(save(el).shadowRoot!.querySelector("button")!));
     await expect.poll(() => bottom(el)).toBe("The change could not be saved.");
@@ -625,6 +635,7 @@ it.each(
       await el.updateComplete;
       expect(control.error).toBe("");
       expect(request).not.toHaveBeenCalled();
+      await chooseTableService(el);
       await type("Attempted");
       request.mockRejectedValue(new Error("offline"));
       save(el).click();
@@ -683,6 +694,7 @@ it.each(
       throw new Error("offline");
     }),
   );
+  await chooseTableService(el);
   await change(el, "name", "Rejected");
   save(el).click();
   await expect.poll(() => bottom(el)).toBe("The change could not be saved.");
@@ -729,9 +741,21 @@ it("a refused Add zone keeps its exact submitted department and name", async () 
   );
   await change(el, "name", "Patio");
   save(el).click();
+  await el.updateComplete;
+  expect(request).not.toHaveBeenCalled();
+  const service = el.shadowRoot!.querySelector("wt-segmented-control")!;
+  expect(service.value).toBe("");
+  expect(service.error).toBe("This field is required.");
+  await clickServiceChoice(service, "counter");
+  expect(service.error).toBe("");
+  save(el).click();
   await expect.poll(() => field(el, "name").error).toBe("A zone with this name already exists.");
   expect(request.mock.calls).toEqual([
-    ["/management-api/venue-service/zones", "POST", { name: "Patio", departmentId: "d1" }],
+    [
+      "/management-api/venue-service/zones",
+      "POST",
+      { name: "Patio", departmentId: "d1", orderStart: "counter" },
+    ],
   ]);
   expect(field(el, "name").value).toBe("Patio");
   expect(el.shadowRoot!.querySelector("wt-modal")).not.toBeNull();
