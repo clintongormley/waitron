@@ -598,7 +598,8 @@ and the note is recorded as the reason.
 When available, **Cash** is already selected. Choose the card to refund the card instead.
 Choose **Outside Waitron** if you send the money yourself, for example by bank transfer. The button
 then reads, for example, **Record €10.00 refunded**. Waitron only records the refund, and no drawer
-opens. You need **Give cash refunds**, or the PIN of someone who has it.
+opens. You can add a reference in **Note**. You need **Give cash refunds**, or the PIN of someone who
+has it.
 
 While the bill has no invoice, or once its invoice has taken that payment off, **Refund** beside a
 payment that has a receipt or invoice of its own opens [Refund from a receipt](table-service.md#give-money-back)

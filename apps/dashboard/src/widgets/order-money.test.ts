@@ -2,7 +2,7 @@ import { EMPTY_REQUIRED } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { render } from "lit";
 import { expect, it } from "vitest";
-import { cardFields, history, refundFields } from "./order-money.js";
+import { cardFields, history, orderPayments, refundFields } from "./order-money.js";
 import { setLocale } from "../i18n/t.js";
 import type { OrderMoney } from "../api/orders-api.js";
 import { paidOrder } from "./order-detail-dialog.test-fixture.js";
@@ -249,4 +249,19 @@ it("shows the recorded refund once in Orders even when two ways can return the p
   expect([...root.querySelectorAll("[data-refunded]")].map((line) => line.textContent)).toEqual([
     expect.stringMatching(/€10.00 refunded.*21:14/),
   ]);
+});
+
+it("shows a refund's note in both of Orders' lists", () => {
+  setLocale("en");
+  const { detail, balance } = paidOrder("reader");
+  const [payment] = balance.payments;
+  const amounts = { appliedAmount: "5.00", applied: "5.00", tipAmount: "0.00", tip: "0.00" };
+  const refund = { ...payment, ...amounts, reason: "Broken", note: "TX1", state: "completed" };
+  Object.assign(payment!, { refunds: [refund] });
+  const root = document.createElement("div");
+  render(history(balance as never), root);
+  const row = [...root.querySelectorAll("wt-menu-row")].at(-1);
+  expect(row?.description).toMatch(/^Reason: Broken\nNote: TX1\n/);
+  render(orderPayments({ ...detail, payments: [payment] } as never, String), root);
+  expect(root.querySelector("li > div")!.textContent!.trim()).toMatch(/·\s+Broken · Note: TX1$/);
 });

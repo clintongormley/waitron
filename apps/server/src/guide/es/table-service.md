@@ -628,7 +628,8 @@ Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la 
 Si está disponible, **Efectivo** ya está seleccionado. Para devolver el dinero a la tarjeta, elígela.
 Elige **Fuera de Waitron** si envías tú el dinero, por ejemplo por transferencia bancaria. El botón
 dice entonces, por ejemplo, **Registrar 10,00 € devueltos**. Waitron solo registra la devolución y no
-se abre ningún cajón. Necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso.
+se abre ningún cajón. Puedes añadir una referencia en **Nota**. Necesitas **Dar devoluciones en
+efectivo** o el PIN de alguien que tenga ese permiso.
 
 Mientras la cuenta no tenga factura, o cuando su factura ya ha descontado ese pago, **Devolver**
 junto a un pago que tiene su propio ticket o factura abre [Devolución desde un ticket](table-service.md#give-money-back)

@@ -595,7 +595,8 @@ i la registra com a motiu.
 Si està disponible, **Efectiu** ja està seleccionat. Per retornar els diners a la targeta, tria-la.
 Tria **Fora de Waitron** si envies tu els diners, per exemple per transferència bancària. El botó diu
 llavors, per exemple, **Registra 10,00 € retornats**. Waitron només registra la devolució i no s’obre
-cap calaix. Necessites **Fes devolucions en efectiu** o el PIN d’algú que tingui aquest permís.
+cap calaix. Pots afegir una referència a **Nota**. Necessites **Fes devolucions en efectiu** o el PIN
+d’algú que tingui aquest permís.
 
 Mentre el compte no té cap factura, o quan la factura ja ha descomptat el pagament, **Fes una devolució** al costat d’un
 pagament amb tiquet o factura propis obre [Retorna diners des d’un tiquet](table-service.md#give-money-back)

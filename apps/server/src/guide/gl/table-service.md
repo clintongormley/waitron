@@ -671,7 +671,8 @@ nota, como no caso de **Outro**, pedirache que a escribas. A nota queda rexistra
 Se está dispoñible, **Efectivo** xa está seleccionado. Para devolver os cartos á tarxeta, escóllea.
 Escolle **Fóra de Waitron** se envías ti os cartos, por exemplo por transferencia bancaria. O botón di
 entón, por exemplo, **Rexistra 10,00 € devoltos**. Waitron só rexistra a devolución e non se abre ningún
-caixón. Precisas **Fai devolucións en efectivo** ou o PIN de quen teña ese permiso.
+caixón. Podes engadir unha referencia en **Nota**. Precisas **Fai devolucións en efectivo** ou o PIN de
+quen teña ese permiso.
 
 Se o pagamento ten un tícket ou unha factura de seu, **Devolve** a carón do pagamento abre
 [Devolver diñeiro desde un tícket](table-service.md#give-money-back) nese documento mentres a

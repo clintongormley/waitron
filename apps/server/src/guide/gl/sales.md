@@ -8,7 +8,7 @@ Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez pa
 
 Abre unha conta pechada da lista para deixar o importe pagado de máis como propina ou devolver unha parte ou todo en efectivo, a unha tarxeta ou fóra de Waitron. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. Tamén podes devolver ou deixar de propina o que se pagou de máis cun pagamento que ten tícket ou factura propios, como o dunha reserva. Waitron imprime o documento corrixido ou envíao por correo. Se non pode facer ningunha das dúas cousas, atoparalo en **Avisos**. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** nun punto de venda antes de premer **Devolve**. Unha conta aberta resólvese en **Contas** nun punto de venda.
 
-En **Orixe do efectivo**, comproba de que caixón vas sacar os cartos. O caixón escollido ábrese cando Waitron rexistra a devolución. Este navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Fóra de Waitron** en vez de **Efectivo**. Waitron só rexistra entón a devolución e non se abre ningún caixón.
+En **Orixe do efectivo**, comproba de que caixón vas sacar os cartos. O caixón escollido ábrese cando Waitron rexistra a devolución. Este navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Fóra de Waitron** en vez de **Efectivo**. Waitron só rexistra entón a devolución e non se abre ningún caixón. Podes engadir unha referencia en **Nota**.
 
 Se deixaches o importe pagado de máis como propina por erro, abre a conta en **Pedidos** e escolle **Devolve** debaixo dos pagamentos.
 
