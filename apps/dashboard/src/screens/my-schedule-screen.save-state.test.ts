@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -242,14 +243,14 @@ describe("the forms contract", () => {
     expect(["abs-kind", "abs-note"].map(required)).toEqual([false, false]);
   });
 
-  it("a cover press with no shift marks it, says so below, focuses it and sends nothing; choosing it lets the press send", async () => {
+  it("a cover press with no shift marks it silently, focuses it and sends nothing; choosing it lets the press send", async () => {
     const { el, api } = await mountLoaded();
     await choose(el, "cover-colleague", "col1");
     expect(await state(el, "cover-submit")).toEqual(ready);
     await press(el, "cover-submit");
     await settle(el);
     expect(api.requestSwap).not.toHaveBeenCalled();
-    expect(fieldError(el, "cover-shift")).toBe(t("myschedule.cover_shift_required"));
+    expect(fieldError(el, "cover-shift")).toBe(EMPTY_REQUIRED);
     expect(fieldError(el, "cover-colleague")).toBe("");
     expect(actions(el, "cover").error).toBe("");
     expect(actions(el, "request-absence").error).toBe("");
@@ -279,12 +280,12 @@ describe("the forms contract", () => {
     await settle(el);
     expect(api.requestSwap).not.toHaveBeenCalled();
     expect(fieldError(el, "cover-shift")).toBe("");
-    expect(fieldError(el, "cover-colleague")).toBe(t("myschedule.cover_colleague_required"));
+    expect(fieldError(el, "cover-colleague")).toBe(EMPTY_REQUIRED);
     await vi.waitFor(() => expect(focused(el)).toBe("cover-colleague"));
     await choose(el, "cover-colleague", "col1");
     expect(fieldError(el, "cover-colleague")).toBe("");
     await choose(el, "cover-colleague", "");
-    expect(fieldError(el, "cover-colleague")).toBe(t("myschedule.cover_colleague_required"));
+    expect(fieldError(el, "cover-colleague")).toBe(EMPTY_REQUIRED);
     expect(actions(el, "cover").error).toBe("");
     expect(await state(el, "cover-submit")).toEqual(blocked);
   });
@@ -295,8 +296,8 @@ describe("the forms contract", () => {
     await press(el, "abs-submit");
     await settle(el);
     expect(api.requestAbsence).not.toHaveBeenCalled();
-    expect(fieldError(el, "abs-from")).toBe(t("myschedule.absence_from_required"));
-    expect(fieldError(el, "abs-to")).toBe(t("myschedule.absence_to_required"));
+    expect(fieldError(el, "abs-from")).toBe(EMPTY_REQUIRED);
+    expect(fieldError(el, "abs-to")).toBe(EMPTY_REQUIRED);
     expect(actions(el, "request-absence").error).toBe("");
     expect(actions(el, "cover").error).toBe("");
     await vi.waitFor(() => expect(focused(el)).toBe("abs-from"));
@@ -304,7 +305,7 @@ describe("the forms contract", () => {
 
     await type(el, "abs-from", "2026-06-01");
     expect(fieldError(el, "abs-from")).toBe("");
-    expect(fieldError(el, "abs-to")).toBe(t("myschedule.absence_to_required"));
+    expect(fieldError(el, "abs-to")).toBe(EMPTY_REQUIRED);
     expect(await state(el, "abs-submit")).toEqual(blocked);
     await type(el, "abs-to", "2026-06-03");
     expect(fieldError(el, "abs-to")).toBe("");

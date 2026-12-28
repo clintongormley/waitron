@@ -1,7 +1,7 @@
 import { page } from "vitest/browser";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, EMPTY_REQUIRED } from "@waitron/ui";
 import type { RoutingPeriod } from "../routing-types.js";
 import type { RoutingCellEditor, RoutingCellEditorCell } from "./routing-cell-editor.js";
 import "./routing-cell-editor.js";
@@ -292,8 +292,8 @@ it("marks an unfinished line and blocks Save until it is fixed", async () => {
   await click(el, "save-cell");
   expect(saves).toEqual([]);
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(linePeriods(el)[0]);
-  expect(linePeriods(el)[0]!.error).toBe("Choose at least one period.");
-  expect(lineTargets(el)[0]!.error).toBe("Choose a station.");
+  expect(linePeriods(el)[0]!.error).toBe(EMPTY_REQUIRED);
+  expect(lineTargets(el)[0]!.error).toBe(EMPTY_REQUIRED);
   expect(bottom(el)).toBe("");
   expect(button(el, "save-cell")!.disabled).toBe(true);
   await pick(el, linePeriods(el)[0]!, { values: ["lunch"] });
@@ -320,7 +320,7 @@ it("requires a station for any other time", async () => {
   const saves = events(el, "routing-cell-save");
   await click(el, "save-cell");
   expect(saves).toEqual([]);
-  expect(one<Combobox>(el, "[name=target]")!.error).toBe("Choose a station.");
+  expect(one<Combobox>(el, "[name=target]")!.error).toBe(EMPTY_REQUIRED);
 });
 
 it("offers Clear only for a stored cell, and Clear asks the screen to clear it", async () => {

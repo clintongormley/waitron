@@ -14,6 +14,7 @@ import {
   pageTitleStyles,
   draftScopeFor,
   saveActionState,
+  EMPTY_REQUIRED,
   FormFeedback,
   type DraftScope,
 } from "@waitron/ui";
@@ -370,15 +371,15 @@ export class MyScheduleScreen extends LitElement {
 
   #coverChecks(): Errors {
     const errors: Errors = {};
-    if (this.coverShiftId === "") errors.fromShiftId = t("myschedule.cover_shift_required");
-    if (this.coverColleagueId === "") errors.toPersonId = t("myschedule.cover_colleague_required");
+    if (this.coverShiftId === "") errors.fromShiftId = EMPTY_REQUIRED;
+    if (this.coverColleagueId === "") errors.toPersonId = EMPTY_REQUIRED;
     return errors;
   }
 
   #absenceChecks(): Errors {
     const errors: Errors = {};
-    if (this.absFrom === "") errors.startsOn = t("myschedule.absence_from_required");
-    if (this.absTo === "") errors.endsOn = t("myschedule.absence_to_required");
+    if (this.absFrom === "") errors.startsOn = EMPTY_REQUIRED;
+    if (this.absTo === "") errors.endsOn = EMPTY_REQUIRED;
     else if (this.absFrom !== "" && this.absTo < this.absFrom)
       errors.endsOn = t("myschedule.absence_to_before_from");
     return errors;

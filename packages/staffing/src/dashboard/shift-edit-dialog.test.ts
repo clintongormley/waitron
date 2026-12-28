@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, EMPTY_REQUIRED } from "@waitron/ui";
 import { codeMessage, setLocale } from "@waitron/dashboard-kit";
 import { rotaWeek } from "../testing/rota-fixture.js";
 import { STAFFING_STRINGS } from "./strings.js";
@@ -149,9 +149,9 @@ it("marks missing fields after an invalid attempt, then lets a server refusal re
   await change("startsAt", "09:00");
   button("save").click();
   await el.updateComplete;
-  expect(field("area").error).toBeTruthy();
-  expect(field("staffRoleId").error).toBeTruthy();
-  expect(field("endsAt").error).toBeTruthy();
+  expect(field("area").error).toBe(EMPTY_REQUIRED);
+  expect(field("staffRoleId").error).toBe(EMPTY_REQUIRED);
+  expect(field("endsAt").error).toBe(EMPTY_REQUIRED);
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field("area")));
   expect(button("save").disabled).toBe(true);
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");

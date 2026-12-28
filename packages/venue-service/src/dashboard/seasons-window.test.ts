@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, EMPTY_REQUIRED } from "@waitron/ui";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { SeasonsWindow } from "./seasons-window.js";
 import "./seasons-window.js";
@@ -204,14 +204,18 @@ it("marks a new season's missing name and start and focuses the first invalid fi
   const el = await mount("", saveSeasons);
   await change(el, "colour", "red");
   await press(el);
-  expect(field(el, "name").error).toBe("Enter a name.");
-  expect(root(el).querySelector("[data-error=startsOn]")!.textContent).toBe(
-    "Choose a day and a month.",
-  );
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
+  for (const part of ["day", "month"]) expect(field(el, part).hasAttribute("invalid")).toBe(true);
+  expect(root(el).querySelector("[data-error=startsOn]")).toBeNull();
+  expect(root(el).querySelector('[role="group"][aria-describedby]')).toBeNull();
   expect(bottom(el)).toBe("");
   expect(save(el).disabled).toBe(true);
   expect(saveSeasons).not.toHaveBeenCalled();
   await expect.poll(() => root(el).activeElement).toBe(field(el, "name"));
+  await change(el, "month", "03");
+  expect(root(el).querySelector("[data-error=startsOn]")?.textContent).toBe(
+    "Choose a day and a month.",
+  );
 });
 it.each([
   ["name", "Winter", "Another season has this name."],

@@ -145,8 +145,6 @@ export const basqueHours = {
   "myschedule.cover_shift": basqueScheduleWords.cover_shift,
   "myschedule.cover_colleague": basqueScheduleWords.cover_colleague,
   "myschedule.cover_submit": basqueScheduleWords.cover_submit,
-  "myschedule.cover_shift_required": basqueScheduleWords.cover_shift_required,
-  "myschedule.cover_colleague_required": basqueScheduleWords.cover_colleague_required,
   "myschedule.absences_title": basqueScheduleWords.absences_title,
   "myschedule.absences_empty": basqueScheduleWords.absences_empty,
   "myschedule.absence_title": basqueScheduleWords.absence_title,
@@ -155,7 +153,5 @@ export const basqueHours = {
   "myschedule.absence_to": basqueScheduleWords.absence_to,
   "myschedule.absence_note": basqueScheduleWords.absence_note,
   "myschedule.absence_submit": basqueScheduleWords.absence_submit,
-  "myschedule.absence_from_required": basqueScheduleWords.absence_from_required,
-  "myschedule.absence_to_required": basqueScheduleWords.absence_to_required,
   "myschedule.absence_to_before_from": basqueScheduleWords.absence_to_before_from,
 } satisfies Partial<Record<StringKey, string>>;

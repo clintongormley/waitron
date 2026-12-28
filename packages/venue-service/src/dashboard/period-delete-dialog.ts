@@ -259,10 +259,11 @@ export class PeriodDeleteDialog extends LitElement {
       if (this.fieldError()) this.refusal = undefined;
     }
   }
-  private choices(impact: PeriodDeleteImpact, hint: string) {
+  private choices(impact: PeriodDeleteImpact) {
     if (!offersReplacement(impact)) return nothing;
     const replacement = this.replacementName;
-    return html`<fieldset ?disabled=${this.busy}>
+    return html`
+      <fieldset ?disabled=${this.busy}>
         <legend>${t("period.delete_choice")}</legend>
         <div class="choice">
           <label for="transfer-hours">
@@ -314,7 +315,7 @@ export class PeriodDeleteDialog extends LitElement {
           <p class="hint" id="close-hours-hint">${t("period.delete_closed_hint")}</p>
         </div>
       </fieldset>
-      ${hint ? html`<p class="hint" id="delete-choice-hint">${hint}</p>` : nothing}`;
+    `;
   }
   private retry(event: Event) {
     event.stopPropagation();
@@ -357,7 +358,7 @@ export class PeriodDeleteDialog extends LitElement {
       ${
         impact
           ? html`<div class="body" data-test="body">
-              ${this.summary(impact, period.name)}${this.choices(impact, hint)}
+              ${this.summary(impact, period.name)}${this.choices(impact)}
             </div>`
           : nothing
       }

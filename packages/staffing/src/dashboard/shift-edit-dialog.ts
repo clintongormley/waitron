@@ -6,6 +6,7 @@ import {
   baseStyles,
   draftScopeFor,
   saveActionState,
+  EMPTY_REQUIRED,
   FormFeedback,
   submitOnEnter,
   type DraftScope,
@@ -133,7 +134,7 @@ export class ShiftEditDialog extends LitElement {
     }
   }
   private ownError(field: Field): string {
-    if (!this.draft[field]) return t(`staffing.shift.invalid_${field}`);
+    if (!this.draft[field]) return EMPTY_REQUIRED;
     if (
       field === "area" &&
       !this.week.areas.some((a) => a.active && areaKey(a.area) === this.draft.area)

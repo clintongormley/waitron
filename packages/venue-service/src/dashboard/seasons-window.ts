@@ -8,6 +8,7 @@ import {
   baseStyles,
   fieldFeedbackStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -91,7 +92,8 @@ export class SeasonsWindow extends LitElement {
         margin-block-end: var(--wt-space-2);
         font-weight: var(--wt-font-weight-bold);
       }
-      .start-label [aria-hidden="true"] {
+      .start-label [aria-hidden="true"],
+      [aria-invalid="true"] > .start-label {
         color: var(--wt-color-danger);
       }
       .start wt-combobox::part(required-mark) {
@@ -240,12 +242,14 @@ export class SeasonsWindow extends LitElement {
   ): Partial<Record<SeasonRefusedField, string>> {
     const errors: Partial<Record<SeasonRefusedField, string>> = {};
     const mine = own.get(row.key);
-    if (mine?.name)
-      errors.name = t(mine.name === "taken" ? "season.name_taken" : "prep.name_required");
+    if (mine?.name) errors.name = mine.name === "taken" ? t("season.name_taken") : EMPTY_REQUIRED;
     if (mine?.startsOn)
-      errors.startsOn = t(
-        mine.startsOn === "taken" ? "season.start_taken" : "season.start_required",
-      );
+      errors.startsOn =
+        mine.startsOn === "taken"
+          ? t("season.start_taken")
+          : row.day || row.month
+            ? t("season.start_required")
+            : EMPTY_REQUIRED;
     if (refused?.key === row.key) errors[refused.field] = refused.message;
     if (gone.has(row.key)) errors.name = t("season.not_found");
     return errors;
@@ -425,6 +429,7 @@ export class SeasonsWindow extends LitElement {
     const busy = this.busy;
     const errors = this.errorsOf(row, marks);
     const startError = errors.startsOn ?? "";
+    const message = startError === EMPTY_REQUIRED ? "" : startError;
     const startErrorId = `start-error-${row.key}`;
     const on =
       (field: RowField) =>
@@ -456,7 +461,8 @@ export class SeasonsWindow extends LitElement {
       <div
         role="group"
         aria-labelledby="season-start-label"
-        aria-describedby=${startError ? startErrorId : nothing}
+        aria-invalid=${!!startError}
+        aria-describedby=${message ? startErrorId : nothing}
       >
         <span id="season-start-label" class="start-label"
           >${t("season.starts")} <span aria-hidden="true">*</span></span
@@ -489,7 +495,7 @@ export class SeasonsWindow extends LitElement {
             @wt-change=${on("month")}
           ></wt-combobox>
         </div>
-        ${startError ? html`<p class="error" id=${startErrorId} data-error="startsOn">${startError}</p>` : nothing}
+        ${message ? html`<p class="error" id=${startErrorId} data-error="startsOn">${message}</p>` : nothing}
       </div>
       ${this.preview(row)}
     </div>`;
