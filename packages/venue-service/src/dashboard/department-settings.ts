@@ -658,7 +658,7 @@ export class DepartmentSettings extends LitElement {
     return !!this.model?.takeawayVat;
   }
   private get showsDiningStart() {
-    return offersDiningStart(this.model, this.departmentId, this.draft?.orderStart);
+    return offersDiningStart(this.model, this.departmentId);
   }
   private fieldRefusal(error: unknown, submitted: DepartmentSettingsInput) {
     const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };

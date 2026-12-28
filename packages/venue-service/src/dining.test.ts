@@ -319,7 +319,7 @@ describe("findOrdersWithDiningChoice", () => {
   it("offers a switch only for the counter in a department with both services", async () => {
     await venueIn("ES", "ES-common");
     const [table, counter] = await withTransaction(db, async (tx) => {
-      const department = await createDepartment(tx, { name: "Deli", orderStart: "table" });
+      const department = await createDepartment(tx, { name: "Deli" });
       await setDepartmentSalePolicyField(tx, department.id, "dining", "till_choice");
       const terrace = await seedZone(tx, { name: "Terrace", departmentId: department.id });
       const bar = await createServiceZone(tx, {

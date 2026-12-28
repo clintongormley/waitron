@@ -1,5 +1,5 @@
 import type { VenueServiceView } from "./client.js";
-import { effectiveOrderStart, type OrderStart } from "../zone-order-start.js";
+import { effectiveOrderStart } from "../zone-order-start.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles, fieldFeedbackStyles } from "@waitron/ui";
@@ -23,23 +23,14 @@ export interface ServiceSettingsValue {
 }
 type Field = keyof ServiceSettingsValue;
 
-export function offersDiningStart(
-  model: VenueServiceView | undefined,
-  departmentId: string,
-  draftStart?: OrderStart,
-) {
+export function offersDiningStart(model: VenueServiceView | undefined, departmentId: string) {
   return (
     !!model?.takeawayVat &&
     model.zones.some(
       (zone) =>
         zone.departmentId === departmentId &&
         zone.active !== false &&
-        (draftStart === undefined
-          ? zone.serviceMode !== "table_tab"
-          : effectiveOrderStart(
-              model.salePolicies.zones.find((policy) => policy.zoneId === zone.id)?.orderStart,
-              draftStart,
-            ) === "counter"),
+        zone.serviceMode !== "table_tab",
     )
   );
 }

@@ -1814,7 +1814,7 @@ it("hides each switch's visible hint from screen readers, which hear it as the s
   }
 });
 
-function diningBox(el: DepartmentSettings, name: "orderStart" | "dining" | "diningStartsAs") {
+function diningBox(el: DepartmentSettings, name: "dining" | "diningStartsAs") {
   return el
     .shadowRoot!.querySelector("dashboard-service-settings-fields")!
     .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
@@ -1823,7 +1823,7 @@ function diningBox(el: DepartmentSettings, name: "orderStart" | "dining" | "dini
 }
 async function chooseDining(
   el: DepartmentSettings,
-  name: "orderStart" | "dining" | "diningStartsAs",
+  name: "dining" | "diningStartsAs",
   value: string,
 ) {
   await chooseOption(diningBox(el, name)!, value);
@@ -1840,13 +1840,17 @@ it.each([
   view.zones = view.zones.filter((zone) => zone.id === "z2");
   view.zones[0]!.serviceMode = from === "counter" ? "prepay" : "table_tab";
   Object.assign(view.salePolicies.departments[0]!, {
-    orderStart: from,
     dining: "till_choice",
     diningStartsAs: "takeaway",
   });
   const { el } = await mount(view);
   await selectDepartmentTab(el, "service");
-  await chooseDining(el, "orderStart", to);
+  expect(diningBox(el, "diningStartsAs")?.value).toBe(from === "counter" ? "takeaway" : undefined);
+  const next = structuredClone(view);
+  next.zones[0]!.serviceMode = to === "counter" ? "prepay" : "table_tab";
+  el.model = next;
+  await el.updateComplete;
+  await el.shadowRoot!.querySelector("dashboard-service-settings-fields")!.updateComplete;
   expect(diningBox(el, "dining")?.value).toBe("till_choice");
   expect(diningBox(el, "diningStartsAs")?.value).toBe(to === "counter" ? "takeaway" : undefined);
 });
@@ -1934,7 +1938,7 @@ it("shows only How it sells when the only counter belongs to another department"
   await selectDepartmentTab(el, "service");
   const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
   await fields.updateComplete;
-  expect(fields.shadowRoot!.querySelector("[name=orderStart]")).not.toBeNull();
+  expect(fields.shadowRoot!.querySelector("[name=orderStart]")).toBeNull();
   expect.soft(diningBox(el, "dining")?.value).toBe("till_choice");
   expect.soft(diningBox(el, "diningStartsAs")).toBeNull();
   await change(el, "tradingName", "Casa revised");
