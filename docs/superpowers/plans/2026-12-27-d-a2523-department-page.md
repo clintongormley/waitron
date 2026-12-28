@@ -68,15 +68,19 @@ files:
 
 ## Slice VAT · Table sales
 
-27 December, 23:37 · Following lane L’s read, the watcher cleared new table orders.
-Use the effective service that sets `service_mode` (`table_tab` for tables). Keep the
-stored choice on open bills, including dishes added later. Leave the switch and its guide
-passage in place pending the owner’s decision on a second bill for food taken home.
-Keep the existing checks for split invoices, payments and kitchen slips.
+27 December, 23:37 · After Lane L’s read, the watcher cleared new table orders.
 
-**PR first line — New table orders in Take-away departments now charge eat-in VAT.** Lane L reads this section before work. Owner lands. Independent of #7529, no rebuild.
+28 December, 00:43 · The watcher relayed the owner’s decision, “Always eat-in”.
+Lane L reads this fiscal extension before work. Owner lands. Independent of #7529. No database rebuild.
 
-- [ ] In `dining.ts` always start table orders eat-in and refuse switching them. Show How it sells only with a counter. Test every service, dining and starting choice in `dining.test.ts`, the filed rate once with distinct rates in `order-dining.filing` and only the missing table switch in `till-app-dining`. Preserve recorded sales. Whole transferred takeaway bills stay takeaway (`move-bill.dining`, `docs/backlog/till.md:1623–24`). Mixed line moves and merges retain `order.dining_differs`.
+**PR first line — New table orders in Take-away departments now charge eat-in VAT.**
+
+- [ ] **Reuse** the effective zone service in `dining.ts` to start every fresh table bill eat-in, including a second bill. Whole transfers retain the stored choice (`docs/backlog/till.md:1623–24`). Splits copy the source choice (`working-order-open.ts:185–198,232–235`) so splitting a bill does not reprice its dishes. Bills already open as takeaway stay takeaway through later rounds and payment. Never change issued receipts. Keep `order.dining_differs` for moves of dishes and merges between eat-in and takeaway bills.
+- [ ] **Remove the table switch.** Exclude stored `table_tab` orders in `findOrdersWithDiningChoice`. In `order-dining.ts`, `readOrderDinings` then returns `diningChoice: "none"` and `switchOrderDining` refuses changes with `order.dining_fixed`. Reuse `diningShown` for the read-only **Take away** label. Keep Counter and collection behaviour. No new UI.
+- [ ] **Dashboard.** Limit **How it sells** and **Starts as** in `department-settings.ts` and `department-setting-search.ts` to departments with an effective Counter zone where takeaway VAT applies. Omit hidden fields on save. A tables-only venue can already **Add zone**, then edit the empty zone and choose **How orders start → Counter service** (`packages/venue-service/src/dashboard/department-dialogs.ts:378–383`, `zone-edit-dialog.ts:367–375`, `service-settings-fields.ts:146–149`).
+- [ ] **Guide.** In all five `guide/*/table-service.md` translations under `{#eat-here-or-take-away}`, limit the choice to Counter orders. Replace the table switch and separate-bill advice with “If a guest at a table wants something to take away, sell it at the **Counter**.”
+- [ ] **Tests.** Keep all service and dining combinations in `dining.test.ts`. In `order-dining.start`, `.read` and `.switch`, check first, second and split bills, no choice before or after sending, a refused change (409, unchanged revision) and a successful Counter switch. Check no switch before seating or on saved bills in `till-app-dining`, plus table-only and mixed departments in `department-settings` and `department-setting-search`.
+- [ ] Keep `order-dining.filing`’s 10%/10% for a new table bill and 21%/4% for an open takeaway bill with a later round. Seed stored takeaway bills with `testing/takeaway-menu.ts`’s `setDining`. Retain `move-bill.dining`, split invoice, payment and kitchen slip assertions.
 
 <details><summary>Added lines · 60-250 product, 100-350 tests</summary>
 
