@@ -207,6 +207,33 @@ files:
 
 </details>
 
+## Slice 2c · Retire the separate zone window and venue-wide layouts
+
+The watcher split this work from 2b on 28 December at 13:23 and confirmed
+the limits at 15:28. Old zone links open the department’s Details. Keep
+the checks for editing, navigation and focus on the department tabs.
+The watcher included the unused Add zone dialog and repeated table
+headings at 16:12.
+
+Land-check:
+product: 0-200
+tests: 0-700
+files:
+- packages/venue-service/src/dashboard/*department*
+- packages/venue-service/src/dashboard/client*
+- packages/venue-service/src/dashboard/floor-plans-screen*
+- packages/venue-service/src/dashboard/periods-list*
+- packages/venue-service/src/dashboard/service-*
+- packages/venue-service/src/dashboard/strings.ts
+- packages/venue-service/src/dashboard/table-codes*
+- packages/venue-service/src/dashboard/zone*
+- packages/venue-service/src/testing/service-settings-fixture.ts
+- packages/venue-service/src/testing/zone-edit-fixture.ts
+- packages/ui/src/components/wt-data-table*
+- docs/developers/*.md
+- docs/backlog.md
+- docs/superpowers/plans/2026-12-27-d-a2523-department-page.md
+
 ## Slice 3a · Stored phone rules and box enforcement
 
 **PR first line — Rebuild the core starting database.** This is the only rebuild. Go-live transfer requires watcher review as fiscal work. Remove department `order_start` and obsolete zone ordering, require zone service in `floor-zones.ts`. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core` and the five checks in `.claude/rules/data.md:396–403`. Count generated files separately.
