@@ -1,3 +1,4 @@
+import { onlineAddressInput } from "./online-address-input.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { saveFileUrl } from "@waitron/ui/src/save-file.js";
 import { dashboardReadNotice } from "./dashboard-read-notice.js";
@@ -875,21 +876,7 @@ export class MenuOnlineSave implements ReactiveController {
               ></wt-switch>
               <div class="online-address" ?data-host=${host !== undefined}>
                 ${host ? html`<p>${host}${customerMenuPath(defaultLanguage, "")}</p>` : nothing}
-                <wt-input
-                  name="customer-menu-address"
-                  label=${t("customer_menu.address")}
-                  placeholder=${t("customer_menu.address_example")}
-                  autocorrect="off"
-                  spellcheck="false"
-                  autocapitalize="none"
-                  autocomplete="off"
-                  .value=${draft.address ?? ""}
-                  .required=${draft.enabled}
-                  .disabled=${saving}
-                  .error=${this.#addressError()}
-                  @wt-change=${(event: CustomEvent<{ value: string }>) =>
-                    this.#edit({ address: event.detail.value || null })}
-                ></wt-input>
+                ${onlineAddressInput("customer-menu-address", draft.address ?? "", draft.enabled, saving, this.#addressError(), (value) => this.#edit({ address: value || null }))}
               </div>
               <hr class="online-divider" />
               ${this.#refusal && !unpublished && codeOf(this.#refusal) === "customer_menu.not_published" ? preview : nothing}

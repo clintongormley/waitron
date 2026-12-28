@@ -156,6 +156,7 @@ export const galicianSignInAndShell = {
   "collection.preparationMinutes": "Tempo de preparación",
   "collection.intervalMinutes": "Intervalo entre horas de recollida",
   "collection.limit": "Máximo de pedidos por hora de recollida",
+  "collection.address_taken": "Outro departamento xa usa este enderezo.",
   "collection.counter_failed": "Non se puido gardar o mostrador.",
   "collection.minutes_error": "Introduce un número enteiro do 1 ao 1440.",
   "nav.group.menu": "Produtos e cartas",

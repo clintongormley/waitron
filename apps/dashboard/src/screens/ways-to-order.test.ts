@@ -51,6 +51,59 @@ it("enables collection at the sole counter and keeps the department address", as
   expect(save).toHaveBeenCalledWith({ ...doc, enabled: true, zoneId: "bar" }, 3);
 });
 
+it("suggests the department address and keeps a duplicate refusal beside the editable word", async () => {
+  const save = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "settings.invalid", params: { field: "address" } })
+    .mockResolvedValue(undefined);
+  const { el, host } = await mountDialog({ save });
+  el.show({ ...view, counters: [{ ...view.counters[0]!, departmentName: " Café & Bar! " }] }, host);
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  expect(dialog.querySelector("wt-input")).toBeNull();
+  await userEvent.click(
+    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
+  );
+  const word = dialog.querySelector("wt-input")!;
+  expect(word?.value).toBe("cafe-bar");
+  const input = word.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "bad/path");
+  await userEvent.click(saveButton(dialog));
+  expect(word.error).toContain("hyphens");
+  expect(save).not.toHaveBeenCalled();
+  await userEvent.fill(input, "DELI");
+  await userEvent.click(saveButton(dialog));
+  await expect.poll(() => word.error).toBe("Another department already uses this address.");
+  expect(dialog.querySelector("wt-form-actions")!.error).toBe("");
+  expect(word.value).toBe("DELI");
+  await userEvent.fill(input, "Bar-2");
+  expect(word.error).toBe("");
+  await userEvent.click(saveButton(dialog));
+  expect(save).toHaveBeenLastCalledWith(
+    { ...view.doc, enabled: true, zoneId: "bar", address: "bar-2" },
+    3,
+  );
+});
+
+it("ignores a hidden address edit and allows collection with no address word", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const { el, host } = await mountDialog({ save });
+  el.show({ ...view, counters: [{ ...view.counters[0]!, departmentName: "***" }] }, host);
+  await el.updateComplete;
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
+  const options = dialog.querySelector("wt-segmented-control")!.shadowRoot!;
+  const input = () => dialog.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  await userEvent.click(options.querySelector("button")!);
+  expect(input().value).toBe("");
+  await userEvent.fill(input(), "bar");
+  await userEvent.click(options.querySelector("button[value=off]")!);
+  expect(saveButton(dialog).disabled).toBe(true);
+  await userEvent.click(options.querySelector("button")!);
+  await userEvent.fill(input(), "");
+  await userEvent.click(saveButton(dialog));
+  expect(save).toHaveBeenCalledWith({ ...view.doc, enabled: true, zoneId: "bar" }, 3);
+});
+
 it("requires a counter and whole minutes, merges untouched fields on conflict, and reopens saved values", async () => {
   const save = vi
     .fn()
@@ -95,7 +148,13 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
   await expect
     .poll(() => dialog.querySelector("wt-form-actions")!.error)
     .toBe(t("printers.venue_stale"));
-  const doc = { ...view.doc, enabled: true, zoneId: "bar", preparationMinutes: 25 };
+  const doc = {
+    ...view.doc,
+    enabled: true,
+    zoneId: "bar",
+    address: "deli",
+    preparationMinutes: 25,
+  };
   expect(save).toHaveBeenCalledWith(doc, 3);
   expect(dialog.querySelectorAll("wt-number-stepper")[2]!.value).toBe("9");
   const closed = dialogClosed(dialog);

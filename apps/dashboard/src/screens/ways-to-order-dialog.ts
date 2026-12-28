@@ -1,3 +1,5 @@
+import { foldForSearch, isCustomerMenuAddress } from "@waitron/shared";
+import { onlineAddressInput } from "../widgets/online-address-input.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { CollectionProvider, CollectionView } from "@waitron/dashboard-kit";
@@ -20,7 +22,11 @@ import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
 import { fill, t } from "../i18n/t.js";
 
 const numbers = ["preparationMinutes", "intervalMinutes", "limit"] as const;
-type Draft = Record<(typeof numbers)[number], string> & { enabled: boolean; zoneId: string };
+type Draft = Record<(typeof numbers)[number], string> & {
+  enabled: boolean;
+  zoneId: string;
+  address: string;
+};
 type Change = CustomEvent<{ value: string }>;
 
 @customElement("dashboard-collection-dialog")
@@ -52,6 +58,7 @@ export class CollectionDialog extends LitElement {
   @state() private draft?: Draft;
   @state() private saving = false;
 
+  @state() private taken = false;
   @state() private error = "";
   readonly #feedback = new FormFeedback(this);
   #view!: CollectionView;
@@ -61,6 +68,7 @@ export class CollectionDialog extends LitElement {
   show(view: CollectionView, opener: HTMLElement) {
     if (this.draft) return;
     this.#feedback.reset();
+    this.taken = false;
     this.#view = view;
     this.#opener = opener;
     this.draft = this.#draft(view);
@@ -69,8 +77,12 @@ export class CollectionDialog extends LitElement {
       current: () => this.draft!,
       snapshot: (d) => d,
       equal: (a, b) =>
-        a.enabled === b.enabled && a.zoneId === b.zoneId && numbers.every((k) => a[k] === b[k]),
+        (!a.enabled || a.address === b.address) &&
+        a.enabled === b.enabled &&
+        a.zoneId === b.zoneId &&
+        numbers.every((k) => a[k] === b[k]),
       restore: (d) => {
+        this.taken = false;
         this.draft = d;
         this.error = "";
       },
@@ -81,6 +93,13 @@ export class CollectionDialog extends LitElement {
     const doc = view.doc;
     return {
       enabled: doc.enabled,
+      address:
+        doc.address ??
+        foldForSearch(view.counters[0]?.departmentName ?? "")
+          .replace(/[^a-z0-9]+/g, "-")
+          .replace(/^-/, "")
+          .slice(0, 63)
+          .replace(/-$/, ""),
       zoneId:
         view.counters.length === 1
           ? view.counters[0]!.id
@@ -110,6 +129,7 @@ export class CollectionDialog extends LitElement {
   };
   #edit(patch: Partial<Draft>) {
     if (!this.draft || this.saving) return;
+    if ("address" in patch || "enabled" in patch) this.taken = false;
     this.draft = { ...this.draft, ...patch };
     this.error = "";
     this.#leave?.scope.changed();
@@ -118,6 +138,9 @@ export class CollectionDialog extends LitElement {
     const bad = (value: string, max: number) =>
       !/^\d+$/.test(value) || Number(value) < 1 || Number(value) > max;
     return {
+      address:
+        d.enabled &&
+        (this.taken || (!!d.address && !isCustomerMenuAddress(d.address.toLowerCase()))),
       zoneId: (d.enabled || !!d.zoneId) && !this.#view.counters.some((c) => c.id === d.zoneId),
       preparationMinutes: bad(d.preparationMinutes, 1440),
       intervalMinutes: bad(d.intervalMinutes, 1440),
@@ -137,9 +160,10 @@ export class CollectionDialog extends LitElement {
     this.saving = true;
     this.error = "";
     try {
+      const address = d.enabled ? d.address.toLowerCase() : this.#view.doc.address;
       await this.save(
         {
-          ...this.#view.doc,
+          ...(address && { address }),
           enabled: d.enabled,
           zoneId: d.zoneId || null,
           preparationMinutes: Number(d.preparationMinutes),
@@ -155,7 +179,8 @@ export class CollectionDialog extends LitElement {
       if (scope !== this.#leave?.scope) return;
       const code = codeOf(error);
       const stale = code === "settings.out_of_date";
-      if (stale || (code === "settings.invalid" && fieldOf(error) === "zoneId")) {
+      if (code === "settings.invalid" && fieldOf(error) === "address") this.taken = true;
+      else if (stale || (code === "settings.invalid" && fieldOf(error) === "zoneId")) {
         try {
           const fresh = await this.read();
           if (scope !== this.#leave?.scope) return;
@@ -163,7 +188,7 @@ export class CollectionDialog extends LitElement {
           this.#view = fresh;
           const base = this.#draft(fresh);
           const merged = { ...base };
-          for (const key of ["enabled", "zoneId", ...numbers] as const)
+          for (const key of ["enabled", "zoneId", "address", ...numbers] as const)
             if (d[key] !== before[key]) Object.assign(merged, { [key]: d[key] });
           if (!fresh.counters.some((c) => c.id === merged.zoneId))
             merged.zoneId = fresh.counters.length === 1 ? base.zoneId : "";
@@ -186,6 +211,7 @@ export class CollectionDialog extends LitElement {
     const invalid = this.#invalid(d);
     if (!this.#feedback.attempted) {
       invalid.zoneId = false;
+      invalid.address = false;
       for (const key of numbers)
         if (!d[key].trim() || !this.#feedback.checksNumber(key)) invalid[key] = false;
     }
@@ -259,6 +285,7 @@ export class CollectionDialog extends LitElement {
               ></wt-number-stepper>`,
           )}
         </div>
+        ${d.enabled ? onlineAddressInput("address", d.address, false, this.saving, this.taken ? t("collection.address_taken") : invalid.address ? codeMessage("customer_menu.address_invalid") : "", (address) => this.#edit({ address })) : nothing}
       </div>
       <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button

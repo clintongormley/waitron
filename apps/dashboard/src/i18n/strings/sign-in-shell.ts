@@ -156,6 +156,7 @@ export const catalanSignInAndShell = {
   "collection.preparationMinutes": "Temps de preparació",
   "collection.intervalMinutes": "Interval entre hores de recollida",
   "collection.limit": "Màxim de comandes per hora de recollida",
+  "collection.address_taken": "Un altre departament ja fa servir aquesta adreça.",
   "collection.counter_failed": "No s’ha pogut desar el taulell.",
   "collection.minutes_error": "Introdueix un nombre enter de l’1 al 1440.",
   "nav.group.menu": "Productes i cartes",
@@ -266,6 +267,7 @@ export const catalanSignInAndShell = {
 } satisfies Partial<Record<StringKey, string>>;
 
 export const valencianSignInAndShell = {
+  "collection.address_taken": "Un altre departament ja usa esta adreça.",
   "collection.counter_failed": "No s’ha pogut guardar el taulell.",
   "collection.minutes_error": "Introduïx un nombre enter de l’1 al 1440.",
   "zone_repair.conversion_failed": "No s’ha pogut calcular l’hora local d’esta zona horària.",
