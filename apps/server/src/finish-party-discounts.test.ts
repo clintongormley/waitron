@@ -13,6 +13,7 @@ import { adjustments, billPayments, saleLines, sales, workingOrders } from "@wai
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
+import { readBillBalance } from "./bill-balance.js";
 import { closedBillMoney } from "./closed-bill-money.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { readOrderRevision } from "./working-order-context.js";
@@ -701,7 +702,12 @@ async function checkFinish(
     selected.length > 0 ? { expectedRefunds } : {},
   );
   if (reason) expect(result.json).toMatchObject(refusal);
-  else
+  else if (state === "open" || (selected.length > 0 && overpaid === "0.00")) {
+    expect(result.json).toEqual({ state: "open", changedBillIds: [tabId] });
+    expect(
+      await inTx(order.venue, (tx) => readBillBalance(tx, tabId, { now: null })),
+    ).toMatchObject({ status: "open", overpaid });
+  } else
     expect(result.json).toEqual({
       state,
       ...(overpaid !== "0.00" && { refunds: expectedRefunds }),

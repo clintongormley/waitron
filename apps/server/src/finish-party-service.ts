@@ -306,8 +306,7 @@ async function finish(
       for (const quote of args.expectedRefunds ?? []) {
         if (quote.billId === billId && quote.overpaid !== centsToDecimal(overpaid)) throw refused();
       }
-      if (overpaid < 0 || waits || (overpaid > 0 && (await bookingCanGoBack(tx, billId))))
-        stayOpen = true;
+      if (overpaid <= 0 || waits || (await bookingCanGoBack(tx, billId))) stayOpen = true;
     }
     if (stayOpen) return { state: "open", changedBillIds: [...reopened.keys()] };
     for (const billId of reopened.keys())

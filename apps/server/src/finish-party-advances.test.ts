@@ -1116,7 +1116,7 @@ describe("a refund of a booking's payment", () => {
   it.each([
     { off: "a free dish", cash: "16.70", refunds: undefined },
     { off: "a dish, its payment already given back,", cash: "18.90", refunds: "2.20" },
-  ])("lets the table close as Finish takes off $off", async ({ cash, refunds }) => {
+  ])("checks the balance when Finish takes off $off", async ({ cash, refunds }) => {
     const { billId, partyId, advances } = await booked(DISHES, ["10.00"]);
     await takeOff(billId, advances[0]!);
     if (refunds === undefined) ok(await steps.discountDish(billId, BREAD, "2.20"));
@@ -1127,10 +1127,18 @@ describe("a refund of a booking's payment", () => {
       await press(billId, ["booking", "cash"], "outside_waitron: 10.00 of booking");
     }
     ok(await serve(venue(), { partyId }, billId, CROQUETTES, PAELLA));
-    expect((await finish(partyId, [billId], [BREAD])).json).toEqual({
-      state: "closed",
-      ...(refunds && { refunds: [{ billId, overpaid: refunds }] }),
-    });
+    const result = await finish(partyId, [billId], [BREAD]);
+    if (refunds === undefined) {
+      expect(result.json).toEqual({ state: "open", changedBillIds: [billId] });
+      expect(await balanceOf(billId)).toMatchObject({
+        status: "open",
+        overpaid: "0.00",
+        outstanding: "0.00",
+      });
+      await steps.closeReopenedByPrint(billId);
+      expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+    } else
+      expect(result.json).toEqual({ state: "closed", refunds: [{ billId, overpaid: refunds }] });
   });
 
   it("no longer goes back outside Waitron once the bill has closed over it", async () => {
