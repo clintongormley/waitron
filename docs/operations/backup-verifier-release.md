@@ -62,8 +62,8 @@ so read
 before you type `yes`. They cover the worker, open recoveries, going back, and the release gates that
 must pass before you run this on a Cloud with real venues.
 
-Restaurants keep selling throughout. After a switch, Cloud's **Backups** page shows each copy as
-**Pending** until it passes again, an owner can get the email about no checked copy from the last
+Restaurants keep selling throughout. After a switch, Cloud's **Backups** page shows every
+**Verified** copy as **Pending** until it passes again, an owner can get the email about no checked copy from the last
 48 hours, and a recovery already open pauses. Setup also offers fewer copies when a restaurant
 restores from Waitron Cloud:
 
@@ -77,8 +77,9 @@ restores from Waitron Cloud:
   Install the new release on a replacement box before you restore.
 
 Meanwhile the owner can still
-[download a copy and restore the file](../../apps/server/src/guide/en/backup-recovery.md#source),
-whatever its check result.
+[download a copy as a file](../../apps/server/src/guide/en/backup-recovery.md#source), whatever its
+check result. Restore it on an empty box that runs the release that made it, or a newer one. A
+damaged copy does not restore.
 
 ## Check the protocol and the recovery boundary
 

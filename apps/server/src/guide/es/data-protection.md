@@ -496,7 +496,7 @@ configuración para poner en marcha otro local.
   cifrada con la clave de cifrado de copias, que guarda el servidor. Si guardas copias en Waitron
   Cloud, Cloud crea y guarda la clave de la base de datos que contienen, así que puede leer esos
   datos. En esas copias, el certificado para la Agencia Tributaria y las contraseñas y claves de tus
-  proveedores no se pueden abrir sin tu clave maestra. Lo mismo ocurre con una copia que descargues de Cloud. Mientras hace una copia programada o una copia para descargar, el
+  proveedores no se pueden abrir sin tu clave maestra. La copia que descargues de Cloud es un archivo cifrado que se abre con tu clave maestra. Mientras hace una copia programada o una copia para descargar, el
   servidor escribe una copia sin cifrar de la
   base de datos en su propio disco y la borra al terminar la copia, o en el siguiente arranque si se
   detuvo durante la copia. La exportación de la configuración va cifrada con una frase de paso de al

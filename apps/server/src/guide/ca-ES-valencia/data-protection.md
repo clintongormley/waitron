@@ -470,7 +470,7 @@ altre local.
   còpia programada en una carpeta o en emmagatzematge fora del servidor i cada còpia que descarregues del servidor. Si tens còpies a Waitron
   Cloud, Cloud crea i conserva la clau de la base de dades que contenen, i per tant pot llegir estes
   dades. En estes còpies, el certificat per a l’Agència Tributària i les contrasenyes i claus dels
-  proveïdors no es poden obrir sense la teua clau mestra. Passa el mateix amb una còpia que descarregues de Cloud. Mentre fa una còpia programada o una còpia per a descarregar, el
+  proveïdors no es poden obrir sense la teua clau mestra. La còpia que descarregues de Cloud és un fitxer xifrat que s’obri amb la teua clau mestra. Mentre fa una còpia programada o una còpia per a descarregar, el
   servidor escriu al disc una còpia sense xifrar de la base de dades.
   L’esborra en acabar o, si s’atura durant la còpia, a l’arrencada següent. L’exportació de
   configuració es xifra amb una frase de pas de 12 caràcters com a mínim. La seguretat depén de la
