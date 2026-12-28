@@ -6994,13 +6994,14 @@ against the database being written (`packages/fiscal-verifactu/src/allocation.ts
 refuses reuse after the original SIF and every original series are retired").
 
 A Go live names the live restaurant's installation as a first setup does (`chooseNames`,
-`apps/server/src/go-live-build.ts`), with two differences. Only the box's time service confirms
+`apps/server/src/go-live-build.ts`), with these differences. Only the box's time service confirms
 the time: nobody can confirm it from another machine, and a run is refused while the service is not
 synchronised (`apps/server/src/go-live-refusals.test.ts`, "a time service not synchronised"). Its
 wait counts from the start of the run (`apps/server/src/go-live-build.test.ts`, "two boxes for one
 tax number: the second begins just after the first has its name; the names differ"). The names it
 compares with are those in the new live folder, never practice's (read in `prepareLive`; no test
-checks it).
+checks it): after a clock set back, live could take practice's name, which only pre-production records
+carry.
 
 What this accepts. A restore of a backup whose invoices are dated after the box's time completes
 (`apps/server/src/hour-recovery-host.test.ts`, "a restore below the backup's newest invoice names
