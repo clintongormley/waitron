@@ -1469,9 +1469,16 @@ the old day's sales, money or bills closed.
   day and paid off later gains its invoice number, or the new order number when the bill is reopened as a copy; no amount
   changes.
 - The adjustments report still goes by the day the bill was opened.
-- Still to build: records returned by an old box can still change a finished day. After an emergency switch, a late
-  return of a day-close receipt or its automatic correction can change VAT for the finished day the receipt was issued.
-  So can Best sellers, when a bill is reopened again on a later day
+- **What an old box hands back counts on the day it comes back** (the watcher, 28 December, 12:54). A sale, payment, tip,
+  refund, cancelling or closed bill has its arrival saved in `returned_rows`. The VAT return and the accountant's
+  workbook still go by the invoice's own date: a 30.00 receipt of 31 December that comes back on 2 January is in the last
+  quarter's VAT return and in January's Sales & takings. The arrival day's cash then includes money that went into a
+  drawer or the bank on the old day. The page, the download and the box's own email say how much came from the old box
+  (words: owner, 28 December, 14:07).
+- Not built: Waitron Cloud's daily email has the right totals but not the sentence about the old box. Adding it needs a
+  change in Cloud, which refuses facts it does not know.
+- Not cured: 10.00 the old box took towards a bill it never finished does not come back, so no report shows it.
+- Best sellers can still change on a finished day when a bill is reopened again on a later day
   ([limit](dashboard.md#decisions-and-deliberate-limits)).
 - A bill the day close closed at 0.00 with money left over stays in its own day's count of closed bills when staff give
   that money back later (tried on 28 December: cash, card, only part of it, and a bill reopened the next day and closed
