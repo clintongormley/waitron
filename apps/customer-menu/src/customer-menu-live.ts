@@ -195,6 +195,7 @@ export function watchAvailability(
     const edition = lost
       ? (restoring &&
           live.menus?.find((menu) => menu.menuVersionId === savedEdition)?.menuVersionId) ||
+        (Array.isArray(refusal) && live.menuVersionId) ||
         page.menu?.ordering?.edition
       : slot
         ? slot.menuVersionId
@@ -258,6 +259,7 @@ export function watchAvailability(
           if (reason === "refreshTable") page.orderRefusal = "orderRejected";
           if (!page.table) return;
         }
+        if (Array.isArray(refusal) && page.orderState !== "open") return;
         const response = refusal;
         refusal = undefined;
         await page.updateComplete;

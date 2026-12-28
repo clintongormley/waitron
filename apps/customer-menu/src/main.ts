@@ -545,12 +545,12 @@ function showMenu(
           stopLoading();
           window.clearTimeout(cutoff);
           const previous = panel.querySelector("h2");
-          const due =
+          const recoverable =
             view.number != null &&
-            (!!view.refundDeclined || (!view.refunded && !view.refundedCash));
-          rememberOrder(key, due ? view.number : null);
+            (!!savedChange() || !!view.refundDeclined || (!view.refunded && !view.refundedCash));
+          rememberOrder(key, recoverable ? view.number : null);
           render(
-            cancelledOrder(view, language, text, () => back(due)),
+            cancelledOrder(view, language, text, () => back(recoverable)),
             panel,
           );
           const heading = panel.querySelector("h2");

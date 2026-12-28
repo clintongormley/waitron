@@ -29,18 +29,17 @@ export async function reserveGuestCancellation(
   const candidate = await guestCancellationCandidate(tx, orderId, reading.instant);
   if (!candidate) return null;
   if (change && !(await changeBasket(tx, orderId, candidate))) return null;
-  const createdAt = reading.instant.toISOString();
-  await tx
-    .update(collectionSchedule)
-    .set({ cancelledAt: createdAt })
-    .where(eq(collectionSchedule.orderId, orderId));
   if (change) {
-    // Count places after releasing this one. A refusal rolls the cancellation back.
     const closed = collectionClosed(
       await readCollectionTimes(tx, reading.instant, { live: false }),
     );
     if (closed) throw new CancellationRefusal(409, "ordering.not_open", closed);
   }
+  const createdAt = reading.instant.toISOString();
+  await tx
+    .update(collectionSchedule)
+    .set({ cancelledAt: createdAt })
+    .where(eq(collectionSchedule.orderId, orderId));
   if (candidate.left === 0) return { refund: null };
   const original = saleId(candidate.saleId);
   const gross = centsToDecimal(candidate.left);

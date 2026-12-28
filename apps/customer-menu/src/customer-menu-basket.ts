@@ -285,8 +285,10 @@ export function saveDraft(
 ) {
   if (!key) return;
   try {
-    if (!counts.size) sessionStorage.removeItem(key);
-    else sessionStorage.setItem(key, JSON.stringify(savedEntries(counts, menu)));
+    if (!counts.size) {
+      sessionStorage.removeItem(key);
+      sessionStorage.removeItem("collection-changed:" + key);
+    } else sessionStorage.setItem(key, JSON.stringify(savedEntries(counts, menu)));
     if (previousKey && previousKey !== key) {
       if (sessionStorage.getItem("collection-changed:" + previousKey)) {
         if (counts.size) sessionStorage.setItem("collection-changed:" + key, "1");

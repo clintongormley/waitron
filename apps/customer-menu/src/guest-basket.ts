@@ -237,8 +237,6 @@ export class GuestBasket {
   #save(previousKey?: string) {
     this.#lost = [];
     this.#check = undefined;
-    if (this.storageKey && !this.#counts.size)
-      sessionStorage.removeItem("collection-changed:" + this.storageKey);
     saveDraft(this.storageKey, this.#counts, previousKey, this.#payMenu);
   }
 
