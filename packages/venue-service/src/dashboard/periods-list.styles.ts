@@ -48,7 +48,7 @@ export const periodsListStyles = css`
   }
   h2 {
     font-size: var(--wt-font-size-lg);
-    margin: var(--wt-space-2) 0 0;
+    margin: 0;
     overflow-wrap: anywhere;
   }
   h1 {

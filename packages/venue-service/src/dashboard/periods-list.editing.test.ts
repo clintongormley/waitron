@@ -824,6 +824,11 @@ it("lists and creates periods only in the open department", async () => {
   expect(
     el.shadowRoot!.querySelector("nav a")!.getBoundingClientRect().height,
   ).toBeGreaterThanOrEqual(44);
+  const linkBottom = el.shadowRoot!.querySelector("nav a")!.getBoundingClientRect().bottom;
+  expect(el.shadowRoot!.querySelector("h2")!.getBoundingClientRect().top).toBeCloseTo(
+    linkBottom,
+    0,
+  );
   expect(el.shadowRoot!.querySelector("nav")!.textContent!.trim()).toBe("Periods");
   expect(el.shadowRoot!.querySelector("h2")?.textContent?.trim()).toBe("Add period");
   expect(dialog.shadowRoot!.querySelector(".department")).toBeNull();
