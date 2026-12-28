@@ -5435,8 +5435,6 @@ export const en = {
   "box_status.upgrade_settings.automatic": "Allow automatic installation",
   "box_status.upgrade_settings.hours_help":
     "Use the venue’s local time in HH:MM. The box skips offered installs when both times are empty.",
-  "box_status.upgrade_settings.start_required": "Enter a start time.",
-  "box_status.upgrade_settings.end_required": "Enter an end time.",
   "box_status.upgrade_settings.invalid_time": "Enter a time in HH:MM.",
   "box_status.upgrade_settings.short_window": "The times must be at least 60 minutes apart.",
   "box_status.upgrade_settings.read_failed": "The box could not read upgrade settings.",
@@ -11091,8 +11089,6 @@ export const es: Record<StringKey, string> = {
   "box_status.upgrade_settings.automatic": "Permitir la instalación automática",
   "box_status.upgrade_settings.hours_help":
     "Usa la hora local del establecimiento en formato HH:MM. El servidor omite la instalación de actualizaciones ofrecidas si dejas ambas horas en blanco.",
-  "box_status.upgrade_settings.start_required": "Introduce una hora de inicio.",
-  "box_status.upgrade_settings.end_required": "Introduce una hora de fin.",
   "box_status.upgrade_settings.invalid_time": "Introduce una hora en formato HH:MM.",
   "box_status.upgrade_settings.short_window":
     "Las horas deben estar separadas al menos 60 minutos.",

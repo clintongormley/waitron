@@ -88,8 +88,6 @@ export const galicianBoxStatus = {
   "box_status.upgrade_settings.automatic": "Permite a instalación automática",
   "box_status.upgrade_settings.hours_help":
     "Usa a hora do local en formato HH:MM. Se deixas as dúas horas en branco, o servidor non instala as actualizacións que recibe.",
-  "box_status.upgrade_settings.start_required": "Introduce unha hora de inicio.",
-  "box_status.upgrade_settings.end_required": "Introduce unha hora de remate.",
   "box_status.upgrade_settings.invalid_time": "Introduce unha hora en formato HH:MM.",
   "box_status.upgrade_settings.short_window":
     "As horas deben estar separadas polo menos 60 minutos.",

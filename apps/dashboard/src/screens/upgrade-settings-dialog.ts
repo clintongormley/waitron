@@ -1,6 +1,7 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -37,21 +38,19 @@ function minutes(time: string): number {
   return Number(time.slice(0, 2)) * 60 + Number(time.slice(3));
 }
 
-function timeErrors({ start, end }: Draft): Partial<Record<HourField, StringKey>> {
+function timeErrors({ start, end }: Draft): Partial<Record<HourField, string>> {
   if (!start && !end) return {};
-  const startError = !start
-    ? "box_status.upgrade_settings.start_required"
-    : !TIME.test(start)
-      ? "box_status.upgrade_settings.invalid_time"
-      : undefined;
-  const endError = !end
-    ? "box_status.upgrade_settings.end_required"
-    : !TIME.test(end)
-      ? "box_status.upgrade_settings.invalid_time"
-      : undefined;
+  const hourError = (value: string) =>
+    !value
+      ? EMPTY_REQUIRED
+      : !TIME.test(value)
+        ? t("box_status.upgrade_settings.invalid_time")
+        : undefined;
+  const startError = hourError(start);
+  const endError = hourError(end);
   if (startError || endError) return { start: startError, end: endError };
   const duration = (minutes(end) - minutes(start) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
-  return duration < 60 ? { end: "box_status.upgrade_settings.short_window" } : {};
+  return duration < 60 ? { end: t("box_status.upgrade_settings.short_window") } : {};
 }
 
 const SAVE_ERRORS: Partial<Record<string, StringKey>> = {
@@ -189,13 +188,13 @@ export class UpgradeSettingsDialog extends LitElement {
     }
   }
 
-  #hour(field: HourField, draft: Draft, error?: StringKey) {
+  #hour(field: HourField, draft: Draft, error?: string) {
     return html`<wt-input
       name=${field}
       label=${t(field === "start" ? "box_status.upgrade_settings.start" : "box_status.upgrade_settings.end")}
       placeholder="HH:MM"
       .value=${draft[field]}
-      .error=${error ? t(error) : ""}
+      .error=${error ?? ""}
       ?required=${!!(draft.start || draft.end)}
       ?disabled=${this.saving}
       @wt-change=${(event: CustomEvent<{ value: string }>) => this.#edit({ [field]: event.detail.value })}
