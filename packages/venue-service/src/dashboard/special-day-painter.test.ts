@@ -2,7 +2,7 @@ import { GALICIAN_HOLIDAY_NAMES } from "@waitron/country-packs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { page, userEvent } from "vitest/browser";
-import { applyTokens, setHelpMode } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens, setHelpMode } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { HolidayFact } from "../hours-types.js";
 import type { SpecialDayDetail } from "../special-days.js";
@@ -1147,16 +1147,21 @@ describe("Save", () => {
     expect((writes[0]!.body as { expectedClockRevision: number }).expectedClockRevision).toBe(9);
   });
 
-  it("an empty name keeps Save quiet without marking the field before a save attempt", async () => {
+  it("marks an empty name only after Save", async () => {
     const { painter, writes } = await mount();
     await typeName(painter, "  ");
-    expect(saveButton(painter).disabled).toBe(true);
+    expect(saveButton(painter).disabled).toBe(false);
     expect(
       painter.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=name]")!
         .error,
     ).toBe("");
     expect(frame(painter).refusal).toBe("");
     saveButton(painter).click();
+    await settle(painter);
+    const name = painter.shadowRoot!.querySelector("wt-input")!;
+    expect(name.error).toBe(EMPTY_REQUIRED);
+    await expect.poll(() => painter.shadowRoot!.activeElement).toBe(name);
+    expect(saveButton(painter).disabled).toBe(true);
     expect(writes).toEqual([]);
     await typeName(painter, "Fixed");
     expect(saveButton(painter).disabled).toBe(false);
@@ -1204,10 +1209,25 @@ describe("Save", () => {
     await typeName(painter, "Empty");
     part(painter, "remove-date")!.click();
     await settle(painter);
-    expect(saveButton(painter).disabled).toBe(true);
+    expect(saveButton(painter).disabled).toBe(false);
     expect(part(painter, "dates-error")).toBeNull();
     expect(frame(painter).refusal).toBe("");
     saveButton(painter).click();
+    await settle(painter);
+    const label = painter.shadowRoot!.querySelector("#dates-label")!;
+    expect(getComputedStyle(label).marginInlineStart).toBe("0px");
+    expect(getComputedStyle(label).color).toBe(
+      getComputedStyle(label.querySelector("span")!).color,
+    );
+    const add = part(painter, "add-dates")!;
+    expect(add.shadowRoot!.querySelector("button")!.getAttribute("aria-description")).toBe(
+      t("special.dates_required"),
+    );
+    await expect.poll(() => painter.shadowRoot!.activeElement).toBe(add);
+    expect(add.shadowRoot!.querySelector("button")!.getAttribute("aria-invalid")).toBe("true");
+    expect(part(painter, "dates-error")).toBeNull();
+    expect(painter.shadowRoot!.textContent).not.toContain(EMPTY_REQUIRED);
+    expect(saveButton(painter).disabled).toBe(true);
     expect(writes).toEqual([]);
   });
 
@@ -1380,7 +1400,7 @@ it("starts a new dated day on the phone with room for its grid and no early erro
     await settle(painter);
     expect(details.open).toBe(false);
     expect(frame(painter).refusal).toBe("");
-    expect(saveButton(painter).disabled).toBe(true);
+    expect(saveButton(painter).disabled).toBe(false);
     const gridBox = grid(painter).getBoundingClientRect();
     const saveBox = saveButton(painter).getBoundingClientRect();
     expect(saveBox.top - gridBox.top).toBeGreaterThan(100);

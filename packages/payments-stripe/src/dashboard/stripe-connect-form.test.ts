@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { registerCodeMessages, type DashboardRequest } from "@waitron/dashboard-kit";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
@@ -159,7 +160,7 @@ describe("stripe-connect-form", () => {
     await connect(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect(fieldError(el, "secret-key")).toBe(t("payments.stripe.secret_key_required"));
+    expect(fieldError(el, "secret-key")).toBe(EMPTY_REQUIRED);
   });
 
   // `payment.provider_credential_rejected` carries only `{ providerId }` and is also thrown when
@@ -266,7 +267,7 @@ describe("stripe-connect-form", () => {
   it("forgets a failed press when the same form is removed and reopened", async () => {
     const { el, host } = await mountWidget<StripeConnectForm>("stripe-connect-form", {});
     await connect(el);
-    expect(fieldError(el, "secret-key")).toBe(t("payments.stripe.secret_key_required"));
+    expect(fieldError(el, "secret-key")).toBe(EMPTY_REQUIRED);
     expect(connectDisabled(el)).toBe(true);
 
     el.remove();
@@ -286,7 +287,7 @@ describe("stripe-connect-form", () => {
     await connect(el);
 
     expect(request).not.toHaveBeenCalled();
-    expect(fieldError(el, "secret-key")).toBe(t("payments.stripe.secret_key_required"));
+    expect(fieldError(el, "secret-key")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
     expect(connectDisabled(el)).toBe(true);
     await vi.waitFor(() => expect(focused(el, "secret-key")).toBe(true));
@@ -307,7 +308,7 @@ describe("stripe-connect-form", () => {
     expect(connectDisabled(el)).toBe(false);
 
     await setInput(el, "secret-key", " ");
-    expect(fieldError(el, "secret-key")).toBe(t("payments.stripe.secret_key_required"));
+    expect(fieldError(el, "secret-key")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe("");
     expect(connectDisabled(el)).toBe(true);
   });

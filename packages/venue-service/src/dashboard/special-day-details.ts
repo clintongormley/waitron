@@ -44,6 +44,9 @@ export const specialDayDetailsStyles = css`
   }
   .required {
     margin-inline-start: var(--wt-space-1);
+  }
+  .label.invalid,
+  .required {
     color: var(--wt-color-danger);
   }
   .note {
@@ -97,7 +100,7 @@ interface Details {
   dates: readonly LocalDate[];
   locked: boolean;
   nameError: string;
-  datesError?: string;
+  datesInvalid: boolean;
   repeatRefusal?: string;
   onHoliday: boolean;
   leap: boolean;
@@ -126,7 +129,7 @@ export function specialDayDetails(details: Details) {
       }}
     ></wt-input>
     <div>
-      <p class="label" id="dates-label">
+      <p class=${details.datesInvalid ? "label invalid" : "label"} id="dates-label">
         ${t("special.dates")}<span class="required" data-required aria-hidden="true">*</span>
       </p>
       <ul aria-labelledby="dates-label">
@@ -155,17 +158,12 @@ export function specialDayDetails(details: Details) {
         })}
       </ul>
       ${
-        details.datesError
-          ? html`<p class="error" role="alert" data-test="dates-error" data-error="dates">
-              ${details.datesError}
-            </p>`
-          : nothing
-      }
-      ${
         locked
           ? nothing
           : html`<wt-button
               data-test="add-dates"
+              aria-invalid=${details.datesInvalid ? "true" : "false"}
+              aria-description=${dates.length ? nothing : t("special.dates_required")}
               variant="secondary"
               aria-expanded=${details.adding ? "true" : "false"}
               @click=${() => details.toggleAdding()}

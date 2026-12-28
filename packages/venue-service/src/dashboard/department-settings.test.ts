@@ -2,7 +2,7 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { html } from "lit";
 import { page, userEvent } from "vitest/browser";
-import { applyTokens, captureAppLinks } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens, captureAppLinks } from "@waitron/ui";
 import { isDashboardPath } from "@waitron/shared";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { chooseOption, formMessageOf } from "@waitron/ui/src/test-helpers.js";
@@ -509,7 +509,7 @@ it("marks an empty name only after submit and clears it when corrected", async (
   expect(field(el, "name").error).toBe("");
   save(el).click();
   await el.updateComplete;
-  expect(field(el, "name").error).toBe("This field is required.");
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   expect(save(el).disabled).toBe(true);
   expect(writes).toEqual([]);
@@ -629,7 +629,7 @@ it("a department switch clears validation and a late transfer load preserves cur
   await change(el, "name", " ");
   save(el).click();
   await el.updateComplete;
-  expect(field(el, "name").error).toBe("This field is required.");
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   el.remove();
   const reads: { path: string; finish: (value: unknown) => void }[] = [];
   el.api = new VenueServiceApi(
@@ -1243,7 +1243,7 @@ it("a blank native trading name is refused without writing and Cancel restores i
   await el.updateComplete;
   save(el).click();
   await el.updateComplete;
-  expect(box.error).toBe("This field is required.");
+  expect(box.error).toBe(EMPTY_REQUIRED);
   expect(await bottom(el)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
   expect(writes).toEqual([]);
   el.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-editor]")!.click();

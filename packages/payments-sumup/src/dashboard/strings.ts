@@ -17,8 +17,6 @@ const en = {
   "payments.sumup.connected_as": "Connected as {name}",
   "payments.sumup.merchant_prompt":
     "This key covers more than one merchant. Choose which one to connect.",
-  "payments.sumup.api_key_required": "Enter your SumUp API key",
-  "payments.sumup.merchant_required": "Choose a merchant to connect",
   "payments.sumup.merchant": "Merchant",
   "payments.sumup.combobox_search": "Search",
   "payments.sumup.combobox_no_results": "No results",
@@ -26,8 +24,6 @@ const en = {
   "payments.sumup.add_reader_heading": "Pair a new SumUp reader",
   "payments.sumup.reader_name": "Name",
   "payments.sumup.pairing_code": "Pairing code",
-  "payments.sumup.reader_name_required": "The reader has no name.",
-  "payments.sumup.pairing_code_required": "The pairing code is missing.",
   "payments.sumup.pairing_steps":
     "On the Solo, log out, then open Connections, then Cloud API, then Connect, and type the code it shows in Pairing code. Pairing switches off standalone use.",
   "payments.sumup.pair": "Pair",
@@ -53,8 +49,6 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.connect": "Conectar",
   "payments.sumup.connected_as": "Conectado como {name}",
   "payments.sumup.merchant_prompt": "Esta clave abarca más de un comercio. Elige cuál conectar.",
-  "payments.sumup.api_key_required": "Introduce tu clave de API de SumUp",
-  "payments.sumup.merchant_required": "Elige un comercio para conectar",
   "payments.sumup.merchant": "Comercio",
   "payments.sumup.combobox_search": "Buscar",
   "payments.sumup.combobox_no_results": "Sin resultados",
@@ -62,8 +56,6 @@ const es: Record<keyof typeof en, string> = {
   "payments.sumup.add_reader_heading": "Emparejar un lector SumUp nuevo",
   "payments.sumup.reader_name": "Nombre",
   "payments.sumup.pairing_code": "Código de emparejamiento",
-  "payments.sumup.reader_name_required": "El lector no tiene nombre.",
-  "payments.sumup.pairing_code_required": "Falta el código de emparejamiento.",
   "payments.sumup.pairing_steps":
     "En el Solo, cierra la sesión, abre Connections, luego Cloud API y luego Connect, y escribe el código que muestra en Código de emparejamiento. El emparejamiento desactiva el uso autónomo.",
   "payments.sumup.pair": "Emparejar",
@@ -92,8 +84,6 @@ const gl: Record<keyof typeof en, string> = {
   "payments.sumup.connected_as": "Conectado como {name}",
   "payments.sumup.merchant_prompt":
     "Esta chave serve para varios comercios. Escolle cal queres conectar.",
-  "payments.sumup.api_key_required": "Falta a chave da API de SumUp.",
-  "payments.sumup.merchant_required": "Non se escolleu ningún comercio.",
   "payments.sumup.merchant": "Comercio",
   "payments.sumup.combobox_search": "Busca",
   "payments.sumup.combobox_no_results": "Sen resultados",
@@ -101,8 +91,6 @@ const gl: Record<keyof typeof en, string> = {
   "payments.sumup.add_reader_heading": "Emparella un lector novo de SumUp",
   "payments.sumup.reader_name": "Nome",
   "payments.sumup.pairing_code": "Código de emparellamento",
-  "payments.sumup.reader_name_required": "O lector non ten nome.",
-  "payments.sumup.pairing_code_required": "Falta o código de emparellamento.",
   "payments.sumup.pairing_steps":
     "No Solo, pecha a sesión e abre Connections, logo Cloud API e despois Connect. Escribe o código que aparece en «Código de emparellamento». Ao emparellar o lector, desactívase o uso autónomo.",
   "payments.sumup.pair": "Emparella",
@@ -130,8 +118,6 @@ const ca = {
   "payments.sumup.connected_as": "Connectat com a {name}",
   "payments.sumup.merchant_prompt":
     "Aquesta clau serveix per a diversos comerços. Tria quin vols connectar.",
-  "payments.sumup.api_key_required": "Falta la clau de l’API de SumUp.",
-  "payments.sumup.merchant_required": "No s’ha triat cap comerç.",
   "payments.sumup.merchant": "Comerç",
   "payments.sumup.combobox_search": "Cerca",
   "payments.sumup.combobox_no_results": "Cap resultat",
@@ -139,8 +125,6 @@ const ca = {
   "payments.sumup.add_reader_heading": "Aparella un lector SumUp nou",
   "payments.sumup.reader_name": "Nom",
   "payments.sumup.pairing_code": "Codi d’aparellament",
-  "payments.sumup.reader_name_required": "El lector no té nom.",
-  "payments.sumup.pairing_code_required": "Falta el codi d’aparellament.",
   "payments.sumup.pairing_steps":
     "Al Solo, tanca la sessió, obre Connections, Cloud API i Connect, i escriu el codi que hi surt a Codi d’aparellament. En aparellar-lo, es desactiva l’ús autònom.",
   "payments.sumup.pair": "Aparella",
@@ -168,8 +152,6 @@ const eu: Record<keyof typeof en, string> = {
   "payments.sumup.connected_as": "{name} gisa konektatuta",
   "payments.sumup.merchant_prompt":
     "Gako honek hainbat saltokitarako balio du. Aukeratu zein konektatu nahi duzun.",
-  "payments.sumup.api_key_required": "SumUp-en API gakoa falta da.",
-  "payments.sumup.merchant_required": "Ez da saltokirik aukeratu.",
   "payments.sumup.merchant": "Saltokia",
   "payments.sumup.combobox_search": "Bilatu",
   "payments.sumup.combobox_no_results": "Ez dago emaitzarik",
@@ -177,8 +159,6 @@ const eu: Record<keyof typeof en, string> = {
   "payments.sumup.add_reader_heading": "Parekatu SumUp irakurgailu berri bat",
   "payments.sumup.reader_name": "Izena",
   "payments.sumup.pairing_code": "Parekatze-kodea",
-  "payments.sumup.reader_name_required": "Irakurgailuak ez du izenik.",
-  "payments.sumup.pairing_code_required": "Parekatze-kodea falta da.",
   "payments.sumup.pairing_steps":
     "Solo gailuan, amaitu saioa eta ireki «Connections», gero «Cloud API» eta azkenik «Connect». Idatzi agertzen den kodea «Parekatze-kodea» eremuan. Parekatzean, modu autonomoa desaktibatzen da.",
   "payments.sumup.pair": "Parekatu",

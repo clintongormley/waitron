@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -197,7 +198,7 @@ it("a blank name shows an inline error and disables Save until corrected", async
   await el.updateComplete;
   expect(
     el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.error,
-  ).toBe("This field is required.");
+  ).toBe(EMPTY_REQUIRED);
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   const name = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
   await expect

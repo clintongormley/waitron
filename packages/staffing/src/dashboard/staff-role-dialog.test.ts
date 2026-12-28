@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
-import { applyTokens } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import { chooseOptions, formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { codeMessage, currentLocale, setLocale } from "@waitron/dashboard-kit";
 import type { StaffPerson, StaffRole, StaffRoleInput, StaffingApi } from "./client.js";
@@ -213,7 +213,7 @@ describe("staff-role dialog", () => {
     expect(places.required).toBe(true);
     expect(places.error).toBe("");
     await press();
-    expect(places.error).toBe("Choose at least one place");
+    expect(places.error).toBe(EMPTY_REQUIRED);
     expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     expect(api.createStaffRole).not.toHaveBeenCalled();
@@ -231,7 +231,7 @@ describe("staff-role dialog", () => {
 
   it("shows the error on opening a role with no places and clears it on Everywhere", async () => {
     await mount({ ...waiter, worksIn: [] });
-    expect(field("wt-combobox", "places").error).toBe("Choose at least one place");
+    expect(field("wt-combobox", "places").error).toBe(EMPTY_REQUIRED);
     expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     const mode = field("wt-segmented-control", "worksIn");
@@ -321,7 +321,7 @@ describe("staff-role dialog", () => {
     expect(save().variant).toBe("primary");
     await press();
     expect(api.createStaffRole).not.toHaveBeenCalled();
-    expect(field("wt-input", "name").error).toBe("Enter a name");
+    expect(field("wt-input", "name").error).toBe(EMPTY_REQUIRED);
     expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     await typeName("   ");
@@ -427,7 +427,7 @@ describe("staff-role dialog", () => {
     await typeName("");
     expect(field("wt-input", "name").error).toBe("");
     await press();
-    expect(field("wt-input", "name").error).toBe("Enter a name");
+    expect(field("wt-input", "name").error).toBe(EMPTY_REQUIRED);
     expect(await bottom()).toBe("");
     expect(save().disabled).toBe(true);
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field("wt-input", "name")));

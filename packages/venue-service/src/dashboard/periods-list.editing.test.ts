@@ -4,7 +4,13 @@ import { LitElement, html } from "lit";
 import { page, userEvent } from "vitest/browser";
 import { clickRowBlank } from "@waitron/ui/src/test-helpers.js";
 import { LiveData, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
-import { applyTokens, LeaveController, NavigationGuard, type WtDataTable } from "@waitron/ui";
+import {
+  EMPTY_REQUIRED,
+  applyTokens,
+  LeaveController,
+  NavigationGuard,
+  type WtDataTable,
+} from "@waitron/ui";
 import { CALENDAR_COLOURS } from "../hours-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import { OpeningHoursApi, type PaintedInRow } from "./opening-hours-client.js";
@@ -728,14 +734,14 @@ it("marks the new period's missing name, menu and department without submitting"
   await change(dialog, "colour", "purple");
   submit(dialog);
   await dialog.updateComplete;
-  expect(nameField(dialog).error).toBe("Enter a name.");
+  expect(nameField(dialog).error).toBe(EMPTY_REQUIRED);
   expect(
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=menuId]")!.error,
-  ).toBe("Choose a menu.");
+  ).toBe(EMPTY_REQUIRED);
   expect(
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=departmentId]")!
       .error,
-  ).toBe("Choose a department.");
+  ).toBe(EMPTY_REQUIRED);
   expect(
     dialog.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-form-actions"]>("wt-form-actions")!
       .error,

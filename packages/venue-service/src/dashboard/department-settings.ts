@@ -18,6 +18,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   fieldFeedbackStyles,
+  EMPTY_REQUIRED,
   FormFeedback,
   bottomMessage,
   draftScopeFor,
@@ -652,9 +653,9 @@ export class DepartmentSettings extends LitElement {
         ? ""
         : (receipt?.descriptionProblem?.(value) ?? "");
     return {
-      ...(this.draft?.name.trim() ? {} : { name: t("venue.field_required") }),
+      ...(this.draft?.name.trim() ? {} : { name: EMPTY_REQUIRED }),
       ...(description ? { operationDescription: description } : {}),
-      ...(this.draft?.tradingName.trim() ? {} : { tradingName: t("venue.field_required") }),
+      ...(this.draft?.tradingName.trim() ? {} : { tradingName: EMPTY_REQUIRED }),
       ...(this.draft && marginInput(this.draft.estimatedMargin) === undefined
         ? { estimatedMargin: t("venue.estimated_margin_invalid") }
         : {}),

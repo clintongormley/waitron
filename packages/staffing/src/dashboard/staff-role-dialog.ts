@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { keyed } from "lit/directives/keyed.js";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   draftScopeFor,
   FormFeedback,
@@ -319,9 +320,9 @@ export class StaffRoleDialog extends LitElement {
       if (named?.field === field) return named.message;
     }
     if (field === "name" && this.#feedback.attempted && this.draft.name.trim() === "")
-      return t("staffing.role.name_required");
+      return EMPTY_REQUIRED;
     if (field === "worksIn" && this.#feedback.attempted && this.draft.worksIn?.length === 0)
-      return codeMessage("staff_role.places_required");
+      return EMPTY_REQUIRED;
     return "";
   }
   private get failsOwnChecks(): boolean {

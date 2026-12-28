@@ -1,6 +1,12 @@
 import { LitElement, type TemplateResult, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, FormFeedback, TickingClock, leaveCoordinatorFor } from "@waitron/ui";
+import {
+  EMPTY_REQUIRED,
+  baseStyles,
+  FormFeedback,
+  TickingClock,
+  leaveCoordinatorFor,
+} from "@waitron/ui";
 import { keyed } from "lit/directives/keyed.js";
 import type { DraftScope, LeaveCoordinator, LeaveReason } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
@@ -156,8 +162,8 @@ export class SumUpAddReader extends LitElement {
   #fieldErrors(): { name: string; code: string } {
     if (!this.#feedback.attempted) return { name: "", code: "" };
     return {
-      name: this.name.trim() === "" ? t("payments.sumup.reader_name_required") : "",
-      code: this.code.trim() === "" ? t("payments.sumup.pairing_code_required") : "",
+      name: this.name.trim() === "" ? EMPTY_REQUIRED : "",
+      code: this.code.trim() === "" ? EMPTY_REQUIRED : "",
     };
   }
 

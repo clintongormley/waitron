@@ -1,6 +1,7 @@
 import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   FormFeedback,
   draftScopeFor,
@@ -119,7 +120,7 @@ export class StripeConnectForm extends LitElement {
 
   #secretKeyError(): string {
     const missing = this.#feedback.attempted && this.secretKey.trim() === "";
-    return missing ? t("payments.stripe.secret_key_required") : "";
+    return missing ? EMPTY_REQUIRED : "";
   }
 
   async #connect(event: Event, opening: object): Promise<void> {

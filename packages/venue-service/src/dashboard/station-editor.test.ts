@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import { setHelpMode } from "@waitron/ui/src/help-mode.js";
 import { CALENDAR_COLOURS } from "../hours-types.js";
@@ -298,7 +299,7 @@ it("explains a blank name beside the field without sending anything", async () =
   await rename(el, "  ");
   await save(el);
   expect(seen).toEqual([]);
-  expect(nameField(el).error).toBe("Enter a name.");
+  expect(nameField(el).error).toBe(EMPTY_REQUIRED);
   expect(formMessage(el)).toBe("");
   expect($<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=save-station-edit]")!.disabled).toBe(
     true,

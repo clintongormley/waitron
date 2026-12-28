@@ -4,6 +4,7 @@ import { keyed } from "lit/directives/keyed.js";
 import { customElement, property, state } from "lit/decorators.js";
 import {
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   bottomMessage,
   saveActionState,
@@ -446,9 +447,7 @@ export class StationEditor extends LitElement {
 
   private fieldErrors(includeIncomplete = true): Partial<Record<"name" | TimingField, string>> {
     return {
-      ...(includeIncomplete && this.draft.name.trim() === ""
-        ? { name: t("prep.name_required") }
-        : {}),
+      ...(includeIncomplete && this.draft.name.trim() === "" ? { name: EMPTY_REQUIRED } : {}),
       ...timingErrors(
         this.draft,
         (field) => includeIncomplete || this.feedback.checksNumber(field),

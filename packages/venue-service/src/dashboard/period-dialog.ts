@@ -9,6 +9,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -446,9 +447,11 @@ export class PeriodDialog extends LitElement {
       this.choosesDepartment &&
       !this.departments!.some(({ id }) => id === this.input.departmentId)
     )
-      errors.departmentId = t("period.department_required");
-    if (!this.input.name) errors.name = t("menu.name_required");
-    if (!this.input.menuId) errors.menuId = t("menu.menu_required");
+      errors.departmentId = this.input.departmentId
+        ? t("period.department_required")
+        : EMPTY_REQUIRED;
+    if (!this.input.name) errors.name = EMPTY_REQUIRED;
+    if (!this.input.menuId) errors.menuId = EMPTY_REQUIRED;
     if (!CALENDAR_COLOURS.includes(this.input.colour)) errors.colour = t("hours.colour_required");
     return errors;
   }

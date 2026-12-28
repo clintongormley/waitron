@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { choiceButton } from "../testing/dashboard-choices.js";
 import { userEvent } from "vitest/browser";
-import { applyTokens } from "@waitron/ui";
+import { EMPTY_REQUIRED, applyTokens } from "@waitron/ui";
 import { setLocale } from "@waitron/dashboard-kit";
 import type { LocalDate } from "../hours-types.js";
 import type { Paint } from "../paint-model.js";
@@ -490,7 +490,7 @@ describe("a live refresh that takes away a department or zone with edits", () =>
 
     painter.model = painterModel();
     await settle(painter);
-    expect(name.error).toBe(t("prep.name_required"));
+    expect(name.error).toBe(EMPTY_REQUIRED);
     expect(frame(painter).notice).toBe("Old bar is no longer active; its changes were dropped.");
     expect(saveButton(painter).disabled).toBe(true);
   });
