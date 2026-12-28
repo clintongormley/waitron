@@ -41,6 +41,8 @@ import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
+import { returnMoney, warnMissingMoney } from "./return-money-alert.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
@@ -1921,6 +1923,48 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     ],
   };
 
+  it("A2473 keeps a new price on the same dishes after a returned refund", async () => {
+    const bill = await paid37();
+    const { billId } = bill;
+    const spare = await switched(bill, () => goodwill(bill));
+    await comesBack(bill.venue, spare);
+    ok(await reopenInPlace(spare, billId));
+    spare.db.run(sql`update working_order_lines set unit_price_gross = 2600, line_total = 2600
+      where working_order_id = ${billId} and unit_price_gross = 2500`);
+    expect(await money(spare, billId)).toBe("open 38.00 32.00 6.00 0.00");
+  });
+
+  it("A2473 Pay agrees with close after the other box gave back 5.00", async () => {
+    const bill = await paid37();
+    const { billId } = bill;
+    const spare = await switched(bill, () => goodwill(bill));
+    await comesBack(bill.venue, spare);
+    ok(await reopenInPlace(spare, billId));
+    expect.soft(await money(spare, billId)).toBe("open 32.00 32.00 0.00 0.00");
+    const grouped = await inTx(spare, (tx) => reopenedBillMoney(tx, [billId]));
+    expect(grouped.get(billId)).toEqual({ due: 3200, kept: 3200, owed: 0 });
+    const answer = await send(
+      spare.app,
+      spare.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "5.00",
+        method: "cash",
+        tendered: "5.00",
+        applied: "5.00",
+        tip: "0.00",
+        expectedEdit: await inTx(spare, (tx) => readBillEditState(tx, billId)),
+      },
+    );
+    expect(answer.json.code).toBe("bill.nothing_outstanding");
+    ok(await printReopened(spare, billId));
+    expect(await money(spare, billId)).toBe("settled 32.00 32.00 0.00 0.00");
+    expect(corrections(spare)).toEqual(["old -5.00"]);
+  });
+
   describe("open with a dish off at the last copy, untouched here", () => {
     /** Paid, with a dish off, then `last` done on the old box and its records brought here. */
     const backAfter = async (last: (bill: Bill) => Promise<unknown>) => {
@@ -1931,6 +1975,32 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       await answerNotPaid(spare, bill.billId);
       return { bill, spare };
     };
+
+    it("A2473 Steak shows the missing cash in Alerts and counts only payments held here", async () => {
+      const { bill, spare } = await backAfter(AFTER["sold a steak"]![0]);
+      const { billId } = bill;
+      const returned = await inTx(bill.venue, returnMoney);
+      await inTx(spare, (tx) => warnMissingMoney(tx, returned.money, new Date(), () => {}));
+      expect.soft(await inTx(spare, listOpenIncidents)).toContainEqual(
+        expect.objectContaining({
+          code: "bill.returned_payment_conflict",
+          params: expect.objectContaining({
+            lines: expect.arrayContaining([
+              expect.objectContaining({
+                orderId: billId,
+                cents: 1300,
+                method: "cash",
+                refunded: false,
+              }),
+            ]),
+          }),
+        }),
+      );
+      expect(await money(spare, billId)).toBe("open 50.00 37.00 13.00 0.00");
+      await sale.payPart(spare, billId, { cash: "13.00" });
+      expect(await money(spare, billId)).toBe("settled 50.00 50.00 0.00 0.00");
+      expect(corrections(spare)).toEqual(["old 13.00"]);
+    });
 
     it("closes by the button that takes 0.00, filing nothing over the old box's correction", async () => {
       const { bill, spare } = await backAfter(giveBack);

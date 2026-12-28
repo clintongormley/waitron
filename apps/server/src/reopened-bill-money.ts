@@ -1,18 +1,26 @@
 import { sql, type SQL } from "drizzle-orm";
+import { correctionTargetFor } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
-import { centsToDecimal, decimalToCents, subtractDecimal, type Decimal } from "@waitron/shared";
+import { readReturnedCorrections } from "./returned-corrections.js";
+import {
+  saleId,
+  centsToDecimal,
+  decimalToCents,
+  subtractDecimal,
+  type Decimal,
+} from "@waitron/shared";
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
 import {
+  closedBillMoney,
   givenBackCentsSql,
   handedBackCentsSql,
   heldCentsSql,
   keptCentsSql,
 } from "./closed-bill-money.js";
 
-/** A reopened bill's money, in cents: its live total less its advances and less what its give-backs
- * took off ({@link givenBackCentsSql}), which its close leaves given; what its sale has kept; and
- * what it owes (negative when overpaid). */
+/** A reopened bill's price after advances and give-backs, or the unchanged
+ * total closed on the other box. Negative owed means overpaid. */
 export interface ReopenedBillMoney {
   due: number;
   kept: number;
@@ -21,6 +29,8 @@ export interface ReopenedBillMoney {
 
 type SaleMoney = {
   kept: number;
+  own: string;
+  invoice: string | null;
   givenBack: number;
   handedBack: number;
   advanceReturned: number;
@@ -46,7 +56,13 @@ async function readOnSale(
   if (billIds.length === 0) return new Map();
   // Once filed, the smaller advance deduction already accounts for this payout.
   const { rows } = await tx.execute<SaleMoney & { bill: string }>(
-    sql`select s.working_order_id as bill,
+    sql`select s.working_order_id as bill, s.id as own,
+        (select case when v.restates_sale_id is null then v.id else v.corrects_sale_id end
+          from bill_reopenings br join sales v on v.id = br.reopened_version_id
+          where br.working_order_id = s.working_order_id and br.closed_at is null
+          and not exists (select 1 from bill_advances a join bill_payments p on p.id = a.bill_payment_id
+            where p.working_order_id = br.working_order_id)
+          and exists (select 1 from handover_activations)) as invoice,
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack",
         ${handedBackCentsSql(sql`s.id`)} as "handedBack",
@@ -60,6 +76,8 @@ async function readOnSale(
     rows.map((row) => [
       row.bill,
       {
+        own: row.own,
+        invoice: row.invoice,
         kept: Number(row.kept),
         givenBack: Number(row.givenBack),
         handedBack: Number(row.handedBack),
@@ -88,7 +106,8 @@ export async function reopenedBillMoney(
       total === undefined
         ? (await readBillFigures(tx, billId, advances)).due
         : subtractDecimal(total, advancesTakenOff(advances, billId));
-    answers.set(billId, moneyAt(liveDue, sale));
+    const due = await returnedDue(tx, billId, liveDue, sale);
+    answers.set(billId, moneyAt(liveDue, sale, due));
   }
   return answers;
 }
@@ -99,9 +118,13 @@ export async function reopenedMoneyAt(
   tx: Transaction,
   billId: string,
   liveDue: Decimal,
-): Promise<(ReopenedBillMoney & { handedBack: number }) | undefined> {
+): Promise<
+  (ReopenedBillMoney & { handedBack: number; returnedTotal: number | undefined }) | undefined
+> {
   const sale = (await readOnSale(tx, [billId])).get(billId);
-  return sale && { ...moneyAt(liveDue, sale), handedBack: sale.handedBack };
+  if (!sale) return undefined;
+  const returnedTotal = await returnedDue(tx, billId, liveDue, sale);
+  return { ...moneyAt(liveDue, sale, returnedTotal), handedBack: sale.handedBack, returnedTotal };
 }
 
 /** What the reopened bill `billId` owes, in cents ({@link reopenedMoneyAt}). */
@@ -113,11 +136,32 @@ export async function reopenedOwed(
   return (await reopenedMoneyAt(tx, billId, liveDue))?.owed;
 }
 
+async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sale: SaleMoney) {
+  if (!sale.invoice) return;
+  const invoice = saleId(sale.invoice);
+  const returned = await readReturnedCorrections(tx, billId, invoice);
+  if (!returned.closedThere && !returned.some) return;
+  if (
+    (await correctionTargetFor(tx, saleId(sale.own))) !== invoice ||
+    (await correctionTargetFor(tx, invoice)) !== invoice
+  )
+    return;
+
+  const closed = (await closedBillMoney(tx, [billId])).get(billId)!;
+  const total = closed.kept + closed.owed;
+  if (returned.closedThere) return total;
+
+  // A change of price alone leaves the same dishes. Compare with the last price
+  // represented by lines here, before corrections that arrived without them.
+  if (decimalToCents(liveDue) - sale.givenBack === total - returned.deltaCents) return total;
+}
+
 function moneyAt(
   liveDue: Decimal,
   { kept, givenBack, advanceReturned }: SaleMoney,
+  returnedTotal?: number,
 ): ReopenedBillMoney {
-  const due = decimalToCents(liveDue) + advanceReturned - givenBack;
+  const due = returnedTotal ?? decimalToCents(liveDue) + advanceReturned - givenBack;
   return { due, kept, owed: due - kept };
 }
 

@@ -589,13 +589,19 @@ export async function readBillBalance(
   const inAdvances = advanced.size ? advanceExcessCents(tx, workingOrderId) : 0;
   const inAdvance = centsToDecimal(inAdvances);
   const current = held.filter(({ row }) => !returned.has(row.id));
-  const funds = fundsOf(workingOrderId, issued ? subtractDecimal(meal, inAdvance) : meal, current);
   const reopened =
     order.status === "open" &&
     issued !== undefined &&
     (await isReopenedIn(tx, null, workingOrderId))
       ? await reopenedMoneyAt(tx, workingOrderId, due)
       : undefined;
+  const totalAtPay =
+    reopened?.returnedTotal === undefined
+      ? issued
+        ? subtractDecimal(meal, inAdvance)
+        : meal
+      : centsToDecimal(reopened.returnedTotal);
+  const funds = fundsOf(workingOrderId, totalAtPay, current);
   const alreadyRefunded = reopened && money(centsToDecimal(reopened.handedBack));
   const owed =
     order.status === "settled"
