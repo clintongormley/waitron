@@ -57,6 +57,7 @@ import {
 import { readerCheckRunning } from "./payments-reader-check-routes.js";
 import { readSplitOrderLabel } from "./receipt-order.js";
 import { refuseUnreleasedBuild } from "./release-check.js";
+import { checkVenueDetails, parseVenueDetails } from "./setup-provision-input.js";
 import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 
 export interface GoLiveRefusalDeps {
@@ -224,6 +225,12 @@ export async function readDetails({ practice, practiceNodeId: nodeId, now }: Det
     const modules = enabledModules(ALL_MODULES, await readModuleConfig(tx));
     return { venue, modules: modules.map(({ name }) => name) };
   });
+}
+
+/** Refuses practice's own details where setup would refuse them for a live restaurant. */
+export function checkedForLive({ venue: details }: PracticeDetails) {
+  const venue = parseVenueDetails(details);
+  return { venue, contribution: checkVenueDetails(venue, "live") };
 }
 
 /** Whether practice has a Stripe login and Stripe is switched on. */

@@ -406,6 +406,17 @@ it("refuses the press while a new start of the day waits", LONG, async () => {
   });
 });
 
+it("refuses the page and the press alike when practice lacks a required detail", LONG, async () => {
+  const practice = await box.openBox();
+  await practice.venue.update(taxpayer).set({ taxpayerDomicile: null });
+  await practice.close();
+  await served(async () => {
+    const { status, body } = refused(400, "setup.request_invalid", { field: "taxpayerDomicile" });
+    expect(await box.answer(PATH, pressed(owner))).toEqual({ status, body });
+    expect(await page(owner)).toEqual(pageSays({ refusal: body.error }));
+  });
+});
+
 it("refuses the press on a Demo box for being one, whatever its details lack", LONG, async () => {
   const practice = await box.openBox();
   await practice.venue.update(taxpayer).set({ taxpayerDomicile: null });

@@ -10,13 +10,12 @@ import { createErrorBoundary, requireManagementSession } from "@waitron/server-k
 import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
 import type { ServerGoLive } from "./go-live-boot.js";
-import { refuseChanged } from "./go-live-refusals.js";
+import { checkedForLive, refuseChanged } from "./go-live-refusals.js";
 import type { GoLiveRun } from "./go-live.js";
 import type { Logger } from "./logger.js";
 import { requireNodeOperationHttps } from "./node-operation-https.js";
 import { outgoingOf } from "./restart-after-response.js";
 import { readFirstFiscalBody } from "./setup-first-fiscal-api.js";
-import { checkVenueDetails, parseVenueDetails } from "./setup-provision-input.js";
 import { asObject, asString, invalidRequest } from "./setup-request-fields.js";
 
 const GO_LIVE_PATH = "/api/box/go-live";
@@ -47,8 +46,8 @@ async function parseDetails(
   const legalName = asString(page.legalName, "legalName");
   const taxId = asString(page.taxId, "taxId");
   refuseChanged(before, { ...before, venue: { ...before.venue, legalName, taxId } });
-  const venue = parseVenueDetails(before.venue);
-  const { provisioningSecret } = checkVenueDetails(venue, "live");
+  const { venue, contribution } = checkedForLive(before);
+  const { provisioningSecret } = contribution;
   if (aeatCert !== undefined) {
     if (!provisioningSecret?.required("production")) invalidRequest("aeatCert");
     await provisioningSecret.validate(aeatCert, { taxId: venue.taxId });

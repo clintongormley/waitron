@@ -19,6 +19,7 @@ import { removePackNote } from "./go-live-pack-note.js";
 import {
   assertMayGoLive,
   assertPreparation,
+  checkedForLive,
   readDetails,
   stripeOn,
   tooLittleSpace,
@@ -93,7 +94,9 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       if (config.onboardingIntent === "live") return { live: true };
       try {
         await assertMayGoLive({ ...deps, cloud }, personId);
-        const { legalName, taxId } = (await readDetails(deps)).venue;
+        const details = await readDetails(deps);
+        checkedForLive(details);
+        const { legalName, taxId } = details.venue;
         const { practiceNodeId: nodeId, practice, now } = deps;
         const db = practice.venue;
         const seat = { db, nodeId, authorize: async () => {}, nameOf };
