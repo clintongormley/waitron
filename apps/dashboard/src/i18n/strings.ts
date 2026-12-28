@@ -3250,6 +3250,10 @@ export const en = {
   "backup.fault.stream_settings_spare.first": "The copy to the spare box has not started",
   "backup.fault.stream_settings_spare.reason":
     "This box's own configuration could not be used safely. This is a fault in Waitron or this box's installation, and restarting the box does not change it.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud is refusing this box",
+  "backup.fault.location_refused_cloud.reason": "New changes are not reaching it.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Another box may be writing this venue's copy to Waitron Cloud.",
   "backup.fault.location_refused.first": "Your backup location is refusing this box",
   "backup.fault.location_refused.reason":
     "Its access key may no longer work, or it may no longer support the check Waitron uses to stop two boxes overwriting each other's copy.",
@@ -8887,6 +8891,10 @@ export const es: Record<StringKey, string> = {
     "La copia en el servidor de reserva no se ha iniciado",
   "backup.fault.stream_settings_spare.reason":
     "No se ha podido usar de forma segura la configuración de este servidor. Es un fallo de Waitron o de la instalación de este servidor, y reiniciar el servidor no lo cambia.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud está rechazando este servidor",
+  "backup.fault.location_refused_cloud.reason": "Los cambios nuevos no llegan a Waitron Cloud.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Puede que otro servidor esté guardando la copia de este local en Waitron Cloud.",
   "backup.fault.location_refused.first":
     "Tu ubicación de la copia de seguridad está rechazando este servidor",
   "backup.fault.location_refused.reason":

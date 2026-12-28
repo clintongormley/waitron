@@ -283,6 +283,20 @@ describe("each block's first line and its button", () => {
     expect(placeOf(found, "bucket")?.reason).toBe("The storage refused the access key.");
   });
 
+  it("opens Cloud services for a refused Cloud copy without offering personal storage repairs", () => {
+    const cloud = running({ toCloud: true });
+    const refused = front({
+      stream: stream({ ...cloud, bucketProblem: { reason: "access_denied", since: BEFORE } }),
+    });
+    expect(refused.copy?.button).toEqual({ action: "open_cloud", filled: false });
+    expect(refused.copy?.line).toBe("Waitron Cloud is refusing this box");
+    const other = front({
+      stream: stream({ ...cloud, state: "refused", reason: "pointer_changed" }),
+    });
+    expect(other.copy?.button).toEqual(refused.copy?.button);
+    expect(other.continuous?.reason).toContain("Waitron Cloud");
+  });
+
   it("a Cloud gone live on another box offers Change destination, not Connect again", () => {
     const elsewhere = [place("cloud", { ...CLOUD_ENDED, cloudElsewhere: true })];
     expect(front({ status: scheduled(elsewhere) }).button?.action).toBe("change_destination");

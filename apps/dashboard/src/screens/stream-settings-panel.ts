@@ -33,6 +33,7 @@ import { copyRowStyles, faultLine } from "./backup-copy-rows.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { continuousDetail } from "./backup-faults.js";
 import { canRetryStream } from "./stream-status-guidance.js";
+import { openHere } from "../navigation.js";
 import { goToLabel, streamAlertSuggestsDiagnostics } from "../widgets/alert-format.js";
 import {
   dashboardReadNotice,
@@ -570,12 +571,13 @@ export class StreamSettingsPanel extends LitElement {
     if (!s.isPrimary) {
       return html`<div class="box"><p data-test="not-primary">${t("stream.not_primary")}</p></div>`;
     }
+    const detail = continuousDetail(s, this.behind);
     const retry = s.configured && !this.editing && canRetryStream(s.status);
     return html`
       ${
         s.configured
           ? html`<div class="box">
-              ${this.#renderStatus(s)}
+              ${this.#renderStatus(s, detail)}
               ${s.bucket === null && !s.status.toCloud ? html`<p data-test="settings-incomplete">${t("stream.settings_incomplete")}</p>` : nothing}
               ${
                 retry
@@ -591,7 +593,17 @@ export class StreamSettingsPanel extends LitElement {
                         >${t("stream.restart")}</wt-button
                       >
                     </div>`
-                  : nothing
+                  : !this.editing && detail.fault?.action === "open_cloud"
+                    ? html`<div class="retry">
+                        <wt-button
+                          class="end"
+                          variant="secondary"
+                          href="/cloud"
+                          @click=${openHere(() => this.dispatchEvent(new CustomEvent("wt-alert-go-to", { bubbles: true, composed: true, detail: { screen: "cloud" } })))}
+                          >${goToLabel("cloud")}</wt-button
+                        >
+                      </div>`
+                    : nothing
               }
             </div>`
           : nothing
@@ -635,20 +647,25 @@ export class StreamSettingsPanel extends LitElement {
     `;
   }
 
-  #renderStatus(s: StreamSettingsView): TemplateResult {
+  #renderStatus(
+    s: StreamSettingsView,
+    detail: ReturnType<typeof continuousDetail>,
+  ): TemplateResult {
     const { status } = s;
-    const { failure, fault, starting } = continuousDetail(s, this.behind);
+    const { failure, fault, starting } = detail;
     const last = "lastConfirmedUploadAt" in status ? status.lastConfirmedUploadAt : null;
-    const problem = "bucketProblem" in status ? status.bucketProblem : null;
+    const problem = !status.toCloud && "bucketProblem" in status ? status.bucketProblem : null;
     const lag =
       "lagMs" in status && failure?.code !== "backup.stream_stopped" && !starting
         ? this.#renderLag(status.lagMs)
         : nothing;
     const badge =
       fault && t(fault.trouble === "failed" ? "backup.front.failed" : `stream.${fault.trouble}`);
+    const cloudRefused =
+      status.toCloud && "bucketProblem" in status && status.bucketProblem && !failure;
     const warning = fault
       ? html`<div data-test="stream-state">
-          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, fault.reason ?? fault.line + ".")}
+          ${faultLine(html`<wt-lozenge tone="danger">${badge}</wt-lozenge>`, (cloudRefused ? null : fault.reason) ?? fault.line + ".")}
         </div>`
       : nothing;
     return html`

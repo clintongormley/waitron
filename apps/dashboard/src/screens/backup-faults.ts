@@ -33,6 +33,7 @@ export type BackupAction =
   | "change_location"
   | "restart_copy"
   | "set_up_copy"
+  | "open_cloud"
   | "connect_cloud"
   | "print_pack"
   | "make_master_key"
@@ -112,6 +113,7 @@ const why = (name: Named<"reason">, values: Record<string, string> = {}) =>
   fill(`backup.fault.${name}.reason`, values);
 
 const OUTLINED: ReadonlySet<BackupAction> = new Set([
+  "open_cloud",
   "open_keys",
   "open_box_status",
   "open_alerts",
@@ -174,29 +176,40 @@ const STREAM_FAULTS: Readonly<
           stoppedCopyReason(reason, spare),
           canRetry ? "restart_copy" : null,
         ),
-  "backup.stream_refused": ({ reason }, spare) =>
-    copy(
-      "failed",
-      first(`stream_refused${spare}`),
-      // The bell's own words for this cause go on to say what to do.
-      !spare && reason === "pointer_changed"
-        ? why("stream_refused")
-        : listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
-    ),
-  "backup.stream_settings_unusable": ({ reason }, spare) =>
-    copy(
-      "stopped",
-      first(`stream_settings${spare}`),
-      why(`stream_settings${spare || (reason === "folder_in_use" ? "_folder" : "")}`),
-      spare ? null : "change_location",
-    ),
-  "backup.stream_bucket_unusable": (_params, spare) =>
-    copy(
-      "failed",
-      first(`location_refused${spare}`),
-      why(`location_refused${spare}`),
-      spare ? null : "change_location",
-    ),
+  "backup.stream_refused": ({ reason, toCloud }, spare) =>
+    toCloud
+      ? copy("failed", first("stream_refused"), why("stream_refused_cloud"), "open_cloud")
+      : copy(
+          "failed",
+          first(`stream_refused${spare}`),
+          // The bell's own words for this cause go on to say what to do.
+          !spare && reason === "pointer_changed"
+            ? why("stream_refused")
+            : listed(spare ? "standby_copy_refusal" : "bucket_copy_refusal", reason),
+        ),
+  "backup.stream_settings_unusable": ({ reason, toCloud }, spare) =>
+    toCloud
+      ? copy(
+          "stopped",
+          first("stream_settings"),
+          alertMessage("backup.stream_settings_unusable", { toCloud }, currentLocale()),
+          "open_cloud",
+        )
+      : copy(
+          "stopped",
+          first(`stream_settings${spare}`),
+          why(`stream_settings${spare || (reason === "folder_in_use" ? "_folder" : "")}`),
+          spare ? null : "change_location",
+        ),
+  "backup.stream_bucket_unusable": ({ toCloud }, spare) =>
+    toCloud
+      ? copy("failed", first("location_refused_cloud"), why("location_refused_cloud"), "open_cloud")
+      : copy(
+          "failed",
+          first(`location_refused${spare}`),
+          why(`location_refused${spare}`),
+          spare ? null : "change_location",
+        ),
   "backup.stream_paused": (_params, spare) =>
     copy("paused", first(`stream_paused${spare}`), why(`stream_paused${spare}`)),
   "backup.stream_behind": ({ minutes, seconds, phase }, spare) =>
@@ -215,6 +228,7 @@ export function continuousDetail(stream: StreamSettingsView, behind?: AlertView)
   const failure = streamFailureAlert(status);
   const alert =
     failure ??
+    cloudRefusal(status) ??
     (status.state === "paused"
       ? { code: "backup.stream_paused", params: {} }
       : (status.state === "streaming" || status.state === "opening") &&
@@ -297,6 +311,12 @@ function oldBackups({ pruneErrorCode }: BackupDestinationStatus): string | null 
   return `${t("backup.destination.prune_failed")}.${cause === null ? "" : ` ${cause}`}`;
 }
 
+function cloudRefusal(status: StreamSettingsView["status"]) {
+  return status.toCloud && "bucketProblem" in status && status.bucketProblem
+    ? { code: "backup.stream_bucket_unusable", params: { toCloud: true } }
+    : undefined;
+}
+
 type Told = Pick<AlertView, "code" | "params" | "severity">;
 /** That no backup was made at all. The server raises no alert for changed settings. */
 const ownStop = ({ runStoppedCode: errorCode }: BackupStatusView) =>
@@ -316,7 +336,7 @@ function ownFaults(scheduled: BackupStatusView, copy: StreamSettingsView) {
     // The server waits before it tells of a spare's.
     "bucketProblem" in status &&
       status.bucketProblem !== null &&
-      !toSpare && { code: "backup.stream_bucket_unusable", params: {} },
+      !toSpare && { code: "backup.stream_bucket_unusable", params: { toCloud: status.toCloud } },
   ].flatMap((fault): Told[] => (fault ? [{ ...fault, severity: "error" }] : []));
 }
 

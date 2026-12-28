@@ -137,6 +137,10 @@ export const catalanBackups = {
   "backup.fault.stream_settings_spare.first": "La còpia al servidor de reserva no s’ha iniciat",
   "backup.fault.stream_settings_spare.reason":
     "No s’ha pogut fer servir amb seguretat la configuració d’aquest servidor. És una fallada de Waitron o de la instal·lació d’aquest servidor. Reiniciar-lo no ho resol.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant aquest servidor",
+  "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja aquest servidor",
   "backup.fault.location_refused.reason":
@@ -343,6 +347,10 @@ export const valencianBackups = {
     "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",
   "backup.fault.stream_settings_spare.reason":
     "No s’ha pogut fer servir amb seguretat la configuració d’este servidor. És una fallada de Waitron o de la instal·lació d’este servidor. Reiniciar-lo no ho resol.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud està rebutjant este servidor",
+  "backup.fault.location_refused_cloud.reason": "Els canvis nous no arriben a Waitron Cloud.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
   "backup.fault.location_refused.first":
     "La ubicació de la còpia de seguretat rebutja este servidor",
   "backup.fault.location_refused.reason":

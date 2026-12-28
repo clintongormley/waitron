@@ -855,6 +855,21 @@ describe("stream-settings-panel: once set up", () => {
     },
   );
 
+  it("links a refused Cloud upload to Cloud services and leaves out access key advice", async () => {
+    const bucketProblem = { reason: "access_denied", since: STREAMING.stateSince };
+    const { el } = await mount(
+      stubApi({}, { ...ON, bucket: null, status: { ...STREAMING, bucketProblem, toCloud: true } }),
+    );
+    const link = q(el, 'wt-button[href="/cloud"]');
+    expect(link?.textContent?.trim()).toBe("Go to Cloud services");
+    expect(text(el, "[data-test=stream-state]")).toBe("Waitron Cloud is refusing this box.");
+    expect(q(el, "[data-test=bucket-problem]")).toBeNull();
+    const go = vi.fn();
+    el.addEventListener("wt-alert-go-to", go);
+    link!.click();
+    expect(go.mock.calls[0]?.[0].detail).toEqual({ screen: "cloud" });
+  });
+
   it.each([
     [
       "pointer_changed",

@@ -157,6 +157,10 @@ export const galicianBackups = {
   "backup.fault.stream_settings_spare.first": "A copia no servidor de reserva non se iniciou",
   "backup.fault.stream_settings_spare.reason":
     "Non se puido usar con seguridade a configuración deste servidor. É un fallo de Waitron ou da instalación deste servidor. Reinicialo non resolve o fallo.",
+  "backup.fault.location_refused_cloud.first": "Waitron Cloud está a rexeitar este servidor",
+  "backup.fault.location_refused_cloud.reason": "Os cambios novos non chegan a Waitron Cloud.",
+  "backup.fault.stream_refused_cloud.reason":
+    "Pode que outro servidor estea a gardar a copia deste local en Waitron Cloud.",
   "backup.fault.location_refused.first":
     "A localización das copias de seguridade está a rexeitar este servidor",
   "backup.fault.location_refused.reason":

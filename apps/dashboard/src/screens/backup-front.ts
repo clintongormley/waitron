@@ -66,6 +66,7 @@ const OPENS: Record<Exclude<BackupAction, "run_now">, Opens> = {
   print_pack: { label: "backup.front.print", page: "pack", ask: true },
   make_master_key: { label: "recovery_pack.make_master_key", page: "pack", ask: true },
   open_keys: { label: "backup.page.keys", page: "keys" },
+  open_cloud: { label: null, screen: "cloud" },
   connect_cloud: { label: "cloud.connect_again", screen: "cloud" },
   restart_copy: { label: "stream.restart" },
   set_up_copy: { label: "action.setup", page: "continuous" },
