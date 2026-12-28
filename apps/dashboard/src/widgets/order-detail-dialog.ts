@@ -9,11 +9,6 @@ import { firstReadNotice, keptRead } from "@waitron/ui/src/first-read-notice.js"
 import { FirstListRead } from "./first-list-read.js";
 import { dashboardReadError, dashboardReadNoticeStyles } from "./dashboard-read-notice.js";
 import {
-  countryNameFor,
-  recipientIdentifierLabel,
-  shownRecipientAddress,
-} from "@waitron/country-packs";
-import {
   subscribeLocalDay,
   compareDecimal,
   decimal,
@@ -55,16 +50,15 @@ import type {
   OrderDeliveryAttempt,
   OrderDetailDto,
   OrderMoney,
-  OrderInvoiceReferenceDto,
   OrderRowDto,
 } from "../api/orders-api.js";
 import { allergenLabel } from "../i18n/domain.js";
 import { deliveryWords, attemptLine } from "./order-detail-dialog-delivery.js";
+import { invoiceLines, invoiceNumber } from "./order-detail-dialog-invoices.js";
 import { itemLabel, takenOffSections } from "./order-detail-dialog-taken-off.js";
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { invoicePreviewAddress } from "../navigation.js";
 
 const money = (value: string) => formatMoney(value, currentLocale());
 
@@ -100,13 +94,6 @@ const REISSUE_WORDS = {
     "orders.detail.details_corrected_credit_replaced",
   ],
 } as const satisfies Record<string, readonly [StringKey, StringKey]>;
-
-function invoiceNumber(invoice: OrderInvoiceReferenceDto, canInspect: boolean) {
-  const { number, issueDay, saleId } = invoice;
-  return canInspect
-    ? html`<a href=${invoicePreviewAddress(issueDay, issueDay, saleId)}>${number}</a>`
-    : number;
-}
 
 function reissueLine(reissue: NonNullable<OrderDetailDto["reissue"]>, canInspect: boolean) {
   const [asFiled, replaced] =
@@ -873,37 +860,12 @@ export class OrderDetailDialog extends LitElement {
                   </ul>
                 </section>
                 ${takenOffSections(detail.takenOffByBox, date)}
-                <section ?hidden=${tookOff && detail.invoices.length === 0}>
+                <section
+                  ?hidden=${tookOff && !detail.invoices.length && !detail.advanceInvoices?.length}
+                >
                   <h3>${t("orders.detail.invoices")}</h3>
                   <ul>
-                    ${detail.invoices.map(
-                      (invoice) =>
-                        html`<li>
-                          ${invoice.kind === "corrective" ? t(`orders.detail.${invoice.cancellation ? "cancellation" : "corrective"}_${invoice.invoiceType === "R5" ? "receipt" : "invoice"}`) : invoice.kind === "replacement" ? t(`orders.detail.replacement_${invoice.invoiceType === "R5" ? "receipt" : "invoice"}`) : invoice.invoiceType === "F1" ? t("orders.invoice_full") : t("orders.print_document.receipt")}
-                          ${invoiceNumber(invoice, this.canInspectInvoices)} ·
-                          ${date(invoice.issuedAt)} ·
-                          ${money(invoice.total)}${invoice.closedByBox ? html` · ${t("orders.detail.closed_by_box")}` : invoice.rungBy === null ? nothing : html` · ${fill("orders.detail.rung_by", { name: invoice.rungBy })}`}${
-                            invoice.invoiceType === "F1" && invoice.taxpayerDomicile !== undefined
-                              ? html`<div>
-                                  ${t("orders.detail.issuer_address")}: ${invoice.taxpayerDomicile}
-                                </div>`
-                              : nothing
-                          }${
-                            invoice.recipient === undefined
-                              ? nothing
-                              : html`<div>
-                                    ${t("orders.detail.customer")}: ${invoice.recipient.legalName} ·
-                                    ${invoice.recipient.identifierType && invoice.recipient.identifierType !== "tax-number" ? `${recipientIdentifierLabel(invoice.recipient.identifierType, currentLocale())}: ` : nothing}${invoice.recipient.taxId}
-                                  </div>
-                                  <div>
-                                    ${shownRecipientAddress(invoice.recipient.address, invoice.recipient.countryCode)}
-                                  </div>
-                                  <div>
-                                    ${countryNameFor(invoice.recipient.countryCode, currentLocale())}
-                                  </div>`
-                          }
-                        </li>`,
-                    )}
+                    ${invoiceLines(detail, date, this.canInspectInvoices)}
                     ${
                       detail.reissue
                         ? [...(detail.otherReissues ?? []), detail.reissue].map((pair) =>

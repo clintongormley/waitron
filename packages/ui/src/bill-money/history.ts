@@ -62,7 +62,7 @@ export function paymentHistory<P extends DisplayPayment>(
     onlineStatus?: (payment: P) => string;
     payment: (payment: P, number: number, row: TemplateResult) => TemplateResult;
     paymentNote?: (payment: P) => string;
-    refundNote?: (refund: P["refunds"][number], keptTipOnly: boolean) => string;
+    refundNote?: (refund: P["refunds"][number], keptTipOnly: boolean, payment: P) => string;
     refund: (payment: P, refund: P["refunds"][number], row: TemplateResult) => TemplateResult;
   },
 ) {
@@ -162,7 +162,7 @@ export function paymentHistory<P extends DisplayPayment>(
             : t(kept ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
-      const note = host?.refundNote?.(refund, Boolean(kept));
+      const note = host?.refundNote?.(refund, Boolean(kept), payment);
       const summary = completed
         ? entry(
             at,

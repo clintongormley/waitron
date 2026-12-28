@@ -49,6 +49,18 @@ const payerOf = ({ method, payer }: Paid, words: ReturnType<typeof billMoneyWord
     ? payer || words["bill_pay.method_booking"]
     : words["refund_payout.guests"];
 
+function twoPayers(payments: readonly Paid[], words: ReturnType<typeof billMoneyWords>) {
+  const paid = payments.filter(({ state = "received" }) => state === "received");
+  return new Set(paid.map((payment) => payerOf(payment, words))).size > 1;
+}
+
+/** "Booking payment · Acme SL" for a booking's `payment`, on a bill that holds somebody else's too. */
+export function bookingPayment(payments: readonly Paid[], payment: Paid, locale: string): string {
+  const words = billMoneyWords(locale);
+  if (payment.method !== "booking_advance" || !twoPayers(payments, words)) return "";
+  return [words["bill_pay.method_booking"], payment.payer].filter(Boolean).join(" · ");
+}
+
 /** Each payer and what is theirs of `parts`, the first repaid first; nothing for a single payer. */
 export function payerAmounts(
   parts: readonly { payment: Paid; amount: string }[],
@@ -70,8 +82,7 @@ export function payerAmounts(
  * somebody else's; `payments` are all the bill's. */
 export function whoseMoney(payments: readonly Paid[], locale: string, requested?: string | null) {
   const words = billMoneyWords(locale);
-  const paid = payments.filter(({ state = "received" }) => state === "received");
-  const shared = new Set(paid.map((payment) => payerOf(payment, words))).size > 1;
+  const shared = twoPayers(payments, words);
   return (offer: RefundOffer): TemplateResult | string => {
     const most = refundMaximum(offer.maximum, requested);
     const parts = payoutParts(payments, offer, most, "as-offered").filter(({ payment }) => payment);

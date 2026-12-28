@@ -11,6 +11,7 @@ import type { BillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { holdCorrectionFiling } from "./correction-filing-hold.js";
 import { mountOrdersApi } from "./orders-api.js";
+import type { OrderDetail } from "./orders-detail.js";
 import { outstandingBills } from "./overpaid-bills.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -576,6 +577,47 @@ describe("the document that corrects a refund on a closed bill", () => {
       alerts: [],
     });
   });
+
+  it.each(kinds)(
+    "Orders lists each %s paid early and says if its correction went out",
+    async (kind) => {
+      const made = await closedOver({ invoice: kind, guest: "own receipt" });
+      const listedIn = async (list: "invoices" | "advanceInvoices") => {
+        const order = ok(await dashboard("GET", made.bill)).json as unknown as OrderDetail;
+        return order[list]!.map((d) => [d.kind, d.orderAmount ?? d.total, d.undelivered]);
+      };
+      const paid = (amount: string) => ["invoice", amount, undefined];
+      const correction = (amount: string, undelivered?: true) => [
+        "corrective",
+        amount,
+        undelivered,
+      ];
+      expect(await listedIn("advanceInvoices")).toEqual([paid("10.00"), paid("5.00")]);
+      const own = await listedIn("invoices");
+      expect(own).toEqual([paid("15.00"), correction("-8.00")]);
+
+      ok(await press(made.bill, "card", "5.00"));
+      await venuePrinters();
+      ok(await press(made.bill, "cash", "3.00"));
+      const { id } = receipts.correctivesOf(made.acme).at(-1)!;
+      const guests = [paid("5.00"), correction("-5.00", true)];
+      const acmes = (undelivered?: true) => [paid("10.00"), correction("-3.00", undelivered)];
+      expect(await listedIn("advanceInvoices")).toEqual([...acmes(), ...guests]);
+      // A ticket has only its print job, whose late report nothing keeps.
+      for (const [job, reported, undelivered] of [
+        ["failed", "failed", true],
+        ["failed", "sent", kind === "ticket" || undefined],
+        ["done", "failed", undefined],
+      ] as const) {
+        const { db } = venue();
+        db.run(sql`update print_jobs set status = ${job}, attempts = 99 where sale_id = ${id}`);
+        db.run(sql`update invoice_deliveries set status = 'failed', reported_outcome = ${reported}
+        where sale_id = ${id}`);
+        expect(await listedIn("advanceInvoices")).toEqual([...acmes(undelivered), ...guests]);
+      }
+      expect(await listedIn("invoices")).toEqual(own);
+    },
+  );
 
   it("a guest's full invoice prints on the till whose refund closes the reopened bill", async () => {
     await venuePrinters();

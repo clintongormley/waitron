@@ -789,16 +789,18 @@ it.each([
 );
 
 it.each([
-  ["cash", "8.00", "p", { drawer: "bar" }, 1],
-  ["cash", "3.00", "p", { drawer: "bar" }, 0],
-  ["outside_waitron", "3.00", "q", { outside: true }, 1],
-])("refunds a booking's part of the extra: %s %s", async (way, amount, id, how, signIns) => {
+  ["cash", "8.00", "p", { drawer: "bar" }, 1, "Guests €5.00 · Acme €3.00"],
+  ["cash", "3.00", "p", { drawer: "bar" }, 0, "Paid by guests"],
+  ["outside_waitron", "3.00", "q", { outside: true }, 1, "Paid by Acme"],
+])("refunds a booking's part of the extra: %s %s", async (way, amount, id, how, signIns, whose) => {
   const { root, el, signIn, ...opened } = await openCardRefund("booked", false, false, true);
   const change = async (field: string, value: string) => {
     root.querySelector(field)!.dispatchEvent(new CustomEvent("wt-change", { detail: { value } }));
     await el.updateComplete;
   };
   await change("wt-price-input", amount);
+  const tile = root.querySelector(`[data-way=${way}]`)!;
+  expect(tile.textContent!.replace(/\s+/g, " ").trim()).toBe(whose);
   if (way === "cash") await change("wt-combobox[name=drawer]", "bar");
   else root.querySelector<HTMLElement>(`[data-way=${way}]`)!.click();
   await el.updateComplete;

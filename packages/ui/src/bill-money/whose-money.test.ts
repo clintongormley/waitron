@@ -2,7 +2,7 @@ import { expect, it } from "vitest";
 import { adoptStyles, html, render } from "lit";
 import { billMoneyWords } from "../i18n/bill-money-strings.js";
 import { refundWayStyles, type RefundOffer } from "./way-lines.js";
-import { payoutParts, uncountedCash, whoseMoney } from "./whose-money.js";
+import { bookingPayment, payoutParts, uncountedCash, whoseMoney } from "./whose-money.js";
 
 const cash = { id: "cash", method: "cash" } as const;
 const phone = { id: "phone", method: "cash", uncountedCash: true } as const;
@@ -123,6 +123,13 @@ it("keeps a name with its amount where the line wraps", () => {
   root.remove();
   expect(company!.top).toBeGreaterThanOrEqual(guests!.bottom - 1);
   expect(company!.height).toBeCloseTo(guests!.height, 0);
+});
+
+it("names a booking's payment only on a bill that holds somebody else's too", () => {
+  expect(bookingPayment([cash, acme], acme, "en-GB")).toBe("Booking payment · Acme");
+  expect(bookingPayment([cash, booking], booking, "en-GB")).toBe("Booking payment");
+  expect(bookingPayment([cash, acme], cash, "en-GB")).toBe("");
+  expect(bookingPayment([{ ...cash, state: "failed" }, acme], acme, "en-GB")).toBe("");
 });
 
 it("counts cash as never in a drawer only when all that goes back is", () => {

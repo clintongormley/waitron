@@ -390,8 +390,9 @@ export function history(balance: OrderMoney) {
         payment: (_, __, row) => html`<li>${row}</li>`,
         refund: (_, __, row) => html`<li>${row}</li>`,
         paymentNote: ({ note }) => paymentNoteText(note, currentLocale()),
-        refundNote: ({ reason, drawer }, keptTipOnly) =>
+        refundNote: ({ reason, drawer }, keptTipOnly, payment) =>
           [
+            ui.bookingPayment(balance.payments, payment, currentLocale()),
             !keptTipOnly &&
             reason &&
             reason !== en["sales.overpaid"] &&
