@@ -12,6 +12,7 @@ import {
   overpaidOf,
   owing,
   paidOpenBill,
+  shownBills,
 } from "../state/bill-state.js";
 import {
   PaidBillClose,
@@ -37,14 +38,44 @@ type Balances = Map<string, (BillBalance & { delivery?: InvoiceDeliveryOptions }
 const hasDishes = (app: PaidBillsApp, bill: PartyBill) =>
   !emptyOpenBill(bill, hasSentDishes(app.currentOrders(), bill.workingOrderId) ? 1 : 0, 0);
 
-export async function showChangedBill(host: FinishTableHost, asked: BillComposition, id: string) {
+function hasUnsent(app: PaidBillsApp, id: string): boolean {
+  return (
+    app.unsentOnScreen(id) ||
+    (id === app.bill.activeTabId && app.draftSync?.candidate != null) ||
+    !!app.draftSync?.partyDrafts.some((draft) => draft.billId === id && draft.lines.length > 0)
+  );
+}
+
+export async function showChangedBill(
+  host: FinishTableHost,
+  asked: BillComposition,
+  ids: string[],
+) {
   await host.rereadAmounts(asked.billId, asked.visit);
+  if (!host.finishCurrent(asked)) return;
+  const app = host.viewOptions;
+  const orders = app.currentOrders();
+  const changed = shownBills(host.partyBills).filter((bill) => ids.includes(bill.workingOrderId));
+  const empty =
+    orders &&
+    !app.currentOrdersUnread() &&
+    changed.find(
+      (bill) =>
+        overpaidOf(bill) !== null &&
+        !hasSentDishes(orders, bill.workingOrderId) &&
+        !hasUnsent(app, bill.workingOrderId),
+    );
+  const id = (empty || changed[0])?.workingOrderId;
+  if (!id) return;
+  if (host.activeTabId !== id) await host.switchBill(id);
   if (
-    host.finishCurrent(asked) &&
-    host.activeTabId !== id &&
-    host.partyBills.some((bill) => bill.workingOrderId === id)
+    empty &&
+    host.activeTabId === id &&
+    host.orderVisit() === asked.visit &&
+    !host.hasLeftParty(asked.partyId, asked.sent) &&
+    host.orderShowing()
   )
-    await host.switchBill(id);
+    await host.refund(overpaidOf(empty)!);
 }
 
 /** The bills Finish table closes itself. */
@@ -55,12 +86,11 @@ export function paidOpenBills(
 ): PartyBill[] {
   return bills.filter((bill) => {
     const id = bill.workingOrderId;
-    const unsent =
-      app.unsentOnScreen(id) ||
-      (id === app.bill.activeTabId && app.draftSync?.candidate != null) ||
-      app.draftSync?.partyDrafts.some((draft) => draft.billId === id && draft.lines.length > 0);
     return (
-      paidOpenBill(bill, balances.get(id), { dishes: hasDishes(app, bill), unsent: !!unsent }) &&
+      paidOpenBill(bill, balances.get(id), {
+        dishes: hasDishes(app, bill),
+        unsent: hasUnsent(app, id),
+      }) &&
       !app.paymentChecks().billPaymentHeld(id) &&
       !app.bill.renderRoot.querySelector("till-table-order-screen")?.paidBill?.changing(id) &&
       app.found.unanswered.get(id) === undefined

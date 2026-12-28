@@ -330,7 +330,7 @@ export class FinishTable {
   }
 
   async #afterRemoval(asked: BillComposition, answer: FinishTableAnswer): Promise<void> {
-    const changed = answer.changedBillIds?.[0];
+    const changed = answer.changedBillIds;
     if (changed) return showChangedBill(this.host, asked, changed);
     const open = { ...overpaidFinish(asked), refunding: true, thenFinish: true as const };
     this.#overpaid = open;

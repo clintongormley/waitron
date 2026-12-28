@@ -32,6 +32,7 @@ import {
   table7,
   table9,
   tabBill,
+  tabLine,
   checkBill,
   saleResult,
   till,
@@ -1700,6 +1701,70 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await openFinish(el);
     expect(finishDialog(el)).toBeNull();
     expect(tableOrder(el)?.party?.revision).toBe(4);
+  });
+
+  it.each([
+    ["a free dish remains on Bill 1", true, "wo-check"],
+    ["both bills are empty and Bill 2 arrives first", false, "wo-4"],
+  ] as const)("opens Refund on the first empty paid bill when %s", async (_, free, expected) => {
+    let removed = false;
+    const rows = [dish(), dish("line-2", "wo-check")];
+    const balance = (id: string) =>
+      balanceOf({
+        workingOrderId: id,
+        status: removed ? "open" : "settled",
+        total: removed ? "0.00" : "5.50",
+        received: "5.50",
+        outstanding: removed ? "-5.50" : "0.00",
+        overpaid: removed ? "5.50" : "0.00",
+        payments: [paymentOf({ id: "pay-" + id, applied: "5.50", tendered: "5.50" })],
+      });
+    const { el } = await mountFinish({
+      finishTable: vi
+        .fn()
+        .mockRejectedValueOnce(refusal(rows))
+        .mockImplementation(async () => {
+          removed = true;
+          return { state: "open", changedBillIds: ["wo-4", "wo-check"] };
+        }),
+      getTabLines: async (id: string) => ({
+        lines: free && id === "wo-4" ? [{ ...tabLine, id: "free", unitPriceGross: "0.00" }] : [],
+        revision: 3,
+      }),
+      readCurrentOrders: async () =>
+        sentCurrent(
+          free
+            ? [
+                sentDish("free", {
+                  workingOrderId: "wo-4",
+                  netAmount: "0.00",
+                  servedQuantity: "1.000",
+                }),
+              ]
+            : [],
+        ),
+      getPartyBills: async () =>
+        (removed && !free ? [checkBill, tabBill] : [tabBill, checkBill]).map((bill) => ({
+          ...bill,
+          ...balance(bill.workingOrderId),
+          hasPayments: true,
+          reopened: removed,
+        })),
+      getBillBalance: async (id: string) => balance(id),
+    });
+    await openFinish(el);
+    await choose(el, true);
+    expect(tableOrder(el)?.orderId).toBe(expected);
+    expect(refundWindow(el)?.payment.id).toBe("pay-" + expected);
+    expect(refundWindow(el)?.suggested).toBe("5.50");
+    refundWindow(el)!.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
+    await expect.poll(() => refundWindow(el)).toBeNull();
+    expect(tableOrder(el)?.orderId).toBe(expected);
+    expect(tableOrder(el)!.shadowRoot!.querySelector("[data-give-back]")?.textContent).toContain(
+      "5.50",
+    );
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+    expect(api.finishTable).toHaveBeenCalledTimes(2);
   });
 
   it("returns to the changed bill when removing a dish leaves money to pay", async () => {
