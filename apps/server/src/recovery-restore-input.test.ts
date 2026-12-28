@@ -45,7 +45,7 @@ import {
 } from "./restore-request.js";
 import * as operations from "./recovery-module-operation.js";
 const modules = vi.hoisted(() => [] as WaitronModule[]);
-vi.mock("./modules.js", () => ({ ALL_MODULES: modules }));
+vi.mock("./modules.js", () => ({ ALL_MODULES: modules, MODULES_SETTINGS: {} }));
 const suite = useVenueDb({
   migrations: [CORE_MIGRATIONS, NODE_MIGRATIONS],
 });

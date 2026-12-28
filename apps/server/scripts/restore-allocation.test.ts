@@ -41,7 +41,7 @@ import {
   TEST_BUCKET,
 } from "../test/bucket-restore-command.js";
 const modules = vi.hoisted(() => [] as WaitronModule[]);
-vi.mock("../src/modules.js", () => ({ ALL_MODULES: modules }));
+vi.mock("../src/modules.js", () => ({ ALL_MODULES: modules, MODULES_SETTINGS: {} }));
 const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const NODE = nodeId("c0000000-0000-4000-8000-000000000001");
 const bases = SERIES_BASES;

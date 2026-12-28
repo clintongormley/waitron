@@ -318,8 +318,7 @@ it("gives the pack to who pressed, and restarts as live once they have it", LONG
     expect(await readRecoveryPackPdf(pdf)).toMatchObject({ masterKey });
     secrets.push(masterKey, recoveryPackPdf);
     expect(await packFor(owner)).toEqual({ status: 200, body: got.body });
-    // Practice stays stopped for everything but the confirmation.
-    expect(await taken()).toBe(503);
+    expect(await taken()).toBe(503); // Practice stays stopped for all but the confirmation.
     expect(await box.ask(PACK, { method: "POST", headers: { cookie: owner } })).toBe(503);
     expect([restarts, noteThere()]).toEqual([[], true]);
 
@@ -366,8 +365,7 @@ it("restarts when the note cannot be removed, and says so in the log", LONG, asy
 });
 
 it("sells nothing on live for what a till still holds from practice", LONG, async () => {
-  // Leaves a dish, a zone, a paired till and its person.
-  await box.sale();
+  await box.sale(); // Leaves a dish, a zone, a paired till and its person.
   const practice = await box.openBox();
   const last = (table: string) => String(rowsIn(practice.venue, table).at(-1)!.id);
   const [staff, zoneId, menuItemId] = [last("persons"), last("floor_zones"), last("menu_items")];
