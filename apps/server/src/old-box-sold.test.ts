@@ -326,12 +326,9 @@ it("says once that two old boxes' payments of a part-paid bill differ", async ()
   expect(alerts).toEqual([{ code: "handover.payment_difference" }]);
 });
 
-it.each<[string, boolean]>([
-  ["the old box had filed its own", true],
-  ["the old box was offline", false],
-])(
-  "files and reports the old box's sale after both boxes cancelled one receipt: %s",
-  async (_name, filed) => {
+it.each([true, false])(
+  "files and reports the old box's sale after both boxes cancelled one receipt (it had filed its own: %s)",
+  async (filed) => {
     const old = await provisionOldBox(main.db);
     const agency = standInAgency();
     const sell = async (dish: string, amount: string) =>

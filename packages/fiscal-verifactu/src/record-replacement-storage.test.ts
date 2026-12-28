@@ -125,18 +125,11 @@ it("refuses a replacement naming a missing record", async () => {
 
 it("still refuses a second original with the same invoice identity", async () => {
   const [original] = await suite.db.insert(verifactuRecords).values(rowFor(1)).returning();
+  node = await seedNode(suite.db, "B");
   const error = await captureError(() =>
     suite.db.insert(verifactuRecords).values(rowFor(2, original!)),
   );
   expect(isUniqueViolation(error)).toBe(true);
-  expect(constraintTarget(error)).toEqual({
-    table: "verifactu_records",
-    columns: [
-      "id_emisor_factura",
-      "num_serie_factura",
-      "fecha_expedicion_factura",
-      "tipo_registro",
-    ],
-  });
+  expect((error as Error).message).toContain("index 'verifactu_records_identidad_uq'");
   expect(await suite.db.select().from(verifactuRecords)).toEqual([original]);
 });

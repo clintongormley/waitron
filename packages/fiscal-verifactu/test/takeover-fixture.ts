@@ -57,7 +57,7 @@ export function cancelOn(
   box: Pick<SeededNode, "nodeId" | "deviceId">,
   saleId: SaleId,
   number: string,
-) {
+): Promise<void> {
   return withTransaction(db, async (tx) => {
     const { nif, numeroInstalacion } = await currentSif(tx, box.nodeId);
     const pending = anulacionFor(box, saleId, 1, 40);

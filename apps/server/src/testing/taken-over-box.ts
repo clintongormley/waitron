@@ -132,7 +132,6 @@ export function standInAgency() {
       const seat = { db, environment: "preproduction" as const, resolveClient };
       await drain({ ...seat, skipRetryMs: DEFAULT_SKIP_RETRY_MS }, new Date(at));
     },
-    /** The monthly comparison of the box's records with what it holds: each month with records. */
     async compare({ venue: { db, cfg, clock } }: AdvanceVenue) {
       const [taxpayer] = db.all<{ id: string }>(sql`select tax_id as id from taxpayer`);
       const box = { nodeId: cfg.nodeId, environment: "preproduction" as const };

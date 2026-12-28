@@ -2199,6 +2199,7 @@ it("completes the signed return, working hours included, when both boxes cancell
     },
   });
   expect([pass, ...answers]).toEqual(["confirmed", "fiscal-verifactu 200", "workforce 200"]);
+  expect(current.db.all(sql`select id from time_entries`)).toHaveLength(1);
   const operation = await readHandoverOperation(current.node, receiverId, "both-cancelled");
   expect(operation?.state).toBe("return_complete");
   const stops = returnStopAlertSource(returnStops);

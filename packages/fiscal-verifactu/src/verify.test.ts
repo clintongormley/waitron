@@ -197,7 +197,7 @@ describe("entorno is not part of the huella", () => {
   // would become unverifiable under the other.
   //
   // A DATABASE PER RECORD, not two fixtures in one: the two records must be byte-identical except
-  // for `entorno`, and one database will not hold both — `verifactu_records_identidad_uq` does not carry
+  // for `entorno`, and one database will not hold both — for a sale, `verifactu_records_identidad_uq` ignores
   // `node_id`. In its own database each record is also a *first* record (same `null` predecessor),
   // so any hash difference between the two can only come from entorno.
   const productionDb = useVenueDb({ migrations: TEST_MIGRATIONS });

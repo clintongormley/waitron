@@ -6,7 +6,7 @@
 
 ## Reuse search
 
-Searched `packages/fiscal-verifactu/src`, `packages/core`, `packages/reporting` and `apps/server/src` for `anulacion`, `sale_voids`, `verifactu_records_identidad_uq` and `return_record_clash`. Used as they are: the return (`handover-return.ts`), `taken-over-box.ts`, `cancel-bill.ts`, `split-after-print-fixture.ts`, and `activatedTakeover` in `return-records.real.test.ts`. The index follows `incidents_open_dedup` (`packages/db/src/schema/incidents.ts:67`). Not used: skipping only the clashing record, because a box's chain must have no gaps. Not a screen change.
+Searched `packages/fiscal-verifactu/src`, `packages/core`, `packages/reporting` and `apps/server/src` for `anulacion`, `sale_voids`, `verifactu_records_identidad_uq` and `return_record_clash`. Used: the return (`handover-return.ts`), `taken-over-box.ts` (gains the monthly comparison), `cancel-bill.ts`, `split-after-print-fixture.ts`, and `activatedTakeover` in `return-records.real.test.ts`. The index follows `incidents_open_dedup` (`packages/db/src/schema/incidents.ts:67`). Not used: skipping only the clashing record, because a box's chain must have no gaps. Not a screen change.
 
 ## What changes
 
@@ -30,7 +30,7 @@ Searched `packages/fiscal-verifactu/src`, `packages/core`, `packages/reporting` 
 - [ ] **`old-box-sold.test.ts`, about 75 lines.** Through the till's real Cancel: old box had filed its cancellation, so the agency gets the issuing box's first; was offline, so it gets the new box's first. `returnedTo` gives `[true]`, A/3 is accepted, its 5.00 is in the day's figures, and the accountant's list shows A/3 and one cancellation of A/1. After the last filing, the monthly comparison with the stand-in agency, run with the new box's own scope, checks all 5 records and reports no conflict, and there is no alert.
 - [ ] **`return-records.real.test.ts`, about 55 lines.** The signed route answers 200 for invoices and working hours, the state is `return_complete`, no stop alert. Without the cure: 409.
 
-Run **unedited**: the cases at `handover-return.test.ts:1529` and `:1564`, `schema-constraints`, `append-only-triggers`, `behavioural-triggers`, `starting-migrations`, `product-file-size`, `inmutabilidad`, `write-path.e2e`, `sale-read-plans`, `returned-invoices`, `handover-two-boxes`. All passed on a trial build.
+Run **unedited**: the cases at `handover-return.test.ts:1529` and `:1564`, `schema-constraints`, `append-only-triggers`, `behavioural-triggers`, `starting-migrations`, `product-file-size`, `inmutabilidad`, `write-path.e2e`, `sale-read-plans`, `returned-invoices`, `handover-two-boxes`. All passed on a trial build. **Edited, found by the review:** `record-replacement-storage` named the index by its four columns; SQLite reports an index over an expression by its name, so the test now expects the name.
 
 ## Other readers of cancellations
 
@@ -46,8 +46,8 @@ Run **unedited**: the cases at `handover-return.test.ts:1529` and `:1564`, `sche
 
 - The old box's reason, and who cancelled there, are not kept on the new box.
 - Both boxes correcting the same refused record still stops the return.
-- The agency's test service accepted a second cancellation from another installation when the box that issued the receipt cancelled first: "Correcto", no error code, and its look-up then showed the invoice as "Anulado" with the second cancellation's fingerprint (28 December 2026, run 52191901733). The other order, the box that did not issue it first, is not answered yet: that run's first cancellation in this order got an HTTP 404. A refusal with 3001 would open one filing case and one alert that no button puts right (`put-right.ts:57`, read), with A/3 still filed; 3000 (duplicate) would record a conflict (`drain.ts:1470`, `:1963`) and, on the new box's own cancellation, stop the new box selling (`sif.allocation_invalid`, run by the plan's reader), as it can on main today without a return. If the answer is 3000, this item stops and goes to the watcher before the pull request.
-- Three refusals in a row would hold the records behind them, with one tried every hour (`drain.ts:73`, today's rule; read).
+- The agency's test service accepted a second cancellation from another installation in both orders: "Correcto", no error code, and its look-up then showed the invoice as "Anulado" with the second cancellation's fingerprint (28 December 2026, runs 52191901733 and 52195356154; `docs/compliance/verifactu-findings.md`, section 20). Were it ever to refuse one, 3001 would open one filing case and one alert that no button puts right (`put-right.ts:57`, read), with A/3 still filed; 3000 (duplicate) would record a conflict (`drain.ts:1470`, `:1963`) and, on the new box's own cancellation, stop the new box selling (`sif.allocation_invalid`, run by the plan's reader), as it can on main today without a return. Neither came.
+- Three refusals in a row with the same code, future dates aside, would hold the records behind them, with one tried every hour (`drain.ts:73`, today's rule; read).
 
 Land-check:
 product: 50-90
@@ -56,6 +56,10 @@ files:
 - packages/fiscal-verifactu/src/handover-return.ts
 - packages/fiscal-verifactu/src/returned-issues.ts
 - packages/fiscal-verifactu/src/schema/verifactu-records.ts
+- packages/fiscal-verifactu/src/reconcile.ts
+- packages/fiscal-verifactu/src/record-replacement-storage.test.ts
+- packages/fiscal-verifactu/src/verify.test.ts
+- packages/fiscal-verifactu/src/drain.test.ts
 - packages/fiscal-verifactu/drizzle/*
 - scripts/migration-baseline-epoch.json
 - packages/fiscal-verifactu/src/handover-return.test.ts
@@ -63,8 +67,9 @@ files:
 - apps/server/src/old-box-sold.test.ts
 - apps/server/src/testing/taken-over-box.ts
 - apps/server/src/return-records.real.test.ts
+- docs/compliance/verifactu-findings.md
 - docs/backlog/fiscal.md
 - docs/backlog/replication-cloud.md
 - docs/superpowers/plans/2026-12-28-a-a2485-double-cancel.md
 
-Of the product lines about 20 are new, 36 moved and 16 generated. The title starts "FISCAL, resets test venues:". The watcher cleared both differences on 28 December, 00:41, if lane L's read agrees.
+Of the product lines about 20 are new, 36 moved and 16 generated. The title starts "FISCAL, resets test venues:". The watcher cleared both differences on 28 December, 00:41, if lane L agreed; lane L agreed at 00:48.
