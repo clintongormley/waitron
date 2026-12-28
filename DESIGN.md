@@ -659,7 +659,10 @@ be found is solid teal from the start.
   setting's value, muted, after a small ↳. In a drop-down the first row is "↳ Inherit: Mains" («↳
   Heredar: …»). In the pick-one bar, Inherit has the arrow and the choice it follows has a ring. A
   table column that repeats the field leaves the arrow out. Never "Same as…" or "(default)" (owner,
-  24 Nov 2026, A1570; no arrow in a table column is not an owner decision).
+  24 Nov 2026, A1570; no arrow in a table column is not an owner decision). One exception: a closed
+  By zone section on a department's Counter service tab says "Same as the department" when nothing
+  in it differs (A2523, round 7 picture 07, approved by the owner, 27 Dec 2026; kept as drawn by the
+  watcher, 28 Dec 2026).
 - **Passwords and secrets:** a typed password, passphrase, PIN or provider's secret is hidden, with
   a button in the field that shows or hides it (no owner decision recorded). PIN keypads show dots
   only (Patterns, "PIN and approval steps").
@@ -1231,7 +1234,7 @@ forms before release.
   booking payment keeps its date and guests. Everywhere else a single table is its long name exactly
   as the venue saved it, with no word for table added in any language: the Bookings row ("13:30 · 4
   guests · Table 2"), the Bookings form ("Patio isn't on Dinner's floor plan."), the zone,
-  department and payment refusals ("Table 12 has open work: Anna."), the floor plan editor's booking
+  department and payment refusals ("Table 12 is in use: Anna."), the floor plan editor's booking
   warnings and its Made of column, the till's late-change lines ("Your change to Burger on Table 2
   was not saved.") and the guest's bill (owner, 19 Dec 2026 21:05, relayed by the watcher in lane
   E's questions; A2109, #6486). The Floor map draws a room in one name form: if any table's full
@@ -1667,8 +1670,22 @@ file alone is in `docs/superpowers/specs/`.
   page itself scrolls, with the tabs held at its top and Cancel and Save at its bottom; nothing on
   the page is drawn over them. The bottom row's background and line run across the page; Cancel and
   Save stay at the form's width. Changing tabs asks nothing; leaving the department with unsaved
-  changes asks first. The department's zones, each with its ⋮, and Add zone are on Details. Add zone asks for the zone's name and its Service, Table service or Counter service; both are required and neither service is chosen beforehand. A zone never takes its service from the department, and the department has no such choice. A counter can still take when customers pay and the numbered ticket from its department. Owner,
-  27 Dec 2026 (A2523, round 7); what is held in view, lane P's reads 1 to 3, not an owner decision
+  changes asks first.
+  The department's zones are rows on Details: the zone's name, its Service (Table service or Counter
+  service) and a bin at the right edge. The names, the Service buttons and the right edge line up in
+  every row; on a phone, Service stands under the name. A refusal wraps under its own field and moves
+  nothing else in the row. Add zone adds an empty row with neither service chosen; both the name and
+  the service are required. A zone never takes its service from the department, and the department
+  has no such choice. Rows are saved with the page. An unsaved row has a Remove button, which takes
+  it away at once and offers Undo above Cancel and Save. A saved zone's bin asks, then deletes at once
+  and keeps everything else as typed. Table service shows only when the department has a saved table
+  zone, and Counter service only when it has a saved counter. With two or more counters, Counter
+  service ends with By zone: each folded section says "Same as the department" or names what differs.
+  A counter can still take when customers pay and the numbered ticket from its department. The Service
+  buttons on Details say «De mesa | En mostrador» in Spanish and «De mesa | De mostrador» in Galician;
+  the tabs keep their full names. Owner, 27 Dec 2026 (A2523, round 7); Undo, tabs following the saved
+  zones, how the rows line up and the short button words are lane P's drawings and reads, not owner
+  decisions (#7664); what is held in view, lane P's reads 1 to 3, not an owner decision
   (#7600).
 - **Periods and Floor plans in a department:** two of its tabs, no longer pages in the sidebar;
   Search pages finds both. Floor plans shows only when the department has a table zone. Add period
@@ -1688,7 +1705,7 @@ file alone is in `docs/superpowers/specs/`.
   not open; each row of their Departments list ends with a › under a blank heading (lane P's
   drawing, not an owner decision) (A2523).
 - **Setup notes on Departments, at every width:** a department's notes stand under its name in the
-  list, a zone's under its name on the department's Details; an amber dot, then a sentence with a teal
+  list, a zone's under its row on the department's Details; an amber dot, then a sentence with a teal
   link to the fix. "Set up the tax-agency description" is the one note that is a link as a whole,
   level with its dot and about 25 px tall: a plain click opens the department at its description,
   and a new tab opens the department's Details (A2221, #6733; the
@@ -4601,11 +4618,19 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   title in `units-products`. Drawings `units` and `units-phone`, approved by the owner, 24 Dec 2026
   13:57: "this is good" (desk `done/20261224-1351-a-a2364-units-page.md`).
 - **Departments:** `mockups/2026-12-27-department-page/` `pictures-round-7`. Approved 27 Dec 2026
-  ("yes, proceed"). It replaces `mockups/2026-11-29-departments-and-zones/`, except the zone window
-  and the Service and Tables tabs, which stay as built until A2523's later parts.
-- **A department's Service tab and a zone's service fields:**
-  `mockups/2026-11-30-service-tab-joined-buttons/` option B. Spec:
-  `2026-11-30-service-tab-joined-buttons.md`. Approved 30 Nov. Since A2523 the department's tab has no Table or Counter choice, and the zone's has no Inherit. How it sells («Cómo se vende») shows wherever takeaway VAT applies, with or without a Counter, because it also decides how an order with no table sells. Starts as («Empieza como») needs Chosen on the till and an active zone with Counter service, and sets only how Counter orders start. Both follow the choice on screen before Save, and a zone's own setting for how orders start wins over the department's. (The watcher, 28 Dec 2026 02:33 and 03:08; #7603. Not owner decisions.)
+  ("yes, proceed"). It replaces `mockups/2026-11-29-departments-and-zones/`, except the zone window,
+  which stays as built until A2523's part 2c.
+- **A department's Table service and Counter service tabs:** `mockups/2026-12-27-department-page/`
+  `pictures-round-7`, 04 and 07. Approved 27 Dec 2026 ("yes, proceed"). They replace
+  `mockups/2026-11-30-service-tab-joined-buttons/` option B, which now covers only the old zone window
+  until A2523's part 2c. Orders are for («Los pedidos son») shows wherever takeaway VAT applies,
+  because it also decides how an order without a table sells: on Counter service, or, in a department
+  with no Counter zone, on Details under Add zone, where it is called "Orders without a table are for"
+  («Los pedidos sin mesa son»), since an order at a table is always eat-in. Starts as («Empieza como»)
+  stands only on Counter service, needs Chosen on the till, and sets only how Counter orders start.
+  Both follow the choice on screen before Save, and a zone's own setting for how orders start wins
+  over the department's. (The watcher, 28 Dec 2026 02:33, 03:08 and 17:25; the place and the name
+  without a counter: lane P; not owner decisions; #7603, #7664.)
 - **A department's receipt printer:** as built (#6954),
   `~/waitron-campaign-n/receipts/a2011-ui/pr5/built/`. "Receipt printer" («Impresora de tickets») is
   the first field on a department's Receipts tab. With none of its own, it shows the venue's receipt
@@ -4621,9 +4646,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   The line under the field: the watcher, 23 Dec 2026 06:05, not an owner decision. Set aside, in
   `~/waitron-campaign-l/receipts/a2011/drawings/`: `d3-*-none-*`, `d3-*-open-*` and the longer line
   under the field in every `d3` picture.
-- **Courses page and a department's Tables tab:** `mockups/2026-11-28-courses-fire-hold/` `list`,
-  `open`, `phone`, `tables`. Spec: `2026-11-28-a1650-table-warnings-design.md` §4–5. Approved
-  28 Nov.
+- **Courses page:** `mockups/2026-11-28-courses-fire-hold/` `list`, `open`, `phone`. Spec:
+  `2026-11-28-a1650-table-warnings-design.md` §4–5. Approved 28 Nov. A department's Tables tab is now
+  Table service, round 7 picture 04, and its first heading is "Inactivity alerts".
 - **Prep stations and Routes:** `mockups/2026-11-29-prep-stations/` `f1`–`f10` (`f3`, `f4`
   redrawn). Spec: `2026-11-29-prep-stations-design.md` §3. Approved 29 Nov. Set aside: the "Done on the screen" setting
   (removed 11 Dec, `2026-12-11-a2008-kitchen-boards-design.md` §1 answer 12).
@@ -4731,6 +4756,18 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   always be turned off (the watcher, 24 Dec 2026 17:05; not an owner decision). With no zones, the
   list says "No zones yet." above **Departments** (no frame; lane P's read, not an owner decision).
   **Print codes…** is the page's teal button once a zone is on, and prints only zones that are on.
+  While the restaurant can still choose its web address in Waitron Cloud, "You can choose a short web
+  address before you print." («Puedes elegir una dirección web corta antes de imprimir.») and the
+  link **Choose it in Waitron Cloud** («Elegirla en Waitron Cloud»), which opens a new tab and ends
+  in the shared new-tab icon, stand under the page heading, in ordinary ink, while **Print codes…**
+  shows and the box has Waitron Cloud's yes. They go once the box hears that an address is chosen,
+  normally within two minutes, also while that address is still being set up. They never show for a
+  demo, with an own domain in use, or after Waitron switched a chosen address off. If the address
+  cannot be read they are hidden and **Print codes…** stays. If the link had the keyboard's focus
+  when it goes, the page heading takes it. (`~/waitron-campaign-p/designs/d800-reminder/`; owner,
+  28 Dec 2026 02:26, "Yes, one line (Recommended)", and 10:22, "Yes, as drawn (Recommended)". The
+  two minutes, the failed read and the focus: lane J's, accepted in lane P's read, not owner
+  decisions.)
   With no online address, "To let guests order" (owner, 26 Dec 2026 11:18) and
   **Connect to Cloud**, or **Cloud services** once connected, stand in its place from the first
   visit, and **Replace codes…** is not offered. **Replace codes…** opens a window like Print's, with
@@ -4780,7 +4817,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   window it replaces; not an owner decision). (The label built in #6977; the page's first part in
   #7114; the device and the cutting lines in #7295; Off and On in #7529; the "In every zone" card in
   #7307; choosing the tables to replace, and the two headings, in #7331; phone payment for zones
-  paid before sending in #7635.)
+  paid before sending in #7635; the line about the web address in #7697.)
 - **Staff roles:** `mockups/2026-12-01-staff-roles-works-in/` `list-desktop`,
   `dialog-no-places`. Spec: `2026-12-01-staff-roles-works-in.md`. Approved 1 Dec. Set aside:
   `list-390`; on a phone, Staff roles, Access roles and the Stations tab of Prep stations follow
