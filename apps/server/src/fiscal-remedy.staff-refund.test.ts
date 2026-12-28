@@ -31,15 +31,14 @@ import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu
 import { seedFixtureSif } from "@waitron/fiscal-verifactu/test/sif-fixture.js";
 import { currentSif } from "@waitron/fiscal-verifactu/src/registro-sif.js";
 import { verifyChain } from "@waitron/fiscal-verifactu/src/verify.js";
+import { correctionUnavailable } from "./testing/correction-unavailable.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { cashPayment, inTx, seatedWith, send } from "./testing/bill-venue.js";
-import { refundableCancel } from "./testing/cancel-line.js";
 import { provisionOrderVenue, type OrderVenue } from "./testing/order-venue.js";
 
 const store = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const NOW = new Date("2026-11-02T12:00:00Z");
 let venue: OrderVenue;
-let billId: string;
 let saleId: string;
 let originalId: string;
 let tenderId: string;
@@ -49,8 +48,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   venue = await provisionOrderVenue(store.db);
-  const { tabId } = await seatedWith(venue, "House salad");
-  billId = tabId;
+  const { tabId: billId } = await seatedWith(venue, "House salad");
   expect(await cashPayment(venue, venue.cookie, billId, "12.00")).toMatchObject({ status: 200 });
   const [sale] = await store.db.select().from(sales).where(eq(sales.workingOrderId, billId));
   saleId = sale!.id;
@@ -108,20 +106,19 @@ async function accounting() {
   }));
 }
 
-async function cancelAndRefund() {
+async function refundThenVoid() {
   const [session] = await store.db
     .select()
     .from(tillSessions)
     .where(eq(tillSessions.personId, venue.supervisorId));
-  const cancellationId = await refundableCancel(store.db, venue.cfg, billId, 1, venue.supervisorId);
   const refundBody = {
     submissionId: randomUUID(),
     tenderId,
-    cancellationIds: [cancellationId],
     appliedAmount: "12.00",
     tipAmount: "0.00",
     reason: "Returned order",
   };
+  correctionUnavailable(venue.backend);
   const refunded = await refund(refundBody);
   expect(refunded).toMatchObject({
     status: 200,
@@ -184,9 +181,9 @@ async function fiscalFacts() {
   }));
 }
 
-it("resolves a staff Cancel and refund followed by a test-built cancellation by filing the same held cancellation without returning money twice", async () => {
+it("resolves a staff refund followed by a test-built cancellation by filing the same held cancellation without returning money twice", async () => {
   const issued = await accounting();
-  const { cancellationId, refundBody, refunded, facts } = await cancelAndRefund();
+  const { cancellationId, refundBody, refunded, facts } = await refundThenVoid();
   const originalCase = await rejectOriginal();
   expect(facts.sales).toEqual(issued.sales);
   expect(facts.lines).toEqual(issued.lines);
@@ -270,7 +267,7 @@ it("resolves a staff Cancel and refund followed by a test-built cancellation by 
 });
 
 it("preserves an unsuitable existing ordinary cancellation instead of generating an absent-original replacement or another refund", async () => {
-  const { cancellationId, refundBody, refunded, facts } = await cancelAndRefund();
+  const { cancellationId, refundBody, refunded, facts } = await refundThenVoid();
   const originalCase = await rejectOriginal();
   const aeat = createFakeAeat({ serverNow: NOW });
   await drain(
@@ -308,7 +305,7 @@ it("preserves an unsuitable existing ordinary cancellation instead of generating
 it.each(["pendiente", "enviando"])(
   "keeps an existing staff refund and cancellation unchanged while the original outcome is unknown (%s)",
   async (state) => {
-    const { cancellationId, refundBody, refunded, facts } = await cancelAndRefund();
+    const { cancellationId, refundBody, refunded, facts } = await refundThenVoid();
     const originalCase = await rejectOriginal();
     await store.db
       .update(verifactuSubmissions)
@@ -344,9 +341,9 @@ it.each(["pendiente", "enviando"])(
 );
 
 it.each(["fiscal.huella_divergente", "fiscal.duplicado_anulado"] as const)(
-  "does not reinterpret %s as a known rejected invoice after a staff Cancel and refund and a test-built cancellation",
+  "does not reinterpret %s as a known rejected invoice after a staff refund and a test-built cancellation",
   async (cause) => {
-    const { refundBody, refunded, facts } = await cancelAndRefund();
+    const { refundBody, refunded, facts } = await refundThenVoid();
     await store.db
       .update(verifactuSubmissions)
       .set({ estado: "rechazado", codigoError: "3000" })
@@ -384,7 +381,7 @@ it.each(["fiscal.huella_divergente", "fiscal.duplicado_anulado"] as const)(
 );
 
 it("releases the old chain's cancellation once a correction issued on another chain is accepted", async () => {
-  const { cancellationId, refundBody, refunded, facts } = await cancelAndRefund();
+  const { cancellationId, refundBody, refunded, facts } = await refundThenVoid();
   const originalCase = await rejectOriginal();
   const aeat = createFakeAeat({ serverNow: NOW });
   const deps = {
@@ -456,7 +453,7 @@ it("releases the old chain's cancellation once a correction issued on another ch
 it.each(["pendiente", "enviando", "aceptado", "aceptado_con_errores", "rechazado"])(
   "refuses a record correction while its existing ordinary cancellation is %s",
   async (state) => {
-    const { cancellationId, facts } = await cancelAndRefund();
+    const { cancellationId, facts } = await refundThenVoid();
     const originalCase = await rejectOriginal();
     await store.db
       .update(verifactuSubmissions)
@@ -481,7 +478,7 @@ it.each(["pendiente", "enviando", "aceptado", "aceptado_con_errores", "rechazado
 );
 
 it("allows the same correction decision after the filing queue has actually held the waiting cancellation", async () => {
-  const { cancellationId, facts } = await cancelAndRefund();
+  const { cancellationId, facts } = await refundThenVoid();
   const originalCase = await rejectOriginal();
   const request = {
     kind: "record-correction",
