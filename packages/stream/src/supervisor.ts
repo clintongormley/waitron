@@ -446,27 +446,32 @@ export class StreamSupervisor {
   }
 
   async #binaryIsPinned(signal: AbortSignal): Promise<boolean> {
-    const probe = this.#spawn(this.#deps.litestreamBin, ["version"], {});
-    this.#versionExit = probe.exited;
-    const timeout = new AbortController();
-    const code = await Promise.race([
-      probe.exited,
-      this.#sleep(VERSION_TIMEOUT_MS, AbortSignal.any([signal, timeout.signal])).then(
-        () => "timeout" as const,
-      ),
-    ]);
-    timeout.abort();
-    if (code === "timeout") probe.kill();
-    signal.throwIfAborted();
-    const version = probe.output().trim();
-    if (code === 0 && version === LITESTREAM_VERSION) return true;
-    // A fixed reason only, never the binary's own words.
-    this.#deps.log("error", "stream.litestream_unavailable", {
-      exitCode: code,
-      reason: code === "timeout" ? "timeout" : code === 0 ? "version_mismatch" : "not_runnable",
-    });
-    this.#set("off", "litestream_unavailable");
-    return false;
+    for (let firstTry = true; ; firstTry = false) {
+      const probe = this.#spawn(this.#deps.litestreamBin, ["version"], {});
+      this.#versionExit = probe.exited;
+      const timeout = new AbortController();
+      const late = this.#sleep(VERSION_TIMEOUT_MS, AbortSignal.any([signal, timeout.signal]));
+      const code = await Promise.race([probe.exited, late.then(() => "timeout" as const)]);
+      timeout.abort();
+      const timedOut = code === "timeout";
+      if (timedOut) probe.kill();
+      signal.throwIfAborted();
+      if (code === 0 && probe.output().trim() === LITESTREAM_VERSION) return true;
+      if (firstTry || !timedOut) {
+        // A fixed reason only, never the binary's own words.
+        this.#deps.log(timedOut ? "warn" : "error", "stream.litestream_unavailable", {
+          exitCode: code,
+          reason: timedOut ? "timeout" : code === 0 ? "version_mismatch" : "not_runnable",
+        });
+      }
+      // A shutdown may have left changes that no upload has confirmed yet.
+      if (firstTry && timedOut) this.#commits.record(this.#monotonic());
+      this.#set(timedOut ? "opening" : "off", timedOut ? null : "litestream_unavailable");
+      if (!timedOut) return false;
+      await probe.exited;
+      await this.#sleep(OPEN_RETRY_MS, signal);
+      signal.throwIfAborted();
+    }
   }
 
   /** Opens a generation and moves the pointer to it; null when refused. */
