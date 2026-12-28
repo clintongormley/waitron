@@ -26,6 +26,61 @@ A850's first implementing source was
 That is historical provenance, not an instruction to use that old image for a newer target.
 Later changes, including thread-free verification, require their own exact-build qualification.
 
+## Switch Waitron Cloud to the new checker
+
+Waitron Cloud test-opens every copy a box sends, using a checker built from one Waitron release. A box
+that has moved to a newer release can send copies the older checker refuses. So a release can need one
+more step, which the person who runs Waitron Cloud does once the tag's run is green and before boxes
+install it. Switch only to the newest release, never to a later release on an older line.
+
+You need the step after a release that changes any of these:
+
+- the database or the backup format, because the old checker refuses copies from updated boxes;
+- a module's data checks, version, dependencies or check version, because copies can still pass
+  while updated boxes are offered none, and no email warns you;
+- the checker's own code, such as its memory use. The command then prints `No module differs.`, and
+  Cloud keeps the old code until you type `yes`.
+
+If you are not sure, run the command: it lists what differs and changes nothing unless you type
+`yes`. Run it from a clean Waitron Cloud checkout, on a machine with Docker and the same processor
+type as the Cloud host. Set `WAITRON_CHECKOUT` to a Waitron checkout, `NODE_AUTH_TOKEN` to a token
+that can read the private packages and `DATABASE_URL` to the Cloud database. For release `0.1.0`:
+
+```sh
+git -C "$WAITRON_CHECKOUT" fetch --tags https://github.com/clintongormley/waitron.git
+node packages/backups/src/checker-switch-cli.ts v0.1.0
+```
+
+On 28 December 2026 Cloud's notes said that its Amazon test Cloud and LAN worker still had to be
+switched. The checkers described for them (`amazon-test-target.json` and `streamed-target.json`,
+Waitron `948e12ea6e`) refuse copies from the Waitron of 27 December (`target_incompatible`). Remove
+this paragraph in the change that records the first switch.
+
+The command changes Cloud's database only. The worker that checks the copies has to change with it,
+so read
+[Cloud's own steps](https://github.com/waitron-io/waitron-cloud/blob/main/docs/backup-verifier-containment.md#switch-to-the-checker-from-another-waitron-release)
+before you type `yes`. They cover the worker, open recoveries, going back, and the release gates that
+must pass before you run this on a Cloud with real venues.
+
+Restaurants keep selling throughout. After a switch, Cloud's **Backups** page shows every
+**Verified** copy as **Pending** until it passes again, an owner can get the email about no checked copy from the last
+48 hours, and a recovery already open pauses. Setup also offers fewer copies when a restaurant
+restores from Waitron Cloud:
+
+- **Before the switch**, a copy the old checker refuses is not offered. Older copies that passed
+  stay on offer to the boxes that
+  [can take them](../developers/conventions-data.md#backup-data-verification-has-a-separate-authority-boundary).
+- **After the switch**, Cloud checks the copies again, one at a time, and setup offers none until it
+  has passed.
+- **A box still on the previous release** is not offered copies passed by the new checker if the
+  release changed the database or a module's data checks, version, dependencies or check version.
+  Install the new release on a replacement box before you restore.
+
+Meanwhile the owner can still
+[download a copy as a file](../../apps/server/src/guide/en/backup-recovery.md#source), whatever its
+check result. Restore it on an empty box that runs the release that made it, or a newer one. A
+damaged copy does not restore.
+
 ## Check the protocol and the recovery boundary
 
 Run the retained protocol and recovery suites from the selected checkout:

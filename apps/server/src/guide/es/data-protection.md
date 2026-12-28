@@ -481,7 +481,7 @@ configuración para poner en marcha otro local.
   recientes y las de más de 30 días, salvo que cambies esos ajustes. Después de una restauración, las copias
   anteriores a ella se conservan 90 días, o hasta que cambies cualquiera de esos dos ajustes, si lo haces antes. Si guardas copias en Waitron
   Cloud, las diarias se borran al cabo de unos 30 días y las mensuales al cabo de unos
-  12 meses, pero se conserva la última copia válida. El servidor conserva durante una hora la copia preparada para descargar; tú decides cuánto tiempo conservas el archivo descargado. Antes de una copia, cuando
+  12 meses, pero se conserva la última copia válida. Si conectas el servidor nuevo al local con el que practicaste, todas sus copias de preparación se borran a los 30 días, incluida la última válida ([Pasar a ventas reales](going-live.md#connect-cloud)). El servidor conserva durante una hora la copia preparada para descargar; tú decides cuánto tiempo conservas el archivo descargado. Antes de una copia, cuando
   al disco del servidor le quedan menos de unos 2 GB libres, o al arrancar con el disco lleno, también puede borrar sus copias más antiguas de las carpetas
   de ese disco, nunca la más reciente de cada una. Durante un tiempo después de que el servidor ponga
   su propio reloj en hora, conserva algunas de las copias fechadas con el reloj equivocado o las borra las
@@ -492,11 +492,11 @@ configuración para poner en marcha otro local.
 - Seguridad: Waitron pide al proveedor de almacenamiento que cifre la copia continua con una
   clave derivada de tu clave de cifrado de copias. El proveedor recibe la base de datos y la clave de
   cifrado. Las contraseñas y claves que Waitron guarda para tus proveedores también van cifradas
-  dentro de la base de datos. Cada copia programada en una carpeta o en almacenamiento fuera del servidor, y cada copia que descargues, va
+  dentro de la base de datos. Cada copia programada en una carpeta o en almacenamiento fuera del servidor, y cada copia que descargues del servidor, va
   cifrada con la clave de cifrado de copias, que guarda el servidor. Si guardas copias en Waitron
   Cloud, Cloud crea y guarda la clave de la base de datos que contienen, así que puede leer esos
   datos. En esas copias, el certificado para la Agencia Tributaria y las contraseñas y claves de tus
-  proveedores no se pueden abrir sin tu clave maestra. Mientras hace una copia programada o una copia para descargar, el
+  proveedores no se pueden abrir sin tu clave maestra. La copia que descargues de Cloud es un archivo cifrado que se abre con tu clave maestra. Mientras hace una copia programada o una copia para descargar, el
   servidor escribe una copia sin cifrar de la
   base de datos en su propio disco y la borra al terminar la copia, o en el siguiente arranque si se
   detuvo durante la copia. La exportación de la configuración va cifrada con una frase de paso de al

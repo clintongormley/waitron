@@ -454,7 +454,7 @@ altre local.
   fora del servidor, Waitron hi esborra les que no siguin les 7 més recents i les de més de 30 dies,
   tret que canviïs aquests valors. Després d’una restauració, les còpies anteriors es conserven
   90 dies, o fins que canviïs qualsevol d’aquests dos valors, si ho fas abans. Si tens còpies a Waitron Cloud, les diàries s’esborren al cap
-  d’uns 30 dies i les mensuals al cap d’uns 12 mesos, però es conserva l’última còpia vàlida. El servidor conserva durant una hora la còpia preparada per descarregar; tu decideixes quant de temps conserves el fitxer descarregat.
+  d’uns 30 dies i les mensuals al cap d’uns 12 mesos, però es conserva l’última còpia vàlida. Si connectes el servidor nou al local amb què vas practicar, totes les còpies de preparació s’esborren al cap de 30 dies, inclosa l’última vàlida ([Passa a vendes reals](going-live.md#connect-cloud)). El servidor conserva durant una hora la còpia preparada per descarregar; tu decideixes quant de temps conserves el fitxer descarregat.
   Abans d’una còpia, quan queden menys d’uns 2 GB lliures o en arrencar amb el disc ple, el
   servidor també pot esborrar les còpies més antigues de les carpetes del disc, però mai la més
   recent de cada carpeta. Durant un temps després d’ajustar el rellotge, el servidor conserva
@@ -467,10 +467,10 @@ altre local.
   clau de xifratge de les còpies de seguretat. El proveïdor rep la base de dades i la clau de
   xifratge. Les contrasenyes i les claus dels proveïdors també es desen xifrades dins la base de
   dades. El servidor conserva la clau de xifratge de les còpies de seguretat, amb què xifra cada
-  còpia programada en una carpeta o en emmagatzematge fora del servidor i cada còpia que descarreguis. Si tens còpies a Waitron
+  còpia programada en una carpeta o en emmagatzematge fora del servidor i cada còpia que descarreguis del servidor. Si tens còpies a Waitron
   Cloud, Cloud crea i conserva la clau de la base de dades que contenen, i per tant pot llegir
   aquestes dades. En aquestes còpies, el certificat per a l’Agència Tributària i les contrasenyes i
-  claus dels proveïdors no es poden obrir sense la teva clau mestra. Mentre fa una còpia programada o una còpia per descarregar,
+  claus dels proveïdors no es poden obrir sense la teva clau mestra. La còpia que descarreguis de Cloud és un fitxer xifrat que s’obre amb la teva clau mestra. Mentre fa una còpia programada o una còpia per descarregar,
   el servidor escriu al disc una còpia sense xifrar de la base de dades.
   L’esborra en acabar o, si s’atura durant la còpia, a l’arrencada següent. L’exportació de
   configuració es xifra amb una frase de pas de 12 caràcters com a mínim. La seguretat depèn de la
