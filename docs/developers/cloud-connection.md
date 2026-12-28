@@ -160,10 +160,11 @@ authority. Storage credentials are part of the separate backup adapter.
 
 The program that starts Waitron reports a start that failed, was refused, hung or met a full disk
 (`apps/server/src/start-reports.ts`). It opens no database: it reads the choice from
-`cloud/error-reports.json` and keeps waiting reports in `start-reports.json`. A report holds the
-source `start`, the code, version, time and count, and an empty log list. An error with no code of
-its own is sent as `server.start_failed`, followed by the name of our function that threw it when
-the program can tell. The failed-start page says that a report was sent only once Cloud has accepted
+`cloud/error-reports.json` and keeps waiting reports in `start-reports.json`. Nothing is sent until the box is connected to Cloud
+and a running main box, or first setup, has written the choice there. A version that is not a
+released one reports nothing. A report holds the source `start`, the code, version, time and count,
+and an empty log list. An error with no code of its own is sent as `server.start_failed`, followed
+by the name of our function where it stopped, when the program can tell. The failed-start page says that a report was sent only once Cloud has accepted
 one for the failure it shows.
 
 ## Configure the Cloud destination

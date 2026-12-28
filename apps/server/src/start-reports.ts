@@ -51,7 +51,7 @@ function isFault(value: Partial<Fault> | null): value is Fault {
   );
 }
 
-/** Names our own function where `error` was thrown, never anything from its text. */
+/** Names our own function nearest to where `error` was thrown, never anything from its text. */
 export async function crashCode(error: unknown): Promise<string> {
   if (!(error instanceof Error) || typeof error.stack !== "string") return crashed;
   const text = await readFile(fileURLToPath(import.meta.url), "utf8").catch(() => "");

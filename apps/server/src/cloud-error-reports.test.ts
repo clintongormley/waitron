@@ -188,7 +188,7 @@ it("never copies a choice the database refused", async () => {
   expect(await copyIn(f.dir)).toBe(false);
 });
 
-it("uses the restored choice and keeps only the queue on the box", async () => {
+it("uses the restored choice over the box's own copy", async () => {
   const box = await fixture();
   await box.reports().setEnabled(true);
   expect(await copyIn(box.dir)).toBe(true);
