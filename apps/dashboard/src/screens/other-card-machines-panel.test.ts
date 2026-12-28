@@ -156,12 +156,15 @@ it("checks blank and repeated names on Save and sends nothing", async () => {
   await page.getByRole("button", { name: "Add a machine" }).click();
   await nameField(row("Terrace")).fill(" bar TERMINAL ");
   await save().click();
-  await expect.element(page.getByText("The machine has no name.")).toBeVisible();
+  const blank = nameField(row("New machine"));
+  await expect.element(blank).toHaveAttribute("aria-invalid", "true");
+  expect((blank.element().getRootNode() as ShadowRoot).querySelector("[data-error]")).toBeNull();
   await expect.element(page.getByText("Another machine already has this name.")).toBeVisible();
   await expect.element(page.getByText("2 fields are not valid.")).toBeVisible();
   await expect.element(save()).toBeDisabled();
   expect(api.saveOtherCardMachines).not.toHaveBeenCalled();
   await nameField(row("bar TERMINAL")).fill("Terrace");
+  await expect.element(save()).toBeDisabled();
   await nameField(row("New machine")).fill("Spare");
   await expect.element(save()).toBeEnabled();
   await expect.element(page.getByText(/fields? (?:is|are) not valid\./)).not.toBeInTheDocument();
@@ -452,9 +455,14 @@ function rowParts(el: OtherCardMachinesPanel, index: number) {
 it("starts the name, the dropdown and Remove on one line while the name shows an error", async () => {
   await atWidth(1280, async () => {
     const { el } = await mount(rig(), false);
-    await nameField(row("Bar terminal")).fill("");
+    await nameField(row("Bar terminal")).fill(" ");
     await save().click();
-    await expect.element(page.getByText("The machine has no name.")).toBeVisible();
+    const blank = nameField(row("New machine"));
+    const native = blank.element() as HTMLInputElement;
+    expect(native.required).toBe(true);
+    const root = native.getRootNode() as ShadowRoot;
+    await expect.poll(() => root.activeElement).toBe(native);
+    expect(root.querySelector("[data-error]")).toBeNull();
     const parts = rowParts(el, 0);
     expect(parts.paysInto.top).toBe(parts.name.top);
     expect(parts.remove.top - parts.nameField.top).toBeGreaterThan(0);

@@ -130,7 +130,6 @@ export const galicianCardReaders = {
   "other_card_machines.add": "Engade un datáfono",
   "other_card_machines.remove": "Retira {name}",
   "other_card_machines.remove_new": "Retira o novo datáfono",
-  "other_card_machines.name_required": "O datáfono non ten nome.",
   "other_card_machines.name_repeated": "Xa hai outro datáfono con ese nome.",
   "other_card_machines.name_refused": "Non se aceptou ese nome.",
   "other_card_machines.refreshed": "A lista cambiou mentres a editabas.",
