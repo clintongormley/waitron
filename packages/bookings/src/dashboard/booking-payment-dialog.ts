@@ -105,7 +105,7 @@ const SEND_WORDS: Record<InvoiceKind, Record<InvoiceSendLabelKey, BookingsKey>> 
 function formLabels(kind: InvoiceKind): InvoiceRecipientFieldsLabels {
   return {
     ...invoiceRecipientLabels(t, (key) => t(SEND_WORDS[kind][key])),
-    printerRequired: t("payment.printer_required"),
+    printerRequired: true,
   };
 }
 

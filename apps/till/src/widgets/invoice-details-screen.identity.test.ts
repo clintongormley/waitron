@@ -1,7 +1,8 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { documentCountryNameFor } from "@waitron/country-packs";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { setLocale, t } from "../i18n/t.js";
+import { setLocale } from "../i18n/t.js";
 import "./invoice-details-screen.js";
 import type { InvoiceRecipientDetail, TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
@@ -104,17 +105,19 @@ it("never copies postal country into a newly chosen document's issuer", async ()
   await edit(el, "identifierCountryCode", "FR");
   expect(issuer.error).toBe("");
 });
-it("requires an explicit identifier and says one is needed and how to give it", async () => {
+it("marks a missing identifier without a sentence", async () => {
   const el = await mount();
   await address(el);
   await edit(el, "countryCode", "FR");
   save(el).click();
   await el.updateComplete;
   const field = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=taxId]")!;
-  expect(field.error).toBe(t("invoice.identifier_required"));
-  expect(field.error).toBe(
-    "A full invoice needs an identifier. Enter a Spanish tax ID, or choose a document type and issuing country and enter its number.",
-  );
+  expect(field.error).toBe(EMPTY_REQUIRED);
+  await field.updateComplete;
+  const input = field.shadowRoot!.querySelector("input")!;
+  expect(input.required).toBe(true);
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(field.shadowRoot!.querySelector("[data-error]")).toBeNull();
 });
 it("keeps submitted country and document metadata in completion comparisons", async () => {
   const el = await mount();

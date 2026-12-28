@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
@@ -81,20 +82,14 @@ export interface InvoiceRecipientFieldsLabels {
   sendPrint: string;
   sendEmail: string;
   printer: string;
-  /** Shown under an empty Printer field; without it, no printer is required. */
-  printerRequired?: string;
-  identifierRequired: string;
+  printerRequired?: boolean;
   taxIdInvalid: string;
   documentNumberInvalid: string;
   documentTypeInvalid: string;
   documentCountryRequired: string;
   countryRequired: string;
-  nameRequired: string;
-  streetAddressRequired: string;
   postalCodeInvalid: string;
-  localityRequired: string;
   localityComma: string;
-  provinceRequired: string;
   provinceComma: string;
   emailInvalid: string;
 }
@@ -664,13 +659,15 @@ export class WtInvoiceRecipientFields extends LitElement {
       email:
         !this.offerSend || this.medium !== "email" || isValidEmail(this.email)
           ? ""
-          : this.labels.emailInvalid,
-      printer: this.#printerMissing() ? this.labels.printerRequired! : "",
+          : this.email.trim() === ""
+            ? EMPTY_REQUIRED
+            : this.labels.emailInvalid,
+      printer: this.#printerMissing() ? EMPTY_REQUIRED : "",
     };
   }
 
   #printerMissing(): boolean {
-    if (this.labels.printerRequired === undefined || this.medium === "email") return false;
+    if (!this.labels.printerRequired || this.medium === "email") return false;
     const offered = this.#offered();
     return offered.length > 0 && !offered.includes(this.medium);
   }
@@ -693,36 +690,47 @@ export class WtInvoiceRecipientFields extends LitElement {
     return {
       taxId:
         !identity.valid && identity.field === "taxId"
-          ? !taxNumber
-            ? this.labels.documentNumberInvalid
-            : this.taxId.trim() === ""
-              ? this.labels.identifierRequired
-              : this.labels.taxIdInvalid
+          ? this.taxId.trim() === ""
+            ? EMPTY_REQUIRED
+            : taxNumber
+              ? this.labels.taxIdInvalid
+              : this.labels.documentNumberInvalid
           : "",
       identifierType:
         !identity.valid && identity.field === "identifierType"
           ? this.labels.documentTypeInvalid
           : "",
       identifierCountryCode:
-        (!identity.valid && identity.field === "identifierCountryCode") ||
-        (!taxNumber && this.identifierCountryCode.trim() === "")
-          ? this.labels.documentCountryRequired
-          : "",
-      countryCode: address.countryCode ? this.labels.countryRequired : "",
-      legalName: this.legalName.trim() === "" ? this.labels.nameRequired : "",
-      address: address.streetAddress ? this.labels.streetAddressRequired : "",
-      postalCode: address.postalCode ? this.labels.postalCodeInvalid : "",
+        !taxNumber && this.identifierCountryCode.trim() === ""
+          ? EMPTY_REQUIRED
+          : !identity.valid && identity.field === "identifierCountryCode"
+            ? this.labels.documentCountryRequired
+            : "",
+      countryCode:
+        address.countryCode === "required"
+          ? EMPTY_REQUIRED
+          : address.countryCode
+            ? this.labels.countryRequired
+            : "",
+      legalName: this.legalName.trim() === "" ? EMPTY_REQUIRED : "",
+      address: address.streetAddress ? EMPTY_REQUIRED : "",
+      postalCode:
+        address.postalCode === "required"
+          ? EMPTY_REQUIRED
+          : address.postalCode
+            ? this.labels.postalCodeInvalid
+            : "",
       locality:
         address.locality === "invalid"
           ? this.labels.localityComma
           : address.locality
-            ? this.labels.localityRequired
+            ? EMPTY_REQUIRED
             : "",
       province:
         address.province === "invalid"
           ? this.labels.provinceComma
           : address.province
-            ? this.labels.provinceRequired
+            ? EMPTY_REQUIRED
             : "",
     };
   }
@@ -836,8 +844,7 @@ export class WtInvoiceRecipientFields extends LitElement {
     if (this.#offered().length === 0) return nothing;
     const options = this.#printerChoices();
     const errors = this.#sendErrors();
-    const required = this.labels.printerRequired !== undefined;
-    // The refusal is why a printer has left the list, so it speaks before the empty field does.
+    const required = this.labels.printerRequired === true;
     const refusedPrinter = this.refusalField === "printer" ? this.refusal : "";
     return html`${this.hideSendHeading ? nothing : html`<h2 class="send-heading" data-send-heading>${this.labels.sendHeading}</h2>`}
     ${deliveryChoice({

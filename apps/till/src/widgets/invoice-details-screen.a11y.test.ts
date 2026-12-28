@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./test-helpers.js";
@@ -102,7 +103,7 @@ describe.each(["light", "dark"] as const)("full invoice screen a11y (%s theme)",
         expect(
           el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=email]")!
             .error,
-        ).toBe(t("invoice.email_invalid"));
+        ).toBe(EMPTY_REQUIRED);
       }
     }
     if (state === "email-needs-contact")

@@ -1,7 +1,8 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget } from "./test-helpers.js";
-import { invalidFieldsMessage, setLocale, t } from "../i18n/t.js";
+import { invalidFieldsMessage, setLocale } from "../i18n/t.js";
 import "./invoice-details-screen.js";
 import type { InvoiceRecipientDetail, TillInvoiceDetailsScreen } from "./invoice-details-screen.js";
 
@@ -73,9 +74,9 @@ it("a changed form that is still incomplete shows its field errors on the press,
   await el.updateComplete;
   expect(sent).toEqual([]);
   expect(field(el, "legalName").error).toBe("");
-  expect(field(el, "taxId").error).toBe(t("invoice.identifier_required"));
-  expect(field(el, "address").error).toBe(t("invoice.street_address_required"));
-  expect(field(el, "province").error).toBe(t("invoice.province_required"));
+  expect(field(el, "taxId").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "address").error).toBe(EMPTY_REQUIRED);
+  expect(field(el, "province").error).toBe(EMPTY_REQUIRED);
   expect(bottomMessage(el)).toBe(invalidFieldsMessage(5));
   expect(await saveState(el)).toEqual({
     variant: "primary",

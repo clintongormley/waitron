@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
@@ -689,7 +690,7 @@ describe("till-invoice-details-screen layout and refusals", () => {
         expect(
           el.shadowRoot!.querySelector<HTMLElement & { error: string }>("wt-input[name=taxId]")!
             .error,
-        ).toBe(t("invoice.identifier_required"));
+        ).toBe(EMPTY_REQUIRED);
 
         const body = dialog.querySelector<HTMLElement>(".body")!;
         const name = el

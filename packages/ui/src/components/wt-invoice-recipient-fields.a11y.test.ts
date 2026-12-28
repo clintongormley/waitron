@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { afterEach, describe, expect, test } from "vitest";
 import { cleanup, host } from "../test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "../a11y-helpers.js";
@@ -53,7 +54,7 @@ describe.each(["light", "dark"] as const)(
       const el = await mountWith(theme);
       expect(el.check()).toBeUndefined();
       await el.updateComplete;
-      expect(errorsOf(el)).toContain(labels.identifierRequired);
+      expect(errorsOf(el)).toContain(EMPTY_REQUIRED);
       await expectNoA11yViolations(host);
     });
 

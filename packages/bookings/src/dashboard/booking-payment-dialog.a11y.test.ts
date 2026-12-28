@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { chooseOption, cleanup, host } from "@waitron/ui/src/test-helpers.js";
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
@@ -90,7 +91,7 @@ describe.each(["light", "dark"] as const)("Record a payment accessibility (%s)",
     await chooseOption(purpose, "deposit");
     expect(el.shadowRoot!.querySelector("wt-combobox[name=printer]")!).toHaveProperty(
       "error",
-      "No printer is selected.",
+      EMPTY_REQUIRED,
     );
     el.shadowRoot!.querySelector<HTMLElement>("[data-test=swap-invoice-kind]")!.click();
     await el.updateComplete;

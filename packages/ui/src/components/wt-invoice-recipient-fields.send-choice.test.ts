@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, mount as mountHost } from "../test-helpers.js";
 import { englishRecipientLabels } from "../../test/invoice-recipient-labels.js";
@@ -8,7 +9,7 @@ import type { WtInvoiceRecipientFields } from "./wt-invoice-recipient-fields.js"
 
 afterEach(cleanup);
 
-const labels = { ...englishRecipientLabels, printerRequired: "No printer is selected." };
+const labels = { ...englishRecipientLabels, printerRequired: true };
 const printers = [
   { value: "bar", label: "Bar" },
   { value: "terrace", label: "Terrace" },
@@ -97,7 +98,7 @@ describe("the send choice alone", () => {
     expect(el.failed).toBe(false);
     expect(el.checkSend()).toBeUndefined();
     await el.updateComplete;
-    expect(printer(el).error).toBe("No printer is selected.");
+    expect(printer(el).error).toBe(EMPTY_REQUIRED);
     expect(el.failed).toBe(true);
     expect(el.invalidFieldCount("", "")).toBe(1);
     await vi.waitFor(() =>
@@ -109,7 +110,7 @@ describe("the send choice alone", () => {
     const el = await mount();
     expect(el.checkSend(false)).toBeUndefined();
     await el.updateComplete;
-    expect(printer(el).error).toBe("No printer is selected.");
+    expect(printer(el).error).toBe(EMPTY_REQUIRED);
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(el.querySelector(":focus-within")).toBeNull();
   });
@@ -138,7 +139,7 @@ describe("the send choice alone", () => {
     await edit(el, "delivery", "email");
     expect(el.checkSend()).toBeUndefined();
     await el.updateComplete;
-    expect(email(el).error).toBe(labels.emailInvalid);
+    expect(email(el).error).toBe(EMPTY_REQUIRED);
     await edit(el, "email", "ana@example.com");
     expect(el.checkSend()).toEqual({ send: { by: "email", address: "ana@example.com" } });
   });
@@ -156,10 +157,10 @@ describe("the send choice alone", () => {
     el.printers = [printers[0]!];
     await el.updateComplete;
     expect(printer(el).value).toBe("");
-    expect(printer(el).error).toBe("No printer is selected.");
+    expect(printer(el).error).toBe(EMPTY_REQUIRED);
   });
 
-  it("shows a refused printer's sentence rather than the empty field's", async () => {
+  it("keeps a refused printer’s sentence when the field is empty", async () => {
     const el = await mount();
     el.checkSend();
     el.refusal = "That printer is unavailable.";
@@ -182,8 +183,8 @@ describe("the send choice under the company fields", () => {
     expect(names(el).slice(-2)).toEqual(["delivery", "printer"]);
     expect(el.check()).toBeUndefined();
     await el.updateComplete;
-    expect(printer(el).error).toBe("No printer is selected.");
-    expect(el.querySelector<WtInput>("[name=legalName]")!.error).toBe(labels.nameRequired);
+    expect(printer(el).error).toBe(EMPTY_REQUIRED);
+    expect(el.querySelector<WtInput>("[name=legalName]")!.error).toBe(EMPTY_REQUIRED);
 
     await fillCompany(el);
     expect(el.check()).toBeUndefined();
@@ -197,7 +198,7 @@ describe("the send choice under the company fields", () => {
     expect(el.check()?.recipient.legalName).toBe("Customer");
   });
 
-  it("requires no printer, and marks none required, without a sentence for it", async () => {
+  it("requires no printer, and marks none required, when printerRequired is omitted", async () => {
     const el = await mount({ sendOnly: false, labels: englishRecipientLabels });
     expect(printer(el).required).toBe(false);
     await fillCompany(el);

@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui-core/field-styles";
 import { afterEach, expect, it, vi } from "vitest";
 import { cleanup, mount as mountHost } from "../test-helpers.js";
 import { englishRecipientLabels as labels } from "../../test/invoice-recipient-labels.js";
@@ -61,7 +62,15 @@ it("marks no error until check() is called, then marks them, focuses the first a
   expect(shownErrors(el)).toEqual([]);
   expect(el.check()).toBeUndefined();
   await el.updateComplete;
-  expect(shownErrors(el)).toContain(labels.identifierRequired);
+  expect(markedFields(el)).toEqual([
+    "taxId",
+    "legalName",
+    "address",
+    "postalCode",
+    "locality",
+    "province",
+  ]);
+  expect(shownErrors(el)).toEqual(Array(6).fill(EMPTY_REQUIRED));
   await vi.waitFor(() =>
     expect(el.querySelector(":focus-within")?.getAttribute("name")).toBe("taxId"),
   );
@@ -117,7 +126,7 @@ it("counts a street marked by both the form and the box only once", async () => 
   el.refusal = "Check the street address.";
   el.refusalField = "address";
   await el.updateComplete;
-  expect(shownErrors(el)).toEqual([labels.streetAddressRequired]);
+  expect(shownErrors(el)).toEqual([EMPTY_REQUIRED]);
   expect(el.invalidFieldCount(el.refusal, el.refusalField)).toBe(1);
 });
 
@@ -363,9 +372,15 @@ const shownValue = (el: WtInvoiceRecipientFields, name: string) =>
   el.querySelector<HTMLElement & { value: string }>(`[name=${name}]`)?.value;
 
 it.each<[string, Record<string, string>, Record<string, string>]>([
-  ["spaces for a tax number", { taxId: "   " }, { taxId: labels.identifierRequired }],
+  ["spaces for a tax number", { taxId: "   " }, { taxId: EMPTY_REQUIRED }],
+  [
+    "a blank passport number",
+    { identifierType: "passport", identifierCountryCode: "FR", taxId: " " },
+    { taxId: EMPTY_REQUIRED },
+  ],
+  ["a blank country", { countryCode: "" }, { countryCode: EMPTY_REQUIRED }],
   ["a wrong tax number", { taxId: "B123" }, { taxId: labels.taxIdInvalid }],
-  ["spaces for a name", { legalName: "   " }, { legalName: labels.nameRequired }],
+  ["spaces for a name", { legalName: "   " }, { legalName: EMPTY_REQUIRED }],
   [
     "a document type its country does not issue",
     { identifierType: "vat-number", identifierCountryCode: "ES" },
@@ -374,7 +389,7 @@ it.each<[string, Record<string, string>, Record<string, string>]>([
   [
     "a document with no issuing country",
     { identifierType: "passport" },
-    { identifierCountryCode: labels.documentCountryRequired },
+    { identifierCountryCode: EMPTY_REQUIRED },
   ],
   [
     "a document from a country not on the list",
