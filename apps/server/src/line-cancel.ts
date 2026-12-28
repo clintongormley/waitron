@@ -70,7 +70,7 @@ import {
   refusePaymentInFlight,
   bumpRevision,
 } from "./working-order-edit-state.js";
-import { requireReopenedBillParty } from "./reopened-party-guard.js";
+import { isReopenedIn, requireReopenedBillParty } from "./reopened-party-guard.js";
 import { assertTabOpen } from "./stored-order-lines.js";
 import {
   captureOrderEdit,
@@ -308,7 +308,11 @@ export async function cancelItem(
           : await tx.select().from(orderGroups).where(inArray(orderGroups.id, groupIds));
       const groupOf = (dish: Line) => groups.find((group) => group.id === dish.groupId);
       if (ask.outcome === "remove_charge") {
-        if (!started && ask.atFinish !== true) {
+        if (
+          !started &&
+          ask.atFinish !== true &&
+          (ask.reasonId === undefined || !(await isReopenedIn(tx, null, bill!.id)))
+        ) {
           await whileOpen(async () => {
             await assertTabOpen(tx, bill!.id);
             await refusePaymentInFlight(tx, [bill!.id], "fixed-online-allowed");
