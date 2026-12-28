@@ -88,9 +88,9 @@ en la caixa.
 Si l’AEAT respon amb un error tècnic propi, no s’obri cap cas i no cal fer res: el servidor torna a
 enviar el registre per si sol.
 
-Quan dos factures o més s’han rebutjat amb el mateix codi, una línia damunt de la llista diu quantes
-són, amb un sol botó, per exemple **Torna a enviar-ne 200**. Un administrador el prem, i una altra
-vegada en la finestra, per a enviar-les totes.
+Quan dos factures o més que oferixen **Torna a enviar** s’han rebutjat amb el mateix codi, una línia
+damunt de la llista diu quantes són, amb un sol botó, per exemple **Torna a enviar-ne 200**. Un
+administrador el prem, i una altra vegada en la finestra, per a enviar-les totes.
 
 Si l’AEAT rebutja un tiquet ja anul·lat a Waitron, el cas queda obert al costat d’un cas
 d’**Anul·lació apartada**. Enviament fiscal no oferix cap correcció per a cap dels dos casos.

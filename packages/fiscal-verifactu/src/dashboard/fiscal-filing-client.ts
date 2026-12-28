@@ -36,8 +36,8 @@ export class FiscalFilingClient {
     this.#request = request;
   }
 
-  /** `all` reads every open case. A read nobody pressed for is passive, so an open tab does not
-   * keep a session alive. */
+  /** `all` reads every open case. The page's own reads, Refresh's too, are passive, so an open tab
+   * does not keep a session alive. */
   read({ all }: { all: boolean }, passive = !all): Promise<FilingOverviewAnswer> {
     const path = all ? `${PATH}?cases=all` : PATH;
     return passive

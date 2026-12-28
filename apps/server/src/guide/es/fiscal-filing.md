@@ -90,9 +90,9 @@ Usa **Cambiar cliente** en la caja.
 Si la AEAT responde con un error técnico propio, no se abre ningún caso y no hay que hacer nada: el
 servidor vuelve a enviar el registro por sí solo.
 
-Cuando dos o más facturas se rechazaron con el mismo código, una línea encima de la lista dice
-cuántas son, con un solo botón, por ejemplo **Enviar 200 de nuevo**. Un administrador lo pulsa, y
-otra vez en la ventana, para enviarlas todas.
+Cuando dos o más facturas que ofrecen **Enviar de nuevo** se rechazaron con el mismo código, una
+línea encima de la lista dice cuántas son, con un solo botón, por ejemplo **Enviar 200 de nuevo**. Un
+administrador lo pulsa, y otra vez en la ventana, para enviarlas todas.
 
 Si la AEAT rechaza un ticket ya anulado en Waitron, su caso sigue abierto junto a un caso
 **Anulación apartada**, y Remisión a la AEAT no ofrece ninguna corrección para ninguno de los dos.

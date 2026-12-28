@@ -29,10 +29,11 @@ afterEach(() => {
 
 /** `n` refusals with one code, newest first as the box lists them: `code`-n down to `code`-1. */
 const refusals = (n: number, code = 1179, words = WORDS): FilingCaseView[] =>
-  Array.from({ length: n }, (_, at) => ({
-    ...refusedCase(code, words),
-    registroId: `${code}-${n - at}`,
-  }));
+  Array.from({ length: n }, (_, at) => {
+    const [row, registroId] = [refusedCase(code, words), `${code}-${n - at}`];
+    const record = { ...row.record, descripcionOperacion: `Sale ${registroId}` };
+    return { ...row, registroId, record };
+  });
 const refusal = (code: string) => Object.assign(new Error(code), { code });
 
 /** A box holding `cases`, which lists the newest 200 and saves one answer per action key, as the
@@ -85,6 +86,7 @@ async function open(
     await vi.waitFor(() => expect(find(button).loading).toBe(false));
     await screen.updateComplete;
   };
+  let closed: Promise<unknown>;
   const page = {
     screen,
     find,
@@ -92,9 +94,16 @@ async function open(
     lines: () => [...root.querySelectorAll(".same-code > li")].map(flat),
     line: (code = 1179) => root.querySelector<HTMLElement>(`[data-code="${code}"]`)!,
     read: () => idle("refresh"),
+    refresh: async () => {
+      find("refresh").click();
+      await idle("refresh");
+    },
     ask: async (code?: number) => {
       page.line(code).click();
       await idle("again-send");
+      closed = new Promise((resolve) =>
+        find("send-again").addEventListener("wt-close", resolve, { once: true }),
+      );
     },
     /** Presses Send and waits for the run to end. */
     send: async () => {
@@ -109,9 +118,8 @@ async function open(
       return open ? [heading, flat(find("again-send")), error] : null;
     },
     said: () => flat(root.querySelector(".again")),
-    /** Waits for the focus to reach the heading Filing cases. */
-    onHeading: () =>
-      vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("[data-test=cases] h2"))),
+    /** The words of what has the focus once the window has closed. */
+    focused: async () => (await closed, flat(root.activeElement)),
     /** Sending progress: Waiting, then Refused. */
     figures: () =>
       ["pendiente", "rechazado"].map((state) => flat(root.querySelector(`[data-count=${state}]`))),
@@ -142,14 +150,23 @@ describe("sending every invoice refused with one code again", () => {
     expect(page.said()).toContain(`AEAT refused them with code 1179:${WORDS}`);
     page.find("again-send").click();
     await page.send();
-    expect(page.window()).toBeNull();
-    expect(venue.sent).toEqual(Array.from({ length: 200 }, (_, at) => `1179-${at + 1}`));
-    expect(venue.request.mock.calls.filter(([path]) => path === REMEDY)).toHaveLength(200);
+    const ids = Array.from({ length: 200 }, (_, at) => `1179-${at + 1}`);
+    const asked = venue.request.mock.calls.filter(([path]) => path === REMEDY);
+    expect(asked.map(([, , body]) => body)).toEqual(
+      ids.map((registroId) => ({
+        kind: "record-correction",
+        registroId,
+        actionKey: expect.any(String),
+        reason: "AEAT refused the record with code 1179; Waitron sends it again unchanged.",
+        facts: { description: `Sale ${registroId}` },
+      })),
+    );
+    expect(venue.keys.size).toBe(200);
     expect(page.lines()).toEqual([done(200)]);
     expect(page.figures()).toEqual(["200", "4"]);
-    await page.onHeading();
-    page.find("refresh").click();
-    await vi.waitFor(() => expect(page.lines()).toEqual([]));
+    expect(await page.focused()).toBe("Filing cases");
+    await page.refresh();
+    expect(page.lines()).toEqual([]);
   });
 
   it("stops at a refusal at 120, and a later press sends the other 80", async () => {
@@ -172,37 +189,41 @@ describe("sending every invoice refused with one code again", () => {
     expect(page.lines()).toEqual([done(200)]);
   });
 
-  it("sends nothing twice when the box saved one but its answer was lost", async () => {
-    const venue = box(refusals(3), (id) => (id === "1179-2" ? "answer lost" : undefined));
+  it("sends nothing twice after a lost answer, and uses one invoice's words for the one left", async () => {
+    const venue = box(refusals(2, 1179, ""), (id) => (id === "1179-2" ? "answer lost" : undefined));
     const page = await open(venue);
     await page.ask();
+    expect(page.said()).toContain("AEAT refused them with code 1179.");
     await page.send();
-    expect(page.window()![2]).toBe("2 of the 3 invoices were not sent again.");
+    const error = "1 of the 2 invoices was not sent again.";
+    expect(page.window()).toEqual(["Send 1 invoice again?", "Send again", error]);
+    expect(page.said()).toContain("It keeps the same number, date and amounts.");
+    expect(page.lines()).toEqual([]);
     await page.send();
-    expect(venue.sent).toEqual(["1179-1", "1179-2", "1179-3"]);
+    expect(venue.sent).toEqual(["1179-1", "1179-2"]);
     const asked = venue.request.mock.calls.map(([, , body]) => body as Record<string, string>);
     const keys = asked.filter((body) => body?.registroId === "1179-2").map((b) => b.actionKey);
     expect(keys).toEqual([keys[0], keys[0]]);
-    expect(page.lines()).toEqual([done(3)]);
+    expect(page.lines()).toEqual([done(2)]);
   });
 
   it.each([
-    ["fiscal.record_already_corrected", 3],
-    ["filing_case.already_resolved", 3],
-    ["filing_case.action_mismatch", 3],
-    ["fiscal.remedy_invalid", 2],
-    ["filing_case.not_found", 2],
-  ])("goes on past %s, and says %i will be sent", async (code, said) => {
-    const venue = box(refusals(3), (id) => {
-      if (id !== "1179-2") return;
+    ["fiscal.record_already_corrected", done(2)],
+    ["filing_case.already_resolved", done(2)],
+    ["filing_case.action_mismatch", done(2)],
+    ["fiscal.remedy_invalid", "1 invoice will be sent to AEAT again."],
+    ["filing_case.not_found", "1 invoice will be sent to AEAT again."],
+  ])("goes on past %s, and says: %s", async (code, said) => {
+    const venue = box(refusals(2), (id) => {
+      if (id !== "1179-1") return;
       venue.cases = venue.cases.filter((row) => row.registroId !== id);
       throw refusal(code);
     });
     const page = await open(venue);
     await page.ask();
     await page.send();
-    expect(venue.sent).toEqual(["1179-1", "1179-3"]);
-    expect(page.lines()).toEqual([done(said)]);
+    expect(venue.sent).toEqual(["1179-2"]);
+    expect(page.lines()).toEqual([said]);
     expect(page.find("case-changed")).toBeNull();
   });
 
@@ -219,20 +240,10 @@ describe("sending every invoice refused with one code again", () => {
       expect(page.lines()).toEqual([]);
     }
     expect(venue.sent).toEqual([]);
-  });
-
-  it("uses one invoice's words when one is left, whose line goes", async () => {
-    const venue = box(refusals(2, 1179, ""), (id) => {
-      if (id === "1179-2") throw refusal("server.internal");
-    });
-    const page = await open(venue);
-    await page.ask();
-    expect(page.said()).toContain("AEAT refused them with code 1179.");
-    await page.send();
-    const error = "1 of the 2 invoices was not sent again.";
-    expect(page.window()).toEqual(["Send 1 invoice again?", "Send again", error]);
-    expect(page.said()).toContain("It keeps the same number, date and amounts.");
-    expect(page.lines()).toEqual([]);
+    venue.cases = refusals(2);
+    await during.refresh();
+    await during.ask();
+    expect(during.find("case-changed")).toBeNull();
   });
 
   it("draws no line for one case of a code, nor for cases that cannot be sent again", async () => {
@@ -242,17 +253,18 @@ describe("sending every invoice refused with one code again", () => {
     expect(page.find("same-code")).toBeNull();
   });
 
-  it("puts the largest group first, and brings a line back when its code is refused again", async () => {
-    const venue = box([...refusals(3), ...refusals(4, 1161)], (id) => {
-      if (id === "1161-4") venue.cases = [...venue.cases, ...refusals(6, 1161).slice(0, 2)];
+  it("puts the largest group first, then the lowest code, and brings a line back when its code is refused again", async () => {
+    const venue = box([...refusals(3, 1200), ...refusals(3), ...refusals(4, 1161)], async (id) => {
+      if (id !== "1161-4") return;
+      venue.cases = [...venue.cases, ...refusals(6, 1161).slice(0, 2)];
+      await page.refresh();
     });
     const page = await open(venue);
-    expect(page.lines()).toEqual([line(4, 1161), line(3)]);
+    expect(page.lines()).toEqual([line(4, 1161), line(3), line(3, 1200)]);
     await page.ask(1161);
     await page.send();
-    expect(venue.sent).toHaveLength(4);
-    expect(page.lines()).toEqual([line(3), line(2, 1161)]);
-    await page.onHeading();
+    expect(page.lines()).toEqual([line(3), line(3, 1200), line(2, 1161)]);
+    expect(await page.focused()).toBe("Filing cases");
   });
 });
 
@@ -262,8 +274,8 @@ describe("while reads fail or a run is under way", () => {
     const page = await open(venue);
     expect(page.lines()).toEqual([line(204)]);
     venue.unread = (path) => path.endsWith("?cases=all");
-    page.find("refresh").click();
-    await vi.waitFor(() => expect(page.lines()).toEqual([]));
+    await page.refresh();
+    expect(page.lines()).toEqual([]);
     for (const shown of [page, await open(venue)]) {
       expect(shown.figures()).toEqual(["0", "204"]);
       expect(shown.find("case-table")).not.toBeNull();
@@ -276,6 +288,9 @@ describe("while reads fail or a run is under way", () => {
   it("only reads again when the window's own count failed, then shows the new count", async () => {
     const venue = box(refusals(3));
     const page = await open(venue);
+    await page.ask();
+    page.find("again-stop").click();
+    expect(await page.focused()).toBe("Send 3 again");
     venue.unread = () => true;
     await page.ask();
     expect(page.window()![2]).toBe(t("fiscal_filing.load_error"));
@@ -284,8 +299,9 @@ describe("while reads fail or a run is under way", () => {
     await page.send();
     expect(page.window()).toEqual(["Send 2 invoices again?", "Send 2 again", ""]);
     expect(venue.sent).toEqual([]);
+    venue.unread = () => true;
     await page.send();
-    expect(venue.sent).toHaveLength(2);
+    expect(page.lines()).toEqual([done(2)]);
   });
 
   it("says how many have gone, keeps the page while they go, and stops when it is taken away", async () => {
@@ -297,6 +313,8 @@ describe("while reads fail or a run is under way", () => {
     expect(page.screen.blocksNavigation()).toBe(true);
     next();
     await vi.waitFor(() => expect(page.find("preparing").textContent).toBe("Preparing 1 of 3…"));
+    const announced = page.screen.shadowRoot!.querySelector(".again [role=status]")!;
+    expect(announced.textContent).toBe("Preparing 0 of 3…");
     expect(page.find("again-stop")).toHaveProperty("disabled", true);
     expect(page.find("send-again")).toHaveProperty("dismissible", false);
     page.screen.remove();
@@ -331,9 +349,14 @@ describe("while reads fail or a run is under way", () => {
       await first.ask();
       await first.send();
       const words = t("fiscal_filing.put_right.sign_in");
-      expect(first.window()!.slice(1)).toEqual([words, "2 of the 5 invoices were not sent again."]);
+      const asking = [words, "2 of the 5 invoices were not sent again."];
+      expect(first.window()!.slice(1)).toEqual(asking);
+      signIn.mockResolvedValueOnce("stopped");
+      await first.send();
+      expect(signIn).toHaveBeenCalledOnce();
+      expect(first.window()!.slice(1)).toEqual(asking);
       first.find("again-send").click();
-      await vi.waitFor(() => expect(signIn).toHaveBeenCalledOnce());
+      await vi.waitFor(() => expect(signIn).toHaveBeenCalledTimes(2));
       const page = anew ? await open(venue, continuation) : first;
       const waiting = ["Send 2 invoices again?", "Send 2 again", ""];
       await vi.waitFor(() => expect(page.window()).toEqual(waiting));

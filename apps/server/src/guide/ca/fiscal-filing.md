@@ -88,9 +88,9 @@ aquest número. Si el NIF del client és incorrecte, l’AEAT torna a rebutjar l
 Si l’AEAT respon amb un error tècnic propi, no s’obre cap cas i no cal fer res: el servidor torna a
 enviar el registre per si sol.
 
-Quan dues factures o més s’han rebutjat amb el mateix codi, una línia damunt de la llista diu quantes
-són, amb un sol botó, per exemple **Torna a enviar-ne 200**. Un administrador el prem, i un altre cop
-a la finestra, per enviar-les totes.
+Quan dues factures o més que ofereixen **Torna a enviar** s’han rebutjat amb el mateix codi, una
+línia damunt de la llista diu quantes són, amb un sol botó, per exemple **Torna a enviar-ne 200**. Un
+administrador el prem, i un altre cop a la finestra, per enviar-les totes.
 
 Si l’AEAT rebutja un tiquet ja anul·lat a Waitron, el cas queda obert al costat d’un cas
 d’**Anul·lació apartada**. Enviament fiscal no ofereix cap correcció per a cap dels dos casos.

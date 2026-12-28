@@ -114,7 +114,7 @@ export class SendAllAgain implements ReactiveController {
   #cases: readonly FilingCaseView[] | null = null;
   readonly #sent = new Map<number, number>();
   #window?: AgainWindow;
-  #opener?: Element;
+  #opener?: HTMLElement;
   #open = false;
   #signingIn = false;
   #carried?: CarriedCode;
@@ -171,14 +171,16 @@ export class SendAllAgain implements ReactiveController {
     for (const row of this.#cases ?? []) {
       if (putRightFor(row).kind !== "resend") continue;
       const code = row.evidence.codigo!;
-      groups.set(code, [...(groups.get(code) ?? []), row]);
+      const group = groups.get(code);
+      if (group) group.push(row);
+      else groups.set(code, [row]);
     }
     return groups;
   }
 
   #show(carried: CarriedCode, opener?: EventTarget | null): AgainWindow {
     this.#open = true;
-    this.#opener = opener as Element | undefined;
+    this.#opener = opener as HTMLElement | undefined;
     this.page.say(null);
     return (this.#window = {
       ...carried,
@@ -228,7 +230,7 @@ export class SendAllAgain implements ReactiveController {
     let went = 0;
     let done = 0;
     let refused: unknown;
-    while (left.length > 0 && refused === undefined) {
+    while (left.length > 0) {
       this.host.requestUpdate();
       const oldest = left.at(-1)!;
       try {
@@ -273,6 +275,7 @@ export class SendAllAgain implements ReactiveController {
     if (window.went > 0) this.#sent.set(window.code, window.done);
     if (went === 0) this.page.say("fiscal_filing.again.gone");
     this.#open = false;
+    this.#opener = undefined;
     this.host.requestUpdate();
     void this.page.read();
   }
@@ -343,6 +346,7 @@ export class SendAllAgain implements ReactiveController {
       data-test="send-again"
       heading=${worded("ask", n)}
       .open=${this.#open}
+      .opener=${this.#opener ?? null}
       .dismissible=${!sending}
       @wt-close=${(event: Event) => {
         event.stopPropagation();
@@ -384,7 +388,8 @@ export class SendAllAgain implements ReactiveController {
   #close(): void {
     this.#open = false;
     this.host.requestUpdate();
-    // The window hands focus back to the button that opened it, unless that has gone.
+    // After Stop, focus goes back to the button that opened the window; with no such button, or once
+    // nothing is left to send, to the heading.
     if (!this.#opener?.isConnected)
       focusAsHeading(this.host.shadowRoot!.querySelector<HTMLElement>("[data-test=cases] h2")!);
   }

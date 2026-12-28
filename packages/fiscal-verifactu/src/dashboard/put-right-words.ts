@@ -47,7 +47,7 @@ export const REFUSAL_WORDS: Record<RemedyRefusal, AeatCertificateKey> = {
   "sale.correction_breakdown_invalid": "fiscal_filing.refused.correction_breakdown",
 };
 
-/** What a case hands to the page a sign-in draws anew. */
+/** The hand-over's key across a sign-in that draws the page anew: one case, or one code's window. */
 export const CARRIED_CASE = "fiscal-filing.case";
 
 export const CASE_CHANGED: ReadonlySet<string> = new Set(

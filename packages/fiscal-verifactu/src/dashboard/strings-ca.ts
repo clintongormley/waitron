@@ -267,8 +267,8 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.again.send": "Torna a enviar-ne {count}",
   "fiscal_filing.again.ask": "Vols tornar a enviar {count} factures?",
   "fiscal_filing.again.ask_one": "Vols tornar a enviar 1 factura?",
-  "fiscal_filing.again.said": "L’AEAT les ha rebutjat amb el codi {code}",
-  "fiscal_filing.again.said_one": "L’AEAT l’ha rebutjat amb el codi {code}",
+  "fiscal_filing.again.said": "L’AEAT les ha rebutjades amb el codi {code}",
+  "fiscal_filing.again.said_one": "L’AEAT l’ha rebutjada amb el codi {code}",
   "fiscal_filing.again.same": "Conserven els mateixos números, dates i imports.",
   "fiscal_filing.again.same_one":
     "Conserva el mateix número, la mateixa data i els mateixos imports.",

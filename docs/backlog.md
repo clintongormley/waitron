@@ -850,7 +850,7 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 - **A refused invoice an old box had already sent again keeps an open filing case after an emergency
   switch** (left open by A2571, 2026-12-28). The old box hands back the refusal without its decision
   (`packages/fiscal-verifactu/src/handover-return.ts`), so the "need someone to decide" alert counts
-  it, while Fiscal filing offers no fix for it and leaves it out of "Refused".
+  it, while Fiscal filing offers no fix that works for it and leaves it out of "Refused".
 
 - **Resetting a box without a terminal** — open for boxes that joined another box and for production USB erase. [Detail](backlog/box.md#resetting-a-box-without-a-terminal)
 

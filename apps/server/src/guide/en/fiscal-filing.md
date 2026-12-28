@@ -79,9 +79,9 @@ invoice again. Use **Change customer** on the till instead.
 When AEAT answers with a technical error of its own, no case opens and there is nothing to do: the box
 sends the record again by itself.
 
-When two or more invoices were refused with the same code, a line above the list says how many, with
-one button, for example **Send 200 again**. An administrator presses it, then again in the window, to
-send them all.
+When two or more invoices that offer **Send again** were refused with the same code, a line above the
+list says how many, with one button, for example **Send 200 again**. An administrator presses it,
+then again in the window, to send them all.
 
 When AEAT refuses a receipt already cancelled in Waitron, its case stays open beside a
 **Cancellation set aside** case, and Fiscal filing offers no fix for either.
