@@ -46,6 +46,7 @@ export type {
   InputVatRateLine,
   InputVatReturn,
   InputVatSummary,
+  OldBoxFigures,
   OriginCashUp,
   OverdueOrder,
   PeriodVatInput,

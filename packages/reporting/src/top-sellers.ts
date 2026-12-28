@@ -145,6 +145,14 @@ export async function computeTopSellers(
   }
   const nodeClause = nodeScopeClause(input.nodeIds);
   const bills = await closedBills(tx, input, window);
+  // Read first: SQLite refuses the main query as nested too deep with these inside it.
+  const idsOf = async (query: SQL) =>
+    JSON.stringify((await tx.execute<{ id: string }>(query)).rows.map((row) => row.id));
+  const issued = await idsOf(
+    sql`select s.id from sales s where ${issuedSalesClause(window)} ${nodeClause}`,
+  );
+  const reversed = await idsOf(sql`select s.id from sale_voids sv join sales s on s.id = sv.sale_id
+    where ${reversedSalesClause(window)} ${nodeClause}`);
   // A full invoice made from a receipt, or for another customer, repeats a row's whole quantity, the
   // portions already gone included, so a copied row is read as the row it repeats. A dish added after
   // the receipt was printed is not matched when that receipt becomes a full invoice.
@@ -181,18 +189,14 @@ export async function computeTopSellers(
         sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, sl.line_no, 1 as sign
       from sale_lines sl
       join sales s on s.id = sl.sale_id
-      where ${issuedSalesClause(window)}
+      where s.id in (select value from json_each(${issued}))
         and sl.advance_role is null
-        ${nodeClause}
       union all
       select sl.id, sl.sale_id, sl.name, sl.variant_name, sl.quantity, sl.line_total,
         sl.line_gross, sl.set_menu_role, sl.set_menu_part, sl.corrects_line_id, sl.line_no, -1
-      from sale_voids sv
-      join sales s on s.id = sv.sale_id
-      join sale_lines sl on sl.sale_id = s.id
-      where ${reversedSalesClause(window)}
+      from sales s join sale_lines sl on sl.sale_id = s.id
+      where s.id in (select value from json_each(${reversed}))
         and sl.advance_role is null
-        ${nodeClause}
     ),
     -- A dish row's part of a divided set menu's price, as net (rounded half away from zero), and
     -- the sale whose set menu it was divided from: for a row naming a line, the sale

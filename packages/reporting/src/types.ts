@@ -241,6 +241,12 @@ export interface DepartmentTakings {
   billsClosed: ClosedBills;
 }
 
+/** What an old box handing its records back that day added: it is in the day's totals already. */
+export interface OldBoxFigures {
+  gross: Decimal;
+  received: Decimal;
+}
+
 export interface DailyClose {
   /** The first box in `DailyCloseInput.nodeIds`, or omitted for a venue-wide close. */
   nodeId?: NodeId;
@@ -250,6 +256,7 @@ export interface DailyClose {
   cash: CashUp;
   counts: CloseCounts;
   departmentTakings: DepartmentTakings[];
+  fromOldBox?: OldBoxFigures;
 }
 
 /** One currently-open order whose worst UNSERVED line has crossed into `overdue` or `forgotten` —

@@ -123,7 +123,7 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
  * and is not listed. */
 export const TABLES_THAT_STAY: Readonly<Record<string, readonly string[]>> = {
   "a record of what happened, which a new venue starts without": columns(`
-    day_reports incidents invoice_deliveries reconciliation_runs`),
+    day_reports incidents invoice_deliveries reconciliation_runs returned_rows`),
   "the fiscal declaration and invoice names, which belong to one installation": columns(`
     declaraciones_responsables invoice_series`),
   "a booking, a visit, or an open bill or order": columns(`

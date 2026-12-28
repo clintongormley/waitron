@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm";
 import { removedLine, type Transaction } from "@waitron/db";
 import { centsToDecimal, decimalToCents, shareByWeight } from "@waitron/shared";
+import { arrivedOr } from "./business-day.js";
 import { cashMovements } from "./cash-up.js";
 import type { DailyCloseInput } from "./types.js";
 
@@ -27,7 +28,8 @@ export async function tipMovements(
       case when m.refund_id is null then 0 else (
         select coalesce(sum(r.tip_amount - r.kept_tip_amount), 0)
         from refunds r
-        where r.state = 'completed' and (r.completed_at, r.id) < (m.moved_at, m.refund_id)
+        where r.state = 'completed'
+          and (${arrivedOr(sql`r.id`, sql`r.completed_at`)}, r.id) < (m.moved_at, m.refund_id)
           and (r.bill_payment_id = m.payment_id or r.tender_id = m.payment_id
             or r.tender_id in (select id from tenders where bill_payment_id = m.payment_id))
       ) end as returnedBefore

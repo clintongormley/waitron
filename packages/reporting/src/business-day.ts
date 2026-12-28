@@ -1,6 +1,6 @@
 import { eq, inArray, sql } from "drizzle-orm";
 import type { SQL } from "drizzle-orm";
-import { cameBackSql, correctivesOf, nodes, readVenueClock, type Transaction } from "@waitron/db";
+import { nodes, readVenueClock, type Transaction } from "@waitron/db";
 import {
   businessDayAt,
   businessDayBoundaryAt,
@@ -238,10 +238,27 @@ export function closedAfterReport(at: SQL, closedAt: SQL): SQL {
 export const closeCorrectionAt = (re: SQL): SQL => sql`iif(${re}.reopened_by_close,
   (select issued_at from sales where working_order_id = ${re}.working_order_id), ${re}.reopened_at)`;
 
-/** When the sale `alias` counts: one the day close filed, when its bill was opened, or at
- * {@link closeCorrectionAt}, unless it is late ({@link closedAfterReport}); any other, when issued. Not
- * for another box's returned correction, which {@link saleInTradingWindow} dates by its receipt. */
-export function saleCountsAt(alias: string): SQL {
+/** When the row `id` counts: when it arrived, if the old box handed it back, else `at`. */
+export const arrivedOr = (id: SQL, at: SQL): SQL =>
+  sql`coalesce((select back.returned_at from returned_rows back where back.row_id = ${id}), ${at})`;
+
+const arrivedIn = (window: WindowClause): SQL =>
+  sql`select row_id from returned_rows where ${window(sql`returned_at`)}`;
+
+/** False for a row the old box handed back outside `window`. */
+const ownUnlessArrivedIn = (window: WindowClause, id: SQL): SQL =>
+  sql`coalesce((select ${window(sql`back.returned_at`)} from returned_rows back
+    where back.row_id = ${id}), 1)`;
+
+/** Whether the row `id`, dated `at` where it was made, counts in `window`: one the old box handed back
+ * only when it arrived. */
+export const countsIn = (window: WindowClause, id: SQL, at: SQL): SQL =>
+  sql`((${window(at)}) or ${id} in (${arrivedIn(window)})) and ${ownUnlessArrivedIn(window, id)}`;
+
+/** When the sale `alias`, not handed back by the old box, counts: one the day close filed, when its
+ * bill was opened, or at {@link closeCorrectionAt}, unless it is late ({@link closedAfterReport}); any
+ * other, when issued. */
+function ownSaleCountsAt(alias: string): SQL {
   const sale = (column: string) => sql.raw(`${alias}.${column}`);
   const inTime = sql`case ${sale("source")} when 'business_day_close' then coalesce(
     (select ${closeCorrectionAt(sql`re`)} from bill_reopenings re
@@ -251,6 +268,10 @@ export function saleCountsAt(alias: string): SQL {
   return sql`(case when ${closedAfterReport(inTime, sale("issued_at"))} then ${sale("issued_at")}
     else coalesce(${inTime}, ${sale("issued_at")}) end)`;
 }
+
+/** When the sale `alias` counts. */
+export const saleCountsAt = (alias: string): SQL =>
+  arrivedOr(sql.raw(`${alias}.id`), ownSaleCountsAt(alias));
 
 /**
  * `leaveOutCredits` tests `credits_sale_id` here, under the named `sales_issued_idx`: on `s`, with
@@ -273,23 +294,12 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
       and not ${closedAfterReport(closeCorrectionAt(sql`re`), sql`correction.issued_at`)}
     union all
-    -- A returned correction names no reopening here. The original receipt dates it,
-    -- even when it became a full invoice later. The unary + keeps the planner on
-    -- sales_corrects_idx: off it, it reads every sale to find those the day close filed.
-    select back.id from sales own indexed by sales_issued_idx
-    cross join sales back on ${correctivesOf(sql`back`, sql`own.id`)}
-    where ${window(sql`own.issued_at`)} and own.corrects_sale_id is null
-      and not exists (select 1 from sale_reissues made indexed by sale_reissues_invoice_key
-        where made.invoice_sale_id = own.id)
-      and +back.source = 'business_day_close' and ${cameBackSql(sql`back`)}
-    union all
-    -- Also a receipt another box's day close issued, which names no order here.
     select late.id from sales late indexed by sales_issued_idx
     where ${window(sql`late.issued_at`)} and late.source = 'business_day_close'
-      and (late.corrects_sale_id is null
-        or exists (select 1 from bill_reopenings own where own.corrective_sale_id = late.id))
-      and ${saleCountsAt("late")} = late.issued_at
-  )`;
+      and ${ownSaleCountsAt("late")} = late.issued_at
+    union all
+    ${arrivedIn(window)}
+  ) and ${ownUnlessArrivedIn(window, sql`s.id`)}`;
 }
 
 /** A condition on `sales s`. Sales and their voids in the same trading window cancel. */
@@ -297,7 +307,8 @@ export function issuedSalesClause(window: WindowClause): SQL {
   return sql`${saleInTradingWindow(window, true)}
       and ${notReplacementClause()}
       and ${notReissuedClause()}
-      and not exists (select 1 from sale_voids vd where vd.sale_id = s.id and ${window(sql`vd.voided_at`)})`;
+      and not exists (select 1 from sale_voids vd where vd.sale_id = s.id
+        and ${countsIn(window, sql`vd.id`, sql`vd.voided_at`)})`;
 }
 
 /**
@@ -307,7 +318,7 @@ export function issuedSalesClause(window: WindowClause): SQL {
  * `recordVoid` itself does not refuse them; nothing guards it.
  */
 export function reversedSalesClause(window: WindowClause): SQL {
-  return sql`${window(sql`sv.voided_at`)}
+  return sql`${countsIn(window, sql`sv.id`, sql`sv.voided_at`)}
       and not (${saleInTradingWindow(window)})
       and ${notReplacementClause()}`;
 }

@@ -3,6 +3,7 @@ import { validateBusinessDay, validateCutover, validateTimeZone } from "./busine
 import { computeDepartmentClosedBills } from "./closed-bills.js";
 import { computeCashUp } from "./cash-up.js";
 import { computeCloseCounts } from "./counts.js";
+import { computeOldBoxFigures } from "./old-box-figures.js";
 import { computeVatSummary } from "./vat-summary.js";
 import type { DailyClose, DailyCloseInput, DepartmentTakings } from "./types.js";
 
@@ -28,6 +29,7 @@ export async function computeDailyClose(
   const { cash, departmentTakings } = await computeCashUp(tx, input);
   const counts = await computeCloseCounts(tx, input);
   const departmentBills = await computeDepartmentClosedBills(tx, input);
+  const fromOldBox = await computeOldBoxFigures(tx, input);
   const departments = new Map<string | null, DepartmentTakings>(
     departmentTakings.map((row) => [row.departmentId, row]),
   );
@@ -51,5 +53,6 @@ export async function computeDailyClose(
     cash,
     counts,
     departmentTakings: sortedDepartments,
+    ...(fromOldBox && { fromOldBox }),
   };
 }
