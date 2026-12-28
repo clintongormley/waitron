@@ -559,6 +559,15 @@ type Previewed =
   | { plan: GiveBackPlan; written: number }
   | { refusal: { code: string; params: unknown }; written: number };
 
+function recordsNeedChecking() {
+  const unsound = vi.spyOn(venue.backend, "checkIntegrity").mockResolvedValue({
+    ok: false,
+    checked: 1,
+    issues: [{ code: "predecessor-hash-mismatch", params: {} }],
+  } as Awaited<ReturnType<typeof venue.backend.checkIntegrity>>);
+  onTestFinished(() => unsound.mockRestore());
+}
+
 /** `planGiveBack`'s answer or refusal for `request`, and how many rows it wrote. */
 async function preview(
   saleId: string,
@@ -1666,12 +1675,7 @@ describe("planGiveBack: goodwill and the extra", () => {
   it("gives goodwill back as a plain refund while the records need checking", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ cash: "34.00" }]);
-    const unsound = vi.spyOn(venue.backend, "checkIntegrity").mockResolvedValue({
-      ok: false,
-      checked: 1,
-      issues: [{ code: "predecessor-hash-mismatch", params: {} }],
-    } as Awaited<ReturnType<typeof venue.backend.checkIntegrity>>);
-    onTestFinished(() => unsound.mockRestore());
+    recordsNeedChecking();
     expect(await preview(saleId, ask("goodwill", "10.00"))).toEqual(
       planned([{ kind: "refund", amount: "10.00", way: "cash" }]),
     );
@@ -1992,6 +1996,20 @@ async function giveBody(saleId: string, request: GiveBackRequest) {
     expected: (previewed.json as unknown as GiveBackPlan).parts,
     refundsSeen: (await read(saleId)).refundIds,
   };
+}
+
+async function plainRefundBody(payment: "reader" | "cash", cashInstead = false) {
+  const b = await tab(FIVE);
+  const saleId = await pay(b, [payment === "reader" ? { reader: "34.00" } : { cash: "34.00" }]);
+  recordsNeedChecking();
+  const way = payment === "reader" ? await tenderOf(saleId, "card") : "cash";
+  const request = ask("goodwill", "18.50", {
+    way,
+    ...(cashInstead ? { cashInstead: true as const } : {}),
+  });
+  const body = await giveBody(saleId, request);
+  expect(body.expected).toEqual([{ kind: "refund", way, amount: "18.50" }]);
+  return { saleId, request, body };
 }
 
 const give = (saleId: string, body: unknown, cookie = adminCookie, app = venue.app) =>
@@ -2575,13 +2593,8 @@ describe("POST …/give-back in cash", () => {
     },
   );
 
-  it("refuses clock.unconfirmed on a give-back of a cancelled dish alone, writing nothing", async () => {
-    const b = await tab(FIVE);
-    const saleId = await pay(b, [{ cash: "34.00" }]);
-    await cancel(b, "Paella", "1", true);
-    const paella = [lineOf(await read(saleId), "Paella").id];
-    const body = await giveBody(saleId, ask("dishes", "18.50", { lineIds: paella }));
-    expect(body.expected).toEqual([expect.objectContaining({ kind: "refund", amount: "18.50" })]);
+  it("refuses clock.unconfirmed on a plain refund alone, writing nothing", async () => {
+    const { saleId, body } = await plainRefundBody("cash");
     const gated = venue.appWith({ backend: gateSeatOnStartClock(venue.backend, () => true) });
     const before = effects();
     expectRefusedUnwritten(
@@ -3230,21 +3243,6 @@ describe("POST …/give-back: one PIN for the rights it needs (5.4)", () => {
 });
 
 describe("POST …/give-back: who may give money back (one refund rule)", () => {
-  /** A receipt paid on the reader whose paella was cancelled, and the plain refund of it. */
-  async function cancelledPaellaOnReader(cashInstead = false) {
-    const b = await tab(FIVE);
-    const saleId = await pay(b, [{ reader: "34.00" }]);
-    await cancel(b, "Paella", "1", true);
-    const reader = await tenderOf(saleId, "card");
-    const paella = [lineOf(await read(saleId), "Paella").id];
-    const request = ask("dishes", "18.50", {
-      lineIds: paella,
-      way: reader,
-      ...(cashInstead ? { cashInstead: true as const } : {}),
-    });
-    return { saleId, request, body: await giveBody(saleId, request) };
-  }
-
   it("requires approval to return a cash tip from today's receipt and checks another person's replay", async () => {
     const b = await tab(FIVE);
     await seedCashWithTip(venue.db, b.billId, venue.operatorId);
@@ -3273,7 +3271,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
   });
 
   it("gives a card payment back to the card for a person who only takes payments, with no PIN", async () => {
-    const { saleId, request, body } = await cancelledPaellaOnReader();
+    const { saleId, request, body } = await plainRefundBody("reader");
     expect(await preview(saleId, request, { authority: holding("payment.take") })).toMatchObject({
       plan: { needs: [] },
     });
@@ -3286,14 +3284,14 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
   });
 
   it("names payment.take as what a person lacking it needs to give a card payment back to the card", async () => {
-    const { saleId, request } = await cancelledPaellaOnReader();
+    const { saleId, request } = await plainRefundBody("reader");
     expect(await preview(saleId, request, { authority: holding("sale.refund") })).toMatchObject({
       plan: { needs: ["payment.take"] },
     });
   });
 
   it("refuses cash back for a card payment to a person who only takes payments, naming sale.refund, writing nothing", async () => {
-    const { saleId, request, body } = await cancelledPaellaOnReader(true);
+    const { saleId, request, body } = await plainRefundBody("reader", true);
     expect(await preview(saleId, request, { authority: holding("payment.take") })).toMatchObject({
       plan: { needs: ["sale.refund"] },
     });
@@ -3307,7 +3305,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
   });
 
   it("gives cash back for a card payment on a holder's PIN, recording the holder", async () => {
-    const { saleId, body } = await cancelledPaellaOnReader(true);
+    const { saleId, body } = await plainRefundBody("reader", true);
     const { answer, pins } = await pinsCheckedDuring(() =>
       give(saleId, { ...body, override: supervisor() }, venue.cookie),
     );
@@ -3319,7 +3317,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
   });
 
   it("answers the person's own repeat of cash back given on a holder's PIN without the PIN, and refuses it to another person lacking sale.refund", async () => {
-    const { saleId, body } = await cancelledPaellaOnReader(true);
+    const { saleId, body } = await plainRefundBody("reader", true);
     const first = await give(saleId, { ...body, override: supervisor() }, venue.cookie);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     const after = effects();
@@ -3334,7 +3332,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
   });
 
   it("asks a person who holds neither right for a holder's PIN again when they repeat cash back given on one", async () => {
-    const { saleId, body } = await cancelledPaellaOnReader(true);
+    const { saleId, body } = await plainRefundBody("reader", true);
     const nobody = await signedInHolding([], "9753");
     const first = await give(saleId, { ...body, override: supervisor() }, nobody.cookie);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
@@ -3350,7 +3348,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
 
   it("gives cash back for a card payment to a holder of sale.refund with no PIN, recording them", async () => {
     const holder = await signedInHolding(["payment.take", "sale.refund"], "8531");
-    const { saleId, request, body } = await cancelledPaellaOnReader(true);
+    const { saleId, request, body } = await plainRefundBody("reader", true);
     expect(
       await preview(saleId, request, { authority: holding("payment.take", "sale.refund") }),
     ).toMatchObject({ plan: { needs: [] } });
@@ -3368,11 +3366,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
   });
 
   it("asks sale.refund for cash given back from a cash payment received on an earlier trading day by the box's trusted clock", async () => {
-    const b = await tab(FIVE);
-    const saleId = await pay(b, [{ cash: "34.00" }]);
-    await cancel(b, "Paella", "1", true);
-    const paella = [lineOf(await read(saleId), "Paella").id];
-    const body = await giveBody(saleId, ask("dishes", "18.50", { lineIds: paella }));
+    const { saleId, body } = await plainRefundBody("cash");
     const later = venue.appWith({ clock: clockAt(Date.now() + 3 * 86_400_000) });
     const before = effects();
     const answer = await give(saleId, body, venue.cookie, later);
@@ -3386,11 +3380,7 @@ describe("POST …/give-back: who may give money back (one refund rule)", () => 
   });
 
   it("answers a repeat of a same-day cash give-back after the trading day changes, as of the first press, and refuses it to a person holding neither right", async () => {
-    const b = await tab(FIVE);
-    const saleId = await pay(b, [{ cash: "34.00" }]);
-    await cancel(b, "Paella", "1", true);
-    const paella = [lineOf(await read(saleId), "Paella").id];
-    const body = await giveBody(saleId, ask("dishes", "18.50", { lineIds: paella }));
+    const { saleId, body } = await plainRefundBody("cash");
     const first = await give(saleId, body, venue.cookie);
     expect(first.status, JSON.stringify(first.json)).toBe(200);
     const after = effects();
