@@ -133,9 +133,9 @@ para rexistralo sen abrir ningún caixón. Se non hai caixóns, só verás **Fó
 A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,
 imprímese na impresora de tíckets do local para un tícket ou na de facturas para unha factura
 completa ([Impresoras do local](printers.md#venue-printers)). Se non se pode enviar nin imprimir
-así, queda sen enviar e o panel amosa un aviso. En **Busca unha conta** no punto de venda podes imprimila
+así, queda sen enviar e o panel amosa un aviso. En **Contas** no punto de venda podes imprimila
 ou enviala por correo
-([Busca unha conta](table-service.md#find-a-bill)).
+([Contas](table-service.md#find-a-bill)).
 
 En **Descarga para a asesoría (XLSX)**, en **Vendas e cobramentos**, mira a fila da rectificación
 en vez da do orixinal. Os títulos das columnas dependen do idioma do local.

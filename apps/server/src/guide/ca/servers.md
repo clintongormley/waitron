@@ -405,7 +405,7 @@ i el nou també en va emetre una factura. Si els clients van pagar als dos servi
 [retorna el pagament del nou](table-service.md#give-money-back).
 Si pots exportar informes, descarrega el full de càlcul amb la mateixa llista per a la gestoria.
 
-Respon per les [comandes en línia per recollir](table-service.md#copied-collection) a **Cerca un compte**.
+Respon per les [comandes en línia per recollir](table-service.md#copied-collection) a **Comptes**.
 
 L’avís dels informes també indica si hi ha factures retornades registrades, independentment
 de les dates triades. Segueix **Comprova els intervals del traspàs** i, a sota, revisa les dates

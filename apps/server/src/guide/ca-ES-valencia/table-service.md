@@ -189,10 +189,10 @@ Si veus **Opcions del tiquet** o **Opcions de la factura**, toca eixa opció per
 Si no canvies eixes opcions, Waitron demana la impressió quan ixes de **Cobrat**.
 Si l’estat de l’entrega és un enllaç, toca’l per a comprovar l’entrega, tornar-ho a provar,
 triar una altra impressora o enviar el document per correu quan siga possible.
-Per a obtindre una còpia d’un tiquet imprés, obri’l en **Busca un compte** i tria **Torna a imprimir**.
+Per a obtindre una còpia d’un tiquet imprés, obri’l en **Comptes** i tria **Torna a imprimir**.
 Si un altre compte encara s’ha de cobrar, prem **Cobra** amb el nom d’eixe compte, o torna a la taula.
 Tria **Fes una factura completa** abans de cobrar. Per a una factura completa després del cobrament, obri el tiquet des de
-**⋮** → **Factura completa** en el compte pagat o des de **Busca un compte**.
+**⋮** → **Factura completa** en el compte pagat o des de **Comptes**.
 
 Si no hi ha cap impressora assignada, **Cobrat** ho indica. Obri l’enllaç d’entrega per a enviar el tiquet per correu si pots. Si no s’imprimeix ni s’envia, apareix en **Avisos** del tauler.
 
@@ -214,7 +214,7 @@ prem **Fet**. El servidor sol·licita qualsevol tiquet pendent quan ixes. Si la 
 encara no s’ha imprés, imprimix-lo des de la venda. Si en eixir la caixa diu **No s’ha pogut imprimir el tiquet.**, el servidor ha rebutjat la impressió o no ha respost; el compte continua tancat i el servidor imprimix el tiquet tot sol uns deu minuts després del cobrament. No tornes a cobrar. Si el dispositiu no té impressora de tiquets, tria’n una
 o envia el correu abans de tancar; si no, el tauler mostra el tiquet com a no lliurat, i s’imprimix si el dispositiu en té una en el termini d’un dia, tret que ja l’hages imprés des de **Comandes**. La taula la tanques a banda.
 Si el client ja té un tiquet, imprimix-ne una còpia només si en demana un altre.
-Per a un document més tard, obri la venda en **Busca un compte** i tria **Torna a imprimir**.
+Per a un document més tard, obri la venda en **Comptes** i tria **Torna a imprimir**.
 
 ## Comprova un pagament amb targeta abans de cancel·lar {#cancel-pending-card}
 
@@ -230,7 +230,7 @@ o de cobrar-ne l’últim pagament. La tria guardada permet que el compte supere
 o imprimir-lo amb **Imprimix el compte** emet la factura; registrar-lo sense cobrar amb **Tanca sense
 cobrar** també l’emet, i l’import queda pendent de pagament. Si el compte continua obert, al final de la jornada Waitron espera que es resolguen els pagaments pendents, lleva els plats que no cobrarà i emet la factura per la resta.
 
-Si ja has enviat una comanda del Taulell, obri-la en **Busca un compte**. Si pots prendre comandes
+Si ja has enviat una comanda del Taulell, obri-la en **Comptes**. Si pots prendre comandes
 i encara no s’ha emés el tiquet, tria **Cobra** → **Tot el compte** → **Fes una factura completa**.
 
 En una taula, obri **Factura completa** des de **⋮** a la part de dalt de la comanda. També pots triar
@@ -239,15 +239,15 @@ Quan ajuntes comptes o mous tots els plats a un altre compte, Waitron pregunta a
 d’una factura completa.
 
 Si la taula continua oberta, selecciona el compte pagat i tria **⋮** → **Factura completa** per a obrir el tiquet.
-També el pots obrir en **Busca un compte**. En el tiquet, tria **Passa a factura completa**.
+També el pots obrir en **Comptes**. En el tiquet, tria **Passa a factura completa**.
 Introduïx les dades del client, tria com
 enviar-la en **Envia la factura** i torna a triar **Passa a factura completa**. Waitron emet
 un abonament del tiquet, després la factura completa en el seu lloc, i obri la factura completa. Si algun dels
 dos no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler. Si Waitron no n’ha enviat cap ni a una
-impressora ni per correu, imprimix o envia per correu la factura completa més tard des de **Busca un compte**, i l’abonament s’envia amb la factura. Una devolució
+impressora ni per correu, imprimix o envia per correu la factura completa més tard des de **Comptes**, i l’abonament s’envia amb la factura. Una devolució
 feta després va en la factura completa.
 
-Per a canviar el client d’una factura completa, obri-la en **Busca un compte** i tria **Canvia el
+Per a canviar el client d’una factura completa, obri-la en **Comptes** i tria **Canvia el
 client**. La pantalla s’obri amb les dades del client. Corrigix-les i tria **Emet la factura
 actualitzada**: Waitron emet una correcció de factura amb estes dades, i els imports no canvien.
 Amb un altre número fiscal, tipus de document o país emissor, el botó diu **Emet la factura nova**: Waitron anul·la la factura,
@@ -259,7 +259,7 @@ el mateix: el compte es cobra després com sempre. Una factura de [pagament ajor
 a un altre client.
 
 Un compte imprés encara sense cobrar, o un compte els clients del qual se n’han anat sense pagar, també es pot passar a factura completa:
-tria **Fes una factura completa** en **Cobra**, o en la finestra que obri **Busca un compte** per a eixe
+tria **Fes una factura completa** en **Cobra**, o en la finestra que obri **Comptes** per a eixe
 compte, i després **Passa a factura completa**. El compte es cobra després com sempre.
 
 Has guardat una factura completa per error? Torna a obrir **Factura completa** i tria **Fes un
@@ -327,10 +327,9 @@ en una altra província, introduïx-ne l’adreça i comprova **Província** dur
 
 Si **Local** perd la connexió amb el servidor, tria **Torna-ho a provar** per a tornar a carregar els ajustos afectats.
 
-## Busca un compte {#find-a-bill}
+## Comptes {#find-a-bill}
 
-Obri **Busca un compte** des de **Més** (☰). Amb [Reserves activat](modules.md#bookings-state), la caixa en
-diu **Busca un compte o una reserva** i, amb Reserves desactivat, **Busca un compte o tiquet**.
+Toca **Comptes** en la barra inferior.
 
 **Obertes** mostra primer els comptes més recents, sense límit de data. Toca una taula,
 una comanda aparcada o pendent de lliurar, un compte sense pagar o una devolució en curs.
@@ -361,7 +360,7 @@ Obri una fila **Pagat de més** per a retornar l’import sobrant o deixar-lo to
 
 Si la llista no es carrega, tria **Torna-ho a provar**. La busca i les dates triades es mantenen.
 
-En un tiquet o en un justificant de devolució, tria **Busca un compte** o usa el botó Enrere del navegador per a tornar a
+En un tiquet o en un justificant de devolució, tria **Comptes** o usa el botó Enrere del navegador per a tornar a
 la busca.
 
 La correcció que Waitron registra quan un encarregat marca com a no presentada, o cancel·la, una
@@ -371,7 +370,7 @@ factura que no s’haja enviat per correu i tria **Envia per correu electrònic*
 
 ## Busca, canvia o cancel·la una reserva {#find-booking}
 
-Quan un client telefone per una reserva, obri **Busca un compte** i escriu el seu nom o el telèfon. Les
+Quan un client telefone per una reserva, obri **Comptes** i escriu el seu nom o el telèfon. Les
 reserves de hui en avant ixen les primeres, davall de **Pròximes** si la busca també troba visites
 anteriors. Prem la reserva per a veure’n les dades.
 
@@ -386,7 +385,7 @@ en el tauler, en **Reserves**, on un encarregat també pot decidir què fer amb 
 
 ## Tria un document i una impressora {#invoice-printer}
 
-Obri una venda en **Busca un compte** per a revisar-ne el tiquet en el format de paper de 80 mm. El tiquet usa
+Obri una venda en **Comptes** per a revisar-ne el tiquet en el format de paper de 80 mm. El tiquet usa
 l’idioma en què es va emetre. Per a una còpia en paper, tria **Torna a imprimir**. En el full que s’obri, tria una
 **Impressora**: les impressores A4 i després les de tiquets, amb la impressora de tiquets d’este dispositiu en primer lloc mentre estiga encesa,
 i les altres que pot usar este dispositiu pel seu nom. Les impressores A4, i les impressores de tiquets que imprimixen sencera una factura completa, només apareixen
@@ -397,7 +396,7 @@ i deixa el tiquet obert. Les teues tries valen només per a eixa impressió: la 
 dispositiu no canvia. Si l’original no s’ha imprés, s’imprimix; si no, s’imprimix una còpia. En un
 compte, el tiquet original només s’imprimix en la impressora de tiquets d’este dispositiu. Les dos versions d’una factura completa conserven les dades del client registrades.
 
-Si és possible que una factura completa vinculada a un compte s’haja imprés, obri-la en **Busca un compte**
+Si és possible que una factura completa vinculada a un compte s’haja imprés, obri-la en **Comptes**
 i comprova primer la impressora d’oficina indicada. Si no s’ha imprés, tria **Torna a imprimir**. La
 finestra mostra què passa després. Tria **Impressora de factures** per a enviar-la a una altra impressora.
 
@@ -408,14 +407,14 @@ En la llista **Impressora de factures**, tria **Hereta** per a seguir el perfil.
 en **Equipament d’este dispositiu** en la caixa. Si no s’ha pogut guardar, tria **Torna-ho a provar**; tria **Torna-ho
 a provar** si la llista no s’ha pogut carregar.
 
-En el tiquet d’una venda que no s’ha obert des de **Busca un compte**, tria **Imprimix o reimprimix**. Per a una factura
+En el tiquet d’una venda que no s’ha obert des de **Comptes**, tria **Imprimix o reimprimix**. Per a una factura
 completa, tria **Tiquet** o **Factura**. Tria una impressora de la llista del teu dispositiu: **Hereta**
 seguix el perfil, i qualsevol altra tria es guarda per a este dispositiu; si un altre
 dispositiu porta la impressora de tiquets, Waitron et pregunta abans que te la quedes. Després prem **Imprimix a
 {printer}** o **Imprimix una còpia a {printer}**. Una còpia demana l’idioma quan n’hi ha més d’un
 disponible; cancel·lar, canviar el document o la impressora, i **Arrere** no imprimixen res.
 
-Per a una factura completa antiga sense compte, una correcció de factura o una factura d’anul·lació, obri-la en **Busca un compte** i tria
+Per a una factura completa antiga sense compte, una correcció de factura o una factura d’anul·lació, obri-la en **Comptes** i tria
 **Torna a imprimir**, i després una impressora A4 per al format de factura o, una vegada s’haja completat un original, una
 impressora de tiquets per a una còpia compacta.
 Una correcció de factura, una factura d’anul·lació o una factura completa feta a partir d’un tiquet també es poden enviar per correu des d’allí: tria
@@ -433,8 +432,7 @@ abans de tornar-la a enviar.
 
 Des de l’avís d’entrega d’una factura completa, tria **Ves a Comandes** per a obrir eixa factura. Els altres avisos
 de factura no tenen botó, i tampoc el d’una factura completa feta a partir d’un tiquet o emesa amb **Emet la
-factura nova**: quan un diu que la factura no ha arribat al client, obri-la en **Busca un
-compte** en una caixa per a imprimir-la o enviar-la per correu. Un tiquet també té avís quan el seu correu ha fallat o
+factura nova**: quan un diu que la factura no ha arribat al client, obri-la en **Comptes** en una caixa per a imprimir-la o enviar-la per correu. Un tiquet també té avís quan el seu correu ha fallat o
 pot ser que no haja arribat, quan no hi havia cap impressora per a ell, quan la impressora
 no ha pogut imprimir el tiquet d’un compte que ha quedat sense pagar, o quan no s’ha imprés el tiquet d’un compte que continuava obert al final de la
 jornada: **Ves a Comandes** obri la seua comanda, on pots imprimir-lo.
@@ -445,8 +443,7 @@ que siga una factura completa que encara espera la seua impressora. Una factura 
 correcció, que espera una impressora de tiquets desactivada s’imprimix quan la tornes a activar. També
 pots triar **Imprimix en una altra impressora** en la [Cua d’impressió](printers.md#print-queue).
 Un avís d’una correcció de tiquet, una correcció de tiquet
-per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Busca
-un compte** en una caixa per a imprimir-lo o enviar-lo per correu. Cada avís desapareix quan el seu document s’imprimix
+per substitució, un tiquet d’anul·lació o un abonament d’un tiquet no té botó: obri el document en **Comptes** en una caixa per a imprimir-lo o enviar-lo per correu. Cada avís desapareix quan el seu document s’imprimix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.
 
 També reps un avís si un dia després d’emetre un tiquet encara no es pot imprimir o si la
@@ -613,8 +610,8 @@ Si has obert el justificant des de **Cobra**, la part d’un comensal, la revisi
 **Cobra’n un altre**, una confirmació d’**Efectiu**, la pantalla **Cobrat** d’un comensal o
 **Cobra el següent**, utilitza **Arrere**, el botó Enrere del navegador o Esc per a tornar a eixa
 pantalla amb les teues tries intactes.
-Els mateixos controls et tornen a la confirmació d’un pagament del Taulell en **Busca un compte** si hi has obert el justificant.
-Després de facturar, pots obrir la devolució en **Busca un compte**.
+Els mateixos controls et tornen a la confirmació d’un pagament del Taulell en **Comptes** si hi has obert el justificant.
+Després de facturar, pots obrir la devolució en **Comptes**.
 Tria **Imprimix** per a la primera còpia. Pots tornar-la a imprimir des de la **Cua d’impressió** del
 tauler durant set dies.
 
@@ -731,7 +728,7 @@ este dispositiu no accepta, la finestra diu **Este dispositiu no pot retornar es
 En tancar la taula, Waitron lleva els plats que has triat retornar de cada compte pagat. Si l’últim
 tiquet es va enviar per correu i no es va imprimir, i el servidor pot enviar correus, envia el tiquet
 rectificatiu per correu; si no, l’imprimix. Si no pot eixir de cap de les dos maneres, apareix en
-**Avisos** del tauler fins que s’imprimix o s’envia des de la finestra **Devolució** o **Document per al client**, o des de **Busca un compte**.
+**Avisos** del tauler fins que s’imprimix o s’envia des de la finestra **Devolució** o **Document per al client**, o des de **Comptes**.
 A **Devolució**, tria un compte amb diners de més per a tornar la diferència.
 Si només n’hi ha un, la finestra de devolució s’obri directament.
 Si part de la diferència està en un pagament amb el seu propi tiquet o factura, només la pots tornar.
@@ -748,7 +745,7 @@ passen ara a l’estació i, si era l’últim compte de la taula, la taula es t
 primer taulell actiu del departament de la venda. Busca **Taulell** en el passe. En **Taulell**,
 trobaràs la comanda en **En preparació** mentres la cuina encara la prepara. Passa a **A punt per
 lliurar** quan està a punt. Tria **Lliurada** quan els clients l’arrepleguen. Des de la caixa de la
-taula encara pots trobar el seu tiquet en **Busca un compte**. Si el departament no té cap
+taula encara pots trobar el seu tiquet en **Comptes**. Si el departament no té cap
 taulell actiu, utilitza **Recull** en la comanda en **Estacions**.
 
 Una vegada enviats els plats, obri el taulell al qual vas moure el compte imprés de la taula. Toca
@@ -756,7 +753,7 @@ Una vegada enviats els plats, obri el taulell al qual vas moure el compte impré
 on es paga primer i que utilitza números de recollida, la caixa imprimix un resguard amb el número
 si el client paga tot el saldo mentres encara es prepara el menjar. Si es paga des d’**A punt per
 lliurar**, el client conserva la factura que ja té. Si en el compte imprés d’una taula on es paga
-primer queden plats pendents de pagament, obri’l en **Busca un compte** en una caixa que
+primer queden plats pendents de pagament, obri’l en **Comptes** en una caixa que
 puga cobrar en la zona de la taula. El pagament envia els plats pendents.
 
 ## Retorna diners des d’un tiquet {#give-money-back}
@@ -817,7 +814,7 @@ registra la devolució i rectifica el tiquet o la factura. Aleshores el botó di
 8,00 € retornats**. Et cal **Fes devolucions en efectiu**, igual que per a retornar en efectiu.
 
 Després d’una
-devolució correcta, tria **Torna al tiquet** o **Busca un compte**.
+devolució correcta, tria **Torna al tiquet** o **Comptes**.
 
 Per a una targeta introduïda en un altre datàfon, la finestra et demana que primer faces la
 devolució en eixe datàfon. Fes-la, marca **He retornat … en l’altre datàfon** i tria **Registra la
@@ -841,21 +838,20 @@ enviar** mai retornen els mateixos diners dos vegades. Una correcció de factura
 d’anul·lació ix sola quan es registra. La finestra diu on va: per a enviar-la a una altra impressora
 o adreça de correu electrònic, tria **Canvia** abans de retornar els diners. Si la companyia de la
 targeta respon més tard (quan tries **Comprova-ho de nou**, o per si sola), o acabes la devolució des
-de **Busca un compte**, ix igualment de la manera que es va establir quan vas retornar els
+de **Comptes**, ix igualment de la manera que es va establir quan vas retornar els
 diners. Si per a aleshores eixa impressora o eixe correu ja no estan disponibles, no s’envia res i el
-tauler mostra la factura com a no lliurada: obri-la en **Busca un compte** per a imprimir-la
+tauler mostra la factura com a no lliurada: obri-la en **Comptes** per a imprimir-la
 o enviar-la per correu electrònic. Quan la companyia de la targeta respon per si sola, una correcció
 de tiquet o un tiquet d’anul·lació s’envia per correu electrònic a l’adreça a la qual es va enviar el
 tiquet, si el servidor pot enviar correus, en lloc d’imprimir-se. Dona al client el que s’imprimisca.
 Una correcció de tiquet, una correcció de factura, un tiquet d’anul·lació o una factura d’anul·lació
-que no s’imprimix sola es pot imprimir des de **Busca un compte**.
+que no s’imprimix sola es pot imprimir des de **Comptes**.
 Si la caixa no té cap impressora de tiquets que puga usar, una correcció de tiquet o un tiquet d’anul·lació
 s’envia per correu electrònic a l’adreça a la qual es va enviar el tiquet, si el servidor pot enviar correus. Si no pot eixir de cap de les dues
-maneres, apareix en **Avisos** del tauler fins que s’imprimix o s’envia per correu des de **Busca un compte**.
+maneres, apareix en **Avisos** del tauler fins que s’imprimix o s’envia per correu des de **Comptes**.
 
-Si tanques la finestra abans que s’hagen retornat tots els diners, busca el tiquet en **Busca un compte → Obertes**. Si no hi és, la devolució espera en este
-dispositiu: torna a obrir **Devolució** en el tiquet per a continuar. Si hi és, tria’l en **Busca un
-compte** per a continuar:
+Si tanques la finestra abans que s’hagen retornat tots els diners, busca el tiquet en **Comptes → Obertes**. Si no hi és, la devolució espera en este
+dispositiu: torna a obrir **Devolució** en el tiquet per a continuar. Si hi és, tria’l en **Comptes** per a continuar:
 
 - Tria **Efectiu** o una targeta i prem **Retorna** per l’import indicat. Si queden diners per retornar, tria com retornar la resta.
 - **Acaba** registra el que s’ha retornat. Si està disponible quan no es pot registrar la
@@ -1099,7 +1095,7 @@ Envia o lleva els plats sense enviar abans de cobrar el pagament següent.
 Toca una taula en **Plànol**, o la seua fila amb **Sense enviar** entre les tasques de la sala,
 per a tornar a obrir els plats que no has enviat. Quan la taula mostra **Sense enviar**, la seua fila
 en **Per recollir** també els obri, entre les tasques o després de triar la seua estació en **Cuina**
-dins de **Totes les zones**. En una pantalla estreta, obri **Llista** per a vore les tasques.
+dins de **Totes les zones**.
 
 Si la taula és en una altra sala, tria eixa sala en **Taules**. En el plànol, un llapis en el
 cantó marca una taula amb plats sense enviar. Les taules ajuntades compartixen un sol llapis.
@@ -1439,13 +1435,13 @@ ja ha pagat. Si els plats servits es registren com a no pagats en un compte que 
 tiquet, el tiquet s’imprimix en este dispositiu. Si el dispositiu no pot imprimir tiquets, ix per la
 [impressora de tiquets del departament](printers.md#venue-printers). La factura completa s’envia per la via triada. Si
 no es pot imprimir ni enviar, apareix en **Avisos** del tauler: imprimix-lo des de **Comandes**
-allí. Quan el client torne a pagar, obri el compte en **Busca un compte → Obertes** i cobra-hi la resta. La taula continua oberta mentre un altre compte s’haja de
+allí. Quan el client torne a pagar, obri el compte en **Comptes → Obertes** i cobra-hi la resta. La taula continua oberta mentre un altre compte s’haja de
 tancar o quede menjar pagat per servir. Servix el menjar que queda i després tria **Tanca la taula**
 quan tots hagen acabat.
 
 Si vas registrar un compte com a impagat, torna’l a obrir si els clients tornen per a dividir-lo o si el vas tancar per error. Mentre
 la taula encara està oberta, obri **⋮** i tria **Reobri el compte** davall d’eixe compte. Quan la
-taula ja s’ha tancat, obri el compte en **Busca un compte**, tria **Reobri el compte** i
+taula ja s’ha tancat, obri el compte en **Comptes**, tria **Reobri el compte** i
 després tria **El taulell** o una taula lliure o ocupada en **Reobri a**: el compte reobert va allí.
 En el taulell s’obri com a comanda del Taulell i es cobra allí com qualsevol altra.
 
@@ -1468,11 +1464,11 @@ El que passa després depén del compte:
   [impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimix, apareix en
   **Avisos** del tauler: imprimix-lo des de **Comandes** allí.
 - **Queden diners per cobrar:** Waitron registra la resta com a no pagada. Quan el client torne, obri el compte en
-  [**Busca un compte**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i ja s’ha
+  [**Comptes**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i ja s’ha
   imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir.
-- **Els clients han pagat més del que ara suma:** l’import sobrant està en **Busca un compte**, en **Pagat de més**.
+- **Els clients han pagat més del que ara suma:** l’import sobrant està en **Comptes**, en **Pagat de més**.
 - **No hi queda cap plat:** es tanca sense tiquet. Si el tiquet ja s’havia emés, Waitron el corregix a 0,00 €.
 
 **Avisos** diu quants comptes ha tancat el servidor aquella nit. Tria-hi **Mostra els comptes** per a vore’ls en
@@ -1598,7 +1594,7 @@ clients van pagar en el servidor anterior. No ho tornes a cobrar: els cobraries 
 
 ## Comandes en línia per recollir {#copied-collection}
 
-Després d’un canvi d’emergència o d’una restauració, obre **Més → Busca un compte**.
+Després d’un canvi d’emergència o d’una restauració, obre **Comptes**.
 Tria la comanda en **Obertes**. Comprova el pagament a SumUp.
 
 - **No ha pagat**. El client té deu minuts des que toca **Paga**. Si ja han passat, la comanda caduca. Torna a consultar SumUp al cap de deu minuts perquè el client encara pot pagar en una pàgina oberta en el servidor anterior.
@@ -1855,8 +1851,10 @@ grup de tres. La comanda s’obri amb la carta.
 Toca una taula ocupada per a obrir-ne la comanda, o una taula que s’ha de recollir per a marcar-la com
 a recollida.
 
-En una pantalla ampla, pots vore les tasques de la sala al costat del plànol. En una pantalla
-estreta, obri **Llista** per a vore-les. En **Per recollir**, consulta el temps al costat del nom de
+En una pantalla ampla, pots vore les tasques de la sala al costat del plànol.
+En una pantalla estreta, tria l’estació en **Cuina**. En el mòbil, obri la comanda per a enviar els plats o cobrar.
+
+En **Per recollir**, consulta el temps al costat del nom de
 la taula per a saber quant de temps fa que els seus plats estan a punt. Les files s’agrupen per
 estació de preparació, amb l’espera més llarga primer. Quan hages servit tots els plats a punt de la
 taula, toca **Recollit** en qualsevol fila que ho oferisca. Un sol toc marca eixos plats com a
@@ -1881,20 +1879,12 @@ Si atens diverses sales, tria **Totes les zones** en el menú de zones. Cada sal
 més urgent o quantes taules hi ha lliures. Toca una sala per a vore’n el plànol o la llista. Per a
 reprendre una comanda aparcada, toca-la en **Aparcades**, davall de les zones.
 
-En una pantalla estreta, toca **Llista** en **Totes les zones** per a vore els comptes oberts
-agrupats per sala. Davall de les sales, **Aparcades** mostra les comandes sense enviar. **En
-preparació** mostra les comandes de taulell que has enviat però que encara no has cobrat. Toca un
-compte per a obrir-lo, o toca **Busca un compte** per a buscar un tiquet. Toca **Plànol** en **Totes
-les zones** per a tornar a les files de zones.
+Toca **Comptes** per a obrir un compte o buscar un tiquet. Toca **Taules** per a tornar a les zones.
 
-En una pantalla ampla, les tasques de la sala apareixen al costat del plànol. En una pantalla
-estreta, toca **Llista** o **Plànol** a la part de baix. El dispositiu recorda la teua elecció per a
-cada sala. La primera vegada, una sala s’obri en el plànol si té taules en el plànol. Si no, s’obri en
-la llista.
 Quan el plànol mostra **Arrossega per a vore més taules**, arrossega’l per a vore la resta.
 Toca el nom de la zona a la part de baix i busca la marca al costat de la zona actual. Toca una altra
 zona per a canviar-hi, o fes servir les fletxes amunt i avall i prem Retorn. Toca **Més** (☰) per a
-fitxar. Tria **Busca un compte** per a buscar vendes o **Traspassos entre departaments** per
+fitxar. Tria **Traspassos entre departaments** per
 a revisar els traspassos. Tria **Comença el descans** davall del teu nom.
 Fes servir **Acaba el descans** damunt de la barra inferior quan tornes. Tria **Fitxa l’eixida**,
 revisa la teua jornada i confirma per a fitxar l’eixida i tancar la sessió.
@@ -2087,7 +2077,7 @@ retornat tot, el menú mostra **Cancel·la la comanda** en el seu lloc.
 
 Si falla la devolució a la targeta, la comanda continua cancel·lada. En **Avisos** del tauler
 voràs el número de comanda i quant queda per retornar. A la caixa, obri
-**Busca un compte** i busca el tiquet pel número de comanda.
+**Comptes** i busca el tiquet pel número de comanda.
 Comprova la data del tiquet i el saldo abans de retornar-lo.
 Si SumUp ja mostra tot el pagament retornat quan Waitron intenta la devolució a la targeta, no es
 retorna res més, l’avís ho indica i Waitron rebutja **Efectiu**. Si retornes el pagament en
@@ -2211,7 +2201,7 @@ que vols reobrir el compte abans de portar-te al cobrament. Quan selecciones nom
 en **Plats**, la revisió avisa que el pagament corregix el tiquet o la factura completa impresos.
 
 En **Cobra**, tria **Un import** i introduïx el que paga el client. Fes servir el mateix teclat quan
-el lector del **Taulell** cobra menys que el compte, o quan reobris en **Busca un compte** un
+el lector del **Taulell** cobra menys que el compte, o quan reobris en **Comptes** un
 compte de taula imprés i cobrat en part. Comprova **Pendent després d’este pagament**. Si el client vol
 un document separat i veus **Pagament parcial**, tria l’opció del costat. Diu **Factura separada**
 quan el pagament té dades de factura completa i **Tiquet separat** en els altres casos. Prem **Cobra**
@@ -2292,7 +2282,7 @@ Pots fer-ho encara que el local haja desactivat les propines en cobrar.
 costat. Diu **Factura separada** quan el pagament té dades de factura completa i **Tiquet separat** en
 els altres casos. En **Un import**, tria abans de prémer **Cobra**.
 Si el document no es pot imprimir ni enviar per correu, apareix en **Avisos** del tauler: imprimix-lo des de
-**Comandes** allí. També el pots obrir en **Busca un compte** per a imprimir-lo o enviar-lo
+**Comandes** allí. També el pots obrir en **Comptes** per a imprimir-lo o enviar-lo
 per correu, si la pantalla ho oferix.
 
 Per a enviar un **Tiquet separat**, tria **Envia per correu** si apareix i escriu l’adreça del client abans de cobrar. L’adreça només s’usa per a este cobrament.
@@ -2308,7 +2298,7 @@ tiquet** per a esborrar les dades de factura de qui paga i tornar l’elecció a
 L’elecció és només per a eixe pagament; el compte conserva la seua. Amb **Pagament parcial**, el
 pagament va al tiquet o la factura final del compte.
 Per a vore què s’ha descomptat amb un pagament parcial, obri el tiquet o la factura del pagament
-parcial en **Busca un compte**.
+parcial en **Comptes**.
 
 **Efectiu i canvi.** Tria **Efectiu** i després toca el que t’ha donat el client, **Exacte** o un
 import arredonit, o escriu-lo amb el teclat. Comprova **Canvi per tornar** i després prem el botó que
@@ -2330,7 +2320,7 @@ Si no es pot connectar amb el servidor, els botons de cobrament es desactiven fi
 
 Si el servidor no confirma el pagament en efectiu, tria **Comprova-ho de nou** abans de tornar a demanar els diners.
 
-En **Busca un compte**, obri el compte pendent. Si veus **Cobra**, tria esta opció.
+En **Comptes**, obri el compte pendent. Si veus **Cobra**, tria esta opció.
 Alguns comptes s’obrin directament en **Cobra** o **Un import**. Ací no hi ha l’opció **Plats**.
 Per a repartir el que queda, tria **Dividix a parts iguals** i indica quants comensals falten
 per pagar, inclòs este. Per a cobrar una altra quantitat, tria **Un import**.
@@ -2367,8 +2357,7 @@ propines, fes servir l’import que el rebuig indica que es pot cobrar.
 Després de **Cobra**, comprova l’import i el lector en la pantalla d’espera, i després demana al client
 que acoste o inserisca la targeta en eixe lector. Si el lector rebutja la targeta, tria **Torna-ho a
 provar**.
-Si el lector o el servidor no responen, tria **Comprova-ho de nou** en el pagament o en **Busca un
-compte**. Així es comprova el pagament original sense tornar a cobrar la targeta.
+Si el lector o el servidor no responen, tria **Comprova-ho de nou** en el pagament o en **Comptes**. Així es comprova el pagament original sense tornar a cobrar la targeta.
 Si la targeta cobrix tot l’import pendent, **Efectiu** i **Un altre datàfon** es queden en gris mentre
 esperes. Si una targeta de 40 € mostra **Encara sense resposta** en un compte de 120 €, pots cobrar els
 altres 80 € amb targeta, en efectiu o en un altre datàfon. Si has triat plats per a un compte separat,
@@ -2564,7 +2553,7 @@ Fes servir esta opció quan el client pagarà el compte més tard, fora de Waitr
 **Taulell**, obri **⋮** a la part de dalt i tria **Ajorna el pagament**.
 Si hi ha un pagament de la comanda que encara està sense confirmar, el menú mostra per què no pots
 ajornar el pagament.
-En un dispositiu de mà, si **Busca un compte** obri **Cobra** directament per a una comanda de
+En un dispositiu de mà, si **Comptes** obri **Cobra** directament per a una comanda de
 **Taulell** aparcada, tria-hi **Ajorna el pagament**.
 En un compte de taula, obri **Cobra** i tria **Ajorna el pagament** (si s’oferix **Tot el compte**,
 tria’l primer).
@@ -2575,7 +2564,7 @@ Si la factura no es pot imprimir ni enviar per correu, apareix en **Avisos** del
 **Comandes** allí.
 Si el compte ja té un pagament, Waitron el conserva, i el total que es mostra és el que encara es deu.
 Per a un compte que espera el pagament, o un compte els clients del qual se n’han anat sense pagar,
-també el pots obrir en **Busca un compte** i triar-hi **Ajorna el pagament**.
+també el pots obrir en **Comptes** i triar-hi **Ajorna el pagament**.
 
 Per a triar una impressora de tiquets abans de confirmar, prem el botó al costat de **Ajorna el pagament**.
 Si has triat el correu en **Cobra** o **Ajorna el pagament**, Waitron envia el tiquet quan confirmes l’ajornament.
@@ -2589,7 +2578,7 @@ El tiquet i la factura demanen al client que pague per transferència bancària,
 factura, i imprimixen el vostre compte bancari. Sense un compte bancari en **Ajustos del local →
 Negoci** ([com configurar-lo](table-service.md#business-details)), no demanen cap transferència i
 diuen **Pagament ajornat**. Si després el client demana una factura completa, convertix el tiquet en
-factura completa des de **Busca un compte**.
+factura completa des de **Comptes**.
 
 En **Vendes i cobraments**, al tauler, selecciona les jornades que vulgues i tria **Descarrega per a la
 gestoria (XLSX)**. El full de pagaments ajornats mostra els comptes tancats en eixes jornades.
