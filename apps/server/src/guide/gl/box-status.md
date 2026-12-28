@@ -25,7 +25,7 @@ Noutro dispositivo, describe o que pasou, revisa a vista previa da descarga e es
 A descarga inclúe a descrición e a actividade recente deste navegador. Non inclúas contrasinais,
 datos de pagamento nin información persoal na descrición.
 
-Se un servidor amosa **Waitron non se iniciou** ou **Waitron detívose**, abre esa páxina noutro dispositivo, escolle **Informa dun problema** na parte superior e despois **Descarga o informe**. O ficheiro, en inglés, contén o código de erro, a versión de Waitron e as últimas liñas do rexistro de actividade do servidor, ou indica por que se omitiu.
+Se Waitron non se inicia, ou se detén por si só, o servidor amosa unha páxina que o indica. Ábrea noutro dispositivo, escolle **Informa dun problema** na parte superior e despois **Descarga o informe**. O ficheiro, en inglés, contén o código de erro, a versión de Waitron e as últimas liñas do rexistro de actividade do servidor, ou indica por que se omitiu.
 
 Abre **Sistema → Estado do servidor**, xusto enriba de **Diagnóstico**.
 Só ven esta opción as persoas que poden xestionar o sistema.

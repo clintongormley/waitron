@@ -32,7 +32,7 @@ En un altre dispositiu, descriu què ha passat, revisa la previsualització i tr
 l’informe**. El fitxer conté la descripció i l’activitat recent del navegador. Evita incloure-hi
 contrasenyes, dades de pagament o informació personal.
 
-Si un servidor mostra **Waitron no s’ha iniciat** o **Waitron s’ha parat**, obri eixa pàgina en un altre dispositiu, tria **Informa d’un problema** a la part superior i després **Descarrega l’informe**. El fitxer, en anglés, conté el codi d’error, la versió de Waitron i les últimes línies del registre del servidor, o indica per què s’ha omés el registre.
+Si Waitron no s’inicia, o es para tot sol, el servidor mostra una pàgina que ho indica. Obri-la en un altre dispositiu, tria **Informa d’un problema** a la part superior i després **Descarrega l’informe**. El fitxer, en anglés, conté el codi d’error, la versió de Waitron i les últimes línies del registre del servidor, o indica per què s’ha omés el registre.
 
 ## Com llegir el registre del servidor {#diagnostics}
 

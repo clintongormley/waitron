@@ -727,11 +727,11 @@ different SQLite version can prevent that match. A damaged retained file can als
 after the placed copy has been opened, even with the same SQLite version. If the old box still holds
 the exact `<state>/handover/<operation>/venue.db`, restore it to
 `<state>/handover/<operation>/accepted.db` on the spare. If you see the copy error page, restore
-the file and choose **Retry a normal boot**. If the spare is running and the handover says the
+the file and wait: that page has no **Try again**, and the box tries again after five minutes in which nobody opens it. If the spare is running and the handover says the
 old box is no longer main, stop the spare before restoring the file, then start it again.
 
 If the start reports an unreadable or full preparation file, the accepted database may already be
-in place. Repair the preparation file before choosing **Retry a normal boot**.
+in place. Repair the preparation file before the box's next start.
 
 <a id="a1279-a-local-secondary-promotes-only-over-a-chart-it-signed-itself"></a>
 

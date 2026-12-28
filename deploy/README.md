@@ -476,20 +476,22 @@ noticed:
 
 - When a start was refused, they are under "Why the last start failed", on the line that begins
   `params:`.
-- When Waitron stopped while it was trading, the page is headed "Waitron stopped", and the report
+- When Waitron stopped while it was trading, the page is headed "Waitron stopped to protect this
+  restaurant's invoices", and the report
   says "Stopped while running." instead of a count of failed starts and has no "Why the last start
   failed" section. Just below "Stopped while running.", `missing` is the line that begins "Missing
   triggers:" and `altered` the line that begins "Changed triggers:", their names separated by
   commas. A list with no names has no line.
 
-A trigger in `missing` whose table is still there needs nothing from you. Press Retry, and the start
+A trigger in `missing` whose table is still there needs nothing from you. When Waitron stopped while
+trading and none is in `altered`, the page has **Try again**: press it, and the start
 that follows puts it back and carries on trading. That start also shows a warning,
 `append_only.triggers_restored`, among the dashboard's alerts until the next restart, so whoever
 reads the alerts knows it happened. When a restore put the trigger back instead, the same warning
 stays among the alerts until somebody marks it as handled.
 
-A trigger in `altered` stays as it is through every start, so Retry alone brings you back to this
-page. Stop the app, drop each altered trigger by name, and start the app again. The command below
+A trigger in `altered` stays as it is through every start, so the page has no **Try again** and another
+start alone brings you back to it. Stop the app, drop each altered trigger by name, and start the app again. The command below
 prints each trigger's current text before it drops it, so keep that output for whoever investigates.
 Replace `sales_append_only_update` with the names from the `altered` list, separated by spaces:
 
@@ -510,8 +512,14 @@ db.close();
 docker compose start app
 ```
 
-The app comes back on this page, because the refusal is still recorded. Press Retry: that start puts
-the dropped triggers back, checks them, carries on trading, and shows the same dashboard warning.
+The app comes back on this page, still without **Try again**, because the refusal is still recorded.
+Ask for a new start from the box's terminal:
+
+```bash
+curl -k -X POST https://127.0.0.1/recovery-api/retry
+```
+
+That start puts the dropped triggers back, checks them, carries on trading, and shows the same dashboard warning.
 Never edit rows in the database to repair it.
 
 #### When the report names `storage.disk_full`
@@ -528,14 +536,12 @@ and release the spare file, as described below. It never deletes the database, l
 `recovery.json`. If `logs`, `crash-reports` or `scratch` is a symbolic link, the start skips it.
 
 If that frees enough, the box starts as usual. If the start still cannot write, the page appears at
-once, without counting the start, and says "The box has deleted the files it no longer needs, and the
-disk is still full." It says that sales and the database
-are not touched, that Waitron cannot free more space by itself, and what reinstalling costs. The
+once, without counting the start, headed "The box's disk is full". The
 report has the free space on the box's disk, read again each time you download it. A start that fails later because the disk filled is named `storage.disk_full`
 as well, and deletes the same files before it records the failure.
 
-Free space on the disk, then press Retry. The page does not notice the freed space by itself: Retry
-restarts the app, and the next start tries again.
+Free space on the disk. The page has no **Try again**: the box tries by itself after five minutes in which nobody
+opens the page, downloads its report or sends a form from it. To try sooner, run the `curl` command above on the box.
 
 Before it deletes the spare file (below), a start deletes old backups when the database's folder has
 under 16 MiB free and the state folder holds a `backup-room-note.json` that passes the start's
@@ -765,7 +771,7 @@ sudo bash waitron.sh install <branch-or-ref>
 ```
 
 The image it builds is not a release, so a box set to production refuses to start
-(`server.unreleased_build`, "This box is running a test build."); try branches on a preproduction box.
+(`server.unreleased_build`, "This version of Waitron does not work on this box"); try branches on a preproduction box.
 
 It tags the image after the ref (`waitron:<ref>`, with unsafe characters dashed and the name capped
 to a valid length). The app, print agent and tunnel image tags go into `.env`, so the box stays on
@@ -820,9 +826,9 @@ and choose **Restart the box** separately when service can pause. **Waiting for 
 has not taken effect yet. Tills reconnect; check and resend any kitchen send interrupted by the restart.
 Bookings stay saved while the module is off. The other optional module switches remain unavailable.
 
-After repeated failed starts, the main box’s recovery page offers **Switch Bookings off and start again**
-when Bookings is on. Use the secure address and an active administrator's password, or choose **Stop**
-to leave it unchanged. An administrator without a password cannot use this recovery action.
+After repeated failed starts with no known cause, the main box’s recovery page offers **Start without bookings**
+when Bookings is on. Use the secure address and an active administrator's password, then choose
+**Switch Bookings off and start again**, or **Stop** to leave it unchanged. An administrator without a password cannot use this recovery action.
 
 ## Resetting a box
 
@@ -1077,7 +1083,7 @@ command against it treat that entrypoint differently:
   files and restores the old identity copy before retrying. Any failure, including Cloud's
   completion step, keeps the request and prevents the server from starting. Completion removes
   the request last, leaving only the separate first-start checks. If the staged restore cannot
-  finish, use **Throw this restore away** on the HTTPS recovery page with an administrator
+  finish, use **Discard this recovery** on the HTTPS recovery page with an administrator
   password from the selected backup. Before copying, this keeps the destination database;
   afterwards it removes the partial databases and restored configuration, including the old
   identity copy. You can then restore again or set up. Command-line restores do not offer this
@@ -1149,7 +1155,7 @@ command against it treat that entrypoint differently:
   seconds. A server start refused while that heartbeat is under 30 seconds old — a second copy of
   the app beside the running one — does not count toward the three failed starts that put the box
   on its recovery page. A refusal by a holder whose heartbeat is older, or that left no such file,
-  does count, and the recovery page then names which kind of program holds the folder. A holder
+  does count. The recovery page then says that part of Waitron is stuck, and its report names which kind of program holds the folder. A holder
   whose main thread has not run for two minutes is ended by its own watchdog thread. Before the
   kill, the watchdog writes a one-line report to the program's own output, which is
   `docker compose logs` for the app. The report includes the main thread's stack when it can be

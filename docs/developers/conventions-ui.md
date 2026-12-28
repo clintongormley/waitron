@@ -1512,12 +1512,28 @@ in A129; the receipts are in the profile's header.
 
 ## The unauthenticated recovery page: curated title and action, the failed start's report and the log's last lines
 
-The title and action are fixed strings chosen by the error code, in English and Spanish, and never
-suggest wiping anything — except on the Start again page, where a finished Move's answer takes
-their place and the Move choice holds an approved removal sentence (below), and on the forms
-**Throw this restore away** and **Go back to Preparation**. Between the title and the action the page says “A report has been
+The title, the lines under it and whether **Try again** stands there are fixed, chosen by the error
+code from one table (`START_FAILURE_CAUSES`, `apps/server/src/start-failure-cause.ts`), in the
+page's language. They never suggest wiping anything, except on the Start again page, where a finished
+Move's answer takes their place and the Move choice holds an approved removal sentence (below), on the
+rows and forms **Discard this recovery** and **Reset this box**, and on the form **Go back to
+Preparation**. A code the table does not hold gives "Waitron did not start".
+
+Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
+`/?reset`, `/?discard`), over HTTPS only. **Start without bookings** stands only where the page names
+no cause. Below come the steps to the spare box, or to another box for a live restaurant, where the
+cause and the box's place in the pair call for them. The place is read once, from the closed databases
+and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that
+do not say give both ways, "If you have a spare box" and "If you do not have a spare box". A page over
+a stuck program reads nothing and says nothing of another box. A box whose move to another box is
+open says nothing of it until it has signed its filing away (`filing_relinquished`); from then on,
+as on a replaced box, it says "This restaurant now sells on another box."
+
+The page says “A report has been
 sent to Waitron.” once Cloud has accepted a report of that failure
-([how](cloud-connection.md#reports-of-failed-starts)). The page shows no error code,
+([how](cloud-connection.md#reports-of-failed-starts)). An open page asks for that sentence itself, every three
+seconds, at `GET /recovery-api/report-sent` (204 until then), and not where nothing sends reports. It
+never asks for `/`, because a visit to `/` restarts the five minutes after which the box tries again. The page shows no error code,
 failure time, free space, trigger name or log line: **Report a problem** in its header (hidden on the box's own screen) opens `/?report`, where
 **Download report** saves `waitron-report.txt` (`GET /recovery-api/report`,
 `apps/server/src/start-failure-report.ts`), in English only, with those, the version, why the last
@@ -1530,7 +1546,7 @@ error's name and message, the stack, each `caused by` in its cause chain up to f
 read from the whole file so the tail's line cap cannot cut it off, and only when no later start
 began; in the tail each failure's `detail` is laid out on its own lines. A box the append-only
 check stopped while trading (`refused` in `recovery.json`, `apps/server/src/append-only-watch.ts`)
-is headed "Waitron stopped", and its report has "Stopped while running." where the count would be and no failed
+is headed "Waitron stopped to protect this restaurant's invoices", and its report has "Stopped while running." where the count would be and no failed
 start's detail, because the start before it did not fail. The trigger names that stopped it are
 recorded with the refusal (`refusedTriggers`) and put under that line in the report, one line for each list
 that holds a name: "Missing triggers:" and "Changed triggers:". `/recovery-api/status` reports
@@ -1547,15 +1563,9 @@ than a week; below 256 MiB free it also deletes rotated logs but the newest
 because the disk is full, it serves the page AT ONCE under `storage.disk_full`, and writes nothing.
 The count was not raised, so where the report would say "Failed N times." it says "Level: recovery. This start was not counted: the
 disk is full." The
-full-disk action begins "The box has deleted the files it no longer needs, and the disk is still
-full." («El equipo ha quitado los archivos que ya no necesita, y el disco sigue lleno.»). Since A1127 the
-action names nobody to ask: it says what fills the rest of the disk, that Waitron cannot free more by
-itself, and what reinstalling costs. That start writes no
+page is headed "The box's disk is full" and has no **Try again**. That start writes no
 `server.boot_started`, so the report's "Why the last start failed" shows the last counted start's failure, if it
-failed. The Spanish says «quitado»,
-not the design's «borrado», because the page's never-wipe check (`NEVER_WIPE_ES`,
-`apps/server/src/recovery-surface.test.ts`) refuses every word starting «borra». The sentence holds
-however the page was reached, because a start whose failure is classified `storage.disk_full`
+failed. A start whose failure is classified `storage.disk_full`
 deletes the same leftovers, whatever the free space, before it records the failure.
 
 A start `runEntry` refuses before it begins (`setup.start_again_incomplete`,
@@ -1587,14 +1597,14 @@ can refuse the start four ways:
   files are later removed by hand. The page says what was chosen and what reinstalling would
   lose, and has no form.
 - `setup.start_again_move_unfinished`, when finishing a recorded Move that a cut stopped
-  (`resumeStartAgainSetAside`) fails. Its page says some files may already be set aside and that
-  Retry finishes moving them. A resume that fails with no Move recorded refuses
+  (`resumeStartAgainSetAside`) fails. Its page says that setting up the box again did not finish, and
+  **Try again** finishes moving the files. A resume that fails with no Move recorded refuses
   `setup.start_again_incomplete`.
 - `setup.start_again_files_found`, when A1042's finisher refuses `setup.start_again_incomplete` and
   `classifyStartAgainRefusal` surveys the box as a `choice`: found files, a setup record whose bytes
   are the marker's and that `parseFirstSetupState` accepts (`surveyStartAgainLeftovers`,
   `packages/provisioning/src/first-setup-start-again-leftovers.ts`).
-- `setup.start_again_incomplete`, unchanged, with A1042's explanation, for everything else: the
+- `setup.start_again_incomplete`, with the same title and **Try again**, for everything else: the
   setup record gone, changed or unparseable, a found link, device file or lock file, any other
   reason the finisher gives, or more than `START_AGAIN_ENTRY_LIMIT` found entries. When the finisher refused,
   `classifyStartAgainRefusal` hands back the finisher's own error, carrying the finisher's reason,
@@ -1665,8 +1675,8 @@ A development venue on another filesystem is refused by the rename probe before 
 After a Keep, the process serves the kept page on `GET /` (the `onKept` latch in `recoveryApp`,
 drawn by `startAgainDraw`, `apps/server/src/recovery-surface.ts`); the next start reads the
 recorded Keep from disk. After a Move, the answer names the set-aside folder, above the list of
-found files, in place of the files-found title, action and Retry button (`startAgainDraw`), and the
-process restarts once the answer is written or the connection closes, as Retry does. Until it has
+found files, in place of the files-found title and line (`startAgainDraw`), and the
+process restarts once the answer is written or the connection closes, as **Try again** does. Until it has
 restarted, the process keeps serving that answer on `GET /`, and every later
 `POST /recovery-api/start-again` answers 409 with the same answer without choosing again, so a
 stale form cannot record a choice over the moved files. A Move refused
@@ -1692,15 +1702,16 @@ The one sentence in the Start again choice that says something is removed is its
 `OPERATOR_WORDS`. Guard: the case "never suggests deleting in the Start again choices, except the
 one owner-approved sentence" in `apps/server/src/recovery-surface.test.ts`, weaker than its name:
 it reads `START_AGAIN_PAGE_WORDS`'s strings in both languages, with `moveDetail` pinned word for
-word, not the rendered page. `OPERATOR_WORDS`'s rows are read by the separate case "never suggests wiping anything, in either
-language", which reads each row's action only, with narrower patterns, never its title.
+word, not the rendered page. The causes' titles and lines, the page's other words and the kept page's action are read by the
+separate case "never suggests wiping anything in any language", with narrower patterns, which skips
+"This box has not been reset" and the kept page's title and does not read Galician or Basque.
 
 Strings on the page that come from outside the image: on the Start again page the found
 files' paths and, after a Move, the set-aside folder's name, all HTML-escaped. The report's are the error CODE, `lastFailureAt`, the LOG TAIL,
 the last failure's detail and the recorded trigger names, which
 also pass through `redactSecrets`. None is escaped: the report is sent as `text/plain`, as an attachment, with
 `X-Content-Type-Options: nosniff`. The failure count also comes from outside, read as a number, as does the free
-space, and so does a recorded holder kind, which on the page and in the report only selects a fixed name from a
+space, and so does a recorded holder kind, which in the report only selects a fixed name from a
 closed table.
 `/recovery-api/status` returns the kind itself; the read of `recovery.json` keeps it only when it is one of `VENUE_HOLDER_KINDS`, and keeps the
 trigger names only beside `refused` and only as two lists of strings. The
@@ -1811,12 +1822,13 @@ registry entries and unreadable spreads. The test header defines its limits.
 
 ### Bookings recovery (A483, 14 November 2026)
 
-After failed starts reach the existing recovery level, the page offers **Switch Bookings off and start again** when Bookings is effectively On, including an absent override. HTTPS, a local primary role (including a sole box with no saved role row) and an active administrator password are required; Stop changes nothing. The action saves only Bookings Off under the venue lock, then clears failed starts and restarts after the response. It does not offer this action for full-disk, refused-before-start or stopped-while-running pages. `recovery-bookings.test.ts` covers saved settings and failed-save behavior; the shared administrator tests own origin, throttle and form parsing. Administrators without a password cannot use this action.
+After failed starts reach the existing recovery level, a page that names no cause offers **Start without bookings** when Bookings is effectively On, including an absent override. It opens a form of its own, whose button is **Switch Bookings off and start again**. HTTPS, a local primary role (including a sole box with no saved role row) and an active administrator password are required; Stop changes nothing. The action saves only Bookings Off under the venue lock, then clears failed starts and restarts after the response. It does not offer this action for full-disk, refused-before-start or stopped-while-running pages. `recovery-bookings.test.ts` covers saved settings and failed-save behavior; the shared administrator tests own origin, throttle and form parsing. Administrators without a password cannot use this action.
 
 ### Wrong-environment recovery (A1501, 11 November 2026)
 
 A failed start recorded as `deployment.environment_mismatch` offers Start again and Stop on the
-recovery page. Stop records no choice. If the host setting is wrong, correct it and retry. Over
+recovery page, with no **Try again**. Stop records no choice. If the host setting is wrong, correct it; the box
+tries again after five minutes without a page visit, report download or form submission. Over
 HTTPS, an active administrator's password authorises setting the installed venue's files aside;
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.
 The box restarts into ordinary first setup, where you can start fresh or choose another backup.
@@ -1828,7 +1840,7 @@ the unchanged Start again guesses file under a fixed recovery UUID. Every passwo
 recovery page shares one wrong-password count, including across retries and restarts.
 
 The entry/restart test runs three real refused boots before using the recovery page, then opens
-first setup over HTTPS with the retained CA and previews an encrypted backup. The unfinished-Move page explains that each start resumes the recorded move. The preservation and interrupted-Move tests use
+first setup over HTTPS with the retained CA and previews an encrypted backup. The unfinished-Move page offers **Try again**, since each start resumes the recorded move. The preservation and interrupted-Move tests use
 filesystem fault injection, not a physical power cut.
 
 ## Printed documents take the printer's own layout settings

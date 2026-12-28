@@ -423,9 +423,9 @@ dev database is cheap to rebuild where a box's is not. The two share no result c
 pins rather than a comment asserting it (``never names a code `boot-failure.ts` classifies``, in
 `apps/server/src/dev-migration-hint.test.ts`): their remedies are opposites. The other
 version-mismatch failure — a database NEWER than the image, not older — does not reach this line at
-all: it throws `provisioning.database_ahead`, an `AppError` with no engine result code, and its
-operator text deliberately never suggests wiping anything ("Restore it from a backup, or
-reinstall", `apps/server/src/i18n/recovery-page.ts` — owner decision 2026-09-10, because a real
+all: it throws `provisioning.database_ahead`, an `AppError` with no engine result code, and the
+page a box shows for it deliberately never suggests wiping anything
+(`apps/server/src/start-failure-cause.ts` — owner decision 2026-09-10, because a real
 venue's fiscal records cannot be re-created).
 
 The print agent's dev launcher treats the inherited `WAITRON_STATE_DIR` as the server's box state

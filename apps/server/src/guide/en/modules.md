@@ -52,8 +52,9 @@ As an administrator, choose **Turn off** or **Turn on** in the Bookings row menu
 when you can pause service. Tills reconnect; check and resend any station send interrupted by the restart.
 Your saved bookings stay on this box when Bookings is off.
 
-If the main box repeatedly fails to start, its recovery page offers **Switch Bookings off and start again**.
-Open the secure address and enter an active administrator's password, or choose **Stop** to leave it unchanged.
+If the main box repeatedly fails to start, its page can offer **Start without bookings**.
+Open the page at the secure address, choose it, enter an active administrator's password and choose
+**Switch Bookings off and start again**, or **Stop** to leave it unchanged.
 An administrator without a password cannot use that recovery action.
 
 ## Record a booking's payment {#booking-payment-record}

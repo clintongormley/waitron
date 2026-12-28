@@ -56,11 +56,10 @@ and stop** leaves the files as they are, and the page then stays until Waitron i
 the box and finishes Start again; the box then starts a new first setup. It also keeps a copy of the
 box's key file in the set-aside folder: anyone who copies that folder off the box can open the
 secrets saved in those files. If files are added, removed or
-written to after the page opens, the box refuses the choice and changes nothing: press **Retry a normal boot** to
-see them again. From the sixth wrong password on, the page makes you wait before the next try,
-never more than 15 minutes, and each 15 minutes without a wrong password forgives one. If the page
-says that Start again was moving files aside and has not finished, press **Retry a normal boot** to
-finish moving them; the box then starts a new first setup.
+written to after the page opens, the box refuses the choice and changes nothing: turn the box off and on
+to see them again. From the sixth wrong password on, the page makes you wait before the next try,
+never more than 15 minutes, and each 15 minutes without a wrong password forgives one. If the box
+stops before it has moved all the files, its page offers **Try again**, which finishes moving them; the box then starts a new first setup.
 
 Use the box's secure connection. If your browser does not trust it, choose **Set up secure
 connection** if that link appears. **Check again** rereads the connection without running
@@ -243,8 +242,8 @@ you chose it shows the box's time and this device's: check that both are right, 
 any of the box's pages on a phone, computer or till on the venue's network. **Check the time**
 shows both clocks. Choose **Yes** if they agree and are right, or **This device** if only that
 clock is right. When **Master key** opens, enter the selected backup's key and choose
-**Continue**. The restore then carries on by itself. If the box cannot finish starting and offers a retry, choose
-**Retry a normal boot**, or **Throw this restore away** where that page offers it and restore again.
+**Continue**. The restore then carries on by itself. If Waitron does not start,
+choose **Try again** where the page offers it, or **Discard this recovery** and restore again.
 After three failed starts, the box tries again on its own if nobody opens the recovery page, downloads its report or submits a form there for five minutes.
 
 If the page cannot find the box after the restore, it shows **Dashboard** and **Point of Sale**.

@@ -58,7 +58,7 @@ referrals, not completed recovery experiments.
 | [Fiscal reply](#fiscal-reply) | Evidence on Fiscal filing → Warnings (2026-11-14); still open: describe only exercised retry behavior and a decision for a persistent malformed reply. |
 | [Fiscal environment](#fiscal-environment) | Offer safe host-configuration or evidence/recovery choices; never relabel records or promote test data. |
 | [Reconciliation](#fiscal-reconcile) | The caller is the daily sweep (`packages/fiscal-verifactu/src/reconcile-sweep.ts`, built by `packages/fiscal-verifactu/src/reconcile-runtime.ts` and started by `apps/server/src/fiscal-reconciliation.ts` from `apps/server/src/boot.ts`); offer evidence and a decision path rather than sending the person to an administrator or adviser. |
-| [Boot recovery](#boot-recovery) | The failed-start page says what happened and shows Retry. For missing database updates, a stalled database process and an unfinished Move, see the [A1879 box-page plan](../superpowers/plans/2026-12-15-d-a1879-box-page-refusals.md). `deployment.environment_mismatch` also offers Start again and Stop (A1501, #2829). |
+| [Boot recovery](#boot-recovery) | The failed-start page says what happened and shows **Try again** where it can help (A2555). For missing database updates, a stalled database process and an unfinished Move, see the [A1879 box-page plan](../superpowers/plans/2026-12-15-d-a1879-box-page-refusals.md). `deployment.environment_mismatch` also offers Start again and Stop (A1501, #2829). |
 
 Take the four reworks in the order above, one small PR per area. Test the refusal and the available
 way out before calling it complete. Build a missing small action; record each substantial missing
@@ -679,7 +679,7 @@ rows name backup/reinstall, its disk-full row names freeing space or a bigger di
 boot row names a retry followed by the installer. Those are already distinct instructions rather
 than an endless wait. _2026-11-07: the database-ahead, schema and unknown-boot rows, and others, but not the disk-full
 row, also send the person to whoever installed the box, against CLAUDE.md §3's first rule
-(see [boot-recovery](#boot-recovery))._ _2026-11-11, A1089 and A1501 (#2829): no row names the installer now; see [boot-recovery](#boot-recovery)._ The page's rendered action is a boot retry (`:563`); a restore or reinstall
+(see [boot-recovery](#boot-recovery))._ _2026-11-11, A1089 and A1501 (#2829): no row names the installer now; see [boot-recovery](#boot-recovery)._ _2026-12-28, A2555: the rows are gone; the page's titles, lines and steps are in `apps/server/src/start-failure-cause.ts`._ The page's rendered action is a boot retry (`:563`); a restore or reinstall
 is an operator procedure, not a second button. The actual accessibility of each installer procedure
 was not exercised by this audit. Do not describe this as qualified end-user recovery.
 

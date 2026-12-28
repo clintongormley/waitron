@@ -1540,7 +1540,7 @@ Due expiry and floor reconciliation keep their write paths.
 ### Retry after a full-disk stop
 
 On the full-disk recovery page (`storage.disk_full`), the box retries after five minutes
-without a page visit, report download or form submission. You can choose **Retry a normal boot** sooner.
+without a page visit, report download or form submission. The page has no **Try again** (A2555).
 A refusal before startup (including `reset.space`), a saved fiscal stop or an incomplete
 discard of a restore still needs a manual retry. The watcher cleared
 [A2501](../superpowers/plans/2026-12-27-a2501-retry-start.md) on 27 December 2026 at 08:44
@@ -1767,7 +1767,7 @@ From SQLite slice 2 Task 9b (#642, `waitron-restore restore --from-bucket`):
   command line with and without a recovery operation, and the staged restore at the next start) and
   `apps/setup/src/screens/recovery-copy.test.ts` (the review's words). The setup page's restore with
   a recovery operation, and a bucket or Cloud review, were not run against such an archive.
-  The HTTPS recovery page offers **Throw this restore away**, authenticated with an administrator
+  The HTTPS recovery page offers **Discard this recovery**, authenticated with an administrator
   password from the selected backup. Once copying began this removes the partial data and both
   identity files, so you can restore again or set up; it does not recover the previous database.
   Physical power-loss durability remains in

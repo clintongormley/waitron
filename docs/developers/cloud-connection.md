@@ -165,7 +165,8 @@ and a running main box, or first setup, has written the choice there. A version 
 released one reports nothing. A report holds the source `start`, the code, version, time and count,
 and an empty log list. An error with no code of its own is sent as `server.start_failed`, followed
 by the name of our function where it stopped, when the program can tell. The failed-start page says that a report was sent only once Cloud has accepted
-one for the failure it shows.
+one for the failure it shows. The sentence appears by itself on a page already open, which asks for
+it every three seconds.
 
 ## Configure the Cloud destination
 
@@ -706,9 +707,9 @@ to report completion to Cloud. Reporting is best effort and does not hold up the
 Cloud is unavailable. If the box stops before the restore is saved, the next start opens setup and
 drops the unfinished restore; retry the selected snapshot. If the cold restore fails, the box keeps its staged request and tries the same
 snapshot at the next start. After three failed starts in a row it shows the recovery page instead,
-where **Retry a normal boot** tries again. The box retries by itself after five minutes without
+where **Try again** starts Waitron again. The box retries by itself after five minutes without
 a page visit, report download or form submission unless a discard failed to finish.
-**Throw this restore away**, where that page offers it,
+**Discard this recovery**, where that page offers it,
 also deletes `cloud/recovery.json`, so restoring from Cloud again needs a new request and a new
 approval.
 

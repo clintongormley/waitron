@@ -91,8 +91,8 @@ describe("a bundle stamped as no release", () => {
           },
           { timeout: 45_000 },
         )
-        .toContain("This box is running a test build.");
-      expect(text).toContain("A test build cannot run in production.");
+        .toContain("This version of Waitron does not work on this box");
+      expect(text).toContain("This box cannot be used.");
     } finally {
       await recovering.stop();
       await agent.close();

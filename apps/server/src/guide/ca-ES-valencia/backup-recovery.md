@@ -75,10 +75,10 @@ servidor i completa l’operació. El servidor inicia una primera configuració 
 fitxer de claus del servidor. Qui copie la carpeta fora del servidor podrà llegir els secrets guardats als fitxers.
 
 Si s’afig, s’esborra o es modifica algun fitxer després d’obrir la pàgina, el servidor rebutja la tria i no canvia
-res. Prem **Torna a provar l’arrancada normal** per tornar a veure els fitxers. A partir del sisé intent amb una
+res. Apaga i torna a encendre el servidor per tornar a veure els fitxers. A partir del sisé intent amb una
 contrasenya incorrecta, hauràs d’esperar abans de tornar-ho a provar, com a màxim 15 minuts. Cada 15 minuts sense
-errors es descompta un intent fallet. Si la pàgina diu que encara no s’han acabat d’apartar els fitxers, prem **Torna
-a provar l’arrancada normal** per acabar de moure’ls. El servidor inicia una primera configuració nova.
+errors es descompta un intent fallet. Si el servidor es para abans de moure tots els fitxers, la pàgina
+oferix **Torna-ho a provar**, que acaba de moure’ls. El servidor inicia una primera configuració nova.
 
 Fes servir la connexió segura del servidor. Si el navegador no hi confia, tria primer **Configura la connexió segura**
 si veus este enllaç. **Torna a comprovar** revisa la connexió sense fer cap reparació. **Para** acaba este intent.
@@ -279,8 +279,8 @@ Si has tancat la pàgina, obri qualsevol pàgina del servidor en un telèfon, or
 és correcta l’hora del dispositiu. Quan s’obri **Clau mestra**, escriu la clau de la còpia triada i tria **Continua**.
 La restauració continua sola.
 
-Si el servidor indica que no ha pogut acabar d’arrancar, tria **Torna a provar l’arrancada normal**
-o, si la pàgina ho oferix, **Descarta esta restauració** i torna a restaurar.
+Si Waitron no arranca, tria **Torna-ho a provar** si la pàgina ho oferix, o
+**Descarta esta recuperació** i torna a restaurar.
 Després de tres intents d’arrancada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú òbriga la pàgina de recuperació, en descarregue l’informe ni hi envie cap formulari.
 
 Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obri’n un. Pot ser que

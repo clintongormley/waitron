@@ -57,11 +57,10 @@ en Sistema e escolle **Reinicia o servidor** cando poidas interromper o servizo.
 Os puntos de venda volven conectarse. Comproba e repite os envíos ás estacións que interrompese
 o reinicio. As reservas gardadas consérvanse neste servidor aínda que desactives Reservas.
 
-Se o servidor principal falla varias veces ao iniciar, a páxina de recuperación permite
-desactivar Reservas e volver iniciar o servidor. Abre o enderezo seguro e introduce
-o contrasinal dunha conta de administración activa. Se a páxina aparece en castelán, escolle
-**Desactivar Reservas y volver a arrancar** ou **Parar** para deixalo como está.
-En inglés, as opcións son **Switch Bookings off and start again** e **Stop**.
+Se o servidor principal falla varias veces ao iniciar, a súa páxina pode ofrecer
+**Inicia sen reservas**. Abre a páxina no enderezo seguro, escolle esa opción, introduce o contrasinal
+dunha conta de administración activa e escolle **Desactiva Reservas e volve iniciar**, ou **Detén** para
+deixalo como está.
 Un administrador sen contrasinal non pode usar esta opción de recuperación.
 
 ## Rexistra o pagamento dunha reserva {#booking-payment-record}
