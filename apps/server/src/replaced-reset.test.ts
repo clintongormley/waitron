@@ -137,6 +137,7 @@ const REMOVED = [
   "state/venue/first-setup-selection.json",
   "state/venue/first-setup-workspaces/one/venue.db",
   "state/venue/node.db",
+  "state/venue/kept-settings/previous/node.db",
   "state/venue/node.db-journal",
   "state/venue/node.db-shm",
   "state/venue/node.db-wal",

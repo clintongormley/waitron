@@ -38,6 +38,8 @@ A copia do servidor de substitución deixa fóra as vendas que fixo este servido
 
 ## Se se interrompe a configuración ou Waitron non pode abrir os datos do teu restaurante {#interrupted-setup}
 
+Se a páxina ofrece **Restaurar a configuración**, conservas a carta, as facturas e todas as vendas, mesmo as posteriores á última copia de seguridade. Introduce a chave mestra do paquete de recuperación co que se protexeu a configuración. Comproba que ningún outro servidor rexistra vendas deste restaurante, marca a caixa e escolle **Restaurar a configuración**.
+
 Se a páxina ofrece **Recupera unha copia de seguridade** e **Configurar de novo**, escolle **Recupera unha copia de seguridade** e ten á man a chave mestra da copia. Podes perder as vendas posteriores á copia. Se non tes copia, escolle **Configurar de novo** para introducir os datos desde cero.
 
 Ambas as opcións apartan os ficheiros anteriores no servidor. Calquera persoa que poida abrir esta páxina pode iniciar o traslado sen contrasinal. Se hai outro servidor con Waitron en marcha, escolle **Engadir este servidor como reserva** para abrir a páxina de incorporación tras o reinicio. Escolle **Configurar este como servidor Waitron principal** só se o servidor de substitución, de habelo, está apagado definitivamente.

@@ -464,6 +464,14 @@ export function createFirstSetupResolutionActions(
     return { mayHaveSales, complete, unsentRecords };
   }
   return {
+    settings(request: StartAgainSummaryRequest, restore: () => Promise<void>) {
+      return host.resolution.withVenueExclusion(() =>
+        host.coordinator.run(async () => {
+          matchesInspection(await host.resolution.inspectFirstSetupResolution(), request);
+          await restore();
+        }),
+      );
+    },
     recover(request: StartAgainSummaryRequest, shown: boolean, confirmed: boolean) {
       return host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async () => {

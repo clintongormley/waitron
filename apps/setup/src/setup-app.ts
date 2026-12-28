@@ -613,6 +613,7 @@ export class SetupApp extends LitElement {
 
   @property({ attribute: false }) api!: SetupApi;
 
+  page: Pick<Location, "protocol" | "assign"> = location;
   @property({ attribute: false }) browserLanguages: readonly string[] = navigator.languages;
 
   /** Held for the page's life only: a reload goes back to the browser's languages. */

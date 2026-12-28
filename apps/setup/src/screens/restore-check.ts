@@ -24,7 +24,7 @@ import "@waitron/ui/src/components/wt-master-key-input.js";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { actionsStyles, errorStyles, fieldStyles } from "../form-styles.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import { masterKeyFieldWords } from "../i18n/master-key-words.js";
+import { keyFieldWords } from "../i18n/master-key-words.js";
 import { currentLocale, invalidFieldsMessage, t } from "../i18n/t.js";
 import { beforeRestoreHeading, revealUnansweredTick } from "./old-box-question.js";
 import {
@@ -76,18 +76,6 @@ const sameAnswers = (a: Draft, b: Draft) =>
   a.otherKey === b.otherKey &&
   a.ticks.size === b.ticks.size &&
   [...a.ticks].every((tick) => b.ticks.has(tick));
-
-/** The master key field's words, a key's name never split over two lines. */
-function keyFieldWords(): ReturnType<typeof masterKeyFieldWords> {
-  const words = masterKeyFieldWords();
-  return {
-    ...words,
-    wrongKey: (keyName) =>
-      words.wrongKey(
-        keyName === null ? null : keyName.replaceAll("-", "-\u2060").replaceAll(" ", "\u00a0"),
-      ),
-  };
-}
 
 @customElement("setup-restore-check")
 export class SetupRestoreCheck extends LitElement {

@@ -158,6 +158,8 @@ it.each([
         venueDir,
         logDir: withLogDir ? logDir : join(stateDir, "logs"),
         statfs,
+        reports: expect.objectContaining({ keepSending: expect.any(Function) }),
+        settingsRestored: expect.any(Function),
       },
     ]);
   },

@@ -1,7 +1,7 @@
 import { formatDecimalNumber, shortNodeId } from "@waitron/shared";
 import type { SetupApi, SetupStatus } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";
-import { unreadableSetupReply } from "../first-setup-reply-words.js";
+import { recoveryStatus, unreadableSetupReply } from "../first-setup-reply-words.js";
 
 type Destination = "role" | "mode" | "connect";
 const recoveryDestination = "waitron-setup-after-recovery";
@@ -40,9 +40,7 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean) {
   const deadline = performance.now() + 60_000;
   let stopped = false;
   while (current() && performance.now() < deadline) {
-    const first = await api
-      .firstSetupStatus(undefined, AbortSignal.timeout(3000))
-      .catch(() => undefined);
+    const first = await recoveryStatus(api);
     if (unclaimed(first)) return current();
     stopped = first?.resolution === true;
     await new Promise((resolve) => setTimeout(resolve, 1000));
@@ -50,7 +48,10 @@ export async function waitForRecovery(api: SetupApi, current: () => boolean) {
   return stopped && current() ? "stopped" : false;
 }
 
-import { css, html, nothing, type LitElement } from "lit";
+import { fieldStyles } from "../form-styles.js";
+import { settingsSpare } from "../i18n/settings-spare.js";
+import { RestoreSettings, type RecoveryHost } from "./restore-settings.js";
+import { css, html, nothing } from "lit";
 import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
@@ -66,11 +67,24 @@ import type { ApiError } from "../api/client.js";
 export class SetupRecovery {
   static styles = [
     pageTitleStyles,
+    fieldStyles,
     tickListStyles,
     oldBoxStyles,
     css`
       .recovery-write time {
         white-space: nowrap;
+      }
+      wt-master-key-input + .tick-list {
+        margin-block-end: var(--wt-space-5);
+      }
+      .confirm-heading + p {
+        margin-block-start: var(--wt-space-2);
+      }
+      .spare-steps {
+        margin: var(--wt-space-3) 0 0;
+        padding-inline-start: var(--wt-space-5);
+        display: grid;
+        gap: var(--wt-space-2);
       }
       .recovery-choices + wt-form-actions {
         margin-block-start: var(--wt-space-4);
@@ -84,7 +98,9 @@ export class SetupRecovery {
 
   constructor(initial: "ready" | "changed" | "failed" = "ready") {
     this.phase = initial;
+    this.repair = new RestoreSettings(initial === "failed" ? "shell.provision.failed" : undefined);
   }
+  private repair: RestoreSettings;
   successor?: string | null;
   private checked = false;
   private invalid = false;
@@ -92,10 +108,10 @@ export class SetupRecovery {
   private destination: Destination = "mode";
 
   render(
-    host: LitElement & { api: SetupApi },
+    host: RecoveryHost,
     inspection: FirstSetupResolutionSnapshot,
     sales: boolean,
-    status: Pick<FirstSetupStatus, "salesReadable" | "unsentRecords">,
+    status: Pick<FirstSetupStatus, "salesReadable" | "unsentRecords" | "settings">,
     focus: (name: string) => Promise<void>,
     arrive: (
       screen: Destination | "connection" | "retry" | "changed",
@@ -187,11 +203,16 @@ export class SetupRecovery {
       : this.phase === "failed" || (this.phase === "changed" && !sales)
         ? t("shell.provision.failed")
         : "";
+    const spare = status.settings?.spare ? settingsSpare(currentLocale()) : undefined;
+    const countWords = this.successor === undefined && spare ? spare : words;
     const count =
       sales && unsent && unsent > 0
         ? unsent === 1
-          ? words.unsentOne
-          : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))
+          ? countWords.unsentOne
+          : countWords.unsentMany.replace(
+              "{count}",
+              formatDecimalNumber(unsent, currentLocale(), 0),
+            )
         : undefined;
     if (sales && !offline && !full && !waiting) {
       if (this.successor !== undefined)
@@ -211,9 +232,37 @@ export class SetupRecovery {
             count && count + " " + (unsent === 1 ? words.spareOne : words.spareMany),
           )}
         </section>`;
+      const settings = status.settings;
+      const canRepair = settings?.copy && !this.repair.unusable;
+      const steps = spare
+        ? html`<h2 class="confirm-heading">${spare.title}</h2>
+            <ol class="spare-steps">
+              ${spare.steps.map((step) => html`<li>${step}</li>`)}
+            </ol>`
+        : nothing;
+      const heading = html`<h1 data-test="recovery-title" tabindex="-1">${title}</h1>
+        ${
+          settings
+            ? html`${settings.reportSent ? html`<p>${words.reportSent}</p>` : nothing}
+                ${formMessage(this.repair.unusable ? words.settingsUnusable : words.settingsFault)}
+                <p>
+                  ${canRepair ? words.settingsUntil : (spare?.stopped ?? words.settingsUntilChoice)}
+                </p>`
+            : nothing
+        }`;
+      const summary = html`${heading} ${count ? html`<p>${count}</p>` : nothing}`;
+      if (canRepair)
+        return html`<section data-test="screen-first-owner">
+          ${
+            this.repair.waiting
+              ? html`<h1 data-test="restart-title" tabindex="-1">${words.restartTitle}</h1>`
+              : html`${spare ? summary : heading}${steps}`
+          }
+          ${this.repair.render(host, inspection, focus, () => arrive("retry"), spare?.alternative)}
+        </section>`;
+      if (spare) return html`<section data-test="screen-first-owner">${summary}${steps}</section>`;
       return html`<section data-test="screen-first-owner">
-        <h1 data-test="recovery-title" tabindex="-1">${title}</h1>
-        ${count ? html`<p>${count}</p>` : nothing} ${formMessage(error)}
+        ${summary} ${formMessage(error)}
         <div class="recovery-choices" ?inert=${sending}>
           <wt-choice-row
             data-test="recover-backup"

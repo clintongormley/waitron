@@ -1058,6 +1058,20 @@ export class SetupApi {
     return this.#request("/setup-api/first-setup/resolution", "GET");
   }
 
+  restoreSettings(
+    snapshot: FirstSetupResolutionSnapshot,
+    masterKey: string,
+  ): Promise<{ restarting: true }> {
+    const { inspectionId, revision, ownerGeneration } = snapshot;
+    return this.#request("/setup-api/first-setup/resolution/settings", "POST", {
+      inspectionId,
+      revision,
+      ownerGeneration,
+      masterKey,
+      confirmed: true,
+    });
+  }
+
   recoverFirstSetup(
     snapshot: FirstSetupResolutionSnapshot,
     mayHaveSales: boolean,

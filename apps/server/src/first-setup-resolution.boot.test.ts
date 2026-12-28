@@ -3,10 +3,12 @@ import { mkdtemp, mkdir, readdir, readFile, rm, stat, symlink, writeFile } from 
 import { tmpdir } from "node:os";
 import type { IncomingHttpHeaders } from "node:http";
 import { request as httpsRequest } from "node:https";
-import { afterEach, beforeAll, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import type { Hono } from "hono";
+import * as placement from "./emergency-copy-placement.js";
+import { emptyScratch } from "./scratch.js";
 import * as entry from "./node-entry.js";
-import { FRESH } from "./recovery-state.js";
+import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { firstFiscalFixture } from "../test/first-fiscal.js";
 import {
   createFirstSetupCoordinator,
@@ -17,7 +19,26 @@ import {
   startAgainMarkerFor,
   writeStartAgainMarker,
 } from "@waitron/provisioning";
-import { CORE_MIGRATIONS, LOG_FILE_NAME } from "@waitron/db";
+import { mintMasterKey, WRONG_MASTER_KEY } from "./testing/master-key.js";
+import { settingsRecovery } from "./settings-recovery.js";
+import { createProblemReportStore } from "./problem-report-store.js";
+import { HELD_MASTER_KEY, HELD_MASTER_KEY_TEXT } from "./testing/recovery-key.js";
+import { nodeDumpEntry } from "./testing/node-copy.js";
+import { writeSealedStateRow, sealNodeState } from "./sealed-state.js";
+import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
+import { seedNode } from "@waitron/db/testing/seed.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { establishNodeIdentity } from "./node-identity.js";
+import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { writeRelinquishmentMark } from "./stop-mark.js";
+import { generateNodeKeyPair } from "@waitron/membership";
+import {
+  setNodePublicKey,
+  CORE_MIGRATIONS,
+  LOG_FILE_NAME,
+  withTransaction,
+  writeNodeMembership,
+} from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { startServerOrFirstSetupResolution } from "./first-setup-launch.js";
@@ -418,7 +439,7 @@ type Box =
   "archive" | "interrupted" | "old-recovery" | "old-tombstone" | "unfinishable" | "unlisted";
 
 /** A box with healthy TLS, so a real recovery listener serves the page rather than connection repair. */
-async function startingBox(box: Box) {
+async function startingBox(box: Box | "settings") {
   const root = await mkdtemp(join(tmpdir(), "refused-start-"));
   dirs.push(root);
   const stateDir = join(root, "state"),
@@ -432,6 +453,7 @@ async function startingBox(box: Box) {
   }))
     await writeFile(join(stateDir, "tls", name), value);
   const roots = { stateDir, venueDir };
+  if (box === "settings") return { root, ...roots };
   if (box === "archive") {
     await writeFile(join(venueDir, "first-setup-retirement.json"), '{"version":1}');
     return { root, ...roots };
@@ -472,6 +494,10 @@ async function startIn(
   mode: Mode,
   roots: { stateDir: string; venueDir: string },
   extraEnv: NodeJS.ProcessEnv = {},
+  recovery?: {
+    readRecoveryState: typeof readRecoveryState;
+    writeRecoveryState: typeof writeRecoveryState;
+  },
 ) {
   listener.port = undefined;
   const listenerEnv = {
@@ -490,6 +516,7 @@ async function startIn(
       baseEnv: { ...listenerEnv, ...extraEnv },
       readRecoveryState: async () => FRESH,
       writeRecoveryState: writes,
+      ...recovery,
       withRecoveryLock: async (_path, body) => body(),
       loadBoxEnv: async (base) => base,
       runStagedRestore: async () => false,
@@ -538,6 +565,7 @@ function overHttps(
   path: string,
   language = "en-GB",
   method = "GET",
+  payload?: object,
 ): Promise<{ status: number; body: string }> {
   return new Promise((resolve, reject) => {
     const req = httpsRequest(
@@ -548,7 +576,10 @@ function overHttps(
         path,
         method,
         ca: material.caCertPem,
-        headers: { "Accept-Language": language },
+        headers: {
+          "Accept-Language": language,
+          ...(payload && { "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" }),
+        },
         timeout: 5000,
       },
       (res) => {
@@ -561,7 +592,7 @@ function overHttps(
     );
     req.on("error", reject);
     req.on("timeout", () => req.destroy(new Error("HTTPS test deadline")));
-    req.end();
+    req.end(JSON.stringify(payload));
   });
 }
 
@@ -1082,3 +1113,282 @@ it.each(MODES)(
     expect(next.restart).not.toHaveBeenCalled();
   },
 );
+
+describe("settings recovery", () => {
+  const solo = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+  async function soloSettings(
+    copy: boolean | "empty" | "keyless" | "mismatch" | "spare" | "unfinished" = false,
+  ) {
+    const { root, ...roots } = await startingBox("settings");
+    if (copy === "unfinished") {
+      await startAgainAttempt(root);
+      await rm(join(roots.venueDir, START_AGAIN_MARKER_FILE));
+    }
+    const id = await seedNode(solo.db);
+    const env = {
+      WAITRON_NODE_ID: id,
+      WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+    };
+    const file = join(roots.venueDir, "node.db");
+    await solo.node.archiveTo(file);
+    await establishNodeIdentity({ ownerDb: solo.db, node: solo.node, ring: loadKeyRing(env) }, id);
+    await writeNodeMembership(
+      solo.db,
+      signedMembershipDoc(1, { signerNodeId: copy === "spare" ? "other" : id }),
+    );
+    let keyName: string | undefined;
+    if (copy) {
+      keyName = (await mintMasterKey(solo.db, { bytes: HELD_MASTER_KEY })).name;
+      await mintMasterKey(solo.db);
+      if (copy === "mismatch") await setNodePublicKey(solo.db, id, generateNodeKeyPair().publicKey);
+      const packet = sealNodeState(
+        [
+          copy === "empty" || copy === "keyless"
+            ? {
+                name: "node.dump",
+                bytes: copy === "empty" ? Buffer.alloc(0) : await readFile(file),
+              }
+            : await nodeDumpEntry(solo.node, root),
+        ],
+        sealingPublicKey(HELD_MASTER_KEY),
+      );
+      await withTransaction(solo.db, (tx) => writeSealedStateRow(tx, id, packet, new Date()));
+    }
+    await solo.db.archiveTo(join(roots.venueDir, "venue.db"));
+    return { roots, env, file, keyName, start: () => resolveFirstSetupEntry(roots, env) };
+  }
+
+  it.each(["keyless", "empty", "damaged", "missing"])(
+    "stops a solo box with %s settings and no copy",
+    async (kind) => {
+      const { file, start } = await soloSettings();
+      if (kind === "missing") await rm(file);
+      if (kind === "empty" || kind === "damaged")
+        await writeFile(file, kind === "empty" ? "" : "bad database");
+      const result = await start();
+      if (result.kind !== "resolution") throw new Error(result.kind);
+      expect(
+        await (await result.app.request("/setup-api/first-setup/status")).json(),
+      ).toMatchObject({
+        settings: { copy: false, spare: false },
+      });
+    },
+  );
+
+  it("logs an unreadable settings path", async () => {
+    const { roots, env, file } = await soloSettings();
+    await rm(file);
+    await mkdir(file);
+    const log = vi.fn();
+    await resolveFirstSetupEntry(roots, env, undefined, log);
+    const detail = { code: "setup.not_ready" };
+    expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", detail);
+  });
+
+  it("offers repair for damage outside the signing key", async () => {
+    const { roots, env, file } = await soloSettings(true);
+    await rm(file);
+    await solo.node.archiveTo(file);
+    const db = new DatabaseSync(file);
+    const query = "select rootpage from sqlite_schema where name='__drizzle_migrations_node'";
+    const row = db.prepare(query).get()!;
+    db.close();
+    const bytes = await readFile(file);
+    bytes[(Number(row.rootpage) - 1) * bytes.readUInt16BE(16)] = 0;
+    await writeFile(file, bytes);
+    expect((await settingsRecovery(roots, env))?.status.copy).toBe(true);
+  });
+
+  it("leaves interrupted staging where the start removes it", async () => {
+    const { roots, env } = await soloSettings(true);
+    using publish = vi.spyOn(placement, "publishNodeDb");
+    publish.mockImplementation(async (file) => {
+      expect((await stat(file)).size).toBeGreaterThan(0);
+      await emptyScratch(roots.stateDir, vi.fn());
+      await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+      throw new Error("interrupted");
+    });
+    const attempt = await settingsRecovery(roots, env);
+    await expect(attempt!.restore(HELD_MASTER_KEY_TEXT)).rejects.toThrow("interrupted");
+  });
+
+  it("starts normally with the signing key only in the write-ahead log", async () => {
+    const { file, start } = await soloSettings();
+    const signed = file + ".signed";
+    await solo.node.archiveTo(signed);
+    const node = new DatabaseSync(file);
+    try {
+      node.exec("pragma journal_mode = wal; pragma wal_checkpoint(truncate)");
+      const before = await readFile(file);
+      node.prepare("attach database ? as signed").run(signed);
+      node.exec("insert into box select * from signed.box");
+      expect(await readFile(file)).toEqual(before);
+      expect((await start()).kind).toBe("normal");
+    } finally {
+      node.close();
+    }
+  });
+
+  it("leaves a handed-over box with lost settings on the normal refusal path", async () => {
+    const { roots, env, start } = await soloSettings();
+    await writeRelinquishmentMark(roots.stateDir, env.WAITRON_NODE_ID);
+    expect((await start()).kind).toBe("normal");
+  });
+
+  it.each([
+    "pending-adoption.json",
+    "reset-request.json",
+    "replaced.json",
+    "environment-recovery-move.json",
+  ])("does not offer repair beside %s", async (name) => {
+    const { roots, env } = await soloSettings(true);
+    await writeFile(join(roots.stateDir, name), "{}");
+    expect(await settingsRecovery(roots, env)).toBeUndefined();
+  });
+
+  it("leaves a box whose chart names another main on the normal startup path", async () => {
+    const { start } = await soloSettings("spare");
+    expect((await start()).kind).toBe("normal");
+  });
+
+  it("keeps an unfinished setup on its own path even with a usable copy", async () => {
+    const { roots, env, start } = await soloSettings("unfinished");
+    expect((await settingsRecovery(roots, env))?.status.copy).toBe(true);
+    expect((await start()).kind).toBe("normal");
+  });
+
+  it.each(["empty", "keyless", "mismatch", "vault"] as const)(
+    "rejects an unusable copy (%s) before moving the original",
+    async (kind) => {
+      const { roots, env, file } = await soloSettings(kind === "vault" ? true : kind);
+      if (kind === "vault") env.WAITRON_CREDENTIALS_KEY = "";
+      const original = await readFile(file);
+      const attempt = await settingsRecovery(roots, env);
+      if (!attempt) throw new Error("Missing repair");
+      await expect(attempt.restore(HELD_MASTER_KEY_TEXT)).rejects.toMatchObject({
+        code: "backup.artifact_invalid",
+      });
+      expect(await readFile(file)).toEqual(original);
+    },
+  );
+
+  it("reports lost settings once and shows acceptance only after delivery", async () => {
+    const { roots, env } = await soloSettings(true);
+    let delivered = false;
+    const reports = {
+      keepSending: vi.fn(async () => {}),
+      acceptedFor: async (code: string | null) => delivered && code === "credentials.missing",
+    };
+    const entry = await resolveFirstSetupEntry(roots, env, vi.fn(), undefined, {
+      ...roots,
+      logDir: roots.stateDir,
+      reports,
+    });
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    const read = async () => (await entry.app.request("/setup-api/first-setup/status")).json();
+    expect(await read()).toMatchObject({ settings: { reportSent: false } });
+    delivered = true;
+    expect(await read()).toMatchObject({ settings: { reportSent: true } });
+    expect(reports.keepSending).toHaveBeenCalledExactlyOnceWith("credentials.missing");
+  });
+
+  it("refuses settings recovery over HTTP even with forwarded HTTPS", async () => {
+    const { roots, env } = await soloSettings(true);
+    const entry = await resolveFirstSetupEntry(roots, env, vi.fn());
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    const reply = await entry.app.request(
+      "http://box.test/setup-api/first-setup/resolution/settings",
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Sec-Fetch-Site": "same-origin",
+          "X-Forwarded-Proto": "https",
+        },
+        body: "not JSON",
+      },
+    );
+    expect(await reply.json()).toMatchObject({ error: { code: "setup.connection_insecure" } });
+  });
+
+  it("clears three failed starts only after the settings are restored", async () => {
+    const { roots, env, keyName } = await soloSettings(true);
+    const failed = { ...FRESH, failures: 3, level: "recovery" as const };
+    await writeRecoveryState(roots.stateDir, failed);
+    const boot = () => startIn("supervised", roots, env, { readRecoveryState, writeRecoveryState });
+    const first = await boot();
+    const url = "/setup-api/first-setup/resolution";
+    const { inspectionId, revision, ownerGeneration } = JSON.parse(
+      (await overHttps(first.port, url)).body,
+    );
+    const post = async (change: object) =>
+      JSON.parse(
+        (
+          await overHttps(first.port, url + "/settings", "en-GB", "POST", {
+            inspectionId,
+            revision,
+            ownerGeneration,
+            confirmed: true,
+            masterKey: HELD_MASTER_KEY_TEXT,
+            ...change,
+          })
+        ).body,
+      );
+    expect(await post({ confirmed: false })).toMatchObject({
+      error: { code: "setup.request_invalid" },
+    });
+    expect(await post({ inspectionId: "stale" })).toMatchObject({
+      error: { code: "setup.attempt_conflict" },
+    });
+    for (const masterKey of ["invalid", WRONG_MASTER_KEY])
+      expect(await post({ masterKey })).toMatchObject({
+        error: { code: "promotion.break_glass_invalid", params: { keyName } },
+      });
+    expect(await readRecoveryState(roots.stateDir)).toEqual(failed);
+    expect(await post({})).toEqual({ restarting: true });
+    await vi.waitFor(() => expect(first.restart).toHaveBeenCalledWith(0));
+    expect(await readRecoveryState(roots.stateDir)).toMatchObject({ failures: 0, clears: 1 });
+    expect((await boot()).startServer).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the previous settings and logs across a failed publication and retry", async () => {
+    const { roots, env, file, start } = await soloSettings(true);
+    const old = await readFile(file);
+    await writeFile(file + "-journal", "leftover");
+    await writeFile(file + "-shm", "index");
+    await writeFile(file + "-wal", "");
+    const venue = join(roots.venueDir, "venue.db");
+    const before = await readFile(venue);
+    const kept = join(roots.venueDir, "kept-settings");
+    const incoming = join(kept, "node.db.incoming");
+    await mkdir(incoming, { recursive: true });
+    const attempt = await settingsRecovery(roots, env);
+    await expect(attempt!.restore(HELD_MASTER_KEY_TEXT)).rejects.toMatchObject({
+      code: "ERR_FS_EISDIR",
+    });
+    await expect(stat(file)).rejects.toMatchObject({ code: "ENOENT" });
+    await rm(incoming, { recursive: true });
+    const names = await readdir(kept);
+    expect(names).toHaveLength(1);
+    const previous = join(kept, names[0]!, "node.db");
+    const reports = createProblemReportStore(
+      roots.stateDir,
+      () => true,
+      () => new Date(),
+    );
+    const [report] = await reports.list();
+    expect(report).toBeDefined();
+    expect(await reports.read(report!.reportId)).toContain(
+      join("kept-settings", names[0]!, "node.db"),
+    );
+    expect(await readFile(previous)).toEqual(old);
+    expect(await readFile(previous + "-journal", "utf8")).toBe("leftover");
+    expect(await readFile(previous + "-shm", "utf8")).toBe("index");
+    expect((await stat(previous + "-wal")).size).toBe(0);
+    const retry = await settingsRecovery(roots, env);
+    await retry!.restore(HELD_MASTER_KEY_TEXT);
+    expect((await start()).kind).toBe("normal");
+    expect(await readFile(venue)).toEqual(before);
+    expect(await readdir(kept)).toEqual(names);
+  });
+});

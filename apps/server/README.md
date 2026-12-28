@@ -140,6 +140,11 @@ file carries `node.db` whole as `node.dump`. Every other `local` table sits in `
 ([conventions-data.md](../../docs/developers/conventions-data.md), "A `local` row belongs to one
 node").
 
+When the main box offers [Restore settings](../../docs/operations/backups-and-support.md#restore-this-boxs-settings),
+it uses the encrypted copy in `venue.db` to replace only `node.db`. It keeps the old file and any
+side files it finds under `kept-settings/settings-*` in the venue folder. Protect those files too.
+They can contain the box’s sealed signing key. See `src/settings-recovery.ts`.
+
 The box keeps these databases in `venue` under `WAITRON_STATE_DIR`. Put the state folder on durable,
 protected storage: it holds the fiscal records. For development, `WAITRON_VENUE_DIR` can override
 the venue folder through the process environment; the box's persisted environment files do not

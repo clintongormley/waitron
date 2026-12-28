@@ -69,6 +69,7 @@ it("every constant is in the table", () => {
   const venueNames = new Set([
     "VENUE_FILE",
     "NODE_FILE",
+    "KEPT_SETTINGS_DIR",
     "VENUE_WAL_FILE",
     "NODE_WAL_FILE",
     "VENUE_LOCK_FILE",

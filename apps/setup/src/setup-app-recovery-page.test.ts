@@ -566,3 +566,234 @@ it.each([true, false])(
     expect(q(el, name)).not.toBeNull();
   },
 );
+
+import { encodeMasterKeyCode } from "@waitron/shared";
+import { typeMasterKey } from "./widgets/test-helpers.js";
+
+const refusal = (code: string, status: number) =>
+  Promise.resolve(Response.json({ error: { code } }, { status }));
+
+async function damaged(
+  copy = true,
+  protocol = "https:",
+  spare = false,
+  reportSent = false,
+  unsentRecords = 1,
+) {
+  const state = { copy, spare, reportSent };
+  const health = { waiting: false, recovery: false };
+  const replies: Promise<Response>[] = [];
+  const page = { protocol, assign: vi.fn() };
+  const { api, requests } = wizardApi({
+    claimed: true,
+    intercept(path) {
+      if (health.recovery && path === "/recovery-api/status")
+        return Response.json({ failures: 3, level: "failed" });
+      if (health.recovery) return new Response("", { status: 404 });
+      if (path.endsWith("/first-setup/status"))
+        return Response.json({
+          claimed: true,
+          resolution: true,
+          mayHaveSales: true,
+          salesReadable: true,
+          unsentRecords,
+          settings: state,
+        });
+      if (path.endsWith("/settings")) return replies.shift();
+      if (path === "/health")
+        return Response.json(health.waiting ? {} : { ok: true, tradingAvailable: false });
+    },
+  });
+  const { el } = await mountWidget<SetupApp>("setup-app", {
+    api,
+    browserLanguages: ["en-GB"],
+    page,
+  });
+  await expect.poll(() => q(el, "recovery-title")).not.toBeNull();
+  const posts = () => requests.filter((r) => r.path.endsWith("/settings"));
+  return { el, page, replies, state, health, posts };
+}
+
+it.each([true, false])("shows the report line only for an accepted report (%s)", async (sent) => {
+  const { el } = await damaged(true, "https:", false, sent);
+  expect(shown(el).includes("A report has been sent to Waitron.")).toBe(sent);
+});
+
+it("offers the secure connection instead of a key field on HTTP", async () => {
+  const { el } = await damaged(true, "http:");
+  expect(shown(el)).toContain("Restoring them needs a secure connection.");
+  expect(q(el, "secure-connection")?.getAttribute("href")).toBe("/setup/connection");
+  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
+});
+
+it("restores only after key and confirmation, keeps the tick across a wrong key and follows the restarted box", async () => {
+  const { el, page, replies, posts } = await damaged();
+  const root = el.shadowRoot!;
+  expect(root.activeElement).toBe(q(el, "recovery-title"));
+  expect(q(el, "start-again")).toBeNull();
+  const key = root.querySelector("wt-master-key-input")!;
+  const tick = root.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  await click(el, "restore-settings");
+  expect(posts()).toHaveLength(0);
+  expect(root.activeElement).toBe(key);
+  expect(tick.getAttribute("aria-invalid")).toBe("true");
+  expect(root.querySelector("small.error")).toBeNull();
+  const masterKey = encodeMasterKeyCode(new Uint8Array(16).fill(7));
+  await typeMasterKey(el, masterKey);
+  expect(q(el, "restore-settings")!.hasAttribute("disabled")).toBe(true);
+  await userEvent.click(tick);
+  let answer!: (response: Response) => void;
+  replies.push(
+    new Promise<Response>((resolve) => {
+      answer = resolve;
+    }),
+  );
+  key.focus();
+  await userEvent.keyboard("{Enter}");
+  expect(posts().map((r) => r.body)).toEqual([
+    { inspectionId: "a".repeat(64), revision: 1, ownerGeneration: 1, masterKey, confirmed: true },
+  ]);
+  expect(key.disabled && tick.disabled).toBe(true);
+  answer(
+    Response.json(
+      { error: { code: "promotion.break_glass_invalid", params: { keyName: "April" } } },
+      { status: 409 },
+    ),
+  );
+  await expect.poll(() => key.error).toContain("April");
+  expect(root.activeElement).toBe(key);
+  expect(tick.checked).toBe(true);
+  expect(q(el, "restore-settings")!.hasAttribute("disabled")).toBe(true);
+  expect(key.shadowRoot!.querySelector("wt-input")!.value).toBe("");
+  await typeMasterKey(el, masterKey);
+  replies.push(refusal("unknown", 500));
+  await click(el, "restore-settings");
+  await expect.poll(() => shown(el)).toContain("Request unsuccessful");
+  replies.push(Promise.resolve(Response.json({ restarting: true })));
+  await click(el, "restore-settings");
+  await expect.poll(() => page.assign.mock.calls).toEqual([["/"]]);
+  expect(posts()).toHaveLength(3);
+});
+
+it("offers the existing backup choices for an unusable copy after the right key", async () => {
+  const { el, replies } = await damaged();
+  await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
+  await click(el, "restore-settings");
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("input[type=checkbox]"));
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+  replies.push(refusal("backup.artifact_invalid", 409));
+  await click(el, "restore-settings");
+  await expect.poll(() => shown(el)).toContain("could not be restored.");
+  expect(q(el, "recover-backup")).toBeTruthy();
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
+});
+
+it.each(["setup", "health", "recovery"])(
+  "keeps inputs on disk full and follows a slow restart to %s",
+  async (destination) => {
+    const { el, replies, health, page } = await damaged();
+    await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
+    await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+    replies.push(refusal("storage.disk_full", 507));
+    await click(el, "restore-settings");
+    await expect.poll(() => shown(el)).toContain("The box's disk is full.");
+    health.waiting = true;
+    const reply =
+      destination === "setup"
+        ? new Response("", { status: 502 })
+        : Response.json({ restarting: true });
+    replies.push(Promise.resolve(reply));
+    const now = performance.now();
+    using clock = vi.spyOn(performance, "now");
+    await click(el, "restore-settings");
+    await expect.poll(() => shown(el)).toContain("The box is restarting");
+    expect(shown(el)).not.toContain("This page will continue");
+    clock.mockReturnValue(now + 65000);
+    await expect
+      .poll(() => shown(el), { timeout: 4000 })
+      .toContain("Restarting is taking longer than expected.");
+    expect(page.assign).not.toHaveBeenCalled();
+    if (destination === "setup") {
+      await expect.poll(() => q(el, "restore-settings"), { timeout: 4000 }).not.toBeNull();
+      return expect(shown(el)).toContain("Request unsuccessful");
+    }
+    health.recovery = destination === "recovery";
+    health.waiting = health.recovery;
+    await expect.poll(() => page.assign.mock.calls, { timeout: 4000 }).toEqual([["/"]]);
+  },
+);
+
+it("refreshes the choices when the copy disappears after inspection", async () => {
+  const { el, replies, state } = await damaged();
+  await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
+  await userEvent.click(el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+  state.copy = false;
+  replies.push(refusal("setup.attempt_conflict", 409));
+  await click(el, "restore-settings");
+  await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
+  expect(q(el, "restore-settings")).toBeNull();
+  expect(shown(el)).toContain("settings are damaged or missing.");
+  expect(shown(el)).toContain("1 invoice record");
+  expect(el.shadowRoot!.querySelector("wt-master-key-input")).toBeNull();
+});
+
+it.each([true, false])(
+  "puts a joined spare first and offers only the switch if repair is unavailable (copy %s)",
+  async (copy) => {
+    const { el, replies } = await damaged(copy, "https:", true);
+    const root = el.shadowRoot!;
+    const headings = () => [...root.querySelectorAll("h2")].map((h) => h.textContent?.trim());
+    if (copy) {
+      expect(headings()).toEqual(["Switch to the spare box", "Or restore the settings"]);
+      expect(shown(el)).toContain(settingsSpare("en-GB").unsentOne);
+      const key = root.querySelector("wt-master-key-input")!;
+      await key.updateComplete;
+      const tickList = root.querySelector(".tick-list")!;
+      expect(getComputedStyle(tickList).marginBlockEnd).toBe("24px");
+      expect(tickList.getBoundingClientRect().top - key.getBoundingClientRect().bottom).toBe(16);
+      await typeMasterKey(el, encodeMasterKeyCode(new Uint8Array(16).fill(7)));
+      await userEvent.click(root.querySelector<HTMLInputElement>("input[type=checkbox]")!);
+      replies.push(refusal("backup.artifact_invalid", 409));
+      await click(el, "restore-settings");
+      await expect.poll(() => shown(el)).toContain("could not be restored.");
+    }
+    expect(headings()).toEqual(["Switch to the spare box"]);
+    expect(shown(el)).toContain("This box cannot be used.");
+    expect(shown(el)).toContain("1 invoice record");
+    expect(shown(el)).toContain(
+      "This box has no confirmation from the tax agency for 1 invoice record. After the switch, the spare box sends it if it already has a copy. If not, the record is only on this box and is not sent.",
+    );
+    expect([...root.querySelectorAll("ol li")].map((li) => li.textContent)).toEqual([
+      "Shut down this box.",
+      expect.stringContaining("Scan the QR code on the spare box"),
+    ]);
+    expect(root.querySelector("wt-choice-row, wt-master-key-input")).toBeNull();
+  },
+);
+
+import { settingsSpare } from "./i18n/settings-spare.js";
+
+it.each(["ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
+  "localises both spare steps and headings in %s",
+  (locale) => {
+    const english = settingsSpare("en-GB");
+    const words = settingsSpare(locale);
+    expect(words.title).not.toBe(english.title);
+    expect(words.alternative).not.toBe(english.alternative);
+    expect(words.stopped).not.toBe(english.stopped);
+    expect(words.steps).toHaveLength(2);
+    for (const step of words.steps) expect(english.steps).not.toContain(step);
+  },
+);
+
+it("explains which records the spare can send when settings cannot be restored", async () => {
+  const { el } = await damaged(false, "https:", true, false, 1250);
+  expect(shown(el)).toContain(
+    "This box has no confirmation from the tax agency for 1,250 invoice records. After the switch, the spare box sends those it already has a copy of. Any others are only on this box and are not sent.",
+  );
+});
+
+it("omits the spare warning when all invoice records are confirmed", async () => {
+  const { el } = await damaged(true, "https:", true, false, 0);
+  expect(shown(el)).not.toContain("After the switch");
+});

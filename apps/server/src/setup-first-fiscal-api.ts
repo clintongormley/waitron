@@ -606,6 +606,10 @@ export function mountFirstSetupResolutionApi(
   host: FirstFiscalHost,
   log: Logger,
   options: {
+    settings?: (
+      request: Parameters<ReturnType<typeof createFirstSetupResolutionActions>["settings"]>[0],
+      code: string,
+    ) => Promise<void>;
     recover?: ReturnType<typeof createFirstSetupResolutionActions>["recover"];
     stop?: ReturnType<
       typeof import("./first-setup-resolution.js").createFirstSetupResolutionActions
@@ -682,7 +686,35 @@ export function mountFirstSetupResolutionApi(
       return c.json(inspection);
     }),
   );
-  const { recover, requestRestart } = options;
+  const { recover, requestRestart, settings } = options;
+  if (settings && requestRestart)
+    app.post(RESOLUTION + "/settings", (c) =>
+      boundary(c, log, async () => {
+        assertFirstFiscalRequest(c);
+        assertHttps(c);
+        const body = exact(await readFirstFiscalBody(c), [
+          "inspectionId",
+          "revision",
+          "ownerGeneration",
+          "masterKey",
+          "confirmed",
+        ]);
+        assertAttemptCounts(body, true);
+        if (body.confirmed !== true) invalid();
+        await diskFullOr(() =>
+          settings(
+            {
+              inspectionId: text(body.inspectionId),
+              revision: body.revision as number | null,
+              ownerGeneration: body.ownerGeneration as number | null,
+            },
+            text(body.masterKey),
+          ),
+        );
+        setTimeout(() => requestRestart(), 0);
+        return c.json({ restarting: true });
+      }),
+    );
   if (recover && requestRestart)
     app.post(RESOLUTION + "/recover", (c) =>
       boundary(c, log, async () => {

@@ -19,6 +19,7 @@ const server = Object.fromEntries(
       "emergency-copy-placement",
       "the copy's node.db copied in beside venue.db, flushed before the rename and its folder after (reachDisk)",
     ],
+    ["settings-recovery", "flushes both folders after each move of damaged settings (reachDisk)"],
     ["go-live-keep", "the live build into the go-live folder, all of it flushed (reachDisk)"],
     ["handover-acceptance", "A1018 reachDisk"],
     ["handover-place-copy", "A1018 reachDisk"],

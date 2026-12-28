@@ -1,3 +1,5 @@
+import type { StartReports } from "./start-reports.js";
+import { settingsRecovery } from "./settings-recovery.js";
 import { mountBoxScreen } from "./box-screen-page.js";
 import { listBoxIpv4 } from "./box-reach.js";
 import { requestProvenFromBox } from "./request-from-box.js";
@@ -124,6 +126,8 @@ export interface SpareOption {
   venueDir: string;
   logDir: string;
   statfs?: Statfs;
+  reports?: Pick<StartReports, "keepSending" | "acceptedFor">;
+  settingsRestored?: () => Promise<void>;
 }
 
 /**
@@ -280,6 +284,28 @@ async function resolveLegacyFirstSetupEntry(
   } catch {
     return resolution();
   }
+  const settings = async () => {
+    const pair = await host.store.readResumable();
+    if (pair && !pair.publicationComplete) return;
+    return settingsRecovery(roots, environment);
+  };
+  const lost = await settings().catch((error: unknown) => {
+    log("warn", "settings.inspection_failed", {
+      code: error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown"),
+    });
+  });
+  if (lost) {
+    void spare?.reports?.keepSending("credentials.missing");
+    return {
+      kind: "resolution" as const,
+      retry: undefined,
+      roots,
+      ...(await resolutionApp(roots, environment, requestRestart, log, spare, {
+        status: lost.status,
+        read: settings,
+      })),
+    };
+  }
   return {
     kind: "normal" as const,
     roots,
@@ -304,6 +330,10 @@ async function resolutionApp(
   requestRestart?: () => void,
   log: Logger = () => {},
   spare?: SpareOption,
+  settings?: {
+    status: { copy: boolean; spare: boolean };
+    read: () => ReturnType<typeof settingsRecovery>;
+  },
 ) {
   const host = createFirstSetupModuleHost({
     ...roots,
@@ -351,6 +381,12 @@ async function resolutionApp(
       {
         claimed: true,
         resolution: true,
+        ...(settings && {
+          settings: {
+            ...settings.status,
+            reportSent: (await spare?.reports?.acceptedFor("credentials.missing")) ?? false,
+          },
+        }),
         ...(await actions
           .recoveryStatus(() => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs))
           .catch(() => ({ mayHaveSales: true, moveUnavailable: true }))),
@@ -364,6 +400,15 @@ async function resolutionApp(
   const actions = createFirstSetupResolutionActions({ ...roots, host, log });
   mountFirstSetupResolutionApi(app, host, log, {
     recover: actions.recover,
+    ...(settings && {
+      settings: (request, code) =>
+        actions.settings(request, async () => {
+          const current = await settings.read();
+          if (!current) throw new AppError("setup.attempt_conflict", {});
+          await current.restore(code);
+          await spare?.settingsRestored?.();
+        }),
+    }),
     freeSpace: () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
     ...(spare === undefined ? {} : { restartDeletesLogs: () => restartDeletesLogs(spare) }),
     ...(requestRestart === undefined ? {} : { requestRestart }),

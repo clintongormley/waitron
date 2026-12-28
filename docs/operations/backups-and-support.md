@@ -18,6 +18,19 @@ pack does not follow a copy to a new place.
 See the [archive settings reference](../../apps/server/README.md)
 and [restore procedures](../developers/offline-fiscal-restore.md).
 
+## Restore this box’s settings
+
+If the main box offers **Restore settings**, you can recover its settings without losing
+sales made since the last backup. If you have already switched to the spare box, leave the
+old main box off.
+
+Use the master key that protected the saved settings. If you changed keys after the copy
+was made, you need the earlier recovery pack. Check that no other box is taking sales for
+this restaurant, tick the box and choose **Restore settings**. Wait for the box to restart.
+
+If the box has lost its settings and has no saved copy, it cannot take sales, even if it is
+your only box. Restoring a full backup can lose sales made after that backup.
+
 ## Recover from an interrupted first setup
 
 If the repair page offers **Start again**, choose it. After the box restarts, choose **Join or
