@@ -59,6 +59,7 @@ import {
   fill as fillChange,
 } from "../test/customer-change-screen.js";
 import {
+  SPANISH_CUSTOMER,
   fill as fillInvoice,
   receiptInstead,
   useFullInvoice,
@@ -1613,7 +1614,7 @@ describe("the customer box of a reopened bill", () => {
     const api = {
       ...corrects({ emailAvailable: true, correctionDue }),
       getFindBill: vi.fn(async () => billRow({ workingOrderId: "wo-4", saleId: "sale-1" })),
-      readCustomerChange: vi.fn(async (_saleId: string) =>
+      readCustomerChange: vi.fn(async () =>
         changeView({ reopened: true, ...(full ? {} : { customer: null, offered: false }) }),
       ),
       previewFullInvoice: vi.fn(async () => ({
@@ -1873,6 +1874,8 @@ describe("the customer box of a reopened bill", () => {
       payments: [paymentOf({ applied: "100.00" })],
     };
     const line = (el: TillApp) => dialog(el)!.shadowRoot!.querySelector("till-pay-invoice-line")!;
+    const invoiceText = (el: TillApp) =>
+      text(line(el).shadowRoot!.querySelector("[data-pay-invoice-text]"));
     const pressLine = (el: TillApp, name: string) =>
       line(el).shadowRoot!.querySelector<HTMLElement>(`[data-${name}]`)!.click();
     async function openPay(setup: Setup, due?: object) {
@@ -1885,7 +1888,7 @@ describe("the customer box of a reopened bill", () => {
 
     it("draws no box on the bill; Pay's own names who waits, and its Change opens the same screen", async () => {
       const { el, api } = await openPay({ bill: owes });
-      expect(text(line(el).shadowRoot!.querySelector("[data-pay-invoice-text]"))).toContain(ACME);
+      expect(invoiceText(el)).toContain(ACME);
       expect(line(el).shadowRoot!.querySelector("[data-receipt-instead]")).toBeNull();
       pressLine(el, "change-invoice");
       await expect.poll(() => page(el)).not.toBeNull();
@@ -1893,9 +1896,7 @@ describe("the customer box of a reopened bill", () => {
       await fillInvoice(page(el)!, { taxId: OTHER_TAX_ID, legalName: "Beta SL" });
       await useFullInvoice(el, page(el)!);
       await expect.poll(() => page(el)).toBeNull();
-      await expect
-        .poll(() => text(line(el).shadowRoot!.querySelector("[data-pay-invoice-text]")))
-        .toContain(BETA);
+      await expect.poll(() => invoiceText(el)).toContain(BETA);
       await expect
         .poll(() => line(el).shadowRoot!.activeElement?.hasAttribute("data-change-invoice"))
         .toBe(true);
@@ -1906,7 +1907,15 @@ describe("the customer box of a reopened bill", () => {
       const { el, api } = await openPay({ bill: { outstanding: "20.00" } }, RECEIPT);
       pressLine(el, "full-invoice-instead");
       await expect.poll(() => page(el)).not.toBeNull();
-      expect(page(el)!.savedRecipient).toBeUndefined();
+      await page(el)!.updateComplete;
+      await fillInvoice(page(el)!, SPANISH_CUSTOMER);
+      await useFullInvoice(el, page(el)!);
+      await expect.poll(() => invoiceText(el)).toContain(SPANISH_CUSTOMER.legalName);
+      expect(api.makeFullInvoice.mock.calls[0]).toEqual([
+        "sale-1",
+        expect.objectContaining({ reopened: true }),
+        expect.anything(),
+      ]);
       expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
     });
 
