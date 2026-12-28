@@ -346,6 +346,38 @@ describe("live Cloud selection", () => {
     }
   });
 
+  it("reports only the restored live source after restart, without listing copies again", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, live: true });
+    let current = source;
+    f.rewrite = (action, result) => {
+      if (action === "points") return { ...result, live: source };
+      if (action === "select" || action === "info")
+        return { version: 2, source: current, operationExpiresAt: operationExpiresAt() };
+      return result;
+    };
+    await client.start();
+    await client.select(source.sourceDigest, point.venueId);
+    await writeFile(
+      join(f.stateDir, "cloud/recovery.json"),
+      JSON.stringify({ ...(await f.saved()), phase: "restored" }),
+    );
+    const restarted = createCloudRecoveryClient(f.options);
+    f.calls.length = 0;
+    for (current of [
+      { ...source, sourceNodeId: olderId },
+      { ...source, sourceDigest: "a".repeat(64) },
+    ]) {
+      await expect(restarted.reportRestored()).rejects.toMatchObject(cloudUnavailable);
+      expect((await f.saved()).phase).toBe("restored");
+    }
+    current = source;
+    await restarted.reportRestored();
+    expect(f.calls.map((call) => call.action)).toEqual(["info", "info", "info", "restored"]);
+    expect(f.calls.at(-1)?.payload[4]).toBe(source.sourceDigest);
+    expect((await f.saved()).phase).toBe("reported");
+  });
+
   it("resumes an existing snapshot with the original signed request even when live is enabled", async () => {
     const f = await fixture();
     const client = createCloudRecoveryClient(f.options);

@@ -1,3 +1,4 @@
+import { AppError } from "@waitron/shared";
 import { MAX_CLOUD_ARCHIVE_BYTES } from "./cloud-backup-limits.js";
 import { mkdirDurable, writeFileDurable } from "@waitron/provisioning";
 import type { RestoreTarget } from "./restore-gate.js";
@@ -365,4 +366,19 @@ export async function readSavedSnapshotRecoveryTarget(stateDir: string): Promise
   return state?.version === 2 && !state.live
     ? { requestId: state.requestId, pointId: state.pointId, target: state.target }
     : null;
+}
+
+export function livePoint(source: unknown, venueId: string) {
+  if (
+    !record(source) ||
+    source.kind !== "continuous" ||
+    !uuid(source.sourceNodeId) ||
+    !date(source.recoverableAt) ||
+    !hash(source.sourceDigest)
+  )
+    throw new AppError("cloud.unavailable", {});
+  return {
+    summary: { id: source.sourceDigest, venueId, capturedAt: source.recoverableAt, modules: {} },
+    live: { venueId, sourceNodeId: source.sourceNodeId, recoverableAt: source.recoverableAt },
+  };
 }

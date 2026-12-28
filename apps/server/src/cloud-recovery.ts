@@ -18,6 +18,7 @@ import { currentBackupVerificationTarget } from "./backup-verification-target.js
 import {
   assertSnapshotRecoveryTarget,
   cloudRecoveryUnavailable as refuseLocally,
+  livePoint,
   readCloudRecoveryState,
   saveCloudRecoveryState,
   readSnapshotRecoveryVerification,
@@ -531,21 +532,6 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
     return { reply: result, deadline: result.operationExpiresAt };
   }
 
-  function livePoint(source: unknown, venueId: string) {
-    if (
-      !record(source) ||
-      source.kind !== "continuous" ||
-      !uuid(source.sourceNodeId) ||
-      !validDate(source.recoverableAt) ||
-      typeof source.sourceDigest !== "string" ||
-      !/^[0-9a-f]{64}$/.test(source.sourceDigest)
-    )
-      unavailable();
-    return {
-      summary: { id: source.sourceDigest, venueId, capturedAt: source.recoverableAt, modules: {} },
-      live: { venueId, sourceNodeId: source.sourceNodeId, recoverableAt: source.recoverableAt },
-    };
-  }
   async function listPoints(state: SavedState): Promise<CloudRecoveryView> {
     try {
       const { reply: result, deadline } = approvedResult(await post(state, "points"));
@@ -986,10 +972,18 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         if (!state || state.phase !== "restored" || !state.pointId) return;
         const info = await post(state, "info");
         if (!record(info)) unavailable();
-        const p = point(info.point);
-        if (p.id !== state.pointId) unavailable();
-        checkedVerification(state, info, p);
-        const result = await post(state, "restored", p.digest);
+        let digest = state.pointId;
+        if (state.version === 2 && state.live) {
+          const current = livePoint(info.source, state.live.venueId);
+          if (current.summary.id !== digest || !isDeepStrictEqual(current.live, state.live))
+            unavailable();
+        } else {
+          const p = point(info.point);
+          if (p.id !== state.pointId) unavailable();
+          checkedVerification(state, info, p);
+          digest = p.digest;
+        }
+        const result = await post(state, "restored", digest);
         if (!record(result) || result.status !== "restored") unavailable();
         state.phase = "reported";
         await save(state);
