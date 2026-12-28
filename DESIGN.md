@@ -3121,31 +3121,52 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   tip?", and a small teal Back at the foot. The share's (`ba` 2) foot holds "No tip" alone, except
   after **Change** (below); Skip shows only on the bill and on a share or dishes the guest is asked
   about.
-  **One tip on a bill split equally:** `~/waitron-campaign-p/designs/a2277-tip/pictures/`
-  (numbers 13 to 21). When the table has chosen a tip on the whole bill, Split equally asks no
-  guest again. In the list of guests, the row of the guest who is paying shows "Tip" («Propina»)
-  under their name and the tip under their share, on the same right edge and in regular weight,
-  with **Change** («Cambiar») under it, 44 px to tap; the big amount is the two together. When
-  the table chose no tip or skipped it, when the waiter typed or removed the tip on the whole
-  bill, or when there is nothing left of it, each guest is asked on their share first, with
-  nothing chosen beforehand, and their tip then shows in the same way. A tip the table chose on
-  a phone is not known to the till, so each guest is asked. After "No tip" or Skip nothing
-  stands there: **‹ Split equally**, then **Start**, asks again, or brings back the table's tip.
-  Change opens the guest's share on the tip they have, with **No tip** and a small teal Back at
-  the foot and no Skip; held sideways, Back stands at the left of No tip. Back leaves the tip as
-  it was. The page brings the paying guest into view when the turn changes. If the table chose a
-  percentage, every guest gets that percentage of their own share; if it typed an amount, no
-  guest's tip starts above their equal part of it: with €10.00 for four, if one gives no tip or
-  pays cash, the others' rows still say €2.50; if one gives more, the others' go down, and can
-  come back up to €2.50. Another number of guests divides the amount again by everybody, those
-  who have paid a share since it was agreed included. If the table typed an amount and somebody
-  has since paid by phone, each guest is asked. When a guest's share changes, the table's tip is
-  worked out again without asking; a guest who chose their own tip is asked again; one who left
-  none is not. Cash takes no tip, and going back from it brings the row back. On a till with no
-  card reader that records what another card machine took, no guest is asked, there is no row,
-  and the tip is typed on Pay with **Enter tip**, as before (the watcher, 28 Dec 2026 03:53; not
-  an owner decision). The drawing: owner, 28 Dec 2026 02:19, "Yes, as drawn (Recommended)"
-  (A2277, #7652).
+  **One tip on a bill split equally:** `~/waitron-campaign-p/designs/a2277-tip/pictures/` (numbers
+  13 to 21). When the table has chosen a tip on the whole bill, Split equally asks no guest again.
+  In the list of guests, the row of the guest who is paying shows "Tip" («Propina») under their
+  name and the tip under their share, on the same right edge and in regular weight, with
+  **Change** («Cambiar») under it, 44 px to tap; the big amount is the two together. When the
+  table chose no tip or skipped it, when the waiter typed or removed the tip on the whole bill, or
+  when there is nothing left of it, each guest is asked on their share first, with nothing chosen
+  beforehand, and their tip then shows in the same way. A tip the table chose on a phone counts
+  too while guests are splitting there (below). After "No tip" or Skip nothing stands there: **‹
+  Split equally**, then **Start**, asks again, or brings back the table's tip. Change opens the
+  guest's share on the tip they have, with **No tip** and a small teal Back at the foot and no
+  Skip; held sideways, Back stands at the left of No tip. Back leaves the tip as it was. The page
+  brings the paying guest into view when the turn changes. If the table chose a percentage, every
+  guest gets that percentage of their own share; if it typed an amount, no guest's tip starts
+  above their equal part of it: with €10.00 for four, if one gives no tip or pays cash, the
+  others' rows still say €2.50; if one gives more, the others' go down, and can come back up to
+  €2.50. Another number of guests divides the amount again by everybody, those who have paid a
+  share since it was agreed included. If the table typed an amount on the till and somebody has
+  since paid by phone, each guest is asked, unless guests are splitting on their phones with a
+  tip. When a guest's share changes, the table's tip is worked out again without asking; a guest
+  who chose their own tip is asked again; one who left none is not. Cash takes no tip, and going
+  back from it brings the row back. On a till with no card reader that records what another card
+  machine took, no guest is asked, there is no row, and the tip is typed on Pay with **Enter
+  tip**, as before (the watcher, 28 Dec 2026 03:53; not an owner decision). The drawing: owner, 28
+  Dec 2026 02:19, "Yes, as drawn (Recommended)" (A2277, #7652).
+
+  **While guests split the bill on their phones**, Split equally on the till opens on their split.
+  It asks "How many guests are still to pay?" («¿Cuántos comensales quedan por pagar?»), also
+  above guests this till has already taken, and starts at the number the phones show. At 1, −
+  cannot be pressed. Guests who paid by phone are not in the till's list, and its Guest numbers do
+  not count them; their payments stand under Payments on this bill. The tip chosen on the phones
+  shows in the paying guest's row without asking, whatever was chosen, typed or removed on the
+  till's whole bill. With no tip chosen on the phones, the till's own rule above holds. Another
+  number is sent when **Start** is pressed, and the phones then show it too. While it is sent,
+  Start keeps its colour with its spinner, − and + are greyed, and Back works. If it fails, the
+  red line stands above Start and the number stays. When a phone pays, or guests change the number
+  or the tip on a phone, just before **Charge**, nothing is charged: "The bill changed while you
+  were paying." stands above the buttons, with the split worked out again. Once the bill is
+  printed or reopened, the phones' split is over and the till splits as before.
+
+  Who decided: a share taken on the till counts as one person paid, owner, 27 Dec 2026 18:17
+  (#7547). That the till opens the phones' split was in the spec the owner was told of on 22 Dec 2026. The phones' tip winning, and a number changed on the till changing the phones: the plan,
+  cleared by the watcher, 28 Dec 2026 14:15. The question above guests already taken, − at 1, the
+  spinner and the red line's place: lane P's reads, 28 Dec 2026. None of these but the first is an
+  owner decision (A2277, #7702).
+
   Each tile shows its percentage over its amount. The venue's
   one to three rates come smallest first, then "Other amount" in a full-width row, which shows a
   typed tip beside its words; Other amount's keypad keeps Done, with Back centred under it. Other
@@ -3270,6 +3291,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   device sent that card, and in a wide till's bill Pay or on a bill already presented when this
   device sent it. (Opening with no reader: owner, 19 Oct 2026, A796. Printers alone, and the reason
   on Charge: A2308, #6938; not an owner decision.)
+
 - **Demo card reader (demo and preparation boxes):** `mockups/2026-12-11-demo-card-reader/`, shown
   where the real reader's screen would be, with Approve, Decline and No answer. Approved 11 Dec: the real
   reader's Cancel payment link in place of the drawing's Back.
@@ -4999,7 +5021,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   lines, but no word and no amount ever breaks: when the longest word and the total do not fit side
   by side, the total goes on its own line below the words, inside the button. (Frames 7 and 8 still
   draw the old broken price. The total below the words: lane P's read, not an owner decision; #7610.)
-  **The restaurant's front page and its list of menus:** `mockups/2026-12-27-department-page/pictures-round-7/19-guest-chooses.png`, frames 21 and 23. The restaurant's name and the language button; when collection is on, **Order for collection** («Pedidos para recoger») with one row, **Order to collect** («Pedir para recoger»); then **Menus** («Cartas»), one row for each online menu by its customer-facing name, in name order in the page's language; then the address with a pin, and "Report illegal content" last. Under Order to collect stands "Now · ready about 13:20" («Ahora · listo sobre las 13:20»); or "Ready at 13:20" («Listo a las 13:20»), the first time on offer, when Now is not; or when ordering opens again; or, with no time to give, "No online orders right now" («Ahora no se aceptan pedidos en línea») while staff pause orders and "Online orders are closed" («Los pedidos en línea están cerrados») otherwise. Each row is a `wt-menu-row` in its own border, a link as a whole, ending in ›. With no online menu, the Menus heading is left out. The list alone shows at `/menu` or `/carta`, and at the restaurant's own address when collection is off; in both places, an only menu opens directly. Both pages use the venue's default customer menu style, or Waitron's light colours where it sets none, and never the phone's dark setting. Owner, 27 Dec 2026 21:29, "yes, proceed". One row for the one collection counter until each department has its own (the watcher, 27 Dec 2026 23:50; not an owner decision). Name order, the style and "Ready at" are lane P's reads, not owner decisions (A2523, #7592).
+  **The restaurant's front page and its list of menus:** `mockups/2026-12-27-department-page/pictures-round-7/19-guest-chooses.png`, frames 21 and 23. The restaurant's name and the language button; when collection is on, **Order for collection** («Pedidos para recoger») with one row, **Order to collect** («Pedir para recoger»); then **Menus** («Cartas»), one row for each online menu by its customer-facing name, in name order in the page's language; then the address with a pin, and "Report illegal content" last. Under Order to collect stands "Now · ready about 13:20" («Ahora · listo sobre las 13:20»); or "Ready at 13:20" («Listo a las 13:20»), the first time on offer, when Now is not; or when ordering opens again; or, with no time to give, "No online orders right now" («Ahora no se aceptan pedidos en línea») while staff pause orders and "Online orders are closed" («Los pedidos en línea están cerrados») otherwise. Each row is a `wt-menu-row` in its own border, a link as a whole, ending in ›. With no online menu, the Menus heading is left out. The list alone shows at `/menu` or `/carta`, and at the restaurant's own address when collection is off; in both places, an only menu opens directly. Both pages use the venue's default customer menu style, or Waitron's light colours where it sets none, and never the phone's dark setting. Owner, 27 Dec 2026 21:29, "yes, proceed". One row for the one collection counter until each department has its own (the watcher, 27 Dec 2026 23:50; not an owner decision). While two or more departments take collection orders and guests cannot yet choose one, the heading and its row are left out, and the ordering page's card says "Online orders are closed" (the watcher, 28 Dec 2026 21:01, for hiding it; the words are lane P's read; not owner decisions; A2523, #7715). Name order, the style and "Ready at" are lane P's reads, not owner decisions (A2523, #7592).
   **Menu addresses:** the Address field shows the host and the word for menus in the site's default language before the typed word: `/menu/` in English and in languages without their own word, `/carta/` in Spanish, Catalan, Valencian and Galician (owner, 27 Dec 2026: "the /menu/ and /order/ should be in the default language of the site"). Links and QR codes carry no language. Every language's word keeps opening the menu (A2523, #7592).
   **Ordering:** `mockups/2026-12-22-online-ordering/` `b1` 1, `c1` 3–4, `s1` 2, `s2` 2. Spec:
   `2026-12-22-online-ordering-design.md` §4. Approved 22 Dec. Built in #6840 for dishes with nothing
@@ -5261,8 +5283,7 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   preparation is due to start, the paid order's page has **Change order** («Cambiar pedido») with a
   pencil, then **Cancel order** («Cancelar pedido»), above **Back to menu**, in the bar at the foot
   of the screen (`wt-foot-button-bar`). All are outlined and lettered in the page's main colour,
-  never filled. An order for **Now** has neither Change order nor Cancel order. Change order is also
-  absent while online orders are closed or paused, after any refund, after staff cancel a dish, and
+  never filled. An order for **Now** has neither Change order nor Cancel order. Change order is also absent while online orders are closed or paused, while two or more departments take collection orders (until guests can choose one; the watcher, 28 Dec 2026 21:34; not an owner decision), after any refund, after staff cancel a dish, and
   on orders placed before the box saved their dishes (the last three: the watcher, 28 Dec 2026
   01:23; not an owner decision). The dishes of a paid order have no pencil, and
   there is no Add dishes (the owner, 27 Dec 2026 21:36,
@@ -5299,11 +5320,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   When it is too late, the red line says "This order can no longer be changed." («Ya no se puede
   cambiar este pedido.») above **Back to menu**. When the card cannot be refunded, it says "The
   order could not be changed." («No se ha podido cambiar el pedido.») above **Call**, **Change
-  order** and **Back to menu**; after either button is refused for this reason, the other goes. When
-  online orders close or pause, the same line stands above **Cancel order** and **Back to menu**,
+  order** and **Back to menu**; after either button is refused for this reason, the other goes. When online orders close or pause, or a second department starts to take collection orders, the same line stands above **Cancel order** and **Back to menu**,
   without **Call**, until orders open again. A request with no answer keeps both buttons. If the
-  order was cancelled but its dishes cannot return yet, because orders have closed or the box is
-  busy, the page says "Order cancelled"; the dishes open in Your order when the page can next bring
+  order was cancelled but its dishes cannot return yet, because orders have closed, a second department has started to take them or the box is busy, the page says "Order cancelled"; the dishes open in Your order when the page can next bring
   them back. A paid order that is cancelled has the heading "Order cancelled" («Pedido cancelado»),
   its number, and **Back to menu** in the bar at the foot. Its sentences about the money stand above
   its rows, whose
@@ -6251,7 +6270,9 @@ change to how it looks gets a drawing approved by the owner first. Owner, 7 Dec 
 
 **Box status, a disk that is not locked** (no frame): while the box reports that its disk is not locked, the Disk space row ends with one grey line, "Disk not locked: anybody who steals it can read everything on it." («Disco sin bloquear: quien lo robe podrá leer todo lo que hay en él.»), after any alert or other note in the row; it changes no dot and raises no alert or email. That a box without a working security chip may be installed after a warning: owner, 27 Dec 2026 11:37; this line's words, colour and place: lane P, not an owner decision (A2511, #7541).
 
-**Box status, an upgrade warning before the first result** (no frame): while the box has no result from an offered upgrade, the Last offered upgrade row («Última actualización ofrecida») shows only while an upgrade alert is open. It keeps its place, last, with the amber dot; the alert's sentence is the row's headline, said once, with no date line and no button. With two alerts, the one that is not about a waiting version leads and the other stands under it. Without an alert there is no row. Once there is a result, the result leads and the waiting version stands under it. That the row shows: the watcher, 28 Dec 2026 12:59; its name and look: lane P, not an owner decision (A2566, #7689).
+**Box status, an upgrade warning before the first result** (no frame): while the box has no result from an offered upgrade, the Last offered upgrade row («Última actualización ofrecida») shows only while an upgrade alert is open. It keeps its place, last, with the amber dot; the alert's sentence is the row's headline, said once, with no date line and no button except those of a version that waits for a backup (next entry). With two alerts, the one that is not about a waiting version leads and the other stands under it. Without an alert there is no row. Once there is a result, the result leads and the waiting version stands under it. That the row shows: the watcher, 28 Dec 2026 12:59; its name and look: lane P, not an owner decision (A2566, #7689).
+
+**Box status, an upgrade that waits for a backup:** `~/waitron-campaign-p/designs/a2566-3/pictures/`, `01-waiting` and `05-waiting-after-an-upgrade`, without the button Upgrade without a new backup, which is not built yet. While a version waits because an up-to-date backup outside the box could not be confirmed, one grey line under the warning names that version and when the last backup outside the box was made: "Version 1.5.0 · Last backup outside this box · 26 Dec 23:40" («Versión 1.5.0 · Última copia fuera de este servidor · 26 dic 23:40»), the time as Day and time. The row's one button is Go to Backups, small and outlined. The time is one up to which sales are known to be safe outside the box, never the time of a try or of the box's own copy; it can be earlier than the one on the Continuous copy row (the watcher, 28 Dec 2026 19:43). When the box does not know the time, the line shows the version alone. With automatic installation off or without hours, the line and the button go at once. After an earlier upgrade its result and date stay first, then the warning, then the grey line. The drawing: owner, 28 Dec 2026 14:03, "Yes, as drawn (Recommended)". Shown without the second button first: the watcher, 28 Dec 2026 14:22, not an owner decision (A2566, #7706).
 
 **The till's Hardware window** (no frame; owner, 13 Dec 2026, 14:55, 15:55 and 17:36; the "or", watcher, 13 Dec 2026, 16:52; one refusal for QR and NFC, watcher, 13 Dec 2026, 17:07; recorded in lane I's questions for #5956): each list has Scan beside it where scanning is offered. A list's pick waits for **Save** at the right of the bottom row; Save is greyed until a pick changes, and the window closes once every pick is stored. **Cancel** at the left closes the window and throws away picks not yet saved. Scan replaces the lists with the hardware's name, a full-width teal **Scan QR code** as tall as the bottom row's buttons, then, while the phone is listening for NFC, the shared "or" (`alternativeDividerStyles`, `packages/ui/src/alternative-divider.ts`: a small grey word between thin lines, as on Dashboard sign-in) and the NFC instruction, and Cancel alone at the left, which returns to the list. The window keeps one width on every step. A scanned or tapped sticker is used at once, without Save. Every sentence calls the hardware's label a "sticker" («pegatina»; Catalan and Valencian «adhesiu»). A Waitron sticker this device cannot use reads "That hardware is not available on this device." («Ese hardware no está disponible en este dispositivo.») for QR and NFC alike: in the window, on the red line above the buttons; on the Counter's list, in the floating red box, which opening Hardware clears; in Pay, in Pay's notice, the sentence alone, with no Show the list (owner, 9 Dec 2026 19:59, refusal-look question c, "Drop it (Recommended)", recorded in `mockups/2026-12-09-refusal-look/NOTES.md`; built in #6346) (Patterns, "Refusal line").
 
