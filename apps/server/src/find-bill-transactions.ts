@@ -91,11 +91,12 @@ export function saleAtPlace(saleId: SQL, place: Place): SQL {
 }
 
 /** Only linked invoices need the recursive walk before sorting the history. */
-export function eligibleSale(place: Place, inZones?: OrderZoneCondition): SQL {
+export function eligibleSale(place: Place, inZones?: OrderZoneCondition, checkedOrder?: SQL): SQL {
   const chosen = place.zoneId || place.departmentId;
   if (!chosen && !inZones) return sql`1`;
   const sale = sql`candidate.id`;
   const order = sql`candidate.working_order_id`;
+  const allowed = inZones?.(order) ?? sql`1`;
   return sql`case
     when candidate.corrects_sale_id is not null or candidate.credits_sale_id is not null
       or candidate.id in (select invoice_sale_id from sale_reissues)
@@ -103,7 +104,7 @@ export function eligibleSale(place: Place, inZones?: OrderZoneCondition): SQL {
     then ${inZones ? saleScopeInZones(sale, inZones) : sql`1`}
       and ${chosen ? saleAtPlace(sale, place) : sql`1`}
     else ${chosen ? orderAtPlace(order, place) : sql`1`}
-      and ${inZones?.(order) ?? sql`1`} end`;
+      and ${checkedOrder && inZones ? sql`case when ${order} = ${checkedOrder} then 1 else ${allowed} end` : allowed} end`;
 }
 
 function scopeCondition(inZones?: OrderZoneCondition, place?: Place): SQL {

@@ -69,14 +69,17 @@ export async function paymentRows(
   const advances = sql`(select a.advance_sale_id from bill_advances a join bill_payments bp on bp.id=a.bill_payment_id where bp.method <> 'booking_advance')`;
   // A bill payment keeps its identity when it becomes a tender or gets its own receipt.
   const charges = (ids?: SQL) => sql`with charges as (
-    select b.id,b.working_order_id as workingOrderId, coalesce(t.sale_id,a.advance_sale_id,s.id) as saleId,
+    select b.id,b.working_order_id as workingOrderId, candidate.id as saleId,
       ${receivedBeforeTip(sql`b`)} + b.tip as amount,b.tip,b.method,b.state,
       coalesce(b.received_at,b.created_at) as at,b.requested_by as staffId,b.id as link
     from bill_payments b
     left join tenders t on t.bill_payment_id=b.id
     left join bill_advances a on a.bill_payment_id=b.id
-    left join sales s on s.working_order_id=b.working_order_id
+    left join sales candidate on candidate.id=coalesce(t.sale_id,a.advance_sale_id,
+      (select id from sales where working_order_id=b.working_order_id))
     where ${ids ? sql`b.id in ${ids} and` : sql.empty()} b.method <> 'booking_advance' and ${inZones?.(sql`b.working_order_id`) ?? sql`1`}
+      and case when candidate.id is null then ${query.departmentId || query.zoneId ? orderAtPlace(sql`b.working_order_id`, query) : sql`1`}
+        else ${eligibleSale(query, inZones, sql`b.working_order_id`)} end
     union all
     select t.id,candidate.working_order_id,t.sale_id,t.amount,t.tip_amount,t.method,'received',
       t.settled_at,candidate.operator_id,null from tenders t join sales candidate on candidate.id=t.sale_id
@@ -139,7 +142,7 @@ export async function paymentRows(
       ${includeExact ? sql`select id from (` : sql.empty()}
       select c.id,c.saleId ${includeExact ? sql`,row_number() over (order by ${ordered}) as position` : sql.empty()}
       from charges c ${card}
-      where (${match}) and (c.link is null or (${scope})) ${staff} ${statusFilter}
+      where (${match}) ${staff} ${statusFilter}
       ${includeExact ? sql`) where position <= ${MOST_FOUND + 1} or saleId in ${idSet([...exact])}` : sql`order by ${ordered} limit ${MOST_FOUND + 1}`}`);
     rows = (await read(idSet(selected.rows.map((row) => row.id)))).rows;
   }

@@ -395,6 +395,11 @@ describe("payment rows", () => {
       tx.update(payments).set({ cardLast4: "0091" }).where(eq(payments.workingOrderId, id)),
     );
     const { search } = await tillWithList();
+    const places = { type: "all", preset: "any", zoneId: venue.counterZone };
+    expect(idsOf(await search("", places))).toContain("sale:" + linked!.advanceSaleId);
+    expect(idsOf(await search("", { ...places, zoneId: venue.zoneId }))).not.toContain(
+      "sale:" + linked!.advanceSaleId,
+    );
     expect((await search("", filter)).total).toBe(2);
     expect(await search("4.00", filter)).toMatchObject({
       total: 1,
@@ -820,6 +825,9 @@ describe("with the list ready", () => {
         expect(page.total, q).toBe(listed.length);
       }
     }
+    expect(
+      idsOf(await search("", { type: "all", preset: "any", zoneId: venue.counterZone })),
+    ).toContain(correctionRow);
     expect((await search("terrace 12.10")).total).toBe(3);
   });
 
@@ -948,9 +956,32 @@ describe("with more than a thousand matches", () => {
             ? oldestSettledAt
             : OLD;
         const manual = varied && i === count - 2;
+        const billPaymentId = isolate && i % 2 === 1 ? randomUUID() : null;
+        if (billPaymentId)
+          await tx.insert(billPayments).values({
+            ...venue.cfg.origin,
+            id: billPaymentId,
+            workingOrderId,
+            submissionId: randomUUID(),
+            fingerprint: "paid",
+            kind: "contribution",
+            method: "cash",
+            applied: 1210,
+            tendered: 1210,
+            requestedBy: venue.operatorId,
+            state: "received",
+            createdAt: settledAt,
+            receivedAt: settledAt,
+          });
         await tx
           .insert(tenders)
-          .values({ saleId: id, method: manual ? "card" : "cash", amount: 1210, settledAt });
+          .values({
+            saleId: id,
+            billPaymentId,
+            method: manual ? "card" : "cash",
+            amount: 1210,
+            settledAt,
+          });
         if (manual)
           await tx.insert(payments).values({
             workingOrderId,
@@ -979,6 +1010,12 @@ describe("with more than a thousand matches", () => {
 
   it("finds the only permitted payment behind two thousand newer charges", async () => {
     const ids = await terrace(2001, "2026-10-14T18:00:00.000Z", false, true);
+    const selected = await ask(venue.app, {
+      type: "payments",
+      preset: "any",
+      zoneId: venue.counterZone,
+    });
+    expect(selected).toMatchObject({ total: 1, rows: [{ payment: { saleId: ids.at(-1) } }] });
     await onlyCounter(venue);
     const page = await ask(venue.app, {
       type: "payments",
