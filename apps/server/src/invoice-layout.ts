@@ -526,7 +526,7 @@ function paymentLines(facts: ReceiptFacts): Line[] {
     ...paid.map((parts) => ({ text: parts.join(CONTACT_SEPARATOR) })),
     ...refunds.map((text) => ({ text })),
   ];
-  if (deferred !== undefined) {
+  if (deferred !== undefined && deferred.owed !== "0.00") {
     const { account, owed: left } = deferred;
     const shown: Line[] = [
       ...listedOf(),

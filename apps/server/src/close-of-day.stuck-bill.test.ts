@@ -196,8 +196,8 @@ async function reopenedBill(...names: string[]): Promise<string> {
   return party.tabId;
 }
 
-/** Fails the first `times` reads of the money moving on a bill. */
-function unreadMovingMoney(times: number) {
+/** Fails the first `times` reads whose SQL holds `part`: by default, the money moving on a bill. */
+function unreadMovingMoney(times: number, part = "from refunds where state = 'pending'") {
   const failure = new Error("moving money unread");
   const all = venue.db.all.bind(venue.db);
   let reads = 0;
@@ -207,7 +207,7 @@ function unreadMovingMoney(times: number) {
       .map((chunk) => (chunk as { value?: unknown } | null)?.value)
       .map((value) => (Array.isArray(value) ? value.join("") : ""))
       .join("");
-    if (text.includes("from refunds where state = 'pending'") && ++reads <= times) throw failure;
+    if (text.includes(part) && ++reads <= times) throw failure;
     return all(query);
   }) as typeof venue.db.all);
   return { failure, reads: () => reads, spy };
@@ -557,23 +557,25 @@ describe("a new bill that waits for money moving on the reopened bill its dish c
   });
 });
 
+/** A table's bill with a card payment the box has no answer for. */
+async function waiting() {
+  const { tabId } = await seatedWith(venue, "Octopus");
+  const id = await strandedPending(venue, tabId, 1000);
+  const key = { provider: "sumup", paymentRef: randomUUID() };
+  await inTx(venue, (tx) =>
+    insertAttempting(tx, {
+      ...key,
+      origin: venue.cfg.origin,
+      nodeId: venue.cfg.nodeId,
+      workingOrderId: workingOrderId(tabId),
+      billPaymentId: id,
+      amount: centsToDecimal(1000),
+    }),
+  );
+  return { tabId, key };
+}
+
 it("names switched cards after an hour of day-end checks without delaying reports or closing copied bills", async () => {
-  async function waiting() {
-    const { tabId } = await seatedWith(venue, "Octopus");
-    const id = await strandedPending(venue, tabId, 1000);
-    const key = { provider: "sumup", paymentRef: randomUUID() };
-    await inTx(venue, (tx) =>
-      insertAttempting(tx, {
-        ...key,
-        origin: venue.cfg.origin,
-        nodeId: venue.cfg.nodeId,
-        workingOrderId: workingOrderId(tabId),
-        billPaymentId: id,
-        amount: centsToDecimal(1000),
-      }),
-    );
-    return { tabId, key };
-  }
   const restored = await waiting();
   await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
   const before = startedBox();
@@ -608,4 +610,19 @@ it("names switched cards after an hour of day-end checks without delaying report
   expect(await box.named(minutesInto(2, 3))).toEqual([]);
   for (const { tabId } of [restored, switched])
     expect(billOf(tabId)).toEqual({ status: "open", sales: 0 });
+});
+
+it("closes no bill staff returned to service after a failed look at only the switched cards", async () => {
+  const { tabId: switched } = await waiting();
+  const other = await seatedWith(venue, "Octopus");
+  await takeOver(venue, { scenario: "emergency", series: "N", standard: true });
+  await inTx(venue, (tx) => leaveOpenBillsForStaffTx(tx, "emergency_switch"));
+  const box = startedBox();
+  expect(await box.look(minutesInto(1, 1))).toBeNull();
+  await answerNotPaid({ venue, offerFor: venue.offerFor }, other.tabId);
+  const { failure, spy } = unreadMovingMoney(1, "a.scenario = 'emergency'");
+  expect(await box.look(minutesInto(1, 2))).toBe(failure);
+  spy.mockRestore();
+  expect(await box.named(minutesInto(1, 61))).toEqual([switched]);
+  expect(billOf(other.tabId)).toEqual({ status: "open", sales: 0 });
 });

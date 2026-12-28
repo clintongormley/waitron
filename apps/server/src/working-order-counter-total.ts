@@ -7,8 +7,8 @@ import type { IssuedSale } from "./sale-due.js";
 /**
  * The price after refunds of each settled bill in `billIds` that has a sale in `issued`: the sale's
  * amount due, plus the advances it still takes off, less what refunds took below it. Money paid
- * above the price is left out, and on a reopened bill a refund uses that up before it lowers
- * this. A deferred payment counts as paid.
+ * above the price is left out, and a refund uses that up before it lowers this. A deferred
+ * payment counts as paid.
  */
 export async function readPriceAfterRefunds(
   tx: Transaction,

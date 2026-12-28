@@ -14,6 +14,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError, businessDayAt } from "@waitron/shared";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { computeDailyClose } from "@waitron/reporting";
+import { tipOpenings } from "@waitron/workforce";
+import { readBillBalance } from "./bill-balance.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { closeOfDayConfig } from "./close-of-day.js";
 import { freeTableAtClose } from "./day-close-finish.js";
@@ -76,7 +78,11 @@ const steps = dayCloseReopenedSteps(() => advanceVenue);
 const { settled, receipts, ok, nextDayClose, reopen, reopeningOf, moveToNewBill } = steps;
 
 // The day close passes over a bill a restore marked, so no test's bill reaches the next test's pass.
-afterEach(() => inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore")));
+afterEach(async () => {
+  await inTx(venue(), (tx) => leaveOpenBillsForStaffTx(tx, "restore"));
+  // Each test closes the same day, which a venue reports once.
+  await venue().db.delete(tipOpenings);
+});
 
 const job = async (emailing = false) =>
   newDayCloseJob(venue(), { at: (await nextDayClose()).at, emailing });
@@ -952,13 +958,16 @@ describe("a bill staff cancelled while it held the guest's money", () => {
     await closeDay();
 
     const closed = { status: "settled", filed: [2000, -2000], left: [] };
-    expect(await standing(billId)).toEqual({ ...closed, overpaid: 500 });
-    ok(await settled.refund(billId, paymentId, "5.00", { tip: "1.00", overpaid: true }));
+    expect(await standing(billId)).toEqual({ ...closed, overpaid: 600 });
+    const { payments } = await inTx(venue(), (tx) => readBillBalance(tx, billId, { now: null }));
+    expect(payments).toMatchObject([{ refundable: { applied: "6.00", tip: "0.00" } }]);
+    ok(await settled.refund(billId, paymentId, "6.00", { overpaid: true }));
+    expect((await settled.refund(billId, paymentId, "6.00", { overpaid: true })).status).toBe(409);
     expect(await standing(billId)).toEqual({ ...closed, overpaid: 0 });
     expect(
       venue().db.all(sql`select sum(applied_amount) as applied, sum(tip_amount) as tip from refunds
         where bill_payment_id = ${paymentId} and state = 'completed'`),
-    ).toEqual([{ applied: 500, tip: 100 }]);
+    ).toEqual([{ applied: 600, tip: 0 }]);
   });
 
   it("is never issued a receipt, should a dish be on it", async () => {

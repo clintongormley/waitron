@@ -1337,15 +1337,19 @@ The [plan](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md) h
   What was paid over is on the Overpaid bills list. A bill with no dish left ends and files
   nothing, unless it already had its receipt, which is corrected to zero.
 - On a bill closed as a deferred payment, what comes off lowers the deferred part first. Only money received over the
-  rest is overpaid. When the bill also took other payments, the corrected receipt still prints, as **Remaining**, the
-  amount deferred at the close.
+  rest is overpaid. When the bill also took other payments, the corrected receipt prints, as **Remaining**,
+  only what is still owed, and nothing once that is 0.00.
 - A correction the day close files does not go to the A4 printer its full invoice was printed on. For a bill a guest
   paid by phone it is emailed only when the department has a receipt contact address. Otherwise it prints on the
   department's receipt printer, or is listed as not delivered when there is none.
 - A Counter order holding money closes the same way; an unpaid one is cancelled, unless a dish was cancelled
   with its charge kept, which is charged. This replaces A2369's rule that one still owing stays open. One sent and then moved to a table keeps all its dishes, which the database does not let go:
   with none served it is cancelled whole, and with any served it is charged for all of them.
-- A bill staff cancelled while it held the guest's money closes, and the money is listed.
+- A bill staff cancelled while it held the guest's money closes, and the money is listed. Its card tip is listed
+  with it and goes back in the same refund, so the day it was paid no longer counts it as a tip. An extra staff kept as a
+  tip stays out. The box does this after the day has ended and before it saves that day's report, so the tips of a
+  day that has just ended can still go down (A2458 counts a day as written when it ends). Once the report of the
+  day the tip was paid is saved, the tip stays a tip.
 - The table is freed once all its bills are done with.
 - One alert a night says how many bills the box closed, and **See the bills** opens them in Orders (the link and Orders:
   the owner, 27 December, 00:52). A bill's details list the dishes taken off, on a cancelled bill too, and the filter

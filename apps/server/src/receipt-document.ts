@@ -425,7 +425,7 @@ export function buildReceiptDocument(input: ReceiptDocumentInput): ReceiptDocume
     }
   }
   if (t.method === "deferred") text(label.deferredPayment);
-  if (deferred !== undefined) {
+  if (deferred !== undefined && deferred.owed !== "0.00") {
     if (deferred.owed !== undefined)
       row(label.owed, formatMoney(deferred.owed, locale), 0, { bold: true });
     text(label.paymentMethodHeading, 0, { bold: true });

@@ -31,11 +31,9 @@ export function heldCentsSql(bill: SQL) {
     and hp.state = 'received' and hp.held > 0)`;
 }
 
-// Before the first reopening, refunding the meal leaves the hold separate.
-// Reopening puts all the money towards the bill, even if its price is unchanged.
+// Money the day close set aside pays what a refund leaves owing. Only the rest is overpaid.
 export function usedCentsSql(sale: SQL, bill: SQL) {
-  return sql`case when exists (select 1 from bill_reopenings ru where ru.working_order_id = ${bill})
-    then min(${heldCentsSql(bill)}, max(0, ${beforeHeldSql(sale, bill)})) else 0 end`;
+  return sql`min(${heldCentsSql(bill)}, max(0, ${beforeHeldSql(sale, bill)}))`;
 }
 
 // Use the oldest money first, leaving the newest available to return.
