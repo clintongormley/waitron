@@ -291,6 +291,7 @@ describe("A737 Find a bill page", () => {
         expect(title.shadowRoot!.querySelector("[part=back] wt-button")).toBeNull();
         const expectBelowNotice = (heading: Element) => {
           const notice = warning.getBoundingClientRect();
+          if (!update) expect([notice.left, notice.right]).toEqual([0, width]);
           expect(notice.height).toBeGreaterThan(0);
           expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(notice.bottom);
         };
