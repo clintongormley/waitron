@@ -5509,9 +5509,9 @@ export const en = {
   "box_status.tax.unsent_one": "1 record not yet sent · the box retries by itself",
   "box_status.tax.unsent_held": "{count} records not yet sent · at least one is on hold",
   "box_status.tax.unsent_held_one": "1 record not yet sent · on hold",
-  "box_status.tax.last_accepted": "Last accepted · {time}",
+  "box_status.tax.last_accepted": "Last record accepted · {time}",
   "box_status.tax.unsent_since": "Unsent since · {time}",
-  "box_status.tax.none_accepted": "None accepted yet",
+  "box_status.tax.nothing_yet": "Nothing to send yet",
   "box_status.retry": "Retry now",
   "box_status.retry_help_label": "What Retry now does",
   "box_status.retry_help":
@@ -5523,7 +5523,7 @@ export const en = {
     "1 record will be tried again as soon as the tax agency allows the next send.",
   "box_status.retried_none": "No record was waiting to be tried again.",
   "box_status.retry_awaiting_certificate":
-    "Nothing can be sent until the tax agency's certificate is installed.",
+    "Nothing can be sent until your certificate for the tax agency is installed.",
   "box_status.bucket.off": "Not set up",
   "box_status.bucket.starting": "Starting",
   "box_status.bucket.ok": "Up to date",
@@ -11221,9 +11221,9 @@ export const es: Record<StringKey, string> = {
   "box_status.tax.unsent_one": "1 registro sin enviar · el servidor reintenta solo",
   "box_status.tax.unsent_held": "{count} registros sin enviar · al menos uno está retenido",
   "box_status.tax.unsent_held_one": "1 registro sin enviar · retenido",
-  "box_status.tax.last_accepted": "Último aceptado · {time}",
+  "box_status.tax.last_accepted": "Último registro aceptado · {time}",
   "box_status.tax.unsent_since": "Sin enviar desde · {time}",
-  "box_status.tax.none_accepted": "Aún no se ha aceptado ninguno",
+  "box_status.tax.nothing_yet": "Todavía no hay nada que enviar",
   "box_status.retry": "Reintentar ahora",
   "box_status.retry_help_label": "Qué hace Reintentar ahora",
   "box_status.retry_help":
@@ -11235,7 +11235,7 @@ export const es: Record<StringKey, string> = {
     "1 registro se volverá a intentar en cuanto Hacienda permita el siguiente envío.",
   "box_status.retried_none": "Ningún registro esperaba para volver a intentarse.",
   "box_status.retry_awaiting_certificate":
-    "No se puede enviar nada hasta que se instale el certificado de la AEAT.",
+    "No se puede enviar nada hasta que se instale tu certificado para Hacienda.",
   "box_status.bucket.off": "No configurada",
   "box_status.bucket.starting": "Arrancando",
   "box_status.bucket.ok": "Al día",

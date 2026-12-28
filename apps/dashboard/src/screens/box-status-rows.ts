@@ -179,6 +179,13 @@ export function partsOfNotice(code: string): readonly PartId[] {
   return Object.hasOwn(NOTICE_PARTS, code) ? NOTICE_PARTS[code]! : [];
 }
 
+export function unmarkedRow(row: PartRow, health: BoxHealth, practice: boolean): boolean {
+  if (row.id === "upgrade") return row.alerts.length === 0;
+  if (row.state !== "ok") return false;
+  if (row.id === "tax") return practice || !health.filing || health.sales.lastAt === null;
+  return row.id === "readers" && !health.readers?.length;
+}
+
 export function boxStatusRows(
   health: BoxHealth,
   alerts: readonly AlertView[],
@@ -237,6 +244,7 @@ export function boxStatusRows(
         : notices.length > 0 ||
             rowAlerts.length > 0 ||
             (id === "spare" && spareNeedsAttention(health.spare!)) ||
+            (id === "tax" && health.outbox?.awaitingCertificate) ||
             (id === "printers" && health.printers.length === 0) ||
             (id === "readers" &&
               health.readers?.length === 0 &&
@@ -408,7 +416,10 @@ function factLine(id: PartId, health: BoxHealth, notices: readonly Notice[]): st
 function taxLine(health: BoxHealth, notices: readonly Notice[]): string {
   if (!health.filing) return t("box_status.tax.not_filing");
   const unsent = notices.find((notice) => notice.code === "fiscal.records_unsent");
-  if (unsent === undefined) return t("box_status.tax.ok");
+  if (unsent === undefined) {
+    if (health.outbox?.awaitingCertificate) return t("box_status.retry_awaiting_certificate");
+    return t(health.sales.lastAt === null ? "box_status.tax.nothing_yet" : "box_status.tax.ok");
+  }
   const { count, held } = unsent.params;
   // A held record waits for a person to resolve its filing case, so it is not retried.
   if (typeof held === "number" && held > 0)
@@ -458,11 +469,13 @@ function detailsOf(id: PartId, health: BoxHealth, notices: readonly Notice[]): s
       if (health.outbox === null) return [];
       const since = notices.find((notice) => notice.code === "fiscal.records_unsent")?.params.since;
       return [
-        health.outbox.lastAcceptedAt === null
-          ? t("box_status.tax.none_accepted")
-          : fill("box_status.tax.last_accepted", {
-              time: boxStatusRecentTime(health.outbox.lastAcceptedAt),
-            }),
+        ...(health.outbox.lastAcceptedAt === null
+          ? []
+          : [
+              fill("box_status.tax.last_accepted", {
+                time: boxStatusRecentTime(health.outbox.lastAcceptedAt),
+              }),
+            ]),
         ...(typeof since === "string"
           ? [fill("box_status.tax.unsent_since", { time: boxStatusRecentTime(since) })]
           : []),

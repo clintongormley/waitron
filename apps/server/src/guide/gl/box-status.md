@@ -76,6 +76,7 @@ Cando todo vai ben, ves o seguinte.
 - **Axencia Tributaria** indica **Envíanse con normalidade** e a última vez que a Axencia Tributaria
   aceptou rexistros. A hora é a do inicio desa quenda de envíos segundo o reloxo do servidor.
   Se o servidor non envía rexistros á Axencia Tributaria, indícao aquí.
+  Antes da primeira venda real, podes ver **Aínda non hai nada que enviar**.
   En Demostración e Preparación verás **As vendas de práctica non se envían**.
 - **Copia continua** indica **Ao día** e a hora do **Último envío confirmado**. Se non hai copia,
   indica **Sen configurar**. Se leva atraso, ves cantos minutos. Se para, le aquí o motivo

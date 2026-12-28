@@ -63,14 +63,14 @@ function taxRow(input: BoxHealth): PartRow {
 
 describe("the Tax agency row's detail", () => {
   it("says when the box last saved an acceptance", () => {
-    expect(taxRow(health()).details).toEqual(["Last accepted · Today\u00a017:29"]);
+    expect(taxRow(health()).details).toEqual(["Last record accepted · Today\u00a017:29"]);
   });
 
-  it("says none has been accepted yet when the outbox has no acceptance", () => {
+  it("omits the acceptance date until the first acceptance", () => {
     const row = taxRow(
       health({ outbox: { lastAcceptedAt: null, waiting: 0, awaitingCertificate: false } }),
     );
-    expect(row.details).toEqual(["None accepted yet"]);
+    expect(row.details).toEqual([]);
   });
 
   it("is worded in Spanish", () => {
@@ -100,7 +100,7 @@ describe("the Tax agency row's detail", () => {
     const since = "2026-10-22T17:31:00.000Z";
     const notices = [{ ...UNSENT, params: { count: 12, held: 0, since } }];
     expect(taxRow(health({ notices })).details).toEqual([
-      "Last accepted · Today\u00a017:29",
+      "Last record accepted · Today\u00a017:29",
       "Unsent since · Today\u00a017:31",
     ]);
     setLocale("es");
@@ -112,7 +112,7 @@ describe("the Tax agency row's detail", () => {
 
   it("says nothing about since when the notice does not carry it", () => {
     expect(taxRow(health({ notices: [UNSENT] })).details).toEqual([
-      "Last accepted · Today\u00a017:29",
+      "Last record accepted · Today\u00a017:29",
     ]);
   });
 
@@ -133,6 +133,11 @@ describe("the Tax agency row's detail", () => {
       expect(unsent.line).toBe(fill("box_status.tax.unsent", { count: "12" }));
       expect(unsent.state).toBe("attention");
       const quiet = taxRow(health({ outbox }));
+      if (outbox?.awaitingCertificate) {
+        expect(quiet.line).toBe(t("box_status.retry_awaiting_certificate"));
+        expect(quiet.state).toBe("attention");
+        continue;
+      }
       expect(quiet.line).toBe(t("box_status.tax.ok"));
       expect(quiet.state).toBe("ok");
     }

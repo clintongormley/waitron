@@ -155,7 +155,7 @@ export const catalanBoxStatus = {
   "box_status.tax.unsent_held_one": "1 registre pendent d’enviar · està aturat",
   "box_status.tax.last_accepted": "Últim registre acceptat · {time}",
   "box_status.tax.unsent_since": "Pendents d’enviar des de · {time}",
-  "box_status.tax.none_accepted": "Encara no se n’ha acceptat cap",
+  "box_status.tax.nothing_yet": "Encara no hi ha res per enviar",
   "box_status.retry": "Torna-ho a provar ara",
   "box_status.retry_help_label": "Què fa «Torna-ho a provar ara»",
   "box_status.retry_help":
@@ -167,7 +167,7 @@ export const catalanBoxStatus = {
     "Es tornarà a provar d’enviar 1 registre tan bon punt Hisenda permeti el proper enviament.",
   "box_status.retried_none": "No hi havia cap registre pendent de tornar a enviar.",
   "box_status.retry_awaiting_certificate":
-    "No es pot enviar res fins que s’instal·li el certificat d’Hisenda.",
+    "No es pot enviar res fins que s’instal·li el teu certificat per a Hisenda.",
   "box_status.bucket.off": "Sense configurar",
   "box_status.bucket.starting": "Engegant-se",
   "box_status.bucket.ok": "Al dia",
@@ -450,6 +450,7 @@ export const valencianBoxStatus = {
   "box_status.disk.full": "El disc està ple: no es pot guardar res",
   "box_status.disk.low": "Quasi ple: {free} lliures de {total}",
   "box_status.disk.database": "les teues dades {size}",
+  "box_status.tax.nothing_yet": "Encara no hi ha res per a enviar",
   "box_status.tax.not_filing": "Este servidor no envia registres a Hisenda",
   "box_status.retry_help":
     "Torna a intentar l’enviament dels registres pendents després d’un enviament fallit. Pot ser que encara hagen d’esperar abans d’enviar-se. Els registres parats continuen parats.",
@@ -460,7 +461,7 @@ export const valencianBoxStatus = {
   "box_status.retried_one":
     "Es tornarà a provar d’enviar 1 registre tan prompte com Hisenda permeta el pròxim enviament.",
   "box_status.retry_awaiting_certificate":
-    "No es pot enviar res fins que s’instal·le el certificat d’Hisenda.",
+    "No es pot enviar res fins que s’instal·le el teu certificat per a Hisenda.",
   "box_status.bucket.starting": "Arrancant",
   "box_status.clock.compared_behind":
     "Comparat amb l’hora d’Hisenda el dia {time} · el servidor anava {seconds}\u00a0s retardat",

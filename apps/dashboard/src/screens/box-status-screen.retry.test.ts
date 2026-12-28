@@ -124,6 +124,38 @@ const retryButton = (el: BoxStatusScreen) =>
 const text = (node: Element | null) => node?.textContent?.replace(/\s+/g, " ").trim() ?? "";
 
 describe("box-status-screen Retry now", () => {
+  it.each([
+    [true, "Nothing to send yet"],
+    [false, "This box does not send records to the tax agency"],
+  ] as const)("leaves a fact unmarked before the first sale (filing %s)", async (filing, line) => {
+    const { el } = await mount(
+      stubApi(
+        health({
+          sales: { lastAt: null },
+          filing,
+          outbox: filing ? outbox({ waiting: 0, lastAcceptedAt: null }) : null,
+        }),
+      ),
+    );
+    expect(text(q(el, "[data-test=row-tax] .line"))).toBe(line);
+    expect(q(el, "[data-test=row-tax] .dot")).toBeNull();
+  });
+
+  it("shows a missing certificate once, in amber, even before the first sale", async () => {
+    const { el } = await mount(
+      stubApi(
+        health({
+          sales: { lastAt: null },
+          outbox: outbox({ waiting: 0, lastAcceptedAt: null, awaitingCertificate: true }),
+        }),
+      ),
+    );
+    expect(text(q(el, "[data-test=row-tax] .words"))).toBe(
+      "Nothing can be sent until your certificate for the tax agency is installed.",
+    );
+    expect(q(el, "[data-test=row-tax] .dot.attention")).not.toBeNull();
+  });
+
   it("draws no Retry now and no help on the Tax agency row when the box has no outbox", async () => {
     const { el } = await mount(stubApi(health({ notices: [UNSENT] })));
     expect(q(el, "[data-test=row-tax]")).not.toBeNull();
@@ -160,7 +192,7 @@ describe("box-status-screen Retry now", () => {
       expect(button.hasAttribute("disabled")).toBe(true);
       const aside = q(el, "[data-test=row-tax] [data-test=awaiting-certificate]");
       expect(text(aside)).toBe(
-        "Nothing can be sent until the tax agency's certificate is installed.",
+        "Nothing can be sent until your certificate for the tax agency is installed.",
       );
       expect(text(aside)).toBe(t("box_status.retry_awaiting_certificate"));
     });

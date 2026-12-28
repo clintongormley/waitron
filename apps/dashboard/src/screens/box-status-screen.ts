@@ -83,6 +83,7 @@ import { wifiRequestError } from "./box-wifi-dialog.js";
 import {
   boxStatusAbsoluteTime,
   boxStatusRows,
+  unmarkedRow,
   cloudConnectionEnded,
   ssidName,
   type PartRow,
@@ -858,12 +859,8 @@ export class BoxStatusScreen extends LitElement {
         ({ code }) => code === "storage.space_low" || code === "storage.disk_full",
       );
     const exhausted = cleanup && !offerFree && urgent;
-    const practiceTax = row.id === "tax" && this.practice;
     const outbox = row.id === "tax" && !this.practice ? health.outbox : null;
-    const unmarked =
-      practiceTax ||
-      (row.id === "upgrade" && row.alerts.length === 0) ||
-      (row.id === "readers" && row.state === "ok" && !health.readers?.length);
+    const unmarked = unmarkedRow(row, health, this.practice);
     return html`<li data-test="row-${row.id}" data-state=${unmarked ? nothing : row.state}>
       ${
         unmarked
@@ -914,6 +911,7 @@ export class BoxStatusScreen extends LitElement {
         ${disk && health.disk.notLocked ? html`<p class="detail">${t("box_status.disk.not_locked")}</p>` : nothing}
         ${
           outbox?.awaitingCertificate === true &&
+          row.line !== t("box_status.retry_awaiting_certificate") &&
           !row.alerts.some((alert) => alert.code === "fiscal.awaiting_certificate")
             ? html`<p class="aside" data-test="awaiting-certificate">
                 ${t("box_status.retry_awaiting_certificate")}

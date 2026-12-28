@@ -152,9 +152,9 @@ export const basqueBoxStatus = {
     "Erregistro 1 bidali gabe · zerbitzaria bere kabuz saiatuko da berriro",
   "box_status.tax.unsent_held": "{count} erregistro bidali gabe · gutxienez bat geldirik dago",
   "box_status.tax.unsent_held_one": "Erregistro 1 bidali gabe · geldirik dago",
-  "box_status.tax.last_accepted": "Onartutako azkena · {time}",
+  "box_status.tax.last_accepted": "Onartutako azken erregistroa · {time}",
   "box_status.tax.unsent_since": "Bidali gabe noiztik · {time}",
-  "box_status.tax.none_accepted": "Oraindik ez da bat ere onartu",
+  "box_status.tax.nothing_yet": "Oraindik ez dago ezer bidaltzeko",
   "box_status.retry": retryNow,
   "box_status.retry_help_label": `Zer egiten du «${retryNow}» aukerak?`,
   "box_status.retry_help":
@@ -166,7 +166,7 @@ export const basqueBoxStatus = {
     "Zerga Agentziak hurrengo bidalketa baimendu bezain laster, erregistro 1 berriro bidaltzen saiatuko da zerbitzaria.",
   "box_status.retried_none": "Ez zegoen berriro bidaltzeko zain zegoen erregistrorik.",
   "box_status.retry_awaiting_certificate":
-    "Ezin da ezer bidali Zerga Agentziaren ziurtagiria instalatu arte.",
+    "Ezin da ezer bidali Zerga Agentziarako zure ziurtagiria instalatu arte.",
   "box_status.bucket.off": "Konfiguratu gabe",
   "box_status.bucket.starting": basqueBackups["stream.state.opening"],
   "box_status.bucket.ok": "Eguneratuta",

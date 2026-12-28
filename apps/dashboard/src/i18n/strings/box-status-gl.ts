@@ -154,7 +154,7 @@ export const galicianBoxStatus = {
   "box_status.tax.unsent_held_one": "1 rexistro pendente de enviar · está retido",
   "box_status.tax.last_accepted": "Último rexistro aceptado · {time}",
   "box_status.tax.unsent_since": "Pendentes de enviar desde · {time}",
-  "box_status.tax.none_accepted": "Aínda non se aceptou ningún",
+  "box_status.tax.nothing_yet": "Aínda non hai nada que enviar",
   "box_status.retry": retryNow,
   "box_status.retry_help_label": `Que fai «${retryNow}»`,
   "box_status.retry_help":
@@ -166,7 +166,7 @@ export const galicianBoxStatus = {
     "Volverase tentar o envío de 1 rexistro en canto a Axencia Tributaria permita o seguinte envío.",
   "box_status.retried_none": "Non había ningún rexistro pendente de volver enviar.",
   "box_status.retry_awaiting_certificate":
-    "Non se pode enviar nada ata que se instale o certificado da Axencia Tributaria.",
+    "Non se pode enviar nada ata que se instale o teu certificado para a Axencia Tributaria.",
   "box_status.bucket.off": "Sen configurar",
   "box_status.bucket.starting": galicianBackups["stream.state.opening"],
   "box_status.bucket.ok": "Ao día",
