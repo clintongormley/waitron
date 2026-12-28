@@ -60,6 +60,8 @@ import {
 } from "../test/till-app-fixture.js";
 import {
   alertShown,
+  floor,
+  floorZone,
   openTable,
   counterOrderAfterCard,
   sendCounterAndReopen,
@@ -76,6 +78,8 @@ import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helper
 usePressClock();
 
 describe("A737 Find a bill page", () => {
+  const selectedTab = (el: TillApp) =>
+    shell(el)!.shadowRoot!.querySelector('[data-floor-bar] > [aria-current="page"]');
   const pageOf = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen");
   const refusedEmail = {
@@ -248,36 +252,23 @@ describe("A737 Find a bill page", () => {
       const root = document.documentElement;
       const themed = root.hasAttribute("data-wt-theme-root");
       applyTokens(root);
-      onTestFinished(() => {
-        if (!themed) root.removeAttribute("data-wt-theme-root");
-      });
+      if (!themed) onTestFinished(() => root.removeAttribute("data-wt-theme-root"));
       await pageAt(width, 844);
       try {
+        const printerWarning = {
+          owner: "box",
+          key: "printer.ticket_failed:p1",
+          code: "printer.ticket_failed",
+          severity: "warning",
+          params: { printer: "Kitchen", printerId: "p1" },
+        };
         const { el, view } = await open(
           {
             getTablesState: vi.fn().mockResolvedValue([openTable]),
-            listZones: vi.fn().mockResolvedValue([
-              {
-                id: "z1",
-                name: "Dining room",
-                displayOrder: 0,
-                active: true,
-                serviceMode: "table_tab",
-              },
-            ]),
+            listZones: vi.fn().mockResolvedValue([floorZone]),
             getDeviceEquipment: vi.fn().mockResolvedValue({
               ...receiptPrinterEquipment(),
-              notices: update
-                ? []
-                : [
-                    {
-                      owner: "box",
-                      key: "printer.ticket_failed:p1",
-                      code: "printer.ticket_failed",
-                      severity: "warning",
-                      params: { printer: "Kitchen", printerId: "p1" },
-                    },
-                  ],
+              notices: update ? [] : [printerWarning],
             }),
           },
           false,
@@ -293,10 +284,12 @@ describe("A737 Find a bill page", () => {
           : strip.shadowRoot!.querySelector('[data-notice-tone="warning"]')!;
         const title = view.shadowRoot!.querySelector("wt-top-bar")!;
         expect(title.shadowRoot!.querySelector("[part=back] wt-button")).toBeNull();
-        expect(warning.getBoundingClientRect().height).toBeGreaterThan(0);
-        expect(title.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          warning.getBoundingClientRect().bottom,
-        );
+        const expectBelowNotice = (heading: Element) => {
+          const notice = warning.getBoundingClientRect();
+          expect(notice.height).toBeGreaterThan(0);
+          expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(notice.bottom);
+        };
+        expectBelowNotice(title);
         const search = view
           .shadowRoot!.querySelector('wt-input[name="search"]')!
           .shadowRoot!.querySelector("input")!;
@@ -310,20 +303,12 @@ describe("A737 Find a bill page", () => {
           title.shadowRoot!.querySelector("h2")!.getBoundingClientRect().left -
             title.getBoundingClientRect().left,
         ).toBe(20);
-        const current = shell(el)!.shadowRoot!.querySelector(
-          '[data-floor-bar] > [aria-current="page"]',
-        );
-        expect(current?.textContent?.trim()).toBe(t("floor.bills"));
+        expect(selectedTab(el)?.textContent?.trim()).toBe(t("floor.bills"));
         await chooseRoom(el, "z1");
         await flush(el);
-        const room = el
-          .shadowRoot!.querySelector("till-floor-screen")!
-          .shadowRoot!.querySelector("h1")!;
+        const room = floor(el)!.shadowRoot!.querySelector("h1")!;
         expect(room.getBoundingClientRect().height).toBeGreaterThan(0);
-        expect(warning.getBoundingClientRect().height).toBeGreaterThan(0);
-        expect(room.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-          warning.getBoundingClientRect().bottom,
-        );
+        expectBelowNotice(room);
       } finally {
         await resetPage();
       }
@@ -1116,15 +1101,13 @@ describe("A737 Find a bill page", () => {
       expect(findPath).toBe("/app/tabs/floor/view/find-bill");
       emit(view, "find-transaction-open", { row: transactionRow() });
       await expect.poll(() => ticket(el)).not.toBeNull();
-      const current = () =>
-        shell(el)!.shadowRoot!.querySelector('[data-floor-bar] > [aria-current="page"]');
       expect(view.hidden).toBe(true);
-      expect(current()).toBeNull();
+      expect(selectedTab(el)).toBeNull();
       history.back();
       await expect.poll(() => ticket(el)).toBeNull();
       expect(location.pathname).toBe(findPath);
       expect(pageOf(el)).toBe(view);
-      expect(current()?.textContent?.trim()).toBe(t("floor.bills"));
+      expect(selectedTab(el)?.textContent?.trim()).toBe(t("floor.bills"));
       expect(view.hidden).toBe(false);
     } finally {
       await resetPage();

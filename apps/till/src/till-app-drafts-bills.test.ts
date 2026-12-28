@@ -347,17 +347,11 @@ describe("A773 Pay saves the bill's New order before payment", () => {
   it("saves local dishes before opening Bills to collect, without sending them", async () => {
     const pending = saveGate();
     const save = server.saveDraft.getMockImplementation()!;
-    const bill = billRow({
-      workingOrderId: "wo-4",
-      partyId: "v1",
-      collectionStatus: "waiting_for_payment",
-      invoiceNumber: null,
-      total: "3.00",
-      stillOwed: "3.00",
-    });
+    const bill = { invoiceNumber: null, total: "3.00", stillOwed: "3.00" };
+    const row = billRow({ ...bill, workingOrderId: "wo-4", partyId: "v1" });
     const { el } = await mountApp({
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
-      listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
+      listTransactions: vi.fn().mockResolvedValue(openPage([row])),
       getTill: vi.fn().mockResolvedValue({
         ...till(),
         capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],

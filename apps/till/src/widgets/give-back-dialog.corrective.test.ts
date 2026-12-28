@@ -274,7 +274,7 @@ describe("the corrective invoice's way on the form", () => {
 
   it("says where to find it when it is not sent", async () => {
     const { el } = await mount(answering({ ...A4, default: null }));
-    expect(line(el)).toBe("Invoice correction: not sent; available in Find a bill");
+    expect(line(el)).toBe("Invoice correction: not sent; available in Bills");
   });
 
   it("is not there when the give-back files no corrective full invoice", async () => {
@@ -312,11 +312,7 @@ describe("the corrective invoice's way on the form", () => {
       { ...EMAILED, default: { medium: "email", recipient: null } },
       "Cancellation invoice: emailed to the customer",
     ],
-    [
-      "not sent",
-      { ...A4, default: null },
-      "Cancellation invoice: not sent; available in Find a bill",
-    ],
+    ["not sent", { ...A4, default: null }, "Cancellation invoice: not sent; available in Bills"],
   ])("names a cancellation invoice when it is %s", async (_, choice, expected) => {
     const { el } = await mount(answering({ ...choice, cancellation: true }));
     expect(line(el)).toBe(expected);
