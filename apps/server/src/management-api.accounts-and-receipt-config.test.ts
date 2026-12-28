@@ -3791,6 +3791,37 @@ it("keeps local reset requests available when the outside allowance runs out", a
   expect(sent).toHaveLength(2);
 });
 
+it.each(["password-reset", "session"])(
+  "does mail work without leaving mail for an outside %s refusal",
+  async (route) => {
+    await setupVenue();
+    const local = mountApp(async () => "sent");
+    const origin = "https://staff.example.test";
+    const staff = createStaffApp(local, async () => origin);
+    await suite.db.execute(sql`create temp table mail_writes (id text)`);
+    try {
+      await suite.db.execute(sql`create temp trigger track_mail after insert on main.outgoing_mail
+      begin insert into mail_writes values (new.id); end`);
+      const body =
+        route === "session"
+          ? { email: MANAGER_EMAIL, password: "wrong", codeRequest: "login" }
+          : { email: "unknown@example.test" };
+      const reply = await staff.request(origin + "/management-api/" + route, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      expect(reply.status).toBe(202);
+      await local.settle();
+      expect(suite.db.all(sql`select id from mail_writes`)).toHaveLength(1);
+      expect(await suite.db.select().from(outgoingMail)).toHaveLength(0);
+    } finally {
+      await suite.db.execute(sql`drop trigger if exists temp.track_mail`);
+      await suite.db.execute(sql`drop table temp.mail_writes`);
+    }
+  },
+);
+
 it("keeps the outside reset allowance for accounts and answers every address alike", async () => {
   await setupVenue();
   const local = mountApp(async () => "sent");

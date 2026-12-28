@@ -689,6 +689,14 @@ export async function queueAccountMail(
     notAfter: new Date(now.getTime() + ACCOUNT_ACTION_TTL_MS[input.purpose]),
   });
 }
+// A skipped email still does the queue work after the reply, without leaving mail to send.
+async function writeDecoyMail(tx: Transaction, input: AccountMailParams & { now?: Date }) {
+  const personId = randomUUID();
+  await tx.execute(sql`pragma defer_foreign_keys = on`);
+  await queueAccountMail(tx, { ...input, personId });
+  await tx.delete(outgoingMail).where(eq(outgoingMail.personId, personId));
+}
+
 export async function queueOutsideCode(
   tx: Transaction,
   input: Parameters<typeof outsideCodeRecipient>[1] & {
@@ -697,8 +705,10 @@ export async function queueOutsideCode(
     codeRequest: "login" | "resend";
   },
 ) {
+  const skip = () =>
+    writeDecoyMail(tx, { purpose: "sign_in", origin: input.origin, now: input.now });
   const personId = await outsideCodeRecipient(tx, input);
-  if (!personId) return;
+  if (!personId) return skip();
   const [last] = await tx
     .select()
     .from(outgoingMail)
@@ -715,7 +725,7 @@ export async function queueOutsideCode(
     const elapsed = input.now.getTime() - Date.parse(last.queuedAt);
     const wait = input.codeRequest === "login" ? 300_000 : 60_000;
     if (elapsed >= 0 && elapsed < wait) {
-      if (!last.params.issuedActionId) return;
+      if (!last.params.issuedActionId) return skip();
       const [unused] = await tx
         .select({ id: accountActions.id })
         .from(accountActions)
@@ -725,7 +735,7 @@ export async function queueOutsideCode(
             isNull(accountActions.usedAt),
           ),
         );
-      if (unused) return;
+      if (unused) return skip();
     }
     await cancelMail(tx, last.dedupeKey, input.now);
   }
@@ -765,14 +775,8 @@ export async function queueAccountRecovery(
             : inArray(persons.status, ["active", "pending"]),
       ),
     );
-  if (acceptAccount && (!person || !acceptAccount(email))) return false;
-  if (person === undefined) {
-    // The unknown address writes and removes one mail under deferred foreign keys. Its two
-    // change-feed rows differ from the known address's single row.
-    const personId = randomUUID();
-    await tx.execute(sql`pragma defer_foreign_keys = on`);
-    await queueAccountMail(tx, { ...input, personId, purpose });
-    await tx.delete(outgoingMail).where(eq(outgoingMail.personId, personId));
+  if (person === undefined || (acceptAccount && !acceptAccount(email))) {
+    await writeDecoyMail(tx, { ...input, purpose });
     return false;
   }
   await queueAccountMail(tx, {

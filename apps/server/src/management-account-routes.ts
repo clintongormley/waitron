@@ -203,7 +203,7 @@ export function mountManagementAccountRoutes(
       ) {
         const emailAvailable = await signInEmailAvailable(deps);
         if (!(await outside.refuse())) c.header("Connection", "close");
-        if (emailAvailable && checkedPassword.matches) {
+        if (emailAvailable) {
           const checked = checkedPassword;
           const origin = passkeySite(c).origin;
           afterReply(async () => {
