@@ -423,13 +423,16 @@ it("Venue settings no longer hosts a global receipt tab or global receipt reads"
     expect.arrayContaining(["/management-api/receipt", "/management-api/receipt-settings"]),
   );
 });
-it("a Receipt deep link without venue permission opens the overview without department or receipt reads", async () => {
+it("a supervisor following a missing Receipt link gets the read-only list without settings or receipt reads", async () => {
   const push = vi.spyOn(history, "pushState");
   const { app, fetchImpl } = await mount({ permissions: ["venue.view"] });
-  await expect.poll(() => deep(app.shadowRoot!, "dashboard-overview-screen")).toBeTruthy();
+  await expect.poll(() => deep(app.shadowRoot!, "departments-list")).toBeTruthy();
   expect(departmentForm(app)).toBeNull();
   expect(push.mock.calls.some(([, , url]) => String(url).includes("/department/bar"))).toBe(false);
   expect(receiptTabEditor(app)).toBeNull();
+  expect(fetchImpl.mock.calls.some(([path]) => path === "/management-api/venue-service")).toBe(
+    false,
+  );
   expect(fetchImpl.mock.calls.some(([path]) => path.endsWith("/bar/receipt"))).toBe(false);
   push.mockRestore();
 });

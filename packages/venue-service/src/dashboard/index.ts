@@ -1,3 +1,4 @@
+import "./department-viewer.js";
 import { collection } from "./collection.js";
 import { tableCodes } from "./table-codes.js";
 import { createRef, ref } from "lit/directives/ref.js";
@@ -29,10 +30,13 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
     group: "operations",
     order: 20,
     requiresPermission: "venue.configure",
+    readPermission: "venue.view",
   },
   searchDestinations: [
-    ...departmentSettingSearchDestinations,
-    ...zoneSettingSearchDestinations,
+    ...[...departmentSettingSearchDestinations, ...zoneSettingSearchDestinations].map((item) => ({
+      ...item,
+      requiresPermission: "venue.configure",
+    })),
     {
       id: "venue-service:year",
       screen: "opening-hours",
@@ -77,12 +81,14 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
           ?.shadowRoot?.querySelector("dashboard-floor-plans-screen")
           ?.blocksNavigation() ?? false,
       navigationScopes: (destination) => screen.value?.navigationScopes(destination),
-      render: () =>
-        html`<dashboard-venue-operations-screen
-          ${ref(screen)}
-          .api=${api}
-          .renderPanel=${ctx.renderPanel}
-        ></dashboard-venue-operations-screen>`,
+      render: (readOnly = false) =>
+        readOnly
+          ? html`<department-viewer .api=${api}></department-viewer>`
+          : html`<dashboard-venue-operations-screen
+              ${ref(screen)}
+              .api=${api}
+              .renderPanel=${ctx.renderPanel}
+            ></dashboard-venue-operations-screen>`,
     };
   },
   collection,

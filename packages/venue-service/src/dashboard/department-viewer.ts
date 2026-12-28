@@ -1,0 +1,134 @@
+import { LitElement, html } from "lit";
+import { customElement, property, state } from "lit/decorators.js";
+import { currentLocale } from "@waitron/dashboard-kit";
+import { UrlStateController } from "@waitron/ui";
+import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
+import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { parentLink } from "@waitron/ui/src/parent-link.js";
+import type { OpeningHoursModel } from "../menu-timetable-types.js";
+import type { FloorPlanSetsModel } from "../floor-plan-set-types.js";
+import type { VenueServiceApi } from "./client.js";
+import { DepartmentPage } from "./department-page.js";
+import { venueReadPanel } from "./venue-departments-shell.js";
+import { t } from "./strings.js";
+
+@customElement("department-viewer")
+export class DepartmentViewer extends LitElement {
+  static override styles = [...DepartmentPage.styles, FirstListRead.styles, firstReadNoticeStyles];
+  @property({ attribute: false }) api!: VenueServiceApi;
+  @state() private hours?: OpeningHoursModel;
+  @state() private plans?: FloorPlanSetsModel;
+  @state() private error: { error: unknown } | null = null;
+  @state() private plansError: { error: unknown } | null = null;
+  readonly #url = new UrlStateController(this, () => this.requestUpdate(), {
+    basePath: "",
+    primary: "dashboard",
+    children: {
+      "venue-operations": {
+        department: "department",
+        view: "view",
+        period: "period",
+        rename: "rename",
+      },
+    },
+  });
+  readonly #first = new FirstListRead(this, () => !this.hours && !this.error, {
+    locale: currentLocale,
+  });
+  #detach?: () => void;
+  override connectedCallback() {
+    super.connectedCallback();
+    this.requestUpdate();
+  }
+  protected override willUpdate() {
+    if (!this.isConnected || this.#detach) return;
+    const hours = this.api.openingHours.watchOpeningHours(
+      (value) => {
+        this.hours = value;
+      },
+      (error) => {
+        this.error = { error };
+      },
+      () => {
+        this.error = null;
+      },
+    );
+    const plans = this.api.watchFloorPlanSets(
+      (value) => {
+        this.plans = value;
+      },
+      (error) => {
+        this.plansError = { error };
+      },
+      () => {
+        this.plansError = null;
+      },
+    );
+    this.#detach = () => {
+      hours();
+      plans();
+    };
+  }
+  override disconnectedCallback() {
+    this.#detach?.();
+    this.#detach = undefined;
+    super.disconnectedCallback();
+  }
+  async #show(department: string | null, view: string | null) {
+    await this.#url.write({ department, view, period: null, rename: null });
+    this.requestUpdate();
+  }
+  override render() {
+    const department = this.hours?.departments.find(
+      (d) => d.active && d.id === this.#url.read("department"),
+    );
+    const notice = venueReadPanel(
+      department ? this.plansError : null,
+      () => {
+        this.api.openingHours.rereadWatches();
+        this.api.rereadFloorPlanSets();
+      },
+      this.error,
+    );
+    if (!this.hours) return this.error ? notice : this.#first.render();
+    if (!department)
+      return html`<departments-list
+        .viewerHours=${this.hours}
+        @open-department=${(e: CustomEvent<{ departmentId: string }>) => this.#show(e.detail.departmentId, "periods")}
+      >
+        ${notice}</departments-list
+      >`;
+    const { id, name } = department;
+    const tables = this.plans?.departments.find((d) => d.id === id)?.zones.length;
+    const floor = tables && this.#url.read("view") === "floor-plans";
+    const items = [{ key: "periods", label: t("period.title") }];
+    if (tables) items.push({ key: "floor-plans", label: t("floor_plans.title") });
+    const label = t("nav.departments_zones");
+    return html`${parentLink({ href: "/venue-operations", label, landmark: label, back: () => void this.#show(null, null) })}
+      <h1>${name}</h1>
+      ${notice}
+      <wt-tabs
+        sticky
+        label=${t("venue.department")}
+        .items=${items}
+        .value=${floor ? "floor-plans" : "periods"}
+        @wt-tab-change=${(e: CustomEvent<{ value: string }>) => this.#show(id, e.detail.value)}
+      >
+        ${
+          floor
+            ? html`<dashboard-floor-plans-screen
+                slot="floor-plans"
+                .api=${this.api}
+                .departmentId=${id}
+                .readOnly=${true}
+              ></dashboard-floor-plans-screen>`
+            : html`<periods-list
+                slot="periods"
+                .api=${this.api.openingHours}
+                .departmentId=${id}
+                .readOnly=${true}
+              ></periods-list>`
+        }
+      </wt-tabs>`;
+  }
+}

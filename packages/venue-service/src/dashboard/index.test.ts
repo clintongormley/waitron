@@ -1,3 +1,4 @@
+import { applyTokens } from "@waitron/ui/src/tokens/index.js";
 import { casaMarina } from "./floor-plans-fixture.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { render } from "lit";
@@ -33,6 +34,7 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
       group: "operations",
       order: 20,
       requiresPermission: "venue.configure",
+      readPermission: "venue.view",
     });
     expect(VENUE_SERVICE_DASHBOARD.strings.en["nav.departments_zones"]).toBe("Departments");
     expect(VENUE_SERVICE_DASHBOARD.strings.es["nav.departments_zones"]).toBe("Departamentos");
@@ -668,4 +670,85 @@ it("refreshes Ways to order with the saved revision and keeps automatic reads pa
   } finally {
     stop();
   }
+});
+
+it("shows supervisors the running service and just the readable tabs without requesting settings", async () => {
+  const hours = painterModel();
+  const first = hours.departments[0]!;
+  const plans = casaMarina();
+  plans.departments[0]!.id = first.id;
+  const paths: string[] = [];
+  const handle = VENUE_SERVICE_DASHBOARD.create({
+    request: createRequest({
+      fetchImpl: async (input) => {
+        const url = String(input);
+        paths.push(url);
+        if (url === "/management-api/venue-service" || url === "/management-api/zones")
+          return Response.json({ error: { code: "authorization.not_permitted" } }, { status: 403 });
+        const data = url.endsWith("/opening-hours")
+          ? {
+              ...hours,
+              departments: [
+                { ...first, runningPeriodId: first.periods[0]!.id, runningPeriodEndsAt: "16:00" },
+              ],
+            }
+          : url.endsWith("/floor-plan-sets/period-choices")
+            ? { departments: [] }
+            : url.endsWith("/floor-plan-sets")
+              ? plans
+              : [];
+        return Response.json(data);
+      },
+    }),
+    liveData: new LiveData(),
+  });
+  history.replaceState(null, "", "/venue-operations");
+  const container = document.createElement("div");
+  document.body.append(container);
+  containers.push(container);
+  applyTokens(container);
+  render(handle.render(true), container);
+  const root = container.firstElementChild!.shadowRoot!;
+  const list = () => root.querySelector("departments-list")?.shadowRoot;
+  const table = () => list()?.querySelector("wt-data-table")?.shadowRoot;
+  await expect.poll(() => table()?.textContent).toContain("16:00");
+  expect(table()!.textContent).toContain("Dining room, Terrace");
+  expect(list()!.querySelector("[data-test=add-department]")).toBeNull();
+  expect(table()!.querySelector("wt-row-actions")).toBeNull();
+  const heading = list()!.querySelector("h2")!;
+  expect(list()!.querySelector("wt-data-table")!.getBoundingClientRect().top).toBeGreaterThan(
+    heading.getBoundingClientRect().bottom,
+  );
+  table()!.querySelector<HTMLElement>('[data-row-key="department:d1"] a.row-activate')!.click();
+  const tabs = () => root.querySelector("wt-tabs");
+  await expect.poll(() => tabs()?.items.map(({ key }) => key)).toEqual(["periods", "floor-plans"]);
+  expect(root.querySelector("periods-list")?.readOnly).toBe(true);
+  await expect
+    .poll(() => root.querySelector("periods-list")?.shadowRoot?.textContent)
+    .toContain("Each period's hours are on the Calendar.");
+  const now = () =>
+    root
+      .querySelector("periods-list")
+      ?.shadowRoot?.querySelector("wt-data-table")
+      ?.shadowRoot?.querySelector('[part="now"]');
+  await expect.poll(now).toBeTruthy();
+  expect(parseFloat(getComputedStyle(now()!, "::before").height)).toBeLessThanOrEqual(
+    now()!.closest("tr")!.getBoundingClientRect().height + 1,
+  );
+  tabs()!.shadowRoot!.querySelector<HTMLElement>('[data-key="floor-plans"]')!.click();
+  await expect
+    .poll(() => root.querySelector("dashboard-floor-plans-screen")?.shadowRoot?.textContent)
+    .toContain("unless another is chosen");
+  expect(root.querySelector("dashboard-floor-plans-screen")?.readOnly).toBe(true);
+  expect(location.pathname).toBe("/venue-operations/department/d1/view/floor-plans");
+  expect(paths).not.toContain("/management-api/venue-service");
+  expect(paths).not.toContain("/management-api/zones");
+});
+
+it("keeps department and zone setting searches for people who can configure the venue", () => {
+  const settings = VENUE_SERVICE_DASHBOARD.searchDestinations!.filter(
+    (item) => item.screen === "venue-operations" && item.kind === "setting",
+  );
+  expect(settings.length).toBeGreaterThan(0);
+  for (const item of settings) expect(item.requiresPermission).toBe("venue.configure");
 });

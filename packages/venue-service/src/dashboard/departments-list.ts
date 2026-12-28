@@ -29,7 +29,7 @@ import { departmentPeriodsPath } from "./department-periods.js";
 import { specialDayPainterPath } from "./opening-hours-paths.js";
 
 export type DepartmentZoneRow =
-  | ({ kind: "department"; zoneNames: string | null } & Department)
+  | ({ kind: "department"; zoneNames: string | null } & Pick<Department, "id" | "name">)
   | ({ kind: "zone" } & ServiceZone);
 const rowHref = (row: DepartmentZoneRow) =>
   row.kind === "department"
@@ -220,9 +220,12 @@ export class DepartmentsList extends LitElement {
         },
       );
   }
+  @property({ attribute: false }) viewerHours?: OpeningHoursModel;
   @property({ attribute: false }) zonesFor?: string;
   @property({ attribute: false }) model?: VenueServiceView;
-  @property({ attribute: false }) receiptAvailable?: (department: Department) => boolean;
+  @property({ attribute: false }) receiptAvailable?: (
+    department: Pick<Department, "id" | "name">,
+  ) => boolean;
 
   #emit(
     name: string,
@@ -289,13 +292,14 @@ export class DepartmentsList extends LitElement {
     return html`<span part="row-name"><span part="name-notes">${name}${notes}</span></span>`;
   }
   #notes(row: DepartmentZoneRow) {
-    return this.model!.readiness.map((issue) => this.#setup(row, issue)).filter(
-      (note) => note !== nothing,
-    );
+    return (this.model?.readiness ?? [])
+      .map((issue) => this.#setup(row, issue))
+      .filter((note) => note !== nothing);
   }
   #now(row: DepartmentZoneRow) {
-    if (row.kind !== "department" || !this.hours?.clockReadable) return nothing;
-    const department = this.hours.departments.find(({ id }) => id === row.id);
+    const hours = this.viewerHours ?? this.hours;
+    if (row.kind !== "department" || !hours?.clockReadable) return nothing;
+    const department = hours.departments.find(({ id }) => id === row.id);
     if (!department) return nothing;
     if (department.runningPeriodId === null) return t("period.closed_now");
     const period = department.periods.find(({ id }) => id === department.runningPeriodId);
@@ -319,6 +323,7 @@ export class DepartmentsList extends LitElement {
     };
   }
   #actions(row: DepartmentZoneRow) {
+    if (this.viewerHours) return html`<wt-icon name="chevron-right" aria-hidden="true"></wt-icon>`;
     const department = row.kind === "department";
     const detail = department ? { departmentId: row.id } : { zoneId: row.id };
     return html`<wt-row-actions
@@ -349,24 +354,27 @@ export class DepartmentsList extends LitElement {
 
   override render() {
     const model = this.model;
-    if (!model) return nothing;
+    if (!model && !this.viewerHours) return nothing;
     const compare = createLabelComparator(currentLocale());
     const zonesFor = (id: string) =>
-      model.zones
+      model!.zones
         .filter(
           (zone) =>
             zone.departmentId === id &&
             zone.active !== false &&
-            model.floorZones.find((floor) => floor.id === zone.id)?.active !== false,
+            model!.floorZones.find((floor) => floor.id === zone.id)?.active !== false,
         )
         .sort((a, b) => compare(a.name, b.name))
         .map((zone) => ({ ...zone, kind: "zone" as const }));
     const rows: DepartmentZoneRow[] = this.zonesFor
       ? zonesFor(this.zonesFor)
-      : model.departments
+      : (this.viewerHours ?? model!).departments
           .filter((row) => row.active)
           .map((department) => {
-            const zones = zonesFor(department.id);
+            const zones =
+              "zones" in department
+                ? [...department.zones].sort((a, b) => compare(a.name, b.name))
+                : zonesFor(department.id);
             return {
               ...department,
               kind: "department" as const,
@@ -413,11 +421,14 @@ export class DepartmentsList extends LitElement {
       .rowClick=${(row: DepartmentZoneRow, opener: HTMLElement) => this.#open(row, opener)}
       .rowHref=${rowHref}
       .rowLinkDraggable=${(row: DepartmentZoneRow) => row.kind === "department"}
-      .rowClickLabel=${(row: DepartmentZoneRow) => `${t("venue.edit")}: ${row.name}`}
+      .rowClickLabel=${(row: DepartmentZoneRow) => (this.viewerHours ? row.name : `${t("venue.edit")}: ${row.name}`)}
       .emptyMessage=${t("venue.no_departments")}
       .noMatchesMessage=${tableNoMatches()}
       ><slot name="row-refusal" slot="row-refusal"></slot
     ></wt-data-table>`;
+    if (!model)
+      return html`<h2 class="toolbar">${t("nav.departments_zones")}</h2>
+        <slot></slot>${table}`;
     if (this.zonesFor)
       return html` <div class="toolbar">
           <h2 part="zones-heading">${t("venue.list_zones")}</h2>

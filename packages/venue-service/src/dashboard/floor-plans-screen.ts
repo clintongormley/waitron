@@ -594,7 +594,7 @@ export class FloorPlansScreen extends LitElement {
 
   private lead(id?: string) {
     return html`<p class="lead" id=${id ?? nothing} tabindex="-1">
-      ${t("floor_plans.lead")
+      ${t(this.readOnly ? "floor_plans.viewer_lead" : "floor_plans.lead")
         .split(/(\{periods\})/)
         .map((part) =>
           part === "{periods}"

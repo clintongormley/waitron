@@ -610,7 +610,9 @@ export class PeriodsList extends LitElement {
           ]),
     ];
     const intro = html`<p class="intro">
-      ${t("period.calendar_before")}<a href=${hoursPath()}>${t("period.calendar_link")}</a
+      ${t(this.readOnly ? "period.viewer_calendar_before" : "period.calendar_before")}<a
+        href=${hoursPath()}
+        >${t("period.calendar_link")}</a
       >${t("period.calendar_after")}
     </p>`;
     return html`<div class="toolbar">
@@ -704,7 +706,9 @@ export class PeriodsList extends LitElement {
           .rowSpansUnpinnedColumns=${(row: PeriodRow) => row.kind === "department"}
           .rowCellParts=${(row: PeriodRow) =>
             row.kind !== "department"
-              ? ""
+              ? scoped && this.readOnly && row.running
+                ? "running-cell"
+                : ""
               : row.id === groups[0]?.department.id
                 ? "department-cell first-department-cell"
                 : "department-cell"}

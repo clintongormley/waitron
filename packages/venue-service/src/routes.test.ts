@@ -4369,3 +4369,12 @@ describe("table ordering", () => {
     expect((await enable()).status).toBe(400);
   });
 });
+
+it("keeps the full department settings unavailable to supervisors", async () => {
+  const fx = await fixture();
+  const response = await send(fx.app, "GET", "/management-api/venue-service", fx.supervisorCookie);
+  expect(response.status).toBe(403);
+  expect(await response.json()).toMatchObject({
+    error: { code: "authorization.not_permitted", params: { permission: "venue.configure" } },
+  });
+});

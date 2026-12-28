@@ -7546,7 +7546,7 @@ describe("dashboard URL navigation", () => {
     expect(push).not.toHaveBeenCalled();
   });
   it.each([
-    { modules: ["venue-service"], permissions: ["venue.view"] },
+    { modules: ["venue-service"], permissions: [] },
     { modules: [], permissions: ["venue.configure", "venue.view"] },
   ])(
     "denies a saved venue tab unless both module and permission are present: %j",
@@ -7571,8 +7571,8 @@ describe("dashboard URL navigation", () => {
       await flush(el);
       expect(navItem(el, "venue-operations")).toBeNull();
       expect(el.shadowRoot!.querySelector("dashboard-venue-operations-screen")).toBeNull();
-      expect(overview(el)).toBeTruthy();
-      expect(location.pathname).toBe("/overview");
+      expect(permissions.length ? overview(el) : mySchedule(el)).toBeTruthy();
+      expect(location.pathname).toBe(permissions.length ? "/overview" : "/my-schedule");
     },
   );
 
@@ -12702,18 +12702,27 @@ describe("mounted public department pages", () => {
     expect(box.isConnected).toBe(true);
     expect(box.value).toBe("Draft restaurant");
   });
-  it.each([
-    { permissions: [], landing: "/my-schedule" },
-    { permissions: ["venue.view"], landing: "/overview" },
-  ])(
-    "a department deep link still requires its own permission: %j",
-    async ({ permissions, landing }) => {
-      const app = await mountDepartments("/venue-operations/department/d1", permissions);
-      expect(location.pathname).toBe(landing);
-      expect(find(app, "department-settings")).toBeNull();
-      expect(navItem(app, "venue-operations")).toBeNull();
-    },
-  );
+  it("denies a department deep link without venue permission", async () => {
+    const app = await mountDepartments("/venue-operations/department/d1", []);
+    expect(location.pathname).toBe("/my-schedule");
+    expect(find(app, "department-settings")).toBeNull();
+    expect(navItem(app, "venue-operations")).toBeNull();
+  });
+  it("opens only Periods for a supervisor following a settings link without table zones", async () => {
+    const app = await mountDepartments(
+      "/venue-operations/department/d2/view/receipt",
+      ["venue.view"],
+      false,
+      true,
+    );
+    await expect.poll(() => find(app, "periods-list")).not.toBeNull();
+    expect(navItem(app, "venue-operations")).not.toBeNull();
+    expect(find(app, "department-settings")).toBeNull();
+    expect(find(app, "dashboard-department-receipt-editor")).toBeNull();
+    const tabs = find(app, "department-viewer")!.shadowRoot!.querySelector("wt-tabs")!;
+    expect(tabs.items.map(({ key }) => key)).toEqual(["periods"]);
+    expect(tabs.value).toBe("periods");
+  });
   it.each(["d1", "d2"])("Receipt opens the authoritative live department %s", async (id) => {
     const app = await mountDepartments(
       `/venue-operations/department/${id}/view/receipt?departmentId=d1`,
@@ -12779,10 +12788,10 @@ describe("mounted public department pages", () => {
       >('[slot="row-refusal"] wt-banner')?.message,
     ).toBe("This department is no longer available.");
   });
-  it("the department page and Receipts tab need venue permission", async () => {
+  it("the supervisor department page omits Receipts", async () => {
     const app = await mountDepartments("/venue-operations/department/d1", ["venue.view"]);
     expect(find(app, "department-settings")).toBeNull();
-    expect(find(app, "dashboard-overview-screen")).not.toBeNull();
+    expect(find(app, "periods-list")).not.toBeNull();
     expect(find(app, 'button[data-key="receipt"]')).toBeNull();
     expect(find(app, "dashboard-department-receipt-editor")).toBeNull();
   });
@@ -12796,7 +12805,7 @@ describe("mounted public department pages", () => {
       expect(find(app, "dashboard-department-receipt-editor")).toBeNull();
       expect(find(app, 'button[data-key="receipt"]')).toBeNull();
       expect(find(app, "department-settings")).toBeNull();
-      expect(find(app, "dashboard-overview-screen")).not.toBeNull();
+      expect(find(app, "periods-list")).not.toBeNull();
     },
   );
   it("the real sidebar returns to the bare list after accepting the department draft", async () => {
