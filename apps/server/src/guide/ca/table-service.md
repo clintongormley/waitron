@@ -184,6 +184,7 @@ el mostra el dia del reemborsament. Aquest procediment encara s’ha de provar a
 
 Si la comprovació de pagaments de cada nit troba una devolució feta a l’aplicació del teu proveïdor de targetes que Waitron no tenia,
 **Avisos** del tauler indica el proveïdor, l’import i el tiquet, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
+Si el client encara deu aquests diners i la taula ja és tancada, obre el tiquet a **Comptes** i tria **Cobra**.
 
 ## Tria els documents després de cobrar {#settlement-document}
 

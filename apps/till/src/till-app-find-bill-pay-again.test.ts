@@ -1,0 +1,330 @@
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { TillApi } from "./api/client.js";
+import type { BillBalance } from "./api/payments-api.js";
+import type { CapabilityFlag } from "./layout.js";
+import type { TillApp } from "./till-app.js";
+import "./till-app.js";
+import { currentLocale, setLocale } from "./i18n/t.js";
+import { cleanupWidgets, mountWidget } from "./widgets/test-helpers.js";
+import {
+  OWED_PRINT,
+  balanceOf,
+  cardPaymentOf,
+  cash,
+  choosePayMethod,
+  dialog,
+  discardUnsavedLeave,
+  emit,
+  equipmentWith,
+  flush,
+  invoiceOf,
+  openTable,
+  paymentOf,
+  resetBillPayDrafts,
+  shell,
+  stubApi,
+  takeBillPaymentFromDialog,
+  till,
+} from "../test/bill-pay-app.js";
+import { closeDocuments } from "../test/handheld-pay-app.js";
+import { takeCash } from "../test/cash-pay.js";
+import { json, openPage, billOptions, transactionRow } from "../test/find-bill-fixtures.js";
+import { equipmentItem } from "../test/pay-equipment-fixtures.js";
+
+const originalLocale = currentLocale();
+beforeEach(() => {
+  setLocale("en");
+  resetBillPayDrafts();
+});
+afterEach(() => {
+  cleanupWidgets();
+  setLocale(originalLocale);
+});
+
+const edit = {
+  billId: "wo-52",
+  editorId: null,
+  editorName: null,
+  editorVersion: 4,
+  draftId: null,
+  draftRevision: null,
+};
+const returned = {
+  id: "r1",
+  paymentId: "p1",
+  submissionId: "found",
+  appliedAmount: "26.70",
+  tipAmount: "0.00",
+  reason: "Refund made at the card provider",
+  state: "completed" as const,
+  createdAt: "2026-12-22T12:00:00.000Z",
+  completedAt: "2026-12-22T12:00:00.000Z",
+};
+/** 28.90 paid 2.20 in cash and 26.70 by card, the card's 26.70 since returned. */
+const unoffered = balanceOf({
+  workingOrderId: "wo-52",
+  saleId: "s-101",
+  status: "settled",
+  collectedAt: "2026-12-21T22:00:00.000Z",
+  total: "28.90",
+  received: "2.20",
+  outstanding: "26.70",
+  payments: [
+    paymentOf({ id: "p0", submissionId: "s0", applied: "2.20", tendered: "2.20" }),
+    cardPaymentOf({ id: "p1", submissionId: "s1", applied: "26.70", refunds: [returned] }),
+  ],
+});
+const owing: BillBalance = {
+  ...unoffered,
+  payAgain: { edit, invoice: { invoiceType: "F2", recipient: null } },
+};
+const paidWith = (payment: ReturnType<typeof paymentOf>): BillBalance => ({
+  ...unoffered,
+  received: "28.90",
+  outstanding: "0.00",
+  payments: [...owing.payments, payment],
+});
+const waiting = cardPaymentOf({ id: "p2", submissionId: "s2", applied: "26.70", state: "pending" });
+const held: BillBalance = {
+  ...unoffered,
+  reserved: "26.70",
+  outstanding: "0.00",
+  payments: [...owing.payments, waiting],
+};
+
+const receipt = { ...invoiceOf("28.90"), invoiceNumber: "S/101", invoiceType: "F2" as const };
+
+/** Opens the bill's receipt from Bills, on a till that takes cash and cards. `box` holds what the
+ * box reads the bill as, and `answer` what it says to the payment. */
+async function openReceipt(
+  answer?: () => { outcome: string; payment: object; balance: BillBalance; invoice?: object },
+  {
+    balance = owing,
+    permissions = ["payment.take"],
+    capabilities,
+    ...over
+  }: Record<string, unknown> & {
+    balance?: BillBalance;
+    permissions?: string[];
+    capabilities?: CapabilityFlag[];
+  } = {},
+) {
+  let now = balance;
+  const posts: { path: string; body: Record<string, unknown> }[] = [];
+  const box = new TillApi("", async (url, init) => {
+    if ((init?.method ?? "GET") === "GET")
+      return json(now.received === now.total ? now : { ...now, payAgain: balance.payAgain });
+    posts.push({ path: String(url), body: JSON.parse(String(init!.body)) });
+    const said = answer!();
+    now = said.balance;
+    return json(said);
+  });
+  const api = stubApi({
+    getTill: vi.fn().mockResolvedValue({
+      ...till,
+      fullInvoices: true,
+      cardProvider: "sumup_cloud",
+      capabilities: capabilities ?? [
+        "print-receipt",
+        "take-orders",
+        "take-cash",
+        "integrated-card-payment",
+      ],
+      activeReaders: [{ id: "r-1", name: "Reader 2", provider: "sumup_cloud" }],
+      defaultReaderId: "r-1",
+    }),
+    getDeviceEquipment: vi
+      .fn()
+      .mockResolvedValue(equipmentWith(equipmentItem("r-1", "Reader 2", { provider: "sumup" }))),
+    findBillOptions: vi.fn().mockResolvedValue(billOptions),
+    listTransactions: vi.fn().mockResolvedValue(openPage([])),
+    getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
+    getRefundableTenders: vi.fn().mockResolvedValue([]),
+    getFiledTicket: vi.fn().mockResolvedValue(receipt),
+    previewFullInvoice: vi.fn().mockResolvedValue({}),
+    printReceipt: vi.fn().mockResolvedValue({ outcome: "queued" }),
+    getReceiptPrintStatus: vi.fn().mockResolvedValue({ status: "done" }),
+    previewBillPayment: vi
+      .fn()
+      .mockImplementation((_id, ask) =>
+        ask.method === "cash"
+          ? cash("26.70", "3.30")
+          : { kind: "allocated", applied: "26.70", tip: "0.00", charged: "26.70", change: null },
+      ),
+    getBillBalance: vi.fn(box.getBillBalance.bind(box)),
+    takeBillPayment: box.takeBillPayment.bind(box),
+    ...over,
+  });
+  const { el } = await mountWidget<TillApp>("till-app", { api });
+  await openTable(el, permissions);
+  emit(shell(el), "find-bill");
+  await flush(el);
+  await openFromList(el);
+  return { el, api, posts };
+}
+async function openFromList(el: TillApp) {
+  emit(bills(el)!, "find-transaction-open", {
+    row: transactionRow({ workingOrderId: "wo-52", saleId: "s-101", amount: "28.90" }),
+  });
+  await vi.waitFor(() => expect(history(el)).not.toBeNull());
+  await flush(el);
+}
+const bills = (el: TillApp) => el.shadowRoot!.querySelector("till-find-bill-screen");
+const ticket = (el: TillApp) => el.shadowRoot!.querySelector("till-ticket-view");
+const history = (el: TillApp) =>
+  ticket(el)?.shadowRoot?.querySelector<HTMLElement>(".closed-history") ?? null;
+const payButton = (el: TillApp) =>
+  ticket(el)?.shadowRoot?.querySelector<HTMLElement>("[data-pay]") ?? null;
+const paidScreen = (el: TillApp) => el.shadowRoot!.querySelector("till-settlement-document-dialog");
+const label = (el: HTMLElement | null) => el?.textContent?.trim();
+
+async function openPay(el: TillApp) {
+  payButton(el)!.click();
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  await flush(el);
+  return dialog(el)!;
+}
+
+const received = (payment: ReturnType<typeof paymentOf>) => () => ({
+  outcome: "received",
+  payment,
+  balance: paidWith(payment),
+  invoice: receipt,
+});
+const expectedEdit = { billId: "wo-52", editorVersion: 4, draftId: null, draftRevision: null };
+
+/** The receipt itself has Make it a full invoice. */
+const offersFullInvoice = (el: TillApp) =>
+  dialog(el)!.shadowRoot!.querySelector("till-pay-invoice-line")?.invoiceOffered;
+
+async function backFromPay(el: TillApp, asks = false) {
+  emit(dialog(el)!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
+  if (asks) await discardUnsavedLeave(el);
+  await expect.poll(() => dialog(el)).toBeNull();
+  await flush(el, 6);
+  expect(bills(el)!.active).toBe(true);
+  expect(location.pathname).toBe("/app/tabs/floor/view/find-bill");
+  await openFromList(el);
+}
+
+it("takes in cash what the finished bill owes again, prints no receipt, and closes as Bills does", async () => {
+  const cashPaid = paymentOf({ id: "p2", applied: "26.70", tendered: "30.00", change: "3.30" });
+  const { el, api, posts } = await openReceipt(received(cashPaid));
+  expect(label(payButton(el))).toBe("Pay €26.70");
+  const pay = await openPay(el);
+  expect(pay.billName).toBe("S/101");
+  expect(offersFullInvoice(el)).not.toBe(true);
+  await choosePayMethod(el, "cash");
+  await takeCash(el, { tendered: "30.00" });
+
+  await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
+  expect(posts).toEqual([
+    {
+      path: "/api/working-orders/wo-52/payments",
+      body: {
+        submissionId: expect.any(String),
+        kind: "share",
+        shareOf: 1,
+        method: "cash",
+        tendered: "30.00",
+        applied: "26.70",
+        tip: "0.00",
+        shownInvoice: null,
+        expectedEdit,
+      },
+    },
+  ]);
+  expect(dialog(el)).toBeNull();
+  expect(ticket(el)).toBeNull();
+
+  await closeDocuments(el);
+  await expect.poll(() => paidScreen(el)).toBeNull();
+  await expect.poll(() => location.pathname).toBe("/app/tabs/counter");
+  expect(ticket(el)).toBeNull();
+  // The box prints nothing for a receipt it already printed.
+  expect(api.printReceipt).toHaveBeenCalledExactlyOnceWith("wo-52", OWED_PRINT);
+});
+
+it("sends the card reader what is owed, naming the full invoice's customer", async () => {
+  const recipient = { taxId: "B1", legalName: "Harbour Foods SL" };
+  const cardPaid = cardPaymentOf({ id: "p2", applied: "26.70" });
+  const { el, posts } = await openReceipt(received(cardPaid), {
+    balance: { ...owing, payAgain: { edit, invoice: { invoiceType: "F1", recipient } } },
+  });
+  await openPay(el);
+  await takeBillPaymentFromDialog(el);
+
+  await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
+  expect(posts.map((post) => post.body)).toEqual([
+    expect.objectContaining({
+      method: "card",
+      entry: "reader",
+      readerId: "r-1",
+      applied: "26.70",
+      expectedEdit,
+      shownInvoice: { taxId: "B1" },
+    }),
+  ]);
+});
+
+it("pays a Counter order at no table, naming no edit state", async () => {
+  const cashPaid = paymentOf({ id: "p2", applied: "26.70", tendered: "30.00", change: "3.30" });
+  const { el, posts } = await openReceipt(received(cashPaid), {
+    balance: { ...owing, payAgain: { ...owing.payAgain!, edit: null } },
+  });
+  await openPay(el);
+  await choosePayMethod(el, "cash");
+  await takeCash(el, { tendered: "30.00" });
+
+  await vi.waitFor(() => expect(paidScreen(el)).not.toBeNull());
+  expect(posts.map((post) => post.body)).toEqual([
+    expect.objectContaining({ applied: "26.70", tendered: "30.00", expectedEdit: null }),
+  ]);
+});
+
+it("goes back from Pay to Bills, where the receipt still offers what is owed after a refused card", async () => {
+  const refused = cardPaymentOf({ id: "p2", applied: "26.70", state: "declined" });
+  const { el, posts } = await openReceipt(() => ({
+    outcome: "declined",
+    payment: refused,
+    balance: { ...owing, payments: [...owing.payments, refused] },
+  }));
+  const pay = await openPay(el);
+  await takeBillPaymentFromDialog(el);
+  await vi.waitFor(() => expect(pay.refusal?.code).toBe("declined"));
+  await backFromPay(el, true);
+
+  expect(ticket(el)!.result!.invoiceNumber).toBe("S/101");
+  expect(label(payButton(el))).toBe("Pay €26.70");
+  expect(posts).toHaveLength(1);
+});
+
+it("offers Check again, and no second charge, after a card with no answer", async () => {
+  const { el, posts } = await openReceipt(() => ({
+    outcome: "timeout",
+    payment: waiting,
+    balance: held,
+  }));
+  await openPay(el);
+  await takeBillPaymentFromDialog(el);
+  await vi.waitFor(() => expect(posts).toHaveLength(1));
+  await expect.poll(() => dialog(el)?.busy).toBe(false);
+  expect(offersFullInvoice(el)).not.toBe(true);
+  await backFromPay(el);
+
+  expect(label(payButton(el))).toBe("Check again");
+  const pay = await openPay(el);
+  expect(pay.shadowRoot!.querySelector("[data-quiet-pay-card]")!.textContent).toContain(
+    "Check again",
+  );
+  expect(posts).toHaveLength(1);
+});
+
+it.each([
+  ["the box does not offer it", { balance: unoffered }],
+  ["the person takes no payments", { permissions: ["sale.refund"] }],
+  ["the till takes no money", { capabilities: ["print-receipt"] as CapabilityFlag[] }],
+])("shows no Pay when %s", async (_, over) => {
+  const { el } = await openReceipt(undefined, over);
+  expect(payButton(el)).toBeNull();
+});

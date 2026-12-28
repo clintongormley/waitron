@@ -33,6 +33,7 @@ import { createCustomerMenuApp } from "./customer-menu-public.js";
 import { setReceiptContact } from "./testing/full-invoice-give-back.js";
 import { fileCorrectionAutomatically } from "./invoice-correction-alerts.js";
 import { storeFoundRefunds } from "./found-refunds.js";
+import { readTillBill } from "./guest-split.js";
 import { recoverTenderRefunds } from "./tender-refund-recovery.js";
 import { createOrderKey } from "./collection-key.js";
 import { cancelGuestCollection, reserveGuestCancellation } from "./collection-cancel-guest.js";
@@ -1216,6 +1217,9 @@ it("owes a cancelled order's guest nothing once the payment check has found the 
     guest: { refunded: "25.00", refundedCash: null, refundDeclined: null },
   });
   expect(await box().corrections()).toEqual([]);
+  const bill = await withTransaction(db, (tx) => readTillBill(tx, { cfg }, id, now));
+  expect(bill.outstanding).toBe("25.00");
+  expect(bill).not.toHaveProperty("payAgain");
 });
 
 it("counts this box's own card refund apart from what SumUp's app returned", async () => {

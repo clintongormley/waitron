@@ -74,6 +74,13 @@ it("counts a refund made on 31 December and found on 1 January in January alone"
   const january = await month("2027-01-01", "2027-01-31");
   expect(january.vat.grossTotal).toBe("0.00");
   expect(january.workbook.refundsWithoutCorrective).toMatchObject([{ amount: "26.70" }]);
+
+  expect((await cash(billId, "26.70")).status).toBe(200);
+  expect(await december()).toEqual(before);
+  expect((await day("2027-01-01")).cash).toMatchObject({ tenderTotal: "0.00", tipTotal: "0.00" });
+  const again = await month("2027-01-01", "2027-01-31");
+  expect(again.vat).toEqual(january.vat);
+  expect(again.workbook.refundsWithoutCorrective).toEqual([]);
 });
 
 it("leaves the day of a 0.00 bill the day close closed as it was, when its extra went back", async () => {

@@ -203,6 +203,7 @@ día da devolución. Aínda non se probou este caso con SumUp.
 
 Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
 **Avisos** do panel de control indica o provedor, o importe e o tícket, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
+Se o cliente aínda debe ese diñeiro e a mesa xa está pechada, abre o tícket en **Contas** e escolle **Cobra**.
 
 ## Escoller os documentos despois de cobrar {#settlement-document}
 

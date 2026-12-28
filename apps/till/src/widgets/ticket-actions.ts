@@ -1,4 +1,5 @@
 import { html, nothing } from "lit";
+import type { closedBillHistory } from "./bill-payments-list.js";
 import { refundRow } from "../screens/till-receipt-screen.js";
 import "../screens/till-receipt-full-invoice.js";
 import "../screens/till-receipt-customer-change.js";
@@ -20,6 +21,8 @@ export interface TicketActions {
   fullInvoiceMade: string;
   refundable: boolean;
   refundableTenders: RefundableTender[];
+  /** Draws Pay on a finished bill that owes again. */
+  history?: ReturnType<typeof closedBillHistory>;
   /** Sends `give-back-open` from the Refund row. */
   host: EventTarget;
 }
@@ -48,5 +51,5 @@ export function ticketActions(a: TicketActions) {
         ></till-receipt-customer-change>`
       : nothing
   }
-  ${a.refundable ? refundRow(a.refundableTenders, giveBack) : nothing}`;
+  ${a.refundable ? refundRow(a.refundableTenders, giveBack) : nothing} ${a.history?.payButton()}`;
 }
