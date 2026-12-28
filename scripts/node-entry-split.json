@@ -5,6 +5,7 @@
       "source": "apps/server/src/node-entry.ts",
       "targets": {
         "apps/server/src/node-entry-deps.ts": ["EntryDeps", "StartedEntryServer"],
+        "apps/server/src/node-entry-failure-log.ts": ["paramsLine", "failureDetail", "pageLog"],
         "apps/server/src/node-entry-recovery-state.ts": [
           "changeState",
           "persistState",
@@ -17,9 +18,6 @@
         "CLOCK_WAIT_REASONS",
         "CLOCK_LOOK_MS",
         "DEFAULT_EXIT",
-        "paramsLine",
-        "failureDetail",
-        "pageLog",
         "argumentsRefused",
         "releaseSpareToStart",
         "runEntry",
