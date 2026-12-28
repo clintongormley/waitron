@@ -39,6 +39,7 @@ export class TillDeadEndsSection extends LitElement {
     stations: [],
   };
   @property({ attribute: false }) choices: ReadonlyMap<string, string> = new Map();
+  @property({ type: Boolean }) attempted = false;
   @property({ type: Boolean }) allowRemove = false;
 
   #emit(type: "make-at" | "remove", detail: { key: string; stationId?: string }): void {
@@ -57,6 +58,7 @@ export class TillDeadEndsSection extends LitElement {
             name="make-at"
             label=${t("dead_end.make_at")}
             required
+            .invalid=${this.attempted && !this.choices.has(row.key)}
             placeholder=${t("dead_end.choose_station")}
             search="auto"
             .options=${this.answer.stations.map((station) => ({ value: station.id, label: station.open ? station.name : t("dead_end.station_closed").replace("{station}", () => station.name) }))}

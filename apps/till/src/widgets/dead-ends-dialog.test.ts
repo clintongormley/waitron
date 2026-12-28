@@ -24,11 +24,23 @@ it("requires a destination or removal before continuing", async () => {
   const root = el.shadowRoot!;
   const results: unknown[] = [];
   el.addEventListener("dead-ends-continue", (event) => results.push((event as CustomEvent).detail));
-  expect(root.querySelector<HTMLElement>("[data-continue]")!.hasAttribute("disabled")).toBe(true);
-  const section = root.querySelector<HTMLElement>("till-dead-ends-section")!;
+  const proceed = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-continue]")!;
+  expect(proceed.disabled).toBe(false);
+  proceed.click();
+  expect(results).toEqual([]);
+  const section = root.querySelector("till-dead-ends-section")!;
+  const field = section.shadowRoot!.querySelector("wt-combobox")!;
+  await expect.poll(() => section.shadowRoot!.activeElement).toBe(field);
+  expect(
+    field.shadowRoot!.querySelector('[aria-invalid="true"][aria-required="true"]'),
+  ).not.toBeNull();
+  expect(field.error).toBe("");
+  expect(proceed.disabled).toBe(true);
   section.dispatchEvent(new CustomEvent("make-at", { detail: { key: "0", stationId: "kitchen" } }));
   await el.updateComplete;
-  root.querySelector<HTMLElement>("[data-continue]")!.click();
+  expect(field.invalid).toBe(false);
+  expect(proceed.disabled).toBe(false);
+  proceed.click();
   expect(results).toEqual([{ choices: { "0": "kitchen" }, removed: [] }]);
 });
 
@@ -82,7 +94,7 @@ const buttonFill = (host: Element) =>
   getComputedStyle(host.shadowRoot!.querySelector("button")!).backgroundColor;
 
 it.each(["light", "dark"] as const)(
-  "draws Continue quiet like Cancel until every dish has somewhere to go, then blue (%s theme)",
+  "after a missed press draws Continue quiet like Cancel until every dish has somewhere to go, then blue (%s theme)",
   async (theme) => {
     setLocale("en");
     const { el } = await mountWidget<TillDeadEndsDialog>(
@@ -93,6 +105,8 @@ it.each(["light", "dark"] as const)(
     const root = el.shadowRoot!;
     const proceed = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-continue]")!;
     const cancelFill = buttonFill(root.querySelector("[data-cancel]")!);
+    proceed.click();
+    await el.updateComplete;
     await proceed.updateComplete;
     expect(proceed.hasAttribute("disabled")).toBe(true);
     expect(proceed.getAttribute("variant")).toBe("secondary");
