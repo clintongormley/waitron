@@ -2069,8 +2069,8 @@ If this device has no receipt printer, choose **Email receipt** when offered and
 Choose **Split equally** for one equal share, **Items** for particular dishes, or **An amount** for
 a contribution. For an equal share on a table, set the number of guests with − and +, then press
 **Start** for the next guest's share. At a venue that takes tips, on a device that can take a card,
-the tip works like this. If the table already chose a tip on the whole bill, each guest's part shows
-under their share: press **Change** to change it. If it chose none, or nothing is left of it, turn
+the tip works like this. If the table already chose a tip, on the whole bill or for a split on
+their phones, each guest's part shows under their share: press **Change** to change it. If it chose none, or nothing is left of it, turn
 the screen to each guest first: they can leave a tip on their share. **No tip** goes on to Pay
 without a tip.
 Their Pay screen lists every guest and shows who has paid.
@@ -2308,8 +2308,8 @@ people and what tip to leave. Anyone at the table who then presses **Split equal
 share and how many people are left to pay. If the venue takes tips and the table chose none, each
 guest can add their own. If someone joins or leaves, or the table’s tip is wrong, press
 **Change split** on a phone. **Split equally** on the till opens the same split, with its tip and how
-many are left. Changing the number there changes it on the phones. A share taken on the till counts
-as one person paid.
+many are left. Change the number there and press **Start** to change it on the phones too. A share
+taken on the till counts as one person paid.
 
 ## Close a bill with nothing left to pay {#close-paid-bill}
 

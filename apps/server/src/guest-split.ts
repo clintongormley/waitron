@@ -141,12 +141,13 @@ async function tipsSince(tx: Transaction, billId: string, before: readonly strin
 
 /** The split a guest's phone shows: the people still to pay, and each one's share and suggested tip
  * in turn. Null while the bill has none to show. */
-export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOffered: boolean) {
+export async function readGuestSplit(tx: Transaction, bill: BillBalance, tipsOffered?: boolean) {
   if (bill.status !== "open" || bill.saleId || bill.cancelled) return null;
   const { latest, covered, paidSinceStart } = await savedSplit(tx, bill);
   if (!latest) return null;
   const left = latest.total - covered;
   if (!isValidGuestCount(left) || decimalToCents(bill.outstanding) < left) return null;
+  tipsOffered ??= (await readPaymentsSettings(tx)).doc.tipsEnabled;
   const shares = equalShares(bill.outstanding, left);
   const tip = tipsOffered ? latest.tip : null;
   const tipsPaid = tipsOffered ? await tipsSince(tx, bill.workingOrderId, latest.before) : ZERO;
@@ -167,8 +168,7 @@ type TillBill = BillBalance & { split?: GuestSplit };
 
 /** `bill` for a till, with the phones' split while there is one. */
 export async function withGuestSplit(tx: Transaction, bill: BillBalance): Promise<TillBill> {
-  const { doc } = await readPaymentsSettings(tx);
-  const split = await readGuestSplit(tx, bill, doc.tipsEnabled);
+  const split = await readGuestSplit(tx, bill);
   return split ? { ...bill, split } : bill;
 }
 

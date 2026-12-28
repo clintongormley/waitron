@@ -2210,8 +2210,8 @@ Si el dispositiu no té impressora de tiquets, tria **Envia per correu** quan ap
 **Dividix a parts iguals** per a una part igual, **Plats** per a uns plats concrets o **Un import**
 per a una aportació. Per a una part igual en una taula, indica el nombre de comensals amb − i +, i
 després prem **Comença** per a la part del comensal següent. En un local que accepta propines, en un
-dispositiu que pot cobrar amb targeta, la propina funciona així. Si la taula ja ha triat una propina
-sobre tot el compte, la propina de cada comensal apareix davall de la seua part: prem **Canvia** per a
+dispositiu que pot cobrar amb targeta, la propina funciona així. Si la taula ja ha triat una propina, sobre
+tot el compte o en dividir-lo en els mòbils, la propina de cada comensal apareix davall de la seua part: prem **Canvia** per a
 canviar-la. Si no n’ha triat cap, o ja no en queda res, gira primer la pantalla cap a cada comensal:
 pot deixar propina sobre la seua part. **Sense propina** passa a **Cobra** sense propina.
 La seua pantalla **Cobra** mostra tots els comensals i qui ha pagat.
@@ -2466,8 +2466,8 @@ mòbil i tria quantes persones són i quina propina deixar. Qui prema després
 local accepta propines i la taula no n’ha triat cap, cada client pot afegir la seua. Si algú arriba
 o se’n va, o la propina de la taula està malament, prem **Canvia la divisió** en un mòbil.
 **Dividix a parts iguals** en la caixa obri la mateixa divisió, amb la seua propina i quantes persones
-falten per pagar. Si hi canvies el nombre, també canvia en els mòbils. Una part cobrada en la caixa
-compta com una persona que ja ha pagat.
+falten per pagar. Canvia-hi el nombre i prem **Comença** per a canviar-lo també en els mòbils.
+Una part cobrada en la caixa compta com una persona que ja ha pagat.
 
 ## Tanca un compte sense res per pagar {#close-paid-bill}
 
