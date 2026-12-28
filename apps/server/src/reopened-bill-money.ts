@@ -12,11 +12,11 @@ import {
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
 import {
-  closedBillMoney,
   deferredCentsSql,
   givenBackCentsSql,
   handedBackCentsSql,
   heldCentsSql,
+  invoicedCents,
   keptCentsSql,
 } from "./closed-bill-money.js";
 
@@ -156,8 +156,7 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
   )
     return;
 
-  const closed = (await closedBillMoney(tx, [billId])).get(billId)!;
-  const total = closed.kept + closed.owed;
+  const total = invoicedCents(tx, sale.own);
   if (useClose) return total;
 
   // A change of price alone leaves the same dishes. Compare with the price before the

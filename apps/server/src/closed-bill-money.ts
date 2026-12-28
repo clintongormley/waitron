@@ -293,17 +293,27 @@ export function deferredCentsSql(sale: SQL): SQL {
     where dt.sale_id = ${sale} and dt.method = 'deferred')`;
 }
 
-/** What the bill owes on its sale, in cents: the sale's total and its correctives', excluding advance reversals
- * outside a reopening. A reopened bill already refunds those on the advance itself. Subtract {@link keptCentsSql}.
+/** What the sale `os` and its correctives come to, in cents, excluding advance reversals outside a
+ * reopening. A reopened bill already refunds those on the advance itself. */
+const invoicedOfOs = sql`os.total + coalesce((select sum(oc.total +
+      case when ${closedReopening(sql`oc`, sql`ob`)}
+        then 0 else ${deductedBySql(sql`oc.id`)} end)
+      from sales oc left join returned_sale_bills ob on ob.sale_id = oc.id
+      where ${correctivesOf(sql`oc`, sql`os.id`)}), 0)`;
+
+/** What the sale `saleId` and its correctives come to, in cents, as {@link owedCentsSql} counts them. */
+export function invoicedCents(tx: Transaction, saleId: string): number {
+  return tx.get<{ cents: number }>(
+    sql`select ${invoicedOfOs} as cents from sales os where os.id = ${saleId}`,
+  )!.cents;
+}
+
+/** What the bill owes on its sale, in cents: the sale's total and its correctives' less {@link keptCentsSql}.
  * A total below what was kept comes off the deferred payment first; only the rest is overpaid. */
 function beforeHeldSql(sale: SQL, bill: SQL): SQL {
   return sql`(select case when b.deferred = 0 then b.owed
       else max(b.owed, min(0, b.owed + b.deferred)) end
-    from (select os.total + coalesce((select sum(oc.total +
-      case when ${closedReopening(sql`oc`, sql`ob`)}
-        then 0 else ${deductedBySql(sql`oc.id`)} end)
-      from sales oc left join returned_sale_bills ob on ob.sale_id = oc.id
-      where ${correctivesOf(sql`oc`, sql`os.id`)}), 0) - ${keptCentsSql(sale, bill)} as owed,
+    from (select ${invoicedOfOs} - ${keptCentsSql(sale, bill)} as owed,
       ${deferredCentsSql(sql`os.id`)} as deferred
     from sales os where os.id = ${sale}) b)`;
 }

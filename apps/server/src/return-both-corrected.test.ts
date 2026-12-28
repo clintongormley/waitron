@@ -2020,6 +2020,36 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     expect(corrections(spare)).toEqual(["old -5.00"]);
   });
 
+  it.each(["before the last copy", "on the old box after it"])(
+    "A2397 takes a returned correction off the deferred part first, the salad taken off %s",
+    async (when) => {
+      const kit = await deferredCloseVenue(first.db);
+      const { venue } = kit;
+      await stampDeployment(first.db, "preproduction");
+      await letTheTillPrintReceipts(venue);
+      const { tabId: billId, partyId } = await seatedWith(venue, "Steak", "House salad");
+      await sale.payPart(venue, billId, { cash: "32.00" });
+      await kit.close(await kit.requestFor(billId, "37.00", partyId, { partyFinish: null }));
+      const bill = { venue, billId, saleId: await sale.saleOf(venue, billId), paid: "" };
+      const early = when === "before the last copy";
+      if (early) await takeOff(venue, billId);
+      const spare = await switched(bill, async () => {
+        if (!early) await takeOff(venue, billId);
+        await printIfOpen(venue, billId);
+      });
+      await comesBack(venue, spare);
+      if (early) await answerNotPaid(spare, billId);
+      else ok(await reopenInPlace(spare, billId));
+      expect.soft(await money(spare, billId)).toBe("open 25.00 32.00 -7.00 7.00");
+      expect
+        .soft(await tableBalance(spare, billId))
+        .toMatchObject([{ total: "25.00", outstanding: "0.00", overpaid: "7.00" }]);
+      ok(await printReopened(spare, billId));
+      expect(await money(spare, billId)).toBe("settled 25.00 32.00 -7.00 7.00");
+      expect(corrections(spare)).toEqual(["old -12.00"]);
+    },
+  );
+
   describe("open with a dish off at the last copy, untouched here", () => {
     /** Paid, with a dish off, then `last` done on the old box and its records brought here. */
     const backAfter = async (last: (bill: Bill) => Promise<unknown>) => {
