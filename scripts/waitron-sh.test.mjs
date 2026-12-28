@@ -1135,7 +1135,7 @@ describe("waitron.sh manual upgrade invocation", () => {
     expect(result.stdout).not.toContain(
       "A receipt, invoice or tax agency record was made or cancelled",
     );
-    expect(result.stderr).toContain("Waitron was not upgraded. The old version is running again.");
+    expect(result.stderr).toContain("Waitron was not upgraded. The old version is running.");
     expect(result.stdout).not.toContain("Waitron is ready");
   });
 

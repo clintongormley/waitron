@@ -247,6 +247,12 @@ function recordCount(state) {
 }
 
 async function manualBackup(state, compose, run, confirm) {
+  if (!(await appIsRunning(compose, run))) {
+    const stopped =
+      "Waitron is not running, so it could not confirm an up-to-date backup outside this box.";
+    if (!(await confirm(stopped))) throw new Error(stopped);
+    return;
+  }
   const waiting = setTimeout(
     () =>
       process.stderr.write(
@@ -505,7 +511,7 @@ export async function createUpgradeHost({
             .filter(Boolean);
           await beforeAutomaticStop?.();
           await beforeManualStop?.();
-          if (confirmBackupRisk && (await appIsRunning(compose, run))) {
+          if (confirmBackupRisk) {
             const { hasVenue } = await assertSingleBox(paths[0]);
             if (hasVenue) {
               backedUpCount = await manualBackup(paths[0], compose, run, confirmBackupRisk);

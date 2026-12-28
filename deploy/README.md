@@ -327,8 +327,11 @@ if you accept that you could lose those changes if the box fails. Without a term
 upgrade stops. An older server that cannot answer the check also needs confirmation.
 
 If the installer detects one of these changes after stopping Waitron, it reopens the old
-version. The installer skips the backup during setup before you have a venue,
-when you have no remote backup configured or when the server is already stopped.
+version. The installer skips the check during setup before you have a venue or if the
+running server reports that you have no backup outside the box.
+
+If Waitron is already stopped, the installer cannot confirm your backup settings. It asks
+you to type `upgrade` without waiting for a backup. Without a terminal, the upgrade stops.
 The copy on the box cannot protect you if its disk fails.
 
 Once the upgrade goes ahead, the command stops the writers and keeps

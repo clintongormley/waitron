@@ -3048,7 +3048,14 @@ describe("a chosen version that does not open", () => {
       const box = await night();
       opened(box);
       for (const name of ["app", "print-agent"]) box.docker[name].running = false;
-      await box.applyByHand();
+      const decline = vi.fn(() => false);
+      await expect(box.applyByHand(decline)).rejects.toThrow("Waitron is not running");
+      expect(decline).toHaveBeenCalledWith(
+        "Waitron is not running, so it could not confirm an up-to-date backup outside this box.",
+      );
+      expect(box.docker.app.running).toBe(false);
+      expect(box.calls.some((args) => args.includes("exec") && args.includes("app"))).toBe(false);
+      await box.applyByHand(() => true);
       expect(box.docker.app).toMatchObject(opensAgain);
     });
 

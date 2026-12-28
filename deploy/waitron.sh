@@ -1325,7 +1325,7 @@ cmd_checked_install() (
   as_root systemctl --no-block restart waitron-app.service
   if [[ "$result" == *'"target":"old"'* ]]; then
     "$HOST_NODE" -e 'console.error(JSON.parse(process.argv[1]).failure)' "$result"
-    die "Waitron was not upgraded. The old version is running again."
+    die "Waitron was not upgraded. The old version is running."
   fi
   announce_ready
 )
