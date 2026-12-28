@@ -176,16 +176,6 @@ The remaining storage, input-validation and shared-form limits.
   [integration contract](../developers/modifiers.md).
   [Detail](menu.md#extras-and-options--deliberate-limits-and-what-is-left-open)
 
-## Bundle: Each unit literal
-
-1 entry, size S.
-
-- **`EACH_UNIT` keeps Spanish, Catalan, Galician and Basque words in general code (left open by
-  A918 slice 4, #2141)**, a standing breach of the English-only rule. `packages/menu/src/units.ts:26-34` is never written into a venue, but the
-  receipt reads its abbreviations to decide whether a line prints a unit
-  (`quantityText` in `packages/orders-sales/src/receipt-figures.ts`), so moving its words can change printed text: its
-  own pull request waits for the owner.
-
 ## A1517. Allergen points to revisit before go-live
 
 The customer menu's allergen work is in its
