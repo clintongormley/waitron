@@ -83,6 +83,7 @@ export const galicianSignInAndShell = {
   "login.save_password": "Garda o contrasinal",
   "login.resend_temporary_password": "Envía outro contrasinal temporal",
   "login.resend_countdown": "Envía outro contrasinal temporal en {seconds} s",
+  "form.password_required": "Introduce un contrasinal",
   "fresh_sign_in.password": "Contrasinal",
   "fresh_sign_in.code": "Código da aplicación ou de recuperación",
   "fresh_sign_in.authenticator_code": "Código da aplicación de autenticación",

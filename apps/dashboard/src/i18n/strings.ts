@@ -1587,6 +1587,7 @@ export const en = {
   "about.foot": "Waitron {version} · Declaración responsable",
   "form.invalid_colour_code": "This colour code is invalid.",
   "form.name_required": "Enter a name",
+  "form.password_required": "Enter a password",
   "nav.sections": "Sections",
   // The next two label icon-only buttons, so each is the button's accessible name.
   "nav.toggle": "Toggle navigation",
@@ -7163,6 +7164,7 @@ export const es: Record<StringKey, string> = {
   "about.foot": "Waitron {version} · Declaración responsable",
   "form.invalid_colour_code": "El código de color no es válido.",
   "form.name_required": "Introduce un nombre",
+  "form.password_required": "Introduce una contraseña",
   "nav.sections": "Secciones",
   "nav.toggle": "Mostrar u ocultar la navegación",
   "nav.account_menu": "Menú de cuenta",

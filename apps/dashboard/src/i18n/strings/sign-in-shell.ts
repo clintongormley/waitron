@@ -83,6 +83,7 @@ export const catalanSignInAndShell = {
   "login.save_password": "Desa la contrasenya",
   "login.resend_temporary_password": "Envia una altra contrasenya temporal",
   "login.resend_countdown": "Envia una altra contrasenya temporal d’aquí a {seconds} s",
+  "form.password_required": "Introdueix una contrasenya",
   "fresh_sign_in.password": "Contrasenya",
   "fresh_sign_in.code": "Codi de l’autenticador o de recuperació",
   "fresh_sign_in.authenticator_code": "Codi de l’autenticador",
@@ -272,6 +273,7 @@ export const valencianSignInAndShell = {
   "account.password_mismatch": "Les contrasenyes no coincidixen.",
   "account.pin_mismatch": "Els PIN no coincidixen.",
   "action.set_password": "Definix la contrasenya",
+  "form.password_required": "Introduïx una contrasenya",
   "fresh_sign_in.authenticator_required":
     "Introduïx el codi actual de l’autenticador. Els codis de recuperació no permeten iniciar un traspàs.",
   "fresh_sign_in.use_passkey": "Fes servir la teua clau d’accés",

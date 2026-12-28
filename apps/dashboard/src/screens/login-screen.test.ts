@@ -648,6 +648,27 @@ describe("login-screen", () => {
     });
   });
 
+  it("explains a missing password above the action when only the code is visible", async () => {
+    const reply = deferred<never>();
+    const login = vi.fn(() => reply.promise);
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
+      api: stubApi({ login }),
+    });
+    await openPassword(el);
+    input(el, "password", "correct horse");
+    click(el, "submit");
+    await vi.waitFor(() => expect(login).toHaveBeenCalledOnce());
+    input(el, "password", "");
+    reply.reject({ code: "totp.required" });
+    await flush(el);
+    input(el, "one-time-code", "123456");
+    click(el, "submit-factor");
+    await flush(el);
+    expect(login).toHaveBeenCalledOnce();
+    expect(field(el, "password")).toBeNull();
+    expect(await bottomOf(el)).toBe(t("form.password_required"));
+  });
+
   it("marks an empty authenticator submission without repeating the password check", async () => {
     const login = vi.fn().mockRejectedValueOnce({ code: "totp.required" });
     const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", {
@@ -1109,6 +1130,7 @@ describe("login-screen", () => {
     expect(
       el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("wt-input[name=new-pin]")!.error,
     ).toBe(EMPTY_REQUIRED);
+    expect(field(el, "new-password").error).toBe(EMPTY_REQUIRED);
     expect(el.shadowRoot!.querySelector("wt-input[name=confirm-pin]")).toBeNull();
     expect(await bottomOf(el)).toBe("");
   });
@@ -2176,7 +2198,12 @@ describe("login-screen: password and second factor", () => {
     expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).not.toBeNull();
     expect(field(el, "one-time-code").label).toBe(t("login.authenticator_code"));
     expect(field(el, "one-time-code").value).toBe("");
+    click(el, "setup-passkey");
+    await flush(el);
+    expect(api.confirmFreshSignIn).not.toHaveBeenCalled();
+    expect(field(el, "one-time-code").error).toBe(EMPTY_REQUIRED);
     input(el, "one-time-code", "654321");
+    await el.updateComplete;
     pressEnter(el, "one-time-code");
     await flush(el);
     expect(api.confirmFreshSignIn).toHaveBeenCalledWith({

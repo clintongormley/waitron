@@ -83,6 +83,7 @@ export const basqueSignInAndShell = {
   "login.save_password": "Gorde pasahitza",
   "login.resend_temporary_password": "Bidali aldi baterako beste pasahitz bat",
   "login.resend_countdown": "Bidali aldi baterako beste pasahitz bat {seconds} s barru",
+  "form.password_required": "Idatzi pasahitz bat",
   "fresh_sign_in.password": "Pasahitza",
   "fresh_sign_in.code": "Aplikazioaren kodea edo berreskuratze-kodea",
   "fresh_sign_in.authenticator_code": "Autentifikazio-aplikazioaren kodea",

@@ -511,7 +511,9 @@ export class LoginScreen extends LitElement {
     } else if (this.step === "password" || this.step === "factor") {
       if (this.step === "factor" && this.secondFactor === "")
         errors["one-time-code"] = EMPTY_REQUIRED;
-      if (this.password === "") errors.password = EMPTY_REQUIRED;
+      // On the code step there is no password field to mark. Keep its message above the action.
+      if (this.password === "")
+        errors.password = this.step === "factor" ? t("form.password_required") : EMPTY_REQUIRED;
     }
     if (this.#changingCredentials()) {
       if (this.password === "") errors["new-password"] = EMPTY_REQUIRED;
@@ -554,7 +556,7 @@ export class LoginScreen extends LitElement {
     const messages: string[] = [];
     for (const [key, message] of Object.entries(errors)) {
       if (shown.has(key)) fields[key] = message;
-      else if (message !== EMPTY_REQUIRED) messages.push(message);
+      else messages.push(message);
     }
     if (this.errorKey !== null && this.refusalField === null)
       messages.unshift(
