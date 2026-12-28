@@ -2169,7 +2169,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(card("cancel.paid_still_charge")).not.toBeNull();
     expect(card("cancel.paid_still_charge")!.textContent?.trim()).toBe("");
     expect(card("cancel.paid_still_charge")).toMatchObject({
-      label: "Cancel, still charge",
+      label: fired ? "Not started, still charge" : "Cancel, still charge",
       hint: "",
     });
     const root = finishDialog(el)!.shadowRoot!;
