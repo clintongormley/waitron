@@ -242,7 +242,6 @@ export const catalanCloudAndEmail = {
     "Després del tancament automàtic, el correu mostra els totals del dia i un enllaç a l’informe complet de Vendes i cobraments.",
   "email.daily_report.enabled": "Envia l’informe diari per correu",
   "email.daily_report.recipients": "Destinataris (obligatoris)",
-  "email.daily_report.pick_recipient": "Cal almenys una persona amb accés a Vendes i cobraments.",
   "email.daily_report.stale": "Aquests paràmetres han canviat en un altre lloc.",
   "email.settings.guide": "Ajuda sobre la configuració del correu",
   "email.settings.remove_help": "Què passa si treus el servidor de correu",

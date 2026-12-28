@@ -4,6 +4,7 @@ import type { CollectionProvider, CollectionView } from "@waitron/dashboard-kit"
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -218,7 +219,7 @@ export class CollectionDialog extends LitElement {
             .options=${this.#view.counters.map((c) => ({ value: c.id, label: c.name, description: c.departmentName }))}
             .value=${d.zoneId}
             ?invalid=${invalid.zoneId}
-            .error=${invalid.zoneId ? t("collection.missing") : ""}
+            .error=${invalid.zoneId ? (d.zoneId ? t("collection.missing") : EMPTY_REQUIRED) : ""}
             @wt-change=${(e: Change) => this.#edit({ zoneId: e.detail.value })}
           ></wt-combobox>
           ${numbers.map(
@@ -235,7 +236,7 @@ export class CollectionDialog extends LitElement {
                 .increaseLabel=${(label: string) => fill("action.increase", { label })}
                 ?disabled=${this.saving}
                 ?invalid=${invalid[k]}
-                .error=${invalid[k] ? t(k === "limit" ? "backup.retention_invalid" : "collection.minutes_error") : ""}
+                .error=${invalid[k] ? (!d[k].trim() ? EMPTY_REQUIRED : t(k === "limit" ? "backup.retention_invalid" : "collection.minutes_error")) : ""}
                 @wt-change=${(e: Change) => this.#edit({ [k]: e.detail.value })}
               ></wt-number-stepper>`,
           )}

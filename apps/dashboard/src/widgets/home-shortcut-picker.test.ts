@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOptions } from "@waitron/ui/src/test-helpers.js";
@@ -102,7 +103,7 @@ it("keeps only the chosen ids still offered", async () => {
   expect(combobox(el).values).toEqual(["p-burger", "p-lemonade"]);
 });
 
-it("says nothing is left to add, under the field, when every chosen id has since gone", async () => {
+it("marks the empty picker when every chosen id has since gone", async () => {
   const { el } = await mount();
   const add = adds(el);
   await choose(el, ["p-lager"]);
@@ -110,10 +111,10 @@ it("says nothing is left to add, under the field, when every chosen id has since
   await el.updateComplete;
   await press(el);
   expect(add).not.toHaveBeenCalled();
-  expect(combobox(el).error).toBe(t("home.none_chosen"));
+  expect(combobox(el).error).toBe(EMPTY_REQUIRED);
 });
 
-it("shows a field error under the list, tied to it, with the form's sentence at the bottom", async () => {
+it("focuses the invalid picker without a sentence when the selection disappears", async () => {
   const { el } = await mount();
   await choose(el, ["p-lager"]);
   el.options = products.filter(({ value }) => value !== "p-lager");
@@ -121,9 +122,9 @@ it("shows a field error under the list, tied to it, with the form's sentence at 
   await press(el);
   const box = combobox(el);
   await box.updateComplete;
-  const message = box.shadowRoot!.querySelector("[data-error]")!;
-  expect(message.textContent!.trim()).toBe(t("home.none_chosen"));
-  expect(trigger(el).getAttribute("aria-describedby")).toContain(message.id);
+  expect(box.shadowRoot!.querySelector("[data-error]")).toBeNull();
+  await expect.poll(() => box.shadowRoot!.activeElement).toBe(trigger(el));
+  expect(el.shadowRoot!.querySelector("wt-button")!.disabled).toBe(true);
   expect(trigger(el).getAttribute("aria-invalid")).toBe("true");
   const actions = el.shadowRoot!.querySelector("wt-form-actions")!;
   await actions.updateComplete;

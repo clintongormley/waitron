@@ -6,7 +6,6 @@ export const catalanMenuEditor = {
   "home.add_shortcuts": "Afegeix dreceres",
   "home.picker_shortcuts": "Productes i seccions",
   "home.choose_shortcuts": "Tria les dreceres",
-  "home.none_chosen": "No hi ha cap drecera seleccionada.",
   "home.section_option": "{name} (secció)",
   "home.shortcut_removed": "«{name}» ja no és a la pantalla inicial.",
   "home.shortcut_refused": "No s’ha pogut desar «{name}». {reason}",

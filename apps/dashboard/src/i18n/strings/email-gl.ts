@@ -78,8 +78,6 @@ export const galicianEmail = {
   "email.daily_report.hint": `Tras o peche automático, o correo mostra os totais do día e unha ligazón ao informe completo en ${galicianSignInAndShell["nav.sales"]}.`,
   "email.daily_report.enabled": "Envía o informe diario por correo",
   "email.daily_report.recipients": "Destinatarios (obrigatorio)",
-  "email.daily_report.pick_recipient":
-    "Escolle polo menos unha persoa con acceso a Vendas e cobramentos.",
   "email.daily_report.stale": "Esta configuración cambiou noutro lugar.",
   "email.settings.guide": "Axuda coa configuración do correo",
   "email.settings.remove_help": "Que pasa ao retirar o servidor de correo",

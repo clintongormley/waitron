@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import type {
@@ -53,10 +54,14 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
   await userEvent.click(submit);
   expect(submit.disabled).toBe(true);
   await expect.poll(() => counter.invalid).toBe(true);
+  expect(counter.error).toBe(EMPTY_REQUIRED);
   counter.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
   const minutes = dialog.querySelector("wt-number-stepper")!;
   const input = minutes.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "");
+  await expect.poll(() => minutes.error).toBe(EMPTY_REQUIRED);
   await userEvent.fill(input, "1441");
+  await expect.poll(() => minutes.error).toBe(t("collection.minutes_error"));
   await expect.poll(() => minutes.invalid).toBe(true);
   expect(save).not.toHaveBeenCalled();
   await userEvent.fill(input, "25");

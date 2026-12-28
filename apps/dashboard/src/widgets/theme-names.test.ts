@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it } from "vitest";
 import { THEME_NAME_MAX_LENGTH, checkThemeName } from "@waitron/ui-core/theme";
 import { codeMessage } from "../i18n/codes.js";
@@ -46,7 +47,7 @@ describe.each([
 
 it("words each name check's refusal", () => {
   expect(nameCheckText(checkThemeName("Lemon"))).toBe("");
-  expect(nameCheckText({ ok: false, reason: "empty" })).toBe("Enter a name.");
+  expect(nameCheckText({ ok: false, reason: "empty" })).toBe(EMPTY_REQUIRED);
   expect(nameCheckText({ ok: false, reason: "too_long" })).toBe("Use 60 characters or fewer.");
   expect(nameCheckText({ ok: false, reason: "reserved" })).toBe(
     '"Waitron" is the built-in theme\'s name. Pick another.',

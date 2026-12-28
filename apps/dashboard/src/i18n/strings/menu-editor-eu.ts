@@ -14,7 +14,6 @@ export const basqueMenuEditor = {
   "home.add_shortcuts": "Gehitu lasterbideak",
   "home.picker_shortcuts": "Produktuak eta atalak",
   "home.choose_shortcuts": "Aukeratu lasterbideak",
-  "home.none_chosen": "Ez duzu lasterbiderik aukeratu.",
   "home.section_option": "{name} (atala)",
   "home.shortcut_removed": "«{name}» jada ez dago hasierako pantailan.",
   "home.shortcut_refused": "Ezin izan da «{name}» gorde. {reason}",

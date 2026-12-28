@@ -2024,7 +2024,6 @@ export const en = {
     "After automatic close, the email shows the day’s totals and links to the full report in Sales & takings.",
   "email.daily_report.enabled": "Email the daily report",
   "email.daily_report.recipients": "Recipients (required)",
-  "email.daily_report.pick_recipient": "Choose at least one person who can view Sales & takings.",
   "email.daily_report.stale": "These settings changed elsewhere.",
   "email.settings.guide": "Help with email settings",
   "email.settings.remove_help": "What happens when you remove the mail server",
@@ -4658,7 +4657,6 @@ export const en = {
   "home.add_shortcuts": "Add shortcuts",
   "home.picker_shortcuts": "Products and sections",
   "home.choose_shortcuts": "Choose shortcuts",
-  "home.none_chosen": "Choose at least one shortcut to add.",
   "home.section_option": "{name} (section)",
   "home.shortcut_removed":
     "“{name}” was removed from the page. Remove it from your draft and save again.",
@@ -7632,8 +7630,6 @@ export const es: Record<StringKey, string> = {
     "Después del cierre automático, el correo muestra los totales del día e incluye un enlace al informe completo en Ventas y recaudación.",
   "email.daily_report.enabled": "Enviar el informe diario por correo",
   "email.daily_report.recipients": "Destinatarios (obligatorio)",
-  "email.daily_report.pick_recipient":
-    "Elige al menos a una persona con acceso a Ventas y recaudación.",
   "email.daily_report.stale": "Esta configuración se cambió en otro lugar.",
   "email.settings.guide": "Ayuda con la configuración del correo",
   "email.settings.remove_help": "Qué ocurre al quitar el servidor de correo",
@@ -10338,7 +10334,6 @@ export const es: Record<StringKey, string> = {
   "home.add_shortcuts": "Añadir accesos directos",
   "home.picker_shortcuts": "Productos y secciones",
   "home.choose_shortcuts": "Elige accesos directos",
-  "home.none_chosen": "Elige al menos un acceso directo.",
   "home.section_option": "{name} (sección)",
   "home.shortcut_removed":
     "“{name}” se ha quitado de la página. Quítalo de tus cambios y vuelve a guardar.",

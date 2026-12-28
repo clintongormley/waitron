@@ -139,7 +139,7 @@ it("shows any other save refusal in the person's language", async () => {
   await vi.waitFor(async () => expect(await message(el)).toBe(OFFLINE));
 });
 
-it("asks for a recipient when the only one is switched off, and does not save", async () => {
+it("marks the recipients on Save when the only one is switched off, and does not save", async () => {
   const saveDailyReportSettings = vi.fn();
   const el = await mount({
     getDailyReportSettings: vi.fn().mockResolvedValue(view()),
@@ -148,13 +148,18 @@ it("asks for a recipient when the only one is switched off, and does not save", 
   await vi.waitFor(() => expect(recipient(el, "Alex")).toBeDefined());
   await flip(el, recipient(el, "Alex"), false);
   expect(recipient(el, "Alex").checked).toBe(false);
-  expect(el.shadowRoot!.textContent).toContain(
+  expect(save(el).disabled).toBe(false);
+  save(el).click();
+  await el.updateComplete;
+  expect(el.shadowRoot!.querySelector("fieldset")!.getAttribute("aria-invalid")).toBe("true");
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(recipient(el, "Alex"));
+  expect(el.shadowRoot!.textContent).not.toContain(
     "Choose at least one person who can view Sales & takings.",
   );
   expect(save(el).disabled).toBe(true);
-  expect(save(el).variant).toBe("secondary");
-  save(el).click();
-  await el.updateComplete;
+  await flip(el, recipient(el, "Sam"), true);
+  expect(save(el).disabled).toBe(false);
+  expect(el.shadowRoot!.querySelector("fieldset")!.getAttribute("aria-invalid")).not.toBe("true");
   expect(saveDailyReportSettings).not.toHaveBeenCalled();
 });
 

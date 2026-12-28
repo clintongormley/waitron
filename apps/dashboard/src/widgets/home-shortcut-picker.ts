@@ -1,6 +1,13 @@
 import { LitElement, css, html } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, draftScopeFor, saveActionState, type DraftScope } from "@waitron/ui";
+import {
+  baseStyles,
+  EMPTY_REQUIRED,
+  focusFirstInvalid,
+  draftScopeFor,
+  saveActionState,
+  type DraftScope,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -84,6 +91,7 @@ export class HomeShortcutPicker extends LitElement {
     const values = this.#offered();
     if (values.length === 0) {
       this.noneLeft = true;
+      void this.updateComplete.then(() => focusFirstInvalid(this.renderRoot));
       return;
     }
     this.dispatchEvent(
@@ -97,7 +105,7 @@ export class HomeShortcutPicker extends LitElement {
 
   override render() {
     const addAction = saveActionState(this.#scope);
-    const fieldError = this.noneLeft ? t("home.none_chosen") : "";
+    const fieldError = this.noneLeft ? EMPTY_REQUIRED : "";
     return html`<wt-combobox
         multiple
         required
@@ -122,7 +130,7 @@ export class HomeShortcutPicker extends LitElement {
         <wt-button
           variant=${addAction.variant}
           data-test="add"
-          .disabled=${addAction.unchanged}
+          .disabled=${addAction.unchanged || this.noneLeft}
           @click=${(event: Event) => this.#confirm(event)}
           >${t("action.add")}</wt-button
         >

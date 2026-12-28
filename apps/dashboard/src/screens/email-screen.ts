@@ -11,6 +11,7 @@ import {
   itemEditLink,
   ChangeObserver,
   baseStyles,
+  EMPTY_REQUIRED,
   FormFeedback,
   formMessage,
   formMessageStyles,
@@ -365,8 +366,10 @@ export class EmailScreen extends LitElement {
     const valid = draft !== undefined && !addressRefused && isValidEmail(draft.recipient);
     const field = addressRefused
       ? codeMessage(error)
-      : this.#retryFeedback.attempted && !valid
-        ? t("email.retry.invalid")
+      : draft && this.#retryFeedback.attempted && !valid
+        ? draft.recipient.trim()
+          ? t("email.retry.invalid")
+          : EMPTY_REQUIRED
         : "";
     return html`<div class="retry-action">
       ${
@@ -416,8 +419,8 @@ export class EmailScreen extends LitElement {
                   >${t("action.cancel")}</wt-button
                 >
                 <wt-button
-                  .variant=${valid ? "primary" : "secondary"}
-                  .disabled=${!valid}
+                  .variant=${field ? "secondary" : "primary"}
+                  .disabled=${!!field}
                   .loading=${busy}
                   @click=${() => void this.#retry(id)}
                   >${t(busy ? "email.retry.sending" : sendLabel)}</wt-button
