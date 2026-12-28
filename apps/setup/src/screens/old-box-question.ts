@@ -1,5 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
+import type { ModuleRecoveryCredentials } from "@waitron/module/src/setup-contract.js";
 import type { RecoveryBackupPreview, RecoveryRestoreCredentials } from "../api/client.js";
 import { formMessageStyles, tickGroup } from "@waitron/ui";
 import { format, localTime, t } from "../i18n/t.js";
@@ -220,15 +221,12 @@ export class OldBoxPrompt {
     });
   }
 
-  credentials(credentials: RecoveryRestoreCredentials): RecoveryRestoreCredentials {
+  credentials(credentials: ModuleRecoveryCredentials): RecoveryRestoreCredentials {
     if (!this.#confirmed || !this.#preview) return credentials;
-    // The manual entry's isolation tick covers both declarations together.
-    const context = credentials.recoveryContext ?? {
-      selectedSourceId: this.#preview.sourceId,
-      oldBoxGone: true,
-      soleRecovery: true,
+    return {
+      ...credentials,
+      recoveryContext: { ...credentials.recoveryContext, successorGone: true },
     };
-    return { ...credentials, recoveryContext: { ...context, successorGone: true } };
   }
 
   #shown = false;
