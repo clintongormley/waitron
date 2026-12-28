@@ -8,6 +8,7 @@ import { customerMenuPageStyles } from "./customer-menu-page-styles.js";
 import { orderDishes, orderPayments, type OrderDish, type OrderMoney } from "./guest-table.js";
 
 export interface OrderView extends OrderMoney {
+  departmentId?: string;
   language: string;
   progress?: "received" | "preparing" | "ready" | "collected";
   state: string;

@@ -34,7 +34,8 @@ export function keysForOrder(key: string) {
 
 export type CollectionKeys = ReturnType<typeof collectionKeys>;
 
-export function openSavedOrder(key: string) {
+export function openSavedOrder(key: string, departmentId?: string) {
+  if (departmentId) sessionStorage.setItem("collection-department:" + key, departmentId);
   const keys = keysForOrder(key);
   sessionStorage.setItem(keys.order, key);
   if (keys.departmentId) sessionStorage.setItem("collection-page", keys.departmentId);

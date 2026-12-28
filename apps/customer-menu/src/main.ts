@@ -1,4 +1,4 @@
-import { collectionKeys, openCollectionPage } from "./collection-page.js";
+import * as collectionPage from "./collection-page.js";
 import { orderLinks, redirectAfterPayment, rememberOrder } from "./collection-navigation.js";
 import { visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
@@ -109,7 +109,8 @@ export function mountCustomerMenu(doc: Document, previousOrder?: string): void {
   if ("payment" in snapshot) return paymentReturn(main, snapshot.payment, false, snapshot.venue);
   const { order, menu } = snapshot;
   dropOtherEnvironment(served, order?.environment);
-  if (order?.place === "collect") order.departmentId = openCollectionPage(order.departmentId);
+  if (order?.place === "collect")
+    order.departmentId = collectionPage.openCollectionPage(order.departmentId);
   if (order?.visit) void guestVisit(main, pendingTableOrder()?.pass);
   const language = location.hash.slice(1).split("/")[0];
   if (
@@ -184,7 +185,7 @@ function showMenu(
   liveMenu.applySnapshot(page, snapshot);
   const pending = order?.visit && pendingTableOrder();
   if (order && menu.ordering && (order.departmentId || location.pathname.startsWith("/_order/"))) {
-    const keys = collectionKeys(order.departmentId);
+    const keys = collectionPage.collectionKeys(order.departmentId);
     let refreshOrder: ReturnType<typeof liveMenu.watchAvailability> | undefined;
     page.showOrder = sent || !!(pending && pending.waiting);
     page.orderOutcome = outcome;
@@ -269,7 +270,7 @@ function showMenu(
         const stopLoading = loading();
         page.append(panel);
         let zone: string | undefined;
-        let severalDepartments = false;
+        let available = false;
         const back = (recoverable: boolean) => {
           if (!recoverable) rememberOrder(key, null);
           if (previousOrder) {
@@ -511,7 +512,11 @@ function showMenu(
             .then(async (r) => (r.ok ? ((await r.json()) as CollectionLive) : undefined))
             .catch(() => undefined);
           if (!panel.isConnected || savedChange()?.id !== result.id) return;
-          if (Array.isArray(live) || live?.ordering.state !== "open") return showCancelled(view);
+          if (
+            !live ||
+            collectionPage.selectedCollection(live, order.departmentId)?.ordering.state !== "open"
+          )
+            return showCancelled(view);
           prepareChange(key, result, view.number, keys);
           showMenu(doc, main, snapshot, false, result.basket.lines);
         };
@@ -547,7 +552,7 @@ function showMenu(
             cancelError !== "cannotChange";
           const canChange =
             canCancel &&
-            !severalDepartments &&
+            available &&
             !!view.basket &&
             cancelError !== "paused" &&
             cancelError !== "cancelFailed";
@@ -658,6 +663,12 @@ function showMenu(
             if (!response.ok) throw new Error("Order unavailable");
             const view = (await response.json()) as OrderView;
             if (!current()) return;
+            if (view.departmentId && !order.departmentId) {
+              collectionPage.openSavedOrder(key, view.departmentId);
+              sessionStorage.removeItem(keys.order);
+              order.departmentId = view.departmentId;
+              return showMenu(doc, main, snapshot);
+            }
             if (
               !location.hash &&
               view.language &&
@@ -733,7 +744,7 @@ function showMenu(
               const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
               if (!live.ok) return unavailable();
               const data = (await live.json()) as CollectionLive;
-              severalDepartments = Array.isArray(data);
+              available = !!collectionPage.selectedCollection(data, order.departmentId);
               zone = (Array.isArray(data) ? data[0] : data)?.timeZone;
             }
             if (!zone) return unavailable();

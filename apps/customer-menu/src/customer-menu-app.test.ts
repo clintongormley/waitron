@@ -3627,18 +3627,32 @@ it("moves the unpaid change notice when choosing dinner instead of lunch", async
   await expect.element(notice).toBeVisible();
 });
 
-it.each(["direct", "lost", "reload", "busy", "closed", "several", "republished", "pause", "full"])(
+it.each(["direct", "lost", "reload", "busy", "closed", "gone", "deli", "new", "pause", "full"])(
   "changes an emailed order on its evening menu, %s",
   async (scenario) => {
     let interrupted = false;
-    const { main, order } = collectionCancellation();
+    const deli = scenario === "deli";
+    const { main, order } = collectionCancellation(undefined, deli);
+    if (deli) {
+      Object.assign(order, { departmentId: "deli" });
+      onTestFinished(() => {
+        for (const key of Object.keys(sessionStorage))
+          if (
+            key.endsWith(":deli") ||
+            key.includes('"deli"') ||
+            key === "collection-page" ||
+            key === "collection-department:private"
+          )
+            sessionStorage.removeItem(key);
+      });
+    }
     const draft = JSON.stringify(["guest-basket", "/_order/collect", "evening"]);
     onTestFinished(() => sessionStorage.removeItem(draft));
     const original = vi.mocked(window.fetch).getMockImplementation()!;
     const requests: string[] = [];
     const wantedAt = "2026-12-24T11:30:00.000Z";
     const menuVersionId = "evening";
-    const replaced = scenario === "republished";
+    const replaced = scenario === "new";
     Object.assign(order, {
       basket: {
         menuVersionId: replaced ? "old-evening" : menuVersionId,
@@ -3647,16 +3661,17 @@ it.each(["direct", "lost", "reload", "busy", "closed", "several", "republished",
       },
     });
     let checked: string | undefined;
+    let checkedDepartment: string | undefined;
     const pause = scenario === "pause" || scenario === "full";
     let reads = 0;
     let closed = scenario === "closed";
     document.dispatchEvent(new Event("visibilitychange"));
     vi.mocked(window.fetch).mockImplementation(async (url, init) => {
       if (url === "/_order/api/live/collect") {
-        if (scenario === "several" && requests.length) return Response.json([{}, {}]);
+        if (scenario === "gone" && requests.length) return Response.json([{}, {}]);
         const off = closed || (pause && requests.length && ++reads === 2);
         const lost = replaced || (scenario === "full" && reads > 2);
-        return Response.json({
+        const live = {
           timeZone: "Europe/Madrid",
           menuVersionId: replaced ? menuVersionId : "lunch",
           ordering: { state: off ? "closed" : "open" },
@@ -3664,7 +3679,15 @@ it.each(["direct", "lost", "reload", "busy", "closed", "several", "republished",
           menus: [{ menuVersionId, names: { en: "Dinner" } }],
           now: off ? null : { readyAt: order.at, menuVersionId },
           times: off || lost ? [] : [{ at: wantedAt, menuVersionId }],
-        });
+        };
+        return Response.json(
+          deli
+            ? [
+                { ...live, departmentId: "restaurant", ordering: { state: "closed" } },
+                { ...live, departmentId: "deli", departmentName: "Deli" },
+              ]
+            : live,
+        );
       }
       if (url === "/_order/api/menu/evening/en" && scenario === "reload" && !interrupted) {
         interrupted = true;
@@ -3694,6 +3717,7 @@ it.each(["direct", "lost", "reload", "busy", "closed", "several", "republished",
       if (url === "/_order/api/check") {
         const { collection, expectedTotal } = JSON.parse(String(init?.body));
         checked = expectedTotal;
+        checkedDepartment = collection?.departmentId;
         if (collection?.at === wantedAt && collection.language === "en")
           return Response.json({
             lines: [{ key: "0", price: "15.00" }],
@@ -3713,6 +3737,9 @@ it.each(["direct", "lost", "reload", "busy", "closed", "several", "republished",
     });
     const click = (name: string | RegExp) =>
       page.getByRole("button", { name, exact: true }).click();
+    await expect
+      .element(page.getByRole("button", { name: "Change order", exact: true }), { timeout: 1500 })
+      .toBeVisible();
     await click("Change order");
     const question = main.querySelector(".cancel-question")!;
     expect(document.activeElement).toBe(question);
@@ -3724,11 +3751,11 @@ it.each(["direct", "lost", "reload", "busy", "closed", "several", "republished",
       await expect.poll(() => main.querySelector("customer-menu-page")?.orderState).toBe("closed");
       document.dispatchEvent(new Event("visibilitychange"));
     }
-    if (closed || scenario === "busy" || scenario === "several") {
+    if (closed || scenario === "busy" || scenario === "gone") {
       await expect
         .element(page.getByText("Order cancelled", { exact: true }).first(), { timeout: 1500 })
         .toBeVisible();
-      if (scenario === "several") return;
+      if (scenario === "gone") return;
       if (closed) {
         await click("Back to menu");
         closed = false;
@@ -3752,10 +3779,15 @@ it.each(["direct", "lost", "reload", "busy", "closed", "several", "republished",
       return;
     }
     expect(customer().collectionAt).toBe(wantedAt);
+    if (deli) await expect.poll(() => checkedDepartment).toBe("deli");
     expect(JSON.parse(requests[0]!)).toEqual({ submissionId: expect.any(String), change: true });
     expect(requests).toEqual(
       Array(
-        ["direct", "pause"].includes(scenario) ? 1 : ["busy", "closed"].includes(scenario) ? 3 : 2,
+        ["direct", "pause", "deli"].includes(scenario)
+          ? 1
+          : ["busy", "closed"].includes(scenario)
+            ? 3
+            : 2,
       ).fill(requests[0]),
     );
     expect(main.textContent).toContain("Your order 24");
