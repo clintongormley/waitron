@@ -352,7 +352,7 @@ export class SetupRestoreClockWaiting extends LitElement {
                   <wt-button
                     id="continue-restore-clock"
                     variant="primary"
-                    .disabled=${this.sending !== undefined || (this.attempted && this.enteredKey === undefined)}
+                    .disabled=${this.attempted && this.enteredKey === undefined}
                     .loading=${this.sending !== undefined}
                     @click=${this.#submit}
                     >${this.page.keyContinue}</wt-button

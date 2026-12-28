@@ -1323,10 +1323,12 @@ it.each(localesAndThemes)(
     use.click();
     await el.updateComplete;
     expect(backupPosts(posts)).toHaveLength(1);
+    expect.soft(actions(el)).toBe(invalidFieldsMessage(1));
     expect(drawnKeyField(el).error).toBe(EMPTY_REQUIRED);
     expect(el.shadowRoot!.activeElement).toBe(field);
     expect(use.disabled).toBe(true);
     await typeBackupMasterKey(el, "AAAA");
+    expect.soft(actions(el)).toBe(invalidFieldsMessage(1));
     expect(drawnKeyField(el).error).toBe(
       MASTER_KEY_FIELD_WORDS[locale === "es-ES" ? "es" : "en"].notWhole,
     );
@@ -1501,6 +1503,7 @@ it.each([
     await el.updateComplete;
     const missing = el.shadowRoot!.querySelectorAll('input[type="checkbox"][aria-invalid=true]');
     expect(missing).toHaveLength(3);
+    expect(getComputedStyle(q(el, ".statements")).marginBlockEnd).toBe("12px");
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(missing[0]));
     expect(q<HTMLElement & { error: string }>(el, "wt-textarea").error).toBe(EMPTY_REQUIRED);
     expect(posts).toHaveLength(before);
@@ -3856,6 +3859,15 @@ it("on Ready to switch, a sign-in a refusal opened only chooses the method, and 
   await chooseMethod(el, "password");
   expect(method.value).toBe("password");
   expect(q(el, '[name="handover-password"]')).not.toBeNull();
+  const retry = q<HTMLButtonElement>(el, "[data-test=emergency-declare]");
+  expect(retry.disabled).toBe(false);
+  retry.click();
+  const password = q<HTMLElement & { error: string }>(el, '[name="handover-password"]');
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(password));
+  expect(password.error).toBe(EMPTY_REQUIRED);
+  expect(actions(el)).toBe(invalidFieldsMessage(1));
+  expect(retry.disabled).toBe(true);
+  expect(posts).toHaveLength(sent);
   await chooseMethod(el, "passkey");
   expect(q(el, '[name="handover-password"]')).toBeNull();
   expect(posts).toHaveLength(sent);
@@ -3900,7 +3912,7 @@ it("on Ready to switch, a passkey picked from the email field only chooses the p
 it("on Ready to switch with no email typed, the passkey asks for no email and the password asks for one", async () => {
   const { autofills } = stubAutofill();
   const proof = newProof();
-  const { el } = await mount({ proof });
+  const { el, posts } = await mount({ proof });
   await vi.waitFor(() => expect(autofills).toHaveLength(1));
   autofills[0]!.pick();
   await vi.waitFor(() => expect(q(el, "[data-test=emergency-copy]")).not.toBeNull());
@@ -3916,9 +3928,14 @@ it("on Ready to switch with no email typed, the passkey asks for no email and th
   const email = q<LitElement & { required: boolean }>(el, '[name="handover-email"]');
   expect(email.required).toBe(true);
   expect(q(el, '[name="handover-password"]')).not.toBeNull();
-  expect(q<HTMLElement & { disabled: boolean }>(el, "[data-test=emergency-declare]").disabled).toBe(
-    true,
-  );
+  const retry = q<HTMLButtonElement>(el, "[data-test=emergency-declare]");
+  const sent = posts.length;
+  expect(retry.disabled).toBe(false);
+  retry.click();
+  await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(email));
+  expect(actions(el)).toBe(invalidFieldsMessage(2));
+  expect(retry.disabled).toBe(true);
+  expect(posts).toHaveLength(sent);
 });
 
 /** Chooses how to sign in where a later button sends the sign-in. */

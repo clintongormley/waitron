@@ -165,6 +165,9 @@ export class SetupHandoverScreen extends LitElement {
         background: var(--wt-color-surface-raised);
         --wt-form-actions-surface: var(--wt-color-surface-raised);
       }
+      .statements {
+        margin-block-end: var(--wt-space-3);
+      }
       .choices {
         display: flex;
         flex-direction: column;
@@ -1397,8 +1400,10 @@ export class SetupHandoverScreen extends LitElement {
     );
   }
   async #declareEmergency(): Promise<void> {
-    if (this.busy || this.copyRefused || !this.#valid()) return;
+    if (this.busy || this.copyRefused) return;
     if (!this.#validDeclaration()) {
+      this.attempted = true;
+      this.actionError = "";
       this.declarationAttempted = true;
       await this.updateComplete;
       await focusFirstInvalid(this.shadowRoot!);
@@ -1758,7 +1763,8 @@ export class SetupHandoverScreen extends LitElement {
           this.actionError,
           this.backupOpen
             ? invalidFieldsMessage(
-                Number(this.masterKeyRefused) + Number(this.backupFileError !== undefined),
+                Number(this.masterKeyRefused || (this.keyAttempted && this.#awaitingMasterKey)) +
+                  Number(this.backupFileError !== undefined),
               )
             : "",
         ),
@@ -1924,6 +1930,9 @@ export class SetupHandoverScreen extends LitElement {
   /** Ready to switch: the statements and the reason the switch records, then Switch to this box. */
   #readyPage() {
     const keys = ["sourceSwitchedOff", "noParallelRecovery", "missingTailAccepted"] as const;
+    const signInErrors = this.usePasskey
+      ? 0
+      : Number(!!this.#fieldError("email")) + Number(!!this.#fieldError("password"));
     const missing = keys.filter((key) => this.declarationAttempted && !this.statements[key]);
     const reasonError =
       this.reason.length > 500
@@ -1965,11 +1974,11 @@ export class SetupHandoverScreen extends LitElement {
           }}
         ></wt-textarea>
       </section>
-      ${formMessage(bottomMessage(this.actionError, invalidFieldsMessage(missing.length + Number(!!reasonError))))}
+      ${formMessage(bottomMessage(this.actionError, invalidFieldsMessage(signInErrors + missing.length + Number(!!reasonError))))}
       <div class="choices">
         <wt-button
           data-test="emergency-declare"
-          .disabled=${this.busy || this.copyRefused || !this.#valid() || (this.declarationAttempted && !this.#validDeclaration())}
+          .disabled=${this.busy || this.copyRefused || (this.declarationAttempted && !this.#validDeclaration())}
           variant=${this.#validDeclaration() && !this.copyRefused ? "danger" : "secondary"}
           @click=${() => void this.#declareEmergency()}
           >${t("handover.emergency.declare")}</wt-button
