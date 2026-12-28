@@ -764,6 +764,21 @@ it("the top-level answer is true only after the box asked and the old-box tick w
   expect(confirmed[0]!.oldBoxGone).toBe(true);
 });
 
+it("shows the exact last write when read-only storage prevents the clock check", async () => {
+  const lastChangeAt = "2026-09-23T11:59:55.000Z";
+  const checkSource = async () => {
+    throw { code: "restore.stream_source_unchecked", params: { reason: "clock", lastChangeAt } };
+  };
+  const { el, prepare } = await mount({ checkSource });
+  await tickAll(el);
+  await press(el, "restore");
+  await vi.waitFor(() => expect(q(el, "[data-test=old-box-heading]")).not.toBeNull());
+  const time = q(el, "[data-test=old-box-reason] time");
+  expect(time?.getAttribute("datetime")).toBe(lastChangeAt);
+  expect(text(time)).toBe(localTime(lastChangeAt, "absolute"));
+  expect(prepare).not.toHaveBeenCalled();
+});
+
 it("a check the box could not make asks the old-box question too", async () => {
   const checkSource = vi.fn(async () => {
     throw { code: "restore.stream_source_unchecked" };

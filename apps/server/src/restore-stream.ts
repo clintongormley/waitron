@@ -178,7 +178,11 @@ export async function refuseIfSourceLive(args: {
   const newest = await newestUpload(args.store, args.generation, {}, call);
   if (newest === null) return null;
   const skewMs = await measureBucketSkew(args.store, args.now, call);
-  if (skewMs === null) throw new AppError("restore.stream_source_unchecked", { reason: "clock" });
+  if (skewMs === null)
+    throw new AppError("restore.stream_source_unchecked", {
+      reason: "clock",
+      lastChangeAt: newest.toISOString(),
+    });
   if (args.now().getTime() + skewMs - newest.getTime() < LIVE_WINDOW_MS) {
     throw new AppError("restore.stream_source_live", { lastChangeAt: newest.toISOString() });
   }

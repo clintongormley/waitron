@@ -71,11 +71,10 @@ export interface OldBoxLive {
  */
 export function oldBoxLiveAnswer(error: unknown): OldBoxLive | undefined {
   const { code, params } = (error ?? {}) as { code?: unknown; params?: Record<string, unknown> };
-  if (code === "restore.stream_source_live" && typeof params?.lastChangeAt === "string")
-    return { liveSince: params.lastChangeAt, liveUnknown: false };
-  if (code === "restore.stream_source_live" || code === "restore.stream_source_unchecked")
-    return { liveSince: undefined, liveUnknown: true };
-  return undefined;
+  if (code !== "restore.stream_source_live" && code !== "restore.stream_source_unchecked")
+    return undefined;
+  const liveSince = typeof params?.lastChangeAt === "string" ? params.lastChangeAt : undefined;
+  return { liveSince, liveUnknown: liveSince === undefined };
 }
 
 /**
