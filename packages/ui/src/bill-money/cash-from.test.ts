@@ -96,7 +96,7 @@ it("requires a choice and offers cash outside a drawer last", async () => {
   expect(root.querySelector("wt-combobox")!.options.map((o) => o.value)).toEqual(["bar", "side"]);
 });
 
-it("offers Outside Waitron last for bookings and keeps the supplied drawer order", async () => {
+it("lists only drawers in the supplied order under the booking field label", async () => {
   const root = await mount("<section></section>");
   const draw = (available: typeof drawers) =>
     render(
@@ -107,27 +107,20 @@ it("offers Outside Waitron last for bookings and keeps the supplied drawer order
         attempted: true,
         busy: false,
         choose: vi.fn(),
-        outsideWaitron: true,
+        drawerLabel: "Cash from",
       }),
       root,
     );
   draw([...drawers].reverse());
   const field = root.querySelector("wt-combobox")!;
-  expect(field.label).toBe("Where the money comes from");
-  expect(field.error).toBe("Choose where the money comes from.");
+  expect(field.label).toBe("Cash from");
+  expect(field.invalid).toBe(true);
+  expect(field.error).toBe("");
   await field.updateComplete;
   field.shadowRoot!.querySelector<HTMLElement>(".trigger")!.click();
   await field.updateComplete;
   const rows = field.shadowRoot!.querySelectorAll('[role="option"]');
-  expect([...rows].map((row) => row.textContent!.trim())).toEqual([
-    "Side drawer",
-    "Bar drawer",
-    "Outside Waitron",
-  ]);
+  expect([...rows].map((row) => row.textContent!.trim())).toEqual(["Side drawer", "Bar drawer"]);
   draw(drawers.slice(0, 1));
-  expect(field.options.map((option) => option.value)).toEqual(["bar", "none"]);
-  draw([]);
-  expect(root.querySelector("wt-combobox")).toBeNull();
-  expect(root.textContent).toContain("Where the money comes from");
-  expect(root.textContent).toContain("Outside Waitron");
+  expect(field.options.map((option) => option.value)).toEqual(["bar"]);
 });

@@ -1,6 +1,13 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { cashFrom, rememberRefundDrawer } from "@waitron/ui/src/bill-money/cash-from.js";
+import {
+  cashFrom,
+  readRefundDrawer,
+  rememberRefundDrawer,
+} from "@waitron/ui/src/bill-money/cash-from.js";
+import { wayLines, wayLinesStyles } from "@waitron/ui/src/bill-money/way-lines.js";
+import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
+import "@waitron/ui/src/components/wt-input.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -84,13 +91,14 @@ export function asksBeforeClosing(booking: Booking): boolean {
   return booking.payments.some((payment) => payment.waiting);
 }
 
+type Method = "" | "cash" | "outside_waitron";
 type Choice = "keep" | "give_back";
 
 function close(
   api: BookingApi,
   action: CloseAction,
   id: string,
-  req: { payments: ConfirmedPayment[]; deposit?: Choice; place?: string },
+  req: { payments: ConfirmedPayment[]; deposit?: Choice; place?: string; note?: string },
 ): Promise<CloseAnswer> {
   return action === "no_show" ? api.markNoShow(id, req) : api.cancelBooking(id, req);
 }
@@ -117,17 +125,21 @@ function sendChoice(
   choice: Choice,
   booking: Booking,
   waiting: readonly BookingPayment[],
-  drawer: string,
+  place: string,
+  note: string,
 ): Promise<CloseAnswer> {
-  const place = drawer === "none" ? "outside_waitron" : drawer;
+  const refund = {
+    place,
+    ...(place === "outside_waitron" && note.trim() ? { note: note.trim() } : {}),
+  };
   if (closing.action !== "refund")
     return close(api, closing.action, booking.id, {
       payments: namedPayments(booking),
       deposit: choice,
-      ...(choice === "give_back" ? { place } : {}),
+      ...(choice === "give_back" ? refund : {}),
     });
   const [{ saleId, left, invoiceNumber }] = waiting as [BookingPayment];
-  return api.refundBookingPayment(booking.id, saleId, { amount: left!, invoiceNumber, place });
+  return api.refundBookingPayment(booking.id, saleId, { amount: left!, invoiceNumber, ...refund });
 }
 
 /** A signed-in account change redraws the screen, so the refused choice crosses it as a hand-over. */
@@ -136,6 +148,8 @@ const CARRIED_CHOICE = "bookings.close-choice";
 interface CarriedChoice {
   closing: ClosingBooking;
   choice: Choice;
+  method: Method;
+  note: string;
   drawer: string;
   drawers: PaymentDeliveryWays["drawers"] | null;
 }
@@ -201,6 +215,7 @@ export class BookingPaymentActions extends LitElement {
   static override styles = [
     baseStyles,
     firstReadNoticeStyles,
+    wayLinesStyles,
     css`
       :host {
         --wt-modal-compact-width: calc(var(--wt-space-6) * 15);
@@ -211,13 +226,13 @@ export class BookingPaymentActions extends LitElement {
       wt-placeholder {
         block-size: var(--wt-field-height);
       }
-      .refund-place {
-        color: var(--wt-color-text-muted);
-      }
-      wt-combobox,
       wt-placeholder,
-      .refund-place {
+      fieldset[data-how],
+      p[data-way] {
         margin-block-start: var(--wt-space-4);
+      }
+      p[data-way] + wt-input {
+        margin-block-start: var(--wt-space-2);
       }
       .answers {
         display: flex;
@@ -235,6 +250,8 @@ export class BookingPaymentActions extends LitElement {
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @property({ attribute: false }) date = "";
   @state() private drawers: PaymentDeliveryWays["drawers"] | null = null;
+  @state() private method: Method = "";
+  @state() private note = "";
   @state() private drawer = "";
   @state() private refunding = false;
   @state() private attempted = false;
@@ -261,6 +278,8 @@ export class BookingPaymentActions extends LitElement {
       this.refused = null;
       this.reread = null;
       this.#paymentsChanged = false;
+      this.drawers = null;
+      this.note = "";
       if (this.closing) {
         this.#shown = this.closing;
         if (this.closing.action === "refund") void this.#openRefund(this.closing);
@@ -300,6 +319,11 @@ export class BookingPaymentActions extends LitElement {
     const read = ++this.#drawerRead;
     if (!this.refused && !this.#paymentsChanged) this.error = "";
     this.refunding = true;
+    if (this.drawers) {
+      await this.updateComplete;
+      this.#focusRefund();
+      return;
+    }
     this.drawer = "";
     this.attempted = this.unavailable = false;
     this.drawerFailure = undefined;
@@ -308,14 +332,15 @@ export class BookingPaymentActions extends LitElement {
       const { drawers } = await this.api.readPaymentDelivery(active.booking.id);
       if (read !== this.#drawerRead || this.#active !== active || !this.refunding) return;
       this.drawers = drawers;
-      const sources = new Set(
-        this.#waiting(this.reread ?? active.booking, active).map(({ place }) =>
-          place === "outside_waitron" ? "none" : place.id,
-        ),
+      const payments = this.#waiting(this.reread ?? active.booking, active);
+      const cash = new Set(
+        payments.flatMap(({ place }) => (place === "outside_waitron" ? [] : [place.id])),
       );
-      if (!drawers.length || (sources.size === 1 && sources.has("none"))) this.drawer = "none";
-      else if (sources.size === 1)
-        this.drawer = drawers.find(({ id }) => sources.has(id))?.id ?? "";
+      const outside = payments.some(({ place }) => place === "outside_waitron");
+      this.method = !drawers.length || !cash.size ? "outside_waitron" : outside ? "" : "cash";
+      if (cash.size === 1) this.drawer = drawers.find(({ id }) => cash.has(id))?.id ?? "";
+      else if (!cash.size)
+        this.drawer = drawers.length === 1 ? drawers[0]!.id : (readRefundDrawer(drawers) ?? "");
       await this.updateComplete;
       this.#focusRefund();
     } catch (error) {
@@ -325,9 +350,71 @@ export class BookingPaymentActions extends LitElement {
   }
 
   #focusRefund() {
-    this.renderRoot
-      .querySelector<HTMLElement>("wt-combobox, wt-form-actions wt-button[variant=primary]")
-      ?.focus();
+    const row = this.renderRoot.querySelector(
+      this.method ? '[data-how] [data-way="' + this.method + '"]' : "wt-choice-tile",
+    );
+    if (this.method === "cash" && this.attempted && !this.drawer)
+      this.renderRoot.querySelector("wt-combobox")?.focus();
+    else if (row) row.shadowRoot?.querySelector("button")?.focus();
+    else this.renderRoot.querySelector("wt-input")?.focus();
+  }
+
+  get #missing() {
+    return !this.method || (this.method === "cash" && !this.drawer);
+  }
+
+  #methods(drawers: PaymentDeliveryWays["drawers"]) {
+    const locale = currentLocale();
+    const words = billMoneyWords(locale);
+    const busy = !!(this.sending || this.signingIn);
+    const outside = {
+      id: "outside_waitron",
+      name: words["tender.outside_waitron"],
+      choose: () => {
+        this.method = "outside_waitron";
+      },
+      field:
+        this.method === "outside_waitron"
+          ? html`<wt-input
+              name="note"
+              label=${t("payment.note")}
+              maxlength="200"
+              .value=${this.note}
+              .disabled=${busy}
+              @wt-change=${(event: CustomEvent<{ value: string }>) => {
+                event.stopPropagation();
+                this.note = event.detail.value;
+              }}
+            ></wt-input>`
+          : undefined,
+    };
+    const cash = {
+      id: "cash",
+      name: words["tender.cash"],
+      choose: () => {
+        this.method = "cash";
+      },
+      field:
+        this.method === "cash"
+          ? cashFrom({
+              locale,
+              drawers,
+              value: this.drawer,
+              drawerLabel: words["give_back.cash_from"],
+              busy,
+              attempted: this.attempted,
+              unavailable: this.unavailable,
+              choose: (id) => {
+                this.drawer = id;
+                this.unavailable = false;
+              },
+            })
+          : undefined,
+    };
+    return wayLines(drawers.length ? [cash, outside] : [outside], this.method, locale, {
+      busy,
+      invalid: this.attempted && !this.method,
+    });
   }
 
   async #back() {
@@ -359,7 +446,11 @@ export class BookingPaymentActions extends LitElement {
         : found.payments.some((p) => p.saleId === refunding && p.waiting);
     if (stillAsks) {
       this.reread = found;
-      if (refunding === null) this.refunding = false;
+      if (refunding === null) {
+        this.refunding = false;
+        this.drawers = null;
+        this.note = "";
+      }
     } else
       this.#drop({
         code: refunding === null ? "booking.payments_changed" : "advance.not_waiting",
@@ -404,8 +495,16 @@ export class BookingPaymentActions extends LitElement {
     try {
       const booking = this.reread ?? active.booking;
       const waiting = this.#waiting(booking, active);
-      const answer = await sendChoice(this.api, active, choice, booking, waiting, this.drawer);
-      if (choice === "give_back") rememberRefundDrawer(this.drawer);
+      const answer = await sendChoice(
+        this.api,
+        active,
+        choice,
+        booking,
+        waiting,
+        this.method === "cash" ? this.drawer : "outside_waitron",
+        this.note,
+      );
+      if (choice === "give_back" && this.method === "cash") rememberRefundDrawer(this.drawer);
       this.resumed = this.reread = null;
       const closed: BookingClosedDetail = {
         notice: notSentOf(waiting, answer, booking.contactName),
@@ -421,6 +520,10 @@ export class BookingPaymentActions extends LitElement {
         this.drawers = this.drawers!.filter(({ id }) => id !== this.drawer);
         this.drawer = "";
         this.attempted = this.unavailable = true;
+        if (!this.drawers.length) {
+          this.method = "outside_waitron";
+          this.error = billMoneyWords(currentLocale())["give_back.drawer_unavailable"];
+        }
         void this.updateComplete.then(() => this.#focusRefund());
         return;
       }
@@ -440,7 +543,7 @@ export class BookingPaymentActions extends LitElement {
         void this.#openRefund(this.#active);
         return;
       }
-      if (!this.drawer) {
+      if (this.#missing) {
         this.attempted = true;
         this.#focusRefund();
         return;
@@ -456,7 +559,14 @@ export class BookingPaymentActions extends LitElement {
       return;
     this.signingIn = choice;
     const closing = { ...active, booking: this.reread ?? active.booking };
-    const value: CarriedChoice = { closing, choice, drawer: this.drawer, drawers: this.drawers };
+    const value: CarriedChoice = {
+      closing,
+      choice,
+      method: this.method,
+      note: this.note,
+      drawer: this.drawer,
+      drawers: this.drawers,
+    };
     await signInInPlace(continuation, this.refused, { key: CARRIED_CHOICE, value });
     this.signingIn = null;
     if (this.isConnected) this.#resume(continuation.takeHandOver(CARRIED_CHOICE));
@@ -464,8 +574,10 @@ export class BookingPaymentActions extends LitElement {
 
   #resume(carried: unknown): void {
     if (carried === undefined) return;
-    const { closing, choice, drawer, drawers } = carried as CarriedChoice;
+    const { closing, choice, method, note, drawer, drawers } = carried as CarriedChoice;
     this.refunding = choice === "give_back";
+    this.method = method;
+    this.note = note;
     this.drawer = drawer;
     this.drawers = drawers;
     if (this.closing === null) {
@@ -486,7 +598,7 @@ export class BookingPaymentActions extends LitElement {
     return html`<wt-button
       variant=${variant}
       ?loading=${busy === choice}
-      ?disabled=${(busy !== null && busy !== choice) || (this.refunding && this.attempted && !this.drawer)}
+      ?disabled=${(busy !== null && busy !== choice) || (this.refunding && this.attempted && this.#missing)}
       @click=${() => this.#press(choice)}
       >${label}</wt-button
     >`;
@@ -522,21 +634,7 @@ export class BookingPaymentActions extends LitElement {
         this.refunding
           ? !this.drawers
             ? this.#readNotice()
-            : cashFrom({
-                locale: currentLocale(),
-                drawers: this.drawers,
-                value: this.drawer,
-                attempted: this.attempted,
-                unavailable: this.unavailable,
-                busy: !!(this.sending || this.signingIn),
-                outsideWaitron: true,
-                choose: (id) => {
-                  this.drawer = id;
-                  if (!this.drawers?.length)
-                    void this.updateComplete.then(() => this.#focusRefund());
-                  this.unavailable = false;
-                },
-              })
+            : this.#methods(this.drawers)
           : html`<div class="answers">
               ${this.#choice("keep", tf("payment.keep", { amount }))}
               ${this.#choice("give_back", tf("payment.refund_choice", { amount }))}
@@ -554,9 +652,12 @@ export class BookingPaymentActions extends LitElement {
           this.refunding && this.drawers
             ? this.#choice(
                 "give_back",
-                tf(`payment.${shown.action}_${this.drawer === "none" ? "outside" : "drawer"}`, {
-                  amount,
-                }),
+                tf(
+                  `payment.${shown.action}_${this.method === "outside_waitron" ? "outside" : "drawer"}`,
+                  {
+                    amount,
+                  },
+                ),
                 "primary",
               )
             : nothing

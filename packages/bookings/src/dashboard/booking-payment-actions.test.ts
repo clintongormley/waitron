@@ -301,15 +301,23 @@ describe("closing a booking that holds a waiting payment", () => {
     await click(el, "cancel-bk-acme");
     await press(el, "Refund €60.00…");
     const dialog = openDialog(el)!;
-    const field = dialog.querySelector("wt-combobox")!;
-    expect(field.value).toBe("");
-    expect(field.matches(":focus-within")).toBe(true);
+    const rows = [...dialog.querySelectorAll("wt-choice-tile")];
+    expect(rows.map((row) => row.selected)).toEqual([false, false]);
+    expect(rows[0]!.matches(":focus-within")).toBe(true);
     await press(el, "Cancel and refund €60.00");
-    expect(field.error).toBe("Choose where the money comes from.");
+    expect(dialog.querySelector("fieldset")?.getAttribute("aria-invalid")).toBe("true");
+    expect(
+      dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[variant=primary]")!
+        .disabled,
+    ).toBe(true);
+    rows[1]!.click();
+    await page.getByRole("textbox", { name: "Note" }).fill("Transfer 12");
     await press(el, "Back");
     expect(dialog.querySelector(".answers wt-button:last-child")!.matches(":focus-within")).toBe(
       true,
     );
+    await press(el, "Refund €60.00…");
+    expect(dialog.querySelector("wt-input")!.value).toBe("Transfer 12");
     expect(api.cancelBooking).not.toHaveBeenCalled();
   });
 
@@ -1233,7 +1241,7 @@ describe("signing in for a permission the choice was refused", () => {
     const el = await mount(stubApi([ACME], { cancelBooking }), auth);
     await click(el, "cancel-bk-acme");
     await press(el, "Refund €40.00…");
-    expect(button(el, "Cancel and record refund").matches(":focus-within")).toBe(true);
+    expect(openDialog(el)!.querySelector("wt-input")!.matches(":focus-within")).toBe(true);
     await press(el, "Cancel and record refund");
     await press(el, "Back");
     expect(await refusalLine(el)).toBeFalsy();
@@ -1264,6 +1272,7 @@ describe("signing in for a permission the choice was refused", () => {
     await press(el, "Refund €40.00…");
     await press(el, "Back");
     await press(el, "Refund €40.00…");
+    await page.getByRole("button", { name: "Cash", exact: true }).click();
     await page.getByRole("combobox").click();
     await page.getByRole("option", { name: "Terrace drawer" }).click();
     answer({ drawers });

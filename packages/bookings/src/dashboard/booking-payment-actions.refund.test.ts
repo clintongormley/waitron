@@ -219,7 +219,25 @@ describe("the refund dialog", () => {
         }),
       );
       await openRefund(el);
-      expect(openDialog(el)!.querySelector("wt-combobox")!.value).toBe(expected);
+      const dialog = openDialog(el)!;
+      const selected = [...dialog.querySelectorAll("wt-choice-tile")].find((row) => row.selected);
+      expect(selected?.getAttribute("data-way")).toBe(
+        expected === "none" ? "outside_waitron" : "cash",
+      );
+      expect(selected?.matches(":focus-within")).toBe(true);
+      const group = dialog.querySelector("fieldset")!;
+      expect(
+        group.getBoundingClientRect().top -
+          dialog.querySelector("p")!.getBoundingClientRect().bottom,
+      ).toBeCloseTo(16, 0);
+      expect(group.querySelectorAll("wt-choice-tile")).toHaveLength(2);
+      if (expected === "none") {
+        dialog.querySelector<HTMLElement>("[data-way=cash]")!.click();
+        await flush(el);
+      }
+      expect(dialog.querySelector("wt-combobox")!.value).toBe(
+        expected === "none" ? "terrace" : expected,
+      );
     },
   );
 
@@ -233,7 +251,7 @@ describe("the refund dialog", () => {
     expect(text(el)).not.toContain("The corrected receipt will be emailed to the customer.");
     expect(text(el)).not.toContain("Find a bill");
     expect(text(el)).toContain("Outside Waitron");
-    expect(dialog.querySelector("strong")?.textContent).toBe("Outside Waitron");
+    expect(dialog.querySelector("p[data-way]")?.textContent).toBe("Outside Waitron");
     expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]);
     const [back, cash] = buttons(el);
     expect(back!.getAttribute("slot")).toBe("cancel");
@@ -279,8 +297,9 @@ describe("the refund dialog", () => {
       .mockResolvedValue([{ ...ANA, payments: [REFUNDED_S4] }]);
     const el = await mount(api);
     await openRefund(el);
-    await page.getByRole("combobox").click();
-    await page.getByRole("option", { name: "Bar drawer" }).click();
+    await page.getByRole("textbox", { name: "Note" }).fill("Transfer");
+    await page.getByRole("button", { name: "Cash", exact: true }).click();
+    expect(openDialog(el)!.querySelector("wt-combobox")!.value).toBe("bar");
     await press(el, "Refund €40.00");
     expect(api.refundBookingPayment).toHaveBeenCalledExactlyOnceWith("bk-ana", "sale-s4", {
       amount: "40.00",
@@ -349,7 +368,8 @@ describe("a refund refused", () => {
     await page.getByRole("button", { name: "Try again" }).click();
     await press(el, "Refund €40.00");
     const field = openDialog(el)!.querySelector("wt-combobox")!;
-    expect(field.error).toBe("Choose where the money comes from.");
+    expect(field.error).toBe("");
+    expect(field.invalid).toBe(true);
     expect(field.matches(":focus-within")).toBe(true);
     expect(buttons(el).at(-1)!.disabled).toBe(true);
     await page.getByRole("combobox").click();
@@ -369,17 +389,11 @@ describe("a refund refused", () => {
     });
     const el = await mount(api);
     await openRefund(el);
-    await page.getByRole("combobox").click();
-    await page.getByRole("option", { name: "Terrace drawer" }).click();
+    await page.getByRole("button", { name: "Cash", exact: true }).click();
     await press(el, "Refund €40.00");
-    const field = openDialog(el)!.querySelector("wt-combobox")!;
-    expect(field.value).toBe("");
-    expect(field.error).toBe("That drawer is unavailable.");
-    expect(buttons(el).at(-1)!.disabled).toBe(true);
-    expect(field.matches(":focus-within")).toBe(true);
-    expect(field.options.map((option) => option.value)).toEqual(["none"]);
-    await page.getByRole("combobox").click();
-    await page.getByRole("option", { name: "Outside Waitron" }).click();
+    expect(openDialog(el)!.querySelector("wt-combobox")).toBeNull();
+    expect(await refusalLine(el)).toBe("That drawer is unavailable.");
+    expect(openDialog(el)!.querySelector("wt-input")!.matches(":focus-within")).toBe(true);
     await press(el, "Record €40.00 refunded");
     expect(api.refundBookingPayment).toHaveBeenLastCalledWith("bk-ana", "sale-s4", {
       amount: "40.00",
@@ -501,6 +515,7 @@ describe("a refund refused", () => {
     };
     const el = await mount(stubApi([ANA], { refundBookingPayment }), auth);
     await openRefund(el);
+    await page.getByRole("textbox", { name: "Note" }).fill("  Transfer 23  ");
     await press(el, "Record €40.00 refunded");
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
     expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]);
@@ -514,6 +529,7 @@ describe("a refund refused", () => {
       amount: "40.00",
       invoiceNumber: "S/4",
       place: "outside_waitron",
+      note: "Transfer 23",
     });
     await flush(el);
     expect(openDialog(el)).toBeNull();
