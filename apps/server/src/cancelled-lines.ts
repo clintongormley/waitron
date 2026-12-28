@@ -5,8 +5,6 @@ import {
   adjustmentRefunds,
   adjustments,
   invoiceCorrectionRefunds,
-  invoiceCorrections,
-  refunds,
   saleLines,
   sales,
   type Transaction,
@@ -51,43 +49,6 @@ async function readCancelsOf(tx: Transaction, workingOrderId: string) {
 }
 
 type CancelShare = { quantity: Decimal; owed: Decimal; back: Decimal; waiting: Decimal };
-
-/** What card refunds still pending hold of each cancel of `workingOrderId`, in cents. */
-async function waitingByCancel(tx: Transaction, workingOrderId: string) {
-  const rows = await tx
-    .select({ adjustmentId: adjustmentRefunds.adjustmentId, amount: adjustmentRefunds.amount })
-    .from(adjustmentRefunds)
-    .innerJoin(refunds, eq(refunds.id, adjustmentRefunds.refundId))
-    .innerJoin(adjustments, eq(adjustments.id, adjustmentRefunds.adjustmentId))
-    .where(and(eq(adjustments.workingOrderId, workingOrderId), eq(refunds.state, "pending")));
-  const waiting = new Map<string, number>();
-  for (const row of rows)
-    waiting.set(row.adjustmentId, (waiting.get(row.adjustmentId) ?? 0) + row.amount);
-  return waiting;
-}
-
-/** What legs of filed correctives have paid back of each cancel of `workingOrderId`, in cents. */
-async function filedLegsByCancel(tx: Transaction, workingOrderId: string) {
-  const rows = await tx
-    .select({ adjustmentId: adjustmentRefunds.adjustmentId, amount: adjustmentRefunds.amount })
-    .from(adjustmentRefunds)
-    .innerJoin(adjustments, eq(adjustments.id, adjustmentRefunds.adjustmentId))
-    .innerJoin(
-      invoiceCorrectionRefunds,
-      eq(invoiceCorrectionRefunds.tenderRefundId, adjustmentRefunds.refundId),
-    )
-    .innerJoin(
-      invoiceCorrections,
-      eq(invoiceCorrections.id, invoiceCorrectionRefunds.invoiceCorrectionId),
-    )
-    .where(
-      and(eq(adjustments.workingOrderId, workingOrderId), eq(invoiceCorrections.state, "filed")),
-    );
-  const filed = new Map<string, number>();
-  for (const row of rows)
-    filed.set(row.adjustmentId, (filed.get(row.adjustmentId) ?? 0) + row.amount);
-  return filed;
-}
 
 /** A cancel its dish's money has not all gone back to, as a corrective's links see it. */
 export interface CancelOwing {
@@ -165,23 +126,20 @@ function cancelsByLine(
 
 const NONE: ReadonlyMap<string, number> = new Map();
 
-/** The cancels with Refund ticked and the free dishes of the receipt `saleId`, keyed by the line
- * of `toLine` each filed row becomes: a cancel by its dish's line, which `members` maps to every
- * line of the dish's family and `partOf` maps each extra's line back to. `owing` lists each dish's
- * cancels not all paid back, oldest first; with `filedLegs`, `filedBack` is the part of `back`, in
- * cents, that legs of filed correctives paid, which those correctives already took off the dish. */
-export async function cancelsAndFreeByLine(
+export async function freeAndPortionsByLine(
   tx: Transaction,
   saleId: SaleId,
   toLine: (filedRowId: string) => string | undefined,
-  { filedLegs, includePortions }: { filedLegs: boolean; includePortions: boolean },
+  includePortions: boolean,
 ) {
   const free = new Set<string>();
   const portionAmounts = new Map<string, string[]>();
-  const found = await saleCancels(tx, saleId);
-  if (found === null)
-    return { free, portionAmounts, ...cancelsByLine(() => undefined, [], toLine, NONE, NONE) };
-  const filing = await readBillFiling(tx, found.workingOrderId, saleId);
+  const [sale] = await tx
+    .select({ workingOrderId: sales.workingOrderId })
+    .from(sales)
+    .where(eq(sales.id, saleId));
+  if (sale?.workingOrderId == null) return { free, portionAmounts };
+  const filing = await readBillFiling(tx, sale.workingOrderId, saleId);
   const pairs = pairFiling(filing);
   for (const line of filing.stored.filter(isFree)) {
     const dish = filedFamilyOf(filing, pairs, line.id)?.[0];
@@ -195,20 +153,7 @@ export async function cancelsAndFreeByLine(
       if (id !== undefined && amounts !== undefined) portionAmounts.set(id, amounts);
     }
   }
-  const some = found.cancels.length > 0;
-  const waitingOf = some ? await waitingByCancel(tx, found.workingOrderId) : NONE;
-  const filedOf = some && filedLegs ? await filedLegsByCancel(tx, found.workingOrderId) : NONE;
-  return {
-    free,
-    portionAmounts,
-    ...cancelsByLine(
-      (lineId) => filedFamilyOf(filing, pairs, lineId),
-      found.cancels,
-      toLine,
-      waitingOf,
-      filedOf,
-    ),
-  };
+  return { free, portionAmounts };
 }
 
 const filedLines = (tx: Transaction, saleId: string, includeOptionSnapshots = false) =>

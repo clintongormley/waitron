@@ -213,7 +213,7 @@ function refuseUnless(availability: Availability, field: string): void {
 export const cents = (value: string) => decimalToCents(decimal(value));
 const sumCents = (values: readonly string[]) =>
   values.reduce((total, value) => total + cents(value), 0);
-const owedOf = (line: Pick<GiveBackLine, "cancelled">) => cents(line.cancelled?.owed ?? "0.00");
+
 export async function planGiveBack(
   tx: Transaction,
   deps: GiveBackDeps,
@@ -386,7 +386,7 @@ export async function giveBackRefundOf(
 }
 
 export function pickedValue(line: GiveBackLine, count: number): number | undefined {
-  if (line.cancelled !== null || line.givenFree || !line.available) return undefined;
+  if (line.givenFree || !line.available) return undefined;
   const portions = line.portionAmounts ?? (line.quantity === "1.000" ? [line.gross] : []);
   if (count > portions.length) return undefined;
   return Math.min(cents(line.left), sumCents(portions.slice(0, count)));
@@ -429,7 +429,7 @@ export async function planWithRights(
   refuseUnless(view.choices[request.purpose], "amount");
   const ticked = (request.lineIds ?? []).map((id) => {
     const line = view.lines.find((row) => row.id === id);
-    if (line === undefined || line.partOf !== null) throw invalid("lineIds");
+    if (line === undefined) throw invalid("lineIds");
     if (line.reason !== null) throw refusal(line.reason);
     return line;
   });
@@ -456,18 +456,6 @@ export async function planWithRights(
   const extraApplied = Math.max(0, extra - tipsLeft);
   if (request.purpose === "goodwill" && extraApplied < facts.overpaid)
     throw refusal(overpaidFirstReason(facts.overpaid));
-  const owing = ticked.filter((line) => owedOf(line) > 0);
-  const cancellationOnly = owing.some(
-    (line) =>
-      line.cancelled !== null &&
-      compareDecimal(decimal(line.cancelled.quantity), decimal(line.quantity)) < 0 &&
-      owedOf(line) < cents(line.left),
-  );
-  if (cancellationOnly) {
-    if (request.portionCounts !== undefined) throw invalid("portionCounts");
-    if (amount > owing.reduce((total, line) => total + owedOf(line), 0)) throw invalid("amount");
-  }
-
   const picked =
     request.portionCounts === undefined
       ? undefined
@@ -522,30 +510,18 @@ export async function planWithRights(
       );
       const total = combined ? facts.combinedTotal : sumCents(usable.map((row) => row.moneyLeft));
       if (rest > total - extraApplied) throw invalid("amount");
-      const named = cancellationOnly ? owing : ticked.filter((line) => cents(line.left) > 0);
+      const named = ticked.filter((line) => cents(line.left) > 0);
       const linesHold = named.reduce((total, line) => total + cents(line.left), 0) >= rest;
       const allocation =
-        cancellationOnly && facts.fullInvoice && owing.length > 1
-          ? allocatePicked(
-              owing.map((line) => ({
-                line,
-                count: 0,
-                gross: centsToDecimal(owedOf(line)),
-                menu: facts.lineValues.get(line.id)!.menu,
+        picked === undefined
+          ? undefined
+          : allocatePicked(
+              picked.map((row) => ({
+                ...row,
+                gross: centsToDecimal(row.value),
               })),
               rest,
-              facts,
-            )
-          : picked === undefined
-            ? undefined
-            : allocatePicked(
-                picked.map((row) => ({
-                  ...row,
-                  gross: centsToDecimal(row.value),
-                })),
-                rest,
-                facts,
-              );
+            );
       correction = {
         kind: "correction",
         amount: centsToDecimal(rest),
@@ -553,11 +529,9 @@ export async function planWithRights(
         lineIds:
           allocation === undefined
             ? linesHold
-              ? named.flatMap((line) => facts.namedFor(line.id))
+              ? named.map((line) => line.id)
               : []
-            : ticked
-                .flatMap((line) => facts.namedFor(line.id))
-                .filter((id) => allocation[id] !== undefined),
+            : ticked.map((line) => line.id).filter((id) => allocation[id] !== undefined),
         ...(allocation === undefined ? {} : { allocation }),
       };
       const wayNow = way.way === "cash" && !combined ? facts.cashNow : wayMoney;
@@ -640,7 +614,6 @@ export async function planWithRights(
 function allocatePicked(
   picked: readonly { line: GiveBackLine; count: number; gross: Decimal; menu: Decimal }[],
   total: number,
-  { lineValues, namedFor }: Pick<Awaited<ReturnType<typeof readFacts>>, "lineValues" | "namedFor">,
 ): InvoiceCorrectionAllocation {
   if (total > sumCents(picked.map((row) => row.gross))) throw invalid("amount");
   const shares = shareByMenuPrice(centsToDecimal(total), picked);
@@ -651,15 +624,7 @@ function allocatePicked(
       if (count > 0) throw invalid("amount");
       continue;
     }
-    const members = namedFor(line.id);
-    const byMember = shareByMenuPrice(
-      share,
-      members.map((id) => lineValues.get(id)!),
-    );
-    for (const [index, id] of members.entries()) {
-      const amount = cents(byMember[index]!);
-      if (amount > 0) allocation[id] = { count: id === line.id ? count : 0, cents: amount };
-    }
+    allocation[line.id] = { count, cents: cents(share) };
   }
   return allocation;
 }

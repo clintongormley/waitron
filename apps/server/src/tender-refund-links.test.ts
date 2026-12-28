@@ -352,7 +352,7 @@ describe("a refund names the cancels it pays back", () => {
     expect({ ...(await written()), filed: filed() }).toEqual(before);
   });
 
-  it("Give money back of a cancel still owed on a receipt whose earlier corrections cannot be read still gives it back and files nothing", async () => {
+  it("blocks the old €12 cancellation payout when earlier corrections cannot be read", async () => {
     const { paid } = await twoCancels();
     await creditNamingNoLine(paid.saleId);
     const path = `/api/transactions/${paid.saleId}/give-back`;
@@ -360,10 +360,9 @@ describe("a refund names the cancels it pays back", () => {
     expect(read.status, JSON.stringify(read.json)).toBe(200);
     const view = read.json as unknown as GiveBackView;
     const burger = view.lines.find((line) => line.gross === "12.00")!;
-    expect(burger).toMatchObject({
-      available: true,
-      cancelled: { owed: "12.00" },
-    });
+    const reasonBlocked = { code: "sale.correction_history_unusable", params: {} };
+    expect(burger).toMatchObject({ available: false, reason: reasonBlocked });
+    const before = { ...(await written()), filed: filed() };
     const request = {
       purpose: "dishes",
       amount: "12.00",
@@ -378,14 +377,13 @@ describe("a refund names the cancels it pays back", () => {
       `${path}/preview`,
       request,
     );
-    expect(previewed.status, JSON.stringify(previewed.json)).toBe(200);
+    expect(previewed).toMatchObject({ status: 409, json: reasonBlocked });
     const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
-    const before = filed();
     const given = await send(venue.app, venue.cookie.manager, "POST", path, {
       ...request,
       reasonId: reason!.id,
       note: "Dish never served",
-      expected: previewed.json.parts,
+      expected: [{ kind: "refund", amount: "12.00", way: "cash" }],
       refundsSeen: view.refundIds,
       submissionIds: {
         refund: randomUUID(),
@@ -394,12 +392,8 @@ describe("a refund names the cancels it pays back", () => {
         leg: randomUUID(),
       },
     });
-    expect(given.status, JSON.stringify(given.json)).toBe(200);
-    expect(given.json).toMatchObject({
-      parts: [{ kind: "refund", amount: "12.00", state: "completed" }],
-    });
-    expect(given.json.parts).toHaveLength(1);
-    expect(filed()).toEqual(before);
+    expect(given).toMatchObject({ status: 409, json: reasonBlocked });
+    expect({ ...(await written()), filed: filed() }).toEqual(before);
   });
 
   it("a second refund naming the same cancels takes only what they still owe", async () => {

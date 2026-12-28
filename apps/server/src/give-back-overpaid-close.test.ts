@@ -159,13 +159,12 @@ async function pressBody(
   };
 }
 
-/** Cancels the bill's unserved Croquettes, its €10.00 owed back. */
+/** Cancels the unserved Croquettes but keeps the €10 charge. */
 async function cancelCroquettes(billId: string) {
   const [, croquettes] = await dishesOf(venue, billId);
   ok(
     await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, croquettes!.lineNo, "1", {
       outcome: "keep_charge",
-      refundHandoff: true,
       reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
       approver: { personId: venue.adminId, pin: "1234" },
     }),
@@ -321,8 +320,8 @@ describe("Give money back on a bill closed €9.50 overpaid (€30.00 card, €2
     await cancelCroquettes(tabId);
     recordsNeedChecking();
     const view = await windowOf(saleId);
-    expect(view.lines.find((line) => line.cancelled !== null)).toMatchObject({
-      cancelled: { owed: "10.00" },
+    expect(view.lines.find((line) => line.gross === "10.00")).toMatchObject({
+      left: "10.00",
     });
     expect(view.choices.goodwill).toEqual({
       available: true,
@@ -797,7 +796,7 @@ it("blocks both dish payouts while overpaid and never offers zero goodwill", asy
   expect(
     before.refundDestinations.goodwill.filter((row) => row.available).map((row) => row.maximum),
   ).toEqual(["20.50"]);
-  const lineIds = [view.lines.find((line) => line.cancelled !== null)!.id];
+  const lineIds = [view.lines.find((line) => line.gross === "10.00")!.id];
   expect(
     refusalOf(
       await preview(saleId, {
@@ -877,9 +876,9 @@ describe("Dishes on a bill closed €9.50 overpaid", () => {
       available: false,
       reason: { code: OVERPAID_FIRST.code, params: OVERPAID_FIRST.params },
     });
-    const octopus = view.lines.find((line) => line.cancelled === null)!;
-    expect(view.lines.find((line) => line.cancelled !== null)).toMatchObject({
-      cancelled: { owed: "10.00" },
+    const octopus = view.lines.find((line) => line.gross === "20.00")!;
+    expect(view.lines.find((line) => line.gross === "10.00")).toMatchObject({
+      left: "10.00",
     });
     const corrections = (await correctionsOf(saleId)).length;
     const records = fiscalRecordCount(venue);
@@ -899,7 +898,6 @@ describe("Dishes on a bill closed €9.50 overpaid", () => {
 });
 
 describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid €5.00 then €25.00 in cash", () => {
-  /** The bill with its €10.00 Croquettes cancelled, which gives back money the overpayment holds. */
   async function cancelledOnTwoCash() {
     const bill = await closedOverpaid({
       method: "cash",
@@ -908,7 +906,7 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
     });
     await cancelCroquettes(bill.tabId);
     const view = await windowOf(bill.saleId);
-    return { ...bill, croquettes: view.lines.find((line) => line.cancelled !== null)!.id };
+    return { ...bill, croquettes: view.lines.find((line) => line.gross === "10.00")!.id };
   }
 
   it("returns €19.50 across both cash payments once and corrects only when settled", async () => {
@@ -1013,8 +1011,9 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
     const applied = (await settled.tenderRefundsOf(tabId)).map((row) => row.applied_amount);
     expect(applied.sort((a, b) => a - b)).toEqual([200, 450, 500]);
     expect((await correctionsOf(saleId)).length).toBe(corrections + 1);
-    expect((await windowOf(saleId)).lines.find((line) => line.cancelled !== null)).toMatchObject({
-      cancelled: { owed: "10.00", back: "0.00" },
+    expect((await windowOf(saleId)).lines.find((line) => line.gross === "10.00")).toMatchObject({
+      left: "9.33",
+      credited: "0.67",
     });
     expect(await billRow(partyId, tabId)).toMatchObject({ status: "settled", outstanding: "0.00" });
     expect(await finishAnswer(partyId)).toEqual({
