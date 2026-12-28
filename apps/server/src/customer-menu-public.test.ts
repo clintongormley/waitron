@@ -1541,6 +1541,8 @@ it("accepts collection payment presses only from the public site with the order 
     app.request(target, { ...start, ...changes });
   const withoutOrigin = new Headers(headers);
   withoutOrigin.delete("origin");
+  const offline = cloudApp(root, { ...view, writePayment });
+  expect((await offline.request(url, { ...start, headers: withoutOrigin })).status).toBe(403);
   expect((await post({ headers: withoutOrigin })).status).toBe(403);
   expect((await post({ headers: { ...headers, origin: "null" } })).status).toBe(403);
   expect((await post({ headers: { ...headers, authorization: "" } })).status).toBe(401);
