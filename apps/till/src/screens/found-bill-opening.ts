@@ -6,156 +6,37 @@ import { rememberFailedCard } from "../state/counter-owed.js";
 import { isOrderGone } from "../state/counter-copies-read.js";
 import { definitelyRefused, withinLimit } from "../state/write-answer.js";
 import { TABLE_REQUEST_LIMIT_MS } from "../state/draft-request.js";
-import type { FloorZone } from "../api/floor-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
-import type { CounterListRefresh } from "./counter-list-refresh.js";
 import type { BillPaying, PayingOrder } from "../state/table-pay-quote.js";
-import type { FoundBillReopen } from "./found-bill-reopen.js";
 import { owingTableBill } from "../state/bill-edit.js";
 import type { CustomerChangeOpen } from "./till-receipt-customer-change.js";
-import type { CustomerChangeFlow } from "../customer-change-flow.js";
-import type { FullInvoiceReissueFlow } from "../full-invoice-reissue-flow.js";
-import type { CounterPlacementOptions } from "./till-counter-placement.js";
-import type { CardOutcomeMark } from "../state/presented-reader.js";
-import {
-  cardMessage,
-  type RecordedCard,
-  type FoundBillPay,
-  type FoundBillError,
-} from "../state/found-bill-pay.js";
-import type { WholeBillPay } from "../state/whole-bill-pay.js";
+import { cardMessage, type RecordedCard, type FoundBillError } from "../state/found-bill-pay.js";
 import type { FindBillCloseDetail } from "../widgets/find-bill-dialog.js";
 import { printAgainToggled } from "../print-again-history.js";
-import type { TillLeaveController } from "../till-leave.js";
-import type { TableBillNavigationHost } from "../state/till-table-bill-navigation.js";
-import type { PaymentSlipAction } from "../widgets/pay-equipment.js";
-import type { TillCounterOrderLoading } from "./till-counter-order-loading.js";
-import type { BillPaymentChecks } from "../state/bill-payment-checks.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { compareDecimal, decimal } from "@waitron/shared";
 import { moneyPlus } from "../state/bill-payment.js";
 import type { TillApi } from "../api/client.js";
 import type { BillRow, TransactionOpen } from "../api/find-bill-types.js";
-import type { TransactionReceipt } from "../api/payments-api.js";
-import type { DeviceEquipment, EquipmentChange } from "../api/device-session-api.js";
-import type { CapabilityFlag } from "../layout.js";
+import type { EquipmentChange } from "../api/device-session-api.js";
 import type { StringKey } from "../i18n/strings.js";
-import type { CounterError } from "../state/counter-error.js";
-import type { Drill, WholePayment } from "../state/till-app-types.js";
-import type { TillNavigation } from "../till-navigation.js";
 import type { CancellingItem } from "../state/bill-windows.js";
-import type { ItemCancellation } from "./item-cancellation.js";
-import type { TillDeferredClose } from "./till-deferred-close.js";
-import type {
-  HistoricalReceipt,
-  HistoricalReceiptOpening,
-  TillDocumentDelivery,
-} from "./till-document-delivery.js";
+import type { HistoricalReceiptOpening } from "./till-document-delivery.js";
 import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js";
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { receiptPrinterOf } from "../widgets/give-back-steps.js";
 import "../widgets/give-back-dialog.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dialog.js";
 import { GiveBackSession } from "../state/give-back.js";
-import type { RefundableTender } from "../api/tender-refund-types.js";
 import {
   refundableMethod,
   TenderRefundAttempts,
   TenderRefundSession,
   type TenderRefundScope,
 } from "../state/tender-refund.js";
-export type GivingBack = {
-  cancelCollectionId?: string;
-  saleId: string;
-  session: GiveBackSession;
-  corrections: InvoiceCorrectionSession;
-  refunds: TenderRefundSession;
-  fill: GiveBackFill | null;
-};
+import type { FoundBillOpeningHost } from "./found-bill-opening-host.js";
 
-export interface FoundBillOpeningHost {
-  api(): TillApi;
-  isConnected(): boolean;
-  operatorSession(): number;
-  deferredClose(): TillDeferredClose;
-  documentDelivery(): TillDocumentDelivery;
-  itemCancellation(): ItemCancellation;
-  navigation(): TillNavigation;
-  mayPrintReceipt(): boolean;
-  deviceEquipment(): DeviceEquipment | null;
-  capabilities(): CapabilityFlag[];
-  permissions(): string[];
-  renderRoot(): ParentNode;
-  refreshFloor(): Promise<boolean>;
-  rendered(): Promise<unknown>;
-  drill: Drill | undefined;
-  showCardReceived(): void;
-  setErrorKey(value: CounterError | undefined): void;
-  copiedBills(): import("../state/copied-bill-question.js").CopiedBillQuestion;
-  findBillBusy(): boolean;
-  setFindBillBusy(value: boolean): void;
-  historicalReceipt: HistoricalReceipt | null;
-  refundableTenders(): RefundableTender[];
-  setRefundableTenders(value: RefundableTender[]): void;
-  result(): TransactionReceipt | undefined;
-  setResult(value: TransactionReceipt | undefined): void;
-  setTicketWorkingOrderId(value: string | undefined): void;
-  givingBack: GivingBack | null;
-  setGivingBackHeld(value: object | null): void;
-  showTicket(id: string | undefined, historical: HistoricalReceipt | null): void;
-  refundMethodAllowed(row: RefundableTender): boolean;
-  onLogout(): void;
-  opening: Pick<
-    TableBillNavigationHost,
-    | "activeTab"
-    | "formFactor"
-    | "resolveScreen"
-    | "tables"
-    | "requestLeave"
-    | "orderVisit"
-    | "activeTabId"
-    | "orderScreenShown"
-    | "loadPartyBills"
-  >;
-  placement: Pick<CounterPlacementOptions, "store" | "fullInvoices">;
-  unansweredWholePayments: Map<string, WholePayment>;
-  unknownCardOutcome: Map<string, CardOutcomeMark>;
-  basketOwner: object;
-  foundReopen(): FoundBillReopen;
-  paymentChecks(): BillPaymentChecks;
-  loading(): TillCounterOrderLoading;
-  counterListRefresh(): CounterListRefresh;
-  wholePay(): WholeBillPay;
-  foundBillPay(): FoundBillPay;
-  customerChange(): CustomerChangeFlow;
-  fullInvoice(): FullInvoiceReissueFlow;
-  mayOpenDrawer(): boolean;
-  leave(): TillLeaveController;
-  collectionBill(): BillLookupRow | null;
-  setCollectionBill(value: BillLookupRow | null): void;
-  findBillError(): FoundBillError | undefined;
-  setFindBillError(value: FoundBillError | undefined): void;
-  foundSlip(): { billId: string; paymentId: string } | null;
-  setFoundSlip(value: { billId: string; paymentId: string } | null): void;
-  findingBill(): boolean;
-  setFindingBill(value: boolean): void;
-  handheldMode(): boolean;
-  zones(): FloorZone[];
-  giveBackOffered(): boolean;
-  invoiceLocale(): string;
-  deviceId(): string | undefined;
-  paymentsPaused(): boolean;
-  paymentSent(id: string): boolean;
-  onBackToCounter(): void;
-  onTabSelect(key: string, fromHistory: boolean, replace: boolean, counterFloor: boolean): void;
-  releaseCounterOrder(id: string): void;
-  closeBillPaying(): void;
-  paymentSlip(id: string, paymentId: string): PaymentSlipAction | undefined;
-  takesCash(): boolean;
-  readerOnly(id: string | undefined): boolean;
-  panelInset(): number;
-  leaveFindBill(): void;
-}
+export type { FoundBillOpeningHost, GivingBack } from "./found-bill-opening-host.js";
 
 export class FoundBillOpening {
   #invoiceRecoveryVisit = 0;
@@ -569,7 +450,6 @@ export class FoundBillOpening {
       @find-bill-open=${(event: CustomEvent<{ row: BillRow; timeZone?: string }>) =>
         bills.selectBill(this.host, this, event.detail)}
       @give-back-signed-out=${() => void this.host.onLogout()}
-      @find-bill-back=${() => this.host.leaveFindBill()}
       @find-transaction-open=${(event: CustomEvent<TransactionOpen>) => void this.#onFindTransactionOpen(event)}
       @find-refund-open=${(event: CustomEvent<{ saleId: string }>) => void this.#onFindRefundOpen(event)}
     ></till-find-bill-screen>`;
@@ -683,17 +563,25 @@ export class FoundBillOpening {
           : [];
       if (!current()) return;
       if (row.state !== "paid-not-handed-over") sayUnanswered();
-      const presentedWithoutCounter =
-        !this.#canLoadFoundCounterBill() && row.orderStatus === "placed" && row.partyId === null;
+      const placedCounter = row.orderStatus === "placed" && row.partyId === null;
+      const held = pending !== undefined || h.paymentChecks().billPaymentHeld(row.workingOrderId);
+      if (
+        placedCounter &&
+        !recorded &&
+        !reopened &&
+        !paymentRead &&
+        !held &&
+        bills.openUnpaidOrder(h, row)
+      )
+        return;
       if (
         recorded ||
         restored.length > 0 ||
         row.collectionStatus !== null ||
         pending !== undefined ||
         (row.pendingReader && h.readerOnly(row.workingOrderId)) ||
-        (presentedWithoutCounter && !row.pendingReader)
+        (placedCounter && !row.pendingReader && !this.#canLoadFoundCounterBill())
       ) {
-        const held = pending !== undefined || h.paymentChecks().billPaymentHeld(row.workingOrderId);
         if (!held && h.paymentsPaused()) return;
         this.showCollection(row, restored, recorded);
         if (unanswered) {
@@ -843,12 +731,7 @@ export class FoundBillOpening {
   }
 
   findBill() {
-    this.host.opening.requestLeave(() => {
-      this.cancelFindBillRead();
-      this.host.setFindBillError(undefined);
-      this.host.historicalReceipt = null;
-      this.host.navigation().pushDrill({ kind: "find-bill" });
-    });
+    bills.findBill(this.host, this);
   }
   closeWindow(detail: FindBillCloseDetail | null) {
     this.host.foundReopen().reset();
@@ -960,7 +843,7 @@ export class FoundBillOpening {
       .autoRefreshBillDelivery=${h.documentDelivery().billFullInvoice}
       .useDeviceInvoicePrinter=${delivery.useDeviceInvoicePrinter}
       @back-to-find-bill=${() => h.navigation().backFromFoundDocument(false, () => h.opening.requestLeave(() => this.backToFindBill()))}
-      .backKey=${h.historicalReceipt?.returnTo === "origin" ? "action.back" : "find_bill.title"}
+      .backKey=${h.historicalReceipt?.returnTo === "origin" ? "action.back" : "floor.bills"}
       slot="drill"
       .result=${h.result()}
       .invoiceLocale=${h.invoiceLocale()}

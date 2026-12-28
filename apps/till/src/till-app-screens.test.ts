@@ -2181,7 +2181,7 @@ describe("till-app", () => {
 
     const kdsFormFactor: FormFactor = "kds";
 
-    it("renders the tab shell for a handheld whose profile has no screen switches, with only Find a bill in its full header", async () => {
+    it("renders the tab shell for a handheld whose profile has no screen switches, with Bills on the bar", async () => {
       // A handheld stays on `lock` until the waiter PIN-logs-in (then lands on this layout's first tab, `floor`);
       // the shell activates only on that authenticated surface, so boot THEN login before asserting.
       const { el } = await mountApp({
@@ -2204,7 +2204,9 @@ describe("till-app", () => {
       // Handheld = the FULL header, never kiosk (kiosk is the kds display alone).
       expect(s.kiosk).toBe(false);
       expect(s.affordances).toEqual(["find-bill"]);
-      expect(s.shadowRoot!.querySelector(".find-bill")).not.toBeNull();
+      expect(s.shadowRoot!.querySelector("[data-floor-bar]")?.textContent).toContain(
+        t("floor.bills"),
+      );
       // The full header renders its logout control — kiosk mode would suppress the whole header.
       expect(s.shadowRoot!.querySelector(".logout")).not.toBeNull();
     });

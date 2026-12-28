@@ -363,6 +363,8 @@ counters the device can use.
 
 ## 8. Bills: the list, all zones or one
 
+> 28 December 2026. [A2540, PR 2a](../plans/2026-12-27-a2540-bills.md#pr-2a--bills-in-the-bar) replaces this section, including the Preparing group, with one searchable Bills page.
+
 **What it does.** The bar's third button, **Bills**, is today's list view, taken out of the zone page
 and given its own button: **Floor** is the maps, **Bills** is the list. This is what Square's **Orders**
 button opens (a list headed "Todos los pedidos": every active order from every zone, each with its

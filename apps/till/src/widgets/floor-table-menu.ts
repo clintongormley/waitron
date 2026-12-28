@@ -7,7 +7,7 @@ import { trackDialog } from "./track-dialog.js";
 import type { TableParty, TableState } from "../api/floor-api.js";
 import { clockTime, countText, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import { needsMovingToday } from "../state/floor-today.js";
+import { needsMovingToday, tableSentence } from "../state/floor-today.js";
 import { seatsFor } from "../state/floor-map.js";
 import { tableWarningBand, tableWarningBandStyles } from "./table-status.js";
 
@@ -19,11 +19,15 @@ export function seatedAt(openedAt: string) {
 }
 
 export interface FloorMenuPrimary {
+  clearing?: TableState;
   label: StringKey;
   run(): void;
 }
 
 export interface FloorDetailsOptions {
+  group: readonly TableState[];
+  moveBooking?: (() => void) | undefined;
+  reviewOrder?: (() => void) | undefined;
   allowOrders?: (() => void) | undefined;
   table: TableState;
   heading: string;
@@ -48,7 +52,10 @@ export interface FloorDetailsOptions {
 export function floorDetailsSheet(options: FloorDetailsOptions): TemplateResult {
   return html`<till-table-details-sheet
     ${trackDialog()}
+    .group=${options.group}
     .table=${options.table}
+    .moveBooking=${options.moveBooking}
+    .reviewOrder=${options.reviewOrder}
     .allowOrders=${options.allowOrders}
     .primary=${options.primary}
     .heading=${options.heading}
@@ -96,7 +103,7 @@ export function tableMenuSubheading(heading: string, detail?: string, back = tru
   </header>`;
 }
 
-function summary(table: TableState): string | undefined {
+function summary(table: TableState, clearing?: TableState): string | undefined {
   const { party, today } = table;
   if (party !== null) return party.openedAt === undefined ? undefined : seatedAt(party.openedAt);
   const seats = seatsFor(table);
@@ -108,7 +115,7 @@ function summary(table: TableState): string | undefined {
         ? "floor.needs_moving"
         : "floor.free";
   return [
-    t(state),
+    clearing ? tableSentence(clearing, "floor.clear_title") : t(state),
     seats === null ? null : countText(seats, "floor.seats", "floor.seats_one"),
     shape === undefined ? null : t(shape === "round" ? "floor.menu_round" : "floor.menu_rect"),
   ]
@@ -121,14 +128,16 @@ export function floorTableHeader(
   heading: string,
   now: number,
   jobs: TemplateResult | typeof nothing,
+  group: readonly TableState[],
+  clearing: TableState | undefined,
   canAnswerWarnings = false,
   answeringWarnings: ReadonlySet<string> = new Set(),
 ): TemplateResult {
   return html`<div class="table-menu-header">
-      ${tableMenuSubheading(heading, summary(table), false)}
+      ${tableMenuSubheading(heading, summary(table, clearing), false)}
       ${jobs === nothing ? nothing : html`<div class="table-menu-jobs">${jobs}</div>`}
     </div>
-    ${table.party === null && !table.signals.some((s) => s.kind === "calling") ? nothing : tableWarningBand([table], now, canAnswerWarnings, answeringWarnings)}`;
+    ${group.some((member) => member.party !== null || member.signals.some((s) => s.kind === "calling")) ? tableWarningBand(group, now, canAnswerWarnings, answeringWarnings) : nothing}`;
 }
 
 export function floorTableMenuPrimary(primary: FloorMenuPrimary | undefined, close: () => void) {
@@ -183,6 +192,10 @@ export const floorTableMenuStyles = css`
     font-size: var(--wt-font-size-sm);
     font-weight: var(--wt-font-weight-normal);
   }
+  .floor-table-menu > [data-row-choice]:has(+ .table-menu-primary) {
+    --wt-sheet-row-divider-width: 0px;
+    margin-block-end: var(--wt-space-2);
+  }
   .table-menu-primary {
     display: block;
     inline-size: auto;
@@ -213,7 +226,8 @@ export const floorTableMenuStyles = css`
   .table-menu-jobs {
     margin-block-start: var(--wt-space-1);
   }
-  .floor-table-menu :is([data-today-action], [data-move-delivery]):focus-visible {
+  .floor-table-menu
+    :is([data-today-action], [data-move-delivery], [data-row-choice]):focus-visible {
     outline-offset: calc(-1 * var(--wt-focus-offset));
   }
   .floor-table-menu :is([data-today-action], [data-move-delivery]) {

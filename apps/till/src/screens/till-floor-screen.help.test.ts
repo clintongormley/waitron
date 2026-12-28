@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
 import type { WtDialog, WtHelpTooltip } from "@waitron/ui";
-import { cleanupWidgets, mountWidget, toggleFloorView } from "../widgets/test-helpers.js";
+import { cleanupWidgets, mountWidget, showUnmappedRoom } from "../widgets/test-helpers.js";
 import "./till-floor-screen.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
 import { currentLocale, setLocale, t } from "../i18n/t.js";
@@ -157,7 +157,7 @@ describe("Floor's help badges", () => {
   it("with help on, the toolbar's badge explains the list in list view", async () => {
     for (const canChangeToday of [true, false]) {
       const { el } = await mount({ canChangeToday });
-      await toggleFloorView(el);
+      await showUnmappedRoom(el);
       await helpOn(el);
       const badge = toolbarBadge(el)!;
       expectOverCorner(badge, actions(el));
@@ -172,10 +172,12 @@ describe("Floor's help badges", () => {
     await helpOn(el);
     expect(toolbarBadge(el)!.textContent).toBe(helpEs["help.floor.tables_map"]);
     expect(bannerBadge(el)!.textContent).toBe(helpEs["help.floor.layout_due"]);
-    await toggleFloorView(el);
+    const mapped = el.tables;
+    await showUnmappedRoom(el);
     expect(toolbarBadge(el)!.textContent).toBe(helpEs["help.floor.tables_list"]);
     el.canChangeToday = false;
-    await toggleFloorView(el);
+    el.tables = mapped;
+    await el.updateComplete;
     expect(toolbarBadge(el)!.textContent).toBe(helpEs["help.floor.tables_map_view"]);
   });
 
@@ -193,7 +195,7 @@ describe("Floor's help badges", () => {
       ];
       for (const [list, canChangeToday, key] of views) {
         const { el } = await mount({ canChangeToday });
-        if (list) await toggleFloorView(el);
+        if (list) await showUnmappedRoom(el);
         await helpOn(el);
         const badge = toolbarBadge(el)!;
         expect(badge.textContent).toBe(text[key]);
@@ -284,7 +286,7 @@ describe("Floor's help badges", () => {
     await userEvent.click(shape);
     await vi.waitFor(() => expect(opened).toEqual([{ tableId: "t2", seated: true }]));
 
-    await toggleFloorView(el);
+    await showUnmappedRoom(el);
     await userEvent.click(page.getByRole("button", { name: "1 table free", exact: true }));
     await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>('[data-table="t1"]')!);
     await el.updateComplete;

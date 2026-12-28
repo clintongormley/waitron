@@ -81,9 +81,8 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     await you.click();
     await expect.element(page.getByRole("button", { name: "My hours" })).toBeVisible();
     await page.getByRole("button", { name: "Back" }).click();
-    await expect
-      .element(page.getByRole("button", { name: "Find a bill or receipt", exact: true }))
-      .toBeVisible();
+    await expect.element(bills).toBeVisible();
+    expect(menu.querySelector(".find-bill")).toBeNull();
     expect(menu.querySelector("[data-open-transfers]")).toBeNull();
     await bills.click();
     const back = page.getByRole("button", { name: "Back" });
@@ -102,7 +101,8 @@ it("keeps the Floor More sheet open through group changes and restores focus on 
     await expect.element(bills, { timeout: 1_000 }).toBeVisible();
     const findBill = vi.fn();
     el.addEventListener("find-bill", findBill);
-    await page.getByRole("button", { name: "Find a bill or receipt", exact: true }).click();
+    await userEvent.keyboard("{Escape}");
+    await page.getByRole("button", { name: "Bills", exact: true }).click();
     expect(findBill).toHaveBeenCalledOnce();
     expect(menuOpen(menu)).toBe(false);
     el.affordances = [];
@@ -909,6 +909,7 @@ it("shows which way Counter More can scroll when an open cash float arrives", as
   try {
     const { el, menu, rows } = await mountShortCounterMore();
     el.canCloseDrawer = true;
+    el.dashboardHref = "https://serving.example.test/";
     let answer!: () => void;
     const pending = new Promise<void>((resolve) => {
       answer = resolve;

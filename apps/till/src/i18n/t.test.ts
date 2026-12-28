@@ -1,4 +1,4 @@
-import { afterEach, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, expect, it, vi } from "vitest";
 import {
   carriedText,
   clockDateTime,
@@ -15,7 +15,6 @@ import {
   t,
   vatSplitText,
 } from "./t.js";
-import { findBillFieldName, findBillName, setTakesBookings } from "../state/find-bill-name.js";
 import { catalogues, en } from "./strings.js";
 import { codeMessage } from "./codes.js";
 import { helpBadgeLabel, helpText } from "./help-strings.js";
@@ -210,20 +209,7 @@ it("keeps the pending-transfer count grammatical for one transfer", () => {
 });
 
 it("uses the Valencian search action for Find a bill", () => {
-  expect(t("find_bill.open", "ca-ES-valencia")).toBe("Busca un compte o tiquet");
-});
-
-it("names Find a bill for its bookings too, starting as its Back label does", () => {
-  setTakesBookings(true);
-  onTestFinished(() => setTakesBookings(false));
-  const names = ["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"].map((locale) => {
-    setLocale(locale);
-    const name = t("find_bill.open_bookings");
-    expect([findBillName(), findBillFieldName()]).toEqual([name, name]);
-    expect(name.startsWith(t("find_bill.title").split(" ").slice(0, 2).join(" "))).toBe(true);
-    return name;
-  });
-  expect(new Set(names).size).toBe(6);
+  expect(t("floor.destination_bill_search", "ca-ES-valencia")).toBe("Busca un compte");
 });
 
 it("selects a Valencian name, otherwise the Catalan or English name", () => {

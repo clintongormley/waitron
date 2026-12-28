@@ -2758,7 +2758,7 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     ...devices,
     ["a till with counter zones whose starting zone is a table zone", tableStartTill],
     ["a till with counter zones", {}],
-  ] as const)("on %s, Find a bill's Back goes home", async (name, device) => {
+  ] as const)("on %s, browser Back from Bills goes home", async (name, device) => {
     const { el } = await mountApp({
       ...device,
       findBillOptions: vi.fn().mockResolvedValue(billOptions),
@@ -2777,16 +2777,9 @@ describe("collecting a presented counter bill directly from Find a bill", () => 
     emit(shell(el), "find-bill");
     await flush(el);
     expect(app.drill?.kind).toBe("find-bill");
-    const back = el
-      .shadowRoot!.querySelector("till-find-bill-screen")!
-      .shadowRoot!.querySelector("wt-top-bar")!
-      .shadowRoot!.querySelector<HTMLElement>("wt-button")!;
     const toCounter = name === "a till with counter zones";
-    expect(text(back)).toBe("Back");
-    back.click();
-    await flush(el);
-    expect(app.drill).toBeUndefined();
-    // Back goes through the browser's history, which moves the tab only when its return arrives.
+    history.back();
+    await expect.poll(() => app.drill).toBeUndefined();
     await expect.poll(() => app.activeTabKey).toBe(toCounter ? "counter" : "floor");
   });
 

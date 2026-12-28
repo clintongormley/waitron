@@ -80,7 +80,7 @@ const HOST_SILENT_AFTER_START: Words = {
     "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Waitron no pot ajustar el rellotge fins que este component responga.",
 };
 
-/** Each receipt document by the variant that marks it, named as Find a bill and Orders name it. */
+/** Each receipt document by the variant that marks it, named as Bills and Orders name it. */
 const RECEIPT_DOCUMENTS: Readonly<
   Record<string, readonly [string, string, string, string, string]>
 > = {
@@ -1518,20 +1518,20 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES": `Han fallat les devolucions automàtiques de {count} pagaments amb targeta. Waitron no les tornarà a intentar. Fes les devolucions al tauler del proveïdor.${MORE_CA}`,
   },
   "invoice_correction.unfinished": {
-    en: `{moneyBack:money} was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Find a bill, choose the refund under Open: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there.${MORE_EN}`,
-    es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Buscar cuenta, elige la devolución en Abiertas: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
-    "ca-ES": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emès cap document. En una caixa, obre «Cerca un compte», tria la devolució a «Obertes». Retorna la resta o prem «Atura’t aquí» o «Acaba». Si no pots prémer cap d’aquestes opcions, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
-    "ca-ES-valencia": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emés cap document. En una caixa, obri «Busca un compte», tria la devolució a «Obertes». Retorna la resta o prem «Para ací» o «Acaba». Si no pots prémer cap d’estes opcions, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
-    "eu-ES": `Duela ordubete baino gehiago {moneyBack:money} itzuli zaizkio bezero bati. Itzulketa amaitu gabe dago eta ez da agiririk jaulki. Terminal batean, ireki «Bilatu kontu edo tiket bat», hautatu itzulketa «Irekiak» atalean. Itzuli gainerakoa edo sakatu «Gelditu hemen» edo «Amaitu». Ezin bada, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
-    "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Busca unha conta», escolle a devolución en «Abertas». Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
+    en: `{moneyBack:money} was refunded to a customer over an hour ago, but that refund is not finished, so nothing has been issued for it. On a till, open Bills, choose the refund under Open: refund the rest, or press Stop here or Finish. If none of these can be pressed, follow what it says, then press Check again there.${MORE_EN}`,
+    es: `Hace más de una hora se devolvieron {moneyBack:money} a un cliente, pero esa devolución no está terminada, así que no se ha emitido el documento de esa devolución. En una caja, abre Cuentas, elige la devolución en Abiertas: devuelve el resto, o pulsa Parar aquí o Terminar. Si no se puede pulsar ninguna de estas opciones, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
+    "ca-ES": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emès cap document. En una caixa, obre «Comptes», tria la devolució a «Obertes». Retorna la resta o prem «Atura’t aquí» o «Acaba». Si no pots prémer cap d’aquestes opcions, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
+    "ca-ES-valencia": `Fa més d’una hora que s’han retornat {moneyBack:money} a un client, però la devolució encara no s’ha acabat i no se n’ha emés cap document. En una caixa, obri «Comptes», tria la devolució a «Obertes». Retorna la resta o prem «Para ací» o «Acaba». Si no pots prémer cap d’estes opcions, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
+    "eu-ES": `Duela ordubete baino gehiago {moneyBack:money} itzuli zaizkio bezero bati. Itzulketa amaitu gabe dago eta ez da agiririk jaulki. Terminal batean, ireki «Kontuak», hautatu itzulketa «Irekiak» atalean. Itzuli gainerakoa edo sakatu «Gelditu hemen» edo «Amaitu». Ezin bada, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
+    "gl-ES": `Hai máis dunha hora que se lle devolveron {moneyBack:money} a un cliente, pero a devolución segue sen rematar e aínda non se emitiu o seu documento. Nun punto de venda, abre «Contas», escolle a devolución en «Abertas». Devolve o resto, ou preme «Para aquí» ou «Remata». Se ningunha destas opcións está dispoñible, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "invoice_correction.filing_refused": {
-    en: `{moneyBack:money} was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Find a bill, choose the refund under Open. If it offers Finish, press it. If not, follow what it says, then press Check again there.${MORE_EN}`,
-    es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Buscar cuenta, elige la devolución en Abiertas. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
-    "ca-ES": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornis a retornar els diners. En una caixa, obre «Cerca un compte», tria la devolució a «Obertes». Si apareix «Acaba», prem-lo. Si no, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
-    "ca-ES-valencia": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornes a retornar els diners. En una caixa, obri «Busca un compte», tria la devolució a «Obertes». Si apareix «Acaba», prem-lo. Si no, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
-    "eu-ES": `Bezero bati {moneyBack:money} itzuli zaizkio, baina ezin izan da agiria jaulki. Ez itzuli dirua berriz. Terminal batean, ireki «Bilatu kontu edo tiket bat», hautatu itzulketa «Irekiak» atalean. «Amaitu» agertzen bada, sakatu. Bestela, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
-    "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Busca unha conta», escolle a devolución en «Abertas». Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
+    en: `{moneyBack:money} was refunded to a customer, but the document for it could not be issued. Do not refund it again. On a till, open Bills, choose the refund under Open. If it offers Finish, press it. If not, follow what it says, then press Check again there.${MORE_EN}`,
+    es: `Se devolvieron {moneyBack:money} a un cliente, pero no se ha podido emitir el documento de esa devolución. No vuelvas a devolver el dinero. En una caja, abre Cuentas, elige la devolución en Abiertas. Si ofrece Terminar, púlsalo. Si no, sigue lo que indica y pulsa allí Comprobar de nuevo.${MORE_ES}`,
+    "ca-ES": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornis a retornar els diners. En una caixa, obre «Comptes», tria la devolució a «Obertes». Si apareix «Acaba», prem-lo. Si no, segueix les indicacions i prem «Comprova-ho de nou» allà.${MORE_CA}`,
+    "ca-ES-valencia": `S’han retornat {moneyBack:money} a un client, però no se n’ha pogut emetre el document. No tornes a retornar els diners. En una caixa, obri «Comptes», tria la devolució a «Obertes». Si apareix «Acaba», prem-lo. Si no, seguix les indicacions i prem «Comprova-ho de nou» allí.${MORE_CA}`,
+    "eu-ES": `Bezero bati {moneyBack:money} itzuli zaizkio, baina ezin izan da agiria jaulki. Ez itzuli dirua berriz. Terminal batean, ireki «Kontuak», hautatu itzulketa «Irekiak» atalean. «Amaitu» agertzen bada, sakatu. Bestela, jarraitu argibideei eta sakatu «Egiaztatu berriro».${MORE_EU}`,
+    "gl-ES": `Devolvéronse {moneyBack:money} a un cliente, pero non se puido emitir o documento. Non volvas devolver os cartos. Nun punto de venda, abre «Contas», escolle a devolución en «Abertas». Se aparece «Remata», prémeo. Se non, segue o que se indica e preme alí «Comproba de novo».${MORE_GL}`,
   },
   "route.dish_not_sent": {
     en: "Dishes from paid order {orderNumber} could not be sent to a prep station: {dishes}. Dishes can be left without a destination if a station is closed without a replacement or no default station is active.",
@@ -2155,42 +2155,42 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       corrective: {
         mode: "replace",
-        en: "Invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
-        es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+        en: "Invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Bills on a till.",
+        es: "La corrección de factura {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Cuentas en un TPV.",
         "ca-ES":
-          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Comptes» en una caixa.",
         "ca-ES-valencia":
-          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
+          "La correcció de factura {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Comptes» en una caixa.",
         "eu-ES":
-          "Fakturaren zuzenketa ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
+          "Fakturaren zuzenketa ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Kontuak» atalean.",
         "gl-ES":
-          "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
+          "A factura rectificativa {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Contas» nun punto de venda.",
       },
       replacement: {
         mode: "replace",
-        en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
-        es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+        en: "Replacement invoice correction {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Bills on a till.",
+        es: "La corrección de factura por sustitución {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Cuentas en un TPV.",
         "ca-ES":
-          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Comptes» en una caixa.",
         "ca-ES-valencia":
-          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
+          "La correcció de factura per substitució {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Comptes» en una caixa.",
         "eu-ES":
-          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
+          "Fakturaren zuzenketa ordezkapen bidez ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Kontuak» atalean.",
         "gl-ES":
-          "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
+          "A factura rectificativa por substitución {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Contas» nun punto de venda.",
       },
       cancellation: {
         mode: "replace",
-        en: "Cancellation invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Find a bill on a till.",
-        es: "La factura de anulación {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Buscar cuenta en un TPV.",
+        en: "Cancellation invoice {invoice} is waiting for office printer “{printer}”, which is holding an earlier job. {hold:printer_hold} The invoice will then print after it. To give the customer the invoice on the receipt printer instead, open it in Bills on a till.",
+        es: "La factura de anulación {invoice} está esperando a la impresora de oficina «{printer}», que tiene retenido un trabajo anterior. {hold:printer_hold} Después la factura se imprimirá tras él. Para darle al cliente la factura en la impresora de tickets, ábrela en Cuentas en un TPV.",
         "ca-ES":
-          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Cerca un compte» en una caixa.",
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per donar al client la factura impresa a la impressora de tiquets, obre-la a «Comptes» en una caixa.",
         "ca-ES-valencia":
-          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Busca un compte» en una caixa.",
+          "La factura d’anul·lació {invoice} espera a la impressora d’oficina «{printer}», que té un treball anterior retingut. {hold:printer_hold} La factura s’imprimirà després d’aquell treball. Per a donar al client la factura impresa a la impressora de tiquets, obri-la en «Comptes» en una caixa.",
         "eu-ES":
-          "Baliogabetze-faktura ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Bilatu kontu edo tiket bat» atalean.",
+          "Baliogabetze-faktura ({invoice}): «{printer}» bulegoko inprimagailuaren zain dago, aurreko lan bat atxikita duelako. {hold:printer_hold} Faktura haren ondoren inprimatuko da. Bezeroari faktura tiketen inprimagailuan emateko, ireki terminal bateko «Kontuak» atalean.",
         "gl-ES":
-          "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Busca unha conta» nun punto de venda.",
+          "A factura de anulación {invoice} está pendente da impresora de oficina «{printer}», que ten un traballo anterior en espera. {hold:printer_hold} A factura imprimirase despois dese traballo. Para entregarlle ao cliente a factura pola impresora de tíckets, ábrea en «Contas» nun punto de venda.",
       },
     },
   },
@@ -3194,20 +3194,20 @@ export const OVERPAID_RECEIPTS = {
 };
 
 export const SETTLE_OVERPAID = {
-  en: "Settle them in Find a bill on a till.",
-  es: "Resuélvelas en Buscar cuenta en una caja.",
-  "ca-ES": "Resol-los a «Cerca un compte» en una caixa.",
-  "ca-ES-valencia": "Resol-los a «Busca un compte» en una caixa.",
-  "eu-ES": "Kitatu terminal bateko «Bilatu kontu edo tiket bat» atalean.",
-  "gl-ES": "Resólveas en «Busca unha conta» nun punto de venda.",
+  en: "Settle them in Bills on a till.",
+  es: "Resuélvelas en Cuentas en una caja.",
+  "ca-ES": "Resol-los a «Comptes» en una caixa.",
+  "ca-ES-valencia": "Resol-los a «Comptes» en una caixa.",
+  "eu-ES": "Kitatu terminal bateko «Kontuak» atalean.",
+  "gl-ES": "Resólveas en «Contas» nun punto de venda.",
   one: {
     param: "count",
-    en: "Settle it in Find a bill on a till.",
-    es: "Resuélvela en Buscar cuenta en una caja.",
-    "ca-ES": "Resol-lo a «Cerca un compte» en una caixa.",
-    "ca-ES-valencia": "Resol-lo a «Busca un compte» en una caixa.",
-    "eu-ES": "Kitatu terminal bateko «Bilatu kontu edo tiket bat» atalean.",
-    "gl-ES": "Resólvea en «Busca unha conta» nun punto de venda.",
+    en: "Settle it in Bills on a till.",
+    es: "Resuélvela en Cuentas en una caja.",
+    "ca-ES": "Resol-lo a «Comptes» en una caixa.",
+    "ca-ES-valencia": "Resol-lo a «Comptes» en una caixa.",
+    "eu-ES": "Kitatu terminal bateko «Kontuak» atalean.",
+    "gl-ES": "Resólvea en «Contas» nun punto de venda.",
   },
 };
 

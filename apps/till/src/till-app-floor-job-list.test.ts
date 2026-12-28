@@ -534,7 +534,7 @@ it("shows the chosen collection station across the device’s zones until staff 
   await expect.element(page.getByText("Nothing to collect", { exact: true })).toBeVisible();
   await expect.element(page.getByText("To collect", { exact: true })).toBeVisible();
   await expect.element(heading).toBeVisible();
-  emit(shell(el), "screen-select", { screen: "floor", bills: false });
+  emit(shell(el), "screen-select", { screen: "floor", allZones: true });
   await vi.waitFor(() =>
     expect(floor(el)!.shadowRoot!.querySelector("[data-floor-overview-zone]")).not.toBeNull(),
   );
@@ -762,6 +762,60 @@ it("leaves collection rows openable on a profile that cannot hand over orders", 
   await phone({}, ["take-orders"]);
   await expect.element(page.getByRole("button", { name: /4.*Lager × 1\.5/ })).toBeVisible();
   expect(collect().query()).toBeNull();
+});
+
+const mappedToday = {
+  placement: { x: 2, y: 3, width: 2, height: 2, shape: "round", rotation: 0 },
+  seats: 4,
+  fixed: false,
+  takenOff: false,
+  joinId: null,
+  joinSeats: null,
+  zoneRevision: 0,
+} as const;
+
+async function mappedTable(el: Awaited<ReturnType<typeof phone>>) {
+  return vi.waitFor(() => {
+    const button = floor(el)
+      ?.shadowRoot?.querySelector("wt-floor-map")
+      ?.shadowRoot?.querySelector<HTMLElement>('[data-table-id="t4"]');
+    expect(button).toBeVisible();
+    return button!;
+  });
+}
+
+const joinedToday = { ...mappedToday, joinId: "joined", joinSeats: 8 };
+it.each(["t4", "t9"])("opens the due booking picker for %s from the map", async (id) => {
+  const due = { time: "13:45", due: true } as const;
+  const source = seated({
+    nextReservation: id === "t4" ? due : null,
+    today: id === "t4" ? mappedToday : joinedToday,
+  });
+  const getMoveBooking = vi.fn(async () => ({
+    booking: { id: "booking-4", time: "13:45", name: "Garcia", partySize: 4 },
+    authorizers: [],
+  }));
+  const el = await phone({
+    listZones: vi.fn(async () => [{ ...zone, hasPlan: true }]),
+    getTablesState: vi.fn(async () => [
+      source,
+      id === "t4" ? table9 : { ...table9, today: joinedToday, nextReservation: due },
+    ]),
+    getMoveBooking,
+  });
+  (await mappedTable(el)).dispatchEvent(
+    new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+  );
+  await expect
+    .element(page.getByRole("button", { name: "Open the order", exact: true }))
+    .toBeVisible();
+  await page
+    .getByRole("button", { name: "Move the booking", exact: true })
+    .click({ timeout: 1500 });
+  await expect.element(page.getByRole("dialog", { name: "Choose a table" })).toBeVisible();
+  await expect.element(page.getByText("Garcia · 4 guests")).toBeVisible();
+  expect(getMoveBooking).toHaveBeenCalledWith(id, "13:45", undefined);
+  expect(tableOrder(el)).toBeNull();
 });
 
 it("moves a due booking from Jobs without opening the order", async () => {
@@ -1144,6 +1198,56 @@ describe("phone orders", () => {
     dishes: 1,
   });
 
+  async function waitingTable(id = "t4") {
+    const el = await phone({
+      listZones: async () => [{ ...zone, hasPlan: true }],
+      getTablesState: async () => [
+        {
+          ...table9,
+          id: "t4",
+          label: "4",
+          shortName: "4",
+          today: id === "t4" ? mappedToday : joinedToday,
+        },
+        ...(id === "t9" ? [{ ...table9, today: joinedToday }] : []),
+      ],
+      getGuestOrders: async () => [
+        {
+          ...phoneOrder(),
+          tableId: id,
+          table: "Table " + id.slice(1),
+          arrivedAt: new Date().toISOString(),
+        },
+      ],
+    });
+    await vi.waitFor(() =>
+      expect(mapLook(floor(el)!.tables, Date.now()).kinds).toContain("phone-order"),
+    );
+    return mappedTable(el);
+  }
+
+  it("keeps seating on tap while a first phone order waits", async () => {
+    await userEvent.click(await waitingTable());
+    await expect.element(page.getByRole("dialog", { name: "Seat at 4" })).toBeVisible();
+  });
+
+  it.each(["t4", "t9"])("offers Review first for %s before the alert", async (id) => {
+    (await waitingTable(id)).dispatchEvent(
+      new MouseEvent("contextmenu", { bubbles: true, composed: true, cancelable: true }),
+    );
+    const review = page.getByRole("button", { name: "Review", exact: true });
+    await expect.element(review, { timeout: 1500 }).toBeVisible();
+    expect(
+      review.element().parentElement!.querySelector(".table-menu-primary, [data-row-choice]"),
+    ).toBe(review.element());
+    const primary = review.element().parentElement!.querySelector(".table-menu-primary")!;
+    expect(
+      primary.getBoundingClientRect().top - review.element().getBoundingClientRect().bottom,
+    ).toBeGreaterThanOrEqual(8);
+    await review.click();
+    await expect.element(page.getByRole("button", { name: "Decline" })).toBeVisible();
+  });
+
   it("marks the room and map while a free table waits for its first order", async () => {
     const el = await phone({
       getTablesState: async () => [table9],
@@ -1315,14 +1419,13 @@ it("shows a quiet payment row and keeps a call alongside online payment", async 
   expect(list.querySelector(".floor-job-tables")).toBeNull();
 });
 
-it("replaces the idle tick and empty item count on a wide payment card", async () => {
+it("keeps calls and payment states together in the wide jobs list", async () => {
   await pageAt(1100, 800);
   const { el } = await mountWidget<HTMLElementTagNameMap["till-floor-screen"]>(
     "till-floor-screen",
     {
       zones: [zone],
       tablesAnswered: true,
-      bills: true,
       wideFloor: true,
       tables: [
         seated({ guestPayment: "waiting", tabLineCount: 0 }, { outstanding: "0.00" }),
@@ -1334,12 +1437,12 @@ it("replaces the idle tick and empty item count on a wide payment card", async (
       ],
     },
   );
-  const card = el.shadowRoot!.querySelector('[data-table="t4"]')!;
-  expect(card.textContent).toContain("Waiting for payment");
-  const badges = el.shadowRoot!.querySelector('[data-table="t7"] .badges')!;
-  expect(badges.textContent).toMatch(/Calling[\s\S]*Being paid online/);
-  expect(badges.querySelector(".calm-line")!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-    badges.querySelector('[data-mark="calling"]')!.getBoundingClientRect().bottom,
+  const list = el.shadowRoot!.querySelector("[data-floor-job-list]")!;
+  expect(list).not.toBeNull();
+  const waiting = list.querySelector('[data-job-table="t4"]')!;
+  expect(waiting.textContent).toContain("Waiting for payment");
+  expect(waiting.querySelector(".lines, [data-nothing-needed]")).toBeNull();
+  expect(list.querySelector('[data-job="calling"]')?.textContent).toMatch(
+    /Calling[\s\S]*Being paid online/,
   );
-  expect(card.querySelector(".lines, [data-nothing-needed]")).toBeNull();
 });

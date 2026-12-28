@@ -72,7 +72,7 @@ import {
   printAgain,
   selectTab,
   floor,
-  openFindBillFromMore,
+  openBillsFromBar,
   selectDebt,
 } from "../test/till-app-shared.js";
 import { usePressClock } from "./widgets/early-press.test-helpers.js";
@@ -1843,7 +1843,7 @@ describe("till-app", () => {
       const { el } = await mountApp({ getTransactionReceipt });
       await toCounter(el, false);
       const show = async () => {
-        await openFindBillFromMore(el);
+        await openBillsFromBar(el);
         await el.updateComplete;
         return el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
       };
@@ -1856,7 +1856,7 @@ describe("till-app", () => {
         }),
       );
       await flush(el);
-      first.dispatchEvent(new CustomEvent("find-bill-back", { bubbles: true, composed: true }));
+      history.back();
       await expect.poll(() => location.pathname).toBe("/app/tabs/counter");
       await el.updateComplete;
       const reopened = await show();
@@ -1890,7 +1890,7 @@ describe("till-app", () => {
         reprintTransaction: vi.fn().mockResolvedValue(undefined),
       });
       await toCounter(el);
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       const dialog = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
       dialog.dispatchEvent(
@@ -1924,7 +1924,7 @@ describe("till-app", () => {
         .mockResolvedValueOnce({ ...saleResult, invoiceType: "F1" });
       const { el } = await mountApp({ getTransactionReceipt });
       await toCounter(el);
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       const dialog = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
       const open = () =>
@@ -1966,7 +1966,7 @@ describe("till-app", () => {
     });
     async function openCollection(el: TillApp) {
       await toCounter(el);
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       return selectDebt(el);
     }
@@ -2025,7 +2025,7 @@ describe("till-app", () => {
       await toCounter(el);
       await vi.waitFor(() => expect(getDeviceEquipment).toHaveBeenCalled());
       await flush(el);
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       const view = el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen")!;
       emit(view, "find-bill-open", { row: billRow({ workingOrderId: "wo-debt" }) });
@@ -2359,7 +2359,7 @@ describe("till-app", () => {
       );
       const { el } = await mountApp({ getFindBill });
       await toCounter(el);
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       emit(el.shadowRoot!.querySelector("till-find-bill-screen")!, "find-bill-open", {
         row: billRow({ workingOrderId: "wo-debt" }),
@@ -2450,7 +2450,7 @@ describe("till-app", () => {
       const waiting = vi.fn().mockResolvedValue([]);
       const { el } = await mountApp({ ...cashCollection("30.00"), listCounterWaiting: waiting });
       await toCounter(el);
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       expect(dialog).not.toBeNull();
@@ -2485,7 +2485,7 @@ describe("till-app", () => {
           getTill: vi.fn().mockResolvedValue({ ...till }),
         });
         await toCounter(el);
-        await openFindBillFromMore(el);
+        await openBillsFromBar(el);
         await el.updateComplete;
         const dialog = await selectDebt(el);
         expect(lookup).toHaveBeenCalledWith("wo-debt", { signal: expect.any(AbortSignal) });
@@ -2518,7 +2518,7 @@ describe("till-app", () => {
         getTill: vi.fn().mockResolvedValue({ ...till }),
       });
       await toCounter(el);
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       const dialog = await selectDebt(el);
       const pay = await openFoundCash(dialog);
@@ -2554,7 +2554,7 @@ describe("till-app", () => {
         ),
       });
       await toCounter(el);
-      await openFindBillFromMore(el);
+      await openBillsFromBar(el);
       await el.updateComplete;
       const form = await selectDebt(el);
       await form.updateComplete;

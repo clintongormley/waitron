@@ -1,3 +1,4 @@
+import { navigate } from "./floor-navigation.js";
 import { pressBack, reopenSentOrder } from "./window-back.js";
 import { moveTitle } from "../src/widgets/held-orders.js";
 import { appRefusals, receiptLine } from "./order-refusal.js";
@@ -27,7 +28,6 @@ import {
   currentApi,
   emit,
   flush,
-  openMore,
   resetDraftServer,
   shell,
   toCounter,
@@ -278,10 +278,9 @@ export async function openParkedMove(list: HTMLElementTagNameMap["till-held-orde
   await list.updateComplete;
 }
 
-export async function openFindBillFromMore(el: TillApp) {
+export async function openBillsFromBar(el: TillApp) {
   if (counter(el)?.counterFloor && !counterFloor(el)) await openCounterFloor(el);
-  const menu = await openMore(el);
-  await userEvent.click(menu.querySelector<HTMLElement>(".find-bill")!);
+  await navigate(el, "Bills");
 }
 
 /** Boots, logs in, opens the floor, then opens `table`'s tab — leaving the app on the table-order

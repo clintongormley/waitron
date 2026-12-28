@@ -161,7 +161,7 @@ export class TillRefundAcknowledgment extends LitElement {
           data-back-to-find-bill
           variant="secondary"
           @click=${() => this.#emit("back-to-find-bill")}
-          >${t(found ? "find_bill.back" : "action.back")}</wt-button
+          >${t(found ? "floor.bills" : "action.back")}</wt-button
         >
       </div>
     `;

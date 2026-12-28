@@ -21,7 +21,6 @@ type TillSetupDeps = Pick<
   | "cfg"
   | "venueLocale"
   | "workforceEnabled"
-  | "customerBookings"
   | "onboardingIntent"
   | "cardProvider"
   | "paymentsEnabled"
@@ -116,7 +115,6 @@ async function readSetupFields(tx: Transaction, deps: TillSetupDeps, device: Dev
   return {
     locale: deps.venueLocale,
     clockingAvailable: deps.workforceEnabled === true,
-    ...(deps.customerBookings === undefined ? {} : { takesBookings: true as const }),
     // The venue's receipt language, kept separate from the UI `locale`: the UI derivation
     // drops UI-unsupported codes, which must never reach the receipt.
     invoiceLocale: receiptLanguages[0],

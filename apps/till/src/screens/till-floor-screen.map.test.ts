@@ -6,7 +6,6 @@ import {
   cleanupWidgets,
   mountWidget,
   openFloorGroups,
-  toggleFloorView,
   floorRooms,
 } from "../widgets/test-helpers.js";
 import { mapTables } from "../state/floor-map.js";
@@ -539,7 +538,8 @@ describe("till-floor-screen on the new map", () => {
     });
     expect(mapOf(el).tables.map((t) => t.id)).toEqual(["t1"]);
     expect(el.shadowRoot!.querySelector("[data-tray-table]")).toBeNull();
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     const listed = [...el.shadowRoot!.querySelectorAll("[data-table]")].map((card) =>
       card.getAttribute("data-table"),
     );
@@ -555,7 +555,8 @@ describe("till-floor-screen on the new map", () => {
     });
     expect(mapOf(el).tables.map((t) => t.id)).toEqual(["t1"]);
     expect(el.shadowRoot!.querySelector("[data-tray-table=t4]")).not.toBeNull();
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-table=t4]")).not.toBeNull();
   });
 
@@ -583,20 +584,23 @@ describe("till-floor-screen on the new map", () => {
     });
     expect(mapOf(el).tables.map((t) => t.id)).toEqual(["t1"]);
     expect(el.shadowRoot!.querySelector("[data-tray-table=t5]")).not.toBeNull();
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-table=t5]")).not.toBeNull();
   });
 
   it("lists a never-planned table of a planned zone", async () => {
     const el = await mount({ tables: [planned("t1"), table({ id: "t7", label: "7" })] });
     expect(el.shadowRoot!.querySelector("[data-tray-table=t7]")).not.toBeNull();
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-table=t7]")).not.toBeNull();
   });
 
   it("shows today's seats on a planned table's card", async () => {
     const el = await mount({ tables: [planned("t1", { today: today({ seats: 6 }) })] });
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(el.shadowRoot!.querySelector("[data-table=t1] .capacity")?.textContent?.trim()).toBe(
       "6 pax",
     );
@@ -741,7 +745,8 @@ for (const theme of ["light", "dark"] as const) {
       },
       theme,
     );
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     const row = el.shadowRoot!.querySelector(".floor-job[data-job=bill]")!;
     const control = document.createElement("span");
     control.style.color = "var(--wt-color-table-bill)";

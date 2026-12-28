@@ -3,7 +3,7 @@ import { page, userEvent } from "vitest/browser";
 import {
   cleanupWidgets,
   mountWidget,
-  toggleFloorView,
+  showUnmappedRoom,
   floorRooms,
 } from "../widgets/test-helpers.js";
 import type { TillFloorScreen } from "./till-floor-screen.js";
@@ -150,7 +150,6 @@ it("keeps the first job visible in the offline phone list", async ({ onTestFinis
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    bills: true,
     tablesAnswered: true,
     tables: [table2(3)],
     offlineAt: Date.now(),
@@ -205,7 +204,6 @@ it("blocks keyboard activation of stale table jobs until a fresh read", async ()
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    bills: true,
     tablesAnswered: true,
     zones: [zone()],
     tables: [table2(3)],
@@ -237,7 +235,6 @@ it("keeps keyboard focus on a table's row when a refresh changes the table's top
   const el = await mount({
     handheld: true,
     useFloorFooter: true,
-    bills: true,
     tablesAnswered: true,
     zones: [zone()],
     tables: held([]),
@@ -347,7 +344,7 @@ describe("till-floor-screen's guest count and re-read", () => {
     const details: unknown[] = [];
     el.addEventListener("floor-refresh", (event) => details.push((event as CustomEvent).detail));
 
-    await toggleFloorView(el);
+    await showUnmappedRoom(el);
     expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
     vi.advanceTimersByTime(30_000);
     expect(details).toEqual([{ poll: true }, { poll: true }]);
@@ -357,7 +354,7 @@ describe("till-floor-screen's guest count and re-read", () => {
     const live = liveConnectionFixture();
     try {
       const el = await mount({ live: live.connection });
-      await toggleFloorView(el);
+      await showUnmappedRoom(el);
       expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
       const seen = countRefreshes(el);
       live.ready();
@@ -377,7 +374,7 @@ describe("till-floor-screen's guest count and re-read", () => {
     const details: unknown[] = [];
     el.addEventListener("floor-refresh", (event) => details.push((event as CustomEvent).detail));
 
-    await toggleFloorView(el);
+    await showUnmappedRoom(el);
     expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
     vi.advanceTimersByTime(30_000);
     expect(details).toEqual([{ poll: true }, { poll: true }]);
@@ -399,7 +396,6 @@ describe("till-floor-screen's guest count and re-read", () => {
       const el = await mount({
         handheld: true,
         useFloorFooter: true,
-        bills: true,
         tablesAnswered: true,
         tables: [table(), table2(0)],
       });
@@ -458,10 +454,12 @@ describe("till-floor-screen's guest count and re-read", () => {
     const seen = countRefreshes(el);
 
     vi.advanceTimersByTime(10_000);
-    await toggleFloorView(el);
+    const mapped = el.tables;
+    await showUnmappedRoom(el);
     vi.advanceTimersByTime(5_000);
     expect(seen.count).toBe(1);
-    await toggleFloorView(el);
+    el.tables = mapped;
+    await el.updateComplete;
 
     const host = el.parentElement!;
     el.remove();
@@ -551,7 +549,7 @@ describe("hierarchy deletion snapshots", () => {
 
 it("refuses a retained table card after the table is removed", async () => {
   const el = await mount();
-  await toggleFloorView(el);
+  await showUnmappedRoom(el);
   const card = el.shadowRoot!.querySelector<HTMLElement>('[data-table="t1"]')!;
   el.tables = [];
   await el.updateComplete;

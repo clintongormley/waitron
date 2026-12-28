@@ -206,7 +206,6 @@ it("A738 More choices keep their navigation and session events", async () => {
     affordances: ["find-bill", "schedule"],
   });
   const cases = [
-    ["find-bill", "find-bill", undefined],
     ["schedule", "show-schedule", "you"],
     ["profile", "open-profile", "phone"],
     ["equipment", "open-equipment", "phone"],
@@ -221,7 +220,7 @@ it("A738 More choices keep their navigation and session events", async () => {
     );
     expect(menuOpen(more)).toBe(false);
   }
-  expect(fired).toEqual(["find-bill", "show-schedule", "open-profile", "open-equipment", "logout"]);
+  expect(fired).toEqual(["show-schedule", "open-profile", "open-equipment", "logout"]);
 });
 
 it.each([390, 1024])(
@@ -302,7 +301,7 @@ it.each([390, 1024])(
       await endSlideOf(menu);
       expect(popup.matches(":popover-open")).toBe(false);
       expect(select).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ detail: { screen: "floor", bills: false } }),
+        expect.objectContaining({ detail: { screen: "floor", allZones: true } }),
       );
     } finally {
       await page.viewport(before.width, before.height);

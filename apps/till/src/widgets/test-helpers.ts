@@ -1301,12 +1301,11 @@ export async function measured(): Promise<void> {
 }
 
 export async function floorRooms(floor: TillFloorScreen, choose?: string) {
-  const { useFloorFooter, tablesAnswered, allZones, bills } = floor;
+  const { useFloorFooter, tablesAnswered, allZones } = floor;
   Object.assign(floor, {
     useFloorFooter: true,
     tablesAnswered: true,
     allZones: true,
-    bills: false,
   });
   await floor.updateComplete;
   const rows = [
@@ -1315,7 +1314,7 @@ export async function floorRooms(floor: TillFloorScreen, choose?: string) {
     ),
   ];
   if (choose !== undefined) rows.find((row) => row.dataset.floorOverviewZone === choose)!.click();
-  Object.assign(floor, { useFloorFooter, tablesAnswered, allZones, bills });
+  Object.assign(floor, { useFloorFooter, tablesAnswered, allZones });
   await floor.updateComplete;
   return rows;
 }
@@ -1357,10 +1356,8 @@ export function floorJobRows(floor: HTMLElement, tableId: string) {
   }));
 }
 
-export async function toggleFloorView(
-  floor: HTMLElement & { bills: boolean; updateComplete: Promise<unknown> },
-): Promise<void> {
-  floor.bills = !floor.bills;
+export async function showUnmappedRoom(floor: TillFloorScreen): Promise<void> {
+  floor.tables = floor.tables.map((table) => ({ ...table, today: null }));
   await floor.updateComplete;
 }
 

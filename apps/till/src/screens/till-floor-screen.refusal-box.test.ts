@@ -91,11 +91,14 @@ async function atFloor(
   const { el, host } = await mountApp({
     getTill: vi.fn().mockResolvedValue(till),
     listZones: vi.fn().mockResolvedValue(zones),
-    getTablesState: vi
-      .fn()
-      .mockResolvedValue(
-        zones.flatMap(({ id }) => Array.from({ length: tables }, (_, at) => table(at + 1, id))),
+    getTablesState: vi.fn().mockResolvedValue(
+      zones.flatMap(({ id }) =>
+        Array.from({ length: tables }, (_, at) => {
+          const item = table(at + 1, id);
+          return view === "list" ? { ...item, today: null } : item;
+        }),
       ),
+    ),
     smallScreen: width < 800,
   });
   asPage(host, el);
@@ -103,9 +106,9 @@ async function atFloor(
   if (view === "all zones") Object.assign(el, { floorAllZones: true });
   await flush(el);
   const controls = shell(el).shadowRoot!;
-  if (view === "list") Object.assign(el, { billsMode: true });
-  await flush(el);
   const floor = shell(el).querySelector<TillFloorScreen>("till-floor-screen")!;
+  if (view === "list")
+    expect(floor.shadowRoot!.querySelector("[data-floor-job-list]")).not.toBeNull();
   if (!dots) {
     vi.spyOn(floor, "pagingDots").mockReturnValue(nothing as never);
     floor.dispatchEvent(new Event("floor-footer-update", { bubbles: true }));

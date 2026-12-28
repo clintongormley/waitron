@@ -35,7 +35,7 @@ import { saleResult, emit as emitOrder } from "../test/till-app-fixture.js";
 import { invoiceOf, line } from "../test/bill-pay-app.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred, holdNext } from "../test/clock-app.js";
-import { billOptions, listPage } from "../test/find-bill-fixtures.js";
+import { billOptions, billRow, listPage, openPage } from "../test/find-bill-fixtures.js";
 import { NFC_EQUIPMENT } from "../test/equipment-nfc.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -2118,7 +2118,21 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
 
   it("leaves an unplaced order from Bills on All zones", async () => {
     const park = { ...parkedOrder, id: heldOrder.id, zoneId: "room", unplaced: true };
+    const bill = billRow({
+      workingOrderId: park.id,
+      orderNumber: park.orderNumber,
+      tables: [],
+      zoneId: park.zoneId,
+      label: park.label,
+      state: "held",
+      paid: "0.00",
+      total: park.total,
+      stillOwed: park.outstanding,
+    });
     const { el } = await mount(selection(["room", "shop", "bar"], "room"), {
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
+      getFindBill: vi.fn().mockResolvedValue(bill),
       listWorkingOrders: vi.fn().mockResolvedValue([park]),
       retrieveWorkingOrder: vi
         .fn()
@@ -2126,8 +2140,7 @@ describe("picking a Counter zone while the basket has lines or an order is in fl
     });
     await navigate(el, "Bills");
     const floor = () => el.shadowRoot!.querySelector("till-floor-screen");
-    await expect.poll(() => floor()?.shadowRoot?.querySelector("[data-find-bill]")).toBeTruthy();
-    await page.getByRole("button", { name: /^No\. 51/ }).click({ timeout: 2000 });
+    await page.getByRole("button", { name: /51 · Parked coffee/ }).click({ timeout: 2000 });
     await expect.poll(() => counter(el)?.store.id).toBe(heldOrder.id);
     await page.getByRole("button", { name: "Back to All zones" }).click({ timeout: 2000 });
     await expect
@@ -5658,9 +5671,7 @@ describe("a handheld's zones", () => {
       await userEvent.click(more.querySelector<HTMLElement>('[data-floor-layer-link="phone"]')!);
       expect(more.querySelector("[data-floor-layer-back]")).not.toBeNull();
       await userEvent.keyboard("{Escape}");
-      el.shadowRoot!.querySelector("till-find-bill-screen")!.dispatchEvent(
-        new CustomEvent("find-bill-back", { bubbles: true, composed: true }),
-      );
+      history.back();
       await vi.waitFor(() =>
         expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeNull(),
       );
@@ -7801,13 +7812,7 @@ describe("a handheld's zones", () => {
         const returnedBar = floorBar(el)!;
         const box = returnedBar.getBoundingClientRect();
         const centre = { x: box.left + box.width / 2, y: box.top + box.height / 2 };
-        const more = returnedBar.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-          'wt-row-actions[data-test="more-menu"]',
-        )!;
-        await more.updateComplete;
-        await userEvent.click(more.shadowRoot!.querySelector("button")!);
-        await slidIn(actionSheetPart(more.shadowRoot!));
-        await page.getByRole("button", { name: t("find_bill.open"), exact: true }).click();
+        await navigate(el, "Bills");
         const drill = shell(el).shadowRoot!.querySelector<HTMLElement>(".drill")!;
         await vi.waitFor(() => {
           expect(el.shadowRoot!.querySelector("till-find-bill-screen")).not.toBeNull();
@@ -7823,7 +7828,7 @@ describe("a handheld's zones", () => {
           "Bills",
         ]);
         expect(drillBar.querySelector('[data-test="more-menu"]')).toBeVisible();
-        expect(drillBar.querySelector("button[aria-current]")).toBeNull();
+        expect([...drillBar.querySelectorAll("button[aria-current]")]).toEqual([buttons[2]]);
         expect(drill.getBoundingClientRect().bottom).toBeLessThanOrEqual(
           drillBar.getBoundingClientRect().top,
         );
@@ -7833,10 +7838,13 @@ describe("a handheld's zones", () => {
         const barColour = rgb(getComputedStyle(drillBar).backgroundColor);
         expect(distance(overlay, barColour)).toBeGreaterThan(4);
         expect(distance(painted, barColour)).toBeLessThan(4);
-        await userEvent.click(buttons.find((button) => button.textContent?.trim() === "Bills")!);
+        await navigate(el, "Bills");
+        await el.updateComplete;
+        expect(drill.hidden).toBe(false);
+        await navigate(el, "Tables");
         await vi.waitFor(() => {
           expect(drill.hidden).toBe(true);
-          expect(floor(el)?.shadowRoot?.querySelector("[data-find-bill]")).toBeVisible();
+          expect(floor(el)?.shadowRoot?.querySelector("[data-floor-overview]")).toBeVisible();
         });
       },
     );
@@ -7977,11 +7985,7 @@ it.each(["none", "Bills", "Menu"] as const)(
     if (choice !== "none") {
       await expect.poll(() => el["identityBoot"]).toBeGreaterThan(0);
       if (choice === "Bills") {
-        expect(
-          el
-            .shadowRoot!.querySelector("till-floor-screen")
-            ?.shadowRoot?.querySelector("[data-find-bill]"),
-        ).toBeVisible();
+        expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeVisible();
       } else {
         offers.resolve(zoneOffers("room"));
         await expect.poll(() => counter(el)?.selectedServiceZoneId).toBe("room");

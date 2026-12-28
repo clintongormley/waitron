@@ -1,5 +1,5 @@
-import { html, nothing, type TemplateResult } from "lit";
-import { buildZoneTabs, type WtRowActions, type ZoneTab } from "@waitron/ui";
+import { html, type LitElement, nothing, type TemplateResult } from "lit";
+import { buildZoneTabs, type ZoneTab } from "@waitron/ui";
 import type { KitchenEntryCounts } from "../api/kitchen-api.js";
 import { kitchenEntryCountText } from "../state/kitchen-entry-counts.js";
 import type { ResolvedKitchenScreen } from "../api/device-session-api.js";
@@ -166,7 +166,6 @@ export interface FloorCollectionChoice {
 }
 
 export interface CounterFloorContext {
-  bills?: boolean;
   zones: readonly Pick<FloorZone, "id" | "name" | "displayOrder" | "closed">[];
   tables: readonly TableState[];
   ready: readonly CounterReadyZone[];
@@ -179,10 +178,8 @@ export function counterFloorContext(
   liveZones: readonly FloorZone[],
   tables: readonly TableState[],
   counters: readonly CounterZoneSummary[],
-  bills = false,
 ): CounterFloorContext {
   return {
-    bills,
     zones: configuredZones
       .filter(({ id }) => floorZoneIds?.includes(id))
       .map(({ id, name }, listed) => {
@@ -211,13 +208,7 @@ function counterZoneTabs(context: CounterFloorContext | undefined): ZoneTab[] {
 
 /** The floor's zone cycle, as a counter's list pages through it. */
 function counterZonePages(shell: TillShell, tabs: readonly ZoneTab[]): ZonePage[] {
-  return zoneCycle(
-    tabs,
-    [],
-    true,
-    shell.showCounter ? shell.counterZones : [],
-    shell.counterFloorContext?.bills,
-  );
+  return zoneCycle(tabs, [], true, shell.showCounter ? shell.counterZones : []);
 }
 
 export function pageFromCounter(
@@ -241,7 +232,6 @@ export function floorControls(
   emit: (type: string, detail?: unknown) => void,
 ): TemplateResult {
   const tabs = counterZoneTabs(shell.counterFloorContext);
-  const bills = floor?.bills ?? shell.counterFloorContext?.bills ?? false;
   const dots = floor
     ? floor.pagingDots()
     : shell.querySelector(":scope > till-counter-screen[data-counter-floor]")
@@ -256,7 +246,7 @@ export function floorControls(
     ?data-wide-floor-controls=${floor?.wideFloor === true}
   >
     ${shell.clockAvailable ? floorBreakStrip(shell.clockState, now, shell.clockBusy, () => emit("clock-action", { action: "break-end" })) : nothing}
-    ${dots} ${navigationBar(shell, false, menu, emit, bills)}
+    ${dots} ${navigationBar(shell, false, menu, emit, true)}
   </div>`;
 }
 
@@ -265,9 +255,10 @@ export function navigationBar(
   order: boolean,
   more: TemplateResult,
   emit: (type: string, detail: unknown) => void,
-  bills?: boolean,
+  tables = false,
 ) {
-  const floor = (bills: boolean) => emit("screen-select", { screen: "floor", bills });
+  const searching =
+    shell.querySelector(':scope > till-find-bill-screen[slot="drill"]:not([hidden])') !== null;
   return html`<footer
     role="presentation"
     class="floor-bar navigation"
@@ -277,8 +268,8 @@ export function navigationBar(
     <button
       type="button"
       ?disabled=${shell.starting || shell.openingZones}
-      aria-current=${bills === false ? "page" : nothing}
-      @click=${() => floor(false)}
+      aria-current=${tables ? "page" : nothing}
+      @click=${() => emit("screen-select", { screen: "floor", allZones: true })}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <rect x="3" y="3" width="7.5" height="7.5" rx="1.5" />
@@ -304,8 +295,9 @@ export function navigationBar(
     <button
       type="button"
       ?disabled=${shell.starting || shell.openingZones}
-      aria-current=${bills === true ? "page" : nothing}
-      @click=${() => floor(true)}
+      data-bills
+      aria-current=${searching ? "page" : nothing}
+      @click=${() => emit("find-bill", {})}
     >
       <svg aria-hidden="true" viewBox="0 0 24 24">
         <path d="M5 3h12v18l-3-2-3 2-3-2-3 2zM8 8h6M8 12h6M19 6v13" />
@@ -352,11 +344,11 @@ export async function restoreKitchenFocus(shell: TillShell | null, stationId?: s
   (tile ?? shell?.shadowRoot?.querySelector<HTMLElement>("[data-floor-bar] > button"))?.focus();
 }
 
-export async function restoreTillMoreFocus(shell: TillShell | null | undefined): Promise<void> {
+export async function restoreBillsFocus(app: LitElement): Promise<void> {
+  await app.updateComplete;
+  const shell = app.shadowRoot?.querySelector("till-shell");
   await shell?.updateComplete;
-  const more = shell?.shadowRoot?.querySelector<WtRowActions>("[data-test=more-menu]");
-  await more?.updateComplete;
-  more?.focus();
+  shell?.shadowRoot?.querySelector<HTMLButtonElement>("[data-floor-bar] > [data-bills]")?.focus();
 }
 
 export function zoneMark({ kind, words, warning }: Omit<ZoneJob, "kind"> & { kind?: MapKind }) {

@@ -1,6 +1,7 @@
 import { pastEarlyPress } from "./widgets/early-press.test-helpers.js";
 import { spanishKilogram } from "../test/i18n/till-app-text.js";
 import { balanceOf, cash, invoiceOf, type as typePay } from "../test/bill-pay-app.js";
+import { billOptions, billRow, openPage } from "../test/find-bill-fixtures.js";
 import { payFoundTableBill } from "../test/cash-pay.js";
 import {
   current,
@@ -343,10 +344,14 @@ describe("A773 Pay saves the bill's New order before payment", () => {
       expect(savedLines()).toEqual(["offer-beer ×1"]);
     },
   );
-  it("flushes local dishes before Find a bill collects, without sending them", async () => {
+  it("saves local dishes before opening Bills to collect, without sending them", async () => {
     const pending = saveGate();
     const save = server.saveDraft.getMockImplementation()!;
+    const bill = { invoiceNumber: null, total: "3.00", stillOwed: "3.00" };
+    const row = billRow({ ...bill, workingOrderId: "wo-4", partyId: "v1" });
     const { el } = await mountApp({
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions: vi.fn().mockResolvedValue(openPage([row])),
       getTill: vi.fn().mockResolvedValue({
         ...till(),
         capabilities: ["print-receipt", "take-cash"] as CapabilityFlag[],
@@ -361,13 +366,17 @@ describe("A773 Pay saves the bill's New order before payment", () => {
     });
     await openTable(el);
     await tap(el, "Beer");
-    await payFoundTableBill(el, api, { invoiceNumber: null, total: "3.00", stillOwed: "3.00" });
+    emit(shell(el), "find-bill");
     try {
+      await flush(el);
+      expect(el.shadowRoot!.querySelector("till-find-bill-screen")).toBeNull();
       expect(api.saveDraft).toHaveBeenCalledOnce();
       expect(api.takeBillPayment).not.toHaveBeenCalled();
     } finally {
       pending.resolve();
     }
+    await expect.poll(() => el.shadowRoot!.querySelector("till-find-bill-screen")).toBeTruthy();
+    await payFoundTableBill(el, api, bill);
     await flush(el, 8);
     expect(savedLines()).toEqual(["offer-beer ×1"]);
     expect(api.takeBillPayment).toHaveBeenCalledOnce();

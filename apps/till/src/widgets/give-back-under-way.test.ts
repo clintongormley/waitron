@@ -3086,7 +3086,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     );
   });
 
-  it("says it is in Find a bill when nothing was sent", async () => {
+  it("says it is in Bills when nothing was sent", async () => {
     const el = await finished(sentCorrective(null));
     expect(lines(el)).toEqual([
       finishedWords(),
@@ -3109,7 +3109,7 @@ describe("the end screen says how the corrective full invoice went", () => {
   });
 
   it.each(["queued", "sending"] as const)(
-    "names the office printer and that it is out of paper, as Find a bill does, while the box reports the %s A4 job out of paper",
+    "names the office printer and that it is out of paper, as Bills does, while the box reports the %s A4 job out of paper",
     async (status) => {
       const el = await finished(
         sentCorrective({ medium: "a4", status, printerHold: "paper_out", printerName: "Office" }),
@@ -3123,7 +3123,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     },
   );
 
-  it("names the reason the office printer holds the job, as Find a bill does", async () => {
+  it("names the reason the office printer holds the job, as Bills does", async () => {
     const el = await finished(
       sentCorrective({
         medium: "a4",
@@ -3173,7 +3173,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     ]);
   });
 
-  it("says only that it is in Find a bill when the receipt printer's job failed", async () => {
+  it("says only that it is in Bills when the receipt printer's job failed", async () => {
     const el = await finished({
       ...sentCorrective({ medium: "receipt", status: "failed" }),
       printedOnReceiptNotA4: true,
@@ -3194,7 +3194,7 @@ describe("the end screen says how the corrective full invoice went", () => {
     expect(lines(nothingSent)).toEqual([
       finishedWords(),
       "Cancellation invoice R/7",
-      "Cancellation invoice: available in Find a bill.",
+      "Cancellation invoice: available in Bills.",
     ]);
     cleanupWidgets();
     localStorage.clear();

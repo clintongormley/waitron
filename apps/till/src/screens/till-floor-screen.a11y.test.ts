@@ -7,7 +7,6 @@ import {
   expectNoA11yViolations,
   mountWidget,
   openFloorGroups,
-  toggleFloorView,
   floorRooms,
 } from "../widgets/test-helpers.js";
 import "./till-floor-screen.js";
@@ -687,7 +686,8 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
       { zones, tables: plannedTables },
       theme,
     );
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
     expect(jobsIn(el)).toEqual(["ready", "ready"]);
     expect(el.shadowRoot!.querySelectorAll("[data-table]").length).toBe(1);
     await openFloorGroups(el);
@@ -709,7 +709,8 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
         theme,
       );
       if (view === "list") {
-        await toggleFloorView(el);
+        el.wideFloor = true;
+        await el.updateComplete;
         await openFloorGroups(el);
       }
       expect(el.shadowRoot!.querySelector("[data-layout-due] [data-update-layout]")).not.toBeNull();
@@ -891,7 +892,6 @@ describe.each(["light", "dark"] as const)("till-floor-screen a11y (%s theme)", (
               zones,
               tables: [readyFor(owing, 2), readyFor(paid, 4)],
               handheld: true,
-              bills: true,
               useFloorFooter: true,
               tablesAnswered: true,
               now,

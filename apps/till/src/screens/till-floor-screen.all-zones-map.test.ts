@@ -1,5 +1,4 @@
 import { counterZoneSummaries } from "../state/counter-zone-summaries.js";
-import { billRooms } from "./floor-overview.js";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { currentLocale, setLocale } from "../i18n/t.js";
@@ -122,10 +121,9 @@ it("shows room rows on All zones and opens a room with its key", async () => {
   const surface = root(el).appendChild(document.createElement("span"));
   surface.style.background = "var(--wt-color-surface)";
   expect(getComputedStyle(title).backgroundColor).toBe(getComputedStyle(surface).backgroundColor);
-  el.bills = true;
+  el.tables = el.tables.map((table) => ({ ...table, today: null }));
   await settle(el);
   expect(root(el).querySelector("[data-floor-job-list]")).not.toBeNull();
-  el.bills = false;
   el.allZones = true;
   el.tables = [];
   await settle(el);
@@ -215,26 +213,7 @@ it("keeps a part-paid parked order’s balance to the right on a narrow phone", 
 });
 
 const parkedOrder = partPaidOrder();
-it("groups open parties once in room order and skips rooms with only clearing or deliveries", () => {
-  const joined = { id: "joined", tableIds: ["a", "b"], billCount: 2 };
-  const rooms = billRooms(
-    [...zones, { id: "empty", name: "Patio" }].map(({ id, name }) => ({ key: id, name })),
-    [
-      seated({ id: "c", zoneId: "z2" }),
-      seated({ id: "a", zoneId: "z1" }, joined),
-      seated({ id: "b", zoneId: "z1" }, joined),
-      roomy,
-      table({ id: "clear", zoneId: "empty", condition: "needs_clearing" }),
-      table({ id: "deliver", zoneId: "empty", state: "delivery-pending" }),
-    ],
-  );
-  expect(rooms.map(({ name, tables }) => [name, tables.map((t) => t.id)])).toEqual([
-    ["Dining room", ["a"]],
-    ["Terrace", ["c"]],
-  ]);
-});
-
-it("keeps home to parked orders while Bills includes unpaid named orders once", () => {
+it("keeps home to parked orders and counts named orders once", async () => {
   const placed = {
     id: "sent",
     zoneId: "bar",
@@ -266,7 +245,13 @@ it("keeps home to parked orders while Bills includes unpaid named orders once", 
     "",
   );
   expect(bar!.parkedOrders).toEqual([parkedOrder]);
-  expect(bar!.billOrders).toEqual([parkedOrder, placed]);
+  expect(bar!.preparing).toBe(2);
+  const el = await mount({ counterCards: [bar!] });
+  expect(
+    [...root(el).querySelectorAll("[data-waiting-order]")].map((row) =>
+      row.getAttribute("data-waiting-order"),
+    ),
+  ).toEqual(["parked"]);
 });
 
 it("shows parked balances and disables retrieval below the offline retry", async () => {
@@ -370,14 +355,18 @@ it.each([100, 130])("keeps the sold-out alert inside the room at %i percent", as
   }
 });
 
-it("scrolls the last room above the bar on a sideways phone", async () => {
-  const rooms = Array.from({ length: 18 }, (_, i) => ({
+it.each([
+  [360, 640],
+  [844, 390],
+  [1024, 640],
+])("scrolls the last room above the bar at %i × %i", async (width, height) => {
+  const rooms = Array.from({ length: 36 }, (_, i) => ({
     ...zone,
     id: String(i),
     name: "Room " + i,
     displayOrder: i,
   }));
-  const el = await mount({ zones: rooms, tables: [] }, 844, 390);
+  const el = await mount({ zones: rooms, tables: [], wideFloor: width === 1024 }, width, height);
   const shell = el.closest("till-shell")!;
   shell.style.minHeight = "0";
   Object.assign(shell.parentElement!.style, {
@@ -388,6 +377,8 @@ it("scrolls the last room above the bar on a sideways phone", async () => {
   await settle(el);
   const rows = root(el).querySelectorAll("[data-floor-overview-zone]");
   expect(rows).toHaveLength(rooms.length);
+  const list = root(el).querySelector<HTMLElement>("[data-floor-overview]")!;
+  expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
   const last = rows[rows.length - 1]!;
   const bar = shell.shadowRoot!.querySelector("footer")!;
   expect(last.getBoundingClientRect().bottom).toBeGreaterThan(bar.getBoundingClientRect().top);
@@ -434,86 +425,40 @@ it.each([true, false])(
   },
 );
 
-it("opens Bills with the room rows above parked orders and shows Tables on return", async () => {
+it.each([390, 1024])("keeps room buttons above parked orders on Tables at %i", async (width) => {
   const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [parkedOrder], "");
-  const el = await mount({ tables: [roomy, seated({ zoneId: "z2" })], counterCards, bills: true });
-  expect(root(el).querySelector("h1")?.textContent).toBe("All zones");
-  expect([...root(el).querySelectorAll("h2")].map((h) => h.textContent)).toEqual([
-    "Terrace",
-    "Parked",
-  ]);
+  const el = await mount(
+    { tables: [roomy, seated({ zoneId: "z2" })], counterCards, wideFloor: width === 1024 },
+    width,
+  );
   expect(
-    [...root(el).querySelectorAll("[data-floor-table]")].map((t) =>
-      t.getAttribute("data-floor-table"),
+    [...root(el).querySelectorAll("[data-floor-overview-zone]")].map((row) =>
+      row.getAttribute("data-floor-overview-zone"),
     ),
-  ).toEqual(["t4"]);
-  const tableOpened = vi.fn();
-  el.addEventListener("open-table", tableOpened);
-  await userEvent.click(root(el).querySelector<HTMLElement>("[data-floor-table]")!);
-  expect(tableOpened.mock.calls[0]![0].detail).toMatchObject({ tableId: "t4", seated: true });
+  ).toEqual(["z1", "z2"]);
+  expect(root(el).querySelector("[data-floor-table]")).toBeNull();
   const order = root(el).querySelector<HTMLElement>("[data-parked]")!;
   expect(order.querySelector(".number")!.textContent!.trim()).toBe("No. 51 · Terrace 4");
   const opened = vi.fn();
   el.addEventListener("open-parked", opened);
   await userEvent.click(order.querySelector<HTMLElement>(".summary")!);
   expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar" });
-  expect(currentPage(el)).toBe("Bills");
-  el.bills = false;
-  await settle(el);
-  expect(root(el).querySelector("[data-floor-overview-zone]")).not.toBeNull();
+  expect(currentPage(el)).toBe("Tables");
 });
 
-it("keeps Find a bill on empty Bills and shows the room jobs while paging", async () => {
-  const el = await mount({ bills: true });
-  expect(root(el).querySelector(".empty-read-message")?.textContent).toBe("No open bills");
-  expect(root(el).querySelector("[data-find-bill]")?.getAttribute("aria-label")).toBe(
-    "Find a bill",
-  );
+it("keeps the floor free of a second search field while paging", async () => {
+  const el = await mount();
+  expect(root(el).querySelector('wt-input[type="search"]')).toBeNull();
   el.allZones = false;
   el.selectedZoneId = "z1";
   await settle(el);
-  expect(root(el).querySelector("[data-floor-job-list]")).not.toBeNull();
+  expect(root(el).querySelector("wt-floor-map")).not.toBeNull();
   expect(root(el).querySelector("[data-find-bill]")).toBeNull();
 });
 
-it.each([360, 1024])("keeps the Bills search fixed while the bills scroll at %i", async (width) => {
-  const orders = Array.from({ length: 36 }, (_, i) =>
-    seated({ id: "t" + i, zoneId: "z1" }, { id: "p" + i, tableIds: ["t" + i] }),
-  );
-  const el = await mount({ tables: orders, bills: true, wideFloor: width === 1024 }, width, 640);
-  const list = root(el).querySelector<HTMLElement>("[data-bills]")!;
-  const search = root(el).querySelector<HTMLElement>("[data-find-bill]")!;
-  expect(search.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
-  const field = search.querySelector('wt-input[variant="outlined"]');
-  const input = field?.shadowRoot?.querySelector("input");
-  expect(input?.type).toBe("search");
-  expect(input?.placeholder).toBe("Find a bill");
-  expect(list.querySelectorAll(width === 1024 ? ".card" : ".floor-job-table")).toHaveLength(36);
-  const top = search.getBoundingClientRect().top;
-  expect(getComputedStyle(search).backgroundColor).not.toBe("rgba(0, 0, 0, 0)");
-  list.scrollTop = 150;
-  expect(list.scrollTop).toBeGreaterThan(0);
-  expect(search.getBoundingClientRect().top).toBe(top);
-  expect(list.scrollWidth).toBeLessThanOrEqual(list.clientWidth);
-});
-
-it("can leave Bills after widening the window", async () => {
-  const el = await mount({ bills: true });
-  await pageAt(1024, 768);
-  el.wideFloor = true;
-  await settle(el);
-  expect(currentPage(el)).toBe("Bills");
-  el.allZones = false;
-  el.selectedZoneId = "z1";
-  await settle(el);
-  expect(
-    root(el).querySelector(".screen > .grid [data-floor-table]")?.getAttribute("data-floor-table"),
-  ).toBe("t1");
-  el.bills = false;
-  await settle(el);
-  expect(root(el).querySelector("wt-floor-map")).not.toBeNull();
-  expect(currentPage(el)).toBe("Tables");
-});
+function inRoom(order: TillFloorScreen["roomParks"][number]["order"]) {
+  return { order: { ...order, unplaced: true as const, zoneId: "z1" }, zoneId: "z1" };
+}
 
 it("opens a named held bill with its ready state", async () => {
   const sent = {
@@ -523,14 +468,13 @@ it("opens a named held bill with its ready state", async () => {
     sentAt: parkedOrder.openedAt,
     counts: { ...parkedOrder.counts, unsent: 0, ready: 1 },
   };
-  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
-  const el = await mount({ bills: true, counterCards });
+  const el = await mount({ roomParks: [inRoom(sent)] });
   const row = root(el).querySelector<HTMLElement>("[data-waiting-order] .summary")!;
   expect(row?.querySelector(".number")?.textContent?.trim()).toBe("No. 51 · Sam");
   const opened = vi.fn();
   el.addEventListener("open-parked", opened);
   await userEvent.click(row);
-  expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar", ready: true });
+  expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "z1", ready: true });
 });
 
 it("shows additions still to send on an otherwise ready order in All zones", async () => {
@@ -539,8 +483,7 @@ it("shows additions still to send on an otherwise ready order in All zones", asy
     sentAt: new Date(now - 180000).toISOString(),
     counts: { ...parkedOrder.counts, ordered: 2, unsent: 1, ready: 1, waiting: 0 },
   };
-  const counterCards = counterZoneSummaries([{ id: "bar", name: "Bar" }], [], [sent], "");
-  const el = await mount({ bills: true, counterCards, tables: [] });
+  const el = await mount({ roomParks: [inRoom(sent)] });
   const row = root(el).querySelector("[data-waiting-order] .state");
   expect(row?.textContent).toMatch(/not paid.*not sent.*3 min/);
 });
@@ -557,15 +500,9 @@ it("times a late unpaid bill from sending even when parked earlier", async () =>
       forgottenStationName: "Bar",
     },
   };
-  const counterCards = counterZoneSummaries(
-    [{ id: "bar", name: "Bar" }],
-    [],
-    [sent, parkedOrder],
-    "",
-  );
-  const el = await mount({ bills: true, counterCards, tables: [] });
+  const el = await mount({ roomParks: [inRoom(sent), inRoom(parkedOrder)] });
   expect(
-    [...root(el).querySelectorAll("[data-bills] h2, [data-waiting-order]")].map(
+    [...root(el).querySelectorAll("[data-floor-overview] h2, [data-waiting-order]")].map(
       (node) => node.getAttribute("data-waiting-order") ?? node.textContent,
     ),
   ).toEqual(["Parked", "parked", "Preparing", "cooking"]);
@@ -576,28 +513,12 @@ it("times a late unpaid bill from sending even when parked earlier", async () =>
   expect(row?.querySelector(".amount-due")?.textContent?.trim()).toBe("€1.00 to pay");
 });
 
-it("marks a receipt to correct in amber on its table's card in Bills", async () => {
-  const tables = [seated({ id: "t4", zoneId: "z1", signals: [toCorrect()] })];
-  const el = await mount({ bills: true, wideFloor: true, tables }, 1024);
-  const card = root(el).querySelector('[data-floor-table="t4"]')!;
-  const mark = card.querySelector('[data-mark="to-correct"]')!;
-  expect(mark.textContent).toBe("Receipt to correct");
-  const probe = card.appendChild(document.createElement("span"));
-  probe.style.color = "var(--wt-color-warning)";
-  const amber = getComputedStyle(probe).color;
-  probe.style.color = "var(--wt-color-on-warning)";
-  expect(getComputedStyle(card).borderLeftColor).toBe(amber);
-  expect(getComputedStyle(mark).backgroundColor).toBe(amber);
-  expect(getComputedStyle(mark).color).toBe(getComputedStyle(probe).color);
-});
-
 it.each([390, 1024])(
-  "shows a joined bill's most urgent alert and leaves the other bill calm at %i",
+  "shows a joined bill's most urgent alert and leaves the other room calm at %i",
   async (width) => {
     const party = { id: "shared", tableIds: ["t4", "t5"] };
     const el = await mount(
       {
-        bills: true,
         wideFloor: width === 1024,
         tables: [
           seated({ id: "t4", zoneId: "z1" }, party),
@@ -615,21 +536,19 @@ it.each([390, 1024])(
       },
       width,
     );
-    const card = root(el).querySelector<HTMLElement>('[data-floor-table="t4"]')!;
-    expect(card.textContent).toContain("Forgotten 3 min");
-    expect(card.querySelector("[data-nothing-needed]")).toBeNull();
-    expect(root(el).querySelector('[data-floor-table="t7"]')!.textContent).toContain(
-      "Nothing needed",
-    );
-    const surface = width === 1024 ? card : card.closest(".floor-job")!;
-    const probe = document.createElement("span");
-    probe.style.color = "var(--wt-color-danger)";
-    card.append(probe);
-    expect(getComputedStyle(surface).borderLeftColor).toBe(getComputedStyle(probe).color);
-    if (width === 390) {
-      const calm = root(el).querySelector('[data-floor-table="t7"]')!.closest(".floor-job")!;
-      probe.style.color = "var(--wt-color-table-seated)";
-      expect(getComputedStyle(calm).borderInlineStartColor).toBe(getComputedStyle(probe).color);
-    }
+    const room = root(el).querySelector('[data-floor-overview-zone="z1"]')!;
+    expect(room).toHaveProperty("hint", "Forgotten 3 min");
+    expect(room.getAttribute("data-mark")).toBe("forgotten");
+    expect(
+      root(el).querySelector('[data-floor-overview-zone="z2"]')!.getAttribute("data-mark"),
+    ).toBeNull();
   },
 );
+
+it("marks the room with a receipt to correct", async () => {
+  const tables = [seated({ id: "t4", zoneId: "z1", signals: [toCorrect()] })];
+  const el = await mount({ wideFloor: true, tables }, 1024);
+  const room = root(el).querySelector('[data-floor-overview-zone="z1"]')!;
+  expect(room.getAttribute("data-mark")).toBe("to-correct");
+  expect(room).toHaveProperty("hint", "Receipt to correct");
+});

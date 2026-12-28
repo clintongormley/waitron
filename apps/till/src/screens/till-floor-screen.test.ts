@@ -466,7 +466,7 @@ describe("till-floor-screen", () => {
     try {
       const { el } = await mount({
         tables: [table({ today: { ...today(), seats: 1 } })],
-        bills: true,
+        wideFloor: true,
       });
       expect(el.shadowRoot!.querySelector('[data-table="t1"] .capacity')?.textContent).toBe(
         "1 pax",
@@ -735,17 +735,4 @@ describe("floor zones that seat no one", () => {
     await el.updateComplete;
     expect(el.shadowRoot!.querySelector("till-seat-dialog")).not.toBeNull();
   });
-});
-
-it("names the bill search on All zones in Basque", async () => {
-  const previous = currentLocale();
-  setLocale("eu-ES");
-  try {
-    const { el } = await mount({ useFloorFooter: true, allZones: true, bills: true });
-    const search = el.shadowRoot!.querySelector("[data-find-bill]");
-    expect(search?.getAttribute("aria-label")).toBe("Bilatu kontu bat");
-    expect(search?.querySelector("wt-input")?.getAttribute("clear-label")).toBe("Garbitu bilaketa");
-  } finally {
-    setLocale(previous);
-  }
 });

@@ -61,7 +61,7 @@ const sides = (box: Element) => {
   return { left, right };
 };
 
-describe("the Counter behind Find a bill keeps its place and gets its sides back on Back", () => {
+describe("the Counter behind Bills keeps its place and gets its sides back on browser Back", () => {
   const oldWidth = innerWidth,
     oldHeight = innerHeight;
   beforeEach(resetDraftServer);
@@ -83,7 +83,7 @@ describe("the Counter behind Find a bill keeps its place and gets its sides back
     await settled(el);
     expect(
       lists.map((list) => list.scrollTop),
-      "before Find a bill",
+      "before Bills",
     ).toEqual(lists.map(() => 300));
 
     emit(shell(el)!, "find-bill");
@@ -91,7 +91,7 @@ describe("the Counter behind Find a bill keeps its place and gets its sides back
     await vi.waitFor(() => expect(findBill(el)?.hasAttribute("hidden")).toBe(false));
     expect(shell(el)!.getAttribute("data-order-edge")).toBe("drill");
 
-    emit(findBill(el)!.shadowRoot!.querySelector("wt-top-bar")!, "wt-back");
+    history.back();
     await flush(el);
     await vi.waitFor(() => expect(shell(el)!.getAttribute("data-order-edge")).toBe("counter"));
     await settled(el);

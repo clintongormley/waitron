@@ -243,7 +243,6 @@ export class TillScreenBodies {
         .counterReady=${counterReadyZones(counterCards)}
         .incomingTransfers=${transfers ?? []}
         .refreshCounterOrders=${this.options.counterListRefresh().forFloor(counters)}
-        .bills=${this.options.billsMode}
         .allZones=${this.options.floorAllZones()}
         .setAllZones=${this.options.setFloorAllZones()}
         .zoneChosen=${this.options.floorZoneChosen()}

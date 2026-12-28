@@ -18,10 +18,10 @@ it("fills each placeholder, and leaves one with no value as written", () => {
   expect(t("aeat_certificate.days_left")).toBe("{days} days left");
 });
 
-it("names the till search after issuing a replacement in Galician", () => {
+it("names Bills after issuing a replacement in Galician", () => {
   setLocale("gl-ES");
-  expect(t("fiscal_filing.put_right.replace.issued")).toContain("«Busca unha conta»");
-  expect(t("fiscal_filing.put_right.replace.issued_not_emailed")).toContain("«Busca unha conta»");
+  expect(t("fiscal_filing.put_right.replace.issued")).toContain("«Contas»");
+  expect(t("fiscal_filing.put_right.replace.issued_not_emailed")).toContain("«Contas»");
 });
 
 it.each(["ca-ES", "ca-ES-valencia"] as const)("names Stop in %s recovery", (locale) => {

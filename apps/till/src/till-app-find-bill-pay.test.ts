@@ -3450,7 +3450,7 @@ it.each([
       const paid = () => ticket(el)?.shadowRoot?.querySelector("till-paid-screen");
       await expect.poll(paid).toBeTruthy();
       expect(paid()!.textContent).toContain(t("bill_pay.counted_pending"));
-      expect(paid()!.next).toBe("Back to Find a bill");
+      expect(paid()!.next).toBe("Back to Bills");
       expect(paid()!.payRest).toBe("Check again");
       await pageAt(390, 844);
       setLocale("es");
@@ -4310,7 +4310,7 @@ it.each([
 
 it("offers only the restored card with no provider answer and keeps Pay live without a reader", async () => {
   const { panel, posts } = await restoredCardWindow(false, false, true);
-  expect(panel.querySelector(".summary")!.textContent).toContain("Bill 1");
+  expect(panel.querySelector("wt-dialog")!.heading).toBe("Bill 1");
   const buttons = panel.querySelectorAll<HTMLElement>("[data-record-outcome]");
   expect(buttons).toHaveLength(1);
   const row = buttons[0]!.closest("[data-payment]")!;
@@ -4514,8 +4514,8 @@ it.each(
     expect(windowOf(el)).toBeNull();
     const receipt = ticket(el)!;
     const paid = receipt.shadowRoot!.querySelector("till-paid-screen")!;
-    expect(paid.backLabel).toBe("Find a bill");
-    expect(paid.next).toBe("Back to Find a bill");
+    expect(paid.backLabel).toBe("Bills");
+    expect(paid.next).toBe("Back to Bills");
     const click = async (selector: string) => {
       const button = () => receipt.shadowRoot!.querySelector<HTMLElement>(selector);
       await vi.waitFor(() => expect(button()).toBeTruthy());

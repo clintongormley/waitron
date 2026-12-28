@@ -53,6 +53,8 @@ afterEach(() => {
 describe("Find a bill", () => {
   it("shows the selected debt with its invoice, table, name and amount", async () => {
     const el = await mount();
+    expect(el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.heading).toBe("Birthday");
+    expect(el.shadowRoot!.querySelector(".summary")!.textContent).not.toContain("Birthday");
     expect(el.shadowRoot!.textContent).toContain("Smith family");
     expect(el.shadowRoot!.textContent).toContain("A/12");
     expect(el.shadowRoot!.textContent).toContain("Table 4");
@@ -389,7 +391,7 @@ describe("Find a bill", () => {
         { type: "find-bill-close", detail: { saleId: "sale-1" } },
       ],
       [
-        "Back to results",
+        "Bills",
         "wt-form-actions > wt-button[slot=cancel]",
         { type: "find-bill-close", detail: null },
       ],
@@ -398,12 +400,13 @@ describe("Find a bill", () => {
         "[data-pay]",
         { type: "find-bill-open-pay", detail: { workingOrderId: "wo-1", check: true } },
       ],
-    ])("leaves %s usable", async (_, selector, event) => {
+    ])("leaves %s usable", async (label, selector, event) => {
       const { el, sent } = await mountCardUnanswered();
       const control = el.shadowRoot!.querySelector<
         HTMLElement & { updateComplete: Promise<unknown> }
       >(selector)!;
       await control.updateComplete;
+      if (label === "Bills") expect(control.textContent?.trim()).toBe(label);
       control.shadowRoot!.querySelector("button")!.click();
       await vi.waitFor(() => expect(sent).toEqual([event]));
     });

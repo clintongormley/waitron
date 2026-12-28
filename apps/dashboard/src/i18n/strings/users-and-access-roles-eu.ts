@@ -100,7 +100,7 @@ export const basqueUsersAndAccessRoles = {
   "permission.adjustment.manage.help":
     "Ezarri bertan behera uzteko arrazoiak eta deskontuen arrazoiak eta mugak «Bertan behera uzteak eta deskontuak» atalean. Deskontuak aplikatzeko edo onartzeko beste baimen batzuk behar dira.",
   "permission.booking.manage.help":
-    "Sortu erreserbak «Erreserbak» atalean eta aldatu bertan, «Bilatu bezero bat» atalean edo salmenta-puntuko terminaleko «Bilatu kontu bat» atalean. Ikusi «Eskaerak» atalean nork erreserbatu duen mahaia. Eseri bezeroak, utzi erreserba bertan behera edo adierazi erreserba amaitu dela edo bezeroak ez direla agertu. Bezeroak agertu ez direla adierazteak, erreserba bertan behera uzteak edo itzulketa egiteak erreserbaren ordainketa zuzentzen badu, «Jaulki tiket eta faktura zuzentzaileak» baimena behar da.",
+    "Sortu erreserbak «Erreserbak» atalean eta aldatu bertan, «Bilatu bezero bat» atalean edo salmenta-puntuko terminaleko «Kontuak» atalean. Ikusi «Eskaerak» atalean nork erreserbatu duen mahaia. Eseri bezeroak, utzi erreserba bertan behera edo adierazi erreserba amaitu dela edo bezeroak ez direla agertu. Bezeroak agertu ez direla adierazteak, erreserba bertan behera uzteak edo itzulketa egiteak erreserbaren ordainketa zuzentzen badu, «Jaulki tiket eta faktura zuzentzaileak» baimena behar da.",
   "permission.system.manage.help":
     "Kudeatu segurtasun-kopiak eta hodeiko konexioa, deskargatu berreskuratzeko fitxategiak, kontsultatu diagnostikoa eta berrabiarazi Waitron zerbitzaria. Instalatu zerga-ziurtagiriak eta saiatu berriro zerga-erregistroak bidaltzen. Erlojua edo posta-zerbitzaria aldatzeko, «Kudeatu Waitron zerbitzariak» baimena behar duzu.",
   "permission.node.manage.help":

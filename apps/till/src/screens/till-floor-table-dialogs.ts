@@ -113,8 +113,9 @@ export class FloorTableDialogs {
       this.options.emit("open-table", { tableId: table.id, seated: true, draft: true });
       return;
     }
-    if (needsClearing(table)) {
-      this.options.setClearing(table);
+    const clearing = this.#toClear(table);
+    if (clearing) {
+      this.options.setClearing(clearing);
       return;
     }
     if (needsMovingToday(table)) {
@@ -244,7 +245,7 @@ export class FloorTableDialogs {
     );
   }
 
-  #detailsSheet(): TemplateResult | typeof nothing {
+  #detailsSheet(bookingMove: FloorBookingMove): TemplateResult | typeof nothing {
     const { host, layoutEdits, jobActions, deliveryMove } = this.options;
     const details = this.options.details();
     if (details === null) return nothing;
@@ -260,14 +261,24 @@ export class FloorTableDialogs {
       details.restoreFocus();
     };
     const jobs = host.orderJobs;
-    const declined = jobs?.orders.find(
-      (row) =>
-        !("alert" in row) &&
-        (row.tableId === table.id ||
-          table.party?.tableIds.includes(row.tableId) ||
-          members?.some((member) => member.id === row.tableId)),
-    );
+    const inGroup = (id: string) =>
+      id === table.id ||
+      table.party?.tableIds.includes(id) ||
+      members?.some((member) => member.id === id);
+    const waiting = jobs?.orders.find((row) => "alert" in row && inGroup(row.tableId));
+    const declined = jobs?.orders.find((row) => !("alert" in row) && inGroup(row.tableId));
+    const booked = table.nextReservation?.due
+      ? table
+      : host.tables.find((other) => other.nextReservation?.due && inGroup(other.id));
     return floorDetailsSheet({
+      group: host.tables.filter((each) => inGroup(each.id)),
+      reviewOrder:
+        jobs && waiting && host.offlineAt === undefined && jobs.busy !== waiting.submissionId
+          ? () => {
+              close();
+              jobs.choose(waiting);
+            }
+          : undefined,
       allowOrders:
         jobs && declined && host.offlineAt === undefined && jobs.busy !== declined.submissionId
           ? () => {
@@ -296,13 +307,25 @@ export class FloorTableDialogs {
         }),
       requestBill: (party, requested) => void jobActions.requestBill(party, requested, close),
       todayAction: (event) => layoutEdits.onTodayAction(event),
+      moveBooking:
+        host.canChangeToday && host.offlineAt === undefined && booked
+          ? () => {
+              close();
+              bookingMove.open(booked);
+            }
+          : undefined,
       moveDelivery: host.canChangeToday ? deliveryMove.open : undefined,
     });
   }
 
+  #toClear(table: TableState): TableState | undefined {
+    return needsClearing(table) ? table : this.#mergeOf(table)?.find(needsClearing);
+  }
+
   #detailsPrimary(table: TableState, draft: boolean): FloorDetailsOptions["primary"] {
-    if (needsClearing(table))
-      return { label: "floor.mark_cleared", run: () => this.markCleared(table) };
+    const clearing = this.#toClear(table);
+    if (clearing)
+      return { clearing, label: "floor.mark_cleared", run: () => this.markCleared(clearing) };
     if (needsMovingToday(table))
       return this.options.host.canChangeToday
         ? { label: "floor.mark_moved", run: () => this.markMoved(table) }
@@ -466,7 +489,7 @@ export class FloorTableDialogs {
       },
     )}
     ${this.#waitingDialog("clear")} ${this.#waitingDialog("move")}
-    ${leavingSheet(this.#detailsSheet())} ${leavingSheet(layoutEdits.seatsPrompt())}
+    ${leavingSheet(this.#detailsSheet(bookingMove))} ${leavingSheet(layoutEdits.seatsPrompt())}
     ${leavingSheet(layoutEdits.splitJoined())} ${this.#renameWindow()} ${layoutEdits.joinWith()}
     ${leavingSheet(deliveryMove.render())} ${leavingSheet(bookingMove.render())}`;
   }

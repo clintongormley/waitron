@@ -31,7 +31,6 @@ import { startBatteryReport, type BatteryLike } from "./api/battery-report.js";
 import { WorkingOrderStore } from "./state/working-order.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "./state/draft-sync.js";
 import { TillTableDraft } from "./state/till-table-draft.js";
-import { setTakesBookings } from "./state/find-bill-name.js";
 import { setVenueMode } from "./state/venue-mode.js";
 import { TillOwnTime } from "./screens/till-own-time.js";
 import { StationChoices } from "./screens/station-choices.js";
@@ -174,7 +173,6 @@ export abstract class TillStartup extends LitElement {
   @state() protected screen: Screen = "lock";
   @state() protected activeTabKey?: BuiltInScreen;
   @state() protected drill?: Drill;
-  @state() protected billsMode = false;
   @state() protected floorAllZones = false;
   /** An enrolled KDS display: no login, boots straight into its queue. Set only by {@link boot}. */
   @state() protected deviceMode = false;
@@ -775,7 +773,6 @@ export abstract class TillStartup extends LitElement {
     this.receiptLanguages = till.receiptLanguages ?? [];
     this.onboardingIntent = till.onboardingIntent;
     setVenueMode(till.onboardingIntent);
-    setTakesBookings(till.takesBookings === true);
     this.issuer = { venueName: till.venueName, nif: till.nif };
     this.venueDisplayName = till.venueDisplayName;
     this.courses = till.courses;
@@ -904,7 +901,6 @@ export abstract class TillStartup extends LitElement {
   }
 
   protected async enterSwitchedProfile(session: number): Promise<void> {
-    this.billsMode = false;
     this.floorAllZones = false;
     try {
       const asked = ++this.setupAsked;

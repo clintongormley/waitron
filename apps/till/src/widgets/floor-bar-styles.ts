@@ -6,6 +6,18 @@ import { LANDSCAPE_PHONE, PHONE_WIDTH, POS_WIDE } from "./chooser-styles.js";
 import { floorMenuLayerStyles } from "./floor-menu-layers.js";
 import { screenMenuIconStyles } from "./screen-menu-icon.js";
 
+export const floorTitleStyles = css`
+  padding-inline: calc(5 * var(--wt-space-1));
+  background: var(--wt-color-surface);
+  margin: 0;
+  display: flex;
+  align-items: center;
+  min-height: calc(15 * var(--wt-space-1));
+  font-size: var(--wt-font-size-lg);
+  font-weight: var(--wt-font-weight-bold);
+  border-bottom: 1px solid var(--wt-color-border);
+`;
+
 export const floorZoneMarkStyles = css`
   [data-mark="ready"] {
     --floor-mark-color: var(--wt-color-success);
@@ -160,8 +172,10 @@ export const floorBarStyles = css`
     }
   }
   @media not all and ${unsafeCSS(LANDSCAPE_PHONE)} {
+    .shell:has(> [data-room-title]) {
+      margin-block-start: calc(-1 * var(--room-title-rise, var(--wt-page-padding, 0px)));
+    }
     .shell:has(> [data-room-title]) > .region {
-      margin-block-start: calc(-1 * var(--wt-page-padding, 0px));
       margin-inline: calc(-1 * var(--wt-page-padding, 0px));
     }
   }

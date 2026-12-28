@@ -4802,13 +4802,13 @@ describe("the device profile decides which screens a device offers", () => {
       expect(boards.map(({ label }) => label)).toEqual([t("expo.open")]);
       expect((await openMore(el, "you")).querySelector(".schedule")).not.toBeNull();
       await userEvent.keyboard("{Escape}");
-      expect((await openMore(el)).querySelector(".find-bill")).not.toBeNull();
+      expect((await openMore(el)).querySelector(".find-bill")).toBeNull();
     } finally {
       await page.viewport(previousSize.width, previousSize.height);
     }
   });
 
-  it("gives a till whose profile lacks the switches only Find a bill", async () => {
+  it("offers no optional screens without profile switches", async () => {
     const el = await signIn("till", ["print-receipt"]);
     expect(affordances(el)).toEqual(["find-bill"]);
     for (const name of ["station", "expo", "schedule"]) expect(headerButton(el, name)).toBeNull();

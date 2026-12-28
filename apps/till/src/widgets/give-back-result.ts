@@ -241,7 +241,7 @@ export const endedFoot = (
   main: backToReceipt(on.close, "primary", { loading: busy, disabled: busy }),
   others: [
     html`<wt-button variant="secondary" data-find-bill .disabled=${busy} @click=${on.findBill}
-      >${t("find_bill.title")}</wt-button
+      >${t("floor.bills")}</wt-button
     >`,
   ],
 });

@@ -73,11 +73,10 @@ export function zoneCycle(
   zones: readonly FloorZone[],
   offerAllZones: boolean,
   counters: readonly { id: string; name: string }[],
-  bills = false,
 ): ZonePage[] {
   const rooms = tabs.filter(({ key }) => seatsGuests(zones.find(({ id }) => id === key)));
   return [
-    ...(offerAllZones && (rooms.length > 0 || (bills && counters.length > 0))
+    ...(offerAllZones && rooms.length > 0
       ? [{ key: ALL_ZONES_KEY, name: t("floor.all_zones") }]
       : []),
     ...rooms,

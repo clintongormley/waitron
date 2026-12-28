@@ -1,3 +1,4 @@
+import { billOptions, billRow, openPage } from "../test/find-bill-fixtures.js";
 import { balanceOf, line } from "../test/bill-pay-app.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import { chooseRoom, navigate } from "../test/floor-navigation.js";
@@ -1078,8 +1079,21 @@ describe("till-app: the bill a table opens", () => {
       joinSeats: null,
       zoneRevision: 0,
     } as const;
+    const bill = {
+      ...billRow({
+        workingOrderId: "wo-5",
+        tables: ["T4"],
+        label: null,
+        partyId: "v1",
+        zoneId: "z1",
+      }),
+      unsent: true,
+    };
     const { el } = await mountApp({
       ...twoBills,
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions: vi.fn().mockResolvedValue(openPage([bill])),
+      getFindBill: vi.fn().mockResolvedValue(bill),
       getDeviceIdentity: vi
         .fn()
         .mockResolvedValue({ deviceId: `floor-${view}`, formFactor: "pos" }),
@@ -1094,7 +1108,7 @@ describe("till-app: the bill a table opens", () => {
 
     if (view === "list") {
       await navigate(el, "Bills");
-      await unsentRow("T4").click({ timeout: 1_000 });
+      await page.getByRole("button", { name: /T4 .*Not sent/ }).click({ timeout: 1_000 });
     } else if (view === "tray") {
       await chooseRoom(el, "z1");
       floor(el)!.shadowRoot!.querySelector<HTMLButtonElement>('[data-tray-table="t4"]')!.click();
@@ -1249,6 +1263,35 @@ describe("till-app: Not sent after leaving a table", () => {
     await tap(el, "Beer");
     return { el, answer };
   }
+
+  it("reads Bills after the dish just added to the table has been saved", async () => {
+    const listTransactions = vi.fn().mockResolvedValue(openPage([]));
+    const { el, answer } = await leaveT4ForT9(phone, {
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions,
+    });
+    try {
+      await navigate(el, "Bills");
+      await vi.waitFor(() => expect(api.saveDraft).toHaveBeenCalledOnce());
+      expect(listTransactions).not.toHaveBeenCalled();
+    } finally {
+      answer();
+    }
+    await vi.waitFor(() => expect(listTransactions).toHaveBeenCalled());
+  });
+
+  it("still opens Bills after a failed save and retains the unsent dish", async () => {
+    const listTransactions = vi.fn().mockResolvedValue(openPage([]));
+    const { el, answer } = await leaveT4ForT9(phone, {
+      findBillOptions: vi.fn().mockResolvedValue(billOptions),
+      listTransactions,
+    });
+    await navigate(el, "Bills");
+    answer("failed");
+    await vi.waitFor(() => expect(listTransactions).toHaveBeenCalled());
+    await toFloor(el);
+    await expect.element(unsentRow("T4")).toBeVisible();
+  });
 
   async function openT9(el: TillApp): Promise<void> {
     await toFloor(el);

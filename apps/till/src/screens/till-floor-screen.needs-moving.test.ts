@@ -14,7 +14,6 @@ import {
   resetPage,
   revealFloorCard,
   sizeActionsAsTheTill,
-  toggleFloorView,
   usePhoneFont,
 } from "../widgets/test-helpers.js";
 import { es } from "../i18n/strings.js";
@@ -122,6 +121,8 @@ const row = (el: TillFloorScreen, id: string) =>
   el.shadowRoot!.querySelector<HTMLElement>(`.floor-job-rows [data-job-table="${id}"]`)!;
 const rowOpener = (el: TillFloorScreen, id: string) =>
   row(el, id).querySelector<HTMLElement>(".floor-job-open")!;
+const openJob = (el: TillFloorScreen, id: string) =>
+  page.elementLocator(row(el, id)).getByRole("button", { name: t("floor.job_move") });
 const rowMarkMoved = (el: TillFloorScreen, id: string) =>
   row(el, id).querySelector<WtButton>(".floor-job-answers wt-button")!;
 
@@ -131,7 +132,7 @@ async function pressInWindow(
   id: string,
   which: "leave-here" | "mark-moved",
 ): Promise<void> {
-  await userEvent.click(rowOpener(el, id));
+  await userEvent.click(openJob(el, id));
   await el.updateComplete;
   await userEvent.click(moveDialog(el)!.querySelector(`[data-${which}]`)!);
   await settle(el);
@@ -173,7 +174,8 @@ async function tap(el: TillFloorScreen, tableId: string): Promise<void> {
 
 /** Shows List, where a table that needs moving has its row. */
 async function toList(el: TillFloorScreen): Promise<void> {
-  await toggleFloorView(el);
+  el.wideFloor = true;
+  await el.updateComplete;
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector('.floor-job-rows [data-job="moving"]')).not.toBeNull(),
   );
@@ -196,7 +198,7 @@ async function openRoomFromHome(el: TillFloorScreen): Promise<void> {
   await userEvent.click(room);
   await el.updateComplete;
   expect(mapOf(el).fitKey).toBe("z1");
-  el.bills = true;
+  el.wideFloor = true;
   await el.updateComplete;
 }
 
@@ -304,7 +306,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     if (allZones) await openRoomFromHome(el);
     else await toList(el);
     await vi.waitFor(() => expect(row(el, "t3")).not.toBeNull());
-    expect(el.shadowRoot!.querySelector("wt-floor-map")).toBeNull();
+    expect(mapOf(el).tables.map((table) => table.id)).toContain("t3");
 
     expect(freeGroup(el)).toEqual([{ heading: "2 tables free", tables: ["t4", "t5"] }]);
     await revealFloorCard(card(el, "t4"));
@@ -348,7 +350,7 @@ describe("till-floor-screen: a table that needs moving", () => {
       const el = await mount([table, planned("t4", 30)], api);
       await toList(el);
 
-      await userEvent.click(rowOpener(el, "t3"));
+      await userEvent.click(openJob(el, "t3"));
       await el.updateComplete;
       expect(moveDialog(el)!.heading).toBe("3 needs moving");
       expect(footer(el)).toEqual(["Cancel", "Leave it here", "Mark moved"]);
@@ -416,7 +418,7 @@ describe("till-floor-screen: a table that needs moving", () => {
     await pressInWindow(el, "t3", "leave-here");
     el.selectedZoneId = "z2";
     await settle(el);
-    expect(el.bills).toBe(true);
+    expect(el.shadowRoot!.querySelector("[data-floor-job-list]")).not.toBeNull();
     await userEvent.click(rowMarkMoved(el, "t4"));
     await vi.waitFor(() => expect(api.markMovedToday).toHaveBeenCalledWith("t4", 6));
     first.answer();
@@ -428,7 +430,8 @@ describe("till-floor-screen: a table that needs moving", () => {
       { ...moving("t3", 12), condition: "needs_clearing" },
       planned("t4", 30),
     ]);
-    await toggleFloorView(el);
+    el.wideFloor = true;
+    await el.updateComplete;
 
     const rows = [...el.shadowRoot!.querySelectorAll<HTMLElement>('[data-job-table="t3"]')];
     expect(rows.map((row) => row.dataset.job)).toEqual(["clearing"]);
@@ -564,7 +567,7 @@ describe("till-floor-screen: a table that needs moving", () => {
 
     await toList(el);
     expect(row(el, "t3").querySelector("wt-button")).toBeNull();
-    await userEvent.click(rowOpener(el, "t3"));
+    await userEvent.click(openJob(el, "t3"));
     await el.updateComplete;
     expect(footer(el)).toEqual(["Cancel"]);
     await userEvent.click(moveDialog(el)!.querySelector("[data-move-cancel]")!);
@@ -693,7 +696,7 @@ describe("till-floor-screen: a table that needs moving", () => {
 
     expect(rowMarkMoved(el, "t3").disabled).toBe(true);
     expect(rowOpener(el, "t3").getAttribute("aria-disabled")).toBe("true");
-    await userEvent.click(rowOpener(el, "t3"), { force: true });
+    await userEvent.click(openJob(el, "t3"), { force: true });
     await userEvent.click(rowMarkMoved(el, "t3"), { force: true });
     await settle(el);
     expect(moveDialog(el)).toBeNull();
@@ -706,7 +709,7 @@ describe("till-floor-screen: a table that needs moving", () => {
       const api = stubApi();
       const el = await mount([moving("t3", 12)], api);
       await toList(el);
-      await userEvent.click(rowOpener(el, "t3"));
+      await userEvent.click(openJob(el, "t3"));
       el.offlineAt = Date.now();
       await el.updateComplete;
 
@@ -729,7 +732,7 @@ describe("till-floor-screen: a table that needs moving", () => {
       expect(row(el, "t3").querySelector(".floor-job-name")!.textContent).toBe("Window");
       expect(floorJobRows(el, "t3")).toEqual([{ job: "moving", words, marks: [] }]);
 
-      await userEvent.click(rowOpener(el, "t3"));
+      await userEvent.click(openJob(el, "t3"));
       await el.updateComplete;
       expect(moveDialog(el)!.heading).toBe(heading);
       expect(footer(el)).toEqual(buttons);
@@ -855,7 +858,8 @@ describe("till-floor-screen: a table that needs moving", () => {
     await toList(el);
     await pressInWindow(el, "t3", "leave-here");
 
-    await toggleFloorView(el);
+    el.wideFloor = false;
+    await el.updateComplete;
     await tap(el, "t3");
     moveDialog(el)!.querySelector<HTMLElement>("[data-mark-moved]")!.click();
     await settle(el);

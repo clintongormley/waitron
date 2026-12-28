@@ -11,7 +11,7 @@ export const galicianFindBill = {
   "find_bill.invoice_none": "Non hai facturas completas que coincidan",
   "find_bill.invoice_load_failed": "Non se puido abrir a factura.",
   "find_bill.receipt_gone": "Este tícket xa non está dispoñible.",
-  "find_bill.title": "Busca unha conta",
+  "floor.destination_bill_search": "Busca unha conta",
   "find_bill.search": "Número de factura, nome ou mesa",
   "find_bill.search_action": "Busca",
   "find_bill.query_required": "Escribe un número de factura, un nome ou unha mesa",
@@ -22,7 +22,6 @@ export const galicianFindBill = {
   "find_bill.left": "Marcharon sen pagar",
   "find_bill.reader_unanswered":
     "O lector de tarxetas non respondeu. Pode que o pagamento se completase.",
-  "find_bill.back": "Volve aos resultados",
   "find_bill.reopen_counter": "o Mostrador",
   "find_bill.reopen_at": "Reabre en",
   "find_bill.reopen_no_tables": "Non hai mesas para escoller.",

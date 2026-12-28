@@ -1,3 +1,4 @@
+import type { TillApi } from "../api/client.js";
 import { readyToHandOver } from "../state/counter-ready.js";
 import type { BillRefunds } from "./till-bill-refund.js";
 import type { BillRow } from "../api/find-bill-types.js";
@@ -62,6 +63,33 @@ export function billSnapshot(
   };
 }
 
+export function findBill(h: FoundBillOpeningHost, bills: FoundBillOpening) {
+  if (h.drill?.kind === "find-bill") {
+    bills.cancelFindBillRead();
+    h.setFindBillError(undefined);
+    h.renderRoot().querySelector("till-find-bill-screen")?.startAgain();
+    return;
+  }
+  const { opening } = h;
+  opening.requestLeave(async () => {
+    if (opening.tableMenuActive()) {
+      const visit = opening.orderVisit();
+      const session = h.operatorSession();
+      if (opening.draftReady()) await opening.flushDraft(true);
+      if (
+        visit !== opening.orderVisit() ||
+        session !== h.operatorSession() ||
+        !opening.tableMenuActive()
+      )
+        return;
+    }
+    bills.cancelFindBillRead();
+    h.setFindBillError(undefined);
+    h.historicalReceipt = null;
+    h.navigation().pushDrill({ kind: "find-bill" });
+  });
+}
+
 export function selectBill(
   h: FoundBillOpeningHost,
   opening: FoundBillOpening,
@@ -73,16 +101,45 @@ export function selectBill(
     void opening.onFindBillOpen(row.workingOrderId, row.deferred ? { paid: true } : undefined);
 }
 
+export function openUnpaidOrder(
+  h: FoundBillOpeningHost,
+  row: Awaited<ReturnType<TillApi["getFindBill"]>>,
+) {
+  if (
+    row.state !== "unpaid" ||
+    row.pendingReader ||
+    row.countedPending ||
+    row.restoredCardIds?.length ||
+    row.failedCountedCard ||
+    row.copiedCollection ||
+    row.collectionStatus ||
+    h.paymentSent(row.workingOrderId)
+  )
+    return false;
+  return openCounterOrder(h, row, false);
+}
+
 export function openReadyOrder(h: FoundBillOpeningHost, row: BillRow) {
+  return openCounterOrder(h, row, true);
+}
+
+function openCounterOrder(h: FoundBillOpeningHost, row: BillRow, readyOnly: boolean) {
   const view = h.renderRoot().querySelector("till-find-bill-screen");
   const order = view?.snapshot?.orders.find((o) => o.id === row.workingOrderId);
-  if (!view || !order || !row.zoneId || !readyToHandOver(order)) return false;
+  if (!view || !order || !row.zoneId) return false;
+  const ready = readyToHandOver(order);
+  if (readyOnly && !ready) return false;
+  if (
+    !readyOnly &&
+    !("status" in order && order.status === "placed" && order.zoneId === row.zoneId)
+  )
+    return false;
   if (!view.snapshot?.canOpen(row.zoneId, order.id)) return false;
   view.dispatchEvent(
     new CustomEvent("open-parked", {
       bubbles: true,
       composed: true,
-      detail: { id: row.workingOrderId, zoneId: row.zoneId, placed: true, ready: true },
+      detail: { id: row.workingOrderId, zoneId: row.zoneId, placed: true, ready },
     }),
   );
   return true;

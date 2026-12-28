@@ -8,7 +8,7 @@ import {
   mountWidget,
   pageAt,
   resetPage,
-  toggleFloorView,
+  showUnmappedRoom,
 } from "../widgets/test-helpers.js";
 import { setLocale } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -604,7 +604,7 @@ describe("till-floor-screen: the details sheet's changes for today", () => {
     const el = await mount([planned("t1", 2)], api);
     const refreshes = countRefreshes(el);
     await press(el, "t1", "take-off");
-    await toggleFloorView(el);
+    await showUnmappedRoom(el);
     expect(el.shadowRoot!.querySelector("[data-floor-list]")).toBeVisible();
     pending.reject({
       code: "table.booked",

@@ -799,7 +799,7 @@ Use [`typedMoney()`](../../packages/ui/src/bill-money/amount-field.ts) for amoun
 
 Use [`paymentStatusText(locale, paid, stopRequested)`](../../packages/ui/src/bill-money/part-paid.ts) for the status text. Pass `true` for the last argument once the server accepts a stop request. A confirmed payment takes precedence.
 
-Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Find a bill, View payments and the closed receipt. Overpaid shows all of `overpaid`. Use `overpaidOf(balance)` for the part a button may refund or keep; it leaves out `overpaidInAdvances`. For guest orders, pass the translated “To be returned” as the third argument to `billPayBalance` to replace “Overpaid”.
+Use [`billPayBalance(balance, locale)`](../../packages/ui/src/bill-money/balance.ts) for the totals in Bills, View payments and the closed receipt. Overpaid shows all of `overpaid`. Use `overpaidOf(balance)` for the part a button may refund or keep; it leaves out `overpaidInAdvances`. For guest orders, pass the translated “To be returned” as the third argument to `billPayBalance` to replace “Overpaid”.
 On the table, use [`paidOnBill(balance)`](../../apps/till/src/state/bill-payment.ts), `tipRow(balance)` and `alreadyRefundedRow(balance)` for the same figures.
 On the till, import the two rows, `billPayBalance` and `paymentHistory` from [`bill-payments-list.ts`](../../apps/till/src/widgets/bill-payments-list.ts). These functions supply the till’s language.
 On a cancelled bill, Overpaid includes the remaining tip. Leave out the separate Tip line.
@@ -1097,7 +1097,7 @@ What each element sends, and what its code does not show at a glance:
   returns `false` so it preserves the last closed app error.
   Pass additional refusals to `RefusalBox.render` after `tabCovered`. Give each its own `value`,
   message (`said`) and optional `close` callback. Pay uses the notice or amount warning as its value.
-  On the Find a bill list, use `RefusalFoot` with `inStack: true` and pass its boxes to `localRefusals` above any late card decline.
+  On the Bills list, use `RefusalFoot` with `inStack: true` and pass its boxes to `localRefusals` above any late card decline.
   For a receipt or refund acknowledgment, pass the page message through the default slot of `till-ticket-view` or
   `till-refund-acknowledgment`. It appears above the receipt or refund actions.
   For a board or schedule, include `localRefusalStyles` and pass each `refusalBox` to `localRefusals`. Give each box a `close` callback and a `resting` target for focus.
@@ -1902,7 +1902,7 @@ owns it and emits `wt-sort-change`.
 **One search rule.** The table, `wt-combobox`, the screens with their own search and the server's
 searches all use the matcher in `@waitron/shared` (`textSearch`, `packages/shared/src/text-search.ts`;
 the venue store registers it with SQLite as `waitron_search_rank`). The till's search of
-receipts, corrections and refunds in Find a bill is the exception: while the box's list of
+receipts, corrections and refunds in Bills is the exception: while the box's list of
 customers is ready it searches that list (`apps/server/src/customer-search-list.ts`), where one or
 two letters match only the start of a word. A number typed in full comes first, then an amount
 written as money, then the newest. Until the list is ready, after it fails, and for Overpaid, it
@@ -2823,7 +2823,7 @@ editor and Fix my hours, below):
   `screens/till-table-order-screen.bill-controls.a11y.test.ts` ("A803 quiet Pay", both themes).
   **Exception: Cash and Other card machine on Pay while a card payment is unconfirmed** (owner,
   10 Dec 2026, A1945). On a presented bill’s Pay, draw both buttons as `unavailable`.
-  In Find a bill, use `heldRemainder` when the reader holds the full remaining amount and the
+  In Bills, use `heldRemainder` when the reader holds the full remaining amount and the
   box has yet to offer a choice. A tap sends nothing. Explain why with
   `deferred_close.payment_unconfirmed`. When the reader holds only part, keep the rest payable.
   Guards: in `apps/till/src/`, `widgets/presented-pay-dialog.test.ts` ("while a card payment is
@@ -3676,9 +3676,7 @@ over Collect, in that order.
 Counters come before seating areas at every width. Each zone opens from a
 `wt-choice-tile` row. Its hint shows the top alert or the free or ready count. Parked orders
 follow the zones and open by order and counter id. Pending transfers sit above the rows.
-Bills in the bottom bar opens the list for all zones. Pass a list renderer to `floorOverview` for each room.
-Use `billTableRow` on phones and `floorListCard` on wide tills. Unpaid sent Counter orders
-follow Parked under Preparing.
+Bills in the bottom bar opens the searchable list for all zones in `till-find-bill-screen`.
 
 ### The order's sent rows (till)
 

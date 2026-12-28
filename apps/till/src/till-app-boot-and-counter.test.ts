@@ -8,7 +8,7 @@ import { receiptLine, appRefusal, appRefusals, pressOrder } from "../test/order-
 import { invoiceBack, invoiceScreen } from "../test/invoice-screen.js";
 import { openTestTable } from "../test/open-test-table.js";
 import { idleLiveReadFor, openAllZones } from "./widgets/test-helpers.js";
-import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
+import { navigate } from "../test/floor-navigation.js";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
 import { deviceZonesFixture, deviceZonesFor } from "../test/device-zones.js";
 import { passBoard, passCard, passItem } from "../test/pass-board-fixtures.js";
@@ -8715,19 +8715,7 @@ it.each(retirementActionLooks)(
       await toCounter(el);
       setLocale(locale);
       await flush(el);
-      const menu =
-        shell(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-row-actions"]>(
-          '[data-test="more-menu"]',
-        );
-      if (menu !== null) {
-        await menu.updateComplete;
-        await userEvent.click(menu.shadowRoot!.querySelector("button")!);
-        await menu.updateComplete;
-        await slidIn(actionSheetPart(menu.shadowRoot!));
-      }
-      const find = shell(el)!.shadowRoot!.querySelector<HTMLElement>(".find-bill")!;
-      expect(find).not.toBeNull();
-      await userEvent.click(find);
+      await navigate(el, "Bills");
       await flush(el);
       const screen =
         el.shadowRoot!.querySelector<

@@ -15,7 +15,6 @@ import { paymentRowStyles } from "./bill-pay-dialog-styles.js";
 import { restoredPayments } from "./bill-payments-list.js";
 import { billUnsentText } from "../state/bill-unsent.js";
 import type { FoundBillError } from "../state/found-bill-pay.js";
-import { findBillName } from "../state/find-bill-name.js";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { compareDecimal, decimal, formatMoney } from "@waitron/shared";
@@ -417,7 +416,7 @@ export class TillFindBillDialog extends LitElement {
       ${trackDialog()}
       ?data-behind-pay=${this.behindPay}
       .open=${this.active}
-      .heading=${this.choosingPlace ? t("find_bill.reopen_at") : findBillName()}
+      .heading=${this.choosingPlace ? t("find_bill.reopen_at") : bill.label || this.#reference(bill) || t("floor.unsent_bill_unnumbered")}
       .dismissible=${!this.busy && !this.unconfirmed}
       @wt-close=${this.#closed}
     >
@@ -476,9 +475,9 @@ export class TillFindBillDialog extends LitElement {
     const actions = saleId !== undefined || deferred || reopen;
     return html`<div class="body">
       <div class="summary">
-        <span>${this.#reference(bill)} ${bill.label ?? ""}</span
-        ><span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span
-        ><strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
+        ${bill.label && this.#reference(bill) ? html`<span>${this.#reference(bill)}</span>` : nothing}
+        <span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span>
+        <strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
       </div>
       ${paymentSlipButton(this.paymentSlip)}
       ${
@@ -561,7 +560,7 @@ export class TillFindBillDialog extends LitElement {
           .disabled=${this.busy || this.unconfirmed}
           @click=${() => this.#back()}
         >
-          ${t("find_bill.back")}</wt-button
+          ${t("floor.bills")}</wt-button
         >
         ${
           this.#payable(bill)

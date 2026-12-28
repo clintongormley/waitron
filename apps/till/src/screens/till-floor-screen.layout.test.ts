@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   cleanupWidgets,
   mountWidget,
-  toggleFloorView,
+  showUnmappedRoom,
   floorRooms,
   pageAt,
   resetPage,
@@ -117,7 +117,7 @@ describe("till-floor-screen: the layout banner", () => {
     const map = el.shadowRoot!.querySelector("wt-floor-map")!;
     expect(follows(bannerOf(el)!, map)).toBe(true);
 
-    await toggleFloorView(el);
+    await showUnmappedRoom(el);
     const list = el.shadowRoot!.querySelector(".grid")!;
     expect(statusText(el)).toBe("Dinner layout is ready.");
     expect(follows(bannerOf(el)!, list)).toBe(true);

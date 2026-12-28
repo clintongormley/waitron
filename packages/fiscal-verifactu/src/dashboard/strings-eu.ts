@@ -296,7 +296,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.send": "Bidali ordezko tiketa",
   "fiscal_filing.put_right.replace.send_full": "Bidali ordezko faktura",
   "fiscal_filing.put_right.replace.issued":
-    "Ordezko tiketa jaulki da. Inprimatzeko, ireki salmenta-puntuko terminal batean, «Bilatu kontu edo tiket bat» atalean.",
+    "Ordezko tiketa jaulki da. Inprimatzeko, ireki salmenta-puntuko terminal batean, «Kontuak» atalean.",
   "fiscal_filing.put_right.replace.issued_emailed":
     "Ordezko tiketa jaulki da. Bezeroari posta elektronikoz bidaltzen ari zaio.",
   "fiscal_filing.put_right.replace.issued_emailed_full":
@@ -306,7 +306,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.replace.issued_printed_full":
     "Ordezko faktura jaulki eta inprimagailura bidali da.",
   "fiscal_filing.put_right.replace.issued_not_emailed":
-    "Ordezko faktura jaulki da, baina ez da inprimatu, ezta posta elektronikoz bidali ere. Inprimatzeko edo posta elektronikoz bidaltzeko, ireki salmenta-puntuko terminal batean, «Bilatu kontu edo tiket bat» atalean.",
+    "Ordezko faktura jaulki da, baina ez da inprimatu, ezta posta elektronikoz bidali ere. Inprimatzeko edo posta elektronikoz bidaltzeko, ireki salmenta-puntuko terminal batean, «Kontuak» atalean.",
   "fiscal_filing.put_right.none.not-yet":
     "Waitronek oraindik ezin du kasu hau zuzendu. Kasuak irekita jarraitzen du.",
   "fiscal_filing.put_right.none.full-invoice":

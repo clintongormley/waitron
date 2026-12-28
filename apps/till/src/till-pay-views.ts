@@ -176,7 +176,7 @@ export class TillPayViews {
       (zone) => zone.id === this.options.bill.counterServiceZoneId,
     )?.name;
     const counterBack =
-      open.surface === "counter" && quiet ? t(open.found ? "find_bill.title" : "tab.counter") : "";
+      open.surface === "counter" && quiet ? t(open.found ? "floor.bills" : "tab.counter") : "";
     const openingBack =
       counterBack && counterZone && !open.found ? `${counterBack} · ${counterZone}` : counterBack;
     const counterBillName =
@@ -592,7 +592,7 @@ export class TillPayViews {
         ...this.options.settlement().view(),
         ...(document.surface === "counter" && document.earlierCards?.counted
           ? {
-              table: t(document.found ? "find_bill.title" : "tab.counter"),
+              table: t(document.found ? "floor.bills" : "tab.counter"),
               backLabel: document.found ? undefined : t("paid.counter_back"),
             }
           : {}),

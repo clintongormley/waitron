@@ -66,7 +66,6 @@ export interface CounterZoneSummary {
   preparing: number;
   timedPreparing?: readonly TimedCounterOrder[];
   parked: number;
-  billOrders?: readonly CounterFloorOrder[];
   parkedOrders?: readonly HeldOrderSummary[];
 }
 
@@ -117,9 +116,6 @@ export function counterZoneSummaries(
       timedPreparing,
       parked: parkedOrders.length,
       parkedOrders,
-      billOrders: rows.flatMap(({ order }) =>
-        isHeldCounterOrder(order) || order.status === "placed" ? [order] : [],
-      ),
     };
   });
 }

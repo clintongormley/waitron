@@ -1,3 +1,6 @@
+import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
+import { applyTokens } from "@waitron/ui";
+import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { deferred } from "../test/clock-app.js";
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
@@ -57,6 +60,8 @@ import {
 } from "../test/till-app-fixture.js";
 import {
   alertShown,
+  floor,
+  floorZone,
   openTable,
   counterOrderAfterCard,
   sendCounterAndReopen,
@@ -73,6 +78,8 @@ import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helper
 usePressClock();
 
 describe("A737 Find a bill page", () => {
+  const selectedTab = (el: TillApp) =>
+    shell(el)!.shadowRoot!.querySelector('[data-floor-bar] > [aria-current="page"]');
   const pageOf = (el: TillApp) =>
     el.shadowRoot!.querySelector<TillFindBillScreen>("till-find-bill-screen");
   const refusedEmail = {
@@ -106,7 +113,8 @@ describe("A737 Find a bill page", () => {
       ...overrides,
     });
     const counter = await toCounter(el, basket);
-    emit(shell(el)!, "find-bill");
+    if (basket) emit(shell(el)!, "find-bill");
+    else await navigate(el, "Bills");
     await flush(el);
     expect(pageOf(el), "Find a bill is a full page").not.toBeNull();
     await vi.waitFor(() =>
@@ -230,6 +238,80 @@ describe("A737 Find a bill page", () => {
       });
       expect(pageOf(el)).toBe(view);
       expect(getFindBill).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    [390, false],
+    [1280, false],
+    [390, true],
+    [1280, true],
+  ] as const)(
+    "keeps Bills selected on a second tap and both headings below notices at %i px, update %s",
+    async (width, update) => {
+      const root = document.documentElement;
+      const themed = root.hasAttribute("data-wt-theme-root");
+      applyTokens(root);
+      if (!themed) onTestFinished(() => root.removeAttribute("data-wt-theme-root"));
+      await pageAt(width, 844);
+      try {
+        const printerWarning = {
+          owner: "box",
+          key: "printer.ticket_failed:p1",
+          code: "printer.ticket_failed",
+          severity: "warning",
+          params: { printer: "Kitchen", printerId: "p1" },
+        };
+        const { el, view } = await open(
+          {
+            getTablesState: vi.fn().mockResolvedValue([openTable]),
+            listZones: vi.fn().mockResolvedValue([floorZone]),
+            getDeviceEquipment: vi.fn().mockResolvedValue({
+              ...receiptPrinterEquipment(),
+              notices: update ? [] : [printerWarning],
+            }),
+          },
+          false,
+        );
+        el.parentElement!.style.blockSize = "100%";
+        if (update) {
+          window.dispatchEvent(new Event(BUILD_CHANGED_EVENT));
+          await flush(el);
+        }
+        const strip = el.shadowRoot!.querySelector("till-notice-strip")!;
+        const warning = update
+          ? el.shadowRoot!.querySelector("[data-test=update-bar]")!
+          : strip.shadowRoot!.querySelector('[data-notice-tone="warning"]')!;
+        const title = view.shadowRoot!.querySelector("wt-top-bar")!;
+        expect(title.shadowRoot!.querySelector("[part=back] wt-button")).toBeNull();
+        const expectBelowNotice = (heading: Element) => {
+          const notice = warning.getBoundingClientRect();
+          expect(notice.height).toBeGreaterThan(0);
+          expect(heading.getBoundingClientRect().top).toBeGreaterThanOrEqual(notice.bottom);
+        };
+        expectBelowNotice(title);
+        const search = view
+          .shadowRoot!.querySelector('wt-input[name="search"]')!
+          .shadowRoot!.querySelector("input")!;
+        await userEvent.fill(page.elementLocator(search), "0091");
+        await navigate(el, "Bills");
+        await flush(el);
+        expect(pageOf(el)).toBe(view);
+        expect.soft(search.value).toBe("");
+        expect.soft(title.getBoundingClientRect().height).toBe(60);
+        expect(
+          title.shadowRoot!.querySelector("h2")!.getBoundingClientRect().left -
+            title.getBoundingClientRect().left,
+        ).toBe(20);
+        expect(selectedTab(el)?.textContent?.trim()).toBe(t("floor.bills"));
+        await chooseRoom(el, "z1");
+        await flush(el);
+        const room = floor(el)!.shadowRoot!.querySelector("h1")!;
+        expect(room.getBoundingClientRect().height).toBeGreaterThan(0);
+        expectBelowNotice(room);
+      } finally {
+        await resetPage();
+      }
     },
   );
 
@@ -479,7 +561,8 @@ describe("A737 Find a bill page", () => {
     });
     emit(view, "find-bill-open", { row: billRow() });
     await vi.waitFor(() => expect(getFiledTicket).toHaveBeenCalledOnce());
-    emit(view, "find-bill-back");
+    history.back();
+    await vi.waitFor(() => expect(pageOf(el)).toBeNull());
     await flush(el);
     finish(saleResult);
     await flush(el);
@@ -518,7 +601,8 @@ describe("A737 Find a bill page", () => {
     });
     emit(view, "find-bill-open", { row: billRow() });
     await vi.waitFor(() => expect(retrieveWorkingOrder).toHaveBeenCalledOnce());
-    emit(view, "find-bill-back");
+    history.back();
+    await vi.waitFor(() => expect(pageOf(el)).toBeNull());
     await flush(el);
     counter.store.addProduct(coffee, "2");
     const id = counter.store.id;
@@ -549,16 +633,16 @@ describe("A737 Find a bill page", () => {
     expect(el.shadowRoot!.querySelector("till-bill-pay-dialog")).toBeNull();
     expect(appText(el)).not.toContain(t("held.stale"));
   });
-  it("opens only from More as a page and Back preserves the counter basket", async () => {
-    const { el, counter, view } = await open();
+  it("opens without a duplicate in More and Back preserves the counter basket", async () => {
+    const { el, counter } = await open();
     counter.store.addProduct(coffee, "2");
     await flush(el);
     const sh = shell(el)!;
     expect(sh.shadowRoot!.querySelector(".session > .find-bill")).toBeNull();
-    expect(sh.shadowRoot!.querySelector("[data-test=more-menu] .find-bill")).not.toBeNull();
+    expect(sh.shadowRoot!.querySelector("[data-test=more-menu] .find-bill")).toBeNull();
     expect(el.shadowRoot!.querySelector("till-find-bill-dialog")).toBeNull();
     expect(location.pathname).toContain("/view/find-bill");
-    emit(view, "find-bill-back");
+    history.back();
     await expect.poll(() => location.pathname).toBe("/app/tabs/counter/pane/basket");
     await flush(el);
     expect(pageOf(el)).toBeNull();
@@ -787,7 +871,8 @@ describe("A737 Find a bill page", () => {
     const { el, view } = await open({ getTransactionReceipt });
     emit(view, "find-transaction-open", { row: transactionRow() });
     await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalled());
-    emit(view, "find-bill-back");
+    history.back();
+    await vi.waitFor(() => expect(pageOf(el)).toBeNull());
     await flush(el);
     resolve(saleResult);
     await flush(el);
@@ -923,7 +1008,7 @@ describe("A737 Find a bill page", () => {
     const { el, view } = await open({ getTransactionReceipt });
     emit(view, "find-transaction-open", { row: transactionRow() });
     await vi.waitFor(() => expect(getTransactionReceipt).toHaveBeenCalledTimes(1));
-    emit(view, "find-bill-back");
+    history.back();
     await expect.poll(() => location.pathname).toBe("/app/tabs/counter/pane/basket");
     await flush(el);
     expect(getTransactionReceipt.mock.calls[0]![1].signal.aborted).toBe(true);
@@ -1016,10 +1101,13 @@ describe("A737 Find a bill page", () => {
       expect(findPath).toBe("/app/tabs/floor/view/find-bill");
       emit(view, "find-transaction-open", { row: transactionRow() });
       await expect.poll(() => ticket(el)).not.toBeNull();
+      expect(view.hidden).toBe(true);
+      expect(selectedTab(el)).toBeNull();
       history.back();
       await expect.poll(() => ticket(el)).toBeNull();
       expect(location.pathname).toBe(findPath);
       expect(pageOf(el)).toBe(view);
+      expect(selectedTab(el)?.textContent?.trim()).toBe(t("floor.bills"));
       expect(view.hidden).toBe(false);
     } finally {
       await resetPage();
@@ -1418,8 +1506,10 @@ describe("A737 Find a bill page", () => {
       const { el, view } = await open({ getTenderRefundAcknowledgment });
       emit(view, "find-transaction-open", { row: refundRow() });
       await vi.waitFor(() => expect(getTenderRefundAcknowledgment).toHaveBeenCalledOnce());
-      if (departure === "back") emit(view, "find-bill-back");
-      else if (departure === "api") el.api = { ...el.api } as unknown as TillApi;
+      if (departure === "back") {
+        history.back();
+        await vi.waitFor(() => expect(pageOf(el)).toBeNull());
+      } else if (departure === "api") el.api = { ...el.api } as unknown as TillApi;
       else if (departure === "detach") el.remove();
       else emit(shell(el)!, "logout");
       await flush(el);
@@ -1769,19 +1859,13 @@ describe("A737 Find a bill page", () => {
       }
     },
   );
-  it("Back returns keyboard focus to More", async () => {
-    const { el, view } = await open({}, false);
-    await userEvent.click(
-      page.elementLocator(
-        view
-          .shadowRoot!.querySelector("wt-top-bar")!
-          .shadowRoot!.querySelector("wt-button")!
-          .shadowRoot!.querySelector("button")!,
-      ),
-    );
+  it("Back returns keyboard focus to Bills", async () => {
+    const { el } = await open({}, false);
+    history.back();
+    await vi.waitFor(() => expect(pageOf(el)).toBeNull());
     await flush(el);
-    const menu = shell(el)!.shadowRoot!.querySelector("[data-test=more-menu]")!;
-    expect(menu.shadowRoot!.activeElement).toBe(menu.shadowRoot!.querySelector("button"));
+    const bar = shell(el)!.shadowRoot!;
+    expect(bar.activeElement?.textContent?.trim()).toBe(t("floor.bills"));
   });
   it.each([
     ["is gone", { code: "working_order.not_found", status: 404 }, "held.stale"],
@@ -2087,7 +2171,8 @@ describe("A737 Find a bill page", () => {
     });
     emit(view, "find-bill-open", { row: billRow({ workingOrderId: "bill-placed" }) });
     await vi.waitFor(() => expect(retrievePlacedOrder).toHaveBeenCalledTimes(1));
-    emit(view, "find-bill-back");
+    history.back();
+    await vi.waitFor(() => expect(pageOf(el)).toBeNull());
     await flush(el);
     expect(retrievePlacedOrder.mock.calls[0]![1].signal.aborted).toBe(true);
     counter.store.addProduct(coffee, "1");

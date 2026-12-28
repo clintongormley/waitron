@@ -1,3 +1,5 @@
+import { createDepartment, createServiceZone } from "@waitron/venue-service";
+import { offerProducts } from "./testing/zone-offers.js";
 import { openRefunds } from "./find-bill-refunds.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billRefundFields } from "./testing/bill-payment-fixture.js";
@@ -342,6 +344,44 @@ describe("Find Bills SQL paging", () => {
     ]);
     await inTx(venue, async (tx) => tx.execute(sql`update products set available = 0`));
     expect((await openBills()).rows).toMatchObject([{ bill: { unpriced: true } }]);
+  });
+
+  it("prices unsent tables with one service read per zone on each Open refresh", async () => {
+    const other = await inTx(venue, async (tx) => {
+      const department = await createDepartment(tx, { name: "Garden", orderStart: "table" });
+      const zone = await createServiceZone(tx, { name: "Outside", departmentId: department.id });
+      await offerProducts(tx, { zone: { zoneId: zone.id }, orderStart: "table" });
+      return zone.id;
+    });
+    for (const quantity of ["1", "3", "2"]) {
+      const seated = await seatedWith(quantity === "2" ? { ...venue, zoneId: other } : venue);
+      await inTx(venue, (tx) =>
+        saveDraft(tx, seated.partyId, venue.operatorId, {
+          billId: seated.tabId,
+          draftId: null,
+          revision: 0,
+          lines: [{ menuItemId: venue.offerFor("Small beer"), quantity }],
+        }),
+      );
+    }
+    const service = vi.spyOn(VENUE_SERVICE, "resolveDepartmentService");
+    try {
+      for (const refresh of [1, 2]) {
+        const page = await openBills();
+        expect(page.rows).toEqual(
+          expect.arrayContaining([
+            expect.objectContaining({ bill: expect.objectContaining({ total: "3.00" }) }),
+            expect.objectContaining({ bill: expect.objectContaining({ total: "9.00" }) }),
+            expect.objectContaining({
+              bill: expect.objectContaining({ total: "6.00", zoneId: other }),
+            }),
+          ]),
+        );
+        expect(service).toHaveBeenCalledTimes(2 * refresh);
+      }
+    } finally {
+      service.mockRestore();
+    }
   });
 
   it("keeps an open draft outside Find a bill while the current order count includes it", async () => {

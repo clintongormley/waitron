@@ -18,6 +18,7 @@ import type { CustomerSearchHits } from "./customer-search-list.js";
 import type { TransactionsQuery } from "./find-bill-types.js";
 import { readDraftPreview } from "./set-menu-draft-preview.js";
 import type { TradingContext } from "./trading-context.js";
+import { readOnce, routingOnce, type PricingRouting } from "./working-order-kitchen-fire.js";
 import type { OrderZoneCondition } from "./zone-access.js";
 
 export async function readOpenPage(
@@ -32,11 +33,26 @@ export async function readOpenPage(
   found?: FoundSales,
 ) {
   const bills = await openCandidates(tx, inZones, now, canAnswer, canConfirm);
+  const pricing = new Map<string | null, PricingRouting>();
   const unpriced = new Set<string>();
   for (const bill of bills) {
     if (!bill.unsent || !bill.partyId) continue;
     try {
-      const { total } = await readDraftPreview(tx, cfg, bill.partyId, bill.workingOrderId);
+      // readOnce keys by reader alone, so only drafts in the same zone can share it.
+      let routing = pricing.get(bill.zoneId);
+      if (!routing) {
+        routing = Object.assign(routingOnce(tx, now), { once: readOnce() });
+        pricing.set(bill.zoneId, routing);
+      }
+      const { total } = await readDraftPreview(
+        tx,
+        cfg,
+        bill.partyId,
+        bill.workingOrderId,
+        undefined,
+        undefined,
+        routing,
+      );
       bill.stillOwed = centsToDecimal(
         Math.max(
           0,

@@ -63,13 +63,13 @@ async function counterBar(
   return el.shadowRoot!.querySelector<HTMLElement>("[data-floor-bar]")!;
 }
 
-it.each(["counter", "floor", "bills"] as const)(
+it.each(["counter", "floor"] as const)(
   "shows the shared bar and marks the current destination on %s",
   async (screen) => {
     const bar = await counterBar({
       floorCounters: screen === "floor" ? [] : undefined,
       counterList: screen !== "floor",
-      counterFloorContext: { zones: [], tables: [], ready: [], bills: screen === "bills" },
+      counterFloorContext: { zones: [], tables: [], ready: [] },
     });
     expect(
       [...bar.querySelectorAll(":scope > button")].map((button) => button.textContent?.trim()),
@@ -79,7 +79,7 @@ it.each(["counter", "floor", "bills"] as const)(
       t("table.bills_title", "es-ES"),
     ]);
     expect(bar.querySelector('[aria-current="page"]')?.textContent?.trim()).toBe(
-      screen === "bills" ? t("table.bills_title", "es-ES") : t("tab.floor", "es-ES"),
+      t("tab.floor", "es-ES"),
     );
     expect(bar.querySelector("[data-test=more-menu]")).not.toBeNull();
     expect(bar.querySelector("[data-floor-zone-chooser], [data-view-toggle]")).toBeNull();
@@ -107,17 +107,11 @@ it("counts only zones in a counter list's paging dots, never the kitchen or To c
   expect(controls.querySelectorAll("[data-zone-dot]")).toHaveLength(4);
 });
 
-it("pages from a single counter back to All zones in Bills", async () => {
+it("shows no room paging controls for a single counter", async () => {
   const bar = await counterBar({
     counterList: true,
-    counterFloorContext: { zones: [], tables: [], ready: [], bills: true },
+    counterFloorContext: { zones: [], tables: [], ready: [] },
   });
   const controls = bar.closest(".floor-controls")!;
-  expect(controls.querySelectorAll("[data-zone-dot]")).toHaveLength(2);
-  const selected: unknown[] = [];
-  (bar.getRootNode() as ShadowRoot).host.addEventListener("select-floor-zone", (event) =>
-    selected.push((event as CustomEvent).detail),
-  );
-  controls.querySelector<HTMLButtonElement>("[data-page-next]")!.click();
-  expect(selected).toEqual([null]);
+  expect(controls.querySelector("[data-zone-dot], [data-page-next]")).toBeNull();
 });

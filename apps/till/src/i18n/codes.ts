@@ -999,12 +999,12 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "Só se pode enviar así unha factura completa.",
   },
   "invoice_delivery.corrective_only": {
-    "eu-ES": "«Bilatu kontu edo tiket bat» ataletik ezin da faktura hau posta elektronikoz bidali.",
-    en: "Find a bill cannot email this invoice.",
-    es: "Buscar cuenta no puede enviar esta factura por correo.",
-    "ca-ES": "No es pot enviar la factura per correu electrònic des de «Cerca un compte».",
-    "ca-ES-valencia": "No es pot enviar la factura per correu electrònic des de «Busca un compte».",
-    "gl-ES": "Non se pode enviar esta factura por correo electrónico desde «Busca unha conta».",
+    "eu-ES": "«Kontuak» ataletik ezin da faktura hau posta elektronikoz bidali.",
+    en: "This invoice cannot be emailed from Bills.",
+    es: "No se puede enviar esta factura por correo desde Cuentas.",
+    "ca-ES": "No es pot enviar la factura per correu electrònic des de «Comptes».",
+    "ca-ES-valencia": "No es pot enviar la factura per correu electrònic des de «Comptes».",
+    "gl-ES": "Non se pode enviar esta factura por correo electrónico desde «Contas».",
   },
   "invoice_delivery.receipt_unavailable": {
     "eu-ES":

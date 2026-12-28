@@ -599,7 +599,7 @@ describe("the choice", () => {
     expect(badge.getAttribute("mode")).toBe("help-mode");
     expect(badge.getAttribute("aria-label")).toBe("Help: Refund");
     expect(text(badge)).toBe(
-      "Refund a guest: for a dish, as goodwill, for a tip or for an overpaid amount. If you close it before it is all refunded, choose the receipt under Open in Find a bill. If it is not there, open Refund on the receipt again on this device.",
+      "Refund a guest: for a dish, as goodwill, for a tip or for an overpaid amount. If you close it before it is all refunded, choose the receipt under Open in Bills. If it is not there, open Refund on the receipt again on this device.",
     );
     expect(badge.getAttribute("guide-href")).toBe(guideHref("table-service.give-money-back"));
   });
@@ -2985,7 +2985,7 @@ describe("sending", () => {
     expect(icon.getBoundingClientRect()).toMatchObject({ width: 32, height: 32 });
   });
 
-  it("does not send a card or a cash correction's receipt to Find a bill", async () => {
+  it("does not send a card or a cash correction's receipt to Bills", async () => {
     const parts = (way: string): GiveBackPreview["parts"] => [
       { kind: "correction", amount: "5.00", way, lineIds: [] },
     ];
@@ -2993,7 +2993,7 @@ describe("sending", () => {
     answering(card, { parts: parts("card-1") });
     const onCard = await press(card, "card-1");
     await vi.waitFor(() => expect(outcomeText(onCard)).toContain("€5.00 refunded on card ··4242"));
-    expect(outcomeText(onCard)).not.toContain("Find a bill");
+    expect(outcomeText(onCard)).not.toContain("Bills");
     cleanupWidgets();
     localStorage.clear();
     const cash = fakeGiveBackApi();
@@ -3004,7 +3004,7 @@ describe("sending", () => {
         "€5.00 refunded in cash Give the customer €5.00 in cash.",
       ),
     );
-    expect(outcomeText(inCash)).not.toContain("Find a bill");
+    expect(outcomeText(inCash)).not.toContain("Bills");
   });
 
   describe("says when a filed correction's receipt did not print", () => {
@@ -3200,20 +3200,20 @@ describe("sending", () => {
       const el = await refunded("card-1", roleOf("receipt", null, [BAR]), null);
       el.fullInvoice = true;
       await el.updateComplete;
-      expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
+      expect(outcomeText(el)).toContain("Invoice correction: available in Bills.");
       expect(printerSaid(el)).toBe("");
     });
   });
 
-  it("says a full invoice's card correction is in Find a bill as its invoice correction", async () => {
+  it("says a full invoice's card correction is in Bills as its invoice correction", async () => {
     const api = fakeGiveBackApi();
     answering(api, { parts: [{ kind: "correction", amount: "5.00", way: "card-1", lineIds: [] }] });
     const el = await press(api, "card-1");
     await vi.waitFor(() => expect(outcomeText(el)).toContain("€5.00 refunded on card ··4242"));
-    expect(outcomeText(el)).not.toContain("Find a bill");
+    expect(outcomeText(el)).not.toContain("Bills");
     el.fullInvoice = true;
     await el.updateComplete;
-    expect(outcomeText(el)).toContain("Invoice correction: available in Find a bill.");
+    expect(outcomeText(el)).toContain("Invoice correction: available in Bills.");
   });
 
   /** A card correction of €5.00 whose answer marks it a cancellation, with `corrective` filed. */
@@ -3236,15 +3236,15 @@ describe("sending", () => {
     return el;
   }
 
-  it("does not send a card correction that cancels the whole receipt to Find a bill", async () => {
+  it("does not send a card correction that cancels the whole receipt to Bills", async () => {
     const el = await cancelled();
-    expect(outcomeText(el)).not.toContain("Find a bill");
+    expect(outcomeText(el)).not.toContain("Bills");
   });
 
   it("names a full invoice's correction that cancels it a cancellation invoice, with its number", async () => {
     const el = await cancelled(sentCorrective(null));
     expect(outcomeText(el)).toContain("Cancellation invoice R/7");
-    expect(outcomeText(el)).toContain("Cancellation invoice: available in Find a bill.");
+    expect(outcomeText(el)).toContain("Cancellation invoice: available in Bills.");
     expect(outcomeText(el)).not.toContain(t("give_back.print_later_invoice"));
     expect(outcomeText(el)).not.toContain("Invoice correction R/7");
   });
@@ -3304,7 +3304,7 @@ describe("sending", () => {
     ["card", "card-1", "€5.00 refunded on card ··4242"],
     ["cash", "cash", "€5.00 refunded in cash Give the customer €5.00 in cash."],
   ])(
-    "on a receipt made a full invoice, says its %s correction is in Find a bill as the invoice correction the box filed",
+    "on a receipt made a full invoice, says its %s correction is in Bills as the invoice correction the box filed",
     async (_case, wayId, done) => {
       const api = fakeGiveBackApi();
       answering(api, { parts: [{ kind: "correction", amount: "5.00", way: wayId, lineIds: [] }] });
@@ -3330,7 +3330,7 @@ describe("sending", () => {
     ["its send ended unknown", sentCorrective({ medium: "email", status: "unknown" }), true],
     ["the answer names none", undefined, true],
   ])(
-    "says a full invoice's invoice correction is in Find a bill unless the box sent it (%s)",
+    "says a full invoice's invoice correction is in Bills unless the box sent it (%s)",
     async (_case, corrective, said) => {
       const api = fakeGiveBackApi();
       answering(api, {

@@ -5473,7 +5473,7 @@ describe("till-app: Find bill collects the rest of a printed bill", () => {
     expect(currentLocale()).toBe("es");
     const bar = paidScreen(el)!.shadowRoot!.querySelector("wt-top-bar");
     const label = bar!.shadowRoot!.querySelector<HTMLElement>('[part="back-label"]')!;
-    expect(label.textContent).toBe(t("find_bill.title"));
+    expect(label.textContent).toBe(t("floor.bills"));
     expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth);
     const words = document.createRange();
     words.selectNodeContents(label);

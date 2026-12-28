@@ -18,7 +18,6 @@ import { canPressBuzz } from "../press-buzz.js";
 import { pressBuzzOn, setPressBuzz } from "../press-buzz-choice.js";
 import { reportAvailable } from "../problem-report.js";
 import type { TillClockAction } from "../state/clocking.js";
-import { findBillName } from "../state/find-bill-name.js";
 import { floorHoursRows, floorMoreRow, floorMoreSheet, floorTransferRow } from "./floor-bar.js";
 import { floorOperatorLine, floorShiftActions } from "./floor-clock-controls.js";
 import { floorMoreLayers } from "./floor-menu-layers.js";
@@ -168,9 +167,6 @@ export function floorMenu(
   floor?: HTMLElementTagNameMap["till-floor-screen"] | null,
 ): TemplateResult {
   const { shell, emit, aboutOption } = context;
-  const findBill = shell.affordances.includes("find-bill")
-    ? floorMoreRow(findBillName(), () => emit("find-bill"), { className: "find-bill" })
-    : nothing;
   const schedule = shell.affordances.includes("schedule")
     ? floorMoreRow(t("schedule.open"), () => emit("show-schedule"), { className: "schedule" })
     : nothing;
@@ -225,7 +221,6 @@ export function floorMenu(
           }
         : undefined,
       operator: html`${shell.operatorName ? nothing : operator.content}${operatorActions(context)}${shell.floatReader.card()}`,
-      findBill,
       cash: shell.canCloseDrawer
         ? html`${drawerItem(context, "cash")}${drawerItem(context, "close")}${shell.floatReader.take()}`
         : nothing,
