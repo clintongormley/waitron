@@ -2,6 +2,7 @@ import { dishChange, orderBar, type More, type MoreEdit } from "./guest-dish-mor
 import { cutLabel, basketDraft, removeCut, amountField, type DishDraft } from "./guest-amount.js";
 import {
   basketKey,
+  readDraft,
   mergeCollection,
   saveDraft,
   type CollectionLines,
@@ -84,38 +85,15 @@ export class GuestBasket {
   ) {
     const storageKey = this.storageKey;
     if (!storageKey) return;
-    try {
-      if (collecting) {
-        const saved = JSON.parse(collectionValue("collection-contact") ?? "null") as {
-          name: string;
-          email: string;
-        } | null;
-        if (saved) this.#contact = saved;
-      }
-      const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
-      this.#nextSet = restoreBasket(menu, entries, this.#counts, false, this.#lost);
-    } catch {
-      this.#counts.clear();
-    }
-    if (!collecting) return;
-    try {
-      const last = JSON.parse(localStorage.getItem("collection-last") ?? "null");
-      if (Array.isArray(last?.entries)) {
-        this.#last = last;
-        if (
-          !collectionValue("collection-contact") &&
-          typeof last.name === "string" &&
-          typeof last.email === "string"
-        )
-          this.#contact = { name: last.name, email: last.email };
-      }
-    } catch {
-      return;
-    }
+    const saved = readDraft(storageKey, collecting, menu, this.#counts, this.#lost);
+    this.#nextSet = saved.nextSet;
+    this.#last = saved.last;
+    if (saved.contact) this.#contact = saved.contact;
   }
 
   #last?: { name: string; email: string; entries: SavedEntry[] };
   #removed = false;
+  #recheck = false;
   #previous = new Map<string, { dish: Dish | GuestSet; description: string; selection: object }>();
   private get storageKey() {
     return this.#key(this.edition);
@@ -241,11 +219,16 @@ export class GuestBasket {
       this.#counts,
       this.#nextSet,
     ));
+    this.#recheck = true;
+    if (this.storageKey && this.#counts.size)
+      saveCollectionValue("collection-changed:" + this.storageKey, "1");
     this.#save();
   }
   #save(previousKey?: string) {
     this.#lost = [];
     this.#check = undefined;
+    if (this.storageKey && !this.#counts.size)
+      sessionStorage.removeItem("collection-changed:" + this.storageKey);
     saveDraft(this.storageKey, this.#counts, previousKey, this.#payMenu);
   }
 
@@ -401,6 +384,11 @@ export class GuestBasket {
         this.#scheduled = setTimeout(() => {
           void this.#verify(pass, ids, basket, false, menu.language);
         }, 200);
+    }
+    if (this.#recheck && collectionAt !== undefined && availableLines.length && !closed) {
+      this.#recheck = false;
+      const collection = { at: collectionAt, language: menu.language };
+      void this.#verify(undefined, ids, { ...basket, collection }, false);
     }
     const total = money(expectedTotal);
     const pay = collectionAt !== undefined;
@@ -967,7 +955,7 @@ export class GuestBasket {
           </wt-foot-button-bar>`
         : nothing,
       lost: this.#lost,
-      order: html`${missing}
+      order: html`${this.storageKey && collectionValue("collection-changed:" + this.storageKey) ? html`<p class="order-waiting">${text.notOrdered}</p>` : nothing}${missing}
         <section class="guest-order">
           ${lines.map((line, i) => {
             const { id, dish, description } = line;

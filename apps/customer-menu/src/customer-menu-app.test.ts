@@ -3393,7 +3393,12 @@ function returnsOnOrder(main: ParentNode) {
 }
 
 it("merges returned collection dishes into the draft without replacing cuts or set courses", async () => {
-  const { main } = await twoMenus();
+  const { main, read } = await twoMenus();
+  onTestFinished(() =>
+    sessionStorage.removeItem(
+      "collection-changed:" + JSON.stringify(["guest-basket", "/_order/collect", "lunch"]),
+    ),
+  );
   await page.getByRole("button", { name: "Add Roast pepper" }).click();
   const customer = main.querySelector("customer-menu-page")!;
   const choice = {
@@ -3446,6 +3451,7 @@ it("merges returned collection dishes into the draft without replacing cuts or s
   await customer.updateComplete;
   const pick = (menuItemId: string) => ({ menuItemId, options: [], extras: [] });
   const dish = (id: string, quantity: number) => ({ quantity, setMenuId: null, picks: [pick(id)] });
+  read.mockResolvedValueOnce(Response.json({ lines: [], differences: [] }));
   customer.showBasket([
     dish("roast", 2),
     dish("roast", 3),
@@ -3458,7 +3464,7 @@ it("merges returned collection dishes into the draft without replacing cuts or s
       picks: [{ ...pick("soup"), options: [{ listId: "heat", labelId: "b" }] }],
     },
   ]);
-  await customer.updateComplete;
+  await expect.element(page.getByRole("button", { name: "Change Soup" })).toBeVisible();
   const rows = [...customer.shadowRoot!.querySelectorAll(".order-line")].map((row) =>
     row.textContent!.replace(/\s+/g, " ").trim(),
   );
@@ -3470,6 +3476,110 @@ it("merges returned collection dishes into the draft without replacing cuts or s
     "Soup × 1 Hot €6.50",
   ]);
   expect(customer.shadowRoot!.textContent).toContain("Some dishes are no longer available.");
+});
+
+it.each([false, true])(
+  "changes an emailed order on its evening menu, lost reply %s",
+  async (lost) => {
+    const { main, order } = collectionCancellation();
+    Object.assign(order, { canChange: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+    onTestFinished(() => {
+      sessionStorage.removeItem(JSON.stringify(["guest-basket", "/_order/collect", "evening"]));
+      sessionStorage.removeItem(
+        "collection-changed:" + JSON.stringify(["guest-basket", "/_order/collect", "evening"]),
+      );
+    });
+    const original = vi.mocked(window.fetch).getMockImplementation()!;
+    const requests: string[] = [];
+    const wantedAt = "2026-12-24T11:30:00.000Z";
+    const menuVersionId = "evening";
+    vi.mocked(window.fetch).mockImplementation(async (url, init) => {
+      if (url === "/_order/api/live/collect")
+        return Response.json({
+          timeZone: "Europe/Madrid",
+          menuVersionId: "lunch",
+          ordering: { state: "open" },
+          soldOut: { products: [], optionLabels: [] },
+          menus: [{ menuVersionId, names: { en: "Dinner" } }],
+          now: { readyAt: order.at, menuVersionId: "lunch" },
+          times: [{ at: wantedAt, menuVersionId }],
+        });
+      if (url === "/_order/api/menu/evening/en")
+        return Response.json({
+          menu: {
+            ...menu,
+            language: "en",
+            ordering: { edition: menuVersionId, maxQuantity: 4 },
+            members: [
+              { ...shareableDish, counted: true, menuItemId: "roast", productId: "pepper" },
+            ],
+          },
+          defaultLanguage: "en",
+          photos: "none",
+          photoUrls: {},
+        });
+      if (url === "/_order/api/check") {
+        const { collection } = JSON.parse(String(init?.body));
+        if (collection?.at === wantedAt && collection.language === "en")
+          return Response.json({
+            lines: [{ key: "0", price: "15.00" }],
+            differences: [{ key: null, what: "price" }],
+          });
+      }
+      if (url === "/_order/api/cancel") {
+        requests.push(String(init?.body));
+        order.state = "cancelled";
+        if (lost && requests.length === 1) throw new TypeError("Lost reply");
+        return Response.json({
+          order,
+          basket: {
+            menuVersionId,
+            wantedAt,
+            lines: [
+              {
+                quantity: 2,
+                setMenuId: null,
+                picks: [{ menuItemId: "roast", options: [], extras: [] }],
+              },
+            ],
+          },
+        });
+      }
+      return original(url, init);
+    });
+    await page.getByRole("button", { name: "Change order", exact: true }).click({ timeout: 1500 });
+    const question = main.querySelector(".cancel-question")!;
+    expect(document.activeElement).toBe(question);
+    expect(
+      document.getElementById(question.getAttribute("aria-describedby")!)?.textContent,
+    ).toContain("refund €23.00 to your card");
+    await page.getByRole("button", { name: "Yes, change order" }).click();
+    const customer = () => main.querySelector("customer-menu-page")!;
+    await expect
+      .poll(() => customer().shadowRoot?.querySelector(".order-line")?.textContent)
+      .toMatch(/Roast pepper.*×\s+2/s);
+    expect(customer().collectionAt).toBe(wantedAt);
+    expect(JSON.parse(requests[0]!)).toEqual({ submissionId: expect.any(String), change: true });
+    expect(requests).toEqual(lost ? [requests[0], requests[0]] : [requests[0]]);
+    expect(main.textContent).toContain("Your order 24");
+    expect(customer().shadowRoot?.textContent).toContain("Nothing is ordered until you pay.");
+    await expect
+      .poll(() => customer().shadowRoot?.textContent)
+      .toContain("The total has changed to €15.00.");
+  },
+);
+
+it("keeps Cancel when ordering pauses during the Change question", async () => {
+  const { main, order, cancel } = collectionCancellation();
+  Object.assign(order, { canChange: true });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await page.getByRole("button", { name: "Change order", exact: true }).click({ timeout: 1500 });
+  Object.assign(order, { canChange: false });
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(() => main.textContent).toContain("The order could not be changed.");
+  await expect.element(cancel).toBeVisible();
+  expect(main.querySelector(".cancel-question")).toBeNull();
 });
 
 function collectionCancellation(cancelUntil: string | null = "2026-12-24T11:15:00Z") {
@@ -7932,6 +8042,21 @@ it("a practice tab that changes language keeps what a live tab saved", async () 
   await expect.poll(() => document.documentElement.lang).toBe("es");
   expect(localStorage.getItem("collection-active-payment")).toBe("live-payment");
   expect(localStorage.getItem("venue-environment")).toBe("production");
+});
+
+it("drops a practice change notice before a live order", async () => {
+  const { open } = returningPhone();
+  const customer = open("preproduction").querySelector("customer-menu-page")!;
+  await readyToOrder();
+  customer.showBasket([
+    { quantity: 1, setMenuId: null, picks: [{ menuItemId: "roast", options: [], extras: [] }] },
+  ]);
+  await expect.element(page.getByText("Nothing is ordered until you pay.")).toBeVisible();
+  open("production");
+  await page.getByRole("button", { name: "Add Roast pepper" }).click();
+  await viewOrder().click();
+  await expect.element(page.getByRole("textbox", { name: /^Name/ })).toBeVisible();
+  expect(page.getByText("Nothing is ordered until you pay.").query()).toBeNull();
 });
 
 it("keeps the basket when the venue is the same", async () => {

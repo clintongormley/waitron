@@ -36,8 +36,10 @@ export function rememberPaidCollection(key: string) {
     // Refused storage must not hide a confirmed order.
   }
   if (!entries) return;
-  if (draftKey && sessionStorage.getItem(draftKey) === JSON.stringify(entries))
+  if (draftKey && sessionStorage.getItem(draftKey) === JSON.stringify(entries)) {
     sessionStorage.removeItem(draftKey);
+    sessionStorage.removeItem("collection-changed:" + draftKey);
+  }
   delete checkout.entries;
   delete checkout.draftKey;
   sessionStorage.setItem(storage, JSON.stringify(checkout));
@@ -316,4 +318,26 @@ async function startPayment(key: string, restart: boolean, confirmed?: string) {
       }),
     );
   return payment;
+}
+
+export function paymentMessage(payment: PaymentStatus | undefined, text: Record<string, string>) {
+  switch (payment?.state) {
+    case "paid":
+      return text.paymentReceived;
+    case "refunded":
+      return text.paymentRefunded;
+    case "stopped":
+      return text.paymentStopped;
+    case "waiting":
+    case "starting":
+      return text.waitingForPayment;
+    default:
+      return text.statusUnavailable;
+  }
+}
+
+export function paymentSummary(status: PaymentStatus | undefined, text: Record<string, string>) {
+  return status?.state === "waiting" && status.declined
+    ? text.cardDeclined
+    : paymentMessage(status, text);
 }

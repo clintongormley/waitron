@@ -1,3 +1,4 @@
+import { collectionValue } from "./collection-send.js";
 import type { DishEdit } from "./guest-dish.js";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import {
@@ -306,4 +307,47 @@ export function dishPrompt(
         : count > remaining
           ? text.maximumDish!.replace("{count}", String(maximum))
           : undefined;
+}
+
+export function readDraft(
+  storageKey: string,
+  collecting: boolean,
+  menu: PublicGuestMenu,
+  counts: Map<string, DishEntry | SetSelection>,
+  lost: string[],
+) {
+  const result: {
+    nextSet: number;
+    contact?: { name: string; email: string };
+    last?: { name: string; email: string; entries: SavedEntry[] };
+  } = { nextSet: 0 };
+  try {
+    if (collecting) {
+      const saved = JSON.parse(collectionValue("collection-contact") ?? "null") as {
+        name: string;
+        email: string;
+      } | null;
+      if (saved) result.contact = saved;
+    }
+    const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
+    result.nextSet = restoreBasket(menu, entries, counts, false, lost);
+  } catch {
+    counts.clear();
+  }
+  if (!collecting) return result;
+  try {
+    const last = JSON.parse(localStorage.getItem("collection-last") ?? "null");
+    if (Array.isArray(last?.entries)) {
+      result.last = last;
+      if (
+        !collectionValue("collection-contact") &&
+        typeof last.name === "string" &&
+        typeof last.email === "string"
+      )
+        result.contact = { name: last.name, email: last.email };
+    }
+  } catch {
+    return result;
+  }
+  return result;
 }

@@ -72,7 +72,7 @@ export function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
   order: NonNullable<CustomerMenuSnapshot["order"]>,
   main: HTMLElement,
-  refusal?: Response | string,
+  refusal?: Response | string | import("./customer-menu-basket.js").CollectionLines,
 ) {
   const doc = page.ownerDocument;
   const { place, label } = order;
@@ -244,7 +244,7 @@ export function watchAvailability(
         if (signal.aborted || !refusal) return;
         if (typeof refusal === "string") {
           if (!page.table) return;
-        } else if (visit) {
+        } else if (visit && !Array.isArray(refusal)) {
           const reason = await tableRefusal(refusal.clone());
           if (signal.aborted || !refusal) return;
           if (reason === "visitEnded") {

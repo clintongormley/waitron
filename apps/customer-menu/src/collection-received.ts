@@ -1,3 +1,6 @@
+import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
+import { saveCollectionValue } from "./collection-send.js";
+import { rememberOrder } from "./collection-navigation.js";
 import { formatClockTime, formatMoney, type guestMenuWords } from "@waitron/shared";
 import { css, html, LitElement, nothing, type TemplateResult } from "lit";
 import { customElement, property } from "lit/decorators.js";
@@ -9,6 +12,7 @@ export interface OrderView extends OrderMoney {
   progress?: "received" | "preparing" | "ready" | "collected";
   state: string;
   at: string;
+  canChange?: boolean;
   cancelUntil: string | null;
   refunded: string | null;
   refundedCash: string | null;
@@ -127,21 +131,116 @@ export function cancelledOrder(
     </wt-foot-button-bar>`;
 }
 
-export async function cancelCollection(key: string, submissionId: string) {
+function orderQuestion(
+  change: boolean,
+  paid: string,
+  language: string,
+  text: Record<string, string>,
+  busy: boolean,
+  keep: () => void,
+  send: () => void,
+) {
+  return html`<b
+      class="cancel-question"
+      tabindex="-1"
+      slot="message"
+      aria-describedby=${change ? "change-terms" : nothing}
+      >${change ? text.changeQuestion : text.cancelQuestion}</b
+    >
+    ${change ? html`<span slot="message" id="change-terms">${text.changeTerms!.replace("{price}", formatMoney(paid, language))}</span>` : nothing}
+    <wt-button ?disabled=${busy} @click=${keep}>${text.keepOrder}</wt-button>
+    <wt-button ?loading=${busy} @click=${send}
+      >${change ? text.confirmChange : text.confirmCancel}</wt-button
+    >`;
+}
+
+export async function cancelCollection(key: string, submissionId: string, change: boolean) {
   const response = await fetch("/_order/api/cancel", {
     method: "POST",
     headers: { "Content-Type": "application/json", Authorization: "Bearer " + key },
-    body: JSON.stringify({ submissionId }),
+    body: JSON.stringify({ submissionId, change: change || undefined }),
     signal: AbortSignal.timeout(10000),
   });
   const reply = (await response.json()) as OrderView & {
+    order?: OrderView;
+    basket?: ChangedOrder["basket"];
     error?: { code: string; params?: { phone: string | null } };
   };
+  if (response.ok && change && reply.order?.state === "cancelled" && reply.basket)
+    return { basket: reply.basket, number: reply.order.number };
   if (response.ok && reply.state === "cancelled") return reply;
   if (reply.error?.code === "order.refund_unavailable")
-    return { message: "cancelFailed", phone: reply.error.params?.phone };
+    return { message: change ? "changeFailed" : "cancelFailed", phone: reply.error.params?.phone };
   return {
-    message: reply.error?.code === "order.cannot_cancel" ? "cannotCancel" : "checkFailed",
+    message:
+      reply.error?.code === "order.cannot_cancel"
+        ? change
+          ? "cannotChange"
+          : "cannotCancel"
+        : change && reply.error?.code === "ordering.not_open"
+          ? "paused"
+          : "checkFailed",
     phone: null,
   };
+}
+
+export interface ChangedOrder {
+  number: number | null;
+  basket: {
+    wantedAt: string;
+    menuVersionId: string;
+    lines: import("./customer-menu-basket.js").CollectionLines;
+  };
+}
+export function prepareChange(key: string, result: ChangedOrder) {
+  rememberOrder(key, result.number);
+  const { wantedAt, menuVersionId } = result.basket;
+  saveCollectionValue("collection-time", wantedAt + "|" + menuVersionId);
+  sessionStorage.removeItem("collection-order-key");
+  sessionStorage.removeItem("collection-change:" + key);
+}
+
+export function orderActions({
+  change,
+  asking,
+  cancelling,
+  cancelError,
+  cancelPhone,
+  canChange,
+  canCancel,
+  view,
+  language,
+  text,
+  ask,
+  send,
+  back,
+}: {
+  change: boolean;
+  asking: boolean;
+  cancelling: boolean;
+  cancelError: string;
+  cancelPhone: string | null | undefined;
+  canChange: boolean;
+  canCancel: boolean;
+  view: OrderView;
+  language: string;
+  text: Record<string, string>;
+  ask: (value: boolean, changing?: boolean) => void;
+  send: () => void;
+  back: (recoverable: boolean) => void;
+}) {
+  return html` <style>
+      ${formMessageStyles.cssText}
+    </style>
+    <wt-foot-button-bar class="cancel-actions">
+      ${cancelError ? formMessage(text[cancelError === "paused" ? "changeFailed" : cancelError]!, "message") : ""}
+      ${cancelError === "cancelFailed" || cancelError === "changeFailed" ? callRestaurant(cancelPhone, text.callRestaurant!) : ""}
+      ${
+        asking
+          ? orderQuestion(change, view.paid, language, text, cancelling, () => ask(false), send)
+          : html` ${canChange ? html`<wt-button icon="pencil" @click=${() => ask(true, true)}>${text.changeOrder}</wt-button>` : ""}
+              ${canCancel && cancelError !== "changeFailed" ? html`<wt-button @click=${() => ask(true)}>${text.cancelOrder}</wt-button>` : ""}
+              <wt-button @click=${() => back(true)}>${text.backToMenu}</wt-button>`
+      }
+    </wt-foot-button-bar>`;
 }
