@@ -66,8 +66,32 @@ it("a stop with its own work runs that check, save and clear, and never powers o
   expect(jobs).toEqual(["paused", "refunds drained", "checked"]);
   expect(work.save).toHaveBeenCalledOnce();
   expect(work.clear).not.toHaveBeenCalled();
-  expect(shutdown.status()).toEqual({ phase: "ready" });
+  expect(shutdown.status()).toEqual({ phase: "ready", goLive: true });
   for (const ordinary of Object.values(page)) expect(ordinary).not.toHaveBeenCalled();
+});
+
+it("the status says whose stop it is while a Go live is checked, paused and ready, and not for a Shut down", async () => {
+  const { shutdown } = box();
+  const both = () => [shutdown.status(), shutdown.view()];
+  const checking = gate();
+  onTestFinished(checking.open);
+  const stop = shutdown.stopFor(ownWork({ check: () => checking.opened.then(fails) }));
+  const mark = { goLive: true };
+  expect(both()).toEqual(Array(2).fill({ phase: "checking", ...mark }));
+  checking.open();
+  await stop.done;
+  expect(both()).toEqual(Array(2).fill({ phase: "paused", errorCode: "unknown", ...mark }));
+  await stop.cancel();
+  expect(both()).toEqual(Array(2).fill({ phase: "idle" }));
+
+  shutdown.start(actor);
+  expect(both()).toEqual(Array(2).fill({ phase: "checking" }));
+  await vi.waitFor(() => expect(shutdown.status().phase).toBe("download"));
+  for (const each of both()) expect(each).not.toHaveProperty("goLive");
+  await shutdown.cancel();
+
+  await shutdown.stopFor(ownWork()).done;
+  expect(both()).toEqual(Array(2).fill({ phase: "ready", ...mark }));
 });
 
 it("Cancel on the page, then a new Shut down, while a failed Go live is tidying up: the new Shut down goes on", async () => {

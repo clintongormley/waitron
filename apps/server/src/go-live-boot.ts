@@ -13,7 +13,7 @@ import { refuseGoLive } from "./go-live-refused.js";
 import { createGoLive, type GoLiveDeps, type GoLiveRun } from "./go-live.js";
 import { restartAfterResponse } from "./restart-after-response.js";
 
-export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown"> & {
+export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait"> & {
   /** Undefined on a box with no Cloud address. */
   cloud: Pick<CloudConnection, "status"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
@@ -34,7 +34,12 @@ const NO_CLOUD: GoLiveDeps["cloud"] = {
 /** Go live as this server runs it: started by a request, which does not wait for it. */
 export function createServerGoLive(deps: ServerGoLiveDeps) {
   const { config, shutdown, log, packWaitMs = 30_000 } = deps;
-  const goLive = createGoLive({ ...deps, cloud: deps.cloud ?? NO_CLOUD });
+  const steady = deps.testClock?.monotonic ?? (() => performance.now());
+  let waitEnds: number | undefined;
+  const goLive = createGoLive({
+    ...{ ...deps, cloud: deps.cloud ?? NO_CLOUD },
+    onWait: (remainingMs) => (waitEnds = steady() + remainingMs),
+  });
   const keep = createGoLiveKeep(config, log);
   let run: Run = { status: "idle" };
   let restarting = false;
@@ -44,6 +49,12 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     if (restarting) return;
     restarting = true;
     deps.restart();
+  };
+  /** Where a run is, before and after it has stopped practice. */
+  const progress = () => {
+    if (shutdown.status().goLive) return { step: "saving" };
+    if (waitEnds === undefined) return { step: "checking" };
+    return { step: "waiting", remainingMs: Math.max(0, waitEnds - steady()) };
   };
   const savedPack = (sessionId: string) => {
     if (run.status !== "saved" || run.sessionId !== sessionId || run.pack === undefined)
@@ -57,6 +68,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       if (restarting) throw new AppError("box.shutdown_in_progress", {});
       if (run.status === "running" || run.status === "saved") refuseGoLive("running");
       run = { status: "running" };
+      waitEnds = undefined;
       void goLive.run(request, keep).then(
         ({ pack }) => {
           run = { status: "saved", pack, sessionId: request.sessionId };
@@ -81,6 +93,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
      * leaves it so. */
     view: () => ({
       status: run.status,
+      ...(run.status === "running" ? progress() : {}),
       ...(run.status === "failed" ? { error: run.error } : {}),
       shutdown: shutdown.status(),
     }),

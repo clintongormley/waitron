@@ -166,12 +166,15 @@ it("makes the live restaurant after one press, and answers the press first", LON
     expect(await read(owner)).toEqual(IDLE);
     const both = await Promise.all([1, 2].map(() => box.answer(PATH, pressed(owner))));
     expect(both.sort((a, b) => a.status - b.status)).toEqual([
-      { status: 202, body: { status: "running", shutdown: { phase: "idle" } } },
+      { status: 202, body: { status: "running", step: "checking", shutdown: { phase: "idle" } } },
       running,
     ]);
     expect(await taken()).toBe(404);
     release();
-    expect(await ended("saved")).toEqual({ status: "saved", shutdown: { phase: "ready" } });
+    expect(await ended("saved")).toEqual({
+      status: "saved",
+      shutdown: { phase: "ready", goLive: true },
+    });
     expect(await taken()).toBe(503);
   });
   const swap = await readGoLiveSwap(box.stateDir);
@@ -190,6 +193,49 @@ it("makes the live restaurant after one press, and answers the press first", LON
   expect(inLive.lines).toMatchObject([{ person_id: personId, subject_id: swap!.liveNodeId }]);
   expect(inLive.sessions).toEqual([{ id: inLive.sessionRowId }]);
   expect((await started("venue")).lines).toEqual([]);
+});
+
+it("says how far a run is, and how long it still waits when asked", LONG, async () => {
+  const gate = () => {
+    let open!: () => void;
+    const opened = new Promise<void>((resolve) => (open = resolve));
+    return { opened, open };
+  };
+  const [waited, saves] = [gate(), gate()];
+  let asked = 0;
+  held.wait = async (ms) => {
+    asked = ms;
+    await waited.opened;
+  };
+  const failure = new AppError("box_host.busy", {});
+  held.keep = {
+    save: () => saves.opened.then(() => Promise.reject(failure)),
+    clear: async () => {},
+  };
+  const running = (step: object, shutdown: object = { phase: "idle" }) => ({
+    ...{ status: 200, body: { status: "running", ...step, shutdown } },
+  });
+  await served(async () => {
+    try {
+      expect((await box.answer(PATH, pressed(owner))).status).toBe(202);
+      await vi.waitFor(() => expect(asked).toBeGreaterThan(30_000), 30_000);
+      const waiting = (remainingMs: number) => running({ step: "waiting", remainingMs });
+      expect(await read(owner)).toEqual(waiting(asked));
+      clock.advance(30_000);
+      expect(await read(owner)).toEqual(waiting(asked - 30_000));
+      clock.advance(asked);
+      expect(await read(owner)).toEqual(waiting(0));
+      waited.open();
+      const saving = running({ step: "saving" }, { phase: "checking", goLive: true });
+      await vi.waitFor(async () => expect(await read(owner)).toEqual(saving), 30_000);
+    } finally {
+      waited.open();
+      saves.open();
+    }
+    await ended("failed");
+    const again = { ...running({ step: "checking" }), status: 202 };
+    expect(await box.answer(PATH, pressed(owner))).toEqual(again);
+  });
 });
 
 it("refuses who may not press and wrong details, and practice sells on", LONG, async () => {
@@ -343,7 +389,7 @@ it("gives a failed save's state to the page, and its cause to the log only", LON
     expect(await press("failed")).toEqual(failed({ phase: "idle" }, refusal("box_host.busy")));
     held.keep!.save = () => Promise.reject(cause("EACCES"));
     held.keep!.clear = () => Promise.reject(cause("EROFS"));
-    const paused = { phase: "paused", errorCode: "unknown" };
+    const paused = { phase: "paused", errorCode: "unknown", goLive: true };
     expect(await press("failed")).toEqual(failed(paused, refusal("server.internal")));
   });
   const line = (event: string) => written.split("\n").filter((each) => each.includes(event));

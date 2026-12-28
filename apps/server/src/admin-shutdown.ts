@@ -17,7 +17,10 @@ export type ShutdownStatus =
   | { phase: "paused"; errorCode: string }
   | { phase: "download"; name: string; bytes: number; delivered: boolean; errorCode?: string };
 
-export type ShutdownView = ShutdownStatus & ShutdownMode & { failedDestination?: string };
+/** `goLive` is there while the stop belongs to a Go live. */
+export type OwnedShutdownStatus = ShutdownStatus & { goLive?: true };
+
+export type ShutdownView = OwnedShutdownStatus & ShutdownMode & { failedDestination?: string };
 
 export type ShutdownArchive = {
   name: string;
@@ -300,15 +303,20 @@ export function createAdminShutdown(deps: {
     return { current, archive };
   }
 
+  const ownerOf = (current: Attempt): { goLive?: true } =>
+    current.work === undefined ? {} : { goLive: true };
+
   const controls = {
     middleware,
-    status: (): ShutdownStatus => attempt?.state ?? { phase: "idle" },
+    status: (): OwnedShutdownStatus =>
+      attempt === undefined ? { phase: "idle" } : { ...attempt.state, ...ownerOf(attempt) },
     view: (): ShutdownView =>
       attempt === undefined
         ? { phase: "idle" }
         : {
             ...attempt.state,
             ...attempt.mode,
+            ...ownerOf(attempt),
             ...(attempt.state.phase === "paused" && attempt.failedDestination !== undefined
               ? { failedDestination: attempt.failedDestination }
               : undefined),
