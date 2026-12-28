@@ -4402,7 +4402,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   A network receipt printer's address shows its port only when it is not 9100, "Network · 10.0.0.9:19109", in the printer's window and in Add a printer. After Connect finds a printer, the line says only "Printer reachable." («Impresora accesible.»), because Add is in sight. Not an owner decision: the watcher, 27 Dec 2026 09:55; the words after Connect are lane P's read, 27 Dec 2026 (A2504, #7500).
   In Print queue, a kitchen ticket that Waitron keeps trying stays "Queued", with the connection
   failure and the number of tries in small text under it, given once: "Waitron couldn't connect to
-  Bar Bluetooth. Tried 6 times." When a printer of any kind (network, USB or Bluetooth) stops
+  Bar Bluetooth. Tried 6 times." On every other printout, when that line already gives the reason,
+  the reason is not repeated under it; a different reason ("No print agent currently sees this
+  printer.") keeps its own line, and so does the reason on a job never tried. The window that View
+  printout opens gives a failure and a reason for waiting that read the same once, and two
+  different reasons a line each, the failure first (lane P's reads, 28 Dec 2026, A2557, #7605; not
+  an owner decision). When a printer of any kind (network, USB or Bluetooth) stops
   connecting, every ticket waiting on it gives the reason and counts in the "stuck" notice, and
   offers "Print on another printer" where another printer can take it. A job that a newer copy
   replaced says "Replaced by a newer copy. This job won't be retried.", whether the copy went to the
