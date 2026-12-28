@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it } from "vitest";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -936,7 +937,7 @@ describe("setup-venue-screen form errors", () => {
     await new Promise((resolve) => setTimeout(resolve));
 
     expect(events).toEqual([]);
-    expect(errorOf(el, "legalName")).toBe("Enter the legal name.");
+    expect(errorOf(el, "legalName")).toBe(EMPTY_REQUIRED);
     expect(errorOf(el, "city")).not.toBe("");
     expect(errorOf(el, "name")).toBe("");
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
@@ -958,7 +959,7 @@ describe("setup-venue-screen form errors", () => {
     expect(next(el).hasAttribute("disabled")).toBe(true);
 
     await type(el, "legalName", " ");
-    expect(errorOf(el, "legalName")).toBe("Enter the legal name.");
+    expect(errorOf(el, "legalName")).toBe(EMPTY_REQUIRED);
 
     await type(el, "legalName", "Sunny Deli SL");
     await type(el, "city", "Madrid");
@@ -1184,7 +1185,7 @@ describe("the registered business address in parts", () => {
     for (const key of ["registeredLine2", "registeredProvince"])
       expect(q(el, `[data-test=${key}]`)!.hasAttribute("invalid"), key).toBe(false);
     expect((q(el, "[data-test=registeredCity]") as HTMLElement & { error: string }).error).toBe(
-      "Enter the city.",
+      EMPTY_REQUIRED,
     );
     expect(await bottomOf(el)).toMatch(FIELD_COUNT);
   });
@@ -1627,21 +1628,21 @@ describe("A2 shop form", () => {
     q(returned.el, "[data-test=next]")!.click();
     expect((replay[0]!.detail as { patch: ProvisionBody }).patch.venue).toEqual(venue);
   });
-  it("explains each missing text field and provides a hint and visible required markers", async () => {
+  it("marks each missing text field without a sentence and provides a hint and visible required markers", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
     const expected = {
-      taxId: ["Enter the tax ID.", "Of the business that issues the invoices"],
-      legalName: ["Enter the legal name.", "As on the business's tax documents"],
-      name: ["Enter the venue name.", "The name you use for this venue"],
-      addressLine1: ["Enter the street address.", "Street and building number"],
-      postalCode: ["Enter the postal code.", "Used to suggest the province"],
-      city: ["Enter the city.", "Town or city"],
+      taxId: "Of the business that issues the invoices",
+      legalName: "As on the business's tax documents",
+      name: "The name you use for this venue",
+      addressLine1: "Street and building number",
+      postalCode: "Used to suggest the province",
+      city: "Town or city",
     };
-    for (const [field, [error, hint]] of Object.entries(expected)) {
+    for (const [field, hint] of Object.entries(expected)) {
       const input = q(el, `[data-test=${field}]`)!;
-      expect(input.getAttribute("error")).toBe(error);
+      expect(input.getAttribute("error")).toBe(EMPTY_REQUIRED);
       expect(input.hasAttribute("required")).toBe(true);
       expect(input.getAttribute("hint")).toBe(hint);
       expect(input.querySelector("wt-help-tooltip")).toBeNull();
@@ -2071,9 +2072,7 @@ describe("setup-venue-screen in Spanish", () => {
     );
     q(el, "[data-test=next]")!.click();
     await el.updateComplete;
-    expect(q(el, "[data-test=legalName]")!.getAttribute("error")).toBe(
-      "Introduce la razón social.",
-    );
+    expect(q(el, "[data-test=legalName]")!.getAttribute("error")).toBe(EMPTY_REQUIRED);
     expect(q(el, "[data-test=legalName]")!.getAttribute("hint")).toBe(
       "Como en sus documentos fiscales",
     );
@@ -2211,7 +2210,7 @@ describe("one receipt language", () => {
     expect(ticked(el)).toEqual(["eu-ES"]);
   });
 
-  it("names one receipt language in the group's label and its error", async () => {
+  it("focuses the first receipt language without an error sentence", async () => {
     const { el } = await mountWidget<SetupVenueScreen>("setup-venue-screen", {});
     await fillValid(el);
     await toggleLocale(el, "es-ES", false);
@@ -2220,7 +2219,12 @@ describe("one receipt language", () => {
     expect(q(el, "fieldset.locales legend")!.textContent).toContain(
       t("venue.label.invoice_locales"),
     );
-    expect(q(el, "#invoice-locales-error")!.textContent).toBe(t("venue.error.invoice_locales"));
+    expect(q(el, "#invoice-locales-error")).toBeNull();
+    expect(q(el, "fieldset.locales")!.hasAttribute("aria-describedby")).toBe(false);
+    const first = q(el, 'input[name="invoiceLocales"]')!;
+    expect(first.hasAttribute("required")).toBe(true);
+    expect(first.getAttribute("aria-invalid")).toBe("true");
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(first);
     expect(t("venue.label.invoice_locales")).toBe("Default receipt language");
     expect(q(el, "fieldset.locales legend wt-help-tooltip")!.textContent).toContain(
       "Staff can choose another available language at the till.",

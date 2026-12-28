@@ -1,6 +1,6 @@
 import { page } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { WtFileInput } from "@waitron/ui";
+import { EMPTY_REQUIRED, type WtFileInput } from "@waitron/ui";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import { setLocale } from "../i18n/t.js";
 import { chooseFiles, fileControl } from "@waitron/ui/src/test-helpers.js";
@@ -25,8 +25,6 @@ async function typePassphrase(el: SetupLiveSourceScreen, value: string): Promise
   await el.updateComplete;
 }
 
-/** The export's message, which `wt-file-input` shows under itself, then the passphrase's, which
- * `wt-input` shows under itself. */
 function fieldErrors(el: SetupLiveSourceScreen): string[] {
   const exportError = exportPicker(el).error;
   const exportErrors = exportError === "" ? [] : [exportError];
@@ -130,7 +128,7 @@ describe("SetupLiveSourceScreen", () => {
     await el.updateComplete;
     chooseExport(el, EXPORT);
     await el.updateComplete;
-    expect(fieldErrors(el)).toEqual(["Enter a passphrase of at least 12 characters."]);
+    expect(fieldErrors(el)).toEqual([EMPTY_REQUIRED]);
     await exportPicker(el).updateComplete;
     expect(exportControl(el).getAttribute("aria-invalid")).toBe("false");
   });
@@ -153,7 +151,7 @@ describe("SetupLiveSourceScreen", () => {
     q(el, "[data-test=import]")!.click();
     await el.updateComplete;
     await typePassphrase(el, "twelve-chars");
-    expect(fieldErrors(el)).toEqual(["Choose a configuration export."]);
+    expect(fieldErrors(el)).toEqual([EMPTY_REQUIRED]);
     expect(q(el, "wt-input")!.hasAttribute("invalid")).toBe(false);
   });
 
@@ -175,14 +173,11 @@ describe("SetupLiveSourceScreen", () => {
       expect(q(el, "[data-test=import]")!.hasAttribute("disabled")).toBe(false);
     });
 
-    it("marks both fields once each, says one sentence above Import, focuses the export, and holds Import", async () => {
+    it("marks both fields once each, shows no message above Import, focuses the export, and holds Import", async () => {
       const { el } = await mountWidget<SetupLiveSourceScreen>("setup-live-source-screen", {});
       q(el, "[data-test=import]")!.click();
       await el.updateComplete;
-      expect(fieldErrors(el)).toEqual([
-        "Choose a configuration export.",
-        "Enter a passphrase of at least 12 characters.",
-      ]);
+      expect(fieldErrors(el)).toEqual([EMPTY_REQUIRED, EMPTY_REQUIRED]);
       expect(el.shadowRoot!.textContent).not.toContain(
         "Enter a passphrase of at least 12 characters.",
       );
@@ -198,7 +193,7 @@ describe("SetupLiveSourceScreen", () => {
       await typePassphrase(el, "twelve-chars");
       await typePassphrase(el, "short");
       expect(fieldErrors(el)).toEqual([
-        "Choose a configuration export.",
+        EMPTY_REQUIRED,
         "Enter a passphrase of at least 12 characters.",
       ]);
       chooseExport(el, EXPORT);
@@ -280,8 +275,10 @@ describe("SetupLiveSourceScreen in Spanish", () => {
     expect(q(el, "[data-test=empty]")!.textContent).toBe("Empezar desde cero");
     q(el, "[data-test=import]")!.click();
     await el.updateComplete;
+    expect(fieldErrors(el)).toEqual([EMPTY_REQUIRED, EMPTY_REQUIRED]);
+    await typePassphrase(el, "short");
     expect(fieldErrors(el)).toEqual([
-      "Elige una exportación de configuración.",
+      EMPTY_REQUIRED,
       "Introduce una contraseña de al menos 12 caracteres.",
     ]);
   });

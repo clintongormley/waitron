@@ -38,7 +38,6 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "emergency.actor": "Sesión iniciada como {name}.",
   "emergency.stops": "Esta copia detense como máximo o",
   "emergency.sign_out": "Pecha sesión",
-  "emergency.required": "Introduce este valor.",
   "emergency.source_contact": "Último contacto de Cloud co servidor anterior:",
   "emergency.source_contact_unknown": "Descoñécese o último contacto co servidor anterior.",
   "emergency.status_unavailable": "Non se puido consultar o estado en Cloud.",
@@ -72,7 +71,6 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "connect.intro":
     "Este servidor únese ao principal como servidor de reserva. Garda unha copia ao día dos datos do restaurante e pode tomar o relevo se falla o principal.",
   "connect.primary_url.label": "Enderezo do servidor principal",
-  "connect.primary_url.error": "Escribe o enderezo do servidor principal.",
   "connect.primary_url.refused":
     "Non se pode usar este enderezo. O enderezo do servidor principal necesita o seu nome e https://, por exemplo https://waitron.local. Non se acepta un enderezo IP da rede do local, como https://192.168.1.10.",
   "connect.primary_url.hint": "https://waitron.local",

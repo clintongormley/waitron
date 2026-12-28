@@ -129,7 +129,6 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help_label": "Ezarpenak esportatzeari buruzko laguntza",
   "live_source.export_help":
     "Aukeratu prestatu duzun jatetxetik edo oraingo jatetxetik esportatutako ezarpen zifratuak.",
-  "live_source.export_missing": "Aukeratu esportatutako ezarpenak.",
   "live_source.passphrase": "Esportazioaren pasaesaldia",
   "live_source.passphrase_short": "Idatzi gutxienez 12 karaktereko pasaesaldia.",
   "live_source.passphrase_hint": "Esportatzean ezarritako pasaesaldia",

@@ -122,7 +122,6 @@ export const restoreEn = {
   "live_source.export_help_label": "Help with configuration export",
   "live_source.export_help":
     "Choose the encrypted configuration exported from your prepared or current restaurant.",
-  "live_source.export_missing": "Choose a configuration export.",
   "live_source.passphrase": "Export passphrase",
   "live_source.passphrase_short": "Enter a passphrase of at least 12 characters.",
   "live_source.passphrase_hint": "The passphrase set when exporting",
@@ -287,7 +286,6 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help_label": "Ayuda sobre la exportación de configuración",
   "live_source.export_help":
     "Elige la configuración cifrada que exportaste de tu restaurante preparado o actual.",
-  "live_source.export_missing": "Elige una exportación de configuración.",
   "live_source.passphrase": "Contraseña de exportación",
   "live_source.passphrase_short": "Introduce una contraseña de al menos 12 caracteres.",
   "live_source.passphrase_hint": "La que se usó al exportar",
@@ -453,7 +451,6 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help_label": "Ajuda sobre l’exportació de configuració",
   "live_source.export_help":
     "Tria la configuració xifrada que vas exportar del restaurant en preparació o en funcionament.",
-  "live_source.export_missing": "Tria una exportació de configuració.",
   "live_source.passphrase": "Frase de pas de l’exportació",
   "live_source.passphrase_short": "Introdueix una frase de pas de 12 caràcters com a mínim.",
   "live_source.passphrase_hint": "La frase de pas que vas establir en exportar",

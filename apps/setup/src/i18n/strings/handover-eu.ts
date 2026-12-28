@@ -28,7 +28,6 @@ export const handoverEu: Record<keyof typeof handoverEn, string> = {
   "handover.compare": "Jarraitu erlojua egiaztatzera",
   "handover.starting": "Lokala Waitron zerbitzari honetan abiarazten…",
   "handover.try_again": "Saiatu berriro",
-  "handover.required": "Bete eremu hau.",
   "handover.email_invalid": "Idatzi baliozko helbide elektroniko bat.",
   "handover.zone": "Beheko orduak lokalaren ordu-eremukoak dira.",
   "handover.emergency.sign_in_heading": "Hasi saioa Waitron zerbitzariz aldatzeko",

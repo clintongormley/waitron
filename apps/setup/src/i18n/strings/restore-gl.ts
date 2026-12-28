@@ -123,7 +123,6 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
   "live_source.export_help_label": "Axuda sobre a exportación de configuración",
   "live_source.export_help":
     "Escolle a configuración cifrada que exportaste do teu restaurante preparado ou actual.",
-  "live_source.export_missing": "Escolle unha exportación de configuración.",
   "live_source.passphrase": "Contrasinal de exportación",
   "live_source.passphrase_short": "Introduce un contrasinal de polo menos 12 caracteres.",
   "live_source.passphrase_hint": "A que se usou ao exportar",

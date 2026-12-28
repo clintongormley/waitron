@@ -2,7 +2,13 @@ import { waitingRead, readStyles, loadingRead, failedRead } from "../widgets/rea
 import { isValidEmail } from "@waitron/shared";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, pageTitleStyles, FormFeedback, submitOnEnter } from "@waitron/ui";
+import {
+  EMPTY_REQUIRED,
+  baseStyles,
+  pageTitleStyles,
+  FormFeedback,
+  submitOnEnter,
+} from "@waitron/ui";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -264,7 +270,7 @@ export class EmergencyStartScreen extends LitElement {
       spellcheck="false"
       ?disabled=${this.pending}
       ?invalid=${invalid}
-      error=${invalid ? t(key === "email" && this.values.email.trim() !== "" ? "emergency.email_invalid" : "emergency.required") : ""}
+      error=${invalid ? (key === "email" && this.values.email.trim() !== "" ? t("emergency.email_invalid") : EMPTY_REQUIRED) : ""}
       .value=${this.values[key]}
       @wt-change=${(e: CustomEvent<{ value: string }>) => {
         e.stopPropagation();

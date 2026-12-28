@@ -114,7 +114,6 @@ export const venueGl: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "a cidade",
   "venue.field.province": "a provincia",
   "venue.field.day_cutover": "a hora de cambio de día comercial",
-  "venue.enter_field": "Introduce {field}.",
   "venue.check_field": "Revisa {field}.",
   "venue.help_with_field": "Axuda sobre {field}",
   "venue.help.country":

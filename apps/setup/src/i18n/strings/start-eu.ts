@@ -38,7 +38,6 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "emergency.actor": "Saioa hasita ({name}).",
   "emergency.stops": "Kopia hau beranduenez une honetan geldituko da",
   "emergency.sign_out": "Amaitu saioa",
-  "emergency.required": "Idatzi balio hau.",
   "emergency.source_contact":
     "Cloud zerbitzuak aurreko Waitron zerbitzariaren berri azkenekoz izan zuen unea",
   "emergency.source_contact_unknown":
@@ -75,7 +74,6 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "connect.intro":
     "Zerbitzari hau nagusiarekin elkartuko da ordezko gisa. Jatetxeko datuen kopia eguneratua gordeko du eta nagusiaren lekua har dezake hark huts egiten badu.",
   "connect.primary_url.label": "Waitron zerbitzari nagusiaren helbidea",
-  "connect.primary_url.error": "Idatzi Waitron zerbitzari nagusiaren helbidea.",
   "connect.primary_url.refused":
     "Ezin da helbide hau erabili. Waitron zerbitzari nagusiaren helbideak haren izena eta https:// behar ditu, adibidez https://waitron.local. Ez da sare lokaleko IP helbiderik onartzen, hala nola https://192.168.1.10.",
   "connect.primary_url.hint": "https://waitron.local",

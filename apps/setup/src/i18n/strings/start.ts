@@ -38,7 +38,6 @@ export const startEn = {
   "emergency.actor": "Signed in as {name}.",
   "emergency.stops": "This copy stops by",
   "emergency.sign_out": "Sign out",
-  "emergency.required": "Enter this value.",
   "emergency.source_contact": "Cloud last heard from the old box at",
   "emergency.source_contact_unknown": "Cloud does not know when it last heard from the old box.",
   "emergency.status_unavailable": "Cloud status is unavailable.",
@@ -73,7 +72,6 @@ export const startEn = {
   "connect.intro":
     "This box joins the main box as a spare. It keeps an up-to-date copy of the restaurant's data and can take over if the main box fails.",
   "connect.primary_url.label": "Main box address",
-  "connect.primary_url.error": "Enter the main box's address.",
   "connect.primary_url.refused":
     "This address can't be used. The main box's address needs its name and https://, for example https://waitron.local. A local network IP address such as https://192.168.1.10 is not accepted.",
   "connect.primary_url.hint": "https://waitron.local",
@@ -242,7 +240,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "emergency.actor": "Sesión iniciada como {name}.",
   "emergency.stops": "Esta copia se detiene como máximo el",
   "emergency.sign_out": "Cerrar sesión",
-  "emergency.required": "Introduce este valor.",
   "emergency.source_contact": "Último contacto de Cloud con el servidor anterior:",
   "emergency.source_contact_unknown": "Se desconoce el último contacto con el servidor anterior.",
   "emergency.status_unavailable": "No se pudo consultar el estado en Cloud.",
@@ -279,7 +276,6 @@ export const startEs: Record<keyof typeof startEn, string> = {
   "connect.intro":
     "Este servidor se une al principal como servidor de reserva. Guarda una copia al día de los datos del restaurante y puede tomar el relevo si el principal falla.",
   "connect.primary_url.label": "Dirección del servidor principal",
-  "connect.primary_url.error": "Escribe la dirección del servidor principal.",
   "connect.primary_url.refused":
     "No se puede usar esta dirección. La dirección del servidor principal necesita su nombre y https://, por ejemplo https://waitron.local. No se acepta una dirección IP de la red del local, como https://192.168.1.10.",
   "connect.primary_url.hint": "https://waitron.local",
@@ -452,7 +448,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "emergency.actor": "Sessió iniciada com a {name}.",
   "emergency.stops": "Data i hora límit de funcionament de la còpia:",
   "emergency.sign_out": "Tanca la sessió",
-  "emergency.required": "El camp és obligatori.",
   "emergency.source_contact": "Últim contacte del Cloud amb el servidor anterior:",
   "emergency.source_contact_unknown":
     "El Cloud no sap quan va ser l’últim contacte amb el servidor anterior.",
@@ -491,7 +486,6 @@ export const startCa: Record<keyof typeof startEn, string> = {
   "connect.intro":
     "Aquest servidor s’uneix al principal com a servidor de reserva. Desa una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
   "connect.primary_url.label": "Adreça del servidor principal",
-  "connect.primary_url.error": "Introdueix l’adreça del servidor principal.",
   "connect.primary_url.refused":
     "L’adreça indicada no es pot fer servir. L’adreça del servidor principal necessita el seu nom i https://, per exemple https://waitron.local. No s’accepten adreces IP de la xarxa del local com ara https://192.168.1.10.",
   "connect.primary_url.hint": "https://waitron.local",
@@ -656,7 +650,6 @@ export const startValencia = {
   "old_box.wrote_at": "Un servidor d’este restaurant encara funcionava el {time}.",
   "old_box.still_running": "L’altre servidor continua en marxa.",
   "connect.heading": "Unix-te al servidor principal",
-  "connect.primary_url.error": "Introduïx l’adreça del servidor principal.",
   "connect.join": "Unix-te",
   "connect.finish.bundle_fetch_failed":
     "El servidor de reserva no ha pogut obtindre una còpia vàlida del servidor principal. No s’ha instal·lat res.",

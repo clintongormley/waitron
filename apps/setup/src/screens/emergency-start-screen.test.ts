@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import type { LitElement } from "lit";
 import { startEn, startEs } from "../i18n/strings/start.js";
@@ -80,6 +81,8 @@ it("requires all three factors and sends recovery codes in place of authenticato
   expect(el.shadowRoot!.textContent).toContain(startEn["emergency.no_passkeys"]);
   await click(el, "sign-in");
   expect(el.shadowRoot!.querySelectorAll("wt-input[invalid]")).toHaveLength(3);
+  for (const field of el.shadowRoot!.querySelectorAll("wt-input[invalid]"))
+    expect(field.getAttribute("error")).toBe(EMPTY_REQUIRED);
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");
   await fill(el, "email", "nora@example.test");
   await fill(el, "password", " secret ");

@@ -115,7 +115,6 @@ export const venueEu: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "hiria",
   "venue.field.province": "probintzia",
   "venue.field.day_cutover": "negozio-eguna aldatzeko ordua",
-  "venue.enter_field": "Idatzi {field}.",
   "venue.check_field": "Egiaztatu {field}.",
   "venue.help_with_field": "Laguntza: {field}",
   "venue.help.country":

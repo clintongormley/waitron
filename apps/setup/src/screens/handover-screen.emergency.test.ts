@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { handoverEu } from "../i18n/strings/handover-eu.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -3339,7 +3340,7 @@ it("after a refused pick with no email typed, the method step offers the passkey
   expect(email.getAttribute("autocomplete")).toBe("username");
   const sent = posts.length;
   q(el, "[data-test=sign-in-password]").click();
-  await vi.waitFor(() => expect(email.error).toBe(t("handover.required")));
+  await vi.waitFor(() => expect(email.error).toBe(EMPTY_REQUIRED));
   expect(actions(el)).toBe("");
   expect(posts).toHaveLength(sent);
   await edit(el, "handover-email", signIn.email);
@@ -4377,7 +4378,7 @@ it("a successful start whose progress cannot be read asks for nothing until the 
   expect(actions(el)).toBe("");
   expect(signInDrawn(el)).toEqual([true, true, true, true, false]);
   const password = q<LitElement & { error: string }>(el, '[name="handover-password"]');
-  expect(password.error).toBe(t("handover.required"));
+  expect(password.error).toBe(EMPTY_REQUIRED);
   await password.updateComplete;
   expect(password.shadowRoot!.querySelector("input")!.value).toBe("");
 });

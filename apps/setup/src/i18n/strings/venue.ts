@@ -117,7 +117,6 @@ export const venueEn = {
   "venue.field.city": "city",
   "venue.field.province": "province",
   "venue.field.day_cutover": "business day cutover",
-  "venue.enter_field": "Enter the {field}.",
   "venue.check_field": "Check the {field}.",
   "venue.help_with_field": "Help with {field}",
 
@@ -374,7 +373,6 @@ export const venueEs: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "la ciudad",
   "venue.field.province": "la provincia",
   "venue.field.day_cutover": "la hora de cambio de día comercial",
-  "venue.enter_field": "Introduce {field}.",
   "venue.check_field": "Revisa {field}.",
   "venue.help_with_field": "Ayuda sobre {field}",
 
@@ -636,7 +634,6 @@ export const venueCa: Record<keyof typeof venueEn, string> = {
   "venue.field.city": "el municipi",
   "venue.field.province": "la província",
   "venue.field.day_cutover": "l’hora de canvi de dia comercial",
-  "venue.enter_field": "Indica {field}.",
   "venue.check_field": "Revisa {field}.",
   "venue.help_with_field": "Ajuda sobre {field}",
 

@@ -23,6 +23,7 @@ import {
   wrongAddressOr,
 } from "@waitron/ui/src/passkey-sign-in.js";
 import {
+  EMPTY_REQUIRED,
   autofillUsername,
   autofillUsernameStyles,
   baseStyles,
@@ -1637,11 +1638,9 @@ export class SetupHandoverScreen extends LitElement {
   }
   #fieldError(name: "email" | "password" | "code"): string {
     if (!this.attempted || name === "code") return "";
-    if (name === "password") return this.password ? "" : t("handover.required");
+    if (name === "password") return this.password ? "" : EMPTY_REQUIRED;
     if (this.#emailValid) return "";
-    return this.#isEmergency && this.email.trim() !== ""
-      ? t("handover.email_invalid")
-      : t("handover.required");
+    return this.email.trim() !== "" ? t("handover.email_invalid") : EMPTY_REQUIRED;
   }
   get #emailStep(): boolean {
     return this.signInStep === "email";
