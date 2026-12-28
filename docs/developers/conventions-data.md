@@ -7960,8 +7960,8 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   repeat an invoice number. Test: "a run that failed after it had a name, tried again at once, tests
   under another invoice number, waits and takes another name".
 - The mail login comes from practice unless typed, and so does the certificate if country and tax ID
-  match. A press always uses practice's country and tax ID; only a direct call to `prepareLive` or
-  `createGoLive` can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
+  match. A press always uses practice's country and tax ID; only a direct call to `prepareLive`
+  can differ. `finish()` reads both again, since the wait takes minutes: a new mail login goes into live, a
   new certificate is refused, because the tax agency's test was made with the other. Test: "a
   certificate replaced in practice during the wait is refused: the test was made with the other".
   Opening hours move to live's start of day. Tests: "with another tax ID practice's
