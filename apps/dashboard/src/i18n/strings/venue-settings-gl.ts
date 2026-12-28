@@ -2,7 +2,6 @@ export const galicianVenueSettings = {
   "venue.time_zone_wait": "O servizo está a iniciarse.",
   "venue.time_zone_confirm": "O servizo está parado ata que se confirme o fuso horario do local.",
   "venue.time_zone_restart": "Gardouse o fuso horario. Volve cargar a páxina despois do reinicio.",
-  "venue_settings.required": "Introduce a descrición da operación para as facturas.",
   "venue_settings.invalid":
     "Non se aceptou a descrición. O máximo é de 500 caracteres e non se admiten caracteres de control.",
   "venue_settings.fix_on_details":

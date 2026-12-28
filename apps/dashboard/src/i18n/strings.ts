@@ -1226,7 +1226,6 @@ export const en = {
     "show dish names in {language}. Receipts already printed do not change.",
   "venue_languages.blank_names": "Blank names",
   "venue_languages.blank_change": "in other languages show in {language} instead of {old}.",
-  "venue_settings.required": "Enter the invoice operation description.",
   "venue_settings.invalid":
     "The description was rejected. Use at most 500 characters and remove hidden control characters.",
   "venue_settings.fix_on_details":
@@ -6788,7 +6787,6 @@ export const es: Record<StringKey, string> = {
     "muestran los nombres de los platos en {language}. Los tiques ya impresos siguen igual.",
   "venue_languages.blank_names": "Nombres sin traducir",
   "venue_languages.blank_change": "en otros idiomas se muestran en {language} en lugar de {old}.",
-  "venue_settings.required": "Introduce la descripción de la operación.",
   "venue_settings.invalid":
     "La descripción no es válida. Usa como máximo 500 caracteres y elimina los caracteres de control ocultos.",
   "venue_settings.fix_on_details":

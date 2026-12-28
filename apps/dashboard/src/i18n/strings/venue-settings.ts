@@ -156,7 +156,6 @@ export const catalanVenueSettings = {
     "Fins a tres. Deixa una casella buida per oferir-ne menys. Els clients sempre poden triar Un altre import.",
   "venue_settings.payments_refreshed": "Els ajustos de pagament han canviat mentre els editaves.",
   "venue_settings.takeaway_vat_note": "Aquest és el tipus inicial de cada producte nou.",
-  "venue_settings.required": "La descripció de l’operació de la factura és obligatòria.",
   "venue_settings.invalid":
     "La descripció no és vàlida. Admet fins a 500 caràcters i no admet caràcters de control.",
   "venue_settings.fix_on_details":
