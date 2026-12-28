@@ -49,7 +49,11 @@ export async function verifyChain(tx: Transaction, nodeId: NodeId): Promise<Inte
     limit 2
   `);
 
-  const previous = rows[0] === undefined ? undefined : decodeRegistroRow<RegistroRow>(rows[0]);
+  // Neither check uses the VAT breakdown. Decoding damaged JSON here would roll back the sale.
+  const previous =
+    rows[0] === undefined
+      ? undefined
+      : decodeRegistroRow<RegistroRow>({ ...rows[0], desglose: null });
   // n is itself the first record of the chain: no predecessor, neither check applies. Normal, not
   // a failure.
   if (previous === undefined) return { ok: true, checked: 0, issues: [] };
@@ -75,7 +79,9 @@ export async function verifyChain(tx: Transaction, nodeId: NodeId): Promise<Inte
   }
 
   const beforePrevious =
-    rows[1] === undefined ? undefined : decodeRegistroRow<RegistroRow>(rows[1]);
+    rows[1] === undefined
+      ? undefined
+      : decodeRegistroRow<RegistroRow>({ ...rows[1], desglose: null });
   if (beforePrevious === undefined) {
     // n−1 points at a predecessor that is not there. `params` is empty rather than carrying
     // undefined values — there is no pair to compare, so there is nothing to name as expected or

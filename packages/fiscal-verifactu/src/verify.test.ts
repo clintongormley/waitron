@@ -1,10 +1,16 @@
 import { sql, type SQL } from "drizzle-orm";
 import { beforeEach, describe, expect, it } from "vitest";
+import { recordSale } from "@waitron/core";
+import { seriesId } from "@waitron/shared";
+import { buildAltaRecord } from "@waitron/verifactu";
+import { saleInput, steadyClock } from "../test/write-path-fixtures.js";
+import { VerifactuBackend } from "./backend.js";
+import { verifactuRecords } from "./schema/verifactu-records.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
-import type { Database } from "@waitron/db";
+import { incidents, sales, withTransaction, type Database } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { appendToChain } from "./chain.js";
-import type { Entorno } from "./registro-row.js";
+import { toRegistroRow, type Entorno } from "./registro-row.js";
 import { verifyChain } from "./verify.js";
 import { altaFor, anulacionFor, seedSale, seedNode, type SeededNode } from "./testing/seed.js";
 
@@ -281,5 +287,67 @@ describe("verifyChain — never blocks the sale", () => {
     const result = await suite.db.transaction((tx) => verifyChain(tx, node.nodeId));
     expect(Object.keys(result).sort()).toEqual(["checked", "issues", "ok"]);
     expect(Object.keys(result.issues[0]!).sort()).toEqual(["code", "params", "recordId"]);
+  });
+});
+
+describe("an unreadable VAT breakdown", () => {
+  async function insertDamagedRecord(changedTotal = false) {
+    const saleId = await seedSale(suite.db, node, 1);
+    const { input, origin, entorno } = altaFor(node, saleId, 1, 1);
+    const record = buildAltaRecord({ ...input, Encadenamiento: { PrimerRegistro: "S" } });
+    const row = toRegistroRow(record, {
+      origin,
+      entorno,
+      saleId,
+      nodeId: node.nodeId,
+      sifId: node.sifId,
+      secuencia: 1,
+      offsetMinutes: 120,
+    });
+    await suite.db.insert(verifactuRecords).values({
+      ...row,
+      desglose: sql`'{'`,
+      ...(changedTotal ? { importeTotal: "999.99" } : {}),
+    });
+  }
+
+  it.each([1, 2])("commits a linked sale with damage %i record(s) back", async (distance) => {
+    await insertDamagedRecord();
+    if (distance === 2) {
+      const second = await seedSale(suite.db, node, 2);
+      await withTransaction(suite.db, (tx) =>
+        appendToChain(tx, node.nodeId, altaFor(node, second, 2, 2)),
+      );
+    }
+    const backend = new VerifactuBackend({
+      db: suite.db,
+      deploymentEnvironment: "production",
+      clock: steadyClock,
+    });
+    const input = saleInput({ nodeId: node.nodeId, seriesId: seriesId(node.seriesId) });
+    const { saleId } = await withTransaction(suite.db, (tx) => recordSale(tx, backend, input));
+
+    expect(await suite.db.select({ id: sales.id }).from(sales)).toHaveLength(distance + 1);
+    const records = suite.db.all<{
+      sale_id: string;
+      huella: string;
+      anterior_huella: string | null;
+      desglose: string;
+    }>(
+      sql`select sale_id, huella, anterior_huella, desglose from verifactu_records order by secuencia`,
+    );
+    expect(records).toHaveLength(distance + 1);
+    expect(records[0]?.desglose).toBe("{");
+    expect(records[distance]).toMatchObject({
+      sale_id: saleId,
+      anterior_huella: records[distance - 1]!.huella,
+    });
+    expect(await suite.db.select().from(incidents)).toEqual([]);
+  });
+
+  it("still detects a changed total on the damaged record", async () => {
+    await insertDamagedRecord(true);
+    const result = await withTransaction(suite.db, (tx) => verifyChain(tx, node.nodeId));
+    expect(result.issues.map((issue) => issue.code)).toEqual(["predecessor-hash-mismatch"]);
   });
 });
