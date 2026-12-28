@@ -245,3 +245,34 @@ it("moves a numeric field's feedback to its new key and forgets the old key", as
   feedback.moveNumber("line-1", "line-0");
   expect(feedback.checksNumber("line-0")).toBe(false);
 });
+
+it.each(["wt-input", "wt-textarea", "wt-combobox", "wt-number-stepper", "wt-file-input"])(
+  "%s keeps a missing value invalid without reading an error sentence",
+  async (tag) => {
+    const field = (await mount(
+      `<${tag} label="Name" required hint="Full name" error="${ui.EMPTY_REQUIRED}"></${tag}>`,
+    )) as LitElement & { error: string };
+    const root = field.shadowRoot!;
+    const control = root.querySelector<HTMLElement>('[aria-invalid="true"]')!;
+    expect(control.matches('[required], [aria-required="true"]')).toBe(true);
+    expect(await ui.focusFirstInvalid(root)).toBe(control);
+    expect(root.activeElement).toBe(control);
+    expect(root.querySelector(".field[data-invalid]")).not.toBeNull();
+    expect(root.querySelector("[data-error]")).toBeNull();
+    expect(root.getElementById(control.getAttribute("aria-describedby")!)?.textContent).toBe(
+      "Full name",
+    );
+
+    field.error = "Use a different name.";
+    await field.updateComplete;
+    expect(root.querySelector("[data-error]")?.textContent).toBe("Use a different name.");
+    field.error = "";
+    await field.updateComplete;
+    expect(control.getAttribute("aria-invalid")).toBe("false");
+    expect(root.querySelector("[data-error]")).toBeNull();
+  },
+);
+
+it("omits missing values from the messages under the form", () => {
+  expect(ui.bottomMessage(ui.EMPTY_REQUIRED, "Try again.")).toBe("Try again.");
+});

@@ -2,6 +2,7 @@ import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
 import { baseStyles } from "../base-styles.js";
 import {
+  EMPTY_REQUIRED,
   fieldLabel,
   fieldLabelState,
   fieldStyles,
@@ -105,14 +106,14 @@ export class WtTextarea extends LitElement {
   }
 
   override render() {
-    const hasError = this.error !== "";
+    const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
     const hasHint = this.hint !== "";
     const inherited = this.inherited?.value ? this.inherited : undefined;
     const inherits = inherited !== undefined && this.value === "";
     const describedBy = [
       ...(hasHint ? [this.hintId] : []),
       ...(inherits ? [this.inheritedId] : []),
-      ...(hasError ? [this.errorId] : []),
+      ...(hasMessage ? [this.errorId] : []),
     ];
     const id = this.name || this.generatedId;
     const labelState = fieldLabelState({
@@ -127,7 +128,7 @@ export class WtTextarea extends LitElement {
           class="field"
           part="field"
           data-label=${labelState}
-          ?data-invalid=${this.invalid || hasError}
+          ?data-invalid=${this.invalid || this.error !== ""}
           ?data-disabled=${this.disabled}
           ?data-compact=${!showLabel}
         >
@@ -153,7 +154,7 @@ export class WtTextarea extends LitElement {
             aria-label=${this.hideLabel && this.label ? this.label : nothing}
             ?required=${this.required}
             ?disabled=${this.disabled}
-            aria-invalid=${this.invalid || hasError}
+            aria-invalid=${this.invalid || this.error !== ""}
             aria-describedby=${describedBy.length ? describedBy.join(" ") : nothing}
             @input=${this.onInput}
           ></textarea>
@@ -163,7 +164,7 @@ export class WtTextarea extends LitElement {
       </div>
       ${hasHint ? html`<p id=${this.hintId} class="hint" data-hint>${this.hint}</p>` : nothing}
       ${inherits ? inheritedDescription(this.inheritedId, inherited.value, inherited.suffix) : nothing}
-      ${hasError ? html`<p id=${this.errorId} class="error" data-error>${this.error}</p>` : nothing}
+      ${hasMessage ? html`<p id=${this.errorId} class="error" data-error>${this.error}</p>` : nothing}
     `;
   }
 }

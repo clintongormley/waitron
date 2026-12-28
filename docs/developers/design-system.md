@@ -2732,7 +2732,10 @@ form's own checks disable the action.
 - mark every required field with `required`; `wt-input` renders the visible asterisk and forwards
   the native constraint. A field with `hide-label` draws no asterisk, so where one sits in a table
   column with a visible heading, that heading carries the `*` while any row's field is required;
-- if a submission is invalid, pass a plain-language sentence to each invalid field's `error` property.
+- when a required value is missing on submission, pass `EMPTY_REQUIRED` as the field's `error`.
+  Count it as an error even though `bottomMessage` leaves it out. When someone enters a value
+  in the wrong format, pass a sentence explaining the problem. Keep any refusal from the box
+  even if handling it clears the field.
   Move focus to the first invalid field with `focusFirstInvalid(form)`, passing the
   shadow root when it holds only the form, and the form or dialog element when the shadow root
   holds more (a table, other panels), so focus cannot land on a marked control elsewhere on the

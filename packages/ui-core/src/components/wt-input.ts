@@ -3,6 +3,7 @@ import { live } from "lit/directives/live.js";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, visuallyHiddenStyles } from "../base-styles.js";
 import {
+  EMPTY_REQUIRED,
   boxedFieldStyles,
   fieldLabel,
   fieldLabelState,
@@ -403,14 +404,14 @@ export class WtInput extends LitElement {
     const decoration = this.fieldDecoration;
     const listbox = decoration?.listbox;
     const locale = this.inputLocale;
-    const hasError = this.error !== "";
+    const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
     const description = this.helpText || this.hint;
     const inherited = this.inherited?.value ? this.inherited : undefined;
     const inherits = inherited !== undefined && this.value === "";
     const describedBy = [
       ...(description ? [this.hintId] : []),
       ...(inherits ? [this.inheritedId] : []),
-      ...(hasError ? [this.errorId] : []),
+      ...(hasMessage ? [this.errorId] : []),
       ...(decoration?.extraDescriptionIds ?? []),
     ];
     const inputId = this.name || this.generatedInputId;
@@ -454,7 +455,7 @@ export class WtInput extends LitElement {
         ?required=${this.required}
         ?disabled=${this.disabled}
         ?readonly=${this.readonly}
-        aria-invalid=${this.invalid || hasError}
+        aria-invalid=${this.invalid || this.error !== ""}
         aria-describedby=${describedBy.length ? describedBy.join(" ") : nothing}
         role=${listbox ? "combobox" : nothing}
         aria-autocomplete=${listbox ? "list" : nothing}
@@ -505,7 +506,7 @@ export class WtInput extends LitElement {
           class=${fieldClass ? `field ${fieldClass}` : "field"}
           part="field"
           data-label=${labelState}
-          ?data-invalid=${this.invalid || hasError}
+          ?data-invalid=${this.invalid || this.error !== ""}
           ?data-active=${this.active}
           ?data-disabled=${this.disabled}
           ?data-compact=${!showLabel || this.labelAbove}
@@ -532,7 +533,7 @@ export class WtInput extends LitElement {
       }
       ${description ? html`<p id=${this.hintId} class=${this.helpText ? "help-text" : "hint"} part=${this.helpText ? "help-text" : nothing} data-hint>${description}</p>` : nothing}
       ${inherits ? inheritedDescription(this.inheritedId, typeof placeholder === "string" ? placeholder : inherited.value, inherited.suffix) : nothing}
-      ${hasError ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
+      ${hasMessage ? html`<p id=${this.errorId} class="error" part="error" data-error>${this.error}</p>` : nothing}
     `;
   }
 }

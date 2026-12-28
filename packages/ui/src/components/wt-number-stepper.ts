@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property } from "lit/decorators.js";
-import { fieldLabel, fieldStyles } from "@waitron/ui-core/field-styles";
+import { EMPTY_REQUIRED, fieldLabel, fieldStyles } from "@waitron/ui-core/field-styles";
 import { baseStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 import "./wt-icon.js";
@@ -225,18 +225,18 @@ export class WtNumberStepper extends LitElement {
 
   override render() {
     const current = this.current();
-    const hasError = this.error !== "";
+    const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
     const hasHint = this.hint !== "";
     const describedBy = [
       ...(this.unit ? [this.unitId] : []),
       ...(hasHint ? [this.hintId] : []),
-      ...(hasError ? [this.errorId] : []),
+      ...(hasMessage ? [this.errorId] : []),
     ];
     const inputId = this.name || this.generatedInputId;
     const atMin = !this.clears() && (current === null || current <= this.min);
     const atMax = this.max !== null && current !== null && current >= this.max;
     const showLabel = this.label !== "" && !this.hideLabel;
-    const invalid = this.invalid || hasError;
+    const invalid = this.invalid || this.error !== "";
     const input = html`
       <input
         class="field-control"
@@ -295,7 +295,7 @@ export class WtNumberStepper extends LitElement {
         <slot name="help"></slot>
       </div>
       ${hasHint ? html`<p id=${this.hintId} class="hint" data-hint>${this.hint}</p>` : nothing}
-      ${hasError ? html`<p id=${this.errorId} class="error" data-error>${this.error}</p>` : nothing}
+      ${hasMessage ? html`<p id=${this.errorId} class="error" data-error>${this.error}</p>` : nothing}
     `;
   }
 }

@@ -3,6 +3,9 @@ import { css, html, nothing, type TemplateResult } from "lit";
 import { visuallyHiddenStyles } from "./base-styles.js";
 import "./components/wt-icon.js";
 
+/** Keep missing values truthy in error maps without giving them a sentence. */
+export const EMPTY_REQUIRED = "empty-required";
+
 export interface InheritedFieldValue {
   value: string;
   suffix?: string;

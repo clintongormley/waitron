@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formatBytes } from "@waitron/shared";
-import { fieldLabel, fieldStyles } from "@waitron/ui-core/field-styles";
+import { EMPTY_REQUIRED, fieldLabel, fieldStyles } from "@waitron/ui-core/field-styles";
 import { baseStyles } from "../base-styles.js";
 import { delegatesFocusShadowRootOptions, dispatchWtChange, uniqueId } from "../interactive.js";
 
@@ -179,7 +179,8 @@ export class WtFileInput extends LitElement {
   }
   override render() {
     const id = this.name || this.#id;
-    const described = [this.hint ? this.#hintId : "", this.error ? this.#errorId : ""]
+    const hasMessage = this.error !== "" && this.error !== EMPTY_REQUIRED;
+    const described = [this.hint ? this.#hintId : "", hasMessage ? this.#errorId : ""]
       .filter(Boolean)
       .join(" ");
     const control = html`<input
@@ -251,7 +252,7 @@ export class WtFileInput extends LitElement {
         </div>
         <slot name="help"></slot>
       </div>
-      ${this.error ? html`<p class="error" data-error id=${this.#errorId}>${this.error}</p>` : nothing}`;
+      ${hasMessage ? html`<p class="error" data-error id=${this.#errorId}>${this.error}</p>` : nothing}`;
   }
 }
 declare global {

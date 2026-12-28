@@ -56,6 +56,7 @@ Use the existing hint for the name of the guest who already has the dish.
   place a paragraph with `class="error"` directly under the control or group. Any stylesheet that
   includes these rules, such as `cashPayStyles`, uses that class for field messages in its shadow root. [Source](../../packages/ui-core/src/field-styles.ts)
 - Use `groupError` on a group of choices to link its error paragraph and let the first failed group take focus. [Forms](design-system.md#forms)
+- Pass `EMPTY_REQUIRED` from `@waitron/ui` as the `error` on `wt-input`, `wt-textarea`, `wt-combobox`, `wt-number-stepper` or `wt-file-input` when a required value is missing. The field stays marked and keeps its hint without adding a sentence. [Forms](design-system.md#forms)
 - `wt-input` takes a single line of text. See **Weight (kg)** and **Password** in **Ticket**. Use `label-above` on `wt-input` for a separate label above a compact field, as on the recovery page. The required star stays with the label. Use the `end` slot for your own password button. Keep its label short.
 - `wt-date-range-filter` lets you pick a named date range or show its From and To fields. Use `chipText` for a shorter button label. Set `preset-field` to show the presets as a field in a Filters panel. See **Dates** below **Kitchen**.
 - Use [optionalTextFields](../../apps/dashboard/src/widgets/form-fields.ts) for one field per language. Guest emails use its growing text areas, and receipt language labels in Collection receipt.
