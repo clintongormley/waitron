@@ -75,9 +75,13 @@ async function closedOverpaid({
   const party = await seatedWith(venue, "Octopus", "Croquettes");
   const first = second === undefined ? "30.00" : (30 - Number(second.amount)).toFixed(2);
   const cardId = await takeContribution(venue, party.tabId, first, { method, tip });
-  if (second !== undefined)
-    await takeContribution(venue, party.tabId, second.amount, { method: second.method ?? "card" });
-  const bill = { ...party, cardId };
+  const secondId =
+    second === undefined
+      ? undefined
+      : await takeContribution(venue, party.tabId, second.amount, {
+          method: second.method ?? "card",
+        });
+  const bill = { ...party, cardId, secondId };
   for (const lineNo of served)
     await inTx(venue, (tx) => serveLine(tx, venue.cfg, bill.tabId, lineNo));
   await settled.reopenedWithDiscount(bill.tabId);
@@ -893,31 +897,50 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
     return { ...bill, croquettes: view.lines.find((line) => line.cancelled !== null)!.id };
   }
 
-  it("gives €5.00 of the dish and €4.50 on top back in one press, taking each payment's money once, filing nothing", async () => {
-    const { tabId, cardId: fiveId, saleId, croquettes } = await cancelledOnTwoCash();
+  it("returns €19.50 across both cash payments once and corrects only when settled", async () => {
+    const {
+      partyId,
+      tabId,
+      cardId: fiveId,
+      secondId,
+      saleId,
+    } = await closedOverpaid({
+      method: "cash",
+      second: { amount: "25.00", method: "cash" },
+      served: [1],
+    });
     const corrections = (await correctionsOf(saleId)).length;
     const records = fiscalRecordCount(venue);
-    const body = await pressBody(saleId, "dishes", "5.00", "cash", {
-      extra: "4.50",
-      lineIds: [croquettes],
-    });
-    expect(body.expected).toMatchObject([
-      { kind: "refund", amount: "5.00" },
-      { kind: "extra", amount: "4.50" },
-    ]);
-
-    const given = await sendPress(saleId, body);
-
-    ok(given);
-    expect(given.json.parts).toMatchObject([
-      { kind: "refund", amount: "5.00", state: "completed" },
-      { kind: "extra", amount: "4.50", state: "completed" },
-    ]);
-    expect(await refundsOn(fiveId)).toEqual([{ applied: 500, tip: 0 }]);
-    const all = await settled.tenderRefundsOf(tabId);
-    expect(all.reduce((sum, row) => sum + row.applied_amount, 0)).toBe(950);
-    expect((await correctionsOf(saleId)).length).toBe(corrections);
+    ok(
+      await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 2, undefined, {
+        reasonId: await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON)),
+      }),
+    );
+    expect(await billRow(partyId, tabId)).toMatchObject({ status: "open", overpaid: "19.50" });
+    ok(await refundAsManager(venue, tabId, fiveId, "5.00", { overpaid: true }));
+    ok(await refundAsManager(venue, tabId, secondId!, "4.50", { overpaid: true }));
+    expect(await billRow(partyId, tabId)).toMatchObject({ status: "open", overpaid: "10.00" });
+    expect(await correctionsOf(saleId)).toHaveLength(corrections);
     expect(fiscalRecordCount(venue)).toBe(records);
+
+    const submissionId = randomUUID();
+    const finish = () =>
+      refundAsManager(venue, tabId, secondId!, "10.00", { overpaid: true, submissionId });
+    ok(await finish());
+    ok(await finish());
+    expect(await refundsOn(fiveId)).toEqual([{ applied: 500, tip: 0 }]);
+    expect((await refundsOn(secondId!)).sort((a, b) => a.applied - b.applied)).toEqual([
+      { applied: 450, tip: 0 },
+      { applied: 1000, tip: 0 },
+    ]);
+    const corrected = await venue.db
+      .select({ leaves: sales.restatedTotal })
+      .from(sales)
+      .where(eq(sales.correctsSaleId, saleId))
+      .orderBy(sales.restatedTotal);
+    expect(corrected).toEqual([{ leaves: 1050 }, { leaves: 2050 }]);
+    expect(fiscalRecordCount(venue)).toBe(records + 1);
+    await expectNoLongerOverpaid(partyId, tabId);
   });
 
   it.each([
