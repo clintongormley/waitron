@@ -449,6 +449,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
         },
         freeSpace: () => lowestFreeBytes(dirs, deps.statfs),
         log: deps.log,
+        reports,
       }),
       transport,
     );
@@ -474,7 +475,6 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
 
   if (admission.kind === "refused") {
     const logDir = deps.logDir ?? join(rooted.stateDir, LOGS_DIR);
-    const exit = deps.exit ?? DEFAULT_EXIT;
     const reason = admission.error.reason ?? null;
     deps.log("warn", "recovery.serving_refused_start", {
       errorCode: admission.code,
@@ -498,10 +498,9 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
         refusedAtStart: true,
         logDir,
         knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),
-        onRetry: async () => {
-          exit(0);
-        },
+        onRetry: onFinished,
         log: deps.log,
+        reports,
         ...(admission.survey === undefined
           ? {}
           : {
@@ -509,9 +508,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
                 roots: admission.roots,
                 survey: admission.survey,
                 environmentKeys: keyRingVariables(deps.baseEnv),
-                onFinished: async () => {
-                  exit(0);
-                },
+                onFinished,
               },
             }),
       }),
@@ -656,6 +653,7 @@ async function runAdmittedEntry(
         },
         freeSpace: () => lowestFreeBytes([deps.stateDir, deps.venueDir], deps.statfs),
         log: deps.log,
+        reports,
       }),
       {
         stateDir: deps.stateDir,

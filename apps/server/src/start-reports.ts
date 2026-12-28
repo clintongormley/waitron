@@ -99,18 +99,21 @@ export function createStartReports({
       return null;
     }
   };
+  const readChoice = async () =>
+    (await readJson(join(stateDir, CLOUD_ERROR_REPORTS_FILE)))?.enabled;
+  async function readState(): Promise<State> {
+    const saved = (await readJson(file)) as Partial<State> | null;
+    const faults = Array.isArray(saved?.faults) ? saved.faults.filter(isFault) : [];
+    return { faults, latest: saved?.latest, starting: saved?.starting };
+  }
   let choice: unknown;
   /** Nothing when the choice is off, and what waited is deleted. */
   async function load(): Promise<State | undefined> {
-    choice = (await readJson(join(stateDir, CLOUD_ERROR_REPORTS_FILE)))?.enabled;
+    choice = await readChoice();
     if (choice === false) {
       held = undefined;
       await removeFileDurable(file);
-    } else if (!held) {
-      const saved = (await readJson(file)) as Partial<State> | null;
-      const faults = Array.isArray(saved?.faults) ? saved.faults.filter(isFault) : [];
-      held = { faults, latest: saved?.latest, starting: saved?.starting };
-    }
+    } else held ??= await readState();
     return held;
   }
   // What a full disk refuses is still reported from memory.
@@ -228,20 +231,16 @@ export function createStartReports({
     /** Notes `failure`, if any, then sends now and every minute until nothing waits. */
     keepSending,
 
-    /** Whether Cloud has accepted a report of the latest failure, `code`, since `ranProperly`. */
-    acceptedFor: (code: string): Promise<boolean> =>
-      turn(async () => {
-        const { latest, faults = [] } = (await load()) ?? {};
-        const fault = faults.find(
-          (f) => f.code === latest?.reported && f.version === latest.version,
-        );
-        return (
-          latest?.code === code &&
-          latest.version === incidentRelease() &&
-          fault?.accepted === true &&
-          choice === true
-        );
-      }, false),
+    /** Whether Cloud has accepted a report of the latest failure, `code`, since `ranProperly`.
+     *  It takes no turn: a page must not wait for a send. */
+    acceptedFor: async (code: string): Promise<boolean> => {
+      if ((await readChoice()) !== true) return false;
+      const { latest, faults } = held ?? (await readState());
+      const fault = faults.find((f) => f.code === latest?.reported && f.version === latest.version);
+      return (
+        latest?.code === code && latest.version === incidentRelease() && fault?.accepted === true
+      );
+    },
 
     ranProperly: (): Promise<void> =>
       turn(async () => {

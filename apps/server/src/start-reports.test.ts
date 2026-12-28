@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { promisify } from "node:util";
+import type { Hono } from "hono";
 import {
   CLOUD_CONNECTION_FILE,
   CLOUD_ERROR_REPORTS_FILE,
@@ -398,6 +399,54 @@ describe("the program that starts Waitron", () => {
     await b.start(serves);
     const refused = { code: "setup.environment_move_unfinished" };
     await vi.waitFor(() => expect(b.bodies()).toMatchObject([{ code: full }, refused]));
+  });
+
+  const noSpace = async () => ({ bavail: 0, frsize: 4096 });
+  const unwritable = () => Promise.reject(Object.assign(new Error("x"), { code: "ENOSPC" }));
+  const diskFull = { statfs: noSpace, writeRecoveryState: unwritable };
+  const sentence = /<p>[^<]+<\/p>\n<p>A report has been sent to Waitron\.<\/p>\n<p>/;
+  async function openPage(b: Awaited<ReturnType<typeof entryBox>>, over: Partial<EntryDeps> = {}) {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    onTestFinished(() => void vi.useRealTimers());
+    let app!: Hono;
+    await b.start(boom, { ...over, serveRecovery: async (served) => void (app = served) });
+    return async (language = "en") =>
+      (await app.request("/", { headers: { "accept-language": language } })).text();
+  }
+
+  it.each([
+    ["failed starts", 3, {}, false],
+    ["a full disk", 0, diskFull, false],
+    ["a refused start", 0, {}, true],
+  ])("says on the page for %s that a report was sent", async (_name, failures, over, refused) => {
+    const b = await entryBox();
+    b.reply.status = 503;
+    for (let n = 0; n < failures; n++) await expect(b.start(boom)).rejects.toThrow();
+    if (refused) await writeFile(b.at(ENVIRONMENT_RECOVERY_MOVE_FILE), "{");
+    const page = await openPage(b, over);
+    await vi.waitFor(() => expect(b.received).toHaveLength(failures + 1));
+    expect(await page()).not.toContain("A report has been sent");
+    b.reply.status = 200;
+    await vi.advanceTimersByTimeAsync(minute);
+    await vi.waitFor(async () => expect(await page()).toMatch(sentence));
+    expect(await page("es")).toContain("<p>Se ha enviado un informe a Waitron.</p>");
+    await b.choose({ enabled: false });
+    expect(await page()).not.toContain("A report has been sent");
+  });
+
+  it("does not say so for another failure, nor keep its page waiting for Cloud", async () => {
+    const b = await entryBox();
+    const accepted = await openPage(b, diskFull);
+    await vi.waitFor(async () => expect(await accepted()).toMatch(sentence));
+    let release = () => {};
+    b.reply.before = () => new Promise<void>((resolve) => (release = resolve));
+    await writeFile(b.at(ENVIRONMENT_RECOVERY_MOVE_FILE), "{");
+    const page = await openPage(b);
+    await vi.waitFor(() => expect(b.received).toHaveLength(2));
+    const began = performance.now();
+    expect(await page()).not.toContain("A report has been sent");
+    expect(performance.now() - began).toBeLessThan(2_000);
+    release();
   });
 
   it("counts neither a wait for the clock nor a folder in use", async () => {

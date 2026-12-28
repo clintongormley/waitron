@@ -4697,6 +4697,7 @@ function recoveryWords(locale: keyof typeof recoveryPage.RECOVERY_PAGE_WORDS) {
       moved: start.moved("{folder}"),
     },
     generic: recoveryPage.GENERIC_WORDS[locale],
+    reportSent: recoveryPage.REPORT_SENT_WORDS[locale],
     failures: Object.fromEntries(
       Object.entries(recoveryPage.OPERATOR_WORDS).map(([code, words]) => [code, words[locale]]),
     ),

@@ -962,6 +962,15 @@ export const OPERATOR_WORDS: Readonly<Partial<Record<RecoveryCode, OperatorWords
   [HOLDER_STALLED]: holderStalledText(undefined),
 };
 
+export const REPORT_SENT_WORDS: Readonly<Record<WaitingUiLocale, string>> = {
+  "en-GB": "A report has been sent to Waitron.",
+  "es-ES": "Se ha enviado un informe a Waitron.",
+  "ca-ES": "S’ha enviat un informe a Waitron.",
+  "ca-ES-valencia": "S’ha enviat un informe a Waitron.",
+  "gl-ES": "Enviouse un informe a Waitron.",
+  "eu-ES": "Txosten bat bidali da Waitronera.",
+};
+
 /**
  * Promises no recorded reason: a failure reading or counting the recovery state reaches
  * `node-entry.ts`'s outer handler, which logs its code and no detail.

@@ -249,6 +249,8 @@ A lista `logs` do exemplo sempre está baleira, porque os informes automáticos 
 
 Cando se conecta a Waitron Cloud, o servidor envía os códigos de erro, as súas orixes, a versión de Waitron, as datas e horas e o número de incidencias baixo o rexistro deste servidor en Cloud. Se se repite a mesma incidencia aberta, conta unha soa vez. O servidor garda os informes mentres non poida contactar con Cloud. Escolle **Desactiva** para descartar os que aínda estean pendentes de envío.
 
+O servidor tamén informa cando Waitron non se inicia. Este informe só contén o código de erro, a versión, a hora e o reconto e, se o erro é descoñecido, o nome da función de Waitron onde se detivo. Non contén nada sobre o local e desactívase coa mesma opción.
+
 ## Aproba a recuperación da conta propietaria de Cloud {#cloud-owner-recovery}
 
 Se estás a recuperar unha conta propietaria de Cloud, verifica primeiro o teu correo na páxina de recuperación de Cloud. No local, abre **Sistema → Servizos na nube** no servidor principal vinculado e escolle **Máis → Recupera a conta da persoa propietaria en Cloud**. Debe haber unha sesión aberta cunha conta de Administrador do servidor. Usa **Inicia sesión como administrador** se se che pide.

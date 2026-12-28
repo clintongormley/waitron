@@ -564,6 +564,10 @@ cuenta una sola vez. El servidor guarda los informes mientras no pueda conectar
 con Cloud. Elige **Desactivar** para descartar los que
 queden pendientes de envío.
 
+El servidor también informa cuando Waitron no arranca. Este informe solo contiene el código de
+error, la versión, la hora y el recuento, y si el error es desconocido, el nombre de la función de
+Waitron donde se detuvo. No contiene nada sobre el local y se desactiva con la misma opción.
+
 ## Aprobar la recuperación del propietario de Cloud {#cloud-owner-recovery}
 
 Si estás recuperando una cuenta propietaria de Cloud, verifica primero tu correo en la página de recuperación de Cloud.
