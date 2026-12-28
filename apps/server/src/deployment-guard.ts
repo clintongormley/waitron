@@ -3,6 +3,7 @@ import type { Database } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import type { FiscalContribution } from "@waitron/fiscal";
 import type { DeploymentEnvironment } from "./config.js";
+import type { Logger } from "./logger.js";
 import type { OnboardingIntent } from "./trading-config.js";
 import "./errors.js";
 
@@ -34,11 +35,13 @@ export async function assertDeploymentMatches(
 
 /**
  * The mode this start runs in: the one its database records, which every copy of it carries, or the
- * configured one where it records none; `undefined` when neither says. Refuses when the two differ.
+ * configured one where it records none; `undefined`, with a warning in the log, when neither says.
+ * Refuses when the two differ.
  */
 export async function resolveMode(
   db: Database,
   configured: OnboardingIntent | undefined,
+  log: Logger,
 ): Promise<OnboardingIntent | undefined> {
   const saved = await readPracticeMode(db);
   if (saved !== null && configured !== undefined && saved !== configured)
@@ -46,5 +49,7 @@ export async function resolveMode(
       variable: "WAITRON_ONBOARDING_INTENT",
       reason: "intent_database_mismatch",
     });
-  return saved ?? configured;
+  const mode = saved ?? configured;
+  if (mode === undefined) log("warn", "server.mode_unknown");
+  return mode;
 }

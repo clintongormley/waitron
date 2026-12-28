@@ -54,8 +54,8 @@ describe("the mode a start runs in", () => {
     "is the database's %s when the settings file names none, or the same",
     async (practice) => {
       await stampDeployment(db, "preproduction", practice);
-      expect(await resolveMode(db, undefined)).toBe(practice);
-      expect(await resolveMode(db, practice)).toBe(practice);
+      expect(await resolveMode(db, undefined, () => {})).toBe(practice);
+      expect(await resolveMode(db, practice, () => {})).toBe(practice);
     },
   );
 
@@ -63,19 +63,19 @@ describe("the mode a start runs in", () => {
     "is the settings file's %s when the database records none",
     async (configured) => {
       await stampDeployment(db, "preproduction");
-      expect(await resolveMode(db, configured)).toBe(configured);
+      expect(await resolveMode(db, configured, () => {})).toBe(configured);
     },
   );
 
   it("is not known when neither names one", async () => {
-    expect(await resolveMode(db, undefined)).toBeUndefined();
+    expect(await resolveMode(db, undefined, () => {})).toBeUndefined();
     await stampDeployment(db, "preproduction");
-    expect(await resolveMode(db, undefined)).toBeUndefined();
+    expect(await resolveMode(db, undefined, () => {})).toBeUndefined();
   });
 
   it("stays live on a production box", async () => {
     await stampDeployment(db, "production");
-    expect(await resolveMode(db, "live")).toBe("live");
+    expect(await resolveMode(db, "live", () => {})).toBe("live");
   });
 
   it.each([
@@ -84,7 +84,7 @@ describe("the mode a start runs in", () => {
     ["prepare", "live"],
   ] as const)("is refused when the database says %s and the file %s", async (saved, configured) => {
     await stampDeployment(db, "preproduction", saved);
-    const error = await captureError(() => resolveMode(db, configured));
+    const error = await captureError(() => resolveMode(db, configured, () => {}));
     expect(error).toMatchObject({
       code: "server.config_invalid",
       params: { variable: "WAITRON_ONBOARDING_INTENT", reason: "intent_database_mismatch" },

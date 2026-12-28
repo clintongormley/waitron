@@ -349,7 +349,7 @@ import { certificateReminderMail } from "./certificate-reminder-mail.js";
 import { resetBeforeFirstDrain } from "./restart-reset.js";
 import { fiscalReconciliationJob } from "./fiscal-reconciliation.js";
 import { phonePaymentAvailable } from "./table-payment.js";
-import { guestPaymentRoutes } from "./online-payment.js";
+import { guestPaymentRoutes, onlinePaymentsIn } from "./online-payment.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { rememberCheckedAddressesIn } from "./mirror-bundle-fetch.js";
@@ -895,7 +895,7 @@ async function bootServer(
   const db = store.venue;
   // A box still being set up may hold the mode of an attempt that failed half way.
   if (config.node !== undefined)
-    config.onboardingIntent = await resolveMode(db, config.onboardingIntent);
+    config.onboardingIntent = await resolveMode(db, config.onboardingIntent, log);
   const cloudReportOptions = {
     db,
     stateDir: config.stateDir,
@@ -1573,7 +1573,7 @@ async function bootServer(
     simplifiedInvoiceLimit: nodeBackend.simplifiedInvoiceLimit,
     operationDescriptionRequired: enabledFiscal.venueFields !== undefined,
     operationDescriptionDefault,
-    practiceMode: config.onboardingIntent === "demo" || config.onboardingIntent === "prepare",
+    practiceMode: config.onboardingIntent !== "live",
     clockUnconfirmed: startClockHolds,
   };
   const membershipDeps = {
@@ -1984,7 +1984,10 @@ async function bootServer(
       collectionOwners,
       refundSimulator: cardSimulator,
       pool: cardPool,
-      paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+      // A box that does not know its mode is a practice one, and must not charge a real card.
+      paymentsEnabled:
+        config.onboardingIntent !== undefined &&
+        enabledAtStart.some((module) => module.name === "payments"),
       disk: diskFull,
       clockUnconfirmed: startClockHolds,
       providers: CARD_PROVIDERS,
@@ -3928,8 +3931,11 @@ async function bootServer(
   };
   const paymentDeps = {
     ...guestSale,
-    paymentsEnabled,
-    onlineProvider: async () => (await sumupClientForVenue({ db, ring })).hosted,
+    ...onlinePaymentsIn(
+      config.onboardingIntent,
+      paymentsEnabled,
+      async () => (await sumupClientForVenue({ db, ring })).hosted,
+    ),
   };
   const refundDeps = { ...guestSale, refundProviderFor, attendance: attendanceRecorder };
   const collection = seams.guestOrder?.collection;

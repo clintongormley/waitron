@@ -1,17 +1,28 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { loadKeyRing } from "@waitron/credentials";
 import { stampDeployment } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import * as cloudClient from "./cloud-client.js";
-import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixture.js";
+import * as onlinePayment from "./online-payment.js";
+import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
+import { provisionBillVenue, tabWith, type BillVenue } from "./testing/bill-venue.js";
+import {
+  TRADING_BOOT_KEY_ENV,
+  copyMigrationsRoot,
+  tradingBootEnv,
+} from "./testing/boot-trading-fixture.js";
 import {
   ephemeralServerFixture,
   withTradingBootServer,
 } from "./testing/ephemeral-server-fixture.js";
 import { freePorts } from "./testing/free-ports.js";
+import { connectSumUp, standInForSumUp } from "./testing/sumup-stand-in.js";
+import { synchronisedBoxHost } from "./testing/synchronised-box-host.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 
 vi.mock("@hono/node-server", async () => {
@@ -102,4 +113,132 @@ it("a box that is not set up takes no mode from a Demo setup that failed half wa
     connect.mockRestore();
     await rm(scratch, { recursive: true, force: true });
   }
+});
+
+const MARK = "DOCUMENTO DE PRUEBA";
+const LIVE = { WAITRON_ENV: "dev", WAITRON_ONBOARDING_INTENT: "live" };
+
+describe("a box with a real SumUp account connected", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
+  });
+
+  /** Runs the box with `env` in place of a settings file, and answers what its start logged. */
+  async function onBox(
+    venue: BillVenue,
+    env: Record<string, string>,
+    use: (ask: Awaited<ReturnType<typeof asker>>) => Promise<void>,
+  ): Promise<string[]> {
+    const logged: string[] = [];
+    const write = process.stdout.write.bind(process.stdout);
+    const stdout = vi.spyOn(process.stdout, "write").mockImplementation(((
+      chunk: string | Uint8Array,
+    ) => {
+      logged.push(String(chunk));
+      return write(chunk);
+    }) as typeof process.stdout.write);
+    try {
+      await withTradingBootServer(
+        {
+          db: suite.db,
+          nodeId: venue.cfg.nodeId,
+          scratchPrefix: "waitron-boot-practice-",
+          start: (base) =>
+            startServer({ ...base, ...env }, undefined, { boxHost: synchronisedBoxHost() }),
+          httpPort,
+        },
+        async (base) => use(await asker(venue, base, env.WAITRON_ONBOARDING_INTENT)),
+      );
+    } finally {
+      stdout.mockRestore();
+    }
+    return logged.filter((line) => line.includes("server.mode_unknown"));
+  }
+
+  async function asker(venue: BillVenue, base: string, mode: string | undefined) {
+    const headers = {
+      "content-type": "application/json",
+      cookie: venue.cookie,
+      ...(mode === undefined ? {} : { "x-waitron-venue-mode": mode }),
+    };
+    const post = async (path: string, body: object) => {
+      const answer = await fetch(base + path, {
+        method: "POST",
+        headers,
+        body: JSON.stringify(await observedPaymentBody(suite.db, path, body)),
+      });
+      return { status: answer.status, json: (await answer.json()) as Record<string, unknown> };
+    };
+    return {
+      post,
+      pay: (billId: string, amount: string, how: object) =>
+        post(`/api/working-orders/${billId}/payments`, {
+          submissionId: randomUUID(),
+          kind: "contribution",
+          amount,
+          applied: amount,
+          tip: "0.00",
+          ...how,
+        }),
+      receipt: async (billId: string) => {
+        const answer = await fetch(`${base}/api/sales/${billId}?receiptPreview=1`, { headers });
+        const { receiptPreview } = (await answer.json()) as { receiptPreview: unknown };
+        return JSON.stringify(receiptPreview);
+      },
+    };
+  }
+
+  const READER = { method: "card", entry: "reader" };
+
+  it("charges a card when live; once its mode is unknown, charges none, marks receipts as practice, and still refunds that card", async () => {
+    const venue = await provisionBillVenue(suite.db);
+    await stampDeployment(suite.db, "preproduction");
+    await connectSumUp(suite.db, loadKeyRing(TRADING_BOOT_KEY_ENV));
+    const [paid, refunded, unknown] = [
+      await tabWith(venue, "Steak"),
+      await tabWith(venue, "Steak"),
+      await tabWith(venue, "Steak"),
+    ];
+    const sumup = standInForSumUp();
+    const routes = vi.spyOn(onlinePayment, "guestPaymentRoutes");
+    let paymentId = "";
+
+    const liveWarnings = await onBox(venue, LIVE, async ({ pay, receipt }) => {
+      const charged = await pay(paid, "25.00", READER);
+      expect(charged.status, JSON.stringify(charged.json)).toBe(200);
+      expect(await receipt(paid)).toContain("ribeye");
+      expect(await receipt(paid)).not.toContain(MARK);
+      const part = await pay(refunded, "20.00", READER);
+      expect(part.status, JSON.stringify(part.json)).toBe(200);
+      paymentId = (part.json.payment as { id: string }).id;
+    });
+    expect(sumup.checkouts()).toHaveLength(2);
+    expect(liveWarnings).toEqual([]);
+    expect(routes.mock.lastCall![0].paymentsEnabled).toBe(true);
+
+    const warnings = await onBox(venue, {}, async ({ post, pay, receipt }) => {
+      expect(await pay(unknown, "25.00", READER)).toMatchObject({
+        status: 409,
+        json: { error: { code: "module.disabled", params: { module: "payments" } } },
+      });
+      expect(sumup.checkouts()).toHaveLength(2);
+      const cash = await pay(unknown, "25.00", { method: "cash", tendered: "25.00" });
+      expect(cash.status, JSON.stringify(cash.json)).toBe(200);
+      expect(await receipt(unknown)).toContain(MARK);
+      const back = await post(`/api/working-orders/${refunded}/payments/${paymentId}/refunds`, {
+        submissionId: randomUUID(),
+        appliedAmount: "5.00",
+        tipAmount: "0.00",
+        reason: "Customer overpaid",
+        override: { personId: venue.adminId, pin: "1234" },
+      });
+      expect(back.status, JSON.stringify(back.json)).toBe(200);
+      expect(back.json.refund).toMatchObject({ state: "completed" });
+    });
+    expect(sumup.refunds()).toHaveLength(1);
+    expect(warnings).toHaveLength(1);
+    expect(warnings[0]).toContain('"warn"');
+    expect(routes.mock.lastCall![0].paymentsEnabled).toBe(false);
+  }, 60_000);
 });
