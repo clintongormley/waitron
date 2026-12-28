@@ -341,6 +341,29 @@ it("keeping a requested switch to Courses retains the department editor's origin
   await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
 });
 
+it.each(["new", "p1"])("leaves a linked department from period %s for its opener", async (id) => {
+  const opener = "/ways-to-order/way/tables/zone/z1";
+  const { shell } = await mount(opener);
+  const tab = "/venue-operations/department/d1/view/periods";
+  await navigationGuardFor(window)!.write(tab + "?back=" + encodeURIComponent(opener));
+  const editor = shell.shadowRoot!.querySelector("department-page")!;
+  await editor.updateComplete;
+  const settings = editor.shadowRoot!.querySelector("department-settings")!;
+  await settings.updateComplete;
+  const list = settings.shadowRoot!.querySelector("periods-list")!;
+  const control = () =>
+    id === "new"
+      ? list.shadowRoot!.querySelector<HTMLElement>("[data-test=add-period]:not([disabled])")
+      : list
+          .shadowRoot!.querySelector("wt-data-table")
+          ?.shadowRoot!.querySelector<HTMLElement>('tr[data-row-key="period:p1"] a.row-activate');
+  await expect.poll(control).toBeTruthy();
+  control()!.click();
+  await expect.poll(() => location.pathname).toBe(tab + "/period/" + id);
+  editor.shadowRoot!.querySelector<HTMLElement>(".parent-link a")!.click();
+  await expect.poll(() => location.pathname).toBe(opener);
+});
+
 it("keeps an unfinished period across tabs and asks before leaving the department", async () => {
   const tab = "/venue-operations/department/d1/view/periods";
   const { page: editor, settings } = await mount(tab);

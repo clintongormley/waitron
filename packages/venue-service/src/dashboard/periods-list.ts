@@ -37,7 +37,12 @@ import type { PeriodFloorPlans } from "../floor-plan-set-types.js";
 import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { PaintedIn } from "../period-delete.js";
 import { format, formatLocale } from "./hours-view.js";
-import { hoursPath, seasonPainterPath, specialDayPainterPath } from "./opening-hours-paths.js";
+import {
+  hoursPath,
+  painterOrigin,
+  seasonPainterPath,
+  specialDayPainterPath,
+} from "./opening-hours-paths.js";
 import type { OpeningHoursApi, PeriodDeleteImpact } from "./opening-hours-client.js";
 import type { PeriodDeleteDialog } from "./period-delete-dialog.js";
 import { PeriodEditing } from "./period-editing.js";
@@ -53,13 +58,14 @@ import "./period-delete-dialog.js";
 
 type Department = OpeningHoursModel["departments"][number];
 type Period = Department["periods"][number];
-export type PeriodRow = Period & {
+type ListedPeriod = Period & {
   departmentId: string;
   zones: Department["zones"];
   hours: PeriodHours[];
   running: boolean;
 };
-type DepartmentPeriods = { department: Department; periods: PeriodRow[] };
+type DepartmentPeriods = { department: Department; periods: ListedPeriod[] };
+export type PeriodRow = ListedPeriod;
 
 type Deletion = {
   period: Period;
@@ -128,7 +134,7 @@ export class PeriodsList extends LitElement {
     },
   });
   private readonly editHistory = new DialogEntryHistory(this.url, "period");
-  private navigate(id: "new" | null, replace = false) {
+  private navigate(id: "new" | null, replace = !!painterOrigin(new URL(location.href))) {
     void Promise.resolve(this.url.write({ period: id }, replace)).then(() => this.restoreAddress());
   }
   private get listPath() {
@@ -293,7 +299,7 @@ export class PeriodsList extends LitElement {
           >`,
     );
   }
-  private hoursCell(row: PeriodRow, phone = false) {
+  private hoursCell(row: ListedPeriod, phone = false) {
     if (row.hours.length > 3) return html`<span part="muted">${t("period.hours_vary")}</span>`;
     if (row.hours.length)
       return phone
@@ -328,7 +334,7 @@ export class PeriodsList extends LitElement {
         : nothing
     }`;
   }
-  private paintedInCell(row: PeriodRow, phone = false) {
+  private paintedInCell(row: ListedPeriod, phone = false) {
     const painted = this.painted?.get(row.id);
     if (!painted) return nothing;
     if (!painted.seasons.length && !painted.specialDays.length)
@@ -407,15 +413,16 @@ export class PeriodsList extends LitElement {
 
   private async edit(row: PeriodRow, opener?: HTMLElement) {
     if (this.deleting || this.readOnly) return;
-    await this.editHistory.push(row.id, []);
+    if (painterOrigin(new URL(location.href))) await this.url.write({ period: row.id }, true);
+    else await this.editHistory.push(row.id);
     this.restoreAddress();
     if (this.address === row.id) this.editOpener = opener;
   }
 
-  private swatch(row: PeriodRow) {
+  private swatch(row: ListedPeriod) {
     return html`<span part=${`swatch colour-${row.colour}`} data-colour=${row.colour}></span>`;
   }
-  private menus(row: PeriodRow, phone = false) {
+  private menus(row: ListedPeriod, phone = false) {
     const staff = phone && this.staffMenus(row);
     return phoneRowJoined(
       [
@@ -432,10 +439,10 @@ export class PeriodsList extends LitElement {
       phone ? " · " : ", ",
     );
   }
-  private staffMenus(row: PeriodRow): string {
+  private staffMenus(row: ListedPeriod): string {
     return row.staffMenuIds.map((id) => this.menuName(id)).join(", ");
   }
-  private nowMark(row: PeriodRow) {
+  private nowMark(row: ListedPeriod) {
     return row.running ? html`<span part="now">${t("period.now")}</span>` : nothing;
   }
   /** The one panel's words for this page's reads: an unreachable box first, else the first
@@ -496,7 +503,7 @@ export class PeriodsList extends LitElement {
       const week = seasonWeek(department.seasonWeeks, season?.id ?? "");
       return {
         department,
-        periods: department.periods.map((period): PeriodRow => ({
+        periods: department.periods.map((period): ListedPeriod => ({
           ...period,
           departmentId: department.id,
           zones: department.zones,
