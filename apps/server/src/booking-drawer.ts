@@ -20,7 +20,7 @@ async function alreadyCounted(tx: Transaction, printerId: string, receivedOn: st
         inArray(drawerEntries.kind, ["count", "recount", "finish"]),
       ),
     )
-    .orderBy(desc(drawerEntries.recordedAt))
+    .orderBy(desc(drawerEntries.sequence))
     .limit(1);
   // A backdated payment has no time of day. A count covers that whole business day.
   return (

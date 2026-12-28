@@ -781,6 +781,25 @@ describe("where booking money went", () => {
         .from(drawerEntries)
         .where(eq(drawerEntries.advanceSaleId, afterCount.saleId)),
     ).toMatchObject([{ amount: 5000 }]);
+    // The clock was ahead at the count. The later Finish has the corrected time.
+    await inTx(venue, (tx) =>
+      finishDrawerClose(
+        tx,
+        { ...actor, recordedAt: "2026-12-06T00:30:00.000Z" },
+        {
+          firstCountId: next.first.id,
+          confirmSequence: next.confirmSequence + 1,
+          amountLeft: decimal("200.00"),
+        },
+      ),
+    );
+    const afterCorrection = await receive("2026-12-06");
+    expect(
+      await venue.db
+        .select()
+        .from(drawerEntries)
+        .where(eq(drawerEntries.advanceSaleId, afterCorrection.saleId)),
+    ).toMatchObject([{ amount: 5000 }]);
     async function placeOf(saleId: string) {
       const listed = await send("GET", "/management-api/bookings?date=2026-12-14");
       const rows = listed.json as { payments: { saleId: string; place: unknown }[] }[];

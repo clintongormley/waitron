@@ -36,7 +36,6 @@ export async function readTenderRefundAcknowledgment(
 ): Promise<{ acknowledgment: TenderRefundAcknowledgment; locale: string }> {
   const [row] = await tx.select().from(refunds).where(eq(refunds.id, refundId));
   if (row === undefined) throw new AppError("tender.refund_not_found", { refundId });
-  // How the guest paid a booking's payment is not known: it is stored as `other` on its own sale.
   const methodFor = (paidBy: TenderMethod | "booking_advance") =>
     paidBy === "other" || paidBy === "booking_advance"
       ? null

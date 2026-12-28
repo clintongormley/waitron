@@ -231,8 +231,8 @@ records the payment against a booked booking on the Dashboard (`POST
 once, from the `dashboard` origin, with the day the money arrived as its operation date, and links
 it in `booking_advances`. Choose the drawer that received the cash or Outside Waitron.
 For a payment received today, Waitron queues a drawer opening only for the chosen drawer.
-For an earlier payment, it adds cash only if the drawer has no count, recount or finish on or after
-that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
+For an earlier payment, it adds cash if the drawer has no saved count or if the last count,
+recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
 On the night staff take it off the bill in Pay (`POST
 /api/working-orders/:id/booking-payments`, a received bill payment of method `booking_advance` that
 moves no money). A take-off is final, but until that bill is paid, or once it is reopened, part of
