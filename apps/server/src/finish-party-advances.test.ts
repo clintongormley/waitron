@@ -45,7 +45,12 @@ import {
 import { scanTable } from "./testing/guest-scan.js";
 import { closeBillOnNextDay } from "./testing/later-sale-date-fixture.js";
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
-import { compWholeBill, reasonIdOf } from "./testing/cancel-line.js";
+import {
+  cancelItemHttp,
+  cancelReasonId,
+  compWholeBill,
+  reasonIdOf,
+} from "./testing/cancel-line.js";
 import { sentHow } from "./testing/receipt-printing-till.js";
 import { settledBillSteps } from "./testing/settled-bill-fixture.js";
 import { dishesOf, reopenInPlace, revisionOf, serve } from "./testing/split-after-print-fixture.js";
@@ -762,6 +767,94 @@ describe("a refund of a booking's payment", () => {
       advances.push(await issueBookingPayment({ venue: paid }, booking, { amount, ...opts }));
     return { billId, partyId: await partyOf(billId), advances };
   }
+
+  it.each([
+    { route: "Order", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
+    { route: "Order", source: "guest", cash: "12.50", filed: ["R5 S 6.50", ""] },
+    { route: "Order", source: "booking", cash: "12.50", filed: ["R5 S 6.50", ""] },
+    { route: "Finish", source: "booking", cash: "12.50", filed: ["R5 S 6.50", ""] },
+    { route: "Order", source: "booking", cash: "4.00", filed: ["R5 I -4.00", "R1 S 16.50"] },
+  ])(
+    "corrects the unserved Side once via $route ($source, cash $cash)",
+    async ({ route, source, cash, filed }) => {
+      const dishes = ["Burger", "Side"];
+      const split = cash === "4.00";
+      let billId: string;
+      if (source === "booking") {
+        const table = await booked(dishes, [split ? "18.50" : "10.00"]);
+        billId = table.billId;
+        await takeOff(billId, table.advances[0]!);
+      } else {
+        billId = await bills.seated(...dishes);
+        if (source === "guest") await bills.advance(billId, "10.00");
+      }
+      const v = venue();
+      const partyId = await partyOf(billId);
+      ok(await serve(v, { partyId }, billId, "Burger"));
+      const payment = await steps.pay(billId, "cash", cash);
+      await closedHolding(billId, 2250);
+      const sale = await bills.restId(billId);
+      if (split) {
+        // The receipt is the difference between the meal and the booking invoice, each rounded separately.
+        expect(bills.recordBreakdown(sale)).toEqual([["10.00", "3.63", "0.37"]]);
+        expect(bills.recordBreakdown((await bills.advancesOf(billId))[0]!)).toEqual([
+          ["10.00", "16.82", "1.68"],
+        ]);
+      }
+      const before = fiscalRecordCount(v);
+      if (route === "Finish") ok(await finish(partyId, [billId], ["Side"]));
+      else
+        ok(
+          await cancelItemHttp(v.db, v.app, v.cookie, billId, 2, undefined, {
+            reasonId: await inTx(v, cancelReasonId),
+          }),
+        );
+      expect(await balanceOf(billId)).toMatchObject({
+        status: "open",
+        total: "16.50",
+        overpaid: "6.00",
+      });
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2250, declared: 2250 });
+      expect(fiscalRecordCount(v)).toBe(before);
+      const submissionId = randomUUID();
+      const giveBack = () => refund(billId, payment, split ? "4.00" : "6.00", { submissionId });
+      ok(await giveBack());
+      if (split) {
+        expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "2.00" });
+        expect(fiscalRecordCount(v)).toBe(before);
+        const [booking] = (await balanceOf(billId)).payments;
+        ok(await refund(billId, booking!.id, "2.00"));
+      }
+      await closedHolding(billId, 1650);
+      ok(await giveBack());
+      expect(await corrections(billId)).toEqual(filed);
+      const [credit] = await bills.correctivesAgainst(sale);
+      expect((await bills.filedAs(credit!.id)).names).toEqual([await bills.numberOf(sale)]);
+      expect(bills.recordBreakdown(credit!.id)).toEqual([
+        [
+          "10.00",
+          ...(split
+            ? ["-3.63", "-0.37"]
+            : source === "none"
+              ? ["15.00", "1.50"]
+              : ["5.91", "0.59"]),
+        ],
+      ]);
+      const checkRefund = async (id: string, amount: number) => {
+        expect(
+          v.db.all(sql`select tender_id, state, applied_amount from refunds where sale_id = ${id}`),
+        ).toEqual([
+          { tender_id: await bills.tenderOf(id), state: "completed", applied_amount: amount },
+        ]);
+      };
+      await checkRefund(sale, split ? 400 : 600);
+      if (split) {
+        const [advance] = await bills.advancesOf(billId);
+        await checkRefund(advance!, 200);
+        expect(await correctiveBreakdowns(advance!)).toEqual([[["10.00", "15.00", "1.50"]]]);
+      }
+    },
+  );
 
   /** {@link booked}, paid in full by the booking and all but `unserved` served, once Finish has
    * taken those off: the bill is over, and nothing is filed for it yet. */
