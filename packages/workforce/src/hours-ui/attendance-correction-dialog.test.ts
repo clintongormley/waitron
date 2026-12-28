@@ -1174,9 +1174,22 @@ it("explains a missing spring hour typed for a department change", async () => {
   expect(root.querySelector("[part=error]")?.textContent).toBe("Enter a valid time.");
 });
 
+it("keeps the second change empty when the first is removed", async () => {
+  const { el } = await departmentDialog();
+  const add = page.getByRole("button", { name: "Add a change of department" }).first();
+  await add.click();
+  await fill(el, "change-time-0-1", "10:00");
+  await add.click();
+  await page.getByRole("button", { name: "Remove change" }).first().click();
+  expect(field(el, "change-time-0-1").shadowRoot!.querySelector("input")!.value).toBe("");
+});
+
 it("keeps department changes ordered within the shift and asks for a reason when hours also change", async () => {
   const { el, sent } = await departmentDialog(false, ["bar"], []);
   const add = page.getByRole("button", { name: "Add a change of department" }).first();
+  const untouched = el.shadowRoot!.querySelectorAll("wt-combobox")[1]!;
+  expect.soft(untouched.required).toBe(false);
+  expect(untouched.previousElementSibling!.querySelector("strong")).toBeNull();
   expect(add.elements()).toHaveLength(1);
   await add.click();
   await userEvent.click(save(el));
