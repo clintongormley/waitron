@@ -14,6 +14,7 @@ import { codeOf } from "@waitron/server-kit";
 import { archiveNamespace } from "./archive-settings.js";
 import { waitForShutdownDrain, type ShutdownArchive } from "./admin-shutdown.js";
 import { prepareShutdownDownload, rehearseShutdownBackup } from "./admin-shutdown-backup.js";
+import { lastOutsideBackup, saveBackupConfirmation } from "./backup-confirmation.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { buildBackupBackend } from "./backup-backends.js";
 import type {
@@ -376,6 +377,10 @@ export class BackupSupervisor {
         },
         onUploaded: (id) => {
           if (!controller.signal.aborted) this.#recordUpload(id);
+        },
+        onConfirmed: async (id, capturedAt) => {
+          if (cfg.destinations.some((d) => d.id === id && d.kind === "s3"))
+            await saveBackupConfirmation(this.#deps.stateDir, capturedAt, this.#deps.log);
         },
       });
       await this.#inNoteTurn(() => this.#writeNote(backends));
@@ -746,6 +751,13 @@ export class BackupSupervisor {
       lastCleanLoadAt: this.#lastCleanLoadAt,
       latestLoadFailed: this.#loadErrorCode !== null,
     };
+  }
+
+  lastOutsideBackup() {
+    return lastOutsideBackup(
+      this.#deps.stateDir,
+      async () => this.#deps.cloudTarget?.readLastStoredAt?.() ?? null,
+    );
   }
 
   /** `current()` plus the async per-destination freshness read and the derived `archiveUnderCurrentKey`. */

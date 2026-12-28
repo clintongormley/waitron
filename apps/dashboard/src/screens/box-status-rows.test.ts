@@ -183,6 +183,36 @@ describe("the upgrade alerts", () => {
     });
   });
 
+  it("keeps the previous date above the backup warning and the waiting facts below it", () => {
+    const waiting = alert("upgrade.waiting", "box", { params: { reason: "backup" } });
+    const upgrade = (lastAt?: string) =>
+      row(
+        boxStatusRows(
+          quietHealth({
+            lastOfferedUpgrade: {
+              attemptId: "attempt",
+              finishedAt: LAST_SALE,
+              fromVersion: "1.2.1",
+              toVersion: "1.2.2",
+              status: "upgraded",
+            },
+            upgradeBackup: { version: "1.5.0", ...(lastAt === undefined ? {} : { lastAt }) },
+          }),
+          [waiting],
+        ).rows,
+        "upgrade",
+      );
+    expect(upgrade(UPLOADED)).toMatchObject({
+      state: "attention",
+      line: "Upgraded from 1.2.1 to 1.2.2",
+      details: ["Today\u00a019:43"],
+      alerts: [waiting],
+      screen: "backup",
+      backupFacts: "Version 1.5.0 · Last backup outside this box · Today\u00a019:44",
+    });
+    expect(upgrade().backupFacts).toBe("Version 1.5.0");
+  });
+
   it("shows a backup warning without a date before the first finished upgrade", () => {
     const waiting = alert("upgrade.waiting", "box", { params: { reason: "backup" } });
     const { rows, other } = boxStatusRows(quietHealth(), [waiting]);

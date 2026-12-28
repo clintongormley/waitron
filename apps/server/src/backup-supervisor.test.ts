@@ -1,3 +1,4 @@
+import { savedBackupConfirmation } from "./backup-confirmation.js";
 import { supervisorWithJob } from "./testing/backup-supervisor.js";
 import { createJobRunner } from "./job-runner.js";
 import { BACKUP_NODE_ID } from "./testing/backup-node.js";
@@ -393,10 +394,72 @@ async function shutdownSupervisor(
     log: () => {},
   });
   await sup.reload();
-  return { sup, backends, restoreScratch: join(stateDir, "scratch", "restore"), outcomes };
+  return {
+    sup,
+    backends,
+    stateDir,
+    restoreScratch: join(stateDir, "scratch", "restore"),
+    outcomes,
+  };
 }
 
 describe("multi-destination shutdown", () => {
+  const outside: BackupConfig["destinations"][number] = {
+    id: "d1",
+    kind: "s3",
+    bucket: {
+      region: "eu-north-1",
+      bucket: "evening-backups",
+      prefix: "restaurant",
+      accessKeyId: "test-key-id",
+      secretAccessKey: "test-secret-key",
+    },
+  };
+
+  it("confirms a checked outside backup only after readback succeeds", async () => {
+    const { sup, backends, stateDir } = await shutdownSupervisor(
+      [await makeDestDir(), await makeDestDir()],
+      undefined,
+      outside,
+    );
+    try {
+      vi.spyOn(backends[1]!, "getFile").mockRejectedValueOnce(new Error("unreadable"));
+      const run = () => sup.runForShutdown(new AbortController().signal, null);
+      await expect(run()).rejects.toThrow("unreadable");
+      expect(await savedBackupConfirmation(stateDir)).toBeNull();
+      await run();
+      expect(await savedBackupConfirmation(stateDir)).toEqual(expect.any(String));
+    } finally {
+      await sup.stop();
+    }
+  });
+
+  it("remembers only a successful outside capture when the local copy keeps working", async () => {
+    const { sup, backends, stateDir } = await shutdownSupervisor(
+      [await makeDestDir(), await makeDestDir()],
+      undefined,
+      outside,
+    );
+    try {
+      const file = join(stateDir, store.BACKUP_CONFIRMATION_FILE);
+      const put = vi.spyOn(backends[1]!, "putFile").mockRejectedValueOnce(new Error("offline"));
+      await sup.runNow();
+      expect(existsSync(file)).toBe(false);
+      await sup.runNow();
+      const saved = await savedBackupConfirmation(stateDir);
+      const listing = vi
+        .spyOn(backends[1]!, "list")
+        .mockImplementation(() => new Promise<never>(() => {}));
+      expect(await sup.lastOutsideBackup()).toBe(saved);
+      expect(listing).not.toHaveBeenCalled();
+      expect(saved?.slice(0, 19)).toBe(
+        parseBackupArchiveKey(put.mock.calls[1]![0])!.timestamp.toISOString().slice(0, 19),
+      );
+    } finally {
+      await sup.stop();
+    }
+  });
+
   it("checks both saved copies with one rehearsal and cleans up before the next read", async () => {
     const folders = [await makeDestDir(), await makeDestDir()];
     const {
@@ -440,17 +503,7 @@ describe("multi-destination shutdown", () => {
     } = await shutdownSupervisor(
       folders,
       async () => ({ bavail: full ? 0 : 1_000_000_000, frsize: 4096 }),
-      {
-        id: "d1",
-        kind: "s3",
-        bucket: {
-          region: "eu-north-1",
-          bucket: "evening-backups",
-          prefix: "restaurant",
-          accessKeyId: "test-key-id",
-          secretAccessKey: "test-secret-key",
-        },
-      },
+      outside,
     );
     const signal = new AbortController().signal;
     try {
@@ -478,17 +531,7 @@ describe("multi-destination shutdown", () => {
     const {
       sup,
       backends: [first, second],
-    } = await shutdownSupervisor(folders, undefined, {
-      id: "d1",
-      kind: "s3",
-      bucket: {
-        region: "eu-north-1",
-        bucket: "evening-backups",
-        prefix: "restaurant",
-        accessKeyId: "test-key-id",
-        secretAccessKey: "test-secret-key",
-      },
-    });
+    } = await shutdownSupervisor(folders, undefined, outside);
     const refused = new AppError("backup.destination_timed_out", { timeoutMs: 10 });
     const readBack = vi.spyOn(first!, "getFile");
     try {

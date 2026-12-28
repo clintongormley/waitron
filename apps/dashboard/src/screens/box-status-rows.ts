@@ -86,6 +86,7 @@ export interface PartRow {
   line: string;
   /** Facts under the headline, worded; empty when there are none. */
   details: string[];
+  backupFacts?: string;
   /** The bell's alerts on this row, in the bell's order. */
   alerts: AlertView[];
   /** The screen the row's action opens; null when the row has none. */
@@ -233,10 +234,21 @@ export function boxStatusRows(
       line: lineOf(id, health, notices, stopped, rowAlerts, blocked, bucketFailure),
       details: detailsOf(id, health, notices),
       alerts: rowAlerts,
-      screen: SCREENS[id],
+      ...(id === "upgrade" &&
+      health.upgradeBackup &&
+      rowAlerts.some((a) => a.code === "upgrade.waiting" && a.params.reason === "backup")
+        ? { screen: "backup", backupFacts: upgradeFacts(health.upgradeBackup) }
+        : { screen: SCREENS[id] }),
     };
   });
   return { rows, other, checksUnavailable: health.noticesUnavailable.length > 0 };
+}
+
+function upgradeFacts({ version, lastAt }: NonNullable<BoxHealth["upgradeBackup"]>): string {
+  const offer = fill("box_status.upgrade.version", { version });
+  if (lastAt === undefined) return offer;
+  const backup = fill("box_status.upgrade.last", { time: boxStatusRecentTime(lastAt) });
+  return [offer, backup].join(" · ");
 }
 
 function waitingOn(id: PartId, health: BoxHealth): boolean {

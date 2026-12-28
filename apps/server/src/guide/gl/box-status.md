@@ -108,6 +108,11 @@ Antes da primeira actualización automática, esta fila só aparece mentres hai 
 Se recibes un correo sobre unha actualización que se desfixo,
 abre **Sistema → Estado do servidor** e consulta esta fila.
 
+Se unha actualización agarda por unha copia, comproba a versión e a hora da última copia
+confirmada fóra deste servidor. Se só ves a versión, descoñécese a hora da copia.
+Escolle **Vai a Copias de seguridade** para revisar o almacenamento.
+Unha copia nova por si soa non quita o aviso. Refírese ao último intento de actualización.
+
 Se falla un envío, **Axencia Tributaria** indica cantos rexistros agardan e se o servidor
 volve tentalo automaticamente ou hai algún retido. **Pendentes de enviar desde** indica
 cando se creou o máis antigo.

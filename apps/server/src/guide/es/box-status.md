@@ -114,6 +114,11 @@ Antes de la primera actualización automática, esta fila solo aparece mientras 
 Si recibes un correo sobre una actualización revertida,
 abre **Sistema → Estado del servidor** y consulta esta fila.
 
+Si una actualización espera una copia, comprueba la versión y la hora de la última copia
+confirmada fuera de este servidor. Si solo ves la versión, se desconoce la hora de la copia.
+Elige **Ir a Copias de seguridad** para revisar el almacenamiento.
+Una copia nueva por sí sola no quita el aviso. Se refiere al último intento de actualización.
+
 Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos registros esperan, y si
 el servidor los reintenta solo o al menos uno está retenido. También dice **Sin enviar desde**
 y cuándo se hizo el más antiguo.

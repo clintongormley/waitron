@@ -16,7 +16,11 @@ import {
   type OwnedStaffNoticeSource,
   type StaffNoticeLog,
 } from "./staff-notices.js";
-import type { LastOfferedUpgrade } from "./box-host-client.js";
+import type {
+  LastOfferedUpgrade,
+  UpgradeSettingsAnswer,
+  UpgradeStatus,
+} from "./box-host-client.js";
 import type { AuthorityClockStatus, TimeHealth } from "./time-health.js";
 import type { StartClockWaiting } from "./clock-unconfirmed-alert.js";
 import type { FiscalOutboxState } from "@waitron/fiscal";
@@ -36,6 +40,7 @@ export interface BoxHealth {
   stream: StreamView;
   spare?: SpareFollowView | null;
   lastOfferedUpgrade?: LastOfferedUpgrade;
+  upgradeBackup?: { version: string; lastAt?: string };
   shutdown?: ShutdownView & { available: boolean };
   clock: {
     authority: AuthorityClockStatus;
@@ -76,6 +81,11 @@ export interface BoxHealthReaders {
   /** Absent where nothing waits for the start's time. */
   startClock?: () => StartClockWaiting | null;
   timeHealth: () => Promise<TimeHealth>;
+  upgradeBackup?: {
+    status: () => Promise<UpgradeStatus>;
+    settings: () => Promise<UpgradeSettingsAnswer> | undefined;
+    last: () => Promise<string | undefined>;
+  };
   lastOfferedUpgrade?: () => Promise<LastOfferedUpgrade | null>;
   shutdown?: () => Promise<BoxHealth["shutdown"]>;
   disk: Pick<DiskFullState, "since">;
@@ -111,6 +121,18 @@ export async function lastSaleAt(db: Database, includeCorrections = true) {
 }
 
 const OUTBOX_WROTE = new Error("the fiscal outbox read changed rows");
+
+async function readUpgradeBackup(read: BoxHealthReaders["upgradeBackup"]) {
+  if (!read) return;
+  const { waiting } = await read.status();
+  if (waiting?.reason !== "backup") return;
+  const answer = await read.settings();
+  if (!answer?.ok) return;
+  const { automatic, start, end } = answer.settings;
+  if (!automatic || !start || !end) return;
+  const lastAt = await read.last().catch(() => undefined);
+  return { version: waiting.version, ...(lastAt === undefined ? {} : { lastAt }) };
+}
 
 export async function collectBoxHealth(
   db: Database,
@@ -179,7 +201,7 @@ export async function collectBoxHealth(
   // An outbox this read did not try stays failing until a read that tries it succeeds.
   noticeRead.settle(readsOutbox ? noticesUnavailable : [...noticesUnavailable, "fiscal-outbox"]);
 
-  const [usage, free, reclaimable, sync, lastOfferedUpgrade, shutdown, notLocked] =
+  const [usage, free, reclaimable, sync, lastOfferedUpgrade, shutdown, notLocked, upgradeBackup] =
     await Promise.all([
       readers.usage(),
       readers.free(),
@@ -188,6 +210,7 @@ export async function collectBoxHealth(
       readers.lastOfferedUpgrade?.().catch(() => null),
       readers.shutdown?.(),
       readers.diskNotLocked?.().catch(() => false),
+      readUpgradeBackup(readers.upgradeBackup).catch(() => undefined),
     ]);
 
   const stream: StreamView & { pruneBlockedSince?: string } = { ...readers.stream() };
@@ -203,6 +226,7 @@ export async function collectBoxHealth(
     outbox,
     stream,
     ...(readers.spare === undefined ? {} : { spare: await readers.spare() }),
+    ...(upgradeBackup ? { upgradeBackup } : {}),
     ...(lastOfferedUpgrade == null ? {} : { lastOfferedUpgrade }),
     ...(shutdown === undefined ? {} : { shutdown }),
     clock: {

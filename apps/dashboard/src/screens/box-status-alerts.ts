@@ -47,5 +47,6 @@ export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string
         ? nothing
         : html`<p class="detail">${wholeTimes(row.details.join(" · "))}</p>`
     }
-    ${paragraphs}`;
+    ${paragraphs}
+    ${row.backupFacts ? html`<p class="detail">${wholeTimes(row.backupFacts)}</p>` : nothing}`;
 }

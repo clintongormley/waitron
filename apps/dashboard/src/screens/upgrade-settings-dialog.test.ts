@@ -41,7 +41,7 @@ async function open(
   await el.show(opener);
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  return { dialog, fetchImpl, opener };
+  return { dialog, fetchImpl, opener, el };
 }
 
 const save = (dialog: Element) =>
@@ -81,7 +81,9 @@ it("pauses automation without changing the hours and returns focus after saving"
 });
 
 it("validates a partial pair and a short window, then saves an explicitly cleared pair", async () => {
-  const { dialog, fetchImpl } = await open();
+  const { dialog, fetchImpl, el } = await open();
+  const paused = vi.fn();
+  el.addEventListener("upgrades-paused", paused);
   await edit(dialog, "end", "");
   await userEvent.click(save(dialog));
   await expect.poll(() => field(dialog, "end").error).toBe(EMPTY_REQUIRED);
@@ -104,6 +106,7 @@ it("validates a partial pair and a short window, then saves an explicitly cleare
   const closed = dialogClosed(dialog);
   await userEvent.click(save(dialog));
   await closed;
+  expect(paused).toHaveBeenCalledOnce();
   expect(fetchImpl).toHaveBeenCalledTimes(2);
   expect(JSON.parse(String(fetchImpl.mock.calls[1]?.[1]?.body))).toEqual({
     revision: 7,

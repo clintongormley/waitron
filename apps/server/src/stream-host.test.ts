@@ -1,3 +1,4 @@
+import { savedBackupConfirmation } from "./backup-confirmation.js";
 import { StreamAccessRefused } from "./cloud-stream.js";
 import { randomUUID } from "node:crypto";
 import { installationFixture } from "../test/cloud-installation-fixture.js";
@@ -910,7 +911,7 @@ describe("the live copy's wiring", () => {
           store,
           configureCloud: async () => ({ streamId, bucket: SETTINGS }),
         });
-        let copiedAt;
+        let copiedAt: string | null;
         try {
           await rt.start();
           await vi.waitFor(() => expect(generationOf(rt.status())).not.toBe(""));
@@ -920,6 +921,7 @@ describe("the live copy's wiring", () => {
             { timeout: 10000 },
           );
           copiedAt = (rt.status() as StreamStatus).lastConfirmedUploadAt;
+          expect(await savedBackupConfirmation(stateDir!)).toBeNull();
         } finally {
           await rt.stop();
         }
@@ -997,7 +999,11 @@ describe("the live copy's wiring", () => {
           expect(await rt.checkCloudUpload(signal)).toBe(false);
           store.upload(generationOf(rt.status()) + "/0000/0000000000000001-0000000000000001.ltx");
           await vi.waitFor(() => expect(rt.status().state).toBe("streaming"), { timeout: 10000 });
+          const start = Date.now();
           expect(await rt.checkCloudUpload(signal)).toBe(true);
+          expect(Date.parse((await savedBackupConfirmation(stateDir!))!)).toBeGreaterThanOrEqual(
+            start,
+          );
         } finally {
           await rt.stop();
         }

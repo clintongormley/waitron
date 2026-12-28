@@ -830,7 +830,8 @@ The owner accepts the [quiet-box backup read limits](backlog/box.md#quiet-box-ba
 
 - **Let a manager approve an overnight upgrade on Box status (A2566).** If the box cannot
   confirm its remote backup, keep retrying each allowed night. Let a manager agree to proceed
-  without confirmation on the next allowed night. [Plan](superpowers/plans/2026-12-28-i-a2566-upgrade-backup.md)
+  without confirmation on the next allowed night and withdraw that permission before installation.
+  [Manager decision](superpowers/plans/2026-12-28-i-a2566-manager.md)
 
 - **Automatic upgrades with rollback until a clean, running restart (A950).** A signed numbered release-to-release
   upgrade on a physical box, the first signed publication and live offer, and paired upgrades are still

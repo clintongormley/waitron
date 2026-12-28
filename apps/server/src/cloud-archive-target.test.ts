@@ -1,3 +1,4 @@
+import { savedBackupConfirmation, saveBackupConfirmation } from "./backup-confirmation.js";
 import { AppError } from "@waitron/shared";
 import { gunzipSync } from "node:zlib";
 import { afterEach, expect, it, vi } from "vitest";
@@ -283,6 +284,21 @@ it("counts the fixed overhead and a waiting ciphertext in the space needed", asy
   await target.store(f.input());
   const waiting = await readFile(join(f.root, "cloud/snapshots/archive.enc"));
   await expect(target.roomNeeded(10)).resolves.toBe(92 + waiting.length);
+});
+
+it("retains the confirmed time when a replacement Cloud registration cannot upload", async () => {
+  const f = await fixture();
+  const target = createCloudArchiveTarget({
+    ...f.deps,
+    onConfirmed: (at: string) => saveBackupConfirmation(f.root, at, () => {}),
+  });
+  const first = f.input();
+  await target.store(first);
+  f.advance(86400000);
+  f.status.registration!.installationId = randomUUID();
+  expect((await target.store(f.input())).stored).toBe(false);
+  expect(await target.readLastStoredAt?.()).toBeNull();
+  expect(await savedBackupConfirmation(f.root)).toBe(first.at.toISOString());
 });
 
 it("labels the first capture of a month monthly and later captures daily", async () => {

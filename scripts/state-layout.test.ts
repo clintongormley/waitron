@@ -178,3 +178,10 @@ it("reports store file definitions outside the layout", () => {
     'apps/server/src/example.ts:2: const lock = "migrations.lock"',
   ]);
 });
+
+it("leaves this box's backup confirmation out of backups and deletes it on reset", () => {
+  expect(STATE_LAYOUT.find(({ name }) => name === "backup-confirmation.json")).toMatchObject({
+    reset: "deleted",
+    backup: { exclude: expect.any(String) },
+  });
+});

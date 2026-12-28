@@ -213,6 +213,7 @@ it("moves every entry of the state folder but those that stay", async () => {
   expect((await fs.readdir(stateDir)).sort()).toEqual([...stay, ...cameIn].sort());
   // A new entry goes out: list it here only once live is known to do without it.
   const wentOut = [
+    "backup-confirmation.json",
     ...["admin-shutdown.json", "backup-download.json", "backup-room-start-deleted.json", "cloud"],
     ...["checked-addresses.json", "fiscal-readiness-db-1", "fiscal-readiness-db-2", "flows"],
     ...["handover", "identity-change.json", "pair-copy", "pair-store", "pending-adoption.json"],
