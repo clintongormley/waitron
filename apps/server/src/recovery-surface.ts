@@ -30,13 +30,14 @@ import {
 } from "./i18n/recovery-actions.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
-import { causeUnknown, startFailureText } from "./start-failure-cause.js";
+import { causeUnknown, isStuck, startFailureText } from "./start-failure-cause.js";
 import type { Logger } from "./logger.js";
 import { escapeHtml } from "./html-page.js";
 import { boxMessageLocale, type BoxMessage } from "./guide-pages.js";
 import {
   REPORT_QUERY,
   choiceRows,
+  otherBoxSections,
   renderBoxFormAnswer,
   renderStartFailurePage,
   reportMessage,
@@ -44,6 +45,7 @@ import {
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { renderStartFailureReport } from "./start-failure-report.js";
 import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
+import { readStartFailureBox, type BoxFiles, type StartFailureBox } from "./start-failure-box.js";
 import type { StartReports } from "./start-reports.js";
 import {
   mountStartAgainChoice,
@@ -75,6 +77,8 @@ export interface RecoveryDeps {
   refusedAtStart?: true;
   log?: Logger;
   reports?: Pick<StartReports, "acceptedFor">;
+  /** The files that say which of the restaurant's boxes this one is. */
+  box?: BoxFiles;
   environment?: EnvironmentRecoveryDeps;
   restore?: RestoreRecoveryDeps;
   failedStart?: FailedStartDeps;
@@ -106,9 +110,11 @@ interface PageParts {
   /** A finished choice's line, in place of everything below the title. */
   answer?: string;
 }
+/** `place`: read once, when the page is built. */
+type PageDeps = RecoveryDeps & { place?: Promise<StartFailureBox> | undefined };
 
 async function renderPage(
-  deps: RecoveryDeps,
+  deps: PageDeps,
   locale: SupportedLocale,
   parts: PageParts = {},
 ): Promise<BoxMessage> {
@@ -117,14 +123,18 @@ async function renderPage(
   if (answer !== undefined) return { title: page.heading, body: answer };
   const sent = (await deps.reports?.acceptedFor(state.lastErrorCode)) ?? false;
   const box = deps.environment && (await boxEnvironment(deps.environment));
-  const text = startFailureText(state, locale, { sent, wayOut: rows !== "", box });
+  const place = await deps.place;
+  const text = startFailureText(state, locale, { sent, wayOut: rows !== "", box, place });
   const lines = text.lines.map((line) => `<p class="line">${escapeHtml(line)}</p>\n`).join("");
   const retry = text.retry
     ? `<form method="post" action="/recovery-api/retry" class="box-form">
 <button type="submit">${escapeHtml(page.retry)}</button>
 </form>\n`
     : "";
-  return { title: text.title, body: lines + section + above + retry + rows };
+  return {
+    title: text.title,
+    body: lines + section + above + retry + rows + otherBoxSections(text.ways),
+  };
 }
 
 /**
@@ -133,7 +143,7 @@ async function renderPage(
  * that asks for it.
  */
 export function startAgainDraw(
-  deps: RecoveryDeps,
+  deps: PageDeps,
   isKept: () => boolean,
 ): (
   view: Omit<StartAgainView, "code"> & { code?: StartAgainView["code"] },
@@ -174,7 +184,10 @@ export function startAgainDraw(
  * after the running server stopped itself (`refused`). There is no
  * degraded-but-trading mode.
  */
-export function recoveryApp(deps: RecoveryDeps) {
+export function recoveryApp(given: RecoveryDeps) {
+  // The files of a box with a part still running may be in use, and its page says nothing of them.
+  const place = given.box && !isStuck(given.state) ? readStartFailureBox(given.box) : undefined;
+  const deps: PageDeps = { ...given, place };
   const app = new Hono();
   let timer: ReturnType<typeof setTimeout> | undefined;
   let active = 0;
@@ -262,7 +275,8 @@ export function recoveryApp(deps: RecoveryDeps) {
   const rowsFor = async ({ locale, secure, offers }: View) => {
     const words = START_FAILURE_FRAME_WORDS[locale];
     const rows = [];
-    if (causeUnknown(deps.state) && (await offers.bookings()))
+    const replaced = (await deps.place)?.is === "replaced";
+    if (causeUnknown(deps.state) && !replaced && (await offers.bookings()))
       rows.push({ query: "bookings", name: words.withoutBookings, detail: words.bookingsKept });
     if (await offers.goBack()) {
       const { move: name, detail } = GO_BACK_WORDS[locale];

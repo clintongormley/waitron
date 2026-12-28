@@ -113,6 +113,8 @@ const causesCa = {
   realData: "Les dades són de vendes reals i aquest servidor està configurat per practicar.",
   practiceData: "Les dades són de pràctica i aquest servidor està configurat per a vendes reals.",
   mayBelong: "En aquest servidor hi ha dades que poden ser d’un restaurant.",
+  isSpare: "Aquest és el servidor de reserva. El principal pot continuar funcionant sense ell.",
+  sellsElsewhere: "Aquest restaurant ja ven en un altre servidor.",
 };
 
 /** The titles and lines `../start-failure-cause.ts` gives each cause. */
@@ -133,6 +135,8 @@ export const START_FAILURE_CAUSE_WORDS = {
     realData: "The data is from real sales, and this box is set up for practice.",
     practiceData: "The data is from practice, and this box is set up for real sales.",
     mayBelong: "There is data on this box that may belong to a restaurant.",
+    isSpare: "This is the spare box. The main box can keep working without it.",
+    sellsElsewhere: "This restaurant now sells on another box.",
   },
   "es-ES": {
     ...BOX_CANNOT_START["es-ES"],
@@ -151,6 +155,8 @@ export const START_FAILURE_CAUSE_WORDS = {
     realData: "Los datos son de ventas reales y este servidor está configurado para practicar.",
     practiceData: "Los datos son de práctica y este servidor está configurado para ventas reales.",
     mayBelong: "En este servidor hay datos que pueden ser de un restaurante.",
+    isSpare: "Este es el servidor de reserva. El principal puede seguir funcionando sin él.",
+    sellsElsewhere: "Este restaurante ya vende en otro servidor.",
   },
   "ca-ES": { ...BOX_CANNOT_START["ca-ES"], ...causesCa },
   "ca-ES-valencia": {
@@ -167,6 +173,8 @@ export const START_FAILURE_CAUSE_WORDS = {
     realData: "Les dades són de vendes reals i este servidor està configurat per a practicar.",
     practiceData: "Les dades són de pràctica i este servidor està configurat per a vendes reals.",
     mayBelong: "En este servidor hi ha dades que poden ser d’un restaurant.",
+    isSpare: "Este és el servidor de reserva. El principal pot continuar funcionant sense ell.",
+    sellsElsewhere: "Este restaurant ja ven en un altre servidor.",
   },
   "gl-ES": {
     ...BOX_CANNOT_START["gl-ES"],
@@ -185,6 +193,8 @@ export const START_FAILURE_CAUSE_WORDS = {
     realData: "Os datos son de vendas reais e este servidor está configurado para practicar.",
     practiceData: "Os datos son de práctica e este servidor está configurado para vendas reais.",
     mayBelong: "Neste servidor hai datos que poden ser dun restaurante.",
+    isSpare: "Este é o servidor de reserva. O principal pode seguir funcionando sen el.",
+    sellsElsewhere: "Este restaurante xa vende noutro servidor.",
   },
   "eu-ES": {
     ...BOX_CANNOT_START["eu-ES"],
@@ -205,5 +215,8 @@ export const START_FAILURE_CAUSE_WORDS = {
     practiceData:
       "Datuak praktikakoak dira, eta Waitron zerbitzari hau benetako salmentetarako konfiguratuta dago.",
     mayBelong: "Waitron zerbitzari honetan jatetxe batenak izan daitezkeen datuak daude.",
+    isSpare:
+      "Hau ordezko Waitron zerbitzaria da. Zerbitzari nagusiak hura gabe lanean jarrai dezake.",
+    sellsElsewhere: "Jatetxe honek beste Waitron zerbitzari batean saltzen du orain.",
   },
 } satisfies Record<WaitingUiLocale, Record<keyof typeof causesCa, string>>;

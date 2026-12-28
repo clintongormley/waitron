@@ -385,6 +385,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
     await deps.serveRecovery(
       recoveryApp({
         ...restore,
+        box: { roots: admission.roots, baseEnv: deps.baseEnv },
         state: reset
           ? { ...withFailureCode(current, reason, now()), level: "recovery" }
           : fullDiskAtStart(current, now()),
@@ -442,6 +443,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
     await deps.serveRecovery(
       recoveryApp({
         ...restore,
+        box: { roots: admission.roots, baseEnv: deps.baseEnv },
         state: refusedAtStart(await deps.readRecoveryState(rooted.stateDir), admission.code, now()),
         refusedAtStart: true,
         logDir,
@@ -574,6 +576,7 @@ async function runAdmittedEntry(
       recoveryApp({
         failedStart: choice,
         restore: choice,
+        box: choice,
         state,
         ...(state.lastErrorCode !== "deployment.environment_mismatch"
           ? {}

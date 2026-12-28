@@ -9,6 +9,7 @@ import {
 } from "./i18n/recovery-page.js";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import type { RecoveryState } from "./recovery-state.js";
+import type { StartFailureBox } from "./start-failure-box.js";
 
 const wordsIn = (locale: SupportedLocale) => {
   const { title: kept, action: keptLine } = OPERATOR_WORDS["setup.start_again_kept"]![locale];
@@ -23,9 +24,10 @@ interface Layout {
   /** Says that this box cannot be used, unless a way out of it stands below. */
   unusable?: true;
   retry?: true;
-  /** How to open the restaurant on another box: only by switching to a spare, or by any way.
-   *  Not drawn yet. */
+  /** How to open the restaurant on another box: only by switching to a spare, or by any way. */
   other?: "spare" | "steps";
+  /** The main box may have stopped for good, so a spare never says that it can keep working. */
+  takingOver?: true;
 }
 type Cause = Layout | ((state: RecoveryState, box?: DeploymentEnvironment) => Layout);
 
@@ -35,7 +37,7 @@ const SETTINGS: Layout = { title: "settingsClosed", retry: true, other: "spare" 
 const VERSION: Layout = { title: "version", unusable: true, other: "steps" };
 const UPDATE: Layout = { title: "version", line: "dataStill", other: "spare" };
 const RECOVERY: Layout = { title: "recovery", unusable: true, other: "steps" };
-const MOVE: Layout = { title: "move", unusable: true, other: "steps" };
+const MOVE: Layout = { title: "move", unusable: true, other: "steps", takingOver: true };
 const AGAIN: Layout = { title: "again", retry: true };
 
 /** What the page shows for each recorded code; any other code is `UNKNOWN`. */
@@ -52,7 +54,12 @@ export const START_FAILURE_CAUSES: Partial<
   [BOOT_INCOMPLETE]: UNKNOWN,
   "sif.allocation_invalid": UNKNOWN,
   [HOLDER_STALLED]: { title: "heading", line: "stuck", retry: true },
-  "node.emergency_copy_unactivated": { title: "heading", line: "emergencyCopy", unusable: true },
+  "node.emergency_copy_unactivated": {
+    title: "heading",
+    line: "emergencyCopy",
+    unusable: true,
+    takingOver: true,
+  },
   "storage.disk_full": { title: "diskFull", unusable: true, other: "steps" },
   "reset.space": { title: "diskFull", unusable: true },
   "provisioning.database_unreachable": DATA,
@@ -87,7 +94,7 @@ export const START_FAILURE_CAUSES: Partial<
   "restore.manifest_invalid": RECOVERY,
   "restore.archive_resource_limit": RECOVERY,
   "restore.database_set_aside": RECOVERY,
-  "handover.placement_failed": { title: "move", retry: true },
+  "handover.placement_failed": { title: "move", retry: true, takingOver: true },
   "handover.placement_no_room": MOVE,
   "handover.accepted_copy_missing": MOVE,
   "handover.copy_mismatch": MOVE,
@@ -111,19 +118,55 @@ function layoutOf(state: RecoveryState, box?: DeploymentEnvironment): Layout {
 /** Whether the page names no cause, so that a start without bookings may help. */
 export const causeUnknown = (state: RecoveryState) => layoutOf(state) === UNKNOWN;
 
+export const isStuck = (state: RecoveryState) => state.lastErrorCode === HOLDER_STALLED;
+
+/** One way to open the restaurant on another box; `join` is the name `{join}` stands for. */
+export type OtherBoxWay = { title: string; line?: string; steps: string[]; join: string };
+
+function otherBoxWays(
+  { other, takingOver }: Layout,
+  { is, practice }: StartFailureBox,
+  words: ReturnType<typeof wordsIn>,
+  wayOut: boolean,
+): OtherBoxWay[] {
+  if (!other) return [];
+  const { join, shutDown, scanSpare, openSetup, chooseJoin, salesLost: line } = words;
+  const spare = { steps: [shutDown, scanSpare], join };
+  const another = { line, steps: [shutDown, openSetup, chooseJoin], join };
+  const steps = other === "steps" && !wayOut && !practice;
+  if (is === "paired") return [{ title: words.switchToSpare, ...spare }];
+  if (is === "unknown")
+    return [
+      { title: words.ifSpare, ...spare },
+      ...(steps ? [{ title: words.ifNoSpare, ...another }] : []),
+    ];
+  const only = is === "main" || (takingOver && (is === "spare" || is === "moving"));
+  return only && steps ? [{ title: words.recoverElsewhere, ...another }] : [];
+}
+
 /** `sent`: Waitron has this failure's report. `wayOut`: a way out of this box stands below.
- *  `box`: what this box is set up for. */
+ *  `box`: what this box is set up for. `place`: which of the restaurant's boxes this one is. */
 export function startFailureText(
   state: RecoveryState,
   locale: SupportedLocale,
-  given: { sent: boolean; wayOut: boolean; box?: DeploymentEnvironment | undefined },
-): { title: string; lines: string[]; retry: boolean } {
-  const { title, line, unusable, retry = false } = layoutOf(state, given.box);
+  given: {
+    sent: boolean;
+    wayOut: boolean;
+    box?: DeploymentEnvironment | undefined;
+    place?: StartFailureBox | undefined;
+  },
+): { title: string; lines: string[]; retry: boolean; ways: OtherBoxWay[] } {
+  const layout = layoutOf(state, given.box);
+  const { title, line, unusable, retry = false } = layout;
   const words = wordsIn(locale);
   const own = line ? [words[line]] : [];
   const sent = given.sent ? [words.reportSent] : [];
   const stop = unusable && !given.wayOut ? [words.unusable] : [];
   let lines = retry ? [...own, ...sent] : [...sent, ...own, ...stop];
   if (stop.length > 0 && !line) lines = [[...stop, ...sent].join(" ")];
-  return { title: words[title], lines, retry };
+  const { place } = given;
+  if (place?.is === "replaced") lines.unshift(words.sellsElsewhere);
+  if (place?.is === "spare" && !layout.takingOver) lines.unshift(words.isSpare);
+  const ways = place ? otherBoxWays(layout, place, words, given.wayOut) : [];
+  return { title: words[title], lines, retry, ways };
 }

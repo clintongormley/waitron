@@ -10,6 +10,7 @@ import {
   type BoxMessage,
 } from "./guide-pages.js";
 import { escapeHtml } from "./html-page.js";
+import type { OtherBoxWay } from "./start-failure-cause.js";
 import { START_FAILURE_FRAME_WORDS } from "./i18n/start-failure-page.js";
 import { GUIDE_THEME_KEY } from "./page-theme.js";
 
@@ -116,6 +117,9 @@ cursor: pointer;
 .row .icon { color: var(--wt-color-text-muted); --icon: ${ARROW_ICON}; }
 .code { display: none; }
 .line { max-width: 65ch; }
+h2 { margin: var(--wt-space-5) 0 var(--wt-space-2); }
+h2 + .line { margin-block-start: 0; }
+.steps { margin: var(--wt-space-3) 0 0; padding-inline-start: var(--wt-space-5); display: grid; gap: var(--wt-space-2); }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); margin-block: 25px var(--wt-space-2); }
 .foot .quiet { margin-inline-end: auto; }
 @media (max-width: 640px) {
@@ -202,6 +206,16 @@ export const choiceRows = (locale: SupportedLocale, rows: readonly ChoiceRow[]) 
             `<a class="row" href="${address(locale, undefined, { [query]: "" })}"><span><strong>${escapeHtml(name)}</strong><small>${escapeHtml(detail)}</small></span><span class="icon"></span></a>`,
         )
         .join("")}</div>\n`;
+
+export const otherBoxSections = (ways: readonly OtherBoxWay[]) =>
+  ways
+    .map(({ title, line, steps, join }) => {
+      const shown = (step: string) =>
+        escapeHtml(step).replace("{join}", `<strong>${escapeHtml(join)}</strong>`);
+      return `<h2>${escapeHtml(title)}</h2>
+${line ? `<p class="line">${escapeHtml(line)}</p>\n` : ""}<ol class="steps">${steps.map((step) => `<li>${shown(step)}</li>`).join("")}</ol>\n`;
+    })
+    .join("");
 
 /** The language is in each form's address, so that its answer keeps it without scripts. */
 const bodyIn = (locale: SupportedLocale, message: BoxMessage) =>

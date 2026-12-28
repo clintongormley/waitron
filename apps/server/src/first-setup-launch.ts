@@ -155,6 +155,7 @@ export async function startServerOrFirstSetupResolution(
             new Date(),
           ),
           refusedAtStart: true,
+          box: { roots: admission.roots, baseEnv: env },
           logDir: resolveLogDir(env, admission.roots.stateDir),
           knownSecrets: await boxSecrets(env, admission.roots.stateDir),
           onRetry: async () => {
