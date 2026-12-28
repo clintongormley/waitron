@@ -2005,18 +2005,29 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     it("closes by the button that takes 0.00, filing nothing over the old box's correction", async () => {
       const { bill, spare } = await backAfter(giveBack);
 
-      const answer = await pressClose(spare, spare.cookie, bill.billId);
-
-      ok(answer);
-      expect(answer.json).not.toHaveProperty("correction");
-      expect(corrections(spare)).toEqual(["old -12.00"]);
-      expect(isOpen(spare, bill.billId)).toBe(false);
-      expect(await money(spare, bill.billId)).toBe("settled 25.00 25.00 0.00 0.00");
+      for (let press = 1; press <= 2; press++) {
+        const answer = await pressClose(spare, spare.cookie, bill.billId);
+        ok(answer);
+        expect(answer.json.outcome).toBe("settled");
+        expect(answer.json).not.toHaveProperty("correction");
+        expect(corrections(spare)).toEqual(["old -12.00"]);
+        expect(isOpen(spare, bill.billId)).toBe(false);
+        expect(await money(spare, bill.billId)).toBe("settled 25.00 25.00 0.00 0.00");
+      }
     });
 
-    it("answers a repeat press as the first, filing nothing, though the old box then sold a beer", async () => {
+    it("refuses zero with the beer still owing and answers both presses after Print", async () => {
       const [last, old] = AFTER["gave it back, then sold a beer"]!;
       const { bill, spare } = await backAfter(last);
+
+      expect(await money(spare, bill.billId)).toBe("open 28.00 25.00 3.00 0.00");
+      expect(await pressClose(spare, spare.cookie, bill.billId)).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "amount" } },
+      });
+      expect(isOpen(spare, bill.billId)).toBe(true);
+      expect(corrections(spare)).toEqual(old.map((amount) => `old ${amount}`));
+      ok(await printReopened(spare, bill.billId));
 
       for (let press = 1; press <= 2; press++) {
         const { status, json } = await pressClose(spare, spare.cookie, bill.billId);
