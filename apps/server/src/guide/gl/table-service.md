@@ -201,6 +201,9 @@ datáfonos sen unha correspondencia única aparecen á parte. Se devolves un pag
 aplicación de SumUp, compróbao tamén alí. Nesta vista só aparece se SumUp o inclúe na lista do
 día da devolución. Aínda non se probou este caso con SumUp.
 
+Se a comprobación de pagamentos de cada noite atopa unha devolución feita na aplicación do teu provedor de tarxetas que Waitron non tiña,
+**Avisos** do panel de control indica o provedor, o importe e o tícket, por exemplo **SumUp devolveu 26,70 € do tícket A/118.**
+
 ## Escoller os documentos despois de cobrar {#settlement-document}
 
 Tras o último pagamento da conta, en **Pagado** ves canto acabas de cobrar.

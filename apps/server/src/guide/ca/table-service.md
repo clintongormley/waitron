@@ -182,6 +182,9 @@ al mateix reemborsament. Els reemborsaments d’altres proveïdors i els pagamen
 Si reemborses un pagament antic a l’aplicació de SumUp, comprova-l’hi també. Aquesta vista només el troba si SumUp
 el mostra el dia del reemborsament. Aquest procediment encara s’ha de provar amb SumUp.
 
+Si la comprovació de pagaments de cada nit troba una devolució feta a l’aplicació del teu proveïdor de targetes que Waitron no tenia,
+**Avisos** del tauler indica el proveïdor, l’import i el tiquet, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
+
 ## Tria els documents després de cobrar {#settlement-document}
 
 Després de l’últim pagament del compte, **Cobrat** mostra quant acabes de cobrar.

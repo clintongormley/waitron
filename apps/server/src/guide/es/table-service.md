@@ -190,6 +190,9 @@ sin vínculo único aparecen por separado. Si devuelves un pago antiguo desde la
 SumUp, compruébalo también allí: esta vista solo lo encuentra si SumUp lo incluye el día de la
 devolución. Ese caso aún no se ha probado con SumUp.
 
+Si la comprobación de pagos de cada noche encuentra una devolución hecha en la aplicación de tu proveedor de tarjetas que Waitron no tenía,
+**Avisos** del panel indica el proveedor, el importe y el ticket, por ejemplo **SumUp devolvió 26,70 € del ticket A/118.**
+
 ## Elegir documentos después de cobrar {#settlement-document}
 
 Tras el último pago de la cuenta, **Pagado** muestra cuánto acabas de cobrar.

@@ -182,6 +182,9 @@ the same refund. Refunds on other providers, or backup payments without a unique
 If you refund an older payment in SumUp’s app, check it there too: this view finds it only if SumUp
 lists it on the refund day. That path has not yet been tested with SumUp.
 
+If the payment check that runs each night finds a refund made in your card provider’s app that Waitron did not have, **Alerts**
+on the dashboard names the provider, the amount and the receipt, for example **SumUp refunded €26.70 on receipt A/118.**
+
 ## Choose documents after paying {#settlement-document}
 
 After the last payment on the bill, **Paid** shows how much you took.
