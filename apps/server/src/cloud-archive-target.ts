@@ -50,7 +50,9 @@ type CloudArchiveOutcome = { stored: boolean; errorCode: string | null };
 
 export interface CloudArchiveTarget {
   readonly id: "cloud";
-  readCaptureState?(): Promise<{ storedAt: number | null; pending: boolean } | undefined>;
+  readCaptureState?(): Promise<
+    { storedAt: number | null; pending: boolean; weeklyVenueId?: string } | undefined
+  >;
   /** The last stored time this box's file holds, whether or not Cloud is still connected. */
   readLastStoredAt?(): Promise<number | null>;
   roomNeeded(plaintextBytes: number): Promise<number>;
@@ -187,7 +189,11 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
         saved.venueId !== registration.venueId
       )
         return;
-      return { storedAt: saved.storedAt ?? null, pending: saved.pending !== undefined };
+      return {
+        storedAt: saved.storedAt ?? null,
+        pending: saved.pending !== undefined,
+        ...(status?.installation?.weekly && { weeklyVenueId: registration.venueId }),
+      };
     },
     async readLastStoredAt() {
       return (await readState(dir))?.storedAt ?? null;

@@ -18,6 +18,7 @@ import { ArchiveReadBudget } from "./archive-read-budget.js";
 import { packArchiveStream, type ArchiveInputEntry } from "./backup-archive-file.js";
 import { backupMarkEntry } from "./backup-mark.js";
 import { buildManifest, type BackupManifest } from "./backup-manifest.js";
+import { weeklyCloudDueMs } from "./backup-schedule-weekly.js";
 import type { CloudArchiveTarget } from "./cloud-archive-target.js";
 import type { BackupSchedule } from "./backup-config.js";
 import {
@@ -77,7 +78,11 @@ export interface DestinationResult {
 export interface BackupSweepDeps {
   nodeId: string;
   backends: StorageBackend[];
-  cloud?: { target: CloudArchiveTarget; readClock: () => Promise<ScheduleClock> };
+  cloud?: {
+    liveCopy?: () => boolean;
+    target: CloudArchiveTarget;
+    readClock: () => Promise<ScheduleClock>;
+  };
   resumeCloudDeadline?: boolean;
   /** Reads the manifest and sealing key; the copy goes through {@link BackupSweepDeps.archive}. */
   db: Database;
@@ -768,7 +773,7 @@ export function createBackupSchedule(
             },
           });
         }
-        if (!signal.aborted) return tick({ ...deps, signal });
+        if (!signal.aborted) return tick({ ...deps, signal }, kind);
       })
       .finally(() => {
         active = undefined;
@@ -856,8 +861,39 @@ export function createBackupSchedule(
   };
 }
 
-async function tick(deps: Omit<BackupSweepDeps, "sleep">): Promise<void> {
+async function tick(
+  deps: Omit<BackupSweepDeps, "sleep">,
+  kind: ActiveBackupRun["kind"],
+): Promise<void> {
   try {
+    const cloud = deps.cloud;
+    if (
+      kind === "scheduled" &&
+      cloud?.liveCopy?.() &&
+      !deps.outcomes?.failed.has("stream") &&
+      !deps.outcomes?.failed.has("spare")
+    ) {
+      const saved = await cloud.target.readCaptureState?.().catch(() => undefined);
+      if (saved?.weeklyVenueId && saved.storedAt != null && !saved.pending) {
+        const clock = await cloud.readClock().catch(() => undefined);
+        const now = (deps.now?.() ?? new Date()).getTime();
+        if (
+          clock &&
+          saved.storedAt <= now &&
+          now <
+            weeklyCloudDueMs(
+              deps.schedule,
+              clock,
+              new Date(saved.storedAt),
+              saved.weeklyVenueId,
+              deps.jitterSeed,
+            )
+        ) {
+          if (!deps.backends.length) return;
+          return await runOnce({ ...deps, cloud: undefined });
+        }
+      }
+    }
     await runOnce(deps);
   } catch (err) {
     if (deps.signal.aborted) return;

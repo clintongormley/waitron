@@ -628,3 +628,12 @@ it("keeps an uploaded capture made exactly a day ahead, still waiting on its pub
   expect(f.captures()).toBe(1);
   expect(new Set(f.reservations).size).toBe(1);
 });
+
+it("uses the registered venue for a weekly file after restart", async () => {
+  const f = await fixture();
+  await createCloudArchiveTarget(f.deps).store(f.input());
+  f.status.installation!.weekly = true;
+  expect(await createCloudArchiveTarget(f.deps).readCaptureState?.()).toMatchObject({
+    weeklyVenueId: f.status.registration!.venueId,
+  });
+});

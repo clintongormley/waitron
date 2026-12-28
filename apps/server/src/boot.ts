@@ -491,7 +491,7 @@ import {
   startTradingListener,
   type BootTeardown,
 } from "./boot-listener.js";
-import { StreamHost, streamService } from "./stream-host.js";
+import { FIRST_START_PENDING, StreamHost, streamService } from "./stream-host.js";
 import { mountStreamApi, settingsBucketProbe } from "./stream-api.js";
 import { createTurns } from "./backup-turns.js";
 import { prepareBucketEncryption } from "@waitron/stream";
@@ -2910,6 +2910,10 @@ async function bootServer(
         await uploadCloudCaptureFile(grant, file, metadata, { signal });
       },
     }),
+    liveCopy: () => {
+      const stream = readSendingStream();
+      return "reason" in stream && stream.reason !== FIRST_START_PENDING;
+    },
     readCloudStatus: cloudConnection?.status,
     outcomes: backupOutcomes,
     onScheduled: (at, cloud) => {

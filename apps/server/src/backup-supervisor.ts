@@ -180,6 +180,7 @@ export interface BackupSupervisorDeps {
   openVenue?: (directory: string) => Promise<VenueDatabase>;
   onScheduled?: (at: number | null, cloud: boolean) => void;
   cloudTarget?: CloudArchiveTarget;
+  liveCopy?: () => boolean;
   readCloudStatus?: () => Promise<CloudConnectionStatus>;
   /** DI for tests; defaults to `buildBackupBackend`. */
   buildBackend?: (dest: BackupDestination) => StorageBackend;
@@ -345,7 +346,11 @@ export class BackupSupervisor {
         resumeCloudDeadline,
         cloud:
           cfg.cloud && this.#deps.cloudTarget
-            ? { target: this.#deps.cloudTarget, readClock: this.#deps.readClock }
+            ? {
+                target: this.#deps.cloudTarget,
+                readClock: this.#deps.readClock,
+                liveCopy: this.#deps.liveCopy,
+              }
             : undefined,
         ...this.#captureInputs(venue),
         backupKey: backupKeyFrameInput({

@@ -1,3 +1,4 @@
+import { weeklyCloudDueMs } from "./backup-schedule-weekly.js";
 import { describe, expect, it } from "vitest";
 import {
   AUTO_MARGIN_MINUTES,
@@ -326,5 +327,38 @@ describe("longestFireAheadMs", () => {
             worst = Math.max(worst, aheadAt(at) - longestFireAheadMs(schedule));
         }
     expect(worst).toBeLessThanOrEqual(0);
+  });
+});
+
+describe("weekly Cloud deadline", () => {
+  const daily: BackupSchedule = { kind: "wall-clock", days: "daily", at: { hour: 5, minute: 0 } };
+
+  it("keeps the venue's Monday after restore and across both clock changes", () => {
+    for (const seed of ["original", "restored"]) {
+      expect(weeklyCloudDueMs(daily, MADRID, new Date("2026-03-23T04:10Z"), "venue", seed)).toBe(
+        Date.parse("2026-03-30T03:00Z"),
+      );
+      expect(weeklyCloudDueMs(daily, MADRID, new Date("2026-10-19T03:10Z"), "venue", seed)).toBe(
+        Date.parse("2026-10-26T04:00Z"),
+      );
+    }
+  });
+
+  it("leaves a missed Thursday due until a new success", () => {
+    const due = weeklyCloudDueMs(daily, MADRID, new Date("2026-09-08T03:10Z"), "restaurant", "box");
+    expect(due).toBe(Date.parse("2026-09-10T03:00Z"));
+    expect(
+      weeklyCloudDueMs(daily, MADRID, new Date("2026-09-12T03:10Z"), "restaurant", "box"),
+    ).toBe(Date.parse("2026-09-17T03:00Z"));
+  });
+
+  it("admits the first interval pass from local midnight, only once that day", () => {
+    const hourly: BackupSchedule = { kind: "interval", ms: 3600000 };
+    expect(weeklyCloudDueMs(hourly, MADRID, new Date("2026-09-06T21:40Z"), "venue", "box")).toBe(
+      Date.parse("2026-09-06T22:00Z"),
+    );
+    expect(weeklyCloudDueMs(hourly, MADRID, new Date("2026-09-06T22:40Z"), "venue", "box")).toBe(
+      Date.parse("2026-09-13T22:00Z"),
+    );
   });
 });

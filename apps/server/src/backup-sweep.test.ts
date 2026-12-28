@@ -721,6 +721,63 @@ describe("runOnce (fan-out)", () => {
     expect(outcomes.failed.has("cloud")).toBe(true);
   });
 
+  it("keeps local delivery independent of weekly Cloud on restart and settings save", async () => {
+    const local = new FakeBackend("local");
+    const store = vi.fn(async () => ({ stored: true, errorCode: null }));
+    const outcomes: BackupOutcomeHolder = { failed: new Map() };
+    let live = true;
+    const base = deps([local]);
+    const archive = vi.fn(base.archive);
+    const saved = {
+      storedAt: Date.parse("2026-09-04T00:00Z"),
+      pending: false,
+      weeklyVenueId: "venue",
+    };
+    const restart = (backends: StorageBackend[], resumeCloudDeadline = true) =>
+      createBackupSchedule({
+        ...base,
+        archive,
+        backends,
+        outcomes,
+        resumeCloudDeadline,
+        schedule: { kind: "interval", ms: 3600000 },
+        jitterSeed: BACKUP_NODE_ID,
+        readClock: async () => cloudClock,
+        cloud: {
+          liveCopy: () => live,
+          readClock: async () => cloudClock,
+          target: {
+            id: "cloud",
+            roomNeeded: async () => 0,
+            store,
+            readCaptureState: async () => saved,
+          },
+        },
+      });
+    const pass = (backends: StorageBackend[], resume = true) =>
+      restart(backends, resume).pass(base.now(), base.signal);
+    await pass([]);
+    expect(archive).not.toHaveBeenCalled();
+    await pass([local], false);
+    expect(local.objects.size).toBe(1);
+    expect(store).not.toHaveBeenCalled();
+    await restart([]).start("manual", base.signal);
+    expect(store).toHaveBeenCalledTimes(1);
+    live = false;
+    await pass([]);
+    expect(store).toHaveBeenCalledTimes(2);
+    live = true;
+    for (const id of ["stream", "spare"]) {
+      outcomes.failed.set(id, { at: base.now().toISOString() });
+      await pass([]);
+      outcomes.failed.clear();
+    }
+    expect(store).toHaveBeenCalledTimes(4);
+    saved.storedAt = Date.parse("2026-08-30T00:00Z");
+    await pass([]);
+    expect(store).toHaveBeenCalledTimes(5);
+  });
+
   it("keeps the original interval after restart with Cloud and a local destination", async () => {
     const storedAt = Date.parse(FIXED_MANIFEST.createdAt);
     const interval = 86_400_000;
