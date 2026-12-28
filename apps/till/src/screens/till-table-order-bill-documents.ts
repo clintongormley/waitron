@@ -368,7 +368,9 @@ export class TableOrderBillDocuments {
       bill.latestCustomer === undefined;
     const reopens =
       (bill.status === "placed" ||
-        (isPaid(bill) && !correctedToZero(bill, this.options.pay.balanceShown()))) &&
+        (isPaid(bill) &&
+          !bill.leftUnpaid &&
+          !correctedToZero(bill, this.options.pay.balanceShown()))) &&
       bill.receiptAvailable;
     return {
       invoice:

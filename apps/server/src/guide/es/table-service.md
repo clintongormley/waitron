@@ -1313,7 +1313,7 @@ pagar, la fila dice **Pago con tarjeta en curso**. En el pedido ves los platos d
 abierta. En las demás cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
 cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
 de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada e imprimir una copia
-si tiene ticket. También puedes abrir el ticket con **Factura completa**. Añade los platos nuevos a una cuenta aparte.
+si tiene ticket. También puedes abrir el ticket con **Factura completa**. Añade los platos nuevos a una cuenta aparte, o elige **Reabrir cuenta** en **⋮** para cambiar la cuenta pagada.
 
 Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y abajo para llegar
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.

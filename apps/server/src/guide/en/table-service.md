@@ -1261,7 +1261,7 @@ While a waiting card payment covers all that is left, the row says **Card paymen
 You can see the current bill’s dishes on the order itself. For other bills, the list shows who
 has dishes to send and marks bills with your dishes **Unsent**. Choose
 a bill to open its order. Choose **New bill** at the end of the list or in **⋮** to start another.
-You can name a paid bill. If it has a receipt, you can print a copy or open it with **Full invoice**. Put new dishes on a separate bill.
+You can name a paid bill. If it has a receipt, you can print a copy or open it with **Full invoice**. Put new dishes on a separate bill, or choose **Reopen bill** in **⋮** to change the paid one.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.

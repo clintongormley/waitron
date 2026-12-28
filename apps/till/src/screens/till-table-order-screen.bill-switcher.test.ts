@@ -1176,6 +1176,8 @@ describe("a reopened bill in the picker", () => {
     const find = (part: string) => title(el).querySelector<HTMLElement>(part);
     const name = find(".bill-switcher-table, [data-title-name]")!;
     const bill = find(".bill-switcher-name");
+    if (reopened && bill)
+      expect([name.textContent, bill.textContent]).toEqual([table, "· Marketing department"]);
     const isCut = (part: HTMLElement) => part.scrollWidth > part.clientWidth;
     const { left = 0, top = 0 } = bill?.getBoundingClientRect() ?? {};
     const gone = !bill || !el.shadowRoot!.elementsFromPoint(left + 5, top + 5).includes(bill);

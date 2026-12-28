@@ -1259,7 +1259,7 @@ Mentre un pagament amb targeta pendent cobreix tot el que queda per pagar, la fi
 A la comanda veus els plats del compte actual. Als altres comptes, la llista indica qui té plats
 per enviar i marca amb **Sense enviar** els que tenen plats teus. Tria
 un compte per obrir-ne la comanda. Tria **Compte nou** al final de la llista o a **⋮** per començar-ne un altre.
-Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte separat.
+Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte separat, o tria **Reobre el compte** a **⋮** per canviar el compte pagat.
 
 Amb el teclat, prem Retorn per obrir el selector, fes servir les fletxes amunt i avall per arribar al compte i prem
 Retorn per mostrar-lo. Inici i Fi et porten a la primera i a l’última opció. Esc tanca la llista.

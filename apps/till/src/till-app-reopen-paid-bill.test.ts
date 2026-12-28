@@ -66,6 +66,7 @@ async function openPaid(...answers: unknown[]) {
       return reopened;
     }),
     splitAfterPrint: vi.fn(),
+    finishTable: vi.fn().mockResolvedValue({ state: "closed" }),
     listApprovers: vi.fn().mockResolvedValue([rosa]),
   };
   const { el } = await mountApp(api);
@@ -234,28 +235,53 @@ it("the order's buttons wait, and a second press sends nothing, until the bills 
   expect(reopenRow(el)).toHaveProperty("disabled", true);
 
   emit(tableOrder(el)!, "split-after-print-bill", { workingOrderId: "wo-check" });
+  emit(tableOrder(el)!, "finish-table");
   await flush(el, 8);
   expect(api.reopenBill).toHaveBeenCalledOnce();
+  expect(api.finishTable).not.toHaveBeenCalled();
   answer.settle([tabBill, reopened]);
   await flush(el, 8);
 
   expectReopenedHere(el);
+  emit(tableOrder(el)!, "finish-table");
+  await flush(el, 8);
+  expect(api.finishTable).toHaveBeenCalledOnce();
 });
 
-it("asks for no PIN once another table is open", async () => {
+it("lets another table be finished meanwhile, and asks for no PIN there", async () => {
   const { el, api } = await openPaid(earlierDay);
   const { call, answer } = held();
   api.listApprovers.mockImplementationOnce(call);
   await pressReopen(el);
   expect(tableOrder(el)!.busy).toBe(true);
   expect(call).toHaveBeenCalledOnce();
+  api.getPartyBills.mockResolvedValue([{ ...tabBill, partyId: "v7", workingOrderId: "wo-7" }]);
   emit(tableOrder(el)!, "back");
   await flush(el, 6);
   emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
   await flush(el, 6);
   expect(tableOrder(el)!.party?.id).toBe(table7.party!.id);
   expect(tableOrder(el)!.busy).toBe(false);
+  api.finishTable.mockImplementationOnce(held().call as never);
+  emit(tableOrder(el)!, "finish-table");
+  await flush(el);
+  expect(api.finishTable).toHaveBeenCalledOnce();
 
+  answer.settle([rosa]);
+  await flush(el, 6);
+
+  expect(pinWindow(el)).toBeNull();
+});
+
+it.each([
+  ["another bill is shown", { activeTabId: "wo-4" }],
+  ["another party is shown", { orderParty: table7.party }],
+])("asks for no PIN once %s", async (_, change) => {
+  const { el, api } = await openPaid(earlierDay);
+  const { call, answer } = held();
+  api.listApprovers.mockImplementationOnce(call);
+  await pressReopen(el);
+  Object.assign(el, change);
   answer.settle([rosa]);
   await flush(el, 6);
 
@@ -291,6 +317,7 @@ it.each([
 it.each([
   ["the bill has left the table", { partyBills: [tabBill] }],
   ["another party is shown", { orderParty: table7.party }],
+  ["another bill is shown", { activeTabId: "wo-4" }],
 ])("a PIN given once %s sends nothing and closes its window", async (_, change) => {
   const { el, api } = await openPaid(earlierDay);
   await pressReopen(el);

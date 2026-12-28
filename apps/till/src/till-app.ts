@@ -6343,7 +6343,7 @@ export class TillApp extends TillStartup {
         @merge-bills=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onMergeBills(event))}
         @move-dishes-open=${(event: Event) => void this.#tableBillActions.onMoveDishesOpen(event)}
         @move-dishes=${(event: Event) => void this.#tableReads.ownBillsChange(() => this.#tableBillActions.onMoveDishes(event))}
-        @finish-table=${() => void this.#finishTable.onFinishTable()}
+        @finish-table=${() => this.#cancelCredit.billReopening() === null && void this.#finishTable.onFinishTable()}
         @close-bill=${(event: Event) => void this.#tableBillActions.onCloseBill(event)}
         @close-without-paying=${(event: Event) => this.#closeWithoutPaying.open(event, (id) => this.#opening.onFindBillOpen(id))}
         @end-meal=${(event: Event) => void this.#printBill.onEndMeal(event)}

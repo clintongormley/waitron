@@ -1893,6 +1893,7 @@ describe("Table and bill actions", () => {
       ["a paid bill of someone who takes no payments", paid, false],
       ["a bill closed as a deferred payment", { ...paid, deferred: true as const }, true],
       ["a paid bill with no receipt", { ...paid, receiptAvailable: false }, true],
+      ["a paid bill once recorded as left unpaid", { ...paid, leftUnpaid: true }, true],
       ["an open bill", partyBill("wo-2", 2, "54.00"), true],
     ])("offers no Reopen bill on %s", async (_, bill, takesPayment) => {
       const el = await mountScreen({ bills: [bill], takesPayment });

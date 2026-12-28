@@ -97,15 +97,18 @@ export class CancelCredit {
     else this.host.cancelCrediting = opening;
   }
 
+  /** The bill of the party on screen that is being reopened. */
   billReopening(): string | null {
     const open = this.host.cancelCrediting;
-    return open?.paid !== undefined && open.busy ? open.workingOrderId : null;
+    const here = open?.paid !== undefined && open.partyId === this.host.orderParty?.id;
+    return here && open.busy ? open.workingOrderId : null;
   }
 
   async #reopenPaid(open: CancelCrediting, approver?: OverrideConfirmDetail): Promise<void> {
     const { revision, approvers } = open.paid!;
     const listed = this.host.partyBills.some((bill) => bill.workingOrderId === open.workingOrderId);
-    if (this.host.orderParty?.id !== open.partyId || !listed) return this.close();
+    const otherBill = () => this.host.activeTabId !== open.workingOrderId;
+    if (this.host.orderParty?.id !== open.partyId || !listed || otherBill()) return this.close();
     this.host.errorKey = undefined;
     this.host.cancelCrediting = { ...open, busy: true, paid: { ...open.paid!, error: null } };
     const sent = this.host.sentNow();
@@ -134,9 +137,10 @@ export class CancelCredit {
         try {
           const people = await readApprovers(this.host.api, "sale.rectify");
           if (this.#cancelCreditingNow(open.id) !== null)
-            this.host.cancelCrediting = left()
-              ? null
-              : { ...open, paid: { revision, approvers: people, error: null } };
+            this.host.cancelCrediting =
+              left() || otherBill()
+                ? null
+                : { ...open, paid: { revision, approvers: people, error: null } };
           return;
         } catch (error) {
           refused = error;

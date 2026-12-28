@@ -1315,7 +1315,7 @@ queda per pagar, la fila diu **Pagament amb targeta en curs**. En la comanda veu
 compte actual. En els altres comptes, la llista indica qui té plats per enviar i marca amb **Sense
 enviar** els que tenen plats teus. Tria un compte per a obrir-ne la comanda. Tria **Compte
 nou** al final de la llista o en **⋮** per a començar-ne un altre. Pots posar nom a un compte pagat
-i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte a part.
+i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte a part, o tria **Reobri el compte** en **⋮** per a canviar el compte pagat.
 
 Amb un teclat, prem Retorn per a obrir el selector, usa les fletxes amunt i avall per a arribar a un
 compte i prem Retorn per a mostrar-lo. Inici i Fi porten a la primera i a l’última opció. Esc tanca
