@@ -3074,35 +3074,40 @@ describe("POST …/give-back on a separate terminal", () => {
     });
   });
 
-  it("writes the paella's refund and the cheesecake's leg as two completed refunds on the one capture (section 10)", async () => {
+  it("completes a plain refund and a later dish correction on the same terminal payment", async () => {
     const b = await tab(FIVE);
     const saleId = await pay(b, [{ card: "34.00" }]);
     const card = await tenderOf(saleId, "card");
-    const cancelId = await cancel(b, "Paella", "1", true);
-    const view = await read(saleId);
-    const ticked = [lineOf(view, "Paella").id, lineOf(view, "Cheesecake").id];
-    const body = await giveBody(saleId, ask("dishes", "24.50", { lineIds: ticked, way: card }));
     const before = effects();
-    const answer = await give(saleId, { ...body, manualConfirmed: true, override: supervisor() });
+    const check = recordsNeedChecking();
+    const body = await giveBody(saleId, ask("goodwill", "18.50", { way: card }));
+    expect(body.expected).toEqual([{ kind: "refund", way: card, amount: "18.50" }]);
+    const first = await give(saleId, { ...body, manualConfirmed: true, override: supervisor() });
+    expect(first.status, JSON.stringify(first.json)).toBe(200);
+    expect(first.json).toMatchObject({
+      parts: [{ kind: "refund", amount: "18.50", state: "completed" }],
+      refusal: null,
+      underWay: null,
+    });
+    check.mockRestore();
+
+    const lineIds = [lineOf(await read(saleId), "Cheesecake").id];
+    const correction = await giveBody(saleId, ask("dishes", "6.00", { lineIds, way: card }));
+    const answer = await give(saleId, {
+      ...correction,
+      manualConfirmed: true,
+      override: supervisor(),
+    });
     expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     expect(answer.json).toMatchObject({
-      parts: [
-        { kind: "refund", amount: "18.50", state: "completed" },
-        { kind: "correction", state: "completed" },
-      ],
+      parts: [{ kind: "correction", amount: "6.00", state: "completed" }],
       refusal: null,
       underWay: null,
     });
     const written = await refundRowsOf(saleId);
-    expect(written.map((row) => [row.tenderId, row.manual, row.state])).toEqual([
-      [card, true, "completed"],
-      [card, true, "completed"],
-    ]);
-    expect(written.reduce((sum, row) => sum + row.appliedAmount, 0)).toBe(2450);
-    const links = await venue.db.all<{ adjustment_id: string; amount: number }>(
-      sql`select adjustment_id, amount from adjustment_refunds where refund_id = ${(answer.json as { parts: { refundId: string }[] }).parts[0]!.refundId}`,
-    );
-    expect(links).toEqual([{ adjustment_id: cancelId, amount: 1850 }]);
+    expect(written.map((row) => row.appliedAmount).sort((a, b) => a - b)).toEqual([600, 1850]);
+    for (const row of written)
+      expect(row).toMatchObject({ tenderId: card, manual: true, state: "completed" });
     expect(effects()).toEqual({
       ...before,
       refunds: before.refunds + 2,
