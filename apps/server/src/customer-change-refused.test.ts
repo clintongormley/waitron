@@ -129,14 +129,7 @@ async function invoiced(fromReceipt: boolean, refuses: (sale: Document) => numbe
         .reduce((sum, [total, base, vat]) => sum + Number(total) - Number(base) - Number(vat), 0)
         .toFixed(2),
     /** The bill's open cases, and its refusals' open alerts. */
-    open: () =>
-      venue.db.all<{ cases: number; alerts: number }>(sql`
-        select count(*) filter (where case_opened_at is not null and case_resolved_at is null)
-          as cases, count(incidents.id) as alerts
-        from sales join verifactu_records r on r.sale_id = sales.id
-        join verifactu_submissions on registro_id = r.id
-        left join incidents on acknowledged_at is null and instr(params, r.id) > 0
-        where sales.rowid > ${earlier.length}`)[0],
+    open: async () => records.openRefusalsOf(venue.db, await documents()),
   };
 }
 
@@ -146,7 +139,7 @@ type Bill = Awaited<ReturnType<typeof invoiced>>;
 async function settlesAt(bill: Bill, total: string) {
   await bill.answer();
   expect(await bill.holds()).toBe(total);
-  expect(bill.open()).toEqual({ cases: 0, alerts: 0 });
+  expect(await bill.open()).toEqual({ cases: 0, alerts: 0 });
 }
 
 /** Presses the filing page's `kind` for the record of `saleId`. */
@@ -180,7 +173,7 @@ describe.each([
     const bill = await invoiced(fromReceipt, unknownNumber);
     await bill.answer();
     expect(await bill.holds()).toBe("0.00");
-    expect(bill.open()).toEqual({ cases: 1, alerts: 1 });
+    expect(await bill.open()).toEqual({ cases: 1, alerts: 1 });
     expect((await bill.form()).neverMoves).toBe(true);
     expect(await bill.change(RIGHT)).toBe("details");
     const updated = await bill.newest();
@@ -193,7 +186,7 @@ describe.each([
       corrects: [{ number: bill.filed(bill.saleId).number }],
     });
     expect(records.filedRecipientsOf(venue.db, updated)).toMatchObject([{ taxId: RIGHT.taxId }]);
-    expect(bill.open()).toEqual({ cases: 0, alerts: 0 });
+    expect(await bill.open()).toEqual({ cases: 0, alerts: 0 });
     await bill.answer();
     expect(await bill.holds()).toBe("42.00");
     expect(await bill.form()).not.toHaveProperty("neverMoves");
@@ -264,7 +257,7 @@ describe.each([
       else expect(await bill.change({ ...RIGHT, legalName: "Harbour Foods SL" })).toBe("details");
       await bill.answer();
       expect(await bill.holds()).toBe("42.00");
-      expect(bill.open()).toMatchObject({ cases: 0 });
+      expect(await bill.open()).toMatchObject({ cases: 0 });
     },
   );
 });
