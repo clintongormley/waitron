@@ -170,12 +170,7 @@ const DINING_POLICY = new Set<unknown>(DINING_POLICIES);
 const DINING = new Set<unknown>(DININGS);
 
 function requireSalePolicyField(field: string, value: unknown, zone: boolean) {
-  if (
-    zone &&
-    value === null &&
-    (field === "orderStart" || field === "paidWhen" || field === "collectionNumber")
-  )
-    return null;
+  if (zone && value === null && (field === "paidWhen" || field === "collectionNumber")) return null;
   if (field === "orderStart" && (value === "table" || value === "counter")) return value;
   if (field === "paidWhen" && PAID_WHEN.has(value as string))
     return value as "prepay" | "ticket_then_pay";
@@ -956,12 +951,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const value = requireSalePolicyField(field, body.value, true);
         await gated(sessionId, async (tx) => {
           if (field === "orderStart")
-            await setZoneSalePolicyOverride(
-              tx,
-              zoneId,
-              "orderStart",
-              value as "table" | "counter" | null,
-            );
+            await setZoneSalePolicyOverride(tx, zoneId, "orderStart", value as "table" | "counter");
           else if (field === "paidWhen")
             await setZoneSalePolicyOverride(
               tx,

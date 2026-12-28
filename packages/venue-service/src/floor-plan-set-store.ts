@@ -8,7 +8,6 @@ import type {
   FloorPlanSetsModel,
   PeriodFloorPlans,
 } from "./floor-plan-set-types.js";
-import { effectiveOrderStart } from "./zone-order-start.js";
 import { listDepartments } from "./operations.js";
 
 export type { FloorPlanSetsModel, PeriodFloorPlans };
@@ -104,15 +103,12 @@ async function departmentZones(
       name: floorZones.name,
       departmentId: floorZones.departmentId,
       zoneOrderStart: floorZones.orderStart,
-      departmentOrderStart: departments.orderStart,
     })
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.active, true), inArray(floorZones.departmentId, [...departmentIds])))
     .orderBy(asc(floorZones.name), asc(floorZones.id));
-  return rows.filter(
-    (row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table",
-  );
+  return rows.filter((row) => row.zoneOrderStart !== "counter");
 }
 
 /** The Floor plans page: every active department, its zones and its sets. */

@@ -129,7 +129,6 @@ export async function readServiceZones(tx: Transaction) {
       id: floorZones.id,
       name: floorZones.name,
       zoneStart: floorZones.orderStart,
-      departmentStart: departments.orderStart,
       departmentId: floorZones.departmentId,
     })
     .from(floorZones)

@@ -520,14 +520,9 @@ describe("whole service settings saves", () => {
     expect(await settingsSnapshot(fx)).toEqual(before);
   });
 
-  it("both department settings routes refuse counter service while an inheriting zone has tables", async () => {
+  it("both zone settings routes refuse counter service while the zone has tables", async () => {
     const fx = await settingsFixture();
     const zoneName = await withTransaction(db, async (tx) => {
-      await configureZone(tx, {
-        zoneId: fx.zoneId,
-        departmentId: fx.departmentId,
-        orderStart: null,
-      });
       await tx.insert(floorPlanTables).values({ zoneId: fx.zoneId, label: "Spare" });
       const [zone] = await tx
         .select({ name: floorZones.name })
@@ -537,10 +532,10 @@ describe("whole service settings saves", () => {
     });
     const before = await settingsSnapshot(fx);
     for (const [method, resource, body] of [
-      ["PUT", fx.departmentPath, { ...departmentSettings, orderStart: "counter" }],
+      ["PUT", fx.zonePath, zoneSettings],
       [
         "PATCH",
-        `/management-api/venue-service/departments/${fx.departmentId}/sale-policy/orderStart`,
+        `/management-api/venue-service/zones/${fx.zoneId}/sale-policy/orderStart`,
         { value: "counter" },
       ],
     ] as const) {
@@ -651,7 +646,7 @@ describe("whole service settings saves", () => {
     expect(await transfers.json()).toMatchObject({ error: { code: "department.not_found" } });
   });
 
-  it("saves all four zone overrides and clears all four to inherit", async () => {
+  it("saves zone service and lets payment and collection follow the department", async () => {
     const fx = await settingsFixture();
     expect(
       (
@@ -677,7 +672,7 @@ describe("whole service settings saves", () => {
         },
       ],
       [
-        { orderStart: null, paidWhen: null, collectionNumber: null },
+        { orderStart: "table", paidWhen: null, collectionNumber: null },
         null,
         {
           orderStart: "table",
@@ -727,6 +722,7 @@ describe("whole service settings saves", () => {
     { unexpected: true },
     { paidWhen: ["prepay"] },
     { orderStart: "table_tab" },
+    { orderStart: null },
     { collectionNumber: true },
     { tablePayFirst: null },
     { tablePayFirst: "false" },
@@ -1262,7 +1258,6 @@ describe("venue service management routes", () => {
       departmentId: target.id,
       active: false,
     });
-    await db.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, fx.zoneId));
     await db.insert(diningTables).values({ label: "T1", zoneId: fx.zoneId, onFloor: true });
     const path = `/management-api/venue-service/zones/${fx.zoneId}`;
     const read = () => db.select().from(floorZones).orderBy(floorZones.id);
@@ -1287,12 +1282,11 @@ describe("venue service management routes", () => {
     });
     const move = { departmentId: target.id };
     expect((await send(fx.app, "PUT", path, fx.supervisorCookie, move)).status).toBe(403);
-    const refused = await send(fx.app, "PUT", path, fx.managerCookie, move);
-    expect(refused.status).toBe(409);
-    expect(await refused.json()).toMatchObject({
-      error: { code: "zone.counter_has_tables", params: { field: "departmentId" } },
-    });
     expect(await read()).toEqual(before);
+    expect((await send(fx.app, "PUT", path, fx.managerCookie, move)).status).toBe(204);
+    expect(await read()).toEqual(
+      before.map((row) => (row.id === fx.zoneId ? { ...row, departmentId: target.id } : row)),
+    );
   });
 
   it.each(["prepay", "table_tab", "ticket_then_pay", null])(
@@ -1865,10 +1859,10 @@ describe("venue service management routes", () => {
     ]);
     const zonePath = `/management-api/venue-service/zones/${fx.zoneId}/sale-policy/orderStart`;
     expect((await send(fx.app, "PATCH", zonePath, fx.managerCookie, { value: null })).status).toBe(
-      204,
+      400,
     );
     expect(db.all(sql`select order_start from floor_zones where id=${fx.zoneId}`)).toEqual([
-      { order_start: null },
+      { order_start: "counter" },
     ]);
   });
 
@@ -3673,7 +3667,7 @@ describe("atomic zone editor save", () => {
       edited,
       {
         name: "Garden",
-        orderStart: null,
+        orderStart: "table",
         paidWhen: null,
         collectionNumber: null,
       },
@@ -3726,6 +3720,7 @@ describe("atomic zone editor save", () => {
     ["name", null],
     ["name", " "],
     ["orderStart", "table_tab"],
+    ["orderStart", null],
     ["paidWhen", ["prepay"]],
     ["collectionNumber", false],
     ["receiptPrintMode", "never"],
@@ -4243,33 +4238,23 @@ describe("table ordering", () => {
     expect((await save(deviceId)).status).toBe(400);
   });
 
-  it("clears ordering when an area switches to counter service directly or through its department", async () => {
+  it("clears ordering only when the zone switches to counter service", async () => {
     const fx = await settingsFixture();
-    const change = async (target: string, value: string | null) => {
+    const change = async (target: string, value: string) => {
       const path = "/management-api/venue-service/" + target + "/sale-policy/orderStart";
       expect((await send(fx.app, "PATCH", path, fx.managerCookie, { value })).status).toBe(204);
     };
     const zone = "zones/" + fx.zoneId;
-    const department = "departments/" + fx.departmentId;
     const mode = async () => (await send(fx.app, "GET", url, fx.managerCookie)).json();
-    for (const target of [department, zone]) {
-      await change(zone, target === department ? null : "table");
-      expect(
-        (
-          await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, {
-            mode: "on",
-          })
-        ).status,
-      ).toBe(204);
-      if (target === zone) {
-        await change(department, "counter");
-        expect(await mode()).toMatchObject([{ mode: "on" }]);
-      }
-      await change(target, "counter");
-      expect(await mode()).toEqual([]);
-      await change(target, "table");
-      expect(await mode()).toMatchObject([{ mode: "off" }]);
-    }
+    expect(
+      (await send(fx.app, "PUT", url + "/" + fx.zoneId, fx.managerCookie, { mode: "on" })).status,
+    ).toBe(204);
+    await change("departments/" + fx.departmentId, "counter");
+    expect(await mode()).toMatchObject([{ mode: "on" }]);
+    await change(zone, "counter");
+    expect(await mode()).toEqual([]);
+    await change(zone, "table");
+    expect(await mode()).toMatchObject([{ mode: "off" }]);
   });
 
   it.each(["settings", "service-settings"])(

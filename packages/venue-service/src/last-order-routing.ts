@@ -4,7 +4,6 @@ import { effectiveProductColumns, parentJoin, parentProducts } from "@waitron/me
 import { readStoredSpecialDayPlan, resolveDepartmentsDays } from "./day-resolver.js";
 import { LAST_ORDER_MINUTES } from "./menu-timetable-rules.js";
 import type { LastOrderChoice, LastOrderDraftMenus } from "./menu-timetable-types.js";
-import { effectiveOrderStart } from "./zone-order-start.js";
 import { periodMainMenus, serviceRuns } from "./menu-timetable.js";
 import { periodProductIds } from "./routing-periods.js";
 import { loadRoutingRules } from "./routing-store.js";
@@ -32,7 +31,7 @@ export async function readLastOrderRouting(
           { menuId: period.menuId, zoneMenus: period.zoneMenus ?? [] },
           {
             zoneId: zone.id,
-            counter: effectiveOrderStart(zone.zoneStart, zone.departmentStart) === "counter",
+            counter: zone.zoneStart === "counter",
           },
         );
         return {

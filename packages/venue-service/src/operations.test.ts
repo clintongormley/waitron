@@ -333,7 +333,7 @@ describe("order flow from sale policies", () => {
     {
       old: "table_tab",
       start: "counter",
-      zoneStart: null,
+      zoneStart: "counter",
       paid: "ticket_then_pay",
       zonePaid: null,
       want: "ticket_then_pay",
@@ -874,7 +874,7 @@ describe("venue service routing", () => {
     });
   });
 
-  it("inherits service mode, lists zone offers, and freezes the order context", async () => {
+  it("uses counter service, lists zone offers, and freezes the order context", async () => {
     const { kgUnitId } = await seedUnitTaxpayer();
     await seedFixtureVenue("Venue");
     const zone = await seedZone("Deli counter");
@@ -887,6 +887,7 @@ describe("venue service routing", () => {
       });
       await configureZone(tx, {
         zoneId: zone,
+        orderStart: "counter",
         departmentId: department.id,
       });
       const menu = await createMenu(tx, { name: "Deli takeaway" });
@@ -1419,6 +1420,19 @@ describe("keeping tables out of counter zones", () => {
     });
   }
 
+  it("keeps a table zone independent of department settings when its stored service is empty", async () => {
+    const { serving, zone } = await seating();
+    await scoped(async (tx) => {
+      await tx.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, zone.id));
+      await tx.insert(floorPlanTables).values({ zoneId: zone.id, label: "Spare" });
+      await updateDepartment(tx, serving.id, { orderStart: "counter" });
+      expect(await resolveZoneContext(tx, zone.id)).toMatchObject({ serviceMode: "table_tab" });
+      expect(await resolveSalePolicy(tx, zone.id)).toMatchObject({ orderStart: "table" });
+      expect((await listSalePolicies(tx)).zones[0]!.effective.orderStart).toBe("table");
+      expect(await listServiceZones(tx)).toMatchObject([{ id: zone.id, serviceMode: "table_tab" }]);
+    });
+  });
+
   it("refuses to switch a zone with a saved spare to counter service", async () => {
     const { zone } = await seating();
     await scoped(async (tx) => {
@@ -1719,7 +1733,7 @@ describe("departments", () => {
     });
   });
 
-  it("inherits each sale policy field separately from the department", async () => {
+  it("inherits payment, collection and receipt settings from the department", async () => {
     await seedFixtureVenue("Inherited sale policy");
     const zoneId = await seedZone("Terrace");
     const department = await scoped(async (tx) => {
@@ -1728,7 +1742,7 @@ describe("departments", () => {
         tradingName: "Terrace Kitchen",
         orderStart: "counter",
       });
-      await configureZone(tx, { zoneId, departmentId: row.id });
+      await configureZone(tx, { zoneId, departmentId: row.id, orderStart: "counter" });
       return row;
     });
     await db.execute(sql`
@@ -3598,7 +3612,7 @@ describe("combined settings operations", () => {
           collectionNumber: null,
           tablePayFirst: false,
           effective: {
-            orderStart: "counter",
+            orderStart: "table",
             paidWhen: "prepay",
             collectionNumber: "none",
             printTradingName: true,
@@ -3626,7 +3640,7 @@ describe("combined settings operations", () => {
             collectionNumber: null,
             tablePayFirst: false,
             effective: {
-              orderStart: "counter",
+              orderStart: "table",
               paidWhen: "prepay",
               collectionNumber: "none",
               printTradingName: true,
@@ -3680,7 +3694,7 @@ describe("combined settings operations", () => {
         diningStartsAs: "eat_in",
       });
       await settingsOperations.saveZoneServiceSettings(tx, zone.id, {
-        orderStart: null,
+        orderStart: "counter",
         paidWhen: null,
         collectionNumber: null,
       });
