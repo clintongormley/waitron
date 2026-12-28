@@ -366,7 +366,15 @@ it("prices what remains of a basket when its time is full or closed, or a dish i
     await saveSettings(tx, COLLECTION_SETTINGS, {
       personId: null,
       expectedRevision: 0,
-      doc: { enabled: true, zoneId, preparationMinutes: 11, intervalMinutes: 15, limit: 1 },
+      doc: {
+        [departmentId]: {
+          enabled: true,
+          zoneId,
+          preparationMinutes: 11,
+          intervalMinutes: 15,
+          limit: 1,
+        },
+      },
     });
     const first = (await readCollectionTimes(tx, now, { live: false })).times[0];
     expect(first?.menuId).toBe(breakfastMenu.id);

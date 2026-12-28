@@ -64,7 +64,7 @@ import {
   type MenuDocument,
 } from "@waitron/shared";
 import { and, eq, isNotNull } from "drizzle-orm";
-import { readCollectionTimes } from "@waitron/venue-service";
+import { collectionDepartments, readCollectionTimes } from "@waitron/venue-service";
 import { VENUE_SERVICE } from "./modules.js";
 import { SERVER_THEME_DEFAULTS } from "./theme-defaults.js";
 
@@ -309,30 +309,51 @@ function collectionEditions(day: Awaited<ReturnType<typeof readCollectionTimes>>
   return { editionOf, editions };
 }
 
+async function liveDays(tx: Transaction, at: Date) {
+  const choices = await collectionDepartments(tx);
+  if (!choices.length) {
+    const day = await readCollectionTimes(tx, at, { live: true });
+    const departmentId =
+      day.zoneId && (await VENUE_SERVICE.resolveZoneContext(tx, day.zoneId)).departmentId;
+    return [{ departmentId, day }];
+  }
+  const days = [];
+  for (const { departmentId } of choices)
+    days.push({
+      departmentId,
+      day: await readCollectionTimes(tx, at, { live: true, departmentId }),
+    });
+  return days;
+}
+
 function readCollectionLive(db: Database, venueLocale: string, at: Date) {
   return db.withReadTransaction(async (tx) => {
-    const day = await readCollectionTimes(tx, at, { live: true });
-    const { enabled, zoneId, times, menu, reopensAt } = day;
-    const { editionOf, editions } = collectionEditions(day);
-    const departmentId =
-      zoneId && (await VENUE_SERVICE.resolveZoneContext(tx, zoneId)).departmentId;
-    const now = times.find((time) => time.now);
-    return {
-      ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions, true)),
-      ordering:
-        day.pause ??
-        (times.length
-          ? { state: "open" }
-          : { state: enabled ? "closed" : "off", opensAt: reopensAt }),
-      menuVersionId: menu?.versionId ?? null,
-      now: now ? { readyAt: now.wantedAt, menuVersionId: editionOf(now.menuId).versionId } : null,
-      times: times
-        .filter((time) => !time.now)
-        .map(({ wantedAt, menuId }) => ({
-          at: wantedAt,
-          menuVersionId: editionOf(menuId).versionId,
-        })),
-    };
+    const days = await liveDays(tx, at);
+    const answers = [];
+    for (const { day, departmentId } of days) {
+      const { enabled, times, menu, reopensAt } = day;
+      const { editionOf, editions } = collectionEditions(day);
+
+      const now = times.find((time) => time.now);
+      answers.push({
+        ...(days.length > 1 ? { departmentId } : {}),
+        ...(await readLiveBasics(tx, venueLocale, at, departmentId, editions, true)),
+        ordering:
+          day.pause ??
+          (times.length
+            ? { state: "open" }
+            : { state: enabled ? "closed" : "off", opensAt: reopensAt }),
+        menuVersionId: menu?.versionId ?? null,
+        now: now ? { readyAt: now.wantedAt, menuVersionId: editionOf(now.menuId).versionId } : null,
+        times: times
+          .filter((time) => !time.now)
+          .map(({ wantedAt, menuId }) => ({
+            at: wantedAt,
+            menuVersionId: editionOf(menuId).versionId,
+          })),
+      });
+    }
+    return answers.length === 1 ? answers[0]! : answers;
   });
 }
 
@@ -405,16 +426,16 @@ export function createPublicMenuView(
     if (!area?.collection || !cfg) return;
     for (;;) {
       const building = revision;
-      const day = await db.withReadTransaction((tx) =>
-        readCollectionTimes(tx, area.now(), { live: true }),
-      );
-      const { editions } = collectionEditions(day);
+      const days = await db.withReadTransaction((tx) => liveDays(tx, area.now()));
+      const editions = days.flatMap(({ day }) => collectionEditions(day).editions);
       for (const id of collected.keys()) {
         if (!editions.some((item) => item.versionId === id)) collected.delete(id);
       }
       const selected = requested
         ? editions.find((item) => item.versionId === requested)
-        : (day.menu ?? editions[0]);
+        : days.length === 1
+          ? (days[0]!.day.menu ?? editions[0])
+          : undefined;
       if (!selected) {
         if (requested) return;
         // An existing order still needs its status page after the counter closes.
@@ -453,10 +474,8 @@ export function createPublicMenuView(
       const match = lookup(view);
       if (match) return match;
     }
-    const day = await db.withReadTransaction((tx) =>
-      readCollectionTimes(tx, area.now(), { live: true }),
-    );
-    for (const { versionId } of collectionEditions(day).editions) {
+    const days = await db.withReadTransaction((tx) => liveDays(tx, area.now()));
+    for (const { versionId } of days.flatMap(({ day }) => collectionEditions(day).editions)) {
       if (collected.has(versionId)) continue;
       await collectionMenu(versionId);
       const view = collected.get(versionId);
@@ -474,7 +493,7 @@ export function createPublicMenuView(
       if (
         area?.collection &&
         cfg &&
-        (await readCollectionLive(db, venueLocale, area.now())).ordering.state !== "off"
+        (await db.withReadTransaction(collectionDepartments)).length > 0
       )
         return true;
     }

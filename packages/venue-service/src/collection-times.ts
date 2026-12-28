@@ -1,8 +1,8 @@
 import { and, count, eq, gte, isNull, ne } from "drizzle-orm";
 import { collectionSchedule, workingOrders, type Transaction } from "@waitron/db";
 import { documentOffers, documentSetMenuOffers, readLiveState } from "@waitron/menu";
-import { isCollectionCounter } from "./collection-management.js";
-import { readCollectionSettings, collectionPause } from "./collection-settings.js";
+import { collectionCounters } from "./collection-management.js";
+import { collectionChoice, collectionPause } from "./collection-settings.js";
 import { routingAt } from "./routing-store.js";
 import { collectionDay } from "./operations.js";
 import type { LastOrderService, PreparationRoute } from "@waitron/module";
@@ -145,17 +145,22 @@ export function collectionTimes(
 export async function readCollectionTimes(
   tx: Transaction,
   at: Date,
-  { live }: { live: boolean },
+  { live, departmentId }: { live: boolean; departmentId?: string },
 ): Promise<CollectionDay> {
-  const { doc: settings } = await readCollectionSettings(tx);
+  const { doc: settings, departmentId: owner } = await collectionChoice(tx, departmentId);
   const { zoneId, preparationMinutes } = settings;
-  const counter = zoneId !== null && (await isCollectionCounter(tx, zoneId));
-  const enabled = settings.enabled && counter;
+  const counter =
+    zoneId !== null &&
+    (await collectionCounters(tx)).find((c) => c.id === zoneId && owner === c.departmentId);
+  const enabled = settings.enabled && !!counter;
   const full: CollectionTime[] = [];
-  const pause = enabled ? await collectionPause(tx, at) : null;
+  const pause = enabled && counter ? await collectionPause(tx, at, counter.departmentId) : null;
   if (pause?.opensAt) {
     // At its end the same pause is expired in this transaction. Service may still be closed.
-    const after = await readCollectionTimes(tx, new Date(pause.opensAt), { live: true });
+    const after = await readCollectionTimes(tx, new Date(pause.opensAt), {
+      live: true,
+      departmentId: owner,
+    });
     if (!after.times.length) pause.opensAt = after.reopensAt;
   }
   const base = {
@@ -165,7 +170,7 @@ export async function readCollectionTimes(
     preparationMinutes,
     full,
   };
-  if (!counter || ((!enabled || pause) && !live))
+  if (!zoneId || !counter || ((!enabled || pause) && !live))
     return { ...base, times: [], menu: null, menus: [], reopensAt: null };
   const today = await collectionDay(tx, zoneId, at);
   const earliest = today.service ? lastOrdersInstant(today.service, 0) : at.toISOString();
@@ -175,6 +180,7 @@ export async function readCollectionTimes(
     .innerJoin(workingOrders, eq(workingOrders.id, collectionSchedule.orderId))
     .where(
       and(
+        eq(workingOrders.departmentId, counter.departmentId),
         gte(collectionSchedule.countedAt, earliest),
         isNull(collectionSchedule.cancelledAt),
         ne(workingOrders.status, "abandoned"),

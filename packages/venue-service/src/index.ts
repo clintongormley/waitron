@@ -159,14 +159,9 @@ export {
   type FloorBookingWindow,
 } from "./floor-layout-due.js";
 export { VENUE_SERVICE_BACKUP_VERIFICATION } from "./backup-verification.js";
-export { isCollectionCounter } from "./collection-management.js";
+export { collectionDepartments } from "./collection-management.js";
 export { readCollectionTimes } from "./collection-times.js";
 
-export {
-  COLLECTION_SETTINGS,
-  COLLECTION_PAUSE,
-  collectionPause,
-  readCollectionSettings,
-} from "./collection-settings.js";
+export { COLLECTION_SETTINGS, COLLECTION_PAUSE, collectionPause } from "./collection-settings.js";
 export { VENUE_SERVICE_HANDOVER } from "./collection-return.js";
 export { TABLE_APPROVAL_SETTINGS } from "./table-approval-settings.js";

@@ -165,11 +165,13 @@ async function seed(
           personId: null,
           expectedRevision: 0,
           doc: {
-            enabled: true,
-            zoneId: counter.zoneId,
-            preparationMinutes: 1,
-            intervalMinutes: 15,
-            limit: 1_000_000,
+            [departmentId]: {
+              enabled: true,
+              zoneId: counter.zoneId,
+              preparationMinutes: 1,
+              intervalMinutes: 15,
+              limit: 1_000_000,
+            },
           },
         });
         const { dayCutover } = await readVenueClock(tx);

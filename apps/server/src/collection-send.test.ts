@@ -1,4 +1,4 @@
-import { GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
+import { createDepartment, GUEST_MAIL_SETTINGS } from "@waitron/venue-service";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { randomUUID } from "node:crypto";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -20,7 +20,7 @@ import {
 } from "@waitron/db";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { menuItems, writeContentLanguages } from "@waitron/menu";
+import { createMenu, addProductToMenu, menuItems, writeContentLanguages } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments, type PolledPaymentProvider } from "@waitron/payments";
 import { AppError, decimal, guestMenuWords } from "@waitron/shared";
@@ -35,7 +35,7 @@ import { refreshOnlinePayment, startOnlinePayment } from "./online-payment.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { abandonExpiredOrders } from "./online-payment-result.js";
 import { runServiceCommand } from "./parties.js";
-import { at, collectionLunch } from "./testing/collection-lunch.js";
+import { at, collectionLunch, addDeli } from "./testing/collection-lunch.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 
@@ -84,12 +84,14 @@ const settings = (doc: { enabled?: boolean; intervalMinutes?: number; zoneId?: s
       personId: null,
       expectedRevision: revision++,
       doc: {
-        enabled: true,
-        zoneId: lunch.zoneId,
-        preparationMinutes: 11,
-        intervalMinutes: 15,
-        limit: 1,
-        ...doc,
+        [lunch.departmentId]: {
+          enabled: true,
+          zoneId: lunch.zoneId,
+          preparationMinutes: 11,
+          intervalMinutes: 15,
+          limit: 1,
+          ...doc,
+        },
       },
     }),
   );
@@ -254,6 +256,160 @@ it.each([
   expect([orders.length, times.length]).toEqual([1, 1]);
   expect(commands.map((c) => c.scopeKind).sort()).toEqual(first ? ["bill", "guest"] : ["guest"]);
   expect(times[0]).toMatchObject({ wantedAt, countedAt: quarterTo });
+});
+
+it("refuses an old guest page at two counters without placing an order", async () => {
+  await addDeli(suite.db, lunch);
+  const body = order(one);
+  const refused = {
+    status: 400,
+    error: { code: "request.invalid", params: { field: "departmentId" } },
+  };
+  expect(await checkCollection(deps, body)).toEqual(refused);
+  expect(await send(body)).toEqual(refused);
+  expect(await saved()).toEqual(nothing);
+});
+
+it("finds a repeat from before a second department opened and keeps their limits separate", async () => {
+  const original = order(one);
+  const first = await placed(original);
+  const deli = await addDeli(suite.db, lunch);
+  expect(await send(original)).toEqual(first);
+  expect(await send(order(one, { departmentId: lunch.departmentId }))).toMatchObject(
+    changed(change("time_full")),
+  );
+  const second = order(one, { departmentId: deli.departmentId });
+  expect(await checkCollection(deps, second)).toMatchObject({ differences: [] });
+  const reply = await placed(second);
+  expect((await saved()).orders).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        id: reply.workingOrderId,
+        zoneId: deli.zoneId,
+        departmentId: deli.departmentId,
+      }),
+      expect.objectContaining({
+        id: first.workingOrderId,
+        zoneId: lunch.zoneId,
+        departmentId: lunch.departmentId,
+      }),
+    ]),
+  );
+  expect(
+    await send({
+      ...second,
+      collection: { ...second.collection, departmentId: lunch.departmentId },
+    }),
+  ).toMatchObject({ status: 409, error: { code: "submission.id_reused" } });
+});
+
+it("does not send to a counter that moved out of the selected department", async () => {
+  const deli = await withTransaction(suite.db, (tx) => createDepartment(tx, { name: "Deli" }));
+  await suite.db
+    .update(floorZones)
+    .set({ departmentId: deli.id })
+    .where(eq(floorZones.id, lunch.zoneId));
+  const off = { status: 409, error: { code: "ordering.not_open", params: { state: "off" } } };
+  expect(await send(order(one))).toMatchObject(off);
+  expect(await send(order(one, { departmentId: lunch.departmentId }))).toMatchObject(off);
+  expect(await collectionLive(suite.db, "en", deps.now)()).toMatchObject({
+    ordering: { state: "off" },
+    times: [],
+  });
+  expect(await saved()).toEqual(nothing);
+});
+
+it("refuses a second dish naming another department even with a shared menu", async () => {
+  const deli = await addDeli(suite.db, lunch);
+  const body = order(one, { departmentId: deli.departmentId });
+  const mixed = {
+    ...body,
+    dishes: [...body.dishes, { ...body.dishes[0], key: "other", departmentId: lunch.departmentId }],
+  };
+  expect(await send(mixed)).toMatchObject({
+    status: 400,
+    error: { code: "request.invalid", params: { field: "departmentId" } },
+  });
+  expect(await saved()).toEqual(nothing);
+});
+
+it("rejects a basket mixing two departments' menu items for the same product", async () => {
+  const { menuId, itemId, version } = await withTransaction(suite.db, async (tx) => {
+    const [steak] = await tx
+      .select()
+      .from(menuItems)
+      .where(eq(menuItems.id, lunch.venue.offerFor("Steak")));
+    const { id: menuId } = await createMenu(tx, { name: "Deli specials" });
+    const item = await addProductToMenu(tx, { menuId, productId: steak!.productId! });
+    return { menuId, itemId: item.id, version: await publishWorkingMenu(tx, menuId) };
+  });
+  const deli = await addDeli(suite.db, { ...lunch, menuId });
+  const body = order(one, { departmentId: deli.departmentId });
+  const local = { ...body.dishes[0]!, key: "local", menuItemId: itemId };
+  const mixed = { ...body, menuVersionId: version, dishes: [local, ...body.dishes] };
+  const differences = [{ key: "steak", what: "not_on_menu", now: null }];
+  expect(await checkCollection(deps, mixed)).toMatchObject({ total: "25.00", differences });
+  expect(await send(mixed)).toMatchObject({ status: 409, error: { params: { differences } } });
+  expect(await saved()).toEqual(nothing);
+});
+
+it("keeps a timed pause in place when another department pauses", async () => {
+  const deli = await addDeli(suite.db, lunch);
+  const { app, cookie } = lunch.venue;
+  const route = "/api/orders/collection/pause";
+  for (const change of [
+    { zoneId: deli.zoneId, minutes: 30 },
+    { zoneId: lunch.zoneId, minutes: null },
+  ]) {
+    expect((await till(app, cookie, "POST", route, change)).status).toBe(200);
+  }
+  expect(await collectionLive(suite.db, "en", deps.now)()).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        departmentId: deli.departmentId,
+        ordering: { state: "paused", opensAt: one },
+      }),
+      expect.objectContaining({
+        departmentId: lunch.departmentId,
+        ordering: { state: "paused", opensAt: null },
+      }),
+    ]),
+  );
+});
+
+it("shares one live read and pauses only the till's department", async () => {
+  const deli = await addDeli(suite.db, lunch);
+  const { app, cookie } = lunch.venue;
+  const route = "/api/orders/collection/pause";
+  expect(
+    (await till(app, cookie, "POST", route, { zoneId: deli.zoneId, minutes: null })).status,
+  ).toBe(200);
+  expect((await till(app, cookie, "GET", route + "/" + lunch.zoneId)).json).toMatchObject({
+    enabled: true,
+    paused: false,
+  });
+  const live = collectionLive(suite.db, "en", deps.now);
+  const pending = live();
+  expect(live()).toBe(pending);
+  expect(await pending).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        departmentId: deli.departmentId,
+        ordering: { state: "paused", opensAt: null },
+        times: [],
+      }),
+      expect.objectContaining({
+        departmentId: lunch.departmentId,
+        ordering: { state: "open" },
+        now: { readyAt: at("12:41").toISOString(), menuVersionId },
+      }),
+    ]),
+  );
+  expect(await send(order(one, { departmentId: deli.departmentId }))).toMatchObject({
+    status: 409,
+    error: { code: "ordering.not_open", params: { state: "paused" } },
+  });
+  await placed(order(one, { departmentId: lunch.departmentId }));
 });
 
 it("answers a repeat with the same key after the place fills, the invoice limit drops, Now moves on and collection stops", async () => {
@@ -705,6 +861,8 @@ it("names the field of a request that is not in the agreed shape or is over the 
     [guest({ at: "2026-02-30T11:00:00Z" }), "at"],
     [guest({ at: "Mon, 5 Oct 2026 11:00:00 Z" }), "at"],
     [guest({ at: undefined }), "at"],
+    [guest({ departmentId: null }), "departmentId"],
+    [guest({ departmentId: "deli" }), "departmentId"],
     [guest({ phone: "600000000" }), "phone"],
     [rest, "collection"],
     [{ ...body, table: {} }, "table"],

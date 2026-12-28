@@ -2381,7 +2381,7 @@ it("serves the private order only with a bearer key and never caches it", async 
 });
 
 it("names the venue on a payment return without embedding the dishes", async () => {
-  const { app } = await collectionApp({ name: "Sunny terrace" });
+  const { app, collection } = await collectionApp({ name: "Sunny terrace" });
   expect(await (await ask(app, "/_order/collect")).text()).toContain("Soup");
   const response = await ask(app, "/_order/back/" + crypto.randomUUID());
   expect(response.headers.get("x-robots-tag")).toBe("noindex");
@@ -2389,6 +2389,10 @@ it("names the venue on a payment return without embedding the dishes", async () 
   const html = await response.text();
   expect(html).toContain("<title>Sunny terrace</title>");
   expect(html).toContain('"members":[]');
+  const live = await collection.live();
+  collection.live = async () => [live, live];
+  const returned = await ask(app, "/_order/back/" + crypto.randomUUID());
+  expect(await returned.text()).toContain("<title>Sunny terrace</title>");
 });
 
 it("opens collection without a table pass only on a collection host", async () => {
@@ -2546,6 +2550,23 @@ it("leaves room for a new menu visit when dish photos reach their limit", async 
   expect(refused.headers.get("retry-after")).toBe("1");
   for (let n = 0; n < 30; n++) expect((await ask(app, "/en/menu/lunch")).status).toBe(200);
   expect((await ask(app, "/en/menu/lunch")).status).toBe(429);
+});
+
+it("reports a phone across departments without opening the guest chooser", async () => {
+  const { make, collection } = await collectionApp();
+  const live = [null, "+34 123 456 789", "123"].map((phone, i) => ({
+    departmentId: String(i),
+    venue: { phone },
+    ordering: { state: "paused" },
+  }));
+  const app = await make({ ...collection, live: async () => live });
+  const response = await ask(app, "/order");
+  expect(response.status).toBe(404);
+  expect(response.headers.get("X-Waitron-Collection")).toBe("1");
+  expect(response.headers.get("X-Waitron-Collection-Phone")).toBe("+34 123 456 789");
+  const available = await ask(app, "/_order/api/live/collect");
+  expect(await available.json()).toEqual(live);
+  expect(available.headers.get("cache-control")).toBe("public, max-age=5");
 });
 
 it("reports collection separately from table visits, including paused and closed counters", async () => {

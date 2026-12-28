@@ -1,7 +1,19 @@
+import { randomUUID } from "node:crypto";
+import { seedDepartmentReceipt } from "@waitron/db/testing/seed.js";
 import { and, eq } from "drizzle-orm";
-import { menuPeriods, withTransaction, type Database, type Transaction } from "@waitron/db";
+import {
+  readSettings,
+  saveSettings,
+  floorZones,
+  menuPeriods,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { createMenu } from "@waitron/menu";
 import {
+  createDepartment,
+  COLLECTION_SETTINGS,
   readBusinessDayScheduleRevision,
   replaceMenuWeek,
   resolveZoneContext,
@@ -47,6 +59,50 @@ export async function collectionLunch(db: Database) {
     const read = (tx: Transaction, wanted: Date, current = at("08:00"), preparationMinutes = 11) =>
       collectionPricing(tx, zoneId, { wantedAt: wanted, preparationMinutes, now: false }, current);
     const guest = { name: "Sam", email: "sam@example.org", language: "en" };
-    return { venue, zoneId, menuId, period, read, at, wantedAt, guest };
+    return { venue, departmentId, zoneId, menuId, period, read, at, wantedAt, guest };
+  });
+}
+
+export async function addDeli(db: Database, lunch: Awaited<ReturnType<typeof collectionLunch>>) {
+  return withTransaction(db, async (tx) => {
+    const { id: departmentId } = await createDepartment(tx, { name: "Deli" });
+    const zoneId = randomUUID();
+    await seedDepartmentReceipt(tx, departmentId, { operationDescription: "Deli" });
+    await tx
+      .insert(floorZones)
+      .values({ id: zoneId, departmentId, name: "Deli counter", orderStart: "counter" });
+    const { id: periodId } = await saveMenuPeriod(tx, departmentId, {
+      name: "Deli lunch",
+      menuId: lunch.menuId,
+      onlineMenu: { menuId: lunch.menuId },
+      staffMenuIds: [],
+    });
+    await replaceMenuWeek(
+      tx,
+      departmentId,
+      Array.from({ length: 7 }, (_, weekday) => ({
+        weekday,
+        slots: [{ periodId, startsAt: "12:00", endsAt: "15:00" }],
+      })),
+      new Date(),
+      await readBusinessDayScheduleRevision(tx),
+    );
+    const { revision, doc } = await readSettings(tx, COLLECTION_SETTINGS);
+
+    await saveSettings(tx, COLLECTION_SETTINGS, {
+      personId: null,
+      expectedRevision: revision,
+      doc: {
+        ...doc,
+        [departmentId]: {
+          enabled: true,
+          intervalMinutes: 15,
+          limit: 1,
+          zoneId,
+          preparationMinutes: 10,
+        },
+      },
+    });
+    return { departmentId, zoneId };
   });
 }

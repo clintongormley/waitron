@@ -1,5 +1,6 @@
 import { and, asc, eq, inArray, isNotNull, or, sql } from "drizzle-orm";
 import {
+  readSettings,
   saveSettings,
   floorPlanSets,
   departments,
@@ -22,7 +23,7 @@ import {
   type DeleteTarget,
 } from "@waitron/shared";
 
-import { COLLECTION_SETTINGS, readCollectionSettings } from "./collection-settings.js";
+import { COLLECTION_SETTINGS } from "./collection-settings.js";
 
 function targets(rows: DeleteTarget[]) {
   const compare = createLabelComparator();
@@ -212,11 +213,18 @@ async function settings(
   ];
   const liveProfile = (profile: typeof deviceProfiles.$inferSelect) =>
     profile.retiredAt === null && profile.formFactor !== "kds";
-  const current = await readCollectionSettings(tx);
-  const collection =
-    current.doc.zoneId !== null && zoneIds.includes(current.doc.zoneId) ? current : null;
+  const current = await readSettings(tx, COLLECTION_SETTINGS);
+  const affected = Object.entries(current.doc).filter(
+    ([id, choice]) =>
+      id === departmentId || (choice.zoneId !== null && zoneIds.includes(choice.zoneId)),
+  );
+  const collection = affected.length ? current : null;
   const removes: DeleteImpactItem[] = [
-    { key: "collection_off", count: collection?.doc.enabled ? 1 : 0, targets: [] },
+    {
+      key: "collection_off",
+      count: affected.filter(([, choice]) => choice.enabled).length,
+      targets: [],
+    },
     { key: "routing_rules", count: cells.length, targets: [] },
     { key: "routing_periods", count: periods.length, targets: [] },
     {
@@ -319,12 +327,19 @@ export async function clearServiceDeleteSettings(
   departmentId: string | null,
 ): Promise<void> {
   const selected = await settings(tx, zoneIds, departmentId);
-  if (selected.collection)
+  if (selected.collection) {
+    const doc = { ...selected.collection.doc };
+    for (const [id, choice] of Object.entries(doc)) {
+      if (id === departmentId) delete doc[id];
+      else if (choice.zoneId !== null && zoneIds.includes(choice.zoneId))
+        doc[id] = { ...choice, enabled: false, zoneId: null };
+    }
     await saveSettings(tx, COLLECTION_SETTINGS, {
-      doc: { ...selected.collection.doc, enabled: false, zoneId: null },
+      doc,
       expectedRevision: selected.collection.revision,
       personId: null,
     });
+  }
   await tx.delete(routingCellPeriods).where(
     inArray(
       routingCellPeriods.id,

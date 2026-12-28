@@ -55,6 +55,7 @@ it("accepts one dish and one cent, and starts at 40 dishes and 400.00", () => {
   expect(TABLE_APPROVAL_SETTINGS.defaults()).toEqual({ dishes: 40, cents: 40000 });
 });
 
+const department = "01234567-0123-4567-8123-0123456789ab";
 const pickup = {
   enabled: true,
   zoneId: "counter",
@@ -72,16 +73,23 @@ it.each([
   ["limit", { ...pickup, limit: 1.5 }],
   ["colour", { ...pickup, colour: "red" }],
 ])("refuses collection settings with a wrong %s", (field, value) => {
-  expect(COLLECTION_SETTINGS.parse(value)).toEqual({ ok: false, field });
+  expect(COLLECTION_SETTINGS.parse({ [department]: value })).toEqual({ ok: false, field });
 });
 
 it("turns collection off when an import brings its settings without their counter", () => {
-  expect(COLLECTION_SETTINGS.parse(pickup)).toEqual({ ok: true, doc: pickup });
+  const saved = { [department]: pickup };
+  expect(COLLECTION_SETTINGS.parse(saved)).toEqual({ ok: true, doc: saved });
   const clear = (doc: Parameters<NonNullable<typeof COLLECTION_SETTINGS.clearMissing>>[0]) =>
-    COLLECTION_SETTINGS.clearMissing!(doc, (table, id) => table + id === "floor_zonescounter");
-  expect(clear(pickup)).toEqual(pickup);
+    COLLECTION_SETTINGS.clearMissing!(
+      doc,
+      (table, id) =>
+        (table === "departments" && id === department) || table + id === "floor_zonescounter",
+    );
+  expect(clear({ ...saved, ["11234567-0123-4567-8123-0123456789ab"]: pickup })).toEqual(saved);
   const missing = { ...pickup, zoneId: "terrace" };
-  expect(clear(missing)).toEqual({ ...pickup, enabled: false, zoneId: null });
+  expect(clear({ [department]: missing })).toEqual({
+    [department]: { ...pickup, enabled: false, zoneId: null },
+  });
   const defaults = COLLECTION_SETTINGS.defaults();
   expect(clear(defaults)).toEqual(defaults);
 });

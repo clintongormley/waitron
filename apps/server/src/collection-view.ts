@@ -34,7 +34,7 @@ import {
 import { paidOnOldBox } from "./copied-bill-mark.js";
 import { readOrderProgress } from "./order-state-counts.js";
 import { collectionRefundsOwed } from "./closed-bill-money.js";
-import { readCollectionTimes } from "@waitron/venue-service";
+import { collectionDepartments, readCollectionTimes } from "@waitron/venue-service";
 import { collectionClosed } from "./collection-send.js";
 import { changeBasket, guestCancellationCandidate } from "./collection-cancel.js";
 import { payByOf } from "./collection-key.js";
@@ -128,7 +128,12 @@ export async function collectionOrderView<Payment>(
   const candidate =
     state === "received" ? await guestCancellationCandidate(tx, orderId, now) : null;
   const basket = candidate && (await changeBasket(tx, orderId, candidate));
-  const open = basket && !collectionClosed(await readCollectionTimes(tx, now, { live: false }));
+  const open =
+    basket &&
+    (await collectionDepartments(tx)).length <= 1 &&
+    !collectionClosed(
+      await readCollectionTimes(tx, now, { live: false, departmentId: candidate!.departmentId }),
+    );
   return {
     version: 1,
     at: now.toISOString(),

@@ -1,6 +1,6 @@
 import { collectionSchedule } from "@waitron/db";
 import { setZoneSalePolicyOverride } from "./operations.js";
-import { readCollectionSettings } from "./collection-settings.js";
+import { collectionChoice } from "./collection-settings.js";
 import { saveCollectionSettings } from "./collection-management.js";
 import { staffRoles } from "@waitron/db";
 import { randomUUID } from "node:crypto";
@@ -97,9 +97,16 @@ it("deleting the counter zone clears its rules and passes the mark to its replac
     await saveCollectionSettings(tx, { doc, expectedRevision: 0, personId: null });
     const preview = await serviceDelete.readZoneDeleteImpact(tx, noFloor, gone.id, NOW);
     expect.soft(preview.removes).toContainEqual({ key: "collection_off", count: 1, targets: [] });
-    expect(await readCollectionSettings(tx)).toEqual({ doc, revision: 1 });
+    expect(await collectionChoice(tx)).toEqual({
+      doc,
+      revision: 1,
+      departmentId: department.id,
+      ambiguous: false,
+    });
     await serviceDelete.deleteZone(tx, noFloor, gone.id, NOW);
-    expect(await readCollectionSettings(tx)).toEqual({
+    expect(await collectionChoice(tx)).toEqual({
+      departmentId: department.id,
+      ambiguous: false,
       doc: { ...doc, enabled: false, zoneId: null },
       revision: 2,
     });

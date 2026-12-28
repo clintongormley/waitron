@@ -9,7 +9,7 @@ import { refuseUnlessProviderRefunds, type TenderRefundDeps } from "./tender-ref
 import { eq } from "drizzle-orm";
 import { withTransaction, collectionSchedule, type Transaction } from "@waitron/db";
 import { AppError, centsToDecimal, saleId } from "@waitron/shared";
-import { readCollectionTimes } from "@waitron/venue-service";
+import { collectionDepartments, readCollectionTimes } from "@waitron/venue-service";
 import { collectionClosed } from "./collection-send.js";
 import { changeBasket, guestCancellationCandidate } from "./collection-cancel.js";
 import { insertCorrection, previewInvoiceCorrection } from "./invoice-corrections.js";
@@ -28,10 +28,15 @@ export async function reserveGuestCancellation(
   const { backend, reading } = fiscal;
   const candidate = await guestCancellationCandidate(tx, orderId, reading.instant);
   if (!candidate) return null;
-  if (change && !(await changeBasket(tx, orderId, candidate))) return null;
   if (change) {
+    if (!(await changeBasket(tx, orderId, candidate))) return null;
+    if ((await collectionDepartments(tx)).length > 1)
+      throw new CancellationRefusal(409, "ordering.not_open");
     const closed = collectionClosed(
-      await readCollectionTimes(tx, reading.instant, { live: false }),
+      await readCollectionTimes(tx, reading.instant, {
+        live: false,
+        departmentId: candidate.departmentId,
+      }),
     );
     if (closed) throw new CancellationRefusal(409, "ordering.not_open", closed);
   }

@@ -52,6 +52,8 @@ import { guestVisit } from "./guest-visit.js";
 import { dropOtherEnvironment } from "./saved-environment.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 
+type CollectionLive = CollectionAvailability | CollectionAvailability[];
+
 function paymentReturn(
   main: HTMLElement,
   payment: PaymentStatus & { paymentId: string },
@@ -278,6 +280,7 @@ function showMenu(
         const stopLoading = loading();
         page.append(panel);
         let zone: string | undefined;
+        let severalDepartments = false;
         const back = (recoverable: boolean) => {
           if (!recoverable) rememberOrder(key, null);
           if (previousOrder) {
@@ -516,10 +519,10 @@ function showMenu(
             signal: AbortSignal.timeout(10000),
             cache: "no-store",
           })
-            .then(async (r) => (r.ok ? ((await r.json()) as CollectionAvailability) : undefined))
+            .then(async (r) => (r.ok ? ((await r.json()) as CollectionLive) : undefined))
             .catch(() => undefined);
           if (!panel.isConnected || savedChange()?.id !== result.id) return;
-          if (live?.ordering.state !== "open") return showCancelled(view);
+          if (Array.isArray(live) || live?.ordering.state !== "open") return showCancelled(view);
           prepareChange(key, result, view.number);
           showMenu(doc, main, snapshot, false, result.basket.lines);
         };
@@ -555,6 +558,7 @@ function showMenu(
             cancelError !== "cannotChange";
           const canChange =
             canCancel &&
+            !severalDepartments &&
             !!view.basket &&
             cancelError !== "paused" &&
             cancelError !== "cancelFailed";
@@ -739,7 +743,9 @@ function showMenu(
             if (!zone) {
               const live = await fetch("/_order/api/live/collect", { signal, cache: "no-store" });
               if (!live.ok) return unavailable();
-              zone = ((await live.json()) as CollectionAvailability).timeZone;
+              const data = (await live.json()) as CollectionLive;
+              severalDepartments = Array.isArray(data);
+              zone = (Array.isArray(data) ? data[0] : data)?.timeZone;
             }
             if (!zone) return unavailable();
             if (!current()) return;

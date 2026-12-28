@@ -3,8 +3,8 @@ import {
   clearServiceDeleteSettings,
   readServiceDeleteSettings,
 } from "./service-delete-settings.js";
-import { readCollectionSettings } from "./collection-settings.js";
-import { saveCollectionSettings } from "./collection-management.js";
+import { COLLECTION_SETTINGS, collectionChoice } from "./collection-settings.js";
+import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
 import { VENUE_SERVICE } from "./service.js";
 import { stampFixtureLineContexts } from "./testing/zone-menus.js";
 import { readSettings, VENUE_SETTINGS } from "@waitron/db";
@@ -156,13 +156,52 @@ describe("deleting a period menu", () => {
     await configureZone(tx, { zoneId: v.bar, departmentId: v.restaurant, orderStart: "counter" });
     const zoneId = where === "deli" ? v.counter : v.bar;
     await saveCollectionSettings(tx, {
-      doc: { ...(await readCollectionSettings(tx)).doc, enabled: where !== "off", zoneId },
+      doc: { ...(await collectionChoice(tx)).doc, enabled: where !== "off", zoneId },
       expectedRevision: 0,
       personId: "person-1",
     });
   }
 
-  it("follows the collection counter without replacing an unused online choice", async () => {
+  it("keeps each department's counter and refuses a counter across departments", async () => {
+    const v = await venue();
+    await scoped(async (tx) => {
+      await collect(tx, v, "deli");
+      const deli = await collectionChoice(tx, v.deli);
+      const save = (zoneId: string) =>
+        saveCollectionSettings(
+          tx,
+          {
+            doc: { ...deli.doc, zoneId, limit: 3 },
+            expectedRevision: 1,
+            personId: "person-1",
+          },
+          v.restaurant,
+        );
+      await expect(save(v.counter)).rejects.toMatchObject({
+        code: "settings.invalid",
+        params: { field: "zoneId" },
+      });
+      await save(v.bar);
+      expect((await collectionChoice(tx, v.deli)).doc).toEqual(deli.doc);
+      expect((await collectionChoice(tx, v.restaurant)).doc).toMatchObject({
+        zoneId: v.bar,
+        limit: 3,
+      });
+      expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentIds).toEqual(
+        expect.arrayContaining([v.deli, v.restaurant]),
+      );
+      await expect(readCollectionManagement(tx, AT)).rejects.toMatchObject({
+        code: "settings.invalid",
+        params: { field: "departmentId" },
+      });
+      await clearServiceDeleteSettings(tx, [v.counter], v.deli);
+      expect((await readSettings(tx, COLLECTION_SETTINGS)).doc).toEqual({
+        [v.restaurant]: { ...deli.doc, zoneId: v.bar, limit: 3 },
+      });
+    });
+  });
+
+  it("uses a moved counter only after the new department selects it", async () => {
     const v = await venue();
     const { mornings, supper } = v.periods!;
     const menuId = v.menus.Dinner;
@@ -179,6 +218,16 @@ describe("deleting a period menu", () => {
         departmentId: v.restaurant,
         orderStart: "counter",
       });
+      expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentIds).toEqual([]);
+      expect(await readCollectionManagement(tx, AT, v.deli)).toMatchObject({
+        doc: { enabled: false, zoneId: null },
+      });
+      const settings = await collectionChoice(tx, v.deli);
+      await saveCollectionSettings(
+        tx,
+        { doc: settings.doc, expectedRevision: settings.revision, personId: "person-1" },
+        v.restaurant,
+      );
       expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentId).toBe(v.restaurant);
       expect(await impacts()).toEqual(
         expect.arrayContaining([
@@ -318,7 +367,7 @@ describe("deleting a period menu", () => {
           expectedRevision: 0,
           personId: "person-1",
         });
-      expect(await readCollectionSettings(tx)).toMatchObject({
+      expect(await collectionChoice(tx)).toMatchObject({
         revision: 0,
         doc: { enabled: false },
       });
@@ -336,7 +385,7 @@ describe("deleting a period menu", () => {
       }
       await save({});
       await expect(save({ limit: 9 })).rejects.toMatchObject({ code: "settings.out_of_date" });
-      expect(await readCollectionSettings(tx)).toMatchObject({ revision: 1, doc });
+      expect(await collectionChoice(tx)).toMatchObject({ revision: 1, doc });
       expect((await readOpeningHoursModel(tx, AT)).collectionDepartmentId).toBe(v.deli);
     });
   });

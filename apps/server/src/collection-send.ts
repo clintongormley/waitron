@@ -7,7 +7,7 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { AppError, hasCode, isUuid, isValidEmail } from "@waitron/shared";
-import { readCollectionTimes } from "@waitron/venue-service";
+import { collectionDepartments, readCollectionTimes } from "@waitron/venue-service";
 
 import { createOrderKey } from "./collection-key.js";
 import { checkCollectionAt } from "./collection-order.js";
@@ -69,8 +69,13 @@ export async function answer<T>(work: () => Promise<T>): Promise<T | CollectionR
 function parse(value: unknown, sending: boolean) {
   const body = object(value, "body");
   const { submissionId, collection, ...rest } = body;
-  const { at, name, email, language, ...unknown } = object(collection, "collection");
+  const { at, name, email, language, departmentId, ...unknown } = object(collection, "collection");
   only(unknown, []);
+  if (
+    departmentId !== undefined &&
+    (typeof departmentId !== "string" || !isUuid(departmentId) || /[A-F]/.test(departmentId))
+  )
+    invalid("departmentId");
   const basket = guestBasket(rest);
   const needed = (given: unknown) => sending || given !== undefined;
   if (
@@ -93,7 +98,7 @@ function parse(value: unknown, sending: boolean) {
   return {
     body,
     submissionId: submissionId as string,
-    input: { wantedAt, basket },
+    input: { wantedAt, basket, departmentId },
     guest: { ...guest, language },
   };
 }
@@ -116,7 +121,13 @@ async function quote(
   send?: Parameters<typeof checkCollectionAt>[5],
 ) {
   const at = now();
-  const day = await readCollectionTimes(tx, at, { live: false });
+  let { departmentId } = input;
+  if (departmentId === undefined) {
+    const choices = await collectionDepartments(tx);
+    if (choices.length > 1) invalid("departmentId");
+    departmentId = choices[0]?.departmentId;
+  }
+  const day = await readCollectionTimes(tx, at, { live: false, departmentId });
   const closed = collectionClosed(day);
   if (closed) refuse(409, "ordering.not_open", closed);
   const checked = await checkCollectionAt(tx, cfg, day, input, at, send);
