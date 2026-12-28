@@ -331,7 +331,8 @@ continues to answer availability checks on the name in its valid installed certi
 The separate HTTPS listener serves dashboard pages at `/` and their root paths directly from the built app.
 It forwards the management API, the dashboard's box and backup API groups, theme and content-language
 reads, help and legal pages, and `GET /public/availability` (Cloud's public gate asks it there) to the main app. Till and setup paths return 404, as does a request for another origin. Requests through it are remote even when the gateway connects over
-loopback. Set up your authenticator app before signing in with your password from outside.
+loopback. After entering your password from outside, use your authenticator or a recovery
+code if you’ve set up the app. Otherwise the box needs to email you a six-digit sign-in code.
 Enrol passkeys separately for the staff hostname.
 
 Before the first automatic certificate arrives, the staff entrance waits quietly. A broken TLS
@@ -494,7 +495,10 @@ skipped and makes no network call.
 
 ### Account email
 
-Password-reset, invitation and email-change messages are queued and sent by the box’s mail sender; each link or code is made when it is sent.
+The box queues invitations, password resets, sign-in codes and email changes. Its mail sender
+generates the credentials when it prepares the message. A forgotten password gets a temporary
+password like `K7MQ-4XPD-9RTW`. Save a new password within ten minutes in the same browser.
+Saving signs you in on the outside Dashboard. On the local Dashboard, sign in with the new password.
 
 Outside development, Demo captures account email, reminders and alerts in Mailpit even when an SMTP relay is saved. Sign in as an admin and open the
 **Email inbox** link in the dashboard's top bar to read a message and follow its account link.

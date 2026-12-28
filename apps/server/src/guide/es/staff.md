@@ -75,15 +75,15 @@ Para iniciar sesión con otra dirección de correo, pulsa **Cambiar** junto a la
 
 En la pantalla de la llave de acceso, **Entrar con llave de acceso** inicia la verificación y
 **Usar tu contraseña** abre la pantalla de contraseña. Allí, pulsa **¿Has olvidado tu contraseña?**.
-La confirmación es la misma para todas las direcciones. Introduce los seis dígitos del correo
-en **Contraseña**. Escribe dos veces la contraseña nueva y pulsa **Guardar contraseña** en un
-plazo de diez minutos. Luego inicia sesión con la nueva contraseña y el código de la aplicación
-de autenticación si la usas. Tu contraseña anterior funciona hasta que guardes la nueva.
-Tras cinco intentos fallidos de inicio de sesión con seis dígitos, el servidor bloquea durante
-30 minutos el acceso con contraseña temporal y las solicitudes de otra contraseña temporal.
-Si una invitación llega a este límite, solicita otro correo cuando termine la espera. Un
-responsable puede reenviarla durante la espera y podrás usar la nueva contraseña temporal
-cuando termine.
+La confirmación es la misma para todas las direcciones. En **Contraseña**, escribe la contraseña
+temporal del correo. Por ejemplo, `K7MQ-4XPD-9RTW`. Puedes usar minúsculas y omitir los guiones.
+Desde fuera, si has configurado la aplicación de autenticación, introduce también su código o uno de recuperación.
+Escribe dos veces la contraseña nueva y pulsa **Guardar contraseña** antes de que pasen diez minutos.
+La anterior funciona hasta que guardes la nueva. Desde fuera, al guardarla se inicia la sesión.
+En el local, inicia sesión con la contraseña nueva y el código de la aplicación si la usas.
+
+Tras cinco intentos fallidos con una contraseña temporal, espera 15 minutos desde fuera o 30 en el local.
+Si usabas una invitación, solicita otra cuando termine la espera.
 
 Si olvidas el PIN de la caja, elige tu nombre y pulsa **¿Has olvidado el PIN?** debajo del teclado.
 Introduce el código de seis dígitos de tu correo, elige un PIN nuevo y vuelve a introducirlo para
@@ -161,10 +161,10 @@ En **Inicio de sesión**, elige **Añadir llave de acceso** junto a **Llaves de 
 Sigue las instrucciones de tu gestor de contraseñas para añadirla. Para eliminar una llave de acceso, elige **Eliminar** junto a ella.
 En la red del local, añade y usa las llaves de acceso en `https://waitron.local`, no en la dirección IP del servidor.
 
-Configura la aplicación de autenticación en el local antes de iniciar sesión desde fuera.
-En la dirección de acceso del personal desde fuera del local, introduce tu correo y contraseña
-habituales junto con un código de la aplicación de autenticación o de recuperación. Allí no
-puedes iniciar sesión con Google.
+En la dirección de acceso del personal desde fuera del local, introduce tu correo y contraseña habituales.
+En la página siguiente, si has configurado la aplicación de autenticación, usa su código o uno de recuperación.
+Si no, busca en tu correo un código de seis dígitos. Si el servidor no puede enviar correos, necesitarás
+una llave de acceso o una aplicación de autenticación que ya hayas configurado. Allí no puedes iniciar sesión con Google.
 
 Puedes añadir una llave de acceso cuando Waitron te lo ofrezca al iniciar sesión o más tarde en
 **Configuración de la cuenta**. Cada llave solo funciona en la dirección donde la añadiste.

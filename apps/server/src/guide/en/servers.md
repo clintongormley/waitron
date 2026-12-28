@@ -447,7 +447,7 @@ same Cloud account to finish registering the venue.
 
 ## Turn remote staff access on or off {#remote-access}
 
-To open the Dashboard from outside, sign in as an administrator on the main box. In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**. Set up your authenticator app if asked. Check who still needs an app and choose **Turn on**. Open the address under the switch to sign in.
+To open the Dashboard from outside, sign in as an administrator on the main box. In **System → Cloud services**, turn on **Remote access**, then **Dashboard outside the restaurant**. Check whether the box can email sign-in codes and choose **Turn on**. Open the address under the switch to sign in.
 
 Turning off **Dashboard outside the restaurant** ends outside sessions but leaves the online menu available. Turning off **Remote access** turns off both. When you turn remote access back on, turn the Dashboard on separately.
 

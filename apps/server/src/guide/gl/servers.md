@@ -211,7 +211,7 @@ Se a túa sesión en Cloud caduca ou a pechas antes de que se rexistre o local, 
 
 ## Activa ou desactiva o acceso remoto do persoal {#remote-access}
 
-Para abrir o panel desde fóra, inicia sesión como administrador no servidor principal. En **Sistema → Servizos na nube**, activa **Acceso remoto** e despois **Panel fóra do restaurante**. Configura a túa aplicación de autenticación se cha pide. Revisa quen segue sen aplicación e escolle **Activa**. Abre o enderezo que aparece baixo o interruptor para iniciar sesión.
+Para abrir o panel desde fóra, inicia sesión como administrador no servidor principal. En **Sistema → Servizos na nube**, activa **Acceso remoto** e despois **Panel fóra do restaurante**. Comproba se o servidor pode enviar códigos de acceso por correo e escolle **Activa**. Abre o enderezo que aparece baixo o interruptor para iniciar sesión.
 
 Se desactivas **Panel fóra do restaurante**, péchanse as sesións externas e a carta en liña segue dispoñible. Se desactivas **Acceso remoto**, desactívanse ambos. Cando volvas activar o acceso remoto, activa o panel por separado.
 

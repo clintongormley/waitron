@@ -46,9 +46,15 @@ Para entrar con outro correo, escolle **Cambia** a carón do enderezo na pantall
 
 Na pantalla de claves de acceso, **Inicia sesión cunha clave de acceso** inicia a verificación e **Usa o teu contrasinal** abre a pantalla do contrasinal.
 
-Nesa pantalla escolle **Esquecín o contrasinal**. A mensaxe de confirmación é a mesma para todos os enderezos. Introduce en **Contrasinal** os seis díxitos do correo. Escribe dúas veces o contrasinal novo e preme **Garda o contrasinal** antes de que pasen dez minutos. A continuación, inicia sesión co contrasinal novo e o código da aplicación de autenticación se a usas. O contrasinal anterior vale ata que gardes o novo.
+Nesa pantalla escolle **Esquecín o contrasinal**. A mensaxe de confirmación é a mesma para todos os enderezos.
+En **Contrasinal**, escribe o contrasinal temporal do correo, por exemplo `K7MQ-4XPD-9RTW`.
+Podes usar minúsculas e omitir os guións. Desde fóra, se configuraches a aplicación de autenticación,
+introduce tamén o seu código ou un de recuperación. Escribe dúas veces o contrasinal novo e preme
+**Garda o contrasinal** antes de que pasen dez minutos. O anterior vale ata que gardes o novo.
+Desde fóra, ao gardalo inicias sesión. No local, inicia sesión co contrasinal novo e o código da aplicación se a usas.
 
-Tras cinco intentos fallidos cos seis díxitos, o servidor bloquea durante 30 minutos tanto o acceso con contrasinal temporal como as solicitudes doutro contrasinal temporal. Se che ocorre cunha invitación, solicita outra ao rematar a espera. Un responsable pode reenviarcha durante a espera e poderás usar despois o novo contrasinal temporal.
+Tras cinco intentos fallidos cun contrasinal temporal, agarda 15 minutos desde fóra ou 30 no local.
+Se usabas unha invitación, solicita outra ao rematar a espera.
 
 Se esqueces o PIN do punto de venda, escolle o teu nome e preme **Esqueciches o PIN?** debaixo do teclado. Introduce o código de seis díxitos do correo, escolle un PIN novo e repíteo para gardalo. Inicia sesión co PIN novo. Se solicitas outro código, usa o máis recente.
 
@@ -84,10 +90,10 @@ Para confirmar un enderezo de correo novo, introduce o código que recibas nel. 
 
 En **Inicio de sesión**, escolle **Engade unha clave de acceso** a carón de **Claves de acceso**. Segue as indicacións do xestor de contrasinais. Para quitar unha clave de acceso, escolle **Retira** ao seu carón. Na rede do local, engade e usa as claves de acceso en `https://waitron.local`, non no enderezo IP do servidor.
 
-Configura a aplicación de autenticación no local antes de iniciar sesión desde fóra.
-No enderezo de acceso do persoal desde fóra do local, introduce o correo e o contrasinal
-habituais xunto cun código da aplicación de autenticación ou de recuperación. Alí non podes
-iniciar sesión con Google.
+No enderezo de acceso do persoal desde fóra do local, introduce o correo e o contrasinal habituais.
+Na páxina seguinte, se configuraches a aplicación de autenticación, usa o seu código ou un de recuperación.
+Se non, busca no correo un código de seis díxitos. Se o servidor non pode enviar correos, precisarás
+unha clave de acceso ou unha aplicación de autenticación que xa teñas configurada. Alí non podes iniciar sesión con Google.
 
 Podes engadir unha clave de acceso cando Waitron cho ofreza ao iniciar sesión ou máis tarde en
 **Configuración da conta**. Cada clave só funciona no enderezo onde a engadiches.

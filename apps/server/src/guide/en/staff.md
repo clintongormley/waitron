@@ -71,13 +71,15 @@ To sign in with a different email address, choose **Change** beside the address 
 On the passkey screen, **Log in with passkey** starts passkey verification and **Use your password**
 opens the password screen.
 On the password screen, choose **I’ve forgotten my password**. The acknowledgement is the same
-for every address. Enter the six digits from the email in **Password**. Type your new password
-twice and choose **Save password** within ten minutes. Then sign in with the new password and
-your authenticator code if you use one. Your old password works until you save the new one.
-After five failed sign-ins with six digits, the box blocks temporary password sign-in and
-requests for a new temporary password for 30 minutes. If an invitation reaches this limit,
-request another email once the wait ends. A manager can resend it during the wait, and you can
-use the new temporary password afterwards.
+for every address. Enter the temporary password from the email in **Password**. It looks like
+`K7MQ-4XPD-9RTW`. You can use lowercase letters and leave out the hyphens. From outside,
+enter your authenticator or recovery code too if you’ve set up the app.
+Type your new password twice and choose **Save password** within ten minutes. Your old password
+works until you save the new one. Outside, saving signs you in. At the venue, sign in with
+your new password and your authenticator code if you use one.
+
+After five failed attempts with a temporary password, wait 15 minutes outside or 30 minutes at the venue.
+If you were using an invitation, request a new one after the wait.
 
 If you forget your till PIN, choose your name, then **Forgot PIN?** under the keypad. Enter the
 six-digit code from your email, choose a new PIN, and enter it again to save it. After saving,
@@ -151,9 +153,10 @@ In **Sign-in**, choose **Add passkey** beside **Passkeys**.
 Follow your password manager’s prompt to add it. To remove a passkey, choose **Remove** beside it.
 On the venue's network, add and use passkeys at `https://waitron.local`, not at the box's IP address.
 
-Set up your authenticator app at the venue before you sign in from outside.
-At your venue’s outside staff address, enter your usual email and password together with a code
-from your authenticator app or a recovery code. Google sign-in is unavailable there.
+At your venue’s outside staff address, enter your usual email and password. On the next page,
+use your authenticator app or a recovery code if you’ve set up the app. Otherwise, check your
+email for a six-digit code. If the box can’t send email, you’ll need a passkey or an app
+you’ve already set up. Google sign-in is unavailable there.
 
 You can add a passkey when Waitron offers one after sign-in or later in **Account settings**.
 A passkey works only at the address where you added it. If the outside address changes,

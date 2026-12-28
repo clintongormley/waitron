@@ -497,7 +497,7 @@ y usa la misma cuenta de Cloud para terminar de registrar el local.
 
 ## Activar o desactivar el acceso remoto del personal {#remote-access}
 
-Para abrir el panel desde fuera, inicia sesión como administrador en el servidor principal. En **Sistema → Servicios Cloud**, activa **Acceso remoto** y después **Panel fuera del restaurante**. Configura tu aplicación de autenticación si se te pide. Revisa quién sigue sin aplicación y elige **Activar**. Abre la dirección que aparece bajo el interruptor para iniciar sesión.
+Para abrir el panel desde fuera, inicia sesión como administrador en el servidor principal. En **Sistema → Servicios Cloud**, activa **Acceso remoto** y después **Panel fuera del restaurante**. Comprueba si el servidor puede enviar códigos de acceso por correo y elige **Activar**. Abre la dirección que aparece bajo el interruptor para iniciar sesión.
 
 Si desactivas **Panel fuera del restaurante**, se cierran las sesiones externas y la carta en línea sigue disponible. Si desactivas **Acceso remoto**, se desactivan ambos. Cuando vuelvas a activar el acceso remoto, activa el panel por separado.
 

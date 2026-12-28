@@ -485,7 +485,7 @@ compte per acabar el registre.
 
 ## Activa o desactiva l’accés remot del personal {#remote-access}
 
-Per obrir el tauler des de fora, inicia la sessió com a administrador al servidor principal. A **Sistema → Serveis al núvol**, activa **Accés remot** i després **Tauler fora del restaurant**. Configura l’aplicació d’autenticació si t’ho demana. Revisa qui encara no té aplicació i tria **Activa**. Obri l’adreça que apareix sota l’interruptor per iniciar la sessió.
+Per obrir el tauler des de fora, inicia la sessió com a administrador al servidor principal. A **Sistema → Serveis al núvol**, activa **Accés remot** i després **Tauler fora del restaurant**. Comprova si el servidor pot enviar codis d’accés per correu i tria **Activa**. Obri l’adreça que apareix sota l’interruptor per iniciar la sessió.
 
 Si desactives **Tauler fora del restaurant**, es tanquen les sessions externes i la carta en línia continua disponible. Si desactives **Accés remot**, es desactiven tots dos. Quan tornes a activar l’accés remot, activa el tauler per separat.
 
