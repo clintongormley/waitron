@@ -174,12 +174,11 @@ export class BoxWifiDialog extends LitElement {
   }
   async #join(): Promise<void> {
     const network = this.#selected();
-    if (!network || network.security === "other" || this.busy || this.scanning || this.blocked)
-      return;
+    if (this.busy || this.scanning || this.blocked) return;
     this.#feedback.press();
     this.refusal = "";
     this.bottom = "";
-    if (this.password === "") {
+    if (!network || network.security === "other" || this.password === "") {
       await this.#feedback.focus(this.renderRoot);
       return;
     }
@@ -229,6 +228,12 @@ export class BoxWifiDialog extends LitElement {
     const fieldError =
       this.refusal || (this.#feedback.attempted && !this.password ? EMPTY_REQUIRED : "");
     const disabled = this.busy || this.scanning || this.blocked;
+    const networkError = this.#feedback.attempted && !this.#selected() ? EMPTY_REQUIRED : "";
+    const joinDisabled =
+      disabled ||
+      !this.networks.some((network) => network.security !== "other") ||
+      networkError !== "" ||
+      (this.#feedback.attempted && !this.password);
     return html`<wt-dialog
       heading=${t("box_status.network.scan")}
       .open=${this.opened}
@@ -277,6 +282,7 @@ export class BoxWifiDialog extends LitElement {
                       required
                       label=${t("box_status.network.title")}
                       .value=${this.choice}
+                      .error=${networkError}
                       .options=${this.networks.map((n) => ({ value: `${n.ssidHex}:${n.security}`, label: `${ssidName(n.ssidHex)} · ${n.signal}%${n.security === "other" ? ` · ${t("box_status.network.unsupported")}` : ""}`, disabled: n.security === "other" }))}
                       ?disabled=${disabled}
                       @wt-change=${(e: CustomEvent<{ value: string }>) => this.#edit("choice", e)}
@@ -307,9 +313,9 @@ export class BoxWifiDialog extends LitElement {
         >
         <wt-button
           data-test="wifi-join"
-          variant=${disabled || !this.#selected() ? "secondary" : "primary"}
+          variant=${joinDisabled ? "secondary" : "primary"}
           ?loading=${this.busy}
-          ?disabled=${disabled || !this.#selected() || (this.#feedback.attempted && !this.password)}
+          ?disabled=${joinDisabled}
           @click=${() => void this.#join()}
           >${t("box_status.network.join")}</wt-button
         >

@@ -70,6 +70,24 @@ it("scans, keeps unsupported networks visible but disabled, and joins with uncha
   expect(password.value).toBe("");
 });
 
+it("focuses the missing network and only disables Join after the first press", async () => {
+  const { el, choice, password, join, joinBoxNetwork } = await mount();
+  expect(join.disabled).toBe(false);
+  await userEvent.click(join);
+  await expect.poll(() => el.shadowRoot!.activeElement).toBe(choice);
+  expect(choice.shadowRoot!.activeElement?.getAttribute("aria-invalid")).toBe("true");
+  expect(choice.error).toBe(EMPTY_REQUIRED);
+  expect(password.error).toBe(EMPTY_REQUIRED);
+  expect(join.disabled).toBe(true);
+  expect(joinBoxNetwork).not.toHaveBeenCalled();
+  await chooseOption(choice, "426172:wpa-psk");
+  expect(choice.error).toBe("");
+  expect(join.disabled).toBe(true);
+  await type(password, "corrected");
+  await el.updateComplete;
+  expect(join.disabled).toBe(false);
+});
+
 it("marks the carried password refusal, clears it on edit and permits a retry", async () => {
   const { el, dialog, choice, password, join, joinBoxNetwork } = await mount();
   await chooseOption(choice, "426172:wpa-psk");
@@ -98,7 +116,7 @@ it("marks the carried password refusal, clears it on edit and permits a retry", 
 });
 
 it("shows a scan refusal and an empty scan, and scans again only on request", async () => {
-  const { el, dialog, scanBoxNetwork } = await mount();
+  const { el, dialog, join, scanBoxNetwork } = await mount();
   const again = dialog.querySelector<HTMLElement>("[data-test=wifi-scan-again]")!;
   scanBoxNetwork.mockRejectedValueOnce({ code: "box_network.no_wifi" });
   await userEvent.click(again);
@@ -113,6 +131,7 @@ it("shows a scan refusal and an empty scan, and scans again only on request", as
     .poll(() => dialog.querySelector(".empty-read-message")?.textContent)
     .toContain("No networks found");
   expect(dialog.querySelector("[data-first-read-failed]")).toBeNull();
+  expect(join.disabled).toBe(true);
   expect(scanBoxNetwork).toHaveBeenCalledTimes(3);
   el.remove();
 });
