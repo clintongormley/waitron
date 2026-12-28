@@ -269,7 +269,7 @@ describe("Keep the difference", () => {
   it("with an unsent round the confirmation does not say it closes now", async () => {
     const el = await mount({
       takeOff: vi.fn().mockRejectedValue(exceeds),
-      keep: { approvers: vi.fn(), unsentRound: true, reread: vi.fn() },
+      keep: { approvers: vi.fn(), unsentRound: true, reread: vi.fn(), unsentAdds: "0.00" },
     });
     await askKeep(el);
 
@@ -286,7 +286,7 @@ describe("Keep the difference", () => {
     try {
       const el = await mount({
         takeOff: vi.fn().mockRejectedValue(exceeds),
-        keep: { approvers: vi.fn(), unsentRound: true, reread: vi.fn() },
+        keep: { approvers: vi.fn(), unsentRound: true, reread: vi.fn(), unsentAdds: "0.00" },
       });
       await askKeep(el);
       const newBill = es["bill_pay.keep_question"].split(". ").at(-1)!;
@@ -302,6 +302,53 @@ describe("Keep the difference", () => {
     } finally {
       setLocale("en");
     }
+  });
+
+  const unsentKeep = (unsentAdds?: string) => ({
+    takeOff: vi.fn().mockRejectedValue(exceeds),
+    keep: { approvers: vi.fn(), unsentRound: true, reread: vi.fn(), unsentAdds },
+  });
+
+  it.each([
+    ["4.00", "2.00", "6.00"],
+    ["-3.00", "2.00", "0.00"],
+  ])("counts %s not sent beside the %s received", async (adds, received, total) => {
+    const el = await mount({ balance: { ...balance, received }, ...unsentKeep(adds) });
+    await askKeep(el);
+    expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
+      `This bill will come to ${money(total)}; ${money("1000.00")} stays on F/3.`,
+    );
+    expect(facts(el)[0]).toBe(`This bill comes to ${money(total)}`);
+  });
+
+  it.each([
+    ["en", "{left} stays on F/3.", "Keep €200.00"],
+    ["es", "{left} quedan en F/3.", "Quedarse con 200,00 €"],
+    ["ca-ES", "A F/3 queden {left}.", "Conserva 200,00 €"],
+    ["ca-ES-valencia", "A F/3 queden {left}.", "Conserva 200,00 €"],
+    ["gl-ES", "En F/3 quedan {left}.", "Conserva 200,00 €"],
+    ["eu-ES", "{left} geratuko dira F/3 zenbakiko agirian.", "Mantendu 200,00 €"],
+  ])("in %s, a round with no price yet: %s, under %s", async (language, question, action) => {
+    setLocale(language);
+    const el = await mount(unsentKeep());
+    await askKeep(el);
+    const stays = money("1000.00").replace(/\s+/g, " ");
+    expect(text(root(el).querySelector("[data-keep-question]"))).toBe(
+      question.replace("{left}", stays),
+    );
+    expect(facts(el)).toEqual([expect.stringContaining("F/3")]);
+    expect(text(button(el, "keep"))).toBe(action);
+  });
+
+  it.each([
+    ["4.00", "1000.00", ["Still to pay after it €4.00"]],
+    ["4.00", "1200.00", ["Still to pay after it €204.00"]],
+    [undefined, "1200.00", []],
+  ])("Take off counts %s not sent on a bill owing %s", async (adds, outstanding, row) => {
+    const el = await mount({ balance: { ...balance, outstanding }, ...unsentKeep(adds) });
+    await userEvent.click(root(el).querySelector<HTMLElement>("[data-booking-payment]")!);
+    await el.updateComplete;
+    expect(facts(el).slice(1)).toEqual(row);
   });
 
   it("words the confirmation in Spanish, under the short title", async () => {

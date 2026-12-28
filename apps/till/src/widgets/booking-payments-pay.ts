@@ -4,6 +4,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import {
   MONEY_SCALE,
+  addDecimal,
   compareDecimal,
   decimal,
   formatAbsoluteDate,
@@ -38,6 +39,8 @@ export interface KeepContext {
   noDrawer?: boolean;
   approvers: (right: "sale.rectify" | "sale.refund") => Promise<StaffMember[]>;
   unsentRound: boolean;
+  /** What that round adds to the bill; absent while its price is not known. */
+  unsentAdds?: string | undefined;
   reread: () => Promise<BillBalance | undefined>;
 }
 
@@ -86,7 +89,17 @@ function billComesTo(balance: BillBalance | null): string {
     );
 }
 
-function fact(label: string, amount: string): TemplateResult {
+/** `amount` with the round not sent counted; undefined while that round's price is not known. */
+function withUnsent(amount: string, keep: KeepContext | undefined): string | undefined {
+  if (!keep?.unsentRound) return amount;
+  if (keep.unsentAdds === undefined) return undefined;
+  const sum = addDecimal(decimal(amount), decimal(keep.unsentAdds));
+  return compareDecimal(sum, decimal("0")) > 0 ? sum : "0.00";
+}
+
+/** A row of the step; none for an amount not known yet. */
+function fact(label: string, amount: string | undefined): TemplateResult | typeof nothing {
+  if (amount === undefined) return nothing;
   return html`<div>
     <dt>${label}</dt>
     <dd>${money(amount)}</dd>
@@ -250,8 +263,8 @@ export class BookingTakeOff {
     const difference = keptOver(payment, view.balance);
     const left = decimal(leftOf(payment, view.balance));
     const staying = refund ? subtractDecimal(left, decimal(difference)) : left;
-    const comesTo = billComesTo(view.balance);
-    const unsent = view.keep?.unsentRound ? "_unsent" : "";
+    const comesTo = withUnsent(billComesTo(view.balance), view.keep);
+    const unsent = comesTo === undefined ? "_unpriced" : view.keep?.unsentRound ? "_unsent" : "";
     const stays =
       payment.kind === "full" ? "bill_pay.keep_stays_full" : "bill_pay.keep_stays_ticket";
     // What waits for a PIN keeps the way it was pressed with.
@@ -273,7 +286,7 @@ export class BookingTakeOff {
       body: html`<div class="take-off" data-take-off>
         <p class="take-off-question" data-keep-question>
           ${fill(t(`bill_pay.${refund ? "refund" : "keep"}_question${unsent}`), {
-            total: money(comesTo),
+            total: comesTo === undefined ? "" : money(comesTo),
             left: money(staying),
             difference: money(difference),
             number: payment.invoiceNumber,
@@ -289,7 +302,7 @@ export class BookingTakeOff {
         <div slot="message" data-take-off-refusal>
           ${formMessage(this.#differenceRefusal(refund))}
         </div>
-        ${refund ? this.#refund.button(difference, this.#sending, press) : this.#keepButton("primary", press)}
+        ${refund ? this.#refund.button(difference, this.#sending, press) : this.#keepButton("primary", fill(t("bill_pay.keep_amount"), { amount: money(difference) }), press)}
         ${this.#stopButton()}
       </wt-foot-button-bar>`,
     })}${this.#signIn(view, keep)}`;
@@ -308,14 +321,14 @@ export class BookingTakeOff {
     this.host.requestUpdate();
   }
 
-  #keepButton(variant: "primary" | "secondary", press: () => void): TemplateResult {
+  #keepButton(variant: "primary" | "secondary", words: string, press: () => void): TemplateResult {
     return html`<wt-button
       variant=${variant}
       data-take-off-keep
       .loading=${this.#sending}
       .disabled=${this.#sending}
       @click=${press}
-      >${t("bill_pay.keep")}</wt-button
+      >${words}</wt-button
     >`;
   }
 
@@ -345,7 +358,7 @@ export class BookingTakeOff {
     // The till's figure may be older than the total the box has just refused on.
     const owed = (overOwed ? undefined : this.#refusal?.mealTotal) ?? outstanding;
     const after = subtractDecimal(decimal(outstanding), decimal(payment.left));
-    const left = compareDecimal(after, decimal("0")) > 0 ? after : "0.00";
+    const left = withUnsent(compareDecimal(after, decimal("0")) > 0 ? after : "0.00", view.keep);
     const second = done
       ? nothing
       : code === "advance.exceeds_bill"
@@ -387,7 +400,7 @@ export class BookingTakeOff {
         <div slot="message" data-take-off-refusal>${formMessage(refusal)}</div>
         ${
           exceeds && compareDecimal(decimal(owed), decimal("0")) > 0
-            ? html`${this.#keepButton("secondary", () => this.#settle("keep"))}
+            ? html`${this.#keepButton("secondary", t("bill_pay.keep"), () => this.#settle("keep"))}
                 <wt-button
                   variant="secondary"
                   data-take-off-refund

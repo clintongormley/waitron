@@ -98,6 +98,9 @@ export const catalanPay = {
   "bill_pay.keep_comes_to": "Total del compte",
   "bill_pay.keep_question":
     "El compte quedarà a {total} i es tancarà ara. A {number} queden {left}. El que es demani a partir d’ara anirà en un compte nou.",
+  "bill_pay.keep_amount": "Conserva {amount}",
+  "bill_pay.keep_question_unpriced": "A {number} queden {left}.",
+  "bill_pay.refund_question_unpriced": "Es retornen {difference} i {number} es corregeix a {left}.",
   "bill_pay.keep_question_unsent": "El compte quedarà a {total}. A {number} queden {left}.",
   "bill_pay.keep_stays_full": "Queda a la factura completa {number}",
   "bill_pay.keep_stays_ticket": "Queda al tiquet {number}",
@@ -569,6 +572,7 @@ export const valencianPay = {
     "El compte quedarà a {total} i es tancarà ara. A {number} queden {left}. El que es demane a partir d’ara anirà en un compte nou.",
   "bill_pay.refund_question":
     "Es retornen {difference} i {number} es corregix a {left}. El compte quedarà a {total} i es tancarà ara.",
+  "bill_pay.refund_question_unpriced": "Es retornen {difference} i {number} es corregix a {left}.",
   "bill_pay.refund_question_unsent":
     "Es retornen {difference} i {number} es corregix a {left}. El compte quedarà a {total}.",
   "bill_pay.not_received": "La sol·licitud de pagament ha fallat.",

@@ -75,6 +75,7 @@ export class TableOrderPaySummary {
   #payQuietFor = "";
   /** The bill on screen, while its closing buttons are drawn. */
   #closing?: string | undefined;
+  #unsentAdded?: string | undefined;
 
   constructor(
     private readonly screen: TillTableOrderScreen,
@@ -106,7 +107,12 @@ export class TableOrderPaySummary {
     }
   }
 
-  clearPayUnsent(changed: PropertyValues<TillTableOrderScreen>): void {
+  /** Quiets Pay's refusal once its cause is gone, and tells the app when {@link unsentAdds} changes:
+   * the box's price reaches only this screen, and an open Pay shows it too. */
+  followUnsent(changed: PropertyValues<TillTableOrderScreen>): void {
+    const adds = this.unsentAdds();
+    if (adds !== this.#unsentAdded) this.options.dispatch("unsent-adds-changed", {});
+    this.#unsentAdded = adds;
     if (
       this.options.refusals.unsent &&
       (changed.has("orderId") ||

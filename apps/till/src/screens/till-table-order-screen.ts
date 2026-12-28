@@ -1241,7 +1241,7 @@ export class TillTableOrderScreen extends LitElement {
     if (changed.has("busy")) this.#splitPanel.followBusyFocus();
     this.#setMenu.refresh();
     this.#billDocuments.closeStaleDiscountPicker();
-    this.#pay.clearPayUnsent(changed);
+    this.#pay.followUnsent(changed);
     if (changed.has("groups") || this.#heldGroupIds === undefined) {
       this.#heldGroupIds = heldGroupIds(this.groups);
       this.#groupsInOrder = [...this.groups].sort((a, b) => a.position - b.position);

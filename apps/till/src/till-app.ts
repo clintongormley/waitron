@@ -6358,6 +6358,7 @@ export class TillApp extends TillStartup {
         @reprint-kitchen-tickets=${(event: Event) => void this.#tableReads.onReprintKitchenTickets(event)}
         @mark-cleared=${(event: Event) => void this.#onMarkCleared(event)}
         @table-warning-answer=${(event: CustomEvent<TableWarningAnswer>) => void this.#warningAnswers.answer(event.detail)}
+        @unsent-adds-changed=${() => this.billPaying && this.requestUpdate()}
         @pay-tab=${(event: Event) => void this.#wholePay.onPayTab(event)}
         @pay-presented=${(event: Event) => this.#wholePay.onPayPresented(event)}
         @bill-pay=${(event: Event) => void this.#paymentChecks.onBillPay(event)}

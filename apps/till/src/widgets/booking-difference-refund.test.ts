@@ -39,6 +39,7 @@ const exceeds = { code: "advance.exceeds_bill", status: 409, advances: "10.00", 
 async function openStep({
   takesCash = true,
   unsentRound = false,
+  unsentAdds = "0.00",
   balance = billAt("6.00") as BillBalance,
   refundDrawers = vi.fn<TillApi["refundDrawers"]>(async () => null),
 } = {}) {
@@ -47,7 +48,16 @@ async function openStep({
   const reread = vi.fn(async () => (el.balance = billAt("5.00")));
   const { el } = await mountWidget<TillBillPayDialog>("till-bill-pay-dialog", {
     ...{ balance, quiet: true, way: "whole", billName: "Bill 1", takesCash },
-    ...{ takeOff, keep: { approvers, unsentRound, reread, drawerApi: { refundDrawers } } },
+    ...{
+      takeOff,
+      keep: {
+        approvers,
+        unsentRound,
+        reread,
+        unsentAdds: unsentAdds || undefined,
+        drawerApi: { refundDrawers },
+      },
+    },
   });
   const find = <T extends HTMLElement>(selector: string) =>
     el.shadowRoot!.querySelector<T>(selector);
@@ -97,6 +107,17 @@ describe("Refund the difference", () => {
       expect(sent()).toEqual([["sale-f3", asked]]);
     },
   );
+
+  it.each([
+    ["4.00", " This bill will come to €4.00.", "This bill comes to €4.00 "],
+    ["", "", ""],
+  ])("counts %s of dishes not sent, left out with no price", async (adds, comesTo, row) => {
+    const { said } = await openStep({ unsentRound: true, unsentAdds: adds });
+    expect(said("[data-keep-question]")).toBe(
+      `€4.00 is refunded and F/3 is corrected to €6.00.${comesTo}`,
+    );
+    expect(said("[data-take-off-facts]")).toBe(`${row}Stays on Full invoice F/3 €6.00`);
+  });
 
   it("names the 2.00 the guests have paid as what the bill comes to", async () => {
     const guest = paymentOf({ applied: "2.00" });

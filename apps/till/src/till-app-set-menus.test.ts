@@ -27,6 +27,7 @@ import {
   lock,
   money,
   offers,
+  openDialog,
   paymentOf,
   press,
   reviewAmount,
@@ -840,7 +841,12 @@ it("shows the box's price for an unsent set menu on the menu's Order button", as
   expect(foot.textContent!.replace(/\s+/g, " ").trim()).toBe("Order 2 new · +€21.00");
 });
 
-async function orderWithQuotedSetMenu(beforeReprice: () => Promise<void>) {
+async function orderWithQuotedSetMenu(
+  beforeReprice: () => Promise<void>,
+  overrides: Record<string, unknown> = {},
+  beforeOrder: (el: TillApp) => Promise<void> = async () => {},
+  adds = "14.00",
+) {
   const getDraftPreview = vi.fn(async (): Promise<DraftPreview> => {
     const lines = screen.draftStore!.lines;
     const revision = screen.routingRevision;
@@ -890,13 +896,15 @@ async function orderWithQuotedSetMenu(beforeReprice: () => Promise<void>) {
     getDraftPreview,
     getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4")]),
     getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 1 }),
+    ...overrides,
   });
+  await beforeOrder(el);
   screen.draftStore!.addProduct(
     setMenuProduct({ offer: daily.offers[1]!, setMenuId: daily.menuId, versionId: "lunch" }),
     "1",
     { setMenu: { id: daily.menuId } },
   );
-  await vi.waitFor(() => expect(screen.unsentAdds()).toBe("14.00"), { timeout: 2000 });
+  await vi.waitFor(() => expect(screen.unsentAdds()).toBe(adds), { timeout: 2000 });
 
   return { el, screen, getDraftPreview };
 }
@@ -955,6 +963,44 @@ it(
     await expect.element(courses.getByText("Beer", { exact: true })).toBeVisible();
   },
 );
+
+it("Take off opened before a round counts it in what is left to pay, and leaves that out while the box prices it", async () => {
+  const { reply: repriced, release: releasePrice } = holdPrice();
+  const owed = { total: "6.00", outstanding: "6.00" };
+  const acme = { saleId: "f3", left: "10.00", payer: "Acme SL", bookingDate: "2026-12-14" };
+  const balance = { ...balanceOf(owed), revision: 1, bookingPaymentsWaiting: [acme] };
+  const lines = [tabRow({ id: "l1", lineNo: 1, unitPriceGross: "6.00" })];
+  const left = (el: TillApp) => inDialog(el, "[data-take-off-facts] div + div dd")?.textContent;
+  const { el, screen } = await orderWithQuotedSetMenu(
+    () => repriced,
+    {
+      getPartyBills: vi.fn(async () => [partyBillOf("v1", "wo-4", 1, owed)]),
+      getTabLines: vi.fn().mockResolvedValue({ lines, revision: 1 }),
+      getBillBalance: vi.fn().mockResolvedValue(balance),
+    },
+    async (opened) => {
+      await openDialog(opened, "rest");
+      await vi.waitFor(() => inDialog(opened, "[data-booking-payment]")!.click());
+      await vi.waitFor(() => expect(left(opened)).toBe(money("0.00")));
+    },
+    "8.00",
+  );
+  await vi.waitFor(() => expect(left(el)).toBe(money("8.00")));
+  await vi.waitFor(() => expect(dialog(el)!.refusal).not.toBeNull());
+  const refused = dialog(el)!.refusal;
+
+  const beer = screen.products.find(({ menuItemId }) => menuItemId === "offer-beer")!;
+  screen.draftStore!.addProduct(beer, "1");
+  try {
+    await vi.waitFor(() => expect(left(el)).toBeUndefined());
+    // Pay's own late answer to the new round redraws the page; after it only the price is to come.
+    await vi.waitFor(() => expect(dialog(el)!.refusal).not.toBe(refused));
+    await flush(el);
+  } finally {
+    releasePrice();
+  }
+  await vi.waitFor(() => expect(left(el)).toBe(money("13.00")));
+});
 
 it("shows a set-menu dish just added whole above the dock at 844 × 390, with no scrolling", async () => {
   const oldWidth = innerWidth;

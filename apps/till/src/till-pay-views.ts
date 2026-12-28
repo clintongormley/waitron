@@ -292,7 +292,7 @@ export class TillPayViews {
           if (this.options.billPaying?.id === open.id)
             this.options.billPaying = { ...this.options.billPaying, guestHandedBack: true };
         }}
-        .keep=${{ drawerApi: this.options.app.api, noDrawer: withoutDrawer(this.options.bill.deviceEquipment, this.options.bill.capabilities), approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), reread: () => results.rereadBillPaying(open.id, open.billId) }}
+        .keep=${{ drawerApi: this.options.app.api, noDrawer: withoutDrawer(this.options.bill.deviceEquipment, this.options.bill.capabilities), approvers: (right: "sale.rectify" | "sale.refund") => this.options.app.api.listApprovers(right), unsentRound: this.options.unsentOnScreen(open.billId), unsentAdds: this.options.app.renderRoot.querySelector("till-table-order-screen")?.unsentAdds(), reread: () => results.rereadBillPaying(open.id, open.billId) }}
         .takeOff=${async (saleId: string, keep?: BookingKeep) => {
           const { id, billId } = open;
           const { app, refunds, bill, placement } = this.options;
