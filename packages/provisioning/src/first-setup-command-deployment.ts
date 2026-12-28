@@ -281,7 +281,7 @@ export function createFirstSetupCommandDeployment(options: {
                   await beforeTransaction();
                   // Only once activation has started: a refusal before then leaves the venue
                   // database empty, which Start again can delete.
-                  await stampDeployment(db, request.environment);
+                  await stampDeployment(db, request.environment, null);
                 }
                 return run(prepared);
               }),

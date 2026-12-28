@@ -275,7 +275,8 @@ export function mountSetupOperationRoutes(
       if (deps.installationOrigin === "usb" && payload.mode === "demo") {
         throw new AppError("setup.mode_not_allowed", { installationOrigin: "usb" });
       }
-      const { mode, request, contribution, secret, secretExpected: expected, rawSecret } = payload;
+      const { mode, contribution, secret, secretExpected: expected, rawSecret } = payload;
+      const request = mode === "live" ? payload.request : { ...payload.request, practice: mode };
       if (
         mode === "live" &&
         deps.firstFiscal !== undefined &&

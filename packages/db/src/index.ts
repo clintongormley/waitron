@@ -264,10 +264,16 @@ export {
   deploymentEnvironmentFor,
   deploymentTableExists,
   readDeploymentEnvironment,
+  readPracticeMode,
   requireStamp,
   stampDeployment,
 } from "./deployment.js";
-export type { DeploymentEnvironment, DeploymentMode, SingletonRole } from "./deployment.js";
+export type {
+  DeploymentEnvironment,
+  DeploymentMode,
+  PracticeMode,
+  SingletonRole,
+} from "./deployment.js";
 export * from "./schema/deployment.js";
 export * from "./schema/node-sealed-state.js";
 export * from "./schema/master-keys.js";

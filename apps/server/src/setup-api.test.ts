@@ -1825,6 +1825,20 @@ describe("POST /setup-api/provision — orchestration, onboarding intent, cert g
     });
   });
 
+  it.each([
+    ["Demo", demoBody, "demo"],
+    ["Preparation", prepareBody, "prepare"],
+    ["Live on a development box", liveBody, undefined],
+  ])("passes on the practice mode chosen: %s", async (_name, body, practice) => {
+    const app = new Hono();
+    const { deps, provisionRequests } = makeDeps({ devMode: true });
+    mountSetup(app, deps, noopLog);
+
+    expect((await postProvision(app, body())).status).toBe(200);
+    await tick();
+    expect(provisionRequests[0].practice).toBe(practice);
+  });
+
   it("normalizes the admin email and threads it into the provision request", async () => {
     const app = new Hono();
     const { deps, provisionRequests } = makeDeps();

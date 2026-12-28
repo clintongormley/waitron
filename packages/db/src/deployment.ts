@@ -11,6 +11,9 @@ import "./errors.js";
  */
 export type DeploymentEnvironment = "production" | "preproduction";
 
+/** Which kind of practice venue a preproduction database holds. */
+export type PracticeMode = "demo" | "prepare";
+
 /**
  * The environment a `WAITRON_ENV` value names, or `null` when it names none; the caller refuses
  * `null` with its own error code. Absent, `""` and `dev` mean `preproduction`; `production` must be
@@ -66,20 +69,33 @@ export async function readDeploymentEnvironment(
  * Records which environment this database belongs to. Idempotent for the same value; a DIFFERENT
  * value is refused rather than overwritten, because the rows already written under the first one
  * cannot be moved.
+ *
+ * `practice` replaces the saved mode, `null` clearing it; left out, a saved mode stays.
  */
 export async function stampDeployment(
   db: Database,
   environment: DeploymentEnvironment,
+  practice?: PracticeMode | null,
 ): Promise<void> {
   const existing = await readDeploymentEnvironment(db);
-  if (existing === environment) return;
+  if (existing === environment) {
+    if (practice !== undefined) await db.update(deployment).set({ practice });
+    return;
+  }
   if (existing !== null) {
     throw new AppError("deployment.already_stamped", {
       stamped: existing,
       requested: environment,
     });
   }
-  await db.insert(deployment).values({ id: 1, environment });
+  await db.insert(deployment).values({ id: 1, environment, practice });
+}
+
+/** The practice mode this database records, or `null` where none is recorded or no table exists. */
+export async function readPracticeMode(db: Database | Transaction): Promise<PracticeMode | null> {
+  if (!(await deploymentTableExists(db))) return null;
+  const [row] = await db.select({ practice: deployment.practice }).from(deployment);
+  return (row?.practice ?? null) as PracticeMode | null;
 }
 
 /** Which role a node plays — a `primary` writes and originates; a `mirror` holds no singleton duties

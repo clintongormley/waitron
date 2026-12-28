@@ -13,6 +13,7 @@ import {
   deploymentTableExists,
   readDeploymentEnvironment,
   readNodeMembership,
+  readPracticeMode,
   stampDeployment,
   invoiceSeries,
   sales,
@@ -695,6 +696,24 @@ it("the real preproduction deployment adapter completes publication through the 
   expect((await readNodeMembership(venue.db))?.body.nodes[0]?.contactUrl).toBe(
     "https://olivo.example.test:3443",
   );
+});
+
+it("the venue command, which sets up Live, clears the practice mode an earlier attempt saved", async () => {
+  const f = await activationFixture();
+  const { createFirstSetupCommandDeployment } = await import("./first-setup-command-deployment.js");
+  f.deps.firstSetupDeployment = ({ runtime, db, node }) =>
+    createFirstSetupCommandDeployment({
+      runtime,
+      db,
+      node,
+      environment: {
+        WAITRON_MANAGEMENT_ORIGIN: "https://olivo.example.test:3443",
+        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 73).toString("base64"),
+      },
+    });
+  await stampDeployment(venue.db, "preproduction", "demo");
+  expect(await runCliPastWait(f.args, f.deps), JSON.stringify(f.output)).toBe(0);
+  expect(await readPracticeMode(venue.db)).toBeNull();
 });
 
 it("a person who answers each recovery-pack question a minute late still completes the setup", async () => {

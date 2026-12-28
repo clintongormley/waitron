@@ -164,7 +164,7 @@ it("adopts when the allocation-dependent module is disabled", async () => {
   value.moduleOverrides = { "fiscal-verifactu": false };
   await expect(adoptJoined(value, { beforeFirstWrite: async () => {} })).resolves.toBeUndefined();
   expect(await suite.db.select().from(deployment)).toEqual([
-    { id: 1, environment: "preproduction", stampedAt: expect.any(Date) },
+    { id: 1, environment: "preproduction", practice: null, stampedAt: expect.any(Date) },
   ]);
   expect(await readPendingAdoption(stateDir)).toMatchObject({
     originNodeId: PRIMARY,

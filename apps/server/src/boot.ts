@@ -147,7 +147,7 @@ import { loadConfig, resolveDutyTimings, LOG_MAX_BYTES, LOG_MAX_FILES } from "./
 import { refuseUnreleasedBuild } from "./release-check.js";
 import { refusedCorrectionJob } from "./refused-correction-job.js";
 import { replacementDelivery } from "./replacement-delivery.js";
-import { assertDeploymentMatches } from "./deployment-guard.js";
+import { assertDeploymentMatches, resolveMode } from "./deployment-guard.js";
 import { createDeploymentHolders } from "./deployment-holders.js";
 import { promoteMirrorToPrimary, type PromoteRunResult } from "./promote.js";
 import type {
@@ -707,8 +707,13 @@ async function bootServer(
   const cloudAccountSignIn: CloudConnectionOptions["signIn"] = cloudSignInCallback
     ? {
         callback: cloudSignInCallback,
-        demo: config.onboardingIntent === "demo",
-        prepare: config.onboardingIntent === "prepare",
+        // Read when asked: the database's saved mode is known only later in this start.
+        get demo() {
+          return config.onboardingIntent === "demo";
+        },
+        get prepare() {
+          return config.onboardingIntent === "prepare";
+        },
         readProfile: () =>
           withTransaction(db, async (tx) => {
             const owner = await readTaxpayer(tx);
@@ -888,6 +893,9 @@ async function bootServer(
   await noteFullAtStart(diskFull, { dir: config.venueDir, log, spareReleased: released });
   const freeSpace = createFreeSpaceState({ log });
   const db = store.venue;
+  // A box still being set up may hold the mode of an attempt that failed half way.
+  if (config.node !== undefined)
+    config.onboardingIntent = await resolveMode(db, config.onboardingIntent);
   const cloudReportOptions = {
     db,
     stateDir: config.stateDir,

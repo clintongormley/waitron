@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sql, eq } from "drizzle-orm";
 import {
   readDeploymentEnvironment,
+  readPracticeMode,
   stampDeployment,
   kitchenStations,
   kitchenPrintJobs,
@@ -651,6 +652,55 @@ describe("provisionVenue", () => {
     );
     expect(taxpayer.rows[0]!.n).toBe(1);
     expect(await fiscalCounts(db)).toEqual(afterFirst);
+  });
+
+  it.each([
+    ["Demo", "preproduction", "demo", "demo"],
+    ["Preparation", "preproduction", "prepare", "prepare"],
+    ["Live", "production", undefined, null],
+  ] as const)(
+    "saves the chosen mode in the database for %s",
+    async (_n, environment, practice, saved) => {
+      const db = ownerDb();
+      await provisionVenue(
+        { ownerDb: db, moduleConfig: ES_CONFIG, database: "waitron", stateDir },
+        { environment, practice, venue: venueRequest(nextNif()) },
+      );
+      expect(await readDeploymentEnvironment(db)).toBe(environment);
+      expect(await readPracticeMode(db)).toBe(saved);
+    },
+  );
+
+  it.each([
+    ["Preparation", "prepare", "prepare"],
+    ["Live on a development box", undefined, null],
+  ] as const)(
+    "saves the mode of the second attempt, %s, over a failed Demo's",
+    async (_name, practice, saved) => {
+      const db = ownerDb();
+      const deps = { ownerDb: db, moduleConfig: ES_CONFIG, database: "waitron", stateDir };
+      const request = { environment: "preproduction" as const, venue: venueRequest(nextNif()) };
+      const beforeCommit = () => Promise.reject(new Error("the first attempt failed"));
+      await expect(
+        provisionVenue({ ...deps, beforeCommit }, { ...request, practice: "demo" }),
+      ).rejects.toThrow("the first attempt failed");
+      expect(await readPracticeMode(db)).toBe("demo");
+
+      await provisionVenue(deps, { ...request, practice });
+      expect(await readPracticeMode(db)).toBe(saved);
+    },
+  );
+
+  it("saves the mode of the attempt that finds the venue already written", async () => {
+    const db = ownerDb();
+    const request = { environment: "preproduction" as const, venue: venueRequest(nextNif()) };
+    await provisionVenue(
+      { ownerDb: db, moduleConfig: ES_CONFIG, database: "waitron", stateDir },
+      { ...request, practice: "demo" },
+    );
+
+    await recoverProvisionedVenue(db, { ...request, practice: "prepare" });
+    expect(await readPracticeMode(db)).toBe("prepare");
   });
 
   it("lets a deployment.already_stamped from a changed environment propagate and mints nothing", async () => {

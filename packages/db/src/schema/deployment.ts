@@ -12,10 +12,16 @@ export const deployment = table(
   {
     id: count("id").primaryKey(),
     environment: label("environment").notNull(),
+    /** `demo` or `prepare`; null for a live venue, or where nothing recorded the mode. */
+    practice: label("practice"),
     stampedAt: ts("stamped_at").notNull().$defaultFn(now),
   },
   (t) => [
     check("deployment_singleton_ck", sql`${t.id} = 1`),
     check("deployment_environment_ck", sql`${t.environment} in ('production', 'preproduction')`),
+    check(
+      "deployment_practice_ck",
+      sql`${t.practice} is null or (${t.practice} in ('demo', 'prepare') and ${t.environment} = 'preproduction')`,
+    ),
   ],
 );
