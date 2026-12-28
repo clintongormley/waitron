@@ -149,7 +149,6 @@ export const basqueSignInAndShell = {
   "collection.intervalMinutes": "Bilketa-orduen arteko tartea",
   "collection.limit": "Gehieneko eskaera kopurua bilketa-ordu bakoitzeko",
   "collection.counter_failed": "Ezin izan da mostradorea gorde.",
-  "collection.missing": "Aukeratu mostradore bat.",
   "collection.minutes_error": "Idatzi 1 eta 1440 arteko zenbaki oso bat.",
   "nav.group.menu": "Produktuak eta kartak",
   "nav.group.operations": "Lokalaren konfigurazioa",

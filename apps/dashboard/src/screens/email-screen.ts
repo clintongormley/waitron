@@ -420,7 +420,7 @@ export class EmailScreen extends LitElement {
                   >${t("action.cancel")}</wt-button
                 >
                 <wt-button
-                  .variant=${disabled ? "secondary" : "primary"}
+                  .variant=${draft.recipient ? "primary" : "secondary"}
                   .disabled=${disabled}
                   .loading=${busy}
                   @click=${() => void this.#retry(id)}

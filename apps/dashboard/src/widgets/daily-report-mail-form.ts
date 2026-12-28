@@ -9,6 +9,8 @@ import {
   saveActionState,
   type DraftScope,
 } from "@waitron/ui";
+import { requiredMarker } from "@waitron/ui-core/field-styles";
+import { emptyReadMessage, emptyReadMessageStyles } from "@waitron/ui/src/empty-read-message.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-button.js";
@@ -25,6 +27,7 @@ export class DailyReportMailForm extends LitElement {
   static override styles = [
     baseStyles,
     fieldFeedbackStyles,
+    emptyReadMessageStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
     css`
@@ -43,6 +46,11 @@ export class DailyReportMailForm extends LitElement {
         padding: 0;
         margin: var(--wt-space-2) 0;
         min-inline-size: 0;
+      }
+      legend {
+        padding: 0;
+        margin-bottom: var(--wt-space-2);
+        font-weight: var(--wt-font-weight-bold);
       }
       fieldset[aria-invalid="true"] legend {
         color: var(--wt-color-danger);
@@ -160,7 +168,8 @@ export class DailyReportMailForm extends LitElement {
   override render() {
     const draft = this.draft;
     const save = saveActionState(this.#scope);
-    const needsRecipient = this.attempted && draft?.enabled && draft.recipientIds.length === 0;
+    const needsRecipient =
+      (this.attempted || save.unchanged) && draft?.enabled && draft.recipientIds.length === 0;
     const nobody = draft?.enabled && !this.recipients.length;
     const message =
       this.error === "settings.out_of_date"
@@ -186,11 +195,11 @@ export class DailyReportMailForm extends LitElement {
                   ? html`
                       <fieldset tabindex="-1" aria-invalid=${needsRecipient ? "true" : nothing}>
                         <legend>
-                          ${t("email.daily_report.recipients")}<span
-                            class="required"
-                            aria-hidden="true"
-                            >*</span
-                          ><span class="visually-hidden"> ${t("content_languages.required")}</span>
+                          ${t("email.daily_report.recipients")}${requiredMarker(true)}<span
+                            class="visually-hidden"
+                          >
+                            ${t("content_languages.required")}</span
+                          >
                         </legend>
                         ${this.recipients.map(
                           ({ id, name }) =>
@@ -212,11 +221,11 @@ export class DailyReportMailForm extends LitElement {
                     `
                   : nothing
               }
-              ${nobody ? html`<p>${t("email.daily_report.nobody")}</p>` : nothing}
+              ${nobody ? emptyReadMessage(t("email.daily_report.nobody")) : nothing}
               <wt-form-actions .error=${message}>
                 <wt-button
                   data-test="daily-report-save"
-                  variant=${nobody || needsRecipient ? "secondary" : save.variant}
+                  variant=${nobody ? "secondary" : save.variant}
                   .disabled=${save.unchanged || this.saving || !!nobody || !!needsRecipient}
                   @click=${() => void this.#save()}
                   >${t("action.save")}</wt-button

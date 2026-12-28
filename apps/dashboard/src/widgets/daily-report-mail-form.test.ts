@@ -160,6 +160,7 @@ it("marks the recipients on Save when the only one is switched off, and does not
     getComputedStyle(legend.querySelector(".required")!).color,
   );
   expect(save(el).disabled).toBe(true);
+  expect(save(el).variant).toBe("primary");
   await flip(el, recipient(el, "Sam"), true);
   expect(save(el).disabled).toBe(false);
   expect(el.shadowRoot!.querySelector("fieldset")!.getAttribute("aria-invalid")).not.toBe("true");
@@ -275,7 +276,17 @@ it("explains an empty recipient list before Save and prevents enabling delivery"
   });
   await vi.waitFor(() => expect(save(el)).toBeTruthy());
   await flip(el, q(el, "[data-test=daily-report-enabled]")!, true);
-  expect(el.shadowRoot!.textContent).toContain("Nobody can receive the daily report.");
+  expect(q(el, "[role=status]")?.textContent).toContain("Nobody can receive the daily report.");
   expect(q(el, "legend")).toBeNull();
   expect(save(el).disabled).toBe(true);
+});
+
+it("marks a saved report when its only recipient has lost access", async () => {
+  const el = await mount({ getDailyReportSettings: async () => view({ recipientIds: ["gone"] }) });
+  await vi.waitFor(() => expect(recipient(el, "Alex")).toBeDefined());
+  expect(q(el, "fieldset")?.getAttribute("aria-invalid")).toBe("true");
+  expect(save(el).disabled).toBe(true);
+  await flip(el, recipient(el, "Alex"), true);
+  expect(q(el, "fieldset")?.hasAttribute("aria-invalid")).toBe(false);
+  expect(save(el).disabled).toBe(false);
 });

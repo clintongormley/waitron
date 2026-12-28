@@ -734,7 +734,7 @@ it.each([
   });
   const send = vi.fn();
   client.retryEmailFailure = send;
-  await mountWidget<EmailScreen>("dashboard-email-screen", {
+  const { el } = await mountWidget<EmailScreen>("dashboard-email-screen", {
     api: client,
     canReadCaptured: true,
   });
@@ -751,8 +751,14 @@ it.each([
   await userEvent.keyboard("{Enter}");
   await expect.element(field).toHaveAttribute("aria-invalid", "true");
   await expect.element(submit).toBeDisabled();
-  if (typed) await expect.element(page.getByText(t("email.retry.invalid"))).toBeVisible();
-  else await expect.element(page.getByText(t("email.retry.invalid"))).not.toBeInTheDocument();
+  if (typed) {
+    await expect.element(page.getByText(t("email.retry.invalid"))).toBeVisible();
+    expect(
+      el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>(
+        ".retry-form wt-button:not([slot])",
+      )?.variant,
+    ).toBe("primary");
+  } else await expect.element(page.getByText(t("email.retry.invalid"))).not.toBeInTheDocument();
   expect(send).not.toHaveBeenCalled();
 });
 

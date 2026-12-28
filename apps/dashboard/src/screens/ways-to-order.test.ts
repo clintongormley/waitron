@@ -459,3 +459,21 @@ it("shows one panel when both fail, and Try again repeats both", async () => {
   expect(ways.rows()).toHaveLength(2);
   expect(ways.tablePanel()).toBeUndefined();
 });
+
+it("explains wrong minutes on leaving the field but waits for Save on a blank", async () => {
+  const { el, host } = await mountDialog({});
+  el.show(view, host);
+  await el.updateComplete;
+  const minutes = el.shadowRoot!.querySelector("wt-number-stepper")!;
+  const input = minutes.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "1441");
+  expect(minutes.error).toBe("");
+  input.blur();
+  await el.updateComplete;
+  expect(minutes.error).toBe(t("collection.minutes_error"));
+  await userEvent.fill(input, "");
+  input.blur();
+  await el.updateComplete;
+  expect(minutes.error).toBe("");
+  expect(saveButton(el.shadowRoot!.querySelector("wt-dialog")!).disabled).toBe(false);
+});

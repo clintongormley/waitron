@@ -178,9 +178,12 @@ export class CollectionDialog extends LitElement {
   override render() {
     const d = this.draft;
     if (!d) return nothing;
-    const invalid: Partial<Record<keyof Draft, boolean>> = this.#feedback.attempted
-      ? this.#invalid(d)
-      : {};
+    const invalid = this.#invalid(d);
+    if (!this.#feedback.attempted) {
+      invalid.zoneId = false;
+      for (const key of numbers)
+        if (!d[key].trim() || !this.#feedback.checksNumber(key)) invalid[key] = false;
+    }
     const action = saveActionState(this.#leave?.scope);
     return html`<wt-dialog
       open
@@ -219,7 +222,7 @@ export class CollectionDialog extends LitElement {
             .options=${this.#view.counters.map((c) => ({ value: c.id, label: c.name, description: c.departmentName }))}
             .value=${d.zoneId}
             ?invalid=${invalid.zoneId}
-            .error=${invalid.zoneId ? (d.zoneId ? t("collection.missing") : EMPTY_REQUIRED) : ""}
+            .error=${invalid.zoneId ? EMPTY_REQUIRED : ""}
             @wt-change=${(e: Change) => this.#edit({ zoneId: e.detail.value })}
           ></wt-combobox>
           ${numbers.map(
@@ -237,7 +240,11 @@ export class CollectionDialog extends LitElement {
                 ?disabled=${this.saving}
                 ?invalid=${invalid[k]}
                 .error=${invalid[k] ? (!d[k].trim() ? EMPTY_REQUIRED : t(k === "limit" ? "backup.retention_invalid" : "collection.minutes_error")) : ""}
-                @wt-change=${(e: Change) => this.#edit({ [k]: e.detail.value })}
+                @focusout=${() => this.#feedback.leaveNumber(k)}
+                @wt-change=${(e: Change) => {
+                  this.#feedback.editNumber(k);
+                  this.#edit({ [k]: e.detail.value });
+                }}
               ></wt-number-stepper>`,
           )}
         </div>
