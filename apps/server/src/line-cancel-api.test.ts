@@ -15,6 +15,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { adjustments, createAdjustmentReason } from "@waitron/adjustments";
 import {
   billPayments,
+  guestTableOrders,
+  partyTables,
   deviceProfiles,
   devices,
   lineServiceCancellations,
@@ -921,6 +923,67 @@ describe("the public cancellation read and command", () => {
     ).toBe("2026-01-01T00:00:00.000Z");
     expect(await frozen()).toEqual(before);
   });
+
+  it.each(["copy", "phone"])(
+    "leaves the table open for a waiting %s after the last unpaid sent dish",
+    async (waiting) => {
+      const p = await fixture("fire");
+      expect((await post(p, await bodyFor(p))).status).toBe(200);
+      const last = { ...p, parent: p.water };
+      const submissionId = randomUUID();
+      if (waiting === "copy") {
+        await venue.db
+          .update(workingOrders)
+          .set({ beforeRestore: true })
+          .where(eq(workingOrders.id, p.billId));
+      } else {
+        const [seat] = await venue.db
+          .select()
+          .from(partyTables)
+          .where(eq(partyTables.partyId, p.partyId));
+        const tableId = seat!.tableId;
+        const phoneId = randomUUID();
+        const previous = { dishes: 1, cents: 300 };
+        const pending = {
+          visit: {
+            tableId,
+            phoneId,
+            partyId: p.partyId,
+            generation: 1,
+            openedAt: Date.now(),
+            joinCount: 1,
+            departureNumber: 0,
+          },
+          body: {},
+          partyId: p.partyId,
+          details: {
+            arrivedAt: new Date().toISOString(),
+            reasons: [],
+            previous,
+            guests: null,
+            allergies: null,
+            lines: [],
+          },
+        };
+        await venue.db
+          .insert(guestTableOrders)
+          .values({ tableId, phoneId, submissionId, ...previous, pending });
+      }
+      const answer = await post(last, await bodyFor(last, { quantity: "1" }));
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const after = await frozen();
+      if (waiting === "copy")
+        expect(after.bills.find((b) => b.id === p.billId)?.status).toBe("open");
+      else {
+        const [order] = await venue.db
+          .select()
+          .from(guestTableOrders)
+          .where(eq(guestTableOrders.submissionId, submissionId));
+        expect(order!.pending).not.toBeNull();
+      }
+      expect(after.parties.find((row) => row.id === p.partyId)?.state).toBe("open");
+    },
+  );
 
   it("closes the empty table without a sale when the last unpaid sent dish comes off", async () => {
     const p = await fixture("fire");

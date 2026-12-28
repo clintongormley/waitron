@@ -1,3 +1,4 @@
+import * as closing from "./bill-reopen-close.js";
 import { readBillBalance } from "./bill-balance.js";
 import { openTillSession } from "./testing/session-device.js";
 import { letTheTillPrintReceipts, takeTheTillsPrinter } from "./testing/receipt-printing-till.js";
@@ -2005,6 +2006,24 @@ describe("Removing a charge at Finish reopens the paid bill", () => {
     } finally {
       await venue.db.delete(personRoles).where(eq(personRoles.roleId, role!.id));
       await venue.db.delete(roles).where(eq(roles.id, role!.id));
+    }
+  });
+
+  it("rolls removal back when another bill's pending payment depends on this bill closing", async () => {
+    const p = await fixture(true, "hold", false, false, "portions");
+    const body = await refunded(p);
+    const before = await snapshot(p);
+    const check = vi
+      .spyOn(closing, "refuseStoppingPendingPayment")
+      .mockRejectedValueOnce(new AppError("order.payment_in_flight", { workingOrderId: "other" }));
+    try {
+      expect(await post(p, body)).toMatchObject({
+        status: 409,
+        body: { error: { code: "order.payment_in_flight" } },
+      });
+      expect(await snapshot(p)).toEqual(before);
+    } finally {
+      check.mockRestore();
     }
   });
 

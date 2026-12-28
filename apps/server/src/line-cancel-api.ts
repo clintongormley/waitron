@@ -1,3 +1,4 @@
+import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { alreadyRefundedOnDish } from "./bill-reopen-change.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -95,6 +96,7 @@ export async function cancelCompletingBill<T>(
     if (
       !(await hasStoredLines(tx, billId)) &&
       !(await hasInvoice(tx, billId)) &&
+      (await unansweredCopiedBillRefusal(tx, [billId])) === null &&
       !(await billsHoldingMoney(tx, [billId])).has(billId)
     ) {
       const edit = await readBillEditState(tx, billId);

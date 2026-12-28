@@ -724,13 +724,13 @@ For each dish sent to the kitchen, choose **Not started yet**, **Started, still 
 **Started, don't charge**. If the kitchen has marked it started, only the last two apply.
 Held dishes and dishes you haven’t sent start with the charge removed.
 Answer the questions in any order. Once you’ve answered for every dish on a bill, check its total.
-If you see **Still to pay**, you can choose **Cancel, still charge** for a dish the kitchen hasn’t
+If you see **Still to pay**, you can choose **Not started, still charge** or **Cancel, still charge** for a dish the kitchen hasn’t
 started. You can’t finish the table while any bill still has money owing.
 
 One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.
 An unserved dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
 
-If you lack **Take payments**, you can choose **Cancel, still charge** when you go back from the PIN screen. The dish
+If you lack **Take payments**, you can choose **Not started, still charge** or **Cancel, still charge** when you go back from the PIN screen. The dish
 stays on the bill.
 
 If you’ve already refunded some or all of a dish, you see the amount returned instead of the

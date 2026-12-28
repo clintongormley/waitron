@@ -39,9 +39,9 @@ import {
 import { cancellationShares, type MenuRegroup } from "./working-order-removal.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { reopenBill } from "./bill-reopen.js";
-import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
+import { afterStaffChange } from "./after-staff-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import type { OriginConfig, TradingContext } from "./trading-context.js";
+import type { OriginConfig } from "./trading-context.js";
 import { invalid } from "./bill-allocation.js";
 import { readBillFigures, refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { readBillAdvances, refuseBelowAdvances } from "./bill-advances.js";
@@ -285,7 +285,8 @@ async function finish(
       );
       for (const [i, dish] of ticked.entries())
         await cancel(dish, "remove_charge", shares?.[i], authorizedBy);
-      const overpaid = await readFinishMoney(tx, deps, deviceCfg, billId);
+      const overpaid = await readFinishMoney(tx, billId);
+      await afterStaffChange(tx, deps, deviceCfg, billId);
       for (const quote of args.expectedRefunds ?? []) {
         if (quote.billId === billId && quote.overpaid !== centsToDecimal(overpaid)) throw refused();
       }
@@ -305,16 +306,10 @@ function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
   return { ...args.reopen, cfg: { ...cfg, origin } };
 }
 
-export async function readFinishMoney(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: TradingContext,
-  billId: string,
-): Promise<number> {
+export async function readFinishMoney(tx: Transaction, billId: string): Promise<number> {
   await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
   const { due } = await readBillFigures(tx, billId, await readBillAdvances(tx, [billId]));
   const money = (await reopenedMoneyAt(tx, billId, due))!;
-  await refuseGoodwillGivenAway(tx, deps, cfg, billId);
   return -money.owed;
 }
 

@@ -734,13 +734,13 @@ Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja comen�
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
 Els plats en espera i els que encara no has enviat es lleven d’entrada.
 Respon en l’ordre que vullgues. Quan hages respost per tots els plats d’un compte, comprova’n el total.
-Si veus **Queda per pagar**, pots triar **Cancel·la, es cobra** per a un plat que a cuina encara
+Si veus **Queda per pagar**, pots triar **Sense començar, es cobra** o **Cancel·la, es cobra** per a un plat que a cuina encara
 no hagen començat. No pots tancar la taula mentres quede res per pagar en algun compte.
 
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva este
 motiu. Quan lleves tots els plats pagats, també es lleven els plats **De franc** que encara no hages servit.
 
-Si no tens **Cobra pagaments**, en tornar de la pantalla del PIN pots triar **Cancel·la, es cobra**. El plat es queda en el compte.
+Si no tens **Cobra pagaments**, en tornar de la pantalla del PIN pots triar **Sense començar, es cobra** o **Cancel·la, es cobra**. El plat es queda en el compte.
 
 Si ja has retornat una part o tot l’import d’un plat, voràs l’import retornat en lloc de les
 opcions. Tanca la taula i retorna la resta des del tiquet.

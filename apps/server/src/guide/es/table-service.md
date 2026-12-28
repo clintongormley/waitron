@@ -754,13 +754,13 @@ Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, 
 **Empezado, no se cobra**. Si cocina ya lo ha marcado como empezado, solo verás las dos últimas
 opciones. Los platos en espera y los que aún no has enviado se quitan de entrada.
 Responde en el orden que quieras. Al responder por todos los platos de una cuenta, comprueba el total.
-Si ves **Queda por pagar**, puedes elegir **Cancelar, se cobra** para un plato que cocina aún
+Si ves **Queda por pagar**, puedes elegir **Sin empezar, se cobra** o **Cancelar, se cobra** para un plato que cocina aún
 no haya empezado. No puedes cerrar la mesa mientras quede algo por pagar en alguna cuenta.
 
 Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva
 ese motivo. Al quitar todos los platos pagados, también se quitan los platos **Por invitación** que aún no hayas servido.
 
-Si no tienes **Cobrar pagos**, al volver de la pantalla del PIN puedes elegir **Cancelar, se cobra**. El plato se queda en la cuenta.
+Si no tienes **Cobrar pagos**, al volver de la pantalla del PIN puedes elegir **Sin empezar, se cobra** o **Cancelar, se cobra**. El plato se queda en la cuenta.
 
 Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de las
 opciones. Cierra la mesa y devuelve el importe restante desde el ticket.

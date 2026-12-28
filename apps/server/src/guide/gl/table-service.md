@@ -801,14 +801,13 @@ Para cada prato enviado á cociña, escolle **Aínda sen empezar**, **Xa iniciad
 **Xa iniciado, non se cobra**. Se na cociña xa o marcaron como iniciado, só verás as dúas últimas
 opcións. Os pratos en espera e os que aínda non enviaches retíranse de entrada.
 Responde na orde que queiras. Cando respondas por todos os pratos dunha conta, comproba o total.
-Se ves **Por pagar**, podes escoller **Cancela e mantén o cobramento** para un prato que aínda
+Se ves **Por pagar**, podes escoller **Sen iniciar, cóbrase** ou **Cancela e mantén o cobramento** para un prato que aínda
 non comezasen na cociña. Non podes pechar a mesa mentres quede algo por pagar nalgunha conta.
 
 Un só **Motivo** vale para todos os pratos. Se o local conserva o motivo **Non servido**, aparece
 seleccionado de entrada. Ao retirar todos os pratos de pago, tamén se retiran os pratos **De balde** que aínda non serviches.
 
-Se non tes **Cobra pagamentos**, ao volver da pantalla do PIN podes escoller **Cancela e mantén o
-cobramento**. O prato queda na conta.
+Se non tes **Cobra pagamentos**, ao volver da pantalla do PIN podes escoller **Sen iniciar, cóbrase** ou **Cancela e mantén o cobramento**. O prato queda na conta.
 
 Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devolto no canto das
 opcións. Pecha a mesa e devolve o importe restante desde o tícket.
