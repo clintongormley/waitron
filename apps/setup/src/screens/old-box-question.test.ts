@@ -1,7 +1,7 @@
 import { render } from "lit";
 import { afterEach, expect, it, vi } from "vitest";
 import { localTime, setLocale } from "../i18n/t.js";
-import { oldBoxSentence } from "./old-box-question.js";
+import { oldBoxQuestion, oldBoxSentence } from "./old-box-question.js";
 
 const hosts: HTMLElement[] = [];
 
@@ -68,4 +68,14 @@ it.each([
   );
   expect(time!.dateTime).toBe(iso);
   expect(time!.textContent).toBe(localTime(iso, "absolute"));
+});
+
+it("marks an unanswered replacement tick without a sentence", () => {
+  const host = document.createElement("div");
+  render(
+    oldBoxQuestion({ successorNodeId: null, checked: false, invalid: true, onChange: vi.fn() }),
+    host,
+  );
+  expect(host.querySelector("input")?.getAttribute("aria-invalid")).toBe("true");
+  expect(host.querySelector(".error")).toBeNull();
 });

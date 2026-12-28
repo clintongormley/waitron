@@ -138,11 +138,7 @@ it("shows whose backup it is, when it was made and what will be missing", async 
 it("pressing Restore with nothing ticked marks each tick and counts them", async () => {
   const { el, checkSource, prepare } = await mount();
   await press(el, "restore");
-  expect(TICKS.map((id) => errorUnder(tick(el, id)))).toEqual([
-    "Confirm that no other working box has newer sales.",
-
-    "Confirm that nobody else is setting up or restoring a box for this business.",
-  ]);
+  expect(TICKS.map((id) => errorUnder(tick(el, id)))).toEqual([undefined, undefined]);
   expect(TICKS.map((id) => tick(el, id).getAttribute("aria-invalid"))).toEqual(["true", "true"]);
   expect(await bottomOf(el)).toBe("2 fields are not valid.");
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(tick(el, "newer")));
@@ -151,6 +147,7 @@ it("pressing Restore with nothing ticked marks each tick and counts them", async
 
   tick(el, "alone").click();
   await el.updateComplete;
+  expect(tick(el, "alone").hasAttribute("aria-invalid")).toBe(false);
   expect(errorUnder(tick(el, "alone"))).toBeUndefined();
   expect(await bottomOf(el)).toBe("1 field is not valid.");
 });
@@ -1184,7 +1181,8 @@ it("a tick withdrawn while the old box is checked stops the press, and nothing i
   await el.updateComplete;
   expect(entryOf(el)).toBeNull();
   expect(text(q(el, "h1"))).toBe("Restore this backup?");
-  expect(errorUnder(tick(el, "newer"))).toBe(t("restore.review.newer_missing"));
+  expect(tick(el, "newer").getAttribute("aria-invalid")).toBe("true");
+  expect(errorUnder(tick(el, "newer"))).toBeUndefined();
   expect(await bottomOf(el)).toBe("1 field is not valid.");
   await new Promise((resolve) => setTimeout(resolve, 20));
   expect(prepare).not.toHaveBeenCalled();
@@ -1430,7 +1428,7 @@ it.each([
   ["alone", 600],
   ["newer", 420],
 ] as const)(
-  "pressing Restore with only the %s tick missing brings its row and error above the held buttons at 390x%i",
+  "pressing Restore with only the %s tick missing brings its marked row above the held buttons at 390x%i",
   async (missing, height) => {
     await phoneScreen(height);
     const { el } = await mount();
@@ -1438,7 +1436,6 @@ it.each([
     await el.updateComplete;
     window.scrollTo(0, 0);
     await expectRestoreReveals(el, tick(el, missing));
-    expect(errorUnder(tick(el, missing))).toBe(t(`restore.review.${missing}_missing`));
   },
 );
 

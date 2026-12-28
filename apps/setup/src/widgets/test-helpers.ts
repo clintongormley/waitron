@@ -471,7 +471,8 @@ export async function expectRestoreReveals(
   await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
   await focusSettled();
   const row = input.closest("li")!;
-  expect(row.querySelector(".error")).not.toBeNull();
+  expect(input.getAttribute("aria-invalid")).toBe("true");
+  expect(row.querySelector(".error")).toBeNull();
   const { top, bottom } = row.getBoundingClientRect();
   expect(top).toBeGreaterThanOrEqual(0);
   expect(bottom - coveredFrom(screen)).toBeLessThanOrEqual(0);

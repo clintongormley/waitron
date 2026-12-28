@@ -1,6 +1,6 @@
 import { css, html, nothing, type TemplateResult } from "lit";
 import { shortNodeId } from "@waitron/shared";
-import { formMessageStyles, tickGroup } from "@waitron/ui";
+import { EMPTY_REQUIRED, formMessageStyles, tickGroup } from "@waitron/ui";
 import { format, localTime, t } from "../i18n/t.js";
 export const oldBoxStyles = css`
   ${formMessageStyles}
@@ -59,7 +59,7 @@ export function oldBoxQuestion(opts: {
             : t("successor.unknown"),
           description: t("old_box.consequence"),
           required: true,
-          error: opts.invalid ? t("successor.problem") : undefined,
+          error: opts.invalid ? EMPTY_REQUIRED : undefined,
         },
       ],
       getSelected: () => new Set(opts.checked ? ["gone"] : []),
@@ -79,8 +79,7 @@ function clearButtonRow(root: ShadowRoot, block: HTMLElement): void {
 }
 
 /**
- * After a press that focused an unanswered tick, brings its whole row, the error under it
- * included, into view above the button row: focus alone can leave the error covered.
+ * Focus alone can leave the tick’s description behind the button row.
  */
 export function revealUnansweredTick(root: ShadowRoot): void {
   const box = root.activeElement;

@@ -28,13 +28,9 @@ export const restoreGl: Record<keyof typeof restoreEn, string> = {
     "Este servidor recibe a carta, o persoal, a configuración e as vendas desta copia. O que xa teña substitúese.",
   "restore.review.newer": "Ningún outro servidor activo ten vendas máis recentes.",
   "restore.review.newer_why": "Un servidor de reserva pode telo. Perderíanse.",
-  "restore.review.newer_missing":
-    "Confirma que ningún outro servidor activo ten vendas máis recentes.",
   "restore.review.alone":
     "Ninguén máis está configurando nin restaurando un servidor desta empresa.",
   "restore.review.alone_why": "Duas facturas poderían ter o mesmo número.",
-  "restore.review.alone_missing":
-    "Confirma que ninguén máis está configurando nin restaurando un servidor desta empresa.",
   "restore.review.newer_live_copy": "A copia continua é máis recente ca esta copia.",
   "restore.review.live_newer": "A copia continua actualizouse despois de crear este ficheiro.",
   "restore.review.use_live": "Usa a copia continua",

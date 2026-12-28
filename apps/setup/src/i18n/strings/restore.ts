@@ -29,11 +29,8 @@ export const restoreEn = {
     "This box gets the menu, staff, settings and sales in this backup. Anything already on it is replaced.",
   "restore.review.newer": "No other working box has newer sales.",
   "restore.review.newer_why": "A spare box may have them. They would be lost.",
-  "restore.review.newer_missing": "Confirm that no other working box has newer sales.",
   "restore.review.alone": "Nobody else is setting up or restoring a box for this business.",
   "restore.review.alone_why": "Two invoices could get the same number.",
-  "restore.review.alone_missing":
-    "Confirm that nobody else is setting up or restoring a box for this business.",
   "restore.review.newer_live_copy": "The continuous copy is newer than this backup.",
   "restore.review.live_newer": "The continuous copy was updated after this file was made.",
   "restore.review.use_live": "Use the continuous copy instead",
@@ -195,12 +192,8 @@ export const restoreEs: Record<keyof typeof restoreEn, string> = {
     "Este servidor recibe la carta, el personal, la configuración y las ventas de esta copia. Lo que ya tenga se sustituye.",
   "restore.review.newer": "Ningún otro servidor que funcione tiene ventas más recientes.",
   "restore.review.newer_why": "Un servidor de reserva puede tenerlas. Se perderían.",
-  "restore.review.newer_missing":
-    "Confirma que ningún otro servidor que funcione tiene ventas más recientes.",
   "restore.review.alone": "Nadie más está configurando ni restaurando un servidor de esta empresa.",
   "restore.review.alone_why": "Dos facturas podrían tener el mismo número.",
-  "restore.review.alone_missing":
-    "Confirma que nadie más está configurando ni restaurando un servidor de esta empresa.",
   "restore.review.newer_live_copy": "La copia continua es más reciente que esta copia.",
   "restore.review.live_newer": "La copia continua se actualizó después de crear este archivo.",
   "restore.review.use_live": "Usar la copia continua",
@@ -367,12 +360,8 @@ export const restoreCa: Record<keyof typeof restoreEn, string> = {
     "Aquest servidor rep la carta, el personal, la configuració i les vendes d’aquesta còpia. El que ja tingui se substitueix.",
   "restore.review.newer": "Cap altre servidor en funcionament té vendes més recents.",
   "restore.review.newer_why": "Un servidor de reserva les pot tenir. Es perdrien.",
-  "restore.review.newer_missing":
-    "Confirma que cap altre servidor en funcionament té vendes més recents.",
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
   "restore.review.alone_why": "Dues factures podrien tenir el mateix número.",
-  "restore.review.alone_missing":
-    "Confirma que ningú més està configurant ni restaurant un servidor d’aquesta empresa.",
   "restore.review.newer_live_copy": "La còpia contínua és més recent que aquesta còpia.",
   "restore.review.live_newer":
     "La còpia contínua es va actualitzar després de crear aquest fitxer.",
@@ -555,8 +544,6 @@ export const restoreValencia = {
   "restore.review.replaces":
     "Este servidor rep la carta, el personal, la configuració i les vendes d’esta còpia. El que ja tinga se substituïx.",
   "restore.review.alone": "Ningú més està configurant ni restaurant un servidor d’esta empresa.",
-  "restore.review.alone_missing":
-    "Confirma que ningú més està configurant ni restaurant un servidor d’esta empresa.",
   "restore.review.newer_live_copy": "La còpia contínua és més recent que esta còpia.",
   "restore.review.live_newer": "La còpia contínua es va actualitzar després de crear este fitxer.",
   "restore.review.other_key": "Esta còpia necessita una altra clau mestra",

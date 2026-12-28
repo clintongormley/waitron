@@ -199,7 +199,6 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "successor.heading": "É posible que outro servidor tomase o relevo",
   "successor.unknown": "Se hai un servidor de substitución, está apagado permanentemente.",
   "successor.gone": "O servidor de substitución {id} está apagado permanentemente.",
-  "successor.problem": "Confirma que o servidor de substitución está apagado permanentemente.",
   "old_box.wrote_at": "Un servidor deste restaurante seguía en marcha o {time}.",
   "old_box.still_running": "O outro servidor segue en marcha.",
   "old_box.consequence": "Se os dous servidores rexistran vendas, non se pode desfacer.",

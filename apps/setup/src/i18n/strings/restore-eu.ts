@@ -32,13 +32,9 @@ export const restoreEu: Record<keyof typeof restoreEn, string> = {
     "Martxan dagoen beste ezein Waitron zerbitzarik ez du salmenta berriagorik.",
   "restore.review.newer_why":
     "Baliteke ordezko Waitron zerbitzari batek izatea. Galdu egingo lirateke.",
-  "restore.review.newer_missing":
-    "Berretsi martxan dagoen beste ezein Waitron zerbitzarik ez duela salmenta berriagorik.",
   "restore.review.alone":
     "Beste inor ez da ari enpresa honetarako Waitron zerbitzari bat konfiguratzen edo leheneratzen.",
   "restore.review.alone_why": "Bi fakturak zenbaki bera jaso lezakete.",
-  "restore.review.alone_missing":
-    "Berretsi beste inor ez dela ari enpresa honetarako Waitron zerbitzari bat konfiguratzen edo leheneratzen.",
   "restore.review.newer_live_copy": "Etengabeko kopia hau baino berriagoa da.",
   "restore.review.live_newer": "Etengabeko kopia fitxategi hau sortu ondoren eguneratu zen.",
   "restore.review.use_live": "Erabili etengabeko kopia honen ordez",

@@ -205,8 +205,6 @@ export const startEu: Record<keyof typeof startEn, string> = {
   "successor.heading": "Baliteke beste Waitron zerbitzari batek lekua hartu izana",
   "successor.unknown": "Lekua hartu duen Waitron zerbitzaririk badago, behin betiko itzalita dago.",
   "successor.gone": "Lekua hartu duen Waitron zerbitzaria{id} behin betiko itzalita dago.",
-  "successor.problem":
-    "Berretsi lekua hartu duen Waitron zerbitzaria behin betiko itzalita dagoela.",
   "old_box.wrote_at": "Jatetxe honetako zerbitzari bat martxan zegoen oraindik ({time}).",
   "old_box.still_running": "Beste zerbitzaria martxan dago oraindik.",
   "old_box.consequence": "Bi Waitron zerbitzarik saltzen badute, ezingo da atzera egin.",
