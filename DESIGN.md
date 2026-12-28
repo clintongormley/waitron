@@ -3905,9 +3905,12 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   terminal's sentence: owner, 25 Dec 2026 10:40, "Yes, land it (Recommended)". The rest is lane C's
   build and lane P's reads, not owner decisions; A2349, #7075.)
   Next works until its first press. Pressed with no dish ticked under Which dishes? (marked *, in
-  the same small muted label as Why and Refund), it puts 'Choose at least one item.' in red under
-  the list, moves the cursor to the list, whose focus ring runs 4 px round it, and greys Next until a
-  dish is ticked (A2097, the watcher's clearance of 17 Dec 2026 22:15, not an owner decision; #6396).
+  the same small muted label as Why and Refund), it turns that label red, moves the cursor to the
+  first tick and greys Next until a dish is ticked. Nothing is written under the list, and the ticks
+  and the dishes' names stay as they are (Inputs / Fields, Required). Pay by items does the same
+  with the name of its own list. (The grey Next: A2097, the watcher's clearance of 17 Dec 2026
+  22:15, #6396. No sentence: owner, 28 Dec 2026 09:54, "Yes, everywhere (Recommended)", A2565. That
+  the list's name turns red: lane P, not an owner decision.)
 - **Booking payments (recorded on the dashboard before the day, taken off the bill on the till):**
   `mockups/2026-12-07-booking-payments/index.html` `B1` to `B4-receipt` (dashboard) and `T1` to
   `T6-unsent` (till), with their `-es` frames; pictures in
