@@ -24,6 +24,7 @@ import {
   nodes,
   createVenueSettings,
   ensureStreamId,
+  saveCloudVenueId,
   VENUE_SETTINGS,
   readSettings,
   readNodeMembership,
@@ -882,6 +883,52 @@ describe("the live copy's wiring", () => {
           await rt.stop();
           await f.close();
         }
+      });
+
+      it("shows only this venue's confirmed Cloud time after a clean stop and offline start", async () => {
+        await cloudOnly();
+        const streamId = "c0000000-0000-4000-8000-000000000003";
+        await withTransaction(db, (tx) => saveCloudVenueId(tx, streamId));
+        const store = new SwitchableStore(() => new Date());
+        const rt = runtime({
+          spawn: new FakeLitestream().spawn,
+          store,
+          configureCloud: async () => ({ streamId, bucket: SETTINGS }),
+        });
+        let copiedAt;
+        try {
+          await rt.start();
+          await vi.waitFor(() => expect(generationOf(rt.status())).not.toBe(""));
+          store.upload(generationOf(rt.status()) + "/0000/0000000000000001-0000000000000001.ltx");
+          await vi.waitFor(
+            () => expect(rt.status()).toMatchObject({ lastConfirmedUploadAt: expect.any(String) }),
+            { timeout: 10000 },
+          );
+          copiedAt = (rt.status() as StreamStatus).lastConfirmedUploadAt;
+        } finally {
+          await rt.stop();
+        }
+
+        async function offline() {
+          const host = runtime({
+            configureCloud: async () => {
+              throw new Error("offline");
+            },
+          });
+          try {
+            await host.start();
+            expect(host.status()).toMatchObject({ toCloud: true, reason: "start_failed" });
+            expect(host.keepVenueLog()).toBe(false);
+            return host.status();
+          } finally {
+            await host.stop();
+          }
+        }
+        expect(await offline()).toMatchObject({ lastConfirmedUploadAt: copiedAt });
+        await withTransaction(db, (tx) =>
+          saveCloudVenueId(tx, "c0000000-0000-4000-8000-000000000004"),
+        );
+        expect(await offline()).not.toHaveProperty("lastConfirmedUploadAt");
       });
 
       it("tries again a minute after Cloud was offline at startup", async () => {

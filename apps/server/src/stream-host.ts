@@ -16,6 +16,7 @@ import {
 } from "@waitron/credentials";
 import {
   ensureStreamId,
+  readCloudVenueId,
   readSettings,
   saveSettings,
   readNodeMembership,
@@ -466,6 +467,23 @@ export class StreamHost {
     await this.#start();
   }
 
+  #cloudTimeFile(): string {
+    return join(this.#deps.stateDir, STREAM_DIR, "cloud-upload.json");
+  }
+
+  async #savedCloudTime(place: string): Promise<string | undefined> {
+    try {
+      const saved = JSON.parse(await readFile(this.#cloudTimeFile(), "utf8")) as {
+        place: string;
+        at: string;
+      };
+      if (saved.place === place && new Date(saved.at).toISOString() === saved.at) return saved.at;
+    } catch {
+      // A missing or unreadable display time must never prevent copying.
+    }
+    return undefined;
+  }
+
   async #start(freshCloud = false, retry = false, grant?: StreamSettings): Promise<void> {
     const reloadCount = this.#reloadCount;
     if (this.#stopped || this.#supervisor !== undefined) return;
@@ -489,7 +507,11 @@ export class StreamHost {
         target === null &&
         configure &&
         cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc);
+      const venue = cloud && (await readCloudVenueId(db));
+      const place = venue ? JSON.stringify([this.#deps.nodeId, venue]) : undefined;
+      const saved = place && (await this.#savedCloudTime(place));
       if (this.#stopped || this.#reloadCount !== reloadCount) return;
+      if (saved && this.#lastCopy?.place !== place) this.#lastCopy = { place, at: saved };
       this.#cloudSince = cloud ? this.#deps.now().toISOString() : undefined;
       if (target === null && !cloud) {
         this.#notStarted = undefined;
@@ -498,7 +520,7 @@ export class StreamHost {
       }
       this.#place =
         target === null
-          ? undefined
+          ? place
           : "pair" in target
             ? target.pair.storeUrl
             : JSON.stringify({ ...target.bucket, accessKeyId: "", secretAccessKey: "" });
@@ -606,7 +628,7 @@ export class StreamHost {
         )
           .then(async ({ bucket, streamId }) => {
             if (superseded() || !this.#deps.isPrimary()) return;
-            this.#place = JSON.stringify({ ...bucket, accessKeyId: "", secretAccessKey: "" });
+            this.#place = JSON.stringify([this.#deps.nodeId, streamId]);
             await launch(bucket, streamId, true);
           })
           .catch((error: unknown) => {
@@ -775,6 +797,14 @@ export class StreamHost {
     const pipe = this.#pipe;
     const at = supervisor?.status().lastConfirmedUploadAt;
     if (at) this.#lastCopy = { place: this.#place, at };
+    if (at && this.copyingToCloud() && this.#place) {
+      const save = writeFileDurable(
+        this.#cloudTimeFile(),
+        JSON.stringify(this.#lastCopy),
+        0o600,
+      ).catch(() => this.#deps.log("warn", "stream.cloud_time_unsaved", {}));
+      this.#retiring = Promise.all([this.#retiring, save]).then(() => undefined);
+    }
     this.#cloudRetry?.cancel();
     if (this.#reloading && !this.#stopped && this.copyingToCloud()) {
       this.#cloudSince = this.#deps.now().toISOString();
@@ -837,7 +867,8 @@ export class StreamHost {
 
   status(): HostStreamView {
     const view = this.#supervisor?.status();
-    if (this.#cloudSince !== undefined && this.#deps.isPrimary())
+    if (this.#cloudSince !== undefined && this.#deps.isPrimary()) {
+      const last = this.#lastCopy;
       return {
         ...(view ??
           this.#notStarted ?? {
@@ -849,8 +880,12 @@ export class StreamHost {
             lagMs: 0,
             lastConfirmedUploadAt: null,
           }),
+        ...(last && last.place === this.#place && !view?.lastConfirmedUploadAt
+          ? { lastConfirmedUploadAt: last.at }
+          : {}),
         toCloud: true,
       };
+    }
     if (view === undefined) {
       const notStarted = this.#notStarted;
       if (notStarted === undefined) return { state: "off" };
