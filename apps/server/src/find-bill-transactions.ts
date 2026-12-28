@@ -311,7 +311,9 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
     clauses.push(sql`r.type in ('sale','full-invoice')
       and exists(select 1 from sale_settlements ss where ss.sale_id = r.sale_id)
       and not exists(select 1 from deferred_closures dc where dc.sale_id = r.sale_id)
-      and not exists(select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
+      and not exists(select 1 from sales s where s.id = r.sale_id and
+        (${cancelledSale} or exists(select 1 from bill_reopenings br
+          where br.working_order_id = s.working_order_id and br.closed_at is null)))`);
   else if (query.type === "cancelled")
     clauses.push(sql`r.type in ('sale','full-invoice') and exists(
       select 1 from sales s where s.id = r.sale_id and ${cancelledSale})`);
@@ -387,16 +389,17 @@ async function newestFound(
   amountMatch: SQL,
   byPayment: boolean,
   inZones?: OrderZoneCondition,
-  paidFilter?: SQL,
+  filter: SQL = sql`1`,
+  paidOnly = false,
 ) {
   const exact = found?.exact ?? [];
-  const candidates = paidFilter
+  const candidates = paidOnly
     ? sql`select sale_id as id, sale_id, settled_at as at from sale_settlements
         ${found ? sql`where sale_id in ${found.all}` : sql.empty()}`
-    : sql`select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s where id in ${found!.all}
+    : sql`select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s ${found ? sql`where id in ${found.all}` : sql.empty()}
       union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
         left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed')
-        where sale_id in ${found!.all}`;
+        ${found ? sql`where sale_id in ${found.all}` : sql.empty()}`;
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
     const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`
@@ -405,15 +408,9 @@ async function newestFound(
     const { rows: shown } = await tx.execute<{ id: string }>(
       sql`${findTransactionsRelation(inZones, {
         saleIds: idSet(rows.map((row) => row.sale_id)),
-        refunds: paidFilter ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
-        columns: [
-          "id",
-          "sale_id",
-          "refund_id",
-          "amount_cents",
-          ...(paidFilter ? (["type", "operator_id"] as const) : []),
-        ],
-      })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${paidFilter ?? sql`1`}`,
+        refunds: paidOnly ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
+        columns: ["id", "sale_id", "refund_id", "amount_cents", "kind", "type", "operator_id"],
+      })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${filter}`,
     );
     const listed = new Set(shown.map((row) => row.id));
     kept.push(...rows.filter((row) => listed.has(row.id)));
@@ -547,6 +544,7 @@ export async function readMixedTransactions<
     query.type === "paid" ||
     query.type === "cancelled" ||
     query.type === "deferred";
+  const mixed = query.type === "all" || query.type === "bills";
   if (query.type === "all") {
     query = { ...query };
     delete query.type;
@@ -558,8 +556,16 @@ export async function readMixedTransactions<
   const overpaid = query.type === "overpaid";
   const amountMatch = amount === null ? sql`null` : amountMatchOf(amount.cents, overpaid);
   const newest =
-    query.type === "paid" && dates === null && (found || !query.q)
-      ? await newestFound(tx, found, amountMatch, byPayment, inZones, filtered(query, dates, clock))
+    (mixed || query.type === "paid") && dates === null && (found || !query.q)
+      ? await newestFound(
+          tx,
+          found,
+          amountMatch,
+          byPayment,
+          inZones,
+          filtered(query, dates, clock),
+          query.type === "paid",
+        )
       : found === undefined ||
           dates !== null ||
           query.type !== undefined ||

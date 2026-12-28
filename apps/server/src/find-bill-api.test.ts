@@ -1,3 +1,4 @@
+import { printed, payInCash, reopenInPlace } from "./testing/split-after-print-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { sql } from "drizzle-orm";
 import { randomUUID } from "node:crypto";
@@ -82,6 +83,10 @@ describe("Find a bill list routes", () => {
       status: 200,
       json: { total: 51, rows: [{ bill: { state: "held" } }] },
     });
+    expect(await get("/api/transactions?type=open&preset=yesterday")).toMatchObject({
+      status: 200,
+      json: { total: 0, rows: [] },
+    });
     expect(await get(open + "parked&preset=yesterday")).toMatchObject({
       status: 200,
       json: { total: 0, rows: [] },
@@ -89,6 +94,22 @@ describe("Find a bill list routes", () => {
     expect(await get(open + "reopened&preset=today")).toMatchObject({
       status: 200,
       json: { total: 1, rows: [{ bill: { workingOrderId: reopened } }] },
+    });
+  });
+
+  it("moves a paid table bill from Paid to Reopened while it is open for changes", async () => {
+    venue.db
+      .run(sql`update device_profiles set capabilities = json_insert(capabilities, '$[#]', 'print-receipt')
+      where id = ${await profileId()}`);
+    const { tabId } = await printed(venue, await seatedWith(venue, TORTE));
+    await payInCash(venue, tabId, "18.00");
+    const paid = "/api/transactions?type=paid&preset=any";
+    expect(await get(paid)).toMatchObject({ status: 200, json: { total: 1 } });
+    expect((await reopenInPlace(venue, tabId)).status).toBe(200);
+    expect.soft(await get(paid)).toMatchObject({ status: 200, json: { total: 0 } });
+    expect(await get("/api/transactions?type=open&status=reopened")).toMatchObject({
+      status: 200,
+      json: { total: 1, rows: [{ bill: { workingOrderId: tabId } }] },
     });
   });
 
@@ -166,7 +187,11 @@ describe("Find a bill list routes", () => {
     const { tabId } = await departed(venue, TORTE);
     const other = await parkedBy(venue, venue.adminId, "Small beer");
     const date = "preset=custom&from=2027-01-03&to=2027-01-03";
-    const own = await get("/api/transactions?type=open&" + date + "&staffId=" + venue.operatorId);
+    expect(await get("/api/transactions?type=open&" + date)).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
+    const own = await get("/api/transactions?type=open&preset=any&staffId=" + venue.operatorId);
     expect(own.status).toBe(200);
     const debt = { workingOrderId: tabId, collectionStatus: "left_without_paying" };
     expect(own.json).toMatchObject({ total: 1, rows: [{ bill: debt }] });

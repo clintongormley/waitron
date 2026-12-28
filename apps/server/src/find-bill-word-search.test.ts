@@ -521,6 +521,10 @@ describe("with more than a thousand matches", () => {
     const made = await terrace(1_003, "2026-10-15T11:59:00.000Z");
     await onlyCounter(venue);
     const { search } = await tillWithList();
+    for (const type of ["all", "bills"]) {
+      const first = await search("", { type, preset: "any" });
+      expect.soft(first, type).toMatchObject({ total: 1_000, more: true });
+    }
     const paid = { type: "paid", preset: "any" };
     const first = await search("", paid);
     expect(first).toMatchObject({ total: 1_000, more: true });

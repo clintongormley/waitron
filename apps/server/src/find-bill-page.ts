@@ -174,9 +174,7 @@ export async function readOpenPage(
   }
   const clock = await readVenueClock(tx);
   const dates =
-    query.status && query.dates.preset !== "unchosen"
-      ? resolveFindBillDates(clock, query.dates, now)
-      : null;
+    query.dates.preset !== "unchosen" ? resolveFindBillDates(clock, query.dates, now) : null;
   const rows = dates
     ? candidates.filter(({ issuedAt }) => issuedAt >= dates.startAt && issuedAt < dates.endAt)
     : candidates;

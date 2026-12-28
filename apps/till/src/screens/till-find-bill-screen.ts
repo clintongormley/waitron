@@ -690,7 +690,8 @@ export class TillFindBillScreen extends LitElement {
     event.stopPropagation();
     if (event.detail.value === this.search) return;
     this.search = event.detail.value;
-    if (!this.#searching && this.chosenKind === "open") this.chosenKind = undefined;
+    if (!this.#searching && this.chosenKind === "open" && this.dates.preset === "unchosen")
+      this.chosenKind = undefined;
     if (!this.#searching && !this.chosenKind && this.dates.preset === "any")
       this.dates = { preset: "unchosen" };
     this.#schedule(true);
@@ -702,8 +703,8 @@ export class TillFindBillScreen extends LitElement {
   }
   #setDates(preset: (typeof presets)[number]): void {
     if (preset === this.dates.preset) return;
-    if (preset === "any" && this.kind === "open") return;
-    if (this.chosenKind === "open") this.chosenKind = undefined;
+    if (preset === "any" && this.kind === "open" && this.dates.preset === "unchosen") return;
+    if (this.chosenKind === "open" && this.dates.preset === "unchosen") this.chosenKind = undefined;
     if (preset === "any" && !this.chosenKind && !this.#searching) {
       this.dates = { preset: "unchosen" };
       this.#dateChanged();
@@ -721,8 +722,8 @@ export class TillFindBillScreen extends LitElement {
   }
   #setKind(kind: BillFilter): void {
     const previous = this.kind;
-    this.chosenKind = kind === "open" && !this.#searching ? undefined : kind;
-    if (kind === "open") this.dates = { preset: "unchosen" };
+    this.chosenKind =
+      kind === "open" && !this.#searching && this.dates.preset === "unchosen" ? undefined : kind;
     if (kind === previous) return;
     this.#schedule();
   }

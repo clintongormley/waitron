@@ -373,7 +373,7 @@ Toca **Contas** na barra inferior.
 Toca **Abertas** e escolle **Pagadas** para buscar contas cobradas ou **Listas para entregar** para ver pedidos de mostrador.
 Para ver as devolucións, toca **Contas** a carón do estado e escolle **Devolucións**.
 
-**Abertas** amosa primeiro as contas máis recentes, sen límite de data. Toca unha mesa,
+Por defecto, **Abertas** amosa primeiro as contas máis recentes, sen límite de data. Se escolles antes unha data, **Abertas** mantena. Toca unha mesa,
 un pedido aparcado ou pendente de entrega, unha conta sen pagar ou unha devolución en curso.
 
 No campo de busca da parte superior podes escribir o nome, o teléfono ou o

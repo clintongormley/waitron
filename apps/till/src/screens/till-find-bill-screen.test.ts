@@ -517,6 +517,22 @@ it("keeps Ready while searching and drops its status when leaving Bills", async 
   await vi.waitFor(() => expect(last()).toMatchObject({ q: "", type: "paid" }));
 });
 
+it("choosing Open keeps Yesterday until Any date is selected", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "status", "paid");
+  await choose(el, "yesterday");
+  await ready(el);
+  await pick(el, "status", "open");
+  await ready(el);
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  expect(last()).toMatchObject({ type: "open", preset: "yesterday" });
+  expect(dateChip(el)).toBe("Yesterday");
+  await choose(el, "any");
+  await ready(el);
+  expect(last()).toMatchObject({ type: "open", preset: "any" });
+});
+
 it("narrows typed words to Open until a date is chosen", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);

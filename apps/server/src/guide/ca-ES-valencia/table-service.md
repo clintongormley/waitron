@@ -334,7 +334,7 @@ Toca **Comptes** en la barra inferior.
 Toca **Obertes** i tria **Pagades** per a buscar comptes cobrats o **A punt per lliurar** per a vore comandes de taulell.
 Per a vore les devolucions, toca **Comptes** al costat de l’estat i tria **Devolucions**.
 
-**Obertes** mostra primer els comptes més recents, sense límit de data. Toca una taula,
+Per defecte, **Obertes** mostra primer els comptes més recents, sense límit de data. Si abans tries una data, **Obertes** la manté. Toca una taula,
 una comanda aparcada o pendent de lliurar, un compte sense pagar o una devolució en curs.
 En el camp de busca de dalt pots escriure el nom, el telèfon o el correu d’un client, una taula, un
 número de comanda, de tiquet o de factura, les quatre últimes xifres d’una targeta o un import, com ara
