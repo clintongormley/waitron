@@ -71,11 +71,24 @@ export type SavedEntry =
   | (DishEntry & { productId?: string; name?: string })
   | { set: string; picks: SetSelection["picks"] };
 
-export function savedEntries(
-  counts: Map<string, DishEntry | SetSelection>,
-  menu?: PublicGuestMenu,
-  lines?: { id: string }[],
+type BasketCounts = Map<string, DishEntry | SetSelection>;
+
+export function takeMissingOffers(
+  menu: PublicGuestMenu,
+  previous: PublicGuestMenu,
+  counts: BasketCounts,
 ) {
+  const missing = [];
+  for (const [id, entry] of counts) {
+    if (!("offer" in entry)) continue;
+    if (findGuestDish(menu.members, (item) => item.menuItemId === entry.offer)) continue;
+    missing.push(rememberDish(previous, entry));
+    counts.delete(id);
+  }
+  return missing;
+}
+
+export function savedEntries(counts: BasketCounts, menu?: PublicGuestMenu, lines?: BasketLine[]) {
   return Array.from(lines?.map(({ id }) => id) ?? counts.keys(), (id): SavedEntry => {
     const entry = counts.get(id)!;
     return entry instanceof SetSelection
@@ -84,9 +97,8 @@ export function savedEntries(
   });
 }
 
-function rememberDish(menu: PublicGuestMenu | undefined, entry: SavedEntry) {
-  if (!menu || "set" in entry) return entry;
-  const dish = findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
+function rememberDish(menu: PublicGuestMenu | undefined, entry: DishEntry) {
+  const dish = menu && findGuestDish(menu.members, (item) => item.menuItemId === entry.offer);
   return dish ? { ...entry, productId: dish.productId, name: dish.name } : entry;
 }
 
@@ -97,21 +109,17 @@ function replacement(menu: PublicGuestMenu, entry: DishEntry, productId: string)
   const { answers, extras, variant } = entry.picks;
   if (!orderable(dish) || dish.measure?.id !== entry.unitId) return;
   if (dish.variants.length ? !dish.variants.some((v) => v.variantId === variant) : variant) return;
-  for (const [id, label] of Object.entries(answers))
-    if (
-      !dish.modifiers.some(
-        (g) => g.kind === "options" && g.listId === id && g.labelIds?.includes(label),
-      )
-    )
-      return;
-  for (const key of Object.keys(extras))
-    if (
-      extras[key] &&
-      !dish.modifiers.some(
-        (g) => g.kind === "extras" && g.items.some((i) => pickKey(g, i.productId!) === key),
-      )
-    )
-      return;
+  for (const [id, label] of Object.entries(answers)) {
+    const group = dish.modifiers.find((g) => g.listId === id);
+    if (group?.kind !== "options" || !group.labelIds?.includes(label)) return;
+  }
+  for (const key of Object.keys(extras)) {
+    if (!extras[key]) continue;
+    const available = dish.modifiers.some(
+      (g) => g.kind === "extras" && g.items.some((i) => pickKey(g, i.productId!) === key),
+    );
+    if (!available) return;
+  }
   return dish;
 }
 
@@ -136,7 +144,7 @@ export function validAmount(count: number, measure: NonNullable<Dish["measure"]>
 export function restoreBasket(
   menu: PublicGuestMenu,
   entries: SavedEntry[],
-  counts: Map<string, DishEntry | SetSelection>,
+  counts: BasketCounts,
   repeating = false,
   removed: string[] = [],
 ) {

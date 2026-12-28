@@ -9,6 +9,7 @@ import {
   orderable,
   restoreBasket,
   savedEntries,
+  takeMissingOffers,
   type DishEntry,
   type SavedEntry,
   type BasketLine,
@@ -136,11 +137,9 @@ export class GuestBasket {
     this.#selection = this.#draft = undefined;
     this.#rejected.clear();
     this.#save(previousKey);
-    if (this.#payMenu) {
-      const entries = savedEntries(this.#counts, this.#payMenu);
-      this.#counts.clear();
-      this.#nextSet = restoreBasket(menu, entries, this.#counts, false, this.#lost);
-    }
+    if (!this.#payMenu) return;
+    const entries = takeMissingOffers(menu, this.#payMenu, this.#counts);
+    restoreBasket(menu, entries, this.#counts, false, this.#lost);
   }
 
   #rejected = new Set<string>();

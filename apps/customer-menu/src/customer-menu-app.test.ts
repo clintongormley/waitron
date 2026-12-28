@@ -5076,17 +5076,21 @@ function reloadBasket() {
   mountCustomerMenu(document);
 }
 
-it.each([false, true])(
-  "changes to dinner with the basket open, ambiguous: %s",
-  async (ambiguous) => {
+it.each(["unique", "ambiguous", "changed unit"])(
+  "changes to dinner with the basket open, %s",
+  async (match) => {
     const { read, respond, show } = await payFirstBasket();
     await show(false);
     await expect.element(page.getByRole("button", { name: "Pay €7.00" })).toBeEnabled();
+    const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+    const total = () => root.querySelector(".guest-order .order-summary");
+    expect(total()).not.toBeNull();
     const data = JSON.parse(document.getElementById("customer-menu-data")!.textContent!);
     data.menu.ordering.edition = "dinner";
     const dish = data.menu.members[0];
-    dish.menuItemId = "dinner-pepper";
-    if (ambiguous) data.menu.members.push({ ...dish, menuItemId: "another-pepper" });
+    if (match === "changed unit") dish.measure = { id: "mass" };
+    else dish.menuItemId = "dinner-pepper";
+    if (match === "ambiguous") data.menu.members.push({ ...dish, menuItemId: "another-pepper" });
     read.mockImplementation(async (url, init) => {
       if (url === "/_order/api/menu/dinner/en") return Response.json(data);
       if (url === "/_order/api/live/garden")
@@ -5101,7 +5105,9 @@ it.each([false, true])(
     });
     document.dispatchEvent(new Event("visibilitychange"));
     await expect.element(page.getByText("The menu has changed", { exact: true })).toBeVisible();
-    if (!ambiguous) {
+    if (match === "changed unit")
+      return expect(root.querySelector(".basket-line .line-price")).toHaveTextContent("Sold out");
+    if (match === "unique") {
       await expect
         .element(page.getByRole("button", { name: "Pay €14.00" }), { timeout: 1500 })
         .toBeVisible();
@@ -5109,7 +5115,7 @@ it.each([false, true])(
     }
     const lost = page.getByText("Roast pepper · No longer available");
     await expect.element(lost, { timeout: 1500 }).toBeVisible();
-    expect(document.querySelector(".guest-order .order-summary")).toBeNull();
+    expect(total()).toBeNull();
     await page.getByRole("button", { name: "Back to menu" }).click();
     await expect.element(lost).toBeVisible();
   },
