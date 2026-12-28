@@ -134,7 +134,7 @@ export async function paymentRows(
           ? sql`order by ${ordered} limit ${MOST_FOUND + 1}`
           : sql.empty()
     }`);
-  let rows: Charge[] = [];
+  let rows: Charge[];
   if (!batch) rows = (await read()).rows;
   else {
     // When a number also matches a visit, keep both ways of finding it before the cut.
