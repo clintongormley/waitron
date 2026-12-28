@@ -701,12 +701,16 @@ describe("dashboard-box-status-screen", () => {
 
   it.each(["backup", "busy"])("offers Backups only for a backup delay (%s)", async (reason) => {
     const settings = { version: 1, revision: 1, automatic: true, start: "02:00", end: "04:00" };
+    const previous = health({ upgradeBackup: { version: "1.5.0" } });
+    const pending = deferred<BoxHealth>();
+    const getBoxHealth = vi.fn().mockResolvedValueOnce(previous).mockReturnValue(pending.promise);
     const api = stubApi(
       {
+        getBoxHealth,
         getBoxUpgradeSettings: async () => settings,
         saveBoxUpgradeSettings: async () => ({ ...settings, automatic: false }),
       },
-      health({ upgradeBackup: { version: "1.5.0" } }),
+      previous,
       [alert("upgrade.waiting", "box", { params: { reason } })],
     );
     const { el } = await mount(api, (screen) => screen === "backup");
@@ -725,8 +729,13 @@ describe("dashboard-box-status-screen", () => {
     await userEvent.click(q(el, "[data-test=automatic-upgrades]")!);
     const dialog = q(el, "dashboard-upgrade-settings-dialog")!.shadowRoot!;
     await userEvent.click(dialog.querySelector("wt-switch")!);
+    api.liveData.refresh();
+    await expect.poll(() => getBoxHealth.mock.calls.length).toBe(2);
     await userEvent.click(dialog.querySelector("[data-test=save]")!);
     await expect.poll(go).toBeNull();
+    pending.resolve({ ...previous, at: "2026-10-22T19:51:00.000Z" });
+    await expect.poll(() => text(q(el, "[data-test=legend]"))).toContain("19:51");
+    expect(go()).toBeNull();
     expect(text(row())).not.toContain("1.5.0");
   });
 

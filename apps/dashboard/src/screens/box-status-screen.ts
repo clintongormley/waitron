@@ -251,20 +251,36 @@ export class BoxStatusScreen extends LitElement {
       .catch(() => undefined);
   }
 
+  #upgradeEpoch = 0;
+
+  async #readHealth(read: () => Promise<BoxHealth>): Promise<BoxHealth> {
+    const epoch = this.#upgradeEpoch;
+    const health = await read();
+    if (epoch === this.#upgradeEpoch) return health;
+    const next = { ...health };
+    delete next.upgradeBackup;
+    return next;
+  }
+
   #watchHealth(): Promise<void> {
     return this.#healthQueries
-      .watch("getBoxHealth", [], (health) => {
-        this.health = health;
-        this.#healthReadAt = performance.now();
-        if (health.clock.waiting === undefined) this.clockConfirmError = "";
-        this.awaitingFigure = false;
-        this.awaitingRetryRead = false;
-        this.#nothingLeftToRetry = this.#nothingToRetry(health);
-        this.#restartAnswered();
-        if ((this.retryAnswer?.waiting ?? 0) > 0 && this.#nothingLeftToRetry)
-          this.retryAnswer = null;
-        this.#readSucceeded("getBoxHealth");
-      })
+      .watchSent(
+        "getBoxHealth",
+        [],
+        (read) => this.#readHealth(read),
+        (health) => {
+          this.health = health;
+          this.#healthReadAt = performance.now();
+          if (health.clock.waiting === undefined) this.clockConfirmError = "";
+          this.awaitingFigure = false;
+          this.awaitingRetryRead = false;
+          this.#nothingLeftToRetry = this.#nothingToRetry(health);
+          this.#restartAnswered();
+          if ((this.retryAnswer?.waiting ?? 0) > 0 && this.#nothingLeftToRetry)
+            this.retryAnswer = null;
+          this.#readSucceeded("getBoxHealth");
+        },
+      )
       .catch(() => undefined);
   }
 
@@ -1317,6 +1333,7 @@ export class BoxStatusScreen extends LitElement {
               >
               <dashboard-upgrade-settings-dialog
                 @upgrades-paused=${() => {
+                  this.#upgradeEpoch++;
                   if (this.health?.upgradeBackup) {
                     const next = { ...this.health };
                     delete next.upgradeBackup;
