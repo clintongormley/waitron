@@ -303,10 +303,12 @@ it.each(["copy", "folder", "short", "unreadable"])(
           ).text();
           const [title, retry] =
             step === "short"
-              ? ["The box&#39;s disk is full", false]
+              ? ["The box&#39;s disk is full", true]
               : ["This box has not been reset", true];
           expect(page).toContain(`<h1>${title}</h1>`);
           expect(page.includes('action="/recovery-api/retry')).toBe(retry);
+          await app.request("/recovery-api/retry", { method: "POST" });
+          await vi.waitFor(() => expect(deps.exit).toHaveBeenCalledWith(0));
           seen.steps.push("disk recovery");
           return;
         }

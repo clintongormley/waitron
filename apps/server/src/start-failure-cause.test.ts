@@ -42,7 +42,7 @@ const EXPECTED: Record<string, Shown> = {
     false,
   ],
   "storage.disk_full": DISK,
-  "reset.space": DISK,
+  "reset.space": [[DISK[0][0]!], true],
   "provisioning.database_unreachable": [["Waitron cannot open this restaurant's data"], true],
   "server.config_missing": SETTINGS,
   "server.config_invalid": SETTINGS,

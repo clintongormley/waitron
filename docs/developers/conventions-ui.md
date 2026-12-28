@@ -1521,7 +1521,7 @@ Preparation**. A code the table does not hold gives "Waitron did not start".
 
 Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
 `/?reset`, `/?discard`), over HTTPS only. **Start without bookings** stands only where the page names
-no cause. A spare or replaced box shows no form on the page for wrong data: the restaurant sells on another box. Below come the steps to the spare box, or to another box for a live restaurant, where the
+no cause. On the page for wrong data, a spare or replaced box shows **Try again** and no form, and refuses that form posted directly: the restaurant sells on another box. Below come the steps to the spare box, or to another box for a live restaurant, where the
 cause and the box's place in the pair call for them. The place is read once, from the closed databases
 and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that
 do not say, or a main box whose chart cannot be read, give both ways where the cause calls for steps to
@@ -1840,7 +1840,7 @@ After failed starts reach the existing recovery level, a page that names no caus
 ### Wrong-environment recovery (A1501, 11 November 2026)
 
 A failed start recorded as `deployment.environment_mismatch` offers Open setup and Stop on the
-recovery page, with no **Try again**. Stop records no choice and shows the form again. If the host setting is wrong, correct it; the box
+recovery page, with no **Try again**; a spare or replaced box has only **Try again**. Stop records no choice and shows the form again. If the host setting is wrong, correct it; the box
 tries again after five minutes without a page visit, report download or form submission. Over
 HTTPS, an active administrator's password authorises setting the installed venue's files aside;
 no sign-in session is written. The files and their old key ring stay in the set-aside folder.

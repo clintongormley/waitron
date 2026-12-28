@@ -99,14 +99,15 @@ async function shown(app: Hono | undefined) {
   };
 }
 
-async function failedPage(roots: Roots, lastErrorCode: string) {
+async function failedApp(roots: Roots, lastErrorCode: string) {
   const refusedTriggers = { missing: ["a"], altered: [] };
   const why = lastErrorCode === MISSING ? { refused: true as const, refusedTriggers } : {};
   await writeRecoveryState(roots.stateDir, { ...roots.state, lastErrorCode, ...why });
   const deps = entryDeps(roots);
   await runEntry(deps);
-  return shown(deps.serveRecovery.mock.calls[0]?.[0]);
+  return deps.serveRecovery.mock.calls[0]![0];
 }
+const failedPage = async (roots: Roots, code: string) => shown(await failedApp(roots, code));
 
 const UNUSABLE = "This box cannot be used.";
 const SPARE = "This is the spare box. The main box can keep working without it.";
@@ -226,6 +227,22 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
   for (const code of Object.keys(pages)) drawn[code] = await failedPage(roots, code);
   expect(drawn).toEqual(pages);
 });
+
+it.each([
+  ["the spare", spare],
+  ["a replaced box", all(paired, mark("replaced.json"))],
+])(
+  "%s with data of the wrong kind has only Try again, and refuses every form",
+  async (_, given) => {
+    const app = await failedApp(await failedBox("production", true, given), WRONG);
+    const { body } = (await reportAndPage(app)).page;
+    expect(body.match(/class="row"|(?<=action=").*?(?=[?"])/g)).toEqual(["/recovery-api/retry"]);
+    expect((await confirmReset(app)).status).toBe(409);
+    const form = new URLSearchParams({ choice: "move", password: "x" });
+    for (const to of ["bookings/off", "go-live/back", "restore/discard", "environment/start-again"])
+      expect([to, (await confirmReset(app, form, true, undefined, to)).status]).toEqual([to, 409]);
+  },
+);
 
 it.each([
   ["that was never set up", null, STOPPED],

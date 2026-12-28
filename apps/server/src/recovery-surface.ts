@@ -47,7 +47,12 @@ import {
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import { renderStartFailureReport } from "./start-failure-report.js";
 import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
-import { readStartFailureBox, type BoxFiles, type StartFailureBox } from "./start-failure-box.js";
+import {
+  readStartFailureBox,
+  sellsElsewhere,
+  type BoxFiles,
+  type StartFailureBox,
+} from "./start-failure-box.js";
 import type { StartReports } from "./start-reports.js";
 import {
   mountStartAgainChoice,
@@ -254,9 +259,7 @@ export function recoveryApp(given: RecoveryDeps) {
       const lastErrorCode = "setup.environment_move_unfinished";
       return renderPage(deps, locale, { ...around, state: { ...deps.state, lastErrorCode } });
     }
-    // The restaurant sells on another box, so nothing here may lead to a second one.
-    const { is } = (await deps.place) ?? {};
-    if (is === "spare" || is === "replaced") return renderPage(deps, locale, around);
+    if (sellsElsewhere(await deps.place)) return renderPage(deps, locale, around);
     const box = deps.environment && (await boxEnvironment(deps.environment));
     const section = renderEnvironmentSection({ ...view, realSales: box === "preproduction" });
     return renderPage(deps, locale, { ...around, section });
@@ -396,7 +399,7 @@ export function recoveryApp(given: RecoveryDeps) {
   if (deps.environment !== undefined)
     mountEnvironmentChoice(
       app,
-      deps.environment,
+      { ...deps.environment, elsewhere: async () => sellsElsewhere(await deps.place) },
       formAnswer(async (view) => drawEnvironment(view, { rows: await rowsFor(view) })),
       deps.log,
     );

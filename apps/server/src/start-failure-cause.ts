@@ -9,7 +9,7 @@ import {
 } from "./i18n/recovery-page.js";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import type { RecoveryState } from "./recovery-state.js";
-import type { StartFailureBox } from "./start-failure-box.js";
+import { sellsElsewhere, type StartFailureBox } from "./start-failure-box.js";
 
 const wordsIn = (locale: SupportedLocale) => {
   const { title: kept, action: keptLine } = OPERATOR_WORDS["setup.start_again_kept"]![locale];
@@ -63,7 +63,7 @@ export const START_FAILURE_CAUSES: Partial<
     takingOver: true,
   },
   "storage.disk_full": { title: "diskFull", unusable: true, other: "steps" },
-  "reset.space": { title: "diskFull", unusable: true },
+  "reset.space": { title: "diskFull", retry: true },
   "provisioning.database_unreachable": DATA,
   "server.config_missing": SETTINGS,
   "server.config_invalid": SETTINGS,
@@ -162,14 +162,16 @@ export function startFailureText(
   },
 ): { title: string; red?: string; lines: string[]; retry: boolean; ways: OtherBoxWay[] } {
   const layout = layoutOf(state, given.box);
-  const { title, line, red, unusable, retry = false } = layout;
+  const { title, line, red, unusable } = layout;
+  const { place } = given;
+  // Such a box shows no Open setup, so this is its only way on.
+  const retry = layout.retry ?? (title === "wrongData" && sellsElsewhere(place));
   const words = wordsIn(locale);
   const own = line ? [words[line]] : [];
   const sent = given.sent === undefined ? [] : [given.sent ? words.reportSent : REPORT_TO_COME];
   const stop = unusable && !given.wayOut ? [words.unusable] : [];
   let lines = retry ? [...own, ...sent] : [...sent, ...own, ...stop];
   if (stop.length > 0 && !line) lines = [[...stop, ...sent].join(" ")];
-  const { place } = given;
   if (place?.is === "replaced") lines.unshift(words.sellsElsewhere);
   if (place?.is === "spare" && !layout.takingOver) lines.unshift(words.isSpare);
   const ways = place ? otherBoxWays(layout, place, words, given.wayOut) : [];
