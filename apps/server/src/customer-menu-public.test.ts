@@ -1,4 +1,5 @@
 import { setPhonePaymentForTest } from "./testing/payment-settings.js";
+import { customerMenuOriginFor } from "./cloud-customer-menu.js";
 import { guestBuild } from "./testing/guest-build.js";
 import { request as httpRequest } from "node:http";
 import { serve } from "@hono/node-server";
@@ -1089,6 +1090,70 @@ it("answers each wrong guest request with its own refusal, never reaching the ti
     if (error) expect.soft(await reply.json(), path).toEqual({ error });
   }
   expect(reached).not.toHaveBeenCalled();
+});
+
+it("keeps table visits and collection on the venue's printed addresses", async () => {
+  const { installationFixture } = await import("../test/cloud-installation-fixture.js");
+  const preferred = "garden.example";
+  const printed = "v-garden.example";
+  const custom = "menu.garden.example";
+  let publicHostnames: unknown = [preferred, printed, custom, "bad.example/path", 1];
+  const cloud = await installationFixture(undefined, {
+    remoteAccess: () => ({
+      state: "ready",
+      configuration: { publicHostname: preferred, publicHostnames },
+    }),
+  });
+  onTestFinished(() => cloud.close());
+  await cloud.client.refresh();
+  const { view } = await fixture();
+  const app = createCustomerMenuApp(
+    await guestBuild(),
+    {
+      ...view,
+      ordering: {
+        zoneId: "garden",
+        read: async () => ({}),
+        visit: async () => ({ pass: "private", endsAt: "2026-12-24T00:00:00Z", table: {} }),
+        collection: {
+          order: async () => ({ order: {} }),
+          live: async () => ({ times: [] }),
+          check: async () => ({ total: "14.00" }),
+          send: async () => ({ orderKey: "saved" }),
+        },
+      },
+    },
+    async () => true,
+    () => {},
+    undefined,
+    customerMenuOriginFor(cloud.client),
+  );
+  const post = (route: string, origin: string, body: object) =>
+    app.request("/_order/api/" + route, {
+      method: "POST",
+      headers: { origin, "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  const live = (origin: string) => app.request("/_order/api/live/collect", { headers: { origin } });
+  const scan = { tableCode: "a".repeat(43) };
+  expect(await cloud.client.customerMenuStatus()).toEqual({
+    status: "ready",
+    origin: "https://garden.example",
+  });
+  for (const host of [printed, preferred, custom]) {
+    const origin = "https://" + host;
+    expect(await (await post("visits", origin, scan)).json()).toMatchObject({ pass: "private" });
+    expect(await (await post("orders", origin, collected)).json()).toEqual({ orderKey: "saved" });
+    expect((await live(origin)).status).toBe(200);
+  }
+  for (const origin of ["https://other.example", "http://" + printed, "https://bad.example/path"]) {
+    expect((await post("visits", origin, scan)).status).toBe(403);
+    expect((await live(origin)).status).toBe(403);
+  }
+  publicHostnames = printed;
+  await cloud.client.refresh();
+  expect((await live("https://" + printed)).status).toBe(403);
+  expect((await live("https://" + preferred)).status).toBe(200);
 });
 
 it("lets in a collection order or check only from the public site and in the right shape", async () => {

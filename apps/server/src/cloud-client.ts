@@ -764,7 +764,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
       const state = await read();
       return customerMenuAdmitted(state, options.customerMenuTls?.());
     },
-    async customerMenuStatus(forPage?: "table-codes") {
+    async customerMenuStatus(forPage?: "table-codes" | { orderOrigin: string }) {
       const state = await read();
       if (
         forPage !== "table-codes" &&
@@ -776,6 +776,7 @@ export function createCloudConnection(options: CloudConnectionOptions) {
         state,
         await statusOf(state),
         options.customerMenuTls?.(),
+        typeof forPage === "object" ? forPage.orderOrigin : undefined,
       );
     },
     async status(): Promise<CloudConnectionStatus> {
