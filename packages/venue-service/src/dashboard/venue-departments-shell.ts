@@ -59,6 +59,27 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
       ? view
       : undefined;
 
+export function resolveDepartmentTab(
+  url: UrlStateController,
+  departments: readonly { active: boolean; id: string }[],
+) {
+  const view = url.read("view");
+  if (
+    url.read("dashboard") !== "venue-operations" ||
+    url.read("department") ||
+    (view !== "periods" && view !== "floor-plans")
+  )
+    return false;
+  const active = departments.filter((row) => row.active);
+  void url.write(
+    active.length === 1
+      ? { department: active[0]!.id }
+      : { view: null, period: null, rename: null },
+    true,
+  );
+  return true;
+}
+
 export function venueReadPanel(
   failure: { error: unknown } | null,
   retry: () => void,
@@ -275,9 +296,12 @@ export class VenueDepartmentsShell extends LitElement {
       this.#offer?.tabs.includes(next)
     ))
       return undefined;
-    const list = this.shadowRoot
+    const settings = this.shadowRoot
       ?.querySelector("department-page")
-      ?.shadowRoot?.querySelector("department-settings")?.periods;
+      ?.shadowRoot?.querySelector("department-settings");
+    const floor = settings?.shadowRoot?.querySelector("dashboard-floor-plans-screen");
+    if (floor && floor.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog")) return [floor];
+    const list = settings?.periods;
     return next === "periods" && list && list.openPeriod !== period ? [list] : [];
   }
   #current(generation: object) {
@@ -511,7 +535,10 @@ export class VenueDepartmentsShell extends LitElement {
     if (this.departmentId) {
       if (this.departmentId !== previous) this.#editorOrigin = undefined;
     } else {
-      if (this.#url.read("view") || this.#url.read("zone"))
+      if (
+        !resolveDepartmentTab(this.#url, this.model.departments) &&
+        (this.#url.read("view") || this.#url.read("zone"))
+      )
         void this.#url.write({ view: null, zone: null, period: null, rename: null }, true);
       if (previous) {
         const origin = this.#editorOrigin;

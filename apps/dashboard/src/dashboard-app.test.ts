@@ -11008,8 +11008,6 @@ describe("dashboard-app: remaining faces and shell controls", () => {
     expect(items("operations")).toEqual([
       "nav-venue-operations",
       "nav-prep-stations",
-      "nav-periods",
-      "nav-floor-plans",
       "nav-appearance",
       "nav-venue-settings",
     ]);
@@ -12946,11 +12944,27 @@ describe("mounted public department pages", () => {
     await expect.poll(() => find(app, "period-dialog")).not.toBeNull();
   });
 
-  it("the Periods page address opens its module-contributed page", async () => {
-    const app = await mountDepartments("/periods");
-    await expect.poll(() => find(app, "periods-list")).not.toBeNull();
-    expect(find(app, "[data-test=nav-periods]")).not.toBeNull();
-    expect(location.pathname).toBe("/periods");
+  for (const role of ["manager", "supervisor"]) {
+    const rights = role === "manager" ? undefined : ["venue.view"];
+    it(`opens the only active department’s Periods tab for a ${role} with a saved link`, async () => {
+      const app = await mountDepartments("/periods", rights);
+      await expect.poll(() => location.pathname).toBe(periodsPage);
+      await expect.poll(() => find(app, "periods-list")).not.toBeNull();
+    });
+
+    it(`lets a ${role} choose between departments from a saved Floor plans link`, async () => {
+      const app = await mountDepartments("/floor-plans", rights, false, true);
+      await expect.poll(() => location.pathname).toBe("/venue-operations");
+      await expect.poll(() => find(app, "departments-list")).not.toBeNull();
+    });
+  }
+
+  it("opens Floor plans directly for the only active department", async () => {
+    const app = await mountDepartments("/floor-plans");
+    await expect
+      .poll(() => location.pathname)
+      .toBe("/venue-operations/department/d1/view/floor-plans");
+    await expect.poll(() => find(app, "dashboard-floor-plans-screen")).not.toBeNull();
   });
 });
 

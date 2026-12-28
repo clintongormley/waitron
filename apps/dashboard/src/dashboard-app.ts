@@ -2660,7 +2660,9 @@ export class DashboardApp extends LitElement {
         case "sales":
           return this.#writeNavigationPath("/sales", removeQuery);
         case "opening-hours":
-          return view !== undefined || this.calendarNavView !== undefined
+          return this.screen === "venue-operations" ||
+            view !== undefined ||
+            this.calendarNavView !== undefined
             ? this.#writeNavigationPath(
                 view === undefined
                   ? "/opening-hours"
@@ -2669,16 +2671,7 @@ export class DashboardApp extends LitElement {
               )
             : this.#writeScreenUrl(destination, false, removeQuery);
         case "venue-operations":
-          return this.#url.write(
-            {
-              dashboard: destination,
-              department: null,
-              view: null,
-              zone: null,
-            },
-            false,
-            removeQuery,
-          );
+          return this.#writeNavigationPath("/venue-operations", removeQuery);
         case "ways-to-order":
           return this.#url.write({ dashboard: destination, ...clearedWay }, false, removeQuery);
         case "products":
@@ -2974,7 +2967,9 @@ export class DashboardApp extends LitElement {
     if (moved) {
       const destination = this.#permittedScreen(moved.screen);
       const view = destination === moved.screen ? moved.view : null;
-      this.#url.write({ dashboard: destination, view }, true);
+      const changes: Record<string, string | null> = { dashboard: destination, view };
+      if (view === "periods" && this.#url.read("view") === "new") changes.period = "new";
+      this.#url.write(changes, true);
       requested = destination;
     }
     this.profileOpen = requested === "profile";

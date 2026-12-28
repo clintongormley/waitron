@@ -198,6 +198,9 @@ export function removeOldInvitationDetails(url: URL): boolean {
 
 export function movedDashboardPage(screen: string | null) {
   switch (screen) {
+    case "periods":
+    case "floor-plans":
+      return { screen: "venue-operations", view: screen };
     case "printing-rules":
       return { screen: "prep-stations", view: "stations" };
     case "seasons":
@@ -210,6 +213,8 @@ export const dashboardPath: UrlPathConfig = {
   primary: "dashboard",
   children: {
     "*": { view: "view" },
+    periods: { period: "period", view: "view" },
+    "floor-plans": { rename: "rename" },
     diagnostics: { report: "report" },
     email: { message: "message" },
     products: {

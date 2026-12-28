@@ -7,7 +7,6 @@ import { VENUE_SERVICE_DASHBOARD } from "./index.js";
 import type { VenueOperationsScreen } from "./venue-operations-screen.js";
 import type { PrepStationsScreen } from "./prep-stations-screen.js";
 import type { OpeningHoursScreen } from "./opening-hours-screen.js";
-import type { PeriodsList } from "./periods-list.js";
 import { painterModel, withBar } from "../testing/season-painter-fixture.js";
 
 const containers: HTMLElement[] = [];
@@ -156,18 +155,20 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
           ?.shadowRoot!.querySelector("department-page"),
       ).toBeTruthy(),
     );
-    expect(handle.navigationScopes!(at("/venue-operations/department/d1/view/service"))).toEqual(
-      [],
-    );
-    expect(handle.navigationScopes!(at("/venue-operations/department/d2"))).toBe(undefined);
-    const dialog = () =>
+    const floor = () =>
       screen
         .shadowRoot!.querySelector("venue-departments-shell")
         ?.shadowRoot?.querySelector("department-page")
         ?.shadowRoot?.querySelector("department-settings")
-        ?.shadowRoot?.querySelector("dashboard-floor-plans-screen")
-        ?.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog");
+        ?.shadowRoot?.querySelector("dashboard-floor-plans-screen");
+    expect(handle.navigationScopes!(at("/venue-operations/department/d2"))).toBe(undefined);
+    const dialog = () => floor()?.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog");
     await expect.poll(() => dialog()?.set?.id).toBe("bar-standard");
+    expect(handle.navigationScopes!(at("/venue-operations/department/d1/view/service"))).toEqual([
+      floor(),
+    ]);
+    expect(floor()!.readOnly).toBe(false);
+    expect(floor()!.api.liveData).toBe(screen.api.liveData);
     const form = dialog()!;
     form.shadowRoot!.querySelector("[name=name]")!.dispatchEvent(
       new CustomEvent("wt-change", {
@@ -332,89 +333,20 @@ describe("VENUE_SERVICE_DASHBOARD", () => {
   });
 });
 
-it("registers Floor plans in Operations, configured with venue.configure and read with venue.view", async () => {
-  const fetchImpl = vi.fn(() =>
-    Promise.resolve({
-      ok: true,
-      status: 200,
-      text: async () => JSON.stringify({ departments: [] }),
-    } as Response),
-  );
-  const entry = VENUE_SERVICE_DASHBOARD.moreScreens!.find((x) => x.screen.id === "floor-plans")!;
-  expect(entry.screen).toEqual({
-    id: "floor-plans",
-    navLabelKey: "nav.floor_plans",
-    group: "operations",
-    order: 70,
-    requiresPermission: "venue.configure",
-    readPermission: "venue.view",
-  });
+it("finds Periods and Floor plans under Departments in search", () => {
+  for (const [view, labelKey] of [
+    ["periods", "period.title"],
+    ["floor-plans", "nav.floor_plans"],
+  ]) {
+    expect(VENUE_SERVICE_DASHBOARD.searchDestinations).toContainEqual({
+      id: `venue-service:${view}`,
+      screen: "venue-operations",
+      labelKey,
+      path: `/venue-operations/view/${view}`,
+    });
+  }
   expect(VENUE_SERVICE_DASHBOARD.strings.en["nav.floor_plans"]).toBe("Floor plans");
   expect(VENUE_SERVICE_DASHBOARD.strings.es["nav.floor_plans"]).toBe("Planos de sala");
-  const liveData = new LiveData();
-  const handle = entry.create({
-    request: createRequest({ fetchImpl: fetchImpl as unknown as typeof fetch }),
-    liveData,
-  });
-  const container = document.createElement("div");
-  document.body.append(container);
-  containers.push(container);
-  render(handle.render(true), container);
-  const screen = container.querySelector("dashboard-floor-plans-screen")!;
-  expect(handle.blocksNavigation?.()).toBe(false);
-  const pending = Promise.resolve();
-  vi.spyOn(screen, "blocksNavigation").mockReturnValue(pending);
-  expect(handle.blocksNavigation?.()).toBe(pending);
-  expect(screen.api.liveData).toBe(liveData);
-  expect(screen.readOnly).toBe(true);
-  render(handle.render(), container);
-  expect(screen.readOnly).toBe(false);
-  await vi.waitFor(() => expect(fetchImpl).toHaveBeenCalled());
-  const [path, init] = (fetchImpl.mock.calls as unknown as [string, RequestInit][])[0]!;
-  expect(path).toBe("/management-api/venue-service/floor-plan-sets");
-  expect(new Headers(init.headers).get("x-waitron-live")).toBe("1");
-});
-
-it("the Periods page is read-only for a viewer and editable for a manager", async () => {
-  const model = painterModel();
-  const fetchImpl = vi.fn((path: string) =>
-    Promise.resolve({
-      ok: true,
-      status: 200,
-      text: async () =>
-        JSON.stringify(
-          path === "/management-api/stations" ||
-            path.endsWith("/menu-periods/painted-in") ||
-            path.endsWith("/special-days")
-            ? []
-            : path.endsWith("/floor-plan-sets/period-choices")
-              ? { departments: [] }
-              : model,
-        ),
-    } as Response),
-  );
-  history.replaceState(null, "", "/periods");
-  const entry = VENUE_SERVICE_DASHBOARD.moreScreens!.find((x) => x.screen.id === "periods")!;
-  expect(entry, "module contributes the Periods page").toBeDefined();
-  const liveData = new LiveData();
-  const handle = entry.create({
-    request: createRequest({ fetchImpl: fetchImpl as unknown as typeof fetch }),
-    liveData,
-  });
-  const container = document.createElement("div");
-  document.body.append(container);
-  containers.push(container);
-  render(handle.render(true), container);
-  const list = () => container.querySelector<PeriodsList>("periods-list");
-  await vi.waitFor(() => expect(list()).not.toBeNull());
-  expect(list()!.readOnly).toBe(true);
-  expect(list()!.api.liveData).toBe(liveData);
-  await vi.waitFor(() => expect(list()!.shadowRoot!.querySelector("wt-data-table")).not.toBeNull());
-  expect(list()!.shadowRoot!.querySelector("[data-test=add-period]")).toBeNull();
-  render(handle.render(false), container);
-  await list()!.updateComplete;
-  expect(list()!.readOnly).toBe(false);
-  expect(list()!.shadowRoot!.querySelector("[data-test=add-period]")).not.toBeNull();
 });
 
 it("registers Opening hours without a separate Station hours page", () => {
@@ -425,9 +357,7 @@ it("registers Opening hours without a separate Station hours page", () => {
   expect(screens.map((screen) => screen.id)).toEqual([
     "venue-operations",
     "prep-stations",
-    "floor-plans",
     "opening-hours",
-    "periods",
   ]);
   expect(customElements.get("dashboard-hours-screen")).toBeUndefined();
 });
@@ -510,19 +440,14 @@ it("declares Seasons and the Calendar’s Year, Month and Week as search destina
   );
 });
 
-it("places Prep stations after Departments and before Periods and Floor plans", () => {
+it("places Prep stations after Departments with no separate Periods or Floor plans pages", () => {
   const screens = [
     VENUE_SERVICE_DASHBOARD.screen!,
     ...VENUE_SERVICE_DASHBOARD.moreScreens!.map(({ screen }) => screen),
   ]
     .filter(({ group }) => group === "operations")
     .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
-  expect(screens.map(({ id }) => id)).toEqual([
-    "venue-operations",
-    "prep-stations",
-    "periods",
-    "floor-plans",
-  ]);
+  expect(screens.map(({ id }) => id)).toEqual(["venue-operations", "prep-stations"]);
 });
 
 it("A725 offers only Stations and Routes as Prep search destinations", () => {
@@ -678,9 +603,16 @@ it("shows supervisors the running service and just the readable tabs without req
   const plans = casaMarina();
   plans.departments[0]!.id = first.id;
   const paths: string[] = [];
+  const liveData = new LiveData();
+  const livePlans: string[] = [];
   const handle = VENUE_SERVICE_DASHBOARD.create({
     request: createRequest({
-      fetchImpl: async (input) => {
+      fetchImpl: async (input, init) => {
+        if (
+          String(input).endsWith("/floor-plan-sets") &&
+          new Headers(init?.headers).get("x-waitron-live") === "1"
+        )
+          livePlans.push(String(input));
         const url = String(input);
         paths.push(url);
         if (url === "/management-api/venue-service" || url === "/management-api/zones")
@@ -700,7 +632,7 @@ it("shows supervisors the running service and just the readable tabs without req
         return Response.json(data);
       },
     }),
-    liveData: new LiveData(),
+    liveData,
   });
   history.replaceState(null, "", "/venue-operations");
   const container = document.createElement("div");
@@ -722,7 +654,10 @@ it("shows supervisors the running service and just the readable tabs without req
   table()!.querySelector<HTMLElement>('[data-row-key="department:d1"] a.row-activate')!.click();
   const tabs = () => root.querySelector("wt-tabs");
   await expect.poll(() => tabs()?.items.map(({ key }) => key)).toEqual(["periods", "floor-plans"]);
-  expect(root.querySelector("periods-list")?.readOnly).toBe(true);
+  const periods = root.querySelector("periods-list")!;
+  expect(periods.api.liveData).toBe(liveData);
+  expect(periods.readOnly).toBe(true);
+  expect(periods.shadowRoot!.querySelector("[data-test=add-period]")).toBeNull();
   await expect
     .poll(() => root.querySelector("periods-list")?.shadowRoot?.textContent)
     .toContain("Each period's hours are on the Calendar.");
@@ -743,6 +678,8 @@ it("shows supervisors the running service and just the readable tabs without req
   expect(location.pathname).toBe("/venue-operations/department/d1/view/floor-plans");
   expect(paths).not.toContain("/management-api/venue-service");
   expect(paths).not.toContain("/management-api/zones");
+  expect(livePlans).toContain("/management-api/venue-service/floor-plan-sets");
+  expect(root.querySelector("dashboard-floor-plans-screen")?.api.liveData).toBe(liveData);
 });
 
 it("keeps department and zone setting searches for people who can configure the venue", () => {

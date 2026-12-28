@@ -9,7 +9,7 @@ import type { OpeningHoursModel } from "../menu-timetable-types.js";
 import type { FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import type { VenueServiceApi } from "./client.js";
 import { DepartmentPage } from "./department-page.js";
-import { venueReadPanel } from "./venue-departments-shell.js";
+import { resolveDepartmentTab, venueReadPanel } from "./venue-departments-shell.js";
 import { t } from "./strings.js";
 
 @customElement("department-viewer")
@@ -68,6 +68,9 @@ export class DepartmentViewer extends LitElement {
       hours();
       plans();
     };
+  }
+  protected override updated() {
+    if (this.hours) resolveDepartmentTab(this.#url, this.hours.departments);
   }
   override disconnectedCallback() {
     this.#detach?.();

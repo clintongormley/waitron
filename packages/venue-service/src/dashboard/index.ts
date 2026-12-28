@@ -16,7 +16,6 @@ import "./venue-operations-screen.js";
 import { OpeningHoursApi } from "./opening-hours-client.js";
 import "./opening-hours-screen.js";
 import "./periods-list.js";
-import type { FloorPlansScreen } from "./floor-plans-screen.js";
 import "./floor-plans-screen.js";
 import { ModelWatches } from "./model-watch.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
@@ -33,6 +32,18 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
     readPermission: "venue.view",
   },
   searchDestinations: [
+    {
+      id: "venue-service:periods",
+      screen: "venue-operations",
+      labelKey: "period.title",
+      path: "/venue-operations/view/periods",
+    },
+    {
+      id: "venue-service:floor-plans",
+      screen: "venue-operations",
+      labelKey: "nav.floor_plans",
+      path: "/venue-operations/view/floor-plans",
+    },
     ...[...departmentSettingSearchDestinations, ...zoneSettingSearchDestinations].map((item) => ({
       ...item,
       requiresPermission: "venue.configure",
@@ -176,29 +187,6 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
     },
     {
       screen: {
-        id: "floor-plans",
-        navLabelKey: "nav.floor_plans",
-        group: "operations",
-        order: 70,
-        requiresPermission: "venue.configure",
-        readPermission: "venue.view",
-      },
-      create(ctx) {
-        const api = new VenueServiceApi(ctx.request, ctx.liveData);
-        const screen = createRef<FloorPlansScreen>();
-        return {
-          blocksNavigation: () => screen.value?.blocksNavigation() ?? false,
-          render: (readOnly = false) =>
-            html`<dashboard-floor-plans-screen
-              ${ref(screen)}
-              .api=${api}
-              .readOnly=${readOnly}
-            ></dashboard-floor-plans-screen>`,
-        };
-      },
-    },
-    {
-      screen: {
         id: "opening-hours",
         navLabelKey: "nav.calendar",
         group: "overview",
@@ -217,23 +205,6 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
               .readOnly=${readOnly}
               .calendar=${calendar}
             ></dashboard-opening-hours-screen>`,
-        };
-      },
-    },
-    {
-      screen: {
-        id: "periods",
-        navLabelKey: "period.title",
-        group: "operations",
-        order: 50,
-        requiresPermission: "venue.configure",
-        readPermission: "venue.view",
-      },
-      create(ctx) {
-        const api = new OpeningHoursApi(ctx.request, ctx.liveData);
-        return {
-          render: (readOnly = false) =>
-            html`<periods-list .api=${api} .readOnly=${readOnly}></periods-list>`,
         };
       },
     },

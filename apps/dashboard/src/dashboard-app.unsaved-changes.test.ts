@@ -1,3 +1,4 @@
+import { deep, venueServiceModel } from "./testing/department-receipt-app-fixture.js";
 // Folder Rename checks the Products side menu.
 // itemEditLink tests cover Ctrl-, Cmd- and middle-click.
 import { published } from "@waitron/customer-menu/testing";
@@ -3149,6 +3150,7 @@ it("pressing Menus in the menu clears the live menu window's words", async () =>
   await expect.poll(() => menus()?.querySelector("dashboard-menu-patch-dialog")?.open).toBe(false);
 });
 
+const floorPlansPage = "/venue-operations/department/bar/view/floor-plans";
 async function editFloorPlanName(save = async () => {}) {
   const m = await mount(
     {
@@ -3166,6 +3168,17 @@ async function editFloorPlanName(save = async () => {}) {
       }),
     },
     async (url, method) => {
+      if (url === "/management-api/zones") return [] as never;
+      if (url === "/management-api/venue-service")
+        return venueServiceModel(undefined, [
+          {
+            id: "inside",
+            name: "Inside",
+            departmentId: "bar",
+            departmentName: "Bar",
+            serviceMode: "table_tab",
+          },
+        ]) as never;
       if (url === "/management-api/venue-service/floor-plan-sets")
         return {
           departments: [
@@ -3190,13 +3203,13 @@ async function editFloorPlanName(save = async () => {}) {
       throw new Error(url);
     },
   );
-  const address = "/floor-plans/rename/one";
-  await navigationGuardFor(window)!.write("/floor-plans");
+  const address = floorPlansPage + "/rename/one";
+  await navigationGuardFor(window)!.write(floorPlansPage);
   await navigationGuardFor(window)!.write(address);
   const form = () =>
-    m.app
-      .shadowRoot!.querySelector("dashboard-floor-plans-screen")
-      ?.shadowRoot?.querySelector("dashboard-floor-plan-set-dialog")?.shadowRoot;
+    deep(m.app.shadowRoot!, "dashboard-floor-plans-screen")?.shadowRoot?.querySelector(
+      "dashboard-floor-plan-set-dialog",
+    )?.shadowRoot;
   const field = () => form()?.querySelector('[name="name"]')?.shadowRoot?.querySelector("input");
   await expect.poll(() => field()?.value).toBe("Lunch");
   await userEvent.fill(field()!, "New lunch");
@@ -3230,7 +3243,7 @@ it.each(["saved", "refused"])(
       );
     } else {
       pending.resolve();
-      await expect.poll(() => location.pathname).toBe("/floor-plans");
+      await expect.poll(() => location.pathname).toBe(floorPlansPage);
     }
   },
 );
@@ -3245,7 +3258,7 @@ it("keeps a floor plan name on Back, discards it and restores the saved name on 
   history.back();
   await expect.poll(() => m.question.open).toBe(true);
   await choose(m, "discard");
-  await expect.poll(() => location.pathname).toBe("/floor-plans");
+  await expect.poll(() => location.pathname).toBe(floorPlansPage);
   history.forward();
   await expect.poll(() => location.pathname).toBe(address);
   await expect.poll(() => field()?.value).toBe("Lunch");

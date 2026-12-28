@@ -909,6 +909,7 @@ export class FloorPlansScreen extends LitElement {
     return keyed(
       editing,
       html`<dashboard-floor-plan-set-dialog
+        .draftParent=${this}
         .open=${true}
         .busy=${this.busy}
         .mode=${editing.mode}

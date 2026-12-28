@@ -150,6 +150,14 @@ const request = (async (path: string) => {
     return [];
   throw new Error(`Unexpected search fixture request ${path}`);
 }) as DashboardRequest;
+const periodsPage = "/venue-operations/department/restaurant/view/periods";
+const periodsList = (el: DashboardApp) =>
+  deep(el.shadowRoot!, "periods-list") as HTMLElementTagNameMap["periods-list"] | null;
+async function clickCalendar(el: DashboardApp) {
+  await userEvent.click(
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-opening-hours]")!,
+  );
+}
 async function mount(
   options: {
     path?: string;
@@ -204,7 +212,8 @@ async function mount(
   );
   await vi.waitFor(() =>
     expect(
-      el.shadowRoot!.querySelector(
+      deep(
+        el.shadowRoot!,
         options.waitForScreen ??
           (options.path === "/menus"
             ? "dashboard-menus-screen"
@@ -488,22 +497,32 @@ it.each(["light", "dark"] as const)(
   "searching peri finds and opens the Periods page (%s)",
   async (theme) => {
     const { el } = await mount({ theme });
-    expect(el.shadowRoot!.querySelector("[data-test=nav-periods]")).not.toBeNull();
+    expect(el.shadowRoot!.querySelector("[data-test=nav-periods]")).toBeNull();
     await search(el, "peri");
-    expect(el.shadowRoot!.querySelector("[data-test=nav-periods]")).not.toBeNull();
-    await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-periods]")!);
+    await userEvent.click(result(el, "venue-service:periods")!);
     await vi.waitFor(() =>
       expect(
-        el
-          .shadowRoot!.querySelector("periods-list")
+        periodsList(el)
           ?.shadowRoot?.querySelector("wt-data-table")
           ?.shadowRoot?.querySelector("a.row-activate"),
       ).toBeTruthy(),
     );
-    expect(location.pathname).toBe("/periods");
-    await expectNoA11yViolations(el.shadowRoot!.querySelector("periods-list")!);
+    expect(location.pathname).toBe(periodsPage);
+    await expectNoA11yViolations(periodsList(el)!);
   },
 );
+it("opens the new period form from its saved address", async () => {
+  const { el } = await mount({ path: "/periods/view/new" });
+  await expect.poll(() => location.pathname).toBe(periodsPage + "/period/new");
+  await expect.poll(() => deep(el.shadowRoot!, "period-dialog")).toBeTruthy();
+});
+it("searching for Floor plans finds the department destination", async () => {
+  const { el } = await mount();
+  expect(el.shadowRoot!.querySelector("[data-test=nav-floor-plans]")).toBeNull();
+  await search(el, "floor plans");
+  await userEvent.click(result(el, "venue-service:floor-plans")!);
+  await expect.poll(() => location.pathname).toContain("/venue-operations/department/restaurant");
+});
 it.each(["light", "dark"] as const)(
   "real search destinations fit phones and desktops in both languages (%s)",
   async (theme) => {
@@ -539,9 +558,7 @@ it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
   "whether the real shell protects the Calendar season draft on %s",
   async (way) => {
     const { el } = await mount({ path: "/periods" });
-    await userEvent.click(
-      el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-opening-hours]")!,
-    );
+    await clickCalendar(el);
     await expect.poll(() => calendarChips(el)?.seasons.map(({ name }) => name)).toEqual(["Spring"]);
     const withinYear = way === "Back within Calendar";
     if (withinYear) await navigationGuardFor(window)!.write("/opening-hours/view/year/year/2027");
@@ -566,12 +583,12 @@ it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
       );
       expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);
       history.back();
-      await expect.poll(() => location.pathname).toBe("/periods");
+      await expect.poll(() => location.pathname).toBe(periodsPage);
       return;
     }
     const leave = () => {
       if (way !== "sidebar") history.back();
-      else el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-periods]")!.click();
+      else el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-venue-operations]")!.click();
     };
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
     leave();
@@ -596,7 +613,9 @@ it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
       await expect.poll(() => location.pathname).toBe(calendarPath);
       history.back();
     }
-    await expect.poll(() => location.pathname).toBe(withinYear ? "/opening-hours" : "/periods");
+    await expect
+      .poll(() => location.pathname)
+      .toBe(withinYear ? "/opening-hours" : way === "sidebar" ? "/venue-operations" : periodsPage);
     await expect.poll(editor).toBeFalsy();
     expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);
   },
@@ -652,7 +671,7 @@ it("uses phone rows for periods when the dashboard sidebar leaves less than 600 
     const toggle = el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-toggle]")!;
     if (toggle.getAttribute("aria-expanded") !== "true") await userEvent.click(toggle);
     await expect.poll(() => toggle.getAttribute("aria-expanded")).toBe("true");
-    const periods = el.shadowRoot!.querySelector("periods-list")!;
+    const periods = periodsList(el)!;
     await expect.poll(() => periods.getBoundingClientRect().width).toBeLessThan(600);
     expect(periods.getBoundingClientRect().width).toBeGreaterThan(300);
     await expect
@@ -698,7 +717,7 @@ it("opens the week after Add and can reopen it from Set hours after Cancel", asy
       return request(path, method, body, options);
     }) as DashboardRequest,
   });
-  const periods = () => el.shadowRoot!.querySelector("periods-list")?.shadowRoot;
+  const periods = () => periodsList(el)?.shadowRoot;
   const add = () => periods()?.querySelector<HTMLElement>("[data-test=add-period]");
   await expect.poll(() => add()?.hasAttribute("disabled")).toBe(false);
   await userEvent.click(add()!);
@@ -719,7 +738,7 @@ it("opens the week after Add and can reopen it from Set hours after Cancel", asy
   const painter = () => calendar(el).shadowRoot!.querySelector("season-painter")?.shadowRoot;
   for (const entry of ["after Add", "after Set hours"]) {
     await expect.poll(() => location.pathname).toBe(href);
-    expect(location.search).toBe("?back=/periods");
+    expect(location.search).toBe("?back=" + encodeURIComponent(periodsPage));
     const brush = () => painter()?.querySelector("paint-grid")?.chosen;
     await expect.poll(brush).toBe("brunch");
     const cancel = () =>
@@ -728,7 +747,7 @@ it("opens the week after Add and can reopen it from Set hours after Cancel", asy
         ?.shadowRoot?.querySelector<HTMLElement>("[data-test=cancel]");
     await expect.poll(cancel).toBeTruthy();
     await userEvent.click(cancel()!);
-    await expect.poll(() => location.pathname).toBe("/periods");
+    await expect.poll(() => location.pathname).toBe(periodsPage);
     const setHours = () =>
       periods()
         ?.querySelector("wt-data-table")
@@ -752,7 +771,7 @@ it("a direct Painted in address closes to Periods without stepping outside this 
   const frame = painter()!.shadowRoot!.querySelector("painter-frame")!;
   await frame.updateComplete;
   await userEvent.click(frame.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!);
-  await vi.waitFor(() => expect(location.pathname).toBe("/periods"));
+  await vi.waitFor(() => expect(location.pathname).toBe(periodsPage));
   expect(back).not.toHaveBeenCalled();
 });
 describe("inline period editing inside the real shell", () => {
@@ -856,12 +875,12 @@ it.each(["parent", "Back", "sidebar", "Cancel"])(
   "the real shell protects a Periods page draft on %s",
   async (way) => {
     const { el } = await mount({ path: "/periods" });
-    const screen = el.shadowRoot!.querySelector("periods-list")!;
+    const screen = periodsList(el)!;
     await expect.poll(() => screen.shadowRoot!.querySelector("wt-data-table")).not.toBeNull();
     const table = screen.shadowRoot!.querySelector("wt-data-table")!;
     await expect.poll(() => table.shadowRoot!.querySelector("a.row-activate")).not.toBeNull();
     await userEvent.click(table.shadowRoot!.querySelector<HTMLElement>("a.row-activate")!);
-    await expect.poll(() => location.pathname).toBe("/periods/period/lunch");
+    await expect.poll(() => location.pathname).toBe(periodsPage + "/period/lunch");
     const editor = screen.shadowRoot!.querySelector("period-dialog")!;
     await editor.updateComplete;
     const input = editor.shadowRoot!.querySelector<WtInput>("[name=name]")!;
@@ -881,20 +900,16 @@ it.each(["parent", "Back", "sidebar", "Cancel"])(
         );
       else if (way === "parent")
         await userEvent.click(screen.shadowRoot!.querySelector<HTMLElement>("a.parent")!);
-      else
-        await userEvent.click(
-          el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-opening-hours]")!,
-        );
+      else await clickCalendar(el);
     };
     await leave();
     const question = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
     await expect.poll(() => question.open).toBe(true);
     await userEvent.click(question.shadowRoot!.querySelector<HTMLElement>("[data-choice=keep]")!);
     await expect.poll(() => question.open).toBe(false);
-    expect(location.pathname).toBe("/periods/period/lunch");
+    expect(location.pathname).toBe(periodsPage + "/period/lunch");
     expect(
-      el
-        .shadowRoot!.querySelector("periods-list")!
+      periodsList(el)!
         .shadowRoot!.querySelector("period-dialog")!
         .shadowRoot!.querySelector<WtInput>("[name=name]")!.value,
     ).toBe("Late lunch");
@@ -905,14 +920,14 @@ it.each(["parent", "Back", "sidebar", "Cancel"])(
     );
     await expect
       .poll(() => location.pathname)
-      .toBe(way === "sidebar" ? "/opening-hours" : "/periods");
+      .toBe(way === "sidebar" ? "/opening-hours" : periodsPage);
     expect(leaveCoordinatorFor(el)!.isDirty()).toBe(false);
   },
 );
 
 it("returns a dirty Periods editor to the list when a session refresh removes editing access", async () => {
   const { el, session, getMe } = await mount({ path: "/periods/period/lunch" });
-  const screen = el.shadowRoot!.querySelector("periods-list")!;
+  const screen = periodsList(el)!;
   await expect.poll(() => screen.shadowRoot!.querySelector("period-dialog")).not.toBeNull();
   const editor = screen.shadowRoot!.querySelector("period-dialog")!;
   await editor.updateComplete;
@@ -929,9 +944,9 @@ it("returns a dirty Periods editor to the list when a session refresh removes ed
   session.permissions = ["venue.view"];
   document.dispatchEvent(new Event("visibilitychange"));
   await expect.poll(() => getMe.mock.calls.length).toBeGreaterThan(reads);
-  const current = () => el.shadowRoot!.querySelector("periods-list")!;
+  const current = () => periodsList(el)!;
   await expect.poll(() => current()?.readOnly).toBe(true);
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect.poll(() => location.pathname).toBe(periodsPage);
   expect(screen.isConnected).toBe(false);
   expect(current().shadowRoot!.querySelector("period-dialog")).toBeNull();
   expect(current().shadowRoot!.querySelector("wt-data-table")!.closest("[hidden]")).toBeNull();
