@@ -941,3 +941,16 @@ it.each([
   expect(text).toContain("Backup failed.");
   if (isTTY) expect(text).toContain('type "upgrade" within 60 seconds');
 });
+
+it("refuses a silent terminal after one minute", async () => {
+  const { PassThrough } = await import("node:stream");
+  const input = new PassThrough();
+  input.isTTY = true;
+  vi.useFakeTimers();
+  onTestFinished(() => vi.useRealTimers());
+  const choice = confirmBackupRisk("Backup failed.", input, new PassThrough());
+  const refused = expect(choice).rejects.toThrow("not confirmed");
+  await vi.advanceTimersByTimeAsync(60_000);
+  input.end("upgrade\n");
+  await refused;
+});

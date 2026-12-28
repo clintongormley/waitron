@@ -1,4 +1,3 @@
-import { setTimeout, clearTimeout } from "node:timers";
 import { createInterface } from "node:readline";
 import * as fs from "node:fs/promises";
 import { realpathSync } from "node:fs";
@@ -410,10 +409,10 @@ export async function confirmBackupRisk(reason, input = process.stdin, output = 
     );
     const confirmed = await new Promise((resolve) => {
       const finish = (answer) => {
-        clearTimeout(timer);
+        globalThis.clearTimeout(timer);
         resolve(answer === "upgrade");
       };
-      const timer = setTimeout(finish, 60_000);
+      const timer = globalThis.setTimeout(finish, 60_000);
       lines.once("line", finish);
       lines.once("close", finish);
       lines.once("error", finish);

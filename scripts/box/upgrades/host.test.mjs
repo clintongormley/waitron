@@ -2510,7 +2510,7 @@ describe("a chosen version that does not open", () => {
       if (file === "systemctl") return { stdout: "inactive\ninactive\n" };
       calls.push(args);
       if (args.includes("exec") && args.includes("app") && args.includes("node"))
-        return { stdout: docker.backup?.() ?? "current" };
+        return { stdout: (await docker.backup?.()) ?? "current" };
       if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
       const name = services.find((service) => args.includes(`${service}-id`));
       if (args.includes("ps")) {
@@ -2648,6 +2648,23 @@ describe("a chosen version that does not open", () => {
     box.docker.stopping = () => box.sql(SALE);
     expect(await box.applyByHand(() => false)).toMatchObject({ target: "candidate" });
     expect(box.count("sales")).toBe(2);
+  });
+
+  it("uses the installed server socket and tells the operator about the wait", async () => {
+    const box = await night();
+    const messages = vi.spyOn(process.stderr, "write");
+    onTestFinished(() => messages.mockRestore());
+    box.docker.backup = async () => {
+      await delay(1100);
+      return "current";
+    };
+    expect(await box.applyByHand()).toMatchObject({ target: "candidate" });
+    const boot = readFileSync(new URL("../../../apps/server/src/boot.ts", import.meta.url), "utf8");
+    const socket = boot.match(/listenForUpgradeBackup\(\s*"([^"]+)"/)?.[1];
+    expect(socket).toBeTruthy();
+    const request = box.calls.find((args) => args.includes("exec") && args.includes("app"));
+    expect(request.at(-1)).toContain(socket);
+    expect(messages).toHaveBeenCalledWith(expect.stringContaining("up to 20 minutes"));
   });
 
   it("keeps serving on backup failure until the operator agrees to proceed", async () => {
