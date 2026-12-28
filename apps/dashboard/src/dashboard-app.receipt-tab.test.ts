@@ -343,8 +343,7 @@ it("a receipt refusal from the scrolled footer focuses its field below the tabs 
   const changes = vi.fn();
   form.addEventListener("department-tab-change", changes);
   await editReceipt(editor, "email", "new@example.com");
-  const department = departmentDialog(app)!;
-  const body = department.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const body = app.shadowRoot!.querySelector<HTMLElement>("main.main")!;
   body.scrollTop = body.scrollHeight;
   await userEvent.click(page.elementLocator(receiptSave(editor)));
   await expect.poll(() => editor.saving).toBe(true);
@@ -382,7 +381,7 @@ it("a last-language footer refusal at phone width leaves its focused textarea in
             )
           : undefined,
     });
-    const body = department.shadowRoot!.querySelector<HTMLElement>(".body")!;
+    const body = app.shadowRoot!.querySelector<HTMLElement>("main.main")!;
     const refused = receiptField(editor, "footerMessage-ca-ES");
     const textarea = refused.shadowRoot!.querySelector("textarea")!;
     const inView = () => {
@@ -392,7 +391,11 @@ it("a last-language footer refusal at phone width leaves its focused textarea in
         .shadowRoot!.querySelector("wt-tabs")!
         .shadowRoot!.querySelector(".tab-row")!
         .getBoundingClientRect();
-      return field.top >= Math.max(shown.top, strip.bottom) && field.bottom <= shown.bottom;
+      return (
+        field.top >= Math.max(shown.top, strip.bottom) &&
+        field.bottom <=
+          department.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect().top
+      );
     };
     await editReceipt(editor, "footerMessage-ca-ES", "Draft");
     textarea.blur();

@@ -257,11 +257,16 @@ it("a requested description focus waits for the field and gives way to a click o
 it("a requested description focus lands on the field once the editor offers it", async () => {
   const { el, form } = await mount();
   const editor = await supplyReceiptEditor(el, form);
+  el.refreshing = true;
+  await el.updateComplete;
   form.focusDescription();
   await form.updateComplete;
   editor.offerDescription("Dining service");
   await expect.poll(() => descriptionField(form)?.value).toBe("Dining service");
   const field = descriptionField(form)!;
+  await field.updateComplete;
+  expect(field.shadowRoot!.activeElement).toBeNull();
+  el.refreshing = false;
   await expect
     .poll(() => field.shadowRoot!.activeElement)
     .toBe(field.shadowRoot!.querySelector("input"));

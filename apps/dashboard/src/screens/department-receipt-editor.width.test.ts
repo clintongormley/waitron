@@ -67,6 +67,10 @@ it.each([1280, 390])(
       const opening = native()!.getBoundingClientRect().width;
       expect(opening).toBeGreaterThan(0);
       expect(opening).toBeLessThanOrEqual(width);
+      expect(opening).toBeCloseTo(
+        (native()!.getRootNode() as ShadowRoot).host.getBoundingClientRect().width,
+        0,
+      );
       read.resolve(structuredClone(receiptModel));
       await expect.poll(() => receiptRoot(el).querySelector("[name=email]")).toBeTruthy();
       await expect.poll(() => previews).toBe(1);

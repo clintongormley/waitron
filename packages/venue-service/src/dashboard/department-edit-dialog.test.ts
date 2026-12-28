@@ -218,12 +218,16 @@ it("an old cancel event cannot dismiss the replacement department", async () => 
   await el.updateComplete;
   const next = el.shadowRoot!.querySelector("department-settings")!;
   await next.updateComplete;
+  await editDepartmentField(next, "name", "Deli draft");
   expect(next.isConnected).toBe(true);
   form.dispatchEvent(
     new CustomEvent("cancelled", { detail: { departmentId: "d1" }, bubbles: true, composed: true }),
   );
   await el.updateComplete;
   expect(next.isConnected).toBe(true);
+  expect(
+    next.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!.value,
+  ).toBe("Deli draft");
   expect(closed).not.toHaveBeenCalled();
 });
 

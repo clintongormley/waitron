@@ -76,6 +76,10 @@ describe.each(["light", "dark"] as const)("department phone bounds (%s)", (theme
       await fields.updateComplete;
       for (const field of form.shadowRoot!.querySelectorAll("wt-input")) inside(field, bounds);
       await selectDepartmentTab(form, "service");
+      await page.viewport(844, 390);
+      const panel = el.shadowRoot!.querySelector(".body")!;
+      expect(panel.scrollHeight).toBeLessThanOrEqual(panel.clientHeight);
+      await page.viewport(390, 1100);
       for (const field of fields.shadowRoot!.querySelectorAll("wt-segmented-control, wt-switch"))
         inside(field, bounds);
       if (locale === "es") {

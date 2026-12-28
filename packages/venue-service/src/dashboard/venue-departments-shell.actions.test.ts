@@ -336,6 +336,10 @@ it("cancelling zone Edit returns focus to the originating zone menu", async () =
   await expect
     .poll(() => restored.shadowRoot!.activeElement)
     .toBe(restored.shadowRoot!.querySelector("button"));
+  history.forward();
+  await expect.poll(() => shell.shadowRoot!.querySelector("zone-edit-dialog")?.zoneId).toBe("z1");
+  emit(shell.shadowRoot!.querySelector("zone-edit-dialog")!, "closed", { zoneId: "z1" });
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
 });
 it("a late refresh refusal does not hide a newer successfully delivered snapshot", async () => {
   const { shell } = await mount();
@@ -444,6 +448,9 @@ it("a saved department edit returns focus to the same row menu after refresh", a
   const { table } = await listTable(shell);
   table.shadowRoot!.querySelector<HTMLElement>("[data-test=open-department-d1]")!.click();
   const form = await departmentForm(shell);
+  expect(
+    shell.shadowRoot!.querySelector("department-page")!.shadowRoot!.activeElement?.tagName,
+  ).toBe("H1");
   const next = view();
   next.departments[0]!.name = "Brunch";
   loaded(next);
@@ -681,4 +688,34 @@ it("saving a renamed zone returns focus to its row on Details after the rows reo
   await expect
     .poll(() => root.activeElement?.closest("tr")?.getAttribute("data-row-key"))
     .toBe("zone:z1");
+});
+it("returns to Add zone when a deleted row disappears from Details", async () => {
+  const { shell, loaded } = await mount("/venue-operations/department/d1");
+  const { list, table } = await listTable(await departmentForm(shell));
+  table.shadowRoot!.querySelector<HTMLElement>("[data-test=delete-zone-z1]")!.click();
+  const dialog = await dialogs(shell);
+  expect(dialog.dialog?.kind).toBe("delete-zone");
+  const next = view();
+  next.zones.shift();
+  next.floorZones.shift();
+  loaded(next);
+  emit(dialog, "saved", { zoneId: "z1" });
+  await expect.poll(() => shell.model.zones.length).toBe(1);
+  await expect
+    .poll(() => list.shadowRoot!.activeElement)
+    .toBe(list.shadowRoot!.querySelector("[data-test=add-zone-d1]"));
+});
+it("places focus on the department heading after Try again succeeds", async () => {
+  const { shell } = await mount("/venue-operations/department/d1");
+  shell.retry = async () => {
+    shell.readFailure = null;
+  };
+  shell.readFailure = { error: new Error("offline") };
+  await shell.updateComplete;
+  const button = shell.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!;
+  button.focus();
+  await userEvent.keyboard("{Enter}");
+  await expect.poll(() => shell.readFailure).toBeNull();
+  const root = shell.shadowRoot!.querySelector("department-page")!.shadowRoot!;
+  await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
 });

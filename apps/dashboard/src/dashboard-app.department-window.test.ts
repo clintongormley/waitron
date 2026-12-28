@@ -23,6 +23,13 @@ it.each([
   await page.viewport(width, 844);
   const { app, department, editor } = await mountReceiptTab({
     locale,
+    zones: Array.from({ length: 6 }, (_, i) => ({
+      id: "z" + i,
+      name: "Zone " + i,
+      departmentId: "bar",
+      departmentName: "Bar",
+      serviceMode: "table_tab",
+    })),
     departments: [
       { id: "bar", name: "Bar" },
       { id: "dining", name: "Dining room" },
@@ -34,7 +41,7 @@ it.each([
   await userEvent.click(page.elementLocator(tabs.shadowRoot!.querySelector(`[data-key=${tab}]`)!));
   await expect.poll(() => form.tab).toBe(tab);
   await department.updateComplete;
-  const body = department.shadowRoot!.querySelector<HTMLElement>(".body")!;
+  const body = app.shadowRoot!.querySelector<HTMLElement>("main.main")!;
   const panel = form.shadowRoot!.querySelector<HTMLElement>(`[slot=${tab}]`)!;
   const filler = document.createElement("div");
   filler.style.height = "1800px";
@@ -55,12 +62,17 @@ it.each([
     expect(native.left).toBeGreaterThanOrEqual(0);
     expect(native.right).toBeLessThanOrEqual(width);
   }
-  const before = [heading, strip, actions].map((el) => el.getBoundingClientRect().top);
+  body.scrollTop = 0;
+  const save = controls[1]!.getBoundingClientRect();
+  expect(department.shadowRoot!.elementFromPoint(save.right - 17, save.top + 12)).toBe(controls[1]);
+  const before = actions.getBoundingClientRect().top;
   const contentBefore = filler.getBoundingClientRect().top;
   body.scrollTop = 400;
   expect(body.scrollTop).toBe(400);
   expect(filler.getBoundingClientRect().top).toBe(contentBefore - 400);
-  expect([heading, strip, actions].map((el) => el.getBoundingClientRect().top)).toEqual(before);
+  expect(actions.getBoundingClientRect().top).toBe(before);
+  expect(strip.getBoundingClientRect().top).toBe(body.getBoundingClientRect().top);
+  expect(heading.getBoundingClientRect().bottom).toBeLessThan(0);
   expect(heading.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     strip.getBoundingClientRect().top,
   );

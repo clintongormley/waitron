@@ -20,15 +20,13 @@ export class DepartmentPage extends LitElement {
         flex-direction: column;
         --wt-field-max-width: var(--wt-form-max-width);
         min-width: 0;
-        max-block-size: calc(100dvh - var(--wt-tap-min) - 2 * var(--wt-space-4));
       }
       h1 {
         overflow-wrap: anywhere;
         margin-block: 0 var(--wt-space-4);
       }
       .body {
-        overflow: auto;
-        min-block-size: 0;
+        isolation: isolate;
       }
       wt-form-actions {
         flex: none;

@@ -1,8 +1,8 @@
 import { RetryFocus } from "./retry-focus.js";
 import { ListRefusalActions } from "@waitron/ui/src/list-refusal-actions.js";
-import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
-import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
-import { currentLocale, readFailure, type DashboardPanelRenderer } from "@waitron/dashboard-kit";
+import { firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
+import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
+import { type DashboardPanelRenderer } from "@waitron/dashboard-kit";
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { cache } from "lit/directives/cache.js";
@@ -17,7 +17,8 @@ import {
 import type { VenueServiceApi, VenueServiceModel, VenueServiceView } from "./client.js";
 import { t } from "./strings.js";
 import { closeLinkedPainter } from "./opening-hours-paths.js";
-import "./departments-list.js";
+import { venueReadPanel } from "./departments-list.js";
+export { venueReadPanel };
 import "./department-page.js";
 import {
   offeredDepartmentTabs,
@@ -41,17 +42,6 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
     : view === "service" || view === "tables" || view === "transfers" || view === "receipt"
       ? view
       : undefined;
-
-export function venueReadPanel(failure: { error: unknown } | null, retry: () => Promise<void>) {
-  if (!failure) return nothing;
-  const { message, unreachable } = readFailure(failure.error, t("venue.load_error"), "");
-  return firstReadNotice(
-    unreachable ? "unreachable" : { failed: message },
-    readStateCopy(currentLocale()),
-    retry,
-    true,
-  );
-}
 
 @customElement("venue-departments-shell")
 export class VenueDepartmentsShell extends LitElement {
@@ -120,6 +110,11 @@ export class VenueDepartmentsShell extends LitElement {
   }
   async listHeading() {
     await this.updateComplete;
+    const page = this.renderRoot.querySelector("department-page");
+    if (page) {
+      await page.updateComplete;
+      return page.shadowRoot?.querySelector("h1");
+    }
     const list = this.renderRoot.querySelector("departments-list");
     await list?.updateComplete;
     return list?.shadowRoot?.querySelector("h2");
@@ -321,6 +316,8 @@ export class VenueDepartmentsShell extends LitElement {
     const root = opener?.getRootNode();
     const zoneId = root instanceof ShadowRoot ? root.host.getAttribute("data-zone-id") : null;
     const sameRow = zoneId === null || (dialog && "row" in dialog && zoneId === dialog.row.id);
+    if (dialog?.kind === "delete-zone" && this.departmentId && (!opener?.isConnected || !sameRow))
+      return this.#restoreFocus(undefined, false, this.departmentId);
     const target =
       opener?.isConnected && sameRow
         ? opener
@@ -432,6 +429,7 @@ export class VenueDepartmentsShell extends LitElement {
     if (this.#url.read("dashboard") !== "venue-operations") return;
     const previous = this.departmentId;
     const previousZone = this.zone;
+    const fromDetails = this.view === "settings";
     this.departmentId = this.#url.read("department") ?? "";
     const view = this.#url.read("view");
     this.view =
@@ -444,7 +442,9 @@ export class VenueDepartmentsShell extends LitElement {
         : "settings";
     this.unknownView = this.view === "settings" ? view : null;
     this.zone = this.#url.read("zone") ?? "";
-    if (this.#detailsOrigin && previousZone !== this.zone) {
+    if (fromDetails && this.departmentId === previous && this.view === "zones" && this.zone)
+      this.#detailsOrigin = { kind: "zone", id: this.zone, row: true };
+    else if (this.#detailsOrigin && previousZone !== this.zone) {
       const origin = this.#detailsOrigin;
       this.#detailsOrigin = undefined;
       if (this.departmentId === previous && this.view === "settings") {
@@ -480,6 +480,8 @@ export class VenueDepartmentsShell extends LitElement {
     await this.#navigate({ department: id, view: null, zone: null });
     if (this.#current(generation) && this.departmentId === id && tabOf(this.view)) {
       this.#editorOrigin = { kind: "department", id, row: !!opener };
+      const heading = await this.listHeading();
+      if (heading && this.departmentId === id) focusAsHeading(heading);
     }
   }
   async #openZone(event: CustomEvent<{ zoneId: string; opener?: HTMLElement }>) {

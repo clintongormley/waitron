@@ -209,15 +209,22 @@ describe("department list", () => {
         el.remove();
         vi.useRealTimers();
       });
-      el.api = new VenueServiceApi(vi.fn().mockImplementation(async () => structuredClone(hours)));
+      const read = vi.fn().mockImplementation(async () => structuredClone(hours));
+      el.api = new VenueServiceApi(read);
       const text = () =>
         table(el).shadowRoot!.querySelector<HTMLElement>('[data-row-key="department:d1"]')!
           .innerText;
       await expect.poll(text).toContain("Lunch until 16:00");
+      read.mockRejectedValueOnce(new Error("offline"));
+      await vi.advanceTimersByTimeAsync(60_000);
+      const retry = () => el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]");
+      expect(retry()).not.toBeNull();
+      expect(text()).toContain("Lunch until 16:00");
       department.runningPeriodId = null;
       delete department.runningPeriodEndsAt;
-      await vi.advanceTimersByTimeAsync(60_000);
+      retry()!.click();
       await expect.poll(text).toContain("Closed now");
+      expect(retry()).toBeNull();
       expect(text()).not.toContain("Lunch");
       hours.clockReadable = false;
       await vi.advanceTimersByTimeAsync(60_000);
@@ -691,7 +698,7 @@ describe("department list", () => {
         Node.DOCUMENT_POSITION_FOLLOWING,
     ).toBeTruthy();
   });
-  it("omits the move action when no other department is active", async () => {
+  it("offers Edit and Delete for zones in the only active department", async () => {
     const el = await details({
       ...model,
       departments: model.departments.map((department) => ({
@@ -701,6 +708,7 @@ describe("department list", () => {
     });
     const menu = find(el, 'wt-row-actions[data-zone-id="z1"]')!;
     expect(menu.querySelector('[data-test="edit-zone-z1"]')).not.toBeNull();
+    expect(menu.querySelector('[data-test="delete-zone-z1"]')).not.toBeNull();
     expect(menu.querySelector('[data-test="move-to-department-z1"]')).toBeNull();
   });
 
