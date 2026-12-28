@@ -302,6 +302,11 @@ describe("each block's first line and its button", () => {
     expect(failed.continuous?.reason).toContain("Waitron Cloud");
   });
 
+  it("gives the cause without repeating the failed start", () => {
+    const alerts = [alert("backup.stream_settings_unusable", { toCloud: true })];
+    expect(front({ alerts }).continuous?.reason).toBe("Its settings could not be used safely.");
+  });
+
   it("opens Cloud services for a refused Cloud copy without offering personal storage repairs", () => {
     const cloud = running({ toCloud: true });
     const refused = front({

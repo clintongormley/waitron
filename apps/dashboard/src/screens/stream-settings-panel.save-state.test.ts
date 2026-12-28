@@ -283,3 +283,12 @@ it("switches from personal storage to Cloud without testing or resubmitting cred
   await chooseOption(choice(), "cloud");
   expect(await state(el)).toEqual(quiet);
 });
+
+it("keeps the saved location visible when Cloud refuses the switch", async () => {
+  const turnOffStream = vi.fn().mockRejectedValue({ code: "cloud.unavailable" });
+  const el = await openEditor(stubApi({ ...ON, cloudAvailable: true }, { turnOffStream }));
+  await chooseOption(q(el, "wt-combobox")!, "cloud");
+  await press(el);
+  expect(turnOffStream).toHaveBeenCalledWith("cloud");
+  expect(q(el, "[data-test=location]")?.textContent?.trim()).toBe("venue-copy");
+});

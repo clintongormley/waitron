@@ -576,11 +576,19 @@ export class StreamSettingsPanel extends LitElement {
     const connect = detail.fault?.action === "connect_cloud";
     const cloudAction = connect || detail.fault?.action === "open_cloud";
     const retry = s.configured && !this.editing && !cloudAction && canRetryStream(s.status);
+    const location =
+      s.bucket || s.status.toCloud
+        ? html`<div>
+            <p class="hint">${t("stream.location")}</p>
+            <p class="location" data-test="location">${s.bucket?.bucket ?? "Waitron Cloud"}</p>
+          </div>`
+        : nothing;
     return html`
       ${
         s.configured
           ? html`<div class="box">
               ${this.#renderStatus(s, detail)}
+              ${this.editing && this.#useCloud && refusal ? location : nothing}
               ${s.bucket === null && !s.status.toCloud ? html`<p data-test="settings-incomplete">${t("stream.settings_incomplete")}</p>` : nothing}
               ${
                 retry
@@ -615,16 +623,7 @@ export class StreamSettingsPanel extends LitElement {
         !s.configured || this.editing
           ? this.#renderForm(s.configured, refusal)
           : html` <div class="box">
-              ${
-                s.bucket || s.status.toCloud
-                  ? html`<div>
-                      <p class="hint">${t("stream.location")}</p>
-                      <p class="location" data-test="location">
-                        ${s.bucket?.bucket ?? "Waitron Cloud"}
-                      </p>
-                    </div>`
-                  : nothing
-              }
+              ${location}
               <wt-button
                 class="end"
                 variant="secondary"
