@@ -526,6 +526,9 @@ describe("with more than a thousand matches", () => {
       expect.soft(first, type).toMatchObject({ total: 1_000, more: true });
     }
     const paid = { type: "paid", preset: "any" };
+    const quiet = await search("", { ...paid, staffId: venue.supervisorId });
+    expect(quiet).toMatchObject({ total: 0, rows: [] });
+    expect(quiet).not.toHaveProperty("more");
     const first = await search("", paid);
     expect(first).toMatchObject({ total: 1_000, more: true });
     const visible = made.slice(2, -1).sort().reverse();

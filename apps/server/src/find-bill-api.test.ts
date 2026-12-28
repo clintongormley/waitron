@@ -107,6 +107,10 @@ describe("Find a bill list routes", () => {
     expect(await get(paid)).toMatchObject({ status: 200, json: { total: 1 } });
     expect((await reopenInPlace(venue, tabId)).status).toBe(200);
     expect.soft(await get(paid)).toMatchObject({ status: 200, json: { total: 0 } });
+    expect(await get("/api/transactions?type=open&status=to-pay")).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
     expect(await get("/api/transactions?type=open&status=reopened")).toMatchObject({
       status: 200,
       json: { total: 1, rows: [{ bill: { workingOrderId: tabId } }] },
@@ -144,6 +148,10 @@ describe("Find a bill list routes", () => {
         .set({ sentAt: new Date().toISOString() })
         .where(eq(workingOrderLines.workingOrderId, id)),
     );
+    expect.soft(await get("/api/transactions?type=open&status=parked")).toMatchObject({
+      status: 200,
+      json: { total: 0 },
+    });
     expect(await get("/api/transactions?type=open&status=ready")).toMatchObject({
       status: 200,
       json: { total: 1, rows: [{ bill: { workingOrderId: id, orderStatus: "open" } }] },

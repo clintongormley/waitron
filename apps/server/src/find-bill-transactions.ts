@@ -390,12 +390,13 @@ async function newestFound(
   byPayment: boolean,
   inZones?: OrderZoneCondition,
   filter: SQL = sql`1`,
-  paidOnly = false,
+  paid?: TransactionsQuery,
 ) {
   const exact = found?.exact ?? [];
-  const candidates = paidOnly
+  const candidates = paid
     ? sql`select sale_id as id, sale_id, settled_at as at from sale_settlements
-        ${found ? sql`where sale_id in ${found.all}` : sql.empty()}`
+        where ${found ? sql`sale_id in ${found.all}` : sql`1`}
+        ${paid.staffId ? sql`and sale_id in (select id from sales where operator_id = ${paid.staffId})` : sql.empty()}`
     : sql`select id, id as sale_id, ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s ${found ? sql`where id in ${found.all}` : sql.empty()}
       union all select * from (select r.id, ${refundedSale} as sale_id, r.completed_at from refunds r
         left join bill_payments bp on bp.id = r.bill_payment_id where r.state = 'completed')
@@ -408,7 +409,7 @@ async function newestFound(
     const { rows: shown } = await tx.execute<{ id: string }>(
       sql`${findTransactionsRelation(inZones, {
         saleIds: idSet(rows.map((row) => row.sale_id)),
-        refunds: paidOnly ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
+        refunds: paid ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
         columns: ["id", "sale_id", "refund_id", "amount_cents", "kind", "type", "operator_id"],
       })} select r.id from transactions r where ${listedFor(found, amountMatch)} and ${filter}`,
     );
@@ -544,6 +545,7 @@ export async function readMixedTransactions<
     query.type === "paid" ||
     query.type === "cancelled" ||
     query.type === "deferred";
+  const newestFirst = query.type !== undefined;
   const mixed = query.type === "all" || query.type === "bills";
   if (query.type === "all") {
     query = { ...query };
@@ -564,7 +566,7 @@ export async function readMixedTransactions<
           byPayment,
           inZones,
           filtered(query, dates, clock),
-          query.type === "paid",
+          query.type === "paid" ? query : undefined,
         )
       : found === undefined ||
           dates !== null ||
@@ -624,7 +626,7 @@ export async function readMixedTransactions<
   )`
       : sql``;
   const exact =
-    !byPayment || !query.q
+    !newestFirst || !query.q
       ? sql`0`
       : found
         ? sql`r.sale_id in ${idSet(found.exact)}`
@@ -654,7 +656,7 @@ export async function readMixedTransactions<
       select r.id, r.kind, r.sale_id, r.issued_at, ${exact} as exact_number, ${words} as word_rank, ${amountMatch} as amount_match
       from transactions r where ${filtered(query, dates, clock)} and ${newest?.kept ?? listedFor(found, amountMatch)}),
     found as materialized (
-      select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${byPayment ? sql`1 - m.exact_number` : rank} as search_rank
+      select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${newestFirst ? sql`1 - m.exact_number` : rank} as search_rank
       from matched m where ${rank} is not null
       and (m.kind <> 'sale' or not exists(select 1 from live where sale=m.sale_id))
       union all select key, 'live', i, at, null, rank from live)

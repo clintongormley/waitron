@@ -81,7 +81,7 @@ export async function readOpenPage(
   const visits = new Set(hits?.withoutAmount);
   const amount = amountSearchCents(query.q)?.cents;
   const progress =
-    query.status === "preparing" || query.status === "ready"
+    query.status === "preparing" || query.status === "ready" || query.status === "parked"
       ? await readOrderProgress(
           tx,
           bills.filter((b) => b.awaitingHandover).map((b) => b.workingOrderId),
@@ -95,12 +95,13 @@ export async function readOpenPage(
     const sum = (field: "total" | "paid" | "stillOwed") =>
       centsToDecimal(group.reduce((n, b) => n + stringToCents(b[field]), 0));
     const { restored, reopened, billRequested, awaitingHandover, ...newest } = group[0]!;
-    if (progress) {
+    if (query.status === "parked") {
+      if (newest.state !== "held" || progress?.get(newest.workingOrderId)?.sentAt) return [];
+    } else if (progress) {
       if (!awaitingHandover) return [];
       const { counts, sentAt } = progress.get(newest.workingOrderId)!;
       if (!sentAt || preparationFinished(counts) !== (query.status === "ready")) return [];
     }
-    if (query.status === "parked" && newest.state !== "held") return [];
     if (query.status === "reopened" && !reopened && !group.some((b) => b.reopened)) return [];
     if (
       query.status === "to-pay" &&

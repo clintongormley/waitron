@@ -728,6 +728,16 @@ describe("Find Transactions SQL paging", () => {
     expect(third).not.toHaveProperty("guestName");
     for (const row of [first, second, third]) expect(row).not.toHaveProperty("tables");
   });
+  it("shows newer full invoices before a closer name match", async () => {
+    const customer = { counterpartyTaxId: "B12345674" };
+    const older = await invoice(
+      { ...customer, counterpartyLegalName: "Rosa", issuedAt: "2026-10-10T12:00:00.000Z" },
+      false,
+    );
+    const newer = await invoice({ ...customer, counterpartyLegalName: "Cafe Rosa" }, false);
+    const page = await list({ type: "full-invoice", q: "rosa" });
+    expect(page.rows.map((row) => row.saleId)).toEqual([newer, older]);
+  });
   it("lists newest first, breaking a tie by id", async () => {
     const older = await invoice({ issuedAt: "2026-10-14T12:00:00.000Z" });
     const tied = [await invoice(), await invoice(), await invoice()];

@@ -77,7 +77,7 @@ export function openRow(
     }
     if (b.unsent) return html`<span data-mark="not-sent">${t("floor.job_not_sent")}</span>`;
     if (b.partyId) return t("floor.nothing_needed");
-    if (b.orderStatus === "open") return t("find_page.held");
+    if (b.orderStatus === "open" && !order?.sentAt) return t("find_page.held");
     const alert = counterPreparationAlert(order?.preparationTiming, now);
     if (alert && order?.sentAt) {
       const late = latenessJob(alert, Date.parse(order.sentAt), now);

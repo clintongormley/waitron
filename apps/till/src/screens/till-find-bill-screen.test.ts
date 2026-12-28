@@ -368,8 +368,8 @@ it("marks late and forgotten counter orders by time since sending", async () => 
     sentAt: new Date(now - 750_000).toISOString(),
     preparationTiming: { overdueAt: now - 120_000, forgottenAt },
   }));
-  const rows = orders.map(({ id }) =>
-    billRow({ workingOrderId: id, orderStatus: "placed", tables: [] }),
+  const rows = orders.map(({ id }, index) =>
+    billRow({ workingOrderId: id, orderStatus: index === 0 ? "open" : "placed", tables: [] }),
   );
   const { el } = await mount(findBillApi(async () => json(openPage(rows))));
   Object.assign(el, { snapshot: { tables: [], orders } });
@@ -2554,6 +2554,18 @@ async function leaveAndReturn(el: Screen, host: HTMLElement) {
   host.hidden = false;
   await el.updateComplete;
 }
+it("refreshes Bills at Any status while the list stays open", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "status", "any");
+  await ready(el);
+  const bills = () => requests(fetcher).filter((url) => url.searchParams.get("type") === "bills");
+  expect(bills()).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(15000);
+  await vi.waitFor(() => expect(bills().length).toBeGreaterThan(1));
+});
+
 it("refreshes both pages of Open and keeps the visible row when a new order arrives", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   let rows = fiftyOne;
