@@ -968,7 +968,7 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
     },
   );
 
-  it("refuses goodwill even beside all €9.50 on top, as it pays the dish's money first; once the €9.50 is back, Finish table closes and goodwill pays the dish's last €0.50 and corrects the rest, leaving the bill owing €0.50", async () => {
+  it("waits for the €9.50 overpayment, then corrects all €2 of goodwill without reopening the balance", async () => {
     const { partyId, tabId, saleId } = await cancelledOnTwoCash();
     expect((await windowOf(saleId)).choices.goodwill).toEqual({
       available: false,
@@ -994,16 +994,15 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
 
     ok(given);
     expect(given.json.parts).toMatchObject([
-      { kind: "refund", amount: "0.50", state: "completed" },
-      { kind: "correction", amount: "1.50", state: "completed" },
+      { kind: "correction", amount: "2.00", state: "completed" },
     ]);
     const applied = (await settled.tenderRefundsOf(tabId)).map((row) => row.applied_amount);
-    expect(applied.sort((a, b) => a - b)).toEqual([50, 150, 450, 500]);
+    expect(applied.sort((a, b) => a - b)).toEqual([200, 450, 500]);
     expect((await correctionsOf(saleId)).length).toBe(corrections + 1);
     expect((await windowOf(saleId)).lines.find((line) => line.cancelled !== null)).toMatchObject({
-      cancelled: { owed: "0.00", back: "10.00" },
+      cancelled: { owed: "0.50", back: "9.50" },
     });
-    expect(await billRow(partyId, tabId)).toMatchObject({ status: "settled", outstanding: "0.50" });
+    expect(await billRow(partyId, tabId)).toMatchObject({ status: "settled", outstanding: "0.00" });
     expect(await finishAnswer(partyId)).toEqual({
       status: 409,
       json: { code: "party.not_open", params: { partyId } },

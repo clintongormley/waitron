@@ -46,12 +46,7 @@ import {
   type PaymentTender,
   type WaitReason,
 } from "./give-back-read.js";
-import {
-  allocateToCancels,
-  cancelsStillOwedBy,
-  isPartPayment,
-  moneyCents,
-} from "./tender-refund-reservation.js";
+import { allocateToCancels, isPartPayment, moneyCents } from "./tender-refund-reservation.js";
 import { refundPermission, type RefundOf, type RefundPermission } from "./refund-permission.js";
 import type { RefundableTender } from "./tender-refund-types.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -522,10 +517,6 @@ export async function planWithRights(
     owed = ticked.reduce((total, line) => total + owedHere(line), 0);
     const ids = new Set(owing.flatMap((line) => facts.cancelIds.get(line.id) ?? []));
     if (ids.size > 0) cancellationIds = [...ids];
-  } else if (request.purpose === "goodwill" && !facts.fullInvoice) {
-    const owedIds = await cancelsStillOwedBy(tx, saleId);
-    owed =
-      owedIds.length === 0 ? 0 : (await allocateToCancels(tx, saleId, owedIds, 0)).canStillTake;
   }
   const picked =
     request.portionCounts === undefined
