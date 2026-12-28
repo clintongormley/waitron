@@ -106,6 +106,10 @@ export class FoundBillOpening {
     });
   }
 
+  openParty(partyId: string, current: () => boolean) {
+    return bills.openParty(this.host, partyId, current);
+  }
+
   openPaidReceipt(detail: Parameters<typeof collection.openPaidReceipt>[2]) {
     return collection.openPaidReceipt(this, this.host, detail);
   }
@@ -557,6 +561,7 @@ export class FoundBillOpening {
         throw error;
       }
       if (!current()) return;
+      if (row.reopenedAway) return h.openReopenedBill(workingOrderId);
       const pending = h.unansweredWholePayments.get(row.workingOrderId);
       const restored =
         pending === undefined &&

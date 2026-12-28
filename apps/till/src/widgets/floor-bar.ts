@@ -253,7 +253,9 @@ export function navigationBar(
   tables = false,
 ) {
   const searching =
-    shell.querySelector(':scope > till-find-bill-screen[slot="drill"]:not([hidden])') !== null;
+    shell.querySelector(
+      ':scope > :is(till-find-bill-screen[slot="drill"]:not([hidden]), till-reopened-bill-screen)',
+    ) !== null;
   return html`<footer
     role="presentation"
     class="floor-bar navigation"

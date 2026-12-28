@@ -3731,6 +3731,22 @@ describe("TillApi", () => {
     expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
   });
 
+  it("getBillReopening asks the box where a reopened bill stands", async () => {
+    const answer = { reopened: false, revision: 7, mayReopen: true, atTable: false };
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(answer));
+    const { signal } = new AbortController();
+
+    await expect(new TillApi("", fetchStub).getBillReopening("wo1", { signal })).resolves.toEqual(
+      answer,
+    );
+    const [url, init] = fetchStub.mock.calls[0]!;
+    expect([url, init.method, init.signal]).toEqual([
+      "/api/working-orders/wo1/reopening",
+      "GET",
+      signal,
+    ]);
+  });
+
   it("splitAfterPrint sends no override", async () => {
     const fetchStub = vi
       .fn()

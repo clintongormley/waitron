@@ -76,7 +76,7 @@ import "./screens/till-find-bill-screen.js";
 import { showSettledCounter } from "./screens/find-bill-open.js";
 import { EMPTY_MENU_FILTERS, type MenuFilters } from "./menu-filter.js";
 import { drillReachesEdges } from "./drill-edge.js";
-import { isTillDestination, type TillDestination } from "./navigation.js";
+import { isReopenedBillKind, isTillDestination, type TillDestination } from "./navigation.js";
 import { TillNavigation, type TablePane } from "./till-navigation.js";
 import { pageAddress } from "./till-history-steps.js";
 import "./till-app-icons.js";
@@ -2462,6 +2462,7 @@ export class TillApp extends TillStartup {
       return this.#allowsDestination("hours") && this.permissions.includes("workforce.correct");
     if (destination === "hours")
       return !this.deviceMode && this.operatorName !== "" && this.#ownTime.clockAvailable;
+    if (isReopenedBillKind(destination)) return this.#allowsDestination("find-bill");
     return !this.deviceMode && this.#affordances().includes(destination);
   }
 
@@ -2654,6 +2655,7 @@ export class TillApp extends TillStartup {
       if (this.drill?.kind !== "ticket") {
         this.givingBack = null;
       }
+      this.#bodies.reopenedBill.drillChanged();
       if (this.drill?.kind !== "find-bill") this.#opening.cancelFindBillRead();
       if (this.drill?.kind !== "find-bill" && this.drill?.kind !== "ticket")
         this.historicalReceipt = null;
@@ -3130,6 +3132,7 @@ export class TillApp extends TillStartup {
   readonly #opening = this.#createOpening(this);
   #createOpening(app: TillApp) {
     return new FoundBillOpening({
+      openReopenedBill: (billId) => app.#bodies.reopenedBill.open(billId),
       opening: app.#openingHost,
       placement: app.#placementOptions,
       unansweredWholePayments: app.#unansweredWholePayments,
@@ -4336,8 +4339,10 @@ export class TillApp extends TillStartup {
   readonly #closeWithoutPaying = new CloseWithoutPaying(this.#billActionHost, () =>
     this.requestUpdate(),
   );
-  readonly #cancelCredit = new CancelCredit(this.#billActionHost, (billId, way) =>
-    this.#payAfterReopen(billId, way),
+  readonly #cancelCredit = new CancelCredit(
+    this.#billActionHost,
+    (billId, way) => this.#payAfterReopen(billId, way),
+    (billId) => this.#bodies.reopenedBill.open(billId, true),
   );
   readonly #printBill = new PrintBill(this.#billActionHost);
 
@@ -5752,6 +5757,7 @@ export class TillApp extends TillStartup {
       currentOrders: () => this.currentOrders,
       currentOrdersUnread: () => this.currentOrdersUnread,
       drill: () => this.drill,
+      navigation: () => this.#navigation,
       failedBillBalanceFor: () => this.failedBillBalanceFor,
       finishRefused: () => this.finishRefused,
       floorAllZones: () => this.floorAllZones,

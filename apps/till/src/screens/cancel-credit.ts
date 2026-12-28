@@ -63,6 +63,7 @@ export class CancelCredit {
   constructor(
     private readonly host: CancelCreditHost,
     private readonly continuePayment: (billId: string, way: ReopenedPaymentWay) => Promise<void>,
+    private readonly openOwnScreen: (billId: string) => void,
   ) {}
 
   #cancelCreditings = 0;
@@ -116,11 +117,15 @@ export class CancelCredit {
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     let refused: unknown;
     try {
-      await this.host.api.reopenBill(
+      const { atTable } = await this.host.api.reopenBill(
         open.workingOrderId,
         { expectedRevision: revision, ...(approver === undefined ? {} : { approver }) },
         { signal: limit.signal },
       );
+      if (atTable === false && this.#cancelCreditingNow(open.id) !== null && !left()) {
+        this.close();
+        return this.openOwnScreen(open.workingOrderId);
+      }
     } catch (error) {
       refused = error;
     } finally {

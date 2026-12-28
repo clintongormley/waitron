@@ -65,7 +65,7 @@ function setUp(api: Partial<TillApi> = {}, partyBills: PartyBill[] = [printed]) 
   const continuePayment = vi.fn<(billId: string, way: ReopenedPaymentWay) => Promise<void>>(
     async () => {},
   );
-  const credit = new CancelCredit(host, continuePayment);
+  const credit = new CancelCredit(host, continuePayment, vi.fn());
   const container = document.createElement("div");
   document.body.append(container);
   containers.push(container);

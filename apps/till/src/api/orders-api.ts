@@ -28,6 +28,7 @@ import type {
 import type { DiningChoice, TillProduct } from "./menu-api.js";
 import type {
   BillEditExpected,
+  BillEditState,
   ChangedDishFields,
   KitchenNoteSnapshot,
   SaleLine,
@@ -302,6 +303,20 @@ export interface ReopenAnswer {
   correctiveNumber: string;
   invoice?: TillSaleResult;
 }
+
+export type BillReopening =
+  | { reopened: false; revision: number; mayReopen: boolean; atTable: boolean }
+  | {
+      reopened: true;
+      bill: PartyBill;
+      /** The names the table finished with; none while it is open. */
+      place: string[];
+      paidAt: string | null;
+      earlierDay: boolean;
+      atTable: boolean;
+      edit: BillEditState;
+      removable: string[];
+    };
 
 export type AllergyDishNotice = {
   name: string;
@@ -663,8 +678,12 @@ export class OrdersApi extends FloorApi {
     id: string,
     body: { expectedRevision: number; approver?: { personId: string; pin: string } },
     options: ReadOptions = {},
-  ): Promise<PartyBill> {
+  ): Promise<PartyBill & { atTable?: false }> {
     return this.#request(`/api/working-orders/${id}/reopen`, "POST", body, options.signal);
+  }
+  /** Whether a bill is reopened and where it is, with what its own screen shows. */
+  getBillReopening(id: string, options: ReadOptions = {}): Promise<BillReopening> {
+    return this.#request(`/api/working-orders/${id}/reopening`, "GET", undefined, options.signal);
   }
   askOrderDeadEnds(workingOrderId: string, toZoneId?: string): Promise<DeadEndAnswer> {
     return this.#request("/api/dead-ends/order", "POST", {

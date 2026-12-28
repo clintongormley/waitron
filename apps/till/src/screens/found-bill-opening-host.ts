@@ -48,6 +48,7 @@ export interface FoundBillOpeningHost {
   permissions(): string[];
   renderRoot(): ParentNode;
   refreshFloor(): Promise<boolean>;
+  openReopenedBill(billId: string): void;
   rendered(): Promise<unknown>;
   drill: Drill | undefined;
   showCardReceived(): void;
