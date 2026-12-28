@@ -211,6 +211,7 @@ describe.each([
     ["4.00 back between two moves", ["0.00", "4.00"], 38, false],
     ["4.00 back between two moves, the last invoice replaced", ["0.00", "4.00"], 38, true],
     ["money back on each of three invoices", ["3.00", "4.00", "5.00"], 30, false],
+    ["the wine of 30.00 given back whole between two moves", ["0.00", "30.00"], 12, false],
     ["no money back and no move, the invoice replaced", [], 42, true],
   ])("%s", (_, backs, left, replaced) => {
     it.each([
