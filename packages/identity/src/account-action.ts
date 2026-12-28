@@ -345,10 +345,13 @@ async function finishClaimedAction(
 type RecoveryPurpose = "invitation" | "password_reset" | "pin_recovery";
 type TillPinAction = Exclude<RecoveryPurpose, "password_reset">;
 
-function recoveryEmailDigest(email: string, purpose: RecoveryPurpose): string {
+function recoveryEmailDigest(email: string, purpose: RecoveryPurpose | "outside_reset"): string {
   const folded = foldForUniqueness(email);
   return createHash("sha256")
-    .update(purpose === "pin_recovery" ? `${purpose}\0${folded}` : folded, "utf8")
+    .update(
+      purpose === "pin_recovery" || purpose === "outside_reset" ? `${purpose}\0${folded}` : folded,
+      "utf8",
+    )
     .digest("hex");
 }
 
@@ -357,7 +360,11 @@ async function readAvailableResetAttempts(
   emailDigest: string,
   nowIso: string,
   includeRetryAfter: boolean,
+  outside = false,
 ) {
+  const expiresAt = outside
+    ? new Date(Date.parse(nowIso) + 15 * 60_000).toISOString()
+    : latestLiveExpiry(nowIso, "password_reset");
   const [attempts] = await tx
     .select({ count: passwordResetAttempts.count, expiresAt: passwordResetAttempts.expiresAt })
     .from(passwordResetAttempts)
@@ -365,10 +372,10 @@ async function readAvailableResetAttempts(
       and(
         eq(passwordResetAttempts.emailDigest, emailDigest),
         gt(passwordResetAttempts.expiresAt, nowIso),
-        lte(passwordResetAttempts.expiresAt, latestLiveExpiry(nowIso, "password_reset")),
+        lte(passwordResetAttempts.expiresAt, expiresAt),
       ),
     );
-  if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
+  if (!outside && attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS)
     throw new AppError(
       "account_action.rate_limited",
       includeRetryAfter
@@ -379,7 +386,7 @@ async function readAvailableResetAttempts(
           }
         : {},
     );
-  return attempts;
+  return { attempts, expiresAt };
 }
 
 export async function assertRecoveryAttemptAvailable(
@@ -427,22 +434,26 @@ async function findRecoveryCode(
   const email = normalizeEmail(input.email);
   if (!isValidEmail(email) || !recoveryInput(input.code, purpose)) return null;
   const nowIso = (input.now ?? new Date()).toISOString();
-  const attemptPurpose = purpose ?? "password_reset";
-  const emailDigest = recoveryEmailDigest(email, attemptPurpose);
   const outside = purpose === "password_reset" && dashboardAddress() !== null;
-  const attempts = outside
-    ? undefined
-    : await readAvailableResetAttempts(tx, emailDigest, nowIso, includeRetryAfter);
-  const expiresAt = latestLiveExpiry(nowIso, "password_reset");
-  if (!outside)
-    await tx
-      .delete(passwordResetAttempts)
-      .where(
-        or(
-          lte(passwordResetAttempts.expiresAt, nowIso),
-          gt(passwordResetAttempts.expiresAt, expiresAt),
-        ),
-      );
+  const emailDigest = recoveryEmailDigest(
+    email,
+    outside ? "outside_reset" : (purpose ?? "password_reset"),
+  );
+  const { attempts, expiresAt } = await readAvailableResetAttempts(
+    tx,
+    emailDigest,
+    nowIso,
+    includeRetryAfter,
+    outside,
+  );
+  await tx
+    .delete(passwordResetAttempts)
+    .where(
+      or(
+        lte(passwordResetAttempts.expiresAt, nowIso),
+        gt(passwordResetAttempts.expiresAt, latestLiveExpiry(nowIso, "password_reset")),
+      ),
+    );
   const [action] = await tx
     .select({
       id: accountActions.id,
@@ -481,8 +492,8 @@ async function findRecoveryCode(
     input.code,
     action?.codeHash ?? MISSING_RESET_CODE_HASH,
   );
+  if (attempts?.count === ACCOUNT_ACTION_CODE_ATTEMPTS) return null;
   if (action === undefined || !valid) {
-    if (outside) return null;
     // Count a refused code even when there is no usable proof.
     const count = (attempts?.count ?? 0) + 1;
     // A resend near the old deadline must not give a live code a fresh count.
@@ -498,7 +509,13 @@ async function findRecoveryCode(
         .where(eq(accountActions.id, action.id));
     return null;
   }
-  return { action, nowIso, emailDigest, hadAttempts: attempts !== undefined, dashboardPurpose };
+  return {
+    action,
+    nowIso,
+    emailDigest,
+    clearAttempts: !outside && attempts !== undefined,
+    dashboardPurpose,
+  };
 }
 
 async function consumeRecoveryCode(
@@ -509,7 +526,7 @@ async function consumeRecoveryCode(
     .update(accountActions)
     .set({ usedAt: proof.nowIso })
     .where(eq(accountActions.id, proof.action.id));
-  if (proof.hadAttempts)
+  if (proof.clearAttempts)
     await tx
       .delete(passwordResetAttempts)
       .where(eq(passwordResetAttempts.emailDigest, proof.emailDigest));

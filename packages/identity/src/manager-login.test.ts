@@ -857,6 +857,52 @@ it.each(["totp", "recovery"])("spends %s once and binds Save to the address", as
   ).toBeNull();
 });
 
+it("counts outside temporary password failures through Save without blocking local resets or ordinary login", async () => {
+  const { personId, recoveryCode, input, save, secret } = await temporary("save-limit@x.com");
+  const check = (code: string, recovery?: string) =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, code, recoveryCode: recovery }),
+    );
+  const original = input.code;
+  const wrong = original.replace(/^./, original.startsWith("A") ? "B" : "A");
+  for (let i = 0; i < 4; i++) expect(await check(wrong)).toBeNull();
+  expect(await check(original, recoveryCode)).toBe("password_reset");
+  input.code = wrong;
+  expect(await save()).toBeNull();
+  input.code = original;
+  expect(await checkedWork(() => save())).toBeNull();
+  expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
+  const login = { email: input.email, password: "correct horse", totp: generateSync({ secret }) };
+  expect((await outside(login))?.personId).toBe(personId);
+});
+
+it("keeps outside failures through reset and reissue and unblocks 15 minutes after the fifth", async () => {
+  const { personId, input, recoveryCode, save } = await temporary("reissue-limit@x.com");
+  const check = (code: string, now: Date, recovery?: string) =>
+    withOutsideDashboard("staff.example", () =>
+      checkTemporaryPassword(suite.db, { ...input, code, now, recoveryCode: recovery }),
+    );
+  const start = new Date();
+  const wrong = input.code.replace(/^./, input.code.startsWith("A") ? "B" : "A");
+  for (let i = 0; i < 4; i++) expect(await check(wrong, start)).toBeNull();
+  expect(await check(input.code, start, recoveryCode)).toBe("password_reset");
+  expect((await save())?.personId).toBe(personId);
+  const fifth = new Date(start.getTime() + 1000);
+  expect(await check(wrong, fifth)).toBeNull();
+  const end = fifth.getTime() + 900_000;
+  const next = await run((tx) =>
+    issueAccountAction(tx, {
+      personId,
+      keyRing: input.keyRing,
+      purpose: "password_reset",
+      now: new Date(end - 1000),
+    }),
+  );
+  const [fresh] = await run((tx) => replaceRecoveryCodes(tx, personId));
+  expect(await checkedWork(() => check(next.code, new Date(end - 1), fresh))).toBeNull();
+  expect(await check(next.code, new Date(end), fresh)).toBe("password_reset");
+});
+
 it("shares the outside limit across checks and login, enforcing it at Save without blocking local reset", async () => {
   const { recoveryCode, input, save, secret } = await temporary("shared-limit@x.com");
   const check = (code: string, recovery?: string) =>
