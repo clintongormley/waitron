@@ -75,11 +75,6 @@ export const galicianSignInAndShell = {
   "login.save_password": "Garda o contrasinal",
   "login.resend_temporary_password": "Envía outro contrasinal temporal",
   "login.resend_countdown": "Envía outro contrasinal temporal en {seconds} s",
-  "form.email_required": "Introduce un enderezo electrónico",
-  "form.password_required": "Introduce un contrasinal",
-  "form.confirm_password_required": "Confirma o contrasinal",
-  "form.pin_required": "Introduce un PIN",
-  "form.factor_required": "Introduce un código da aplicación ou un de recuperación",
   "fresh_sign_in.password": "Contrasinal",
   "fresh_sign_in.code": "Código da aplicación ou de recuperación",
   "fresh_sign_in.authenticator_code": "Código da aplicación de autenticación",
@@ -87,7 +82,6 @@ export const galicianSignInAndShell = {
   "fresh_sign_in.authenticator_required":
     "Introduce o código actual da aplicación de autenticación. Os códigos de recuperación non permiten iniciar un traspaso.",
   "fresh_sign_in.code_hint": "6 díxitos ou código de recuperación",
-  "fresh_sign_in.code_required": "Introduce un código da aplicación ou un de recuperación",
   "fresh_sign_in.code_no_longer_needed":
     "A túa conta xa non usa unha aplicación de autenticación. Xa non se precisa un código.",
   "fresh_sign_in.use_passkey": "Usa a túa clave de acceso",

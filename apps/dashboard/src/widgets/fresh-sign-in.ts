@@ -1,7 +1,7 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { cancelPasskeyAuthentication } from "@waitron/ui/src/passkey-sign-in.js";
-import { autofillUsername, autofillUsernameStyles, baseStyles } from "@waitron/ui";
+import { EMPTY_REQUIRED, autofillUsername, autofillUsernameStyles, baseStyles } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-input.js";
 import type { DashboardApi } from "../api/client.js";
@@ -133,11 +133,11 @@ export class FreshSignIn extends LitElement {
 
   #ownErrors(way: "password" | "passkey"): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
-    if (way === "password" && this.password === "") errors.password = t("form.password_required");
+    if (way === "password" && this.password === "") errors.password = EMPTY_REQUIRED;
     if (this.profile?.hasTotp) {
-      if (!this.allowRecoveryCode && !/^\d{6}$/.test(this.code.replace(/\s+/g, "")))
+      if (this.code.trim() === "") errors.code = EMPTY_REQUIRED;
+      else if (!this.allowRecoveryCode && !/^\d{6}$/.test(this.code.replace(/\s+/g, "")))
         errors.code = t("fresh_sign_in.authenticator_required");
-      else if (this.code.trim() === "") errors.code = t("fresh_sign_in.code_required");
     }
     return errors;
   }

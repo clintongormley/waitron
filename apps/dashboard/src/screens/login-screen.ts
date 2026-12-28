@@ -4,6 +4,7 @@ import { LitElement, type TemplateResult, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import type { AuthenticationResponseJSON } from "@simplewebauthn/browser";
 import {
+  EMPTY_REQUIRED,
   autofillUsername,
   autofillUsernameStyles,
   FormFeedback,
@@ -500,29 +501,27 @@ export class LoginScreen extends LitElement {
     const errors: Record<string, string> = {};
     if (this.step === "email") {
       const email = this.email.trim();
-      if (email === "") errors.email = t("form.email_required");
+      if (email === "") errors.email = EMPTY_REQUIRED;
       else if (!isValidEmail(email)) errors.email = codeMessage("person.email_invalid");
     } else if (this.step === "password" || this.step === "factor") {
       if (this.step === "factor" && this.secondFactor === "")
-        errors["one-time-code"] = t("form.factor_required");
-      // On the code step the password is not shown, so this reaches the message above the action.
-      if (this.password === "") errors.password = t("form.password_required");
+        errors["one-time-code"] = EMPTY_REQUIRED;
+      if (this.password === "") errors.password = EMPTY_REQUIRED;
     }
     if (this.outside && this.step === "password" && !this.secondFactor)
-      errors["one-time-code"] = t("form.factor_required");
+      errors["one-time-code"] = EMPTY_REQUIRED;
     if (this.#changingCredentials()) {
-      if (this.password === "") errors["new-password"] = t("form.password_required");
+      if (this.password === "") errors["new-password"] = EMPTY_REQUIRED;
       else if (this.password.length < 8) errors["new-password"] = codeMessage("password.too_short");
       if (this.step === "setup-account") {
-        if (this.pin === "") errors["new-pin"] = t("form.pin_required");
+        if (this.pin === "") errors["new-pin"] = EMPTY_REQUIRED;
         else if (this.pin.length < 4) errors["new-pin"] = codeMessage("pin.too_short");
-      } else if (this.repeatPassword === "")
-        errors["repeat-password"] = t("form.confirm_password_required");
+      } else if (this.repeatPassword === "") errors["repeat-password"] = EMPTY_REQUIRED;
       else if (this.password !== this.repeatPassword)
         errors["repeat-password"] = t("account.password_mismatch");
     } else if (this.step === "setup-passkey") {
       if (this.passkeyFactorRequired && this.secondFactor === "")
-        errors["one-time-code"] = t("form.factor_required");
+        errors["one-time-code"] = EMPTY_REQUIRED;
     }
     return errors;
   }
@@ -552,7 +551,7 @@ export class LoginScreen extends LitElement {
     const messages: string[] = [];
     for (const [key, message] of Object.entries(errors)) {
       if (shown.has(key)) fields[key] = message;
-      else messages.push(message);
+      else if (message !== EMPTY_REQUIRED) messages.push(message);
     }
     if (this.errorKey !== null && this.refusalField === null)
       messages.unshift(

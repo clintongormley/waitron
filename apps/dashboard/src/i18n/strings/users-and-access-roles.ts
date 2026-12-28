@@ -213,9 +213,6 @@ export const catalanUsersAndAccessRoles = {
   "action.save": "Desa",
   "categories.combobox_search": "Cerca",
   "categories.combobox_no_results": "Cap resultat",
-  "form.first_names_required": "Introdueix el nom o els noms",
-  "form.last_names_required": "Introdueix el cognom o els cognoms",
-  "form.display_name_required": "Introdueix un nom visible",
   "table.previous_page": "Pàgina anterior",
   "table.next_page": "Pàgina següent",
   "table.page_range": "{from}–{to} de {total}",
@@ -320,7 +317,4 @@ export const valencianUsersAndAccessRoles = {
   "action.remove": "Trau",
   "action.save": "Guarda",
   "categories.combobox_search": "Busca",
-  "form.first_names_required": "Introduïx el nom o els noms",
-  "form.last_names_required": "Introduïx el cognom o els cognoms",
-  "form.display_name_required": "Introduïx un nom visible",
 } satisfies Partial<Record<keyof typeof catalanUsersAndAccessRoles, string>>;

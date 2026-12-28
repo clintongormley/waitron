@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { page, userEvent } from "vitest/browser";
 import { invalidFieldsMessage } from "@waitron/dashboard-kit";
 import { DASHBOARD_MODULES } from "@waitron/dashboard-modules";
@@ -504,7 +505,7 @@ describe("person-edit server refusals", () => {
     const message = codeMessage("person.display_name_taken");
     expect(saved).toBe(false);
     expect(fieldError(el, "edit-display-name")).toBe(message);
-    expect(fieldError(el, "edit-last-names")).toBe(t("form.last_names_required"));
+    expect(fieldError(el, "edit-last-names")).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe(invalidFieldsMessage(2, "es-ES"));
   });
 
@@ -628,7 +629,7 @@ describe("person-edit validation and keyboard submit", () => {
 
     change(el, "edit-email", " ");
     await el.updateComplete;
-    expect(fieldError(el, "edit-email")).toBe(t("form.email_required"));
+    expect(fieldError(el, "edit-email")).toBe(EMPTY_REQUIRED);
     expect(saveOf(el).hasAttribute("disabled")).toBe(true);
   });
 
@@ -737,7 +738,7 @@ describe("person-edit validation and keyboard submit", () => {
     expect(saveOf(el).hasAttribute("disabled")).toBe(false);
   });
 
-  it("names every blank required field under its own message and does not save", async () => {
+  it("marks every blank required field and does not save", async () => {
     const { el } = await mountWidget<PersonEdit>("dashboard-person-edit", {
       canAdminister: true,
       canChangeEmail: true,
@@ -758,10 +759,10 @@ describe("person-edit validation and keyboard submit", () => {
     expect(saved).toBe(false);
     const error = (testId: string) =>
       el.shadowRoot!.querySelector(`[data-test=${testId}]`)!.getAttribute("error");
-    expect(error("edit-first-names")).toBe(t("form.first_names_required"));
-    expect(error("edit-last-names")).toBe(t("form.last_names_required"));
-    expect(error("edit-display-name")).toBe(t("form.display_name_required"));
-    expect(error("edit-email")).toBe(t("form.email_required"));
+    expect(error("edit-first-names")).toBe(EMPTY_REQUIRED);
+    expect(error("edit-last-names")).toBe(EMPTY_REQUIRED);
+    expect(error("edit-display-name")).toBe(EMPTY_REQUIRED);
+    expect(error("edit-email")).toBe(EMPTY_REQUIRED);
   });
 
   it("rejects a malformed email beside the field and does not save", async () => {

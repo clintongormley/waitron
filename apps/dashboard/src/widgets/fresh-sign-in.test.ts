@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { render } from "lit";
@@ -182,16 +183,28 @@ describe("the sign-in body", () => {
     });
   });
 
-  it("refuses to sign in with an empty required field, saying so under each", async () => {
+  it("marks missing credentials without a sentence", async () => {
     const { el, root } = await mount(profile({ hasTotp: true }));
     expect(await el.signIn()).toBeNull();
     await el.updateComplete;
-    expect(field(root, "current-password")!.error).toBe(t("form.password_required"));
-    expect(field(root, "totp")!.error).toBe(t("fresh_sign_in.code_required"));
+    expect(field(root, "current-password")!.error).toBe(EMPTY_REQUIRED);
+    expect(field(root, "totp")!.error).toBe(EMPTY_REQUIRED);
     type(root, "current-password", "x");
     await el.updateComplete;
     expect(field(root, "current-password")!.error).toBe("");
-    expect(field(root, "totp")!.error).toBe(t("fresh_sign_in.code_required"));
+    expect(field(root, "totp")!.error).toBe(EMPTY_REQUIRED);
+  });
+
+  it("marks a blank authenticator code but explains a malformed one", async () => {
+    const { el, root } = await mount(profile({ hasTotp: true }));
+    el.allowRecoveryCode = false;
+    type(root, "current-password", "secret");
+    expect(await el.signIn()).toBeNull();
+    await el.updateComplete;
+    expect(field(root, "totp")!.error).toBe(EMPTY_REQUIRED);
+    type(root, "totp", "123");
+    await el.updateComplete;
+    expect(field(root, "totp")!.error).toBe(t("fresh_sign_in.authenticator_required"));
   });
 
   it("draws the password field for the current password, with a reveal button", async () => {
@@ -272,7 +285,7 @@ describe("what the holding form reads", () => {
     expect(await el.signIn()).not.toBeNull();
     type(root, "current-password", "");
     await el.updateComplete;
-    expect(field(root, "current-password")!.error).toBe(t("form.password_required"));
+    expect(field(root, "current-password")!.error).toBe(EMPTY_REQUIRED);
     expect(el.invalid).toBe(true);
   });
 
@@ -670,7 +683,6 @@ describe("the words", () => {
   const KEYS = [
     "fresh_sign_in.code",
     "fresh_sign_in.code_hint",
-    "fresh_sign_in.code_required",
     "fresh_sign_in.code_no_longer_needed",
     "fresh_sign_in.use_passkey",
     "fresh_sign_in.use_passkey_instead",

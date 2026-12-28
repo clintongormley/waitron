@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { isValidVenueTelephone } from "@waitron/country-packs";
 import { deriveDisplayName, isValidEmail } from "@waitron/shared";
 import {
+  EMPTY_REQUIRED,
   baseStyles,
   draftScopeFor,
   focusFirstInvalid,
@@ -184,10 +185,10 @@ export class PersonForm extends LitElement {
 
   #validate(): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
-    if (this.firstNames.trim() === "") errors.firstNames = t("form.first_names_required");
-    if (this.lastNames.trim() === "") errors.lastNames = t("form.last_names_required");
-    if (this.displayName.trim() === "") errors.displayName = t("form.display_name_required");
-    if (this.email.trim() === "") errors.email = t("form.email_required");
+    if (this.firstNames.trim() === "") errors.firstNames = EMPTY_REQUIRED;
+    if (this.lastNames.trim() === "") errors.lastNames = EMPTY_REQUIRED;
+    if (this.displayName.trim() === "") errors.displayName = EMPTY_REQUIRED;
+    if (this.email.trim() === "") errors.email = EMPTY_REQUIRED;
     else if (!isValidEmail(this.email.trim())) {
       errors.email = codeMessage("person.email_invalid");
     }

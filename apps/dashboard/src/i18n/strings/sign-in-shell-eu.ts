@@ -75,11 +75,6 @@ export const basqueSignInAndShell = {
   "login.save_password": "Gorde pasahitza",
   "login.resend_temporary_password": "Bidali aldi baterako beste pasahitz bat",
   "login.resend_countdown": "Bidali aldi baterako beste pasahitz bat {seconds} s barru",
-  "form.email_required": "Idatzi helbide elektroniko bat",
-  "form.password_required": "Idatzi pasahitz bat",
-  "form.confirm_password_required": "Berretsi pasahitza",
-  "form.pin_required": "Idatzi PIN bat",
-  "form.factor_required": "Idatzi aplikazioaren kode bat edo berreskuratze-kode bat",
   "fresh_sign_in.password": "Pasahitza",
   "fresh_sign_in.code": "Aplikazioaren kodea edo berreskuratze-kodea",
   "fresh_sign_in.authenticator_code": "Autentifikazio-aplikazioaren kodea",
@@ -87,7 +82,6 @@ export const basqueSignInAndShell = {
   "fresh_sign_in.authenticator_required":
     "Idatzi autentifikazio-aplikazioaren uneko kodea. Berreskuratze-kodeekin ezin da eskualdatzea hasi.",
   "fresh_sign_in.code_hint": "6 digitu edo berreskuratze-kodea",
-  "fresh_sign_in.code_required": "Idatzi aplikazioaren kode bat edo berreskuratze-kode bat",
   "fresh_sign_in.code_no_longer_needed":
     "Zure kontuak jada ez du autentifikazio-aplikaziorik erabiltzen. Ez da koderik behar.",
   "fresh_sign_in.use_passkey": "Erabili zure sarbide-gakoa",

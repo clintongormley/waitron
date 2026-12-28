@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, vi, type MockInstance } from "vitest";
@@ -205,10 +206,10 @@ describe("your profile", () => {
     await click(el, "save");
     expect(
       el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("[name=firstNames]")!.error,
-    ).toBe(t("form.first_names_required"));
+    ).toBe(EMPTY_REQUIRED);
     expect(
       el.shadowRoot!.querySelector<import("@waitron/ui").WtInput>("[name=lastNames]")!.error,
-    ).toBe(t("form.last_names_required"));
+    ).toBe(EMPTY_REQUIRED);
     expect(api.saveProfile).not.toHaveBeenCalled();
     input(el, "firstNames", "Alex");
     input(el, "lastNames", "Rivera");
@@ -1094,7 +1095,7 @@ describe("your profile", () => {
     }
   });
 
-  it("labels the field 'Display name' and requires it under its own message", async () => {
+  it("labels the field 'Display name' and marks it when blank", async () => {
     const { el } = await mount();
     const label = el.shadowRoot!.querySelectorAll(".row .field-label")[2]!;
     expect(label.textContent).toBe(t("person.display_name"));
@@ -1105,7 +1106,7 @@ describe("your profile", () => {
     expect(displayName.label).toBe(t("person.display_name"));
     input(el, "displayName", "");
     await click(el, "save");
-    expect(displayName.error).toBe(t("form.display_name_required"));
+    expect(displayName.error).toBe(EMPTY_REQUIRED);
   });
 
   it("regenerates the display name from first and last names until it is customised", async () => {
@@ -1442,7 +1443,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
     input(el, "confirmPin", "4321");
     await click(el, "save");
     expect(api.changePin).not.toHaveBeenCalled();
-    expect(field(el, "totp").error).toBe(t("profile.code_required"));
+    expect(field(el, "totp").error).toBe(EMPTY_REQUIRED);
   });
 
   it("names each missing or short new-password field", async () => {
@@ -1450,10 +1451,10 @@ describe("your profile — validation, refusals and the remaining actions", () =
     await click(el, "change-password");
     input(el, "password", "replacement password");
     await click(el, "save");
-    expect(field(el, "confirmPassword").error).toBe(t("form.confirm_password_required"));
+    expect(field(el, "confirmPassword").error).toBe(EMPTY_REQUIRED);
     input(el, "password", "");
     await flush(el);
-    expect(field(el, "password").error).toBe(t("form.password_required"));
+    expect(field(el, "password").error).toBe(EMPTY_REQUIRED);
     input(el, "password", "short");
     input(el, "confirmPassword", "short");
     await click(el, "save");
@@ -1467,10 +1468,10 @@ describe("your profile — validation, refusals and the remaining actions", () =
     await click(el, "change-pin");
     input(el, "confirmPin", "4321");
     await click(el, "save");
-    expect(field(el, "pin").error).toBe(t("form.pin_required"));
+    expect(field(el, "pin").error).toBe(EMPTY_REQUIRED);
     input(el, "confirmPin", "");
     await flush(el);
-    expect(field(el, "confirmPin").error).toBe(t("form.pin_required"));
+    expect(field(el, "confirmPin").error).toBe(EMPTY_REQUIRED);
     input(el, "pin", "12");
     input(el, "confirmPin", "13");
     await click(el, "save");
@@ -1479,12 +1480,9 @@ describe("your profile — validation, refusals and the remaining actions", () =
     expect(api.changePin).not.toHaveBeenCalled();
   });
 
-  it.each([
-    ["en-GB", "Enter the code from your email"],
-    ["es-ES", "Introduce el código de tu correo"],
-  ])(
+  it.each(["en-GB", "es-ES"])(
     "marks the emailed code as required when it is cleared after a refused attempt (%s)",
-    async (locale, text) => {
+    async (locale) => {
       const before = currentLocale();
       setLocale(locale);
       try {
@@ -1500,7 +1498,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
         input(el, "setupCode", "");
         await flush(el);
         expect(api.confirmProfileEmail).toHaveBeenCalledOnce();
-        expect(field(el, "setupCode").error).toBe(text);
+        expect(field(el, "setupCode").error).toBe(EMPTY_REQUIRED);
       } finally {
         setLocale(before);
       }
@@ -1518,7 +1516,7 @@ describe("your profile — validation, refusals and the remaining actions", () =
     input(el, "setupCode", "");
     await flush(el);
     expect(api.finishTotp).toHaveBeenCalledOnce();
-    expect(field(el, "setupCode").error).toBe(t("profile.code_required"));
+    expect(field(el, "setupCode").error).toBe(EMPTY_REQUIRED);
   });
 
   it("shows replacement codes for hand copying without Download on the box", async () => {
@@ -1952,7 +1950,7 @@ describe("your profile — field errors and request refusals", () => {
     expect(field(el, "displayName").error).toBe(codeMessage("person.display_name_taken"));
     input(el, "displayName", "");
     await flush(el);
-    expect(field(el, "displayName").error).toBe(t("form.display_name_required"));
+    expect(field(el, "displayName").error).toBe(EMPTY_REQUIRED);
     expect(save(el).disabled).toBe(true);
   });
 
@@ -1990,7 +1988,7 @@ describe("your profile — field errors and request refusals", () => {
     await click(el, "save");
     input(el, "pin", "");
     await flush(el);
-    expect(field(el, "pin").error).toBe(t("form.pin_required"));
+    expect(field(el, "pin").error).toBe(EMPTY_REQUIRED);
     expect(await bottomOf(el)).toBe(codeMessage("server.internal"));
     expect(save(el).disabled).toBe(true);
   });

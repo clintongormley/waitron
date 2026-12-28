@@ -1588,14 +1588,6 @@ export const en = {
   "about.foot": "Waitron {version} · Declaración responsable",
   "form.invalid_colour_code": "This colour code is invalid.",
   "form.name_required": "Enter a name",
-  "form.first_names_required": "Enter the first name or names",
-  "form.last_names_required": "Enter the last name or names",
-  "form.display_name_required": "Enter a display name",
-  "form.pin_required": "Enter a PIN",
-  "form.email_required": "Enter an email address",
-  "form.password_required": "Enter a password",
-  "form.factor_required": "Enter your authenticator or recovery code",
-  "form.confirm_password_required": "Confirm the password",
   "nav.sections": "Sections",
   // The next two label icon-only buttons, so each is the button's accessible name.
   "nav.toggle": "Toggle navigation",
@@ -2102,7 +2094,6 @@ export const en = {
   "profile.confirm_email": "Confirm new email",
   "profile.email_code": "Email confirmation code",
   "profile.email_code_hint": "Enter the six-digit code sent to your new email address.",
-  "profile.email_code_required": "Enter the code from your email",
   "profile.email_code_refused": "This code is incorrect or no longer valid.",
   "profile.authenticator": "Authenticator app",
   "profile.authenticator_enabled": "Set up",
@@ -2137,7 +2128,6 @@ export const en = {
   "fresh_sign_in.authenticator_required":
     "Enter a current code from your authenticator app; recovery codes cannot start a handover.",
   "fresh_sign_in.code_hint": "6-digit code or recovery code",
-  "fresh_sign_in.code_required": "Enter a code from your authenticator app or a recovery code",
   "fresh_sign_in.code_no_longer_needed":
     "Your account no longer uses an authenticator app, so no code is needed.",
   "fresh_sign_in.use_passkey": "Use your passkey",
@@ -2230,7 +2220,6 @@ export const en = {
   "master_key_shown.print_failed": "Your browser blocked printing.",
   "master_key_shown.continue": "Continue",
   "profile.totp": "Authentication code",
-  "profile.code_required": "Enter your authentication code",
   "profile.passkey_added": "Added {date}",
   "profile.passkey_number": "Passkey {number}",
   "profile.remove_passkey_name": "Remove {name}",
@@ -7198,14 +7187,6 @@ export const es: Record<StringKey, string> = {
   "about.foot": "Waitron {version} · Declaración responsable",
   "form.invalid_colour_code": "El código de color no es válido.",
   "form.name_required": "Introduce un nombre",
-  "form.first_names_required": "Introduce el nombre o los nombres",
-  "form.last_names_required": "Introduce el apellido o los apellidos",
-  "form.display_name_required": "Introduce un nombre visible",
-  "form.pin_required": "Introduce un PIN",
-  "form.email_required": "Introduce una dirección de correo",
-  "form.password_required": "Introduce una contraseña",
-  "form.factor_required": "Introduce el código del autenticador o de recuperación",
-  "form.confirm_password_required": "Confirma la contraseña",
   "nav.sections": "Secciones",
   "nav.toggle": "Mostrar u ocultar la navegación",
   "nav.account_menu": "Menú de cuenta",
@@ -7713,7 +7694,6 @@ export const es: Record<StringKey, string> = {
   "profile.email_code": "Código de confirmación del correo",
   "profile.email_code_hint":
     "Introduce el código de seis dígitos enviado a tu nueva dirección de correo.",
-  "profile.email_code_required": "Introduce el código de tu correo",
   "profile.email_code_refused": "Este código no es correcto o ya no es válido.",
   "profile.authenticator": "Aplicación de autenticación",
   "profile.authenticator_enabled": "Configurada",
@@ -7748,8 +7728,6 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.authenticator_required":
     "Introduce un código actual de tu app de autenticación; un código de recuperación no permite iniciar el traspaso.",
   "fresh_sign_in.code_hint": "6 cifras o código de recuperación",
-  "fresh_sign_in.code_required":
-    "Introduce un código de tu app de autenticación o un código de recuperación",
   "fresh_sign_in.code_no_longer_needed":
     "Tu cuenta ya no usa una app de autenticación, así que no hace falta ningún código.",
   "fresh_sign_in.use_passkey": "Usar tu llave de acceso",
@@ -7844,7 +7822,6 @@ export const es: Record<StringKey, string> = {
   "master_key_shown.print_failed": "El navegador ha bloqueado la impresión.",
   "master_key_shown.continue": "Continuar",
   "profile.totp": "Código de autenticación",
-  "profile.code_required": "Introduce tu código de autenticación",
   "profile.passkey_added": "Añadida ({date})",
   "profile.passkey_number": "Llave de acceso {number}",
   "profile.remove_passkey_name": "Eliminar {name}",
