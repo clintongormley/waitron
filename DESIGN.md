@@ -565,7 +565,13 @@ be found is solid teal from the start.
   A form in a page is long when, at 390 px, a field can be out of view of its main button (the
   watcher, 6 Dec 2026, not an owner decision); Staff details is long (owner, 6 Dec 2026).
   A form shows no error before its main button is first pressed, and nothing sums errors up at the
-  top (owner, 28 Sep 2026). A message by each field: owner, 30 Sep 2026 (C97). A field's
+  top (owner, 28 Sep 2026).
+  One exception: a staff role whose last place was deleted opens with Places red, because it
+  cannot be saved until that is put right (owner, 1 Dec 2026, the staff roles spec, point 5;
+  without its sentence since 28 Dec 2026, A2565).
+  The daily report by email opens with Recipients red when it is on and nobody chosen for
+  it can receive it any more (lane P, 28 Dec 2026, A2565; not an owner decision).
+  A message by each field: owner, 30 Sep 2026 (C97). A field's
   own message may say what to enter there, as in "Enter an email address." under "ana@" (owner, 6
   Dec 2026). A refusal
   from the box about a field on the form goes under that field, any other above the buttons, and a
@@ -587,7 +593,23 @@ be found is solid teal from the start.
   name and its outline: a field's label and bottom line; a pick-one bar's name and borders;
   the border of every choice in a group, and the group's name where one shows; a switch's or a
   tick's label, never the track or the box; for a list of ticks where at least one is needed,
-  the list's name. A dish's required choices keep their sentence (Till, the dish's choices).
+  the list's name.
+  In a list that needs at least one row, the field that adds a row turns red, and carries the
+  star while the list has none it can use: New option in an options list, Product in an extras
+  list. Where a button adds the row, the list's heading turns red and the cursor goes to the
+  button: VAT breakdown and Add line in Add invoice, and Dates and Add dates on a special day.
+  In a table, where the column's heading is the field's only name, the field's bottom line turns
+  red and the heading does not; on a phone, where the name sits above each field, that name
+  carries the star and turns red. For an allergen's cereals or nuts, the border of every choice
+  turns red. A date or time typed only in part is filled in wrongly, not empty, and keeps a
+  sentence: "Enter a valid date.", "Enter a valid time."
+  A group of switches with a name of its own, where at least one is needed, does the same:
+  its name turns red, the switches and their labels do not, and the cursor goes to the
+  first switch, as in Recipients for the daily report by email. With nobody to choose,
+  there is no group and nothing red: "Nobody can receive the daily report." stands in its
+  place (Nothing here) and Save stays greyed (the message and the greyed Save: the
+  watcher, 28 Dec 2026 17:23; not an owner decision; #7682).
+  A dish's required choices keep their sentence (Till, the dish's choices).
   Owner, 13 Dec 2026 (A1988-1, #5909) and 28 Dec 2026 09:54, "Yes, everywhere (Recommended)"
   (A2565, in place of the sentence under an empty field); which part turns red is lane P's,
   not an owner decision. A2565 is built in parts: a screen it has not reached still shows a
