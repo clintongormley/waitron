@@ -1102,6 +1102,8 @@ for (const locale of ["en", "es"] as const) {
         dflt_value: "0",
         pk: 0,
       });
+      const note = { name: "note", type: "TEXT", notnull: 0, dflt_value: null, pk: 0 };
+      refundRows.columns.splice(tipIndex + 2, 0, note);
       refundRows.columns.push({
         name: "drawer_opened_at",
         type: "TEXT",
