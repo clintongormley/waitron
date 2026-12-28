@@ -55,7 +55,7 @@ The owner then set out one model:
 | O16 | **A refund keyed by hand on the separate card terminal** needs the cash permission, a holder's PIN only when the person lacks it. | picker: "Treat it like cash (Recommended)" |
 | O17 | **Finish table's "Cancel and refund €X"** for unserved dishes on a paid bill stays one press, done as a Reopen: reopen, take the dishes off, close (print the corrected receipt, one corrective), then frame 4. _(2026-12-24, A2353: a bill worth less than its payments with their own receipts opens frame 4 first. The refund then closes it and files the corrections.)_ | picker: "One press, done as a Reopen (Recommended)" |
 | O18 | **A full invoice splits as a receipt does** (O4): bill 1's invoice is corrected down to what stays on it, by substitution to the same customer (R4 "S" for a split alone, R1 "S" when an amount also changed); bill 2 gets a new full invoice or receipt. Emptying bill 1 still takes it to zero (R4 by differences). Added after approval, 8 December evening. | picker: "Same as tickets (Recommended)", to "Should full invoices work the same way as tickets?" |
-| O19 | **A reopened bill takes payments and refunds, and closes by itself (14 December 2026).** Pay, Refund and Keep as tip work on a reopened bill as on any bill. Nobody closes it to move on: it closes, and its corrected receipt or invoice goes out, as soon as its money is right again (§2.3). Changing its customer closes it at once and issues the new invoice. Replaces §2.3's "an edit never closes a reopened bill" and "Pay is not offered while it is reopened", and §2.4's "Refund and Keep as tip appear only once it is closed". | On #6033, 14 Dec: "I don't understand. Why is everything refused if the bill is open? You make changes when the bill is open." Then: "Okay. First of all, surely payments should be allowed on a reopened bill, because and refunds. In fact, we add a dish which costs extra, so we have to pay for that, or we add a discount, so there's less money, so we have to return the money. My concern is that this is something the waiter shouldn't have to think about. They shouldn't have to think, oh, I need to close it, and then that will issue the corrective, and then we'll do the next step. It should be, oh, I'm reopening it and issuing it to a different client, done. And the closing and issuing of a new receipt or invoice happens automatically." |
+| O19 | **A reopened bill takes payments and refunds, and closes by itself (14 December 2026).** Pay, Refund and Keep as tip work on a reopened bill as on any bill. Nobody closes it to move on: it closes, and its corrected receipt or invoice goes out, as soon as its money is right again (§2.3). Changing its customer closes it at once and issues the new invoice (_28 December 2026 (A2369): no longer; the new customer waits until the bill closes, §2.3_). Replaces §2.3's "an edit never closes a reopened bill" and "Pay is not offered while it is reopened", and §2.4's "Refund and Keep as tip appear only once it is closed". | On #6033, 14 Dec: "I don't understand. Why is everything refused if the bill is open? You make changes when the bill is open." Then: "Okay. First of all, surely payments should be allowed on a reopened bill, because and refunds. In fact, we add a dish which costs extra, so we have to pay for that, or we add a discount, so there's less money, so we have to return the money. My concern is that this is something the waiter shouldn't have to think about. They shouldn't have to think, oh, I need to close it, and then that will issue the corrective, and then we'll do the next step. It should be, oh, I'm reopening it and issuing it to a different client, done. And the closing and issuing of a new receipt or invoice happens automatically." |
 
 Unchanged and relied on: corrections by substitution, naming the latest version, and to zero by
 differences ([28 November design](2026-11-28-corrections-by-substitution-design.md) D1–D3, built by
@@ -136,6 +136,13 @@ by staff will stop closing them too ([plan](../plans/2026-12-24-n-a2369-close-bu
 _2026-12-27 (A2369): an edit by staff no longer closes a reopened bill. Where this section says one does,
 **Print corrected receipt**, **Email corrected receipt** or **Close, no changes** closes it instead, or Finish
 table, or the day close. The other ways here still close it, a changed customer included._
+
+_2026-12-28 (A2369): a changed customer no longer closes it either. **Change customer** and **Make it a full
+invoice** file nothing on a reopened bill: the new customer waits, and can be changed again or back. Whatever
+closes the bill then files the dishes' correction, if any, and that customer's documents: **Print invoice** or
+**Email invoice** (**Print corrected invoice** or **Email corrected invoice** when the invoice is only corrected), a payment,
+Refund, Keep as tip, Finish table or the day close. With every dish cancelled, only the correction to zero is
+filed ([plan](../plans/2026-12-24-n-a2369-close-button.md))._
 
 A reopened bill is **settled** when no payment or refund on it is under way, no dish on it is waiting
 to be sent, and the money it has kept (its payments, less tips and what was given back) equals its
@@ -597,6 +604,7 @@ asks.
   files one substitution; a dish added, then paid for, closes by that payment; an equal-price swap
   closes at the swap; reopening alone closes nothing; a reopened bill left unchanged closes, filing
   nothing, when left; Change customer on a reopened bill issues the new invoice in the same press.
+  _(2026-12-28, A2369: no longer; the new customer waits until the bill closes, §2.3.)_
 - A cash refund on yesterday's bill without the cash permission asks a holder's PIN; with it, none;
   a card refund on yesterday's bill asks nothing.
 - Reopen on yesterday's bill without `sale.rectify` asks a holder's PIN.

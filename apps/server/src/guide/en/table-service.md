@@ -258,6 +258,19 @@ choose someone who does and ask them to enter their PIN. An invoice not paid yet
 owes: the bill is then paid as usual. A [deferred payment](table-service.md#deferred-payment) invoice can go to
 another customer too.
 
+If the bill has been reopened and its receipt or invoice still stands, **Make it a full invoice** and
+**Change customer** issue nothing yet. After you enter the details, the button reads **Use full invoice** or
+**Change customer**, and the till then opens the reopened bill, which stays open. Until it closes, you can
+still put a mistake right: open the receipt or invoice in **Find a bill** and change the customer again, or
+change it back. If a receipt should stay a receipt, choose **Make it a full invoice** on it, then
+**Receipt instead**. Only your last choice is issued.
+
+Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment, a
+refund or extra money kept as a tip leaves it paid exactly
+([Close a bill with nothing left to pay](table-service.md#close-paid-bill)). If nobody closes it, Waitron
+normally issues everything at the end of the business day. If you cancel every dish first, only the correction to
+zero is issued, and the new customer gets no invoice.
+
 A printed bill not yet paid, or one whose guests left without paying, can be made a full invoice
 too: choose **Full invoice instead** on **Pay**, or in the window **Bills** opens for that
 bill, then **Make it a full invoice**. The bill is then paid as usual.
@@ -1360,7 +1373,8 @@ If nothing is left to pay at the table but a bill with dishes is still open,
 **Finish table** lists it with **Receipt to print** or **Invoice to print**, or with **Receipt to issue** or
 **Invoice to issue** when this device may not print it or it goes by email. For a bill that is open again while its receipt or
 invoice still stands, it says **Corrected receipt to print**, **Corrected invoice to print**,
-**Corrected receipt to issue** or **Corrected invoice to issue**, or **No changes** if nothing has changed. Choose **Finish table** in that
+**Corrected receipt to issue** or **Corrected invoice to issue**, or **No changes** if nothing has changed. If a new customer is waiting
+for an invoice, it says **Invoice to print** or **Invoice to issue**. Choose **Finish table** in that
 window to close those bills, issue each receipt or full invoice and finish the table. If a dish has not been
 served, the till asks about it once the bills are closed. If this device has no receipt printer or may not
 print receipts, the bills still close, the till tells you, and the receipts are listed under **Alerts** on
@@ -1743,8 +1757,9 @@ reaches its station’s **Late after** time. Grey **Food on its way** means the 
 at least five minutes and no dish is late.
 
 **Receipt to correct** or **Invoice to correct** in amber means a bill at the table is open
-again and its receipt or invoice still stands. It stays until that bill is
-[closed](table-service.md#close-paid-bill).
+again and its receipt or invoice still stands. **Invoice to issue** in amber means a new customer on a
+bill like that is waiting for an invoice. The words stay until that bill is
+[closed](table-service.md#close-paid-bill), and the bill's row in the list of bills shows them too.
 
 If you also work at a counter, look under **Counters** on **All zones** for its ready-order count.
 In **All zones**, a late order takes the place of the ready count. Tap the counter to see
@@ -2068,8 +2083,10 @@ To close the QR camera and stay in **Pay**, go Back once in your browser.
 With a window open over **Pay**, such as the receipt language or invoice details, Back closes the window and keeps you in **Pay**.
 On a till that takes orders, choose **Full invoice instead** below the payment choices ([Issue a full invoice](table-service.md#full-invoice)).
 When you pay for some dishes with **Items**, they get a full invoice for the bill’s customer
-if the bill is a printed full invoice or a reopened bill set to use a full invoice. For other
-bills, the dishes get a receipt of their own. On a till that takes orders, choose **Change** to name another customer or **Receipt
+if the bill is a printed full invoice, or if its full invoice was cancelled when it was reopened. For other
+bills, the dishes get a receipt of their own, even on a bill open again whose full invoice still stands or
+is waiting to be issued. After the payment, you can [make that receipt a full invoice](table-service.md#full-invoice).
+When the dishes get a full invoice, on a till that takes orders, choose **Change** to name another customer or **Receipt
 instead** for a receipt. The choice applies to this payment and the bill keeps its own. If the card
 is declined or no payment is taken, choose again before you try the card again.
 On a till that takes orders, choose **Change** beside the receipt language if the venue offers
@@ -2340,9 +2357,15 @@ If this device has no printer assigned for the document, the print button closes
 
 At a table, a bill that is open again while its receipt or invoice still stands has **Print corrected
 receipt** and **Email corrected receipt** instead, or **Print corrected invoice** and **Email corrected
-invoice**. Make every change first: one corrected document covers them all. If nothing has changed,
+invoice**. Make every change first: one corrected document covers every change to the dishes and discounts. If nothing has changed,
 **Close, no changes** closes the bill without issuing anything. If a payment, a refund or extra
 money kept as a tip leaves the bill paid exactly, it closes by itself.
+
+If that bill has [a new customer](table-service.md#full-invoice) waiting for an invoice, the buttons say
+**Print invoice** and **Email invoice**. Closing the bill issues the new invoice and corrects or cancels the
+earlier receipt or invoice. An email address you enter then gets only the new invoice; the documents that
+correct or cancel the earlier one go where they would without it. If you only corrected the same
+customer's details, the buttons normally say **Print corrected invoice** and **Email corrected invoice**.
 
 Until you close that bill, you cannot merge it, move it or take it with **Split the table**, join its
 table into another, or move its guests to another zone.
