@@ -204,7 +204,8 @@ describe("the receipt language", () => {
       button!.shadowRoot!.querySelector("button")!.getAttribute("aria-label");
     const { el, line } = await mount(office, { receiptLanguage: "ca" });
     expect(named(change(el))).toBe("Change · Invoice in Catalan");
-    expect(named(line!.querySelector("[data-change-invoice]"))).toBeNull();
+    const changes = named(line!.querySelector("[data-change-invoice]"));
+    expect(changes).toBe("Change · Full invoice · Example Trading SL");
     el.invoice = null;
     await el.updateComplete;
     expect(named(change(el))).toBe("Change · Receipt in Catalan");

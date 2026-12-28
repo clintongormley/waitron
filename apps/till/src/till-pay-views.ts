@@ -477,19 +477,14 @@ export class TillPayViews {
   }
 
   #onPayChooseInvoice(open: BillPaying, whole: boolean): void {
-    const { offered, receiptSaleId: receipt } = this.options.payInvoiceChoice(open);
+    const { offered, receiptSaleId: receipt, reopened } = this.options.payInvoiceChoice(open);
     if (receipt !== undefined)
       return this.options.requestLeave(() =>
         this.options.opening().openReceiptFromPay(open, receipt, false),
       );
     if (!offered) return;
-    const bill =
-      open.surface === "table"
-        ? this.options.bill.partyBills.find((row) => row.workingOrderId === open.billId)
-        : undefined;
-    if (bill?.reopened) {
-      return void this.options.invoiceRecipient().changeReopened(open, bill, this.options);
-    }
+    if (reopened)
+      return void this.options.invoiceRecipient().changeReopened(open, reopened, this.options);
     this.options
       .invoiceRecipient()
       .chooseFromPay(

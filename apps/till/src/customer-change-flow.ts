@@ -35,8 +35,8 @@ export interface CustomerChangeFlowDeps {
   openInvoice(saleId: string): Promise<boolean>;
   /** Opens the reopened bill the ticket belongs to, read afresh; whether it did. */
   openBill(): Promise<boolean>;
-  /** Hands focus back to the ticket once the screen closes, or to the end line's `control` (the
-   * name after its `data-end-line-`) once a press of it is refused. */
+  /** Hands focus back to the ticket, or to the end line's `control` (the name after its
+   * `data-end-line-`) once a press of it is refused. */
   focusTicket(control?: string): void;
   /** Has the ticket's Change customer offer read again. */
   readOffer(): void;
@@ -367,13 +367,17 @@ export class CustomerChangeFlow {
   }
 
   render() {
-    const open = this.#open;
+    const [open, origin] = [this.#open, this.#origin];
     if (open === null) return nothing;
+    const { panelInset = 0, overPay = false } = origin?.panel() ?? {};
     return html`<till-customer-change-screen
       .change=${open}
       .api=${this.#deps.api()}
       .lookupAddress=${this.#deps.lookupAddress}
-      .backLabel=${this.#origin?.backLabel ?? this.#deps.invoiceNumber()}
+      .backLabel=${origin?.backLabel ?? this.#deps.invoiceNumber()}
+      .billName=${origin?.billName ?? ""}
+      .panelInset=${panelInset}
+      .overPay=${overPay}
       @customer-change-done=${(event: CustomEvent<CustomerChangeOutcome | WaitingChange>) =>
         this.#left(open, event.detail)}
       @customer-change-cancel=${() => this.#left(open)}

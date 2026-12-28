@@ -5,14 +5,11 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { InvoiceDeliveryChoice, InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import { t } from "../i18n/t.js";
-import {
-  openBillCustomer,
-  readBillCustomer,
-  type BillCustomer,
-} from "../customer-change-flow-bill.js";
+import { readBillCustomer, type OpenBillCustomer } from "../customer-change-flow-bill.js";
 import { refusalOf } from "../state/bill-payment.js";
 import { billLabel, type storedInvoiceOf } from "../state/bill-state.js";
 import type { CounterError } from "../state/counter-error.js";
+import { customerReadRefusal } from "../state/customer-change-words.js";
 import * as parkInvoice from "../state/park-invoice-choice.js";
 import * as payInvoice from "../state/pay-invoice-choice.js";
 import { TABLE_REQUEST_LIMIT_MS, limited } from "../state/draft-request.js";
@@ -199,20 +196,18 @@ export class TillInvoiceRecipient {
   async changeReopened(
     open: BillPaying,
     bill: PartyBill,
-    flows: Parameters<typeof openBillCustomer>[0],
+    flows: Parameters<OpenBillCustomer>[0],
   ): Promise<void> {
     if (open.busy) return;
     const [api, session] = [this.options.api(), this.options.operatorSession()];
     this.options.setBillPaying({ ...open, refusal: null, busy: true });
     const { signal, done } = limited(TABLE_REQUEST_LIMIT_MS);
-    let found: BillCustomer | null = null;
+    let found: OpenBillCustomer | null = null;
     let refusal: PayRefusal | null = null;
     try {
       found = await readBillCustomer(api, open.billId, signal);
     } catch (error) {
-      refusal = definitelyRefused(error)
-        ? refusalOf(error)
-        : { code: "network", text: t("deferred_close.unanswered") };
+      refusal = customerReadRefusal(error);
     } finally {
       done();
     }
@@ -222,8 +217,9 @@ export class TillInvoiceRecipient {
     const now = this.options.billPayingNow(open.id);
     if (now === null) return;
     this.options.setBillPaying({ ...now, busy: false, ...(refusal === null ? {} : { refusal }) });
+    if (api !== this.options.api() || !this.host.isConnected) return;
     if (found === null) return this.options.focusPay();
-    openBillCustomer(flows, found, {
+    found(flows, {
       backLabel: t("bill_pay.title"),
       billName: billLabel(bill),
       panel: () => ({

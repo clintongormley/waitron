@@ -1,9 +1,5 @@
 import { compareDecimal, decimal } from "@waitron/shared";
-import {
-  openBillCustomer,
-  readBillCustomer,
-  type BillCustomer,
-} from "../customer-change-flow-bill.js";
+import { readBillCustomer, type OpenBillCustomer } from "../customer-change-flow-bill.js";
 import { awaitsReceipt, billLabel } from "../state/bill-state.js";
 import {
   PaidBillClose,
@@ -11,6 +7,7 @@ import {
   type PaidBillButtons,
   type PaidBillCloseTill,
 } from "../state/close-paid-bill.js";
+import { customerReadRefusal } from "../state/customer-change-words.js";
 import {
   payHeldInvoice,
   receiptAllowed,
@@ -70,12 +67,12 @@ export function tablePaidBill(app: TillApp["viewOptions"]): PaidBillButtons {
       app.bill.operatorSession === operatorSession &&
       app.bill.orderVisit === orderVisit &&
       till.shows(billId);
-    const found: BillCustomer[] = [];
+    const found: OpenBillCustomer[] = [];
     const read = async (signal: AbortSignal) =>
       void found.push(await readBillCustomer(api, billId, signal));
-    await close.save(billId, read, true);
+    await close.save(billId, read, true, customerReadRefusal);
     if (found[0] === undefined || !current()) return;
-    openBillCustomer(app, found[0], {
+    found[0](app, {
       backLabel: order()?.tableHeading ?? "",
       billName: billLabel(row(billId)!),
       panel: () => ({ panelInset: order()?.orderPaneInset ?? 0, overPay: false }),

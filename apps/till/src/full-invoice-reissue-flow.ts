@@ -22,7 +22,7 @@ export interface FullInvoiceFlowDeps {
   openBill(): Promise<boolean>;
   /** Has the ticket's offer read again. */
   readOffer(): void;
-  /** Hands focus to the ticket once the details close, as the till's other overlays do. */
+  /** Hands focus to the ticket, as the till's other overlays do. */
   focusTicket(): void;
   /** The receipt the ticket shows (a new object at each opening), the sign-in and the API. */
   ticket(): Ticket;
@@ -96,8 +96,7 @@ function deliverable(options: InvoiceDeliveryOptions | null): InvoiceDeliveryOpt
   return options && { ...options, printers: options.printers.filter(({ kind }) => kind === "a4") };
 }
 
-/** Make it a full invoice's details over a past receipt, its write, and the line on the full
- * invoice it opens. */
+/** Make it a full invoice's details, its write, and the line on the full invoice it opens. */
 export class FullInvoiceReissueFlow {
   readonly #deps: FullInvoiceFlowDeps;
   #open: Open | null = null;
@@ -117,8 +116,7 @@ export class FullInvoiceReissueFlow {
   ): Promise<void> {
     const asked = (this.#asking = this.#deps.ticket());
     if (asked.receipt?.saleId !== saleId) return;
-    const options =
-      workingOrderId === null ? null : deliverable(await this.#deps.readOptions(workingOrderId));
+    const options = workingOrderId === null ? null : await this.#deps.readOptions(workingOrderId);
     const now = this.#deps.ticket();
     if (
       this.#asking !== asked ||
@@ -127,27 +125,13 @@ export class FullInvoiceReissueFlow {
       now.api !== asked.api
     )
       return;
-    this.#asking = null;
-    this.#open = { saleId, billName, options, ...bill, refusal: { message: "", field: "" } };
-    this.#deps.host.requestUpdate();
+    this.open({ saleId, billName, options, ...bill });
   }
 
-  /** Opens the details over the reopened bill's own screen. */
-  startOnBill(
-    { saleId, ...bill }: FullInvoiceOpen,
-    options: InvoiceDeliveryOptions | null,
-    origin: BillOrigin,
-  ): void {
+  open(bill: Omit<Open, "refusal">): void {
     this.#asking = null;
-    const refusal = { message: "", field: "" };
-    this.#open = {
-      saleId,
-      billName: origin.billName,
-      options: deliverable(options),
-      ...bill,
-      origin,
-      refusal,
-    };
+    const options = deliverable(bill.options);
+    this.#open = { ...bill, options, refusal: { message: "", field: "" } };
     this.#deps.host.requestUpdate();
   }
 

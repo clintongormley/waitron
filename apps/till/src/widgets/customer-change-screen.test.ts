@@ -275,31 +275,34 @@ describe("Change customer screen", () => {
     const ways = { printers, emailAvailable: true, emailNeedsReceiptContact: false };
     const choice = (screen: TillCustomerChangeScreen) =>
       screen.shadowRoot!.querySelector("till-corrective-choice")!.shadowRoot!;
+    const sheetOn = (screen: TillCustomerChangeScreen) =>
+      choice(screen).querySelector("till-corrective-sheet");
     const address = (screen: TillCustomerChangeScreen) =>
-      choice(screen)
-        .querySelector("till-corrective-sheet")!
-        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=email]");
-    async function pickWay(screen: TillCustomerChangeScreen, way: string, typed?: string) {
-      choice(screen).querySelector<HTMLElement>("[data-corrective-change]")!.click();
-      await vi.waitFor(() =>
-        expect(choice(screen).querySelector("till-corrective-sheet")).not.toBeNull(),
+      sheetOn(screen)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>(
+        "wt-input[name=email]",
       );
-      const sheet = choice(screen).querySelector("till-corrective-sheet")!;
+    async function openWay(screen: TillCustomerChangeScreen, way: string) {
+      choice(screen).querySelector<HTMLElement>("[data-corrective-change]")!.click();
+      await vi.waitFor(() => expect(sheetOn(screen)).not.toBeNull());
+      const sheet = sheetOn(screen)!;
       await sheet.updateComplete;
       await chooseOption(sheet.shadowRoot!.querySelector("wt-combobox")!, way);
       await sheet.updateComplete;
+      return sheet;
+    }
+    async function pickWay(screen: TillCustomerChangeScreen, way: string, typed?: string) {
+      const sheet = await openWay(screen, way);
       if (typed !== undefined) {
         const input = address(screen)!.shadowRoot!.querySelector("input")!;
         await userEvent.fill(page.elementLocator(input), typed);
         await sheet.updateComplete;
       }
       sheet.shadowRoot!.querySelector<HTMLElement>("[data-corrective-done]")!.click();
-      await vi.waitFor(() =>
-        expect(choice(screen).querySelector("till-corrective-sheet")).toBeNull(),
-      );
+      await vi.waitFor(() => expect(sheetOn(screen)).toBeNull());
     }
-    const open = () =>
-      mount(
+    /** With email picked again, at the address filled in unless one is `typed`. */
+    async function open(typed?: string) {
+      const opened = await mount(
         changeView({
           delivery: { ...ways, default: { medium: "email", recipient: "accounts@acme.test" } },
           moveDelivery: {
@@ -308,6 +311,10 @@ describe("Change customer screen", () => {
           },
         }),
       );
+      await pickWay(opened.screen, "print:rp-1");
+      await pickWay(opened.screen, "email", typed);
+      return opened;
+    }
     async function sentFor(taxId: string, { screen, api }: Awaited<ReturnType<typeof open>>) {
       await fill(screen, "taxId", taxId);
       await fill(screen, "legalName", "New name SL");
@@ -319,8 +326,6 @@ describe("Change customer screen", () => {
 
     it("drops the old customer's address, filled in by the form, for another customer", async () => {
       const opened = await open();
-      await pickWay(opened.screen, "print:rp-1");
-      await pickWay(opened.screen, "email");
       expect(wayLine(opened.screen)).toBe("Invoice correction: emailed to accounts@acme.test");
       expect(await sentFor(OTHER_TAX_ID, opened)).toBeUndefined();
       expect(wayLine(opened.screen)).toBe("New invoice: printed on the receipt printer · Bar");
@@ -328,25 +333,14 @@ describe("Change customer screen", () => {
 
     it("does not fill in the old customer's address once another customer is typed", async () => {
       const { screen } = await open();
-      await pickWay(screen, "print:rp-1");
-      await pickWay(screen, "email");
       await fill(screen, "taxId", OTHER_TAX_ID);
-      choice(screen).querySelector<HTMLElement>("[data-corrective-change]")!.click();
-      await vi.waitFor(() =>
-        expect(choice(screen).querySelector("till-corrective-sheet")).not.toBeNull(),
-      );
-      const sheet = choice(screen).querySelector("till-corrective-sheet")!;
-      await sheet.updateComplete;
-      await chooseOption(sheet.shadowRoot!.querySelector("wt-combobox")!, "email");
-      await sheet.updateComplete;
+      await openWay(screen, "email");
       expect(address(screen)!.value).toBe("");
     });
 
     it("keeps an address staff typed, also the old customer's own", async () => {
       for (const typed of ["guest@example.test", "accounts@acme.test"]) {
-        const opened = await open();
-        await pickWay(opened.screen, "print:rp-1");
-        await pickWay(opened.screen, "email", typed);
+        const opened = await open(typed);
         await pickWay(opened.screen, "print:rp-1");
         await pickWay(opened.screen, "email");
         expect(await sentFor(OTHER_TAX_ID, opened)).toEqual({ medium: "email", recipient: typed });
@@ -356,8 +350,6 @@ describe("Change customer screen", () => {
 
     it("keeps the filled-in address for the same customer", async () => {
       const opened = await open();
-      await pickWay(opened.screen, "print:rp-1");
-      await pickWay(opened.screen, "email");
       expect(await sentFor(ACME.taxId, opened)).toMatchObject({ recipient: "accounts@acme.test" });
     });
   });

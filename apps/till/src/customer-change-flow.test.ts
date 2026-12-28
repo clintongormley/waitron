@@ -49,6 +49,7 @@ describe("CustomerChangeFlow", () => {
     expect(shown.change.saleId).toBe("sale-1");
     expect(shown.change.view).toBe(view);
     expect(shown.backLabel).toBe("F/7");
+    expect(shown.panelInset).toBe(0);
   });
 
   it("opens the invoice again once the change is filed", async () => {

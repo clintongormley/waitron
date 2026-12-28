@@ -1,5 +1,6 @@
 import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
+import { styleMap } from "lit/directives/style-map.js";
 import {
   baseStyles,
   draftScopeFor,
@@ -29,6 +30,7 @@ import { invoiceFormLayoutStyles, invoiceFormMessage } from "./invoice-form-layo
 import { chosenDelivery, correctiveError, correctiveLine } from "./corrective-choice.js";
 import { APPROVER_OR_RIGHT_REFUSALS, readApprovers } from "./give-back-steps.js";
 import { trackDialog } from "./track-dialog.js";
+import { dockedPayPanelStyles } from "../screens/table-action-panel-placement.js";
 import { sameCustomer } from "@waitron/country-packs";
 import type { CustomerChange } from "../state/customer-change.js";
 import { customerChangeRefusal } from "../state/customer-change-words.js";
@@ -42,7 +44,7 @@ import type { TillApi } from "../api/client.js";
 import type { CorrectiveDelivery } from "../api/give-back-types.js";
 
 /**
- * Change customer over a past full invoice: the waiting or latest customer in the invoice details
+ * Change customer: the waiting or latest customer in the invoice details
  * block, the line saying what a press issues (left out on a reopened bill), and the press. Sends
  * `customer-change-done` with the box's answer and `customer-change-cancel` when left.
  */
@@ -50,6 +52,7 @@ import type { CorrectiveDelivery } from "../api/give-back-types.js";
 export class TillCustomerChangeScreen extends LitElement {
   static override styles = [
     baseStyles,
+    dockedPayPanelStyles,
     formMessageStyles,
     invoiceRecipientFieldsStyles,
     invoiceFormLayoutStyles,
@@ -70,6 +73,10 @@ export class TillCustomerChangeScreen extends LitElement {
   @property({ attribute: false }) lookupAddress?: WtInvoiceRecipientFields["lookupAddress"];
   /** Back's words: the invoice the screen returns to. */
   @property({ attribute: false }) backLabel = "";
+  @property({ attribute: false }) billName = "";
+  /** The order column's start on a wide till, for a bill on screen; 0 covers the whole till. */
+  @property({ attribute: false }) panelInset = 0;
+  @property({ attribute: false }) overPay = false;
   @state() private active = true;
   @state() private sending = false;
   /** A press's refusal, shown under `refusalField` when that field is drawn, else at the bottom. */
@@ -282,9 +289,13 @@ export class TillCustomerChangeScreen extends LitElement {
     const chosen = this.change.kept(this.change.chosen, typed);
     const heading = t("customer_change.title");
     const { reopened } = this.change.view;
+    const dockedPay = this.overPay && this.panelInset > 0;
     return html`<wt-dialog
       ${trackDialog()}
       full-screen
+      ?data-pay-docked=${dockedPay}
+      .panelInset=${this.panelInset}
+      style=${styleMap({ "--wt-dialog-scrim": dockedPay ? "transparent" : undefined })}
       .open=${this.active}
       .ariaLabel=${heading}
       .beforeClose=${this.#beforeClose}
@@ -296,6 +307,7 @@ export class TillCustomerChangeScreen extends LitElement {
           slot="header"
           .heading=${heading}
           .backLabel=${this.backLabel || t("action.back")}
+          .subtitle=${this.billName}
         ></wt-top-bar>
         <div class="invoice-body">
           <wt-invoice-recipient-fields
@@ -350,6 +362,7 @@ export class TillCustomerChangeScreen extends LitElement {
               .authorizers=${this.approvers}
               .error=${this.pinError}
               .reason=${heading}
+              .inOrderColumn=${this.panelInset > 0}
               @override-cancel=${(event: Event) => {
                 event.stopPropagation();
                 if (this.sending) return;
