@@ -4756,40 +4756,85 @@ it("A403 offers passkey enrollment without asking for a name", async () => {
   ).toBe(false);
 });
 
-it("outside, asks for both proofs together and keeps just the password on refusal", async () => {
+const codePage = { codeRequired: true, emailAvailable: true } as const;
+
+it("outside, asks for the code separately and keeps just the password on refusal", async () => {
   const api = stubApi({
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
-    login: vi.fn().mockRejectedValue({ code: "password.invalid" }),
+    login: vi.fn().mockResolvedValueOnce(codePage).mockRejectedValue({ code: "password.invalid" }),
   });
   const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
   expect(field(el, "one-time-code")).toBeNull();
-  input(el, "email", "owner@example.com");
-  click(el, "continue");
-  await flush(el);
+  await continueWithEmail(el);
+  expect(field(el, "one-time-code")).toBeNull();
   input(el, "password", "correct horse");
   click(el, "submit");
   await flush(el);
-  expect(api.login).not.toHaveBeenCalled();
-  expect(field(el, "one-time-code").error).toBe(t("form.factor_required"));
+  const credentials = { email: "owner@x.com", password: "correct horse" };
+  expect(api.login).toHaveBeenCalledExactlyOnceWith({ ...credentials, codeRequest: "login" });
+  expect(field(el, "password")).toBeNull();
+  expect(el.shadowRoot!.textContent).toContain(t("login.code_help"));
+  expect(field(el, "one-time-code").shadowRoot!.querySelector("input")!.inputMode).toBe("numeric");
+  click(el, "submit-factor");
+  await flush(el);
+  expect(api.login).toHaveBeenCalledOnce();
+  expect(field(el, "one-time-code").error).toBe(t("form.code_required"));
   input(el, "one-time-code", "123456");
   await el.updateComplete;
-  click(el, "submit");
+  click(el, "submit-factor");
   await flush(el);
-  expect(api.login).toHaveBeenCalledExactlyOnceWith({
-    email: "owner@example.com",
-    password: "correct horse",
-    totp: "123456",
-  });
+  expect(api.login).toHaveBeenLastCalledWith({ ...credentials, totp: "123456" });
   expect(await bottomOf(el)).toBe(t("login.failed"));
-  expect(field(el, "password").value).toBe("correct horse");
   expect(field(el, "one-time-code").value).toBe("");
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "one-time-code")));
+  click(el, "back-to-password");
+  await flush(el);
+  expect(field(el, "password").value).toBe("correct horse");
+});
+
+it("outside, waits a minute after each code request and resends without the typed code", async () => {
+  vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+  const api = stubApi({
+    getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
+    login: vi.fn().mockResolvedValue(codePage),
+  });
+  const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+  await openPassword(el);
+  input(el, "password", "correct horse");
+  click(el, "submit");
+  await flush(el);
+  const resend = () => el.shadowRoot!.querySelector<HTMLElement>("[data-test=resend-code]");
+  expect(resend()?.textContent).toContain("60");
+  click(el, "switch-factor");
+  await flush(el);
+  expect(resend()).toBeNull();
+  expect(el.shadowRoot!.textContent).not.toContain(t("login.code_help"));
+  expect(field(el, "one-time-code").shadowRoot!.querySelector("input")!.inputMode).toBe("");
+  click(el, "switch-factor");
+  await flush(el);
+  input(el, "one-time-code", "123456");
+  await vi.advanceTimersByTimeAsync(59000);
+  expect(resend()?.hasAttribute("disabled")).toBe(true);
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(resend()?.textContent).toContain(t("login.code_resend"));
+  click(el, "resend-code");
+  await flush(el);
+  expect(api.login).toHaveBeenLastCalledWith({
+    email: "owner@x.com",
+    password: "correct horse",
+    codeRequest: "resend",
+  });
+  expect(resend()?.textContent).toContain("60");
+  expect(field(el, "one-time-code").value).toBe("");
 });
 
 it.each([true, false])("outside reset signs in on Save (offer %s)", async (offerPasskey) => {
   const api = stubApi({
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
-    login: vi.fn().mockResolvedValue({ changeRequired: "password_reset" }),
+    login: vi
+      .fn()
+      .mockResolvedValueOnce(codePage)
+      .mockResolvedValue({ changeRequired: "password_reset" }),
     completePasswordResetByCode: vi
       .fn()
       .mockRejectedValueOnce({ code: "password.invalid" })
@@ -4799,12 +4844,13 @@ it.each([true, false])("outside reset signs in on Save (offer %s)", async (offer
   const loggedIn = vi.fn();
   el.addEventListener("logged-in", loggedIn);
   await openPassword(el);
-  expect(field(el, "one-time-code")).not.toBeNull();
+  input(el, "password", "K7MQ-4XPD-9RTW");
+  click(el, "submit");
+  await flush(el);
   click(el, "switch-factor");
   await flush(el);
-  input(el, "password", "K7MQ-4XPD-9RTW");
   input(el, "one-time-code", "my-recovery-code");
-  click(el, "submit");
+  click(el, "submit-factor");
   await flush(el);
   expect(api.login).toHaveBeenCalledWith({
     email: "owner@x.com",
@@ -4822,10 +4868,9 @@ it.each([true, false])("outside reset signs in on Save (offer %s)", async (offer
   expect(await bottomOf(el)).toBe(t("login.failed"));
   expect(field(el, "new-password")).toBeNull();
   expect(field(el, "password").value).toBe("");
-  expect(field(el, "one-time-code").value).toBe("");
+  expect(field(el, "one-time-code")).toBeNull();
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "password")));
   input(el, "password", "K7MQ-4XPD-9RTW");
-  input(el, "one-time-code", "123456");
   click(el, "submit");
   await flush(el);
   input(el, "new-password", "replacement");
@@ -4833,7 +4878,7 @@ it.each([true, false])("outside reset signs in on Save (offer %s)", async (offer
   click(el, "save-reset-password");
   await flush(el);
   expect(api.completePasswordResetByCode).toHaveBeenLastCalledWith(credentials);
-  expect(api.login).toHaveBeenCalledTimes(2);
+  expect(api.login).toHaveBeenCalledTimes(3);
   expect(!!el.shadowRoot!.querySelector("[data-test=setup-passkey]")).toBe(offerPasskey);
   if (offerPasskey) {
     click(el, "skip-passkey");
@@ -4855,13 +4900,18 @@ it("outside, adds the offered passkey using only the signed-in session", async (
   const api = stubApi({
     ...passkeyRegistrationStubs(),
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
-    login: vi.fn().mockResolvedValue({ personId: "p1", offerPasskey: true }),
+    login: vi
+      .fn()
+      .mockResolvedValueOnce(codePage)
+      .mockResolvedValue({ personId: "p1", offerPasskey: true }),
   });
   const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
   await openPassword(el);
   input(el, "password", "correct horse");
-  input(el, "one-time-code", "123456");
   click(el, "submit");
+  await flush(el);
+  input(el, "one-time-code", "123456");
+  click(el, "submit-factor");
   await flush(el);
   click(el, "setup-passkey");
   await vi.waitFor(() => expect(api.passkeyRegisterVerify).toHaveBeenCalledOnce());
@@ -4871,6 +4921,7 @@ it("outside, adds the offered passkey using only the signed-in session", async (
 
 it("retries a failed configuration read before sending an outside password", async () => {
   const api = stubApi({
+    login: vi.fn().mockResolvedValue({ ...codePage, emailAvailable: false }),
     getGoogleConfig: vi
       .fn()
       .mockRejectedValueOnce({ code: "connection.failed" })
@@ -4881,9 +4932,11 @@ it("retries a failed configuration read before sending an outside password", asy
   input(el, "password", "correct horse");
   click(el, "submit");
   await flush(el);
-  expect(api.login).not.toHaveBeenCalled();
-  expect(field(el, "one-time-code").error).toBe(t("form.factor_required"));
-  expect(field(el, "password").value).toBe("correct horse");
+  expect(api.login).toHaveBeenCalledWith(
+    expect.objectContaining({ codeRequest: "login", password: "correct horse" }),
+  );
+  expect(el.shadowRoot!.textContent).toContain(t("login.code_help_no_email"));
+  expect(el.shadowRoot!.querySelector("[data-test=resend-code]")).toBeNull();
 });
 
 it("outside, hides resend through the temporary password lifetime and then sends again", async () => {
@@ -4906,7 +4959,7 @@ it("outside, hides resend through the temporary password lifetime and then sends
   expect(api.requestPasswordReset).toHaveBeenCalledTimes(2);
 });
 
-it.each(["submit", "passkey-login", "save-reset-password"])(
+it.each(["submit", "submit-factor", "passkey-login", "save-reset-password"])(
   "outside, shows progress on %s without disabling focus",
   async (action) => {
     const api = stubApi({
@@ -4920,7 +4973,12 @@ it.each(["submit", "passkey-login", "save-reset-password"])(
     else {
       await openPassword(el);
       input(el, "password", "012345");
-      input(el, "one-time-code", "123456");
+      if (action === "submit-factor") {
+        vi.mocked(api.login).mockResolvedValueOnce(codePage);
+        click(el, "submit");
+        await flush(el);
+        input(el, "one-time-code", "123456");
+      }
       if (action === "save-reset-password") {
         vi.mocked(api.login).mockResolvedValueOnce({ changeRequired: "password_reset" });
         click(el, "submit");

@@ -95,7 +95,8 @@ export class AccountApi extends VenueApi {
     password: string;
     totp?: string;
     recoveryCode?: string;
-  }): Promise<PasswordSignInResult> {
+    codeRequest?: "login" | "resend";
+  }): Promise<PasswordSignInResult | { codeRequired: true; emailAvailable: boolean }> {
     return passwordLogin(this.#request, input);
   }
   passkeyOfferSeen(): Promise<void> {

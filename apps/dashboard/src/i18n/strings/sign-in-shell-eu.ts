@@ -48,6 +48,15 @@ export const basqueSignInAndShell = {
   "login.password": "Pasahitza",
   "login.failed": "Ezin izan da saioa hasi.",
   "login.factor_heading": "Berretsi zu zarela",
+  "login.code_help":
+    "Sartu autentifikazio-aplikazioaren kodea. Aplikaziorik ez baduzu eta pasahitza zuzena bada, kode bat bidaliko dizugu posta elektronikoz.",
+  "login.code_help_no_email":
+    "Sartu autentifikazio-aplikazioaren kodea. Zerbitzari honek ezin du koderik bidali posta elektronikoz.",
+  "login.code": "Kodea",
+  "form.code_required": "Sartu kodea",
+  "login.use_code": "Erabili aplikazioko edo mezu elektronikoko kode bat",
+  "login.code_resend": "Bidali beste kode bat",
+  "login.code_countdown": "Bidali beste kode bat {seconds} s barru",
   "login.authenticator_code": "Autentifikazio-aplikazioaren kodea",
   "login.recovery_code": "Berreskuratze-kodea",
   "login.use_recovery_code": "Erabili berreskuratze-kode bat",

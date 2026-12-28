@@ -2246,6 +2246,15 @@ export const en = {
   "login.password": "Password",
   "login.failed": "The login failed.",
   "login.factor_heading": "Confirm it’s you",
+  "login.code_help":
+    "Enter the code from your authenticator app. If you have no app and your password is right, we’ll email you a code.",
+  "login.code_help_no_email":
+    "Enter the code from your authenticator app. This box cannot send a code by email.",
+  "login.code": "Code",
+  "form.code_required": "Enter the code",
+  "login.use_code": "Use a code from the app or an email",
+  "login.code_resend": "Send a new code",
+  "login.code_countdown": "Send a new code in {seconds}s",
   "login.authenticator_code": "Authenticator code",
   "login.recovery_code": "Recovery code",
   "login.use_recovery_code": "Use a recovery code",
@@ -7818,6 +7827,15 @@ export const es: Record<StringKey, string> = {
   "login.password": "Contraseña",
   "login.failed": "No se ha podido iniciar sesión.",
   "login.factor_heading": "Confirma que eres tú",
+  "login.code_help":
+    "Introduce el código de tu aplicación de autenticación. Si no tienes ninguna y tu contraseña es correcta, te enviaremos un código por correo.",
+  "login.code_help_no_email":
+    "Introduce el código de tu aplicación de autenticación. Este servidor no puede enviar un código por correo.",
+  "login.code": "Código",
+  "form.code_required": "Introduce el código",
+  "login.use_code": "Usar un código de la aplicación o de un correo",
+  "login.code_resend": "Enviar un código nuevo",
+  "login.code_countdown": "Enviar un código nuevo en {seconds} s",
   "login.authenticator_code": "Código del autenticador",
   "login.recovery_code": "Código de recuperación",
   "login.use_recovery_code": "Usar un código de recuperación",
