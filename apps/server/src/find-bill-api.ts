@@ -1,3 +1,4 @@
+import { isTimeSearch } from "./find-bill-time.js";
 import { readOpenPage } from "./find-bill-page.js";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import type { Hono } from "hono";
@@ -137,7 +138,7 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           ? deps.customerBookings
           : undefined;
       const hits =
-        query.q === "" || query.type === "overpaid"
+        query.q === "" || isTimeSearch(query.q) || query.type === "overpaid"
           ? undefined
           : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
       const result = await deps.db.withReadTransaction(async (tx) => {

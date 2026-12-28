@@ -35,6 +35,7 @@ import { markDelivered } from "./testing/full-invoice-give-back.js";
 import {
   collect,
   onlyCounter,
+  parked,
   placedIssuedBill,
   provisionOrderVenue,
   type OrderVenue,
@@ -56,7 +57,11 @@ let [orders, invoices] = [0, 0];
 type Sale = Partial<typeof sales.$inferInsert>;
 
 /** A settled sale; its number is far from every number typed here unless given. */
-async function sale(values: Sale = {}, paid: readonly number[] = [values.total ?? 1210]) {
+async function sale(
+  values: Sale = {},
+  paid: readonly number[] = [values.total ?? 1210],
+  settledAt = OLD,
+) {
   const id = randomUUID();
   await inTx(venue, async (tx) => {
     await tx.insert(sales).values({
@@ -80,8 +85,8 @@ async function sale(values: Sale = {}, paid: readonly number[] = [values.total ?
     });
     if (values.correctsSaleId != null) return;
     for (const amount of paid)
-      await tx.insert(tenders).values({ saleId: id, method: "cash", amount, settledAt: OLD });
-    await tx.insert(saleSettlements).values({ saleId: id, settledAt: OLD });
+      await tx.insert(tenders).values({ saleId: id, method: "cash", amount, settledAt });
+    await tx.insert(saleSettlements).values({ saleId: id, settledAt });
   });
   return id;
 }
@@ -169,6 +174,41 @@ async function tillWithList() {
 const idsOf = ({ rows }: Page) => rows.map(({ transactionId }) => transactionId);
 
 describe("with the list ready", () => {
+  it("searches venue minutes either side of a colon time, separately from money and visit matches", async () => {
+    const first = await sale({}, undefined, "2026-10-15T19:05:00.000Z");
+    const last = await sale({}, undefined, "2026-10-15T19:25:59.999Z");
+    const other = await sale({ total: 2115 }, undefined, "2026-10-15T19:26:00.000Z");
+    const refund = await refundOf(other, "2026-10-15T19:12:00.000Z");
+    const previous = await sale({}, undefined, "2026-10-14T19:15:00.000Z");
+    const { search } = await tillWithList();
+    const today = [`sale:${last}`, `refund:${refund}`, `sale:${first}`];
+    expect(idsOf(await search("21:15", { type: "all", ...OLD_DAY }))).toEqual(today);
+    expect(idsOf(await search("21:15", { type: "all" }))).toEqual([...today, `sale:${previous}`]);
+    expect(idsOf(await search("21:15", { type: "paid", ...OLD_DAY }))).toEqual([
+      today[0],
+      today[2],
+    ]);
+    expect(idsOf(await search("21.15", { type: "paid" }))).toEqual([`sale:${other}`]);
+  });
+
+  it("matches an open order across midnight but honours the chosen local day without the index", async () => {
+    const id = await parked(venue, "Small beer");
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrders)
+        .set({ openedAt: "2026-10-15T21:55:00.000Z" })
+        .where(eq(workingOrders.id, id)),
+    );
+    const query = { q: "00:05", ...OLD_DAY };
+    for (const type of ["open", "all"]) {
+      expect(idsOf(await ask(venue.app, { ...query, type }))).toEqual([`bill:${id}`]);
+      expect(idsOf(await ask(venue.app, { ...query, type, q: "00:06" }))).toEqual([]);
+      expect(
+        idsOf(await ask(venue.app, { ...query, type, from: "2026-10-16", to: "2026-10-16" })),
+      ).toEqual([]);
+    }
+  });
+
   it("finds an online order by its guest's name and email", async () => {
     const { orderId, saleId } = await receipt();
     await guest(orderId, "Marta Ruiz", "marta@example.org");
@@ -534,6 +574,13 @@ describe("with more than a thousand matches", () => {
       expect(quiet).toMatchObject({ total: 0, rows: [] });
       expect(quiet).not.toHaveProperty("more");
     }
+    const atTwo = await search("14:10", paid);
+    expect(atTwo.total).toBe(1_000);
+    expect(atTwo).not.toHaveProperty("more");
+    expect(await search("13:49", paid)).toMatchObject({
+      total: 1,
+      rows: [{ transactionId: `sale:${made.at(-1)}` }],
+    });
     const first = await search("", paid);
     expect(first).toMatchObject({ total: 1_000, more: true });
     const visible = made.slice(2, -1).sort().reverse();

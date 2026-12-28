@@ -1,3 +1,4 @@
+import { timeSearch } from "./find-bill-time.js";
 import {
   guestHoldAt,
   keptBillShares,
@@ -392,6 +393,7 @@ async function newestFound(
   inZones?: OrderZoneCondition,
   filter: SQL = sql`1`,
   query?: TransactionsQuery,
+  times?: SQL,
 ) {
   const exact = found?.exact ?? [];
   const paid = query?.type === "paid";
@@ -410,7 +412,7 @@ async function newestFound(
   const kept: { id: string; sale_id: string }[] = [];
   for (let read = 0; kept.length <= MOST_FOUND; read += FOUND_BATCH) {
     const { rows } = await tx.execute<{ id: string; sale_id: string }>(sql`
-      ${candidates}
+      ${times ? sql`select * from (${candidates}) where at in ${times}` : candidates}
       order by at desc, id desc limit ${FOUND_BATCH} offset ${read}`);
     const { rows: shown } = await tx.execute<{ id: string }>(
       sql`${findTransactionsRelation(inZones, {
@@ -558,22 +560,27 @@ export async function readMixedTransactions<
     delete query.type;
   }
   const clock = await readVenueClock(tx);
-  const anyDate = found !== undefined && query.dates.preset === "unchosen";
+  const near = timeSearch(query.q, clock.timeZone);
+  const anyDate = (found !== undefined || near !== undefined) && query.dates.preset === "unchosen";
   const dates = resolveFindBillDates(clock, anyDate ? { preset: "any" } : query.dates, now);
   const amount = amountSearchCents(query.q);
   const overpaid = query.type === "overpaid";
   const amountMatch = amount === null ? sql`null` : amountMatchOf(amount.cents, overpaid);
+  const excess = overpaid ? keptTipRelation(inZones, await openExcess(tx, clock, now)) : undefined;
+  const filter = filtered(query, dates, clock);
+  let times: SQL | undefined;
+  if (near) {
+    const source = excess
+      ? sql`${excess} select issued_at as at from transactions`
+      : sql`select ${byPayment ? paidOrIssued : sql`s.issued_at`} as at from sales s
+          union all select completed_at from refunds where state = 'completed'`;
+    const { rows } = await tx.execute<{ at: string }>(sql`select distinct at from (${source})
+      ${dates && !overpaid ? sql`where at >= ${dates.startAt} and at < ${dates.endAt}` : sql.empty()}`);
+    times = idSet(rows.map(({ at }) => at).filter(near));
+  }
   const newest =
-    (mixed || query.type === "paid") && dates === null && (found || !query.q)
-      ? await newestFound(
-          tx,
-          found,
-          amountMatch,
-          byPayment,
-          inZones,
-          filtered(query, dates, clock),
-          query,
-        )
+    (mixed || query.type === "paid") && dates === null && (near || found || !query.q)
+      ? await newestFound(tx, found, amountMatch, byPayment, inZones, filter, query, times)
       : found === undefined ||
           dates !== null ||
           query.type !== undefined ||
@@ -583,7 +590,7 @@ export async function readMixedTransactions<
   const words =
     found !== undefined
       ? found.rank
-      : query.q === ""
+      : near || query.q === ""
         ? sql`0`
         : sql`waitron_search_rank(${query.q},r.invoice_number,r.customer_name,r.order_search,r.card_search)`;
   // Rank keys are never negative, so -1 puts amount matches first; 1e18 puts them after every word.
@@ -595,8 +602,8 @@ export async function readMixedTransactions<
         : amount.strong
           ? sql`case when m.amount_match is not null then -1 else m.word_rank end`
           : sql`coalesce(m.word_rank, case when m.amount_match is not null then 1e18 end)`;
-  const relation = overpaid
-    ? keptTipRelation(inZones, await openExcess(tx, clock, now))
+  const relation = excess
+    ? excess
     : findTransactionsRelation(inZones, {
         byPayment,
         ...(dates !== null
@@ -611,7 +618,7 @@ export async function readMixedTransactions<
           "amount_cents",
           "operator_id",
           ...(query.type === undefined ? [] : (["type"] as const)),
-          ...(query.q === "" || found !== undefined
+          ...(near || query.q === "" || found !== undefined
             ? []
             : ([
                 "invoice_number",
@@ -632,7 +639,7 @@ export async function readMixedTransactions<
   )`
       : sql``;
   const exact =
-    !newestFirst || !query.q
+    !newestFirst || !query.q || near
       ? sql`0`
       : found
         ? sql`r.sale_id in ${idSet(found.exact)}`
@@ -660,7 +667,7 @@ export async function readMixedTransactions<
       value ->> '$.sale' as sale,value ->> '$.rank' as rank from json_each(${JSON.stringify(extras)})),
     matched as (
       select r.id, r.kind, r.sale_id, r.issued_at, ${exact} as exact_number, ${words} as word_rank, ${amountMatch} as amount_match
-      from transactions r where ${filtered(query, dates, clock)} and ${newest?.kept ?? listedFor(found, amountMatch)}),
+      from transactions r where ${filter} ${times ? sql`and r.issued_at in ${times}` : sql.empty()} and ${newest?.kept ?? listedFor(found, amountMatch)}),
     found as materialized (
       select m.id, m.kind, m.sale_id, m.issued_at, m.amount_match, ${newestFirst ? sql`1 - m.exact_number` : rank} as search_rank
       from matched m where ${rank} is not null

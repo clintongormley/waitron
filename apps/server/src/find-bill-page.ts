@@ -1,3 +1,4 @@
+import { timeSearch } from "./find-bill-time.js";
 import { groupBy } from "./group-by.js";
 import { readVenueClock, type Transaction } from "@waitron/db";
 import {
@@ -76,7 +77,9 @@ export async function readOpenPage(
   const transactionStaff = [...byId.values()]
     .filter((person) => person.name !== null)
     .sort((a, b) => a.name!.localeCompare(b.name!));
-  const words = textSearch(query.q);
+  const clock = await readVenueClock(tx);
+  const near = timeSearch(query.q, clock.timeZone);
+  const words = textSearch(near ? "" : query.q);
   const matches = (parts: string[]) => !words || words.rank(parts.map(foldForSearch)) !== undefined;
   const visits = new Set(hits?.withoutAmount);
   const amount = amountSearchCents(query.q)?.cents;
@@ -174,11 +177,10 @@ export async function readOpenPage(
           ]))
       );
     });
-  const candidates = [...listed, ...refunds];
+  const candidates = [...listed, ...refunds].filter((row) => !near || near(row.issuedAt));
   if (query.type === "all" || query.type === "bills") {
     return readMixedTransactions(tx, query, inZones, found, now, candidates);
   }
-  const clock = await readVenueClock(tx);
   const dates =
     query.dates.preset !== "unchosen" ? resolveFindBillDates(clock, query.dates, now) : null;
   const rows = dates
