@@ -507,6 +507,21 @@ describe("boxStatusRows", () => {
     expect(row(rows, "readers").details).toEqual(["Reader 1, Reader 2"]);
   });
 
+  it("names Cloud on a refused copy before the bell catches up", () => {
+    const health = quietHealth();
+    if (health.stream.state !== "streaming") throw new Error("Expected a running copy");
+    const stream = {
+      ...health.stream,
+      state: "refused" as const,
+      reason: "pointer_changed",
+      toCloud: true as const,
+    };
+    const { rows } = boxStatusRows({ ...health, stream }, []);
+    expect(row(rows, "bucket").line).toContain(
+      "Another box may be writing this venue's copy to Waitron Cloud.",
+    );
+  });
+
   it("shows a failed copy program from health before the bell catches up", () => {
     const health = quietHealth();
     const stream = {

@@ -690,6 +690,23 @@ describe("backupAlertSource and the bucket copy", () => {
     });
   });
 
+  it("identifies Cloud on concurrent delay, pause and access alerts", async () => {
+    const alerts = await src(configured, none, () => ({
+      ...stream({
+        state: "paused",
+        reason: "side_file_limit",
+        lagMs: 16 * 60_000,
+        bucketProblem: { reason: "access_denied", since: "2026-09-15T11:50:00.000Z" },
+      }),
+      toCloud: true,
+    })).read(ctx);
+    expect(alerts.map((a) => [a.code, a.params])).toEqual([
+      ["backup.stream_behind", { minutes: 16, toCloud: true }],
+      ["backup.stream_paused", { toCloud: true }],
+      ["backup.stream_bucket_unusable", { toCloud: true }],
+    ]);
+  });
+
   it("raises backup.stream_behind at exactly fifteen minutes", async () => {
     const alerts = await src(configured, none, () =>
       stream({ lagMs: STREAM_BEHIND_AFTER_MS }),

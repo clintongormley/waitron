@@ -125,7 +125,7 @@ export type StreamStatusView = (
   | StreamSupervisorStatus
   | { state: "off"; reason: string; stateSince: string; lastConfirmedUploadAt?: string }
   | { state: "off" }
-) & { toSpare?: true };
+) & { toSpare?: true; toCloud?: true };
 /** LOCAL copy of `LoadFailureDetail` (`apps/server/src/backup-settings-evidence.ts`). */
 export type BackupLoadFailureDetail = { reason: string } | { keyVersion: number } | { min: number };
 /** One failure to load the saved backup settings, as the box kept it. */
