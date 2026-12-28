@@ -1738,15 +1738,15 @@ Toca la fila para abrir la mesa.
 
 ## Configurar las mesas del bar y la recogida {#bar-seating}
 
-Si atiendes a clientes sentados en el bar y también entregas pedidos para recoger, crea dos
-zonas en **Departamentos**. Elige **Servicio de mesa** para las mesas y **Servicio en
+Si atiendes a clientes sentados en el bar y también entregas pedidos para recoger, abre el
+departamento en **Departamentos** y usa **Añadir zona** para crear dos zonas. Elige **Servicio de mesa** para las mesas y **Servicio en
 mostrador** para la recogida. Dibuja las mesas en **Planos de sala**. En la caja, elige la zona
 de mesas en **Mesas** cuando atiendas a clientes sentados y la zona de recogida en
 **Mostrador** cuando entregues pedidos.
 En **Departamentos**, haz clic en una fila para editarla. Mantén pulsada la tecla Ctrl
 (Comando en Mac) al hacer clic en la fila o en **Editar** en su menú **⋮** para abrirla en otra pestaña y conservar la lista en la actual.
 
-Al editar una zona, elige **Heredar** en cada ajuste de servicio que quieras seguir del
+Para editar una zona, abre su departamento y elígela en **Zonas**. Elige **Heredar** en cada ajuste de servicio que quieras seguir del
 departamento. El botón con borde indica la opción del departamento. Para la recogida, elige
 **Servicio en mostrador** o herédalo para indicar cuándo se cobra y si se imprime un tique
 de recogida numerado.

@@ -1670,14 +1670,14 @@ de l’estació. Toca la fila per obrir la taula.
 
 ## Configura els seients de barra i la recollida {#bar-seating}
 
-Si serveixes clients asseguts a la barra i també hi lliures comandes per recollir, crea dues zones a
-**Departaments**. Tria **Servei a taula** per als seients i **Servei de taulell** per a la
+Si serveixes clients asseguts a la barra i també hi lliures comandes per recollir, obre el departament a
+**Departaments** i tria **Afegeix una zona** per crear dues zones. Tria **Servei a taula** per als seients i **Servei de taulell** per a la
 recollida. Dibuixa els seients a **Plànols de sala**. A la caixa, tria la zona dels seients a **Taules**
 quan atenguis clients asseguts i la zona de recollida a **Taulell** quan lliuris comandes.
 A **Departaments**, fes clic en una fila per editar-la. Mantén premuda la tecla Ctrl (Cmd al Mac) mentre fas clic a
 la fila o a **Edita** al menú **⋮** per obrir-la en una pestanya nova i conservar la llista a la pestanya actual.
 
-Quan editis una zona, tria **Hereta** en els ajustos de servei que vols que segueixin els del
+Per editar una zona, obre el seu departament i tria la zona a **Zones**. Tria **Hereta** en els ajustos de servei que vols que segueixin els del
 departament. El botó amb contorn mostra l’opció del departament. Per a la recollida, tria
 **Servei de taulell** o hereta l’opció per establir quan paguen els clients i si cal imprimir un tiquet de
 recollida numerat.

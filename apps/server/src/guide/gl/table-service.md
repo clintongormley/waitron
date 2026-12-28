@@ -1788,8 +1788,8 @@ Toca a fila para abrir a mesa.
 
 ## Configurar as prazas da barra e a recollida {#bar-seating}
 
-Se na barra serves comensais sentados e tamén entregas pedidos para recoller, crea dúas zonas
-en **Departamentos**. Escolle **Servizo de mesa** para os asentos e **Servizo de mostrador**
+Se na barra serves comensais sentados e tamén entregas pedidos para recoller, abre o departamento
+en **Departamentos** e preme **Engade unha zona** para crear dúas zonas. Escolle **Servizo de mesa** para os asentos e **Servizo de mostrador**
 para a recollida. Debuxa os asentos en **Planos de sala**. No punto de venda, escolle a zona dos
 asentos en **Mesas** para atender a quen está sentado e a de recollida en **Mostrador** para
 entregar os pedidos.
@@ -1798,7 +1798,7 @@ En **Departamentos**, preme nunha fila para editala. Para abrila noutra lapela e
 a lista na actual, mantén premida Ctrl (Comando no Mac) mentres premes na fila ou en **Edita**
 no seu menú **⋮**.
 
-Ao editar unha zona, escolle **Herdar** nos axustes de servizo que queiras tomar do departamento.
+Para editar unha zona, abre o seu departamento e escolle a zona en **Zonas**. Escolle **Herdar** nos axustes de servizo que queiras tomar do departamento.
 O botón co bordo marcado indica a opción do departamento. Para a recollida, escolle **Servizo
 de mostrador** ou hérdao para definir cando pagan os clientes e se se imprime un tícket de
 recollida numerado.
