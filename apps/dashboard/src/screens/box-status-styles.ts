@@ -112,11 +112,15 @@ export const boxStatusStyles = css`
     justify-content: flex-end;
   }
   @container (min-width: 601px) and (max-width: 1100px) {
-    .rows > li:has(.clock-check-action) .actions {
+    .rows > li:has(.clock-check-action) .actions,
+    :is(.box-restart, [data-test="row-upgrade"]) .actions:has(wt-button ~ wt-button) {
       justify-content: flex-start;
     }
     .rows > li:has(.clock-check-action),
-    .rows > li:has([data-test="clock-confirm"]) {
+    .rows > li:has([data-test="clock-confirm"]),
+    :is(.box-restart[data-stopping], [data-test="row-upgrade"]):has(
+      .actions wt-button ~ wt-button
+    ) {
       grid-template-areas: "dot name words words" ". . actions actions";
     }
   }
@@ -226,9 +230,6 @@ export const boxStatusStyles = css`
     margin: 0;
   }
   @container (min-width: 881px) {
-    .box-restart[data-stopping] .actions {
-      max-inline-size: calc(var(--wt-space-4) * 31);
-    }
     .power a {
       margin-inline-start: calc(-1 * var(--wt-space-1));
     }

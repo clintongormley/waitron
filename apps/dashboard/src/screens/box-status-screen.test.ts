@@ -3835,12 +3835,39 @@ it("wraps long shutdown actions before squeezing the Spanish status beside the s
     stubApi(
       {},
       health({
-        shutdown: { phase: "paused", paired: true, available: true, errorCode: "backup.failed" },
+        shutdown: {
+          phase: "paused",
+          paired: true,
+          available: true,
+          errorCode: "box.shutdown_spare_unchecked",
+        },
       }),
     ),
   );
   host.style.width = "900px";
   el.canCheckClock = true;
   await flush(el);
-  expect(q(el, ".box-restart .words")!.getBoundingClientRect().width).toBeGreaterThan(100);
+  expect(q(el, ".box-restart .words")!.getBoundingClientRect().width).toBeGreaterThan(500);
+});
+
+it("places the Basque upgrade choices below the warning beside the sidebar", async () => {
+  setLocale("eu-ES");
+  openTab("upgrades");
+  const { el, host } = await mount(
+    stubApi(
+      {},
+      health({
+        upgradeBackup: { version: "1.5.0", start: "02:00", end: "04:00", lastAt: health().at },
+      }),
+      [alert("upgrade.waiting", "box", { params: { reason: "backup" } })],
+    ),
+    () => true,
+  );
+  host.style.width = "900px";
+  el.canManageUpgrades = true;
+  await flush(el);
+  const words = q(el, "[data-test=row-upgrade] .words")!.getBoundingClientRect();
+  const action = q(el, "[data-test=upgrade-allow]")!.getBoundingClientRect();
+  expect(action.top).toBeGreaterThanOrEqual(words.bottom);
+  expect(q(el, "[data-test=row-upgrade] .actions")!.getBoundingClientRect().left).toBe(words.left);
 });
