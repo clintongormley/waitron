@@ -2259,7 +2259,11 @@ describe("login-screen: password reset by email", () => {
       }),
     });
     await saveResetPassword(el, "owner@x.com", "K7MQ-4XPD-9RTW");
-    expect(field(el, "new-password").error).toBe(codeMessage("password.temporary"));
+    expect(field(el, "new-password").error).toBe("This is the temporary password.");
+    expect(field(el, "repeat-password").error).toBe("");
+    input(el, "new-password", "another password");
+    await flush(el);
+    expect(field(el, "new-password").error).toBe("");
     expect(el.shadowRoot!.querySelector("[data-test=save-reset-password]")).not.toBeNull();
   });
 
