@@ -1031,11 +1031,12 @@ it.each([3, 2])("combines lunch portions up to the dinner limit of %i", (limit) 
   const counts = new Map<string, DishEntry>();
   const second = { ...entry, offer: "special", count: 2, name: "Special soup" };
   restoreBasket(dinner, [entry, second], counts, false, removed);
-  expect([...counts.values()].map((dish) => dish.count)).toEqual([limit === 3 ? 3 : 1]);
-  expect(removed).toEqual(limit === 3 ? [] : ["Special soup"]);
+  expect([...counts.values()].map((dish) => dish.count)).toEqual([limit]);
+  expect([...counts.values()][0]!.limited).toBe(limit === 2 ? 2 : undefined);
+  expect(removed).toEqual([]);
 });
 
-it("names a lunch dish when its quantity or choices cannot carry over to dinner", () => {
+it("caps lunch portions and names a dish whose choices cannot carry over to dinner", () => {
   const dinner = {
     ...menu,
     ordering: { edition: "dinner", maxQuantity: 2 },
@@ -1048,8 +1049,10 @@ it("names a lunch dish when its quantity or choices cannot carry over to dinner"
     count: 1,
     picks: { answers: {}, extras: {} },
   };
+  const portions = new Map<string, DishEntry>();
+  restoreBasket(dinner, [{ ...entry, count: 3 }], portions);
+  expect([...portions.values()]).toMatchObject([{ count: 2, limited: 2 }]);
   const changes: Partial<DishEntry>[] = [
-    { count: 3 },
     { picks: { answers: { side: "bread" }, extras: {} } },
     { picks: { answers: {}, extras: { "side/cheese": 1 } } },
   ];

@@ -225,7 +225,7 @@ export const CORE_OWN_CLASSIFICATION: readonly ClassifiedTable[] = [
   classify(
     "service_commands",
     "state",
-    "the recorded result of each service command and a bill's server-written made_here replay row, and a bill's equal split with the people each phone payment covers; copied to a standby with the parties and bills they answer for, never drained back",
+    "the recorded result of each service command and a bill's server-written made_here replay row, a collection order's saved dishes and a bill's equal split with the people each phone payment covers; copied to a standby with the parties and bills they answer for, never drained back",
   ),
   classify(
     "order_groups",

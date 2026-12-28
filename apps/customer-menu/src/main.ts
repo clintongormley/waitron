@@ -1,4 +1,4 @@
-import { orderLinks, rememberOrder } from "./collection-navigation.js";
+import { orderLinks, redirectAfterPayment, rememberOrder } from "./collection-navigation.js";
 import { visuallyHiddenStyles } from "@waitron/ui/src/base-styles.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
 import { watchFirstRead } from "@waitron/ui/src/first-read.js";
@@ -8,7 +8,9 @@ import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import { html, render } from "lit";
 import { formMessage, formMessageStyles } from "@waitron/ui-core/components/wt-form-actions";
 import {
-  callRestaurant,
+  type ChangedOrder,
+  prepareChange,
+  orderActions,
   focusCancel,
   cancelledOrder,
   cancelCollection,
@@ -27,6 +29,8 @@ import {
   releaseUnanswered,
   rememberPaidCollection,
   stopPayment,
+  paymentMessage,
+  paymentSummary,
   type PaymentStatus,
 } from "./collection-checkout.js";
 import type { CollectionAvailability } from "./customer-menu-place.js";
@@ -48,28 +52,6 @@ import { guestVisit } from "./guest-visit.js";
 import { dropOtherEnvironment } from "./saved-environment.js";
 import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 
-function paymentMessage(payment: PaymentStatus | undefined, text: Record<string, string>) {
-  switch (payment?.state) {
-    case "paid":
-      return text.paymentReceived;
-    case "refunded":
-      return text.paymentRefunded;
-    case "stopped":
-      return text.paymentStopped;
-    case "waiting":
-    case "starting":
-      return text.waitingForPayment;
-    default:
-      return text.statusUnavailable;
-  }
-}
-
-function paymentSummary(status: PaymentStatus | undefined, text: Record<string, string>) {
-  return status?.state === "waiting" && status.declined
-    ? text.cardDeclined
-    : paymentMessage(status, text);
-}
-
 function paymentReturn(
   main: HTMLElement,
   payment: PaymentStatus & { paymentId: string },
@@ -77,19 +59,7 @@ function paymentReturn(
   venue?: CustomerMenuSnapshot,
 ) {
   const id = payment.paymentId;
-  const table = !fresh && sessionStorage.getItem("guest-payment:" + id);
-  if (table && /^\/_order\/[ot]\//.test(table)) {
-    location.replace(table);
-    return;
-  }
-  const key = !fresh && sessionStorage.getItem("collection-payment:" + id);
-  if (key) {
-    sessionStorage.setItem("collection-order-key", key);
-    sessionStorage.setItem("collection-return", id);
-    const selected = sessionStorage.getItem("collection-language:" + id);
-    location.replace("/_order/collect" + (selected ? "#" + encodeURIComponent(selected) : ""));
-    return;
-  }
+  if (!fresh && redirectAfterPayment(id)) return;
   const { language, text } = guestMenuWords(navigator.languages, "en");
   const panel = main.ownerDocument.createElement("section");
   const paragraph = main.ownerDocument.createElement("p");
@@ -211,7 +181,7 @@ function showMenu(
   main: HTMLElement,
   snapshot: CustomerMenuSnapshot,
   unanswered = false,
-  refusal?: Response | string,
+  refusal?: Response | string | import("./customer-menu-basket.js").CollectionLines,
   previousOrder?: string,
   sent = false,
   recoveredBody?: string,
@@ -239,7 +209,7 @@ function showMenu(
       const { text, language } = guestMenuWords(menu.language, defaultLanguage);
       const panel = doc.createElement("section");
       panel.lang = language;
-      const currentOrder = collectionValue("collection-order-key");
+      const currentOrder = Array.isArray(refusal) ? null : collectionValue("collection-order-key");
       const key = pending ? null : (previousOrder ?? currentOrder);
       const loading = () =>
         watchFirstRead((stage) => {
@@ -537,6 +507,22 @@ function showMenu(
         }
         let cutoff: number | undefined;
         let asking = false;
+        let change = false;
+        const pendingChange = "collection-change:" + key;
+        const savedChange = () =>
+          JSON.parse(collectionValue(pendingChange) ?? "null") as ChangedOrder | null;
+        const restore = async (result: ChangedOrder, view: OrderView) => {
+          const live = await fetch("/_order/api/live/collect", {
+            signal: AbortSignal.timeout(10000),
+            cache: "no-store",
+          })
+            .then(async (r) => (r.ok ? ((await r.json()) as CollectionAvailability) : undefined))
+            .catch(() => undefined);
+          if (!panel.isConnected || savedChange()?.id !== result.id) return;
+          if (live?.ordering.state !== "open") return showCancelled(view);
+          prepareChange(key, result, view.number);
+          showMenu(doc, main, snapshot, false, result.basket.lines);
+        };
         let cancelling = false;
         let cancelError = "";
         let cancelPhone: string | null | undefined;
@@ -547,12 +533,12 @@ function showMenu(
           stopLoading();
           window.clearTimeout(cutoff);
           const previous = panel.querySelector("h2");
-          const due =
+          const recoverable =
             view.number != null &&
-            (!!view.refundDeclined || (!view.refunded && !view.refundedCash));
-          rememberOrder(key, due ? view.number : null);
+            (!!savedChange() || !!view.refundDeclined || (!view.refunded && !view.refundedCash));
+          rememberOrder(key, recoverable ? view.number : null);
           render(
-            cancelledOrder(view, language, text, () => back(due)),
+            cancelledOrder(view, language, text, () => back(recoverable)),
             panel,
           );
           const heading = panel.querySelector("h2");
@@ -561,67 +547,68 @@ function showMenu(
         function showReceived(view: OrderView) {
           if (progress !== view.progress && applied !== refusalRead) cancelError = "";
           progress = view.progress;
+          if (cancelError === "paused" && view.basket && applied !== refusalRead) cancelError = "";
           const canCancel =
-            view.cancelUntil &&
+            !!view.cancelUntil &&
             Date.parse(view.at) < Date.parse(view.cancelUntil) &&
-            cancelError !== "cannotCancel";
-          const closed = asking && !canCancel;
-          if (!canCancel) {
+            cancelError !== "cannotCancel" &&
+            cancelError !== "cannotChange";
+          const canChange =
+            canCancel &&
+            !!view.basket &&
+            cancelError !== "paused" &&
+            cancelError !== "cancelFailed";
+          const closed = asking && !(change ? canChange : canCancel);
+          if (closed || (cancelError === "checkFailed" && !canCancel)) {
             asking = false;
-            if (closed || cancelError === "checkFailed") cancelError = "cannotCancel";
+            cancelError = canCancel ? "paused" : change ? "cannotChange" : "cannotCancel";
           }
-          const ask = (value: boolean) => {
+          const ask = (value: boolean, changing = false) => {
+            if (value) change = changing;
             asking = value;
             cancelError = "";
             showReceived(view);
             if (value) panel.querySelector<HTMLElement>(".cancel-question")?.focus();
-            else void focusCancel(panel);
+            else void focusCancel(panel, change);
           };
           const send = async () => {
             if (cancelling) return;
             applied = ++issued;
             cancelling = true;
             showReceived(view);
-            const result = await cancelCollection(
-              key!,
-              (submissionId ??= crypto.randomUUID()),
-            ).catch(() => ({ message: "checkFailed", phone: null }));
+            const saved =
+              change && view.basket
+                ? (savedChange() ?? {
+                    id: crypto.randomUUID(),
+                    basket: view.basket,
+                    paid: view.paid,
+                  })
+                : null;
+            const failed = { message: "checkFailed", phone: null };
+            const result =
+              saved && !saveCollectionValue(pendingChange, JSON.stringify(saved))
+                ? failed
+                : await cancelCollection(
+                    key!,
+                    saved?.id ?? (submissionId ??= crypto.randomUUID()),
+                    change,
+                  ).catch(() => failed);
             cancelling = asking = false;
             if (!panel.isConnected) return;
-            if ("state" in result) return showCancelled(result);
+            if ("state" in result) return saved ? restore(saved, result) : showCancelled(result);
+            if (result.message !== "checkFailed") sessionStorage.removeItem(pendingChange);
             cancelError = result.message;
             cancelPhone = result.phone;
             showReceived(view);
-            if (cancelError === "cannotCancel") panel.querySelector("h2")?.focus();
+            if (!canCancel || cancelError === "cannotCancel" || cancelError === "cannotChange")
+              panel.querySelector("h2")?.focus();
             else void focusCancel(panel);
             refusalRead = issued + 1;
             void refresh();
           };
           render(
             html`${receivedOrder(view, zone!, language, text)}
-              <style>
-                ${formMessageStyles.cssText}
-              </style>
-              <wt-foot-button-bar class="cancel-actions">
-                ${cancelError ? formMessage(text[cancelError]!, "message") : ""}
-                ${cancelError === "cancelFailed" ? callRestaurant(cancelPhone, text.callRestaurant!) : ""}
-                ${
-                  asking
-                    ? html` <b class="cancel-question" tabindex="-1" slot="message"
-                          >${text.cancelQuestion}</b
-                        >
-                        <wt-button ?disabled=${cancelling} @click=${() => ask(false)}
-                          >${text.keepOrder}</wt-button
-                        >
-                        <wt-button ?loading=${cancelling} @click=${send}
-                          >${text.confirmCancel}</wt-button
-                        >`
-                    : canCancel
-                      ? html`<wt-button @click=${() => ask(true)}>${text.cancelOrder}</wt-button>`
-                      : ""
-                }
-                ${asking ? "" : html`<wt-button @click=${() => back(true)}>${text.backToMenu}</wt-button>`}
-              </wt-foot-button-bar>`,
+            ${orderActions({ change, asking, cancelling, cancelError, cancelPhone, canChange, canCancel, view, language, text, ask, send, back })}`,
             panel,
           );
           if (closed) panel.querySelector("h2")?.focus();
@@ -711,7 +698,16 @@ function showMenu(
               links();
               linked = true;
             }
-            if (view.state === "cancelled") return showCancelled(view);
+            if (view.state === "cancelled") {
+              const saved = savedChange();
+              if (saved) {
+                const result = await cancelCollection(key, saved.id, true);
+                if (!current() || savedChange()?.id !== saved.id) return;
+                if ("state" in result) return restore(saved, view);
+                if (result.message !== "checkFailed") sessionStorage.removeItem(pendingChange);
+              }
+              return showCancelled(view);
+            }
             if (view.state === "expired") return unavailable(text.orderExpired, "ended");
             if (view.state === "waiting_for_payment") {
               waiting = !!view.payBy && Date.parse(view.at) < Date.parse(view.payBy);

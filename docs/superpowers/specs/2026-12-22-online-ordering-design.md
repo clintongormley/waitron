@@ -96,6 +96,8 @@ seat.
 
 ## 5. Collection
 
+**28 December 2026.** [Change order](../plans/2026-12-27-a2521-paid-collection.md) applies to scheduled orders before preparation is due. If ordering is open, the box has saved the dishes, the whole payment is refundable and staff have removed no dish, you can choose **Change order**. Confirming cancels the old order and requests a full refund. Its dishes join your basket. The time is no longer reserved. You pay for the new order in full.
+
 **27 December 2026.** The [guest order page](../plans/2026-12-27-a2510-guest-order.md) updates the dish list, payments and refunds here and in section 6.
 
 `b1`, `b2` frame 1, `c1`, `c2`, `c3`, `d1`.

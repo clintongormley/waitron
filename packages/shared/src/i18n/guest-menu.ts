@@ -141,6 +141,12 @@ orderExpired|Order expired|Pedido caducado|Comanda caducada|Pedido caducado
 cancelOrder|Cancel order|Cancelar pedido|Cancel·la la comanda|Cancelar pedido
 keepOrder|Keep order|Mantener pedido|Mantén la comanda|Manter pedido
 confirmCancel|Yes, cancel order|Sí, cancelar pedido|Sí, cancel·la la comanda|Si, cancelar pedido
+changeQuestion|Change this order?|¿Cambiar este pedido?|Vols canviar aquesta comanda?|Cambiar este pedido?
+changeTerms|We cancel this order and refund {price} to your card. You then change the dishes and pay again.|Cancelamos este pedido y devolvemos {price} a tu tarjeta. Luego cambias los platos y vuelves a pagar.|Cancel·lem aquesta comanda i retornem {price} a la teva targeta. Després canvies els plats i tornes a pagar.|Cancelamos este pedido e devolvemos {price} á túa tarxeta. Despois cambias os pratos e volves pagar.
+confirmChange|Yes, change order|Sí, cambiar pedido|Sí, canvia la comanda|Si, cambiar pedido
+cannotChange|This order can no longer be changed.|Ya no se puede cambiar este pedido.|Ja no es pot canviar aquesta comanda.|Xa non se pode cambiar este pedido.
+changeFailed|The order could not be changed.|No se ha podido cambiar el pedido.|No s’ha pogut canviar la comanda.|Non se puido cambiar o pedido.
+notOrdered|Nothing is ordered until you pay.|No hay ningún pedido hasta que pagues.|No hi ha cap comanda fins que paguis.|Non hai ningún pedido ata que pagues.
 cancelQuestion|Cancel this order?|¿Cancelar este pedido?|Vols cancel·lar aquesta comanda?|Cancelar este pedido?
 cancelFailed|The order could not be cancelled.|No se ha podido cancelar el pedido.|No s’ha pogut cancel·lar la comanda.|Non se puido cancelar o pedido.
 cannotCancel|This order can no longer be cancelled.|Ya no se puede cancelar este pedido.|Ja no es pot cancel·lar aquesta comanda.|Xa non se pode cancelar este pedido.
@@ -177,7 +183,7 @@ collectionToday|Open today at {time}|Abren hoy a las {time}|Obren avui a les {ti
 collectionTomorrow|Open tomorrow at {time}|Abren mañana a las {time}|Obren demà a les {time}|Abren mañá ás {time}
 collectionOpens|Open {day} at {time}|Abren el {day} a las {time}|Obren el {day} a les {time}|Abren o {day} ás {time}
 anotherTime|Choose another time|Elige otra hora|Tria una altra hora|Escolle outra hora
-timeFull|{time} is now full|Ya no quedan plazas para las {time}|Ja no queden places per a les {time}|Xa non quedan prazas para as {time}
+timeFull|{time} is now full|Ya no queda hueco para las {time}|Ja no queda lloc per a les {time}|Xa non queda oco para as {time}
 collectionTimeUnavailable|That collection time is no longer available.|Esa hora de recogida ya no está disponible.|Aquesta hora de recollida ja no està disponible.|Esa hora de recollida xa non está dispoñible.
 orderNotSent|Order not sent.|Pedido no enviado.|Comanda no enviada.|Pedido non enviado.
 orderRejected|Order not accepted.|Pedido no aceptado.|Comanda no acceptada.|Pedido non aceptado.
@@ -222,7 +228,7 @@ partyYes|Yes|Sí|Sí|Si
 orderAcceptedPay|Order accepted. Pay to send it to the kitchen.|Pedido aceptado. Paga para enviarlo a cocina.|Comanda acceptada. Paga per enviar-la a la cuina.|Pedido aceptado. Paga para envialo á cociña.
 orderWaitingPay|Waiting for a waiter to accept your order. Then you pay.|Esperando a que un camarero acepte tu pedido. Después, pagas.|Esperant que un cambrer accepti la teva comanda. Després, pagues.|Agardando a que un camareiro acepte o teu pedido. Despois, pagas.
 orderWaiting|Waiting for a waiter to accept your order|Esperando a que un camarero acepte tu pedido|Esperant que un cambrer accepti la teva comanda|Agardando a que un camareiro acepte o teu pedido
-changeOrder|Change order|Cambiar el pedido|Canvia la comanda|Cambiar o pedido
+changeOrder|Change order|Cambiar pedido|Canvia la comanda|Cambiar pedido
 table.waiting|Another order at this table is waiting for a waiter to accept it.|Otro pedido de esta mesa está esperando a que un camarero lo acepte.|Una altra comanda d’aquesta taula està esperant que un cambrer l’accepti.|Outro pedido desta mesa está agardando a que un camareiro o acepte.
 table.guests_needed|Order not sent: the number of guests is missing.|Pedido no enviado: falta el número de comensales.|Comanda no enviada: falta el nombre de comensals.|Pedido non enviado: falta o número de comensais.
 table.declined|Order declined: phone ordering is closed for this table.|Pedido rechazado: ya no se puede pedir desde el móvil en esta mesa.|Comanda rebutjada: ja no es pot demanar des del mòbil en aquesta taula.|Pedido rexeitado: xa non se pode pedir desde o móbil nesta mesa.

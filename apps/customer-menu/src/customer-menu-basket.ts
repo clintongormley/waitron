@@ -1,3 +1,4 @@
+import { collectionValue } from "./collection-send.js";
 import type { DishEdit } from "./guest-dish.js";
 import { assertQuantityPrecision } from "@waitron/menu/src/unit-validation.js";
 import {
@@ -66,7 +67,13 @@ export function orderable(dish: Dish) {
   );
 }
 
-export type DishEntry = { offer: string; count: number; unitId?: string; picks: Picks };
+export type DishEntry = {
+  limited?: number;
+  offer: string;
+  count: number;
+  unitId?: string;
+  picks: Picks;
+};
 export type SavedEntry =
   | (DishEntry & { productId?: string; name?: string })
   | { set: string; picks: SetSelection["picks"] };
@@ -137,6 +144,13 @@ export function validAmount(count: number, measure: NonNullable<Dish["measure"]>
   }
 }
 
+function combined(entry: DishEntry, previous: number, max: number) {
+  const count = previous + entry.count;
+  return !entry.unitId && count > max
+    ? { ...entry, count: max, limited: max }
+    : { ...entry, count };
+}
+
 export function restoreBasket(
   menu: PublicGuestMenu,
   entries: SavedEntry[],
@@ -175,17 +189,15 @@ export function restoreBasket(
           ? validAmount(entry.count, measure)
           : Number.isInteger(entry.count) &&
             entry.count > 0 &&
-            entry.count <= menu.ordering!.maxQuantity
+            (replacing || entry.count <= menu.ordering!.maxQuantity)
       ) {
         const line = lineFor(dish, entry.picks, entry.count);
         if (!line.missing && (!(repeating || replacing) || line.excess === undefined)) {
           const restored = replacing ? { ...entry, offer: dish.menuItemId! } : entry;
           const id = measure ? crypto.randomUUID() : line.id;
           const previous = counts.get(id);
-          if (!repeating && entry.name && previous && "offer" in previous) {
-            const count = previous.count + entry.count;
-            if (count > menu.ordering!.maxQuantity) removed.push(entry.name);
-            else counts.set(id, { ...restored, count });
+          if (!repeating && entry.name) {
+            counts.set(id, combined(restored, previous?.count ?? 0, menu.ordering!.maxQuantity));
           } else counts.set(id, restored);
           continue;
         }
@@ -196,7 +208,110 @@ export function restoreBasket(
   return nextSet;
 }
 
-export function savedPicks(edit: DishEdit): Picks {
+type ReturnedPick = Pick<DishEdit, "menuItemId" | "options" | "extras"> & {
+  variantId?: string | null;
+};
+export type CollectionLines = {
+  quantity: number;
+  setMenuId: string | null;
+  picks: ReturnedPick[];
+}[];
+
+export function mergeCollection(
+  menu: PublicGuestMenu,
+  lines: CollectionLines,
+  counts: Map<string, DishEntry | SetSelection>,
+  nextSet: number,
+) {
+  let added = 0;
+  const max = menu.ordering!.maxQuantity;
+  for (const { quantity, setMenuId, picks } of lines) {
+    let entry: SavedEntry;
+    if (setMenuId) {
+      const set = findSet(menu.members, setMenuId);
+      if (!set) continue;
+      const servings = [...counts.values()].filter(
+        (item) => item instanceof SetSelection && item.menu.setMenuId === setMenuId,
+      );
+      if (servings.length >= max) {
+        Object.assign(servings[0]!, { limited: max });
+        added++;
+        continue;
+      }
+      const choices = picks.map((pick) => ({
+        menuItemId: pick.menuItemId,
+        variantId: pick.variantId ?? null,
+        answers: savedPicks(pick),
+      }));
+      const courses = set.lines.map((course) => choices.splice(0, course.count));
+      if (choices.length) continue;
+      entry = { set: setMenuId, picks: courses };
+    } else {
+      const pick = picks[0]!;
+      const dish = findGuestDish(menu.members, (item) => item.menuItemId === pick.menuItemId);
+      entry = {
+        offer: pick.menuItemId,
+        count: quantity,
+        picks: savedPicks(pick),
+        unitId: dish?.measure?.id,
+      };
+    }
+    const restored = new Map<string, DishEntry | SetSelection>();
+    const portion = "offer" in entry ? combined(entry, 0, max) : entry;
+    restoreBasket(menu, [portion], restored, true);
+    for (const [id, item] of restored) {
+      const selected =
+        item instanceof SetSelection
+          ? item.line(item.menu)!.selection.picks
+          : [
+              lineFor(
+                findGuestDish(menu.members, (d) => d.menuItemId === item.offer)!,
+                item.picks,
+                item.count,
+              ).selection,
+            ];
+      if (
+        selected.some(
+          (pick, i) =>
+            pick.options.length !== picks[i]!.options.length ||
+            pick.extras.flatMap((e) => e.picks).length !==
+              picks[i]!.extras.flatMap((e) => e.picks).length,
+        )
+      )
+        continue;
+      if (item instanceof SetSelection) counts.set("set-" + ++nextSet, item);
+      else counts.set(id, combined(item, counts.get(id)?.count ?? 0, max));
+      added++;
+    }
+  }
+  return { nextSet, removed: added !== lines.length };
+}
+
+export function saveDraft(
+  key: string | undefined,
+  counts: Map<string, DishEntry | SetSelection>,
+  previousKey?: string,
+  menu?: PublicGuestMenu,
+) {
+  if (!key) return;
+  try {
+    if (!counts.size) {
+      sessionStorage.removeItem(key);
+      sessionStorage.removeItem("collection-changed:" + key);
+    } else sessionStorage.setItem(key, JSON.stringify(savedEntries(counts, menu)));
+    if (previousKey && previousKey !== key) {
+      if (sessionStorage.getItem("collection-changed:" + previousKey)) {
+        if (counts.size) sessionStorage.setItem("collection-changed:" + key, "1");
+        sessionStorage.removeItem("collection-changed:" + previousKey);
+      }
+      sessionStorage.removeItem(previousKey);
+    }
+  } catch {
+    // Browsers can deny storage.
+  }
+}
+
+export function savedPicks(edit: ReturnedPick): Picks {
   return {
     variant: edit.variantId ?? undefined,
     answers: Object.fromEntries(edit.options.map((o) => [o.listId, o.labelId])),
@@ -229,4 +344,47 @@ export function dishPrompt(
         : count > remaining
           ? text.maximumDish!.replace("{count}", String(maximum))
           : undefined;
+}
+
+export function readDraft(
+  storageKey: string,
+  collecting: boolean,
+  menu: PublicGuestMenu,
+  counts: Map<string, DishEntry | SetSelection>,
+  lost: string[],
+) {
+  const result: {
+    nextSet: number;
+    contact?: { name: string; email: string };
+    last?: { name: string; email: string; entries: SavedEntry[] };
+  } = { nextSet: 0 };
+  try {
+    if (collecting) {
+      const saved = JSON.parse(collectionValue("collection-contact") ?? "null") as {
+        name: string;
+        email: string;
+      } | null;
+      if (saved) result.contact = saved;
+    }
+    const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
+    result.nextSet = restoreBasket(menu, entries, counts, false, lost);
+  } catch {
+    counts.clear();
+  }
+  if (!collecting) return result;
+  try {
+    const last = JSON.parse(localStorage.getItem("collection-last") ?? "null");
+    if (Array.isArray(last?.entries)) {
+      result.last = last;
+      if (
+        !collectionValue("collection-contact") &&
+        typeof last.name === "string" &&
+        typeof last.email === "string"
+      )
+        result.contact = { name: last.name, email: last.email };
+    }
+  } catch {
+    return result;
+  }
+  return result;
 }

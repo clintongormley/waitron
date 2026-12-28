@@ -1,5 +1,11 @@
 import type { KeyRing } from "@waitron/credentials";
-import { newId, withTransaction, type Database, type Transaction } from "@waitron/db";
+import {
+  newId,
+  serviceCommands,
+  withTransaction,
+  type Database,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, hasCode, isUuid, isValidEmail } from "@waitron/shared";
 import { readCollectionTimes } from "@waitron/venue-service";
 
@@ -96,6 +102,13 @@ function parse(value: unknown, sending: boolean) {
 export const collectionShape = (value: unknown, sending: boolean) =>
   answer(async () => void parse(value, sending));
 
+export function collectionClosed(day: Awaited<ReturnType<typeof readCollectionTimes>>) {
+  if (day.pause) return day.pause;
+  if (!day.times.length && !day.full.length)
+    return { state: day.enabled ? "closed" : "off", opensAt: day.reopensAt };
+  return null;
+}
+
 async function quote(
   tx: Transaction,
   { cfg, now }: CollectionDeps,
@@ -104,12 +117,8 @@ async function quote(
 ) {
   const at = now();
   const day = await readCollectionTimes(tx, at, { live: false });
-  if (day.pause) refuse(409, "ordering.not_open", day.pause);
-  if (!day.times.length && !day.full.length)
-    refuse(409, "ordering.not_open", {
-      state: day.enabled ? "closed" : "off",
-      opensAt: day.reopensAt,
-    });
+  const closed = collectionClosed(day);
+  if (closed) refuse(409, "ordering.not_open", closed);
   const checked = await checkCollectionAt(tx, cfg, day, input, at, send);
   const { total, differences } = checked.quote;
   // Online payment refuses a bill of nothing, so its place would be held for no one.
@@ -144,6 +153,26 @@ export function placeCollectionOrder(
           const checked = await quote(tx, deps, input, { orderId, guest });
           // Thrown, because whatever this returns is kept as the answer to a repeat.
           if (!checked.order) refuse(409, "order.changed", checked.quote);
+          if (input.wantedAt !== null) {
+            const { menuVersionId, lines } = input.basket;
+            const value = {
+              wantedAt: input.wantedAt,
+              menuVersionId,
+              lines: lines.map(({ quantity, setMenuId, picks }) => ({
+                quantity,
+                setMenuId,
+                picks,
+              })),
+            };
+            await tx.insert(serviceCommands).values({
+              scopeKind: "bill",
+              scopeId: orderId,
+              submissionId: "collection:basket",
+              kind: "collection.basket",
+              fingerprint: "",
+              result: { value },
+            });
+          }
           return { workingOrderId: orderId };
         },
       );

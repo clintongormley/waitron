@@ -72,7 +72,7 @@ export function watchAvailability(
   page: HTMLElementTagNameMap["customer-menu-page"],
   order: NonNullable<CustomerMenuSnapshot["order"]>,
   main: HTMLElement,
-  refusal?: Response | string,
+  refusal?: Response | string | import("./customer-menu-basket.js").CollectionLines,
 ) {
   const doc = page.ownerDocument;
   const { place, label } = order;
@@ -191,10 +191,11 @@ export function watchAvailability(
     const slot =
       collecting && (at === null ? live.now : live.times?.find((time) => time.at === at));
     const lost = collecting && !slot && at !== undefined && live.ordering.state === "open";
-    const restoring = collecting && !page.collection && !!saved;
+    const restoring = collecting && !!saved && (!page.collection || Array.isArray(refusal));
     const edition = lost
       ? (restoring &&
           live.menus?.find((menu) => menu.menuVersionId === savedEdition)?.menuVersionId) ||
+        (Array.isArray(refusal) && live.menuVersionId) ||
         page.menu?.ordering?.edition
       : slot
         ? slot.menuVersionId
@@ -244,7 +245,7 @@ export function watchAvailability(
         if (signal.aborted || !refusal) return;
         if (typeof refusal === "string") {
           if (!page.table) return;
-        } else if (visit) {
+        } else if (visit && !Array.isArray(refusal)) {
           const reason = await tableRefusal(refusal.clone());
           if (signal.aborted || !refusal) return;
           if (reason === "visitEnded") {
@@ -258,6 +259,7 @@ export function watchAvailability(
           if (reason === "refreshTable") page.orderRefusal = "orderRejected";
           if (!page.table) return;
         }
+        if (Array.isArray(refusal) && page.orderState !== "open") return;
         const response = refusal;
         refusal = undefined;
         await page.updateComplete;

@@ -2,6 +2,10 @@ import { dishChange, orderBar, type More, type MoreEdit } from "./guest-dish-mor
 import { cutLabel, basketDraft, removeCut, amountField, type DishDraft } from "./guest-amount.js";
 import {
   basketKey,
+  readDraft,
+  mergeCollection,
+  saveDraft,
+  type CollectionLines,
   lineFor,
   currentLine,
   dishPrompt,
@@ -81,38 +85,15 @@ export class GuestBasket {
   ) {
     const storageKey = this.storageKey;
     if (!storageKey) return;
-    try {
-      if (collecting) {
-        const saved = JSON.parse(collectionValue("collection-contact") ?? "null") as {
-          name: string;
-          email: string;
-        } | null;
-        if (saved) this.#contact = saved;
-      }
-      const entries = JSON.parse(sessionStorage.getItem(storageKey) ?? "[]") as SavedEntry[];
-      this.#nextSet = restoreBasket(menu, entries, this.#counts, false, this.#lost);
-    } catch {
-      this.#counts.clear();
-    }
-    if (!collecting) return;
-    try {
-      const last = JSON.parse(localStorage.getItem("collection-last") ?? "null");
-      if (Array.isArray(last?.entries)) {
-        this.#last = last;
-        if (
-          !collectionValue("collection-contact") &&
-          typeof last.name === "string" &&
-          typeof last.email === "string"
-        )
-          this.#contact = { name: last.name, email: last.email };
-      }
-    } catch {
-      return;
-    }
+    const saved = readDraft(storageKey, collecting, menu, this.#counts, this.#lost);
+    this.#nextSet = saved.nextSet;
+    this.#last = saved.last;
+    if (saved.contact) this.#contact = saved.contact;
   }
 
   #last?: { name: string; email: string; entries: SavedEntry[] };
   #removed = false;
+  #recheck: boolean | string = false;
   #previous = new Map<string, { dish: Dish | GuestSet; description: string; selection: object }>();
   private get storageKey() {
     return this.#key(this.edition);
@@ -230,23 +211,34 @@ export class GuestBasket {
     this.#party.checked(current.warnings, send && ["checked", "price"].includes(current.what));
     this.refresh(false, this.#check.key ? undefined : current.what);
   }
-
-  #save(previousKey?: string) {
-    this.#lost = [];
-    this.#check = undefined;
-    if (!this.storageKey) return;
-    try {
-      if (!this.#counts.size) sessionStorage.removeItem(this.storageKey);
-      else {
-        const entries = savedEntries(this.#counts, this.#payMenu);
-        sessionStorage.setItem(this.storageKey, JSON.stringify(entries));
-      }
-      if (previousKey) sessionStorage.removeItem(previousKey);
-    } catch {
-      // Browsers can deny storage.
+  restoreCollection(menu: PublicGuestMenu, lines: CollectionLines) {
+    const key = collectionValue("collection-order-key");
+    const paid =
+      this.isEmpty() &&
+      key &&
+      (JSON.parse(collectionValue("collection-change:" + key) ?? "null") as { paid: string } | null)
+        ?.paid;
+    ({ nextSet: this.#nextSet, removed: this.#removed } = mergeCollection(
+      menu,
+      lines,
+      this.#counts,
+      this.#nextSet,
+    ));
+    if (this.storageKey && this.#counts.size)
+      saveCollectionValue("collection-changed:" + this.storageKey, "1");
+    this.#save();
+    this.#recheck = (!this.#removed && paid) || true;
+    if (key) {
+      sessionStorage.removeItem("collection-change:" + key);
+      sessionStorage.removeItem("collection-order-key");
     }
   }
-
+  #save(previousKey?: string) {
+    this.#recheck = !!this.#recheck;
+    this.#lost = [];
+    this.#check = undefined;
+    saveDraft(this.storageKey, this.#counts, previousKey, this.#payMenu);
+  }
   #set(id: string, count: number, offer = id, picks: Picks = { answers: {}, extras: {} }) {
     if (count) this.#counts.set(id, { offer, picks, count });
     else {
@@ -258,7 +250,6 @@ export class GuestBasket {
     this.#save();
     this.refresh(this.isEmpty());
   }
-
   get rejectedExtra() {
     return this.#rejected.size ? this.#check?.what : undefined;
   }
@@ -399,6 +390,13 @@ export class GuestBasket {
         this.#scheduled = setTimeout(() => {
           void this.#verify(pass, ids, basket, false, menu.language);
         }, 200);
+    }
+    if (this.#recheck && collectionAt !== undefined && availableLines.length && !closed) {
+      if (typeof this.#recheck === "string" && !unavailableLines.size)
+        basket.expectedTotal = decimal(this.#recheck);
+      this.#recheck = false;
+      const collection = { at: collectionAt, language: menu.language };
+      void this.#verify(undefined, ids, { ...basket, collection }, false);
     }
     const total = money(expectedTotal);
     const pay = collectionAt !== undefined;
@@ -840,6 +838,7 @@ export class GuestBasket {
                   summary,
                   until: retryUntil(),
                   draftKey: this.storageKey,
+                  draft: JSON.stringify(savedEntries(this.#counts)),
                   entries: savedEntries(this.#counts, undefined, availableLines),
                   edition: this.edition,
                   rows: lines.map(({ id, dish, description, selection }) => {
@@ -965,10 +964,11 @@ export class GuestBasket {
           </wt-foot-button-bar>`
         : nothing,
       lost: this.#lost,
-      order: html`${missing}
+      order: html`${this.storageKey && collectionValue("collection-changed:" + this.storageKey) ? html`<div class="order-waiting" lang=${language}>${text.notOrdered}</div>` : nothing}${missing}
         <section class="guest-order">
           ${lines.map((line, i) => {
             const { id, dish, description } = line;
+            const item = counts.get(id)!;
             const missing = unavailableLines.get(id);
             const name =
               line.cut ?? dishText({ name: dish.name, quantity: line.count }, language, true);
@@ -979,6 +979,7 @@ export class GuestBasket {
             >
               <span
                 >${display.guestDishRow(name, description, this.sending ? nothing : editDishRow(words, dish.name, (event) => openRow(line, event), { description: [name, description].filter(Boolean).join(", ") }))}
+                ${"limited" in item && item.limited ? html`<span class="description">${text.maximumDish!.replace("{count}", String(item.limited))}</span>` : nothing}
                 ${missing?.length ? html`<span class="description">${[...new Set(missing)].join(", ")}: ${text.soldOut}</span>` : nothing}</span
               >${missing ? html`<strong class="line-price" lang=${language}>${text.soldOut}</strong>` : html`<span class="line-price">${money(price(line))}</span>`}
               ${missing && result?.key === String(i) ? html`<span class="order-announcement" role="status">${dish.name}: ${text.soldOut}</span>` : nothing}

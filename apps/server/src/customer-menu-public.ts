@@ -141,7 +141,7 @@ function paymentPress(
   body: unknown,
   stopId: string | undefined,
   cancel: boolean,
-): PaymentPress | string | undefined {
+): PaymentPress | { cancelId: string; change: boolean } | undefined {
   if (!object(body)) return;
   if (stopId) {
     if (!Object.keys(body).length) return { paymentId: stopId };
@@ -150,10 +150,11 @@ function paymentPress(
     return;
   }
   const { submissionId, collection, table } = body;
-  if (cancel)
-    return Object.keys(body).length === 1 && paymentIdField(submissionId)
-      ? submissionId
-      : undefined;
+  if (cancel) {
+    const change = body.change === true;
+    if (Object.keys(body).length !== (change ? 2 : 1) || !paymentIdField(submissionId)) return;
+    return { cancelId: submissionId, change };
+  }
   if (Object.keys(body).length !== 2) return;
   const { billId: asked, lines } = body;
   if (paymentIdField(asked)) {
@@ -214,6 +215,7 @@ type PublicView = Pick<
     pass: string,
     submissionId: string,
     language: string | undefined,
+    change: boolean,
   ) => Promise<
     | { order: object }
     | { status: 401 | 409 | 410; error: { code: string; params: Record<string, string | null> } }
@@ -544,13 +546,18 @@ export function createCustomerMenuApp(
         if (resultBody instanceof Response) return resultBody;
         const press = paymentPress(resultBody.body, stopId, cancel);
         if (!press) return invalid();
-        const question = typeof press === "object" && "asking" in press;
+        const question = "asking" in press;
         const wait = waitForPass(pass, question ? "question" : "post");
         if (wait) return busy(wait);
         if (!serving()) return unavailable();
         const result =
-          typeof press === "string"
-            ? await view.cancelOrder!(pass, press, c.req.header("Accept-Language"))
+          "cancelId" in press
+            ? await view.cancelOrder!(
+                pass,
+                press.cancelId,
+                c.req.header("Accept-Language"),
+                press.change,
+              )
             : await view.writePayment!(pass, press, origin);
         if (!result || !serving()) return unavailable();
         if ("busy" in result) return busy();

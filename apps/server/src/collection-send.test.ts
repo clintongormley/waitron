@@ -195,7 +195,23 @@ it("saves the order for the time asked and answers with its key", async () => {
   expect(
     await withTransaction(suite.db, (tx) => verifyOrderKey(tx, ring, orderKey, Date.now())),
   ).toMatchObject({ workingOrderId, receiptEmail: "sam@example.org" });
-  expect(await saved()).toMatchObject({
+  expect(await send(body)).toEqual({ workingOrderId, orderKey });
+  const { commands, ...rows } = await saved();
+  const basket = commands.find((c) => c.scopeKind === "bill" && c.scopeId === workingOrderId);
+  expect(basket?.result).toEqual({
+    value: {
+      wantedAt: one,
+      menuVersionId,
+      lines: [
+        {
+          quantity: 1,
+          setMenuId: null,
+          picks: [{ menuItemId: lunch.venue.offerFor("Steak"), options: [], extras: [] }],
+        },
+      ],
+    },
+  });
+  expect({ ...rows, commands: commands.filter((c) => c !== basket) }).toMatchObject({
     orders: [{ id: workingOrderId, source: "customer", dining: "takeaway" }],
     times: [
       {
@@ -235,7 +251,8 @@ it.each([
   expect(winner).toHaveProperty("orderKey");
   expect(loser).toMatchObject(changed(change("time_full")));
   const { orders, times, commands } = await saved();
-  expect([orders.length, times.length, commands.length]).toEqual([1, 1, 1]);
+  expect([orders.length, times.length]).toEqual([1, 1]);
+  expect(commands.map((c) => c.scopeKind).sort()).toEqual(first ? ["bill", "guest"] : ["guest"]);
   expect(times[0]).toMatchObject({ wantedAt, countedAt: quarterTo });
 });
 
