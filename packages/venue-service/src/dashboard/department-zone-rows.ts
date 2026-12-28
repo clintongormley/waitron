@@ -130,7 +130,7 @@ export class DepartmentZoneRows extends LitElement {
             .options=${zoneServiceOptions()}
             .value=${row.orderStart ?? ""}
             .invalid=${this.attempted && !row.orderStart}
-            @wt-change=${(e: CustomEvent<{ value: "table" | "counter" }>) => edit(e, e.detail.value === "counter" && row.tablePayFirst ? { orderStart: "counter", tablePayFirst: false } : { orderStart: e.detail.value })}
+            @wt-change=${(e: CustomEvent<{ value: "table" | "counter" }>) => edit(e, { orderStart: e.detail.value })}
           ></wt-segmented-control>
           ${
             row.id

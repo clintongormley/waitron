@@ -73,7 +73,8 @@ export function zoneChanges(draft: ZoneDraft[], saved: ZoneDraft[]) {
   return draft.flatMap((row, index) => {
     const old = saved.find((value) => value.id === row.id);
     if (old && !fields.some((field) => changed(row, old, field))) return [];
-    const { name, orderStart, tablePayFirst, ...rest } = row;
+    const { name, orderStart, tablePayFirst: draftPayFirst, ...rest } = row;
+    const tablePayFirst = orderStart === "counter" ? false : draftPayFirst;
     if (!orderStart) throw new Error("Missing zone service");
     return [
       {

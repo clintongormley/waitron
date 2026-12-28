@@ -2234,6 +2234,9 @@ it("turns off Pay before sending with Counter service and shows the unpaid table
     .shadowRoot!.querySelector("department-zone-rows")!
     .shadowRoot!.querySelector("wt-segmented-control")!;
   await userEvent.click(service.shadowRoot!.querySelectorAll("[role=radio]")[1]!);
+  await userEvent.click(service.shadowRoot!.querySelectorAll("[role=radio]")[0]!);
+  expect(save(el).disabled).toBe(true);
+  await userEvent.click(service.shadowRoot!.querySelectorAll("[role=radio]")[1]!);
   save(el).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]!.body).toMatchObject({

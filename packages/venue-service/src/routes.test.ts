@@ -394,6 +394,28 @@ describe("whole service settings saves", () => {
     );
   });
 
+  it("swaps zone names in one department save without swapping their identities", async () => {
+    const fx = await settingsFixture();
+    const first = (await settingsSnapshot(fx)).model.zones[0];
+    const other = await withTransaction(db, (tx) =>
+      createServiceZone(tx, { departmentId: fx.departmentId, name: "Garden" }),
+    );
+    const result = await send(fx.app, "PUT", fx.departmentPath, fx.managerCookie, {
+      ...departmentSettings,
+      zones: [
+        { id: fx.zoneId, name: "Garden", ...zoneSettings },
+        { id: other.id, name: first.name, ...zoneSettings },
+      ],
+    });
+    expect(result.status).toBe(200);
+    expect((await settingsSnapshot(fx)).model.zones).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: fx.zoneId, name: "Garden" }),
+        expect.objectContaining({ id: other.id, name: first.name }),
+      ]),
+    );
+  });
+
   it("identifies the zone missing a service and rolls back the department", async () => {
     const fx = await settingsFixture();
     const before = await settingsSnapshot(fx);

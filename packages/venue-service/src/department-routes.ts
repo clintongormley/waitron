@@ -1,4 +1,5 @@
-import type { Transaction } from "@waitron/db";
+import { eq } from "drizzle-orm";
+import { floorZones, type Transaction } from "@waitron/db";
 import type { ModuleRouteContext } from "@waitron/module";
 import { AppError } from "@waitron/shared";
 import {
@@ -15,11 +16,18 @@ export async function saveDepartmentZones(
   rows: (ZoneEditInput & { id?: string; orderStart: NonNullable<ZoneEditInput["orderStart"]> })[],
   phonePaymentAvailable: ModuleRouteContext["phonePaymentAvailable"],
 ) {
-  const existing = new Set(
+  const existing = new Map(
     (await listServiceZones(tx))
       .filter((zone) => zone.departmentId === departmentId)
-      .map((zone) => zone.id),
+      .map((zone) => [zone.id, zone.name]),
   );
+  // Release names inside the transaction so two zones can exchange them in one Save.
+  if (rows.length > 1) {
+    for (const { id, name } of rows) {
+      if (id && existing.has(id) && existing.get(id) !== name)
+        await tx.update(floorZones).set({ name: crypto.randomUUID() }).where(eq(floorZones.id, id));
+    }
+  }
   for (const [zoneIndex, { id, ...edit }] of rows.entries()) {
     try {
       if (id !== undefined && !existing.delete(id))
