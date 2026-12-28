@@ -406,18 +406,20 @@ export async function recheckOfferedUpgrade(
   if (offer.status === "deferred" && !offer.version) throw new OfferedUpgradeDeferred(offer.reason);
   if (offer.version !== target) throw new OfferedUpgradeDeferred("offer-changed");
   if (await wentBack(boxDirectory, target)) throw new OfferedUpgradeDeferred("version-returned");
+  let budget;
   try {
     const window = await checkUpgradeWindow(boxDirectory, run, true);
     if (serviceDeadline !== undefined) {
       const remaining =
         Math.min(serviceDeadline - performance.now(), window.endMs - Date.now()) - 30 * 60_000;
       if (remaining < 1) throw new Error(tooLate);
-      return Math.floor(remaining);
+      budget = Math.floor(remaining);
     }
   } catch (error) {
     throw new OfferedUpgradeDeferred(error.message);
   }
   if (offer.reason) throw new OfferedUpgradeDeferred(offer.reason);
+  return budget;
 }
 
 export async function confirmBackupRisk(reason, input = process.stdin, output = process.stderr) {
