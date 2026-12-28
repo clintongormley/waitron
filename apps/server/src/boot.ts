@@ -347,6 +347,7 @@ import { freezeImportedHours } from "./configuration-transfer.js";
 import { readStagedConfigurationImport } from "./configuration-import.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
 import { refuseLostNodeState } from "./node-state-missing.js";
+import { readNodeIdentityKey } from "./node-identity.js";
 import { moduleCoreServices } from "./parties.js";
 import { mountMenuApi } from "./menu-api.js";
 import { translationContextFor } from "./menu-api-deps.js";
@@ -3165,7 +3166,12 @@ async function bootServer(
     modules: availableModules,
     resolvers: {},
     environment: config.environment,
-    readSealingKey: () => readSealingKeyFrom(db, config.stateDir, base),
+    readSealingKey: async () => {
+      const key = await readSealingKeyFrom(db, config.stateDir, base);
+      // An empty node.db can have a complete schema. Keep the last copy with this box's identity.
+      if (key !== null) await readNodeIdentityKey(store.node, ring, tradingContext.nodeId);
+      return key;
+    },
     now,
     log,
     status: sealedStateStatus,

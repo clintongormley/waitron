@@ -4032,7 +4032,11 @@ NEW entry point which reads `tls/` calls `finishTlsInstall` first.
 
 A solo primary checks its configured bucket while serving. A restored box starts this check once
 its first start has completed. A newer published pointer for the same stream and node counts only
-when it verifies with the box’s own signing key. The bucket and backup-file recovery cases
+when it verifies with the box’s own public key in `venue.db`. Both this check and the Cloud
+replacement check use only the key for this box’s ID. They can still recognise a replacement
+when `node.db` is missing. Without that public key neither check establishes a replacement.
+See the missing settings and foreign signature cases in `boot.stop-mark.test.ts`.
+The bucket and backup-file recovery cases
 (`stream-loop.e2e.test.ts` and `restore-command.file.test.ts`) exercise the publication of that
 evidence. The backup-file case runs the first start and pointer publisher with a simulated full-copy
 upload.

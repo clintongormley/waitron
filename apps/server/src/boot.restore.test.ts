@@ -37,7 +37,7 @@ import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { ensureBoxSecrets } from "./box-secrets.js";
 import { seedTermZeroMembership } from "./membership-seed.js";
 import { establishNodeIdentity } from "./node-identity.js";
-import { unsealNodeState } from "./sealed-state.js";
+import { readSealedStateRow, unsealNodeState } from "./sealed-state.js";
 import { writeStreamSettings } from "./stream-host.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import { freePort, freePorts } from "./testing/free-ports.js";
@@ -152,6 +152,10 @@ describe("startServer, against a migrated venue directory", () => {
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-sealed-"));
     const key = makeMasterKey();
     await mintMasterKey(sharedDb, { bytes: key });
+    await establishNodeIdentity(
+      { ownerDb: sharedDb, node: sharedStore.node, ring: loadKeyRing(KEY_ENV) },
+      TILL_ENV.WAITRON_NODE_ID,
+    );
     await ensureBoxSecrets({
       stateDir,
       hostnames: ["waitron.local", "localhost"],
@@ -193,6 +197,82 @@ describe("startServer, against a migrated venue directory", () => {
     }
   }, 60_000);
 
+  it.each(["missing", "empty"])(
+    "keeps the previous encrypted settings through start and close when node.db is %s",
+    async (loss) => {
+      const { directory, store } = await freshVenue();
+      const stateDir = join(directory, "state");
+      const nodeId = TILL_ENV.WAITRON_NODE_ID;
+      const key = makeMasterKey();
+      const readCopy = async () => {
+        const reader = await openVenueDatabase(directory);
+        try {
+          return await withTransaction(reader.venue, (tx) => readSealedStateRow(tx, nodeId));
+        } finally {
+          await reader.close();
+        }
+      };
+      try {
+        try {
+          await seedSharedVenue(store.venue);
+          await establishNodeIdentity(
+            { ownerDb: store.venue, node: store.node, ring: loadKeyRing(KEY_ENV) },
+            nodeId,
+          );
+          await mintMasterKey(store.venue, { bytes: key });
+        } finally {
+          await store.close();
+        }
+        await ensureBoxSecrets({
+          stateDir,
+          hostnames: ["waitron.local", "localhost"],
+          now: () => new Date(),
+        });
+        await writeFile(join(stateDir, "trading.env"), `WAITRON_NODE_ID=${nodeId}\n`);
+        const start = async () => {
+          beforeServerStarts();
+          return startServer(
+            {
+              ...KEY_ENV,
+              WAITRON_STATE_DIR: stateDir,
+              WAITRON_VENUE_DIR: directory,
+              WAITRON_HTTP_PORT: String(await freePort()),
+              WAITRON_MIGRATIONS_DIR: migrationsRoot,
+              WAITRON_ENV: "preproduction",
+            },
+            backupKeyEnv(heldBackupKey(key)),
+          );
+        };
+        await (await start()).close();
+        const good = await readCopy();
+        const dump = unsealNodeState(good!, key).find((entry) => entry.name === "node.dump")!;
+        const file = join(directory, "saved.db");
+        await writeFile(file, dump.bytes);
+        const copy = new DatabaseSync(file, { readOnly: true });
+        try {
+          expect(
+            copy.prepare("select node_id from box where signing_key_ciphertext is not null").get(),
+          ).toMatchObject({ node_id: nodeId });
+        } finally {
+          copy.close();
+        }
+        const local = join(directory, "node.db");
+        if (loss === "missing") await rm(local);
+        else await writeFile(local, "");
+        const restarted = await start();
+        try {
+          expect(Buffer.from((await readCopy())!).equals(good!)).toBe(true);
+        } finally {
+          await restarted.close();
+        }
+        expect(Buffer.from((await readCopy())!).equals(good!)).toBe(true);
+      } finally {
+        await rm(directory, { recursive: true, force: true });
+      }
+    },
+    60000,
+  );
+
   it("raises the sealed-state alert when the start's refresh of that row fails", async () => {
     const venue = await freshVenue();
     const db = venue.store.venue;
@@ -211,6 +291,10 @@ describe("startServer, against a migrated venue directory", () => {
     const stateDir = await mkdtemp(join(tmpdir(), "waitron-boot-sealed-failed-"));
     const masterKey = makeMasterKey();
     await mintMasterKey(db, { bytes: masterKey });
+    await establishNodeIdentity(
+      { ownerDb: db, node: venue.store.node, ring: loadKeyRing(KEY_ENV) },
+      TILL_ENV.WAITRON_NODE_ID,
+    );
     await ensureBoxSecrets({
       stateDir,
       hostnames: ["waitron.local", "localhost"],

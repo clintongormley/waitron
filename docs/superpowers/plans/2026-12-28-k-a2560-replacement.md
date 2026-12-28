@@ -18,6 +18,8 @@ Build on #7595 (`ab2e5560d0`), then rebase when it lands. Lane L reads this chan
 
    In `boot.ts` keep skipping refreshes without a master key. Otherwise call `readNodeIdentityKey` in the refresher’s `readSealingKey` callback before every snapshot. A missing identity fails the refresh before it writes, even after startup recreates the empty file. Record in the box backlog that the existing backup failure alert can persist across restarts and the live copy reports `reseal_required` until the identity returns.
 
+The watcher cleared this plan at 04:46 on 28 December with one control. Start a never-replaced box without its settings and with a newer pointer signed by another box. It must still accept sales.
+
 Run before and after each fix, checking the failing assertion first and passing counts afterwards.
 
 `pnpm --filter @waitron/server exec vitest run boot.stop-mark boot.restore sealed-state.node-commit stream-host.test boot.node-state-missing --maxWorkers=2`

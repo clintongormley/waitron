@@ -1,11 +1,9 @@
-import { nodeSigningPublicKey } from "@waitron/credentials";
-import { readNodeMembership } from "@waitron/db";
+import { readMembershipTrustSet, readNodeMembership } from "@waitron/db";
 import { verifyMembershipDocument } from "@waitron/membership";
 import type { cloudVenueSettings } from "./cloud-boot-connection.js";
 import { createCloudConnection } from "./cloud-client.js";
 import type { ServerConfig } from "./config.js";
 import { hasOnlyPrimary } from "./membership-fence.js";
-import { readNodeIdentityKey } from "./node-identity.js";
 import { readCloudChart } from "./node-membership-api.js";
 import type { PeerStatusApiDeps } from "./peer-status-api.js";
 import { readStartupBucket, type StreamHostDeps } from "./stream-host.js";
@@ -16,10 +14,10 @@ export async function verifiedCloudReplacement(
   encoded: unknown,
 ): Promise<Replacement | undefined> {
   const chart = readCloudChart(encoded);
-  const { nodeId, node, ring, db } = peer;
+  const { nodeId, db } = peer;
   if (!chart || chart.signerNodeId !== nodeId) return;
-  const key = nodeSigningPublicKey(await readNodeIdentityKey(node, ring, nodeId));
-  if (!verifyMembershipDocument(chart, { [nodeId]: key }).valid) return;
+  const key = (await readMembershipTrustSet(db))[nodeId];
+  if (key === undefined || !verifyMembershipDocument(chart, { [nodeId]: key }).valid) return;
   const held = await readNodeMembership(db);
   if (held && hasOnlyPrimary(held, nodeId) && chart.body.term > held.body.term)
     return { nodeId, term: chart.body.term };
