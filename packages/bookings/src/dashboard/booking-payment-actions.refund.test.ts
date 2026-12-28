@@ -11,7 +11,7 @@ import {
 } from "@waitron/dashboard-kit";
 import { formatMoney } from "@waitron/shared";
 import { BOOKINGS_STRINGS } from "./strings.js";
-import { cleanupWidgets, mountWidget } from "./test-helpers.js";
+import { cleanupWidgets, mountWidget, paymentWays } from "./test-helpers.js";
 import type { Booking, BookingApi, BookingPayment, CloseAnswer } from "./client.js";
 import type { BookingsScreen } from "./bookings-screen.js";
 import "./bookings-screen.js";
@@ -205,25 +205,22 @@ describe("Refund… on a booking's payment", () => {
 describe("the refund dialog", () => {
   const bar = { id: "bar", name: "Bar", opening: "done" as const };
   it.each([
-    [S4.place, "none"],
-    [bar, "bar"],
+    [S4.place, "outside_waitron", "terrace"],
+    [bar, "cash", "bar"],
   ] as const)(
     "starts on the selected payment's place %j despite another payment and a remembered drawer",
-    async (place, expected) => {
+    async (place, method, drawer) => {
       localStorage.setItem("waitron-dashboard-document-printer:drawer", "terrace");
       const el = await mount(
         stubApi([{ ...ANA, payments: [F3, { ...S4, place }] }], {
-          readPaymentDelivery: vi
-            .fn()
-            .mockResolvedValue({ drawers: [bar, { id: "terrace", name: "Terrace" }] }),
+          readPaymentDelivery: async () =>
+            paymentWays({ drawers: [bar, { id: "terrace", name: "Terrace" }] }),
         }),
       );
       await openRefund(el);
       const dialog = openDialog(el)!;
       const selected = [...dialog.querySelectorAll("wt-choice-tile")].find((row) => row.selected);
-      expect(selected?.getAttribute("data-way")).toBe(
-        expected === "none" ? "outside_waitron" : "cash",
-      );
+      expect(selected?.getAttribute("data-way")).toBe(method);
       expect(selected?.matches(":focus-within")).toBe(true);
       const group = dialog.querySelector("fieldset")!;
       expect(
@@ -231,13 +228,11 @@ describe("the refund dialog", () => {
           dialog.querySelector("p")!.getBoundingClientRect().bottom,
       ).toBeCloseTo(16, 0);
       expect(group.querySelectorAll("wt-choice-tile")).toHaveLength(2);
-      if (expected === "none") {
+      if (method === "outside_waitron") {
         dialog.querySelector<HTMLElement>("[data-way=cash]")!.click();
         await flush(el);
       }
-      expect(dialog.querySelector("wt-combobox")!.value).toBe(
-        expected === "none" ? "terrace" : expected,
-      );
+      expect(dialog.querySelector("wt-combobox")!.value).toBe(drawer);
     },
   );
 
@@ -290,7 +285,7 @@ describe("the refund dialog", () => {
 
   it("Cash refund sends what is left and the document number, then the row reads 'Refunded from Bar drawer'", async () => {
     const api = stubApi([ANA], {
-      readPaymentDelivery: vi.fn().mockResolvedValue({ drawers: [{ id: "bar", name: "Bar" }] }),
+      readPaymentDelivery: async () => paymentWays({ drawers: [bar] }),
     });
     vi.mocked(api.listBookings)
       .mockResolvedValueOnce([ANA])
@@ -516,7 +511,7 @@ describe("a refund refused", () => {
     const el = await mount(stubApi([ANA], { refundBookingPayment }), auth);
     await openRefund(el);
     await page.getByRole("textbox", { name: "Note" }).fill("  Transfer 23  ");
-    await press(el, "Record €40.00 refunded");
+    await userEvent.keyboard("{Enter}");
     expect(await refusalLine(el)).toBe("You don't have permission to do that.");
     expect(names(el)).toEqual(["Back", "Record €40.00 refunded"]);
     expect(signIn).not.toHaveBeenCalled();

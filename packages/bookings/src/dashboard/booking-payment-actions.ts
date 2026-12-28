@@ -12,7 +12,7 @@ import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
 import "@waitron/ui/src/components/wt-placeholder.js";
-import { baseStyles } from "@waitron/ui";
+import { baseStyles, submitOnEnter } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -227,10 +227,12 @@ export class BookingPaymentActions extends LitElement {
         block-size: var(--wt-field-height);
       }
       wt-placeholder,
+      [data-first-read-failed],
       fieldset[data-how],
       p[data-way] {
         margin-block-start: var(--wt-space-4);
       }
+      wt-placeholder + .first-read-notice[data-stage="waiting"],
       p[data-way] + wt-input {
         margin-block-start: var(--wt-space-2);
       }
@@ -377,6 +379,11 @@ export class BookingPaymentActions extends LitElement {
         this.method === "outside_waitron"
           ? html`<wt-input
               name="note"
+              @keydown=${(event: KeyboardEvent) =>
+                submitOnEnter(
+                  event,
+                  this.renderRoot.querySelector<HTMLElement>("wt-button[variant=primary]"),
+                )}
               label=${t("payment.note")}
               maxlength="200"
               .value=${this.note}
