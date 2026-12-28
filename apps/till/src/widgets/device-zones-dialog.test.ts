@@ -148,7 +148,11 @@ it("hiding the starting zone requires an explicit visible replacement and focuse
   expect(saved).toEqual([]);
   expect(startError(el).hidden).toBe(true);
   expect(el.shadowRoot!.activeElement).toBe(input(el, "starting-zone", "room"));
-  expect(input(el, "starting-zone", "room")!.required).toBe(true);
+  const circle = input(el, "starting-zone", "room")!;
+  expect(circle.required).toBe(true);
+  const danger = getComputedStyle(el.shadowRoot!.querySelector(".required")!).color;
+  expect(getComputedStyle(circle).boxShadow).toContain(danger);
+  expect(getComputedStyle(input(el, "starting-zone", "bar")!).boxShadow).toContain(danger);
   expect(bottom(el)).toBe("");
   expect(save(el)!.disabled).toBe(true);
   await userEvent.click(input(el, "starting-zone", "room")!);
@@ -172,7 +176,8 @@ it("an empty subset marks both groups and stays protected until corrected", asyn
   expect(zonesError(el).hidden && startError(el).hidden).toBe(true);
   const bar = input(el, "shown-zone", "bar")!;
   expect(bar.getAttribute("aria-invalid")).toBe("true");
-  expect(bar.getAttribute("aria-description")).toBe(t("form.required"));
+  expect(shown.getAttribute("aria-description")).toBe(t("form.required"));
+  expect(bar.hasAttribute("aria-description")).toBe(false);
   await userEvent.click(bar);
   expect(getComputedStyle(shown).color).not.toBe(danger);
   expect(getComputedStyle(start).color).toBe(danger);

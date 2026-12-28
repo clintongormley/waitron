@@ -55,6 +55,7 @@ it("Join marks a missing count on the first press and waits for a number", async
     await el.updateComplete;
     expect(sent).toEqual([]);
     expect(seatsRow(el).getAttribute("aria-invalid")).toBe("true");
+    expect(el.shadowRoot!.querySelector(".question[data-invalid]")).not.toBeNull();
     expect(await actionState(el)).toEqual({
       variant: "primary",
       disabled: true,

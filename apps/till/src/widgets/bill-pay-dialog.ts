@@ -1235,7 +1235,6 @@ export class TillBillPayDialog extends LitElement {
     this.payHistory?.enterPayChild(method === "cash" ? "cash" : "other-card");
     this.#changedDraft();
   }
-
   get canTrackRefundAcknowledgment(): boolean {
     if (this.paymentsOnly) return true;
     if (this.confirmationLocked) return false;
@@ -1333,6 +1332,7 @@ export class TillBillPayDialog extends LitElement {
         void this.#focusButton("wt-top-bar");
         return;
       }
+      this.#feedback.attempted = false;
       this.#chooseWay("whole");
       if (this.#entryBaseline?.way === "items")
         this.#entry?.commit((this.#entryBaseline = { ...this.#entryBaseline, way: "whole" }));

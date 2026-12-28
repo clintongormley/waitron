@@ -130,6 +130,14 @@ it("clears a rejected destination's field on a different choice", async () => {
   expect(el.shadowRoot!.querySelector('[role="alert"]')).toBeNull();
 });
 
+it("asks about newly arrived dishes before marking the choice", async () => {
+  const el = await mount();
+  const submit = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-submit]")!;
+  submit.click();
+  el.openDishCount = 3;
+  await el.updateComplete;
+  expect(submit.disabled).toBe(false);
+});
 it("warns about unfinished dishes and blocks closing until their disposition is chosen", async () => {
   const el = await mount({ openDishCount: 3 });
   expect(el.shadowRoot!.textContent).toContain("3 unfinished dishes");

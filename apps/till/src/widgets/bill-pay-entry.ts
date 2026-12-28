@@ -402,6 +402,7 @@ export class BillPayEntry {
         return;
       }
       if (this.charge.openingQuote() !== quote || !quoted) return;
+      this.opts.feedback().attempted = false;
       this.opts.setItemsReview(true);
       this.pay.payHistory?.enterPayChild("items-review");
       this.opts.setQuietTip(false);

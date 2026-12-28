@@ -105,8 +105,9 @@ export class TillStationTodayDialog extends LitElement {
       saveActionState(this.#scope, { savableAtOpen: this.savableAtOpen }).unchanged
     )
       return;
-    this.#feedback.press("destination");
+    this.#feedback.dismiss("destination");
     if (!this.#choice() || (this.openDishCount > 0 && this.openDishes === undefined)) {
+      this.#feedback.press();
       void this.#feedback.focus(this.renderRoot);
       return;
     }

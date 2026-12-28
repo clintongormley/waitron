@@ -88,6 +88,10 @@ export class DeviceZonesDialog extends LitElement {
         margin: 0;
         vertical-align: middle;
       }
+      input[type="radio"][aria-invalid="true"] {
+        border-radius: var(--wt-radius-full);
+        box-shadow: 0 0 0 var(--wt-field-line-width) var(--wt-color-danger);
+      }
       input:focus-visible {
         outline: var(--wt-focus-ring);
         outline-offset: var(--wt-focus-offset);
@@ -313,7 +317,12 @@ export class DeviceZonesDialog extends LitElement {
             ? html`<table class="choices">
                 <thead>
                   <tr>
-                    <th id="shown-heading" scope="col" ?data-invalid=${Boolean(zonesError)}>
+                    <th
+                      id="shown-heading"
+                      aria-description=${t("form.required")}
+                      scope="col"
+                      ?data-invalid=${Boolean(zonesError)}
+                    >
                       ${t("device_zones.show")}<span class="required" aria-hidden="true">*</span>
                     </th>
                     <th scope="col">${t("device_zones.zone")}</th>
@@ -334,7 +343,6 @@ export class DeviceZonesDialog extends LitElement {
                           ><input
                             type="checkbox"
                             name="shown-zone"
-                            aria-description=${t("form.required")}
                             value=${zone.id}
                             aria-label=${`${t("device_zones.show")} ${zone.name}`}
                             aria-invalid=${zonesError ? "true" : "false"}

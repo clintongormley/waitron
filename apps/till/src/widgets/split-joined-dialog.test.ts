@@ -276,6 +276,7 @@ it("marks a Split with no seats", async () => {
   await press(el);
   expect(seen.confirmed).toEqual([]);
   expect(seatsField(el)!.error).toBe(EMPTY_REQUIRED);
+  expect(el.shadowRoot!.querySelector("h2[data-invalid]")).not.toBeNull();
   expect(splitChoiceError(el)).toBe("");
   expect(footError(el)).toBe("");
   expect(action(el).disabled).toBe(true);

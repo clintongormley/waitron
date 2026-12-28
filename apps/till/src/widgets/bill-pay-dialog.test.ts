@@ -1401,6 +1401,27 @@ describe("till-bill-pay-dialog: the bill's balance", () => {
 });
 
 describe("till-bill-pay-dialog: paying for items", () => {
+  it("opens a fresh Items list after leaving an empty choice", async () => {
+    const el = await mount({ quiet: true, way: "whole" });
+    await click(el, '[data-quiet-pay-way="items"]');
+    await click(el, "[data-items-continue]");
+    root(el).querySelector("wt-top-bar")!.dispatchEvent(new CustomEvent("wt-back"));
+    await el.updateComplete;
+    await click(el, '[data-quiet-pay-way="items"]');
+    expect(button(el, "[data-items-continue]").disabled).toBe(false);
+  });
+
+  it("does not mark a new tip while typing after correcting an empty dish choice", async () => {
+    const el = await mount({ quiet: true, cardReader: "simulator" });
+    await click(el, "[data-items-continue]");
+    await pick(el, "line", "1");
+    await showCardQuote(el, "34.00");
+    await click(el, "[data-items-continue]");
+    await click(el, "[data-quiet-pay-tip]");
+    await type(el, "cardTip", "0.001");
+    expect(field(el, "cardTip")!.error).toBe("");
+  });
+
   it("reviews the current Items price separately and keeps the picks on Back", async () => {
     const el = await mount({
       quiet: true,

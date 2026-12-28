@@ -570,6 +570,9 @@ describe("till-presented-pay-dialog: Other card machine is the shared screen", (
     expect(picker(unchosen)!.error).toBe(EMPTY_REQUIRED);
     await expect.poll(() => root(unchosen).activeElement).toBe(picker(unchosen));
     expect(charge(unchosen).disabled).toBe(true);
+    await userEvent.click(root(unchosen).querySelector("[data-other-card-declined]")!);
+    await pick(unchosen, "manual");
+    expect(picker(unchosen)!.error).toBe("");
 
     const el = await openOther();
     const paid = capture<PresentedPayDetail>(el, "presented-pay");
