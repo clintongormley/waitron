@@ -1,3 +1,4 @@
+import { isTimeSearch } from "./find-bill-time.js";
 import { readOpenPage } from "./find-bill-page.js";
 import { holds, readPersonAuthority } from "@waitron/identity";
 import type { Hono } from "hono";
@@ -36,6 +37,8 @@ export async function readFindBillOptions(
     sql`select id, display_name as name from persons where id in (
         ${findTransactionsRelation(inZones, { columns: ["operator_id"] })}
         select distinct operator_id from transactions
+        union select bp.requested_by from bill_payments bp
+          where ${inZones?.(sql`bp.working_order_id`) ?? sql`1`}
       ) or id in (${keptTipRelation(inZones)}
         select kept_by from shares where working_order_id in (select working_order_id from transactions)
       ) order by name,id`,
@@ -137,15 +140,25 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
           ? deps.customerBookings
           : undefined;
       const hits =
-        query.q === "" || query.type === "overpaid"
+        query.q === "" || isTimeSearch(query.q) || query.type === "overpaid"
           ? undefined
-          : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
+          : query.type === "payments"
+            ? await deps.customerSearch?.find(query.q, undefined, true)
+            : await deps.customerSearch?.find(query.q, seat && "own_ids_too");
       const result = await deps.db.withReadTransaction(async (tx) => {
         const inZones = await orderZoneCondition(tx, session.device.deviceProfileId);
+        const matches =
+          (query.type === "payments" || query.type === "all") && hits?.withoutCard
+            ? { ...hits, withoutAmount: hits.withoutCard }
+            : hits;
         const found = hits && (await salesFound(tx, hits, query.q, inZones));
         const now = deps.clock.now().instant;
         const page =
-          query.type === "open" || query.type === "all" || query.type === "bills"
+          query.type === "refund" ||
+          query.type === "payments" ||
+          query.type === "open" ||
+          query.type === "all" ||
+          query.type === "bills"
             ? await readOpenPage(
                 tx,
                 deps.cfg,
@@ -156,8 +169,11 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
                 !session.visit &&
                   profileAllows(session.device, "integrated-card-payment") &&
                   holds(await readPersonAuthority(tx, session.personId), "payment.take"),
-                hits,
+                matches,
                 found,
+                matches && matches !== hits
+                  ? await salesFound(tx, matches, query.q, inZones)
+                  : found,
               )
             : await readFindTransactions(tx, query, inZones, found, now);
         if (

@@ -348,7 +348,12 @@ Si **Local** pierde la conexión con el servidor, pulsa **Reintentar** para volv
 Toca **Cuentas** en la barra inferior.
 
 Pulsa **Abiertas** y elige **Pagadas** para buscar cuentas cobradas o **Listas para entregar** para ver pedidos de mostrador.
-Para ver las devoluciones, pulsa **Cuentas** junto al estado y elige **Devoluciones**.
+Para buscar un pago, pulsa **Cuentas** junto al estado y elige **Pagos**. Pulsa **Estado**
+para ver solo las **Devoluciones** o consultar un pago fallido o rechazado.
+
+Busca el importe que aparece en el extracto del cliente, incluida la propina. Si solo sabes la hora,
+escribe 21:15 para ver los pagos de 21:05 a 21:25. Toca un pago para abrir la cuenta o el ticket.
+Si un pedido cancelado no tiene cuenta ni ticket, el pago sigue en la lista pero no se puede abrir.
 
 Por defecto, **Abiertas** muestra primero las cuentas más recientes, sin límite de fecha. Si eliges una fecha antes, **Abiertas** la mantiene. Toca una mesa,
 un pedido aparcado o pendiente de entrega, una cuenta sin pagar o una devolución en curso.

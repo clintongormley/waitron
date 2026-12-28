@@ -479,11 +479,13 @@ export class TillFindBillDialog extends LitElement {
   #sheet(bill: BillLookupRow, amount: string, saleId: string | undefined, deferred: boolean) {
     const reopen = bill.reopenElsewhere !== undefined && (!this.unconfirmed || this.cardUnanswered);
     const cancels = bill.cancels !== undefined && !this.unconfirmed && !this.cardUnanswered;
+    const tables = tablesTitle(bill.tables);
+    const place = [tables === bill.label ? null : tables, bill.partyName].filter(Boolean).join(" ");
     const actions = saleId !== undefined || deferred || reopen || cancels;
     return html`<div class="body">
       <div class="summary">
         ${bill.label && this.#reference(bill) ? html`<span>${this.#reference(bill)}</span>` : nothing}
-        <span>${tablesTitle(bill.tables)} ${bill.partyName ?? ""}</span>
+        ${place ? html`<span>${place}</span>` : nothing}
         <strong>${t("find_bill.owes").replace("{amount}", amount)}</strong>
       </div>
       ${paymentSlipButton(this.paymentSlip)}

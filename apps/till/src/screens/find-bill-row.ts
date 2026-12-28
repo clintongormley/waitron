@@ -1,7 +1,10 @@
 import { floorZoneMarkStyles } from "../widgets/floor-bar-styles.js";
-import { css, html, nothing } from "lit";
+import { dotParts, dotPartStyles } from "@waitron/ui/src/dot-parts.js";
+import { css, html, nothing, type TemplateResult } from "lit";
 import {
   calendarDateKey,
+  compareDecimal,
+  decimal,
   foldForSearch,
   formatBusinessDate,
   formatMoney,
@@ -9,14 +12,19 @@ import {
   formatUpcomingDay,
   textSearch,
 } from "@waitron/shared";
-import type { SalePlace, TransactionRow, UpcomingBooking } from "../api/find-bill-types.js";
+import type {
+  FoundPayment,
+  SalePlace,
+  TransactionRow,
+  UpcomingBooking,
+} from "../api/find-bill-types.js";
 import { clockTime, countText, currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-lozenge.js";
 
 import { billNumberLabel } from "../state/bill-state.js";
-import { moneyPlus } from "../state/bill-payment.js";
+import { PAYMENT_STATES, moneyPlus } from "../state/bill-payment.js";
 
 export function tipTitle(row: TransactionRow) {
   return (
@@ -181,12 +189,79 @@ export function findBillRow(
   return documentRow(row, options, where, shown, detail(row, where), wayIcon(row));
 }
 
+export function paymentRow(
+  row: FoundPayment,
+  timeZone: string,
+  disabled: boolean,
+  mixed: boolean,
+  emit: (name: string, detail: unknown) => void,
+) {
+  const p = row.payment;
+  const money = (amount: string) => formatMoney(amount, currentLocale());
+  const place =
+    p.place ||
+    (p.orderNumber == null ? "—" : fill(label("order_number"), { number: String(p.orderNumber) }));
+  const way =
+    p.method === "card" && p.last4
+      ? fill(label("card_digits"), { last4: p.last4 })
+      : label(p.method);
+  const unavailable = !p.bill && !p.saleId;
+  const at = new Date(row.issuedAt);
+  const description = dotParts([
+    ...(p.state === "received"
+      ? []
+      : [
+          html`<span data-payment-state=${p.state}
+            >${p.state === "pending" ? html`<wt-icon name="clock" aria-hidden="true"></wt-icon> ` : nothing}${t(PAYMENT_STATES[p.state])}</span
+          >`,
+        ]),
+    ...(p.abandoned ? [label("cancelled")] : []),
+    way,
+    ...(Number(p.tip) > 0 ? [t("bill_pay.tip") + " " + money(p.tip)] : []),
+    ...(p.name ? [p.name] : []),
+  ]);
+  const part =
+    p.total && compareDecimal(decimal(p.amount), moneyPlus(p.total, p.tip)) < 0
+      ? fill(label("of_total"), { total: money(p.total) })
+      : null;
+  const open = () => {
+    if (p.bill)
+      return emit(
+        "find-bill-open",
+        p.bill.copiedCollection ? { row: p.bill, timeZone } : { row: p.bill },
+      );
+    emit("find-payment-open", {
+      payment: p,
+      found: [place, earlierDay(at, timeZone) ?? clockTime(at, timeZone), p.name]
+        .filter(Boolean)
+        .join(" · "),
+    });
+  };
+  return documentRow(
+    { ...row, type: mixed ? "payment" : "sale", invoiceNumber: null },
+    { timeZone, disabled: disabled || unavailable, unavailable, open, part },
+    place,
+    money(p.amount),
+    description,
+    p.method === "card" || p.method === "cash" ? p.method : null,
+  );
+}
+
 export function documentRow(
-  row: Pick<TransactionRow, "transactionId" | "issuedAt" | "type" | "invoiceNumber">,
-  options: { timeZone: string; disabled: boolean; open: () => void; reason?: string },
+  row: Pick<TransactionRow, "transactionId" | "issuedAt" | "invoiceNumber"> & {
+    type: TransactionRow["type"] | "payment";
+  },
+  options: {
+    timeZone: string;
+    disabled: boolean;
+    open: () => void;
+    reason?: string;
+    part?: string | null;
+    unavailable?: boolean;
+  },
   where: string,
   shown: unknown,
-  description: string,
+  description: string | TemplateResult[],
   iconName: string | null,
 ) {
   const icon = iconName
@@ -197,6 +272,7 @@ export function documentRow(
     class="sale"
     title=${options.reason ?? nothing}
     data-transaction=${row.transactionId}
+    ?data-unavailable=${options.unavailable}
     ?disabled=${options.disabled}
     @click=${options.open}
   >
@@ -217,7 +293,7 @@ export function documentRow(
       <span class="detail">${description}</span>
     </span>
     <span class="number" data-number
-      >${row.invoiceNumber ? receiptNumber(row.invoiceNumber) : nothing}</span
+      >${row.invoiceNumber ? receiptNumber(row.invoiceNumber) : (options.part ?? nothing)}</span
     >
   </button>`;
 }
@@ -275,6 +351,23 @@ export const findBillRowStyles = css`
     cursor: pointer;
   }
   ${floorZoneMarkStyles}
+  ${dotPartStyles}
+  [data-unavailable] {
+    opacity: var(--wt-opacity-disabled);
+  }
+  .sale:has([data-payment-state]) .amount {
+    font-weight: normal;
+    color: var(--wt-color-text-muted);
+  }
+  [data-payment-state] {
+    color: var(--wt-color-danger);
+  }
+  [data-payment-state] wt-icon {
+    vertical-align: middle;
+  }
+  [data-payment-state="pending"] {
+    color: var(--wt-color-warning);
+  }
   [data-bill] .detail {
     white-space: nowrap;
     overflow: hidden;

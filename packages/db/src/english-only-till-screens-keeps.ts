@@ -8,7 +8,7 @@ export const TILL_SCREEN_KEEPS = {
   },
   "apps/till/src/screens/till-find-bill-screen.test.ts": {
     reason: "Spanish and Galician find-a-bill wording",
-    findings: 24,
+    findings: 22,
   },
   "apps/till/src/screens/till-floor-screen.a11y.test.ts": { reason: wording, findings: 3 },
   "apps/till/src/screens/till-floor-screen.layout.test.ts": { reason: wording, findings: 2 },

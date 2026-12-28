@@ -61,6 +61,14 @@ describe("Find a bill", () => {
     expect(el.shadowRoot!.textContent).toContain("30.00");
   });
 
+  it("names the table once on an unpaid bill with no guest", async () => {
+    const el = await mount({ ...debt, label: "Table 4", partyName: null });
+    const heading = el.shadowRoot!.querySelector<WtDialog>("wt-dialog")!.heading;
+    const summary = el.shadowRoot!.querySelector(".summary")!.textContent;
+    expect([heading, summary].join(" ").match(/Table 4/g)).toHaveLength(1);
+    expect(summary).toContain("A/12");
+  });
+
   it("names a bill's several tables as one list in the till's language", async () => {
     const el = await mount({ ...debt, tables: ["4", "5"] });
     expect(el.shadowRoot!.querySelector(".summary")!.textContent).toContain("4 and 5 Smith family");

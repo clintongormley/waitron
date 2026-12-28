@@ -97,6 +97,9 @@ describe("Find a bill query", () => {
     ["method=card", "method"],
     ["type=all&status=parked", "status"],
     ["type=refund&status=reopened", "status"],
+    ["type=open&status=received", "status"],
+    ["type=payments&status=ready", "status"],
+    ["type=payments&status=unknown", "status"],
     ["type=open&status=unknown", "status"],
     ["type=credit-note", "type"],
     ["type=", "type"],
@@ -152,6 +155,13 @@ describe("Find a bill query", () => {
     ])
       expect(parseTransactionsQuery(new URLSearchParams({ type })).type).toBe(type);
   });
+  it.each(["received", "pending", "failed", "declined", "outside"])(
+    "accepts payment status %s",
+    (status) => {
+      const params = new URLSearchParams({ type: "payments", status });
+      expect(parseTransactionsQuery(params)).toMatchObject({ type: "payments", status });
+    },
+  );
   it.each(["openedAt", "tableName", "zone", "staff", "items", "total", "paid", "state"])(
     "accepts Bills sort %s",
     (sort) => {

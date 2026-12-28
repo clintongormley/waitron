@@ -8,6 +8,7 @@ import { actionSheetPart, slideOf, slidIn } from "@waitron/ui/src/test-helpers.j
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import {
+  tokenColour,
   cleanupWidgets,
   loadPhoneFont,
   menuOpen,
@@ -201,6 +202,17 @@ it("formats the sale and open bill in the venue time zone even on another browse
   expect(words(row(el, "debt"))).toContain("23:30");
   expect(words(row(el, "debt"))).toContain("Left without paying");
 });
+it("names the table once on an unpaid bill with no guest", async () => {
+  const bill = { ...departed, partyName: null, label: "T4" };
+  const { el } = await mount(
+    findBillApi(async () =>
+      json(listPage([{ transactionId: "debt", issuedAt: bill.openedAt, bill }], 1)),
+    ),
+  );
+  await ready(el);
+  expect(words(row(el, "debt").querySelector(".place"))).toBe("T4");
+});
+
 it("writes a sale and refund in the venue's 24-hour time in English", async () => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-10-15T21:30:00Z"));
@@ -492,6 +504,163 @@ it("starts with open bills without reading history and switches on typing and cl
   await vi.waitFor(() => expect(kinds()).toEqual(["open", "all", "open"]));
 });
 
+it("shows the charged amount, tip and bill total, with a badge only among mixed results", async () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-10-16T08:00:00Z"));
+  const part = {
+    transactionId: "payment:charge",
+    issuedAt: transactionRow().issuedAt,
+    payment: {
+      id: "charge",
+      saleId: "receipt",
+      workingOrderId: "order",
+      place: "Table 9",
+      amount: "31.20",
+      total: "62.40",
+      tip: "4.20",
+      method: "card",
+      last4: "4242",
+      name: "Sam",
+      state: "received",
+    },
+  };
+  const tipped = {
+    ...part,
+    transactionId: "tipped",
+    payment: { ...part.payment, id: "tipped", amount: "52.00", total: "50.00", tip: "4.00" },
+  };
+  const failed = {
+    ...part,
+    transactionId: "payment:attempt",
+    payment: {
+      ...part.payment,
+      id: "attempt",
+      state: "failed",
+      place: null,
+      orderNumber: 198,
+      bill: billRow(),
+    },
+  };
+  const waiting = {
+    ...failed,
+    transactionId: "waiting",
+    payment: { ...failed.payment, state: "pending" },
+  };
+  const discarded = {
+    ...failed,
+    transactionId: "payment:discarded",
+    payment: { ...failed.payment, id: "discarded", abandoned: true, bill: undefined, saleId: null },
+  };
+  const missing = {
+    ...discarded,
+    transactionId: "missing",
+    payment: { ...discarded.payment, abandoned: false },
+  };
+  const { el } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : {
+              ...listPage(
+                url.searchParams.get("type") === "open"
+                  ? [transactionRow()]
+                  : [part, failed, discarded, missing, waiting, tipped],
+              ),
+              dates: resolvedDates,
+            },
+      ),
+    ),
+  );
+  await ready(el);
+  await pick(el, "kind", "any");
+  await ready(el);
+  const charge = () => row(el, part.transactionId);
+  expect(words(charge().querySelector("[data-tag]"))).toBe("Payment");
+  await pick(el, "kind", "payments");
+  await ready(el);
+  expect(charge().querySelector("[data-tag]")).toBeNull();
+  expect(words(charge().querySelector("[data-place]"))).toBe("Table 9");
+  expect(words(charge().querySelector("[data-amount]"))).toBe("€31.20");
+  expect(words(charge().querySelector("[data-way]"))).toBe("Card ··4242 · Tip €4.20 · Sam");
+  expect(words(charge().querySelector("[data-number]"))).toBe("of €62.40");
+  expect.soft(words(row(el, "tipped").querySelector("[data-number]"))).toBe("of €50.00");
+  expect
+    .soft(
+      getComputedStyle(row(el, "waiting").querySelector('wt-icon[name="clock"]')!).verticalAlign,
+    )
+    .toBe("middle");
+  expect(row(el, discarded.transactionId).disabled).toBe(true);
+  expect(words(row(el, discarded.transactionId))).toContain("Cancelled");
+  expect(row(el, "missing").disabled).toBe(true);
+  expect(words(row(el, "missing"))).not.toContain("Cancelled");
+  const attempt = row(el, failed.transactionId);
+  expect(words(attempt)).toContain("No. 198");
+  expect(words(attempt)).toContain("Failed");
+  expect.soft(Number(getComputedStyle(row(el, "missing")).opacity)).toBeLessThan(1);
+  expect.soft(getComputedStyle(attempt).opacity).toBe("1");
+  const amount = getComputedStyle(attempt.querySelector("[data-amount]")!);
+  expect.soft(amount.fontWeight).toBe("400");
+  expect.soft(amount.color).toBe(tokenColour(el.shadowRoot!, "--wt-color-text-muted"));
+  expect.soft(row(el, "waiting").querySelector('wt-icon[name="clock"]')).not.toBeNull();
+  for (const [button, tone] of [
+    [attempt, "danger"],
+    [row(el, "waiting"), "warning"],
+  ] as const) {
+    const state = button.querySelector("[data-payment-state]");
+    expect
+      .soft(state && getComputedStyle(state).color)
+      .toBe(tokenColour(el.shadowRoot!, `--wt-color-${tone}`));
+  }
+  const receipt = vi.fn();
+  el.addEventListener("find-payment-open", receipt);
+  await userEvent.click(charge());
+  expect.soft(receipt.mock.calls[0]![0].detail.found).toBe("Table 9 · Yesterday · Sam");
+  const opened = vi.fn();
+  el.addEventListener("find-bill-open", opened);
+  await userEvent.click(attempt);
+  expect(opened.mock.calls[0]![0].detail.row).toEqual(failed.payment.bill);
+});
+
+it("names groups of payments in the Spanish status filter", async () => {
+  const { el } = await mount(answering([transactionRow()]), "es-ES");
+  await ready(el);
+  await pick(el, "kind", "payments");
+  await ready(el);
+  const menu = await openSheet(el, "status");
+  for (const key of ["received", "failed", "declined"] as const) {
+    expect
+      .soft(rowLabel(menu.querySelector(`[data-choice="${key}"]`)!))
+      .toBe(t(`find_page.${key}`, "es-ES"));
+  }
+});
+
+it("starts Payments without a status and drops the payment status on returning to Bills", async () => {
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
+  await pick(el, "kind", "payments");
+  await ready(el);
+  expect(last().type).toBe("payments");
+  expect(last().status).toBeUndefined();
+  expect(words(sheetOf(el, "status")!.querySelector('[slot="trigger"]'))).toBe("Any status");
+  for (const state of ["received", "pending", "failed", "declined", "outside"]) {
+    await pick(el, "status", state);
+    await ready(el);
+    expect(last()).toMatchObject({ type: "payments", status: state });
+  }
+  await pick(el, "status", "any");
+  await ready(el);
+  expect(last().type).toBe("payments");
+  expect(last().status).toBeUndefined();
+  await pick(el, "status", "failed");
+  await ready(el);
+  await pick(el, "kind", "bills");
+  await ready(el);
+  expect(last().type).toBe("open");
+  expect(last().status).toBeUndefined();
+});
+
 it("keeps Ready while searching and drops its status when leaving Bills", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
@@ -566,12 +735,14 @@ it("switches from Open on a date choice and keeps a chosen kind when clearing", 
   await choose(el, "any");
   await ready(el);
   expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("open");
-  await pick(el, "kind", "refund");
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await pick(el, "status", "refund");
   await ready(el);
   await type(el, "4242");
   await vi.waitFor(() => expect(resultCount(el)).toBe("1 found"));
   await type(el, "");
-  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(6));
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(7));
   expect(requests(fetcher).at(-1)!.searchParams.get("type")).toBe("refund");
 });
 
@@ -601,9 +772,9 @@ it("opens on open bills under a top bar and a search band", async () => {
   const field = searchField(el);
   expect(field.getAttribute("variant")).toBe("outlined");
   expect(field.shadowRoot!.querySelector("input")!.getAttribute("aria-label")).toBe(
-    "Name, phone, number, table or amount",
+    "Table, name, amount, card or time",
   );
-  expect(field.getAttribute("placeholder")).toBe("Name, phone, number, table or amount");
+  expect(field.getAttribute("placeholder")).toBe("Table, name, amount, card or time");
   expect(field.shadowRoot!.querySelector('wt-icon[name="menu-search"]')).not.toBeNull();
   expect(words(daysMenu(el).querySelector('[slot="trigger"]'))).toBe("Any date");
   expect(headings(el)).toEqual([]);
@@ -818,7 +989,9 @@ async function checkTipReversal(
 it("starts history on Any date and keeps a chosen day when switching to Overpaid", async () => {
   const { el, fetcher } = await mount(answering([transactionRow()]));
   await ready(el);
-  await pick(el, "kind", "refund");
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await pick(el, "status", "refund");
   await ready(el);
   expect.soft(dateChip(el)).toBe("Any date");
   expect.soft(presetsAsked(fetcher).at(-1)).toBe("any");
@@ -918,8 +1091,10 @@ it.each([
   const { el, fetcher } = await mount();
   setLocale(language);
   await ready(el);
-  await pick(el, "kind", "refund");
-  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(2));
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await pick(el, "status", "refund");
+  await vi.waitFor(() => expect(requests(fetcher)).toHaveLength(3));
   await ready(el);
   expect(topBar(el).subtitle).toBe("");
   await choose(el, "custom");
@@ -1134,11 +1309,11 @@ it("removing the screen aborts options and a late options response cannot start 
   expect(requests(fetcher)).toHaveLength(1);
 });
 it.each([
-  ["en-GB", "Name, phone, number, table or amount"],
-  ["es-ES", "Nombre, tel., número, mesa o importe"],
+  ["en-GB", "Table, name, amount, card or time"],
+  ["es-ES", "Mesa, nombre, importe, tarjeta u hora"],
   ["ca-ES", t("find_page.transaction_search", "ca-ES")],
   ["ca-ES-valencia", t("find_page.transaction_search", "ca-ES-valencia")],
-  ["gl-ES", "Nome, tel., número, mesa ou importe"],
+  ["gl-ES", "Mesa, nome, importe, tarxeta ou hora"],
 ])("shows the whole search hint at 390 px in %s", async (language, hint) => {
   const face = await loadPhoneFont();
   try {
@@ -2187,9 +2362,52 @@ it("chooses Today over the any date that typed words brought", async () => {
   await vi.waitFor(() => expect(presetsAsked(fetcher)).toEqual(["any", "unchosen", "today"]));
   expect(dateChip(el)).toBe("Today");
 });
+it("counts one recent match in Spanish with a single digit hour", async () => {
+  const { el } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : { ...listPage([transactionRow()], 1), dates: null, more: true },
+      ),
+    ),
+    "es-ES",
+  );
+  await ready(el);
+  await type(el, "9:15");
+  await vi.waitFor(() =>
+    expect(resultCount(el)).toBe(
+      t("find_page.recent_mixed", "es-ES")
+        .replace("{found}", t("find_page.found_one", "es-ES"))
+        .replaceAll("{limit}", "1000"),
+    ),
+  );
+});
+it("names the window for a time search within recent payments", async () => {
+  const { el } = await mount(
+    findBillApi(async (url) =>
+      json(
+        url.pathname.endsWith("options")
+          ? billOptions
+          : { ...listPage([transactionRow()], 16), dates: null, more: true },
+      ),
+    ),
+  );
+  await ready(el);
+  await pick(el, "kind", "payments");
+  await ready(el);
+  await type(el, "14:00");
+  await vi.waitFor(() => expect(resultCount(el)).toBe("16 found among the latest 1,000 payments"));
+  await pick(el, "status", "refund");
+  await vi.waitFor(() => expect(resultCount(el)).toBe("16 found among the latest 1,000 refunds"));
+  await pick(el, "kind", "any");
+  await vi.waitFor(() =>
+    expect(resultCount(el)).toBe("16 found · latest 1,000 payments and 1,000 refunds"),
+  );
+});
 it.each([
   ["en-GB", "1,000+ found"],
-  ["es-ES", "1000+ encontradas"],
+  ["es-ES", "1000+ resultados"],
   ["ca-ES", "1.000+ resultats"],
 ])("says in %s that more were found than the box counts", async (language, count) => {
   const { el } = await mount(anyDateWithWords(true), language);
@@ -2571,6 +2789,42 @@ async function leaveAndReturn(el: Screen, host: HTMLElement) {
   host.hidden = false;
   await el.updateComplete;
 }
+it("refreshes unanswered payments while the list stays open", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  const { el, fetcher } = await mount(answering([transactionRow()]));
+  await ready(el);
+  await pick(el, "kind", "any");
+  await ready(el);
+  const any = requests(fetcher).length;
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(requests(fetcher)).toHaveLength(any);
+  await pick(el, "kind", "payments");
+  await ready(el);
+  const reads = requests(fetcher).length;
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(requests(fetcher)).toHaveLength(reads);
+  await pick(el, "status", "pending");
+  await ready(el);
+  const pending = () =>
+    requests(fetcher).filter((url) => url.searchParams.get("status") === "pending");
+  expect(pending()).toHaveLength(1);
+  await vi.advanceTimersByTimeAsync(15000);
+  await vi.waitFor(() => expect(pending().length).toBeGreaterThan(1));
+  await ready(el);
+  await pick(el, "status", "refund");
+  await ready(el);
+  const refunds = requests(fetcher).length;
+  await vi.advanceTimersByTimeAsync(15000);
+  expect(requests(fetcher)).toHaveLength(refunds);
+  await pick(el, "status", "received");
+  await ready(el);
+  await choose(el, "today");
+  await ready(el);
+  const today = requests(fetcher).length;
+  await vi.advanceTimersByTimeAsync(15000);
+  await vi.waitFor(() => expect(requests(fetcher).length).toBeGreaterThan(today));
+});
+
 it("refreshes Bills at Any status while the list stays open", async () => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
   const { el, fetcher } = await mount(answering([transactionRow()]));

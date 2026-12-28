@@ -56,6 +56,7 @@ export type HistoricalReceipt =
 
 /** A finished sale `till-app` opens on its receipt, or on a refund's acknowledgment. */
 export interface HistoricalReceiptOpening {
+  paymentId?: string;
   saleId: string;
   workingOrderId: string | null;
   refundId: string | null;

@@ -1,3 +1,4 @@
+import { ref } from "lit/directives/ref.js";
 import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
 import type { TillApi } from "../api/client.js";
@@ -415,8 +416,11 @@ function paymentRow(
   </li>`;
 }
 
-export function closedBillHistory(api: TillApi, id: string | undefined) {
+export function closedBillHistory(api: TillApi, id: string | undefined, paymentId?: string) {
   if (!id) return;
+  const show = (element?: Element) => {
+    if (element) requestAnimationFrame(() => element.scrollIntoView({ block: "center" }));
+  };
   let bill: BillBalance | null | undefined;
   let stage: FirstReadStage | "quiet" = "quiet";
   let retrying = false;
@@ -449,7 +453,26 @@ export function closedBillHistory(api: TillApi, id: string | undefined) {
     return html`<section class="payments closed-history">
       ${billPayBalance(bill)}
       <h3>${t("bill_pay.payments")}</h3>
-      ${paymentHistory(bill, bill.timeZone)}
+      ${
+        paymentId
+          ? html`<ul>
+              ${drawHistory(
+                { ...bill, payments: bill.payments.filter((p) => p.state === "received") },
+                currentLocale(),
+                bill.timeZone,
+                {
+                  payment: (p, _number, summary) =>
+                    p.id === paymentId
+                      ? html`<li data-found-payment aria-current="true" ${ref(show)}>
+                          ${summary}
+                        </li>`
+                      : html`<li>${summary}</li>`,
+                  refund: (_p, _refund, summary) => html`<li>${summary}</li>`,
+                },
+              )}
+            </ul>`
+          : paymentHistory(bill, bill.timeZone)
+      }
     </section>`;
   };
 }

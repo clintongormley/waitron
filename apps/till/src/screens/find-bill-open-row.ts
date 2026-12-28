@@ -126,7 +126,7 @@ export function openRow(
   >
     <span class="time">${rowTime(row.issuedAt, timeZone)}</span>
     <span class="place"
-      >${place}${guest ? html`<span class="guest"> · ${guest}</span>` : nothing}</span
+      >${place}${guest && guest !== place ? html`<span class="guest"> · ${guest}</span>` : nothing}</span
     >
     <span class="amount">${b.unpriced ? "—" : money(b.total)}</span>
     <span class="way"><span class="detail">${state()}${extra ? " · " + extra : ""}</span></span>

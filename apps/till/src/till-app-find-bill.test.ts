@@ -4,7 +4,12 @@ import { chooseRoom, navigate } from "../test/floor-navigation.js";
 import { deferred } from "../test/clock-app.js";
 import { html } from "lit";
 import { bill as menuBill } from "../test/set-menu-widgets.js";
-import { balanceOf, completedBillRefund, openCollectionPay } from "../test/bill-pay-app.js";
+import {
+  balanceOf,
+  paymentOf,
+  completedBillRefund,
+  openCollectionPay,
+} from "../test/bill-pay-app.js";
 import { appText } from "../test/order-refusal.js";
 import {
   equipmentItem,
@@ -946,6 +951,67 @@ describe("A737 Find a bill page", () => {
       "wo-4",
     ]);
   });
+
+  it.each(["received", "failed"])(
+    "opens the receipt from a %s payment and outlines only its own listed charge",
+    async (state) => {
+      const part = {
+        transactionId: "payment:second",
+        issuedAt: transactionRow().issuedAt,
+        payment: {
+          id: "second",
+          saleId: "sale-1",
+          workingOrderId: "wo-4",
+          state,
+          method: "cash",
+          name: "Sam",
+          place: "Table 4",
+          amount: "50.00",
+          total: "100.00",
+          tip: "0.00",
+        },
+      };
+      const { el, view } = await open({
+        listTransactions: vi.fn().mockResolvedValue({ ...listPage([part]), dates: resolvedDates }),
+        getTransactionReceipt: vi.fn().mockResolvedValue({
+          ...saleResult,
+          receiptPreview: Array.from({ length: 60 }, () => ({
+            kind: "text",
+            text: "Dish",
+            indent: 0,
+          })),
+        }),
+        getBillBalance: vi.fn().mockResolvedValue(
+          balanceOf({
+            status: "settled",
+            payments: [
+              paymentOf(),
+              paymentOf({ id: "second", state: state as "failed" | "received" }),
+            ],
+          }),
+        ),
+      });
+      await userEvent.click(
+        view.shadowRoot!.querySelector<HTMLElement>("button[data-transaction]")!,
+      );
+      await expect
+        .poll(() => ticket(el)?.shadowRoot?.querySelectorAll(".closed-history wt-menu-row").length)
+        .toBe(state === "received" ? 2 : 1);
+      const root = ticket(el)!.shadowRoot!;
+      const marked = root.querySelectorAll("[data-found-payment]");
+      expect(marked.length).toBe(state === "received" ? 1 : 0);
+      if (state === "received") {
+        expect(marked[0]!.querySelector("wt-menu-row")).toBe(
+          root.querySelectorAll(".closed-history wt-menu-row")[1],
+        );
+        expect(marked[0]!.getAttribute("aria-current")).toBe("true");
+        expect(getComputedStyle(marked[0]!).outlineStyle).toBe("solid");
+        await expect
+          .poll(() => marked[0]!.getBoundingClientRect().bottom)
+          .toBeLessThanOrEqual(innerHeight);
+      }
+    },
+  );
 
   it("keeps fully refunded payments outside the closed bill's receipt", async () => {
     const { el, view } = await open({

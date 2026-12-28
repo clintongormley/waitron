@@ -47,6 +47,7 @@ import { DialogKeysFit } from "../widgets/compact-keys.js";
 import { typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
 import {
   findBillRow,
+  paymentRow,
   findBillRowStyles,
   foundLine,
   showsAnotherDay,
@@ -223,7 +224,13 @@ export class TillFindBillScreen extends LitElement {
     const tick = () => {
       if (
         (!changed && live?.up) ||
-        (!this.#openOnly && this.kind !== "any" && this.kind !== "bills") ||
+        (!this.#openOnly &&
+          this.kind !== "bills" &&
+          this.kind !== "pending" &&
+          (this.#shownPreset === "any" ||
+            (this.kind !== "any" &&
+              billQuery(this.kind).type !== "payments" &&
+              this.kind !== "refund"))) ||
         this.busy ||
         this.listLoading ||
         this.#refresh ||
@@ -750,7 +757,28 @@ export class TillFindBillScreen extends LitElement {
   get #searching(): boolean {
     return this.search.trim() !== "";
   }
+  get #recentPayments() {
+    return (
+      this.uncounted &&
+      (this.kind === "any" || this.kind === "refund" || billQuery(this.kind).type === "payments") &&
+      /^(?:[01]?\d|2[0-3]):[0-5]\d$/.test(this.search.trim())
+    );
+  }
   #resultCount(found: number): string {
+    if (this.#recentPayments)
+      return fill(
+        label(
+          this.kind === "any"
+            ? "recent_mixed"
+            : this.kind === "refund"
+              ? "recent_refunds"
+              : "recent_payments",
+        ),
+        {
+          found: countText(found, "find_page.found", "find_page.found_one"),
+          limit: formatDecimalNumber(1000, currentLocale(), 0),
+        },
+      );
     if (!this.uncounted) return countText(found, "find_page.found", "find_page.found_one");
     const thousands = Math.floor(found / 1000) * 1000;
     return fill(label("found"), {
@@ -836,7 +864,7 @@ export class TillFindBillScreen extends LitElement {
       return this.#dateErrorField
         ? nothing
         : html`<div data-list-empty>
-            ${emptyReadMessage(this.kind === "open" && !this.staffId && !this.#searching && this.dates.preset === "unchosen" ? t("floor.no_open_bills") : label("none"))}
+            ${emptyReadMessage(this.#recentPayments ? this.#resultCount(0) : this.kind === "open" && !this.staffId && !this.#searching && this.dates.preset === "unchosen" ? t("floor.no_open_bills") : label("none"))}
           </div>`;
     const disabled = this.busy || !this.active;
     const heading = (text: string) => html`<p class="order">${text}</p>`;
@@ -868,28 +896,34 @@ export class TillFindBillScreen extends LitElement {
             this.rows,
             (row) => row.transactionId,
             (row) =>
-              !("type" in row)
-                ? openRow(row, timeZone, disabled, this.snapshot, (name, detail) => {
+              "payment" in row
+                ? paymentRow(row, timeZone, disabled, this.kind === "any", (name, detail) => {
+                    if (this.busy || !this.active) return;
                     this.#opened = row.transactionId;
                     this.#emit(name, detail);
                   })
-                : findBillRow(row, {
-                    timeZone,
-                    disabled,
-                    open: () => {
-                      if (!this.busy && this.active) {
-                        if (row.type === "tip" || row.type === "overpaid") {
-                          void this.#openTip(row, timeZone);
-                          return;
+                : !("type" in row)
+                  ? openRow(row, timeZone, disabled, this.snapshot, (name, detail) => {
+                      this.#opened = row.transactionId;
+                      this.#emit(name, detail);
+                    })
+                  : findBillRow(row, {
+                      timeZone,
+                      disabled,
+                      open: () => {
+                        if (!this.busy && this.active) {
+                          if (row.type === "tip" || row.type === "overpaid") {
+                            void this.#openTip(row, timeZone);
+                            return;
+                          }
+                          this.#opened = row.transactionId;
+                          this.#emit("find-transaction-open", {
+                            row,
+                            found: foundLine(row, timeZone),
+                          });
                         }
-                        this.#opened = row.transactionId;
-                        this.#emit("find-transaction-open", {
-                          row,
-                          found: foundLine(row, timeZone),
-                        });
-                      }
-                    },
-                  }),
+                      },
+                    }),
           )}
         </div>
       </div>
