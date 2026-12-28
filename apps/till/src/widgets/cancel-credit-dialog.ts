@@ -166,7 +166,7 @@ export class TillCancelCreditDialog extends LitElement {
   #refusalText(refusal: CancelCreditRefusal): string {
     const recovery = recoveryRefusalText(refusal);
     if (recovery !== null) return recovery;
-    // Reopen bill asks no approver, so only Take payments has words of its own.
+    // This window asks no approver, so only Take payments has words of its own.
     if (refusal.code === "authorization.not_permitted")
       return isTakePaymentRefusal(refusal)
         ? t("take_payment.not_permitted")

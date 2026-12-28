@@ -1,5 +1,5 @@
 import { html, nothing, type TemplateResult } from "lit";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import type { TillApi } from "../api/client.js";
 import type { ReopenAnswer } from "../api/orders-api.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { GroupCommand } from "../api/order-types.js";
@@ -91,13 +91,15 @@ export class CancelCredit {
       busy: false,
       done: null,
     };
-    if (isPaid(bill))
+    if (isPaid(bill) && paymentWay === undefined)
       void this.#reopenPaid({ ...opening, paid: { revision: bill.revision, error: null } });
     else this.host.cancelCrediting = opening;
   }
 
   async #reopenPaid(open: CancelCrediting, approver?: OverrideConfirmDetail): Promise<void> {
     const { revision, approvers } = open.paid!;
+    const listed = this.host.partyBills.some((bill) => bill.workingOrderId === open.workingOrderId);
+    if (this.host.orderParty?.id !== open.partyId || !listed) return this.close();
     this.host.errorKey = undefined;
     this.host.cancelCrediting = { ...open, busy: true, paid: { ...open.paid!, error: null } };
     const sent = this.host.sentNow();
@@ -115,8 +117,7 @@ export class CancelCredit {
     } finally {
       limit.done();
     }
-    const cancelled = this.#cancelCreditingNow(open.id) === null;
-    if (refused !== undefined && !cancelled && !left()) {
+    if (refused !== undefined && this.#cancelCreditingNow(open.id) !== null && !left()) {
       const wantsRight = finishRightLacking(refused) === "sale.rectify";
       if (approver !== undefined && (wantsRight || pinRefusalKey(refusalOf(refused).code))) {
         const error = approverRefusal(refused, approver.personId);
@@ -139,26 +140,22 @@ export class CancelCredit {
     if (!left()) await this.host.retakePartyFromFloor();
     if (!left()) {
       const [{ bills }] = await Promise.all([this.host.loadPartyBills(), this.host.loadTabLines()]);
-      if (!left()) this.#sayReopened(open.workingOrderId, bills, refused, cancelled);
+      if (!left()) this.#sayReopened(open, bills, refused);
     }
     // Only now: until the bills are read again, a second press would send the revision just used.
     if (this.#cancelCreditingNow(open.id) !== null) this.close();
   }
 
-  #sayReopened(
-    billId: string,
-    bills: readonly PartyBill[] | null,
-    refused: unknown,
-    cancelled: boolean,
-  ): void {
+  #sayReopened(open: CancelCrediting, bills: readonly PartyBill[] | null, refused: unknown): void {
     if (refused === undefined) {
       if (bills === null) this.host.errorKey = "table.reread_failed";
       return;
     }
-    const landed =
-      isNetworkFailure(refused) &&
-      bills?.some((bill) => bill.workingOrderId === billId && bill.reopened);
-    if (!cancelled && !landed) this.host.errorKey = { code: refusalOf(refused, false).code };
+    const landed = bills?.some(
+      (bill) => bill.workingOrderId === open.workingOrderId && bill.reopened,
+    );
+    if (this.#cancelCreditingNow(open.id) !== null && !landed)
+      this.host.errorKey = { code: refusalOf(refused, false).code };
   }
 
   #cancelCreditingNow(id: number): CancelCrediting | null {

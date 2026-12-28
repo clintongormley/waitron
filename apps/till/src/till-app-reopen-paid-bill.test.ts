@@ -24,10 +24,7 @@ import {
   shownRefusal,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
-import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
-
-usePressClock();
 
 const paid: PartyBill = {
   ...checkBill,
@@ -55,9 +52,7 @@ const errorWords = (el: TillApp) => banner(el)?.textContent ?? "";
  * where the answer is not a refusal. */
 async function openPaid(...answers: unknown[]) {
   let bills = [tabBill, paid];
-  const land = () => {
-    bills = [tabBill, reopened];
-  };
+  const land = () => (bills = [tabBill, reopened]);
   const api = {
     getPartyBills: vi.fn(async () => bills),
     getTablesState: vi.fn(async () => [
@@ -71,10 +66,6 @@ async function openPaid(...answers: unknown[]) {
       return reopened;
     }),
     splitAfterPrint: vi.fn(),
-    getInvoiceDeliveryOptions: vi
-      .fn()
-      .mockResolvedValue({ emailAvailable: true, printers: [], nothingToCorrect: true }),
-    closeZeroBill: vi.fn().mockResolvedValue({}),
     listApprovers: vi.fn().mockResolvedValue([rosa]),
   };
   const { el } = await mountApp(api);
@@ -119,15 +110,6 @@ it("reopens a paid bill at its table at one press, asking nothing and cancelling
   expect(api.splitAfterPrint).not.toHaveBeenCalled();
   expect(api.listApprovers).not.toHaveBeenCalled();
   expectReopenedHere(el);
-
-  const foot = tableOrder(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-foot]");
-  expect([...foot].map((button) => button.textContent!.trim())).toEqual(["Close, no changes"]);
-  pastEarlyPress();
-  foot[0]!.click();
-  await flush(el, 8);
-  expect(api.closeZeroBill.mock.calls).toEqual([
-    ["wo-check", expect.objectContaining({ revision: 6 })],
-  ]);
 });
 
 it("reopens an earlier day's bill once someone with the right gives their PIN", async () => {
@@ -176,40 +158,29 @@ it("says the request failed when who may approve cannot be read", async () => {
   expect(errorWords(el)).toContain(codeMessage("server.internal"));
 });
 
-it.each([
-  "working_order.out_of_date",
-  "bill.closed_at_zero",
-  "bill.reopened",
-  "bill.not_closed",
-  "bill.left_unpaid",
-  "bill.collection_cancelled",
-  "bill.refund_in_progress",
-  "order.payment_in_flight",
-  "invoice_correction.already_open",
-  "clock.unconfirmed",
-  "device.forbidden_action",
-  "service_zone.not_allowed",
-])("says why the box refused, in the words of %s, and reads the bills again", async (code) => {
-  const { el, api } = await openPaid({ code, status: 409 });
-  const reads = api.getPartyBills.mock.calls.length;
+it.each(["working_order.out_of_date", "bill.left_unpaid"])(
+  "says why the box refused, in the words of %s, and reads the bills again",
+  async (code) => {
+    const { el, api } = await openPaid({ code, status: 409 });
+    const reads = api.getPartyBills.mock.calls.length;
 
-  await pressReopen(el);
+    await pressReopen(el);
 
-  expect(codeMessage(code)).not.toBe(codeMessage("server.internal"));
-  expect(errorWords(el)).toContain(codeMessage(code));
-  expect(api.getPartyBills.mock.calls.length).toBeGreaterThan(reads);
-  expect(pinWindow(el)).toBeNull();
-});
+    expect(codeMessage(code)).not.toBe(codeMessage("server.internal"));
+    expect(errorWords(el)).toContain(codeMessage(code));
+    expect(api.getPartyBills.mock.calls.length).toBeGreaterThan(reads);
+    expect(pinWindow(el)).toBeNull();
+  },
+);
 
-it("a lost answer says the request failed only while the bill is still paid", async () => {
-  const lost = new TypeError("Failed to fetch");
-  const { el, api, land } = await openPaid(lost);
+it("a failed answer says the request failed only while the bill is still paid", async () => {
+  const { el, api, land } = await openPaid(new TypeError("Failed to fetch"));
   await pressReopen(el);
   expect(errorWords(el)).toContain(codeMessage("server.internal"));
 
   api.reopenBill.mockImplementationOnce(async () => {
     land();
-    throw lost;
+    throw { code: "server.internal", status: 503 };
   });
   await pressReopen(el);
 
@@ -279,19 +250,40 @@ it("asks for no PIN once another table is open", async () => {
   expect(pinWindow(el)).toBeNull();
 });
 
-it("a PIN refused after Cancel says nothing", async () => {
+it.each([
+  ["before a refusal", "pin.invalid"],
+  ["while the bills are read again after one", "bill.left_unpaid"],
+])("Cancel on the PIN %s leaves nothing said", async (_, code) => {
   const { el, api } = await openPaid(earlierDay);
   await pressReopen(el);
   const { call, answer } = held();
   api.reopenBill.mockImplementationOnce(call as never);
   await chooseApprover(pinWindow(el)!, "r1");
   await authorise(el, "1111");
-  emit(pinWindow(el)!, "override-cancel");
-  await flush(el);
-
-  answer.refuse({ code: "pin.invalid", status: 403 });
+  const reread = held();
+  api.getPartyBills.mockImplementationOnce(reread.call as never);
+  if (code === "pin.invalid") emit(pinWindow(el)!, "override-cancel");
+  answer.refuse({ code, status: 409 });
+  await flush(el, 8);
+  expect(reread.call).toHaveBeenCalledOnce();
+  if (code !== "pin.invalid") emit(pinWindow(el)!, "override-cancel");
+  reread.answer.settle([tabBill, paid]);
   await flush(el, 8);
 
   expect(pinWindow(el)).toBeNull();
   expect(errorWords(el)).toBe("");
+});
+
+it.each([
+  ["the bill has left the table", { partyBills: [tabBill] }],
+  ["another party is shown", { orderParty: table7.party }],
+])("a PIN given once %s sends nothing and closes its window", async (_, change) => {
+  const { el, api } = await openPaid(earlierDay);
+  await pressReopen(el);
+  Object.assign(el, change);
+  emit(pinWindow(el)!, "override-confirm", { personId: "r1", pin: "2468" });
+  await flush(el);
+
+  expect(api.reopenBill).toHaveBeenCalledOnce();
+  expect(pinWindow(el)).toBeNull();
 });

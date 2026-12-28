@@ -49,13 +49,10 @@ function owes(
 }
 
 /** What nothing left to pay on a reopened bill reads as, unless it holds dishes with no price yet. */
-function reopenedWords(bill: PartyBill, party: TableParty | null): string | undefined {
-  return bill.reopened && !(party && unsentUnpriced(bill, party))
-    ? t("table.bill_reopened")
-    : undefined;
+function reopenedWords(bill: PartyBill, unpriced: boolean): string | undefined {
+  return bill.reopened && !unpriced ? t("table.bill_reopened") : undefined;
 }
 
-/** The word after a reopened bill's names in the order's title. */
 export function titleReopened(bill: PartyBill | undefined): TemplateResult | typeof nothing {
   return bill?.reopened
     ? html`${" "}<span data-title-reopened>· ${t("table.bill_reopened")}</span>`
@@ -167,7 +164,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
   const owedBy = (bill: PartyBill) => {
     const onScreen = bill.workingOrderId === billId;
     const unpriced = unsentUnpriced(bill, party);
-    const zeroWords = reopenedWords(bill, party);
+    const zeroWords = reopenedWords(bill, unpriced);
     const owed = onScreen
       ? owes(bill, options.shownOwes, options.balance, zeroWords)
       : owes(bill, payOf(bill), null, zeroWords);
@@ -284,7 +281,8 @@ export function billActions(
   balance: BillBalance | null,
   party: TableParty | null,
 ): TemplateResult {
-  const owed = owes(bill, payOwes, balance, reopenedWords(bill, party));
+  const unpriced = party !== null && unsentUnpriced(bill, party);
+  const owed = owes(bill, payOwes, balance, reopenedWords(bill, unpriced));
   const number = billNumberLabel(bill);
   return orderBillSheet({
     heading: owed === undefined ? number : `${number} · ${owed}`,
@@ -417,7 +415,7 @@ export const billControlStyles = css`
   /* Gives way first, down to about a letter and "…"; only then is the table's name cut. */
   .bill-switcher-name:has(~ [data-title-reopened]) {
     flex-shrink: 99999;
-    min-inline-size: 1.75em;
+    min-inline-size: calc(1.75 * var(--wt-font-size-lg));
   }
   .bill-switcher-trigger > wt-icon {
     flex: none;
