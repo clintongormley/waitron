@@ -4101,7 +4101,7 @@ link exists (see the write-path entry above, decision D7).
 **The store and its folders.** Only a box whose link `serves` runs the store, versitygw on
 loopback, behind a TLS listener on `WAITRON_SPARE_STORE_PORT` (7443 by default) that admits only a
 client certificate under the venue authority naming the paired main box (`startServedStore`,
-`apps/server/src/boot.ts`; `apps/server/src/spare-pipe.ts:60-92`). The store keeps its
+`apps/server/src/boot-joining.ts`; `apps/server/src/spare-pipe.ts:60-92`). The store keeps its
 data in `<state>/pair-store/` (`apps/server/src/spare-store.ts:74`). The spare's first copy is
 restored from that store into `<state>/pair-copy/`, outside `scratch/` because it must survive the
 restart that puts it in place of `venue.db` (`apps/server/src/spare-copy.ts`,

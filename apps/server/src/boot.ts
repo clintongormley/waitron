@@ -1,3 +1,5 @@
+import { joiningStart } from "./boot-joining.js";
+import { startRestrictedBox } from "./boot-restricted.js";
 import { filingWarning } from "./filing-warning.js";
 import { mountSetupRoutes } from "./boot-setup.js";
 import { createBoxReports } from "./box-reports.js";
@@ -6,15 +8,12 @@ import { attachRequestReceiveLimits } from "./request-receive-limits.js";
 import type { DriveHost } from "./drive-backup-files.js";
 import { devDrivesHost } from "./dev-drives-host.js";
 import { disarmRestoreDiscard } from "./restore-flow.js";
-import { formerMainForReturn, startReturnRecordsDuty } from "./return-records.js";
-import type { HeardHoldings } from "./old-box-holdings.js";
-import { startResetOrderDuty } from "./reset-order-duty.js";
-import { readReplacedResetPhase } from "./replaced-reset.js";
+import { formerMainForReturn } from "./return-records.js";
 import { mountReturnRecordsApi } from "./return-records-api.js";
 import { recoveryPackAlertSource } from "./recovery-pack-alert.js";
 import { returnStopAlertSource, type ReturnStops } from "./return-stop-alert.js";
 import { mountResetOrderApi } from "./reset-order-api.js";
-import { CLOUD_STAFF_CERT_FILE, SERVER_PEM_FILE, TAX_OFFICE_DOWNLOADS_DIR } from "@waitron/store";
+import { CLOUD_STAFF_CERT_FILE, TAX_OFFICE_DOWNLOADS_DIR } from "@waitron/store";
 import { boxHostClient } from "./box-host-client.js";
 import { keepTimeServiceOn } from "./time-service-kept-on.js";
 import { timeServiceRetry } from "./time-service-retry.js";
@@ -88,22 +87,11 @@ import {
   box,
   readHandoverRestriction,
   readMirrorLink,
-  readPinnedPrimaryKey,
   readNodeMode,
-  readPairLink,
   setSingletonRole,
 } from "@waitron/node-db";
-import { readTillMembership, readVenueAuthority } from "./boot-peer-check.js";
-import { startSpareStore, type SpareStore } from "./spare-store.js";
-import {
-  copyNeededLink,
-  mountLatchBoxStatus,
-  signedJoinRemoval,
-  takeFirstCopy,
-  type FirstCopyStatus,
-} from "./spare-copy.js";
+import { readVenueAuthority } from "./boot-peer-check.js";
 import { placeFirstCopy } from "./spare-copy-placement.js";
-import { startStoreListener } from "./spare-pipe.js";
 import { startSpareFollow } from "./spare-follow.js";
 import { startSpareJoin } from "./spare-join.js";
 import { runSpareSettings } from "./spare-settings.js";
@@ -116,7 +104,7 @@ import {
   repairAtStart,
   runStartPeerCheck,
 } from "./start-peer-check.js";
-import { credentialProvisioned, loadKeyRing, readPairSecret } from "@waitron/credentials";
+import { credentialProvisioned, loadKeyRing } from "@waitron/credentials";
 import { registerModulePermissions, withPassiveManagementRead } from "@waitron/identity";
 import { mountDeviceLiveApi } from "./device-live-api.js";
 import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
@@ -242,22 +230,12 @@ import { mountDiskStopApi } from "./disk-stop-api.js";
 import { SPARE_SPACE_BYTES, spareReleased, spareRestorer } from "./spare-space.js";
 import { createFreeSpaceState, FREE_SPACE_CHECK_MS, freeSpaceJob } from "./free-space-watch.js";
 import { mainServerUrl, mountMainServerApi, mountNodeApi } from "./node-api.js";
-import {
-  restrictedDownloadDeps,
-  restrictedPageRoute,
-  type RestrictedPageDeps,
-} from "./restricted-page.js";
-import { oldBoxDataRoute } from "./old-box-data-page.js";
-import { mountOldBoxDataPeerApi } from "./old-box-data-peer-api.js";
-import { oneBuildAtATime } from "./old-box-data-turn.js";
 import { mountHandoverPage } from "./handover-page-mount.js";
 import { createPasswordThrottle } from "./password-throttle.js";
-import { startRestricted } from "./restricted-start.js";
 import { createHandoverGate } from "./handover-gate.js";
 import { mountNodeEnrolApi } from "./node-enrol-api.js";
 import { mountPeerStatusApi } from "./peer-status-api.js";
 import { mountPrintAgentEnrolApi } from "./print-agent-enrol-api.js";
-import { mountHandoverSourceApi } from "./handover-source-api.js";
 import { compareFinalCopy } from "./handover-compare.js";
 import { mountHandoverDestinationApi } from "./handover-destination-api.js";
 import { mountSpareSettingsApi } from "./spare-settings-api.js";
@@ -337,8 +315,6 @@ import { createCertificateDiagnosisRunner } from "./fiscal-certificate-diagnosis
 import { createMailpitClient } from "./mailpit-client.js";
 import { mountSetupCloudResult } from "./setup-cloud-result.js";
 import { createSetupOperationStore } from "./setup-operation.js";
-import { canResetRemovedSpare, stageRemovedSpareReset } from "./reset-request.js";
-import { mountRemovedSparePage } from "./removed-spare-page.js";
 import { assertOutsideScratchResolved, emptyScratch } from "./scratch.js";
 import { refuseUnactivatedEmergencyCopy } from "./emergency-copy-placement.js";
 import { errnoOf } from "./errno.js";
@@ -388,7 +364,7 @@ import { guestPaymentRoutes } from "./online-payment.js";
 import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { refundProvidersOf } from "./bill-refunds.js";
 import { rememberCheckedAddressesIn } from "./mirror-bundle-fetch.js";
-import { readPendingAdoption, runFinishAdoption } from "./finish-adoption.js";
+import { readPendingAdoption } from "./finish-adoption.js";
 import { mountDiscovery } from "./discovery-api.js";
 import { mountBoxScreen } from "./box-screen-page.js";
 import { mountSetupPageOpenings } from "./setup-page-openings.js";
@@ -408,13 +384,7 @@ import {
 } from "./mdns.js";
 import { countAsOwnAddresses } from "./box-lookup.js";
 import { ownInterfaceAddresses, requestProvenFromBox } from "./request-from-box.js";
-import {
-  BOX_HOSTNAME,
-  BOX_LEAF_HOSTNAMES,
-  boxHostnameFor,
-  leafHostnamesFor,
-  labelContactUrl,
-} from "./box-name.js";
+import { BOX_HOSTNAME, BOX_LEAF_HOSTNAMES, boxHostnameFor, leafHostnamesFor } from "./box-name.js";
 import { createJobRunner } from "./job-runner.js";
 import { menuActivationJob } from "./menu-activation.js";
 import { owedReceiptJob } from "./owed-receipts.js";
@@ -426,13 +396,7 @@ import { customerSearchJob, venueCustomerSearch } from "./customer-search-job.js
 import { closeOfDayJob } from "./close-of-day.js";
 import { housekeepingJob } from "./housekeeping.js";
 import { listBoxIpv4 } from "./box-reach.js";
-import {
-  ensureBoxSecrets,
-  caCertPath,
-  ensureLeaf,
-  mintedBoxLeaf,
-  tightenTlsDir,
-} from "./box-secrets.js";
+import { ensureBoxSecrets, ensureLeaf, mintedBoxLeaf, tightenTlsDir } from "./box-secrets.js";
 import { resolveTradingTls } from "./trading-tls.js";
 import {
   assertHeldMembershipReadable,
@@ -1194,152 +1158,29 @@ async function bootServer(
       });
     }
   };
-  // Only a spare whose pair link serves its main box runs the store that box streams to, behind a
-  // listener admitting that box's client certificate alone. Each stop is registered on
-  // `undoOnFailure` here, so the caller registers neither. Called after `checkLeaf` where the start
-  // runs it: the listener reads the leaf once, when it starts.
   const ownNodeId = config.node.nodeId;
-  const startServedStore = async (): Promise<SpareStore | undefined> => {
-    const link = await readPairLink(store.node, ownNodeId);
-    if (link?.role !== "serves") return undefined;
-    const spareStore = await startSpareStore({
-      bin: config.versitygwBin,
-      stateDir: config.stateDir,
-      accessKeyId: link.accessKeyId,
-      secretAccessKey: await readPairSecret(store.node, ring, ownNodeId),
-      loopbackPort: config.spareStoreLoopbackPort,
-      log,
-    });
-    undoOnFailure.push(() => spareStore.stop());
-    const leafFile = join(config.stateDir, SERVER_PEM_FILE);
-    const listener = await startStoreListener({
-      port: config.spareStorePort,
-      host: config.httpHost,
-      certFile: leafFile,
-      keyFile: leafFile,
-      caFile: caCertPath(config.stateDir),
-      peerHostname: boxHostnameFor(link.peerNodeId),
-      upstreamPort: config.spareStoreLoopbackPort,
-      log,
-    });
-    undoOnFailure.push(() => listener.close());
-    return {
-      loopbackUrl: spareStore.loopbackUrl,
-      async stop() {
-        await listener.close();
-        await spareStore.stop();
-      },
-    };
-  };
+  const { startServedStore, startJoining } = joiningStart({
+    app,
+    config,
+    store,
+    ring,
+    seams,
+    log,
+    health,
+    undoOnFailure,
+    ownNodeId,
+    now,
+    base,
+    restart,
+    checkLeaf,
+    ownNameOnly,
+    boxAddresses,
+    boxLookup,
+  });
   const pendingAdoption = await readPendingAdoption(config.stateDir);
   if (pendingAdoption !== null) {
     spare = true;
-    const copyLink = await copyNeededLink({ db, node: store.node, nodeId: ownNodeId });
-    const pin = copyLink && (await readPinnedPrimaryKey(store.node, ownNodeId));
-    const removed = pin && signedJoinRemoval(await readNodeMembership(db), pin, ownNodeId);
-    let copyStatus: FirstCopyStatus | undefined = removed ? { copy: "removed" } : undefined;
-    mountLatchBoxStatus(app, () => copyStatus);
-    mountPeerStatusApi(
-      app,
-      { db, node: store.node, ring, nodeId: config.node.nodeId, joining: true },
-      log,
-    );
-    mountNodeMembershipApi(app, { db, node: store.node, nodeId: config.node.nodeId }, log);
-    const finishWorker = runFinishAdoption({
-      ownerDb: db,
-      node: store.node,
-      ring,
-      nodeId: ownNodeId,
-      stateDir: config.stateDir,
-      restart,
-      log,
-    });
-    // A rejection before close() must not become a process-level unhandled rejection.
-    finishWorker.catch((err) =>
-      log("error", "adoption.worker_rejected", { errorCode: codeOf(err) }),
-    );
-    undoOnFailure.push(() => finishWorker.catch(() => {}));
-    await checkLeaf();
-    const latchStore = removed ? undefined : await startServedStore();
-    const copyAbort = new AbortController();
-    const main = copyLink && (await readMirrorLink(store.node, ownNodeId));
-    if (main)
-      mountRemovedSparePage(app, {
-        removed: () => copyStatus?.copy === "removed",
-        mainOrigin: main.originUrl,
-        ownOrigin: labelContactUrl(config.managementOrigin, ownNodeId).contactUrl,
-        stage: async () => {
-          if (!(await canResetRemovedSpare(config.stateDir, db, store.node, ownNodeId)))
-            return false;
-          await stageRemovedSpareReset(config.stateDir, ownNodeId);
-          return true;
-        },
-        restart,
-        log,
-      });
-    const firstCopy =
-      latchStore &&
-      copyLink &&
-      takeFirstCopy({
-        stateDir: config.stateDir,
-        node: store.node,
-        ring,
-        nodeId: ownNodeId,
-        litestreamBin: config.litestreamBin,
-        store: latchStore,
-        link: copyLink,
-        now,
-        log,
-        signal: copyAbort.signal,
-        readRecoveryKey: async () => loadRecoveryKey(await loadBoxEnv(base, config.stateDir)),
-        migrationsRoot: config.migrationsRoot,
-        restart,
-        report: (status) => (copyStatus = status),
-        membership: main
-          ? {
-              db,
-              intervalMs: seams.spareCopy?.membershipIntervalMs,
-              read: (signal) =>
-                readTillMembership(main.originUrl, main.boxCaPem, signal, boxLookup),
-            }
-          : undefined,
-        ...(seams.spareCopy?.hold === undefined ? {} : { hold: seams.spareCopy.hold }),
-      }).catch((error: unknown) => {
-        if (!copyAbort.signal.aborted)
-          log("error", "spare.first_copy_failed", { errorCode: codeOf(error) });
-      });
-    const stopFirstCopy = async () => {
-      copyAbort.abort();
-      await firstCopy;
-    };
-    undoOnFailure.push(stopFirstCopy);
-    const server = startTradingListener(config, app, now, log);
-    undoOnFailure.push(() => closeListener(server));
-    const mdns = startMdnsResponder({
-      names: () => ownNameOnly,
-      makeSocket: seams.mdnsSocket,
-      devMode: config.devMode,
-      httpHost: config.httpHost,
-      getAddresses: boxAddresses,
-      log,
-    });
-    undoOnFailure.push(() => mdns.stop());
-    return makeStartedServer(
-      server,
-      health,
-      log,
-      {
-        stopWork: async () => {
-          await finishWorker.catch(() => {});
-          await stopFirstCopy();
-          await latchStore?.stop();
-        },
-        settleRequests: () => Promise.resolve(),
-        closePools: () => store.close(),
-      },
-      mdns,
-      startLandingListener(landingHostFor(config, true), log),
-    );
+    return startJoining();
   }
 
   const [ownNode] = await db
@@ -1378,116 +1219,24 @@ async function bootServer(
       startLandingListener(config, log),
     );
   };
-  const restrictedStart = () => {
-    let heardHoldings: () => HeardHoldings | null = () => null;
-    const returnRecords = startReturnRecordsDuty({
-      db,
-      node: store.node,
-      ring,
-      nodeId: node.nodeId,
-      modules: enabledAtStart,
-      stateDir: config.stateDir,
-      lookup: seams.boxLookup,
-      log,
-      mainHoldings: () => heardHoldings(),
-    });
-    undoOnFailure.push(() => returnRecords.stop());
-    const resetOrder = startResetOrderDuty({
-      db,
-      node: store.node,
-      ring,
-      nodeId: node.nodeId,
-      modules: enabledAtStart,
-      stateDir: config.stateDir,
-      venueDir: config.venueDir,
-      returnPass: () => returnRecords.passNow(),
-      lookup: seams.boxLookup,
-      log,
-      restart: signalRestart,
-    });
-    undoOnFailure.push(() => resetOrder.stop());
-    heardHoldings = () => resetOrder.mainHoldings();
-    health.takesNoSales = true;
-    const restrictedPage: RestrictedPageDeps = {
-      venue: db,
-      node: store.node,
-      nodeId: node.nodeId,
-      log,
-      returnState: returnRecords.state,
-      resetOrdered: () => resetOrder.answer()?.order != null,
-      resetPhase: () => readReplacedResetPhase(config.stateDir),
-    };
-    const oldBoxDataTurn = oneBuildAtATime();
-    return startRestricted({
+  const restrictedStart = () =>
+    startRestrictedBox({
       app,
-      returnRecords,
-      resetOrder,
-      nodeId: node.nodeId,
-      environment: config.environment,
-      readMembership: () => readNodeMembership(db),
-      cors: corsForVenue(allowOrigin),
-      routes: [
-        restrictedPageRoute(restrictedPage),
-        oldBoxDataRoute({
-          ...restrictedDownloadDeps(restrictedPage),
-          modules: enabledAtStart,
-          totpKeyRing: ring,
-          passkey: {
-            rpId: config.managementRpId,
-            managementOrigin: config.managementOrigin,
-            nodeId: restrictedPage.nodeId,
-          },
-          mainHoldings: () => resetOrder.mainHoldings(),
-          mainCopy: () => resetOrder.mainCopy(),
-          turn: oldBoxDataTurn,
-        }),
-        (restrictedApp) =>
-          mountOldBoxDataPeerApi(
-            restrictedApp,
-            {
-              db,
-              node: store.node,
-              ring,
-              nodeId: node.nodeId,
-              modules: enabledAtStart,
-              resetOrdered: restrictedPage.resetOrdered,
-              turn: oldBoxDataTurn,
-            },
-            log,
-          ),
-        (restrictedApp) =>
-          mountPeerStatusApi(
-            restrictedApp,
-            { db, node: store.node, ring, nodeId: node.nodeId },
-            log,
-            { config, origin: cloudOrigin, venue: cloudVenue },
-          ),
-        (restrictedApp) =>
-          mountNodeMembershipApi(restrictedApp, { db, node: store.node, nodeId: node.nodeId }, log),
-        (restrictedApp) =>
-          mountHandoverStatusApi(
-            restrictedApp,
-            { db, node: store.node, ring, nodeId: node.nodeId },
-            log,
-          ),
-        (restrictedApp) =>
-          mountHandoverSourceApi(
-            restrictedApp,
-            {
-              venue: db,
-              node: store.node,
-              stateDir: config.stateDir,
-              ring,
-              nodeId: node.nodeId,
-              modules: enabledAtStart,
-            },
-            log,
-          ),
-      ],
+      config,
+      store,
+      ring,
+      seams,
       log,
-      listen: listenBox,
+      health,
+      undoOnFailure,
+      node,
+      enabledAtStart,
+      signalRestart,
+      allowOrigin,
+      cloudOrigin,
+      cloudVenue,
+      listenBox,
     });
-  };
   if ((await readHandoverRestriction(store.node, config.node.nodeId)) !== null) {
     await closeSupersededOperation({ node: store.node, nodeId: config.node.nodeId }, log);
     return restrictedStart();

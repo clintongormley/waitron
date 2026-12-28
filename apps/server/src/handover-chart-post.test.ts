@@ -118,7 +118,7 @@ async function boxes(
   });
 
   const app = new Hono();
-  // As a restricted start mounts it (`boot.ts`, `restrictedStart`): only holds the chart.
+  // As a restricted start mounts it (`boot-restricted.ts`, `startRestrictedBox`): only holds the chart.
   mountNodeMembershipApi(app, { db: oldBox.db, node: oldBox.node, nodeId: m1 }, () => {});
   const real = getRequestListener(app.fetch);
   const url = await listen(options.authority ?? material, (req, res) => {
