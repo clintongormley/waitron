@@ -31,6 +31,8 @@ export type BillsQuery = FindBillQuery & {
  */
 export type TransactionKind = TransactionType | "corrective" | "overpaid";
 export type TransactionsQuery = FindBillQuery & {
+  zoneId?: string;
+  departmentId?: string;
   dates: FindBillDates;
   type?:
     TransactionKind | "paid" | "cancelled" | "deferred" | "open" | "all" | "bills" | "payments";

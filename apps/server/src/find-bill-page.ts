@@ -1,3 +1,4 @@
+import { visibleAtPlace } from "./find-bill-places.js";
 import { sql } from "drizzle-orm";
 import { paymentRows } from "./find-bill-payments.js";
 import { timeSearch } from "./find-bill-time.js";
@@ -40,7 +41,13 @@ export async function readOpenPage(
   found?: FoundSales,
   chargeMatches = found,
 ) {
-  const bills = await openCandidates(tx, inZones, now, canAnswer, canConfirm);
+  const bills = await openCandidates(
+    tx,
+    visibleAtPlace(query, inZones),
+    now,
+    canAnswer,
+    canConfirm,
+  );
   const pricing = new Map<string | null, PricingRouting>();
   const unpriced = new Set<string>();
   for (const bill of bills) {
@@ -76,7 +83,7 @@ export async function readOpenPage(
   const byId = new Map(
     bills.flatMap((bill) => bill.staff.map((person) => [person.id, person] as const)),
   );
-  const pending = query.status ? [] : await openRefunds(tx, inZones);
+  const pending = query.status ? [] : await openRefunds(tx, inZones, query);
   for (const { staff } of pending) if (staff) byId.set(staff.id, staff);
   const transactionStaff = [...byId.values()]
     .filter((person) => person.name !== null)

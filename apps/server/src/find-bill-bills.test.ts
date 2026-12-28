@@ -1164,7 +1164,8 @@ describe("Find Bills SQL paging", () => {
     });
     const row = await inTx(venue, (tx) => readFindBill(tx, id));
     expect(await inTx(venue, (tx) => openRefunds(tx, () => sql`0`))).toEqual([]);
-    const filters = ["", "&q=" + row.orderNumber];
+    expect((await openBills("&zoneId=" + randomUUID())).rows).toEqual([]);
+    const filters = ["", "&q=" + row.orderNumber, "&zoneId=" + row.zoneId];
     if (table) filters.push("&q=" + encodeURIComponent(row.tables[0]!));
     for (const filter of filters)
       expect((await openBills(filter)).rows).toContainEqual(

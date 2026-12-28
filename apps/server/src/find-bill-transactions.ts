@@ -1,3 +1,4 @@
+import { orderAtPlace, recordedPlace, type Place } from "./find-bill-places.js";
 import { timeSearch } from "./find-bill-time.js";
 import {
   guestHoldAt,
@@ -84,7 +85,17 @@ export function scopeRelation(saleIds?: SQL): SQL {
   )`;
 }
 
-function scopeCondition(inZones?: OrderZoneCondition): SQL {
+export function saleAtPlace(saleId: SQL, place: Place): SQL {
+  return sql`exists(${scopeRelation(sql`(${saleId})`)}
+    select 1 from scope_orders so where ${orderAtPlace(sql`so.order_id`, place)})`;
+}
+
+function scopeCondition(inZones?: OrderZoneCondition, place?: Place): SQL {
+  if (place?.zoneId || place?.departmentId)
+    return sql`exists(select 1 from scope_orders so join working_orders place on place.id=so.order_id
+      where so.sale_id = s.id group by so.sale_id
+      having max(${recordedPlace(place)}) = 1
+        ${inZones ? sql`and min(case when ${inZones(sql`so.order_id`)} then 1 else 0 end) = 1` : sql.empty()})`;
   if (inZones === undefined) return sql`1`;
   // Every source matters: allowing one order must not reveal another order's invoice facts.
   return sql`not exists(select 1 from scope_orders so
@@ -216,8 +227,15 @@ export function findTransactionsRelation(
     saleIds,
     refunds = sql`1`,
     byPayment = false,
+    place,
     columns = Object.keys(columnsOf) as TransactionColumn[],
-  }: { saleIds?: SQL; refunds?: SQL; byPayment?: boolean; columns?: TransactionColumn[] } = {},
+  }: {
+    place?: Place;
+    saleIds?: SQL;
+    refunds?: SQL;
+    byPayment?: boolean;
+    columns?: TransactionColumn[];
+  } = {},
 ): SQL {
   const own = sql`coalesce(s.working_order_id,
     (select case when count(*) = 1 then min(so.order_id) end from scope_orders so
@@ -266,7 +284,7 @@ export function findTransactionsRelation(
         or s.credits_sale_id is not null
         or exists(select 1 from sale_settlements ss where ss.sale_id = s.id)) as listed
     from sales s join invoice_series sr on sr.id = s.series_id
-    where ${scopeCondition(inZones)}
+    where ${scopeCondition(inZones, place)}
       and not exists(select 1 from sale_voids v where v.sale_id = s.id)
       ${saleIds === undefined ? sql`` : sql`and s.id in ${saleIds}`}
   ), refund_rows as (
@@ -290,6 +308,8 @@ const cancelledSale = sql`s.total + (select sum(k.total) from sales k where ${co
 
 function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDayClock): SQL {
   const clauses = [sql`1`];
+  if (query.type === "overpaid" && (query.zoneId || query.departmentId))
+    clauses.push(orderAtPlace(sql`r.working_order_id`, query));
   if (dates !== null) {
     const within = issuedWithin(dates.startAt, dates.endAt);
     // An overpaid row shows its business day; every other row, a kept tip included, its own time.
@@ -422,6 +442,7 @@ async function newestFound(
       order by at desc, id desc limit ${FOUND_BATCH} offset ${read}`);
     const { rows: shown } = await tx.execute<{ id: string }>(
       sql`${findTransactionsRelation(inZones, {
+        ...(query ? { place: query } : {}),
         saleIds: idSet(rows.map((row) => row.sale_id)),
         refunds: paid ? sql`0` : sql`r.id in ${idSet(rows.map((row) => row.id))}`,
         columns: ["id", "sale_id", "refund_id", "amount_cents", "kind", "type", "operator_id"],
@@ -585,6 +606,7 @@ export async function readMixedTransactions<
       where r.state='completed' and ${refundedSale} is not null
       ${query.staffId ? sql`and r.requested_by=${query.staffId}` : sql.empty()}
       ${inZones ? sql`and ${saleScopeInZones(refundedSale, inZones)}` : sql.empty()}
+      ${query.zoneId || query.departmentId ? sql`and ${saleAtPlace(refundedSale, query)}` : sql.empty()}
       order by r.completed_at desc,r.id desc limit ${MOST_FOUND + 1}`);
     moreRefunds = rows.length > MOST_FOUND;
     recentRefunds = idSet(
@@ -623,7 +645,7 @@ export async function readMixedTransactions<
           query.type !== undefined ||
           query.staffId !== undefined
         ? undefined
-        : await newestFound(tx, found, amountMatch, byPayment, inZones);
+        : await newestFound(tx, found, amountMatch, byPayment, inZones, filter, query);
   const words =
     found !== undefined
       ? found.rank
@@ -649,6 +671,7 @@ export async function readMixedTransactions<
   const relation = excess
     ? excess
     : findTransactionsRelation(inZones, {
+        place: query,
         byPayment,
         ...(recentRefunds ? { refunds: sql`r.id in ${recentRefunds}` } : {}),
         ...(dates !== null ? await idsWithin(tx, dates, byPayment, found?.all) : { saleIds }),

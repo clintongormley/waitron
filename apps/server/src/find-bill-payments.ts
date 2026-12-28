@@ -1,3 +1,4 @@
+import { orderAtPlace } from "./find-bill-places.js";
 import { sql, type SQL } from "drizzle-orm";
 import { receivedBeforeTip, type Transaction } from "@waitron/db";
 import { rawCentsToDecimal } from "@waitron/shared";
@@ -9,6 +10,7 @@ import {
   amountSearchCents,
   idSet,
   saleScopeInZones,
+  saleAtPlace,
   type FoundSales,
 } from "./find-bill-transactions.js";
 import type { DateWindow, BillRow, TenderMethod, TransactionsQuery } from "./find-bill-types.js";
@@ -87,7 +89,12 @@ export async function paymentRows(
     : sql.empty();
   const numeric = amount !== undefined || digits;
   const batch = limit && (!query.q || near || found || query.type === "all");
-  const scope = inZones ? saleScopeInZones(sql`c.saleId`, inZones) : sql`1`;
+  const allowed = inZones ? saleScopeInZones(sql`c.saleId`, inZones) : sql`1`;
+  const scope =
+    query.departmentId || query.zoneId
+      ? sql`${allowed} and case when c.saleId is null then ${orderAtPlace(sql`c.workingOrderId`, query)}
+        else ${saleAtPlace(sql`c.saleId`, query)} end`
+      : allowed;
   const staff = query.staffId ? sql`and c.staffId=${query.staffId}` : sql.empty();
   const statusFilter =
     query.status === "outside"
@@ -127,7 +134,9 @@ export async function paymentRows(
   let rows: Charge[] = [];
   if (
     batch &&
-    (query.staffId ||
+    (query.zoneId ||
+      query.departmentId ||
+      query.staffId ||
       inZones ||
       query.status === "outside" ||
       visits?.length ||

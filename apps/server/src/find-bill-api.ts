@@ -183,7 +183,10 @@ export function mountFindBillApi(app: Hono, deps: TillApiDeps, log: Logger, run:
         )
           return page;
         const { deviceProfileId } = session.device;
-        return { ...page, upcoming: await readUpcoming(tx, seat, hits, deviceProfileId, now) };
+        return {
+          ...page,
+          upcoming: await readUpcoming(tx, seat, hits, deviceProfileId, now, query),
+        };
       });
       return c.json(result);
     }),

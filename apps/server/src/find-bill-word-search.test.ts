@@ -1284,7 +1284,10 @@ describe("the bookings still to come", () => {
     const free = await coming({ bookingTime: "22:00:00" });
     const { search } = await tillWithList();
     expect(upcoming(await search("marta"))).toEqual(expect.arrayContaining([hidden]));
+    expect(upcoming(await search("marta", { zoneId: venue.zoneId }))).toEqual([hidden]);
     await onlyCounter(venue);
     expect(upcoming(await search("marta"))).toEqual([near, free]);
+    expect(upcoming(await search("marta", { zoneId: venue.zoneId }))).toEqual([]);
+    expect(upcoming(await search("marta", { zoneId: venue.counterZone }))).toEqual([near]);
   });
 });

@@ -106,7 +106,9 @@ describe("Find a bill query", () => {
     ["preset=week", "preset"],
     ["preset=", "preset"],
     ["state=unpaid", "state"],
-    ["zoneId=" + uuid, "zoneId"],
+    ["zoneId=bad", "zoneId"],
+    ["departmentId=bad", "departmentId"],
+    ["zoneId=" + uuid + "&zoneId=" + uuid, "zoneId"],
     ["preset=custom&from=2026-02-29&to=2026-03-01", "from"],
     ["preset=custom&from=2026-10-16&to=2026-10-15", "to"],
     ["preset=custom&from=2026-10-15", "to"],
@@ -118,6 +120,11 @@ describe("Find a bill query", () => {
     expect(() => parseTransactionsQuery(new URLSearchParams(query))).toThrow(
       expect.objectContaining({ code: "management.request_invalid", params: { field } }),
     );
+  });
+  it("reads department and zone independently of kind", () => {
+    const departmentId = "34ed2dec-c286-4792-b330-578519b3b460";
+    const params = new URLSearchParams({ departmentId, zoneId: uuid.toUpperCase() });
+    expect(parseTransactionsQuery(params)).toMatchObject({ departmentId, zoneId: uuid });
   });
   it("reads owed and counter bills only as true, and corrective beside the other kinds", () => {
     expect(parseBillsQuery(new URLSearchParams({ owed: "true", counter: "true" }))).toMatchObject({
