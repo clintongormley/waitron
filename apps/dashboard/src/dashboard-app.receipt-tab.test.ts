@@ -1,4 +1,4 @@
-import { navigationGuardFor } from "@waitron/ui";
+import { EMPTY_REQUIRED, navigationGuardFor } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, t } from "./i18n/t.js";
@@ -553,21 +553,25 @@ it("a refused description shows its refusal under the Details field and stays un
   expect(departmentForm(app)!.hasUnsavedChanges).toBe(false);
 });
 it.each([
-  ["", "venue_settings.required"],
-  [" ", "venue_settings.required"],
+  ["", null],
+  [" ", null],
   ["a".repeat(501), "venue_settings.invalid"],
   ["Sale\u0001service", "venue_settings.invalid"],
 ] as const)(
-  "an invalid description (case %#) is explained under the Details field and sends nothing",
+  "an invalid description (case %#) marks the Details field and sends nothing",
   async (value, key) => {
     const { app, fetchImpl } = await mountDetails();
     await editDetails(app, "operationDescription", value);
     await userEvent.click(page.elementLocator(detailsSave(app)));
     const field = detailsDescription(app)!;
-    await expect.poll(() => field.error).toBe(t(key));
+    await expect.poll(() => field.error).toBe(key ? t(key) : EMPTY_REQUIRED);
     await expect
       .poll(() => field.shadowRoot!.activeElement)
       .toBe(field.shadowRoot!.querySelector("input"));
+    if (!key) {
+      expect(field.shadowRoot!.querySelector('input[aria-invalid="true"]')).not.toBeNull();
+      expect(field.shadowRoot!.querySelector("[data-error]")).toBeNull();
+    }
     expect(puts(fetchImpl)).toEqual([]);
     await editDetails(app, "operationDescription", "a".repeat(500));
     expect(field.error).toBe("");
