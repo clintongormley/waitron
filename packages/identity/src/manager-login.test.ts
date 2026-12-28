@@ -733,13 +733,14 @@ describe("outside password sign-in", () => {
     await withAuthenticator(personId);
     const [recoveryCode] = await run((tx) => replaceRecoveryCodes(tx, personId));
     const input = { email, password: "correct horse" };
+    const wrong = { ...input, recoveryCode: "incorrect" };
     const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now() + 86400000);
     try {
-      for (let i = 0; i < count; i++) expect(await outside(input)).toBeNull();
+      for (let i = 0; i < count; i++) expect(await outside(wrong)).toBeNull();
     } finally {
       clock.mockRestore();
     }
-    expect(await outside(input)).toBeNull();
+    expect(await outside(wrong)).toBeNull();
     expect((await outside({ ...input, recoveryCode }))?.personId).toBe(personId);
   });
 
@@ -749,15 +750,17 @@ describe("outside password sign-in", () => {
     await withAuthenticator(personId);
     const codes = await run((tx) => replaceRecoveryCodes(tx, personId));
     const input = { email, password: "correct horse" };
+    const wrong = { ...input, recoveryCode: "incorrect" };
     const start = Date.now();
     const clock = vi.spyOn(Date, "now").mockReturnValue(start);
     try {
-      await outside(input);
+      await outside(wrong);
       clock.mockReturnValue(start + 900000);
-      await outside({ ...input, password: "wrong" });
+      await outside({ ...wrong, password: "wrong" });
       await Promise.all(
-        Array.from({ length: 4 }, () => outside({ ...input, email: " LIMIT@X.COM " })),
+        Array.from({ length: 4 }, () => outside({ ...wrong, email: " LIMIT@X.COM " })),
       );
+      expect(await outside(input)).toBeNull();
       expect((await outside({ ...input, recoveryCode: codes[0] }))?.personId).toBe(personId);
       expect(await outside({ ...input, recoveryCode: codes[0] })).toBeNull();
       clock.mockReturnValue(start + 1799999);
@@ -818,6 +821,29 @@ async function temporary(email: string) {
     );
   return { personId, secret, recoveryCode, input, save };
 }
+
+it("requires the same authenticator enrolment at Save", async () => {
+  const { personId, recoveryCode, input, save } = await temporary("replaced-app@x.com");
+  await withOutsideDashboard("staff.example", async () => {
+    expect(await checkTemporaryPassword(suite.db, { ...input, recoveryCode })).toBe(
+      "password_reset",
+    );
+    await withAuthenticator(personId);
+    expect(await save()).toBeNull();
+  });
+});
+
+it("allows an outside reset without an app only in the browser that checked the password", async () => {
+  const { personId, input, save } = await temporary("no-app-reset@x.com");
+  await suite.db.update(persons).set({ totpSecret: null }).where(eq(persons.id, personId));
+  await withOutsideDashboard("staff.example", async () => {
+    expect(await save("")).toBeNull();
+    expect(await checkTemporaryPassword(suite.db, input)).toBe("password_reset");
+    expect(await save("")).toBeNull();
+    expect((await save())?.personId).toBe(personId);
+    expect(await save()).toBeNull();
+  });
+});
 
 it("commits the factor before issuing a reset cookie", async () => {
   const { input, recoveryCode, personId, save } = await temporary("commit@x.com");
@@ -912,10 +938,10 @@ it("shares the outside limit across checks and login, enforcing it at Save witho
   for (let i = 0; i < 5; i++)
     expect(await check(input.code === "000000" ? "111111" : "000000")).toBeNull();
   expect(await check(input.code, recoveryCode)).toBe("password_reset");
-  for (let i = 0; i < 4; i++) expect(await check(input.code)).toBeNull();
+  for (let i = 0; i < 4; i++) expect(await check(input.code, "incorrect")).toBeNull();
   expect(await checkedWork(() => save(""))).toBeNull();
   const login = { email: input.email, password: "correct horse" };
-  expect(await outside(login)).toBeNull();
+  expect(await outside({ ...login, recoveryCode: "incorrect" })).toBeNull();
   expect(await outside({ ...login, totp: generateSync({ secret }) })).toBeNull();
   expect(await checkedWork(() => check(input.code, recoveryCode))).toBeNull();
   expect(await checkedWork(() => save())).toBeNull();

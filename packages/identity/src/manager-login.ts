@@ -268,13 +268,9 @@ export async function outsideResetProof(
   resetAccepted?: boolean,
 ) {
   const person = await findPersonLogin(tx, { email: input.email });
-  return outsideProof(
-    tx,
-    person,
-    input,
-    matchedId !== undefined && person?.id === matchedId,
-    resetAccepted,
-  );
+  return outsideProof(tx, person, input, matchedId !== undefined && person?.id === matchedId, {
+    cookieAccepted: resetAccepted,
+  });
 }
 
 async function outsideProof(
@@ -282,7 +278,7 @@ async function outsideProof(
   person: PersonLoginRow | undefined,
   input: OutsideProof,
   matches: boolean,
-  resetAccepted?: boolean,
+  reset?: { cookieAccepted: boolean | undefined },
 ) {
   const secret = person?.totpSecret ? openText(input.totpKeyRing, "totp", person.totpSecret) : null;
   const token = input.totp ?? "";
@@ -296,12 +292,15 @@ async function outsideProof(
   if (!person) return refuse("unknown_account");
   if (person.status !== "active") return refuse(person.status);
   if (!matches) return refuse("code" in input ? "temporary_password_invalid" : "wrong_password");
-  if (!person.totpSecret) return refuse("not_enrolled");
+  if (!person.totpSecret && !reset) return refuse("not_enrolled");
   if (dashboardAddress() === null) return refuse("missing_address");
   const now = Date.now();
   const failures = person.outsideFailures ?? [];
   if (outsideLoginBlocked(failures, now)) return refuse("outside_blocked");
-  if (resetAccepted !== undefined) return resetAccepted || refuse("reset_cookie_invalid");
+  if (reset?.cookieAccepted !== undefined)
+    return reset.cookieAccepted || refuse("reset_cookie_invalid");
+  if (!person.totpSecret) return true;
+  if (!token && !input.recoveryCode) return refuse("missing_code");
   if (
     !input.recoveryCode &&
     secret &&
@@ -323,7 +322,7 @@ async function outsideProof(
       .update(persons)
       .set({ outsideFailures: recent.length >= 4 ? { until: now + WINDOW_MS } : [...recent, now] })
       .where(eq(persons.id, person.id));
-    return refuse(token || input.recoveryCode ? "wrong_code" : "missing_code");
+    return refuse("wrong_code");
   }
   return true;
 }

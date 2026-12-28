@@ -460,6 +460,7 @@ async function findRecoveryCode(
       personId: accountActions.personId,
       codeHash: accountActions.codeHash,
       codeExpiresAt: accountActions.codeExpiresAt,
+      totpSecret: persons.totpSecret,
       email: persons.email,
       status: persons.status,
     })
@@ -565,7 +566,14 @@ type ResetInput = RecoveryCode & {
 async function outsideTemporaryPassword(tx: Transaction, input: ResetInput, saving: boolean) {
   const proof = await findRecoveryCode(tx, input, "password_reset");
   const expected = createHmac("sha256", purposeKeys(input.keyRing, "account-action-code")[0]!)
-    .update(JSON.stringify(["outside-reset", dashboardAddress(), proof?.action.id]))
+    .update(
+      JSON.stringify([
+        "outside-reset",
+        dashboardAddress(),
+        proof?.action.id,
+        proof?.action.totpSecret,
+      ]),
+    )
     .digest("base64url");
   const supplied = Buffer.from(input.resetCookie ?? "");
   const accepted = await outsideResetProof(
