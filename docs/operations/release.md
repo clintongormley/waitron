@@ -13,7 +13,7 @@ request has landed. Use `main` for new releases and a protected maintenance bran
 **Publish no version until the rehearsal `upgrade-goes-back` has passed in the emulator (A950).** Nothing is
 signed or published yet (owner, 2026-12-27). Remove this paragraph in the change that brings that result.
 
-For a disk failure during a manual upgrade, try the previous release with the backup made
+For a disk failure during an upgrade, try the previous release with the backup made
 before the upgrade. If the new version has already moved the live copy to a newer database
 format, the previous release may be unable to open it. Restore does not offer a choice of an
 earlier live copy. You may need a corrected release.
@@ -422,7 +422,8 @@ sudo bash /opt/waitron-host/waitron.sh install v1.3.0-rc.1
 ## Offer a release to a group
 
 A box without a spare installs the version you offer it by itself at night, unless its **Allow
-automatic installation** switch is off. The switch is on by default. A box connected to Waitron Cloud
+automatic installation** switch is off or the box cannot confirm that a backup configured
+outside the box is up to date. The switch is on by default. A box connected to Waitron Cloud
 also waits while it gets no answer about whether the release is paused.
 
 Once a stable release includes the publication workflow and has a signed

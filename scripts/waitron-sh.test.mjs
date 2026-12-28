@@ -496,6 +496,7 @@ case "$2" in
   download-upgrade-offer)
     printf 'signed fixture\n'; exit 0 ;;
   check-offered-upgrade)
+    if [ "$WT_SLOW_OFFER" = 1 ]; then sleep 1; fi
     test "$(cat "$6")" = 'signed fixture' || exit 90
     printf '{"status":"offered","version":"1.2.3"}\n'; exit 0 ;;
   read-upgrade-settings)
@@ -1881,10 +1882,14 @@ describe("waitron.sh install of a release", () => {
     mkdirSync(`${sb.boxDir}.upgrades/interrupted`, { recursive: true });
     const result = run(sb, ["install-offered-upgrade"], {
       ...release,
+      WT_SLOW_OFFER: "1",
       WT_INSTALLED_RELEASE_REF: "v1.2.2",
       WT_SELF_SCRIPT: SCRIPT,
     });
     expect(result.status, result.stderr).toBe(0);
+    expect(loggedCalls(sb)).toContainEqual(
+      expect.stringMatching(/apply-offered-upgrade .* --elapsed=[1-9]\d* bash /),
+    );
     expect(loggedCalls(sb)).toContainEqual(
       expect.stringContaining(`cli.mjs apply-offered-upgrade ${sb.boxDir} 1.2.2 1.2.3`),
     );

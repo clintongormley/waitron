@@ -380,6 +380,36 @@ it("a newer version keeps the first date", async () => {
   expect(await check.waiting()).toEqual(waits("busy", { version: "1.2.4" }));
 });
 
+it("skips the rest of a failed backup window across midnight and retries the next night", async () => {
+  const check = await quietNight();
+  await check.settings({ automatic: true, start: "23:00", end: "04:00" });
+  const failed = waits("backup", {
+    since: "2026-11-18T22:30:00.000Z",
+    failedAt: "2026-11-20T22:30:00.000Z",
+  });
+  await fs.writeFile(check.waitingPath, JSON.stringify(failed));
+  expect(await check("1.2.3")).toEqual(deferred("backup"));
+  expect(await check.waiting()).toEqual(failed);
+  vi.setSystemTime(new Date("2026-11-21T22:30:00Z"));
+  expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
+  expect(await check.waiting()).toEqual(failed);
+  await check("none");
+  expect(await check.waiting()).toBeNull();
+});
+
+it("keeps a backup warning on a busy night but replaces it when upgrades are off", async () => {
+  const check = await quietNight();
+  const failed = waits("backup", { failedAt: firstNight });
+  await fs.writeFile(check.waitingPath, JSON.stringify(failed));
+  vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
+  check.openBill();
+  expect(await check("1.2.3")).toEqual(deferred(tradingActivity));
+  expect(await check.waiting()).toEqual(failed);
+  await check.settings({ automatic: false, start: "03:00", end: "05:00" });
+  expect(await check("1.2.3")).toEqual(deferred("automatic upgrades are paused"));
+  expect(await check.waiting()).toEqual(waits("off"));
+});
+
 it("the last tick of the night keeps the reason", async () => {
   const check = await busyNight();
   vi.setSystemTime(new Date("2026-11-21T03:45:00Z"));
@@ -420,6 +450,15 @@ it("a release we paused removes the record", async () => {
 
 const silent = () => cloudReply(null, "Cloud release check unavailable: cloud.unavailable\n");
 const installedCheck = "Installed release check unavailable: ";
+
+it("keeps the backup warning when Cloud does not answer the next night", async () => {
+  const check = await quietNight(null, silent);
+  const failed = waits("backup", { failedAt: firstNight });
+  await fs.writeFile(check.waitingPath, JSON.stringify(failed));
+  vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
+  expect(await check("1.2.3")).toEqual(deferred("release-check-unavailable"));
+  expect(await check.waiting()).toEqual(failed);
+});
 
 it("a night without Cloud's answer defers and keeps the first night and the reason", async () => {
   const check = await quietNight(null, silent);

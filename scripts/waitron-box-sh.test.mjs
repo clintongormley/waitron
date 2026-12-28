@@ -226,6 +226,9 @@ it("upgrade.status answers with what waits", () => {
   const result = { attemptId: "attempt-1" };
   writeFileSync(sb.env.WAITRON_DIR + ".upgrade-result.json", JSON.stringify(result) + "\n");
   expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result, waiting });
+  const backup = { ...waiting, reason: "backup", failedAt: "2026-11-22T02:30:00.000Z" };
+  writeFileSync(file, JSON.stringify(backup));
+  expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result, waiting: backup });
   for (const bytes of ['{"installed":', "", "null", JSON.stringify(waiting) + "x".repeat(4096)]) {
     writeFileSync(file, bytes);
     expect(answer(sb, "upgrade.status")).toEqual({ ok: true, result, waiting: null });

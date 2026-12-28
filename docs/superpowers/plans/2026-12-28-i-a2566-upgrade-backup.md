@@ -14,7 +14,7 @@ Source read at `2391a152b1`, no rehearsal yet. Searched box scripts, server, str
 1. **Failure.** At night stay on the old version, warn managers immediately and retry next night. By hand explain the risk and ask before stopping. Default to Stop after 60 seconds or without a terminal.
 2. **No remote backup enabled.** Proceed with the local copy. Unreadable settings or an unsupported server mean failure.
 3. **Time.** Allow 20 minutes while open. At night reserve 30 minutes in both the venue window and 60-minute service budget. H measured 829 seconds before transfer for five years. Slow links could miss every night.
-4. **Safety fix.** Allow typed consent for this attempt. The owner’s decision after repeated overnight failures remains open for PR 2.
+4. **Repeated failures.** The owner chose “Wait for a manager” (watcher, 28 December 2026 at 13:09). Keep retrying each allowed night. Never skip a failed backup check because of the number of failures. A person at the box can still confirm a manual upgrade. PR 3 will let a manager agree on Box status to proceed on the next allowed night.
 5. **Recovery.** Try the previous release for the pre-upgrade file or unchanged live copy. A newer schema can prevent this once the new server moves the pointer (`supervisor.ts:516–558`, `restore-stream.ts:583`, `restore.ts:600–623`). Restore has no new choice of an earlier generation. A fixed release may be needed.
 
 ## PR 1 · Upgrade by hand
@@ -45,21 +45,23 @@ files:
 ## PR 2 · Upgrade overnight
 
 - [ ] Ship both changes before the first release. Recheck quiet and time before backup and stop. Keep the stopped check, extending its lookback to backup start. Treat intervening trade as busy.
-- [ ] On backup failure return 75 and save the reason and failure time in `recordWaiting`. Skip later ticks in that venue window, including across midnight. Show the manager bell warning until success or withdrawal. Keep the 14-day rule for other reasons.
+- [ ] On backup failure return 75 and save the reason and failure time in `recordWaiting`. Skip later ticks in that venue window, including across midnight. Show the manager bell warning until success, withdrawal, confirmation of a fresh backup or a known replacement reason (automatic installation off, insufficient space or failed trial). Keep it on a busy night without a backup check. Keep the 14-day rule for other reasons.
+- [ ] Watcher, 28 December at 12:59. Reuse the Box status upgrade row and alert sentence for an open warning before the first finished upgrade. Leave the row out when neither exists. Ask lane P about the label and look first. Check at 390 and 1280 pixels. Test the warning alone and count unrelated alerts separately.
 - [ ] Fail then pass `cli.test.mjs` (cutoff, offline, next night), `box-host-client.test.ts`, `upgrade-alert.test.ts` and `alerts.test.ts` (translated warning). Check both themes and phone width with P.
-- [ ] **Disk-loss proof.** Run overnight upgrades in `bench/box-installer/upgrade.mjs` with the PR 1 server image pinned by digest as the installed and recovery build. For live and S3, hold uploads, sell at 23:58 and show the older copy lacks the sale. Release at 03:00. At candidate installation discard the test disk. Restore on an empty box with the master key. Record elapsed time, release, sale ID and total appearing once.
+- [ ] **One-off disk-loss rehearsal** (watcher, 28 December 2026 at 12:47). Run the PR 2 offered upgrade scripts with the PR 1 server image pinned by digest for trading and recovery. Use local storage only. For each of the live copy and scheduled S3, hold uploads, sell at 23:58 and release uploads at 03:00. Discard the test disk at candidate installation. Restore with the master key on an empty box. The sale must appear once for the full amount and be missing in the same run with the new check removed.
+- [ ] Keep an upload waiting through the deadline. Check that the old version still takes sales, no installation starts and the bell shows the warning. Record both commits, image digest, timings, sale IDs and totals in the pull request. Only the CLI and host tests repeat the upgrade checks.
 
 Land-check:
-product: 100-180
-tests: 180-320
+product: 100-220
+tests: 180-380
 files:
 - scripts/box/upgrades/cli*.mjs
 - scripts/box/upgrades/host*.mjs
 - apps/server/src/box-host-client*.ts
 - apps/server/src/upgrade-alert*.ts
 - apps/server/src/errors.ts
-- bench/box-installer/upgrade.mjs
 - apps/dashboard/src/i18n/alert*.ts
+- apps/dashboard/src/screens/box-status-rows*.ts
 - apps/server/src/guide/*/box-status.md
 - deploy/README.md
 - docs/operations/release.md

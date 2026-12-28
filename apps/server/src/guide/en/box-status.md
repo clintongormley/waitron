@@ -98,7 +98,9 @@ When nothing is wrong, each row says:
   If you see **Disk not locked**, anyone who steals the disk can read everything on it.
 
 Check **Last offered upgrade** to see when the attempt finished and whether your box installed
-the offered version or went back to the previous one. If you receive an email about an upgrade
+the offered version or went back to the previous one.
+Before the first automatic upgrade, this row shows only while there is a warning about one.
+If you receive an email about an upgrade
 that rolled back, open **System → Box status** and check this row.
 
 After a send to the tax agency has failed, the **Tax agency** row says how many records are
@@ -116,11 +118,13 @@ local time, with at least 60 minutes between them. You can end after midnight.
 
 **Allow automatic installation** is on by default. While it is on, the box installs new versions by
 itself during these hours, but only when nobody has sold or paid for ten minutes and no bill is
-open. A box with a spare does not install new versions by itself yet.
+open. If backups outside the box are set up, it first makes sure that one is up to date. If it
+cannot, it keeps its version and tries again the next night. A box with a spare does not install new versions by itself yet.
 
 The bell warns managers and administrators when an automatic upgrade did not finish and the box went
 back to the previous version, when an automatic upgrade installed a new version that did not start
-properly at first, or when a new version has been waiting for more than 14 days.
+properly at first, when a new version was not installed because an up-to-date backup outside the box
+could not be confirmed, or when a new version has been waiting for more than 14 days.
 
 To pause installation and keep your hours, turn off **Allow automatic installation** and choose
 **Save**. To skip installation of offered upgrades, clear both times and save. Choose **Cancel**

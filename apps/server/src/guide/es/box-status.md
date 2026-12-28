@@ -109,7 +109,9 @@ Cuando no pasa nada, cada fila dice:
   Si ves **Disco sin bloquear**, quien robe el disco podrá leer todo lo que hay en él.
 
 Consulta **Última actualización ofrecida** para ver cuándo terminó el intento y si el servidor
-instaló la versión ofrecida o volvió a la anterior. Si recibes un correo sobre una actualización revertida,
+instaló la versión ofrecida o volvió a la anterior.
+Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una.
+Si recibes un correo sobre una actualización revertida,
 abre **Sistema → Estado del servidor** y consulta esta fila.
 
 Después de que falle un envío a Hacienda, la fila **Hacienda** dice cuántos registros esperan, y si
@@ -128,12 +130,16 @@ hora de fin puede ser después de medianoche.
 
 **Permitir la instalación automática** está activado de forma predeterminada. Mientras lo esté, el
 servidor instala las versiones nuevas por sí solo durante ese horario, pero solo si nadie ha vendido
-ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Un servidor que tiene otro de
+ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Si hay copias de seguridad
+configuradas fuera del servidor, primero comprueba que haya una al día. Si no puede confirmarlo,
+mantiene su versión y vuelve a intentarlo la noche siguiente. Un servidor que tiene otro de
 reserva todavía no instala versiones nuevas por sí solo.
 
 La campana avisa a los encargados y administradores cuando una actualización automática no ha
 terminado y el servidor ha vuelto a la versión anterior, cuando una actualización automática ha
-instalado una versión nueva que al principio no arrancó bien, o cuando una versión nueva lleva más
+instalado una versión nueva que al principio no arrancó bien, cuando no se ha instalado una versión
+nueva porque no se ha podido confirmar que haya una copia de seguridad al día fuera del servidor,
+o cuando una versión nueva lleva más
 de 14 días esperando.
 
 Para pausar la instalación y conservar el horario, desactiva **Permitir la instalación automática**

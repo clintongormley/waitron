@@ -35,6 +35,13 @@ const codes = async (...args: Parameters<typeof raised>) =>
   (await raised(...args)).map((alert) => alert.code);
 
 describe("upgradeAlertSource", () => {
+  it.each([0, 15])("warns once about an unconfirmed backup after %i days", async (days) => {
+    const waiting = { ...waitingFor(days), reason: "backup" as const };
+    expect(await raised({ waiting })).toMatchObject([
+      { code: "upgrade.waiting", since: waiting.since, params: { reason: "backup" } },
+    ]);
+  });
+
   it("says nothing at 13 days and warns at 14", async () => {
     expect(await raised({ waiting: waitingFor(13) })).toEqual([]);
     expect(await raised({ waiting: waitingFor(14) })).toEqual([

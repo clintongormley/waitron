@@ -246,10 +246,14 @@ function recordCount(state) {
   }
 }
 
-async function manualBackup(state, compose, run, confirm) {
+export class OfferedUpgradeDeferred extends Error {}
+const busyVenue = "venue has recent or unresolved trading activity";
+
+async function upgradeBackup(state, compose, run, confirm, budget = Infinity) {
   if (!(await appIsRunning(compose, run))) {
     const stopped =
       "Waitron is not running, so it could not confirm an up-to-date backup outside this box.";
+    if (!confirm) throw new OfferedUpgradeDeferred("backup");
     if (!(await confirm(stopped))) throw new Error(stopped);
     return;
   }
@@ -269,7 +273,7 @@ async function manualBackup(state, compose, run, confirm) {
       "docker",
       [...compose, "exec", "-T", "app", "node", "-e", client],
       undefined,
-      { timeout: 20 * 60_000 + 5_000 },
+      { timeout: Math.min(budget, 20 * 60_000 + 5_000) },
     );
     if (stdout === "unconfigured") return;
     if (stdout === "current") return before;
@@ -278,6 +282,7 @@ async function manualBackup(state, compose, run, confirm) {
   } finally {
     clearTimeout(waiting);
   }
+  if (!confirm) throw new OfferedUpgradeDeferred("backup");
   if (!(await confirm(reason))) throw new Error(reason);
 }
 
@@ -300,7 +305,7 @@ function assertUpgradeQuiet(stateDirectory, now) {
     ) as busy`,
       )
       .get({ $since: since });
-    if (busy || cardActivity) throw new Error("venue has recent or unresolved trading activity");
+    if (busy || cardActivity) throw new OfferedUpgradeDeferred(busyVenue);
   } finally {
     db.close();
   }
@@ -367,6 +372,7 @@ export async function createUpgradeHost({
   prepareCandidate,
   beforeAutomaticStop,
   beforeManualStop,
+  onBackupConfirmed,
   confirmBackupRisk,
   run = command,
 }) {
@@ -434,7 +440,7 @@ export async function createUpgradeHost({
     if (error.code !== "ENOENT") throw error;
   }
   const tags = [];
-  let backedUpCount;
+  let backedUpCount, quietAt;
   let releaseState;
   const release = () => {
     releaseState?.();
@@ -509,18 +515,34 @@ export async function createUpgradeHost({
             .trim()
             .split(/\s+/)
             .filter(Boolean);
-          await beforeAutomaticStop?.();
+          const budget = await beforeAutomaticStop?.();
           await beforeManualStop?.();
-          if (confirmBackupRisk) {
+          if (beforeAutomaticStop) {
+            quietAt = Date.now();
+            assertUpgradeQuiet(paths[0], quietAt);
+          }
+          if (confirmBackupRisk || beforeAutomaticStop) {
             const { hasVenue } = await assertSingleBox(paths[0]);
             if (hasVenue) {
-              backedUpCount = await manualBackup(paths[0], compose, run, confirmBackupRisk);
+              backedUpCount = await upgradeBackup(
+                paths[0],
+                compose,
+                run,
+                confirmBackupRisk,
+                budget,
+              );
+              if (beforeAutomaticStop) onBackupConfirmed?.();
               await assertCopyRoom(paths, dirname(directory), { run });
             }
           }
           if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0])) {
+            if (beforeAutomaticStop) throw new OfferedUpgradeDeferred(busyVenue);
             if (!(await confirmBackupRisk(changeDuringBackup))) throw new Error(changeDuringBackup);
             backedUpCount = undefined;
+          }
+          if (beforeAutomaticStop) {
+            await beforeAutomaticStop();
+            assertUpgradeQuiet(paths[0], quietAt);
           }
           const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
@@ -553,8 +575,8 @@ export async function createUpgradeHost({
           releaseState = await holdUpgradeState(paths[0]);
           await assertNoGoLive(paths[0]); // One may have begun during the download.
           if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0]))
-            throw new Error(changeDuringBackup);
-          if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], Date.now());
+            throw new Error(beforeAutomaticStop ? busyVenue : changeDuringBackup);
+          if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], quietAt);
         }
       },
       async installCandidate(images) {

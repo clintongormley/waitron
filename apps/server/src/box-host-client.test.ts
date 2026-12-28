@@ -157,6 +157,10 @@ describe("boxHostClient().upgradeStatus", () => {
     [waiting, waiting],
     [cloud, cloud],
     [
+      { ...waiting, reason: "backup", failedAt: "2026-11-22T02:30:00.000Z" },
+      { ...waiting, reason: "backup", since: "2026-11-22T02:30:00.000Z" },
+    ],
+    [
       { ...waiting, reason: "moon" },
       { ...waiting, reason: "other" },
     ],

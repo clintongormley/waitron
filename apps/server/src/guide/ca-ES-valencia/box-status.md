@@ -110,7 +110,9 @@ Quan tot va bé, veuràs estes dades.
   Si veus **Disc sense bloquejar**, qui robe el disc podrà llegir tot el que hi ha.
 
 Consulta **Última actualització oferta** per a saber quan ha acabat l’intent i si el servidor ha
-instal·lat la versió oferta o ha tornat a l’anterior. Si reps un correu que t’avisa que s’ha
+instal·lat la versió oferta o ha tornat a l’anterior.
+Abans de la primera actualització automàtica, esta fila només apareix mentres hi ha un avís sobre una actualització.
+Si reps un correu que t’avisa que s’ha
 tornat a la versió anterior, obri **Sistema → Estat del servidor** i comprova esta fila.
 
 Si falla un enviament, **Hisenda** indica quants registres esperen i si el servidor ho torna
@@ -129,12 +131,16 @@ les dos hores. Pots acabar després de mitjanit.
 
 **Permet la instal·lació automàtica** està activat per defecte. Mentres ho estiga, el servidor
 instal·la les versions noves a soles durant este horari, però només si ningú no ha venut ni pagat
-en els últims deu minuts i no hi ha cap compte obert.
+en els últims deu minuts i no hi ha cap compte obert. Si hi ha còpies de seguretat
+configurades fora del servidor, primer comprova que n’hi haja una al dia. Si no ho pot confirmar,
+manté la versió i ho torna a intentar la nit següent.
 Un servidor que en té un altre de reserva encara no instal·la versions noves a soles.
 
 La campana avisa els responsables i administradors quan una actualització automàtica no s’ha
 completat i el servidor ha tornat a la versió anterior, quan una actualització automàtica ha
-instal·lat una versió nova que al principi no va arrencar bé, o quan fa més de 14 dies que una
+instal·lat una versió nova que al principi no va arrencar bé, quan no s’ha instal·lat una versió nova
+perquè no s’ha pogut confirmar que hi haja una còpia de seguretat al dia fora del servidor,
+o quan fa més de 14 dies que una
 versió nova està en espera.
 
 Per a suspendre la instal·lació sense perdre l’horari, desactiva **Permet la instal·lació

@@ -1953,7 +1953,9 @@ declare module "@waitron/shared" {
     /** Built as data by the upgrade alert source, never thrown, like the next two. */
     "upgrade.failed": { toVersion: string; runningVersion: string };
     "upgrade.not_opened": { runningVersion: string };
-    "upgrade.waiting": { reason: "busy" | "off" | "space" | "checks" | "cloud" | "other" };
+    "upgrade.waiting": {
+      reason: "backup" | "busy" | "off" | "space" | "checks" | "cloud" | "other";
+    };
     /** Built as data by the customer-menu alert source, never thrown, like the next two. */
     "customer_menu.unreachable": Record<string, never>;
     "customer_menu.cloud_ended": Record<string, never>;

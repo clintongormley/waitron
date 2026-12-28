@@ -30,7 +30,7 @@ END_TARGET_MS=4102444800000
 UNIT_NAME='^[A-Za-z0-9@._:-]+$'
 TARGET='^[1-9][0-9]{12}$'
 REQUESTER='^\{[ -~]*\}$'
-UPGRADE_WAITING='^\{"installed":"[0-9A-Za-z.-]+","version":"[0-9A-Za-z.-]+","since":"[0-9TZ:.-]+","reason":"[a-z]+"\}$'
+UPGRADE_WAITING='^\{"installed":"[0-9A-Za-z.-]+","version":"[0-9A-Za-z.-]+","since":"[0-9TZ:.-]+","reason":"[a-z]+"(,"failedAt":"[0-9TZ:.-]+")?\}$'
 
 answer() { printf '%s\n' "$1"; }
 refuse() { answer "{\"ok\":false,\"reason\":\"$1\"}"; }

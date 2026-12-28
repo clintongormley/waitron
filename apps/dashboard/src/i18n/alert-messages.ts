@@ -1053,6 +1053,16 @@ export const ALERT_MESSAGES: Readonly<
       "Este servidor funciona ara amb Waitron {runningVersion}, que al principi no va arrancar bé.",
   },
   "upgrade.waiting": {
+    variants: {
+      backup: {
+        mode: "replace",
+        en: "A newer version of Waitron is waiting. {reason:upgrade_waiting}",
+        es: "Una versión más reciente de Waitron está esperando. {reason:upgrade_waiting}",
+        "ca-ES": "Una versió més recent de Waitron està en espera. {reason:upgrade_waiting}",
+        "eu-ES": "Waitronen bertsio berriago bat zain dago. {reason:upgrade_waiting}",
+        "gl-ES": "Unha versión máis recente de Waitron está en espera. {reason:upgrade_waiting}",
+      },
+    },
     en: "A newer version of Waitron has been waiting for more than 14 days. {reason:upgrade_waiting}",
     es: "Una versión más reciente de Waitron lleva más de 14 días esperando. {reason:upgrade_waiting}",
     "eu-ES":
@@ -3092,6 +3102,18 @@ export const ALERT_WORDS: Readonly<
   },
   upgrade_waiting: {
     words: {
+      backup: {
+        en: "An up-to-date backup outside this box could not be confirmed.",
+        es: "No se ha podido confirmar que haya una copia de seguridad al día fuera de este servidor.",
+        "ca-ES":
+          "No s’ha pogut confirmar que hi hagi una còpia de seguretat al dia fora d’aquest servidor.",
+        "ca-ES-valencia":
+          "No s’ha pogut confirmar que hi haja una còpia de seguretat al dia fora d’este servidor.",
+        "eu-ES":
+          "Ezin izan da baieztatu Waitron zerbitzari honetatik kanpo segurtasun-kopia eguneratu bat dagoenik.",
+        "gl-ES":
+          "Non se puido confirmar que haxa unha copia de seguridade actualizada fóra deste servidor.",
+      },
       busy: {
         en: "A bill, payment or refund was unfinished or had just finished.",
         es: "Una cuenta, un pago o una devolución estaba sin terminar o acababa de terminar.",
