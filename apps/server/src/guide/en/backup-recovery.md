@@ -32,7 +32,7 @@ If the restore command is interrupted, run it again before starting the service.
 
 Before adding `--confirm-old-box-gone`, make sure the replacement is off. A running replacement with no recent uploads to your backup location can pass the restore check.
 
-If you only have a backup from before the handover, you lose all later work. If this box finds a record of the handover, or cannot check for one, setup asks you to confirm that the replacement is switched off for good. That record can remain after a restore, so you may be asked again. On the command line, you need both a recovery operation authorised with the master key and `--confirm-successor-gone`. A new or reset disk may have no record of the handover.
+If you only have a backup from before the handover, you lose all later work. A box of this restaurant was still running on {time}. On the command line, you need both a recovery operation authorised with the master key and `--confirm-successor-gone`. A new or reset disk may have no record of the handover.
 
 The replacement’s backup leaves out sales this box made between the replacement taking over and this box stopping. After you restore here, those sales survive only in the old database copy that Waitron sets aside. Keep that copy if this box might have taken sales during that time. Discarding the set-aside copy deletes them.
 
@@ -121,7 +121,7 @@ When you restore from a USB stick or drive, keep this page open while the box co
 the page closes before the copy finishes, the box stops copying and restores nothing: open the
 page and restore again.
 
-Then choose **Review backup**. If asked, set up this box as the main box only when the old box, any replacement and all spare boxes are off for good. If another box still runs the restaurant, choose **Add this box as a spare** to join it instead. If you see a recent write time, check again which box is running before you choose.
+Then choose **Review backup**. If asked, choose **Set up this box as the main Waitron server** only when the old box, any replacement and all spare boxes are off for good. If another box still runs the restaurant, choose **Add this box as a spare** to join it instead. If the page says a box was still running, check again which box is running before you choose.
 
 The page shows the backup's venue, business, when it was made and
 its **Mode**, **Live** or **Preparation or demo**; **More about this backup** shows the rest.

@@ -32,7 +32,7 @@ Si el comando de restauración se interrumpe, ejecútalo de nuevo antes de inici
 
 Antes de añadir `--confirm-old-box-gone`, comprueba que el servidor de sustitución está apagado. Un servidor de sustitución activo que no haya subido datos a tu ubicación de la copia de seguridad recientemente puede superar la comprobación.
 
-Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posterior. Si este servidor encuentra un registro del traspaso, o no puede comprobar si lo hay, la configuración te pide que confirmes que el servidor de sustitución está apagado para siempre. Ese registro puede quedar tras la restauración, así que es posible que se te vuelva a pedir la confirmación. En la línea de comandos necesitas tanto una operación de recuperación autorizada con la clave maestra como `--confirm-successor-gone`. Es posible que un disco nuevo o restablecido no conserve constancia del traspaso.
+Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posterior. Un servidor de este restaurante seguía en marcha el {time}. En la línea de comandos necesitas tanto una operación de recuperación autorizada con la clave maestra como `--confirm-successor-gone`. Es posible que un disco nuevo o restablecido no conserve constancia del traspaso.
 
 La copia del servidor de sustitución deja fuera las ventas que este servidor registró entre el momento en que el otro se hizo cargo y la parada de este. Después de restaurar aquí, esas ventas solo quedarán en la copia de la base de datos anterior que Waitron guarda aparte. Conserva esa copia si este servidor pudo registrar ventas durante ese tiempo. Si la descartas, perderás esas ventas.
 
@@ -129,7 +129,7 @@ Cuando restauras desde una memoria USB o un disco, mantén esta página abierta 
 copia el archivo. Si la página se cierra antes de que termine la copia, el servidor deja de copiar y no
 restaura nada: abre la página y vuelve a restaurar.
 
-Después elige **Revisar copia**. Si te lo pregunta, elige **Configurar este como servidor Waitron principal** solo si el servidor anterior, el que lo sustituyó y los de reserva están apagados definitivamente. Si otro servidor sigue gestionando el restaurante, elige **Añadir este servidor como reserva** para unirte a él. Si aparece una hora de escritura reciente, comprueba de nuevo qué servidor sigue en marcha antes de elegir.
+Después elige **Revisar copia**. Si te lo pregunta, elige **Configurar este como servidor Waitron principal** solo si el servidor anterior, el que lo sustituyó y los de reserva están apagados definitivamente. Si otro servidor sigue gestionando el restaurante, elige **Añadir este servidor como reserva** para unirte a él. Si la página indica que un servidor seguía en marcha, comprueba de nuevo qué servidor sigue en marcha antes de elegir.
 
 La página muestra el local, la empresa y la fecha de la copia, y
 su **Modo**, **En vivo** o **Preparación o demostración**; **Más sobre esta copia** muestra el

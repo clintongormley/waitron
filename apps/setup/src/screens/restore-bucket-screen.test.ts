@@ -705,8 +705,14 @@ describe("the old-box question on the page before", () => {
   });
 
   it("the check page does not ask again what was answered before Review", async () => {
-    const { el } = await mountAsked();
+    const { el, previewBucketRestore } = await mountAsked();
+    let finish!: (value: unknown) => void;
+    previewBucketRestore.mockReturnValueOnce(new Promise((resolve) => (finish = resolve)));
     await answer(el);
+    await vi.waitFor(() => expect(previewBucketRestore).toHaveBeenCalledTimes(2));
+    expect(q(el, "[data-test=main]")?.closest("[inert]")).toBeTruthy();
+    expect(q<WtButton>(el, "[data-test=back]")?.disabled).toBe(true);
+    finish(RESTORABLE_PREVIEW);
     await checkShown(el);
     expect(inCheck(el, "[data-test=main]")).toBeNull();
   });

@@ -32,7 +32,7 @@ Se se interrompe o comando de restauración, volve executalo antes de iniciar o 
 
 Antes de engadir `--confirm-old-box-gone`, comproba que o servidor de substitución está apagado. Se segue en marcha pero non enviou datos recentemente á túa localización das copias de seguridade, pode superar a comprobación da restauración.
 
-Se só tes unha copia anterior ao traspaso, perderás todo o traballo posterior. Se este servidor atopa un rexistro do traspaso, ou non pode comprobar se o hai, a configuración pídeche que confirmes que o servidor de substitución está apagado definitivamente. O rexistro pode quedar despois da restauración, polo que podes ter que confirmalo de novo. Na liña de comandos, precisas unha operación de recuperación autorizada coa chave mestra e a opción `--confirm-successor-gone`. Un disco novo ou restablecido pode carecer do rexistro do traspaso.
+Se só tes unha copia anterior ao traspaso, perderás todo o traballo posterior. Un servidor deste restaurante seguía en marcha o {time}. Na liña de comandos, precisas unha operación de recuperación autorizada coa chave mestra e a opción `--confirm-successor-gone`. Un disco novo ou restablecido pode carecer do rexistro do traspaso.
 
 A copia do servidor de substitución deixa fóra as vendas que fixo este servidor desde que o outro se fixo cargo do local ata que este se detivo. Despois de restaurar aquí, esas vendas só quedan na copia da base de datos anterior que Waitron garda á parte. Consérvaa se este servidor puido facer vendas nese intervalo. Se descartas esa copia, perdes esas vendas.
 
@@ -72,7 +72,7 @@ Escolle un servidor con espazo libre suficiente para a base de datos recuperada 
 
 Cando restaures desde unha memoria USB ou unha unidade, mantén aberta esta páxina mentres o servidor copia o ficheiro. Se pechas a páxina antes de que remate, o servidor deixa de copiar e non restaura nada. Abre a páxina e volve restaurar.
 
-Despois escolle **Revisa a copia**. Se cho pregunta, escolle **Configurar este como servidor Waitron principal** só se o servidor anterior, o que o substituíu e os de reserva están apagados definitivamente. Se outro servidor segue a xestionar o restaurante, escolle **Engadir este servidor como reserva** para unirte a el. Se aparece unha hora de escritura recente, comproba de novo que servidor segue en marcha antes de escoller.
+Despois escolle **Revisa a copia**. Se cho pregunta, escolle **Configurar este como servidor Waitron principal** só se o servidor anterior, o que o substituíu e os de reserva están apagados definitivamente. Se outro servidor segue a xestionar o restaurante, escolle **Engadir este servidor como reserva** para unirte a el. Se a páxina indica que un servidor seguía en marcha, comproba de novo que servidor segue en marcha antes de escoller.
 
 A páxina amosa o local, a empresa, a data da copia e o seu **Modo**, **En vivo** ou **Preparación ou demostración**. **Máis sobre esta copia** amosa o resto. O servidor restaurado funciona nese modo. Comproba eses datos antes de continuar. Mantén separados os contornos de produción e preprodución. Se o manifesto está danado ou incompleto, escolle outra copia completa. Se o formato non é compatible, instala unha versión de Waitron que o admita antes de volver intentalo.
 

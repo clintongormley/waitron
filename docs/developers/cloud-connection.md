@@ -642,7 +642,7 @@ for (the user guide's
 the page sends no restore until you have. Review the snapshot capture time before you confirm the
 local restore; later changes are absent from that snapshot.
 
-Before restoring, choose Main only if the other boxes are off for good. If another box
+Before restoring, choose **Set up this box as the main Waitron server** only if the other boxes are off for good. If another box
 still runs the restaurant, you can join it as a spare. If a check reports a write at a time
 you haven’t confirmed, the page asks again. A check without a write time can use your
 earlier Main choice. See `apps/setup/src/restore-refusal.ts` and the Cloud cases in

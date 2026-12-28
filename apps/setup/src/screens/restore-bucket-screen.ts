@@ -189,6 +189,7 @@ export class SetupRestoreBucketScreen extends LitElement {
   /** What Review was refused for: this page asks its question while set. */
   @state() private asked?: OldBoxLive;
   @state() private oldBoxGone = false;
+  @state() private checkingMain = false;
   #answeredSourceId?: string;
 
   #setQuestion(question?: OldBoxLive): void {
@@ -282,7 +283,7 @@ export class SetupRestoreBucketScreen extends LitElement {
 
   override updated(changed: PropertyValues<this> & Map<PropertyKey, unknown>): void {
     this.#registerScope();
-    if (changed.has("oldBoxGone") && this.oldBoxGone) this.#return.fillKey();
+    if (changed.has("checkingMain") && !this.checkingMain) this.#return.fillKey();
     if (changed.has("asked") && this.asked && !this.oldBoxGone)
       this.shadowRoot!.querySelector<HTMLElement>("[data-test=successor-heading]")?.focus();
     // On the way back to the check page that page places the focus, not a field marked here.
@@ -504,13 +505,14 @@ export class SetupRestoreBucketScreen extends LitElement {
       invalidFieldsMessage(marked),
     );
     const choice =
-      this.asked && !this.oldBoxGone
+      this.asked && (!this.oldBoxGone || this.checkingMain)
         ? mainOrSpare(
             null,
-            this.#return.reviewing,
+            this.checkingMain,
             bottom,
             (choice) => {
               if (choice === "spare") return dispatchSetupGoto(this, "connect");
+              this.checkingMain = true;
               this.oldBoxGone = true;
               void this.updateComplete.then(() => this.#review());
             },
@@ -614,6 +616,7 @@ export class SetupRestoreBucketScreen extends LitElement {
             this.#answeredSourceId ??= id;
             if (this.#answeredSourceId !== id) this.#setQuestion();
           }
+          if (!event.detail.reviewing) this.checkingMain = false;
           this.#return.announced(event);
         }}
         @use-live-backup=${() => {

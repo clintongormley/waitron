@@ -138,7 +138,9 @@ boxes are off for good. Check the number shown if another box took over.
 On "Restore this backup?", confirm that no other working box has newer sales and nobody
 else is setting up or restoring a box for this business. Choose **Restore backup**.
 If the choice appeared after Review, **Back** returns to it. Press **Back** again to
-return to the source. If you chose before Review, **Back** returns to the page where you chose the backup.
+return to the source. If you chose before Review, **Back** returns to the page where
+you chose the backup. If you chose while the box checked your backup location,
+**Back** returns to the backup list.
 
 For a backup location, the box checks for recent writes at Review. For a file or Cloud,
 it checks before the countdown. It checks again when you send the restore. If it reports

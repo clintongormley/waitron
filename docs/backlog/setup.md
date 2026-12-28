@@ -415,8 +415,8 @@ A1605 gives newly made roots distinct names. Update both boxes to a build that a
   diagnostic logs and explicit command-line overrides. A2158 covers the first setup screens.
 - **First setup starts the invoice series during Provision** (A2158). **Controlled handover
   starts them after the details tick and Proceed** (owner, 2026-11-07, A1385 and 2026-11-09 and 2026-11-10, A1466). The first invoice
-  commits a series, so nobody is asked whether to make one. **Every restore** uses three ticks
-  on "Restore this backup?" and **Restore backup**. The countdown starts the restore by itself.
+  commits a series, so nobody is asked whether to make one. To restore a backup as the main box,
+  tick both boxes on "Restore this backup?" and choose **Restore backup**. The countdown starts the restore by itself.
   **Cancel** returns to the ticks (owner, 2026-12-13 13:38, A1612). A
   wait the setup box recorded before a reload carries on with no tick and no press. (Since A2371,
   2026-12-24, that reload, or a server restart, can move a first setup's wait later.) (Since A1420 PR

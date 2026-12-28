@@ -45,9 +45,7 @@ Si l’ordre s’interromp, torna-la a executar abans d’iniciar el servei.
 Abans d’afegir `--confirm-old-box-gone`, comprova que el servidor de substitució està apagat. Si fa temps que no envia
 res a la ubicació de la còpia de seguretat, pot passar la comprovació encara que continue funcionant.
 
-Si només tens una còpia anterior al traspàs, perdràs tota la faena posterior. Si este servidor troba un
-registre del traspàs, o no pot comprovar si n’hi ha cap, la configuració et demana que confirmes que el servidor de substitució està apagat
-definitivament. El registre pot quedar després d’una restauració i et poden tornar a demanar la confirmació. A la
+Si només tens una còpia anterior al traspàs, perdràs tota la faena posterior. Un servidor d’este restaurant encara funcionava el {time}. A la
 línia d’ordres cal autoritzar la recuperació amb la clau mestra i afegir `--confirm-successor-gone`. En un disc nou o
 restablert pot ser que no hi haja cap registre del traspàs.
 
@@ -144,7 +142,7 @@ per obrir la còpia de seguretat.
 Si restaures des d’una memòria USB o una unitat, mantín la pàgina oberta mentre el servidor copia el fitxer. Si es tanca abans
 d’acabar, el servidor deixa de copiar i no restaura res. Torna a obrir la pàgina i repetix la restauració.
 
-Tria **Revisa la còpia**. Si t’ho demana, tria **Configura este com a servidor Waitron principal** només si el servidor anterior, el que el va substituir i els de reserva estan apagats definitivament. Si un altre servidor continua gestionant el restaurant, tria **Afig este servidor com a reserva** per unir-t’hi. Si apareix una hora d’escriptura recent, comprova de nou quin servidor continua en marxa abans de triar.
+Tria **Revisa la còpia**. Si t’ho demana, tria **Configura este com a servidor Waitron principal** només si el servidor anterior, el que el va substituir i els de reserva estan apagats definitivament. Si un altre servidor continua gestionant el restaurant, tria **Afig este servidor com a reserva** per unir-t’hi. Si la pàgina indica que un servidor continuava en marxa, comprova de nou quin servidor continua en marxa abans de triar.
 
 Comprova el local, l’empresa, la data i l’hora de la còpia i el **Mode** abans de continuar.
 El servidor restaurat funcionarà en el mode indicat, **Real** o **Preparació o demostració**. A **Més sobre esta
