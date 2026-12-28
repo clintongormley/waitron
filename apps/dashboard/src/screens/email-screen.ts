@@ -371,6 +371,7 @@ export class EmailScreen extends LitElement {
           ? t("email.retry.invalid")
           : EMPTY_REQUIRED
         : "";
+    const disabled = !draft?.recipient || !!field;
     return html`<div class="retry-action">
       ${
         draft
@@ -419,8 +420,8 @@ export class EmailScreen extends LitElement {
                   >${t("action.cancel")}</wt-button
                 >
                 <wt-button
-                  .variant=${field ? "secondary" : "primary"}
-                  .disabled=${!!field}
+                  .variant=${disabled ? "secondary" : "primary"}
+                  .disabled=${disabled}
                   .loading=${busy}
                   @click=${() => void this.#retry(id)}
                   >${t(busy ? "email.retry.sending" : sendLabel)}</wt-button

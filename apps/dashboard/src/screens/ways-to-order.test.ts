@@ -60,6 +60,12 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
   const input = minutes.shadowRoot!.querySelector("input")!;
   await userEvent.fill(input, "");
   await expect.poll(() => minutes.error).toBe(EMPTY_REQUIRED);
+  const limit = dialog.querySelector<HTMLElementTagNameMap["wt-number-stepper"]>(
+    "wt-number-stepper[name=limit]",
+  )!;
+  await userEvent.fill(limit.shadowRoot!.querySelector("input")!, "");
+  await expect.poll(() => limit.error).toBe(EMPTY_REQUIRED);
+  await userEvent.fill(limit.shadowRoot!.querySelector("input")!, "6");
   await userEvent.fill(input, "1441");
   await expect.poll(() => minutes.error).toBe(t("collection.minutes_error"));
   await expect.poll(() => minutes.invalid).toBe(true);

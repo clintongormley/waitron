@@ -151,10 +151,13 @@ it("marks the recipients on Save when the only one is switched off, and does not
   expect(save(el).disabled).toBe(false);
   save(el).click();
   await el.updateComplete;
+  const legend = el.shadowRoot!.querySelector("legend")!;
+  expect(legend.textContent!.replace(/\s+/g, " ").trim()).toBe("Recipients* Required");
+  expect(legend.querySelector(".visually-hidden")!.getBoundingClientRect().width).toBe(1);
   expect(el.shadowRoot!.querySelector("fieldset")!.getAttribute("aria-invalid")).toBe("true");
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(recipient(el, "Alex"));
-  expect(el.shadowRoot!.textContent).not.toContain(
-    "Choose at least one person who can view Sales & takings.",
+  expect(getComputedStyle(legend).color).toBe(
+    getComputedStyle(legend.querySelector(".required")!).color,
   );
   expect(save(el).disabled).toBe(true);
   await flip(el, recipient(el, "Sam"), true);

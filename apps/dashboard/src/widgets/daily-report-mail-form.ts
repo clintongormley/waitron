@@ -25,10 +25,12 @@ export class DailyReportMailForm extends LitElement {
   static override styles = [
     baseStyles,
     fieldFeedbackStyles,
-    visuallyHiddenStyles,
     dashboardReadNoticeStyles,
     FirstListRead.styles,
     css`
+      .visually-hidden {
+        ${visuallyHiddenStyles}
+      }
       :host {
         display: block;
         margin-top: var(--wt-space-6);

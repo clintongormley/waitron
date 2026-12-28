@@ -385,6 +385,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
         },
       }).scope;
     }
+    this.#graceFeedback.editNumber("days");
     this.closeGraceDraft = value;
     this.closeGraceError = "";
     this.#closeGraceScope?.changed();
@@ -428,20 +429,16 @@ export class AttendanceCorrectionsScreen extends LitElement {
     await this.#watchHours().catch(() => undefined);
   }
   #monthlyClose(disabled: boolean) {
-    const hours = this.hours;
-    const close = hours?.monthClose;
+    const close = this.hours?.monthClose;
     if (!close) return nothing;
     const instant = close.closedAt ?? close.scheduledCloseAt;
     if (instant === null && close.holidayCoverageComplete && !close.canEdit) return nothing;
     const at =
       instant && formatRecentMinute(instant, currentLocale(), { timeZone: close.timeZone });
     const grace = this.closeGraceDraft ?? String(close.graceDays);
-    const error =
-      !this.#graceFeedback.attempted || validCloseGrace(grace)
-        ? ""
-        : grace
-          ? t("hours.close_grace_invalid")
-          : EMPTY_REQUIRED;
+    const check = grace ? this.#graceFeedback.checksNumber("days") : this.#graceFeedback.attempted;
+    const invalid = check && !validCloseGrace(grace);
+    const error = !invalid ? "" : grace ? t("hours.close_grace_invalid") : EMPTY_REQUIRED;
     const action = saveActionState(this.#closeGraceScope);
     return html`<section data-month-close aria-label=${t("hours.month_close")}>
       ${at ? html`<p>${fill(close.closedAt ? "hours.closed_at" : "hours.closes_at", { at })}</p>` : nothing}
@@ -467,6 +464,7 @@ export class AttendanceCorrectionsScreen extends LitElement {
                 required
                 .label=${t("hours.close_grace")}
                 .value=${grace}
+                @focusout=${() => this.#graceFeedback.leaveNumber("days")}
                 .error=${error}
                 .disabled=${disabled || this.savingCloseGrace}
                 @wt-change=${(event: CustomEvent<{ value: string }>) => {

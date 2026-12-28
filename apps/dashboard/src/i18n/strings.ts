@@ -2023,7 +2023,7 @@ export const en = {
   "email.daily_report.hint":
     "After automatic close, the email shows the day’s totals and links to the full report in Sales & takings.",
   "email.daily_report.enabled": "Email the daily report",
-  "email.daily_report.recipients": "Recipients (required)",
+  "email.daily_report.recipients": "Recipients",
   "email.daily_report.stale": "These settings changed elsewhere.",
   "email.settings.guide": "Help with email settings",
   "email.settings.remove_help": "What happens when you remove the mail server",
@@ -7629,7 +7629,7 @@ export const es: Record<StringKey, string> = {
   "email.daily_report.hint":
     "Después del cierre automático, el correo muestra los totales del día e incluye un enlace al informe completo en Ventas y recaudación.",
   "email.daily_report.enabled": "Enviar el informe diario por correo",
-  "email.daily_report.recipients": "Destinatarios (obligatorio)",
+  "email.daily_report.recipients": "Destinatarios",
   "email.daily_report.stale": "Esta configuración se cambió en otro lugar.",
   "email.settings.guide": "Ayuda con la configuración del correo",
   "email.settings.remove_help": "Qué ocurre al quitar el servidor de correo",

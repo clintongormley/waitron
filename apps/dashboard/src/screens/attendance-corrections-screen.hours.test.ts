@@ -67,6 +67,11 @@ it("shows the monthly close date and saves a changed whole number of working day
   expect(m.root.querySelector("[data-month-close]")?.textContent).toContain("5 Feb 05:00");
   const save = () => m.root.querySelector("[data-save-close-grace]")!;
   expect(save()).toHaveProperty("disabled", true);
+  await change(m.root, "closeGraceDays", "15");
+  const days = m.root.querySelector("wt-number-stepper")!;
+  days.dispatchEvent(new FocusEvent("focusout", { bubbles: true }));
+  await m.el.updateComplete;
+  expect(days.error).toBe("Enter a whole number from 0 to 10.");
   await change(m.root, "closeGraceDays", "");
   await m.el.updateComplete;
   expect(save()).toHaveProperty("disabled", false);

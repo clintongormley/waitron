@@ -741,9 +741,12 @@ it.each([
   await page.getByRole("button", { name: "Retry email" }).click();
   const field = page.getByRole("textbox", { name: /Type the full email address/ });
   const submit = page.getByRole("button", { name: "Send retry" });
-  await expect.element(submit).toBeEnabled();
+  expect(submit.element().hasAttribute("disabled")).toBe(true);
   await vi.waitFor(() => expect(field.element().matches(":focus")).toBe(true));
-  if (typed !== "") await field.fill(typed);
+  if (typed !== "") {
+    await field.fill(typed);
+    await expect.element(submit).toBeEnabled();
+  }
   await expect.element(page.getByText(t("email.retry.invalid"))).not.toBeInTheDocument();
   await userEvent.keyboard("{Enter}");
   await expect.element(field).toHaveAttribute("aria-invalid", "true");

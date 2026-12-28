@@ -112,6 +112,12 @@ it("marks the empty picker when every chosen id has since gone", async () => {
   await press(el);
   expect(add).not.toHaveBeenCalled();
   expect(combobox(el).error).toBe(EMPTY_REQUIRED);
+  el.options = products;
+  await el.updateComplete;
+  expect(combobox(el).error).toBe("");
+  expect(el.shadowRoot!.querySelector("wt-button")!.disabled).toBe(false);
+  await press(el);
+  expect(add.mock.calls[0]![0].detail.values).toEqual(["p-lager"]);
 });
 
 it("focuses the invalid picker without a sentence when the selection disappears", async () => {
