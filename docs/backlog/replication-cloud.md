@@ -943,8 +943,6 @@ are not kept on the new box. Still open:
   Were the agency ever to refuse one, 3001 would open one filing case and one alert that no button
   puts right, and 3000 (duplicate) to the new box's own cancellation would stop the new box selling
   (`sif.allocation_invalid`), as it can without a return.
-- Three refusals in a row with the same code, future dates (`1112`) aside, hold the records
-  behind them, with one tried every hour.
 
 The owner said at 16:25 on 11 November, recorded by the watcher in Lane J's `questions.md`:
 “i don't think we should refuse, just warn. It may be impossible to transfer the data for some

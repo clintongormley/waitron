@@ -388,6 +388,10 @@ No stored fiscal row is to be rewritten.
     `test/write-path-fixtures.ts:37-44` for `steadyClock`. The receipt is now at
     `test/fixtures.ts:264-267` and `steadyClock` at `test/write-path-fixtures.ts:22-34`. Correct
     them only in a change allowed to touch that file.
+- **When a pull request next rebuilds the fiscal tables, remove the sending state `detenido`**
+  (watcher, 2026-12-28, A2571). Nothing writes it. It stands in two lists that must agree:
+  `ENVIO_STATES` (`src/filing-states.ts`) and the table's `verifactu_submissions_estado_ck`
+  (`src/schema/verifactu-submissions.ts`).
 
 ## Reporting — the fiscal remainder (parked)
 
@@ -696,7 +700,7 @@ Client-supplied enablement and operator fields cannot grant authority. No produc
 enabled. The HTTP adapter covers synthetic corrections to stored invoice facts for rejected records
 and records accepted with errors. The separately gated synthetic absent-original operation is
 described below. The separately gated corrective HTTP adapter is also described below. Resolution
-of existing held cancellations and manual brake release now have the synthetic paths described
+of existing held cancellations now has the synthetic path described
 below. Actual staff cancellation/refund qualification remains Task 8 work. The live second-correction
 prerequisite is recorded in the dated entry below.
 
@@ -727,7 +731,7 @@ than discarded. Core retains its accounting, whole-invoice, line-reference and s
 production/preproduction stamps, fractional quantities, whole-invoice credits, parallel retries,
 changed decisions, live write authority and clock refusals. These synthetic operations leave the
 earlier sale, fiscal records and payment/refund rows unchanged. The route's default policy remains
-empty. Existing held-record and manual brake release have separate synthetic paths below. Actual
+empty. Existing held cancellations have a separate synthetic path below. Actual
 staff cancellation/refund integration remains unfinished; this HTTP milestone does not complete Task 8.
 
 **2 November 2026, Task 8 synthetic held-cancellation release.** A cancellation already set
@@ -853,21 +857,19 @@ Task 7 automatic-switch requirements below are historical; the 1 November decisi
 **2026-10-12, a conflict no longer holds its chain (owner).** A record AEAT refuses as a duplicate
 (3000) while holding a different or cancelled record under that key is now `rechazado` with code
 3000, with its incident and filing case, and the chain's later records are still sent
-(`handleDuplicate`, `packages/fiscal-verifactu/src/drain.ts`). AEAT preproduction accepted, without a
-warning, a later record after a conflict over changed contents; none after a conflict over a
-cancelled record was tested ([W41s-1c receipt](../superpowers/specs/2026-10-04-fiscal-prevention-and-offline-recovery-design.md#successor-receipt-2026-10-12-w41s-1c-both-probes-re-run-with-fresh-chains)).
-Three conflicts in a row now trip the same-code brake; the owner wants them to switch to a fresh
-number series automatically and keep selling instead (needs Tasks 4 and 7). A cancellation whose
-original AEAT refused is now set aside on its own (envío state `retenido`, migration
-`0005_envio_retenido`) with an `error` incident and a filing case, both `fiscal.anulacion_retenida`,
-and holds nothing behind it; one already held behind its original is set aside in the transaction
-that records the original's refusal. The three-refusal brake does not see a set-aside record: it
-neither breaks a run of refusals nor counts towards one.
-A record accepted with errors opens a filing case unless AEAT exempts the code (2004, 2009); a
-re-sent one AEAT answers as a duplicate (3000), and one the reconciliation sweep corrects
-(`reconcile`, run by the daily reconciliation sweep), are judged by
-the stored copy's own error, read from the duplicate detail or AEAT's consulta. What
-still holds later records: the three-refusal brake and the wait behind an unknown answer.
+(`handleDuplicate`, `packages/fiscal-verifactu/src/drain.ts`). AEAT preproduction accepted, without
+a warning, a later record after a conflict over changed contents; none after a conflict over a
+cancelled record was tested ([W41s-1c
+receipt](../superpowers/specs/2026-10-04-fiscal-prevention-and-offline-recovery-design.md#successor-receipt-2026-10-12-w41s-1c-both-probes-re-run-with-fresh-chains)).
+The owner wants three conflicts in a row to switch to a fresh number series automatically and keep
+selling (needs Tasks 4 and 7). A cancellation whose original AEAT refused is now set aside on its
+own (envío state `retenido`, migration `0005_envio_retenido`) with an `error` incident and a filing
+case, both `fiscal.anulacion_retenida`, and holds nothing behind it. A record accepted with errors
+opens a filing case unless AEAT exempts the code (2004, 2009); a re-sent one AEAT answers as a
+duplicate (3000), and one the reconciliation sweep corrects (`reconcile`, run by the daily
+reconciliation sweep), are judged by the stored copy's own error, read from the duplicate detail or
+AEAT's consulta. What still holds later records: the wait behind an unknown answer. Refusals hold
+none, however many come in a row (owner, 2026-12-28, A2571).
 
 **2026-10-13, old-backup authentication:** the owner chose the verifier in the selected
 backup for cold restore; live takeover keeps the live verifier. The key name is now stored
@@ -918,41 +920,16 @@ successor linked to an unsent cancellation all returned `Correcto`. An exact re-
 accepted batch successor returned `Incorrecto`/3000 with `EstadoRegistroDuplicado` `Correcta`.
 No consulta, production run or legal answer is behind this; existing holds are unchanged.
 
-**Update, 2026-10-12 (W41s-3d):** PR
-[#1309](https://github.com/clintongormley/waitron/pull/1309) adds an hourly retry of the first
-eligible brake-held record. An accept or a different-code refusal can release the remaining
-brake holds; a same-code refusal keeps them held. A record with its own filing case, an earlier
-held record, an unresolved earlier send, a cancellation of a refused original or a different
-environment is not probed. The alert's “Since” stays at the time the run reached three
-same-code refusals, including after refused hourly retries (owner, 2026-10-12).
-
-**2 November 2026, Task 8 synthetic manual brake release.** With a test policy explicitly
-allowing `release-brake`, you name the first held record, the holding refusal's case, your reason
-and an action key. The administrator action makes that record pending and due immediately. It
-uses the drainer's brake eligibility: three matching refusals immediately before it, no earlier
-held or unanswered record and no case of its own. An ordinary cancellation of a refused current
-invoice remains held. The action leaves the attempt count and previous send facts unchanged,
-clears the held acknowledgement and records a note in the same transaction.
-
-A note permits a retry; it does not resolve the original refusal. Later held records still wait
-until the released record's answer breaks the refusal run. Another refusal with the same code
-keeps them held. The request can be retried after submission without changing delivery again;
-current permissions, host identity, writable status and server policy are checked again. The
-public policy stays empty. `record-remedy-brake.test.ts` exercises these outcomes through the
-real client and fake tax service, including a rollback when the note cannot be stored. This
-synthetic path does not qualify actual staff refunds or enable a production remedy.
-
-A line AEAT moves away from
-its record's position is never applied, so that record stays unknown and is retried unless an
-earlier record on its chain is on hold, while records whose line is still at their position are
-applied as usual. A record whose line AEAT moved in every reply it was sent in would never be
-confirmed: Route B's lookup never runs for it, each retry sends it again in the same chain order
-while the later records of its chain wait behind it — loud (an alert per record) and never a wrong
-acceptance. One option for the owner, not built: after a mismatch, send
-each unknown record again in an envío of its own. An incident is not stored while one with the same
-code for the same sale is open, so while a `fiscal.respuesta_descuadrada` is open for a sale, a later
-mismatched reply to an envío whose first record belongs to the same sale (that record again, or the
-sale's cancellation) keeps none of its lines.
+A line AEAT moves away from its record's position is never applied, so that record stays unknown and
+is retried, while records whose line is still at their position are applied as usual. A record whose
+line AEAT moved in every reply it was sent in would never be confirmed: Route B's lookup never runs
+for it, each retry sends it again in the same chain order while the later records of its chain wait
+behind it — loud (an alert per record) and never a wrong acceptance. One option for the owner, not
+built: after a mismatch, send each unknown record again in an envío of its own. An incident is not
+stored while one with the same code for the same sale is open, so while a
+`fiscal.respuesta_descuadrada` is open for a sale, a later mismatched reply to an envío whose first
+record belongs to the same sale (that record again, or the sale's cancellation) keeps none of its
+lines.
 
 **2026-10-22, A985 observation:** the cancellation-reply identity question is
 answered for the two synthetic cancellation submissions in
@@ -1134,13 +1111,13 @@ From **The product editor and menu (#345, #379, #387) — what is left open.**
   shown to happen either way.
 - An unusable `TiempoEsperaEnvio` is not recorded anywhere (the raw value is dropped).
 
-## Bundle: Settle the hold and the brake once
+## Bundle: Settle the hold behind an unknown answer
 
-2 entries, size S. Their text is unchanged from the index they came from (backlog review, 2026-11-06).
+2 entries, size S.
 
 - **Still open after W41s-3 (#1289): one reply can open up to 1,000 filing cases.** A refusal
   that applies to every later record (one about the taxpayer's identity, say) opens one case per
-  record in that reply before the repeated-code brake takes effect (`MAX_REGISTROS_POR_ENVIO`).
+  record in that reply (`MAX_REGISTROS_POR_ENVIO`), and later replies open more.
   [Detail](fiscal.md#still-open-after-w41s-3-1289-one-reply-can-open-up-to-1000-filing-cases)
 - **Re-examine the hold behind an unknown outcome once AEAT's developer channel answers** — OPEN (owner 2026-10-06).
   The owner's view on [Q47](../compliance/asesor-questions.md#q47-keeping-a-chains-later-records-unsent-added-2026-10-12) (S19),
@@ -2284,8 +2261,7 @@ a line with no operation is not refused for that.
 - **Records that need a person's decision (owner, 2026-10-12, PR #1596).** A 3000 conflict is
   refused and holds nothing; a cancellation of a refused original is set aside (`retenido`) with a
   filing case of its own and holds nothing; a record accepted with errors opens a filing case
-  unless AEAT exempts its code (2004, 2009). Three conflicts in a row still trip the same-code
-  brake until Tasks 4 and 7 switch to a fresh number series instead.
+  unless AEAT exempts its code (2004, 2009).
 - **Decided (owner, 2026-10-02): a whole-invoice credit copies the invoice's own VAT split,
   negated** (`recordCorrection`'s `wholeInvoice`, `packages/core/src/record-correction.ts`).
   Worked out from the lines, as a partial correction still is, a 0.55 dish at 21% invoiced
@@ -2410,31 +2386,31 @@ did not test physical power loss, a physical printer or remote incident storage.
 
 A refusal
 that applies to every later record (one about the taxpayer's identity, say) opens one case per
-record in that reply before the repeated-code brake takes effect (`MAX_REGISTROS_POR_ENVIO`).
+record in that reply (`MAX_REGISTROS_POR_ENVIO`), and later replies open more.
 The successor probes are finished: W41s-1c's [receipt](../superpowers/specs/2026-10-04-fiscal-prevention-and-offline-recovery-design.md#successor-receipt-2026-10-12-w41s-1c-both-probes-re-run-with-fresh-chains)
 records warning-free `Correcto` successors after a 3000 refusal and after an unsent
 cancellation, and a 3000 answer to an exact re-send. The holds after a 3000 conflict and behind a
-cancellation of a refused invoice were dropped on 2026-10-12 (owner); the brake and the wait
-behind an unknown answer are unchanged.
+cancellation of a refused invoice were dropped on 2026-10-12 (owner).
 [W41s detail](#w41s-fiscal-prevention-and-offline-recovery--design-and-revised-plan-approved-2026-10-04)
 
 ## Re-examine the hold behind an unknown outcome once AEAT's developer channel answers
 
-**Re-examine the hold behind an unknown outcome once AEAT's developer channel answers** — OPEN (owner
-2026-10-06; the owner's view, 2026-11-18). The owner kept the hold for now (it landed with W41s-3c, #1304) and
-asked to revisit it when the asesor answers Q37 and its siblings
+**Re-examine the hold behind an unknown outcome once AEAT's developer channel answers** — OPEN
+(owner 2026-10-06; the owner's view, 2026-11-18). The owner kept the hold for now (it landed with
+W41s-3c, #1304) and asked to revisit it when the asesor answers Q37 and its siblings
 ([questions](../compliance/asesor-questions.md)): drop the hold, keep it, or add the overtaking case
 to the W41s-1b probe first. The W41s-1b probes have since run without an overtaking case; their
-results are in [W41s-1c's receipt](../superpowers/specs/2026-10-04-fiscal-prevention-and-offline-recovery-design.md#successor-receipt-2026-10-12-w41s-1c-both-probes-re-run-with-fresh-chains).
-The decision is put to the asesor as [Q47](../compliance/asesor-questions.md#q47-keeping-a-chains-later-records-unsent-added-2026-10-12)
-(S19 in the short list), covering this hold and the three-refusal brake. The owner's view (owner,
-2026-11-18; the adviser is still to confirm the details; question 11 of the
-[19 November sheet](../compliance/2026-11-19-adviser-meeting.md)): "we should ask on the AEAT
-developer's channel, but given that they already accept invoices 2-999 when invoice 1 in the chain
-has been rejected, it seems that we don't need to hold anything back." Nothing changes until AEAT's
-developer channel answers; the decision then covers the hold and the brake, as before. The holds after a 3000
-conflict and behind a cancellation of a refused invoice were dropped on 2026-10-12 (owner).
-[W41s detail](#w41s-fiscal-prevention-and-offline-recovery--design-and-revised-plan-approved-2026-10-04)
+results are in [W41s-1c's
+receipt](../superpowers/specs/2026-10-04-fiscal-prevention-and-offline-recovery-design.md#successor-receipt-2026-10-12-w41s-1c-both-probes-re-run-with-fresh-chains).
+The decision is put to the asesor as
+[Q47](../compliance/asesor-questions.md#q47-keeping-a-chains-later-records-unsent-added-2026-10-12)
+(S19 in the short list). The owner's view (owner, 2026-11-18; the adviser is still to confirm the
+details; question 11 of the [19 November sheet](../compliance/2026-11-19-adviser-meeting.md)): "we
+should ask on the AEAT developer's channel, but given that they already accept invoices 2-999 when
+invoice 1 in the chain has been rejected, it seems that we don't need to hold anything back."
+Nothing changes until AEAT's developer channel answers. The holds after a 3000 conflict and behind a
+cancellation of a refused invoice were dropped on 2026-10-12 (owner). [W41s
+detail](#w41s-fiscal-prevention-and-offline-recovery--design-and-revised-plan-approved-2026-10-04)
 
 ## A940. Waitron's declaración responsable — design approved 2026-10-22; slice 1 landed 2026-10-23 (#2000).
 

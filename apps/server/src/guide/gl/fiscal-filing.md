@@ -24,7 +24,7 @@ Precisarás a chave mestra.
 ## Progreso dos envíos {#progress}
 
 **Progreso dos envíos** conta os rexistros do servidor por estado. Poden estar pendentes, en envío,
-aceptados, aceptados con erros, rexeitados, retidos ou apartados. **O pendente máis antigo** e
+aceptados, aceptados con erros, rexeitados ou apartados. **O pendente máis antigo** e
 **Último aceptado** axúdanche a ver se seguen saíndo rexistros. Para repetir o envío dos pendentes
 sen esperar a que remate a pausa do servidor, preme **Téntao de novo agora** en
 [Estado do servidor](box-status.md#retry-now).
@@ -35,11 +35,10 @@ instálao en **Axustes do local → Negocio**.
 ## Casos de envío {#cases}
 
 Cada fila corresponde a un rexistro que aínda precisa unha decisión. **Motivo** explica por que.
-**Retidos detrás** indica cantos rexistros esperan por el. Preme a fila ou a frecha do extremo
-para ver o rexistro, o seu estado, a resposta da AEAT en castelán e **Que ocorre agora**.
-Para abrir o caso noutra lapela, mantén premida a tecla Ctrl ou Cmd ao facer clic na fila.
-Tamén podes usar o menú da ligazón no navegador. En **Detalles técnicos** tes os códigos e
-as pegadas que che pode pedir a asesoría fiscal.
+Preme a fila ou a frecha do extremo para ver o rexistro, o seu estado, a resposta da AEAT en
+castelán e **Que ocorre agora**. Para abrir o caso noutra lapela, mantén premida a tecla Ctrl ou Cmd
+ao facer clic na fila. Tamén podes usar o menú da ligazón no navegador. En **Detalles técnicos** tes
+os códigos e as pegadas que che pode pedir a asesoría fiscal.
 
 Se unha mensaxe emerxente, a campá de avisos ou as lapelas **Abertos** e **Atendidos** de
 **Avisos** inclúen unha ligazón a un caso, preme **caso de envío** para abrilo aquí.
@@ -97,10 +96,10 @@ A táboa amosa os 200 casos máis recentes. Se hai máis, indica cantos. Expórt
 En **Advertencias** tes os avisos abertos sobre rexistros que convén revisar. Aquí non se
 modifica ningún rexistro.
 
-- **Respostas da AEAT que non coinciden co envío**. A AEAT respondeu a un grupo de rexistros
-  cun número distinto de liñas. Waitron descartou a resposta enteira e deixou os rexistros
-  pendentes de volver enviar, agás os que xa estaban retidos, que seguen retidos.
-  **Detalles técnicos** amosa cada rexistro enviado, o seu estado actual e as liñas da AEAT.
+- **Respostas da AEAT que non coinciden co envío**. A AEAT respondeu a un grupo de rexistros cun
+  número distinto de liñas. Waitron descartou a resposta enteira e deixou os rexistros pendentes de
+  volver enviar. **Detalles técnicos** amosa cada rexistro enviado, o seu estado actual e as liñas
+  da AEAT.
 - En **Facturas cunha advertencia da comprobación de Waitron** ves os problemas que pode sinalar
   a AEAT e os totais que non cadran coas liñas de impostos. Se se coñece o estado do envío,
   aparece baixo a advertencia. **Detalles técnicos** amosa os campos e os códigos de comprobación.

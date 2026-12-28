@@ -269,7 +269,7 @@ _Formerly A1 (with A1a–A1e, A231, A231d, A275 and W41s), and the old Track C's
   join. The pending file alone supplies no live authority.
   [detail](backlog/fiscal.md#w41s-4-adoption-boundary-checkpoint-2026-10-14).
 
-- **Settle the hold and the brake once** (bundle of 2, 2 important, size S, needs an answer from AEAT's developer channel). [Detail](backlog/fiscal.md#bundle-settle-the-hold-and-the-brake-once)
+- **Settle the hold behind an unknown answer** (bundle of 2, 2 important, size S, needs an answer from AEAT's developer channel). [Detail](backlog/fiscal.md#bundle-settle-the-hold-behind-an-unknown-answer)
 
 - **The reconcile sweep may raise a second "accepted with errors" warning.**
   [Detail](backlog/fiscal.md#the-reconcile-sweep-may-raise-a-second-accepted-with-errors-warning).

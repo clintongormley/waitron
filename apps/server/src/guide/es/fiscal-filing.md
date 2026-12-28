@@ -25,7 +25,7 @@ clave maestra.
 ## Estado de los envíos {#progress}
 
 **Estado de los envíos** cuenta los registros del servidor según dónde están: pendientes,
-enviándose, aceptados, aceptados con errores, rechazados, detenidos o apartados. **Pendiente más
+enviándose, aceptados, aceptados con errores, rechazados o apartados. **Pendiente más
 antiguo** y **Última aceptación** muestran si los registros siguen saliendo. Para volver a intentar
 los registros que esperan sin aguardar la pausa del servidor, usa **Reintentar ahora** en
 [Estado del servidor](box-status.md#retry-now).
@@ -35,13 +35,11 @@ instálalo en **Ajustes del local → Negocio**.
 
 ## Casos de remisión {#cases}
 
-Cada fila es un registro que aún necesita una decisión; **Motivo** dice por qué. **Detenidos
-detrás** cuenta los registros que esperan detrás de él. Selecciona la fila o la flecha › al final
-para ver el registro, su estado, la respuesta de la AEAT y **Qué pasa ahora**. Para abrir un caso
-en otra pestaña, mantén pulsada la tecla Ctrl o Cmd mientras haces clic en la fila. También puedes
-usar el menú de enlaces del navegador.
-Los códigos y las huellas que puede pedirte tu asesor fiscal están en
-**Detalles técnicos**.
+Cada fila es un registro que aún necesita una decisión; **Motivo** dice por qué. Selecciona la fila
+o la flecha › al final para ver el registro, su estado, la respuesta de la AEAT y **Qué pasa
+ahora**. Para abrir un caso en otra pestaña, mantén pulsada la tecla Ctrl o Cmd mientras haces clic
+en la fila. También puedes usar el menú de enlaces del navegador. Los códigos y las huellas que
+puede pedirte tu asesor fiscal están en **Detalles técnicos**.
 
 Si un aviso enlaza a un caso, ya sea en la ventana emergente, en la campana o en las pestañas
 **Abiertos** o **Resueltos** de **Avisos**, selecciona **caso** para abrirlo aquí. En
@@ -104,8 +102,8 @@ un registro.
 
 - **Respuestas de la AEAT que no cuadran con lo enviado**: la AEAT respondió a un grupo de registros
   con otro número de líneas, así que Waitron no usó su respuesta: volvió a dejar cada registro
-  pendiente de enviar, salvo los que ya estaban detenidos, que siguieron detenidos. **Detalles
-  técnicos** muestra cada registro enviado, en qué punto está ahora y las líneas de la AEAT.
+  pendiente de enviar. **Detalles técnicos** muestra cada registro enviado, en qué punto está ahora
+  y las líneas de la AEAT.
 - En **Facturas con una advertencia de la comprobación de Waitron** ves incidencias que la AEAT
   puede señalar y totales que no cuadran con las líneas de impuestos. Cuando se conoce el estado
   del registro, aparece debajo de la advertencia. **Detalles técnicos** muestra los campos y códigos

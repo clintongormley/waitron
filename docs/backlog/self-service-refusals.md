@@ -416,23 +416,6 @@ State: The query finds open filing cases. They require a decision; elapsed time 
 
 Route: Missing: the supported filing-case decision action; the evidence page, **Reporting → Fiscal filing**, exists (W41s-9 slice 1, 2026-11-10). Keep W41s-8 and A696 dependencies visible instead of directing the owner to support.
 
-### `fiscal.refusals_repeated`
-
-Screen: Dashboard alerts bell (incident history where applicable). Fix: [fiscal-cases](#fiscal-cases).
-
-| Language | Current words |
-| --- | --- |
-| EN | AEAT rejected {count} fiscal records in a row with code {codigo}. Waitron retries the first eligible stopped record hourly. An accept or a different refusal can restart sending. Contact support. |
-| ES | La AEAT ha rechazado {count} registros fiscales seguidos con el código {codigo}. Waitron reintenta cada hora el primer registro detenido que puede enviar. Una aceptación o un rechazo distinto puede reanudar el envío. Contacta con soporte. |
-
-Wording: `apps/dashboard/src/i18n/alert-messages.ts:262` and `apps/dashboard/src/i18n/alert-messages.ts:263`.
-
-Reworded 2026-11-10 (W41s-9 slice 1): the words above no longer end with a support referral; they say the record is on **Reporting → Fiscal filing**, and the bell's Go to opens that page. Current text: `apps/dashboard/src/i18n/alert-messages.ts`, key `fiscal.refusals_repeated`.
-
-State: A chain has a run of same-code refusals and eligible stopped work. A refusal run is not a bug-only state. Receipt: `packages/fiscal-verifactu/src/submission-alerts.ts:155`.
-
-Route: Existing: eligible stopped work has the hourly probe described by the message. Missing: a decision route if that probe cannot resolve the refusal. Do not promise that waiting always recovers.
-
 ### `backup.staging_space_low`
 
 Screen: Dashboard alerts bell (incident history where applicable). Fix: [backup-preparation](#backup-preparation).

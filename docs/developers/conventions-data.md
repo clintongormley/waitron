@@ -5632,13 +5632,8 @@ A record AEAT answered with a technical fault of its own (`AGENCY_FAULT_CODES`,
 is due, holds back no later record, by order or by name. An unknown answer clears the code, and the
 record holds its place again. Guard: `packages/fiscal-verifactu/src/sent-again.test.ts`.
 
-The due count also includes hourly retries and pending rows a brake hold or a name boundary may
-leave out. Before the sending wait expires, the assembled batch must fill the cap; a partial batch
-rolls its claim transaction back so ordinary and probe attempt stamps remain unchanged. The
-`drain.probe.gate.test.ts` cases reproduced early single-record sends from an excluded successor
-and a differently named probe at an injected cap of two. The same-name ordinary/probe full-batch
-control still sends before the wait. Run them with
-`pnpm --filter @waitron/fiscal-verifactu exec vitest run src/drain.probe.gate.test.ts`.
+The due count also includes pending rows a name boundary may leave out. Before the sending wait
+expires, the assembled batch must fill the cap; a partial batch rolls its claim transaction back.
 
 ## Boot, the contained upgrade data checker and the bucket rebuild carry an ahead-of-image check
 

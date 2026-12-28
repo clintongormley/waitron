@@ -23,7 +23,7 @@ to open its filing case. AEAT's own words, its fingerprint and the installation 
 ## Sending progress {#progress}
 
 **Sending progress** counts the box's records by where they are: waiting, sending, accepted,
-accepted with errors, refused, held or set aside. **Oldest waiting** and **Last accepted** show
+accepted with errors, refused or set aside. **Oldest waiting** and **Last accepted** show
 whether records are still going out. To try waiting records again without waiting for the box's
 pause, use **Retry now** on [Box status](box-status.md#retry-now).
 
@@ -32,11 +32,10 @@ If the page says nothing can be sent until the tax agency's certificate is insta
 
 ## Filing cases {#cases}
 
-Each row is a record that still needs a decision; **Reason** says why. **Held behind it** counts
-the records waiting behind that one. Select the row or the chevron at its end to see the record,
-its status, AEAT's reply in Spanish and **What happens now**. To open a case in a new tab, hold Ctrl
-or Cmd while you click the row. You can also use the browser's link menu.
-The codes and fingerprints your tax adviser may ask for are under **Technical details**.
+Each row is a record that still needs a decision; **Reason** says why. Select the row or the chevron
+at its end to see the record, its status, AEAT's reply in Spanish and **What happens now**. To open
+a case in a new tab, hold Ctrl or Cmd while you click the row. You can also use the browser's link
+menu. The codes and fingerprints your tax adviser may ask for are under **Technical details**.
 
 When a message in the alert pop-up, the Alerts bell or the **Open** or **Handled** tab in **Alerts**
 links to a case, select **filing case** to open it here. On [Box status](box-status.md#rows), the same link
@@ -92,8 +91,7 @@ record.
 
 - **AEAT answers that did not match what was sent**: AEAT answered a group of records with a
   different number of lines, so Waitron used none of its answer: it put each record back to be sent
-  again, except any already on hold, which stayed on hold. **Technical details** shows each record
-  sent, where it stands now, and AEAT's lines.
+  again. **Technical details** shows each record sent, where it stands now, and AEAT's lines.
 - Under **Invoices with a warning from Waitron's own check**, you see issues AEAT may point out
   and totals that do not match the tax lines. When the filing status is known, it appears beneath
   the warning. **Technical details** shows the fields and check codes. If a warning is about totals,
