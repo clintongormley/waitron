@@ -1278,7 +1278,7 @@ export class BackupScreen extends LitElement {
       }
       ${
         this.daysMode === "weekdays"
-          ? html`<div class="weekdays">
+          ? html`<div class="weekdays" role="group" aria-label=${t("backup.schedule.days")}>
               ${WEEKDAYS.map(
                 (d) =>
                   html`<label class="checkbox">

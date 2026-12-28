@@ -20,6 +20,7 @@ import {
   baseStyles,
   bottomMessage,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   type DraftScope,
@@ -264,7 +265,8 @@ export class BusinessDayStartEditor extends LitElement {
   }
   #problems(): Partial<Record<keyof Draft, string>> {
     const errors: Partial<Record<keyof Draft, string>> = {};
-    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.draft!.dayCutover))
+    if (!this.draft!.dayCutover.trim()) errors.dayCutover = EMPTY_REQUIRED;
+    else if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(this.draft!.dayCutover))
       errors.dayCutover = t("venue_details.cutover");
     return errors;
   }
@@ -338,7 +340,10 @@ export class BusinessDayStartEditor extends LitElement {
     if (!this.draft || this.busy || this.readOnly || saveActionState(this.#scope).unchanged) return;
     this.#feedback.press();
     this.errors = this.#problems();
-    if (Object.keys(this.errors).length) return;
+    if (Object.keys(this.errors).length) {
+      await this.#feedback.focus(this.renderRoot);
+      return;
+    }
     if (!this.#ready()) return;
     const generation = this.#generation;
     this.busy = true;
@@ -494,7 +499,8 @@ export class BusinessDayStartEditor extends LitElement {
     const generation = this.#generation;
     const active = () => this.isConnected && generation === this.#generation;
     const saveAction = saveActionState(this.#scope);
-    const ready = this.#ready();
+    const ready =
+      this.#ready() || (!!draft && !this.#feedback.attempted && !!this.#problems().dayCutover);
     const conflicts = preview && this.#conflictLines(preview);
     const action =
       !this.readOnly && !draft
@@ -618,7 +624,7 @@ export class BusinessDayStartEditor extends LitElement {
                   ><wt-button
                     data-test="save"
                     variant=${ready ? saveAction.variant : "secondary"}
-                    ?disabled=${saveAction.unchanged || this.busy || this.readOnly || !ready || (this.#feedback.attempted && Object.keys(this.#problems()).length > 0)}
+                    ?disabled=${saveAction.unchanged || this.busy || this.readOnly || !ready}
                     @click=${() => {
                       if (active()) void this.#save();
                     }}
