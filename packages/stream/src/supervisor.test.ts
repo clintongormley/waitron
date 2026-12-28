@@ -262,6 +262,7 @@ describe("checking the spare's upload before shutdown", () => {
     async (code, output, expected) => {
       const h = await streaming({
         sync(args, env) {
+          h.clock.advance(1000);
           const result =
             typeof output === "string"
               ? output
