@@ -1,20 +1,19 @@
 import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
 import type { CollectionSettings } from "./collection-settings.js";
 import { listDepartmentReceiptReadiness } from "./department-receipts.js";
-import { and, eq, max } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { readDepartmentDeleteImpact, deleteDepartment } from "./service-delete.js";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import {
   AppError,
   DINING_POLICIES,
   DININGS,
-  int4InRange,
   NO_ORDER_WARN_MINUTES,
   QUIET_WARN_MINUTES,
   type Dining,
   type DiningPolicy,
 } from "@waitron/shared";
-import { departments, floorZones, withTransaction, type Transaction } from "@waitron/db";
+import { departments, withTransaction, type Transaction } from "@waitron/db";
 import { authorizeManager, holds, type PersonAuthority } from "@waitron/identity";
 import type { ModuleRouteContext, ModuleRoutes } from "@waitron/module";
 import {
@@ -225,13 +224,6 @@ function requireTransferSettings(value: unknown) {
     requireBodyUuid(id, "destinationDepartmentIds"),
   );
   return { receivingProfileId, destinationDepartmentIds };
-}
-
-function requireDisplayOrder(value: unknown): number {
-  if (!int4InRange(value)) {
-    throw new AppError("management.request_invalid", { field: "displayOrder" });
-  }
-  return value;
 }
 
 function requirePeriodColour(value: unknown): CalendarColour {
@@ -930,19 +922,12 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           throw new AppError("management.request_invalid", { field: "body" });
         const name = requireString(body.name, "name").trim();
         if (name === "") throw new AppError("management.request_invalid", { field: "name" });
-        const zone = await gated(sessionId, async (tx) => {
+        const zone = await gated(sessionId, (tx) => {
+          onlyKeys(body, ["name", "departmentId", "orderStart"]);
           const departmentId = requireBodyUuid(body.departmentId, "departmentId");
-          let displayOrder: number;
-          if (body.displayOrder === undefined) {
-            const [latest] = await tx
-              .select({ order: max(floorZones.displayOrder) })
-              .from(floorZones)
-              .where(eq(floorZones.active, true));
-            displayOrder = (latest?.order ?? -1) + 1;
-          } else {
-            displayOrder = requireDisplayOrder(body.displayOrder);
-          }
-          return createServiceZone(tx, { name, departmentId, displayOrder });
+          const orderStart = requireSalePolicyField("orderStart", body.orderStart, false) as
+            "table" | "counter";
+          return createServiceZone(tx, { name, departmentId, orderStart });
         });
         return c.json(zone, 201);
       }),

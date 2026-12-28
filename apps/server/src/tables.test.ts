@@ -244,28 +244,17 @@ describe("zone CRUD", () => {
     ]);
   });
 
-  it("updateZone keeps a name-key refusal internal when the patch supplies no name", async () => {
+  it("updateZone leaves the saved position untouched on rename", async () => {
     await setupVenue();
-    const existing = await asApp((tx) => createZone(tx, { name: "Terrace" }));
-    await db.execute(sql`create trigger test_zone_name_clash before update on floor_zones
-      when new.name = old.name
-      begin
-        insert into floor_zones (id, name, department_id, created_at)
-        values ('name-clash-control', old.name, old.department_id, old.created_at);
-      end`);
-    try {
-      await expect(
-        asApp((tx) => updateZone(tx, existing.id, { displayOrder: 4 })),
-      ).rejects.toMatchObject({
-        errcode: 2067,
-        message: "UNIQUE constraint failed: floor_zones.name",
-      });
-    } finally {
-      await db.execute(sql`drop trigger test_zone_name_clash`);
-    }
-    expect(await asApp((tx) => listZones(tx))).toEqual([
-      { id: existing.id, name: "Terrace", displayOrder: 0, active: true },
-    ]);
+    const { id } = await asApp((tx) => createZone(tx, { name: "Terrace", displayOrder: 3 }));
+    const patch = { name: "Patio", displayOrder: 4 };
+    await asApp((tx) => updateZone(tx, id, patch));
+    expect(
+      await db
+        .select({ name: floorZones.name, displayOrder: floorZones.displayOrder })
+        .from(floorZones)
+        .where(eq(floorZones.id, id)),
+    ).toEqual([{ name: "Patio", displayOrder: 3 }]);
   });
 
   it("updateZone surfaces a name collision as zone.name_taken", async () => {

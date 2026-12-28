@@ -2588,6 +2588,7 @@ describe("startServer, against a migrated venue directory", () => {
       const zone = await send("POST", "/venue-service/zones", {
         name: "Floor plan boot",
         departmentId,
+        orderStart: "table",
       });
       expect(zone.status).toBe(201);
       const zoneId = ((await zone.json()) as { id: string }).id;

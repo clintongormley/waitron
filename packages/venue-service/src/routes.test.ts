@@ -1371,73 +1371,44 @@ describe("venue service management routes", () => {
     }
   });
 
-  it.each([undefined, -2_147_483_648, 2_147_483_647])(
-    "creates a floor zone with display order %s and assigns its department in one request",
-    async (displayOrder) => {
-      const fx = await fixture();
-      const department = (await (
-        await send(fx.app, "POST", "/management-api/venue-service/departments", fx.managerCookie, {
-          name: "Terrace service",
-        })
-      ).json()) as { id: string };
-      await seedZone(db, { name: "Patio", departmentId: department.id, displayOrder: 7 });
-      await db.update(floorZones).set({ displayOrder: 11 }).where(eq(floorZones.id, fx.zoneId));
-      await seedZone(db, {
-        name: "Old room",
-        departmentId: department.id,
-        displayOrder: 99,
-        active: false,
-      });
+  it.each(["table", "counter"])("creates a zone with its own %s service", async (orderStart) => {
+    const fx = await fixture();
+    const { id: departmentId } = await withTransaction(db, (tx) =>
+      createDepartment(tx, { name: "Dining" }),
+    );
+    const response = await send(
+      fx.app,
+      "POST",
+      "/management-api/venue-service/zones",
+      fx.managerCookie,
+      { name: "Garden", departmentId, orderStart },
+    );
+    expect(response.status).toBe(201);
+    const { id } = (await response.json()) as { id: string };
+    expect(await db.select().from(floorZones).where(eq(floorZones.id, id))).toMatchObject([
+      { name: "Garden", active: true, departmentId, orderStart },
+    ]);
+  });
 
-      const response = await send(
-        fx.app,
-        "POST",
-        "/management-api/venue-service/zones",
-        fx.managerCookie,
-        { name: "Garden", departmentId: department.id, displayOrder },
-      );
-      expect(response.status).toBe(201);
-      const { id } = (await response.json()) as { id: string };
-      expect(await db.select().from(floorZones).where(eq(floorZones.id, id))).toMatchObject([
-        {
-          name: "Garden",
-          active: true,
-          displayOrder: displayOrder ?? 12,
-        },
-      ]);
-      expect(await db.select().from(floorZones).where(eq(floorZones.id, id))).toMatchObject([
-        { departmentId: department.id },
-      ]);
-      expect(db.all(sql`select order_start from floor_zones where id = ${id}`)).toEqual([
-        { order_start: null },
-      ]);
-    },
-  );
-
-  it.each([-2_147_483_649, 2_147_483_648, 1e300, null, 0.5, "1"])(
-    "refuses an invalid zone display order %s without writing a zone",
-    async (displayOrder) => {
+  it.each([undefined, null, "department", { value: "table" }])(
+    "refuses zone service %j without creating a zone",
+    async (orderStart) => {
       const fx = await fixture();
-      const department = await withTransaction(db, (tx) =>
-        createDepartment(tx, { name: "Order department", orderStart: "counter" }),
+      const { id: departmentId } = await withTransaction(db, (tx) =>
+        createDepartment(tx, { name: "Dining" }),
       );
       const response = await send(
         fx.app,
         "POST",
         "/management-api/venue-service/zones",
         fx.managerCookie,
-        { name: "Invalid order", departmentId: department.id, displayOrder },
+        { name: "Garden", departmentId, orderStart },
       );
       expect(response.status).toBe(400);
       expect(await response.json()).toMatchObject({
-        error: { code: "management.request_invalid", params: { field: "displayOrder" } },
+        error: { code: "management.request_invalid", params: { field: "orderStart" } },
       });
-      expect(
-        await db
-          .select()
-          .from(floorZones)
-          .where(sql`true`),
-      ).toMatchObject([{ name: "Terrace" }]);
+      expect(await db.select().from(floorZones)).toMatchObject([{ name: "Terrace" }]);
     },
   );
 
@@ -1510,7 +1481,7 @@ describe("venue service management routes", () => {
       "POST",
       "/management-api/venue-service/zones",
       fx.managerCookie,
-      { name: "Orphan garden", departmentId: crypto.randomUUID() },
+      { name: "Orphan garden", orderStart: "table", departmentId: crypto.randomUUID() },
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({ error: { code: "department.not_found" } });
@@ -1531,7 +1502,7 @@ describe("venue service management routes", () => {
       "POST",
       "/management-api/venue-service/zones",
       fx.managerCookie,
-      { name: "   ", departmentId: department.id },
+      { name: "   ", orderStart: "table", departmentId: department.id },
     );
     expect(response.status).toBe(400);
     expect(await response.json()).toMatchObject({
@@ -1552,7 +1523,7 @@ describe("venue service management routes", () => {
       "POST",
       "/management-api/venue-service/zones",
       fx.managerCookie,
-      { name: "Terrace", departmentId: department.id },
+      { name: "Terrace", orderStart: "table", departmentId: department.id },
     );
     expect(response.status).toBe(409);
     expect(await response.json()).toMatchObject({ error: { code: "zone.name_taken" } });
@@ -1579,7 +1550,7 @@ describe("venue service management routes", () => {
         "POST",
         "/management-api/venue-service/zones",
         fx.managerCookie,
-        { name: "Rollback garden", departmentId: department.id },
+        { name: "Rollback garden", orderStart: "table", departmentId: department.id },
       );
       expect(response.status).toBe(500);
       expect(

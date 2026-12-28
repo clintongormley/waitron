@@ -70,27 +70,22 @@ export async function listZones(
 export async function updateZone(
   tx: Transaction,
   id: string,
-  patch: { name?: string; displayOrder?: number },
+  patch: { name: string },
 ): Promise<void> {
   const [target] = await tx
     .select({ id: floorZones.id })
     .from(floorZones)
     .where(and(eq(floorZones.id, id), eq(floorZones.active, true)));
   if (target === undefined) throw new AppError("zone.not_found", { zoneId: id });
-  const set: { name?: string; displayOrder?: number } = {};
-  if (patch.name !== undefined) set.name = patch.name;
-  if (patch.displayOrder !== undefined) set.displayOrder = patch.displayOrder;
-
   let updated: { id: string }[];
   try {
     updated = await tx
       .update(floorZones)
-      .set(set)
+      .set({ name: patch.name })
       .where(eq(floorZones.id, id))
       .returning({ id: floorZones.id });
   } catch (error) {
     if (
-      patch.name !== undefined &&
       refusalOn(error, UNIQUE_VIOLATION, {
         table: "floor_zones",
         columns: ["name"],
