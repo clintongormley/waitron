@@ -78,7 +78,10 @@ it("suggests the department address and keeps a duplicate refusal beside the edi
     .mockRejectedValueOnce({ code: "settings.invalid", params: { field: "address" } })
     .mockResolvedValue(undefined);
   const { el, host } = await mountDialog({ save });
-  el.show({ ...view, counters: [{ ...view.counters[0]!, departmentName: " Café & Bar! " }] }, host);
+  el.show(
+    { ...view, counters: [{ ...view.counters[0]!, departmentName: " Caf\u00e9 & Bar! " }] },
+    host,
+  );
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   expect(dialog.querySelector("wt-input")).toBeNull();
