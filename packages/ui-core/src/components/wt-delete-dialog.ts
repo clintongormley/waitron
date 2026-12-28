@@ -156,6 +156,10 @@ export class WtDeleteDialog extends LitElement {
         margin: 0;
         font-weight: var(--wt-font-weight-bold);
       }
+
+      wt-form-actions wt-button {
+        overflow-wrap: anywhere;
+      }
     `,
   ];
 

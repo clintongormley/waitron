@@ -15,7 +15,8 @@ lists what it checks and what it does not.
 
 `@waitron/ui-core` owns the button, input, textarea, card, icon, spinner, icon button, banner, status badge, status dot, disclosure,
 form actions, error summary, dialog, modal, delete dialog, placeholder, failed-read notice and selection bar, plus theme tokens, common styles (the filled field box,
-`fieldStyles`, among them), the tick box drawing (`tickBox`), the styles of a menu's choices (`actionChoiceStyles`) and keyboard helpers.
+`fieldStyles`, among them), the tick box drawing (`tickBox`), the styles of a menu's choices (`actionChoiceStyles`), the style that keeps
+Cancel first in a row of buttons that wraps (`choicesBesideClose`) and keyboard helpers.
 Waitron's `@waitron/ui` keeps its existing root and deep component imports as re-exports.
 For a date and time in Cloud, import `formatRecentMinute` from `@waitron/ui-core`. It calls the shared formatter with your locale, time zone and optional reference time.
 Venue controls and brand asset delivery stay in `packages/ui`.
@@ -2869,7 +2870,7 @@ Put the final action row at the bottom of the form with `wt-form-actions`. Its d
 the bottom right. Put the expected primary action there. Put Cancel or Back in the `cancel` slot so
 it stays on the bottom left. The `start` slot holds a leading action before it. Where a Close or No
 must wrap with the other choices as one row (the till's time window, the merge window's three
-choices), put it unslotted first and add `choicesBesideClose`; see `wt-form-actions` above. Use the `above`
+choices, `wt-delete-dialog`), put it unslotted first and add `choicesBesideClose`; see `wt-form-actions` above. Use the `above`
 slot for a full-width bar inside the sticky footer, above the message and buttons. An empty
 `above` slot takes no space. The floor plan editor's header is the owner's exception: Undo, Redo,
 then Cancel beside Save (A502). When you have no unsaved changes, Cancel reads Close (A2527). **A destructive action in the row — Delete, Clear setting — goes in
@@ -3599,8 +3600,8 @@ Cancel while the panel offers another read. Set `confirmDescription` to the visi
 an unfinished choice holds Delete disabled, then clear it once the choice is complete.
 The dialog draws `irreversible` in bold, so give it only the "can't be undone" sentence; any other
 closing line, such as what is kept or what happens on Save, goes in `note`, drawn in normal weight
-just before it. Its buttons wrap as one row, Cancel first (`choicesBesideClose`), so a Delete that does
-not fit goes on the next line; a lone Cancel or Close stands at the right. The words of the title and
+just before it. Its buttons wrap as one row, Cancel first (`choicesBesideClose`), so a second choice
+or Delete that does not fit goes on the next line; a lone Cancel or Close stands at the right. The words of the title and
 of the bold sentence are in
 [Pop-ups, sheets and dialogs](../../DESIGN.md#pop-ups-sheets-and-dialogs), "A Delete window's words".
 A `DeleteDialogCopy` whose title names the record sets `nameInHeading`, which

@@ -13,13 +13,11 @@ const impact: DeleteImpact = {
   removes: [],
 };
 
-/** Cancel, a second choice and Delete, as the Dashboard words them. */
+/** Cancel, a second choice and Delete, from short labels to long ones. */
 const words = [
-  ["English", "Cancel", "Show products", "Delete"],
-  ["Spanish", "Cancelar", "Añadir motivo de cancelación", "Eliminar"],
-  ["Catalan", "Cancel·la", "Afegeix un motiu de cancel·lació", "Elimina"],
-  ["Valencian", "Cancel·la", "Afig un motiu de cancel·lació", "Elimina"],
-  ["Galician", "Cancela", "Engade un motivo de cancelación", "Elimina"],
+  ["short words", "Cancel", "Show products", "Delete"],
+  ["longer words", "Keep both", "Add a cancellation reason", "Remove it"],
+  ["long words", "Never mind", "Acknowledge the cancellations", "Deactivate"],
 ] as const;
 
 let viewport: [number, number];
@@ -106,9 +104,9 @@ function expectNoneCutOff(el: WtDeleteDialog): void {
   expect(body.scrollWidth).toBeLessThanOrEqual(body.clientWidth);
 }
 
-for (const [language, cancel, secondary, confirm] of words) {
+for (const [length, cancel, secondary, confirm] of words) {
   test.each([320, 390])(
-    `${language} at %i px and double-size text: Cancel leads the first line and Delete ends the last`,
+    `${length} at %i px and double-size text: Cancel leads the first line and Delete ends the last`,
     async (width) => {
       for (const state of [{}, { submitting: true }]) {
         for (const second of [undefined, secondary]) {
@@ -129,7 +127,7 @@ for (const [language, cancel, secondary, confirm] of words) {
 }
 
 test("at 200% text and 320 px Delete stands alone under Cancel, at its own width", async () => {
-  const el = await open(320, 200, { cancel: "Cancelar", confirm: "Eliminar" });
+  const el = await open(320, 200, { cancel: "Keep both", confirm: "Remove it" });
   const cancel = boxOf(el, "cancel");
   const confirm = boxOf(el, "confirm");
   expect(confirm.top).toBeCloseTo(cancel.bottom + 8, 0);
@@ -138,11 +136,21 @@ test("at 200% text and 320 px Delete stands alone under Cancel, at its own width
   expect(cancel.width).toBeLessThan(rowOf(el).width - 20);
 });
 
+test.each([320, 390])(
+  "at %i px and double-size text a one-word Delete wider than the row breaks inside its button",
+  async (width) => {
+    const el = await open(width, 200, { confirm: "Uncharacteristically" });
+    expectNoneCutOff(el);
+    expect(boxOf(el, "confirm").top).toBeCloseTo(boxOf(el, "cancel").bottom + 8, 0);
+    expect(boxOf(el, "confirm").right).toBeCloseTo(rowOf(el).right, 0);
+  },
+);
+
 test("a refused delete's Try again wraps like Delete", async () => {
   const el = await open(
     320,
     200,
-    { cancel: "Cancelar", retry: "Volver a intentar", refused: () => ({ heading: "", lines: [] }) },
+    { cancel: "Keep both", retry: "Try that again", refused: () => ({ heading: "", lines: [] }) },
     { impact: { ...impact, refusals: [{ code: "in_use", params: {}, targets: [] }] } },
   );
   expectNoneCutOff(el);

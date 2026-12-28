@@ -914,7 +914,10 @@ test.each([false, true])(
     expect(modalOf(el).heading).toBe("Photo in use");
     expect(link.getClientRects()).toHaveLength(1);
     expect(el.shadowRoot!.querySelector("[data-group], [data-irreversible]")).toBeNull();
-    expect(button(el, "cancel").slot).toBe("");
+    expect(button(el, "cancel").getBoundingClientRect().right).toBeCloseTo(
+      el.shadowRoot!.querySelector("wt-form-actions")!.getBoundingClientRect().right,
+      0,
+    );
     expect(button(el, "cancel").textContent?.trim()).toBe("Close");
     await vi.waitFor(() => expect(deepActiveElement()).toBe(inner(el, "cancel")));
 
