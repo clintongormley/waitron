@@ -1329,7 +1329,7 @@ describe("runEntry", () => {
         onRetry: vi.fn(),
       }).request("/")
     ).text();
-    expect(body).toContain("<h1>Waitron cannot open this box&#39;s settings</h1>");
+    expect(body).toContain("This box&#39;s settings are damaged or missing.");
   });
 
   // The message is injected as a real boot failure and followed to both channels: a test rendering
