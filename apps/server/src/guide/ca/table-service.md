@@ -2418,8 +2418,8 @@ haver acordat amb l’empresa que es quedarà tot l’import. Tria **Conserva la
 que introdueixi el seu PIN. Waitron només descompta l’import pendent del compte, n’emet la factura
 de seguida i tanca el compte, encara que l’àpat no s’hagi acabat. Tot el que demanin més tard
 anirà en un compte nou. Si en un compte hi ha plats encara pendents d’enviar a la cuina, continua obert i el que
-demanin més tard s’hi afegeix. La diferència es queda a la factura de l’empresa i Waitron no la
-retorna. No pots conservar la diferència mentre un altre compte del mateix grup sigui obert o estigui imprès, ni
+demanin més tard s’hi afegeix. El tiquet o la factura de l’empresa conserva
+tot l’import i Waitron no retorna la diferència. No pots conservar la diferència mentre un altre compte del mateix grup sigui obert o estigui imprès, ni
 quan els diners que ja has cobrat del compte cobreixen l’àpat.
 
 **Retorna la diferència.** Tria **Retorna la diferència** si prefereixes retornar el que el compte

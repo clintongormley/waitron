@@ -84,8 +84,8 @@ useVenueDb({
 const { caption, readTicket } = advanceBills(() => at);
 const manager = () => ({ personId: venue.adminId, pin: "1234" });
 
-/** What the till's Keep step shows staying on the payment: what is left of it over what the bill
- * still owes, as the bill's balance reads now. */
+/** The difference the till sends with Keep: what is left of the payment over what the bill still
+ * owes, as the bill's balance reads now. */
 async function shownKept(billId: string, advanceSaleId: string): Promise<string> {
   const balance = (
     await send(venue.app, venue.cookie, "GET", `/api/working-orders/${billId}/payments`)
@@ -603,7 +603,7 @@ describe("Keep the difference on a booking's payment", () => {
     expect(record.breakdown).toEqual([["10.00", "272.72", "27.28"]]);
   });
 
-  it("a Keep sent after another till took €300 cash is refused advance.keep_changed with the 500.00 that would stay now, and nothing is written", async () => {
+  it("a Keep sent after another till took €300 cash is refused advance.keep_changed with the 500.00 that would be kept now, and nothing is written", async () => {
     const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });
     const shown = await shownKept(billId, advanceSaleId);
     expect(shown).toBe("200.00");
@@ -622,7 +622,7 @@ describe("Keep the difference on a booking's payment", () => {
     expect(kept.status, JSON.stringify(kept.json)).toBe(200);
   });
 
-  it("a Keep sent once the payment is no longer more than the bill still owes is refused advance.keep_changed with 0.00 staying, and nothing is written", async () => {
+  it("a Keep sent once the payment is no longer more than the bill still owes is refused advance.keep_changed with 0.00 to keep, and nothing is written", async () => {
     const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "48" });
     expect(await shownKept(billId, advanceSaleId)).toBe("0.00");
     const before = written();
@@ -637,7 +637,7 @@ describe("Keep the difference on a booking's payment", () => {
     expect(await statusOf(venue, billId)).toBe("open");
   });
 
-  it("refuses a Keep that names no amount staying, and writes nothing", async () => {
+  it("refuses a Keep that names no difference, and writes nothing", async () => {
     const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });
     const before = written();
 
@@ -656,7 +656,7 @@ describe("Keep the difference on a booking's payment", () => {
     expect(written()).toEqual(before);
   });
 
-  it("answers a Keep resent under its submission id with the bill, and refuses that id for a plain Take off or another amount staying", async () => {
+  it("answers a Keep resent under its submission id with the bill, and refuses that id for a plain Take off or another difference", async () => {
     const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });
     const submissionId = randomUUID();
     const first = await keep(billId, advanceSaleId, manager(), {

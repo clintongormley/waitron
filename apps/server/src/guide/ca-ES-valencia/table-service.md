@@ -2577,8 +2577,8 @@ Necessites **Emet rebuts i factures rectificatius**; si no el tens, tria algú q
 que introduïsca el seu PIN. Waitron descompta només el que encara es deu del compte, emet de seguida la
 factura del compte i tanca el compte, encara que siga a mitjan àpat: tot el que es demane
 després va a un compte nou. Un compte que encara té plats que no s’han enviat a la cuina continua
-obert, i el que es demane després hi va. La diferència es queda en la factura pròpia de l’empresa, i
-Waitron no la retorna. No es pot conservar la diferència mentre hi ha un altre compte del mateix grup
+obert, i el que es demane després hi va. El tiquet o la factura de l’empresa conserva
+tot l’import, i Waitron no retorna la diferència. No es pot conservar la diferència mentre hi ha un altre compte del mateix grup
 obert o imprés, ni quan els diners que el compte ja ha rebut cobrixen l’àpat.
 
 **Retorna la diferència.** Tria **Retorna la diferència** si preferixes tornar el que el compte no

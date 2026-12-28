@@ -70,7 +70,7 @@ type RawBill = {
 
 // A payment that paid an advance holds what is left of the advance, as the Pay window counts it
 // (readBillAdvances): a give-back is a corrective of the advance, not a refund of the payment, and
-// a booking's payment under Keep the difference holds only what it applied (`keptCredit`).
+// a booking's payment holds no more than it applied (`keptCredit`).
 const paymentHolds = sql`case when a.id is null
           then bp.applied - coalesce((select sum(br.applied_amount) from refunds br
             where br.bill_payment_id = bp.id and br.state = 'completed'),0)

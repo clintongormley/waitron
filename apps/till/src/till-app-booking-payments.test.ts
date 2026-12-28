@@ -227,7 +227,7 @@ it("Keep the difference asks a sale.rectify holder in place and sends their PIN 
   ]);
 });
 
-it("Keep refused as changed reads the bill again and asks once more with what stays now", async () => {
+it("Keep refused as changed reads the bill again and asks once more with what the bill comes to now", async () => {
   const takeOffBookingPayment = vi
     .fn()
     .mockRejectedValueOnce({

@@ -144,7 +144,7 @@ describe("Keep the difference", () => {
     expect(facts(el)).toEqual(["This bill comes to €2.00", "Stays on Full invoice F/3 €1,000.00"]);
   });
 
-  it("refused as changed after another payment, it reads the bill again and asks once more with what stays now", async () => {
+  it("refused as changed after another payment, it reads the bill again and asks once more with what the bill comes to now", async () => {
     const takeOff = vi
       .fn()
       .mockRejectedValueOnce(exceeds)
@@ -223,7 +223,7 @@ describe("Keep the difference", () => {
     expect(takeOff).toHaveBeenLastCalledWith("sale-f3");
   });
 
-  it("refused when its Keep step already showed nothing staying, it shows Take off with no changed line", async () => {
+  it("refused when there was already no difference to keep, it shows Take off with no changed line", async () => {
     const owed = { ...balance, total: "1000.00", outstanding: "1000.00" };
     const takeOff = vi.fn().mockRejectedValueOnce(exceeds).mockRejectedValueOnce({
       code: "advance.keep_changed",

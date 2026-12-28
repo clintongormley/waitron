@@ -48,7 +48,7 @@ export interface TakeOffBookingAdvanceRequest {
   /** For cash: where it comes from, and whether this till must have or name a drawer. */
   drawer?: string;
   requireDrawer?: boolean;
-  /** With either: the difference the till showed. */
+  /** With either: the difference by the balance the till showed. */
   expectedKept?: Decimal;
   override?: Override;
 }

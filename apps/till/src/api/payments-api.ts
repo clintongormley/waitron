@@ -543,7 +543,8 @@ export interface BillBalance {
 }
 
 /** Keep the difference on a booking's payment, under `sale.rectify`, or with `refundDifference`
- * refund it that way, under `sale.refund`. `expectedKept` is the difference the till showed. */
+ * refund it that way, under `sale.refund`. `expectedKept` is the difference by the
+ * balance the till showed. */
 export interface BookingKeep {
   override?: { personId: string; pin: string };
   expectedKept: string;

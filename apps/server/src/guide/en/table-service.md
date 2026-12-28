@@ -2415,8 +2415,8 @@ have agreed with the company to keep the whole payment. Choose **Keep the differ
 them to enter their PIN. Waitron takes off only what the bill still owes, issues the bill's invoice
 at once and closes the bill, even in the middle of the meal: anything ordered afterwards
 goes on a new bill. A bill that still holds dishes not yet sent to the kitchen stays open, and what
-is ordered afterwards goes on it. The difference stays on the company's own invoice, and Waitron does not refund
-it. You cannot keep the difference while another bill of the same party is open or printed, or
+is ordered afterwards goes on it. The company's own receipt or
+invoice keeps its whole amount, and Waitron does not refund the difference. You cannot keep the difference while another bill of the same party is open or printed, or
 when the money the bill has already received covers the meal.
 
 **Refund the difference.** Choose **Refund the difference** instead to give back what the bill does

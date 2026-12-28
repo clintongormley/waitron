@@ -2618,8 +2618,8 @@ Precisas o permiso **Emite tíckets e facturas rectificativas**. Se non o tes, e
 que o teña e pídelle que introduza o PIN. Waitron desconta só o que queda por pagar, emite
 decontado a factura da conta e pecha a conta, aínda que esteades a media comida.
 O que se pida despois vai nunha conta nova. Se na conta aínda hai pratos sen enviar á cociña,
-segue aberta e o que se pida despois vai nela. A diferenza queda na factura da empresa e
-Waitron non a devolve. Non podes conservar a diferenza se hai outra conta aberta ou impresa do
+segue aberta e o que se pida despois vai nela. O tícket ou a factura da empresa
+conserva todo o importe e Waitron non devolve a diferenza. Non podes conservar a diferenza se hai outra conta aberta ou impresa do
 mesmo grupo ou se o que xa se cobrou na conta cobre a comida.
 
 **Devolve a diferenza.** Escolle **Devolve a diferenza** se prefires devolver o que a conta non
