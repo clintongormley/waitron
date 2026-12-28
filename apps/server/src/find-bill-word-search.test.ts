@@ -608,6 +608,20 @@ describe("with the list ready", () => {
     expect(await read()).toEqual({ all: [seen.saleId], exact: [] });
   });
 
+  it("shows a payment without a recorded zone only under Any zone", async () => {
+    const { saleId } = await receipt({ zoneId: null, departmentId: null, serviceMode: null });
+    await onlyCounter(venue);
+    const filter = { type: "payments", preset: "any" };
+    expect(await ask(venue.app, filter)).toMatchObject({
+      total: 1,
+      rows: [{ payment: { saleId } }],
+    });
+    expect(await ask(venue.app, { ...filter, zoneId: venue.counterZone })).toMatchObject({
+      total: 0,
+      rows: [],
+    });
+  });
+
   it("still finds, on a device limited to some zones, a sale that belongs to no order", async () => {
     const id = await sale({ invoiceNumber: 2299 });
     const { search } = await tillWithList();
@@ -907,6 +921,19 @@ describe("with more than a thousand matches", () => {
     for (let page = 0; page * 50 < total; page++) ids.push(...idsOf(await read(String(page))));
     return ids;
   };
+
+  it("finds the only permitted payment behind two thousand newer charges", async () => {
+    const ids = await terrace(2001, "2026-10-14T18:00:00.000Z", false, true);
+    await onlyCounter(venue);
+    const page = await ask(venue.app, {
+      type: "payments",
+      status: "received",
+      preset: "any",
+      zoneId: venue.counterZone,
+    });
+    expect(page).toMatchObject({ total: 1, rows: [{ payment: { saleId: ids.at(-1) } }] });
+    expect(page).not.toHaveProperty("more");
+  });
 
   it("finds payments around a venue minute across a thousand distinct times", async () => {
     const made = await terrace(1003, OLD, true);

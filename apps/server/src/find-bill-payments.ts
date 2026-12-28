@@ -132,26 +132,16 @@ export async function paymentRows(
           : sql.empty()
     }`);
   let rows: Charge[] = [];
-  if (
-    batch &&
-    (query.zoneId ||
-      query.departmentId ||
-      query.staffId ||
-      inZones ||
-      query.status === "outside" ||
-      visits?.length ||
-      exact.size ||
-      (query.q && !near && !numeric))
-  ) {
-    // When a number also matches a visit, keep both ways of finding it before the cut.
-    const selected = await tx.execute<{ id: string }>(sql`${charges()}
-      ${includeExact ? sql`select id from (` : sql.empty()}
-      select c.id,c.saleId ${includeExact ? sql`,row_number() over (order by ${ordered}) as position` : sql.empty()}
-      from charges c ${card}
-      where (${match}) and ${scope} ${staff} ${statusFilter}
-      ${includeExact ? sql`) where position <= ${MOST_FOUND + 1} or saleId in ${idSet([...exact])}` : sql`order by ${ordered} limit ${MOST_FOUND + 1}`}`);
-    rows = (await read(idSet(selected.rows.map((row) => row.id)))).rows;
-  } else if (batch) {
+  const scoped = query.zoneId || query.departmentId || inZones;
+  let selectAll = Boolean(
+    query.staffId ||
+    query.status === "outside" ||
+    visits?.length ||
+    exact.size ||
+    (query.q && !near && !numeric),
+  );
+  if (!batch) rows = (await read()).rows;
+  else if (!selectAll) {
     // Use the time shown on the card, even when the answer came on another day.
     const onlyReceived = !query.status || query.status === "received";
     const state = query.status ? sql`and state=${query.status}` : sql.empty();
@@ -166,11 +156,24 @@ export async function paymentRows(
     union all select id,coalesce(received_at,created_at) from bill_payments b where method not in ('booking_advance','card') ${state}
       ${numeric ? sql`and ${receivedBeforeTip(sql`b`)} + tip=${amount ?? null}` : sql.empty()}
     union all select c.id,${at} from cards c ${card} ${numeric ? sql`where ${direct}` : sql.empty()}`;
+    // Check access on the newest candidates first. If too few qualify, search the full history.
+    const size = scoped ? MOST_FOUND * 2 : MOST_FOUND + 1;
     const result = await tx.execute<{ id: string }>(
-      sql`${candidates} order by moment desc,id desc limit ${MOST_FOUND + 1}`,
+      sql`${candidates} order by moment desc,id desc limit ${size}`,
     );
     if (result.rows.length) rows = (await read(idSet(result.rows.map((row) => row.id)))).rows;
-  } else rows = (await read()).rows;
+    selectAll = result.rows.length === size && rows.length <= MOST_FOUND;
+  }
+  if (batch && selectAll) {
+    // When a number also matches a visit, keep both ways of finding it before the cut.
+    const selected = await tx.execute<{ id: string }>(sql`${charges()}
+      ${includeExact ? sql`select id from (` : sql.empty()}
+      select c.id,c.saleId ${includeExact ? sql`,row_number() over (order by ${ordered}) as position` : sql.empty()}
+      from charges c ${card}
+      where (${match}) and ${scope} ${staff} ${statusFilter}
+      ${includeExact ? sql`) where position <= ${MOST_FOUND + 1} or saleId in ${idSet([...exact])}` : sql`order by ${ordered} limit ${MOST_FOUND + 1}`}`);
+    rows = (await read(idSet(selected.rows.map((row) => row.id)))).rows;
+  }
   const limited = limit && rows.length > MOST_FOUND;
   if (limited)
     rows.push(

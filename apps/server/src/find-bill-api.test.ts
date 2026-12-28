@@ -17,7 +17,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { persons, tillSessions, setProfileAdmission } from "@waitron/identity";
-import { setProfileServiceAccess } from "@waitron/venue-service";
+import { createDepartment, setProfileServiceAccess } from "@waitron/venue-service";
 import { endSessionsNotAdmitted } from "./device.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import {
@@ -259,6 +259,25 @@ describe("Find a bill list routes", () => {
         status: 200,
         json: { total: 0, rows: [] },
       });
+    }
+  });
+
+  it("keeps a paid order in its original department when its zone moves", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    expect((await collect(venue, id, "18.00")).status).toBe(200);
+    const [original, current] = await inTx(venue, async (tx) => {
+      const [order] = await tx.select().from(workingOrders).where(eq(workingOrders.id, id));
+      const next = await createDepartment(tx, { name: "Annex", tradingName: "Annex" });
+      await tx
+        .update(floorZones)
+        .set({ departmentId: next.id })
+        .where(eq(floorZones.id, venue.counterZone));
+      return [order!.departmentId, next.id];
+    });
+    for (const type of ["paid", "payments"]) {
+      const url = `/api/transactions?type=${type}&preset=any&zoneId=${venue.counterZone}&departmentId=`;
+      expect(await get(url + original)).toMatchObject({ status: 200, json: { total: 1 } });
+      expect(await get(url + current)).toMatchObject({ status: 200, json: { total: 0 } });
     }
   });
 
