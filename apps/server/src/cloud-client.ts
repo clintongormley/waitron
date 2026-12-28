@@ -19,6 +19,7 @@ import {
 } from "./cloud-connection-status.js";
 import { leaveEndedPairing, newPairing, pairingBytes, resumeGoLive } from "./cloud-pairing.js";
 import {
+  checkCloudCapture,
   reserveCloudCapture,
   publishCloudCapture,
   type CloudCaptureMetadata,
@@ -748,6 +749,13 @@ export function createCloudConnection(input: CloudConnectionOptions) {
       });
     },
     configureStream: stream.configureStream,
+    async checkCapture(id: string, signal?: AbortSignal) {
+      return run(
+        async () => checkCloudCapture(await captureState(signal), id, signal),
+        true,
+        signal,
+      );
+    },
     async reserveCapture(id: string, signal?: AbortSignal) {
       return run(
         async () => reserveCloudCapture(await captureState(signal), id, signal),

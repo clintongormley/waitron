@@ -527,3 +527,25 @@ it.each([
     await f.close();
   }
 });
+
+it("checks only the named weekly file and never retries a check as a reservation", async () => {
+  const id = randomUUID();
+  let reply: object | undefined;
+  const f = await installationFixture(async (_, _saved, _req, res) => {
+    if (reply) res.end(JSON.stringify(reply));
+    else res.writeHead(400).end('{"error":"invalid_metadata"}');
+  });
+  try {
+    for (const presence of ["present", "unknown", "failed", "gone"]) {
+      reply = { id, presence };
+      expect(await f.client.checkCapture(id)).toBe(presence);
+    }
+    for (reply of [{ id: randomUUID(), presence: "gone" }, { id, presence: "lost" }, undefined])
+      await expect(f.client.checkCapture(id)).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(f.requests.filter((v) => v[2] === "backup-reserve").map((v) => [v[4], v[7]])).toEqual(
+      Array(7).fill([id, '{"check":"weekly"}']),
+    );
+  } finally {
+    await f.close();
+  }
+});
