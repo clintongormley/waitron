@@ -1,3 +1,4 @@
+import { chooseCounterDining } from "../test/bill-pay-app.js";
 import { heldMenu } from "./till-app-discounts.test-helpers.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { appRefusal } from "../test/order-refusal.js";
@@ -4138,6 +4139,9 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
         let left: string | null = null;
         const el = await partPaid(
           {
+            retrieveWorkingOrder: vi
+              .fn()
+              .mockResolvedValue({ ...heldMeal(false), diningChoice: "open" }),
             switchDining: vi.fn().mockRejectedValue({ code: "device.forbidden_action" }),
             previewBillPayment: vi.fn().mockResolvedValue(cash("30.00", "0.00")),
             takeBillPayment: vi.fn(async () => {
@@ -4150,7 +4154,7 @@ describe("till-app: Pay for items by card reader, after no answer, and at the Co
           },
           () => left,
         );
-        emit(counter(el), "dining-change", { dining: "takeaway" });
+        await chooseCounterDining(el);
         await flush(el);
         const refused = banner(el);
         expect(refused).toBe(codeMessage("device.forbidden_action"));

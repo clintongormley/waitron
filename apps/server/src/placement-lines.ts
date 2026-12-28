@@ -11,8 +11,14 @@ import {
 } from "./working-order-edit-state.js";
 import type { OrderAttendance } from "./working-order-context.js";
 import { checkMergeInvoice } from "./merge-invoice.js";
-import { and, eq, isNull, inArray } from "drizzle-orm";
-import { workingOrders, type Transaction } from "@waitron/db";
+import { and, eq, isNull } from "drizzle-orm";
+import {
+  billSetMenuCopies,
+  orderDiningLocked,
+  workingOrderLines,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { readContentLanguages, readRecordedDocuments } from "@waitron/menu";
 import { readBillSetMenus } from "./set-menu-bill.js";
 import { setMenuOfferLookup } from "./set-menu-offers.js";
@@ -245,15 +251,14 @@ export async function requireParkEditors(
   );
 }
 
-export async function checkParkMerge(tx: Transaction, fromOrderId: string, toOrderId: string) {
-  const invoices = await checkMergeInvoice(tx, toOrderId, fromOrderId, undefined);
-  const bills = await tx
-    .select({ dining: workingOrders.dining })
-    .from(workingOrders)
-    .where(inArray(workingOrders.id, [fromOrderId, toOrderId]));
-  if (bills[0]!.dining !== bills[1]!.dining)
-    throw new AppError("order.dining_differs", { fromOrderId, toOrderId });
-  return invoices;
+// Check the dining lock while the original lines are still present.
+export async function replacePark(tx: Transaction, billId: string, zoneId: string) {
+  const locked = await orderDiningLocked(tx, billId);
+  await tx.delete(workingOrderLines).where(eq(workingOrderLines.workingOrderId, billId));
+  await tx.delete(billSetMenuCopies).where(eq(billSetMenuCopies.workingOrderId, billId));
+  if (locked) return;
+  const dining = await VENUE_SERVICE.resolveOrderDining(tx, zoneId, undefined);
+  await tx.update(workingOrders).set({ dining }).where(eq(workingOrders.id, billId));
 }
 
 async function checkCounterTarget(
@@ -328,7 +333,7 @@ export async function appendParkToCounter(
   if (!placement.counter) throw new AppError("management.request_invalid", { field: "placement" });
   const { cfg, fiscal } = placement.counter;
   const source = await checkCounterTarget(tx, parkId, target, zoneId, placement.targetRevision);
-  const invoices = await checkParkMerge(tx, parkId, target);
+  const invoices = await checkMergeInvoice(tx, target, parkId, undefined);
   await requireParkEditors(tx, parkId, target, options);
   await refusePaymentInFlight(tx, [parkId, target]);
   const { draftLines, assignments } = await placementLines(

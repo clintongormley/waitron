@@ -1,5 +1,6 @@
 import type { DashboardSettingSearchDestination } from "@waitron/dashboard-kit";
 import { encodePathSegment } from "@waitron/ui";
+import { offersDiningStart } from "./service-settings-fields.js";
 import { VenueServiceApi } from "./client.js";
 import {
   departmentSettingFields,
@@ -17,7 +18,10 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
     async resolve(ctx) {
       const model = await new VenueServiceApi(ctx.request, ctx.liveData).background.load();
       const departments = model.departments.filter(
-        (row) => row.active && offeredDepartmentTabs(model, row.id).includes(field.tab),
+        (row) =>
+          row.active &&
+          (!field.requiresTakeawayVat || model.takeawayVat) &&
+          offeredDepartmentTabs(model, row.id).includes(field.tab),
       );
       const first = departments[0];
       if (!first) return [];
@@ -31,11 +35,11 @@ export const departmentSettingSearchDestinations: readonly DashboardSettingSearc
         );
         if (!receipt.operationDescriptionRequired) return [];
       }
-      if (field.requiresTakeawayVat && !model.takeawayVat) return [];
       const shown =
         field.name === "diningStartsAs"
           ? departments.filter(
               (row) =>
+                offersDiningStart(model, row.id) &&
                 model.salePolicies.departments.find((policy) => policy.departmentId === row.id)
                   ?.dining === "till_choice",
             )

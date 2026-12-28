@@ -93,7 +93,7 @@ import {
   setHelpMode,
   MediaQueryController,
 } from "@waitron/ui";
-import { type Dining, type PendingDiscountView } from "@waitron/shared";
+import { type PendingDiscountView } from "@waitron/shared";
 import { TillLanguages } from "./state/till-languages.js";
 import { currentLocale, t } from "./i18n/t.js";
 import { type SentItemRefusal } from "./i18n/sent-item-refusal.js";
@@ -1154,7 +1154,6 @@ export class TillApp extends TillStartup {
   readonly #dishEdited = () => this.#refusals.dishChanged(this.#printBill, this.errorKey);
   /** The draft of an order with no party, which is never saved. */
   #partylessDraft = endingRefusals(new WorkingOrderStore(), this.#dishEdited);
-  #partylessDining: Dining | null = null;
   readonly #partylessOwner = {};
   #partylessScope?: DraftScope<string>;
   #partylessUnsubscribe?: () => void;
@@ -1197,7 +1196,6 @@ export class TillApp extends TillStartup {
     this.#partylessUnsubscribe = undefined;
     this.#partylessDraft.clear();
     this.#partylessDraft = endingRefusals(new WorkingOrderStore(), this.#dishEdited);
-    this.#partylessDining = null;
     this.#syncPartylessDraft();
   }
   readonly #openingHost: TableBillNavigationHost = {
@@ -1220,7 +1218,6 @@ export class TillApp extends TillStartup {
     orderVisit: () => this.#orderVisit,
     nextOrderVisit: () => ++this.#orderVisit,
     partylessDraft: () => this.#partylessDraft,
-    partylessDining: () => this.#partylessDining,
     draftSync: () => this.#draftSync,
     draftReady: () => this.#draftReady,
     tableZoneId: () => this.#tableZoneId,
@@ -1281,8 +1278,6 @@ export class TillApp extends TillStartup {
     chooseBill: (billId) => this.#tableReads.chooseBill(billId),
     refreshFloor: () => this.#floorRead.refresh(),
     reloadOrder: () => this.#tableReads.reloadOrder(),
-    tableBillDining: (billId) => this.#dining.tableBillDining(billId),
-    switchTableDining: (dining) => this.#dining.switchTableDining(dining),
     loadStations: () => this.#stationChoices.loadStations(),
     openingTableId: () => this.openingTableId,
     newlySeated: (table) => this.#tableOpener.newlySeated(table),
@@ -2948,7 +2943,7 @@ export class TillApp extends TillStartup {
     counterRound: this.#counterRound,
     diningChoice: () =>
       this.counterDiningChoice?.orderId === this.#store.id ? this.counterDiningChoice.choice : null,
-    switchDining: (choice) => this.#dining.switchCounterDining(choice, true),
+    switchDining: (choice) => this.#dining.switchCounterDining(choice),
     backToDestination: () => this.renderRoot.querySelector("till-order-destination")?.open(),
     insets: () => this.#payOrderPanePlacement({ billId: this.#store.id, surface: "counter" }),
     removeMarked: (listed) => this.#removeDraftLines(this.#store, listed),
@@ -3117,22 +3112,10 @@ export class TillApp extends TillStartup {
     rates: this.#rates,
     api: () => this.api,
     operatorSession: () => this.#operatorSession,
-    partylessDining: () => this.#partylessDining,
-    tableDining: () => this.#tableDining,
     partyBills: () => this.partyBills,
-    activeTabId: () => this.activeTabId,
-    orderParty: () => this.orderParty,
-    orderVisit: () => this.#orderVisit,
-    tabLines: () => this.tabLines,
     renderRoot: () => this.renderRoot,
-    setPartylessDining: (value) => (this.#partylessDining = value),
     say: (value) => (this.errorKey = value),
     counterExpectedEdit: (id) => this.#counterExpectedEdit(id),
-    billChoiceEdit: (id) => this.#tableChecks.billChoiceEdit(id),
-    onTableRefusal: (error, live) => this.#tableChecks.onTableRefusal(error, live),
-    refreshDraft: () => this.#tableDraftFlow.refresh(),
-    loadPartyBills: () => this.#tableReads.loadPartyBills(),
-    requestUpdate: () => this.requestUpdate(),
   });
 
   #onCounterKitchenNote(event: CustomEvent<SaveKitchenNoteDetail>): void {
@@ -6383,7 +6366,6 @@ export class TillApp extends TillStartup {
         @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#refunds.openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
         @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#finishTable.keepFromBill(event.detail)}
-        @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#dining.onDiningChange(event)}
         @counter-bill-pay=${(event: Event) => void this.#counterBillPay.onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) => this.viewOptions.refundCounter(event.detail.excess)}

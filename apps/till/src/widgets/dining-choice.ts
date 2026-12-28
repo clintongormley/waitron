@@ -1,7 +1,6 @@
-import { html, nothing, type TemplateResult } from "lit";
-import { live } from "lit/directives/live.js";
+import "@waitron/ui/src/components/wt-lozenge.js";
+import { html } from "lit";
 import type { Dining } from "@waitron/shared";
-import "@waitron/ui/src/components/wt-segmented-control.js";
 import type { DiningChoice, ZoneDining } from "../api/menu-api.js";
 import { t } from "../i18n/t.js";
 
@@ -27,38 +26,8 @@ export function diningShown(
   return { dining, switchable: false };
 }
 
-/** `host` re-emits the control's pick as `dining-change`, `detail: { dining }`. Its label is a
- * `floorChipStyles` chip, which the host's styles must include. */
-export function diningControl(
-  shown: DiningShown,
-  host: HTMLElement,
-  disabled = false,
-): TemplateResult | typeof nothing {
-  if (shown === null) return nothing;
-  if (!shown.switchable)
-    return shown.dining === "takeaway"
-      ? html`<span class="chip tone-primary" data-dining-label>${t("dining.takeaway")}</span>`
-      : html`<span class="chip" data-dining-label>${t("dining.eat_in")}</span>`;
-  return html`<wt-segmented-control
-    class="dining"
-    name="dining"
-    label=${t("dining.label")}
-    hide-label
-    ?disabled=${disabled}
-    .value=${live(shown.dining)}
-    .options=${[
-      { value: "eat_in", label: t("dining.eat_in") },
-      { value: "takeaway", label: t("dining.takeaway") },
-    ]}
-    @wt-change=${(event: CustomEvent<{ value: Dining }>) => {
-      event.stopPropagation();
-      host.dispatchEvent(
-        new CustomEvent("dining-change", {
-          detail: { dining: event.detail.value },
-          bubbles: true,
-          composed: true,
-        }),
-      );
-    }}
-  ></wt-segmented-control>`;
+export function diningLabel(dining: Dining) {
+  return html`<wt-lozenge data-dining-label>
+    ${t(dining === "takeaway" ? "dining.takeaway" : "dining.eat_in")}
+  </wt-lozenge>`;
 }

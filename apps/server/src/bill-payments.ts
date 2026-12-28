@@ -485,6 +485,7 @@ async function saveCounterBasket(
     throw new AppError("working_order.not_open", { workingOrderId });
   if (lines.length === 0) throw new AppError("sale.empty_basket", {});
   await createOpenOrder(tx, cfg, workingOrderId, lines, null, {
+    payingBasket: true,
     kitchenNote: basket.kitchenNote,
     zoneId: basket.zoneId,
     creditedTo: operatorId,

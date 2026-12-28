@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
-import { beforeAll, describe, expect, it } from "vitest";
-import { sales, withTransaction, workingOrders } from "@waitron/db";
-import type { Transaction } from "@waitron/db";
+import { beforeAll, describe, expect, it, onTestFinished } from "vitest";
+import { sales, withTransaction } from "@waitron/db";
+import { departmentOf } from "./testing/party-venue.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { createProduct, setTakeawayVatRate } from "@waitron/menu";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -19,7 +19,7 @@ import { issueOrderInvoice } from "./testing/issue-order.js";
 import { createTable } from "./testing/live-table.js";
 import { addTabRound } from "./testing/order-writer-fixture.js";
 import { openPartyTab } from "./testing/serve-line.js";
-import { seedTakeawayProducts } from "./testing/takeaway-menu.js";
+import { seedTakeawayProducts, setDining } from "./testing/takeaway-menu.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { parkOrder } from "./working-order-open.js";
@@ -61,9 +61,6 @@ beforeAll(() =>
   }),
 );
 
-const setDining = (tx: Transaction, orderId: string, dining: Dining) =>
-  tx.update(workingOrders).set({ dining }).where(eq(workingOrders.id, orderId));
-
 /** A counter order parked with these products, then set to `dining` before anything is sent. */
 async function parked(dining: Dining, productIds: string[]): Promise<string> {
   const id = randomUUID();
@@ -80,15 +77,14 @@ async function parked(dining: Dining, productIds: string[]): Promise<string> {
   return id;
 }
 
-/** A table's bill set to `dining` while empty, then given a round of these products. */
-async function tab(dining: Dining, productIds: string[]): Promise<string> {
+async function tab(dining: Dining | undefined, productIds: string[]): Promise<string> {
   return inTx(venue, async (tx) => {
     const table = await createTable(tx, {
       label: `T-${randomUUID().slice(0, 8)}`,
       zoneId: tables.zoneId,
     });
     const { tabId } = await openPartyTab(tx, venue.cfg, { tableId: table.id });
-    await setDining(tx, tabId, dining);
+    if (dining !== undefined) await setDining(tx, tabId, dining);
     await addTabRound(
       tx,
       venue.cfg,
@@ -132,6 +128,63 @@ const TAKEAWAY_BANDS = [
 const ICED_TEA_AT_ZERO = [{ rate: "0.00", base: "1.80", tax: "0.00" }];
 
 const EXPECTED_RATES: Record<Dining, number[]> = { takeaway: [2100, 400], eat_in: [1000, 1000] };
+
+async function fixedDepartment(policy: Dining) {
+  const departmentId = await departmentOf(venue, tables.zoneId);
+  await inTx(venue, (tx) => setDepartmentSalePolicyField(tx, departmentId, "dining", policy));
+  onTestFinished(async () => {
+    await inTx(venue, (tx) =>
+      setDepartmentSalePolicyField(tx, departmentId, "dining", "till_choice"),
+    );
+  });
+}
+
+it("files a new table bill at eat-in rates in a takeaway department", async () => {
+  await fixedDepartment("takeaway");
+  const tabId = await tab(undefined, [menu.cola, menu.cheeseBoard]);
+  await issueOrderInvoice(
+    {
+      db: venue.db,
+      backend: venue.backend,
+      clock: venue.clock,
+      admission: testTradingAdmission(),
+    },
+    venue.cfg,
+    tabId,
+    venue.operatorId,
+  );
+  expect(filedRates(tabId)).toEqual([1000, 1000]);
+});
+
+it.each([
+  ["takeaway", undefined, "takeaway"],
+  ["eat_in", undefined, "eat_in"],
+  ["till_choice", "takeaway", "takeaway"],
+  ["till_choice", "eat_in", "eat_in"],
+] as const)("files a room basket %s / %s as %s", async (policy, dining, expected) => {
+  if (policy !== "till_choice") await fixedDepartment(policy);
+  const url = `/api/service-zones/${tables.zoneId}/offers`;
+  const offers = await send(venue.app, venue.cookie, "GET", url);
+  const start = (offers.json.context as { dining: { startsAs: Dining } }).dining;
+  const id = randomUUID();
+  const sold = await send(venue.app, venue.cookie, "POST", `/api/working-orders/${id}/payments`, {
+    submissionId: randomUUID(),
+    kind: "share",
+    shareOf: 1,
+    method: "cash",
+    tendered: "5.80",
+    dining: dining ?? start.startsAs,
+    basket: {
+      zoneId: tables.zoneId,
+      lines: [menu.cola, menu.cheeseBoard].map((item) => ({
+        menuItemId: tables.offerFor(item),
+        quantity: "1",
+      })),
+    },
+  });
+  expect(sold).toMatchObject({ status: 200 });
+  expect(filedRates(id)).toEqual(EXPECTED_RATES[expected]);
+});
 
 describe("a parked order paid whole", () => {
   it.each(["takeaway", "eat_in"] as const)("files each line %s at its rate", async (dining) => {
@@ -198,8 +251,13 @@ describe("a takeaway bill paid in two amounts", () => {
 });
 
 describe("a takeaway tab closed by issuing its invoice unpaid", () => {
-  it("files each line at its takeaway rate", async () => {
-    const tabId = await tab("takeaway", [menu.cola, menu.cheeseBoard]);
+  it("keeps takeaway rates for an open table bill including a later round", async () => {
+    const tabId = await tab("takeaway", [menu.cola]);
+    await inTx(venue, (tx) =>
+      addTabRound(tx, venue.cfg, tabId, [
+        { menuItemId: tables.offerFor(menu.cheeseBoard), quantity: "1" },
+      ]),
+    );
     await issueOrderInvoice(
       {
         db: venue.db,

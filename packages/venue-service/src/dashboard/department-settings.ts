@@ -37,7 +37,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-tabs.js";
-import "./service-settings-fields.js";
+import { offersDiningStart } from "./service-settings-fields.js";
 import "./departments-list.js";
 import type { ServiceSettingsValue } from "./service-settings-fields.js";
 import type {
@@ -660,6 +660,12 @@ export class DepartmentSettings extends LitElement {
         : {}),
     };
   }
+  private get showsDining() {
+    return !!this.model?.takeawayVat;
+  }
+  private get showsDiningStart() {
+    return offersDiningStart(this.model, this.departmentId, this.draft?.orderStart);
+  }
   private fieldRefusal(error: unknown, submitted: DepartmentSettingsInput) {
     const { code, params } = (error ?? {}) as { code?: string; params?: Record<string, unknown> };
     let field: Field | undefined;
@@ -671,7 +677,7 @@ export class DepartmentSettings extends LitElement {
       "orderStart",
       "paidWhen",
       "collectionNumber",
-      ...(this.model?.takeawayVat ? DINING_FIELDS : []),
+      ...(this.showsDining ? DINING_FIELDS : []),
       "noOrderWarnMinutes",
       "quietWarnMinutes",
       "needsClearing",
@@ -740,8 +746,8 @@ export class DepartmentSettings extends LitElement {
     )
       ? rest
       : { ...rest, estimatedMargin: marginInput(estimatedMargin)! };
-    if (!this.model?.takeawayVat) delete submitted.dining;
-    if (!this.model?.takeawayVat || submitted.dining !== "till_choice")
+    if (!this.showsDining) delete submitted.dining;
+    if (!this.showsDiningStart || submitted.dining !== "till_choice")
       delete submitted.diningStartsAs;
     const description =
       operationDescription !== undefined &&
@@ -1065,11 +1071,12 @@ export class DepartmentSettings extends LitElement {
             <dashboard-service-settings-fields
               .value=${{ ...draft }}
               .errors=${serviceErrors}
-              .takeawayVat=${this.model?.takeawayVat ?? false}
+              .takeawayVat=${this.showsDining}
+              .showDiningStart=${this.showsDiningStart}
               ?disabled=${disabled}
               @service-settings-change=${(e: CustomEvent<{ value: ServiceSettingsValue }>) => {
                 e.stopPropagation();
-                for (const field of this.model?.takeawayVat ? SERVICE_FIELDS : POLICY_FIELDS)
+                for (const field of this.showsDining ? SERVICE_FIELDS : POLICY_FIELDS)
                   if (this.draft![field] !== e.detail.value[field])
                     this.changed(field, e.detail.value[field]);
               }}

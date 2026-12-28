@@ -2,8 +2,7 @@ import { describe, expect, it } from "vitest";
 import { kitchenStations } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { Dining } from "@waitron/shared";
-import { departments, setDepartmentSalePolicyField } from "@waitron/venue-service";
+import { sentTakeawayBill } from "./testing/added-dish.js";
 import { readScopedPassBoard } from "./pass-board.js";
 import { inTx, provisionBillVenue, seatedWith, type BillVenue } from "./testing/bill-venue.js";
 import { boardCards, EVERY } from "./testing/pass-board-probe.js";
@@ -22,16 +21,10 @@ useVenueDb({
   },
 });
 
-async function seatedSelling(dining: Dining): Promise<string> {
-  await inTx(venue, async (tx) => {
-    for (const { id } of await tx.select({ id: departments.id }).from(departments))
-      await setDepartmentSalePolicyField(tx, id, "dining", dining);
-  });
-  return (await seatedWith(venue, "Croquettes")).tabId;
-}
-
 async function twoBills(): Promise<{ eatIn: string; takeaway: string }> {
-  return { eatIn: await seatedSelling("eat_in"), takeaway: await seatedSelling("takeaway") };
+  const eatIn = await seatedWith(venue, "Croquettes");
+  const takeaway = await sentTakeawayBill(venue, "Croquettes");
+  return { eatIn: eatIn.tabId, takeaway: takeaway.tabId };
 }
 
 describe("the kitchen's reads of an order", () => {

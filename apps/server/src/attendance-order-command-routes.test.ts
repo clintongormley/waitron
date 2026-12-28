@@ -1,3 +1,4 @@
+import { offerProducts } from "./testing/zone-offers.js";
 import { cancelBillRequest, closeWithoutPayingPath } from "./testing/cancel-bill.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { closingEditsForTest } from "./testing/party-close-fixture.js";
@@ -74,10 +75,11 @@ const actions = ["place", "cancel", "invoice-choice", "receipt-language", "dinin
 type Action = (typeof actions)[number];
 async function prepare(action: Action) {
   const id = newId();
+  const zoneId = action === "dining" ? (await inTx(v, (tx) => offerProducts(tx))).zoneId : v.zoneId;
   await parkOrder({ db: suite.db }, v.cfg, {
     id,
     operatorId: v.adminId,
-    zoneId: v.zoneId,
+    zoneId,
     lines: [{ menuItemId: v.offerFor("House salad"), quantity: "1" }],
   });
   if (action === "dining")
@@ -85,7 +87,7 @@ async function prepare(action: Action) {
       const [zone] = await tx
         .select({ departmentId: floorZones.departmentId })
         .from(floorZones)
-        .where(eq(floorZones.id, v.zoneId));
+        .where(eq(floorZones.id, zoneId));
       await setDepartmentSalePolicyField(tx, zone!.departmentId!, "dining", "till_choice");
     });
   if (action === "cancel")

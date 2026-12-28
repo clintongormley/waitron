@@ -68,19 +68,76 @@ files:
 
 ## Slice VAT · Table sales
 
-**PR first line — New table orders in Take-away departments now charge eat-in VAT.** Lane L reads this section before work. Owner lands. Independent of #7529, no rebuild.
+27 December, 23:37 · After Lane L’s read, the watcher cleared new table orders.
 
-- [ ] In `dining.ts` always start table orders eat-in and refuse switching them. Show How it sells only with a counter. Test every service, dining and starting choice in `dining.test.ts`, the filed rate once with distinct rates in `order-dining.filing` and only the missing table switch in `till-app-dining`. Preserve recorded sales. Whole transferred takeaway bills stay takeaway (`move-bill.dining`, `docs/backlog/till.md:1623–24`). Mixed line moves and merges retain `order.dining_differs`.
+28 December, 00:43 · The watcher relayed the owner’s decision, “Always eat-in”.
+Lane L reads this fiscal extension before work. Owner lands. Independent of #7529. No database rebuild.
 
-<details><summary>Added lines · 60-250 product, 100-350 tests</summary>
+28 December, 01:44 · The watcher cleared first placement from Menu. Use the destination
+zone for a new bill and the target bill’s rate for an addition. Check the filed rates.
+A bill moved to the Counter without a zone can keep its table service mode, so use
+the table party to decide whether it can switch. Allow 80 more product and 150 more test lines.
+
+28 December, 01:58 · The watcher cleared removing the unused dining event listener
+and using the Counter’s Pay and Send question in tests, allowing 80 more test lines.
+
+28 December, 02:17 · The watcher cleared keeping the rate on a part-paid basket
+when first placed on its own and hiding the choice on an unplaced room basket.
+Allow about 10 more product and 25 more test lines.
+
+28 December, 03:08 · The watcher replaced the 23:10 Dashboard decision. Show **How it sells**
+wherever takeaway VAT applies. Only **Starts as** needs a Counter. A basket paid without a
+table follows the department, even in a dining room. Hide **Eat here** on tables and extend
+the **Take away** strip across the wide order column. Allow 40 more product and 60 more test lines.
+
+**PR first line — New table orders now charge eat-in VAT even in Take-away departments. Tables lose the Take away switch.**
+
+- [ ] **Reuse** the effective zone service in `dining.ts` to start every fresh table bill eat-in, including a second bill. Whole transfers retain the stored choice (`docs/backlog/till.md:1623–24`). Splits copy the source choice (`working-order-open.ts:185–198,232–235`) so splitting a bill does not reprice its dishes. Bills already open as takeaway stay takeaway through later rounds and payment. Never change issued receipts. Keep `order.dining_differs` for moves of dishes and merges between eat-in and takeaway bills.
+- [ ] **Remove the table switch.** Exclude bills attached to a table party in `findOrdersWithDiningChoice`. In `order-dining.ts`, `readOrderDinings` then returns `diningChoice: "none"` and `switchOrderDining` refuses changes with `order.dining_fixed`. Reuse `diningShown` for the read-only **Take away** label. Even an unsent takeaway bill cannot switch back at a table. Keep Counter and collection behaviour. No new UI.
+- [ ] **Till.** Remove the table change handler in `till-dining-switch.ts`, the choice before seating in `till-app.ts`, its replay in `till-table-opening.ts` and the table-only `tableRateQuestion`. Keep the saved label and Counter controls. Replace switch scenarios with checks for the missing control and retain the mixed-bill refusal.
+- [ ] **Dashboard.** As requested by the watcher on 27 December at 23:10, limit **How it sells** and **Starts as** in `department-settings.ts` and `department-setting-search.ts` to departments with an effective Counter zone where takeaway VAT applies. Omit hidden fields on save. A tables-only venue can already **Add zone**, then edit the empty zone and choose **How orders start → Counter service** (`packages/venue-service/src/dashboard/department-dialogs.ts:378–383`, `zone-edit-dialog.ts:367–375`, `service-settings-fields.ts:146–149`).
+- [ ] **Guide.** In all five `guide/*/table-service.md` translations under `{#eat-here-or-take-away}`, limit the choice to Counter orders. Keep the whole-bill transfer rule. Replace the table switch and separate-bill advice with “If a guest at a table wants something to take away, sell it at the **Counter**.”
+- [ ] **Tests.** Keep all service and dining combinations in `dining.test.ts` and include a table in `findOrdersWithDiningChoice`. Test the sent and paid locks with Counter orders, keeping the payment and filing checks. In `order-dining.start`, `.read` and `.switch`, check first, second and split bills, no choice before or after sending, a refused change (409, unchanged revision) and a successful Counter switch. Check no switch before seating or on saved bills in `till-app-dining`, plus table-only and mixed departments in `department-settings` and `department-setting-search`.
+- [ ] Keep `order-dining.filing`’s 10%/10% for a new table bill and 21%/4% for an open takeaway bill with a later round. Seed stored takeaway bills with `testing/takeaway-menu.ts`’s `setDining`. Retain `move-bill.dining`, split invoice, payment and kitchen slip assertions.
+
+<details><summary>Added lines · 60-340 product, 100-605 tests</summary>
 
 Land-check:
-product: 60-250
-tests: 100-350
+product: 60-340
+tests: 100-605
 files:
 - packages/venue-service/src/dining*
 - packages/venue-service/src/dashboard/department*
 - apps/server/src/order-dining*
+- apps/server/src/split-bill.fiscal.test.ts
+- apps/server/src/pay-for-items.converted.test.ts
+- apps/server/src/move-bill.dining.test.ts
+- apps/server/src/move-bill.ts
+- apps/server/src/placement-lines.ts
+- apps/server/src/till-api.allergy-move.test.ts
+- apps/server/src/till-api.counter-round.test.ts
+- apps/server/src/errors.ts
+- apps/server/src/working-order-open.ts
+- apps/till/src/i18n/*
+- packages/module/src/module.ts
+- apps/server/src/custom-item-dining.test.ts
+- apps/server/src/set-menu-dining-switch.test.ts
+- apps/server/src/attendance-order-command-routes.test.ts
+- apps/server/src/testing/added-dish.ts
+- apps/server/src/testing/takeaway-menu.ts
+- apps/server/src/guide/*/table-service.md
+- apps/till/src/screens/till-dining-switch.ts
+- apps/till/src/till-app.ts
+- apps/till/src/state/till-table-opening.ts
+- apps/till/src/state/custom-item-rates*
+- docs/backlog/till.md
+- docs/superpowers/plans/2026-12-27-d-a2523-department-page.md
+- docs/backlog.md
+- apps/till/test/bill-pay-app.ts
+- apps/till/src/till-app-close-counter-bill.test.ts
+- apps/till/src/till-app-counter-adjustments.test.ts
+- apps/till/src/till-app-counter-custom-item*.test.ts
+- apps/till/src/till-app-pay-for-items.test.ts
 - apps/till/src/*dining*
 - apps/till/src/*order*
 - docs/developers/*.md

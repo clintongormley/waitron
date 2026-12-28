@@ -101,7 +101,6 @@ export const galicianOrderEntry = {
   "dead_end.station_closed": "{station} (pechada)",
   "dead_end.title": "Onde se preparan estes pratos?",
   "dining.eat_in": "Para comer aquí",
-  "dining.label": "Para comer aquí ou para levar",
   "dining.switch_failed": "Non se puido cambiar a modalidade do pedido entre comer aquí e levar.",
   "dining.takeaway": "Para levar",
   "equipment.none": "Ningún",

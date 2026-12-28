@@ -7,6 +7,7 @@ import {
   parties,
   sales,
   withTransaction,
+  workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -40,7 +41,7 @@ import { saveDraftForTest } from "./testing/draft-command-fixture.js";
 import { joinTables } from "./testing/table-action-fixture.js";
 import { openGroupedCounterOrder, writeGroupedLines } from "./testing/grouped-counter-order.js";
 import { createTable } from "./testing/live-table.js";
-import { seedTakeawayProducts } from "./testing/takeaway-menu.js";
+import { seedTakeawayProducts, setDining } from "./testing/takeaway-menu.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { splitUnitsWithinOrder } from "./working-order-transfer.js";
@@ -77,9 +78,6 @@ async function departmentsSell(dining: DiningPolicy): Promise<void> {
 }
 
 beforeEach(() => departmentsSell("till_choice"));
-
-const setDining = (tx: Transaction, orderId: string, dining: Dining) =>
-  tx.update(workingOrders).set({ dining }).where(eq(workingOrders.id, orderId));
 
 /** A counter order parked with one of each product, eaten here. */
 async function parked(...productIds: string[]): Promise<string> {
@@ -210,8 +208,25 @@ describe("switching an order's way of selling", () => {
     expect(await orderOf(id)).toEqual(before);
   });
 
+  it("refuses takeaway on an unsent table bill even when the counter offers a choice", async () => {
+    const { tabId } = await unsentTab([{ productId: menu.cola }]);
+    const before = await orderOf(tabId);
+
+    const switched = await switchTo(tabId, "takeaway", { expectedEdit: await editOf(tabId) });
+
+    expect(switched.status).toBe(409);
+    expect(switched.json).toEqual({ code: "order.dining_fixed", params: { dining: "eat_in" } });
+    expect(await orderOf(tabId)).toEqual(before);
+  });
+
   it("refuses once the order's dishes are sent", async () => {
-    const { tabId } = await seatedWith(venue, "Croquettes");
+    const tabId = await parked(menu.cola);
+    await inTx(venue, (tx) =>
+      tx
+        .update(workingOrderLines)
+        .set({ sentAt: venue.clock.now().instant.toISOString() })
+        .where(eq(workingOrderLines.workingOrderId, tabId)),
+    );
     expect(
       venue.db.all(
         sql`select sent_at from working_order_lines where working_order_id = ${tabId} and sent_at is not null`,
@@ -219,7 +234,7 @@ describe("switching an order's way of selling", () => {
     ).toHaveLength(1);
     const before = await orderOf(tabId);
 
-    const switched = await switchTo(tabId, "takeaway", { expectedEdit: await editOf(tabId) });
+    const switched = await switchTo(tabId, "takeaway");
 
     expect(switched.status).toBe(409);
     expect(switched.json).toEqual({ code: "order.dining_locked", params: { reason: "sent" } });
@@ -227,8 +242,8 @@ describe("switching an order's way of selling", () => {
   });
 
   it("is fixed by the first payment, and the rest is paid and filed at the same rates", async () => {
-    const { tabId } = await unsentTab([{ productId: menu.cola }, { productId: menu.cheeseBoard }]);
-    const toTakeaway = await switchTo(tabId, "takeaway", { expectedEdit: await editOf(tabId) });
+    const tabId = await parked(menu.cola, menu.cheeseBoard);
+    const toTakeaway = await switchTo(tabId, "takeaway");
     expect(toTakeaway.status).toBe(200);
     const path = `/api/working-orders/${tabId}/payments`;
     const pay = (amount: string) =>
@@ -245,7 +260,7 @@ describe("switching an order's way of selling", () => {
     expect([first.status, first.json.invoice]).toEqual([200, undefined]);
     const before = await orderOf(tabId);
 
-    const back = await switchTo(tabId, "eat_in", { expectedEdit: await editOf(tabId) });
+    const back = await switchTo(tabId, "eat_in");
 
     expect(back.status).toBe(409);
     expect(back.json).toEqual({ code: "order.dining_locked", params: { reason: "paid" } });
@@ -441,9 +456,7 @@ describe("moving dishes between a party's bills", () => {
 
   it("refuses merging a takeaway bill into one eaten here", async () => {
     const { main, second } = await twoBills();
-    expect(
-      (await switchTo(second, "takeaway", { expectedEdit: await editOf(second) })).status,
-    ).toBe(200);
+    await inTx(venue, (tx) => setDining(tx, second, "takeaway"));
 
     const merged = await post(`/api/bills/${main}/merge`, { fromBillId: second });
 
@@ -457,9 +470,7 @@ describe("moving dishes between a party's bills", () => {
 
   it("refuses moving a dish from a bill eaten here to a takeaway one", async () => {
     const { main, second } = await twoBills();
-    expect(
-      (await switchTo(second, "takeaway", { expectedEdit: await editOf(second) })).status,
-    ).toBe(200);
+    await inTx(venue, (tx) => setDining(tx, second, "takeaway"));
 
     const moved = await post(`/api/bills/${main}/move-dishes`, {
       toBillId: second,
@@ -477,9 +488,7 @@ describe("moving dishes between a party's bills", () => {
   it("moves and merges between two takeaway bills, both lines ending on the main bill", async () => {
     const { main, second } = await twoBills();
     for (const bill of [main, second]) {
-      expect((await switchTo(bill, "takeaway", { expectedEdit: await editOf(bill) })).status).toBe(
-        200,
-      );
+      await inTx(venue, (tx) => setDining(tx, bill, "takeaway"));
     }
     const [cola] = storedLines(main);
 
@@ -553,9 +562,7 @@ describe("splitting a table with loose dishes", () => {
 
   it("puts a takeaway bill's loose dishes on a new takeaway bill, filed at the takeaway rate", async () => {
     const { partyId, tabId, second } = await joinedParty();
-    expect((await switchTo(tabId, "takeaway", { expectedEdit: await editOf(tabId) })).status).toBe(
-      200,
-    );
+    await inTx(venue, (tx) => setDining(tx, tabId, "takeaway"));
     const [cola] = storedLines(tabId);
 
     const result = await splitLoose(partyId, second, [{ billId: tabId, lineIds: [cola!.id] }]);
@@ -594,9 +601,7 @@ describe("splitting a table with loose dishes", () => {
           })
         ).billId,
     );
-    expect((await switchTo(tabId, "takeaway", { expectedEdit: await editOf(tabId) })).status).toBe(
-      200,
-    );
+    await inTx(venue, (tx) => setDining(tx, tabId, "takeaway"));
     const before = [storedLines(tabId), storedLines(eatenHere)];
 
     await expect(

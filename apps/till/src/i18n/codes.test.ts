@@ -1734,8 +1734,8 @@ it("tells the till why sales are paused during shutdown", () => {
 it.each([
   [
     "order.dining_fixed",
-    "This department sells every order one way, so eat here or take away cannot be chosen for this order",
-    "Este departamento vende todos sus pedidos de una sola forma, así que no se puede elegir para tomar aquí o para llevar en este pedido",
+    "You cannot choose eat here or take away for this order",
+    "En este pedido no se puede elegir para tomar aquí o para llevar",
   ],
   [
     "order.dining_locked",
@@ -1764,13 +1764,13 @@ it("explains why a custom item blocks the switch to takeaway (A1564)", () => {
 it.each([
   [
     "eat_in",
-    "This order is sold to eat here, and its department does not let the till switch it to take away",
-    "Este pedido se vende para tomar aquí y su departamento no deja que la caja lo cambie a para llevar",
+    "This order is sold to eat here and cannot be changed to take away",
+    "Este pedido se vende para tomar aquí y no se puede cambiar a para llevar",
   ],
   [
     "takeaway",
-    "This order is sold to take away, and its department does not let the till switch it to eat here",
-    "Este pedido se vende para llevar y su departamento no deja que la caja lo cambie a para tomar aquí",
+    "This order is sold to take away and cannot be changed to eat here",
+    "Este pedido se vende para llevar y no se puede cambiar a para tomar aquí",
   ],
 ])(
   "names the way an order.dining_fixed order is sold (%s), in English and Spanish (A1522)",

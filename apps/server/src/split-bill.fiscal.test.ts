@@ -13,7 +13,8 @@ import {
   createProduct,
   setTakeawayVatRate,
 } from "@waitron/menu";
-import { departments } from "@waitron/venue-service";
+import { setDining } from "./testing/takeaway-menu.js";
+import { addTabRound } from "./testing/order-writer-fixture.js";
 import { VerifactuBackend, verifactuRecords } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { hashPassword, hashPin } from "@waitron/identity";
@@ -93,7 +94,7 @@ interface Seeded {
 
 /**
  * Stand up a fresh chained venue + registered SIF, then seed the two-product menu and one
- * dining table. With `takeaway`, the department sells only takeaway, so Water and Ham file at
+ * dining table. With `takeaway`, Water and Ham taken away file at
  * different rates.
  */
 async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<Seeded> {
@@ -145,7 +146,6 @@ async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<Seeded> {
       unitPrice: "1.50",
     });
     if (opts.takeaway) {
-      await tx.update(departments).set({ dining: "takeaway" });
       await setTakeawayVatRate(tx, water.id, "21.00");
     }
     await assignMenuToVenue(tx, cat.id);
@@ -183,9 +183,12 @@ async function splitIntoThreeChecks(
   const ham = { productId: hamId, quantity: "0.300" };
   // Each water becomes its own line, so line 1 is the ham and lines 2–4 the waters;
   // check A takes 1–2.
-  const { tabId } = await asApp((tx) =>
-    openPartyTab(tx, cfg, { tableId, lines: offers.toOfferLines([ham, water]) }),
-  );
+  const { tabId } = await asApp(async (tx) => {
+    const opened = await openPartyTab(tx, cfg, { tableId });
+    await setDining(tx, opened.tabId, "takeaway");
+    await addTabRound(tx, cfg, opened.tabId, offers.toOfferLines([ham, water]));
+    return opened;
+  });
   const { billId: a } = await asApp((tx) =>
     splitPartyBill(tx, cfg, tabId, [{ lineNo: 1 }, { lineNo: 2 }]),
   );
@@ -281,6 +284,7 @@ describe("split-bill: pay each check files its own record", () => {
     ]);
     const { tabId } = await asApp(async (tx) => {
       const opened = await openPartyTab(tx, cfg, { tableId });
+      await setDining(tx, opened.tabId, "takeaway");
       await writeGroupedLines(tx, cfg, opened.tabId, lines);
       return opened;
     });

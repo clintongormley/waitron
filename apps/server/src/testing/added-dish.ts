@@ -1,3 +1,4 @@
+import { setDining } from "./takeaway-menu.js";
 import { randomUUID } from "node:crypto";
 import { readBillEditState } from "../bill-editing.js";
 import { inTx, partyRevisionOf, seatedWith, send, type BillVenue } from "./bill-venue.js";
@@ -30,5 +31,12 @@ export async function addDish(
 export async function seatedWithOneHeld(venue: BillVenue, sent: string[], held: string) {
   const party = await seatedWith(venue, ...sent);
   await addDish(venue, party, venue.offerFor(held));
+  return party;
+}
+
+export async function sentTakeawayBill(venue: BillVenue, name: string) {
+  const party = await seatedWith(venue);
+  await inTx(venue, (tx) => setDining(tx, party.tabId, "takeaway"));
+  await addDish(venue, party, venue.offerFor(name), "fire");
   return party;
 }

@@ -720,16 +720,18 @@ export interface VenueServiceContribution {
     tx: Transaction,
     zoneId: string,
     requested: Dining | undefined,
+    source?: "basket",
   ): Promise<Dining>;
   /** How a zone sells and the way a new order there starts, from its sale policy and whether the
    *  region charges takeaway VAT; null where it does not. Reads nothing. */
   diningStartOf(
     zone: Pick<EffectiveSalePolicy, "orderStart" | "dining" | "diningStartsAs">,
     takeawayVat: boolean,
+    source?: "basket",
   ): DiningStart | null;
   /** Whether the venue's region charges a different VAT rate on food taken away. */
   venueChargesTakeawayVat(tx: Transaction): Promise<boolean>;
-  /** Of the named orders, those whose department leaves the way to the till, in a region that
+  /** Orders without a table party whose department leaves the way to the till in a region that
    *  charges takeaway VAT; read at once. */
   findOrdersWithDiningChoice(
     tx: Transaction,

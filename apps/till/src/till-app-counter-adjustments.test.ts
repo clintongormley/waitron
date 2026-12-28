@@ -1,3 +1,4 @@
+import { chooseCounterDining } from "../test/bill-pay-app.js";
 import { navigate } from "../test/floor-navigation.js";
 import { formMessageOf } from "@waitron/ui/src/test-helpers.js";
 import { sheetRefusal } from "./widgets/test-helpers.js";
@@ -2124,12 +2125,17 @@ describe("till-app: comping a stored counter order", () => {
       switchDining: vi.fn().mockRejectedValue({ code: "order.dining_locked", reason: "sent" }),
       retrieveWorkingOrder: vi
         .fn()
-        .mockResolvedValueOnce(heldOrder(4))
+        .mockResolvedValueOnce({ ...heldOrder(4), diningChoice: "open" })
         .mockRejectedValue(new TypeError("Read reply lost")),
     });
     emit(counter(el), "place-order");
     await flush(el);
-    emit(counter(el), "dining-change", { dining: "takeaway" });
+    el.shadowRoot!.querySelector("till-late-send-dialog")!
+      .shadowRoot!.querySelector<HTMLElement>("[data-confirm]")!
+      .click();
+    await flush(el);
+    expect(placeOrder).toHaveBeenCalledOnce();
+    await chooseCounterDining(el);
     await flush(el);
 
     expect(banner(el)?.textContent).toContain(t("held.reread_failed"));
@@ -7103,13 +7109,16 @@ describe("till-app: a dish tapped on a locked Counter order", () => {
 
   it("takes the refusal down when the Counter reads the order again", async () => {
     const reload = deferred<ReturnType<typeof heldOrder>>();
-    const reread = vi.fn().mockResolvedValueOnce(heldOrder(4)).mockReturnValueOnce(reload.promise);
+    const reread = vi
+      .fn()
+      .mockResolvedValueOnce({ ...heldOrder(4), diningChoice: "open" })
+      .mockReturnValueOnce(reload.promise);
     const el = await phoneCounter({
       retrieveWorkingOrder: reread,
       switchDining: vi.fn().mockResolvedValue({ revision: 5 }),
     });
     counter(el).store.holdEditsUntilLoad();
-    emit(counter(el), "dining-change", { dining: "takeaway" });
+    await chooseCounterDining(el);
     await vi.waitFor(() => expect(reread).toHaveBeenCalledTimes(2));
     await tap(el, "Croquettes");
     expect(banner(el)?.textContent).toContain(t("held.reread_failed"));

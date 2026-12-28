@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import type { TabLine } from "../api/kitchen-api.js";
 import type { TillProduct } from "../api/menu-api.js";
 import type { OrderLine } from "./working-order.js";
 import { WorkingOrderStore } from "./working-order.js";
@@ -9,7 +8,6 @@ import {
   basketRatesChosen,
   rateRefusalLineIds,
   switchAskingRates,
-  tableRateQuestion,
   unratedCustomLines,
 } from "./custom-item-rates.js";
 
@@ -58,56 +56,6 @@ describe("the questions", () => {
     expect(question.lineIds).toEqual({ "line:gone": ["gone", "gone"] });
   });
 
-  it("on a table, keeps two items of different prices apart and names an unlisted line generically", () => {
-    const listed = (id: string, unitPriceGross: string) =>
-      ({ id, name: "Cake", unitPriceGross }) as TabLine;
-    const question = tableRateQuestion(
-      ["a", "b", "c"],
-      [listed("a", "5.00"), listed("b", "6.00")],
-      "Custom item",
-    );
-    expect(question.items.map(({ name }) => name)).toEqual(["Cake (1)", "Cake (2)", "Custom item"]);
-    expect(Object.values(question.lineIds)).toEqual([["a"], ["b"], ["c"]]);
-  });
-});
-
-describe("a table's items", () => {
-  it("asks each item rung on its own apart, however alike, numbering those that share a name", () => {
-    const lines = [
-      { id: "a", name: "Cake", unitPriceGross: "5.00", portionGroup: "g1" },
-      { id: "b", name: "Cake", unitPriceGross: "5.00", portionGroup: "g1" },
-      { id: "c", name: "Cake", unitPriceGross: "5.00", portionGroup: "g2" },
-      { id: "d", name: "Cake", unitPriceGross: "5.00" },
-      { id: "e", name: "Pie", unitPriceGross: "5.00", portionGroup: "g3" },
-    ] as TabLine[];
-    const question = tableRateQuestion(["a", "b", "c", "d", "e"], lines, "Custom item");
-    expect(question.items.map(({ name, price }) => [name, price])).toEqual([
-      ["Cake (1)", "5.00"],
-      ["Cake (2)", "5.00"],
-      ["Cake (3)", "5.00"],
-      ["Pie", "5.00"],
-    ]);
-    expect(Object.values(question.lineIds)).toEqual([["a", "b"], ["c"], ["d"], ["e"]]);
-  });
-});
-
-describe("a comped portion", () => {
-  it("on a table, stays with its item, asked by its list price", () => {
-    const lines = [
-      { id: "a", name: "Cake", unitPriceGross: "5.00", portionGroup: "g1" },
-      {
-        id: "b",
-        name: "Cake",
-        unitPriceGross: "0.00",
-        listUnitPriceGross: "5.00",
-        portionGroup: "g1",
-      },
-    ] as TabLine[];
-    const question = tableRateQuestion(["a", "b"], lines, "Custom item");
-    expect(question.items).toEqual([{ key: expect.any(String), name: "Cake", price: "5.00" }]);
-    expect(Object.values(question.lineIds)).toEqual([["a", "b"]]);
-  });
-
   it("in the basket, numbers items that share a name, stored or unsaved", () => {
     const row = (name: string, id?: string): OrderLine => ({
       ...unsaved(name),
@@ -130,7 +78,7 @@ describe("a comped portion", () => {
 });
 
 describe("switchAskingRates", () => {
-  const question = (lineIds: string[]) => tableRateQuestion(lineIds, [], "Custom item");
+  const question = (lineIds: string[]) => basketRateQuestion(lineIds, [], "Custom item");
 
   it("throws any other refusal as it came, and asks nothing", async () => {
     const ask = vi.fn();

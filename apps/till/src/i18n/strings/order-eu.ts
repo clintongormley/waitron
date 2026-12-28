@@ -98,7 +98,6 @@ export const basqueOrderEntry = {
   "dead_end.station_closed": "{station} (itxita)",
   "dead_end.title": "Non prestatu behar dira plater hauek?",
   "dining.eat_in": "Hemen hartzeko",
-  "dining.label": "Hemen hartzeko edo eramateko",
   "dining.switch_failed":
     "Ezin izan da eskaera hemen hartzekotik eramatekora aldatu, ezta alderantziz ere.",
   "dining.takeaway": "Eramateko",

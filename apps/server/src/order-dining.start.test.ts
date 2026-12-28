@@ -311,7 +311,7 @@ describe("the way a zone's offers say a new order starts", () => {
     },
   );
 
-  it("a table zone in a till-choice department starting takeaway starts eaten here", async () => {
+  it("a room basket starts eat-in and offers the choice at Pay", async () => {
     await departmentsSell("till_choice", "takeaway");
     expect(await contextDining(tables.zoneId)).toEqual({
       policy: "till_choice",

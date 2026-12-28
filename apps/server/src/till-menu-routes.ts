@@ -109,7 +109,10 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const takeawayVat = await VENUE_SERVICE.venueChargesTakeawayVat(tx);
         const at = new Date();
         return {
-          context: { ...context, dining: VENUE_SERVICE.diningStartOf(policy, takeawayVat) },
+          context: {
+            ...context,
+            dining: VENUE_SERVICE.diningStartOf(policy, takeawayVat, "basket"),
+          },
           zones: (await VENUE_SERVICE.listServiceZones(tx)).filter((zone) =>
             counters.some((counter) => counter.id === zone.id),
           ),
@@ -140,7 +143,10 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const takeawayVat = await VENUE_SERVICE.venueChargesTakeawayVat(tx);
         const at = new Date();
         return {
-          context: { ...context, dining: VENUE_SERVICE.diningStartOf(policy, takeawayVat) },
+          context: {
+            ...context,
+            dining: VENUE_SERVICE.diningStartOf(policy, takeawayVat, "basket"),
+          },
           ...(await withPublicationStatus(
             tx,
             zoneId,
@@ -185,6 +191,7 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const dining = VENUE_SERVICE.diningStartOf(
           await VENUE_SERVICE.resolveSalePolicy(tx, zone),
           setupRead.setup.takeawayVat,
+          "basket",
         );
         return { state: { ...menuState, defaultMenuId, dining }, setupRead };
       });
@@ -341,7 +348,12 @@ export function mountTillMenuRoutes(app: Hono, deps: TillApiDeps, log: Logger): 
         const orderDining = async () =>
           (dining ??=
             order?.dining ??
-            (await VENUE_SERVICE.resolveOrderDining(tx, zoneId!, requestedDining)));
+            (await VENUE_SERVICE.resolveOrderDining(
+              tx,
+              zoneId!,
+              requestedDining,
+              body.step === "pay" ? "basket" : undefined,
+            )));
         if (
           sends &&
           order === undefined &&

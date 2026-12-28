@@ -1827,7 +1827,7 @@ it("hides each switch's visible hint from screen readers, which hear it as the s
   }
 });
 
-function diningBox(el: DepartmentSettings, name: "dining" | "diningStartsAs") {
+function diningBox(el: DepartmentSettings, name: "orderStart" | "dining" | "diningStartsAs") {
   return el
     .shadowRoot!.querySelector("dashboard-service-settings-fields")!
     .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-segmented-control"]>(
@@ -1836,13 +1836,33 @@ function diningBox(el: DepartmentSettings, name: "dining" | "diningStartsAs") {
 }
 async function chooseDining(
   el: DepartmentSettings,
-  name: "dining" | "diningStartsAs",
+  name: "orderStart" | "dining" | "diningStartsAs",
   value: string,
 ) {
   await chooseOption(diningBox(el, name)!, value);
   await el.updateComplete;
   await el.shadowRoot!.querySelector("dashboard-service-settings-fields")!.updateComplete;
 }
+
+it.each([
+  ["table", "counter"],
+  ["counter", "table"],
+] as const)("changes from %s to %s before saving the department", async (from, to) => {
+  const view = structuredClone(model);
+  view.takeawayVat = true;
+  view.zones = view.zones.filter((zone) => zone.id === "z2");
+  view.zones[0]!.serviceMode = from === "counter" ? "prepay" : "table_tab";
+  Object.assign(view.salePolicies.departments[0]!, {
+    orderStart: from,
+    dining: "till_choice",
+    diningStartsAs: "takeaway",
+  });
+  const { el } = await mount(view);
+  await selectDepartmentTab(el, "service");
+  await chooseDining(el, "orderStart", to);
+  expect(diningBox(el, "dining")?.value).toBe("till_choice");
+  expect(diningBox(el, "diningStartsAs")?.value).toBe(to === "counter" ? "takeaway" : undefined);
+});
 
 it("with takeaway VAT the Service tab asks how the department sells and saves that change alone", async () => {
   const view = structuredClone(model);
@@ -1913,6 +1933,29 @@ it("draws a department's stored way of selling", async () => {
   expect(diningBox(el, "diningStartsAs")!.value).toBe("takeaway");
   await chooseDining(el, "dining", "takeaway");
   expect(diningBox(el, "diningStartsAs")).toBeNull();
+});
+
+it("shows only How it sells when the only counter belongs to another department", async () => {
+  const view = structuredClone(model);
+  view.takeawayVat = true;
+  view.zones = view.zones.filter((zone) => zone.id !== "z1");
+  view.salePolicies.zones = view.salePolicies.zones.filter((zone) => zone.zoneId !== "z1");
+  Object.assign(view.salePolicies.departments[0]!, {
+    dining: "till_choice",
+    diningStartsAs: "takeaway",
+  });
+  const { el, writes } = await mount(view);
+  await selectDepartmentTab(el, "service");
+  const fields = el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
+  await fields.updateComplete;
+  expect(fields.shadowRoot!.querySelector("[name=orderStart]")).not.toBeNull();
+  expect.soft(diningBox(el, "dining")?.value).toBe("till_choice");
+  expect.soft(diningBox(el, "diningStartsAs")).toBeNull();
+  await change(el, "tradingName", "Casa revised");
+  save(el).click();
+  await expect.poll(() => writes.length).toBe(1);
+  expect(writes[0]!.body).toHaveProperty("dining", "till_choice");
+  expect(writes[0]!.body).not.toHaveProperty("diningStartsAs");
 });
 
 it("without takeaway VAT draws neither choice and a save names neither", async () => {

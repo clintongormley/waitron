@@ -65,7 +65,7 @@ import {
   type BillSetMenuState,
   type Dining,
 } from "@waitron/shared";
-import { diningControl, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
+import { diningLabel, diningShown, type UnreadDiningChoice } from "../widgets/dining-choice.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { type MenuFilters, EMPTY_MENU_FILTERS } from "../menu-filter.js";
 import { WorkingOrderStore, type OrderLine } from "../state/working-order.js";
@@ -1420,8 +1420,8 @@ export class TillTableOrderScreen extends LitElement {
 
   #orderLead(): TemplateResult | typeof nothing {
     const dining = diningShown(this.dining, this.diningChoice, this.diningStart);
-    if (this.sentSelection.selecting || dining === null) return nothing;
-    return html`<div class="order-lead">${diningControl(dining, this)}</div>`;
+    if (this.sentSelection.selecting || dining?.dining !== "takeaway") return nothing;
+    return html`<div class="order-lead">${diningLabel(dining.dining)}</div>`;
   }
 
   #orderRows(draft: WorkingOrderStore): TemplateResult {

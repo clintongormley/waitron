@@ -1646,16 +1646,22 @@ there. You keep your edits on the other tabs.
 
 ## Sell food eaten here or taken away {#eat-here-or-take-away}
 
-Where takeaway food is charged a different VAT, a department's **Service** tab in the dashboard
-asks **How it sells**: **Eaten in**, **Taken away** or **Chosen on the till**. With **Chosen on the
-till**, staff choose for each order, and **Starts as** sets how a counter order begins; a table
-order starts eaten here. Orders already open keep their way when you change this.
+Where takeaway food attracts a different VAT rate, open the department’s **Service** tab in the
+Dashboard. **How it sells** offers **Eaten in**, **Taken
+away** or **Chosen on the till**. If the department has a **Counter** and you choose **Chosen on the till**, **Starts as** sets the default
+for Counter orders. Open orders keep their original choice.
 
 At the **Counter**, choose **Eat here** or **Take away** when you press **Pay**, even for
 a drink you pour yourself. If you send the order first, choose at **Send**. Pay keeps that choice.
-At a table, choose above the order before you send it or take payment.
-A bill keeps its way when it moves to another table or department, so ring up anything to take away
-from a meal eaten here on a takeaway bill of its own.
+
+With **Chosen on the till**, you also choose at **Pay** if the order has no table, even in a dining room.
+
+Every new bill at a table is **Eat here**. If a guest at a table wants something to take
+away, sell it at the **Counter**.
+
+Moving a whole bill to another table or department keeps its original choice. If you move a
+takeaway bill to a table, open a new bill there for anything the guest orders to eat at the
+table.
 
 ## Name a bill {#bill-names}
 

@@ -1,3 +1,4 @@
+import { chooseCounterDining } from "../test/bill-pay-app.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TillApp } from "./till-app.js";
 import "./till-app.js";
@@ -2317,13 +2318,13 @@ describe("a changed half-price order says no sum until the box gives it", () => 
     expect(api.updateWorkingOrder).toHaveBeenCalledTimes(2);
   });
 
-  it("after a switch to eat in, which leaves a new dish unsaved", async () => {
-    const { el, add, store, pay } = await halfPrice();
+  it("after switching to eat in and back, which leaves a new dish unsaved", async () => {
+    const { el, add, store, pay } = await halfPrice(["soup"], { order: { diningChoice: "open" } });
     for (const [revision, says] of [
       [5, "Pay €15.00"],
       [6, "Pay"],
     ] as const) {
-      emit(counter(el), "dining-change", { dining: "eat_in" });
+      await chooseCounterDining(el, revision === 6);
       await expect.poll(() => store.revision).toBe(revision);
       await flush(el, 6);
       expect(pay()).toBe(says);

@@ -1,3 +1,4 @@
+import { chooseCounterDining } from "../test/bill-pay-app.js";
 import { reopenSentOrder } from "../test/window-back.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
@@ -1450,7 +1451,7 @@ describe("a custom item's approval at Pay", () => {
 
     it("asks a takeaway basket's rate only after a right PIN", async () => {
       const { el, counter } = await approvalGone();
-      emit(counter(), "dining-change", { dining: "takeaway" });
+      counter().store.setDiningStart({ policy: "takeaway", startsAs: "takeaway" });
       await flush(el);
       const answers: boolean[] = [];
       emit(tender(counter()), "check-before-tender", {
@@ -2368,6 +2369,8 @@ describe("a custom item's approval at Pay", () => {
         offers: { ...offers, context: { ...offers.context, serviceMode: "ticket_then_pay" } },
         api: {
           ...stored,
+          pay: vi.fn().mockResolvedValue({ outcome: "declined" }),
+          getTill: readerTill,
           askSaleDeadEnds: noDeadEnds,
           placeOrder: vi.fn().mockResolvedValue({ id: "wo-1", status: "placed" }),
           updateWorkingOrder,
@@ -2379,11 +2382,14 @@ describe("a custom item's approval at Pay", () => {
         name: "Birthday cake",
         price: "12.50",
       });
+      counter().store.setDiningStart({ policy: "till_choice", startsAs: "eat_in" });
+      await collect(el, counter());
+      expect(counter().store.editsHeldFor).toBe("unread");
       emit(counter(), "place-order");
       await flush(el, 8);
       expect(counter().store.editsLocked).toBe(true);
       const reads = stored.retrieveWorkingOrder.mock.calls.length;
-      emit(counter(), "dining-change", { dining: "takeaway" });
+      await chooseCounterDining(el);
       await flush(el, 8);
       expect(stored.retrieveWorkingOrder.mock.calls.length).toBeGreaterThan(reads);
       expect(counter().store.editsLocked).toBe(true);
@@ -2548,7 +2554,12 @@ describe("a custom item's approval at Pay", () => {
       const { el, counter, update } = await reopened(
         [storedCustom("l1")],
         [listedCustom("l1", 1)],
-        { switchDining },
+        {
+          switchDining,
+          retrieveWorkingOrder: vi
+            .fn()
+            .mockResolvedValue({ ...parked([storedCustom("l1")]), diningChoice: "open" }),
+        },
       );
       vi.mocked(counter().api.retrieveWorkingOrder).mockRejectedValue({
         code: "server.internal",
@@ -2560,7 +2571,7 @@ describe("a custom item's approval at Pay", () => {
       expect(update).toHaveBeenCalledOnce();
       expect(text(appRefusal(el))).toContain(t("held.reread_failed"));
       expect(counter().store.editsLocked).toBe(true);
-      emit(counter(), "dining-change", { dining: "takeaway" });
+      await chooseCounterDining(el);
       await flush(el, 8);
       expect(switchDining).toHaveBeenCalledOnce();
       expect(counter().store.editsLocked).toBe(true);
