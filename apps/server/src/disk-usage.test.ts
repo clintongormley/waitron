@@ -41,6 +41,38 @@ async function fill(path: string, bytes: number): Promise<void> {
 }
 
 describe("readDiskUsage", () => {
+  it("separates previous setups from other files only when requested", async () => {
+    const setAsideDir = join(root, "records", "set-aside");
+    const old = join(setAsideDir, "previous", "venue");
+    await mkdir(old, { recursive: true });
+    await fill(join(old, "venue.db"), 300);
+    await fill(join(venueDir, "venue.db"), 100);
+    const deps = { venueDir, logDir, backupDirs: [], statfs: disk(1000, 0, 0) };
+
+    expect(await readDiskUsage(deps)).toMatchObject({ otherBytes: 900 });
+    expect(await readDiskUsage({ ...deps, setAsideDir })).toMatchObject({
+      databaseBytes: 100,
+      setAsideBytes: 300,
+      otherBytes: 600,
+    });
+  });
+
+  it("counts no previous setup on this disk when the folder is on another disk", async () => {
+    const setAsideDir = join(root, "set-aside");
+    await mkdir(setAsideDir);
+    await fill(join(setAsideDir, "old"), 200);
+    const device = (await stat(venueDir)).dev;
+    const usage = await readDiskUsage({
+      venueDir,
+      logDir,
+      backupDirs: [],
+      setAsideDir,
+      deviceOf: async (dir) => (dir === setAsideDir ? device + 1 : device),
+      statfs: disk(1000, 0, 0),
+    });
+    expect(usage).toMatchObject({ setAsideBytes: 0, otherBytes: 1000 });
+  });
+
   it("splits the disk's used space into the database, backups, logs and the rest", async () => {
     await fill(join(venueDir, "venue.db"), 600);
     await mkdir(join(venueDir, "sub"));
