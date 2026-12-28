@@ -274,7 +274,11 @@ export function mountManagementAccountRoutes(
       }
       if (completion.session === null) clearManagementCookie(c);
       else setManagementCookie(c, completion.session.token, secureCookie(c));
-      return c.json({ personId: completion.personId, authenticated: completion.session !== null });
+      return c.json({
+        personId: completion.personId,
+        authenticated: completion.session !== null,
+        offerPasskey: completion.offerPasskey,
+      });
     }),
   );
 

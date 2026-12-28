@@ -774,7 +774,7 @@ export class LoginScreen extends LitElement {
       const completion = invitation
         ? this.api.completeInvitationByCode({ ...credentials, pin: this.pin })
         : this.api.completePasswordResetByCode(credentials);
-      if (invitation) this.authenticationSubmitted?.(completion);
+      if (invitation || this.outside) this.authenticationSubmitted?.(completion);
       const out = await completion;
       if (!this.#current(generation)) return;
       this.busy = false;
@@ -784,11 +784,12 @@ export class LoginScreen extends LitElement {
         this.password = submittedPassword;
         const login: CompletedLogin = {
           personId: out.personId,
-          accountSetup: true,
+          accountSetup: invitation,
           loginMethod: "password",
           rememberEmail: false,
         };
-        if (this.continuation) this.#announceLogin(login);
+        if (this.continuation || ("offerPasskey" in out && !out.offerPasskey))
+          this.#announceLogin(login);
         else this.#offerPasskey(login);
       } else {
         this.offerAfterLogin = !this.outside;

@@ -4786,27 +4786,29 @@ it("outside, asks for both proofs together and keeps just the password on refusa
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "one-time-code")));
 });
 
-it("outside, spends the recovery code at login and returns to sign-in on reset refusal", async () => {
+it.each([true, false])("outside reset signs in on Save (offer %s)", async (offerPasskey) => {
   const api = stubApi({
     getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
     login: vi.fn().mockResolvedValue({ changeRequired: "password_reset" }),
     completePasswordResetByCode: vi
       .fn()
       .mockRejectedValueOnce({ code: "password.invalid" })
-      .mockResolvedValue({ authenticated: false, personId: "p1" }),
+      .mockResolvedValue({ authenticated: true, personId: "p1", offerPasskey }),
   });
   const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+  const loggedIn = vi.fn();
+  el.addEventListener("logged-in", loggedIn);
   await openPassword(el);
   expect(field(el, "one-time-code")).not.toBeNull();
   click(el, "switch-factor");
   await flush(el);
-  input(el, "password", "012345");
+  input(el, "password", "K7MQ-4XPD-9RTW");
   input(el, "one-time-code", "my-recovery-code");
   click(el, "submit");
   await flush(el);
   expect(api.login).toHaveBeenCalledWith({
     email: "owner@x.com",
-    password: "012345",
+    password: "K7MQ-4XPD-9RTW",
     recoveryCode: "my-recovery-code",
   });
   expect(field(el, "one-time-code")).toBeNull();
@@ -4814,14 +4816,15 @@ it("outside, spends the recovery code at login and returns to sign-in on reset r
   input(el, "repeat-password", "replacement");
   click(el, "save-reset-password");
   await flush(el);
-  const credentials = { email: "owner@x.com", code: "012345", password: "replacement" };
+  const credentials = { email: "owner@x.com", code: "K7MQ-4XPD-9RTW", password: "replacement" };
   expect(api.completePasswordResetByCode).toHaveBeenCalledExactlyOnceWith(credentials);
+  expect(loggedIn).not.toHaveBeenCalled();
   expect(await bottomOf(el)).toBe(t("login.failed"));
   expect(field(el, "new-password")).toBeNull();
   expect(field(el, "password").value).toBe("");
   expect(field(el, "one-time-code").value).toBe("");
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field(el, "password")));
-  input(el, "password", "012345");
+  input(el, "password", "K7MQ-4XPD-9RTW");
   input(el, "one-time-code", "123456");
   click(el, "submit");
   await flush(el);
@@ -4830,13 +4833,22 @@ it("outside, spends the recovery code at login and returns to sign-in on reset r
   click(el, "save-reset-password");
   await flush(el);
   expect(api.completePasswordResetByCode).toHaveBeenLastCalledWith(credentials);
-  expect(field(el, "one-time-code").value).toBe("");
-  vi.mocked(api.login).mockResolvedValueOnce({ personId: "p1", offerPasskey: false });
-  input(el, "password", "replacement");
-  input(el, "one-time-code", "234567");
-  click(el, "submit");
-  await flush(el);
-  expect(el.shadowRoot!.querySelector("[data-test=setup-passkey]")).toBeNull();
+  expect(api.login).toHaveBeenCalledTimes(2);
+  expect(!!el.shadowRoot!.querySelector("[data-test=setup-passkey]")).toBe(offerPasskey);
+  if (offerPasskey) {
+    click(el, "skip-passkey");
+    await flush(el);
+  }
+  expect(loggedIn).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({
+      detail: {
+        personId: "p1",
+        accountSetup: false,
+        loginMethod: "password",
+        rememberEmail: false,
+      },
+    }),
+  );
 });
 
 it("outside, adds the offered passkey using only the signed-in session", async () => {

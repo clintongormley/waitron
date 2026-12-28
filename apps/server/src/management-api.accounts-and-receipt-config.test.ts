@@ -4010,7 +4010,9 @@ async function outsideReset(socket?: { destroyed: boolean }) {
       },
       cookie,
     );
-  return { preview, login, save, secret, managerId, recoveryCode: codes[0]! };
+  const roster = (cookie: string) =>
+    staff.request(origin + "/management-api/staff-roster", { headers: { cookie } });
+  return { preview, login, save, secret, managerId, recoveryCode: codes[0]!, roster };
 }
 
 it("refuses outside reset with a missing or wrong second code", async () => {
@@ -4023,7 +4025,7 @@ it("refuses outside reset with a missing or wrong second code", async () => {
 }, 10000);
 
 it("binds outside reset to the browser and spends the recovery code at login", async () => {
-  const { preview, login, save, recoveryCode } = await outsideReset();
+  const { preview, login, save, recoveryCode, roster, managerId } = await outsideReset();
 
   const cookie = await preview({ recoveryCode });
   expect((await login({ recoveryCode })).status).toBe(401);
@@ -4032,12 +4034,26 @@ it("binds outside reset to the browser and spends the recovery code at login", a
     expect(await refused.json()).toMatchObject({ error: { code: "password.invalid" } });
     expect(refused.headers.has("set-cookie")).toBe(false);
   }
-  expect((await save(cookie)).status).toBe(200);
+  expect((await roster(cookie)).status).toBe(401);
+  const saved = await save(cookie);
+  expect(saved.status).toBe(200);
+  expect(await saved.json()).toEqual({
+    personId: managerId,
+    authenticated: true,
+    offerPasskey: true,
+  });
+  const session = saved.headers.get("set-cookie")!;
+  expect(session).toContain("; Secure");
+  expect((await roster(session.split(";")[0]!)).status).toBe(200);
   expect((await save(cookie)).status).toBe(401);
 }, 10000);
 
 it("accepts outside reset after the authenticator changes only in the same browser", async () => {
-  const { preview, save, secret, login } = await outsideReset();
+  const { preview, save, secret, login, managerId } = await outsideReset();
+  await suite.db
+    .update(persons)
+    .set({ outsidePasskeyOffers: ["staff.example.test"] })
+    .where(eq(persons.id, managerId));
   vi.useFakeTimers({ toFake: ["Date"] });
   try {
     const totp = generateSync({ secret });
@@ -4047,7 +4063,9 @@ it("accepts outside reset after the authenticator changes only in the same brows
       vi.setSystemTime(Date.now() + 60_000);
     } while (verifySync({ secret, token: totp, epochTolerance: 30 }).valid);
     expect((await save("", { totp: generateSync({ secret }) })).status).toBe(401);
-    expect((await save(cookie)).status).toBe(200);
+    const saved = await save(cookie);
+    expect(saved.status).toBe(200);
+    expect(await saved.json()).toMatchObject({ authenticated: true, offerPasskey: false });
   } finally {
     vi.useRealTimers();
   }

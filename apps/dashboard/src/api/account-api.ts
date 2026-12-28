@@ -181,7 +181,10 @@ export class AccountApi extends VenueApi {
     email: string;
     code: string;
     password: string;
-  }): Promise<{ personId: string; authenticated: false }> {
+  }): Promise<
+    | { personId: string; authenticated: false }
+    | { personId: string; authenticated: true; offerPasskey: boolean }
+  > {
     return this.#request("/management-api/account-actions/complete", "POST", {
       ...input,
       purpose: "password_reset",

@@ -1,5 +1,6 @@
 import { purposeKeys, type KeyRing } from "@waitron/credentials";
 import { checkManagerPassword, outsideResetProof } from "./manager-login.js";
+import { shouldOfferPasskey } from "./passkey-offer.js";
 import { queueSecurityChangeMail } from "./security-change-mail.js";
 import "./errors.js";
 import { createHash, createHmac, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
@@ -296,6 +297,7 @@ export async function confirmEmailChangeByCode(
 export interface AccountActionCompletion {
   personId: string;
   session: ManagementSession | null;
+  offerPasskey?: boolean;
 }
 
 async function finishClaimedAction(
@@ -331,14 +333,18 @@ async function finishClaimedAction(
       personId: row.personId,
       data: { reason: "account_action_completed" },
     });
-  if (input.purpose === "password_reset")
+  if (input.purpose === "password_reset") {
     await queueSecurityChangeMail(tx, { personId, change: "password_changed" });
+    if (dashboardAddress() === null) return { personId, session: null };
+    return {
+      personId,
+      session: await startManagementSession(tx, { method: "password", personId }),
+      offerPasskey: await shouldOfferPasskey(tx, { personId }),
+    };
+  }
   return {
     personId,
-    session:
-      input.purpose === "invitation"
-        ? await startManagementSession(tx, { method: "invitation", personId })
-        : null,
+    session: await startManagementSession(tx, { method: "invitation", personId }),
   };
 }
 
