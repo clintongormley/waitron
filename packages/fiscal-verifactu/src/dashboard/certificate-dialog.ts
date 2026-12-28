@@ -172,13 +172,7 @@ export class AeatCertificateDialog extends LitElement {
   }
 
   async #save(): Promise<void> {
-    if (
-      this.busy ||
-      this.diagnosing ||
-      this.#fields.draft.file === null ||
-      saveActionState(this.#scope).unchanged
-    )
-      return;
+    if (this.busy || this.diagnosing || saveActionState(this.#scope).unchanged) return;
     this.feedback.press();
     this.refusal = undefined;
     if (this.#fields.failsOwnChecks) {
@@ -239,7 +233,6 @@ export class AeatCertificateDialog extends LitElement {
 
   override render(): TemplateResult {
     const action = saveActionState(this.#scope);
-    const noFile = this.#fields.draft.file === null;
     return html`<wt-dialog
       open
       heading=${t("aeat_certificate.dialog.title")}
@@ -285,9 +278,8 @@ export class AeatCertificateDialog extends LitElement {
         >
         <wt-button
           data-test="certificate-save"
-          variant=${noFile ? "secondary" : action.variant}
+          variant=${action.variant}
           ?disabled=${
-            noFile ||
             action.unchanged ||
             this.busy ||
             this.diagnosing ||
