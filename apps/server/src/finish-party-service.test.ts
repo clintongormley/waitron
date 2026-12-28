@@ -191,7 +191,9 @@ async function refundExcess(p: Fixture, overpaid: string) {
   const [payment] = await venue.db
     .select()
     .from(billPayments)
-    .where(eq(billPayments.workingOrderId, p.billId));
+    .where(eq(billPayments.workingOrderId, p.billId))
+    .orderBy(sql`rowid`)
+    .limit(1);
   const paid = await refundAsManager(
     { app: venue.app, cookie: venue.cookie.manager, adminId: venue.managerId },
     p.billId,
@@ -1966,21 +1968,32 @@ describe("Removing a charge at Finish reopens the paid bill", () => {
     }
   });
 
-  it("records an incident when the tax-record check refuses the correction", async () => {
+  it("skips filing at Finish and records an incident when the tax-record check refuses close", async () => {
     const p = await fixture(true, "hold", false, false, "portions");
     await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
     const body = await refunded(p);
-    const before = await snapshot(p);
-    vi.spyOn(venue.backend, "recordCorrection").mockRejectedValue(
+    const record = vi.spyOn(venue.backend, "recordCorrection").mockRejectedValue(
       new IssuanceRefusal(new AppError("fiscal.fingerprint_mismatch", {}), {
         origin: venue.cfg.origin,
         detectedAt: new Date(),
       }),
     );
 
-    const answer = await post(p, body);
-
-    expect(answer.body).toMatchObject({ error: { code: "fiscal.fingerprint_mismatch" } });
+    expect(await post(p, body)).toEqual({
+      status: 200,
+      body: { state: "open", changedBillIds: [p.billId] },
+    });
+    expect(record).not.toHaveBeenCalled();
+    const before = await snapshot(p);
+    const answer = await send(
+      venue.app,
+      venue.cookie.manager,
+      "POST",
+      `/api/working-orders/${p.billId}/close-reopened`,
+      { how: "print", expectedRevision: before.bill[0]!.revision },
+    );
+    expect(record).toHaveBeenCalledOnce();
+    expect(answer.json).toMatchObject({ code: "fiscal.fingerprint_mismatch" });
     expect(await snapshot(p)).toEqual(before);
     expect(
       venue.db.all(
