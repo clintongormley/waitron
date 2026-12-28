@@ -307,14 +307,19 @@ describe("the forms contract", () => {
     await vi.waitFor(() =>
       expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid date."),
     );
-    expect(root.host.getBoundingClientRect().top).toBe(
-      q<HTMLElement>(el, "[data-test=abs-kind]")!.getBoundingClientRect().top,
-    );
+    const kind = q<HTMLElement>(el, "[data-test=abs-kind]")!;
+    const from = root.host.getBoundingClientRect();
+    const type = kind.getBoundingClientRect();
+    // A wrapped field starts a new row at the left edge.
+    if (from.left === type.left) expect(from.top).toBeGreaterThanOrEqual(type.bottom);
+    else expect(from.top).toBe(type.top);
     await vi.waitFor(() =>
       expect(
         root.querySelector("[data-error]")!.getBoundingClientRect().bottom,
       ).toBeLessThanOrEqual(actions(el, "request-absence").getBoundingClientRect().top),
     );
+    await page.viewport(1280, 844);
+    expect(root.host.getBoundingClientRect().top).toBe(kind.getBoundingClientRect().top);
   });
 
   it("an absence press with no dates marks both, focuses From and sends nothing; filling them lets the press send", async () => {
