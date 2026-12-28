@@ -472,6 +472,7 @@ it("requires both isolation answers, compares clocks and switches only on explic
   expect(switches.map((control) => control.description)).toEqual(["", ""]);
   expect(switches.map((control) => control.invalid)).toEqual([true, true]);
   for (const control of switches) {
+    expect(control.label).not.toContain("*");
     const input = control.shadowRoot!.querySelector("input")!;
     expect(input.getAttribute("aria-invalid")).toBe("true");
     expect(input.getAttribute("aria-required")).toBe("true");
@@ -1326,7 +1327,8 @@ it("previews the Basque recovery key and clock comparison", async () => {
   const root = screen.shadowRoot!;
   expect.soft(root.textContent).toContain("aurreko Waitron zerbitzariak");
   expect(root.querySelector("[name=oldMachineOffline]")).toMatchObject({
-    label: "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut *",
+    label: "Aurreko Waitron zerbitzaria edo kopia deskonektatu dut",
+    required: true,
   });
   expect(root.querySelector("[data-action=stop]")?.textContent?.trim()).toBe("Gelditu");
   await compare(screen);

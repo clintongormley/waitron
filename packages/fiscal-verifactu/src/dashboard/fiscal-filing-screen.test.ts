@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { render } from "lit";
 import { EMPTY_REQUIRED, applyTokens, NavigationGuard } from "@waitron/ui";
 import { rowBlankSpot } from "@waitron/ui/src/test-helpers.js";
-import { userEvent } from "vitest/browser";
+import { page as browserPage, userEvent } from "vitest/browser";
 import {
   currentLocale,
   registerCodeMessages,
@@ -1261,9 +1261,14 @@ describe("putting a case right", () => {
   });
 
   it("asks for a description, and Stop sends nothing", async () => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => browserPage.viewport(innerWidth, innerHeight));
+    await browserPage.viewport(390, 900);
     const request = server(refusedCase(1100, NAMES_DESCRIPTION));
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
+    applyTokens(screen.parentElement!);
     const details = await openDetails(screen);
+    await document.fonts.ready;
     await type(screen, details, "");
     action(details).click();
     await screen.updateComplete;
@@ -1272,6 +1277,11 @@ describe("putting a case right", () => {
     expect(root.querySelector("[data-error]")).toBeNull();
     expect(root.querySelector("textarea")!.getAttribute("aria-invalid")).toBe("true");
     await vi.waitFor(() => expect(root.activeElement).toBe(root.querySelector("textarea")));
+    await vi.waitFor(() =>
+      expect(field(details).getBoundingClientRect().bottom).toBeLessThanOrEqual(
+        details.querySelector("wt-form-actions")!.getBoundingClientRect().top,
+      ),
+    );
     expect(
       (details.querySelector("wt-form-actions") as HTMLElement & { error: string }).error,
     ).toBe("");

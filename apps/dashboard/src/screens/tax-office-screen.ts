@@ -710,7 +710,7 @@ export class TaxOfficeScreen extends LitElement {
       name,
       label: t(label),
       boundLabel: t(bound),
-      badInputMessage: required ? t("venue_settings.tip_invalid_date") : "",
+      badInputMessage: required ? t("attendance_export.invalid_date") : "",
       value: this.filter[name] ?? "",
       required,
       error:

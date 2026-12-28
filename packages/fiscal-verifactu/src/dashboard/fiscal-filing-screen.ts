@@ -920,7 +920,12 @@ export class FiscalFilingScreen extends LitElement {
     if (invalid) {
       // Drawn again even when already attempted: this device's day may have moved on since.
       this.requestUpdate();
-      void this.updateComplete.then(() => focusFirstInvalid(this.#dialog()));
+      void this.updateComplete.then(async () => {
+        const dialog = this.#dialog();
+        const focused = await focusFirstInvalid(dialog);
+        if (focused && !replaces)
+          dialog.querySelector("wt-textarea")?.scrollIntoView({ block: "nearest" });
+      });
       return;
     }
     this.sending = true;

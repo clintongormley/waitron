@@ -1927,7 +1927,7 @@ it("explains a partly typed issue date but leaves a cleared one silent", async (
   await userEvent.type(input, "12");
   expect(input.validity.badInput).toBe(true);
   expect(root.querySelector("[data-error]")?.textContent).toBe(
-    en["venue_settings.tip_invalid_date"],
+    en["attendance_export.invalid_date"],
   );
   expect(listTaxOfficeInvoices).toHaveBeenCalledTimes(1);
 });
