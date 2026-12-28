@@ -53,7 +53,6 @@ export const catalanSignInAndShell = {
   "login.code_help_no_email":
     "Introdueix el codi de la teva aplicació d’autenticació. Aquest servidor no pot enviar cap codi per correu.",
   "login.code": "Codi",
-  "form.code_required": "Introdueix el codi",
   "login.use_code": "Fes servir un codi de l’aplicació o d’un correu",
   "login.code_resend": "Envia un codi nou",
   "login.code_countdown": "Envia un codi nou d’aquí a {seconds} s",
@@ -84,11 +83,6 @@ export const catalanSignInAndShell = {
   "login.save_password": "Desa la contrasenya",
   "login.resend_temporary_password": "Envia una altra contrasenya temporal",
   "login.resend_countdown": "Envia una altra contrasenya temporal d’aquí a {seconds} s",
-  "form.email_required": "Introdueix una adreça electrònica",
-  "form.password_required": "Introdueix una contrasenya",
-  "form.confirm_password_required": "Confirma la contrasenya",
-  "form.pin_required": "Introdueix un PIN",
-  "form.factor_required": "Introdueix el codi de l’autenticador o un codi de recuperació",
   "fresh_sign_in.password": "Contrasenya",
   "fresh_sign_in.code": "Codi de l’autenticador o de recuperació",
   "fresh_sign_in.authenticator_code": "Codi de l’autenticador",
@@ -278,10 +272,6 @@ export const valencianSignInAndShell = {
   "account.password_mismatch": "Les contrasenyes no coincidixen.",
   "account.pin_mismatch": "Els PIN no coincidixen.",
   "action.set_password": "Definix la contrasenya",
-  "form.email_required": "Introduïx una adreça electrònica",
-  "form.password_required": "Introduïx una contrasenya",
-  "form.pin_required": "Introduïx un PIN",
-  "form.factor_required": "Introduïx el codi de l’autenticador o un codi de recuperació",
   "fresh_sign_in.authenticator_required":
     "Introduïx el codi actual de l’autenticador. Els codis de recuperació no permeten iniciar un traspàs.",
   "fresh_sign_in.use_passkey": "Fes servir la teua clau d’accés",
@@ -292,7 +282,6 @@ export const valencianSignInAndShell = {
   "login.code_help_no_email":
     "Introduïx el codi de la teua aplicació d’autenticació. Este servidor no pot enviar cap codi per correu.",
   "login.code": "Codi",
-  "form.code_required": "Introduïx el codi",
   "login.use_code": "Fes servir un codi de l’aplicació o d’un correu",
   "login.code_resend": "Envia un codi nou",
   "login.code_countdown": "Envia un codi nou d’ací a {seconds} s",
