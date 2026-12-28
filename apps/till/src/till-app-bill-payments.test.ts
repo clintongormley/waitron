@@ -11677,30 +11677,76 @@ describe("till-app: giving back a bill payment", () => {
     },
   );
 
-  it.each(["", "TX1"])(
-    "sends the note %j through the PIN, and locks it while that refund has no answer",
-    async (typed) => {
-      const refundBillPayment = vi.fn().mockRejectedValue({ code: "bill.refund_exceeds_payment" });
-      const el = await askRefund({ refundBillPayment }, cashPaid);
-      await expect.poll(() => refundBillPayment.mock.calls.length).toBe(1);
-      refundBillPayment.mockRejectedValue(new TypeError("Failed to fetch"));
+  it.each([
+    ["", "a payment"],
+    ["TX1", "a payment"],
+    ["", "an overpaid bill"],
+    ["TX1", "an overpaid bill"],
+  ])(
+    "sends the note %j through the PIN, and locks it while that refund of %s has no answer, also reopened",
+    async (typed, of) => {
+      const shares = ["pay-1", "pay-2"].map((paymentId) => ({ paymentId, amount: "15.00" }));
+      const payments = shares.map(({ paymentId: id }) => ({ ...cashPaid, id }));
+      const offer = { method: "outside_waitron" as const, shares, maximum: "30.00" };
+      const overpaid = [{ ...offer, available: true, reason: null }];
+      const over = of === "an overpaid bill" && {
+        ...{ received: "150.00", outstanding: "-30.00", overpaid: "30.00" },
+        refundDestinations: { keptTip: [], overpaid },
+      };
+      const owed = { received: "100.00", outstanding: "20.00", ...over };
+      const { el } = await mountApp({
+        getPartyBills: vi.fn().mockResolvedValue([billOf({ ...owed, hasPayments: true })]),
+        getBillBalance: vi.fn(async () => balanceOf({ ...owed, payments })),
+        listApprovers: vi.fn().mockResolvedValue(manager),
+        refundBillPayment: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+        ...refundReasons(),
+      });
+      const order = await openTable(el);
+      if (!over) await openDialog(el, "rest");
       const note = () => inRefund(el, "[name=outside-note]");
-      inRefund(el, '[data-way="outside_waitron"]')!.click();
-      await expect.poll(note).toMatchObject({ disabled: false });
-      emit(note()!, "wt-change", { value: typed });
-      for (const calls of [4, 7]) {
-        inRefund(el, "[data-refund-continue]")!.click();
+      const open = async (id = "pay-1") => {
+        if (over) order.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+        else await press(el, `[data-payment-refund="${id}"]`);
+        await expect.poll(() => refundDialog(el)).not.toBeNull();
+        inRefund(el, '[data-way="outside_waitron"]')!.click();
+        await expect.poll(note).not.toBeNull();
+      };
+      const close = async () => {
+        inRefund(el, "[data-refund-close]")!.click();
+        await expect.poll(() => refundDialog(el)).toBeNull();
+      };
+      const send = async (calls: number) => {
+        if (over) inRefund(el, "[data-refund-continue]")!.click();
+        else await chooseRefundReason(el, "Charged twice");
         await expect.poll(() => approval(el)).not.toBeNull();
         emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "1234" });
-        await expect
-          .poll(() => refundBillPayment.mock.calls.length, { timeout: 5_000 })
-          .toBe(calls);
+        await expect.poll(() => refunds().length, { timeout: 5_000 }).toBe(calls);
         await expect.poll(() => approval(el), { timeout: 5_000 }).toBeNull();
         expect(note()).toMatchObject({ disabled: true, value: typed });
+      };
+      await open();
+      expect(note()).toMatchObject({ disabled: false, value: "" });
+      emit(note()!, "wt-change", { value: typed });
+      await send(3);
+      await send(6);
+      await close();
+      if (!over) {
+        await open("pay-2");
+        expect(note()).toMatchObject({ disabled: false, value: "" });
+        await close();
       }
-      const [first, ...again] = refunds().slice(1);
+      await open();
+      expect(note()).toMatchObject({ disabled: true, value: typed });
+      await send(9);
+      const [first, ...again] = refunds();
       expect(first!.request.outsideNote).toBe(typed || undefined);
       for (const { request } of again) expect(request).toEqual(first!.request);
+      const { submissionId } = first!.request;
+      payments[0]!.refunds = [refundOf({ submissionId, appliedAmount: "15.00" })];
+      await close();
+      if (!over) await closeBillPay(el).then(() => openDialog(el, "rest"));
+      await open();
+      expect(note()).toMatchObject({ disabled: false, value: "" });
     },
   );
 

@@ -401,6 +401,18 @@ export class BillRefunds {
     return this.#unansweredRefund;
   }
 
+  /** The unanswered request this window sent, or, sent outside Waitron from any window, the one a
+   * press here would send again: with another note it would be a second refund. */
+  #unansweredFrom(open: BillRefunding): RefundAsk | undefined {
+    const sent = this.#unansweredRefund;
+    if (!sent?.unconfirmed) return undefined;
+    const { key, request } = sent;
+    if (!request.outside) return this.#sentFrom?.id === open.id ? request : undefined;
+    const [billId, paymentId] = JSON.parse(key);
+    const [again] = refundParts({ ...open, asked: request }, "send");
+    return billId === open.billId && paymentId === again!.paymentId ? request : undefined;
+  }
+
   renderAcknowledgment() {
     return this.app.billRefundAcknowledgment === null
       ? nothing
@@ -436,8 +448,7 @@ export class BillRefunds {
     const payment = latest && !open.live && !replay && !open.terminal ? latest : open.payment;
     return leavingSheet(
       renderBillRefunding({
-        unanswered:
-          this.#sentFrom?.id === open.id && pending?.unconfirmed ? pending.request : undefined,
+        unanswered: this.#unansweredFrom(open),
         api: this.actions.api,
         open: { ...open, payment },
         balance,

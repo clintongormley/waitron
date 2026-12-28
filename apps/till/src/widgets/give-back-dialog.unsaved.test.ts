@@ -317,8 +317,10 @@ it("counts the note under Outside Waitron as a change, and sends it apart from t
   };
   await openRefundMethod(form);
   expect(unload()).toBe(false);
+  const previews = app.api.previewGiveBack.mock.calls.length;
   await change("outside-note", " TX1 ");
   expect(unload()).toBe(true);
+  expect(app.api.previewGiveBack).toHaveBeenCalledTimes(previews);
   refundBackButton(form).click();
   await change("reason", "other");
   await change("note", "Cold");

@@ -877,6 +877,10 @@ it("keeps the note while another way is chosen, and sends it only with Outside W
   expect(await press("cash")).not.toHaveProperty("outsideNote");
   expect(field(el, "outside-note")).toBeNull();
   expect(await press("outside_waitron")).toMatchObject({ outside: true, outsideNote: "12" });
+  el.payment = { ...el.payment, id: "another" };
+  await el.updateComplete;
+  await click(el, '[data-way="outside_waitron"]');
+  expect(field(el, "outside-note")!.value).toBe("");
 });
 
 describe.each(["en", "es"] as const)("A803 refund wording (%s)", (locale) => {

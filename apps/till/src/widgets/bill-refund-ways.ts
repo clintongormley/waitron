@@ -1,6 +1,7 @@
 import { compareDecimal, decimal } from "@waitron/shared";
 import { html, type LitElement, type TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
+import type { RefundAsk } from "../state/bill-payment.js";
 import {
   outsideNote,
   refundChoices as sharedChoices,
@@ -73,11 +74,13 @@ export function refundChoices(
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
     detail: whoseMoney(payments, currentLocale(), requested),
   });
-  // The only way and its note stay together, clear of the gap between the window's parts.
-  return chosen === "outside_waitron" && offers.length === 1 ? html`<div>${ways}</div>` : ways;
+  return noteWithWay(ways, chosen === "outside_waitron" && offers.length === 1);
 }
 
-/** The note as sent: only with Outside Waitron, and never blank. */
+/** The only way and its note stay together, clear of the gap between the window's parts. */
+export const noteWithWay = (ways: TemplateResult, alone: boolean) =>
+  alone ? html`<div>${ways}</div>` : ways;
+
 export function sentNote(way: string, note: string): { outsideNote?: string } {
   const outsideNote = way === "outside_waitron" && note.trim();
   return outsideNote ? { outsideNote } : {};
@@ -86,7 +89,7 @@ export function sentNote(way: string, note: string): { outsideNote?: string } {
 /** Where a bill's refund sends the money. */
 export class BillRefundWays<P extends Paid = BillPaymentView> {
   #way: Way = "cash";
-  note = "";
+  #note = "";
 
   constructor(
     private readonly host: Pick<LitElement, "requestUpdate"> & {
@@ -96,6 +99,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
       takesCash: boolean;
       noDrawer?: boolean;
       busy: boolean;
+      unanswered?: RefundAsk;
       overpaid?: {
         payments: readonly P[];
         /** Every payment on the bill, to name whose money each way gives back. */
@@ -117,6 +121,16 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     this.host.requestUpdate();
   }
 
+  /** A note sent with a refund that has no answer yet stays as sent. */
+  get note(): string {
+    const { unanswered } = this.host;
+    return unanswered?.outside ? (unanswered.outsideNote ?? "") : this.#note;
+  }
+  set note(value: string) {
+    this.#note = value;
+    this.host.requestUpdate();
+  }
+
   get outsideNote() {
     return sentNote(this.way, this.note);
   }
@@ -126,7 +140,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
   }
 
   reset() {
-    this.note = "";
+    this.#note = "";
     this.#way = openingWay(this.offers(), this.#payments, this.host.payment)?.method ?? "cash";
   }
 
@@ -179,15 +193,14 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     return { outside: true as const, ...split, ...this.outsideNote };
   }
 
-  render(most: string, afterCash?: TemplateResult, noteLocked = false) {
+  render(most: string, afterCash?: TemplateResult) {
     const { payment, overpaid, busy } = this.host;
     const note = outsideNote({
       locale: currentLocale(),
       value: this.note,
-      busy: busy || noteLocked,
+      busy: busy || !!this.host.unanswered?.outside,
       change: (value) => {
         this.note = value;
-        this.host.requestUpdate();
         this.noted();
       },
     });

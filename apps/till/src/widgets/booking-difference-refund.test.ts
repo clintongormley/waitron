@@ -148,9 +148,8 @@ describe("Refund the difference", () => {
     const override = { personId: "boss", pin: "1234" };
     signIn()!.dispatchEvent(new CustomEvent("override-confirm", { detail: override }));
     await vi.waitFor(() => expect(find("[data-take-off]")).toBeNull());
-    const asked = {
-      ...{ expectedKept: "5.00", refundDifference: "outside_waitron", outsideNote: "TX1" },
-    };
+    const outside = { refundDifference: "outside_waitron", outsideNote: "TX1" };
+    const asked = { expectedKept: "5.00", ...outside };
     expect(sent().slice(1)).toEqual([
       ["sale-f3", asked],
       ["sale-f3", { ...asked, override }],

@@ -39,6 +39,7 @@ import {
 import { helpBadge } from "./help-badge.js";
 import { amountEntry } from "./till-amount-entry.js";
 import { codeMessage } from "../i18n/codes.js";
+import { noteWithWay } from "./bill-refund-ways.js";
 import { cashPayoutRefusal, refundText } from "./refund-payout.js";
 import { reasonPicker, type ReasonPicker } from "./reason-picker.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
@@ -479,6 +480,5 @@ export function refundWays(
     label: t("give_back.back_to"),
     afterCash: draft.way === "cash" ? options.drawer : undefined,
   });
-  // The only way and its note stay together, clear of the gap between the window's parts.
-  return noted && rows.length === 1 ? html`<div>${lines}</div>` : lines;
+  return noteWithWay(lines, noted && rows.length === 1);
 }

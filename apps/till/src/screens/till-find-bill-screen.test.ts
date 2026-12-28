@@ -4062,6 +4062,11 @@ it.each([
   };
   const field = () => sheet().querySelector("wt-input[name=outside-note]");
   await userEvent.click(field()!);
+  await userEvent.keyboard("Left");
+  sheet().dispatchEvent(new CustomEvent("wt-step-sheet-back"));
+  await press(refund);
+  await vi.waitFor(() => expect(field()).toHaveProperty("value", ""));
+  await userEvent.click(field()!);
   if (note) await userEvent.keyboard(` ${note} `);
   await send(refund);
   if (next === "[data-close]") {

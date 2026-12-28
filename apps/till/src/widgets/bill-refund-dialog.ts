@@ -262,7 +262,8 @@ export class TillBillRefundDialog extends LitElement {
     "terminalRefund"
   >;
   @property({ attribute: false }) drawerApi?: DrawerRead;
-  /** The refund sent from here that no answer has come back for: its drawer or note stays as sent. */
+  /** The refund this window repeats that no answer has come back for: its drawer or note stays as
+   * sent. */
   @property({ attribute: false }) unanswered?: RefundAsk;
   readonly #drawer = new RefundDrawer(this, () => {
     if (this.shownRefusal?.code === "waiter_float.refund_at_till") this.shownRefusal = null;
@@ -880,8 +881,8 @@ export class TillBillRefundDialog extends LitElement {
       this.#feedback.attempted,
     );
     const fields = html`${this.overpaid ? amount.field : nothing} ${reason}
-    ${this.#ways.render(giving ?? this.#most(), drawer, this.unanswered?.outside)}
-    ${this.#delivery.render()} ${this.overpaid?.destinations ? nothing : this.#nextStep()}
+    ${this.#ways.render(giving ?? this.#most(), drawer)} ${this.#delivery.render()}
+    ${this.overpaid?.destinations ? nothing : this.#nextStep()}
     ${this.overpaid ? nothing : amount.field}${amount.pad}`;
     const actions = html`<wt-form-actions
       slot=${this.overpaid ? nothing : "footer"}
