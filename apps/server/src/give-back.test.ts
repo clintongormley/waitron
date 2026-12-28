@@ -2284,7 +2284,7 @@ describe("POST …/give-back in cash", () => {
   });
 
   it.each(["cash", "mixed", "pending"])(
-    "combined Cash keeps usable cash without relying on a card (%s)",
+    "combined Cash waits for a pending card refund before paying out (%s)",
     async (kind) => {
       const b = await tab(FIVE);
       const saleId = await pay(
@@ -2293,7 +2293,11 @@ describe("POST …/give-back in cash", () => {
           ? [{ cash: "34.00" }]
           : [{ cash: "20.00" }, { reader: "14.00", tip: "1.00" }],
       );
-      await cancel(b, "Paella", "1", true);
+      const request = ask("dishes", "18.50", {
+        cashInstead: true,
+        lineIds: [lineOf(await read(saleId), "Paella").id],
+      });
+      const pendingBody = kind === "pending" ? await giveBody(saleId, request) : null;
       if (kind === "pending") {
         venue.card.scriptNextRefund({
           made: false,
@@ -2323,16 +2327,34 @@ describe("POST …/give-back in cash", () => {
       expect(view.refundDestinations.dishes[0]).toMatchObject({
         way: "cash",
         maximum: kind === "pending" ? "20.00" : "34.00",
-        available: true,
+        available: kind !== "pending",
       });
-      const body = await giveBody(
-        saleId,
-        ask("dishes", "18.50", {
-          cashInstead: true,
-          lineIds: [lineOf(view, "Paella").id],
-        }),
-      );
-      const answer = await give(saleId, kind === "pending" ? body : { ...body, drawer: "none" });
+      if (pendingBody) {
+        const before = effects();
+        expectRefusedUnwritten(
+          await give(saleId, { ...pendingBody, refundsSeen: view.refundIds }),
+          "invoice_correction.refund_pending",
+          before,
+        );
+        const [refund] = await refundRowsOf(saleId);
+        const retry = await send(
+          venue.app,
+          adminCookie,
+          "POST",
+          `/api/tender-refunds/${refund!.id}/retry`,
+          {},
+        );
+        expect(retry.json).toMatchObject({ state: "completed" });
+        const after = await give(saleId, await giveBody(saleId, request));
+        expect(after.status, JSON.stringify(after.json)).toBe(200);
+        expect(effects().drawerCents).toBe(before.drawerCents - 1850);
+        expect((await read(saleId)).refundDestinations.dishes[0]).toMatchObject({
+          way: "cash",
+          maximum: "15.50",
+        });
+        return;
+      }
+      const answer = await give(saleId, { ...(await giveBody(saleId, request)), drawer: "none" });
       expect(answer.status, JSON.stringify(answer.json)).toBe(200);
     },
   );
@@ -4317,21 +4339,17 @@ describe("POST …/give-back on a card reader", () => {
   );
 
   it.each(["pending", "failed"] as const)(
-    "leaves only the extra to give back when the cancelled dish's refund is %s",
+    "leaves only the extra to give back when the plain refund is %s",
     async (state) => {
       const b = await tab(FIVE);
       const saleId = await pay(b, [{ reader: "34.00" }], "3.00");
       const reader = await tenderOf(saleId, "card");
-      await cancel(b, "Paella", "1", true);
-      const paella = lineOf(await read(saleId), "Paella").id;
-      const body = await giveBody(
-        saleId,
-        ask("dishes", "18.50", {
-          way: reader,
-          lineIds: [paella],
-          extra: "3.00",
-        }),
-      );
+      recordsNeedChecking();
+      const body = await giveBody(saleId, ask("goodwill", "18.50", { way: reader, extra: "3.00" }));
+      expect(body.expected).toEqual([
+        { kind: "refund", way: reader, amount: "18.50" },
+        { kind: "extra", way: reader, amount: "3.00" },
+      ]);
       venue.card.scriptNextRefund(
         state === "pending"
           ? { made: false, answer: { kind: "uncertain", reason: "network" } }
@@ -4419,24 +4437,16 @@ describe("POST …/give-back on a card reader", () => {
   });
 
   it.each([
-    ["the plain refund of a cancelled dish", true],
+    ["a plain refund", true],
     ["a correction's leg", false],
   ])(
-    "says the card company cannot refund yet when it refuses %s so, on the first answer only, as Refund a payment's route does",
-    async (_part, cancelled) => {
+    "shows the card company's unavailable balance for %s only on the first answer",
+    async (_part, plain) => {
       const b = await tab(FIVE);
       const saleId = await pay(b, [{ reader: "34.00" }]);
-      const reader = await tenderOf(saleId, "card");
-      if (cancelled) await cancel(b, "Paella", "1", true);
-      const body = await giveBody(
-        saleId,
-        cancelled
-          ? ask("dishes", "18.50", {
-              way: reader,
-              lineIds: [lineOf(await read(saleId), "Paella").id],
-            })
-          : ask("goodwill", "10.00", { way: reader }),
-      );
+      const body = plain
+        ? (await plainRefundForSale(saleId, "reader")).body
+        : await giveBody(saleId, ask("goodwill", "10.00", { way: await tenderOf(saleId, "card") }));
       venue.card.scriptNextRefund({
         made: false,
         answer: {
