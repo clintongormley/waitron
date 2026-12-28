@@ -23,7 +23,8 @@ import {
   refundNow,
   type RefundNotice,
 } from "../widgets/payment-taken.js";
-import { missingRefundRight, payoutParts } from "../widgets/refund-payout.js";
+import { missingRefundRight } from "../widgets/refund-payout.js";
+import { payoutParts } from "@waitron/ui";
 import { receiptPrinterFault } from "./receipt-printer-note.js";
 import type { RefundActions, RefundHost } from "./till-bill-refund.js";
 import { deliversAsFullInvoice } from "./ticket-delivery.js";

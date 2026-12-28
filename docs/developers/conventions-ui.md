@@ -788,8 +788,9 @@ opening without a device. Earlier payments and Outside Waitron queue none
 (`apps/server/src/booking-drawer.ts`). For a cash refund,
 `readRefundDrawers` in `apps/server/src/drawer-close-reminders.ts` lists drawers assigned to
 tills whose profiles allow opening them. Recording the refund against one of those drawers
-queues one opening even when several payments cover the refund. **Not from a drawer** leaves
-the drawer count alone and queues no opening. See the dashboard cases in
+queues one opening even when several payments cover the refund. **Outside Waitron** leaves the
+drawer count alone and queues no opening. So does cash when no till uses a drawer, or when none of
+it entered a drawer or a waiter’s float. See the dashboard cases in
 `apps/server/src/bill-refunds.card.test.ts`.
 
 The dashboard's "Test open drawer" calibration,

@@ -4,16 +4,14 @@ import type { TillApi } from "../api/client.js";
 import type { DeviceEquipment } from "../api/device-session-api.js";
 import type { RefundRight } from "../state/bill-state.js";
 import {
-  centsToDecimal,
   compareDecimal,
   decimal,
   formatMoney,
   isZeroDecimal,
   MONEY_SCALE,
-  stringToCents,
   toScale,
 } from "@waitron/shared";
-import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
+import type { RefundDestination } from "../api/payments-api.js";
 import {
   refundSubmissionFor,
   typedAmount,
@@ -69,30 +67,6 @@ export function refundAmount(text: string, most: string): string | null {
 
 export function refundAmountInvalid(most: string): string {
   return fill(t("bill_refund.amount_invalid"), { amount: formatMoney(most, currentLocale()) });
-}
-
-/** Cash, then a guest's cards, then a booking's payments: the guests' own money goes back first. */
-const PAYOUT_ORDER = { cash: 0, card: 1, booking_advance: 2 };
-
-export function payoutParts<P extends Pick<BillPaymentView, "id" | "method">>(
-  payments: readonly P[],
-  offer: RefundDestination,
-  amount = offer.maximum,
-  order: "cash-first" | "as-offered" = "cash-first",
-) {
-  const shares = offer.shares ?? [{ paymentId: offer.paymentId!, amount: offer.maximum }];
-  let left = stringToCents(amount);
-  const parts = shares.map((share) => ({
-    payment: payments.find((p) => p.id === share.paymentId)!,
-    amount: share.amount,
-  }));
-  if (order === "cash-first")
-    parts.sort((a, b) => PAYOUT_ORDER[a.payment.method] - PAYOUT_ORDER[b.payment.method]);
-  return parts.flatMap(({ payment, amount }) => {
-    const cents = Math.min(left, stringToCents(amount));
-    left -= cents;
-    return cents ? [{ payment, amount: centsToDecimal(cents) }] : [];
-  });
 }
 
 // Returning from the loop on refusal or uncertainty leaves that payment first for a retry.
@@ -210,7 +184,6 @@ export class RefundDrawer {
       busy,
       attempted: attempted || this.unavailable,
       unavailable: this.unavailable,
-      drawersOnly: true,
       choose: (value) => {
         this.value = value;
         this.unavailable = false;

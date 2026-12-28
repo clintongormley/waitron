@@ -1,16 +1,8 @@
-import {
-  openingWay,
-  refundChoices,
-  refundWayStyles,
-  uncountedCash,
-  waysWithoutDrawer,
-} from "../widgets/bill-refund-ways.js";
-import { refundFooter } from "../widgets/give-back-lines.js";
+import { openingWay, refundChoices, waysWithoutDrawer } from "../widgets/bill-refund-ways.js";
 import {
   RefundDrawer,
   missingRefundRight,
   leftToRefund,
-  payoutParts,
   refundAmount,
   refundAmountInvalid,
   refundSubmissions,
@@ -21,9 +13,13 @@ import { codeMessage } from "../i18n/codes.js";
 import {
   EMPTY_REQUIRED,
   formMessage,
+  payoutParts,
+  refundFooter,
+  refundWayStyles,
   rememberRefundDrawer,
   submitOnEnter,
   terminalNotice,
+  uncountedCash,
 } from "@waitron/ui";
 import { pressIfEnabled } from "../state/pad-keys.js";
 import { amountEntry, AmountFeedback } from "../widgets/till-amount-entry.js";

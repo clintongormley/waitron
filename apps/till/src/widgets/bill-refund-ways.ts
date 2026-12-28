@@ -1,58 +1,14 @@
 import { compareDecimal, decimal } from "@waitron/shared";
-import { css, type LitElement, type TemplateResult } from "lit";
+import type { LitElement, TemplateResult } from "lit";
 import type { BillPaymentView, RefundDestination } from "../api/payments-api.js";
-import { refundChoices as sharedChoices, refundMaximum } from "@waitron/ui";
+import { refundChoices as sharedChoices, uncountedCash, whoseMoney } from "@waitron/ui";
 import { codeMessage } from "../i18n/codes.js";
-import { currentLocale, fill, t } from "../i18n/t.js";
+import { currentLocale } from "../i18n/t.js";
 import { sumOf } from "./give-back-result.js";
-import { cashPayoutRefusal, payoutParts } from "./refund-payout.js";
+import { cashPayoutRefusal } from "./refund-payout.js";
 
 type Way = RefundDestination["method"];
 type Paid = Pick<BillPaymentView, "id" | "method" | "cardLast4" | "payer" | "uncountedCash">;
-
-export const refundWayStyles = css`
-  [data-how] wt-choice-tile::part(detail) {
-    color: var(--wt-color-text);
-    font-size: var(--wt-font-size-md);
-  }
-`;
-
-/** Whose money each way gives back of `requested`, named when the ways differ, or when it is the
- * guests' and `payments` includes a booking's payment. */
-function whoseMoney(
-  offers: readonly RefundDestination[],
-  payments: readonly Paid[],
-  requested?: string | null,
-) {
-  const names = offers.map((offer) => {
-    const most = refundMaximum(offer.maximum, requested);
-    const from = payoutParts(payments, offer, most, "as-offered").flatMap(
-      ({ payment }) => payment ?? [],
-    );
-    if (!from.length) return "";
-    const booked = from.filter(({ method }) => method === "booking_advance");
-    const all = booked.length === from.length;
-    if (all && !booked.some((paid) => paid.payer)) return t("bill_pay.method_booking");
-    const payer = [
-      ...new Set(booked.map((paid) => paid.payer || t("bill_pay.method_booking"))),
-    ].join(" · ");
-    if (all) return fill(t("refund_payout.paid_booking"), { payer });
-    return [t("refund_payout.paid_guests"), payer].filter(Boolean).join(" · ");
-  });
-  const differ = new Set(names.filter(Boolean)).size > 1;
-  const booked = payments.some(({ method }) => method === "booking_advance");
-  return (offer: RefundDestination) => {
-    const name = names[offers.indexOf(offer)]!;
-    return differ || (booked && name === t("refund_payout.paid_guests")) ? name : "";
-  };
-}
-
-export const uncountedCash = (
-  payments: readonly Paid[],
-  cash: RefundDestination,
-  amount: string,
-): boolean =>
-  payoutParts(payments, cash, amount, "as-offered").every(({ payment }) => payment?.uncountedCash);
 
 /** The ways on a device whose cash back for money that was not paid in cash the box refuses
  * (`drawer.no_printer`): Cash gives back only what was paid in cash. */
@@ -106,7 +62,7 @@ export function refundChoices(
     requested,
     afterCash: chosen === "cash" ? afterCash : undefined,
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
-    detail: whoseMoney(offers, payments, requested),
+    detail: whoseMoney(offers, payments, currentLocale(), requested),
   });
 }
 
@@ -178,8 +134,6 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
       : requested;
   }
 
-  /** Whether all the cash given back is money no drawer or float counted. The box takes the
-   * payments of one request in the order offered. */
   uncounted(amount: string): boolean {
     const cash = this.offers(amount).find(({ method }) => method === "cash");
     return !!cash && uncountedCash(this.#payments, cash, amount);

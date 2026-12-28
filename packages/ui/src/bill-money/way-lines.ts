@@ -36,17 +36,15 @@ export function refundMethodName(
 export interface RefundOffer {
   method: "cash" | "card" | "outside_waitron";
   paymentId?: string;
+  shares?: { paymentId: string; amount: string }[];
   maximum: string;
   available: boolean;
   reason?: { code: string } | null;
 }
 
-export function refundChoices<
-  T extends RefundOffer,
-  P extends { id: string; cardLast4?: string | null },
->(
+export function refundChoices<T extends RefundOffer>(
   offers: readonly T[],
-  payments: readonly P[],
+  payments: readonly { id: string; cardLast4?: string | null }[],
   options: {
     locale: string;
     chosen: string;
@@ -56,7 +54,7 @@ export function refundChoices<
     requested?: string | null;
     busy?: boolean;
     choose: (offer: T) => void;
-    detail?: (offer: T, payment: P | undefined) => string;
+    detail?: (offer: T) => string;
     reason: (code: string) => string;
   },
 ) {
@@ -65,7 +63,7 @@ export function refundChoices<
     return {
       id: offer.method === "card" ? offer.paymentId! : offer.method,
       name: refundMethodName(options.locale, offer.method, payment?.cardLast4),
-      detail: options.detail?.(offer, payment),
+      detail: options.detail?.(offer),
       most: refundMaximum(offer.maximum, options.requested),
       reason: offer.available ? undefined : options.reason(offer.reason?.code ?? ""),
       choose: () => options.choose(offer),
@@ -124,6 +122,14 @@ export function wayLines(
     )}
   </fieldset>`;
 }
+
+/** For rows whose detail says whose money it is. Put it after {@link wayLinesStyles}. */
+export const refundWayStyles = css`
+  [data-how] wt-choice-tile::part(detail) {
+    color: var(--wt-color-text);
+    font-size: var(--wt-font-size-md);
+  }
+`;
 
 export const wayLinesStyles = css`
   p[data-way],

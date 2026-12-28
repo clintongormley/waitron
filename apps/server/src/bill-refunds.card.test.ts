@@ -1404,6 +1404,17 @@ async function dayCloseExcess(method: "cash" | "card" | "manual-card" = "card", 
   return { billId, card, closedAt };
 }
 
+/** 10.00 owed, with 8.00 paid in cash and 6.00 and 5.00 by card: 9.00 of it paid over. */
+async function dayCloseSplitExcess() {
+  const { tabId: billId } = await seatedWith(venue, "Croquettes", "Croquettes");
+  const card = await pay(billId, "cash", "8.00");
+  await pay(billId, "card", "6.00");
+  await pay(billId, "card", "5.00");
+  expect((await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).status).toBe(200);
+  const { closedAt } = await closeBillOnNextDay(venue, billId);
+  return { billId, card, closedAt };
+}
+
 function dashboardOrders(
   clock: ReturnType<typeof clockAtIso>,
   admission = testTradingAdmission(),
@@ -2090,30 +2101,91 @@ it("tracks the drawer for a kept cash tip across a lost reply and reassignment",
   }
 });
 
-it.each(["cash", "card", "manual-card"] as const)(
-  "stores nothing when Orders asks for a %s payment outside Waitron",
-  async (method) => {
-    const { billId, card, closedAt } = await dayCloseExcess(method);
-    const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
-    for (const drawer of [{}, { drawer: "none", balanceSeen: "5.00" }])
-      expect(
-        await send(
-          app,
-          managerCookie,
-          "POST",
-          `/management-api/orders/${billId}/payments/${card.id}/refunds`,
-          {
+it.each(["cash", "card", "manual-card", "cash and card", "kept tip"] as const)(
+  "stores Outside Waitron from Orders for %s as cash is, but from no drawer",
+  async (paid) => {
+    const split = paid === "cash and card" || paid === "kept tip";
+    const tip = paid === "kept tip";
+    const amount = split ? "9.00" : "5.00";
+    const [device] = await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId));
+    const cashier = await sessionHolding(venue.db, ["report.view", "payment.take"]);
+    const counts = async () => [
+      await venue.db.$count(drawerEntries),
+      await venue.db.$count(drawerOpens),
+      await venue.db.$count(printJobs, eq(printJobs.kind, "drawer")),
+      await venue.db.$count(printJobs),
+      await venue.db.$count(refunds),
+      venue.db.get<{ n: number }>(sql`select count(*) as n from payment_refunds`)!.n,
+    ];
+    const giveBack = async (
+      way: object,
+      refused: readonly (readonly [string, object, object])[],
+    ) => {
+      const { billId, card, closedAt } = split
+        ? await dayCloseSplitExcess()
+        : await dayCloseExcess(paid);
+      const app = dashboardOrders(clockAtIso(new Date(closedAt.getTime() + HOUR).toISOString()));
+      const base = `/management-api/orders/${billId}`;
+      if (tip)
+        expect(
+          await send(app, managerCookie, "POST", `${base}/overpaid/keep-as-tip`, {
             submissionId: randomUUID(),
-            overpaid: true,
-            appliedAmount: "5.00",
-            tipAmount: "0.00",
-            reason: REASON,
-            outside: true,
-            ...drawer,
-          },
-        ),
-      ).toMatchObject({ status: 422, json: { code: "bill.refund_unsupported" } });
-    expect(await refundRowsOf(card.id)).toEqual([]);
+            overpaid: amount,
+          }),
+        ).toMatchObject({ status: 200 });
+      const submissionId = randomUUID();
+      const submit = (cookie: string, more: object = {}) =>
+        send(app, cookie, "POST", `${base}/payments/${card.id}/refunds`, {
+          submissionId,
+          ...(tip ? { keptTip: true } : { overpaid: true }),
+          appliedAmount: tip ? "0.00" : amount,
+          tipAmount: tip ? amount : "0.00",
+          reason: REASON,
+          balanceSeen: amount,
+          ...(split && { split: true }),
+          ...way,
+          ...more,
+        });
+      const before = await counts();
+      for (const [cookie, more, answer] of refused)
+        expect(await submit(cookie, more), JSON.stringify(more)).toMatchObject(answer);
+      expect(await counts()).toEqual(before);
+      const answer = await submit(managerCookie);
+      expect(answer, JSON.stringify(answer.json)).toMatchObject({ status: 200 });
+      const { total, overpaid, tips, outstanding } = answer.json.balance as Record<string, string>;
+      const written = (await counts()).map((n, i) => n - before[i]!);
+      expect(await submit(managerCookie)).toMatchObject({ status: 200, json: { replayed: true } });
+      expect((await counts()).map((n, i) => n - before[i]!)).toEqual(written);
+      return {
+        written,
+        rows: venue.db.all<{ method: string }>(sql`select method, state, source, manual, provider,
+          applied_amount, tip_amount from refunds order by rowid limit -1 offset ${before[4]}`),
+        same: {
+          balance: { total, overpaid, tips, outstanding },
+          documents: venue.db.all(sql`select s.total, l.vat_rate, l.line_total, l.line_gross,
+            (select count(*) from verifactu_records r where r.sale_id = s.id) as filed
+            from sales s join sale_lines l on l.sale_id = s.id
+            where s.working_order_id = ${billId} order by l.rowid`),
+        },
+      };
+    };
+    const drawer = device!.cashDrawerPrinterId!;
+    const cardOnly = paid === "card" || paid === "manual-card";
+    const cash = await giveBack({ drawer, ...(cardOnly && { cashInstead: true }) }, []);
+    const changed = { status: 409, json: { code: "bill.overpaid_changed" } };
+    const outside = await giveBack({ outside: true }, [
+      [cashier.cookie, {}, { status: 403, json: { params: { permission: "sale.refund" } } }],
+      [managerCookie, { balanceSeen: undefined }, { status: 400 }],
+      [managerCookie, { balanceSeen: "9.50" }, changed],
+      [managerCookie, { drawer }, { status: 422, json: { code: "bill.refund_unsupported" } }],
+      [managerCookie, { manualConfirmed: true }, { status: 400 }],
+    ]);
+    const parts = split ? 2 : 1;
+    expect(cash.written).toEqual([parts, 1, 1, 1, parts, 0]);
+    expect(outside.written).toEqual([0, 0, 0, 0, parts, 0]);
+    expect(outside.same).toEqual(cash.same);
+    expect(outside.same.documents).toMatchObject([{ total: 1000, filed: 1 }]);
+    expect(outside.rows).toEqual(cash.rows.map((row) => ({ ...row, method: "outside_waitron" })));
   },
 );
 

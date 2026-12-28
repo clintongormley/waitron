@@ -8,9 +8,13 @@ import { setLocale } from "../i18n/t.js";
 const first = { method: "card", paymentId: "a", maximum: "8.00", available: true } as const;
 const second = { ...first, paymentId: "b", maximum: "1.00" };
 const payments = [
-  { id: "a", cardLast4: "0012", entry: "reader" },
-  { id: "b", cardLast4: "3456", entry: "manual" },
+  { id: "a", method: "card", cardLast4: "0012", entry: "reader" },
+  { id: "b", method: "card", cardLast4: "3456", entry: "manual" },
 ] as const;
+const drawers = [
+  { id: "bar", name: "Bar" },
+  { id: "side", name: "Side" },
+];
 
 it("shows a single covering card as text when only a card is offered", () => {
   setLocale("en");
@@ -26,7 +30,6 @@ it("shows a single covering card as text when only a card is offered", () => {
       .compareDocumentPosition(root.querySelector("[data-way]")!) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  expect(root.textContent).toContain("Reason: Overpaid");
   expect(form.remainder).toBe("");
 });
 
@@ -53,7 +56,7 @@ it("limits each part to its own card and shows what remains after a partial refu
   const tiles = root.querySelectorAll("wt-choice-tile");
   expect(tiles).toHaveLength(2);
   expect(tiles[0]).toMatchObject({ selected: true, hint: "up to €8.00" });
-  expect(tiles[1]?.textContent).toContain("On the separate card terminal");
+  expect(tiles[1]?.textContent?.trim()).toBe("");
   tiles[1]!.click();
   expect(draw()).toMatchObject({ manual: true, remainder: "€8.00 left to refund." });
   expect(root.querySelector("wt-price-input")?.value).toBe("9.00");
@@ -99,9 +102,67 @@ it.each([
       ? { paymentId: cards[0]!.paymentId }
       : { shares: cards.map(({ paymentId, maximum }) => ({ paymentId, amount: maximum })) }),
   };
-  const form = cardFields([cash, ...cards], payments, amount, null, false, () => {});
+  const form = cardFields(
+    [cash, ...cards],
+    payments,
+    amount,
+    null,
+    false,
+    () => {},
+    false,
+    drawers,
+  );
   render(form.body, root);
   expect(root.querySelector('wt-combobox[name="drawer"]')).not.toBeNull();
   expect(root.querySelector("wt-choice-tile")).toMatchObject({ selected: true });
   expect(form).toMatchObject({ appliedAmount: amount, manual: false, remainder: "" });
+});
+
+it.each([
+  ["the only drawer", drawers.slice(0, 1), "bar"],
+  ["no drawer when there are two and none was used here", drawers, ""],
+])("starts on %s", (_, some, drawer) => {
+  const cash = { method: "cash", paymentId: "a", maximum: "5.00", available: true } as const;
+  expect(cardFields([cash], payments, "5.00", null, false, () => {}, false, some)).toMatchObject({
+    value: { drawer },
+    missingDrawer: !drawer,
+  });
+});
+
+it.each([
+  ["a", "3.00", ""],
+  ["b", "3.00", "€2.00 left to refund."],
+])(
+  "counts what is left of a kept tip from the amount typed (card %s)",
+  (paymentId, amount, left) => {
+    setLocale("en");
+    const draft = { paymentId, amount };
+    const form = cardFields(
+      [first, second],
+      payments,
+      "9.00",
+      draft,
+      false,
+      () => {},
+      false,
+      [],
+      true,
+    );
+    expect(form.remainder).toBe(left);
+  },
+);
+
+it("names the guests' money when the bill holds a booking's payment", () => {
+  setLocale("en");
+  const root = document.createElement("div");
+  const offers = (["cash", "card", "outside_waitron"] as const).map((method) => ({
+    ...first,
+    method,
+  }));
+  const booking = { id: "c", method: "booking_advance", entry: null, payer: "Acme SL" } as const;
+  const form = cardFields(offers, [...payments, booking], "5.00", null, false, () => {});
+  render(form.body, root);
+  expect(
+    [...root.querySelectorAll("wt-choice-tile")].map((tile) => tile.textContent?.trim()),
+  ).toEqual(["Paid by guests", "Paid by guests", "Paid by guests"]);
 });
