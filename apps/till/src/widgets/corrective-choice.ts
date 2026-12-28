@@ -184,6 +184,7 @@ export function correctiveLine(
   error: string,
   onChoose: (delivery: CorrectiveDelivery) => void,
   document: WayDocument = "corrective",
+  panelInset?: number,
 ) {
   if (choice === undefined) return nothing;
   for (const printer of choice.printers) memory.printers.set(printer.id, printer);
@@ -193,6 +194,7 @@ export function correctiveLine(
     .chosen=${chosenDelivery(choice, chosen) ?? null}
     .memory=${memory}
     .error=${error}
+    .panelInset=${panelInset}
     @corrective-choice=${(event: CustomEvent<{ delivery: CorrectiveDelivery }>) => {
       event.stopPropagation();
       onChoose(event.detail.delivery);
@@ -237,6 +239,7 @@ export class TillCorrectiveChoice extends LitElement {
   @property({ attribute: false }) document: WayDocument = "corrective";
   /** The box's refusal of the chosen way, or that the latest preview no longer offers it. */
   @property() error = "";
+  @property({ attribute: false }) panelInset?: number;
   @state() private open = false;
 
   #chose(event: CustomEvent<{ delivery: CorrectiveDelivery; typed: boolean }>): void {
@@ -280,6 +283,7 @@ export class TillCorrectiveChoice extends LitElement {
               .document=${this.document}
               .chosen=${this.chosen}
               .email=${this.memory.email}
+              .panelInset=${this.panelInset}
               @corrective-sheet-done=${(
                 event: CustomEvent<{ delivery: CorrectiveDelivery; typed: boolean }>,
               ) => this.#chose(event)}
@@ -326,6 +330,7 @@ export class TillCorrectiveSheet extends LitElement {
   /** The last address staff typed on this form, if any. */
   @property({ attribute: false }) email: string | null = null;
   @property({ attribute: false }) document: WayDocument = "corrective";
+  @property({ attribute: false }) panelInset?: number;
   @state() private draft: SheetDraft = { way: "", email: "" };
   @state() private attempted = false;
   @state() private active = true;
@@ -444,6 +449,7 @@ export class TillCorrectiveSheet extends LitElement {
     return html`<wt-dialog
       ${trackDialog()}
       .open=${this.active}
+      .panelInset=${this.panelInset}
       .beforeClose=${this.#leave ? this.#beforeClose : undefined}
       .heading=${t(WAY_WORDS[this.document].heading)}
       @wt-close=${(event: Event) => this.#closed(event)}

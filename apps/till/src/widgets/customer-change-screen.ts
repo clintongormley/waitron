@@ -337,6 +337,7 @@ export class TillCustomerChangeScreen extends LitElement {
                   correctiveError(choice, chosen, this.wayRefusal),
                   (delivery) => this.#choose(delivery),
                   moves ? "invoice" : "corrective",
+                  this.panelInset,
                 )}`
           }
         </div>

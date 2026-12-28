@@ -1732,11 +1732,13 @@ describe("the customer box of a reopened bill", () => {
     return opened;
   }
 
-  it.each(["the bill", "Pay"])("asks for a PIN, in the order's column, from %s", async (from) => {
+  it.each(["the bill", "Pay"])("opens its windows in the order's column, from %s", async (from) => {
     await resizeTestWindow(1180, 820);
     const forbidden = { code: "authorization.not_permitted", status: 403 };
     const changeCustomer = vi.fn().mockRejectedValue(forbidden);
-    const setup = { bill: invoiced, api: { changeCustomer } };
+    const delivery = { ...changeView().delivery, emailAvailable: true };
+    const readCustomerChange = async () => changeView({ reopened: true, delivery });
+    const setup = { bill: invoiced, api: { changeCustomer, readCustomerChange } };
     const { el, api } = await (from === "Pay" ? openPay : openReopened)(setup, FULL);
     if (from === "Pay") changeOnPay(el);
     else choose(el, "change-invoice");
@@ -1749,13 +1751,13 @@ describe("the customer box of a reopened bill", () => {
     expect(api.listApprovers).toHaveBeenCalledOnce();
     const windowOf = (host: Element) =>
       host.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
-    const middle = (host: Element) => {
-      const { left, width } = windowOf(host).getBoundingClientRect();
-      return left + width / 2;
-    };
+    const box = (host: () => Element | null) => windowOf(host()!).getBoundingClientRect();
+    const middle = (host: () => Element | null) => box(host).left + box(host).width / 2;
+    const way = changes(el)!.shadowRoot!.querySelector("till-corrective-choice")!.shadowRoot!;
+    way.querySelector<HTMLElement>("[data-corrective-change]")!.click();
     const column = tableOrder(el).orderPaneInset;
     expect(column).toBeGreaterThan(0);
-    for (const host of [changes(el)!, pin()!])
+    for (const host of [() => changes(el), pin, () => way.querySelector("till-corrective-sheet")])
       await expect.poll(() => middle(host)).toBeCloseTo((column + innerWidth) / 2, 0);
     const scrim = getComputedStyle(windowOf(changes(el)!), "::backdrop").backgroundColor;
     expect(scrim === "rgba(0, 0, 0, 0)").toBe(from === "Pay");
