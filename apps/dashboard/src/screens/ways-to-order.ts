@@ -12,6 +12,7 @@ import {
   type CollectionProvider,
   type CollectionView,
   type TableCodesProvider,
+  type TableCodesPayment,
   type TableCodesView,
 } from "@waitron/dashboard-kit";
 import { formatTimeRange } from "@waitron/shared";
@@ -22,7 +23,7 @@ import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { PanelRetry } from "./panel-retry.js";
-import { isOn, needsCloud } from "./table-codes-page.js";
+import { takingOrders, needsCloud, watchZones } from "./table-codes-page.js";
 
 const TABLES_PATH = "/ways-to-order/way/tables";
 
@@ -79,6 +80,7 @@ export class WaysToOrder extends LitElement {
   @property({ attribute: false }) tableCodes?: TableCodesProvider;
   @property({ attribute: false }) address?: UrlStateController;
   @property({ type: Boolean }) selected = false;
+  @state() private payment?: TableCodesPayment;
   @state() private tablesView: TableCodesView | null = null;
   @state() private failures: Partial<Record<WayName, { error: unknown }>> = {};
   readonly #stops: Partial<Record<WayName, () => void>> = {};
@@ -109,10 +111,16 @@ export class WaysToOrder extends LitElement {
               if (view) this.view = view;
               answered(view ? undefined : { error });
             })
-          : this.tableCodes!.watch((view, error) => {
-              if (view) this.tablesView = view;
-              answered(view ? undefined : { error });
-            });
+          : watchZones(
+              this.tableCodes!,
+              (view, error) => {
+                if (view) this.tablesView = view;
+                answered(view ? undefined : { error });
+              },
+              (payment) => {
+                this.payment = payment;
+              },
+            );
       this.#stops[way] = () => {
         stop();
         settle();
@@ -125,6 +133,7 @@ export class WaysToOrder extends LitElement {
       this.#forget("collection");
     }
     if (changed.has("tableCodes")) {
+      this.payment = undefined;
       this.tablesView = null;
       this.#forget("tables");
     }
@@ -159,7 +168,7 @@ export class WaysToOrder extends LitElement {
         ?.show(this.view, this.#opener ?? this);
   }
   #tablesWay({ address, zones }: TableCodesView): Way {
-    const on = zones.filter(isOn);
+    const on = zones.filter(takingOrders(this.payment));
     const hours = on.map((zone) => zone.hours.map((h) => formatTimeRange(h.startsAt, h.endsAt)));
     const times = hours.some((zone) => zone.join() !== hours[0]!.join())
       ? [t("table_codes.opening_hours")]
@@ -171,7 +180,12 @@ export class WaysToOrder extends LitElement {
       menus: [t("table_codes.table_menu")],
       times,
       today: [t("table_codes.table_menu"), times.join(", ")],
-      payment: t("table_codes.at_end"),
+      payment: [
+        ...(on.some((zone) => zone.paidBeforeSending) ? [t("table_codes.paid_first")] : []),
+        ...(!on.length || on.some((zone) => !zone.paidBeforeSending)
+          ? [t("table_codes.at_end")]
+          : []),
+      ].join(" · "),
       status: !on.length
         ? ["muted", t("collection.inactive")]
         : needsCloud(address)

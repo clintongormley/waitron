@@ -910,8 +910,11 @@ Toca **Ja vinc** al costat de **Cridant** per avisar els clients.
 
 Si encara no heu assegut el grup o si la taula supera el límit de plats o d’import en deu minuts,
 la comanda en línia espera la teua confirmació. Toca **Revisa** a l’avís o a la llista de **Taules**.
-Comprova la taula, els plats, les al·lèrgies i el total. Toca **Accepta** per enviar la comanda
-a cuina. Si la taula era lliure, el grup ja queda assegut.
+Comprova la taula, els plats, les al·lèrgies i el total. Toca **Accepta** per aprovar la comanda.
+En una zona on es cobra abans d’enviar, la comanda només arriba a cuina després del pagament.
+Per cobrar tu, obre la comanda i toca **Cobra**. Si el client ha començat a pagar
+en línia, toca **Cancel·la el pagament** i espera la confirmació abans de cobrar.
+A les altres zones, **Accepta** envia la comanda directament a cuina. Si la taula era lliure, el grup ja queda assegut.
 Si el grup ja ha pagat però encara espera el menjar, la comanda d’un mòbil que escanege el codi després també espera la teua confirmació.
 
 Toca **Rebutja** per rebutjar la comanda. Els mòbils de la taula no podran fer més comandes

@@ -3,6 +3,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   signInInPlace,
   type DashboardPermissionContinuation,
+  type TableCodesPayment,
   type TableCodesZone,
   type TableOrderingMode,
 } from "@waitron/dashboard-kit";
@@ -20,6 +21,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-segmented-control.js";
 import { codeMessage, codeOf, fieldOf, refusedPermission } from "../i18n/codes.js";
+import { canOffer, missingPayment, type TableCodesLimitsCard } from "./table-codes-limits-card.js";
 import { fill, t } from "../i18n/t.js";
 
 /** A signed-in account change can redraw the page, so the unsaved choice crosses it as a hand-over. */
@@ -48,12 +50,24 @@ export class TableCodesZoneDialog extends LitElement {
         margin: 0;
         text-wrap: balance;
       }
+      .group,
+      .buttons,
+      .choices {
+        display: grid;
+        gap: var(--wt-space-3);
+      }
+      .choices {
+        text-align: center;
+      }
       wt-segmented-control + * {
         margin-block-start: var(--wt-space-4);
       }
     `,
   ];
 
+  @property({ attribute: false }) payment?: TableCodesPayment;
+  @property({ attribute: false }) openPage!: TableCodesLimitsCard["openPage"];
+  @property({ attribute: false }) enablePayment!: (revision: number) => Promise<void>;
   @property({ attribute: false }) zone!: TableCodesZone;
   /** The other zones that are on. */
   @property({ attribute: false }) others: readonly TableCodesZone[] = [];
@@ -205,20 +219,47 @@ export class TableCodesZoneDialog extends LitElement {
     else if (!saveActionState(this.#leave?.scope).unchanged) void this.#save();
   }
 
+  async #enable(payment: TableCodesPayment) {
+    if (this.busy) return;
+    if (this.permissionContinuation && this.refused)
+      return this.#signIn(this.permissionContinuation, this.refused);
+    this.busy = true;
+    this.error = "";
+    try {
+      await this.enablePayment(payment.revision);
+    } catch (error) {
+      this.error = codeMessage(codeOf(error));
+      this.refused = this.permissionContinuation && refusedPermission(error);
+    } finally {
+      this.busy = false;
+    }
+  }
+
   #paidFirst() {
+    const { payment } = this;
     const { name, settingsHref } = this.zone;
+    const change = html`<wt-button variant=${payment ? "secondary" : "primary"} href=${settingsHref}
+      >${fill("table_codes.change_paid", { zone: name })}</wt-button
+    >`;
     return html`<wt-modal open size="compact" heading=${name} @wt-close=${this.#onClose}>
-      <p>${fill("table_codes.zone_paid_first", { zone: name })}</p>
-      <wt-form-actions slot="footer">
+      <div class="choices">
+        <p>${fill("table_codes.zone_paid_first", { zone: name })}</p>
+        ${
+          payment
+            ? html`${canOffer(payment) ? html`<wt-button variant="primary" ?loading=${this.busy} @click=${() => void this.#enable(payment)}>${t(this.refused ? "permission_sign_in.heading" : "table_codes.enable_payment")}</wt-button>` : missingPayment(payment, this.openPage)}
+                <span>${t("table_codes.or")}</span>`
+            : nothing
+        }
+        ${payment ? change : nothing}
+      </div>
+      <wt-form-actions slot="footer" .error=${this.error}>
         <wt-button
           slot="cancel"
           variant="secondary"
           @click=${() => void this.renderRoot.querySelector("wt-modal")?.requestClose("cancel")}
           >${t("action.back")}</wt-button
         >
-        <wt-button variant="primary" href=${settingsHref}
-          >${fill("table_codes.change_paid", { zone: name })}</wt-button
-        >
+        ${payment ? nothing : change}
       </wt-form-actions>
     </wt-modal>`;
   }
@@ -250,7 +291,8 @@ export class TableCodesZoneDialog extends LitElement {
 
   override render() {
     if (this.closed) return nothing;
-    if (this.zone.paidBeforeSending) return this.#paidFirst();
+    if (this.zone.paidBeforeSending && !(this.payment?.phonePayment && canOffer(this.payment)))
+      return this.#paidFirst();
     const action = saveActionState(this.#leave?.scope);
     const missing = this.#feedback.attempted;
     return html`<wt-dialog

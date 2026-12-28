@@ -416,6 +416,10 @@ A zone set to **Pay before sending** needs phone payment. If you switch it off, 
 its setting and shows **Needs phone payment**. Guests can still see the menu. Taking orders
 in those zones waits for A2375. The Dashboard controls belong to A2373.
 
+**28 December 2026 · A2375.** The [room settings and import change](../plans/2026-12-26-a2375-pay-first.md#pr-2--room-settings-and-import)
+lets you turn on phone payment from the first zone. In the test menu, a saved pay-first zone
+takes orders again when phone payment returns. Public ordering stays off.
+
 ## 10. Build order
 
 Each piece is usable or testable without the next.

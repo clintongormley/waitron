@@ -8,7 +8,7 @@ import type {
 } from "@waitron/dashboard-kit";
 import { cleanupWidgets, dialogClosed, mountWidget } from "../widgets/test-helpers.js";
 import { setLocale, t } from "../i18n/t.js";
-import { zone } from "./table-codes-page.test-helpers.js";
+import { settings, zone } from "./table-codes-page.test-helpers.js";
 import { type CollectionDialog } from "./ways-to-order-dialog.js";
 import "./ways-to-order.js";
 
@@ -227,6 +227,7 @@ const seated: TableCodesView = {
 async function openWays(...ways: ("collection" | "tables")[]) {
   await page.viewport(1280, 800);
   let sendCollection!: Parameters<CollectionProvider["watch"]>[0];
+  let sendSettings: Parameters<TableCodesProvider["watchSettings"]>[0] = () => {};
   let sendTables: Parameters<TableCodesProvider["watch"]>[0] = () => {};
   const watchCollection = vi.fn((publish: typeof sendCollection) => {
     sendCollection = publish;
@@ -251,7 +252,10 @@ async function openWays(...ways: ("collection" | "tables")[]) {
           readPrinters: vi.fn(),
           printOn: vi.fn(),
           replace: vi.fn(),
-          watchSettings: vi.fn(() => () => {}),
+          watchSettings: (publish: typeof sendSettings) => {
+            sendSettings = publish;
+            return () => {};
+          },
           readSettings: vi.fn(),
           saveLimits: vi.fn(),
           savePayment: vi.fn(),
@@ -273,6 +277,10 @@ async function openWays(...ways: ("collection" | "tables")[]) {
     drawn,
     collection: async (...args: Parameters<typeof sendCollection>) => {
       sendCollection(...args);
+      await drawn();
+    },
+    payment: async (card: boolean) => {
+      sendSettings(settings({ card, phonePayment: true }));
       await drawn();
     },
     tables: async (...args: Parameters<typeof sendTables>) => {
@@ -332,6 +340,22 @@ it.each<["collection" | "tables", boolean]>([
   await answer[second]();
   expect(ways.table.loading).toBe(false);
   expect(ways.rows()).toHaveLength(failed ? 1 : 2);
+});
+
+it("lists a pay-first zone only while phone payment works", async () => {
+  const ways = await openWays("tables");
+  await ways.tables({ address: "ready", zones: [zone("Bar", { paidBeforeSending: true })] });
+  await ways.payment(true);
+  expect(ways.cells().slice(0, 5)).toEqual([
+    "Table QR codes Bar",
+    "The table's menu",
+    "—",
+    "Paid before sending",
+    "On",
+  ]);
+  await ways.payment(false);
+  expect(ways.cells()[0]).toBe("Table QR codes");
+  expect(ways.cells()[4]).toBe("Off");
 });
 
 it.each<[string, TableCodesView, string[], string]>([

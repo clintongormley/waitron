@@ -886,7 +886,11 @@ Tap **On my way** beside **Calling** to tell the guests you’re coming.
 
 An online order waits for you if staff haven’t seated the party yet or the table exceeds
 its ten-minute limit for dishes or spending. Tap **Review** in the alert or the **Tables** list.
-Check the table, dishes, allergies and total. Tap **Accept** to send the order to the kitchen.
+Check the table, dishes, allergies and total. Tap **Accept** to approve the order.
+In a zone that takes payment first, the kitchen gets the order only after payment.
+To take payment yourself, open the order and tap **Pay**. If the guest has started paying
+online, tap **Cancel payment** and wait for confirmation before taking money.
+In other zones, **Accept** sends the order straight to the kitchen.
 If the table was free, this also seats the party.
 If the party has paid but is still waiting for food, an order from a new phone also needs your approval.
 
