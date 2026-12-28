@@ -50,7 +50,7 @@ import {
   t as tableText,
   type DashboardPermissionContinuation,
 } from "@waitron/dashboard-kit";
-import { formatMoney, numberFormat, localCalendarDate, subscribeLocalDay } from "@waitron/shared";
+import { formatMoney, localCalendarDate, subscribeLocalDay } from "@waitron/shared";
 import type {
   ActiveConflictView,
   FilingCaseView,
@@ -73,12 +73,12 @@ import type { FiscalFilingClient, PutRightAnswer } from "./fiscal-filing-client.
 import { filingCaseHref, filingCasePath, filingScreenId } from "./filing-case-address.js";
 import { calendarDay, minute, storedDate } from "./dates.js";
 import { aeatWords, conflictLine, field } from "./filing-evidence-view.js";
-import { filingProgress, recordState } from "./filing-progress.js";
-import { REFUSAL_WORDS, refusalKey } from "./put-right-words.js";
-import { resendSection } from "./resend-section.js";
-import { t } from "./strings.js";
+import { count, filingProgress, recordState } from "./filing-progress.js";
+import { CARRIED_CASE, CASE_CHANGED, REFUSAL_WORDS, refusalSentence } from "./put-right-words.js";
+import { resendOf, resendSection } from "./resend-section.js";
+import { SendAllAgain, sendAllAgainStyles } from "./send-all-again.js";
+import { t, type AeatCertificateKey } from "./strings.js";
 
-const CARRIED_CASE = "fiscal-filing.case";
 interface CarriedCase {
   registroId: string;
   kind: PutRight["kind"];
@@ -88,16 +88,11 @@ interface CarriedCase {
 
 const RECOVERY_PATH = "/recovery/fiscal-conflict";
 const PAGE_SIZE = 50;
-const CASE_CHANGED: ReadonlySet<string> = new Set(
-  Object.keys(REFUSAL_WORDS).filter((code) => refusalKey(code) === "fiscal_filing.refused.changed"),
-);
 const DAY_REFUSED = "fiscal.operation_date_invalid";
 const NEEDS_ADMIN: ReadonlySet<string> = new Set([
   "authorization.not_permitted",
   "person.suspended",
 ]);
-
-const count = (value: number): string => numberFormat(currentLocale(), {}).format(value);
 
 function fingerprints(theirs: string | null, ours: string): TemplateResult {
   return html`${
@@ -473,6 +468,7 @@ export class FiscalFilingScreen extends LitElement {
     firstReadNoticeStyles,
     emptyReadMessageStyles,
     ListRefusalActions.styles,
+    sendAllAgainStyles,
     css`
       :host {
         display: block;
@@ -637,7 +633,7 @@ export class FiscalFilingScreen extends LitElement {
   @state() private sending = false;
   @state() private refusal = "";
   @state() private refusalReason: unknown;
-  @state() private caseChanged = false;
+  @state() private caseChanged: AeatCertificateKey | null = null;
   @state() private caseUnavailable = false;
   @state() private replacementIssued:
     | "issued"
@@ -670,6 +666,12 @@ export class FiscalFilingScreen extends LitElement {
     (event) => event.type === "wt-query-change",
   );
 
+  readonly #again = new SendAllAgain(this, {
+    read: () => this.#read(),
+    needsAdmin: (refusal) => this.#needsAdmin(refusal),
+    say: (changed) => (this.caseChanged = changed),
+  });
+
   constructor() {
     super();
     new ChangeObserver(this, subscribeLocalDay);
@@ -682,6 +684,7 @@ export class FiscalFilingScreen extends LitElement {
     if (!this.#readOnce)
       this.#carried ??= this.permissionContinuation?.takeHandOver(CARRIED_CASE) as
         CarriedCase | undefined;
+    this.#again.resume(this.#carried);
     void this.#read();
   }
 
@@ -694,7 +697,7 @@ export class FiscalFilingScreen extends LitElement {
     super.disconnectedCallback();
   }
 
-  readonly blocksNavigation = (): boolean => this.sending;
+  readonly blocksNavigation = (): boolean => this.sending || this.#again.sending;
 
   async #openSaved(row: FilingCaseView, opener: HTMLElement): Promise<void> {
     this.caseUnavailable = false;
@@ -709,7 +712,7 @@ export class FiscalFilingScreen extends LitElement {
   #open(row: FilingCaseView, opener: HTMLElement | null = null): void {
     this.#forget();
     this.opener = opener;
-    this.caseChanged = false;
+    this.caseChanged = null;
     this.replacementIssued = null;
     this.viewing = row;
     const { kind } = (this.#fix = putRightFor(row, {
@@ -848,8 +851,7 @@ export class FiscalFilingScreen extends LitElement {
   #bottom(): string {
     // A refused day is said under its field.
     const unsaid = this.refusal === "" || this.refusal === DAY_REFUSED;
-    const key = unsaid ? undefined : refusalKey(this.refusal, this.refusalReason);
-    const said = unsaid ? "" : key ? t(key) : codeMessage(this.refusal);
+    const said = unsaid ? "" : refusalSentence(this.refusal, this.refusalReason);
     const replaces = this.#replaces();
     const today = this.#serverDay();
     const device = this.#deviceDay();
@@ -871,11 +873,11 @@ export class FiscalFilingScreen extends LitElement {
     return [said, undated, differs].filter((part) => part !== "").join(" ");
   }
 
-  #needsAdmin(): boolean {
+  #needsAdmin(refusal = this.refusal): boolean {
     const access = this.permissionContinuation?.snapshot();
     return (
       access !== undefined &&
-      (!access.permissions.includes("fiscal.remedy") || NEEDS_ADMIN.has(this.refusal))
+      (!access.permissions.includes("fiscal.remedy") || NEEDS_ADMIN.has(refusal))
     );
   }
 
@@ -946,13 +948,15 @@ export class FiscalFilingScreen extends LitElement {
                 ? `AEAT refused the correction with code ${found.evidence.codigo}; Waitron issues it again.`
                 : `AEAT refused the invoice with code ${found.evidence.codigo}; a replacement corrective invoice replaces it.`,
             }
-          : {
-              kind: "record-correction",
-              registroId: found.registroId,
-              actionKey,
-              reason: `AEAT refused the record with code ${found.evidence.codigo}; ${this.#resends() ? "Waitron sends it again unchanged" : "its operation description is corrected"}.`,
-              facts: { description: sent },
-            },
+          : this.#resends()
+            ? resendOf(found, actionKey)
+            : {
+                kind: "record-correction",
+                registroId: found.registroId,
+                actionKey,
+                reason: `AEAT refused the record with code ${found.evidence.codigo}; its operation description is corrected.`,
+                facts: { description: sent },
+              },
       );
     } catch (error) {
       const code = codeOf(error);
@@ -962,7 +966,7 @@ export class FiscalFilingScreen extends LitElement {
         void this.#read();
         if (!sameOpening()) return;
         this.#dismiss();
-        this.caseChanged = true;
+        this.caseChanged = "fiscal_filing.refused.changed";
         return;
       }
       if (!sameOpening()) return;
@@ -1155,6 +1159,7 @@ export class FiscalFilingScreen extends LitElement {
       this.readError = undefined;
       this.#readOnce = true;
       this.#restoreAddress(true);
+      await this.#again.take(overview, () => generation === this.#generation);
     } catch (error) {
       if (generation === this.#generation)
         this.readError = readFailure(error, t("fiscal_filing.load_error"));
@@ -1379,7 +1384,10 @@ export class FiscalFilingScreen extends LitElement {
           variant="secondary"
           data-test="refresh"
           ?loading=${this.loading}
-          @click=${() => void this.#read()}
+          @click=${() => {
+            this.#again.forgetSent();
+            void this.#read();
+          }}
           >${t("fiscal_filing.refresh")}</wt-button
         >
         <wt-button
@@ -1394,7 +1402,7 @@ export class FiscalFilingScreen extends LitElement {
       ${
         this.caseChanged
           ? html`<p class="changed" role="status" data-test="case-changed">
-              ${t("fiscal_filing.refused.changed")}
+              ${t(this.caseChanged)}
             </p>`
           : nothing
       }
@@ -1415,7 +1423,7 @@ export class FiscalFilingScreen extends LitElement {
                 ${firstReadNotice(this.firstRead, readStateCopy(currentLocale()))}
               </div>`
       }
-      ${this.#details()}`;
+      ${this.#details()} ${this.#again.window()}`;
   }
 
   #parts(overview: FilingOverviewAnswer): TemplateResult {
@@ -1465,7 +1473,7 @@ export class FiscalFilingScreen extends LitElement {
       ${filingProgress(overview.progress)}
       <section data-test="cases">
         <h2>${t("fiscal_filing.cases")}</h2>
-        ${this.#cases(overview)}
+        ${this.#again.lines()} ${this.#cases(overview)}
       </section>
       ${warnings(overview.warnings)} ${missingHistory(overview.missingHistory)}`;
   }
