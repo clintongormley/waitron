@@ -1012,6 +1012,10 @@ export class BackupScreen extends LitElement {
   }
 
   #renderDestinationField(): TemplateResult {
+    const warning =
+      this.status?.cloud && !this.cloudOn && this.status.stream?.toCloud
+        ? t("backup.destination.stop_cloud_copy")
+        : nothing;
     const cloudMessage =
       this.cloudRefused === "cloud" ? codeMessage("backup.cloud_unavailable") : "";
     const folderMessage = this.folderRefused
@@ -1077,6 +1081,7 @@ export class BackupScreen extends LitElement {
               >`
             : nothing
       }
+      <div class="cloud-warning" role="status">${warning}</div>
       <wt-switch
         data-test="archive-folder-on"
         name="archive-folder"

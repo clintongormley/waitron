@@ -81,6 +81,8 @@ export const basqueBackups = {
   "backup.destination.nothing_chosen": "Aukeratu segurtasun-kopien helmuga.",
   "backup.destination.choice_local": "Zerbitzari honetako karpeta bat",
   "backup.destination.remove_cloud": "Kendu Waitron Cloud",
+  "backup.destination.stop_cloud_copy":
+    "Gordetzean, Waitron Cloudeko etengabeko kopia ere eten egingo da.",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3rekin bateragarria den biltegiratzea",
   "backup.destination.secret_keep": "Utzi hutsik ez aldatzeko.",

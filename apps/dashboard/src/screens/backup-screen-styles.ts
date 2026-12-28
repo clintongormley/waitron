@@ -21,6 +21,9 @@ export const backupScreenStyles = css`
   .card {
     max-width: var(--wt-form-max-width);
   }
+  .cloud-warning:empty {
+    position: absolute;
+  }
   .recovery-pack,
   .page {
     display: grid;

@@ -78,6 +78,8 @@ export const galicianBackups = {
   "backup.destination.nothing_chosen": "Escolle un destino para as copias de seguridade.",
   "backup.destination.choice_local": "Un cartafol neste servidor",
   "backup.destination.remove_cloud": "Retira Waitron Cloud",
+  "backup.destination.stop_cloud_copy":
+    "Ao gardar, tamén se detén a copia continua en Waitron Cloud.",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamento compatible con S3",
   "backup.destination.secret_keep": "Déixaa baleira para non cambiala.",

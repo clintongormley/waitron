@@ -1414,6 +1414,30 @@ async function press(el: BackupScreen, test: string) {
 }
 
 describe("switching off", () => {
+  it.each(["switch", "remove", "own storage"])(
+    "explains the effect of deselecting Cloud with %s",
+    async (choice) => {
+      const { el } = await mount({
+        ...LOCAL_ONLY,
+        cloud: true,
+        cloudBackups: choice === "remove" ? "unavailable" : "available",
+        stream: { state: "off", ...(choice === "own storage" ? {} : { toCloud: true }) },
+      });
+      const note = () => words(q(el, '.form > [role="status"]'));
+      const toggle = page.getByRole("switch", { name: "Waitron Cloud" });
+      expect(note()).toBe("");
+      if (choice === "remove") await press(el, "remove-cloud");
+      else await toggle.click();
+      expect(note()).toBe(
+        choice === "own storage" ? "" : "Saving also stops the continuous copy to Waitron Cloud.",
+      );
+      if (choice === "switch") {
+        await toggle.click();
+        expect(note()).toBe("");
+      }
+    },
+  );
+
   it.each([true, false])(
     "warns only when the continuous copy also stops (Cloud %s)",
     async (cloud) => {

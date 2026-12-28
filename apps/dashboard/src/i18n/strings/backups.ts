@@ -57,6 +57,8 @@ export const catalanBackups = {
   "backup.destination.nothing_chosen": "Tria una destinació per a les còpies de seguretat.",
   "backup.destination.choice_local": "Una carpeta d’aquest servidor",
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
+  "backup.destination.stop_cloud_copy":
+    "En desar, també s’atura la còpia contínua a Waitron Cloud.",
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Emmagatzematge compatible amb S3",
   "backup.destination.secret_keep": "Deixa-la buida per no canviar-la.",
@@ -331,6 +333,8 @@ export const valencianBackups = {
   "backup.destination.title": "On",
   "backup.destination.choice_local": "Una carpeta d’este servidor",
   "backup.destination.remove_cloud": "Trau Waitron Cloud",
+  "backup.destination.stop_cloud_copy":
+    "En guardar, també es para la còpia contínua a Waitron Cloud.",
   "backup.destination.secret_keep": "Deixa-la buida per a no canviar-la.",
   "backup.destination.folder_required": "Escriu la carpeta on vols guardar les còpies.",
   "backup.destination.folder_scratch_refused":
