@@ -24,9 +24,9 @@ to open its filing case. AEAT's own words, its fingerprint and the installation 
 
 **Sending progress** counts the box's records by where they are: waiting, sending, accepted,
 accepted with errors, refused or set aside. **Oldest waiting** and **Last accepted** show
-whether records are still going out. **Refused** leaves out an invoice once it has been put right.
-To try waiting records again without waiting for the box's pause, use **Retry now** on
-[Box status](box-status.md#retry-now).
+whether records are still going out. **Refused** leaves out an invoice once it has been put right
+or sent again. To try waiting records again without waiting for the box's pause, use **Retry now**
+on [Box status](box-status.md#retry-now).
 
 If the page says nothing can be sent until the tax agency's certificate is installed, install it in
 **Venue settings → Business**.
