@@ -73,7 +73,10 @@ class App extends LitElement {
           : path.endsWith("/profiles") || path.endsWith("/painted-in")
             ? []
             : path.endsWith("/opening-hours")
-              ? departmentHoursModel()
+              ? {
+                  ...departmentHoursModel(),
+                  menus: [{ id: "lunch", name: "Lunch", active: true, includes: [] }],
+                }
               : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
     ) as DashboardRequest,
   );
@@ -446,6 +449,8 @@ it("keeps an unfinished period across tabs and asks before leaving the departmen
   );
   await selectDepartmentTab(settings, "details");
   await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  editor.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel-editor]")!.click();
+  await choose("keep");
   await selectDepartmentTab(settings, "periods");
   await expect.poll(() => location.pathname).toBe(tab + "/period/new");
   expect(name().value).toBe("Dinner");
@@ -458,6 +463,49 @@ it("keeps an unfinished period across tabs and asks before leaving the departmen
   await expect.poll(() => location.pathname).toBe(tab);
   expect(dialog()).toBeNull();
 });
+
+it.each([true, false])(
+  "opens Calendar after saving a period unless Details has a draft (dirty %s)",
+  async (dirty) => {
+    const tab = "/venue-operations/department/d1/view/periods";
+    const { settings } = await mount();
+    if (dirty) await edit(settings);
+    const create = vi
+      .spyOn(app.api.openingHours, "createPeriod")
+      .mockResolvedValue({ id: "new-period" });
+    await selectDepartmentTab(settings, "periods");
+    const list = settings.shadowRoot!.querySelector("periods-list")!;
+    const add = () =>
+      list.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=add-period]");
+    await expect.poll(() => add()?.disabled).toBe(false);
+    add()!.click();
+    const dialog = () => list.shadowRoot!.querySelector("period-dialog");
+    await expect.poll(dialog).not.toBeNull();
+    const root = dialog()!.shadowRoot!;
+    for (const [field, value] of [
+      ["name", "Dinner"],
+      ["menuId", "lunch"],
+    ]) {
+      root
+        .querySelector("[name=" + field + "]")!
+        .dispatchEvent(
+          new CustomEvent("wt-change", { detail: { value }, bubbles: true, composed: true }),
+        );
+    }
+    await dialog()!.updateComplete;
+    root.querySelector<HTMLElement>("[data-test=save-period]")!.click();
+    await expect
+      .poll(() => create.mock.calls)
+      .toEqual([["d1", expect.objectContaining({ name: "Dinner" })]]);
+    await expect
+      .poll(() => location.pathname)
+      .toBe(
+        dirty ? tab : "/opening-hours/view/season/season/autumn/department/d1/paint/new-period",
+      );
+    expect(dialog()).toBeNull();
+    expect(app.leave.coordinator.isDirty()).toBe(dirty);
+  },
+);
 
 it("opens only Bar’s sets and returns to its Floor plans tab from the editor", async () => {
   const view = structuredClone(model);

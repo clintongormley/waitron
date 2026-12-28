@@ -831,8 +831,10 @@ export class DepartmentSettings extends LitElement {
         this.emit("cancelled", { departmentId: id });
       }
     };
-    if (this.leave) await this.leave.request({ scopes: this.scopes, reason: "cancel", proceed });
-    else proceed();
+    if (this.leave) {
+      const reason = this.periods && this.leave.isDirty([this.periods]) ? "navigation" : "cancel";
+      await this.leave.request({ scopes: this.scopes, reason, proceed });
+    } else proceed();
   }
   get hasUnsavedChanges() {
     return !!this.scope?.isDirty() || !!(this.periods && this.leave?.isDirty([this.periods]));

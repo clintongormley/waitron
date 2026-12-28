@@ -19,6 +19,7 @@ import {
   ListRefusalActions,
   baseStyles,
   leftToBrowser,
+  leaveCoordinatorFor,
   navigationGuardFor,
   pageTitleStyles,
   UrlStateController,
@@ -152,7 +153,7 @@ export class PeriodsList extends LitElement {
   }
   private openSavedPeriod(periodId: string, departmentId: string) {
     const season = this.currentSeason();
-    if (!season) {
+    if (!season || (this.departmentId !== undefined && leaveCoordinatorFor(this)?.isDirty())) {
       this.navigate(null, true);
       return;
     }
