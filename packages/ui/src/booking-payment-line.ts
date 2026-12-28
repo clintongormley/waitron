@@ -37,7 +37,7 @@ export const paymentLineStyles = css`
   [part="booking-payment-note"],
   wt-data-table::part(booking-payment-note) {
     overflow-wrap: anywhere;
-    white-space: normal;
+    text-wrap: wrap;
   }
   [part="booking-payment-note"],
   wt-data-table::part(booking-payment-note),
