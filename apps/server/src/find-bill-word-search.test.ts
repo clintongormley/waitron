@@ -881,19 +881,17 @@ describe("with more than a thousand matches", () => {
           .insert(tenders)
           .values({ saleId: id, method: manual ? "card" : "cash", amount: 1210, settledAt });
         if (manual)
-          await tx
-            .insert(payments)
-            .values({
-              workingOrderId,
-              saleId: id,
-              source: "device",
-              deviceId: venue.deviceId,
-              provider: "manual",
-              paymentRef: randomUUID(),
-              amount: 1210,
-              state: "captured",
-              settledAt,
-            });
+          await tx.insert(payments).values({
+            workingOrderId,
+            saleId: id,
+            source: "device",
+            deviceId: venue.deviceId,
+            provider: "manual",
+            paymentRef: randomUUID(),
+            amount: 1210,
+            state: "captured",
+            settledAt,
+          });
         await tx.insert(saleSettlements).values({ saleId: id, settledAt });
         ids.push(id);
       }
