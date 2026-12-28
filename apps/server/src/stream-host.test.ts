@@ -919,8 +919,29 @@ describe("the live copy's wiring", () => {
         }
       });
 
-      it("does not ask Cloud for access when the chart includes a spare", async () => {
+      it("keeps Cloud as the destination through a deferred start and restart", async () => {
         await cloudOnly();
+        let ready = false;
+        const rt = runtime({
+          mayStream: () => ready,
+          configureCloud: async () => {
+            throw new Error("offline");
+          },
+        });
+        try {
+          await rt.start();
+          expect(rt.status()).toMatchObject({ toCloud: true, reason: "first_start_pending" });
+          ready = true;
+          await rt.reload(async () => {
+            expect(rt.status()).toMatchObject({ toCloud: true, state: "opening" });
+          });
+          expect(rt.status()).toMatchObject({ toCloud: true, reason: "start_failed" });
+        } finally {
+          await rt.stop();
+        }
+      });
+
+      async function addSpare() {
         await writeNodeMembership(
           db,
           buildNextMembershipDocument({
@@ -933,6 +954,32 @@ describe("the live copy's wiring", () => {
             signerPrivateKey: keys.privateKey,
           }),
         );
+      }
+
+      it("drops the Cloud destination when a spare joins before the retry", async () => {
+        await cloudOnly();
+        const rt = runtime({
+          configureCloud: async () => {
+            throw new Error("offline");
+          },
+        });
+        vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+        try {
+          await rt.start();
+          expect(rt.copyingToCloud()).toBe(true);
+          await addSpare();
+          await vi.advanceTimersByTimeAsync(60000);
+          await vi.waitFor(() => expect(rt.status()).toEqual({ state: "off" }));
+          expect(rt.copyingToCloud()).toBe(false);
+        } finally {
+          vi.useRealTimers();
+          await rt.stop();
+        }
+      });
+
+      it("does not ask Cloud for access when the chart includes a spare", async () => {
+        await cloudOnly();
+        await addSpare();
         const configureCloud = vi.fn();
         const rt = runtime({ configureCloud });
         try {
@@ -964,6 +1011,7 @@ describe("the live copy's wiring", () => {
         try {
           await rt.start();
           expect(configureCloud).toHaveBeenCalledOnce();
+          expect(rt.status()).toMatchObject({ state: "opening", toCloud: true });
           if (action === "suspend") await rt.suspend();
           else primary = false;
           release();

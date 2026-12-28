@@ -350,7 +350,7 @@ export class StreamHost {
   #reloadCount = 0;
   #stopped = false;
   #cloudRetry?: Timer;
-  #cloud = false;
+  #cloudSince: string | undefined;
 
   keepVenueLog(): boolean {
     const view = this.status();
@@ -375,7 +375,7 @@ export class StreamHost {
   }
 
   copyingToCloud(): boolean {
-    return this.#cloud;
+    return this.#cloudSince !== undefined;
   }
   #stopping: Promise<void> | undefined;
   #observerAbort: AbortController | undefined;
@@ -485,10 +485,13 @@ export class StreamHost {
       const target =
         link === null ? await readStreamSettings(db, ring) : await this.#pairTarget(link);
       const configure = this.#deps.configureCloud;
-      if (
+      const cloud =
         target === null &&
-        (!configure || !cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc))
-      ) {
+        configure &&
+        cloudBackupEnabled((await readSettings(db, BACKUP_SETTINGS)).doc);
+      if (this.#stopped || this.#reloadCount !== reloadCount) return;
+      this.#cloudSince = cloud ? this.#deps.now().toISOString() : undefined;
+      if (target === null && !cloud) {
         this.#notStarted = undefined;
         log("info", "stream.not_configured", {});
         return;
@@ -510,12 +513,12 @@ export class StreamHost {
         this.#notStartedFor("no_membership");
         return;
       }
+      if (this.#stopped || this.#reloadCount !== reloadCount) return;
       if (target === null && !hasOnlyPrimary(membership, this.#deps.nodeId)) {
+        this.#cloudSince = undefined;
         this.#notStarted = undefined;
         return;
       }
-      if (this.#stopped || this.#reloadCount !== reloadCount) return;
-      this.#cloud = target === null;
       const superseded = () =>
         this.#stopped || this.#supervisor !== undefined || this.#reloadCount !== reloadCount;
       // The reseal reads the same file and answers for a key that cannot be read, so it runs first.
@@ -773,7 +776,10 @@ export class StreamHost {
     const at = supervisor?.status().lastConfirmedUploadAt;
     if (at) this.#lastCopy = { place: this.#place, at };
     this.#cloudRetry?.cancel();
-    this.#cloud = false;
+    if (this.#reloading && !this.#stopped && this.copyingToCloud()) {
+      this.#cloudSince = this.#deps.now().toISOString();
+      this.#notStarted = undefined;
+    } else this.#cloudSince = undefined;
     this.#supervisor = undefined;
     this.#pipe = undefined;
     this.#pairedTarget = undefined;
@@ -831,8 +837,20 @@ export class StreamHost {
 
   status(): HostStreamView {
     const view = this.#supervisor?.status();
-    if (this.#cloud && this.#deps.isPrimary())
-      return { ...(view ?? this.#notStarted ?? { state: "off" }), toCloud: true };
+    if (this.#cloudSince !== undefined && this.#deps.isPrimary())
+      return {
+        ...(view ??
+          this.#notStarted ?? {
+            state: "opening",
+            stateSince: this.#cloudSince,
+            generation: null,
+            reason: null,
+            bucketProblem: null,
+            lagMs: 0,
+            lastConfirmedUploadAt: null,
+          }),
+        toCloud: true,
+      };
     if (view === undefined) {
       const notStarted = this.#notStarted;
       if (notStarted === undefined) return { state: "off" };

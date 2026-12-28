@@ -2930,6 +2930,23 @@ describe("backup admin routes", () => {
       }, 60_000);
     }
 
+    it("stops the Cloud writer when a local folder replaces unreadable settings", async () => {
+      const changes: boolean[] = [];
+      const { post } = await primaryApp({
+        readCloudStatus: async () => cloudStatus(),
+        changeCloudCopy: async (enabled: boolean) => {
+          changes.push(enabled);
+        },
+      });
+      const custom = applyBody({ ...CUSTOM, secretAccessKey: CUSTOM_SECRET });
+      expect((await post("/api/backup/apply", { ...custom, cloud: true })).status).toBe(200);
+      await sealedUnder("1")();
+      await expect(readSealed()).rejects.toMatchObject({ code: "credentials.decrypt_failed" });
+      const local = applyBody({ kind: "local-fs", dir: makeDestDir() });
+      expect((await post("/api/backup/apply", local)).status).toBe(200);
+      expect(changes).toEqual([true, false]);
+    });
+
     it("Save over a stored record it cannot read reuses none of its secret", async () => {
       const { post } = await primaryApp();
       expect(

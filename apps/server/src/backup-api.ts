@@ -480,7 +480,7 @@ export function mountBackupApi(app: Hono, deps: BackupApiDeps, log: Logger): voi
         }
 
         await storeSettings(settings, personId);
-        if (cloud !== Boolean(heldSettings?.enabled && heldSettings.cloud))
+        if ("unreadable" in read || cloud !== Boolean(heldSettings?.enabled && heldSettings.cloud))
           await deps.changeCloudCopy?.(cloud);
         const reloadErrorCode = await reloadOutcome();
         assertEffectiveKey(reloadErrorCode, recoveryKey);
