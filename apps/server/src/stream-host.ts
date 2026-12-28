@@ -56,6 +56,7 @@ import { credentialField } from "./credentials.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import type { SealedStateOutcome } from "./sealed-state.js";
 import { deriveStreamKey } from "./stream-key.js";
+import { StreamAccessRefused } from "./cloud-stream.js";
 import { BACKUP_SETTINGS, cloudBackupEnabled } from "./backup-settings-document.js";
 import { fileBytes } from "./free-bytes.js";
 import { unrefTimer, type Timer } from "./unref-timer.js";
@@ -589,7 +590,9 @@ export class StreamHost {
           .catch((error: unknown) => {
             if (superseded()) return;
             log("error", "stream.start_failed", { errorCode: codeOf(error) });
-            this.#notStartedFor("start_failed");
+            this.#notStartedFor(
+              error instanceof StreamAccessRefused ? "access_denied" : "start_failed",
+            );
             this.#cloudRetry = unrefTimer(60000, () => {
               if (!superseded()) void this.#start(freshCloud, true);
             });
@@ -732,6 +735,12 @@ export class StreamHost {
     return this.#stopping;
   }
 
+  async reconnectCloud(): Promise<void> {
+    if (!this.copyingToCloud()) return;
+    await this.suspend();
+    await this.start();
+  }
+
   async suspend(): Promise<void> {
     this.#reloadCount += 1;
     await this.#retire();
@@ -791,6 +800,17 @@ export class StreamHost {
     if (view === undefined) {
       const notStarted = this.#notStarted;
       if (notStarted === undefined) return { state: "off" };
+      if (notStarted.reason === "access_denied") {
+        return {
+          state: "off",
+          generation: null,
+          reason: notStarted.reason,
+          stateSince: notStarted.stateSince,
+          bucketProblem: { reason: notStarted.reason, since: notStarted.stateSince },
+          lagMs: 0,
+          lastConfirmedUploadAt: notStarted.lastConfirmedUploadAt ?? null,
+        };
+      }
       return this.#notStartedToSpare ? { ...notStarted, toSpare: true } : notStarted;
     }
     const pipe = this.#pipe;

@@ -1,4 +1,6 @@
 import { generateNodeKeyPair } from "@waitron/membership";
+import { createS3ObjectStore, probeBucket } from "@waitron/stream";
+import { createCloudConnection } from "./cloud-client.js";
 import { randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -86,6 +88,10 @@ it("re-reads a conflicting revision and shares fresh access only for the origina
     refusal = 403;
     await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
     await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    await expect(probeBucket(createS3ObjectStore(target.bucket))).resolves.toMatchObject({
+      ok: false,
+      reason: "access_denied",
+    });
     expect(attempts).toBe(5);
     vi.setSystemTime(Date.now() + 60000);
     expect((await credentials()).sessionToken).toBe("session-6");
@@ -94,6 +100,10 @@ it("re-reads a conflicting revision and shares fresh access only for the origina
     expect((await credentials()).sessionToken).toBe("session-6");
     vi.setSystemTime(Date.now() + 31000);
     await expect(credentials()).rejects.toMatchObject({ code: "cloud.unavailable" });
+    await expect(probeBucket(createS3ObjectStore(target.bucket))).rejects.toMatchObject({
+      code: "backup.stream_request_failed",
+      params: { status: null },
+    });
     expect(attempts).toBe(7);
   } finally {
     vi.useRealTimers();
@@ -127,6 +137,97 @@ it("keeps a valid fifteen-minute grant in memory and rejects a different venue o
     });
     expiresAt = new Date(0).toISOString();
     await expect(f.client.configureStream(source)).rejects.toMatchObject({
+      code: "cloud.unavailable",
+    });
+  } finally {
+    await f.close();
+  }
+});
+
+it.each(["revoked", "invalid proof", "configure denied", "offline"])(
+  "distinguishes a Cloud refusal from no answer at renewal and startup: %s",
+  async (failure) => {
+    let denied = false;
+    const f = await installationFixture(async (_v, _saved, _req, res) => {
+      if (denied) res.writeHead(401).end(JSON.stringify({ error: "invalid_proof" }));
+      else
+        res.end(
+          JSON.stringify(
+            grant(f, 0, "venue-one", "first", new Date(Date.now() + 30000).toISOString()),
+          ),
+        );
+    });
+    try {
+      const { bucket } = await f.client.configureStream(source);
+      if (failure === "revoked") f.revoke();
+      if (failure === "invalid proof") f.fail("invalid_proof");
+      if (failure === "configure denied") denied = true;
+      if (failure === "offline") f.offline();
+      const probe = probeBucket(createS3ObjectStore(bucket));
+      if (failure === "offline") {
+        await expect(probe).rejects.toMatchObject({ params: { status: null } });
+        await expect(f.client.configureStream(source)).rejects.not.toHaveProperty("$metadata");
+      } else {
+        await expect(probe).resolves.toMatchObject({ ok: false, reason: "access_denied" });
+        await expect(f.client.configureStream(source)).rejects.toMatchObject({
+          $metadata: { httpStatusCode: 403 },
+        });
+      }
+    } finally {
+      await f.close();
+    }
+  },
+);
+
+it("does not report a Cloud refusal before the box has connected", async () => {
+  const f = await installationFixture(undefined, { unpaired: true });
+  try {
+    await expect(f.client.configureStream(source)).rejects.not.toHaveProperty("$metadata");
+  } finally {
+    await f.close();
+  }
+});
+
+it("resumes the running copy after the same venue reconnects", async () => {
+  let token = "first";
+  const f = await installationFixture(async (_v, saved, _req, res) => {
+    const { registration } = saved.view as { registration: Parameters<typeof grant>[0] };
+    res.end(
+      JSON.stringify(
+        grant(registration, 0, "venue-one", token, new Date(Date.now() + 30000).toISOString()),
+      ),
+    );
+  });
+  const restarts: Array<() => ReturnType<typeof f.client.configureStream>> = [];
+  const client = createCloudConnection({
+    ...f.options,
+    onStreamReconnect: () => {
+      restarts.push(() => client.configureStream(source));
+    },
+  });
+  try {
+    const original = await client.configureStream(source);
+    expect((await original.bucket.credentials!()).sessionToken).toBe("first");
+    f.revoke();
+    expect((await client.refresh()).installation?.state).toBe("revoked");
+    f.acceptAgain();
+    const request = await client.start(false, async () => {});
+    f.approve();
+    await client.check();
+    const { venueId, organisationId, legalBusinessId } = f;
+    const installationId = randomUUID();
+    f.patchReply({ registration: { venueId, installationId, organisationId, legalBusinessId } });
+    expect(restarts).toHaveLength(0);
+    token = "reconnected";
+    await client.complete(
+      { requestId: request.requestId!, organisationId, legalBusinessId },
+      async () => {},
+    );
+    await client.refresh();
+    expect(restarts).toHaveLength(1);
+    const resumed = await restarts[0]!();
+    await expect(resumed.bucket.credentials!()).resolves.toMatchObject({ sessionToken: token });
+    await expect(original.bucket.credentials!()).rejects.toMatchObject({
       code: "cloud.unavailable",
     });
   } finally {

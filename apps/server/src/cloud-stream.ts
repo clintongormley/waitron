@@ -3,7 +3,24 @@ import { randomUUID } from "node:crypto";
 import { AppError } from "@waitron/shared";
 import { readBucketConfig, type BucketConfig } from "@waitron/stream";
 import type { SavedCloudState } from "./cloud-client-types.js";
-import { postCloudInstallation, readInstallationReply } from "./cloud-installation.js";
+import {
+  CloudAccessRefused,
+  postCloudInstallation,
+  readInstallationReply,
+} from "./cloud-installation.js";
+
+class RevokedRegistration extends AppError<"cloud.binding_conflict"> {}
+
+export function captureConflict(state: SavedCloudState | undefined) {
+  return state?.lifecycle?.revoked
+    ? new RevokedRegistration("cloud.binding_conflict", {})
+    : new AppError("cloud.binding_conflict", {});
+}
+
+export class StreamAccessRefused extends CloudAccessRefused {
+  // The storage probe recognises denied credentials by the SDK's forbidden response.
+  readonly $metadata = { httpStatusCode: 403 };
+}
 
 const action = "backup-stream-configure";
 function unavailable(): never {
@@ -49,11 +66,19 @@ export function streamConfigurator(
   run: <T>(work: () => Promise<T>, wait: boolean, signal: AbortSignal) => Promise<T>,
   refresh: (signal: AbortSignal) => Promise<SavedCloudState>,
 ) {
-  return async (source: Source) => {
+  let configured: string | undefined;
+  function changed(installation: string | undefined) {
+    if (!configured || !installation || configured === installation) return false;
+    configured = undefined;
+    return true;
+  }
+  async function configureStream(source: Source) {
     let installation: string | undefined;
     let temporary = false;
+    let refused = false;
     async function issue() {
       temporary = false;
+      refused = false;
       const signal = AbortSignal.timeout(30000);
       return run(
         async () => {
@@ -84,6 +109,7 @@ export function streamConfigurator(
               return unavailable();
             });
             temporary = response.status >= 500;
+            refused = response.status === 401 || response.status === 403;
             const reply = (await readInstallationReply(response)) as Record<string, unknown>;
             if (attempt === 0 && response.status === 409 && reply?.error === "conflict") continue;
             if (!response.ok) unavailable();
@@ -92,14 +118,26 @@ export function streamConfigurator(
         },
         true,
         signal,
-      ).catch(unavailable);
+      ).catch((error: unknown) => {
+        if (
+          refused ||
+          error instanceof CloudAccessRefused ||
+          error instanceof RevokedRegistration
+        ) {
+          refused = true;
+          throw new StreamAccessRefused();
+        }
+        return unavailable();
+      });
     }
     const { streamId, location, access } = await issue();
+    configured = installation;
     let current = access;
     let retryAt = 0;
     let pending: Promise<typeof access> | undefined;
     function duringBackoff() {
       if (temporary && current.expiration.getTime() > Date.now()) return current;
+      if (refused) throw new StreamAccessRefused();
       return unavailable();
     }
     const bucket: BucketConfig = {
@@ -126,5 +164,6 @@ export function streamConfigurator(
       },
     };
     return { streamId, bucket };
-  };
+  }
+  return { configureStream, changed };
 }

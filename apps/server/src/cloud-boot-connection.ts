@@ -57,6 +57,7 @@ export function createCloudBootConnection(
   isPrimary: () => boolean,
   backup?: {
     stopReplaced?: (evidence: Replacement) => Promise<void>;
+    reconnectStream: () => Promise<void>;
     turns: Turns;
     reload: () => Promise<void>;
   },
@@ -65,6 +66,14 @@ export function createCloudBootConnection(
   const { log } = peer;
   return createCloudConnection({
     ...venue,
+    onStreamReconnect: () => {
+      // The writer needs the connection turn still held by the pairing request.
+      void backup
+        ?.turns(backup.reconnectStream)
+        .catch((error: unknown) =>
+          log("error", "stream.start_failed", { errorCode: codeOf(error) }),
+        );
+    },
     preparation:
       config.environment === "production" && backup
         ? preparationGoLive(peer, backup.turns, backup.reload)

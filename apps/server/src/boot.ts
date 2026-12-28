@@ -1856,6 +1856,7 @@ async function bootServer(
         ? { stopReplaced: (evidence: Replacement) => stopReplaced(evidence) }
         : {}),
       turns: backupTurns,
+      reconnectStream: () => streamHost.reconnectCloud(),
       reload: async () => {
         await sealedState.refresh();
         await backupSupervisor.reload();
