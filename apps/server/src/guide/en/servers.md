@@ -387,12 +387,9 @@ other box's address, says so. While it waits it takes no sales and sends nothing
 It asks again every 15 seconds; once the other box answers, this box starts normally or, if the
 other box has taken over, says so.
 
-## Waiting for your backup location {#waiting-for-bucket}
+## Checking the main box {#waiting-for-bucket}
 
-After a power cut or crash, a main box can show **Waiting for your backup location**. Give it up to a minute
-to check whether a replacement has taken over. The box starts after a minute and emails managers
-if your backup location stays silent or the box cannot verify the backup it finds, even if that backup is
-newer. If you already moved service to a replacement, use that box and leave this one switched off.
+After a power cut or crash, the main box can show **Checking the main box** for up to a minute. It asks your backup location whether another box has replaced it. In a real restaurant, the box also asks Waitron Cloud if it is connected. If either shows that it has been replaced, the box stays stopped and says so. If one of them gives no usable answer, the box starts after that minute and emails managers. If you have moved service, use the new box and leave the old one switched off.
 
 ## Carry on as the main box {#carry-on}
 

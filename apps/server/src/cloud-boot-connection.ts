@@ -33,6 +33,7 @@ import { eq } from "drizzle-orm";
 import { routableServers, standingOf } from "@waitron/membership";
 import { readPairLink } from "@waitron/node-db";
 import { codeOf } from "@waitron/server-kit";
+import { verifiedCloudReplacement, type Replacement } from "./cloud-startup.js";
 import { createCloudConnection } from "./cloud-client.js";
 import type { CloudConnectionOptions } from "./cloud-client-types.js";
 import type { ServerConfig } from "./config.js";
@@ -54,7 +55,11 @@ export function createCloudBootConnection(
   peer: PeerStatusApiDeps & { log: Logger },
   membership: Parameters<typeof applyCloudEmergencyChart>[0],
   isPrimary: () => boolean,
-  backup?: { turns: Turns; reload: () => Promise<void> },
+  backup?: {
+    stopReplaced?: (evidence: Replacement) => Promise<void>;
+    turns: Turns;
+    reload: () => Promise<void>;
+  },
 ) {
   if (!origin) return;
   const { log } = peer;
@@ -71,6 +76,10 @@ export function createCloudBootConnection(
     customerMenuTls,
     origin,
     signIn: signIn && { ...signIn, currentNodeId: () => (isPrimary() ? peer.nodeId : undefined) },
+    onReplacementChart: async (chart) => {
+      const evidence = await verifiedCloudReplacement(peer, chart);
+      if (evidence && isPrimary()) await backup?.stopReplaced?.(evidence);
+    },
     onEmergencyChart: (chart) => applyCloudEmergencyChart(membership, chart, log),
     onEmergencyHintsError: (error) =>
       log("warn", "cloud.emergency_state_failed", {

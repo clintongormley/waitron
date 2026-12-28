@@ -2,32 +2,30 @@ import type { SupportedLocale } from "@waitron/shared";
 
 export type WaitingUiLocale = SupportedLocale | "ca-ES" | "ca-ES-valencia" | "gl-ES" | "eu-ES";
 
-const catalanBucketWait = {
-  title: "S’està esperant la ubicació de la còpia de seguretat",
-  body: "Aquest servidor està comprovant la còpia de seguretat abans de fer vendes o enviar registres a Hisenda. La comprovació pot trigar fins a un minut.",
-};
-
 export const BUCKET_WAIT_WORDS = {
   "en-GB": {
-    title: "Waiting for your backup location",
-    body: "This box is checking its backup before taking sales or sending records to the tax agency. The check can take up to a minute.",
-  },
-  "eu-ES": {
-    title: "Segurtasun-kopiaren kokalekuaren zain",
-    body: "Waitron zerbitzari hau segurtasun-kopia egiaztatzen ari da, salmentak erregistratu edo Zerga Agentziari erregistroak bidali aurretik. Minutu bat ere behar izan dezake.",
-  },
-  "gl-ES": {
-    title: "Agardando pola localización das copias de seguridade",
-    body: "Este servidor está a comprobar a copia de seguridade antes de aceptar vendas ou enviar rexistros á Axencia Tributaria. A comprobación pode tardar ata un minuto.",
+    title: "Checking the main box",
+    body: "This box is checking whether it is still the main box before taking sales or sending records to the tax agency. This can take up to a minute.",
   },
   "es-ES": {
-    title: "Esperando a la ubicación de la copia de seguridad",
-    body: "Este servidor está comprobando su copia de seguridad antes de hacer ventas o enviar registros a Hacienda. La comprobación puede tardar hasta un minuto.",
+    title: "Comprobando el servidor principal",
+    body: "Este servidor está comprobando si sigue siendo el principal antes de aceptar ventas o enviar registros a Hacienda. Puede tardar hasta un minuto.",
   },
-  "ca-ES": catalanBucketWait,
+  "ca-ES": {
+    title: "Comprovació del servidor principal",
+    body: "Aquest servidor comprova si encara és el principal abans d’acceptar vendes o enviar registres a Hisenda. Pot trigar fins a un minut.",
+  },
   "ca-ES-valencia": {
-    ...catalanBucketWait,
-    body: "Este servidor està comprovant la còpia de seguretat abans de fer vendes o enviar registres a Hisenda. La comprovació pot tardar fins a un minut.",
+    title: "Comprovació del servidor principal",
+    body: "Este servidor comprova si encara és el principal abans d’acceptar vendes o enviar registres a Hisenda. Pot tardar fins a un minut.",
+  },
+  "gl-ES": {
+    title: "Comprobando o servidor principal",
+    body: "Este servidor está a comprobar se segue a ser o principal antes de aceptar vendas ou enviar rexistros á Axencia Tributaria. Pode tardar ata un minuto.",
+  },
+  "eu-ES": {
+    title: "Zerbitzari nagusia egiaztatzen",
+    body: "Waitron zerbitzari hau oraindik nagusia den egiaztatzen ari da, salmentak onartu edo Zerga Agentziari erregistroak bidali aurretik. Minutu bat ere behar izan dezake.",
   },
 } satisfies Record<WaitingUiLocale, { title: string; body: string }>;
 

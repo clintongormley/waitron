@@ -94,7 +94,7 @@ async function stepDownIfFenced(
   }
 }
 
-function readEmergencyChart(encoded: unknown): SignedMembershipDocument | undefined {
+export function readCloudChart(encoded: unknown): SignedMembershipDocument | undefined {
   if (typeof encoded !== "string") return;
   const bytes = Buffer.from(encoded, "base64url");
   if (bytes.length > EMERGENCY_CHART_MAX_BYTES || bytes.toString("base64url") !== encoded) return;
@@ -115,7 +115,7 @@ export async function applyCloudEmergencyChart(
     log("warn", "cloud.emergency_chart_refused", { reason });
     return false;
   };
-  const chart = readEmergencyChart(encoded);
+  const chart = readCloudChart(encoded);
   if (!chart) return refuse("malformed");
   const { nodes } = chart.body;
   if (

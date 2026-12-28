@@ -398,8 +398,12 @@ Mechanisms and full guard limits: [data](docs/developers/conventions-data.md#roo
   the primary and never chooses; only the primary sells. Fiscal submission is an outbox, never
   inline. A solo primary also stops new sales and filing after it verifies a newer
   backup in its bucket signed with its own node key. The saved stop survives an offline start.
-  Outside a restore's first start, a main box with a configured bucket, no restart mark and no
-  counted peer waits up to 60 seconds before trading and emails managers if it starts without an answer.
+  Outside a restore's first start, a main box with no planned restart mark and no counted peer checks
+  its configured bucket and, if it is a solo Live box, its active Cloud registration, sharing up to 60
+  seconds; if either stays silent and neither proves replacement, it trades and emails managers. At
+  this check, or while serving once any restore's first start has finished, a solo Live box stops sales
+  and new filing when Cloud's revoked reply carries a membership list signed with this box's own key
+  and numbered higher than the one it holds; an equal number does not stop it.
   [Replacement check](docs/developers/conventions-data.md#a-solo-box-stays-stopped-when-it-verifies-a-replacement).
   Detail:
   [conventions-data.md](docs/developers/conventions-data.md).

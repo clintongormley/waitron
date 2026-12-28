@@ -13,6 +13,7 @@ export async function installationFixture(
     translation?: MachineHandler;
     email?: MachineHandler;
     emailConfiguration?: true;
+    startupRenewal?: true;
     paidMailFailures?: true;
     resumePaidMail?: string;
     managementOrigin?: string;
@@ -40,6 +41,7 @@ export async function installationFixture(
     offline = false,
     revoked = false,
     emergencyChart: string | undefined,
+    replacementChart: string | undefined,
     wentLive: true | undefined,
     patch: Record<string, unknown> = {},
     delay = async () => {},
@@ -161,7 +163,9 @@ export async function installationFixture(
     const lifecycle = saved.lifecycle as { pending: { operationId: string } };
     const savedOperation = lifecycle?.pending?.operationId === values[4];
     // An email grant lookup saves no operation, and can arrive while a refresh is waiting on its own.
-    if (options.emailConfiguration && !savedOperation) {
+    if (options.startupRenewal && !savedOperation && values[2] === "renew") {
+      expect(values[7]).toBe("{}");
+    } else if (options.emailConfiguration && !savedOperation) {
       expect(values[2]).toBe("configuration");
       if (!statesAddress(values[7])) expect(configurationBodies).toContain(values[7]);
     } else expect(lifecycle.pending.operationId).toBe(values[4]);
@@ -191,7 +195,7 @@ export async function installationFixture(
         return;
       }
       res.writeHead(403);
-      res.end(JSON.stringify({ error: "revoked", emergencyChart, wentLive }));
+      res.end(JSON.stringify({ error: "revoked", emergencyChart, replacementChart, wentLive }));
       return;
     }
     if (!replies.has(operation)) {
@@ -276,7 +280,8 @@ export async function installationFixture(
       revoked = true;
       emergencyChart = chart;
     },
-    replaceByLiveBox: () => {
+    replaceByLiveBox: (chart?: string) => {
+      replacementChart = chart;
       revoked = true;
       wentLive = true;
     },

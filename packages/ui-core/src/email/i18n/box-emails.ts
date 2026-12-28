@@ -284,24 +284,24 @@ export const BACKUP_REFUSED_EMAIL_WORDS = {
 
 export const SELLING_UNCONFIRMED_EMAIL_WORDS = {
   en: {
-    subject: "{venue}: the box started without backup confirmation",
-    text: "At startup, the box could not confirm from your backup location that it was still the main box. It started after waiting a minute and will keep checking. If you moved service to another box, use that box and leave this one switched off.",
+    subject: "{venue}: the box could not confirm it was still the main box",
+    text: "At startup, the box could not confirm that it was still the main box, because it got no usable answer from your backup location or, if connected, Waitron Cloud. It started after waiting a minute and will keep checking. If you moved service to another box, use that box and leave this one switched off.",
   },
   "ca-ES": {
-    subject: "{venue}: el servidor ha arrencat sense confirmació de la còpia",
-    text: "En arrencar, el servidor no ha pogut confirmar a la ubicació de la còpia de seguretat que encara era el principal. Ha arrencat després d’esperar un minut i continuarà fent comprovacions. Si has traslladat el servei a un altre servidor, fes servir l’altre i deixa aquest apagat.",
+    subject: "{venue}: el servidor ha arrencat sense confirmar si encara era el principal",
+    text: "En arrencar, el servidor no ha pogut confirmar que encara era el principal, perquè no ha rebut una resposta vàlida de la ubicació de la còpia de seguretat o, si està connectat, de Waitron Cloud. Ha arrencat després d’esperar un minut i continuarà fent comprovacions. Si has traslladat el servei a un altre servidor, fes servir l’altre i deixa aquest apagat.",
   },
   "ca-ES-valencia": {
-    subject: "{venue}: el servidor ha arrancat sense confirmació de la còpia",
-    text: "En arrancar, el servidor no ha pogut confirmar a la ubicació de la còpia de seguretat que encara era el principal. Ha arrancat després d’esperar un minut i continuarà fent comprovacions. Si has traslladat el servici a un altre servidor, fes servir l’altre i deixa este apagat.",
+    subject: "{venue}: el servidor ha arrancat sense confirmar si encara era el principal",
+    text: "En arrancar, el servidor no ha pogut confirmar que encara era el principal, perquè no ha rebut una resposta vàlida de la ubicació de la còpia de seguretat o, si està connectat, de Waitron Cloud. Ha arrancat després d’esperar un minut i continuarà fent comprovacions. Si has traslladat el servici a un altre servidor, fes servir l’altre i deixa este apagat.",
   },
   "gl-ES": {
-    subject: "{venue}: o servidor arrancou sen confirmación da copia de seguridade",
-    text: "Ao arrancar, o servidor non puido confirmar na localización das copias de seguridade que seguía a ser o servidor principal. Arrancou tras agardar un minuto e seguirá comprobándoo. Se trasladaches o servizo a outro servidor, usa ese servidor e deixa este apagado.",
+    subject: "{venue}: o servidor arrancou sen confirmar se seguía a ser o principal",
+    text: "Ao arrancar, o servidor non puido confirmar que seguía a ser o servidor principal, porque non recibiu unha resposta válida da localización das copias de seguridade ou, se está conectado, de Waitron Cloud. Arrancou tras agardar un minuto e seguirá comprobándoo. Se trasladaches o servizo a outro servidor, usa ese servidor e deixa este apagado.",
   },
   es: {
-    subject: "{venue}: el servidor arrancó sin confirmación de la copia",
-    text: "Al arrancar, el servidor no pudo confirmar en la ubicación de la copia de seguridad que seguía siendo el principal. Arrancó tras esperar un minuto y seguirá comprobándolo. Si trasladaste el servicio a otro servidor, usa ese servidor y deja este apagado.",
+    subject: "{venue}: el servidor no pudo confirmar que seguía siendo el principal",
+    text: "Al arrancar, el servidor no pudo confirmar que seguía siendo el principal, porque no recibió una respuesta válida de la ubicación de la copia de seguridad o, si está conectado, de Waitron Cloud. Arrancó tras esperar un minuto y seguirá comprobándolo. Si trasladaste el servicio a otro servidor, usa ese servidor y deja este apagado.",
   },
 } as const;
 

@@ -160,7 +160,7 @@ filing results and cases unchanged.
 When the till says **This box is no longer the main box**, wait for the till to move to the
 main box, then try again. If you already charged a card on the terminal, refund it there first.
 
-If the till says **The box is checking its backup before taking sales** or **No box is taking
+If the till says **The box is checking whether it is still the main box before taking sales** or **No box is taking
 sales right now**, keep it open.
 
 ## Keep a report about a problem {#problem-report}

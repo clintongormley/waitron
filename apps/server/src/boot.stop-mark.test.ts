@@ -1,7 +1,15 @@
+import * as replacement from "./cloud-replacement.js";
+import * as secrets from "./box-secrets.js";
+import { startupSources, verifiedCloudReplacement } from "./cloud-startup.js";
+import { TEST_PRODUCER } from "./testing/test-producer.js";
+import * as cloudClient from "./cloud-client.js";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
 import { chromium } from "playwright";
 import { loadKeyRing, writePairLinkTx } from "@waitron/credentials";
 import {
   enqueueMail,
+  saveCloudVenueId,
+  readNodeMembership,
   incidents,
   outgoingMail,
   persons,
@@ -828,8 +836,8 @@ it("serves a non-trading bucket waiting page after an unexpected stop", async ()
       });
       const page = await fetch(base, { headers: { "Accept-Language": "en" } });
       const html = await page.text();
-      expect(html).toContain("Waiting for your backup location");
-      expect(html).toContain("This box is checking its backup");
+      expect(html).toContain("Checking the main box");
+      expect(html).toContain("This box is checking whether it is still the main box");
       expect((await fetch(`${base}/carry-on`, { method: "POST" })).status).toBe(404);
       const sale = await fetch(`${base}/api/working-orders/order-1/payments`, { method: "POST" });
       expect(sale.status).toBe(404);
@@ -1340,3 +1348,254 @@ it("stops admissions before saving the replacement and stays stopped after an of
     await smtp.close();
   }
 }, 45_000);
+
+async function liveBox() {
+  const {
+    cfg: { nodeId },
+  } = await setupVenue(suite.db);
+  const ring = loadKeyRing(TRADING_BOOT_KEY_ENV);
+  const peer = { db: suite.db, node: suite.node, ring, nodeId };
+  await establishNodeIdentity({ ...peer, ownerDb: suite.db }, nodeId);
+  await seedTermZeroMembership(peer, nodeId, "https://old.example");
+  const held = (await readNodeMembership(suite.db))!;
+  const key = await readNodeIdentityKey(suite.node, ring, nodeId);
+  const next = buildNextMembershipDocument({
+    heldDocument: held,
+    nodes: held.body.nodes,
+    signerNodeId: nodeId,
+    signerPrivateKey: key,
+    endorsements: [],
+  });
+  return { peer, held, next };
+}
+
+const encodeList = (value: unknown) => Buffer.from(JSON.stringify(value)).toString("base64url");
+
+it.each(["startup", "running", "pending restore"])(
+  "checks a solo Live box’s own newer Cloud list only after restore (%s)",
+  async (mode) => {
+    const { peer, next, held } = await liveBox();
+    const client = vi.spyOn(replacement, "createCloudReplacement");
+    onTestFinished(() => client.mockRestore());
+    for (const [name, value] of Object.entries(TEST_PRODUCER)) vi.stubEnv(name, value);
+    onTestFinished(() => {
+      vi.unstubAllEnvs();
+    });
+    const cloud = await installationFixture(undefined, {
+      environment: "production",
+      startupRenewal: true,
+    });
+    onTestFinished(() => cloud.close());
+    await withTransaction(suite.db, (tx) => saveCloudVenueId(tx, cloud.venueId));
+    const origin = vi.spyOn(cloudClient, "loadCloudOrigin").mockReturnValue(cloud.options.origin);
+    onTestFinished(() => origin.mockRestore());
+    const restart = vi.fn();
+    let release!: () => void;
+    const blocked = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    const write = atomic.writeFileDurable;
+    let attempts = 0;
+    if (mode === "running") {
+      const spy = vi.spyOn(atomic, "writeFileDurable").mockImplementation(async (...args) => {
+        if (args[0].endsWith("/replaced.json") && ++attempts === 1) {
+          await blocked;
+          throw Object.assign(new Error("disk full"), { code: "ENOSPC" });
+        }
+        return write(...args);
+      });
+      onTestFinished(() => spy.mockRestore());
+    }
+    cloud.replaceByLiveBox(encodeList(next));
+    let marker = "";
+    await withTradingBootServer(
+      {
+        db: suite.db,
+        nodeId: peer.nodeId,
+        scratchPrefix: "waitron-cloud-stop-",
+        httpPort,
+        start: async (env) => {
+          const dir = cloud.stateDir;
+          if (mode === "pending restore") {
+            const fail = vi
+              .spyOn(secrets, "reissueBoxLeaf")
+              .mockRejectedValue(new Error("disk full"));
+            onTestFinished(() => fail.mockRestore());
+            await mkdir(join(dir, "flows/restore"), { recursive: true });
+            await writeFile(
+              join(dir, "flows/restore/record.json"),
+              JSON.stringify({
+                version: 1,
+                phase: "first-start",
+                firstStart: { source: "archive" },
+              }),
+            );
+          }
+          marker = join(dir, "replaced.json");
+          await mkdir(join(dir, "cloud"), { recursive: true });
+          const vars = {
+            ...env,
+            WAITRON_STATE_DIR: dir,
+            WAITRON_ENV: "production",
+            WAITRON_MANAGEMENT_RP_ID: "dashboard.example.com",
+            WAITRON_MANAGEMENT_ORIGIN: "https://dashboard.example.com",
+            WAITRON_CLOUD_ORIGIN: cloud.options.origin,
+          };
+          return startServer(vars, vars, {
+            restart,
+            previousStop: { restart: mode === "running", heartbeatAt },
+            boxHost: synchronisedBoxHost(),
+          });
+        },
+      },
+      async (base) => {
+        if (mode !== "startup")
+          expect(await client.mock.calls[0]![0].readMembership!()).toEqual(
+            mode === "running" ? held : null,
+          );
+        if (mode === "pending restore") {
+          await vi.waitFor(
+            async () => {
+              const saved = JSON.parse(
+                await readFile(join(cloud.stateDir, "cloud/connection.json"), "utf8"),
+              );
+              expect(saved.lifecycle?.revoked).toBe(true);
+            },
+            { timeout: 5000 },
+          );
+          await expect(stat(marker)).rejects.toMatchObject({ code: "ENOENT" });
+          expect(restart).not.toHaveBeenCalled();
+          expect(await (await fetch(base + "/api/node")).json()).toMatchObject({
+            acceptingSales: true,
+          });
+          return;
+        }
+        if (mode === "running") {
+          try {
+            await vi.waitFor(() => expect(attempts).toBe(1), { timeout: 3000 });
+            const payment = await fetch(base + "/api/working-orders/order-1/payments", {
+              method: "POST",
+              body: JSON.stringify({ amount: 350 }),
+            });
+            expect(payment.status).toBe(503);
+            expect(await payment.json()).toMatchObject({
+              error: { code: "handover.stepping_down" },
+            });
+          } finally {
+            release();
+          }
+          await vi.waitFor(() => expect(restart).toHaveBeenCalledTimes(1), { timeout: 5000 });
+          expect(attempts).toBe(2);
+        } else
+          expect(await (await fetch(base + "/api/node")).json()).toMatchObject({
+            acceptingSales: false,
+          });
+        expect(JSON.parse(await readFile(marker, "utf8"))).toMatchObject({
+          nodeId: peer.nodeId,
+          term: next.body.term,
+        });
+        expect(await readNodeMembership(suite.db)).toEqual(held);
+      },
+    );
+  },
+);
+
+it("requires a newer list signed by this solo Live box without installing it", async () => {
+  const { peer, next, held } = await liveBox();
+  const check = (list: unknown) => verifiedCloudReplacement(peer, encodeList(list));
+  expect(await check(next)).toEqual({ nodeId: peer.nodeId, term: 1 });
+  expect(await check(held)).toBeUndefined();
+  expect(await check({ ...next, body: { ...next.body, term: 3 } })).toBeUndefined();
+  expect(await check({ ...next, signerNodeId: "other" })).toBeUndefined();
+  const foreign = generateNodeKeyPair();
+  const other = buildNextMembershipDocument({
+    heldDocument: held,
+    nodes: held.body.nodes,
+    signerNodeId: peer.nodeId,
+    signerPrivateKey: foreign.privateKey,
+    endorsements: [],
+  });
+  expect(await check(other)).toBeUndefined();
+  expect(await check(null)).toBeUndefined();
+  await writeNodeMembership(peer.db, next);
+  expect(await check(held)).toBeUndefined();
+  expect(await check(next)).toBeUndefined();
+});
+
+it("a solo Live box waits for both sources but a verified replacement beats silence", async () => {
+  const {
+    cfg: { nodeId },
+    key,
+    ring,
+    streamId,
+  } = await configureStartupBucket();
+  const cloud = await installationFixture(undefined, {
+    environment: "production",
+    startupRenewal: true,
+  });
+  onTestFinished(() => cloud.close());
+  const store = new SwitchableStore(() => new Date());
+  const peer = {
+    db: suite.db,
+    node: suite.node,
+    nodeId,
+    ring,
+    store,
+    config: { environment: "production" as const, stateDir: cloud.stateDir },
+  };
+  const read = startupSources(peer, cloud.options.origin, cloud.options);
+  const ask = () => read(AbortSignal.timeout(3000));
+  cloud.offline();
+  expect(await ask()).toBe("silent");
+  cloud.online();
+  expect(await ask()).toBe("clear");
+  const held = (await readNodeMembership(suite.db))!;
+  const next = buildNextMembershipDocument({
+    heldDocument: held,
+    nodes: held.body.nodes,
+    signerNodeId: nodeId,
+    signerPrivateKey: key,
+    endorsements: [],
+  });
+  cloud.replaceByLiveBox(encodeList(next));
+  store.hang = true;
+  const deadline = AbortSignal.timeout(3000);
+  expect(await read(deadline)).toEqual({ nodeId, term: 1 });
+  expect(deadline.aborted).toBe(false);
+  store.hang = false;
+  const pointer = signPointer(
+    {
+      streamId,
+      nodeId,
+      term: 2,
+      generation: `gen-2-${nodeId}-20261022T093100Z`,
+      writtenAt: heartbeatAt,
+    },
+    key,
+  );
+  await store.put(pointerKey(), new TextEncoder().encode(JSON.stringify(pointer)));
+  const spare = buildNextMembershipDocument({
+    heldDocument: null,
+    nodes: [
+      ...held.body.nodes,
+      { nodeId: "other", standing: "serving-secondary", contactUrl: "https://other.example" },
+    ],
+    signerNodeId: nodeId,
+    signerPrivateKey: key,
+    endorsements: [],
+  });
+  await writeNodeMembership(peer.db, spare);
+  expect(await verifiedCloudReplacement(peer, encodeList(next))).toBeUndefined();
+  const before = cloud.requests.length;
+  await ask();
+  expect(cloud.requests).toHaveLength(before);
+  await writeNodeMembership(peer.db, next);
+  cloud.offline();
+  expect(await ask()).toEqual({ nodeId, term: 2, streamId });
+  await writeNodeMembership(peer.db, held);
+  cloud.online();
+  expect([
+    { nodeId, term: 1 },
+    { nodeId, term: 2, streamId },
+  ]).toContainEqual(await ask());
+});

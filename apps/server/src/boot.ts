@@ -121,7 +121,6 @@ import { LiveEvents, changeSubscriber, mountLiveApi } from "./live-api.js";
 import { backgroundDuties, stopBackgroundDuties } from "./background-duties.js";
 import {
   stepDown,
-  stepDownForReplacement,
   type StepDownDeps,
   type StepDownRequest,
   type StepDownResult,
@@ -342,7 +341,8 @@ import { errnoOf } from "./errno.js";
 import { deleteBackupRoomNote } from "./backup-room-note.js";
 import { recordUnconfirmedStart, recordUnexpectedStop } from "./stop-alert.js";
 import { hasReplacementMark, writeReplacementMark, writeRestartMark } from "./stop-mark.js";
-import { mountReplacementHold } from "./replacement-hold.js";
+import { startupSources, type Replacement } from "./cloud-startup.js";
+import { mountReplacementHold, replacementStop } from "./replacement-hold.js";
 import { freezeImportedHours } from "./configuration-transfer.js";
 import { readStagedConfigurationImport } from "./configuration-import.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -520,12 +520,7 @@ import {
   startTradingListener,
   type BootTeardown,
 } from "./boot-listener.js";
-import {
-  readStartupBucket,
-  type BucketReplacement,
-  StreamHost,
-  streamService,
-} from "./stream-host.js";
+import { StreamHost, streamService } from "./stream-host.js";
 import { mountStreamApi, settingsBucketProbe } from "./stream-api.js";
 import { createTurns } from "./backup-turns.js";
 import { prepareBucketEncryption } from "@waitron/stream";
@@ -1490,7 +1485,7 @@ async function bootServer(
     await closeSupersededOperation({ node: store.node, nodeId: config.node.nodeId }, log);
     return restrictedStart();
   }
-  const replacementHold = async (evidence?: BucketReplacement): Promise<StartedServer> => {
+  const replacementHold = async (evidence?: Replacement): Promise<StartedServer> => {
     const runner = createJobRunner({ now, log });
     const stop = () => runner.stopJobs();
     undoOnFailure.push(stop);
@@ -1656,7 +1651,7 @@ async function bootServer(
   ) {
     const result = await waitForStartupBucket(
       startupWait,
-      (signal) => readStartupBucket(startupWait, signal),
+      startupSources(startupWait, cloudOrigin, cloudVenue),
       announceWaiting,
       seams.waitingStart?.bucketWaitMs,
     );
@@ -1843,6 +1838,8 @@ async function bootServer(
   // The backup routes write `backup.env` in these turns too: two writes side by side would share its
   // staging name.
   const backupTurns = createTurns();
+  let stopReplaced: (evidence: Replacement) => Promise<void> = () =>
+    Promise.reject(new Error("replacement stop is not ready"));
   const cloudConnection = createCloudBootConnection(
     config,
     cloudOrigin,
@@ -1853,6 +1850,9 @@ async function bootServer(
     membershipDeps,
     cloudPrimary,
     {
+      ...(firstStart.mayStream
+        ? { stopReplaced: (evidence: Replacement) => stopReplaced(evidence) }
+        : {}),
       turns: backupTurns,
       reload: async () => {
         await sealedState.refresh();
@@ -3750,6 +3750,7 @@ async function bootServer(
           origin: cloudOrigin,
           environment: config.environment,
           nodeId: tradingContext.nodeId,
+          readMembership: async () => (firstStart.mayStream ? readNodeMembership(db) : null),
           connection: cloudConnection,
         })
       : undefined;
@@ -4500,6 +4501,7 @@ async function bootServer(
     log,
   };
   stepDownHere = (request) => stepDown(stepDownDeps, request);
+  stopReplaced = replacementStop(stepDownDeps, config.stateDir, health, mdns, printStop.signal);
   if (carriedOnWithoutPeer)
     streamHost.observeNewerMain((evidence) =>
       stepDownHere({
@@ -4508,14 +4510,7 @@ async function bootServer(
         membershipTerm: evidence.membershipTerm,
       }),
     );
-  else if (acceptingSales && firstStart.mayStream)
-    streamHost.observeReplacement((evidence) => {
-      health.takesNoSales = true;
-      void mdns.stop().catch(() => {});
-      return stepDownForReplacement(stepDownDeps, () =>
-        writeReplacementMark(config.stateDir, evidence),
-      );
-    });
+  else if (acceptingSales && firstStart.mayStream) streamHost.observeReplacement(stopReplaced);
   jobRunner.add(
     housekeepingJob({
       expireReports: saved.expire,

@@ -4037,13 +4037,24 @@ when it verifies with the box’s own signing key. The bucket and backup-file re
 evidence. The backup-file case runs the first start and pointer publisher with a simulated full-copy
 upload.
 
-On a start without a restart mark, `boot.ts` also asks the configured bucket before starting sales
-or filing when the peer check has no peer it counts. The first ask and rechecks share a 60-second
+On a Live box, a revoked reply to renewal, configuration, reporting or revocation can carry a
+signed list from a confirmed Cloud restore. Check the registration and key again, require
+a signature made with this box’s key, a higher term and a local list with no other box except evicted ones.
+Until the first start succeeds, the restored box withholds the list and skips the Cloud stop.
+It also omits a list over 32,768 bytes. A later status check sends no list, so it cannot make up
+for a replacement confirmed without one.
+Do not install the returned list. The startup renewal runs alongside the backup check within the
+same minute. Either source can stop the box. A planned restart skips the wait and the regular Cloud
+worker checks while serving. A box that has already saved a revocation stops asking.
+See `cloud-installation.replaced.test.ts` and the solo Live cases in `boot.stop-mark.test.ts`.
+
+When there is no restart mark and the peer check counts no peer, `boot.ts` checks the configured
+bucket and, on a solo Live box, the active Cloud registration before starting sales or filing. The first ask and rechecks share a 60-second
 deadline. The S3 client cancels an unfinished read at the deadline.
-A successful read with no pointer or this box's verified pointer at or below its term ends the
-wait. A pointer the box cannot verify counts as silence at any term. After silence the box starts and
+A successful read with no pointer or this box's verified pointer at or below its term
+ends the bucket check. A pointer the box cannot verify counts as silence at any term. If the backup location or Cloud is still silent at the deadline and neither proved replacement, the box starts and
 records `start.selling_unconfirmed` for the managers' email. A planned restart and a restore's
-first start skip this wait. A restart during the wait leaves the next start to check the bucket.
+first start skip this wait. A restart during the wait leaves the next start to repeat the checks.
 `boot.stop-mark.test.ts`, `stream-host.test.ts` and
 `waiting-start.test.ts` cover the boot decision, pointer answers and listener cancellation.
 

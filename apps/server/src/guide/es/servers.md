@@ -430,12 +430,9 @@ esperando a** y la dirección del otro servidor, lo indica. Mientras espera no h
 a Hacienda. Vuelve a preguntar cada 15 segundos; cuando el otro servidor responde, este se inicia con
 normalidad o, si el otro ha pasado a llevar el local, lo indica.
 
-## Esperando a la ubicación de la copia de seguridad {#waiting-for-bucket}
+## Comprobando el servidor principal {#waiting-for-bucket}
 
-Tras un corte de luz o un fallo, el servidor principal puede mostrar **Esperando a la ubicación de la copia de seguridad**. Dale hasta un minuto para comprobar si otro servidor ha tomado el relevo. Si la
-ubicación de la copia de seguridad no responde o el servidor no puede verificar la copia que encuentra, aunque sea más
-reciente, el servidor arranca al cabo de un minuto y avisa por correo a los responsables. Si ya
-trasladaste el servicio a otro servidor, usa ese servidor y deja este apagado.
+Tras un corte de luz o un fallo, el servidor principal puede mostrar **Comprobando el servidor principal** hasta un minuto. Consulta la ubicación de la copia de seguridad y, si es un restaurante real conectado, también Waitron Cloud, para saber si otro servidor lo ha sustituido. Si alguno de los dos lo demuestra, el servidor sigue detenido y lo indica. Si alguno no da una respuesta válida, el servidor arranca pasado ese minuto y avisa por correo a los responsables. Si ya has trasladado el servicio, usa el servidor nuevo y deja apagado el anterior.
 
 ## Seguir como servidor principal {#carry-on}
 

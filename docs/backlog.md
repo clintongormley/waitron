@@ -1071,7 +1071,7 @@ Not in any track until the standalone primary is done.
 
 - **A1418. A box records how it stopped, and a replaced box stays stopped (owner, 2026-11-07).** The
   [remaining slices](superpowers/plans/2026-11-26-h-a1418-box-stop-intent.md) cover more
-  shutdown choices and checking for replacement through Cloud. Other evidence that a box was replaced
+  shutdown choices. Other evidence that a box was replaced
   still needs a decision. [Detail](backlog/replication-cloud.md#a1418-a-box-records-how-it-stopped-and-a-replaced-box-stays-stopped-owner-2026-11-07)
 
 - **A1425. Every restore takes its own identity (owner, 2026-11-07).** A restored box still

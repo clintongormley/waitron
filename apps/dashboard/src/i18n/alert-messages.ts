@@ -429,16 +429,12 @@ export const ALERT_MESSAGES: Readonly<
     "ca-ES-valencia": "El servidor es va parar sense avís.",
   },
   "start.selling_unconfirmed": {
-    en: "The box started without confirming from its backup that it was still the main box.",
-    es: "El servidor arrancó sin confirmar en su copia de seguridad que seguía siendo el principal.",
-    "eu-ES":
-      "Waitron zerbitzaria abiatu da segurtasun-kopiaren bidez oraindik zerbitzari nagusia den egiaztatu gabe.",
-    "gl-ES":
-      "O servidor arrancou sen confirmar coa súa copia de seguridade que seguía sendo o principal.",
-    "ca-ES":
-      "El servidor s’ha engegat sense confirmar amb la còpia de seguretat que encara era el principal.",
-    "ca-ES-valencia":
-      "El servidor ha arrancat sense confirmar amb la còpia de seguretat que encara era el principal.",
+    en: "The box started without confirming that it was still the main box.",
+    es: "El servidor arrancó sin confirmar que seguía siendo el principal.",
+    "eu-ES": "Waitron zerbitzaria abiatu da oraindik zerbitzari nagusia den egiaztatu gabe.",
+    "gl-ES": "O servidor arrancou sen confirmar que seguía sendo o principal.",
+    "ca-ES": "El servidor s’ha engegat sense confirmar que encara era el principal.",
+    "ca-ES-valencia": "El servidor ha arrancat sense confirmar que encara era el principal.",
   },
   "start.replaced": {
     en: "This box has been replaced. Leave it switched off.",

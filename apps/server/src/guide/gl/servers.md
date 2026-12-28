@@ -177,9 +177,9 @@ O aviso dos informes tamén indica se hai facturas devoltas rexistradas, indepen
 
 Se un servidor arranca e non pode contactar co outro servidor do local, agarda sen vender, porque o outro pode terse feito cargo do local. O título da páxina indica **Este servidor está a agardar por**, seguido do enderezo do outro servidor. Mentres agarda, non fai vendas nin envía nada á Axencia Tributaria. Volve preguntar cada 15 segundos. Cando o outro responde, este arranca con normalidade ou indica que o outro se fixo cargo do local.
 
-## Cando o servidor agarda pola localización das copias de seguridade {#waiting-for-bucket}
+## Comprobando o servidor principal {#waiting-for-bucket}
 
-Despois dun corte de luz ou dun fallo, o principal pode amosar **Agardando pola localización das copias de seguridade**. Dálle ata un minuto para comprobar se outro servidor se fixo cargo do local. O servidor arranca despois dun minuto e avisa por correo ás persoas responsables se a localización das copias de seguridade non responde ou se non pode verificar a copia que atopa, aínda que sexa máis recente. Se xa trasladaches o servizo a outro servidor, usa ese servidor e deixa este apagado.
+Tras un corte de luz ou un fallo, o servidor principal pode mostrar **Comprobando o servidor principal** ata un minuto. Consulta a localización das copias de seguridade e, se é un restaurante real conectado, tamén Waitron Cloud para saber se outro servidor o substituíu. Se algunha resposta o confirma, o servidor segue parado e indícao. Se falta algunha resposta válida, arranca pasado o minuto e avisa os responsables por correo. Se xa trasladaches o servizo, usa o servidor novo e deixa apagado o anterior.
 
 ## Continúa como servidor principal {#carry-on}
 
