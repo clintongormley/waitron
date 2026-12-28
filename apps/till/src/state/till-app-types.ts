@@ -5,6 +5,8 @@ import type { MergeInvoiceQuestion } from "./merge-invoice.js";
 import type { OriginalDiscountsAsk } from "./original-discounts.js";
 import type { BillEditConflictsPrompt } from "../widgets/bill-edit-conflicts-dialog.js";
 import type { TillApi } from "../api/client.js";
+import type { StaffMember } from "../api/device-session-api.js";
+import type { ApproverRefusal } from "../widgets/supervisor-override-dialog.js";
 import type { DeadEndAnswer } from "../api/drafts-api.js";
 import type { BillLookupRow } from "../api/find-bill-api.js";
 import type { SplitSelection, TableParty } from "../api/floor-api.js";
@@ -326,6 +328,8 @@ export interface CancelCrediting {
   refusal: CancelCreditRefusal | null;
   busy: boolean;
   done: CancelCreditDone | null;
+  /** Set on a paid bill, which reopens without a question; `approvers` once the box wants a PIN. */
+  paid?: { revision: number; approvers?: StaffMember[]; error: ApproverRefusal | null };
 }
 
 export interface ServedCommand {

@@ -107,6 +107,14 @@ describe("CancelCredit opening", () => {
     credit.open(new CustomEvent("x", { detail: { workingOrderId: "gone" } }));
     expect(host.cancelCrediting).toBeNull();
   });
+
+  it("asks before Pay's choice on a printed bill since paid", () => {
+    const reopenBill = vi.fn();
+    const { host, credit } = setUp({ reopenBill }, [{ ...printed, status: "settled" }]);
+    credit.openForPayment("w1", share);
+    expect(reopenBill).not.toHaveBeenCalled();
+    expect(host.cancelCrediting).toMatchObject({ paymentWay: share, busy: false });
+  });
 });
 
 describe("CancelCredit sending", () => {

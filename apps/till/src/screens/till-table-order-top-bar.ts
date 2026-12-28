@@ -13,7 +13,7 @@ import type { WorkingOrderStore } from "../state/working-order.js";
 import type { MenuPick } from "../widgets/menu-browser.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { orderBack, orderTopBar } from "./order-column.js";
-import { billSwitcher } from "./table-bill-controls.js";
+import { billSwitcher, titleReopened } from "./table-bill-controls.js";
 import {
   orderShortTableHeading,
   tablePartyMenu,
@@ -237,7 +237,7 @@ export class TableOrderTopBar {
       title:
         picker === nothing
           ? html`<span slot="title" class="order-table-title"
-              >${this.options.host.tableHeading}</span
+              ><span data-title-name>${host.tableHeading}</span>${titleReopened(bill)}</span
             >`
           : picker,
       actions:

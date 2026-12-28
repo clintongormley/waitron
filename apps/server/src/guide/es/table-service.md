@@ -1313,7 +1313,7 @@ pagar, la fila dice **Pago con tarjeta en curso**. En el pedido ves los platos d
 abierta. En las demás cuentas, la lista indica quién tiene platos por enviar y marca con **Sin enviar** cada
 cuenta que tiene platos tuyos. Elige una cuenta para abrir su pedido. Usa **Cuenta nueva** al final
 de la lista o en **⋮** para abrir otra. Puedes poner nombre a una cuenta pagada e imprimir una copia
-si tiene ticket. También puedes abrir el ticket con **Factura completa**. Añade los platos nuevos a una cuenta aparte.
+si tiene ticket. También puedes abrir el ticket con **Factura completa**. Añade los platos nuevos a una cuenta aparte, o elige **Reabrir cuenta** en **⋮** para cambiar la cuenta pagada.
 
 Con el teclado, pulsa Intro para abrir el selector, usa las flechas arriba y abajo para llegar
 a una cuenta y pulsa Intro para mostrarla. Inicio y Fin llevan a la primera y la última opción.
@@ -1570,6 +1570,12 @@ Cuando un cliente ya ha pagado una parte de la cuenta con
 ese pago con su número, su fecha y su importe.
 
 Cobra con **Cobrar** como siempre, de una vez o por partes.
+
+Para cambiar una cuenta ya pagada mientras su mesa sigue abierta, abre **⋮** y elige **Reabrir cuenta**.
+La misma cuenta se abre otra vez al momento y conserva su ticket o factura y sus pagos. Necesitas
+**Cobrar pagos**. Si su ticket o factura es de un día de trabajo anterior, también necesitas **Emitir tickets y
+facturas rectificativos**, o el PIN de alguien que tenga ese permiso.
+Para [cerrarla](table-service.md#close-paid-bill) sin haber cambiado nada, elige **Cerrar sin cambios**.
 
 ## Responder «¿Ha pagado esta mesa?» {#copied-bill}
 

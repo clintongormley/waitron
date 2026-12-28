@@ -571,6 +571,11 @@ today's Overpaid notice, whose Refund works, until 4b-i draws frame 3. Between 3
 receipt window's Dishes and An amount still work beside frame 7's Reopen bill row. No till screen
 calls the new reopen route until 3-i-a, so 2a-ii-a, 2a-ii-b and 2a-ii-c landing before 2a-iii's refusals
 expose nothing to staff.
+_2026-12-28 (A2531 PR 1): the till now calls it. **Reopen bill** in a paid bill's ⋮ menu, while its table
+is open, uses `reopenBill` and asks for a holder's PIN for an earlier day. That much of Tasks 3.1 and 3.2
+is built. Part of the rest of Task 3.1 was already on `main` (the picker's Reopened, Paid and overpaid
+words), and the till closes a reopened bill with `closeZeroBill`, so check both tasks against the code
+before building more._
 
 Coordination (the watcher's):
 

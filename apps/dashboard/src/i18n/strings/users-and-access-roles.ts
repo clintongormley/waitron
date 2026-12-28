@@ -34,7 +34,7 @@ export const catalanUsersAndAccessRoles = {
     "Activa o desactiva un proveïdor de pagaments amb targeta a Mòduls. Per obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
   "permission.payment.take": "Cobra pagaments",
   "permission.payment.take.help":
-    "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobre un compte imprès o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
+    "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobre un compte imprès o pagat, o tanca un compte per cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
   "permission.sale.void": "Anul·la vendes",
   "permission.sale.void.help":
     "Anul·la una venda registrada o fes servir «Tanca sense cobrar» en un compte: registra el que s’ha servit com a sense pagar o cancel·la el compte si no s’hi ha servit res. Si això corregeix o abona un rebut o una factura impresos, cal el permís «Emet rebuts i factures rectificatius». Altres membres del personal et poden demanar que ho aprovis amb el PIN.",
@@ -228,7 +228,7 @@ export const valencianUsersAndAccessRoles = {
   "permission.payments.providers.manage.help":
     "Activa o desactiva un proveïdor de pagaments amb targeta en Mòduls. Per a obrir Mòduls també et cal el permís «Gestiona els dispositius i les impressores», que permet connectar i desconnectar els proveïdors.",
   "permission.payment.take.help":
-    "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobri un compte imprés o tanca un compte per a cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
+    "Accepta pagaments i retorna’ls a la targeta, cobra els comptes a la caixa, reobri un compte imprés o pagat, o tanca un compte per a cobrar-lo més tard. El dispositiu també ha de permetre el mètode de pagament.",
   "permission.sale.void.help":
     "Anul·la una venda registrada o utilitza «Tanca sense cobrar» en un compte: registra el que s’ha servit com a sense pagar o cancel·la el compte si no s’hi ha servit res. Si això corregix o abona un rebut o una factura impresos, cal el permís «Emet rebuts i factures rectificatius». Altres membres del personal et poden demanar que ho aproves amb el PIN.",
   "permission.sale.refund.help":

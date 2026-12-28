@@ -98,7 +98,7 @@ it("reads Cerrar sin cobrar in Spanish", async () => {
   expect(menuRows(el)).toContain("Cerrar sin cobrar");
 });
 
-it("leaves the row out for a bill already left unpaid, a paid bill, and a bill with nothing on it", async () => {
+it("leaves the row out for a bill already left unpaid, a paid bill, a reopened bill, and a bill with nothing on it", async () => {
   const unpaid = await screen({ bills: [partyBill("wo-4", 1, "3.00", { leftUnpaid: true })] });
   await openTableMenu(unpaid);
   expect(closeRow(unpaid)).toBeNull();
@@ -107,6 +107,11 @@ it("leaves the row out for a bill already left unpaid, a paid bill, and a bill w
   const paid = await screen({ bills: [partyBill("wo-4", 1, "0.00", { status: "settled" })] });
   await openTableMenu(paid);
   expect(closeRow(paid)).toBeNull();
+  cleanupWidgets();
+
+  const reopened = await screen({ bills: [partyBill("wo-4", 1, "3.00", { reopened: true })] });
+  await openTableMenu(reopened);
+  expect(closeRow(reopened)).toBeNull();
   cleanupWidgets();
 
   const empty = await screen({ lines: [], draftStore: new DraftStore() });

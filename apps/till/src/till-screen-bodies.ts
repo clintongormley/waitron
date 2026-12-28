@@ -295,6 +295,16 @@ export class TillScreenBodies {
     return this.options.kitchenScreens().embedded();
   }
 
+  #orderBusy(): boolean {
+    const { placement, invoiceRecipient, printBill, cancelCredit, bill } = this.options;
+    return (
+      placement.submitting() ||
+      invoiceRecipient().reading ||
+      printBill().billPrinting() === bill.activeTabId ||
+      cancelCredit().billReopening() === bill.activeTabId
+    );
+  }
+
   #embeddedOrderBody(): TemplateResult {
     const draft = this.options.bill.tableOpening ? null : this.options.tableDraft();
     const served = this.options.tableServiceActions().currentServedCommand();
@@ -400,7 +410,7 @@ export class TillScreenBodies {
       .splitRead=${this.options.splitRead()}
       .partyDrafts=${this.options.draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
       .personId=${this.options.draftSync?.personId ?? this.options.bill.sessionPersonId}
-      .busy=${this.options.placement.submitting() || this.options.invoiceRecipient().reading || this.options.printBill().billPrinting() === this.options.bill.activeTabId}
+      .busy=${this.#orderBusy()}
       .billPrintPending=${this.options.printBill().billPrinting() !== null}
       .sendingTender=${this.options.sendingTender()}
       .groupCommandBusy=${this.options.groupCommandBusy()}
@@ -540,7 +550,7 @@ export class TillScreenBodies {
           .splitRead=${this.options.splitRead()}
           .partyDrafts=${this.options.draftSync?.partyDrafts ?? NO_PARTY_DRAFTS}
           .personId=${this.options.draftSync?.personId ?? this.options.bill.sessionPersonId}
-          .busy=${this.options.placement.submitting() || this.options.invoiceRecipient().reading || this.options.printBill().billPrinting() === this.options.bill.activeTabId}
+          .busy=${this.#orderBusy()}
           .billPrintPending=${this.options.printBill().billPrinting() !== null}
           .sendingTender=${this.options.sendingTender()}
           .groupCommandBusy=${this.options.groupCommandBusy()}

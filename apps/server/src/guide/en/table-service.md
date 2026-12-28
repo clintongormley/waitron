@@ -1261,7 +1261,7 @@ While a waiting card payment covers all that is left, the row says **Card paymen
 You can see the current bill’s dishes on the order itself. For other bills, the list shows who
 has dishes to send and marks bills with your dishes **Unsent**. Choose
 a bill to open its order. Choose **New bill** at the end of the list or in **⋮** to start another.
-You can name a paid bill. If it has a receipt, you can print a copy or open it with **Full invoice**. Put new dishes on a separate bill.
+You can name a paid bill. If it has a receipt, you can print a copy or open it with **Full invoice**. Put new dishes on a separate bill, or choose **Reopen bill** in **⋮** to change the paid one.
 
 With a keyboard, press Enter to open the switcher, use Up and Down to reach a bill, then press
 Enter to show it. Home and End reach the first and last choices. Escape closes the list.
@@ -1507,6 +1507,12 @@ When a guest has already paid part of the bill with
 taken off by its number, date and amount.
 
 Take payment with **Pay** as usual, in one go or in parts.
+
+To change a bill already paid while its table is still open, open **⋮** and choose **Reopen bill**.
+The same bill opens again at once and keeps its receipt or invoice and its payments. You need **Take
+payments**. If its receipt or invoice is from an earlier business day, you also need **Issue
+corrective receipts and invoices**, or the PIN of someone who has it.
+To [close it](table-service.md#close-paid-bill) unchanged, choose **Close, no changes**.
 
 ## Answer "Has this table paid?" {#copied-bill}
 

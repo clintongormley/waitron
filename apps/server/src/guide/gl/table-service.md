@@ -1376,7 +1376,7 @@ queda por pagar, a fila di **Pagamento con tarxeta en curso**. Os pratos da cont
 propio pedido. Nas demais contas, a lista indica quen ten pratos por enviar. Se son teus, verás **Sen enviar**.
 Escolle unha conta para abrir o pedido. Para abrir outra, escolle **Conta nova** ao final da
 lista ou en **⋮**. Podes poñerlle un nome a unha conta pagada. Se ten tícket, podes imprimir
-unha copia ou abrilo con **Factura completa**. Anota os pratos novos noutra conta.
+unha copia ou abrilo con **Factura completa**. Anota os pratos novos noutra conta, ou escolle **Reabre a conta** en **⋮** para cambiar a conta pagada.
 
 Co teclado, preme Intro para abrir a lista, usa as frechas arriba e abaixo para chegar a unha
 conta e preme Intro para vela. Inicio e Fin lévante á primeira e á última opción. Esc pecha a lista.
@@ -1630,6 +1630,12 @@ Se un comensal xa pagou unha parte con
 a continuación, o pagamento descontado co seu número, data e importe.
 
 Cobra con **Cobra** como de costume, dunha vez ou por partes.
+
+Para cambiar unha conta xa pagada mentres a mesa segue aberta, abre **⋮** e escolle **Reabre a conta**.
+A mesma conta ábrese de novo ao momento e conserva o tícket ou a factura e os pagamentos. Precisas
+**Cobra pagamentos**. Se o tícket ou a factura é dunha xornada anterior, tamén precisas **Emite tíckets e
+facturas rectificativas** ou o PIN de quen teña ese permiso.
+Para [pechala](table-service.md#close-paid-bill) sen cambiar nada, escolle **Pecha sen cambios**.
 
 ## Responder a «Pagou esta mesa?» {#copied-bill}
 

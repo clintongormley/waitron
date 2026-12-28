@@ -1259,7 +1259,7 @@ Mentre un pagament amb targeta pendent cobreix tot el que queda per pagar, la fi
 A la comanda veus els plats del compte actual. Als altres comptes, la llista indica qui té plats
 per enviar i marca amb **Sense enviar** els que tenen plats teus. Tria
 un compte per obrir-ne la comanda. Tria **Compte nou** al final de la llista o a **⋮** per començar-ne un altre.
-Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte separat.
+Pots donar un nom a un compte pagat i imprimir-ne una còpia si té tiquet. També pots obrir el tiquet amb **Factura completa**. Posa els plats nous en un compte separat, o tria **Reobre el compte** a **⋮** per canviar el compte pagat.
 
 Amb el teclat, prem Retorn per obrir el selector, fes servir les fletxes amunt i avall per arribar al compte i prem
 Retorn per mostrar-lo. Inici i Fi et porten a la primera i a l’última opció. Esc tanca la llista.
@@ -1509,6 +1509,12 @@ Quan un client ja ha pagat una part del compte amb
 amb el número, la data i l’import.
 
 Cobra amb **Cobra** com sempre, tot de cop o per parts.
+
+Per canviar un compte ja pagat mentre la taula continua oberta, obre **⋮** i tria **Reobre el compte**.
+El mateix compte es torna a obrir a l’instant i conserva el tiquet o la factura i els pagaments. Et cal
+**Cobra pagaments**. Si el tiquet o la factura és d’una jornada anterior, també et cal **Emet rebuts i factures
+rectificatius** o el PIN d’algú que tingui aquest permís.
+Per [tancar-lo](table-service.md#close-paid-bill) sense haver canviat res, tria **Tanca sense canvis**.
 
 ## Respon «Aquesta taula ha pagat?» {#copied-bill}
 

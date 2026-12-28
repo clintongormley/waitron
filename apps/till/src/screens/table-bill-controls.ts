@@ -48,9 +48,30 @@ function owes(
       });
 }
 
+/** What nothing left to pay on a reopened bill reads as, unless it holds dishes with no price yet. */
+function reopenedWords(bill: PartyBill, unpriced: boolean): string | undefined {
+  return bill.reopened && !unpriced ? t("table.bill_reopened") : undefined;
+}
+
+export function titleReopened(bill: PartyBill | undefined): TemplateResult | typeof nothing {
+  return bill?.reopened
+    ? html`${" "}<span data-title-reopened>· ${t("table.bill_reopened")}</span>`
+    : nothing;
+}
+
 /** Closed and not deferred, whatever money the bill still holds or owes; `paidInFull` checks the money. */
 export function isPaid(bill: PartyBill | undefined): boolean {
   return bill?.status === "settled" && bill.deferred !== true;
+}
+
+/** Its receipt was corrected to zero, which the box never reopens unless a payment on account still
+ * stands; false while the payments that would say so are unread. */
+export function correctedToZero(bill: PartyBill, balance: BillBalance | null): boolean {
+  const zero = (amount = "0") => isZeroDecimal(decimal(amount));
+  if (!bill.correctives?.length || bill.amountDue === undefined || !zero(bill.amountDue))
+    return false;
+  if (zero(bill.total) || !bill.hasPayments) return true;
+  return balance !== null && !balance.payments.some((paid) => paid.hasTicket && !zero(paid.left));
 }
 
 function paidInFull(bill: PartyBill | undefined): boolean {
@@ -143,7 +164,7 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
   const owedBy = (bill: PartyBill) => {
     const onScreen = bill.workingOrderId === billId;
     const unpriced = unsentUnpriced(bill, party);
-    const zeroWords = bill.reopened && !unpriced ? t("table.bill_reopened") : undefined;
+    const zeroWords = reopenedWords(bill, unpriced);
     const owed = onScreen
       ? owes(bill, options.shownOwes, options.balance, zeroWords)
       : owes(bill, payOf(bill), null, zeroWords);
@@ -164,16 +185,18 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     data-bill-switcher
     bottom-sheet
     sheet-heading=${heading}
-    label=${`${options.tableName} · ${name}`}
+    label=${[options.tableName, name, ...(shown?.reopened ? [t("table.bill_reopened")] : [])].join(" · ")}
     @wt-row-actions-toggle=${(event: CustomEvent<{ open: boolean }>) => {
       (event.currentTarget as HTMLElement).toggleAttribute("data-open", event.detail.open);
       if (event.detail.open) options.place();
     }}
   >
     <span slot="trigger" class="bill-switcher-trigger">
-      <span class="bill-switcher-table">${options.tableName} ·</span>
-      <span class="bill-switcher-name">${name}</span>
-      ${dropdownBoxChevron}
+      <span class="bill-switcher-names">
+        <span class="bill-switcher-table">${options.tableName}${shown?.reopened ? "" : " ·"}</span>
+        <span class="bill-switcher-name">${shown?.reopened ? "· " : ""}${name}</span>
+      </span>
+      ${titleReopened(shown)} ${dropdownBoxChevron}
     </span>
     <div role="menu" class="bill-switcher-menu" aria-label=${heading}>
       ${bills.map((bill) => {
@@ -258,8 +281,10 @@ export function billActions(
   /** What Pay shows for this bill, its unsent dishes counted, `null` while Pay shows no amount. */
   payOwes: string | null,
   balance: BillBalance | null,
+  party: TableParty | null,
 ): TemplateResult {
-  const owed = owes(bill, payOwes, balance);
+  const unpriced = party !== null && unsentUnpriced(bill, party);
+  const owed = owes(bill, payOwes, balance, reopenedWords(bill, unpriced));
   const number = billNumberLabel(bill);
   return orderBillSheet({
     heading: owed === undefined ? number : `${number} · ${owed}`,
@@ -369,7 +394,9 @@ export const billControlStyles = css`
     color: var(--wt-color-text-muted);
     font-size: var(--wt-font-size-sm);
   }
-  .bill-switcher-trigger {
+  .bill-switcher-trigger,
+  .bill-switcher-names,
+  .order-table-title:has(> [data-title-reopened]) {
     display: flex;
     align-items: center;
     gap: var(--wt-space-1);
@@ -377,13 +404,27 @@ export const billControlStyles = css`
     white-space: nowrap;
   }
   .bill-switcher-name,
+  [data-title-reopened],
   .bill-switcher-trigger > wt-icon {
     color: var(--wt-color-text-muted);
     font-weight: var(--wt-font-weight-normal);
   }
-  .bill-switcher-name {
+  .bill-switcher-name,
+  .bill-switcher-names:has(~ [data-title-reopened]) > *,
+  [data-title-name] {
     overflow: hidden;
     text-overflow: ellipsis;
+  }
+  /* Wraps out of sight once only about a letter and "…" would fit, before the table's name is cut. */
+  .bill-switcher-names:has(~ [data-title-reopened]) {
+    flex-flow: wrap;
+    justify-content: flex-end;
+    block-size: 1lh;
+    overflow: hidden;
+    > .bill-switcher-name {
+      flex: 1 1 calc(2.25 * var(--wt-font-size-lg));
+      max-inline-size: max-content;
+    }
   }
   .bill-switcher-trigger > wt-icon {
     flex: none;

@@ -11,7 +11,7 @@ export const galicianUsersAndAccessRoles = {
   "permission.payments.providers.manage.help":
     "Activa ou desactiva un provedor de pagamentos con tarxeta en «Módulos». Para abrir «Módulos» tamén precisas «Xestiona dispositivos e impresoras», que permite conectar e desconectar provedores.",
   "permission.payment.take.help":
-    "Cobra e devolve pagamentos á tarxeta, cobra contas no punto de venda, reabre unha conta impresa ou péchaa para cobrala máis tarde. O dispositivo tamén debe admitir a forma de pagamento.",
+    "Cobra e devolve pagamentos á tarxeta, cobra contas no punto de venda, reabre unha conta impresa ou pagada, ou pecha unha conta para cobrala máis tarde. O dispositivo tamén debe admitir a forma de pagamento.",
   "permission.sale.void.help":
     "Anula unha venda rexistrada ou o tícket dunha conta impresa na que non se serviu nada. Tamén autoriza rexistrar que un grupo marchou sen pagar. O resto do persoal pode pedirche que o aprobes co teu PIN.",
   "permission.sale.refund.help":

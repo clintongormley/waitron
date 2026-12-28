@@ -3690,6 +3690,24 @@ describe("TillApi", () => {
     });
   });
 
+  it("reopenBill sends the revision seen, and an approver only when one is given", async () => {
+    const fetchStub = vi.fn().mockImplementation(async () => jsonResponse({ status: "open" }));
+    const { signal } = new AbortController();
+    const api = new TillApi("", fetchStub);
+    const approver = { personId: "m1", pin: "2468" };
+
+    await api.reopenBill("wo1", { expectedRevision: 5 }, { signal });
+    await api.reopenBill("wo1", { expectedRevision: 5, approver }, { signal });
+
+    expect(
+      fetchStub.mock.calls.map(([url, init]) => [url, init.method, JSON.parse(init.body)]),
+    ).toEqual([
+      ["/api/working-orders/wo1/reopen", "POST", { expectedRevision: 5 }],
+      ["/api/working-orders/wo1/reopen", "POST", { expectedRevision: 5, approver }],
+    ]);
+    expect(fetchStub.mock.calls[0]![1].signal).toBe(signal);
+  });
+
   it("splitAfterPrint sends no override", async () => {
     const fetchStub = vi
       .fn()

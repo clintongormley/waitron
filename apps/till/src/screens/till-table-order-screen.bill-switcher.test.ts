@@ -1135,6 +1135,62 @@ describe("a reopened bill in the picker", () => {
     expect(mark(el, "wo-3")).toEqual(["floor-bill", "Invoice to correct"]);
   });
 
+  const title = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-order-top-bar] > [slot='title']")!;
+  const shownTitle = (el: TillTableOrderScreen) =>
+    (title(el).querySelector("[slot='trigger']") ?? title(el))
+      .textContent!.replace(/\s+/g, " ")
+      .trim();
+
+  it.each([
+    ["the table's only bill", [bills[1]!], "wo-2", "4 · Reopened", "Bill 2 · Reopened"],
+    ["one of several", bills, "wo-2", "4 · Bill 2 · Reopened", "Bill 2 · Reopened"],
+    ["one that owes", bills, "wo-3", "4 · Bill 3 · Reopened", "Bill 3 · €6.50"],
+    [
+      "one overpaid",
+      [{ ...bills[1]!, overpaid: "5.00" }],
+      "wo-2",
+      "4 · Reopened",
+      "Bill 2 · €5.00 overpaid",
+    ],
+    ["not the bill on screen", bills, "wo-1", "4 · Bill 1", "Bill 1 · €50.00"],
+  ])("says Reopened in the title: %s", async (_, shown, id, words, heading) => {
+    const el = await mountScreen(shown, id);
+    expect(shownTitle(el)).toBe(words);
+    if (shown.length > 1) expect(closedLabel(el)).toBe(words);
+    expect(billHeading(el)).toBe(heading);
+  });
+
+  const joined = "TER-3 + TER-4 + TER-5";
+  it.each([
+    ["not reopened, only the bill's name", 390, false, "TER-3 + TER-4", 2, false, "cut"],
+    ["reopened, the bill's name first", 390, true, "TER-3", 2, false, "cut"],
+    ["reopened, the bill's name goes, dot and all", 320, true, "TER-3", 2, false, "gone"],
+    ["reopened, only then the table's name", 390, true, joined, 2, true, "gone"],
+    ["reopened, the only bill", 390, true, `${joined} + TER-6`, 1, true, "gone"],
+  ])("cuts: %s, at %i px", async (_, width, reopened, table, count, tableCut, billIs) => {
+    await page.viewport(width, 844);
+    const named = { ...bills[1]!, reopened, billName: "Marketing department" } as PartyBill;
+    const party = { ...switcherParty, displayName: table };
+    const el = await mountScreen([named, bills[0]!].slice(0, count), "wo-2", party);
+    const find = (part: string) => title(el).querySelector<HTMLElement>(part);
+    const name = find(".bill-switcher-table, [data-title-name]")!;
+    const bill = find(".bill-switcher-name");
+    if (reopened && bill)
+      expect([name.textContent, bill.textContent]).toEqual([table, "· Marketing department"]);
+    const isCut = (part: HTMLElement) => part.scrollWidth > part.clientWidth;
+    const { left = 0, top = 0 } = bill?.getBoundingClientRect() ?? {};
+    const gone = !bill || !el.shadowRoot!.elementsFromPoint(left + 5, top + 5).includes(bill);
+    expect([isCut(name), gone ? "gone" : isCut(bill) && "cut"]).toEqual([tableCut, billIs]);
+    const whole = [gone ? null : bill, find("[data-title-reopened]"), find("wt-icon")];
+    const parts = [name, ...whole, billMenu(el)].filter((part) => part !== null);
+    const boxes = parts.map((part) => part.getBoundingClientRect());
+    for (const [i, box] of boxes.slice(1).entries()) {
+      expect(box.width).toBeGreaterThan(3);
+      expect(box.left - boxes[i]!.right).toBeGreaterThanOrEqual(3.9);
+    }
+  });
+
   it("keeps the check on the bill on screen, with its job under it", async () => {
     const el = await mountReopened();
     el.orderId = "wo-2";

@@ -44,6 +44,7 @@ Searched `apps/server/src`, `apps/till/src`, `packages/core/src`, `docs` with `r
 | Owner's spec | O10 "Staff never handle an advance's receipt"; O17 one press done as a Reopen; O19 nobody closes a bill to move on | asks staff to reopen and close |
 
 **"As on a table's bill" does not exist yet.** The till's Reopen for a table is the older credit-and-new-bill route. No till screen calls the in-place one (read: no non-test match for `/reopen` or `close-reopened` in `apps/till/src`).
+_(2026-12-28, A2531 PR 1: the till now calls `/reopen` for a paid bill while its table is open.)_
 
 **Order inside one database transaction:** file the advance's correction exactly as today → reopen the bill in place → close it, which files the ticket's correction. Correcting the advance first is the owner's choice (17 Dec 09:45).
 
