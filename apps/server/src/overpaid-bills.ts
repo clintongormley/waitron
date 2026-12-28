@@ -19,9 +19,10 @@ import type { Transaction } from "@waitron/db";
 /** What each unsettled bill that has its receipt was paid over what it owes, in cents, from the
  * business day after the one it was opened on; money a day close set aside counts at once. Left out
  * while a card pays for its dishes on another open bill: if that fails, they come back to this one.
- * Also names, with no amount, each settled bill that was reopened before today and has kept more than
- * it was invoiced: {@link overpaidRelation} works out a settled bill's extra itself, and finds by
- * itself the bills with money set aside and those whose advances hold more than they took off. */
+ * Also names, with no amount, each settled bill that staff reopened before today or a day close
+ * reopened, and that is overpaid ({@link keptOverInvoicedSql}): {@link overpaidRelation} works out a
+ * settled bill's extra itself, and finds by itself the bills with money set aside and those whose
+ * advances hold more than they took off. */
 export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: Date) {
   const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
   const { rows } = await tx.execute<{ bill: string }>(sql`
@@ -42,7 +43,7 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
     select distinct wo.id from bill_reopenings br
     cross join working_orders wo on wo.id = br.working_order_id
     join sales s on s.working_order_id = wo.id
-    where wo.status = 'settled' and br.reopened_at < ${dayStartedAt}
+    where wo.status = 'settled' and (br.reopened_by_close = 1 or br.reopened_at < ${dayStartedAt})
       and ${keptOverInvoicedSql(sql`s.id`, sql`wo.id`)}`);
   return JSON.stringify([
     ...[...money].map(([id, { owed }]) => ({ id, cents: -owed })),

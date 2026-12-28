@@ -223,7 +223,8 @@ async function listedEitherWay(tx: Transaction, now: Date) {
   const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
   const everyReopened = tx.all<{ id: string }>(sql`select distinct wo.id from bill_reopenings br
     join working_orders wo on wo.id = br.working_order_id
-    where wo.status = 'settled' and br.reopened_at < ${dayStartedAt}`);
+    where wo.status = 'settled'
+      and (br.reopened_by_close = 1 or br.reopened_at < ${dayStartedAt})`);
   return [open, [...open, ...everyReopened]].map((named) =>
     tx.all<{ bill: string; cents: number }>(
       sql`select * from (${overpaidRelation(JSON.stringify(named))}) where cents > 0 order by bill`,

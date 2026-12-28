@@ -11,10 +11,11 @@ import {
 import { businessDayAt, businessDayBounds } from "@waitron/shared";
 import type { CloseOfDayRule } from "../close-of-day.js";
 import { DAILY_REPORT_MAIL_SETTINGS } from "../daily-report-mail-settings.js";
+import { outstandingBills } from "../overpaid-bills.js";
 import { lineIdOf } from "./adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./advance-bills.js";
 import { observedBillActionBody } from "./bill-action-fixture.js";
-import { inTx, partyRevisionOf, seatedWith, send } from "./bill-venue.js";
+import { inTx, partyRevisionOf, seatedWith, send, type BillVenue } from "./bill-venue.js";
 import { reopenedAdvanceSteps } from "./reopened-advance-steps.js";
 import { reopenedSettleSteps } from "./reopened-settle-venue.js";
 import { settledBillSteps } from "./settled-bill-fixture.js";
@@ -29,6 +30,17 @@ export async function provisionDayCloseVenue(db: Database): Promise<AdvanceVenue
     set receipt_text = json_set(coalesce(receipt_text, '{}'), '$.email', 'receipts@example.test')`);
   return provisioned;
 }
+
+/** For each time the day close closed the bill, the names of the dishes it took off. */
+export const closedByBox = ({ db }: Pick<BillVenue, "db">, billId: string) =>
+  db
+    .all<{ detail: string }>(
+      sql`select detail from order_events where kind = 'bill.closed' and from_order_id = ${billId}
+        order by rowid`,
+    )
+    .map(({ detail }) =>
+      (JSON.parse(detail) as { takenOff: { name: string }[] }).takenOff.map(({ name }) => name),
+    );
 
 /** The steps the suites of the day close's reopened bills share, on the venue `current()` answers. */
 export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
@@ -190,8 +202,19 @@ export function dayCloseReopenedSteps(current: () => AdvanceVenue) {
     return () => db.$count(outgoingMail, eq(outgoingMail.kind, "daily_report"));
   }
 
+  /** What the bill is listed as paid over, in cents, at {@link nextDayClose}. */
+  async function listed(billId: string): Promise<number> {
+    const { at } = await nextDayClose();
+    const over = await inTx(venue(), async (tx) =>
+      outstandingBills(tx, await readVenueClock(tx), at),
+    );
+    return over.find(({ bill }) => bill === billId)?.cents ?? 0;
+  }
+
   return {
     dailyReportEmails,
+    listed,
+    closedByBox: (billId: string) => closedByBox(venue(), billId),
     settled,
     advances,
     onAdvance,

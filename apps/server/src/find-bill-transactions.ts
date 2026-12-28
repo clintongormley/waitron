@@ -308,7 +308,8 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
   if (query.staffId !== undefined)
     clauses.push(
       query.type === "overpaid"
-        ? sql`r.working_order_id in (select working_order_id from shares where kept_by = ${query.staffId})`
+        ? sql`r.working_order_id in (select kb.working_order_id from bill_kept_tips kk
+            join bill_payments kb on kb.id = kk.bill_payment_id where kk.kept_by = ${query.staffId})`
         : sql`r.operator_id = ${query.staffId}`,
     );
   return sql.join(clauses, sql` and `);

@@ -17,7 +17,7 @@ If the first guests pay 20.00 the next day, the bill settles and nothing more is
 
 ## 1. Decided
 
-- **A held dish comes off a bill paid in full** (owner, 25 December, 14:48: "Take it off"). No exception is left, so the code has no condition for it. This replaces "Issue it, add an alert" of 24 December.
+- **A held dish comes off a bill paid in full** (owner, 25 December, 14:48: "Take it off"). No exception is left, so the code has no condition for it. _(27 December: a bill already paid in full has exceptions, in [the backlog](../../backlog/fiscal.md).)_ This replaces "Issue it, add an alert" of 24 December.
 - **Cleared by the watcher, and shown to the owner without objection:**
   - A sent Counter order nobody paid gets a receipt and is left unpaid. This replaces A2369's record that such an order stays open.
   - A dish sent but never released by the pass counts as sent. That is a choice: the kitchen had not started it.

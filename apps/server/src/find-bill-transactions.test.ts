@@ -2051,3 +2051,31 @@ it("lists a bill's kept tip and what it was overpaid since as two rows, and find
     rows: [{ transactionId: `tip:${tabId}`, amount: "7.00", amountMatch: "amount" }],
   });
 });
+
+it("finds a kept tip by who kept it and its amount together, and no other person's or amount's", async () => {
+  const kept = async (amount: string, cookie: string) => {
+    const { tabId } = await seatedWith(venue, "Croquettes");
+    await takeContribution(venue, tabId, amount);
+    expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, 1)).toMatchObject({
+      status: 200,
+    });
+    const path = `/api/working-orders/${tabId}/overpaid/keep-as-tip`;
+    const body = { submissionId: randomUUID(), overpaid: amount };
+    expect(await send(venue.app, cookie, "POST", path, body)).toMatchObject({ status: 200 });
+    return `tip:${tabId}`;
+  };
+  const wanted = await kept("5.00", venue.supervisorTill);
+  await kept("4.00", venue.supervisorTill);
+  await kept("5.00", venue.cookie);
+
+  const search = new URLSearchParams({
+    preset: "any",
+    type: "overpaid",
+    staffId: venue.supervisorId,
+    q: "€5.00",
+  });
+  expect(await send(venue.app, venue.cookie, "GET", `/api/transactions?${search}`)).toMatchObject({
+    status: 200,
+    json: { total: 1, rows: [{ transactionId: wanted, amount: "5.00", amountMatch: "amount" }] },
+  });
+});

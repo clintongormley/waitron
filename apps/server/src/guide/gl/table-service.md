@@ -1513,8 +1513,10 @@ pedidos de Mostrador. Os pratos que cobra dependen da conta:
   e os que cancelaches cobrándoos. Os demais retíranse, aínda que se enviasen á cociña. Se non queda ningún, a conta cancélase e non
   se emite ningún tícket.
 - **Impresa, reaberta ou con diñeiro cobrado:** quedan todos os pratos enviados á cociña. Un prato que non se
-  enviou, como un en espera, retírase. Pero se nunha caixa xa se cobrou todo o importe, o tícket emitiuse nese
-  momento e o prato segue nel.
+  enviou, como un en espera, retírase, aínda que nunha caixa xa se cobrase todo o importe: nese caso, o
+  tícket corríxese. O prato segue na conta se corrixiches ese tícket para devolver diñeiro, agás que fose todo por
+  outros pratos. Tamén segue se deixaches esa corrección sen rematar ou se, despois de emitir o tícket, o local
+  pasou a outro servidor ou se fixo unha restauración.
 
 Antes desa hora, marca os pratos que serviches e envía os que aínda queiras servir: a unha conta dun día anterior
 non se lle poden engadir máis.

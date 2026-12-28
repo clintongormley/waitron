@@ -138,6 +138,16 @@ describe("the bills the day close closed", () => {
   it.each<[string, () => Promise<string>, string, object[]]>([
     ["paid in full", async () => (await sentTorte({ cash: "18.00" })).tabId, "paid", []],
     [
+      "paid at a till, with a dish on hold",
+      async () => {
+        const { tabId } = await seatedWithOneHeld(venue(), [TORTE], "Croquettes");
+        await settled.pay(tabId, "cash", "28.00");
+        return tabId;
+      },
+      "paid",
+      [off("Croquettes", "1", "10.00")],
+    ],
+    [
       "printed, with a basket alone to take off",
       async () => (await closedWithBasket(await steps.printedUnpaid())).tabId,
       "left_without_paying",

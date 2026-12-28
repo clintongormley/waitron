@@ -12,15 +12,18 @@ import {
 import { readBillAdvances } from "./bill-advances.js";
 import { advancesTakenOff, readBillFigures } from "./bill-payment-rows.js";
 import {
-  closedBillMoney,
+  deferredCentsSql,
   givenBackCentsSql,
   handedBackCentsSql,
   heldCentsSql,
+  invoicedCents,
   keptCentsSql,
+  owedAfterDeferred,
 } from "./closed-bill-money.js";
 
 /** A reopened bill's price after advances and give-backs, or the total
- * left by the other box's returned corrections. Negative owed means overpaid. */
+ * left by the other box's returned corrections. `kept` includes a deferred payment, and a lower
+ * total comes off that part first. Negative owed means overpaid. */
 export interface ReopenedBillMoney {
   /** Apply the difference to the whole meal so its deposit stays in the displayed total. */
   returnedAdjustment?: number;
@@ -34,6 +37,7 @@ type SaleMoney = {
   own: string;
   invoice: string | null;
   hasAdvance: number;
+  deferred: number;
   givenBack: number;
   handedBack: number;
   advanceReturned: number;
@@ -67,6 +71,7 @@ async function readOnSale(
         exists (select 1 from bill_advances a join bill_payments p on p.id = a.bill_payment_id
           where p.working_order_id = s.working_order_id) as hasAdvance,
         ${keptCentsSql(sql`s.id`, sql`s.working_order_id`)} + ${heldCentsSql(sql`s.working_order_id`)} as kept,
+        ${deferredCentsSql(sql`s.id`)} as deferred,
         ${givenBackCentsSql(sql`s.id`)} as "givenBack",
         ${handedBackCentsSql(sql`s.id`)} as "handedBack",
         ${waitingAdvanceRefundSql(sql`s.working_order_id`)} as "advanceReturned"
@@ -83,6 +88,7 @@ async function readOnSale(
         invoice: row.invoice,
         hasAdvance: row.hasAdvance,
         kept: Number(row.kept),
+        deferred: Number(row.deferred),
         givenBack: Number(row.givenBack),
         handedBack: Number(row.handedBack),
         advanceReturned: Number(row.advanceReturned),
@@ -151,8 +157,7 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
   )
     return;
 
-  const closed = (await closedBillMoney(tx, [billId])).get(billId)!;
-  const total = closed.kept + closed.owed;
+  const total = invoicedCents(tx, sale.own);
   if (useClose) return total;
 
   // A change of price alone leaves the same dishes. Compare with the price before the
@@ -162,7 +167,7 @@ async function returnedDue(tx: Transaction, billId: string, liveDue: Decimal, sa
 
 function moneyAt(
   liveDue: Decimal,
-  { kept, givenBack, advanceReturned }: SaleMoney,
+  { kept, deferred, givenBack, advanceReturned }: SaleMoney,
   returnedTotal?: number,
 ): ReopenedBillMoney {
   const live = decimalToCents(liveDue) - givenBack;
@@ -170,7 +175,7 @@ function moneyAt(
   return {
     due,
     kept,
-    owed: due - kept,
+    owed: owedAfterDeferred(due - kept, deferred),
     ...(returnedTotal === undefined ? {} : { returnedAdjustment: returnedTotal - live }),
   };
 }

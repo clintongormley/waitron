@@ -6,6 +6,8 @@
 
 > 25 December 2026 (A1950 PR 2b-ii) · The list also includes a paid bill that was reopened and closed again, from the business day after it was first reopened. Its row says "Not decided", even when the day close closed it.
 
+> 27 December 2026 (A2397) · A closed bill the day close itself reopened, to take off a dish never sent, is listed at once, and its row says "Not decided, closed at the end of the day" until staff reopen it. Money closed as a deferred payment was never received, so it is not extra: what comes off the bill lowers the deferred part first.
+
 Status: approved by the owner, 2 December 2026 ("Y", after reading it and the list of the writer's
 calls). It replaces parts of [the 24 November design](2026-11-24-overpaid-open-bills-design.md), as
 listed at the end of section 11. Where the two disagree, this one wins.

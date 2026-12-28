@@ -1398,8 +1398,10 @@ comandes del Taulell. Els plats que cobra depenen del compte:
   i els que has cancel·lat cobrant-los. Els altres es treuen, encara que s’hagin enviat a la cuina. Si no en queda cap, el
   compte es cancel·la i no s’emet cap tiquet.
 - **Imprès, reobert o amb diners cobrats:** hi queden tots els plats enviats a la cuina. Un plat que no s’ha
-  enviat, com ara un en espera, es treu. Però si en una caixa ja s’ha cobrat tot l’import, el tiquet es va emetre
-  en aquell moment i el plat hi continua.
+  enviat, com ara un en espera, es treu, encara que en una caixa ja s’hagi cobrat tot l’import: en aquest cas, el
+  tiquet es corregeix. El plat continua al compte si has corregit aquell tiquet per tornar diners, tret que
+  fossin tots per altres plats. També hi continua si vas deixar aquesta correcció sense acabar o si, després
+  d’emetre el tiquet, el local va passar a un altre servidor o es va fer una restauració.
 
 Abans d’aquella hora, marca els plats que has servit i envia els que encara vulguis servir: a un compte d’un dia
 anterior no s’hi poden afegir més plats.

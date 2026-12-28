@@ -434,7 +434,6 @@ describe("a 10.00 dish never sent, that the day close takes off a 40.00 bill of 
     };
   const reopenedByStaff: Work = async ({ venue, billId, close }) => {
     await payInCash(venue, billId, "40.00");
-    await close("2027-01-01");
     vi.setSystemTime(new Date("2027-01-01T12:00:00Z"));
     const approver = { personId: venue.adminId, pin: "1234" };
     expect((await reopenInPlace(venue, billId, { approver })).status).toBe(200);

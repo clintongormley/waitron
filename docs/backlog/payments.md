@@ -298,7 +298,8 @@ remain open.
   later part payment, reversal, receivables ledger or unpaid-debt list. The amount shows separately in
   the day's close and in the accountant's export, and the accountant reconciles the bank outside
   Waitron. Since A1972, part payments taken before the close stay on the invoice and only what is
-  left is deferred.
+  left is deferred. Since A2397 the day close can still take a dish never sent off such a bill: its invoice is
+  corrected, and what comes off lowers the deferred part first ([detail](fiscal.md)).
 
 - **A deferred-payment invoice tells the customer how to pay by bank transfer; no other invoice
   does** (owner, 2026-11-22, approving the design; on the change email: "with the email"). The A4 page and the till

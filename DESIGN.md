@@ -3548,9 +3548,10 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   A bill with extra money undecided is a row with a red Overpaid badge, "Mon 30 Nov · Not decided"
   and the amount still undecided. Only while the bill is closed, and nobody but the box has reopened it (A2397, #7402), the row says "Mon 30 Nov · Not decided, closed at the end of the
   day". A bill that has its receipt or invoice and is still open is listed from the business day
-  after it was opened; money the day close set aside is listed at once. A paid bill reopened and
-  closed again, by staff or by the day close, is listed from the business day after it was first
-  reopened. An open bill is left out
+  after it was opened; money the day close set aside, and a closed bill the day close itself
+  reopened to take a dish off, are listed at once. A paid bill staff reopened, closed again by them or by
+  the day close, is listed from the business day after it was first reopened. Money never received because it
+  was deferred is not extra. An open bill is left out
   while a card paying for one of its dishes on another bill has no answer, unless staff counted that
   card as paid. The date is the business day of the meal, the day the bill was opened, and the date
   filter finds the row by it. Its window shows the receipt, with "issued when the day closed" only
@@ -3562,7 +3563,9 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   the next day, here, in Alerts and in Sales & takings: owner, 23 Dec 2026 11:22, "Wait for the
   missing part", and 24 Dec 2026 10:13, "Yes, land all four (Recommended)". Which open bills, and
   the date filter: lane L's plan and lane P's reads, not owner decisions; #7029. Bills closed again,
-  and the words for one that has been reopened: not owner decisions; A1950, #7166.) Paid is less any
+  and the words for one that has been reopened: not owner decisions; A1950, #7166.
+  A closed bill the day close reopened, listed at once, and deferred money not extra: lane L's plan and
+  the watcher, not owner decisions; A2397.) Paid is less any
   refund. A refused Keep shows why on the red line and leaves any choices that still apply.
   When someone else has already dealt with the money, the window stays open with its title, the date
   and receipt line, "What this bill was paid over its total has changed." on the red line and Close,
