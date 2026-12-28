@@ -31,11 +31,6 @@ export class TillDiningSwitch {
 
   #diningSwitching = false;
 
-  onDiningChange(event: CustomEvent<{ dining: Dining }>): Promise<void> {
-    event.stopPropagation();
-    return this.switchCounterDining(event.detail.dining);
-  }
-
   /** A refused switch leaves the screen's control on the way the order still has. */
   #redrawDining(): void {
     for (const screen of this.options
@@ -44,7 +39,7 @@ export class TillDiningSwitch {
       screen.requestUpdate();
   }
 
-  async switchCounterDining(dining: Dining, checkingOrder = false): Promise<void> {
+  async switchCounterDining(dining: Dining): Promise<void> {
     const store = this.options.store;
     if (!store.persisted) {
       store.setDining(dining);
@@ -82,8 +77,7 @@ export class TillDiningSwitch {
       const needsRead = choseRates || (dining === "takeaway" && store.editsHeldFor === "unread");
       if (needsRead && !store.dirty) {
         // Loading a new visit would cancel the Pay or Send that just chose the rates.
-        if (checkingOrder && choseRates)
-          await this.options.counterPlacement.readBackSaved(id, session, visit);
+        if (choseRates) await this.options.counterPlacement.readBackSaved(id, session, visit);
         else await this.options.loading.reloadCounterOrder(id, session);
       } else if (!store.dirty) this.options.counterPlacement.rereadTotal();
     } catch (error) {

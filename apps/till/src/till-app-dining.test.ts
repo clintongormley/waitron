@@ -1,3 +1,4 @@
+import { chooseCounterDining } from "../test/bill-pay-app.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
@@ -285,8 +286,8 @@ describe("the counter's way of selling (A1522)", () => {
     emit(counter(), "retrieve-order", { id: "wo-1" });
     await flush(el);
 
-    emit(counter(), "dining-change", { dining: "takeaway" });
-    emit(counter(), "dining-change", { dining: "eat_in" });
+    await chooseCounterDining(el);
+    await chooseCounterDining(el);
     reply.resolve({ revision: 3 });
     await flush(el);
 
@@ -304,7 +305,7 @@ describe("the counter's way of selling (A1522)", () => {
     emit(counter(), "retrieve-order", { id: "wo-1" });
     await flush(el);
 
-    emit(counter(), "dining-change", { dining: "takeaway" });
+    await chooseCounterDining(el);
     counter().store.clear();
     reply.reject({ code: "order.dining_locked", reason: "sent" });
     await flush(el);

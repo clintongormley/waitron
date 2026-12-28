@@ -1011,3 +1011,16 @@ export function equipmentWith(reader: EquipmentItem | null): DeviceEquipment {
     ],
   };
 }
+
+export async function chooseCounterDining(el: TillApp, takeaway = true, answers: boolean[] = []) {
+  const screen = el.shadowRoot!.querySelector("till-counter-screen")!;
+  emit(screen.shadowRoot!.querySelector("till-tender-pay")!, "check-before-tender", {
+    resolve: (ok: boolean) => answers.push(ok),
+  });
+  await flush(el);
+  const sheet = el.shadowRoot!.querySelector("till-late-send-dialog")!.shadowRoot!;
+  sheet.querySelectorAll<HTMLElement>("wt-choice-tile")[takeaway ? 1 : 0]!.click();
+  await flush(el);
+  sheet.querySelector<HTMLElement>("[data-confirm]")!.click();
+  await flush(el);
+}

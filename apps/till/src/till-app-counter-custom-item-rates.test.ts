@@ -1,3 +1,4 @@
+import { chooseCounterDining } from "../test/bill-pay-app.js";
 import { appRefusal } from "../test/order-refusal.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { WtCombobox } from "@waitron/ui";
@@ -132,7 +133,7 @@ async function confirmDining(el: TillApp) {
 }
 
 async function takeAway(el: TillApp, counter: TillCounterScreen) {
-  emit(counter, "dining-change", { dining: "takeaway" });
+  counter.store.setDiningStart({ policy: "till_choice", startsAs: "takeaway" });
   await flush(el);
   expect(counter.store.dining).toBe("takeaway");
 }
@@ -220,7 +221,7 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     checkBeforeTender(counter(), answers);
     await confirmDining(el);
     await chooseRates(el, await ratesReady(el), ["21.00"]);
-    emit(counter(), "dining-change", { dining: "eat_in" });
+    await chooseCounterDining(el, false);
     await flush(el);
 
     emit(counter(), "confirm-payment", { method: "cash", amount: "20" });
@@ -238,10 +239,7 @@ describe("a takeaway basket's custom item with no rate, before the customer pays
     await confirmDining(el);
     await flush(el);
     addCake(counter());
-    emit(counter(), "dining-change", { dining: "eat_in" });
-    await flush(el);
-    checkBeforeTender(counter(), answers);
-    await confirmDining(el);
+    await chooseCounterDining(el, false, answers);
     await flush(el);
     expect(ratesDialog(el)).toBeNull();
     expect(answers).toEqual([true, true]);
@@ -409,7 +407,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
       dining: "takeaway",
       revision: 3,
     } as never);
-    emit(counter(), "dining-change", { dining: "takeaway" });
+    await chooseCounterDining(el);
     const dialog = await ratesReady(el);
     expect(askedNames(dialog)).toEqual(["Birthday cake"]);
     await chooseRates(el, dialog, ["21.00"]);
@@ -428,11 +426,11 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
       .fn()
       .mockRejectedValueOnce({ ...RATE_REQUIRED, lineIds: [L1, L2] })
       .mockResolvedValueOnce({ revision: 3 });
-    const { el, counter } = await savedApp(switchDining, [
+    const { el } = await savedApp(switchDining, [
       storedCake,
       { ...storedCake, workingOrderLineId: L2 },
     ]);
-    emit(counter(), "dining-change", { dining: "takeaway" });
+    await chooseCounterDining(el);
     const dialog = await ratesReady(el);
     expect(askedNames(dialog)).toEqual(["Birthday cake (1)", "Birthday cake (2)"]);
     await chooseRates(el, dialog, ["21.00", "10.00"]);
@@ -450,7 +448,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
       .mockResolvedValueOnce({ revision: 3 });
     const { el, counter } = await savedApp(switchDining);
     counter().store.lines[0]!.portionLineIds = portions;
-    emit(counter(), "dining-change", { dining: "takeaway" });
+    await chooseCounterDining(el);
     const dialog = await ratesReady(el);
     expect(askedNames(dialog)).toEqual(["Birthday cake"]);
     await chooseRates(el, dialog, ["10.00"]);
@@ -468,7 +466,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
     const { el, counter, updateWorkingOrder } = await savedApp(switchDining);
     addCake(counter(), wine);
     await flush(el);
-    emit(counter(), "dining-change", { dining: "takeaway" });
+    await chooseCounterDining(el);
     const dialog = await ratesReady(el);
     expect(askedNames(dialog)).toEqual(["Birthday cake", "Bottle of Rioja"]);
     await chooseRates(el, dialog, ["21.00", "10.00"]);
@@ -491,7 +489,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
     const switchDining = vi.fn().mockRejectedValue(RATE_REQUIRED);
     const { el, counter } = await savedApp(switchDining);
     addCake(counter(), wine);
-    emit(counter(), "dining-change", { dining: "takeaway" });
+    await chooseCounterDining(el);
     await cancelRates(el, await ratesReady(el));
     expect(switchDining).toHaveBeenCalledOnce();
     expect(counter().store.dining).toBe("eat_in");
@@ -506,7 +504,7 @@ describe("switching a saved order to takeaway with a custom item whose rate nobo
       .mockRejectedValueOnce(RATE_REQUIRED)
       .mockRejectedValueOnce({ code: "order.dining_locked", status: 409, reason: "sent" });
     const { el, counter } = await savedApp(switchDining);
-    emit(counter(), "dining-change", { dining: "takeaway" });
+    await chooseCounterDining(el);
     await chooseRates(el, await ratesReady(el), ["21.00"]);
     expect(switchDining).toHaveBeenCalledTimes(2);
     expect(counter().store.dining).toBe("eat_in");

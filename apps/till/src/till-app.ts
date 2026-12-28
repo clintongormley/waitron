@@ -93,7 +93,7 @@ import {
   setHelpMode,
   MediaQueryController,
 } from "@waitron/ui";
-import { type Dining, type PendingDiscountView } from "@waitron/shared";
+import { type PendingDiscountView } from "@waitron/shared";
 import { TillLanguages } from "./state/till-languages.js";
 import { currentLocale, t } from "./i18n/t.js";
 import { type SentItemRefusal } from "./i18n/sent-item-refusal.js";
@@ -2945,7 +2945,7 @@ export class TillApp extends TillStartup {
     counterRound: this.#counterRound,
     diningChoice: () =>
       this.counterDiningChoice?.orderId === this.#store.id ? this.counterDiningChoice.choice : null,
-    switchDining: (choice) => this.#dining.switchCounterDining(choice, true),
+    switchDining: (choice) => this.#dining.switchCounterDining(choice),
     backToDestination: () => this.renderRoot.querySelector("till-order-destination")?.open(),
     insets: () => this.#payOrderPanePlacement({ billId: this.#store.id, surface: "counter" }),
     removeMarked: (listed) => this.#removeDraftLines(this.#store, listed),
@@ -6381,7 +6381,6 @@ export class TillApp extends TillStartup {
         @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#refunds.openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
         @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#finishTable.keepFromBill(event.detail)}
-        @dining-change=${(event: CustomEvent<{ dining: Dining }>) => void this.#dining.onDiningChange(event)}
         @counter-bill-pay=${(event: Event) => void this.#counterBillPay.onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) => this.viewOptions.refundCounter(event.detail.excess)}
