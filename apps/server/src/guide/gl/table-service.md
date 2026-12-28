@@ -764,10 +764,10 @@ O aviso de cancelación para a cociña segue a
 
 Para cada prato enviado á cociña, escolle **Aínda sen empezar**, **Xa iniciado, cóbrase** ou
 **Xa iniciado, non se cobra**. Se na cociña xa o marcaron como iniciado, só verás as dúas últimas
-opcións. Os pratos en espera e os que aínda non enviaches retíranse da conta automaticamente se
-podes devolver o seu importe.
-Se algún segue en **Cancela e mantén o cobramento** e **Retírao da conta** non aparece en gris, aínda o podes retirar. Comproba despois o total.
-Se se mantén o cobramento, responde á pregunta sobre a preparación cando apareza.
+opcións. Os pratos en espera e os que aínda non enviaches retíranse de entrada se podes devolver o seu importe.
+Responde na orde que queiras. Cando respondas por todos os pratos dunha conta, comproba o total.
+Se ves **Por pagar**, podes escoller **Cancela e mantén o cobramento** para un prato que aínda
+non comezasen na cociña. Non podes pechar a mesa mentres quede algo por pagar nalgunha conta.
 
 Un só **Motivo** vale para todos os pratos. Se o local conserva o motivo **Non servido**, aparece
 seleccionado de entrada. Ao retirar todos os pratos de pago, tamén se retiran os pratos **De balde** que aínda non serviches.
@@ -779,8 +779,8 @@ Se xa devolviches unha parte ou todo o importe dun prato, verás o importe devol
 opcións. Pecha a mesa e devolve o importe restante desde o tícket.
 Se devolves parte do total da conta, cada prato de pago amosa a súa parte.
 
-O importe de cada opción indica canto baixa a conta segundo o que xa escolliches.
-O importe que se devolve pode baixar ao retirar outro prato, porque un menú pechado pode perder o seu desconto. Se unha opción aparece en gris, escolle antes para os demais pratos e volve mirala.
+Ao retirar outro prato, o importe que se devolve pode baixar se un menú pechado perde o desconto.
+Revisa cada conta por separado. Unha devolución nunha conta non paga o que se debe noutra.
 Comproba o total antes de escoller **Cancela e devolve**. Se non hai nada que devolver, escolle **Cancela**.
 Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para **Cancela e devolve**
 precisas **Cobra pagamentos**. O PIN doutra persoa non serve para este permiso.

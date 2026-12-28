@@ -700,10 +700,10 @@ l’[ajust d’agrupació de l’estació](kitchen-service.md#identical-dishes).
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
-Els plats en espera i els que encara no has enviat es lleven del compte automàticament si en
-pots retornar l’import.
-Si algun continua en **Cancel·la, es cobra** i **Trau-lo del compte** no apareix en gris, encara el pots llevar. Comprova després el total.
-Si es manté el cobrament, respon a la pregunta sobre la preparació quan aparega.
+Els plats en espera i els que encara no has enviat es lleven d’entrada si en pots retornar l’import.
+Respon en l’ordre que vullgues. Quan hages respost per tots els plats d’un compte, comprova’n el total.
+Si veus **Queda per pagar**, pots triar **Cancel·la, es cobra** per a un plat que a cuina encara
+no hagen començat. No pots tancar la taula mentres quede res per pagar en algun compte.
 
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva este
 motiu. Quan lleves tots els plats pagats, també es lleven els plats **De franc** que encara no hages servit.
@@ -714,8 +714,8 @@ Si ja has retornat una part o tot l’import d’un plat, voràs l’import reto
 opcions. Tanca la taula i retorna la resta des del tiquet.
 Si retornes una part del total del compte, cada plat pagat mostra la seua part.
 
-L’import de cada opció indica quant baixa el compte segons el que ja has triat.
-L’import que es retorna pot baixar quan lleves un altre plat, perquè un menú tancat pot perdre el descompte. Si una opció apareix en gris, tria primer per als altres plats i torna-la a mirar.
+Quan lleves un altre plat, l’import que es retorna pot baixar si un menú perd el descompte.
+Revisa cada compte per separat. Una devolució en un compte no paga el que es deu en un altre.
 Comprova el total abans de triar **Cancel·la i retorna**. Si no hi ha res a retornar, tria **Cancel·la**. ✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’hui, per a usar **Cancel·la i retorna**
 et cal **Cobra pagaments**. El PIN d’una altra persona no servix per a este permís.
 Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
