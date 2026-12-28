@@ -445,6 +445,7 @@ around A4 printing).
   subject to the owner’s decision). It counts guests
   only when the party and any parties joined into it have one non-abandoned bill between them
   and the count is between 1 and 999. An advance has no guest line.
+  A paper whose total is zero or below prints none, whatever count is saved (A2578).
   A saved header with no count means no line, even on a full invoice saved before this change.
   A full invoice that already copied the count from a simplified receipt can now show it
   for the first time.

@@ -233,6 +233,7 @@ export type ReceiptFacts = ReceiptFigures & {
     owed?: Decimal;
     deferred?: DeferredPayment;
   };
+  /** Only with a total above zero. */
   guests?: number;
   footerMessage?: string;
 };
@@ -788,7 +789,9 @@ export function receiptFacts(
       ...(result.owed === undefined ? {} : { owed: decimal(result.owed) }),
       ...(input.deferredPayment === undefined ? {} : { deferred: input.deferredPayment }),
     },
-    ...(input.guests === undefined ? {} : { guests: input.guests }),
+    ...(input.guests === undefined || compareDecimal(figures.total, ZERO) <= 0
+      ? {}
+      : { guests: input.guests }),
     ...(footerMessage ? { footerMessage } : {}),
   };
 }

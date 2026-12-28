@@ -603,6 +603,24 @@ describe("invoice SMTP transport", () => {
     }
   });
 
+  it.each([
+    ["30.00", true],
+    ["0.00", false],
+    ["-30.00", false],
+  ])("emails a total of %s with the amount per person: %s", async (total, printed) => {
+    const rig = await smtpRig("accepted");
+    try {
+      const document = { ...fixture, guests: 2, result: { ...fixture.result, total } };
+      await sendInvoiceThrough(rig.config)({ recipient: "customer@example.test", document });
+      const pdf = (await attachmentText(rig.messages[0]!)).replace(/\s+/g, " ");
+      expect(pdf).toContain("TOTAL");
+      expect(pdf.includes("2 comensales · por persona 15,00 €")).toBe(printed);
+      expect(pdf.includes("por persona")).toBe(printed);
+    } finally {
+      await rig.close();
+    }
+  });
+
   it("keeps Galician thousands together in the invoice email", async () => {
     const message = await composeInvoiceEmail({
       document: {

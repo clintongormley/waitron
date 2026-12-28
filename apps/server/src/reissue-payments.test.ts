@@ -402,6 +402,9 @@ it("keeps the paid receipt's guests when it becomes a full invoice", async () =>
   const { invoiceSaleId, creditSaleId } = await reissue(venue, brandSaleId(receipt));
   expect((await a4(invoiceSaleId)).guests).toBe(4);
   expect((await email(creditSaleId)).guests).toBe(4);
+  const { perPerson } = receiptLabelsFor(venue.cfg.locale);
+  expect(await printedText(invoiceSaleId)).toContain(perPerson);
+  expect(await printedText(creditSaleId)).not.toContain(perPerson);
 });
 
 it("keeps the guests when a full invoice changes customer", async () => {
