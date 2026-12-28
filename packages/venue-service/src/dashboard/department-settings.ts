@@ -651,7 +651,9 @@ export class DepartmentSettings extends LitElement {
     const description =
       value === undefined || value === this.baseline?.operationDescription
         ? ""
-        : (receipt?.descriptionProblem?.(value) ?? "");
+        : value.trim()
+          ? (receipt?.descriptionProblem?.(value) ?? "")
+          : EMPTY_REQUIRED;
     return {
       ...(this.draft?.name.trim() ? {} : { name: EMPTY_REQUIRED }),
       ...(description ? { operationDescription: description } : {}),

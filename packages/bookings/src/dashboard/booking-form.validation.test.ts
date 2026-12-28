@@ -170,8 +170,8 @@ it("flags a fractional party size on leaving and allows stepping after correctio
 });
 
 it.each([
-  ["booking-date", "Enter a date"],
-  ["booking-time", "Enter a time"],
+  ["booking-date", "Enter a valid date."],
+  ["booking-time", "Enter a valid time."],
 ])("explains an incomplete %s after Save", async (id, message) => {
   setLocale("en");
   const el = await mount();

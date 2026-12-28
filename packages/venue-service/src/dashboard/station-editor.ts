@@ -162,7 +162,7 @@ function timingErrors(
     const text = draft[field].trim();
     const value = Number(text);
     if (/^\d+$/.test(text) && isWholeMinutes(value)) minutes[field] = value;
-    else if (checksField(field)) errors[field] = timingMessage(field);
+    else if (checksField(field)) errors[field] = text ? timingMessage(field) : EMPTY_REQUIRED;
   }
   const {
     warmAfterMinutes: warm,
@@ -883,7 +883,7 @@ export class StationEditor extends LitElement {
           >
           <wt-button
             data-test="save-station-edit"
-            variant=${invalid || this.nothingToSend ? "secondary" : s.variant}
+            variant=${this.nothingToSend ? "secondary" : s.variant}
             ?disabled=${s.unchanged || this.nothingToSend || this.busy || invalid}
             ?loading=${this.busy}
             @click=${() => {

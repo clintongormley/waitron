@@ -1160,6 +1160,7 @@ describe("Save", () => {
     await settle(painter);
     const name = painter.shadowRoot!.querySelector("wt-input")!;
     expect(name.error).toBe(EMPTY_REQUIRED);
+    expect(saveButton(painter).variant).toBe("primary");
     await expect.poll(() => painter.shadowRoot!.activeElement).toBe(name);
     expect(saveButton(painter).disabled).toBe(true);
     expect(writes).toEqual([]);
@@ -1404,6 +1405,11 @@ it("starts a new dated day on the phone with room for its grid and no early erro
     const gridBox = grid(painter).getBoundingClientRect();
     const saveBox = saveButton(painter).getBoundingClientRect();
     expect(saveBox.top - gridBox.top).toBeGreaterThan(100);
+    saveButton(painter).click();
+    await settle(painter);
+    expect(details.open).toBe(true);
+    expect(details.heading).not.toContain("Add a name");
+    expect(details.hasAttribute("data-missing-name")).toBe(false);
   } finally {
     await page.viewport(...previous);
   }

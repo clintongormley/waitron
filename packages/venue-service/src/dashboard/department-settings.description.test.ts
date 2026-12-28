@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
@@ -180,12 +181,12 @@ it("a refused settings save sends no description", async () => {
   expect(writes).toEqual([]);
   expect(form.hasUnsavedChanges).toBe(true);
 });
-it("an invalid description is explained inline and blocks the save", async () => {
+it("a blank description is marked silently and blocks the save", async () => {
   const { form, editor, writes } = await mountWithDescription();
   await editDepartmentField(form, "operationDescription", " ");
   await userEvent.click(page.elementLocator(departmentSave(form)));
   const field = descriptionField(form)!;
-  await expect.poll(() => field.error).toBe("Description required");
+  await expect.poll(() => field.error).toBe(EMPTY_REQUIRED);
   expect(departmentActions(form).error).toBe("1 field is not valid.");
   expect(departmentSave(form).disabled).toBe(true);
   await expect
@@ -193,6 +194,8 @@ it("an invalid description is explained inline and blocks the save", async () =>
     .toBe(field.shadowRoot!.querySelector("input"));
   expect(editor.descriptionSaves).toEqual([]);
   expect(writes).toEqual([]);
+  await editDepartmentField(form, "operationDescription", "x".repeat(501));
+  expect(field.error).toBe("Description invalid");
   await editDepartmentField(form, "operationDescription", "Counter service");
   expect(field.error).toBe("");
   expect(departmentSave(form).disabled).toBe(false);
@@ -203,7 +206,7 @@ it("an invalid description on another tab returns to Details", async () => {
   await selectDepartmentTab(form, "service");
   await userEvent.click(page.elementLocator(departmentSave(form)));
   await expect.poll(() => form.tab).toBe("details");
-  await expect.poll(() => descriptionField(form)!.error).toBe("Description required");
+  await expect.poll(() => descriptionField(form)!.error).toBe(EMPTY_REQUIRED);
 });
 it("a new saved description is adopted while untouched, and an edited draft stays", async () => {
   const { form, editor } = await mountWithDescription();
