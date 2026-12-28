@@ -107,8 +107,7 @@ it.each([
   const { tabId: billId } = await deferredTen();
   expect((await newest(billId)).lines).toContain("Pendiente 10,00 €");
   await takenOff(billId, off);
-  // Any other amount off leaves nothing over, which closes the bill by itself.
-  if (off === "14.00") ok(await onAdvance.close(billId));
+  ok(await onAdvance.close(billId));
   const receipt = await newest(billId);
   expect({ total: receipt.total, owed: receipt.owed }).toEqual({ total, owed });
   expect(receipt.lines.filter((line) => line.startsWith("Pendiente"))).toEqual(
