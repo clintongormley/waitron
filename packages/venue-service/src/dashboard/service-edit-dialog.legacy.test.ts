@@ -283,7 +283,7 @@ it("retained zone fields and action controls cannot change or save a replacement
   ).toBe("Replacement draft");
   expect(el.shadowRoot!.querySelector("dashboard-service-settings-fields")!.value).toEqual({
     name: "Replacement draft",
-    orderStart: null,
+    orderStart: "table",
     paidWhen: null,
     collectionNumber: null,
   });

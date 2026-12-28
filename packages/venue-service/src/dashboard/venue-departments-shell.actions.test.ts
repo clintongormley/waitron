@@ -1,3 +1,4 @@
+import { chooseTableService } from "../testing/service-settings-fixture.js";
 import {
   departmentSave,
   departmentCancel,
@@ -280,13 +281,18 @@ it.each([0, 2])(
     next.floorZones.push({ id: "new", name: "Garden", active: true });
     loaded(next);
     const { list, action, el } = await detailsAddZone(shell);
+    await chooseTableService(el);
     await saveName(el, "Garden");
     await expect.poll(() => el.dialog).toBeUndefined();
     await expect.poll(() => shell.getAttribute("aria-busy")).toBe("false");
     expect(location.pathname).toBe("/venue-operations/department/d1");
     expect(shell.model.zones.find((row) => row.id === "new")!.name).toBe("Garden");
     expect(request.mock.calls.filter((call) => call[1] === "POST")).toEqual([
-      ["/management-api/venue-service/zones", "POST", { name: "Garden", departmentId: "d1" }],
+      [
+        "/management-api/venue-service/zones",
+        "POST",
+        { name: "Garden", departmentId: "d1", orderStart: "table" },
+      ],
     ]);
     await expect.poll(() => list.shadowRoot!.activeElement).toBe(action);
   },
@@ -561,7 +567,6 @@ it.each(["success", "failure"] as const)(
         {
           name: "Submitted",
           tradingName: "Casa",
-          orderStart: "counter",
           paidWhen: "prepay",
           collectionNumber: "none",
         },
@@ -653,7 +658,7 @@ it("a retained zone draft cannot save twice while its first write is refreshing"
       "PUT",
       {
         name: "Submitted",
-        orderStart: null,
+        orderStart: "table",
         paidWhen: null,
         collectionNumber: null,
       },

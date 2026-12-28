@@ -4131,6 +4131,15 @@ describe("folder routing preview route", () => {
 describe("table ordering", () => {
   const url = "/management-api/venue-service/table-ordering";
 
+  it("excludes zones without a service and refuses to enable table ordering there", async () => {
+    const { app, managerCookie, zoneId } = await settingsFixture();
+    await db.update(floorZones).set({ orderStart: null }).where(eq(floorZones.id, zoneId));
+    expect(await (await send(app, "GET", url, managerCookie)).json()).toEqual([]);
+    expect((await send(app, "PUT", url + "/" + zoneId, managerCookie, { mode: "on" })).status).toBe(
+      400,
+    );
+  });
+
   it("limits reading and changing the area to venue configuration and saves only available ways", async () => {
     const { app, managerCookie, staffCookie, zoneId } = await settingsFixture();
     const save = (mode: string, cookie = managerCookie) =>

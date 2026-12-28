@@ -43,7 +43,7 @@ async function orderTills(tx: Transaction, deviceId?: string) {
 export async function tableOrderingAreas(tx: Transaction) {
   const tills = await orderTills(tx);
   return (await activeServiceZones(tx))
-    .filter((row) => row.zoneOrderStart !== "counter")
+    .filter((row) => row.zoneOrderStart === "table")
     .map(({ id, name, tablePayFirst, tableOrdering, orderDeviceId }) => {
       const choices = tills
         .filter((till) => till.selectedZoneIds.includes(id))
@@ -81,8 +81,10 @@ export async function saveTableOrdering(
       !(await orderTills(tx, deviceId)).some((till) => till.selectedZoneIds.includes(zoneId)))
   )
     throw new AppError("management.request_invalid", { field: "deviceId" });
-  await tx
+  const [saved] = await tx
     .update(floorZones)
     .set({ tableOrdering: mode, orderDeviceId: deviceId })
-    .where(eq(floorZones.id, zoneId));
+    .where(and(eq(floorZones.id, zoneId), eq(floorZones.orderStart, "table")))
+    .returning({ id: floorZones.id });
+  if (!saved) throw new AppError("management.request_invalid", { field: "mode" });
 }

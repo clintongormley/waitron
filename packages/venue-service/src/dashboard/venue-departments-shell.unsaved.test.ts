@@ -157,11 +157,11 @@ it("the real differing-zone link keeps the edited department until Discard accep
     {
       zoneId: "z1",
       orderStart: "table",
-      paidWhen: null,
+      paidWhen: "ticket_then_pay",
       collectionNumber: null,
       effective: {
         orderStart: "table",
-        paidWhen: "prepay",
+        paidWhen: "ticket_then_pay",
         collectionNumber: "none",
         printTradingName: false,
       },
@@ -359,11 +359,11 @@ it("keeping a requested zone switch retains the department editor's originating 
     {
       zoneId: "z1",
       orderStart: "table",
-      paidWhen: null,
+      paidWhen: "ticket_then_pay",
       collectionNumber: null,
       effective: {
         orderStart: "table",
-        paidWhen: "prepay",
+        paidWhen: "ticket_then_pay",
         collectionNumber: "none",
         printTradingName: false,
       },

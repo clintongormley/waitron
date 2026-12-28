@@ -108,7 +108,7 @@ async function departmentZones(
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.active, true), inArray(floorZones.departmentId, [...departmentIds])))
     .then((rows) => rows.sort(compareNamedLabels));
-  return rows.filter((row) => row.zoneOrderStart !== "counter");
+  return rows.filter((row) => row.zoneOrderStart === "table");
 }
 
 /** The Floor plans page: every active department, its zones and its sets. */
