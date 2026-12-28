@@ -97,9 +97,9 @@ export function parseOutsideNote(
   if (!outside || body.outsideNote === undefined) return {};
   if (typeof body.outsideNote !== "string") throw invalid("outsideNote");
   const outsideNote = body.outsideNote.trim();
-  // SQLite would store half a surrogate pair as other text, and the same request sent again would
-  // be refused as another one.
-  if (outsideNote.length > NOTE_LIMIT || /\p{Surrogate}/u.test(outsideNote))
+  // The note is one line. SQLite would store half a surrogate pair as other text, and the same
+  // request sent again would be refused as another one.
+  if (outsideNote.length > NOTE_LIMIT || /[\r\n\p{Surrogate}]/u.test(outsideNote))
     throw invalid("outsideNote");
   return outsideNote === "" ? {} : { outsideNote };
 }

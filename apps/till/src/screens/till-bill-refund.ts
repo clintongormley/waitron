@@ -389,7 +389,7 @@ export class BillRefunds {
   #refundSends = 0;
   /** What a window over the payments list was sent from. It stays shown while the refund's outcome
    * is unknown: under a newer balance the next press would be another refund, with its own id. */
-  #sentFrom: { id: number; balance: BillBalance | null } | null = null;
+  #sentFrom: { id: number; key: string; balance: BillBalance | null } | null = null;
 
   #balanceOf(open: BillRefunding): BillBalance | null {
     return !open.live && this.#sentFrom?.id === open.id
@@ -401,13 +401,14 @@ export class BillRefunds {
     return this.#unansweredRefund;
   }
 
-  /** The unanswered request this window sent, or, sent outside Waitron from any window, the one a
-   * press here would send again: with another note it would be a second refund. */
+  /** The unanswered request this window sent, or, from any window, the one sent outside Waitron for
+   * this bill and payment, until the box refuses it: with another note it would be a second refund. */
   #unansweredFrom(open: BillRefunding): RefundAsk | undefined {
     const sent = this.#unansweredRefund;
     if (!sent?.unconfirmed) return undefined;
     const { key, request } = sent;
     if (!request.outside) return this.#sentFrom?.id === open.id ? request : undefined;
+    if (this.#sentFrom?.key !== key) return undefined;
     const [billId, paymentId] = JSON.parse(key);
     const [again] = refundParts({ ...open, asked: request }, "send");
     return billId === open.billId && paymentId === again!.paymentId ? request : undefined;
@@ -844,7 +845,7 @@ export class BillRefunds {
         : keyed;
     const turn = ++this.#refundSends;
     const prior = this.#balanceOf(open);
-    this.#sentFrom = { id: open.id, balance: prior };
+    this.#sentFrom = { id: open.id, key: submission.key, balance: prior };
     const session = this.actions.operatorSession;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     let noAnswer = false;
@@ -877,9 +878,11 @@ export class BillRefunds {
     } catch (error) {
       const unconfirmed = settle(error);
       let lost: { read: BillBalance | undefined } | undefined;
-      if ((noAnswer || unconfirmed) && this.#billRefundingNow(open.id))
+      const inDoubt = noAnswer || unconfirmed;
+      if (inDoubt && this.#billRefundingNow(open.id))
         lost = { read: await readRefundBalance(this.actions.api, open.billId, READ_LIMIT_MS) };
-      else this.#sentFrom = null;
+      else if (inDoubt) this.app.element.requestUpdate();
+      else if (turn === this.#refundSends) this.#sentFrom = null;
       const made = refundIn(lost?.read, submission.request.submissionId);
       if (made) {
         settle();

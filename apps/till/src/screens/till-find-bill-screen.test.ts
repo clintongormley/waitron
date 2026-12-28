@@ -4038,11 +4038,15 @@ it.each([
   ["Send again", "TX1", "[data-send-again]"],
   ["the window's own form", "TX1", "[data-close]"],
   ["the window's own form, with no note", "", "[data-close]"],
-])("sends a kept tip's note again unchanged from %s, then shows it", async (_, note, next) => {
+  ["the window's own form, after a wrong PIN for 2.00", "TX1", "[data-close]", "pin.invalid"],
+  ["the window's own form, after a handover", "TX1", "[data-close]", "handover.stepping_down"],
+  ["the window's own form, after no right", "TX1", "[data-close]", "authorization.not_permitted"],
+])("sends a kept tip's note unchanged from %s, then shows it", async (_, note, next, bad?) => {
   const held = { paymentId: "card", amount: "5.00", refunds: [] as object[] };
-  const sent: { submissionId: string; outsideNote?: string }[] = [];
+  const sent: { submissionId: string; outsideNote?: string; tipAmount?: string }[] = [];
   const answer = (_paymentId: string, request: (typeof sent)[number]) => {
     if (sent.push(request) === 1) throw new TypeError("disconnected");
+    if (bad && sent.length === 2) return json({ error: { code: bad } }, 401);
     held.refunds.push({ ...completedTip, note: request.outsideNote });
     return json({ refund: { state: "completed" } });
   };
@@ -4058,9 +4062,22 @@ it.each([
     const pin = () => sheet().parentNode!.querySelector("till-supervisor-override-dialog");
     await vi.waitFor(() => expect(pin()).toBeTruthy());
     const detail = { personId: "manager", pin: "1234" };
-    pin()!.dispatchEvent(new CustomEvent("override-confirm", { detail }));
+    const confirm = () => pin()!.dispatchEvent(new CustomEvent("override-confirm", { detail }));
+    const again = bad === "pin.invalid" && sent.length === 1;
+    confirm();
+    if (!again) return;
+    await vi.waitFor(() => expect(pin()).toMatchObject({ error: { code: bad } }));
+    expect(field()).toMatchObject({ value: note, disabled: true });
+    confirm();
   };
   const field = () => sheet().querySelector("wt-input[name=outside-note]");
+  const reopened = async () => {
+    await press(refund);
+    await vi.waitFor(() => expect(field()).toMatchObject({ value: note, disabled: true }));
+    const change = new CustomEvent("wt-change", { detail: { value: "2" } });
+    if (bad && sent.length === 1) amountField(sheet())!.dispatchEvent(change);
+    await send(() => sheet().querySelector("[data-refund-continue]"));
+  };
   await userEvent.click(field()!);
   await userEvent.keyboard("Left");
   sheet().dispatchEvent(new CustomEvent("wt-step-sheet-back"));
@@ -4071,16 +4088,16 @@ it.each([
   await send(refund);
   if (next === "[data-close]") {
     await press(() => sheet().querySelector(next));
-    await press(refund);
-    await vi.waitFor(() => expect(field()).toMatchObject({ value: note, disabled: true }));
-    await send(refund);
+    await reopened();
+    if (bad && bad !== "pin.invalid") await reopened();
   } else await send(() => sheet().querySelector(next));
   const rows = () =>
     [...sheet().querySelectorAll("wt-menu-row")].map((row) => row.description).join();
   await vi.waitFor(() => expect(rows()).toContain("22:42"));
   expect(rows().includes("Note: TX1")).toBe(!!note);
-  expect(sent[1]).toEqual(sent[0]);
-  expect(sent.map((request) => request.outsideNote)).toEqual(Array(2).fill(note || undefined));
+  expect(sent.map((s) => s.outsideNote ?? "")).toEqual(Array(bad ? 3 : 2).fill(note));
+  if (bad) expect(sent[1]).toMatchObject({ tipAmount: "2.00" });
+  if (bad !== "pin.invalid") expect(sent.at(-1)).toEqual(sent[0]);
 });
 
 it.each([

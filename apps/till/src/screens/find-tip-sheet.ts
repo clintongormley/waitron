@@ -77,7 +77,8 @@ import {
   refusalWords,
   terminalStep,
 } from "../widgets/give-back-steps.js";
-import { refusalOf, unansweredAfter, type RefundSubmission } from "../state/bill-payment.js";
+import type { RefundSubmission } from "../state/bill-payment.js";
+import { refusalOf, refusedBeforeRoute, unansweredAfter } from "../state/bill-payment.js";
 import { limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { refundNeed, refusedRight, type RefundRight } from "../state/bill-state.js";
 import { readRefundAuthorizers } from "./refund-outcome.js";
@@ -150,21 +151,21 @@ export class TipRefund {
   /** Null until the first key: till then the field holds the whole amount and the keypad replaces it. */
   typed: string | null = null;
   #note = "";
-  /** The refund of this bill sent outside Waitron that no answer has come back for: its note stays
-   * as sent, as a changed one would make a second refund. */
-  get unanswered() {
-    const { submission } = this.retry;
-    const own = submission?.unconfirmed && JSON.parse(submission.key)[0] === this.bill;
-    return own && submission.request.outside ? submission.request : undefined;
+  /** This bill's refund of the same money sent outside Waitron that no answer has come back for: its
+   * note stays as sent, as a changed one would make a second refund. */
+  unanswered(overpaid: boolean) {
+    const sent = this.retry.submission;
+    const own = sent?.unconfirmed && JSON.parse(sent.key)[0] === this.bill && sent.request;
+    return own && own.outside && !!own.overpaid === overpaid ? own : undefined;
   }
-  get note() {
-    return this.unanswered ? (this.unanswered.outsideNote ?? "") : this.#note;
+  note({ overpaid }: { overpaid: boolean }) {
+    return (this.unanswered(overpaid) ?? { outsideNote: this.#note }).outsideNote ?? "";
   }
-  noteField() {
+  noteField(overpaid: boolean) {
     return outsideNote({
       locale: currentLocale(),
-      value: this.note,
-      busy: this.busy || !!this.unanswered,
+      value: this.note({ overpaid }),
+      busy: this.busy || !!this.unanswered(overpaid),
       change: (value) => {
         this.#note = value;
         this.host.requestUpdate();
@@ -448,7 +449,7 @@ export class TipRefund {
         ...source,
         ...(split ? { split: true } : {}),
         ...(part.cashInstead ? { cashInstead: true } : {}),
-        ...(part.outside ? { outside: true, ...sentNote("outside_waitron", this.note) } : {}),
+        ...(part.outside ? { outside: true, ...sentNote("outside_waitron", this.note(part)) } : {}),
         ...(part.manual ? { manualConfirmed: true } : {}),
       }),
       this.retry.submission,
@@ -490,6 +491,7 @@ export class TipRefund {
           replayed: result.replayed === true,
         });
       } catch (error) {
+        const earlier = this.retry.submission;
         this.retry.submission = unansweredAfter(submission, error, this.#lost);
         if (this.retry.submission?.unconfirmed) {
           this.ending = undefined;
@@ -500,6 +502,8 @@ export class TipRefund {
         }
         const refusal = refusalOf(error);
         if (signInEnded(this.host, refusal.code)) return;
+        const unsettled = refusedBeforeRoute(error) || /^(pin|authorization)\./.test(refusal.code);
+        if (earlier?.unconfirmed && unsettled) this.retry.submission = earlier;
         if (this.#pending) {
           this.#lost = false;
           this.approval = undefined;
@@ -665,7 +669,7 @@ export function tipSheet(
           @keydown=${(event: KeyboardEvent) => submitOnEnter(event, refund.button)}
         >
           ${refund.notice()} ${entry.field}
-          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy), { payments, timeZone }, refund.noteField())}
+          ${refundChoices(offers, payments, selected.method === "card" ? selected.paymentId! : selected.method, refund.busy, (o) => refund.choose(o), amount, refund.drawer.field(refund.busy), { payments, timeZone }, refund.noteField(undecided))}
           ${entry.pad}
         </div>
         ${refundFooter(

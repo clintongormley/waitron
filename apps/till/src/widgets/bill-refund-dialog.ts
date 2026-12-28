@@ -452,6 +452,8 @@ export class TillBillRefundDialog extends LitElement {
       this.#feedback.reset();
       this.active = true;
     }
+    const sent = changed.get("unanswered");
+    if (!switched && sent?.outside && !this.unanswered) this.#ways.note = sent.outsideNote ?? "";
     const stale = changed.has("refusal") && this.refusal?.code === "drawer.assignment_changed";
     if (switched || stale || changed.has("drawerApi") || changed.has("takesCash"))
       void this.#drawer.load(this.takesCash ? this.drawerApi : undefined, stale);

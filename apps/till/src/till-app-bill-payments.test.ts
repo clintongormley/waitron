@@ -9774,12 +9774,13 @@ describe("till-app: giving back a bill payment", () => {
     el: TillApp,
     payment: BillPaymentView,
     reason = "Charged twice",
+    way = payment.method === "card" && payment.id,
   ): Promise<void> {
     await openTable(el);
     await openDialog(el, "rest");
     await press(el, `[data-payment-refund="${payment.id}"]`);
     await chooseRefundReason(el, reason, () => {
-      if (payment.method === "card") inRefund(el, `[data-way="${payment.id}"]`)!.click();
+      if (way) inRefund(el, `[data-way="${way}"]`)!.click();
     });
   }
 
@@ -11674,6 +11675,13 @@ describe("till-app: giving back a bill payment", () => {
 
       const ids = new Set(refunds().map(({ request }) => request.submissionId));
       expect(ids.size).toBe(1);
+      if (!chosen) return;
+      inRefund(el, "[data-refund-close]")!.click();
+      await expect.poll(() => refundDialog(el)).toBeNull();
+      await press(el, '[data-payment-refund="pay-1"]');
+      await expect
+        .poll(() => inRefund(el, "wt-combobox[name=drawer]")?.hasAttribute("disabled"))
+        .toBe(false);
     },
   );
 
@@ -11687,12 +11695,10 @@ describe("till-app: giving back a bill payment", () => {
     async (typed, of) => {
       const shares = ["pay-1", "pay-2"].map((paymentId) => ({ paymentId, amount: "15.00" }));
       const payments = shares.map(({ paymentId: id }) => ({ ...cashPaid, id }));
-      const offer = { method: "outside_waitron" as const, shares, maximum: "30.00" };
-      const overpaid = [{ ...offer, available: true, reason: null }];
-      const over = of === "an overpaid bill" && {
-        ...{ received: "150.00", outstanding: "-30.00", overpaid: "30.00" },
-        refundDestinations: { keptTip: [], overpaid },
-      };
+      const way = { method: "outside_waitron" as const, shares, available: true, reason: null };
+      const refundDestinations = { keptTip: [], overpaid: [{ ...way, maximum: "30.00" }] };
+      const excess = { received: "150.00", outstanding: "-30.00", overpaid: "30.00" };
+      const over = of === "an overpaid bill" && { ...excess, refundDestinations };
       const owed = { received: "100.00", outstanding: "20.00", ...over };
       const { el } = await mountApp({
         getPartyBills: vi.fn().mockResolvedValue([billOf({ ...owed, hasPayments: true })]),
@@ -11715,14 +11721,14 @@ describe("till-app: giving back a bill payment", () => {
         inRefund(el, "[data-refund-close]")!.click();
         await expect.poll(() => refundDialog(el)).toBeNull();
       };
-      const send = async (calls: number) => {
+      const send = async (calls: number, disabled = true) => {
         if (over) inRefund(el, "[data-refund-continue]")!.click();
         else await chooseRefundReason(el, "Charged twice");
         await expect.poll(() => approval(el)).not.toBeNull();
         emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "1234" });
         await expect.poll(() => refunds().length, { timeout: 5_000 }).toBe(calls);
         await expect.poll(() => approval(el), { timeout: 5_000 }).toBeNull();
-        expect(note()).toMatchObject({ disabled: true, value: typed });
+        await expect.poll(note).toMatchObject({ disabled, value: typed });
       };
       await open();
       expect(note()).toMatchObject({ disabled: false, value: "" });
@@ -11738,10 +11744,13 @@ describe("till-app: giving back a bill payment", () => {
       await open();
       expect(note()).toMatchObject({ disabled: true, value: typed });
       await send(9);
-      const [first, ...again] = refunds();
-      expect(first!.request.outsideNote).toBe(typed || undefined);
-      for (const { request } of again) expect(request).toEqual(first!.request);
-      const { submissionId } = first!.request;
+      const refused = { code: "bill.refund_in_progress", status: 409 };
+      vi.mocked(api.refundBillPayment).mockRejectedValueOnce(refused);
+      await send(10, false);
+      await send(13);
+      const { outsideNote, submissionId } = refunds()[0]!.request;
+      expect(outsideNote).toBe(typed || undefined);
+      for (const { request } of refunds()) expect(request).toEqual(refunds()[0]!.request);
       payments[0]!.refunds = [refundOf({ submissionId, appliedAmount: "15.00" })];
       await close();
       if (!over) await closeBillPay(el).then(() => openDialog(el, "rest"));
@@ -12373,23 +12382,26 @@ describe("till-app: giving back a bill payment", () => {
     expect(withPin).not.toHaveBeenCalled();
   });
 
-  it("shows the box-update bar instead of reloading while a refund still waits for the server after an idle sign-out", async () => {
+  it("shows the box-update bar instead of reloading while a refund still waits for the server after an idle sign-out, and locks its note once the answer is lost", async () => {
     const reload = vi.fn();
+    let lose!: (error: unknown) => void;
     const activity = idleActivity();
     api = stubApi({
       getPartyBills: vi.fn().mockResolvedValue([partly]),
       getBillBalance: vi.fn().mockResolvedValue(holding(cashPaid)),
       listApprovers: vi.fn().mockResolvedValue(manager),
       ...refundReasons(),
-      refundBillPayment: vi.fn(() => new Promise(() => {})),
+      refundBillPayment: vi.fn(() => new Promise((_, reject) => (lose = reject))),
     });
     const { el } = await mountWidget<TillApp>("till-app", {
       api,
       sessionActivity: activity as never,
       reload,
     });
-    await signInAndAskRefund(el, cashPaid);
-    expect(api.refundBillPayment).toHaveBeenCalledOnce();
+    const asked = [cashPaid, "Charged twice", "outside_waitron"] as const;
+    await signInAndAskRefund(el, ...asked);
+    emit(approval(el)!, "override-confirm", { personId: "m-1", pin: "1234" });
+    await expect.poll(refunds).toHaveLength(1);
 
     await signOutIdle(el, activity);
     expect(refundDialog(el)).toBeNull();
@@ -12399,6 +12411,9 @@ describe("till-app: giving back a bill payment", () => {
 
     expect(reload).not.toHaveBeenCalled();
     expect(updateBar(el)).not.toBeNull();
+    lose(new TypeError("Failed to fetch"));
+    await signInAndAskRefund(el, ...asked);
+    await expect.poll(() => inRefund(el, "[name=outside-note]")).toHaveProperty("disabled", true);
   });
 });
 

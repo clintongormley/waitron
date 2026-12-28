@@ -39,8 +39,8 @@ it("keeps the note of a refund outside Waitron trimmed, and a blank one as none"
   for (const none of [undefined, "", "   "]) expect(parsed(none)).not.toHaveProperty("outsideNote");
 });
 
-it("refuses a note that is too long, malformed or not text", () => {
-  for (const wrong of ["x".repeat(201), "Bank\ud800 28 Dec", 28, null, ["x"]])
+it("refuses a note that is too long, malformed, of two lines or not text", () => {
+  for (const wrong of ["x".repeat(201), "Bank\ud800 28 Dec", "Bank\n28 Dec", 28, null, ["x"]])
     expect(() => parsed(wrong)).toThrow(
       expect.objectContaining({
         code: "management.request_invalid",
