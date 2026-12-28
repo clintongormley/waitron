@@ -153,6 +153,41 @@ describe("boxHostClient().upgradeStatus", () => {
   const waiting = { version: "1.2.3", since: "2026-11-21T02:30:00.000Z", reason: "space" };
   const cloud = { ...waiting, reason: "cloud" };
 
+  const failedAt = "2026-11-22T02:30:00.000Z";
+  const permission = { personId: "manager", at: "2026-11-22T09:00:00.000Z" };
+  it.each(["1.2.3", "1.2.4", undefined])(
+    "applies permission for %s only to its own version",
+    async (version) => {
+      const h = await host(
+        answer({
+          ok: true,
+          waiting: { ...waiting, failedAt },
+          permission: version && { version, ...permission },
+        }),
+      );
+      expect((await boxHostClient({ socketPath: h.path }).upgradeStatus()).waiting).toEqual(
+        version === "1.2.3"
+          ? { ...waiting, permission }
+          : { ...waiting, reason: "backup", since: failedAt },
+      );
+    },
+  );
+
+  it.each([
+    [{ ok: true, changed: false }, "unchanged"],
+    [{ ok: true, changed: true }, "saved"],
+    [{ ok: false, reason: "offer_changed" }, "replaced"],
+    [{ ok: false, reason: "busy" }, "unavailable"],
+  ] as const)("reads the decision reply %j", async (reply, result) => {
+    const h = await host(answer(reply));
+    expect(
+      await boxHostClient({ socketPath: h.path }).setUpgradePermission("1.2.3", "manager", true),
+    ).toBe(result);
+    expect(h.lines).toEqual([
+      'upgrade.permission {"version":"1.2.3","personId":"manager","allow":true}',
+    ]);
+  });
+
   it.each([
     [waiting, waiting],
     [cloud, cloud],

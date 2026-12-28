@@ -14,7 +14,7 @@ export function sharedUpgradeReading(host: Pick<BoxHostClient, "upgradeStatus">,
       "status",
       async () => (await host.upgradeStatus?.()) ?? { result: null, waiting: null },
     );
-  return { status, lastOffered: async () => (await status()).result };
+  return { status, clear: cache.clear, lastOffered: async () => (await status()).result };
 }
 
 export function upgradeAlertSource(deps: {
@@ -51,9 +51,12 @@ export function upgradeAlertSource(deps: {
           params: { runningVersion },
         });
       if (waiting === null || waiting.version === failed?.toVersion) return alerts;
-      const since =
-        failed !== null && failed.finishedAt > waiting.since ? failed.finishedAt : waiting.since;
-      if ((waiting.reason === "backup" || days(since) >= 14) && newer(waiting.version))
+      const start = waiting.permission?.at ?? waiting.since;
+      const since = failed !== null && failed.finishedAt > start ? failed.finishedAt : start;
+      if (
+        ((!waiting.permission && waiting.reason === "backup") || days(since) >= 14) &&
+        newer(waiting.version)
+      )
         alerts.push({
           ...shared,
           key: "upgrade.waiting",
