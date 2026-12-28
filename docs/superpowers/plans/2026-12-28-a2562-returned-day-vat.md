@@ -7,17 +7,17 @@
 
 ## Tests first
 
-Build on #7619 at d9ccc1cded, checking its changes again if it moves. The fallback below needs watcher clearance.
+Build on #7619 at d9ccc1cded, checking its changes again if it moves. The watcher cleared the fallback on 28 December at 05:33 and the correction at 10:52.
 
 1. In `old-box-sold.test.ts`, seat and serve the 30.00 table before copying (Lane L’s D2), then in a second case after copying. Run the old box’s day close. As in D2, set the test clock to the close time before calling `returnedTo(now, old)` twice and restore it after the test. Check 30.00 filed with `standInAgency`. Compare venue VAT by rate. The new box should count one sale on opening day with the copy, on issue day without it, zero on the other day and 30.00 over both.
-2. In `business-day.test.ts`, cover a link without a trusted opening and a later staff refund. In #7619’s “on no day” case, count the extra 22.00 on Tuesday, keep the separate Wednesday refund and verify the period. A linked day-close correction of a staff receipt must still follow #7619’s rule, once.
+2. In `business-day.test.ts`, cover a link without a trusted opening and a later staff refund. In #7619’s “on no day” case, count 22.00 less the 1.10 automatic correction on Tuesday (20.90), then the separate Wednesday refund of 2.20 (18.70 over both days). Link the staff receipt as well as its correction to the copied bill. A linked day-close correction of a staff receipt must still follow #7619’s rule, once.
 3. Run each file in its package with `pnpm exec vitest run --maxWorkers=2 src/<filename>`. Expect the missing gross (0.00 instead of 30.00) before the fix. Rerun both to green.
 
 ## Reporting only
 
 In `saleInTradingWindow`, select `business_day_close` originals with null order and correction IDs. Start at `working_orders_trusted_opened_at_idx`, cross join through `returned_sale_bills_working_order_idx` to the sale. For originals without a trusted link use `sales_issued_idx` and exclude any with a trusted link. The fallback can cross a period boundary. A calendar supply date alone does not give the opening time.
 
-VAT, counts, voids, category sales and Top sellers share this rule. Remove #7619’s stale comment and narrow the backlog to the fallback and still omitted automatic corrections of these receipts. Cash can count on a different day (`cash-up.ts`, COUNTED_AT). No cash, screen, filing, schema or return changes. Lane L reviews the build. The owner lands it.
+VAT, counts, voids, category sales and Top sellers share this rule. Remove the exclusion for returned originals in the correction query. Their automatic corrections count on the receipt’s issue day. Keep the remaining date and count limits in the backlog. Cash can count on a different day (`cash-up.ts`, COUNTED_AT). No cash, screen, filing, schema or return changes. Lane L reviews the build. The owner lands it.
 
 ```
 Land-check:

@@ -588,7 +588,7 @@ describe("the trading day of a reported sale", () => {
       "on its receipt's day",
       "on its receipt's day, though made a full invoice the next day",
       "on its receipt's day, though replaced the next day",
-      "on no day when the day close there issued the receipt too",
+      "on its issue day when the day close there issued the receipt too",
     ])("counts one the day close filed on another box %s", async (later) => {
       const seed = (invoiceNumber: number, sold: Partial<Parameters<typeof seedSale>[2]>) =>
         seedSale(suite.db, venue, {
@@ -607,7 +607,7 @@ describe("the trading day of a reported sale", () => {
           .values({ originalSaleId: receiptId, creditSaleId, invoiceSaleId: correctsSaleId });
       } else if (later.includes("replaced")) {
         correctsSaleId = await seed(3, { correctsSaleId: receiptId, replacesOriginal: true });
-      } else if (later.includes("no day")) {
+      } else if (later.includes("issue day")) {
         correctsSaleId = await seed(3, { source: "business_day_close" });
         await suite.db
           .insert(returnedSaleBills)
@@ -621,16 +621,16 @@ describe("the trading day of a reported sale", () => {
         await seed(4 + n, { ...correction, correctsSaleId });
       }
 
-      const changed = later.includes("no day") ? {} : { corrections: 1, gross: "20.90" };
+      const changed = later.includes("issue day") ? {} : { corrections: 1, gross: "20.90" };
       expect(await correctionsOn(monday)).toEqual({
         ...none,
         sales: 1,
         gross: "22.00",
         ...changed,
       });
-      const automatic = later.includes("no day");
+      const automatic = later.includes("issue day");
       expect(await correctionsOn(tuesday)).toEqual(
-        automatic ? { ...none, sales: 1, gross: "22.00" } : none,
+        automatic ? { sales: 1, corrections: 1, gross: "20.90" } : none,
       );
       if (automatic) {
         const period = await withTransaction(suite.db, (tx) =>
@@ -640,7 +640,7 @@ describe("the trading day of a reported sale", () => {
             toBusinessDay: wednesday,
           }),
         );
-        expect(period.grossTotal).toBe("19.80");
+        expect(period.grossTotal).toBe("18.70");
       }
       expect(await correctionsOn(wednesday)).toEqual({ ...none, corrections: 1, gross: "-2.20" });
     });
@@ -665,7 +665,10 @@ describe("the trading day of a reported sale", () => {
         total: "-1.10",
         lines: [{ vatRate: "10.00", lineTotal: "-1.00" }],
       });
-      await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId: orderId });
+      await suite.db.insert(returnedSaleBills).values([
+        { saleId, workingOrderId: orderId },
+        { saleId: correctsSaleId, workingOrderId: orderId },
+      ]);
       expect(await correctionsOn(monday)).toEqual({ ...none, sales: 1, gross: "22.00" });
       expect(await correctionsOn(tuesday)).toEqual({ sales: 1, corrections: 1, gross: "20.90" });
       expect(await correctionsOn(wednesday)).toEqual(none);

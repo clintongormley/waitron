@@ -271,7 +271,6 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     select back.id from sales own indexed by sales_issued_idx
     cross join sales back on ${correctivesOf(sql`back`, sql`own.id`)}
     where ${window(sql`own.issued_at`)} and own.corrects_sale_id is null
-      and (own.source <> 'business_day_close' or own.working_order_id is not null)
       and not exists (select 1 from sale_reissues made indexed by sale_reissues_invoice_key
         where made.invoice_sale_id = own.id)
       and +back.source = 'business_day_close' and ${cameBackSql(sql`back`)}

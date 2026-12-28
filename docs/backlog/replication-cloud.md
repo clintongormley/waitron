@@ -466,9 +466,10 @@ the reports and its paper; no later correction is worked out from them. What sta
 - A returned day-close correction of a bill reopened on a later day counts on the day its receipt was
   issued; the old box counts it on the reopening's.
 - When the old box closes the day and the new box lacks a trusted opening time for the bill,
-  daily VAT counts the returned receipt on its issue day. This can put it in the next day or
-  reporting period. A correction that the old box's day close made to that receipt still counts
-  on no day. A staff refund counts on its issue day.
+  daily VAT counts the returned receipt on its issue day. That can be several days later or in
+  another reporting period. A bill split after the last copy can fall on two days. With a trusted
+  opening time, a return can change a day already read or emailed. **Bills closed** still leaves
+  these returned day-close receipts out.
 - Money the second box gives back after a third box's last copy is not known to the third, whose
   Overpaid list still shows it (run on a first version of A2530, 27 December 2026).
 - A dish the old box took off after the last copy leaves the Overpaid list between **Reopen bill** and
