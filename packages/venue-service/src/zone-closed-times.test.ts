@@ -47,7 +47,7 @@ async function venue() {
         await db.update(floorZones).set({ active: false }).where(eq(floorZones.id, z!.id));
       return z!.id;
     };
-    const terrace = await zone("Terrace", 2);
+    const terrace = await zone("Terrace", 0);
     const bar = await zone("Bar", 1);
     const disabled = await zone("Disabled", 0, false);
     return { cfg, departmentId, terrace, bar, disabled };

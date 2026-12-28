@@ -231,7 +231,7 @@ async function placesHere(tx: Transaction): Promise<{ stations: Place[]; zones: 
     .select({ id: floorZones.id, name: floorZones.name, active: floorZones.active })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
   return { stations, zones };
 }
 

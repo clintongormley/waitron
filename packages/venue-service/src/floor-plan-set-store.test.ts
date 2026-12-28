@@ -95,7 +95,7 @@ describe("a department's floor plan sets", () => {
       const terrace = await createServiceZone(tx, {
         name: "Terrace",
         departmentId: restaurant,
-        displayOrder: 2,
+        displayOrder: 0,
       });
       const dining = await createServiceZone(tx, {
         name: "Dining room",

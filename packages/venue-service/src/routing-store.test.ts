@@ -293,7 +293,7 @@ describe("maker descriptions and the deciding cell", () => {
 });
 
 describe("stored preparation rules", () => {
-  it("routingModel returns active-zone columns in display order, the category tree, active top-level products by main category, explicit cells and active station names", async () =>
+  it("routingModel returns active-zone columns by name, the category tree, active top-level products by main category, explicit cells and active station names", async () =>
     scoped(async (tx) => {
       const f = await fixture(tx);
       await tx.run(
@@ -324,8 +324,8 @@ describe("stored preparation rules", () => {
       expect(model.zones.some((zone) => zone.id === garden!.id)).toBe(false);
       expect({ ...model, cells: sortCells(model.cells) }).toEqual({
         zones: [
-          { id: inside!.id, name: "Upstairs", departmentId: f.department },
           { id: f.terrace, name: "Terrace", departmentId: f.department },
+          { id: inside!.id, name: "Upstairs", departmentId: f.department },
         ],
         categories: [
           { id: f.beer, name: "Beer", parentId: f.drinks },

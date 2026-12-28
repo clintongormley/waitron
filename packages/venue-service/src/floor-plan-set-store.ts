@@ -109,7 +109,7 @@ async function departmentZones(
     .from(floorZones)
     .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .where(and(eq(floorZones.active, true), inArray(floorZones.departmentId, [...departmentIds])))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
   return rows.filter(
     (row) => effectiveOrderStart(row.zoneOrderStart, row.departmentOrderStart) === "table",
   );

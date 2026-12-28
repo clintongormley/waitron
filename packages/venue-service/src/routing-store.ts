@@ -101,7 +101,7 @@ function activeZones(tx: Transaction) {
     .select({ id: floorZones.id, name: floorZones.name })
     .from(floorZones)
     .where(eq(floorZones.active, true))
-    .orderBy(asc(floorZones.displayOrder), asc(floorZones.name), asc(floorZones.id));
+    .orderBy(asc(floorZones.name), asc(floorZones.id));
 }
 
 /** Refuses an address or target no ordinary write may store; returns the canonical spelling. */

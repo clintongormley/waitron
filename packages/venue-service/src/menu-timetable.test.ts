@@ -2233,11 +2233,11 @@ describe("the offers a zone lists at an instant", () => {
         .flatMap((d) => d.periods)
         .find((p) => p.id === v.periods.noon)!;
       expect.soft(noon.zoneMenus?.map((z) => z.zoneId)).toEqual([v.bar, v.terrace]);
-      for (const [displayOrder, first, second] of [
-        [5, v.terrace, v.bar],
-        [0, v.bar, v.terrace],
+      for (const [name, first, second] of [
+        ["Upstairs", v.terrace, v.bar],
+        ["Bar", v.bar, v.terrace],
       ] as const) {
-        await tx.update(floorZones).set({ displayOrder }).where(eq(floorZones.id, v.bar));
+        await tx.update(floorZones).set({ name }).where(eq(floorZones.id, v.bar));
         const preview = (await readMenuDeletePeriods(tx, menuId)).find((p) => p.id === noon.id)!;
         expect.soft(preview.zones?.map((z) => z.id)).toEqual([first, second]);
       }

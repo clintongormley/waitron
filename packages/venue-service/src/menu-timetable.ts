@@ -695,7 +695,7 @@ async function menuDeleteChanges(tx: Transaction, menuId: string) {
             affected.map((choice) => choice.zoneId),
           ),
         )
-        .orderBy(asc(floorZones.displayOrder), asc(floorZones.id))
+        .orderBy(asc(floorZones.name), asc(floorZones.id))
     : [];
   const departmentNames = new Map((await readActiveDepartments(tx)).map((d) => [d.id, d.name]));
   const fullMenus = await tx
