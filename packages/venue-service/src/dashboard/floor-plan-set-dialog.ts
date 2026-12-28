@@ -233,7 +233,7 @@ export class FloorPlanSetDialog extends LitElement {
     const s = saveActionState(this.scope);
     const adding = this.mode === "add";
     const copyHint = t("floor_plans.start_from_hint");
-    const waiting = Boolean(this.unavailable) || (adding && (!this.department || !this.input.name));
+    const waiting = Boolean(this.unavailable) || (adding && !this.department);
     const bottom =
       this.refusal && this.refusalField() === undefined
         ? this.refusal.code === "floor_plan_set.not_found"

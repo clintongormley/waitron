@@ -13,7 +13,8 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import { codeMessage, codeOf } from "@waitron/dashboard-kit";
+import { hoursText } from "@waitron/workforce/hours-strings";
+import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { areaKey, blockSpan } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -374,7 +375,7 @@ export class ShiftEditDialog extends LitElement {
               (f) =>
                 html`<wt-input
                   type="time"
-                  .badInputMessage=${t(`staffing.shift.invalid_${f}`)}
+                  .badInputMessage=${hoursText(currentLocale(), "attendance.time_required")}
                   .step=${900}
                   required
                   name=${f}

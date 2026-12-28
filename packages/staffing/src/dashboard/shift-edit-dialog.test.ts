@@ -145,21 +145,22 @@ it("assigns an unlinked shift through a patch and closes after writing", async (
     endsAt: "17:00",
   });
 });
-it("explains a partially typed time on submission", async () => {
-  await mount(false);
-  await change("endsAt", "10:00");
-  const root = field("startsAt").shadowRoot!;
-  const input = root.querySelector("input")!;
-  input.focus();
-  await userEvent.keyboard("1");
-  expect(input.validity.badInput).toBe(true);
-  button("save").click();
-  await vi.waitFor(() =>
-    expect(root.querySelector("[data-error]")?.textContent).toBe(
-      "Choose a valid start time in 15-minute steps",
-    ),
-  );
-});
+it.each(["startsAt", "endsAt"] as const)(
+  "explains a partially typed %s on submission",
+  async (name) => {
+    await mount(false);
+    await change(name === "startsAt" ? "endsAt" : "startsAt", "10:00");
+    const root = field(name).shadowRoot!;
+    const input = root.querySelector("input")!;
+    input.focus();
+    await userEvent.keyboard("1");
+    expect(input.validity.badInput).toBe(true);
+    button("save").click();
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid time."),
+    );
+  },
+);
 
 it("marks missing fields after an invalid attempt, then lets a server refusal retry without another edit", async () => {
   const api = await mount(false);

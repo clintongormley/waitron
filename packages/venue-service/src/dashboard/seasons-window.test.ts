@@ -215,10 +215,18 @@ it("marks a new season's missing name and start and focuses the first invalid fi
   expect(save(el).disabled).toBe(true);
   expect(saveSeasons).not.toHaveBeenCalled();
   await expect.poll(() => root(el).activeElement).toBe(field(el, "name"));
-  await change(el, "month", "03");
-  expect(root(el).querySelector("[data-error=startsOn]")?.textContent).toBe(
-    "Choose a day and a month.",
-  );
+});
+
+it.each(["day", "month"])("marks and focuses only the missing %s", async (missing) => {
+  const el = await mount("");
+  await change(el, "name", "High summer");
+  const filled = missing === "day" ? "month" : "day";
+  await change(el, filled, filled === "month" ? "03" : "1");
+  await press(el);
+  expect(root(el).querySelector("[data-error=startsOn]")).toBeNull();
+  expect(field(el, filled).hasAttribute("invalid")).toBe(false);
+  expect(field(el, missing).hasAttribute("invalid")).toBe(true);
+  await expect.poll(() => root(el).activeElement).toBe(field(el, missing));
 });
 it.each([
   ["name", "Winter", "Another season has this name."],

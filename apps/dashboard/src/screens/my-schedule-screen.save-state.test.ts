@@ -307,6 +307,9 @@ describe("the forms contract", () => {
     await vi.waitFor(() =>
       expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid date."),
     );
+    expect(root.host.getBoundingClientRect().top).toBe(
+      q<HTMLElement>(el, "[data-test=abs-kind]")!.getBoundingClientRect().top,
+    );
     await vi.waitFor(() =>
       expect(
         root.querySelector("[data-error]")!.getBoundingClientRect().bottom,

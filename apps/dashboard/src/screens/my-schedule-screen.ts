@@ -125,7 +125,7 @@ export class MyScheduleScreen extends LitElement {
       .form {
         display: flex;
         flex-wrap: wrap;
-        align-items: flex-end;
+        align-items: flex-start;
         gap: var(--wt-space-3);
       }
 

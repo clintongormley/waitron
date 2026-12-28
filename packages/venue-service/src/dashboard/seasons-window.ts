@@ -244,12 +244,7 @@ export class SeasonsWindow extends LitElement {
     const mine = own.get(row.key);
     if (mine?.name) errors.name = mine.name === "taken" ? t("season.name_taken") : EMPTY_REQUIRED;
     if (mine?.startsOn)
-      errors.startsOn =
-        mine.startsOn === "taken"
-          ? t("season.start_taken")
-          : row.day || row.month
-            ? t("season.start_required")
-            : EMPTY_REQUIRED;
+      errors.startsOn = mine.startsOn === "taken" ? t("season.start_taken") : EMPTY_REQUIRED;
     if (refused?.key === row.key) errors[refused.field] = refused.message;
     if (gone.has(row.key)) errors.name = t("season.not_found");
     return errors;
@@ -477,7 +472,7 @@ export class SeasonsWindow extends LitElement {
             search="never"
             .value=${row.day}
             .options=${this.dayOptions(row.month)}
-            ?invalid=${!!startError}
+            ?invalid=${!!message || (!!startError && !row.day)}
             ?disabled=${busy}
             @wt-change=${on("day")}
           ></wt-combobox>
@@ -490,7 +485,7 @@ export class SeasonsWindow extends LitElement {
             search="never"
             .value=${row.month}
             .options=${this.monthOptions()}
-            ?invalid=${!!startError}
+            ?invalid=${!!message || (!!startError && !row.month)}
             ?disabled=${busy}
             @wt-change=${on("month")}
           ></wt-combobox>

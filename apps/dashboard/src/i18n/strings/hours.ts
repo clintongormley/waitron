@@ -15,7 +15,7 @@ export const catalanHours = {
     "Aquesta versió omet els motius en text lliure i les dades de contacte. Conserva els noms i les referències dels registres.",
   "attendance_export.format": "Format",
   "attendance_export.download": "Descarrega",
-  "attendance_export.invalid_date": "La data no és vàlida.",
+  "attendance_export.invalid_date": hoursText("ca-ES", "attendance.date_required"),
   "attendance_export.invalid_range": "La data final ha de ser posterior a la inicial.",
   "attendance_export.invalid_person": "La persona seleccionada no és d’aquest centre de treball.",
   "attendance_export.invalid_choice": "L’opció no és vàlida.",
@@ -156,6 +156,7 @@ export const catalanHours = {
 };
 
 export const valencianHours = {
+  "attendance_export.invalid_date": hoursText("ca-ES-valencia", "attendance.date_required"),
   "approvals.remove_one": "Torn que es llevarà:",
   "approvals.remove_many": "Torns que es llevaran:",
   "approvals.keep_one": "Ja començat, es manté:",

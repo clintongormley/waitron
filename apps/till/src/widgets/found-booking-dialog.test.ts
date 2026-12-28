@@ -220,20 +220,21 @@ it("sends only what changed, the date with a new time, and offers this device's 
   ]);
 });
 
-it("explains a partially typed time on submission", async () => {
+it.each([
+  ["bookingTime", "Enter a valid time."],
+  ["bookingDate", "Enter a valid date."],
+] as const)("explains a partially typed %s on submission", async (name, message) => {
   const { el } = await opened();
   await changing(el);
-  send(field(el, "wt-input", "bookingTime"), "wt-change", { value: "" });
+  send(field(el, "wt-input", name), "wt-change", { value: "" });
   await el.updateComplete;
-  const root = field(el, "wt-input", "bookingTime").shadowRoot!;
+  const root = field(el, "wt-input", name).shadowRoot!;
   const input = root.querySelector("input")!;
   input.focus();
   await userEvent.keyboard("1");
   expect(input.validity.badInput).toBe(true);
   await press(el, "save");
-  await vi.waitFor(() =>
-    expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid time."),
-  );
+  await vi.waitFor(() => expect(root.querySelector("[data-error]")?.textContent).toBe(message));
 });
 
 it("marks a missing date on Save and sends a corrected date with its time", async () => {

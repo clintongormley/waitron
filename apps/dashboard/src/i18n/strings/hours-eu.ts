@@ -17,7 +17,7 @@ export const basqueHours = {
     "Bertsio honek ez ditu jasotzen testu librean idatzitako arrazoiak eta harremanetarako datuak. Izenak eta erregistroen erreferentziak gordetzen ditu.",
   "attendance_export.format": "Formatua",
   "attendance_export.download": "Deskargatu",
-  "attendance_export.invalid_date": "Data ez da baliozkoa.",
+  "attendance_export.invalid_date": hoursText("eu-ES", "attendance.date_required"),
   "attendance_export.invalid_range": "Amaierako egunak hasierakoa baino geroagokoa izan behar du.",
   "attendance_export.invalid_person": "Aukeratutako pertsona ez da lantoki honetakoa.",
   "attendance_export.invalid_choice": "Aukera hori ez dago erabilgarri.",

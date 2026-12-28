@@ -107,8 +107,14 @@ it("offers the department's sets, preselects its default and explains the copy",
   expect(from.value).toBe("standard");
   expect(from.options.map(({ value }) => value)).toEqual(["standard", "dinner", "private"]);
   await change(el, "fromSetId", "dinner");
+  expect(save(el).disabled).toBe(false);
+  expect(save(el).variant).toBe("primary");
+  save(el).click();
+  await el.updateComplete;
+  expect(saves).toEqual([]);
+  expect(field(el, "name")!.error).toBe(EMPTY_REQUIRED);
   expect(save(el).disabled).toBe(true);
-  expect(save(el).variant).toBe("secondary");
+  expect(save(el).variant).toBe("primary");
   await change(el, "name", "Brunch");
   save(el).click();
   expect(saves).toEqual([
