@@ -221,14 +221,19 @@ it("Close and a live removal of the same editor return to the list once", async 
   expect(back).toHaveBeenCalledTimes(1);
 });
 
-const openerPath = "/table-codes";
-const linkedDepartment = `/venue-operations/department/d1/view/service?back=${encodeURIComponent(openerPath)}`;
+function tableModel() {
+  const view = model();
+  view.zones[0]!.serviceMode = "table_tab";
+  return view;
+}
+const openerPath = "/ways-to-order/way/tables/zone/z1";
+const linkedDepartment = `/venue-operations/department/d1/view/tables?back=${encodeURIComponent(openerPath)}`;
 const linkedPage = (shell: HTMLElement) => shell.shadowRoot!.querySelector("department-page");
 
 async function openLinkedDepartment() {
   history.replaceState(null, "", "/before-the-window");
   history.pushState(null, "", openerPath);
-  const shell = await mount(openerPath, undefined, true);
+  const shell = await mount(openerPath, tableModel(), true);
   await navigationGuardFor(window)!.write(linkedDepartment);
   await expect.poll(() => linkedPage(shell)?.departmentId).toBe("d1");
   return shell;
@@ -262,7 +267,7 @@ it.each([
 it.each([true, false])(
   "the opening page takes the editor's place when there is no page to go back to (guarded: %s)",
   async (guarded) => {
-    const shell = await mount(linkedDepartment.split("?")[0], undefined, guarded);
+    const shell = await mount(linkedDepartment.split("?")[0], tableModel(), guarded);
     const address = `${linkedDepartment}&dev=1`;
     if (guarded) navigationGuardFor(window)!.rewrite(address);
     else history.replaceState(null, "", address);
@@ -275,7 +280,7 @@ it.each([true, false])(
 );
 
 it("a link with no way back still ends on Departments", async () => {
-  const shell = await mount(linkedDepartment.split("?")[0], undefined, true);
+  const shell = await mount(linkedDepartment.split("?")[0], tableModel(), true);
   emit(linkedPage(shell)!, "closed", { departmentId: "d1" });
   await expect.poll(() => location.pathname).toBe("/venue-operations");
   expect(location.search).toBe("?dev=1&source=saved");

@@ -239,16 +239,21 @@ files:
 
 The watcher separated these fixes from 3a on 28 December at 18:24.
 From Table QR codes, open Table service in the selected department.
+The watcher clarified at 19:34 that Departments opens the list, while Save
+and Cancel return to the QR zone. Check both destinations in the shell.
 If there is no plan, open that department’s Floor plans tab. Link existing plans
-to their editor. Use the shared red mark for empty required fields
-on Details and Receipt (DESIGN.md, Required). Lane P passed the Details
+to their editor. Table QR codes stays hidden. #7671 already marked empty
+required fields in red (DESIGN.md, Required). Lane P passed the Details
 pictures at c07961c85a. Its two cleanup requests remove the unused
 invoice prompt and use the same empty field marker for zone rows.
 
 Land-check:
 product: 5-10
-tests: 8-20
+tests: 8-28
 files:
+- packages/dashboard-kit/src/contract.ts
+- packages/venue-service/src/dashboard/department-page.ts
+- packages/venue-service/src/dashboard/venue-departments-shell*.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/venue-settings*.ts
 - apps/dashboard/src/screens/department-receipt-editor*

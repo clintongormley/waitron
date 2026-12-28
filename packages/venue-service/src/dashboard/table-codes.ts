@@ -4,6 +4,7 @@ import type {
   TableCodesView,
 } from "@waitron/dashboard-kit";
 import { compareLabels } from "@waitron/shared";
+import { encodePathSegment } from "@waitron/ui";
 import type { OpeningHoursMonth } from "../opening-hours-calendar.js";
 import { joinPlacedRanges, zoneOwnHours } from "../zone-own-hours.js";
 import { VenueServiceApi } from "./client.js";
@@ -79,7 +80,7 @@ async function readView(api: VenueServiceApi, request: DashboardRequest): Promis
         hours: zoneHours(day, department.id, id),
         devices,
         deviceId,
-        settingsHref: departmentPath(department.id, "tables"),
+        settingsHref: `${departmentPath(department.id, "tables")}?back=${encodeURIComponent(`${PAGE}/zone/${encodePathSegment(id)}`)}`,
         floorPlanHref: plan
           ? layoutPath(plan.id, id, PAGE)
           : departmentPath(department.id, "floor-plans"),

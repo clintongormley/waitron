@@ -252,7 +252,7 @@ export interface TableCodesZone {
   deviceId: string | null;
   /** Save or Cancel there returns to this zone's window. */
   settingsHref: string;
-  /** Its Back returns to the Table QR codes page. */
+  /** An existing plan links back to Table QR codes. Without one, open the department’s Floor plans tab. */
   floorPlanHref: string;
 }
 

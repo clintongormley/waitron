@@ -341,7 +341,7 @@ it("keeping a requested switch to Courses retains the department editor's origin
   await expect.poll(() => menu.shadowRoot!.activeElement).toBe(trigger);
 });
 
-it.each(["new", "p1"])("leaves a linked department from period %s for its opener", async (id) => {
+it.each(["new", "p1"])("Departments opens the list from linked period %s", async (id) => {
   const opener = "/ways-to-order/way/tables/zone/z1";
   const { shell } = await mount(opener);
   const tab = "/venue-operations/department/d1/view/periods";
@@ -361,7 +361,8 @@ it.each(["new", "p1"])("leaves a linked department from period %s for its opener
   control()!.click();
   await expect.poll(() => location.pathname).toBe(tab + "/period/" + id);
   editor.shadowRoot!.querySelector<HTMLElement>(".parent-link a")!.click();
-  await expect.poll(() => location.pathname).toBe(opener);
+  await expect.poll(() => location.pathname).toBe("/venue-operations");
+  expect(new URLSearchParams(location.search).has("back")).toBe(false);
 });
 
 it("keeps an unfinished period across tabs and asks before leaving the department", async () => {

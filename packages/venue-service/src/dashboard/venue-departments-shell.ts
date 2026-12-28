@@ -552,7 +552,7 @@ export class VenueDepartmentsShell extends LitElement {
     if (event.detail.departmentId && event.detail.departmentId !== this.departmentId) return;
     if (event.type === "gone") this.missing = true;
     if (saved) this.#refreshOnClose = true;
-    void this.#closeEditor(event.type !== "gone");
+    void this.#closeEditor(saved || event.type === "closed");
   }
   async #closeEditor(toOpener = false) {
     if (this.#closeTraversal) return;
@@ -695,6 +695,7 @@ export class VenueDepartmentsShell extends LitElement {
               .receiptEditor=${this.#offer?.receiptEditor}
               @department-tab-change=${this.#tabChange}
               @closed=${this.#editorClosed}
+              @show-departments=${this.#editorClosed}
               @gone=${this.#editorClosed}
               @saved=${this.#editorSaved}
               @written=${this.#written}
