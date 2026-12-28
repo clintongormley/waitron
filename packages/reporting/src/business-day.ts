@@ -233,8 +233,7 @@ export const closeCorrectionAt = (re: SQL): SQL => sql`iif(${re}.reopened_by_clo
 /**
  * `leaveOutCredits` tests `credits_sale_id` here, under the named `sales_issued_idx`: on `s`, with
  * no planner statistics, SQLite drives the read from `sales_one_credit_uq`, whose null entries are
- * nearly every sale ever made. A receipt's credit has no working order, so only the ordinary half
- * can hold one.
+ * nearly every sale ever made.
  */
 function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL {
   return sql`s.id in (
@@ -250,8 +249,7 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
     cross join sales correction on correction.id = re.corrective_sale_id
     where ${window(closeCorrectionAt(sql`re`))} and correction.source = 'business_day_close'
     union all
-    -- A returned receipt has no direct order ID. Only a trusted opening can date it
-    -- more precisely than its issue time. Corrections can share the same bill link.
+    -- Returned receipts and corrections can share the same bill link.
     select receipt.id from working_orders bill indexed by working_orders_trusted_opened_at_idx
     cross join returned_sale_bills link indexed by returned_sale_bills_working_order_idx
       on link.working_order_id = bill.id
@@ -266,7 +264,8 @@ function saleInTradingWindow(window: WindowClause, leaveOutCredits = false): SQL
         select 1 from returned_sale_bills link join working_orders bill on bill.id = link.working_order_id
         where link.sale_id = receipt.id and bill.trusted_opened_at is not null)
     union all
-    -- A returned correction has no reopening here. The unary + keeps the planner on
+    -- A returned correction names no reopening here. The original receipt dates it,
+    -- even when it became a full invoice later. The unary + keeps the planner on
     -- sales_corrects_idx: off it, it reads every sale to find those the day close filed.
     select back.id from sales own indexed by sales_issued_idx
     cross join sales back on ${correctivesOf(sql`back`, sql`own.id`)}
