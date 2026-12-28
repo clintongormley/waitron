@@ -3305,6 +3305,8 @@ export const en = {
   "backup.turn_off.confirm": "Turn off scheduled backups?",
   "backup.turn_off.explain":
     "Scheduled backups stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
+  "backup.turn_off.explain_cloud":
+    "Scheduled backups and the continuous copy to Waitron Cloud stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
   "backup.turn_off.cancel": "Cancel",
   "backup.weekday.mon": "Mon",
   "backup.weekday.tue": "Tue",
@@ -8953,6 +8955,8 @@ export const es: Record<StringKey, string> = {
   "backup.turn_off.confirm": "¿Desactivar las copias programadas?",
   "backup.turn_off.explain":
     "Las copias programadas se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
+  "backup.turn_off.explain_cloud":
+    "Las copias programadas y la copia continua en Waitron Cloud se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
   "backup.turn_off.cancel": "Cancelar",
   "backup.weekday.mon": "Lun",
   "backup.weekday.tue": "Mar",

@@ -196,6 +196,8 @@ export const catalanBackups = {
   "backup.turn_off.confirm": "Vols desactivar les còpies programades?",
   "backup.turn_off.explain":
     "Les còpies programades s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
+  "backup.turn_off.explain_cloud":
+    "Les còpies programades i la còpia contínua a Waitron Cloud s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
   "backup.turn_off.cancel": "Cancel·la",
   "backup.weekday.mon": "dl.",
   "backup.weekday.tue": "dt.",
@@ -373,6 +375,8 @@ export const valencianBackups = {
   "backup.edit.save": "Guarda els canvis",
   "backup.turn_off.explain":
     "Les còpies programades es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
+  "backup.turn_off.explain_cloud":
+    "Les còpies programades i la còpia contínua a Waitron Cloud es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":

@@ -227,6 +227,8 @@ export const basqueBackups = {
   "backup.turn_off.confirm": "Programatutako kopiak desaktibatu nahi dituzu?",
   "backup.turn_off.explain":
     "Programatutako kopiak eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
+  "backup.turn_off.explain_cloud":
+    "Programatutako kopiak eta Waitron Cloudeko etengabeko kopia eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
   "backup.turn_off.cancel": "Utzi",
   "backup.weekday.mon": "Al.",
   "backup.weekday.tue": "Ar.",

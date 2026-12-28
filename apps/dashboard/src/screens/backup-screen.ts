@@ -1378,7 +1378,9 @@ export class BackupScreen extends LitElement {
     return html`
       ${
         armed
-          ? html`<p role="note" data-test="turn-off-explain">${t("backup.turn_off.explain")}</p>`
+          ? html`<p role="note" data-test="turn-off-explain">
+              ${t(this.status?.stream?.toCloud ? "backup.turn_off.explain_cloud" : "backup.turn_off.explain")}
+            </p>`
           : nothing
       }
       ${turnOffActions({

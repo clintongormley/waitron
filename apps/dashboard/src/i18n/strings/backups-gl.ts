@@ -215,6 +215,8 @@ export const galicianBackups = {
   "backup.turn_off.confirm": "Queres desactivar as copias programadas?",
   "backup.turn_off.explain":
     "As copias programadas detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
+  "backup.turn_off.explain_cloud":
+    "As copias programadas e a copia continua en Waitron Cloud detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
   "backup.turn_off.cancel": "Cancela",
   "backup.weekday.mon": "Lun",
   "backup.weekday.tue": "Mar",
