@@ -42,6 +42,7 @@ it("offers the address choice only for the paired venue and an explicit Cloud ye
       ...ready,
       publicAddressUrl: link,
     });
+    expect(await f.client.customerMenuStatus()).toEqual(ready);
     for (const url of [
       link.replace(f.options.origin, "https://other.example"),
       link.replace(f.venueId, randomUUID()),

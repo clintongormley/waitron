@@ -553,6 +553,12 @@ shares `customer-menu.sock` with the tunnel companion, which forwards customer t
 independently of staff HTTPS on port `443`. [Box listener](../../apps/server/src/customer-menu-public.ts)
 · [Tunnel companion](../../deploy/tunnel/peer.sh)
 
+Before you print table codes, you can choose a short web address in Waitron Cloud.
+On **Table QR codes**, the link appears when a zone is on, the address is ready
+and Cloud offers the choice for the paired venue. When you return to the tab, the
+Dashboard reads the box’s saved answer again. The link can stay until the box
+receives the next update from Cloud.
+
 Send GET or HEAD. Print the link without a language code so the restaurant can change
 its default language later. With English as the default, `/menu/lunch` redirects to
 `/en/menu/lunch`. With Spanish, Catalan, Valencian or Galician as the default, use

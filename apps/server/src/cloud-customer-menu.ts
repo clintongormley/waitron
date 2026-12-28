@@ -27,7 +27,7 @@ export function projectCustomerMenuCloudStatus(
   state: SavedCloudState | undefined,
   view: CloudConnectionStatus,
   identity: TlsIdentity | undefined,
-  orderOrigin?: string,
+  purpose?: "table-codes" | { orderOrigin: string },
 ): CustomerMenuCloudStatus {
   if (!view.registration) return { status: "disconnected" };
   if (view.remoteAccessEnabled === false) return { status: "remote_off" };
@@ -45,6 +45,7 @@ export function projectCustomerMenuCloudStatus(
     return { status: "waiting" };
   const { publicHostname, publicHostnames } = service.configuration;
   if (!validStaffHostname(publicHostname)) return { status: "waiting" };
+  const orderOrigin = typeof purpose === "object" ? purpose.orderOrigin : undefined;
   if (orderOrigin && Array.isArray(publicHostnames)) {
     for (const host of publicHostnames) {
       if (!validStaffHostname(host)) continue;
@@ -55,6 +56,7 @@ export function projectCustomerMenuCloudStatus(
   const { showAddressReminder, publicAddressUrl } = service.configuration;
   const origin = `https://${publicHostname}`;
   if (
+    purpose === "table-codes" &&
     showAddressReminder === true &&
     state?.venueId &&
     publicAddressUrl === `${state.origin}/account/remote-access/${state.venueId}#public-address`

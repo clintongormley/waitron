@@ -35,6 +35,7 @@ import {
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
+import { customerMenuLink } from "../widgets/customer-menu-link.js";
 import { parentLink, parentLinkStyles } from "../widgets/parent-link.js";
 import "../widgets/status-dot.js";
 import type { StatusDotTone } from "../widgets/status-dot.js";
@@ -131,6 +132,16 @@ export class TableCodesPage extends LitElement {
         margin: 0 0 var(--wt-space-3);
         font-size: var(--wt-font-size-lg);
         font-weight: var(--wt-font-weight-bold);
+      }
+      .choose-address {
+        margin: 0 0 var(--wt-space-4);
+      }
+      .choose-address a {
+        display: inline-flex;
+        align-items: center;
+        gap: var(--wt-space-1);
+        min-height: var(--wt-tap-min);
+        color: var(--wt-color-primary-text);
       }
       .to-print {
         display: flex;
@@ -457,6 +468,16 @@ export class TableCodesPage extends LitElement {
         <h1>${t("table_codes.title")}</h1>
         ${this.#paper()}
       </div>
+      ${
+        this.view?.address === "ready" &&
+        this.view.publicAddressUrl &&
+        this.view.zones.some(this.#isOn)
+          ? html`<p class="choose-address">
+              ${t("table_codes.choose_address")}
+              ${customerMenuLink(this.view.publicAddressUrl, false, t("table_codes.choose_address_link"))}
+            </p>`
+          : nothing
+      }
       ${this.retryCard && !this.readError ? html`<div class="read-failure">${dashboardReadNotice({ code: "connection.failed" }, this.#retry.start, undefined, this.#retry.out)}</div>` : nothing}
       <h2>${t("table_codes.from_phones")}</h2>
       ${this.#zones()}${

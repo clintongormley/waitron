@@ -2,6 +2,8 @@ import type { StringKey } from "../strings.js";
 
 export const galicianTableCodes = {
   "table_codes.title": "Códigos QR das mesas",
+  "table_codes.choose_address": "Podes escoller un enderezo web curto antes de imprimir.",
+  "table_codes.choose_address_link": "Escollelo en Waitron Cloud",
   "table_codes.guests": "Os clientes poden pedir",
   "table_codes.off": "Non",
   "table_codes.print": "Imprime os códigos…",
