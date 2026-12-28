@@ -183,8 +183,8 @@ export async function tableDecision(action?: "withdraw", approved = false) {
   const url = "/_order/api/orders/" + encodeURIComponent(pending.waiting);
   const reply = action
     ? await postCollection(
-        url + "/withdraw" + (approved ? "?approved=true" : ""),
-        "{}",
+        url + "/withdraw",
+        JSON.stringify(approved ? { approved } : {}),
         pending.pass,
         {
           language: pending.language,
