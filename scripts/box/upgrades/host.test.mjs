@@ -839,21 +839,12 @@ it("refuses a manual release paused after the trial before stopping writers", as
   onTestFinished(() => deadline.mockRestore());
   const { runUpgradeCli } = await import("./cli.mjs");
   const box = await imageFixture({ prepare: false, onlineTrial: "passed", writers: true });
-  const venue = join(box.root, "state", "venue");
-  await mkdir(venue);
-  const db = new DatabaseSync(join(venue, "venue.db"));
-  try {
-    db.exec("create table sales (issued_at)");
-  } finally {
-    db.close();
-  }
   box.config.services.app.restart = "unless-stopped";
   await writeFile(join(box.root, "compose.yml"), JSON.stringify(box.config));
   const sequence = [];
   const run = async (file, args, ...rest) => {
     if (file === "prepare")
       return { stdout: JSON.stringify({ compose: JSON.stringify(box.candidate) }) };
-    if (args.includes("exec") && args.includes("app")) return { stdout: "unconfigured" };
     if (args.includes("trial")) sequence.push("trial");
     if (args.includes("release-held")) {
       sequence.push(args.at(-1));
@@ -2563,6 +2554,10 @@ describe("a chosen version that does not open", () => {
       }
       for (const check of ["readiness", "sale"])
         if (args.at(-1) === check) return { stdout: JSON.stringify([{ name: check, ok: true }]) };
+      if (file === "du" && calls.filter((call) => call[0] === "-sk").length === 2) {
+        docker.spaceCheck?.();
+        if (docker.full) return { stdout: "999999999999 /fixture" };
+      }
       if (args.includes("release-held"))
         return { stdout: `[{"name":"release-held","ok":true,"details":${docker.held}}]` };
       if (["run", "exec"].includes(args[0]) && !args.includes("capture") && !args.includes("trial"))
@@ -2582,8 +2577,11 @@ describe("a chosen version that does not open", () => {
         runUpgradeCli(["apply-offered-upgrade", root, "1.2.2", "1.2.3", link, "prepare-fixture"], {
           run,
         }),
-      applyByHand: (confirmBackupRisk, ...release) =>
-        runUpgradeCli(["apply", root, ...release, "prepare-fixture"], { run, confirmBackupRisk }),
+      applyByHand: (confirmBackupRisk) =>
+        runUpgradeCli(["apply", root, "--release", "1.2.3", "prepare-fixture"], {
+          run,
+          confirmBackupRisk,
+        }),
       waiting: () => saved(`${root}.upgrade-waiting.json`),
       check: async () => {
         await writeFile(join(root, "offer"), offer(1, "1.2.3"));
@@ -2603,7 +2601,7 @@ describe("a chosen version that does not open", () => {
   const opensAgain = { image: "sha256:app:new", running: true, rule: "unless-stopped" };
   const oldAgain = { image: "sha256:app:old", running: true, rule: "unless-stopped" };
 
-  it.each(["backup", "stopping"])(
+  it.each(["backup", "spaceCheck", "stopping"])(
     "cancels a manual upgrade for an earlier-dated sale during %s",
     async (when) => {
       const box = await night();
@@ -2611,7 +2609,7 @@ describe("a chosen version that does not open", () => {
         box.sql("insert into sales values ('2026-11-19T19:00:00.000Z')");
         return "current";
       };
-      if (when === "backup") {
+      if (when !== "stopping") {
         await expect(box.applyByHand(() => false)).rejects.toThrow(
           "A receipt or invoice was issued",
         );
@@ -2626,6 +2624,23 @@ describe("a chosen version that does not open", () => {
       expect(box.count("sales")).toBe(2);
     },
   );
+
+  it("refuses a paired box before waiting for a backup", async () => {
+    const box = await night();
+    box.sql("create table nodes (id); insert into nodes values (1), (2)");
+    await expect(box.applyByHand()).rejects.toThrow("paired upgrades are not available");
+    expect(box.calls.some((args) => args.includes("exec") || args.includes("stop"))).toBe(false);
+  });
+
+  it("keeps serving if the backup consumed the space for the stopped copy", async () => {
+    const box = await night();
+    box.docker.backup = () => {
+      box.docker.full = true;
+      return "current";
+    };
+    await expect(box.applyByHand()).rejects.toThrow("not enough room for the upgrade copy");
+    expect(box.calls.some((args) => args.includes("stop"))).toBe(false);
+  });
 
   it("continues without a comparison when no remote backup is configured", async () => {
     const box = await night();
@@ -2723,7 +2738,7 @@ describe("a chosen version that does not open", () => {
     expect(await box.apply()).toEqual({ status: "deferred", reason: "release-check-unavailable" });
     expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
     expect(await box.waiting()).toMatchObject({ version: "1.2.3", reason: "cloud" });
-    await box.applyByHand(undefined, "--release", "1.2.3");
+    await box.applyByHand();
     expect(box.docker.app).toMatchObject(opensAgain);
   });
 

@@ -1,4 +1,4 @@
-import { mkdtemp, rmdir } from "node:fs/promises";
+import { mkdtemp, rmdir, stat } from "node:fs/promises";
 import { createConnection } from "node:net";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -27,6 +27,7 @@ it("distinguishes no remote copy, broken settings, live catch-up and a fresh arc
     };
   });
   try {
+    expect((await stat(path)).mode & 0o777).toBe(0o600);
     expect(await read()).toBe("unconfigured");
     broken = true;
     expect(await read()).toBe("failed");

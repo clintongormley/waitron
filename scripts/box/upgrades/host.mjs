@@ -246,10 +246,11 @@ async function manualBackup(state, compose, run, confirm) {
       ),
     1000,
   );
-  let reason = "Waitron could not confirm an up-to-date backup outside this box.";
+  const reason = "Waitron could not confirm an up-to-date backup outside this box.";
   try {
     const before = saleCount(state);
-    const client = 'require("node:net").connect("\\0waitron-upgrade-backup").pipe(process.stdout)';
+    const client =
+      'require("node:net").connect("/tmp/waitron-upgrade-backup.sock").pipe(process.stdout)';
     const { stdout } = await run(
       "docker",
       [...compose, "exec", "-T", "app", "node", "-e", client],
@@ -257,10 +258,7 @@ async function manualBackup(state, compose, run, confirm) {
       { timeout: 20 * 60_000 + 5_000 },
     );
     if (stdout === "unconfigured") return;
-    if (stdout === "current") {
-      if (before === saleCount(state)) return before;
-      reason = saleDuringBackup;
-    }
+    if (stdout === "current") return before;
   } catch {
     // An older server may have no backup socket.
   } finally {
@@ -498,9 +496,16 @@ export async function createUpgradeHost({
             .split(/\s+/)
             .filter(Boolean);
           await beforeAutomaticStop?.();
-          if (confirmBackupRisk && (await appIsRunning(compose, run)))
-            backedUpSales = await manualBackup(paths[0], compose, run, confirmBackupRisk);
           await beforeManualStop?.();
+          if (confirmBackupRisk && (await appIsRunning(compose, run))) {
+            await assertSingleBox(paths[0]);
+            backedUpSales = await manualBackup(paths[0], compose, run, confirmBackupRisk);
+            await assertCopyRoom(paths, dirname(directory), { run });
+          }
+          if (backedUpSales !== undefined && backedUpSales !== saleCount(paths[0])) {
+            if (!(await confirmBackupRisk(saleDuringBackup))) throw new Error(saleDuringBackup);
+            backedUpSales = undefined;
+          }
           const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
           if (ids.length > 0) await run("docker", ["update", "--restart=no", ...ids]);
           return { old, candidate: next, unhealthyBefore };

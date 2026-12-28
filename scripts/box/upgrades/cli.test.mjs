@@ -933,6 +933,7 @@ it.each([
   input.isTTY = isTTY;
   let text = "";
   const output = { write: (chunk) => (text += chunk) };
+  input.write(expected ? "\n" : "upgrade\n");
   const choice = confirmBackupRisk("Backup failed.", input, output);
   input.end(answer + "\n");
   if (expected) expect(await choice).toBe(true);

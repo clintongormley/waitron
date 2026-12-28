@@ -1,3 +1,4 @@
+import { chmodSync, lstatSync, unlinkSync } from "node:fs";
 import { once } from "node:events";
 import { createServer } from "node:net";
 import { setTimeout as delay } from "node:timers/promises";
@@ -61,8 +62,15 @@ export async function listenForUpgradeBackup(path: string, read: ReadTargets) {
       () => client.end("failed"),
     );
   });
+  if (lstatSync(path, { throwIfNoEntry: false })?.isSocket()) unlinkSync(path);
   server.listen(path);
   await once(server, "listening");
+  try {
+    chmodSync(path, 0o600);
+  } catch (error) {
+    server.close();
+    throw error;
+  }
   return async () => {
     stopping.abort();
     server.close();

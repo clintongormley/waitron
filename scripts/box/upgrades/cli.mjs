@@ -400,6 +400,9 @@ export async function confirmBackupRisk(reason, input = process.stdin, output = 
   if (!input.isTTY) {
     throw new Error("waitron.sh: no terminal to confirm at — Waitron was not upgraded");
   }
+  while (input.read() !== null) {
+    // Only a line typed after the warning can give consent.
+  }
   const lines = createInterface({ input, terminal: false });
   try {
     output.write(
@@ -559,7 +562,11 @@ export async function runUpgradeCli(
 
 export async function runUpgradeCliMain(args, { stdout, stderr, run } = process) {
   try {
-    const result = await runUpgradeCli(args, { run });
+    const discard = args[0] === "apply" && process.stdin.isTTY;
+    if (discard) process.stdin.resume();
+    const result = await runUpgradeCli(args, { run }).finally(() => {
+      if (discard) process.stdin.pause();
+    });
     if (args[0] === windowVerb) return 0;
     if (args[0] === downloadOfferVerb && result === null) return 1;
     stdout.write(args[0] === downloadOfferVerb ? result : JSON.stringify(result) + "\n");
