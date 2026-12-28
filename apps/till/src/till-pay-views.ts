@@ -36,6 +36,7 @@ import type { BillBalance, BillPaymentView, BookingKeep } from "./api/payments-a
 import type { PayEquipmentPick, PaymentSlipAction } from "./widgets/pay-equipment.js";
 import type { TillApp } from "./till-app.js";
 import { requestBillReaderStop, type BillReaderStop } from "./state/bill-reader-stop.js";
+import { changeSplit } from "./state/change-split.js";
 import { failedCard, counterFailedCard } from "./state/counter-owed.js";
 export class TillPayViews {
   constructor(private readonly options: TillApp["viewOptions"]) {}
@@ -240,6 +241,7 @@ export class TillPayViews {
           if (balance && now && !now.busy && now.balance === open.balance)
             await results.showBillPayingBalance(open.id, open.billId, balance, sentAt);
         }}
+        .changeSplit=${changeSplit(this.options.app, results, open)}
         .balance=${open.balance}
         .itemCapture=${this.options.captureOwner() === open.id ? this.options.captureWarning() : null}
         .lines=${open.lines}

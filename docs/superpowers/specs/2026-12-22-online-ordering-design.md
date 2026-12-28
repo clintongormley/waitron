@@ -350,7 +350,9 @@ by 30€, so the next person doesn't take the 20€ of tip and use it to pay the
   watcher, 27 December 2026 16:35; not an owner decision).
 - **The box keeps the split with the bill**, so every phone shows the same one; the till keeps it only in its open window today. The
   till's Split equally opens with it, and a share a waiter takes there counts as one person paid (**my call**). The till's
-  own steps do not change otherwise.
+  own steps do not change otherwise. _2026-12-28: built in A2277. The till opens on the number still to pay and shows the tip chosen on
+  the phones without asking; a number changed on the till changes it on the
+  phones once **Start** is pressed (not an owner decision)._
 - If money is still owed when nobody is left to pay, the split ends and **Pay** offers the ordinary choices.
 - **No receipt** is available until the last share, when the payer enters an email address for the bill’s receipt.
 

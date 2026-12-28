@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { balanceOf, cardPaymentOf, paymentOf } from "../../test/bill-pay-app.js";
-import type { BillPaymentView } from "../api/payments-api.js";
+import type { BillPaymentView, GuestSplit } from "../api/payments-api.js";
 import { TableTip } from "../state/agreed-tip.js";
 import { ShareGuests } from "./bill-pay-share-guest.js";
 
@@ -290,5 +290,48 @@ describe("a share handed back with a tip", () => {
     guests.handedBack("1.77", 10, "17.70");
     expect(guests.tippedOn).toBe("items");
     expect(guests.repriced("15.00")).toBe(true);
+  });
+});
+
+describe("a bill guests are splitting on their phones", () => {
+  const phone = cardPaymentOf({ id: "phone", entry: "online", kind: "share", tip: "2.50" });
+  const splitBill = (tip: GuestSplit["tip"], tips: string[]) => ({
+    ...bill,
+    payments: [phone],
+    split: { left: 2, paid: 1, shares: ["24.44", "24.43"], tips, tip },
+  });
+  /** What the next guest pays as a tip without being asked, null when they are asked. */
+  const taken = (guests: ShareGuests, on: ReturnType<typeof splitBill>) => {
+    guests.ask("share");
+    return guests.takeTableTip(guests.share("24.44", { paidCount: 0 }, "2", on), on);
+  };
+
+  it("gives the next guest the box's part of its tip, also after a phone has paid", () => {
+    const split = splitBill({ amount: "7.50" }, ["1.25", "1.24"]);
+    const untold = new ShareGuests(() => new TableTip());
+    expect(opens(untold, split)).toEqual({ tip: "1.25" });
+    for (const guests of [untold, agreed(null), agreed(10)])
+      expect(taken(guests, split)).toBe("1.25");
+  });
+
+  it("gives them the percentage the phones chose, over the one picked on the till", () => {
+    expect(taken(agreed(10), splitBill({ percent: 5 }, ["1.22", "1.22"]))).toBe("1.22");
+  });
+
+  it("shares out the till's percentage where the phones chose no tip, and asks after a typed one", () => {
+    const split = splitBill(null, ["0.00", "0.00"]);
+    expect(taken(agreed(10), split)).toBe("2.44");
+    expect(taken(agreed(null), split)).toBeNull();
+  });
+
+  it("asks nobody again until the box's part for them changes", () => {
+    const guests = new ShareGuests(() => new TableTip());
+    const split = splitBill({ amount: "7.50" }, ["1.25", "1.24"]);
+    const share = (on: typeof split) => (amount: string) =>
+      guests.share(amount, { paidCount: 0 }, "2", on);
+    taken(guests, split);
+    expect(guests.outdated({ applied: "24.44" }, share(split), split)).toBeNull();
+    const paid = splitBill({ amount: "7.50" }, ["1.20", "1.20"]);
+    expect(guests.outdated({ applied: "24.44" }, share(paid), paid)).toBe("turn");
   });
 });

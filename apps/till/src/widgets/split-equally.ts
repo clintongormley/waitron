@@ -9,6 +9,7 @@ import {
   type Decimal,
 } from "@waitron/shared";
 import { baseStyles, type WtButton, type WtTopBar } from "@waitron/ui";
+import { formMessage, formMessageStyles } from "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-foot-button-bar.js";
 import "@waitron/ui/src/components/wt-full-screen-panel.js";
@@ -34,6 +35,7 @@ const cents = (amount: string): number => Number(multiplyDecimal(decimal(amount)
 export class TillSplitEqually extends LitElement {
   static override styles = [
     baseStyles,
+    formMessageStyles,
     css`
       .question {
         margin: 0;
@@ -60,19 +62,24 @@ export class TillSplitEqually extends LitElement {
   @property() left = "0.00";
   /** Whether the bill already holds money received or a card in progress. */
   @property({ type: Boolean }) taken = false;
-  /** The table's guest count, or the record's count when there is a record. */
   @property({ attribute: false }) startCount: number | null = null;
   /** The count chosen before the share's Pay was opened; set, it is where the screen starts. */
   @property({ attribute: false }) keptCount: number | null = null;
   /** The guests the record counts as paid, in order. */
   @property({ attribute: false }) paid: readonly PaidShare[] = [];
 
-  /** The count chosen; the count shown and started is this held inside the limits. */
+  /** Guests are splitting on their phones: the count is of those still to pay, wherever others paid. */
+  @property({ type: Boolean }) byPhone = false;
+
+  /** The number is being sent; `failed` is why the last one sent was not taken. */
+  @property({ type: Boolean }) busy = false;
+  @property({ attribute: false }) failed = "";
+
   @state() private count = 2;
 
-  /** Money is on the bill and no record says whose, so the count is of the guests still to pay. */
+  /** Whether the count is of the guests still to pay, not of all of them. */
   get #asksLeft(): boolean {
-    return this.taken && this.paid.length === 0;
+    return this.byPhone || (this.taken && this.paid.length === 0);
   }
 
   get #shown(): number {
@@ -80,7 +87,12 @@ export class TillSplitEqually extends LitElement {
   }
 
   get #min(): number {
-    return Math.max(2, this.paid.length + 1);
+    return Math.max(this.byPhone ? 1 : 2, this.paid.length + 1);
+  }
+
+  /** The paid guests the number on screen leaves out. */
+  get #uncounted(): number {
+    return this.byPhone ? this.paid.length : 0;
   }
 
   get #max(): number {
@@ -102,7 +114,8 @@ export class TillSplitEqually extends LitElement {
       changed.has("left") ||
       (changed.has("paid") && paidBefore?.length !== this.paid.length)
     )
-      this.count = this.keptCount ?? (this.#asksLeft ? 2 : (this.startCount ?? this.#min));
+      this.count =
+        this.keptCount ?? (this.#asksLeft && !this.byPhone ? 2 : (this.startCount ?? this.#min));
   }
 
   protected override firstUpdated(): void {
@@ -119,7 +132,7 @@ export class TillSplitEqually extends LitElement {
 
   #onCount(event: CustomEvent<{ value: number }>): void {
     event.stopPropagation();
-    this.count = event.detail.value;
+    this.count = event.detail.value + this.#uncounted;
   }
 
   #start(shares: readonly Decimal[]): void {
@@ -162,9 +175,10 @@ export class TillSplitEqually extends LitElement {
       <div class="count">
         <wt-stepper
           variant="round"
-          .value=${count}
-          .min=${this.#min}
-          .max=${this.#max}
+          .disabled=${this.busy}
+          .value=${count - this.#uncounted}
+          .min=${this.#min - this.#uncounted}
+          .max=${this.#max - this.#uncounted}
           .label=${t("seat.guest_count")}
           .decreaseLabel=${(label: string) => fill(t("action.decrease"), { label })}
           .increaseLabel=${(label: string) => fill(t("action.increase"), { label })}
@@ -173,9 +187,11 @@ export class TillSplitEqually extends LitElement {
       </div>
       <wt-share-list .label=${t("split_equally.shares")} .shares=${rows}></wt-share-list>
       <wt-foot-button-bar slot="footer">
+        ${formMessage(this.failed, "message")}
         <wt-button
           data-split-start
           variant="primary"
+          .loading=${this.busy}
           .disabled=${shares.length === 0}
           @click=${() => this.#start(shares)}
           >${fill(t("split_equally.start"), {

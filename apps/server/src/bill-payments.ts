@@ -14,6 +14,7 @@ import { selectOrderInvoice } from "./invoice-selection.js";
 import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import { mayCoverBill, refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { reopenedChainIds } from "./reopened-bills.js";
+import { withGuestSplit } from "./guest-split.js";
 import { reopenedOwed } from "./reopened-bill-money.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { and, eq, sql } from "drizzle-orm";
@@ -266,7 +267,7 @@ export async function resultOf(
   return {
     outcome: payment.state,
     payment: view,
-    balance,
+    balance: await withGuestSplit(tx, balance),
     ...(ticket === null ? {} : { invoice: ticket }),
   };
 }

@@ -2182,7 +2182,7 @@ queda. Elige **Dividir a partes iguales** para cobrar una parte igual, **Artícu
 concretos o **Una cantidad** para aportar un importe. Para una parte igual en una mesa, indica el
 número de comensales con − y + y pulsa **Empezar** para la parte del siguiente comensal. En un
 local que acepta propinas, en un dispositivo que puede cobrar con tarjeta, la propina funciona así.
-Si la mesa ya eligió una propina para toda la cuenta, la propina de cada comensal aparece debajo de
+Si la mesa ya eligió una propina, para toda la cuenta o al dividirla en los móviles, la propina de cada comensal aparece debajo de
 su parte: pulsa **Cambiar** para cambiarla. Si no eligió ninguna, o ya no queda nada de ella, gira
 antes la pantalla hacia cada comensal: puede dejar propina sobre su parte. **Sin propina** pasa a
 Cobrar sin propina.
@@ -2432,8 +2432,10 @@ Para repartir a partes iguales lo que queda, un cliente pulsa **Dividir a partes
 móvil y elige cuántas personas son y qué propina dejar. Quien pulse después
 **Dividir a partes iguales** en la mesa ve su parte y cuántas personas faltan por pagar. Si el local
 acepta propinas y la mesa no ha elegido ninguna, cada cliente puede añadir la suya. Si alguien llega
-o se va, o la propina de la mesa está mal, pulsa **Cambiar la división** en un móvil. Una parte
-cobrada en la caja cuenta como una persona que ya ha pagado.
+o se va, o la propina de la mesa está mal, pulsa **Cambiar la división** en un móvil.
+**Dividir a partes iguales** en la caja abre la misma división, con su propina y cuántas personas
+faltan por pagar. Cambia ahí el número y pulsa **Empezar** para cambiarlo también en los móviles.
+Una parte cobrada en la caja cuenta como una persona que ya ha pagado.
 
 ## Cerrar una cuenta sin nada por pagar {#close-paid-bill}
 

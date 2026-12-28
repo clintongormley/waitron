@@ -42,6 +42,7 @@ import {
   unreadQuote,
   replaceAllocation,
   sameAllocation,
+  splitMoved,
   tablePayContext,
   quietPayOf,
   type BillPaying,
@@ -249,8 +250,13 @@ export class BillPaymentChecks {
     const { quote, error } = cash
       ? await readCashQuote(...args)
       : { quote: await readTablePayQuote(...args), error: undefined };
-    const now = this.actions.billPayingNow(open.id);
+    let now = this.actions.billPayingNow(open.id);
     if (!current(now)) return;
+    if (splitMoved(now.balance, request.asked, quote.preview ?? quote.cash)) {
+      await this.host.payResults.rereadBillPaying(now.id, now.billId);
+      now = this.actions.billPayingNow(open.id);
+      if (!current(now)) return;
+    }
     if (error === undefined) {
       this.#nameOtherBill(quote.refusal, now.billId, request.asked.choice);
       if (!(await this.#checkDiscounts(now, quote.refusal))) this.billPaying = { ...now, quote };
@@ -338,14 +344,20 @@ export class BillPaymentChecks {
         return;
       }
       const preview = await previewPayment(api, open.billId, asked, paidEdit);
+      // Read after the price, so a phone that paid before or after it is seen.
+      const split = quote && asked.choice.kind === "share" ? open.balance?.split : undefined;
+      const read = split && (await this.host.payResults.rereadBillPaying(open.id, open.billId));
       const now = this.actions.billPayingNow(open.id);
       if (now === null) return;
+      const moved = split && JSON.stringify(split) !== JSON.stringify(read && now.balance?.split);
+      const refusal = moved ? changedRefusal(asked.card?.entry === "manual") : null;
       const busy = quote !== undefined;
       if (
+        moved ||
         ((quote !== undefined || counterContext !== undefined) && !current()) ||
         (quote !== undefined && quote.request.context !== this.billPayQuoteContext(now))
       )
-        this.billPaying = { ...now, busy: false };
+        this.billPaying = { ...now, refusal: now.refusal ?? refusal, busy: false };
       else if (quote !== undefined && !sameAllocation(quote, preview))
         this.billPaying = {
           ...now,

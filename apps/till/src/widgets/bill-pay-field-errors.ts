@@ -4,7 +4,7 @@ import { t } from "../i18n/t.js";
 import { typedAmount, type PayChoice } from "../state/bill-payment.js";
 import type { Field, Method } from "./bill-pay-refusal-field.js";
 import { amountError, AmountFeedback } from "./till-amount-entry.js";
-import { PEOPLE } from "./split-equally-pay.js";
+import { PEOPLE } from "./share-pay.js";
 
 export class PayFeedback extends AmountFeedback {
   visible(errors: Map<Field, string>) {

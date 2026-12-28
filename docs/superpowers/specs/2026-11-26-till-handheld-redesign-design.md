@@ -373,6 +373,10 @@ no part is left for them, when somebody has paid by phone since the table typed 
 price of a share changes after its guest chose their own tip. Remove tip on a share goes too, except on a
 till with no card reader and no permission to key cards, which asks no guest._
 
+_2026-12-28: A2277 narrows the phone exception above: a payment by phone since the table typed an amount
+makes the till ask, unless guests are splitting by phone with a tip. Then the till shows each guest's
+part of that tip, whatever was chosen on the till (not an owner decision)._
+
 **Split equally.**
 1. The waiter sets the number of guests with − and + (today it is typed). The shares are listed
    straight away. Where the bill does not divide, the first shares carry the extra cent: €73.30 for 3

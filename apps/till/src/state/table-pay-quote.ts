@@ -1,3 +1,4 @@
+import { compareDecimal, decimal, equalShare } from "@waitron/shared";
 import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { MealEndUnservedDish } from "../api/meal-end-types.js";
@@ -312,6 +313,17 @@ export function sameAllocation(quote: TablePayQuote, b: AllocationPreview): bool
   return (
     a?.applied === b.applied && a.tip === b.tip && a.charged === b.charged && a.change === b.change
   );
+}
+
+/** The box prices a guest's share in the phones' split otherwise than the bill Pay last read. */
+export function splitMoved(
+  balance: BillBalance | null,
+  { choice }: PayDialog.PayRequest,
+  price: AllocationPreview | null,
+): boolean {
+  if (!balance?.split || choice.kind !== "share" || price === null) return false;
+  const expected = equalShare(decimal(balance.outstanding), choice.shareOf);
+  return compareDecimal(expected, decimal(price.applied)) !== 0;
 }
 
 export function replaceAllocation(quote: TablePayQuote, preview: AllocationPreview): TablePayQuote {

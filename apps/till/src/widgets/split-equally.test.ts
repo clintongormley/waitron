@@ -140,6 +140,30 @@ describe("till-split-equally", () => {
     expect(stepButton(el, 1).disabled).toBe(true);
   });
 
+  it("counts only the guests still to pay, down to 1, beside a paid one while phones split the bill", async () => {
+    const el = await mount({
+      left: "50.00",
+      taken: true,
+      byPhone: true,
+      startCount: 3,
+      paid: [{ amount: "25.00", method: "card", tip: "2.50", state: "received" }],
+    });
+    expect(stepper(el).value).toBe(2);
+    await press(el, -1);
+    expect(stepper(el).value).toBe(1);
+    expect(stepButton(el, -1).disabled).toBe(true);
+    await press(el, 1);
+    await press(el, 1);
+    expect(stepper(el).value).toBe(3);
+    expect(amounts(el)).toEqual(["€25.00", "€16.67", "€16.67", "€16.66"]);
+    const started: SplitEquallyStartDetail[] = [];
+    el.addEventListener("split-equally-start", (event) =>
+      started.push((event as CustomEvent<SplitEquallyStartDetail>).detail),
+    );
+    startButton(el).click();
+    expect(started).toEqual([{ guests: 4, amount: "16.67" }]);
+  });
+
   it("goes no higher than the largest guest count", async () => {
     const el = await mount({ left: "500.00", startCount: 999 });
     expect(stepper(el).max).toBe(999);

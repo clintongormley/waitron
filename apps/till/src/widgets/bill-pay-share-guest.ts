@@ -4,6 +4,7 @@ import {
   agreedItemsTip,
   agreedShareTip,
   paidByPhoneSince,
+  splitTip,
   type TableTip,
 } from "../state/agreed-tip.js";
 import type { ShareRun } from "../state/share-run.js";
@@ -98,7 +99,7 @@ export class ShareGuests {
   /** The guest's part of the table's tip, null when they are to be asked for one. */
   #tablePart(share: GuestShare, balance: BillBalance | null): GuestTipDone | null {
     const agreed = this.#table().on(balance?.workingOrderId);
-    if (paidByPhoneSince(agreed, balance?.payments ?? [])) return null;
+    if (!balance?.split?.tip && paidByPhoneSince(agreed, balance?.payments ?? [])) return null;
     return choiceDone(share.amount, openingChoice(share));
   }
 
@@ -138,7 +139,7 @@ export class ShareGuests {
   }
 
   /** The share of the guest whose turn it is, the first of the `people` still to pay, with their part
-   * of the table's tip. */
+   * of the table's tip: the one the guests chose on their phones, if they did. */
   share(
     amount: string | null,
     run: Pick<ShareRun, "paidCount">,
@@ -147,6 +148,7 @@ export class ShareGuests {
   ): GuestShare {
     const guestsLeft = Number(people.trim());
     const table = this.#table();
+    const split = balance?.split;
     return {
       amount,
       guest: run.paidCount + 1,
@@ -157,6 +159,7 @@ export class ShareGuests {
         guestsLeft,
         itemsTips: table.itemsTips,
       }),
+      ...(split?.tip && { opens: splitTip(split, amount) }),
     };
   }
 

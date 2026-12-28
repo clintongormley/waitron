@@ -2246,7 +2246,7 @@ concretos ou **Un importe** para unha achega. Para dividir a partes iguais nunha
 número de comensais con − e + e preme **Comeza** para cobrar a parte do seguinte comensal.
 
 Se o local acepta propinas e o dispositivo pode cobrar con tarxeta, a propina funciona así. Se a mesa
-xa escolleu unha propina para a conta enteira, a propina de cada comensal aparece debaixo da súa parte:
+xa escolleu unha propina, para a conta enteira ou ao dividila nos móbiles, a propina de cada comensal aparece debaixo da súa parte:
 preme **Cambia** para cambiala. Se non escolleu ningunha, ou xa non queda nada dela, vira primeiro a
 pantalla cara a cada comensal: pode deixar propina sobre a súa parte. **Sen propina** pasa a Cobra sen
 propina.
@@ -2517,8 +2517,9 @@ Para repartir a partes iguais o que queda, un cliente preme **Divide en partes i
 e escolle cantas persoas son e que propina deixar. Quen prema despois **Divide en partes iguais** na
 mesa ve a súa parte e cantas persoas faltan por pagar. Se o local acepta propinas e a mesa non
 escolleu ningunha, cada cliente pode engadir a súa. Se alguén chega ou marcha, ou a propina da mesa
-está mal, preme **Cambiar a división** nun móbil. Unha parte cobrada no punto de venda conta como
-unha persoa que xa pagou.
+está mal, preme **Cambiar a división** nun móbil. **Divide en partes iguais** no punto de venda abre
+a mesma división, coa súa propina e cantas persoas faltan por pagar. Cambia aí o número e preme **Comeza**
+para cambialo tamén nos móbiles. Unha parte cobrada no punto de venda conta como unha persoa que xa pagou.
 
 ## Pechar unha conta sen nada por pagar {#close-paid-bill}
 
