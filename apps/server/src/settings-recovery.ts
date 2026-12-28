@@ -35,6 +35,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { box } from "@waitron/node-db";
 import { readRecoveryDatabase } from "./recovery-environment.js";
 import { damageOf, readSetupDatabase } from "./first-setup-database-holdings.js";
+import type { Logger } from "./logger.js";
 import type { FirstSetupRoots } from "./first-setup-resolution-inspection.js";
 import { readNodeIdentityKey } from "./node-identity.js";
 import { openRecoveryEntries, recoveryRecipient } from "./archive-recovery.js";
@@ -83,7 +84,11 @@ async function keepSettings({ venueDir, stateDir }: FirstSetupRoots) {
   return parent;
 }
 
-export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.ProcessEnv) {
+export async function settingsRecovery(
+  roots: FirstSetupRoots,
+  base: NodeJS.ProcessEnv,
+  log?: Logger,
+) {
   const { stateDir, venueDir } = roots;
   const env = await loadBoxEnv(base, stateDir);
   const id = readVariable(env, "WAITRON_NODE_ID");
@@ -129,13 +134,7 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
     if (errnoOf(error) !== "ENOENT" && !damageOf(error)) throw error;
   }
   if ((await replacedOrHandedOver(stateDir, id)) || (await changeUnfinished(stateDir))) return;
-  let recovery:
-    | { status: { copy: boolean; spare: boolean }; restore: (code: string) => Promise<void> }
-    | undefined;
-  await readSetupDatabase(roots, ALL_MODULES, async (connection) => {
-    const db = drizzleNodeSqlite(connectionPair(connection, connection), {
-      schema: {},
-    }) as unknown as Transaction;
+  const primary = async (db: Transaction) => {
     const held = await readNodeMembership(db);
     if (
       !isMembershipDocument(held) ||
@@ -149,6 +148,21 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
     const spare = held.body.nodes.some(
       (n) => n.standing === "serving-secondary" && keys[n.nodeId] !== undefined,
     );
+    return { expected, spare };
+  };
+  let inspected = false;
+  let role: Awaited<ReturnType<typeof primary>>;
+  let recovery:
+    | { status: { copy: boolean; spare: boolean }; restore: (code: string) => Promise<void> }
+    | undefined;
+  const result = await readSetupDatabase(roots, ALL_MODULES, async (connection) => {
+    const db = drizzleNodeSqlite(connectionPair(connection, connection), {
+      schema: {},
+    }) as unknown as Transaction;
+    role = await primary(db);
+    inspected = true;
+    if (!role) return;
+    const { expected, spare } = role;
     const packet = await readSealedStateRow(db, id);
     const names = packet
       ? await db.select({ name: masterKeys.name, publicKey: masterKeys.publicKey }).from(masterKeys)
@@ -186,6 +200,30 @@ export async function settingsRecovery(roots: FirstSetupRoots, base: NodeJS.Proc
         });
       },
     };
+  }).catch((error: unknown) => {
+    inspected = false;
+    return { code: error instanceof AppError ? error.code : (errnoOf(error) ?? "unknown") };
   });
-  return recovery;
+  if (inspected) return recovery;
+
+  // Damage can skip the callback before it identifies a spare.
+  if (!role) {
+    try {
+      role = await readRecoveryDatabase(roots, primary);
+      if (!role) return;
+    } catch (error) {
+      if (errnoOf(error) === "ENOENT") return;
+    }
+  }
+  log?.("warn", "settings.inspection_failed", {
+    code: "code" in result ? result.code : "incomplete_read",
+  });
+  return {
+    inspectionFailed: true,
+    unknownRole: !role,
+    status: { copy: false, spare: role?.spare ?? false },
+    restore: async () => {
+      throw new AppError("setup.attempt_conflict", {});
+    },
+  };
 }

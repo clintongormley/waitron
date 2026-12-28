@@ -80,6 +80,11 @@ async function needsResolution(
   return { claimed: true, unresolved, retry: false };
 }
 
+function databaseRefusal(roots: FirstSetupRoots): StartRefused {
+  const code = "provisioning.database_unreachable";
+  return { kind: "refused", code, roots, error: new AppError(code, { attempts: 0 }) };
+}
+
 export async function resolveFirstSetupEntry(
   roots: FirstSetupRoots,
   environment: Readonly<Record<string, string | undefined>>,
@@ -112,10 +117,7 @@ export async function resolveFirstSetupEntry(
         roots,
         ...(await resolutionApp(roots, environment, requestRestart, log, spare)),
       };
-    const code = "provisioning.database_unreachable";
-    const error = new AppError(code, { attempts: 0 });
-    const refusal: StartRefused = { kind: "refused", code, roots, error };
-    return refusal;
+    return databaseRefusal(roots);
   }
   return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
 }
@@ -287,7 +289,7 @@ async function resolveLegacyFirstSetupEntry(
   const settings = async () => {
     const pair = await host.store.readResumable();
     if (pair && !pair.publicationComplete) return;
-    return settingsRecovery(roots, environment);
+    return settingsRecovery(roots, environment, log);
   };
   const lost = await settings().catch((error: unknown) => {
     log("warn", "settings.inspection_failed", {
@@ -295,13 +297,19 @@ async function resolveLegacyFirstSetupEntry(
     });
   });
   if (lost) {
+    if (
+      "unknownRole" in lost &&
+      lost.unknownRole &&
+      (await joinedAnotherBox(roots.stateDir).catch(() => true))
+    )
+      return databaseRefusal(roots);
     void spare?.reports?.keepSending("credentials.missing");
     return {
       kind: "resolution" as const,
       retry: undefined,
       roots,
       ...(await resolutionApp(roots, environment, requestRestart, log, spare, {
-        status: lost.status,
+        initial: lost,
         read: settings,
       })),
     };
@@ -331,7 +339,7 @@ async function resolutionApp(
   log: Logger = () => {},
   spare?: SpareOption,
   settings?: {
-    status: { copy: boolean; spare: boolean };
+    initial: NonNullable<Awaited<ReturnType<typeof settingsRecovery>>>;
     read: () => ReturnType<typeof settingsRecovery>;
   },
 ) {
@@ -376,6 +384,14 @@ async function resolutionApp(
       { "Cache-Control": "no-store" },
     ),
   );
+  const settingsStatus = async ({ initial, read }: NonNullable<typeof settings>) => {
+    if (!("inspectionFailed" in initial)) return initial.status;
+    const current = await host.resolution
+      .withVenueExclusion(() => host.coordinator.run(read))
+      .catch(() => undefined);
+    if (!current) return initial.status;
+    return { copy: current.status.copy, spare: initial.status.spare || current.status.spare };
+  };
   app.get("/setup-api/first-setup/status", async (c) =>
     c.json(
       {
@@ -383,7 +399,7 @@ async function resolutionApp(
         resolution: true,
         ...(settings && {
           settings: {
-            ...settings.status,
+            ...(await settingsStatus(settings)),
             reportSent: (await spare?.reports?.acceptedFor("credentials.missing")) ?? false,
           },
         }),

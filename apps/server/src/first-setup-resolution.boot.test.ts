@@ -29,7 +29,11 @@ import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
 import { seedNode } from "@waitron/db/testing/seed.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { establishNodeIdentity } from "./node-identity.js";
-import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { TLS_JOINED_FILE } from "@waitron/store";
+import * as holdings from "./first-setup-database-holdings.js";
+import { markJoined } from "./box-tls-install.js";
+import * as sealed from "./sealed-state.js";
+import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
 import { generateNodeKeyPair } from "@waitron/membership";
 import {
@@ -1175,6 +1179,158 @@ describe("settings recovery", () => {
     },
   );
 
+  async function damageTable(
+    venueDir: string,
+    table: "master_keys" | "node_membership" | "activity_log",
+  ) {
+    const file = join(venueDir, "venue.db");
+    const db = new DatabaseSync(file);
+    const row = db.prepare("select rootpage from sqlite_schema where name=?").get(table)!;
+    db.close();
+    const bytes = await readFile(file);
+    bytes[(Number(row.rootpage) - 1) * bytes.readUInt16BE(16)] = 0;
+    await writeFile(file, bytes);
+    using check = new DatabaseSync(file, { readOnly: true });
+    expect(() => check.prepare("select * from " + table).all()).toThrow(/malformed/);
+  }
+
+  async function expectNoCopy(
+    result: Awaited<ReturnType<typeof resolveFirstSetupEntry>>,
+    spare = false,
+  ) {
+    if (result.kind !== "resolution") throw new Error(result.kind);
+    expect(await (await result.app.request("/setup-api/first-setup/status")).json()).toMatchObject({
+      settings: { copy: false, spare },
+    });
+  }
+
+  it.each(["solo", "main", "spare", "healthy"])("damaged master keys on a %s box", async (kind) => {
+    const { roots, env, file, start } = await soloSettings(true);
+    if (kind === "main" || kind === "spare") {
+      const other = await seedNode(solo.db);
+      await setNodePublicKey(solo.db, other, generateNodeKeyPair().publicKey);
+      const here = { nodeId: env.WAITRON_NODE_ID, contactUrl: "https://here" };
+      const there = { nodeId: other, contactUrl: "https://there" };
+      await holdChartNamingMainBox(
+        solo.db,
+        kind === "main" ? here : there,
+        kind === "main" ? there : here,
+      );
+      await rm(join(roots.venueDir, "venue.db"));
+      await solo.db.archiveTo(join(roots.venueDir, "venue.db"));
+    }
+    if (kind === "healthy") {
+      await rm(file);
+      await solo.node.archiveTo(file);
+    } else await writeFile(file, "");
+    await damageTable(roots.venueDir, "master_keys");
+    if (kind === "healthy" || kind === "spare") expect((await start()).kind).toBe("normal");
+    else {
+      const log = vi.fn();
+      const result = await resolveFirstSetupEntry(roots, env, undefined, log);
+      await expectNoCopy(result, kind === "main");
+      if (kind === "main") {
+        await damageTable(roots.venueDir, "node_membership");
+        await expectNoCopy(result, true);
+      }
+      expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", {
+        code: "errcode 11",
+      });
+    }
+  });
+
+  it("withholds a readable copy when another table is damaged", async () => {
+    const { roots, file, start } = await soloSettings(true);
+    await rm(file);
+    await damageTable(roots.venueDir, "activity_log");
+    using db = new DatabaseSync(join(roots.venueDir, "venue.db"), { readOnly: true });
+    expect(db.prepare("select * from node_sealed_state").all()).toHaveLength(1);
+    await expectNoCopy(await start());
+  });
+
+  it("keeps a missing venue on the normal setup path", async () => {
+    const { roots, file, start } = await soloSettings();
+    await rm(file);
+    await rm(join(roots.venueDir, "venue.db"));
+    expect((await start()).kind).toBe("normal");
+  });
+
+  it("stops on unreadable membership and refuses a box that joined", async () => {
+    const { roots, file, start } = await soloSettings(true);
+    await rm(file);
+    await damageTable(roots.venueDir, "node_membership");
+    await expectNoCopy(await start());
+    await markJoined(roots.stateDir, "other");
+    const refusal = { kind: "refused", code: "provisioning.database_unreachable" };
+    expect(await start()).toMatchObject(refusal);
+    const marker = join(roots.stateDir, TLS_JOINED_FILE);
+    await rm(marker);
+    await symlink(marker, marker);
+    expect(await start()).toMatchObject(refusal);
+  });
+
+  it("warns when the log hides records and the reader skips the copy check", async () => {
+    const { roots, env } = await soloSettings(true);
+    const log = vi.fn();
+    vi.spyOn(holdings, "readSetupDatabase").mockResolvedValueOnce({
+      kind: "read",
+      holdings: { rows: 2, kept: 1, records: 1, accepted: 0 },
+    });
+    expect((await settingsRecovery(roots, env, log))?.status.copy).toBe(false);
+    expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", {
+      code: "incomplete_read",
+    });
+  });
+
+  it("stops and warns, then offers repair only when the copy read succeeds", async () => {
+    const { roots, env, file } = await soloSettings(true);
+    await writeFile(file, "bad database");
+    const log = vi.fn();
+    using reads = vi
+      .spyOn(sealed, "readSealedStateRow")
+      .mockClear()
+      .mockRejectedValueOnce(new Error("read failed"))
+      .mockRejectedValueOnce(new Error("still unavailable"));
+    const result = await resolveFirstSetupEntry(roots, env, undefined, log);
+    if (result.kind !== "resolution") throw new Error(result.kind);
+    {
+      using blocker = new DatabaseSync(join(roots.venueDir, "venue.lock"));
+      blocker.exec("begin immediate");
+      const reply = await result.app.request("/setup-api/first-setup/status");
+      expect(await reply.json()).toMatchObject({ moveUnavailable: true });
+      expect(reads).toHaveBeenCalledTimes(1);
+    }
+    await expectNoCopy(result);
+    expect(log).toHaveBeenCalledWith("warn", "settings.inspection_failed", expect.anything());
+    expect(await (await result.app.request("/setup-api/first-setup/status")).json()).toMatchObject({
+      settings: { copy: true, spare: false },
+    });
+  });
+
+  it("refuses a previously offered repair when the copy becomes unreadable", async () => {
+    const { roots, env, file } = await soloSettings(true);
+    const before = await readFile(file);
+    const first = await startIn("supervised", roots, env, {
+      readRecoveryState,
+      writeRecoveryState,
+    });
+    const url = "/setup-api/first-setup/resolution";
+    const { inspectionId, revision, ownerGeneration } = JSON.parse(
+      (await overHttps(first.port, url)).body,
+    );
+    vi.spyOn(sealed, "readSealedStateRow").mockRejectedValueOnce(new Error("read failed"));
+    const reply = await overHttps(first.port, url + "/settings", "en-GB", "POST", {
+      inspectionId,
+      revision,
+      ownerGeneration,
+      confirmed: true,
+      masterKey: HELD_MASTER_KEY_TEXT,
+    });
+    expect(JSON.parse(reply.body)).toMatchObject({ error: { code: "setup.attempt_conflict" } });
+    expect(await readFile(file)).toEqual(before);
+    expect(first.restart).not.toHaveBeenCalled();
+  });
+
   it("logs an unreadable settings path", async () => {
     const { roots, env, file } = await soloSettings();
     await rm(file);
@@ -1274,6 +1430,7 @@ describe("settings recovery", () => {
 
   it("reports lost settings once and shows acceptance only after delivery", async () => {
     const { roots, env } = await soloSettings(true);
+    using reads = vi.spyOn(sealed, "readSealedStateRow").mockClear();
     let delivered = false;
     const reports = {
       keepSending: vi.fn(async () => {}),
@@ -1290,6 +1447,7 @@ describe("settings recovery", () => {
     delivered = true;
     expect(await read()).toMatchObject({ settings: { reportSent: true } });
     expect(reports.keepSending).toHaveBeenCalledExactlyOnceWith("credentials.missing");
+    expect(reads).toHaveBeenCalledTimes(1);
   });
 
   it("refuses settings recovery over HTTP even with forwarded HTTPS", async () => {
