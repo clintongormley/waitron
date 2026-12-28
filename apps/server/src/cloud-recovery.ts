@@ -231,8 +231,8 @@ async function downloadArchive(
 export interface CloudDownload {
   scratch: string;
   requestId: string;
-  point: CloudRecoveryPoint;
-  verification: SnapshotRecoveryVerification;
+  point: CloudRecoveryPoint | { id: string };
+  verification?: SnapshotRecoveryVerification;
   until: number;
 }
 export interface CloudDownloadSlot {
@@ -660,6 +660,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       (held.requestId !== state.requestId ||
         !isDeepStrictEqual(held.point, p) ||
         !verification ||
+        !held.verification ||
         !sameSnapshotRecoveryVerification(held.verification, verification) ||
         held.until <= Date.now())
     )
@@ -868,6 +869,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
     async readLive<T>(
       sourceDigest: string,
       use: (input: {
+        environment: E;
         bucket: PrepareStreamDeps["bucket"];
         cloud: NonNullable<PrepareStreamDeps["cloud"]>;
         requestId: string;
@@ -890,6 +892,7 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
           return { code: reply.recoveryKit, until: Date.parse(deadline), issuedAt };
         });
         return use({
+          environment: options.environment,
           bucket,
           until,
           requestId: state.requestId,

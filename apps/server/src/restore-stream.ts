@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, rm } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { eq } from "drizzle-orm";
 import { backupKey, loadKeyRing, masterKeyId, sealingPublicKey } from "@waitron/credentials";
-import { readVenue, taxpayer, type Transaction } from "@waitron/db";
+import { readStreamId, readVenue, taxpayer, type Transaction } from "@waitron/db";
 import { DatabaseSync } from "node:sqlite";
 import { assertCopyNotAhead } from "./spare-copy.js";
 import { AppError, decodeMasterKeyCode, hasCode, isAppError } from "@waitron/shared";
@@ -333,6 +333,7 @@ async function readRestoredVenue(db: Transaction, nodeId: string): Promise<Resto
 /** From the restored copy alone: refuse a damaged file, then a schema ahead of this
  * software, then read the node's locked row and whose copy it is. */
 async function readRestoredCopy(args: {
+  cloudStreamId?: string;
   directory: string;
   nodeId: string;
   migrationsRoot: string | null;
@@ -361,7 +362,7 @@ async function readRestoredCopy(args: {
   try {
     try {
       connection.open();
-      connection.exec("pragma journal_mode = wal");
+      if (!args.cloudStreamId) connection.exec("pragma journal_mode = wal");
     } catch {
       integrityFailed(args.log);
     }
@@ -373,6 +374,8 @@ async function readRestoredCopy(args: {
       ? await readSealedStateRow(db, nodeId)
       : null;
     if (sealed === null) throw new AppError("restore.stream_state_missing", { nodeId });
+    if (args.cloudStreamId && (await readStreamId(db)) !== args.cloudStreamId)
+      throw new AppError("cloud.unavailable", {});
     return { sealed, venue: await readRestoredVenue(db, nodeId) };
   } finally {
     if (connection.isOpen) connection.close();
@@ -487,8 +490,8 @@ async function openBucketCopy(
   openStore: (bucket: BucketConfig) => RecoveryStore,
   signal?: AbortSignal,
 ) {
-  const bucket = checkedRestoreBucket(input.bucket);
-  if (input.cloud && input.bucket.credentials) bucket.credentials = input.bucket.credentials;
+  const bucket =
+    input.cloud && input.bucket.credentials ? input.bucket : checkedRestoreBucket(input.bucket);
   const selected = await locateBucketCopy(bucket, openStore, signal);
   const { pointer } = selected;
   const recovery = pointer.body.recovery!;
@@ -541,6 +544,18 @@ async function openBucketCopy(
     recoveryKey: backupKey(masterKey, recovery.keyNumber).toString("base64url"),
     sourceId: `stream:${source}`,
   };
+}
+
+export async function recheckCloudStream(
+  deps: PrepareStreamDeps & { cloud: NonNullable<PrepareStreamDeps["cloud"]> },
+) {
+  const { store, body, sourceId } = await openBucketCopy(
+    deps,
+    deps.openStore ?? createS3FolderStore,
+    deps.signal,
+  );
+  await checkCloudActivity(store, body.generation, deps.cloud, "review", deps.signal);
+  return sourceId;
 }
 
 export function previewCloudStream(
@@ -616,6 +631,7 @@ async function rebuildStream(
     }
     const { sealed, venue } = await readRestoredCopy({
       directory: scratch,
+      cloudStreamId: deps.cloud?.streamId,
       nodeId,
       migrationsRoot: deps.migrationsRoot,
       signal: deps.signal,

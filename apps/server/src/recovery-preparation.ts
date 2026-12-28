@@ -1,3 +1,4 @@
+import { isLiveCopyId } from "./cloud-restore-request.js";
 import type { ArchiveUpload } from "./setup-archive-upload.js";
 import {
   lockVenueDatabase,
@@ -48,6 +49,8 @@ import type {
 } from "./setup-recovery-preparation-api.js";
 import {
   prepareStreamRestore,
+  previewCloudStream,
+  recheckCloudStream,
   refuseIfArchiveSourceLive,
   type PrepareStreamDeps,
 } from "./restore-stream.js";
@@ -460,7 +463,7 @@ export function createSetupRecoveryPreparation(
   options: Parameters<typeof createInteractiveRecoveryPreparation>[0] & {
     stagingDir: string;
     cloudRecovery?: Pick<ReturnType<typeof createCloudRecoveryClient>, "preview"> &
-      Partial<Pick<ReturnType<typeof createCloudRecoveryClient>, "useDownloadSlot">>;
+      Partial<Pick<ReturnType<typeof createCloudRecoveryClient>, "useDownloadSlot" | "readLive">>;
     bucket: Omit<
       PrepareStreamDeps,
       "bucket" | "masterKey" | "stateDir" | "migrationsRoot" | "oldBoxGone"
@@ -470,6 +473,7 @@ export function createSetupRecoveryPreparation(
   stagingDir: string;
   keepDownload(file: ArchiveUpload): Promise<string>;
   takeDownload(id: string): Promise<ArchiveUpload>;
+  previewLive(id: string, key: string, signal?: AbortSignal): Promise<RecoveryBackupPreview>;
   stage: StageRecovery;
   discard: DiscardStagedRecovery;
   checkSource: CheckRecoverySource;
@@ -513,7 +517,11 @@ export function createSetupRecoveryPreparation(
   // Read at each use as well as by the timer, so a clock moved past the hour is refused at once.
   const live = async () => {
     const entry = staged;
-    if (entry !== undefined && Date.now() - entry.usedAt > STAGED_RECOVERY_UNUSED_MS)
+    if (
+      entry !== undefined &&
+      (Date.now() - entry.usedAt > STAGED_RECOVERY_UNUSED_MS ||
+        (entry.cloud && entry.cloud.until <= Date.now()))
+    )
       await drop(entry);
     return staged;
   };
@@ -614,20 +622,72 @@ export function createSetupRecoveryPreparation(
       signal,
     );
   };
+  const { bucket, ...roots } = options;
+  const withLive = async <T>(
+    pointId: string,
+    masterKey: string,
+    signal: AbortSignal | undefined,
+    review: boolean,
+    use: (entry: StagedCopy) => Promise<T>,
+  ) => {
+    if (!options.cloudRecovery?.readLive) throw new AppError("setup.not_ready", {});
+    return options.cloudRecovery.readLive(pointId, async (input) => {
+      const deps = { ...roots, ...bucket, ...input, masterKey, oldBoxGone: false, signal };
+      const held = await live();
+      if (
+        held?.cloud &&
+        "copy" in held &&
+        held.cloud.requestId === input.requestId &&
+        held.cloud.point.id === pointId
+      ) {
+        return useStaged(held.id, undefined, async (entry) => {
+          if ((await recheckCloudStream(deps)) !== entry.preview.sourceId)
+            throw new AppError("restore.copy_changed", {});
+          return use(entry);
+        });
+      }
+      if (held) await drop(held);
+      if (!review) throw new AppError("restore.copy_changed", {});
+      const prepared = await previewCloudStream(deps);
+      try {
+        const copy = await validateDatabaseEntries(prepared.entries, prepared.databasePath, deps);
+        const entry = await workingCopy(copy, randomUUID(), prepared);
+        if (input.until <= Date.now()) throw new AppError("restore.copy_changed", {});
+        entry.cloud = {
+          scratch: dirname(copy.databasePath),
+          point: { id: pointId },
+          requestId: input.requestId,
+          until: Math.min(input.until, Date.now() + STAGED_RECOVERY_UNUSED_MS),
+        };
+        await replace(entry);
+        return await use(entry);
+      } catch (error) {
+        await prepared.discard();
+        throw error;
+      }
+    });
+  };
+  const previewLive = (id: string, key: string, signal?: AbortSignal) =>
+    withLive(id, key, signal, true, async (entry) => entry.preview);
+  const unchecked = () => {
+    throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
+  };
   const prepare: PrepareRecovery = async (source, request, hold, client, signal) => {
-    if (source.kind === "staged") {
-      return useStaged(source.stagedId, request.binding.eventId, (entry) =>
-        interactive.prepare(
-          { ...entry.copy, databasePath: entry.working, discard: async () => {} },
-          entry.copy.sourceId,
-          request,
-          hold,
-          client,
-          entry,
-        ),
+    const use = (entry: StagedCopy) =>
+      interactive.prepare(
+        { ...entry.copy, databasePath: entry.working, discard: async () => {} },
+        entry.preview.sourceId,
+        request,
+        hold,
+        client,
+        entry,
       );
-    }
+    if (source.kind === "staged") return useStaged(source.stagedId, request.binding.eventId, use);
     if (source.kind === "cloud") {
+      if (isLiveCopyId(source.pointId)) {
+        if (!request.context.oldBoxGone) unchecked();
+        return withLive(source.pointId, source.masterKey, signal, false, use);
+      }
       return fromCloud(source, signal, (copy) =>
         interactive.prepare(copy, copy.sourceId!, request, hold, client),
       );
@@ -650,9 +710,11 @@ export function createSetupRecoveryPreparation(
       await prepared.discard();
     }
   };
-  const stage: StageRecovery = async (eventId, source) => {
-    const deps = { ...options, ...source, stagingDir: stagedDir };
-    const copy = await validateArtifactFile({ ...deps, artifactPath: source.artifactPath });
+  async function workingCopy(
+    copy: StagedCopy["copy"],
+    eventId: string,
+    stream?: Awaited<ReturnType<typeof previewCloudStream>>,
+  ) {
     let working: string;
     let preview: RecoveryBackupPreview;
     try {
@@ -662,25 +724,34 @@ export function createSetupRecoveryPreparation(
       await chmod(working, 0o600);
       preview = await readRecoveryCopyPreview(
         { ...copy, databasePath: working },
-        copy.sourceId,
+        stream?.sourceId ?? copy.sourceId,
         options,
       );
     } catch (error) {
       await copy.discard();
       throw error;
     }
-    const previous = await live();
+    const locationWrittenAt = stream?.lastWrittenAt?.toISOString();
     const entry: StagedCopy = {
       id: randomUUID(),
       eventId,
       copy,
       working,
-      preview,
+      preview: stream
+        ? { ...preview, locationWrittenAt, activationSourceId: copy.sourceId }
+        : preview,
       rememberedStates: new Map(),
       usedAt: Date.now(),
       users: 0,
       retired: false,
     };
+    return entry;
+  }
+  const stage: StageRecovery = async (eventId, source) => {
+    const deps = { ...options, ...source, stagingDir: stagedDir };
+    const copy = await validateArtifactFile({ ...deps, artifactPath: source.artifactPath });
+    const entry = await workingCopy(copy, eventId);
+    const previous = await live();
     if (previous?.encrypted?.file.artifactPath === source.artifactPath) {
       entry.encrypted = previous.encrypted;
       delete previous.encrypted;
@@ -706,6 +777,10 @@ export function createSetupRecoveryPreparation(
       return useStaged(source.stagedId, undefined, (entry) =>
         checkLive({ ...entry.copy, databasePath: entry.working }),
       );
+    if (isLiveCopyId(source.pointId)) {
+      await withLive(source.pointId, source.masterKey, signal, false, async () => {});
+      unchecked();
+    }
     return fromCloud(source, signal, checkLive);
   };
   const clearStaged = async () => {
@@ -717,6 +792,7 @@ export function createSetupRecoveryPreparation(
     stagingDir: stagedDir,
     keepDownload,
     takeDownload,
+    previewLive,
     stage,
     discard,
     checkSource,

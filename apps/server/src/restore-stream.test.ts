@@ -1,3 +1,5 @@
+import { createSetupRecoveryPreparation } from "./recovery-preparation.js";
+import { createFirstSetupCoordinator } from "@waitron/provisioning";
 import { createHash } from "node:crypto";
 import * as sealedState from "./sealed-state.js";
 import { saveVenueFields } from "@waitron/db";
@@ -284,6 +286,113 @@ function refusePointerRead(store: ObjectStore, status: 403 | 500): ObjectStore {
   };
 }
 
+function approvedCopy(lastChangeAt: Date, streamId = T.streamId) {
+  return {
+    streamId,
+    sourceNodeId: T.nodeId,
+    pointerSignerPublicKey: signer.publicKey,
+    sourceDigest: createHash("sha256")
+      .update(signPointer({ ...POINTER, streamId }, signer.privateKey).signature)
+      .update(lastChangeAt.toISOString())
+      .digest("hex"),
+    recoverableAt: lastChangeAt.toISOString(),
+    issuedAt: NOW.getTime(),
+  };
+}
+
+it("refuses a correctly signed Cloud stream containing a different restaurant", async () => {
+  const lastChangeAt = new Date(NOW.getTime() - 11 * 60000);
+  const streamId = T.seriesId;
+  const deps = await prepareDeps(await bucket({ lastChangeAt, streamId }));
+  await expect(
+    previewCloudStream({ ...deps, cloud: approvedCopy(lastChangeAt, streamId) }),
+  ).rejects.toMatchObject({ code: "cloud.unavailable" });
+  await expectStateUntouched(deps.stateDir);
+});
+
+it("uses one reviewed Cloud rebuild for setup and refuses preparation after expiry", async () => {
+  const lastChangeAt = new Date(NOW.getTime() - 11 * 60000);
+  const cloud = approvedCopy(lastChangeAt);
+  const deps = await prepareDeps(await bucket({ lastChangeAt }));
+  const rebuild = vi.fn((args: RestoreGenerationArgs) => copyFixture(args));
+  const source = { kind: "cloud" as const, pointId: cloud.sourceDigest, masterKey: MASTER_KEY };
+  const until = Date.now() + 60000;
+  const service = createSetupRecoveryPreparation({
+    stateDir: deps.stateDir,
+    venueDir: await fresh("waitron-review-"),
+    stagingDir: join(deps.stateDir, "scratch/restore"),
+    coordinator: createFirstSetupCoordinator(),
+    modules: [],
+    migrationsRoot: null,
+    bucket: { ...deps, restoreGeneration: rebuild },
+    cloudRecovery: {
+      async preview() {
+        throw new Error("snapshot");
+      },
+      async readLive(_digest, use) {
+        return use({
+          cloud,
+          bucket: BUCKET,
+          until,
+          requestId: "approved",
+          environment: "preproduction",
+        });
+      },
+    },
+  });
+  try {
+    const preview = await service.previewLive(source.pointId, MASTER_KEY);
+    expect(preview).toMatchObject({
+      venueName: VENUE.venueName,
+      nodeId: T.nodeId,
+      locationWrittenAt: lastChangeAt.toISOString(),
+      activationSourceId: expect.any(String),
+    });
+    const file = rebuild.mock.lastCall![0].outPath;
+    expect((await readFile(file)).equals(await readFile(fixtureDb))).toBe(true);
+    const prepare = (oldBoxGone: boolean) =>
+      service(
+        source,
+        {
+          binding: {
+            module: "absent",
+            action: "restore",
+            eventId: "review",
+            sourceId: preview.activationSourceId!,
+            targetNodeId: T.nodeId,
+          },
+          context: { selectedSourceId: preview.sourceId, oldBoxGone, soleRecovery: true },
+          nodeRecoverySecret: "",
+          proposal: {},
+        },
+        undefined,
+        { onBox: true },
+      );
+    await expect(service.checkSource(source)).rejects.toMatchObject({
+      code: "restore.stream_source_unchecked",
+    });
+    await expect(prepare(false)).rejects.toMatchObject({ code: "restore.stream_source_unchecked" });
+    await expect(prepare(true)).rejects.toMatchObject({ code: "module.operation_invalid" });
+    expect(rebuild).toHaveBeenCalledTimes(1);
+    const clock = vi.spyOn(Date, "now").mockReturnValue(until);
+    try {
+      await expect(prepare(true)).rejects.toMatchObject({ code: "restore.copy_changed" });
+      await expect(stat(dirname(file))).rejects.toMatchObject({ code: "ENOENT" });
+      expect(rebuild).toHaveBeenCalledTimes(1);
+    } finally {
+      clock.mockRestore();
+    }
+    await service.previewLive(source.pointId, MASTER_KEY);
+    const second = rebuild.mock.lastCall![0].outPath;
+    await expect(service.checkSource({ ...source, pointId: "b".repeat(64) })).rejects.toMatchObject(
+      { code: "restore.copy_changed" },
+    );
+    await expect(stat(dirname(second))).rejects.toMatchObject({ code: "ENOENT" });
+    expect(rebuild).toHaveBeenCalledTimes(2);
+  } finally {
+    await service.clearStaged();
+  }
+});
 describe("prepareStreamRestore", () => {
   it("requires both shutdown confirmation and ten quiet minutes on the approved Cloud copy without probing", async () => {
     const lastChangeAt = new Date(NOW.getTime() - 11 * 60_000);
@@ -291,24 +400,26 @@ describe("prepareStreamRestore", () => {
     const put = vi.spyOn(store, "put");
     const remove = vi.spyOn(store, "delete");
     const deps = await prepareDeps(store, { oldBoxGone: true });
-    const cloud = {
-      streamId: T.streamId,
-      sourceNodeId: T.nodeId,
-      pointerSignerPublicKey: signer.publicKey,
-      sourceDigest: createHash("sha256")
-        .update(signPointer(POINTER, signer.privateKey).signature)
-        .update(lastChangeAt.toISOString())
-        .digest("hex"),
-      recoverableAt: lastChangeAt.toISOString(),
-      issuedAt: NOW.getTime(),
-    };
+    const cloud = approvedCopy(lastChangeAt);
     await expect(
       prepareStreamRestore({ ...deps, cloud: { ...cloud, issuedAt: cloud.issuedAt - 1 } }),
     ).rejects.toMatchObject({ code: "restore.stream_source_live" });
     await expect(prepareStreamRestore({ ...deps, cloud, oldBoxGone: false })).rejects.toMatchObject(
       { code: "restore.stream_source_unchecked" },
     );
-    const review = { ...deps, cloud, oldBoxGone: false };
+    const review = {
+      ...deps,
+      cloud,
+      oldBoxGone: false,
+      bucket: {
+        ...BUCKET,
+        accessKeyId: "",
+        secretAccessKey: "",
+        credentials: async () => {
+          throw new Error("local store");
+        },
+      },
+    };
     await expect(
       previewCloudStream({ ...review, cloud: { ...cloud, issuedAt: cloud.issuedAt - 1 } }),
     ).rejects.toMatchObject({ code: "restore.stream_source_live" });
