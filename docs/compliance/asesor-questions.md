@@ -445,8 +445,8 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
   must they be sent? If we may, until when, and what must we keep?
   *(2026-11-14: since A1420 PR 2, a run of `1112` refusals, a date in the future, holds nothing.)*
   *(2026-12-28, A2571: a technical error of AEAT's own (1241, 1243, 1256, 1288) holds nothing either:
-  the same record is sent again by itself and may arrive after its successors, which has not been
-  tried at AEAT. Not in the Spanish text, which was already sent.)*
+  the same record is sent again by itself and may arrive after its successors. AEAT's test service
+  accepted two such late records without a warning, 28 and 29 December. Not in the Spanish text, which was already sent.)*
 
 **Review list: read, and correct only where we are wrong.**
 
@@ -3851,8 +3851,8 @@ What Waitron does today, in `packages/fiscal-verifactu/src/drain.ts`:
 
 *(2026-12-28, A2571: when AEAT answers with a technical error of its own, 1241, 1243, 1256 or 1288,
 Waitron sends the same record again, unchanged, after a minute and then at up to hourly intervals,
-and goes on sending the later ones. That record can so reach AEAT after its successors, which has
-not been tried at AEAT.)*
+and goes on sending the later ones. That record can so reach AEAT after its successors.
+AEAT's test service accepted two such late records without a warning, 28 and 29 December.)*
 
 After a single refusal, Waitron keeps sending the later records (design D2). Since 2026-10-12 that
 includes a duplicate refusal (3000) where AEAT holds a different or cancelled record under that
