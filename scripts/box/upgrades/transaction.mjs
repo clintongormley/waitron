@@ -240,6 +240,7 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
       unhealthyBefore,
       ...(versions === undefined ? {} : { versions }),
     });
+    await host.checkBackupPermission?.();
   } catch (error) {
     // Stop follows the first marker; only that marker's own files are removed on abort.
     for (const file of ["attempt.json.tmp", "attempt.json"])

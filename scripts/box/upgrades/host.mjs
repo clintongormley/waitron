@@ -273,7 +273,7 @@ function recordCount(state) {
 export class OfferedUpgradeDeferred extends Error {}
 const busyVenue = "venue has recent or unresolved trading activity";
 
-async function upgradeBackup(state, compose, run, confirm, budget = Infinity) {
+async function upgradeBackup(state, compose, run, confirm, budget = Infinity, allowed) {
   if (!(await appIsRunning(compose, run))) {
     const stopped =
       "Waitron is not running, so it could not confirm an up-to-date backup outside this box.";
@@ -289,8 +289,9 @@ async function upgradeBackup(state, compose, run, confirm, budget = Infinity) {
     1000,
   );
   const reason = "Waitron could not confirm an up-to-date backup outside this box.";
+  let before;
   try {
-    const before = recordCount(state);
+    before = recordCount(state);
     const client =
       'require("node:net").connect("/tmp/waitron-upgrade-backup.sock").pipe(process.stdout)';
     const { stdout } = await run(
@@ -306,6 +307,7 @@ async function upgradeBackup(state, compose, run, confirm, budget = Infinity) {
   } finally {
     clearTimeout(waiting);
   }
+  if (allowed && before !== undefined) return { before };
   if (!confirm) throw new OfferedUpgradeDeferred("backup");
   if (!(await confirm(reason))) throw new Error(reason);
 }
@@ -397,6 +399,8 @@ export async function createUpgradeHost({
   beforeAutomaticStop,
   beforeManualStop,
   onBackupConfirmed,
+  onBackupBypassed,
+  backupPermission,
   confirmBackupRisk,
   run = command,
 }) {
@@ -464,7 +468,7 @@ export async function createUpgradeHost({
     if (error.code !== "ENOENT") throw error;
   }
   const tags = [];
-  let backedUpCount, quietAt;
+  let backedUpCount, quietAt, bypass;
   let releaseState;
   const release = () => {
     releaseState?.();
@@ -548,14 +552,24 @@ export async function createUpgradeHost({
           if (confirmBackupRisk || beforeAutomaticStop) {
             const { hasVenue } = await assertSingleBox(paths[0]);
             if (hasVenue) {
-              backedUpCount = await upgradeBackup(
+              const allowed = await backupPermission?.();
+              const copy = await upgradeBackup(
                 paths[0],
                 compose,
                 run,
                 confirmBackupRisk,
-                budget,
+                // Leave time for the final offer download (up to 60s), space and hours checks.
+                allowed ? Math.max(1, budget - 90_000) : budget,
+                allowed,
               );
-              if (beforeAutomaticStop) onBackupConfirmed?.();
+              if (typeof copy === "object") {
+                bypass = allowed;
+                backedUpCount = copy.before;
+                onBackupBypassed();
+              } else {
+                backedUpCount = copy;
+                if (beforeAutomaticStop) onBackupConfirmed?.();
+              }
               await assertCopyRoom(paths, dirname(directory), { run });
             }
           }
@@ -575,6 +589,10 @@ export async function createUpgradeHost({
           await Promise.allSettled(tags.splice(0).map((tag) => removeImageTag(tag, run)));
           throw error;
         }
+      },
+      async checkBackupPermission() {
+        if (bypass && (await backupPermission()) !== bypass)
+          throw new OfferedUpgradeDeferred("backup");
       },
       async stop() {
         await writeFileDurable(join(directory, "candidate-compose.json"), {

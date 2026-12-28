@@ -79,6 +79,17 @@ function offered(f) {
   };
 }
 
+it("checks permission after marking installation busy and before stopping", async () => {
+  const f = await fixture();
+  f.host.checkBackupPermission = async () => {
+    expect(await upgradeStatus(f.directory)).toMatchObject({ phase: "copying" });
+    throw new Error("withdrawn");
+  };
+  await expect(applyUpgrade(offered(f))).rejects.toThrow("withdrawn");
+  expect(f.events).toEqual(["pin images"]);
+  expect(await upgradeStatus(f.directory)).toBeNull();
+});
+
 it.each([
   ["successful candidate", "upgraded", "candidate", true],
   ["failed checks", "rolled-back", "old", true],

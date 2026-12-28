@@ -2510,7 +2510,7 @@ describe("a chosen version that does not open", () => {
     onTestFinished(() => steady.mockRestore());
     const box = await imageFixture({ prepare: false });
     const { root } = box;
-    for (const name of ["result", "waiting"])
+    for (const name of ["result", "waiting", "permission"])
       onTestFinished(() => rm(`${root}.upgrade-${name}.json`, { force: true }));
     for (const config of [box.config, box.candidate])
       for (const service of Object.values(config.services)) service.restart = "unless-stopped";
@@ -2664,6 +2664,7 @@ describe("a chosen version that does not open", () => {
     const attempt = async () => join(`${root}.upgrades`, (await readdir(`${root}.upgrades`))[0]);
     return {
       root,
+      elapse: (ms) => (waited += ms),
       docker,
       calls,
       sql,
@@ -2704,6 +2705,70 @@ describe("a chosen version that does not open", () => {
   const sellsAnd = (then) => (container, box) => (box.sql(SALE), then(container));
   const opensAgain = { image: "sha256:app:new", running: true, rule: "unless-stopped" };
   const oldAgain = { image: "sha256:app:old", running: true, rule: "unless-stopped" };
+
+  async function allowedUpgrade() {
+    const box = await night();
+    box.docker.backup = () => "failed";
+    expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+    const decide = (allow) =>
+      runUpgradeCli([
+        "upgrade-permission",
+        box.root,
+        JSON.stringify({ version: "1.2.3", personId: "manager", allow }),
+      ]);
+    expect(await decide(true)).toEqual({ ok: true, changed: true });
+    vi.setSystemTime(start + 86_400_000);
+    return { ...box, decide };
+  }
+
+  it.each(["upgraded", "rolled-back"])(
+    "tries the backup before using permission, then clears it (%s)",
+    async (status) => {
+      const box = await allowedUpgrade();
+      let budget;
+      box.docker.backup = (timeout) => {
+        budget = timeout;
+        box.elapse(timeout);
+        throw new Error("timed out");
+      };
+      if (status === "rolled-back") box.docker.opening = crashes;
+      expect(await box.apply("--elapsed=1500")).toMatchObject({ status });
+      expect(budget).toBeGreaterThan(0);
+      expect(budget).toBeLessThan(300_000);
+      expect(await box.result()).toBe(status);
+      await expect(readFile(box.root + ".upgrade-permission.json")).rejects.toMatchObject({
+        code: "ENOENT",
+      });
+      if (status === "rolled-back")
+        expect(await box.check()).toEqual({ status: "deferred", reason: "version-returned" });
+    },
+  );
+
+  it("keeps the failed backup time beside trade that prevented a permitted stop", async () => {
+    const box = await allowedUpgrade();
+    box.docker.backup = () => {
+      box.sql(SALE);
+      return "failed";
+    };
+    expect(await box.apply()).toMatchObject({ status: "deferred" });
+    expect(await box.waiting()).toMatchObject({
+      reason: "busy",
+      failedAt: new Date(start + 86_400_000).toISOString(),
+    });
+    expect(await box.check()).toEqual({ status: "deferred", reason: "backup" });
+  });
+
+  it("accepts withdrawal during the backup and keeps serving", async () => {
+    const box = await allowedUpgrade();
+    let reply;
+    box.docker.backup = async () => {
+      reply = await box.decide(false);
+      return "failed";
+    };
+    expect(await box.apply()).toEqual({ status: "deferred", reason: "backup" });
+    expect(reply).toEqual({ ok: true, changed: true });
+    expect(box.docker.app).toMatchObject({ ...oldAgain, starts: 0 });
+  });
 
   it("reserves the final half hour of the service even after a slow download", async () => {
     const box = await night();

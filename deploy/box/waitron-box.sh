@@ -30,6 +30,7 @@ END_TARGET_MS=4102444800000
 UNIT_NAME='^[A-Za-z0-9@._:-]+$'
 TARGET='^[1-9][0-9]{12}$'
 REQUESTER='^\{[ -~]*\}$'
+UPGRADE_PERMISSION='^\{"version":"[0-9.]+","personId":"[A-Za-z0-9_-]{1,128}","at":"[0-9TZ:.-]+"\}$'
 UPGRADE_WAITING='^\{"installed":"[0-9A-Za-z.-]+","version":"[0-9A-Za-z.-]+","since":"[0-9TZ:.-]+","reason":"[a-z]+"(,"failedAt":"[0-9TZ:.-]+")?\}$'
 
 answer() { printf '%s\n' "$1"; }
@@ -96,7 +97,7 @@ restore() {
 }
 
 upgrade_status() {
-  local box="${WAITRON_DIR:-/opt/waitron}" result=null waiting
+  local box="${WAITRON_DIR:-/opt/waitron}" result=null waiting permission extra=""
   local file="$box.upgrade-result.json"
   if [ -f "$file" ] \
     && { ! result="$(head -c 2049 -- "$file")" || [ -z "$result" ] || [ "${#result}" -gt 2048 ]; }; then
@@ -105,7 +106,11 @@ upgrade_status() {
   fi
   waiting="$(head -c 512 -- "$box.upgrade-waiting.json" 2> /dev/null)"
   [[ $waiting =~ $UPGRADE_WAITING ]] || waiting=null
-  answer "{\"ok\":true,\"result\":$result,\"waiting\":$waiting}"
+  permission="$(head -c 513 -- "$box.upgrade-permission.json" 2> /dev/null)"
+  if [[ ${#permission} -le 512 && $permission =~ $UPGRADE_PERMISSION ]]; then
+    extra=",\"permission\":$permission"
+  fi
+  answer "{\"ok\":true,\"result\":$result,\"waiting\":$waiting$extra}"
 }
 
 # deploy/waitron.sh names the drives only when one of these exists; keep the two in step.
@@ -116,7 +121,7 @@ storage_node() {
 
 upgrade_settings() (
   local box="${WAITRON_DIR:-/opt/waitron}" reply
-  if [ "$1" = save-upgrade-settings ]; then
+  if [ "$1" != read-upgrade-settings ]; then
     umask 077
     exec 9>"$box.upgrade-settings.lock" || { refuse host_failed; return; }
     if ! flock -n 9; then refuse busy; return; fi
@@ -388,6 +393,7 @@ main() {
   case "$line" in
     clock.status) clock_status ;;
     upgrade.status) upgrade_status ;;
+    "upgrade.permission "*) upgrade_settings upgrade-permission "${line#upgrade.permission }" ;;
     upgrade.settings) upgrade_settings read-upgrade-settings ;;
     "upgrade.settings.set "*) upgrade_settings save-upgrade-settings "${line#upgrade.settings.set }" ;;
     clock.sync-on) clock_sync_on ;;

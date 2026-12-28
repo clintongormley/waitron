@@ -258,12 +258,31 @@ it("uses the configured retained driver and takes a separate lock only for saves
     reason: "unknown_request",
   });
   const save = 'upgrade.settings.set {"revision":0,"automatic":false,"start":null,"end":null}';
+  const allow = 'upgrade.permission {"version":"1.2.3","personId":"manager","allow":true}';
+  expect(answer(sb, allow)).toEqual({ ok: false, reason: "busy" });
   expect(answer(sb, save)).toEqual({ ok: false, reason: "busy" });
   expect(sb.calls()).toContainEqual(["flock", "-n", "9"]);
   expect(existsSync(sb.env.WAITRON_DIR + ".upgrade-settings.lock")).toBe(true);
   expect(existsSync(sb.env.WAITRON_DIR + ".upgrade.lock")).toBe(false);
   expect(existsSync(sb.env.WAITRON_DIR + ".upgrade-settings.json")).toBe(false);
   sb.env.WB_FLOCK_RC = "0";
+  const at = "2026-11-22T02:30:00.000Z";
+  const waiting = {
+    installed: "1.2.2",
+    version: "1.2.3",
+    since: at,
+    reason: "backup",
+    failedAt: at,
+  };
+  writeFileSync(sb.env.WAITRON_DIR + ".upgrade-waiting.json", JSON.stringify(waiting));
+  expect(answer(sb, allow)).toEqual({ ok: true, changed: true });
+  expect(answer(sb, "upgrade.status")).toMatchObject({
+    waiting,
+    permission: { version: "1.2.3", personId: "manager", at: expect.any(String) },
+  });
+  const file = sb.env.WAITRON_DIR + ".upgrade-permission.json";
+  writeFileSync(file, readFileSync(file, "utf8") + " ".repeat(600));
+  expect(answer(sb, "upgrade.status")).toEqual({ ok: true, waiting, result: null });
   expect(answer(sb, save)).toEqual({
     ok: true,
     result: { version: 1, revision: 1, automatic: false, start: null, end: null },

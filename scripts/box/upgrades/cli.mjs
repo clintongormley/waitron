@@ -56,6 +56,7 @@ const offerVerb = "check-upgrade-offer";
 const offeredCheckVerb = "check-offered-upgrade";
 const offeredApplyVerb = "apply-offered-upgrade";
 const windowVerb = "check-upgrade-window";
+const permissionVerb = "upgrade-permission";
 const readSettingsVerb = "read-upgrade-settings";
 const saveSettingsVerb = "save-upgrade-settings";
 const defaultSettings = { version: 1, revision: 0, automatic: true, start: "03:00", end: "05:00" };
@@ -100,7 +101,8 @@ async function readUpgradeSettings(file) {
   return value;
 }
 
-async function upgradeSettingsCommand(file, edit) {
+async function upgradeSettingsCommand(box, edit) {
+  const file = `${box}.upgrade-settings.json`;
   let draft;
   if (edit !== undefined) {
     try {
@@ -117,6 +119,7 @@ async function upgradeSettingsCommand(file, edit) {
     if (draft.revision !== saved.revision || saved.revision === Number.MAX_SAFE_INTEGER)
       return settingsRefusal("settings_stale");
     const result = { version: 1, ...draft, revision: saved.revision + 1 };
+    if (!result.automatic || result.start === null) await forgetPermission(box);
     await writeFileDurable(file, result);
     return { ok: true, result };
   } catch {
@@ -155,6 +158,43 @@ async function readableJson(path) {
   }
 }
 
+const permissionPath = (box) => `${box}.upgrade-permission.json`;
+
+const forgetPermission = (box) => fs.rm(permissionPath(box), { force: true });
+
+async function decidePermission(box, edit) {
+  try {
+    const { version, personId, allow } = JSON.parse(edit);
+    if (
+      typeof allow !== "boolean" ||
+      typeof personId !== "string" ||
+      !/^[A-Za-z0-9_-]{1,128}$/.test(personId) ||
+      typeof version !== "string" ||
+      !/^\d+\.\d+\.\d+$/.test(version)
+    )
+      return settingsRefusal("settings_invalid");
+    const waiting = await readableJson(upgradeWaitingPath(box));
+    if (waiting?.version !== version || (await wentBack(box, version)))
+      return settingsRefusal("offer_changed");
+    const settings = await readUpgradeSettings(`${box}.upgrade-settings.json`);
+    if (!settings.automatic || !settings.start) return settingsRefusal("settings_invalid");
+    if ((await pending(box))?.marker) return settingsRefusal("busy");
+    const held = (await readableJson(permissionPath(box)))?.version === version;
+    if (allow === held) return { ok: true, changed: false };
+    if (allow) {
+      if (!waiting.failedAt) return settingsRefusal("offer_changed");
+      await writeFileDurable(permissionPath(box), {
+        version,
+        personId,
+        at: new Date().toISOString(),
+      });
+    } else await forgetPermission(box);
+    return { ok: true, changed: true };
+  } catch {
+    return settingsRefusal("host_failed");
+  }
+}
+
 async function wentBack(boxDirectory, version) {
   // Without a readable result the version is tried once more, which writes it again.
   const last = await readableJson(upgradeResultPath(boxDirectory));
@@ -175,27 +215,40 @@ function waitingReason(failure) {
 }
 
 /** Remembers the offered version not yet installed; without a version, nothing waits. */
-async function recordWaiting(boxDirectory, installed, version, failure, confirmed = false) {
+async function recordWaiting(
+  boxDirectory,
+  installed,
+  version,
+  failure,
+  confirmed = false,
+  bypassedAt,
+) {
   const path = upgradeWaitingPath(boxDirectory);
   try {
-    if (!version) return await fs.rm(path, { force: true });
+    if (!version) {
+      await forgetPermission(boxDirectory);
+      return await fs.rm(path, { force: true });
+    }
     const last = await readableJson(path);
     const known = last?.installed === installed && new Date(last.since).toJSON() === last.since;
+    if (!known || last.version !== version || failure === "version-returned")
+      await forgetPermission(boxDirectory);
+    const allowed = (await readableJson(permissionPath(boxDirectory)))?.version === version;
     const reason = waitingReason(failure);
     const failedAt =
       failure === "backup"
         ? new Date().toISOString()
         : known &&
-            last.reason === "backup" &&
+            failure !== "version-returned" &&
             !confirmed &&
-            ["busy", "cloud", "other"].includes(reason)
-          ? last.failedAt
+            (allowed || ["busy", "cloud", "other"].includes(reason))
+          ? (bypassedAt ?? last.failedAt)
           : undefined;
     await writeFileDurable(path, {
       installed,
       version,
       since: known ? last.since : new Date().toISOString(),
-      reason: failedAt ? "backup" : reason,
+      reason: failedAt && (!allowed || !failure || failure === "backup") ? "backup" : reason,
       failedAt,
     });
   } catch (error) {
@@ -328,14 +381,22 @@ async function checkUpgradeOffer(
     const last = await readableJson(upgradeWaitingPath(boxDirectory));
     if (
       last?.installed === installedVersion &&
-      last.reason === "backup" &&
+      !returned &&
       Date.parse(last.failedAt) >= window.startMs &&
       Date.parse(last.failedAt) <= Date.now()
-    )
+    ) {
+      if (last.version !== selected.version)
+        await recordWaiting(boxDirectory, installedVersion, selected.version, blocked);
       return deferred("backup");
+    }
   }
   if (selected.version || nothingWaits(selected))
-    await recordWaiting(boxDirectory, installedVersion, selected.version, blocked);
+    await recordWaiting(
+      boxDirectory,
+      installedVersion,
+      selected.version,
+      returned ? "version-returned" : blocked,
+    );
   return blocked === undefined ? selected : deferred(blocked);
 }
 
@@ -475,6 +536,7 @@ export async function runUpgradeCli(
       offeredCheckVerb,
       offeredApplyVerb,
       windowVerb,
+      permissionVerb,
       readSettingsVerb,
       saveSettingsVerb,
       downloadOfferVerb,
@@ -484,10 +546,11 @@ export async function runUpgradeCli(
     throw new Error(
       "Expected apply, status, restore, keep or offline-recovery, or check-upgrade-offer, and an absolute box directory",
     );
+  if (verb === permissionVerb) return decidePermission(boxDirectory, prepare[0]);
   if (verb === readSettingsVerb || verb === saveSettingsVerb) {
     if (prepare.length !== (verb === saveSettingsVerb ? 1 : 0))
       return settingsRefusal("settings_invalid");
-    return upgradeSettingsCommand(`${boxDirectory}.upgrade-settings.json`, prepare[0]);
+    return upgradeSettingsCommand(boxDirectory, prepare[0]);
   }
   if (verb === "release-held") {
     const held = await releaseHeld(boxDirectory, prepare[0], run);
@@ -526,7 +589,8 @@ export async function runUpgradeCli(
     const manual = !automatic && prepare[0] === "--release" ? prepare.splice(0, 2)[1] : undefined;
     if (prepare.length === 0) throw new Error("apply requires the candidate preparation command");
     let waits = target;
-    let confirmed = false;
+    let confirmed = false,
+      bypassedAt;
     await fs.mkdir(`${boxDirectory}.upgrades`, { recursive: true, mode: 0o700 });
     const directory = join(`${boxDirectory}.upgrades`, `${Date.now()}-${randomUUID()}`);
     const candidate = await createUpgradeHost({
@@ -535,9 +599,19 @@ export async function runUpgradeCli(
       run,
       prepareCandidate: async () => JSON.parse((await run(prepare[0], prepare.slice(1))).stdout),
       checkCandidate: () => checkUpgradeCandidate({ boxDirectory, directory, run }),
+      onBackupBypassed: () => {
+        bypassedAt = new Date().toISOString();
+      },
       onBackupConfirmed: () => {
         confirmed = true;
       },
+      backupPermission: automatic
+        ? async () => {
+            const held = await readableJson(permissionPath(boxDirectory));
+            if (held?.version === target && held.personId && new Date(held.at).toJSON() === held.at)
+              return held.at;
+          }
+        : undefined,
       confirmBackupRisk: automatic ? undefined : confirm,
       beforeManualStop: manual
         ? async () => {
@@ -572,14 +646,31 @@ export async function runUpgradeCli(
           : {}),
       });
       if (!automatic) return marker;
+      const outcome = offeredUpgradeOutcome(marker);
+      if (outcome === "upgraded" || outcome === "rolled-back")
+        await recordWaiting(boxDirectory, installedVersion, undefined);
       if (marker.notOpened) return { status: "not-opened", reason: marker.notOpened };
-      const status = offeredUpgradeOutcome(marker);
-      if (status === "upgraded") return { status };
-      await recordWaiting(boxDirectory, installedVersion, target, marker.failure, confirmed);
-      return { status, reason: marker.failure };
+      if (outcome === "upgraded") return { status: outcome };
+      if (outcome === "deferred-at-stop")
+        await recordWaiting(
+          boxDirectory,
+          installedVersion,
+          target,
+          marker.failure,
+          confirmed,
+          bypassedAt,
+        );
+      return { status: outcome, reason: marker.failure };
     } catch (error) {
       if (automatic)
-        await recordWaiting(boxDirectory, installedVersion, waits, error.message, confirmed);
+        await recordWaiting(
+          boxDirectory,
+          installedVersion,
+          waits,
+          error.message,
+          confirmed,
+          bypassedAt,
+        );
       if (error instanceof OfferedUpgradeDeferred) return deferred(error.message);
       throw error;
     }

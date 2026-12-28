@@ -296,6 +296,13 @@ async function quietNight(result = null, onCheck, environment) {
     return output ? runUpgradeCliMain(args, { ...output, run }) : runUpgradeCli(args, { run });
   };
   return Object.assign(check, {
+    box: f.box,
+    permissionPath: `${f.box}.upgrade-permission.json`,
+    closeBill() {
+      const venue = new DatabaseSync(join(f.state, "venue/venue.db"));
+      venue.exec("delete from working_orders");
+      venue.close();
+    },
     openBill() {
       const venue = new DatabaseSync(join(f.state, "venue/venue.db"));
       venue.exec("insert into working_orders values ('open', '2026-11-20T19:00:00.000Z', null)");
@@ -395,6 +402,72 @@ it("skips the rest of a failed backup window across midnight and retries the nex
   expect(await check.waiting()).toEqual(failed);
   await check("none");
   expect(await check.waiting()).toBeNull();
+});
+
+const permission = { version: "1.2.3", personId: "manager", at: firstNight };
+
+it("accepts only the waiting version, keeps the first manager and allows withdrawal", async () => {
+  const check = await quietNight();
+  const decide = (allow, version = "1.2.3", personId = "manager") =>
+    runUpgradeCli(["upgrade-permission", check.box, JSON.stringify({ version, personId, allow })]);
+  await fs.writeFile(check.waitingPath, JSON.stringify(waits("backup", { failedAt: firstNight })));
+  expect(await decide(true, "1.2.4")).toEqual({ ok: false, reason: "offer_changed" });
+  expect(await decide(true)).toEqual({ ok: true, changed: true });
+  vi.setSystemTime(new Date("2026-11-22T02:00:00Z"));
+  expect(await decide(true, "1.2.3", "second")).toEqual({ ok: true, changed: false });
+  expect(JSON.parse(await fs.readFile(check.permissionPath, "utf8"))).toEqual(permission);
+  expect(await decide(false)).toEqual({ ok: true, changed: true });
+  await expect(fs.stat(check.permissionPath)).rejects.toMatchObject({ code: "ENOENT" });
+  await check.settings({ automatic: false, start: "03:00", end: "05:00" });
+  expect(await decide(true)).toEqual({ ok: false, reason: "settings_invalid" });
+});
+
+async function allowedNight(result) {
+  const check = await quietNight(result);
+  await fs.writeFile(check.waitingPath, JSON.stringify(waits("backup", { failedAt: firstNight })));
+  await fs.writeFile(check.permissionPath, JSON.stringify(permission));
+  return check;
+}
+
+it.each([
+  ["withdrawn", "none", null],
+  ["replaced", "1.2.4", null],
+  ["returned", "1.2.3", wentBack],
+])(
+  "ends permission even during the failed window when the offer is %s",
+  async (_, version, result) => {
+    const check = await allowedNight(result);
+    await check(version);
+    await expect(fs.stat(check.permissionPath)).rejects.toMatchObject({ code: "ENOENT" });
+    if (version === "1.2.4")
+      expect(await check.waiting()).toEqual(waits("backup", { version, failedAt: firstNight }));
+    if (result) expect((await check.waiting())?.failedAt).toBeUndefined();
+  },
+);
+
+it.each([
+  [false, "03:00", "05:00"],
+  [true, null, null],
+])("ends permission on saving automatic %s with start %s", async (automatic, start, end) => {
+  const check = await allowedNight();
+  const edit = JSON.stringify({ revision: 0, automatic, start, end });
+  expect(await runUpgradeCli(["save-upgrade-settings", check.box, edit])).toMatchObject({
+    ok: true,
+  });
+  await expect(fs.stat(check.permissionPath)).rejects.toMatchObject({ code: "ENOENT" });
+});
+
+it("keeps permission and the backup failure through an open bill and retries at 03:30", async () => {
+  const check = await allowedNight();
+  vi.setSystemTime(new Date("2026-11-22T02:00:00Z"));
+  check.openBill();
+  expect(await check("1.2.3")).toEqual(deferred(tradingActivity));
+  expect(await check.waiting()).toEqual(waits("busy", { failedAt: firstNight }));
+  check.closeBill();
+  vi.setSystemTime(new Date("2026-11-22T02:30:00Z"));
+  expect(await check("1.2.3")).toEqual({ status: "offered", version: "1.2.3" });
+  expect(JSON.parse(await fs.readFile(check.permissionPath, "utf8"))).toEqual(permission);
+  expect((await check.waiting()).failedAt).toBe(firstNight);
 });
 
 it("keeps a backup warning on a busy night but replaces it when upgrades are off", async () => {
