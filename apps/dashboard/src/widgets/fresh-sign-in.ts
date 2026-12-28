@@ -193,8 +193,8 @@ export class FreshSignIn extends LitElement {
   }
 
   /**
-   * The `signIn` value to send, or null when there is nothing to send: a required field is empty
-   * (its sentence is then shown under it), the person cancelled the passkey prompt, or they have no
+   * The `signIn` value to send, or null when there is nothing to send: a required field is empty,
+   * the person cancelled the passkey prompt, or they have no
    * way in. Throws whatever the passkey options read or the prompt threw; hand that to `refuse()`.
    */
   async signIn(method?: "password" | "passkey"): Promise<FreshSignInBody | null> {

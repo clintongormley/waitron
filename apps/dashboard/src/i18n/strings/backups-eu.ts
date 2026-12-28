@@ -86,6 +86,8 @@ export const basqueBackups = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3rekin bateragarria den biltegiratzea",
   "backup.destination.secret_keep": "Utzi hutsik ez aldatzeko.",
+  "backup.destination.secret_refused":
+    "Zerbitzariak ezin izan du gordetako sarbide-gako sekretua mantendu.",
   "backup.destination.secret_characters":
     "Erabili azenturik gabeko letrak, zenbakiak, zuriuneak eta teklatuko oinarrizko ikurrak soilik. Ez erabili zuriunerik hasieran edo amaieran, ezta komatxo bakunik ere (').",
   "backup.destination.folder_scratch_refused":

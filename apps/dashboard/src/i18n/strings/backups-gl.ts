@@ -83,6 +83,8 @@ export const galicianBackups = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamento compatible con S3",
   "backup.destination.secret_keep": "Déixaa baleira para non cambiala.",
+  "backup.destination.secret_refused":
+    "O servidor non puido conservar a chave de acceso secreta gardada.",
   "backup.destination.secret_characters":
     "Usa só letras sen acentos, cifras, espazos e símbolos básicos do teclado. Non uses espazos ao principio ou ao final nin comiñas simples (').",
   "backup.destination.folder_scratch_refused":

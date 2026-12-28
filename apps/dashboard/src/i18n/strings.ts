@@ -3171,6 +3171,7 @@ export const en = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "S3-compatible storage",
   "backup.destination.secret_keep": "Leave empty to keep it.",
+  "backup.destination.secret_refused": "The box could not keep the saved secret access key.",
   "backup.destination.secret_characters":
     "Use only unaccented letters, digits, spaces and basic keyboard symbols, with no space at the start or end. A single quote (') cannot be used.",
   "backup.destination.folder_scratch_refused":
@@ -8787,6 +8788,8 @@ export const es: Record<StringKey, string> = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Almacenamiento compatible con S3",
   "backup.destination.secret_keep": "Déjala vacía para no cambiarla.",
+  "backup.destination.secret_refused":
+    "El servidor no ha podido conservar la clave de acceso secreta guardada.",
   "backup.destination.secret_characters":
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado, sin espacios al principio ni al final. No se puede usar la comilla simple (').",
   "backup.destination.folder_scratch_refused":

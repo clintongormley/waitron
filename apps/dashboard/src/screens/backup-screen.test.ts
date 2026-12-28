@@ -1056,6 +1056,22 @@ describe("backup-screen retention boxes", () => {
     },
   ];
 
+  it("explains a partially typed backup time and sends nothing", async () => {
+    const api = stubApi();
+    const el = await readyToApply(api);
+    await chooseOption(q(el, "[data-test=time-mode]")!, "fixed");
+    await el.updateComplete;
+    const at = q(el, "[data-test=at-time]") as WtInput;
+    const input = at.shadowRoot!.querySelector("input")!;
+    input.focus();
+    await userEvent.keyboard("{Home}{Delete}{ArrowRight}{Delete}{ArrowLeft}04");
+    expect(input.validity.badInput).toBe(true);
+    q(el, "[data-test=apply]")!.click();
+    await flush(el);
+    expect(api.applyBackup).not.toHaveBeenCalled();
+    expect(at.shadowRoot!.textContent).toContain(t("box_status.upgrade_settings.invalid_time"));
+  });
+
   it("a blank time of day sends nothing: the field turns red, focus moves to it, and Apply waits until it is filled", async () => {
     const api = stubApi();
     const el = await readyToApply(api);
@@ -1092,7 +1108,7 @@ describe("backup-screen retention boxes", () => {
     { ...FORMS[0]!, blank: "count", other: "days", sent: { count: 5, days: 30 } },
     { ...FORMS[1]!, blank: "days", other: "count", sent: { count: 7, days: 5 } },
   ] as const)(
-    "a blank box sends nothing: the box says why, focus moves to it, and the button waits until it is filled, backups $box",
+    "a blank box sends nothing: the box turns red, focus moves to it, and the button waits until it is filled, backups $box",
     async ({ status, button, actions, blank, other, sent }) => {
       const api = stubApi({}, status);
       const el = await readyToApply(api);

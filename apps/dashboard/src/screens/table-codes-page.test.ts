@@ -851,7 +851,7 @@ it("marks the list when the box refuses the device", async () => {
   await choose(ON);
   await expect.poll(accepts).toBe("Bar till");
   await userEvent.click(button("Save"));
-  await expect.poll(() => devices()!.error).toBe(EMPTY_REQUIRED);
+  await expect.poll(() => devices()!.error).toBe("This device is no longer available.");
   expect(save).toHaveBeenCalledOnce();
   expect(accepts()).toBe("");
   expect(devices()!.matches(":focus-within")).toBe(true);
@@ -864,7 +864,7 @@ it("asks again when the chosen device is no longer offered", async () => {
   await expect.poll(devices).toBeTruthy();
   await send(view([terrace("off", { devices: [handheld] })]));
   await userEvent.click(button("Save"));
-  await expect.poll(() => devices()!.error).toBe(EMPTY_REQUIRED);
+  await expect.poll(() => devices()!.error).toBe("This device is no longer available.");
   expect(save).not.toHaveBeenCalled();
 });
 

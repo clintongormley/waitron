@@ -1130,7 +1130,11 @@ export class BackupScreen extends LitElement {
             : "stream.field.check",
         );
       case "secretAccessKey":
-        return this.secretSentRefused ? t("backup.destination.secret_characters") : EMPTY_REQUIRED;
+        return t(
+          this.secretSentRefused
+            ? "backup.destination.secret_characters"
+            : "backup.destination.secret_refused",
+        );
       default:
         return t("stream.field.check");
     }
@@ -1140,7 +1144,10 @@ export class BackupScreen extends LitElement {
     if (this.customRefused === f.field) return this.#refusalMessage(f.field);
     if (this.#feedback.attempted && f.field === "endpoint" && this.#endpointInvalid)
       return t("stream.form.endpoint_invalid");
-    return this.#feedback.attempted && this.#customMissing(f) ? EMPTY_REQUIRED : "";
+    if (!this.#feedback.attempted || !this.#customMissing(f)) return "";
+    return f.field === "secretAccessKey" && this.secretDemanded
+      ? t("backup.destination.secret_refused")
+      : EMPTY_REQUIRED;
   }
 
   #renderCustomField(f: BucketFieldRow): TemplateResult {
@@ -1293,6 +1300,7 @@ export class BackupScreen extends LitElement {
               type="time"
               data-test="at-time"
               name="at-time"
+              .badInputMessage=${t("box_status.upgrade_settings.invalid_time")}
               label=${t("backup.schedule.at")}
               required
               error=${this.#feedback.attempted && this.#timeMissing ? EMPTY_REQUIRED : ""}

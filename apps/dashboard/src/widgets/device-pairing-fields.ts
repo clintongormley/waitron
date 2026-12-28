@@ -143,7 +143,8 @@ export const devicePairingStyles = [
     .pair-choices:has([aria-invalid="true"]) legend {
       color: var(--wt-color-danger);
     }
-    .pair-choices:has([aria-invalid="true"]) .radio-choice.boxed {
+    .pair-choices:has([aria-invalid="true"]):not(:has(:checked)) .radio-choice.boxed,
+    .pair-choices .radio-choice.boxed:has([aria-invalid="true"]) {
       border-color: var(--wt-color-danger);
     }
   `,

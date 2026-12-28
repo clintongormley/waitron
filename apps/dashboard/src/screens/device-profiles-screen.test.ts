@@ -2816,6 +2816,10 @@ describe("device-profiles-screen where a profile serves and who signs in (W97)",
     expect(api.updateDeviceProfile).not.toHaveBeenCalled();
     expect(q(el, "profile-zones-error")).toBeNull();
     expect(q(el, "profile-zones")!.getAttribute("aria-invalid")).toBe("true");
+    const heading = q(el, "profile-zones")!.querySelector(".panel-subtitle")!;
+    expect(getComputedStyle(heading).color).toBe(
+      getComputedStyle(heading.querySelector("[data-required]")!).color,
+    );
     expect(q(el, "profile-zones")!.hasAttribute("aria-describedby")).toBe(false);
     expect(q(el, "editor-form")).not.toBeNull();
     toggle(el, "profile-zone-z1", true);

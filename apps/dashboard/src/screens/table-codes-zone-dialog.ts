@@ -86,6 +86,7 @@ export class TableCodesZoneDialog extends LitElement {
 
   @state() private mode: TableOrderingMode = "off";
   @state() private device?: string | null;
+  private deviceUnavailable = false;
   @state() private busy = false;
   @state() private closed = false;
   @state() private error = "";
@@ -179,8 +180,9 @@ export class TableCodesZoneDialog extends LitElement {
     this.dispatchEvent(new Event("closed"));
   };
 
-  #askForDevice() {
+  #askForDevice(unavailable: boolean) {
     this.#set(this.mode, undefined, false);
+    this.deviceUnavailable = unavailable;
     this.#feedback.press();
     void this.#feedback.focus(this.renderRoot);
   }
@@ -188,7 +190,8 @@ export class TableCodesZoneDialog extends LitElement {
   async #save() {
     const choice = this.#choice;
     const { mode, device } = choice;
-    if (mode !== "off" && device !== null && !this.#offers(device)) return this.#askForDevice();
+    if (mode !== "off" && device !== null && !this.#offers(device))
+      return this.#askForDevice(device !== undefined);
     this.busy = true;
     this.error = "";
     try {
@@ -198,7 +201,7 @@ export class TableCodesZoneDialog extends LitElement {
       this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch (error) {
       if (codeOf(error) === "management.request_invalid" && fieldOf(error) === "deviceId")
-        return this.#askForDevice();
+        return this.#askForDevice(true);
       this.error = codeMessage(codeOf(error));
       this.refused = this.permissionContinuation && refusedPermission(error);
     } finally {
@@ -292,7 +295,7 @@ export class TableCodesZoneDialog extends LitElement {
         { value: ANY_TILL, label: t("table_codes.any_till"), fixed: true },
       ]}
       .value=${device === null ? ANY_TILL : (device ?? "")}
-      .error=${missing ? EMPTY_REQUIRED : ""}
+      .error=${missing ? (this.deviceUnavailable ? t("devices.linked_device_missing") : EMPTY_REQUIRED) : ""}
       ?disabled=${this.busy}
       @wt-change=${(event: CustomEvent<{ value: string }>) => {
         const { value } = event.detail;

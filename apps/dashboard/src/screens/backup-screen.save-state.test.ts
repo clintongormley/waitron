@@ -909,7 +909,10 @@ describe("the always-open form", () => {
     await vi.waitFor(() => expect(secret().error).not.toBe(""));
     await read(el, api, { ...IN_BUCKET, retention: { count: 8, days: 14 } });
     expect(limits(el)).toEqual(["8", "90"]);
-    expect([secret().required, secret().error]).toEqual([true, EMPTY_REQUIRED]);
+    expect([secret().required, secret().error]).toEqual([
+      true,
+      t("backup.destination.secret_refused"),
+    ]);
     await read(el, api, { ...IN_BUCKET, destinations: [{ ...BUCKET, bucket: "moved" }] });
     expect(value(el, "archive-bucket-name")).toBe("moved");
     expect([secret().required, secret().error]).toEqual([false, ""]);

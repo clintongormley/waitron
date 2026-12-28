@@ -618,7 +618,7 @@ describe("choosing where backups go", () => {
     expect(await bottomOf(el, "settings-actions")).toBeNull();
   });
 
-  it("an empty folder is held by the form's own check: the field says why, no request goes", async () => {
+  it("an empty folder is held by the form's own check: the field turns red, no request goes", async () => {
     const { el, api } = await openOn(LOCAL_ONLY);
     await typeFolder(el, "");
     expect(await buttonState(el, "save-settings")).toEqual(["primary", false]);
@@ -1104,7 +1104,11 @@ describe("another S3-compatible bucket", () => {
     });
     await setRetainCount(el, "9");
     q(el, "[data-test=save-settings]")!.click();
-    await vi.waitFor(() => expect(customField(el, "secret-access-key").error).toBe(EMPTY_REQUIRED));
+    await vi.waitFor(() =>
+      expect(customField(el, "secret-access-key").error).toBe(
+        t("backup.destination.secret_refused"),
+      ),
+    );
     expect(customField(el, "secret-access-key").required).toBe(true);
     expect(customField(el, "secret-access-key").hint).toBe("");
     expect(await bottomOf(el, "settings-actions")).toBe("1 field is not valid.");
@@ -1264,7 +1268,7 @@ describe("another S3-compatible bucket", () => {
     const secret = customField(el, "secret-access-key");
     expect(secret.required).toBe(true);
     expect(secret.hint).toBe("");
-    expect(secret.error).toBe(EMPTY_REQUIRED);
+    expect(secret.error).toBe(t("backup.destination.secret_refused"));
     await typeCustom(el, "region", "eu-west-1");
     await typeCustom(el, "region", "eu-north-1");
     expect(customField(el, "secret-access-key").required).toBe(false);

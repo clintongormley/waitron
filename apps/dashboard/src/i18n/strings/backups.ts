@@ -62,6 +62,8 @@ export const catalanBackups = {
   "backup.destination.choice_cloud": "Waitron Cloud",
   "backup.destination.choice_custom": "Emmagatzematge compatible amb S3",
   "backup.destination.secret_keep": "Deixa-la buida per no canviar-la.",
+  "backup.destination.secret_refused":
+    "El servidor no ha pogut conservar la clau d’accés secreta desada.",
   "backup.destination.secret_characters":
     "Fes servir només lletres sense accent, xifres, espais i símbols bàsics del teclat, sense cap espai al principi ni al final. No es pot fer servir la cometa simple (').",
   "backup.destination.folder_scratch_refused":
@@ -328,6 +330,8 @@ export const valencianBackups = {
   "backup.destination.stop_cloud_copy":
     "En guardar, també es para la còpia contínua a Waitron Cloud.",
   "backup.destination.secret_keep": "Deixa-la buida per a no canviar-la.",
+  "backup.destination.secret_refused":
+    "El servidor no ha pogut conservar la clau d’accés secreta guardada.",
   "backup.destination.folder_scratch_refused":
     "Esta carpeta està dins de {folder}, que el servidor buida en arrancar.",
   "backup.destination.folder_unreadable": "El servidor no ha pogut llegir esta carpeta.",

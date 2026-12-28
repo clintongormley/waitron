@@ -5996,6 +5996,11 @@ describe("add a device", () => {
     const error = q(el, "[data-test=pair-profile-error]")!;
     expect(getComputedStyle(error).overflowWrap).toBe("anywhere");
     const first = q(el, 'input[name="profileId"][value="dp1"]')!;
+    const red = getComputedStyle(q(el, "[data-test=pair-profile] [data-required]")!).color;
+    expect(getComputedStyle(first.parentElement!).borderColor).toBe(red);
+    expect(
+      getComputedStyle(q(el, 'input[name="profileId"]:not(:checked)')!.parentElement!).borderColor,
+    ).not.toBe(red);
     expect(error.getBoundingClientRect().bottom).toBeLessThan(first.getBoundingClientRect().top);
     expect((q(el, "[data-test=pair-name]") as Field).error).toBe("");
   });
