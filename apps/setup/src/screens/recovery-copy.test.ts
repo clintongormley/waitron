@@ -74,10 +74,8 @@ async function mounted(
       new Response(JSON.stringify({ id: "challenge" }))
     );
   });
-  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
-    api,
-    mainFor: null,
-  });
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  el.mainFor = null;
   el.file = driveChoice(DRIVE_BACKUP);
   el.masterKey = "archive-key";
   await el.updateComplete;
@@ -163,10 +161,8 @@ it.each(["en-GB", "es-ES"])(
 
 it("shows a backup date the formatter cannot read as the box sent it", async () => {
   const api = new SetupApi("", async () => Response.json({ ...copy, createdAt: "not a date" }));
-  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
-    api,
-    mainFor: null,
-  });
+  const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+  el.mainFor = null;
   sources.file(el);
   await el.updateComplete;
   await el.review();
@@ -758,10 +754,8 @@ it.each([
     const api = new SetupApi("", async () =>
       Response.json({ ...copy, ...(locationWrittenAt === undefined ? {} : { locationWrittenAt }) }),
     );
-    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", {
-      api,
-      mainFor: null,
-    });
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+    el.mainFor = null;
     sources[source](el);
     await el.updateComplete;
     await el.review();

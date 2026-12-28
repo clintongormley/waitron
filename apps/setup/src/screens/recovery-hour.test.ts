@@ -164,43 +164,30 @@ it("shows a filing backup's mode once in the facts on the check page", async () 
 
 const replacement = "b1111111-0000-4000-8000-000000000002";
 it.each([
-  ["archive", replacement],
-  ["cloud", null],
-] as const)(
-  "carries Main through %s when the preview names no different replacement",
-  async (kind, successor) => {
-    const { el, check } = await mounted(kind, replacement, successor);
-    expect(check.shadowRoot!.querySelector("[data-test=successor-heading]")).toBeNull();
+  ["archive", replacement, false],
+  ["cloud", null, false],
+  ["archive", replacement.slice(0, -1) + "3", true],
+] as const)("checks the full replacement id for %s (%s)", async (kind, successor, changed) => {
+  const { el, check } = await mounted(kind, replacement, successor);
+  const root = check.shadowRoot!;
+  const button = (name: string) => root.querySelector(`[data-test=${name}]`);
+  expect(Boolean(button("successor-heading"))).toBe(changed);
+  if (changed) {
+    expect(button("restore")).toBeNull();
+    expect(button("spare")).not.toBeNull();
+    button("main")!.shadowRoot!.querySelector("button")!.click();
+    await check.updateComplete;
+    expect(button("successor-gone")).toBeNull();
+  } else
     vi.spyOn(el.api, "checkRecoverySource").mockRejectedValue({
       code: "restore.stream_source_unchecked",
     });
-    const confirmed = vi.fn();
-    el.addEventListener("restore-check-confirmed", confirmed);
-    await confirmRestore(check);
-    await vi.waitFor(() => expect(confirmed).toHaveBeenCalledOnce());
-    expect(confirmed.mock.calls[0]![0].detail).toMatchObject({
-      oldBoxGone: true,
-      credentials: {
-        recoveryContext: { successorGone: true, soleRecovery: true, oldBoxGone: true },
-      },
-    });
-  },
-);
-it("asks again for another replacement with the same displayed number", async () => {
-  const { el, check } = await mounted("archive", replacement, replacement.slice(0, -1) + "3");
-  expect(check.shadowRoot!.querySelector("[data-test=successor-heading]")).not.toBeNull();
-  const root = check.shadowRoot!;
-  expect(root.querySelector("[data-test=restore]")).toBeNull();
-  expect(root.querySelector("[data-test=spare]")).not.toBeNull();
   const confirmed = vi.fn();
   el.addEventListener("restore-check-confirmed", confirmed);
-  root.querySelector("[data-test=main]")!.shadowRoot!.querySelector("button")!.click();
-  await check.updateComplete;
-  expect(root.querySelector("[data-test=successor-gone]")).toBeNull();
   await confirmRestore(check);
   await vi.waitFor(() => expect(confirmed).toHaveBeenCalledOnce());
   expect(confirmed.mock.calls[0]![0].detail).toMatchObject({
     oldBoxGone: true,
-    credentials: { recoveryContext: { successorGone: true } },
+    credentials: { recoveryContext: { successorGone: true, soleRecovery: true, oldBoxGone: true } },
   });
 });

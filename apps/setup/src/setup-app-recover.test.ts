@@ -659,25 +659,27 @@ const bucketSends = (api: { restoreFromBucket: ReturnType<typeof vi.fn> }) =>
       },
   );
 
-it.each([["the old box wrote meanwhile", liveWrite]] as const)(
-  "a location send refused because %s and a Review with the same write ask Main once",
-  async (_, refusal) => {
+it.each([true, false])(
+  "a refused location send asks Main once (Review refused: %s)",
+  async (refused) => {
     const { app, form, api } = await mountLocationRestore();
-    api.previewBucketRestore
-      .mockResolvedValueOnce(RESTORABLE_PREVIEW)
-      .mockRejectedValueOnce(refusal)
-      .mockRejectedValueOnce(refusal);
+    const refusal = liveWrite;
+    const preview = api.previewBucketRestore.mockResolvedValueOnce(RESTORABLE_PREVIEW);
+    if (refused) preview.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
     api.restoreFromBucket.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
     await confirmCheckPage(form);
-    await expect
-      .poll(() => locationScreen(app) && inPage(locationScreen(app)!, "main"))
-      .toBeTruthy();
-    const page = locationScreen(app)!;
-    expect(inPage(page, "spare")).not.toBeNull();
-    inPage(page, "main")!.click();
+    if (refused) {
+      await expect
+        .poll(() => locationScreen(app) && inPage(locationScreen(app)!, "main"))
+        .toBeTruthy();
+      const page = locationScreen(app)!;
+      expect(inPage(page, "spare")).not.toBeNull();
+      inPage(page, "main")!.click();
+    }
     const check = await returnedLocationCheck(app, form);
     const reviews = api.previewBucketRestore.mock.calls.map(([, skip]) => skip);
-    expect(reviews).toEqual([false, false, false, true]);
+    expect(reviews).toEqual(refused ? [false, false, false, true] : [false, false]);
+    if (!refused) await chooseMain(check);
     expect(inPage(check, "main")).toBeNull();
     expect(checkTicks(check)).toEqual([true, true]);
     expect(check.shadowRoot!.querySelector("dl.details")!.textContent).toContain(

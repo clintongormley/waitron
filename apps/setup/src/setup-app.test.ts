@@ -5184,7 +5184,7 @@ describe("restoring a backup file whose old server may still be running", () => 
         code: "restore.stream_source_live",
         params: { lastChangeAt: "2026-09-23T11:58:00.000Z" },
       })
-      .mockRejectedValueOnce({ code: "server.internal" });
+      .mockRejectedValue({ code: "server.internal" });
     const el = await mountSetupApp(stubApi({ restore }));
     restoreRequest(el, backup);
     await flush(el);
@@ -5192,6 +5192,9 @@ describe("restoring a backup file whose old server may still be running", () => 
     await flush(el);
     const screen = (await screenHost(el, "restore")) as SetupRestoreScreen;
     expect(screen.liveSince).toBe("2026-09-23T11:58:00.000Z");
+    restoreRequest(el, { ...backup, oldBoxGone: true });
+    await flush(el);
+    expect(((await screenHost(el, "restore")) as SetupRestoreScreen).liveSince).toBeUndefined();
   });
 
   it("a refused restore keeps the chosen drive file", async () => {

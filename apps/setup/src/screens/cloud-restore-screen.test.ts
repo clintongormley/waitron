@@ -1061,7 +1061,7 @@ describe("Cloud restore retry confirmations", () => {
       await el.updateComplete;
       await reviewed(el);
       expect(ticksOf(el)).toEqual([false, false]);
-      expect(inCheck(el, "old-box-heading")).toBeNull();
+      expect(inCheck(el, "main")).toBeNull();
     },
   );
 });

@@ -407,8 +407,15 @@ it("asks without mentioning invoices before any sale", async () => {
   const { el } = await stopped(false, "restore.successor_unconfirmed");
   await click(el, "start-again");
   await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
-  expect(q(el, "successor-reason")).toBeNull();
-  expect(q(el, "successor-heading")!.hasAttribute("aria-describedby")).toBe(false);
+  expect(shown(el)).not.toContain("invoices");
+  const send = vi.spyOn(el.api, "recoverFirstSetup");
+  await click(el, "start-again");
+  const tick = el.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")!;
+  expect(tick.getAttribute("aria-invalid")).toBe("true");
+  expect(send).not.toHaveBeenCalled();
+  tick.click();
+  await click(el, "start-again");
+  expect(send.mock.calls.map((args) => args[2])).toEqual([true]);
 });
 it.each(["full", "inspection"])("shows disk full before a choice (%s)", async (failure) => {
   const { el } = await stopped(false, failure, () => failure === "full");

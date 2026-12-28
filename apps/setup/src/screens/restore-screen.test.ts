@@ -180,7 +180,7 @@ describe("SetupRestoreScreen", () => {
       await fill(el, { file: true, masterKey: true });
       q(el, "[data-test=review]")!.click();
       await expect.poll(() => bottomOf(el)).toBe("Request unsuccessful, please try again.");
-      expect(q(el, "[data-test=old-box-heading]")).toBeNull();
+      expect(q(el, "[data-test=main]")).toBeNull();
       expect(checkOf(el)).toBeNull();
     },
   );

@@ -2411,7 +2411,7 @@ export class SetupApp extends LitElement {
         this.restoreLiveSince = live.liveSince;
         this.restoreLiveUnknown = live.liveUnknown;
       } else {
-        this.restoreLiveSince = event.detail.answeredAt ?? this.restoreLiveSince;
+        if (request.oldBoxGone) this.restoreLiveSince = event.detail.answeredAt;
         this.restoreInvalidField = refusesOpeningKey(code, params, request)
           ? "masterKey"
           : refusedField(code, params, RESTORE_FIELD_CODES, RESTORE_FIELD_PATHS);
@@ -2679,8 +2679,8 @@ export class SetupApp extends LitElement {
           this.cloudLiveSince = live.liveSince;
           this.cloudLiveUnknown = live.liveUnknown;
         } else {
-          if (event.detail.action === "restore")
-            this.cloudLiveSince = event.detail.answeredAt ?? this.cloudLiveSince;
+          if (event.detail.action === "restore" && event.detail.oldBoxGone)
+            this.cloudLiveSince = event.detail.answeredAt;
           this.cloudInvalidField = field;
           if (reading && field === undefined)
             this.#retryCloudRead = () => this.#onCloudRestoreAction(event, reading);
