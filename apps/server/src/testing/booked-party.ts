@@ -77,6 +77,7 @@ export async function bookedParty(
   dinner: GroupDinner,
   opts: {
     place?: string;
+    note?: string;
     quantity?: string;
     dishes?: readonly string[];
     dining?: "takeaway";
