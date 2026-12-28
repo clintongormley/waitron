@@ -608,14 +608,9 @@ export async function listSalePolicies(tx: Transaction) {
   };
 }
 
-export async function setDepartmentSalePolicyField<K extends keyof DepartmentPolicyField>(
-  tx: Transaction,
-  departmentId: string,
-  field: K,
-  value: DepartmentPolicyField[K],
-): Promise<void> {
-  if (field === "orderStart")
-    return updateDepartment(tx, departmentId, { orderStart: value as OrderStart });
+export async function setDepartmentSalePolicyField<
+  K extends Exclude<keyof DepartmentPolicyField, "orderStart">,
+>(tx: Transaction, departmentId: string, field: K, value: DepartmentPolicyField[K]): Promise<void> {
   await assertDepartment(tx, departmentId);
   await tx
     .update(departments)

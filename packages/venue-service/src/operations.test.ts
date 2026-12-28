@@ -1641,17 +1641,6 @@ describe("departments", () => {
         orderStart: "counter",
       }),
     );
-    await scoped((tx) => setDepartmentSalePolicyField(tx, row.id, "orderStart", "counter"));
-    expect(readDepartment()).toEqual([{ order_start: "counter" }]);
-    await scoped((tx) => setDepartmentSalePolicyField(tx, row.id, "orderStart", "table"));
-    expect(readDepartment()).toEqual([{ order_start: "table" }]);
-    await scoped((tx) =>
-      updateDepartment(tx, row.id, {
-        name: row.name,
-        tradingName: row.tradingName,
-        orderStart: "counter",
-      }),
-    );
     expect(readDepartment()).toEqual([{ order_start: "counter" }]);
     for (const [value] of [
       ["counter", "prepay"],

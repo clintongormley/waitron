@@ -830,16 +830,10 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         const departmentId = requireUuidParam(c.req.param("departmentId"), "DepartmentId");
         const field = c.req.param("field");
         const body = await readJsonBody<Record<string, unknown>>(c);
+        if (field === "orderStart") throw new AppError("management.request_invalid", { field });
         const value = requireSalePolicyField(field, body.value, false);
         await gated(sessionId, async (tx) => {
-          if (field === "orderStart")
-            await setDepartmentSalePolicyField(
-              tx,
-              departmentId,
-              "orderStart",
-              value as "table" | "counter",
-            );
-          else if (field === "paidWhen")
+          if (field === "paidWhen")
             await setDepartmentSalePolicyField(
               tx,
               departmentId,

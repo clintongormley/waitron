@@ -433,11 +433,9 @@ export class VenueServiceApi {
     return this.request(`/management-api/zones/${zoneId}`, "PATCH", patch);
   }
 
-  setDepartmentSalePolicyField<K extends keyof Omit<DepartmentSalePolicy, "departmentId">>(
-    departmentId: string,
-    field: K,
-    value: DepartmentSalePolicy[K],
-  ): Promise<void> {
+  setDepartmentSalePolicyField<
+    K extends keyof Omit<DepartmentSalePolicy, "departmentId" | "orderStart">,
+  >(departmentId: string, field: K, value: DepartmentSalePolicy[K]): Promise<void> {
     return this.request(
       `/management-api/venue-service/departments/${departmentId}/sale-policy/${field}`,
       "PATCH",
