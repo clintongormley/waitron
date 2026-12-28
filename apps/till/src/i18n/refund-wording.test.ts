@@ -117,10 +117,10 @@ describe("Give money back replaces the two old buttons in the till's words", () 
 
   it("words the help bubble in Refund's terms", () => {
     expect(helpEn["help.give_money_back"]).toBe(
-      "Refund a guest: for a dish, as goodwill, for a tip or for an overpaid amount. If you close it before it is all refunded, choose the receipt under Open in Find a bill. If it is not there, open Refund on the receipt again on this device.",
+      "Refund a guest: for a dish, as goodwill, for a tip or for an overpaid amount. If you close it before it is all refunded, choose the receipt under Open in Bills. If it is not there, open Refund on the receipt again on this device.",
     );
     expect(helpEs["help.give_money_back"]).toBe(
-      "Devuelve dinero a un cliente: por un plato, por cortesía, la propina o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, elige el ticket en Buscar cuenta → Abiertas. Si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
+      "Devuelve dinero a un cliente: por un plato, por cortesía, la propina o lo pagado de más. Si la cierras antes de que se devuelva todo el dinero, elige el ticket en Cuentas → Abiertas. Si no está, vuelve a abrir Devolución en el ticket en este dispositivo.",
     );
   });
 });
@@ -240,19 +240,20 @@ describe("the Refund window's titles that share a phone's bar with the back link
 });
 
 it.each([
-  ["en-GB", "Find a bill", "Find a bill or receipt"],
-  ["es-ES", "Buscar cuenta", "Buscar cuenta o ticket"],
-  ["ca-ES", "Cerca un compte", "Cerca un compte o tiquet"],
-  ["ca-ES-valencia", "Busca un compte", "Busca un compte o tiquet"],
-  ["gl-ES", "Busca unha conta", "Busca unha conta ou tícket"],
-])("names the bill search in invoice and payment messages in %s", (language, heading, fullName) => {
-  expect(t("find_bill.title", language)).toBe(heading);
-  expect(t("find_bill.open", language)).toBe(fullName);
+  ["en-GB", "Find a bill"],
+  ["es-ES", "Buscar cuenta"],
+  ["ca-ES", "Cerca un compte"],
+  ["ca-ES-valencia", "Busca un compte"],
+  ["gl-ES", "Busca unha conta"],
+  ["eu-ES", "Bilatu kontu bat"],
+])("distinguishes Bills from the destination search in %s", (language, search) => {
+  expect(t("floor.destination_bill_search", language)).toBe(search);
+  const heading = t("floor.bills", language);
   expect(t("bill_pay.items_barred_found", language)).toContain(t("bill_pay.way_items", language));
   const reference = language.startsWith("ca-") ? `«${heading}»` : heading;
   const named = (text: string, from: string) => {
     expect.soft(text, from).toContain(reference);
-    expect.soft(text, from).not.toContain(t("find_bill.open", language));
+    expect.soft(text, from).not.toContain(search);
   };
   named(codeMessage("invoice_delivery.corrective_only", language), "refusal");
   named(helpText("help.give_money_back", language), "help");

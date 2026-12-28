@@ -63,7 +63,7 @@ export const basqueRefunds = {
   "give_back.corrective_emailed_customer":
     "Fakturaren zuzenketa bezeroari bidaliko zaio posta elektronikoz",
   "give_back.corrective_not_sent":
-    "Fakturaren zuzenketa ez da bidaliko. «Bilatu kontu edo tiket bat» atalean egongo da",
+    "Fakturaren zuzenketa ez da bidaliko. «Kontuak» atalean egongo da",
   "give_back.corrective_change": "Aldatu",
   "give_back.corrective_heading": "Fakturaren zuzenketa",
   "give_back.cancellation_printed_a4": "Baliogabetze-faktura: A4an inprimatuko da · {printer}",
@@ -75,7 +75,7 @@ export const basqueRefunds = {
   "give_back.cancellation_emailed_customer":
     "Baliogabetze-faktura bezeroari bidaliko zaio posta elektronikoz",
   "give_back.cancellation_not_sent":
-    "Baliogabetze-faktura ez da bidaliko. «Bilatu kontu edo tiket bat» atalean egongo da",
+    "Baliogabetze-faktura ez da bidaliko. «Kontuak» atalean egongo da",
   "give_back.cancellation_heading": "Baliogabetze-faktura",
   "give_back.corrective_printer_invalid": "Inprimagailu hori jada ez dago erabilgarri.",
   "give_back.corrective_email_unavailable": "Orain ezin da mezu elektronikorik bidali.",
@@ -114,10 +114,8 @@ export const basqueRefunds = {
   "give_back.waiting_amount": "{amount} oraindik zain",
   "give_back.nothing_refunded": "Ez da ezer itzuli",
   "give_back.not_recorded": "Ezin izan da itzulketa erregistratu.",
-  "give_back.print_later_invoice":
-    "Fakturaren zuzenketa «Bilatu kontu edo tiket bat» atalean dago.",
-  "give_back.print_later_cancellation_invoice":
-    "Baliogabetze-faktura «Bilatu kontu edo tiket bat» atalean dago.",
+  "give_back.print_later_invoice": "Fakturaren zuzenketa «Kontuak» atalean dago.",
+  "give_back.print_later_cancellation_invoice": "Baliogabetze-faktura «Kontuak» atalean dago.",
   "give_back.reopened_bill": "Kontua irekita dago oraindik. Ez da itzulketaren dokumentua jaulki.",
   "give_back.printing_on_receipt_not_a4":
     "Fakturaren zuzenketa tiket-inprimagailuan inprimatzen ari da, A4an egin beharrean.",

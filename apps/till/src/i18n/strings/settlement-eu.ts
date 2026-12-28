@@ -78,8 +78,7 @@ export const basqueSettlement = {
   "customer_change.invoice_emailed": "Faktura berria posta elektronikoz bidaliko da · {address}",
   "customer_change.invoice_emailed_customer":
     "Faktura berria bezeroari posta elektronikoz bidaliko zaio",
-  "customer_change.invoice_not_sent":
-    "Faktura berria ez da bidaliko · «Bilatu kontu edo tiket bat» atalean egongo da",
+  "customer_change.invoice_not_sent": "Faktura berria ez da bidaliko · «Kontuak» atalean egongo da",
   "full_invoice.made":
     "Faktura osoa egin da ({number} · {name}). Hemendik inprimatu edo posta elektronikoz bidal dezakezu.",
   "customer_change.correction_unsendable":

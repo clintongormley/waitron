@@ -44,7 +44,6 @@ export const basqueSignInAndShell = {
   "device.type.kds": "Partidetako pantailak",
   "device.type.pos": "Salmenta-puntua",
   "equipment.open": "Hardwarea",
-  "find_bill.open": "Bilatu kontu edo tiket bat",
   "floor.all_zones": "Eremu guztiak",
   "floor.menu_device": "Gailu hau",
   "floor.menu_you": "Zu",

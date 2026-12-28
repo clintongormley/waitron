@@ -882,7 +882,7 @@ export class OrderDestination extends LitElement {
     const free = pickableTables(tables, zones, newOrder).length;
     const picking = this.query !== undefined;
     const pickBill = picking && this.choosingBill;
-    const search = t(pickBill ? "find_bill.title" : "floor.destination_search");
+    const search = t(pickBill ? "floor.destination_bill_search" : "floor.destination_search");
     const insets = this.options.insets();
     return html`<wt-step-sheet
       ${trackDialog()}

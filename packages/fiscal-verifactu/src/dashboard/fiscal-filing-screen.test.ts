@@ -2114,8 +2114,8 @@ describe("replacing a simplified invoice AEAT refused for a future date", () => 
 
   it("says after a sent replacement where to print it, in English and in Spanish", async () => {
     for (const [language, words] of [
-      ["en", "Replacement issued. To print it, open it on a till in Find a bill."],
-      ["es", "Rectificativo emitido. Para imprimirlo, ábrelo en una caja en Buscar cuenta."],
+      ["en", "Replacement issued. To print it, open it on a till in Bills."],
+      ["es", "Rectificativo emitido. Para imprimirlo, ábrelo en una caja en Cuentas."],
     ] as const) {
       setLocale(language);
       const request = replacementServer(futureCase("2026-11-03"));
@@ -2340,7 +2340,7 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
     await vi.waitFor(() => expect(details).toHaveProperty("open", false));
     await vi.waitFor(() =>
       expect(text(screen, "[data-test=replacement-issued]")).toBe(
-        "Factura rectificativa emitida, sin imprimir ni enviar por correo. Para imprimirla o enviarla por correo, ábrela en una caja en Buscar cuenta.",
+        "Factura rectificativa emitida, sin imprimir ni enviar por correo. Para imprimirla o enviarla por correo, ábrela en una caja en Cuentas.",
       ),
     );
   });
@@ -2351,7 +2351,7 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
       [
         "en",
         null,
-        "Replacement issued, not printed or emailed. To print it or email it, open it on a till in Find a bill.",
+        "Replacement issued, not printed or emailed. To print it or email it, open it on a till in Bills.",
       ],
       ["es", "email", "Factura rectificativa emitida. Se está enviando por correo al cliente."],
       ["en", "print", "Replacement issued and sent to the printer."],
@@ -2372,7 +2372,7 @@ describe("replacing a full invoice AEAT refused for a future date", () => {
   it("says after a receipt's replacement how the box sent it, in English and in Spanish", async () => {
     for (const [language, sent, words] of [
       ["en", "email", "Replacement issued. It is being emailed to the customer."],
-      ["en", null, "Replacement issued. To print it, open it on a till in Find a bill."],
+      ["en", null, "Replacement issued. To print it, open it on a till in Bills."],
       ["es", "email", "Rectificativo emitido. Se está enviando por correo al cliente."],
       ["en", "print", "Replacement issued and sent to the printer."],
       ["es", "print", "Rectificativo emitido y enviado a la impresora."],

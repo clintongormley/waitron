@@ -209,7 +209,7 @@ it("keeps the pending-transfer count grammatical for one transfer", () => {
 });
 
 it("uses the Valencian search action for Find a bill", () => {
-  expect(t("find_bill.open", "ca-ES-valencia")).toBe("Busca un compte o tiquet");
+  expect(t("floor.destination_bill_search", "ca-ES-valencia")).toBe("Busca un compte");
 });
 
 it("selects a Valencian name, otherwise the Catalan or English name", () => {

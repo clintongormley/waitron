@@ -32,7 +32,7 @@ export const basqueFloor = {
   "find_page.order_number": "{number}. zk.",
   "order.was_numbers": "(lehen: {numbers})",
   "station.counter": "Mostradorea",
-  "find_bill.title": "Bilatu kontu bat",
+  "floor.destination_bill_search": "Bilatu kontu bat",
   "menu.clear_search": "Garbitu bilaketa",
   "action.back_to_floor": "Itzuli mahaietara",
   "action.pay": "Kobratu",

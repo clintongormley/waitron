@@ -49,8 +49,7 @@ export const basquePay = {
     "Mostradoreko eskaeraren tiketa jaulki bada, ordainketa hauek onartzen ditu: «Zenbateko bat», «Banatu zati berdinetan» edo «Kontu osoa».",
   "bill_pay.items_barred_counter_prepay":
     "Prestatu aurretik ordaintzen den eremu bateko mostradoreko eskaerak ordainketa hauek onartzen ditu: «Zenbateko bat», «Banatu zati berdinetan» edo «Kontu osoa».",
-  "bill_pay.items_barred_found":
-    "«Platerak» ez dago erabilgarri «Bilatu kontu edo tiket bat» atalean.",
+  "bill_pay.items_barred_found": "«Platerak» ez dago erabilgarri «Kontuak» atalean.",
   "bill_pay.items_required": "Aukeratu gutxienez plater bat.",
   "bill_pay.paying_portions": "Ordainduko dituen zatiak",
   "bill_pay.amount": "Zenbatekoa",

@@ -419,7 +419,7 @@ const tillSharedTableKeys = new Set([
   "station.counter",
   "table.bill_to_pay",
   "bill_pay.overpaid",
-  "find_bill.title",
+  "floor.destination_bill_search",
   "menu.clear_search",
   "department_transfer.accept_from",
   "department_transfer.incoming",
@@ -991,7 +991,7 @@ it.each(["ca-ES", "ca-ES-valencia", "gl-ES"])(
       "help.deferred_close": deferred,
       "help.give_money_back": refund,
     });
-    expect(refund).toContain(`«${tillText("find_bill.title", locale)}»`);
+    expect(refund).toContain(`«${tillText("floor.bills", locale)}»`);
     expect(refund).toContain(`«${tillText("find_page.refund", locale)}»`);
   },
 );
@@ -4899,10 +4899,10 @@ it("joins advance invoices in the language of the Basque refusal", () => {
     "T-4 eta T-8",
   );
 });
-it("uses the Basque Find and Refund labels in settlement help", () => {
+it("uses the Basque Bills and Refund labels in settlement help", () => {
   const words = tillCatalogues["eu-ES"];
   const help = tillHelpText("help.give_money_back", "eu-ES");
-  expect(help).toContain("«" + words["find_bill.open"] + "»");
+  expect(help).toContain("«" + words["floor.bills"] + "»");
   expect(help).toContain("«" + words["give_back.title"] + "»");
 });
 
@@ -5046,7 +5046,7 @@ it("quotes the Basque till controls in Dashboard alerts", () => {
     "«" + words["floor.close_drawer"] + "»",
   );
   expect(ALERT_MESSAGES["invoice_correction.unfinished"]!["eu-ES"]).toContain(
-    "«" + words["find_bill.open"] + "»",
+    "«" + words["floor.bills"] + "»",
   );
 });
 
