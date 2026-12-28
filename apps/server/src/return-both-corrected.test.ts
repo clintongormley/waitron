@@ -41,6 +41,8 @@ import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { deferredCloseVenue } from "./testing/deferred-close-fixture.js";
 import { readFindBills } from "./find-bill-bills.js";
 import { parseBillsQuery, parseTransactionsQuery } from "./find-bill-query.js";
+import { returnMoney, warnMissingMoney } from "./return-money-alert.js";
+import { reopenedBillMoney } from "./reopened-bill-money.js";
 import { readBillEditState } from "./bill-editing.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
@@ -1921,6 +1923,103 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
     ],
   };
 
+  async function tableBalance(box: BillVenue, billId: string) {
+    const { partyId } = partyOf(box, billId);
+    return (await send(box.app, box.cookie, "GET", `/api/parties/${partyId}/bills`)).json;
+  }
+
+  it("A2473 refuses a second payout after a refund from the deposit", async () => {
+    const { bill } = await withDeposit();
+    const { venue, billId, paid } = bill;
+    const spare = await switched(bill, async () => {
+      await takeOff(venue, billId);
+      await printIfOpen(venue, billId);
+    });
+    await comesBack(venue, spare);
+    ok(await reopenInPlace(spare, billId));
+    expect(await money(spare, billId)).toBe("open 60.50 71.50 -11.00 11.00");
+    const payout = () => refundAsManager(spare, billId, paid, "11.00", { overpaid: true });
+    ok(await payout());
+    expect.soft(await money(spare, billId)).toBe("open 60.50 60.50 0.00 0.00");
+    expect(await payout()).toMatchObject({
+      status: 409,
+      json: { code: "bill.overpaid_changed", params: { overpaid: "0.00" } },
+    });
+  });
+
+  it("A2473 counts refunds before and after the last copy once", async () => {
+    const bill = await paid37();
+    await goodwill(bill, "3.00");
+    const spare = await switched(bill, () => goodwill(bill));
+    await comesBack(bill.venue, spare);
+    expect(corrections(spare)).toEqual(["old -3.00", "old -5.00"]);
+    ok(await reopenInPlace(spare, bill.billId));
+    const url = `/api/working-orders/${bill.billId}/payments`;
+    expect((await send(spare.app, spare.cookie, "GET", url)).json).toMatchObject({
+      alreadyRefunded: "3.00",
+      total: "32.00",
+      received: "32.00",
+      outstanding: "0.00",
+      overpaid: "0.00",
+    });
+    expect(await tableBalance(spare, bill.billId)).toMatchObject([{ total: "32.00" }]);
+    ok(await printReopened(spare, bill.billId));
+    expect(await money(spare, bill.billId)).toBe("settled 29.00 29.00 0.00 0.00");
+  });
+
+  it("A2473 counts the deposit once after a returned refund on the balance", async () => {
+    const { bill } = await withDeposit();
+    const { venue, billId, saleId } = bill;
+    const spare = await switched(bill, () => refund(venue, saleId, "5.00"));
+    await comesBack(venue, spare);
+    ok(await reopenInPlace(spare, billId));
+    expect.soft(await money(spare, billId)).toBe("open 66.50 66.50 0.00 0.00");
+    expect
+      .soft(await tableBalance(spare, billId))
+      .toMatchObject([{ workingOrderId: billId, total: "66.50", outstanding: "0.00" }]);
+    ok(await printReopened(spare, billId));
+    expect(await money(spare, billId)).toBe("settled 66.50 66.50 0.00 0.00");
+  });
+
+  it("A2473 Pay agrees with close after the other box gave back 5.00", async () => {
+    const bill = await paid37();
+    const { billId } = bill;
+    const spare = await switched(bill, () => goodwill(bill));
+    await comesBack(bill.venue, spare);
+    ok(await reopenInPlace(spare, billId));
+    expect.soft(await money(spare, billId)).toBe("open 32.00 32.00 0.00 0.00");
+    expect(await tableBalance(spare, billId)).toMatchObject([
+      { workingOrderId: billId, total: "32.00", outstanding: "0.00" },
+    ]);
+    const grouped = await inTx(spare, (tx) => reopenedBillMoney(tx, [billId]));
+    expect(grouped.get(billId)).toEqual({
+      due: 3200,
+      kept: 3200,
+      owed: 0,
+      returnedAdjustment: -500,
+    });
+    const answer = await send(
+      spare.app,
+      spare.cookie,
+      "POST",
+      `/api/working-orders/${billId}/payments`,
+      {
+        submissionId: randomUUID(),
+        kind: "contribution",
+        amount: "5.00",
+        method: "cash",
+        tendered: "5.00",
+        applied: "5.00",
+        tip: "0.00",
+        expectedEdit: await inTx(spare, (tx) => readBillEditState(tx, billId)),
+      },
+    );
+    expect(answer.json.code).toBe("bill.nothing_outstanding");
+    ok(await printReopened(spare, billId));
+    expect(await money(spare, billId)).toBe("settled 32.00 32.00 0.00 0.00");
+    expect(corrections(spare)).toEqual(["old -5.00"]);
+  });
+
   describe("open with a dish off at the last copy, untouched here", () => {
     /** Paid, with a dish off, then `last` done on the old box and its records brought here. */
     const backAfter = async (last: (bill: Bill) => Promise<unknown>) => {
@@ -1932,21 +2031,61 @@ describe("a bill the old box corrected, whose records came back (A2463)", () => 
       return { bill, spare };
     };
 
+    it("A2473 Steak shows the missing cash in Alerts and counts only payments held here", async () => {
+      const { bill, spare } = await backAfter(AFTER["sold a steak"]![0]);
+      const { billId } = bill;
+      const returned = await inTx(bill.venue, returnMoney);
+      await inTx(spare, (tx) => warnMissingMoney(tx, returned.money, new Date(), () => {}));
+      expect.soft(await inTx(spare, listOpenIncidents)).toContainEqual(
+        expect.objectContaining({
+          code: "bill.returned_payment_conflict",
+          params: expect.objectContaining({
+            lines: expect.arrayContaining([
+              expect.objectContaining({
+                orderId: billId,
+                cents: 1300,
+                method: "cash",
+                refunded: false,
+              }),
+            ]),
+          }),
+        }),
+      );
+      expect(await money(spare, billId)).toBe("open 50.00 37.00 13.00 0.00");
+      expect(await tableBalance(spare, billId)).toMatchObject([
+        { workingOrderId: billId, total: "50.00", outstanding: "13.00" },
+      ]);
+      await sale.payPart(spare, billId, { cash: "13.00" });
+      expect(await money(spare, billId)).toBe("settled 50.00 50.00 0.00 0.00");
+      expect(corrections(spare)).toEqual(["old 13.00"]);
+    });
+
     it("closes by the button that takes 0.00, filing nothing over the old box's correction", async () => {
       const { bill, spare } = await backAfter(giveBack);
 
-      const answer = await pressClose(spare, spare.cookie, bill.billId);
-
-      ok(answer);
-      expect(answer.json).not.toHaveProperty("correction");
-      expect(corrections(spare)).toEqual(["old -12.00"]);
-      expect(isOpen(spare, bill.billId)).toBe(false);
-      expect(await money(spare, bill.billId)).toBe("settled 25.00 25.00 0.00 0.00");
+      for (let press = 1; press <= 2; press++) {
+        const answer = await pressClose(spare, spare.cookie, bill.billId);
+        ok(answer);
+        expect(answer.json.outcome).toBe("settled");
+        expect(answer.json).not.toHaveProperty("correction");
+        expect(corrections(spare)).toEqual(["old -12.00"]);
+        expect(isOpen(spare, bill.billId)).toBe(false);
+        expect(await money(spare, bill.billId)).toBe("settled 25.00 25.00 0.00 0.00");
+      }
     });
 
-    it("answers a repeat press as the first, filing nothing, though the old box then sold a beer", async () => {
+    it("refuses zero with the beer still owing and answers both presses after Print", async () => {
       const [last, old] = AFTER["gave it back, then sold a beer"]!;
       const { bill, spare } = await backAfter(last);
+
+      expect(await money(spare, bill.billId)).toBe("open 28.00 25.00 3.00 0.00");
+      expect(await pressClose(spare, spare.cookie, bill.billId)).toMatchObject({
+        status: 400,
+        json: { code: "management.request_invalid", params: { field: "amount" } },
+      });
+      expect(isOpen(spare, bill.billId)).toBe(true);
+      expect(corrections(spare)).toEqual(old.map((amount) => `old ${amount}`));
+      ok(await printReopened(spare, bill.billId));
 
       for (let press = 1; press <= 2; press++) {
         const { status, json } = await pressClose(spare, spare.cookie, bill.billId);

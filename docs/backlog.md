@@ -1034,6 +1034,9 @@ Not in any track until the standalone primary is done.
   In server tests the new box can refund €5 against a full invoice or replacement issued only on
   the old box. Oversized returns can still omit the dishes. Bill payments and tip history stay
   behind. After an emergency switch, the Alerts page lists missing payments and refunds.
+  In server tests, reopening an unchanged €37 bill after a €5 refund on the old box shows
+  €32 paid and nothing due. Check the printed full invoice and the missing €9.50 overpayment
+  when correction lines return (A2473).
   Top sellers and category sales can overstate sales after a refund on the old box (A2463).
   [Detail](backlog/replication-cloud.md#a1342-return-a-stopped-boxs-records-before-reset)
 

@@ -29,8 +29,14 @@ export async function readReturnedCorrections(
   tx: Transaction,
   billId: string,
   invoiceId: SaleId,
-): Promise<{ some: boolean; closedThere: boolean; dishesClosedThere: boolean }> {
-  const { some, closes, proofs, copied, answered, changed } = tx.get<{
+): Promise<{
+  deltaCents: number;
+  some: boolean;
+  closedThere: boolean;
+  dishesClosedThere: boolean;
+}> {
+  const { deltaCents, some, closes, proofs, copied, answered, changed } = tx.get<{
+    deltaCents: number;
     some: number;
     closes: number;
     proofs: number;
@@ -38,7 +44,7 @@ export async function readReturnedCorrections(
     answered: number;
     changed: number;
   }>(
-    sql`select count(c.id) as some, count(a.operation_id) as closes,
+    sql`select coalesce(sum(c.total), 0) as deltaCents, count(c.id) as some, count(a.operation_id) as closes,
         count(a.operation_id) filter (where not exists (select 1 from bill_payments p
           join bill_advances d on d.bill_payment_id = p.id
           join sales o on ${correctivesOf(sql`o`, sql`d.advance_sale_id`)}
@@ -65,6 +71,7 @@ export async function readReturnedCorrections(
   )!;
   const same = closes > 0 && copied === (await billFingerprints(tx, [billId])).get(billId);
   return {
+    deltaCents,
     some: some > 0 && !answered && !changed,
     closedThere: proofs > 0 && same,
     dishesClosedThere: same,

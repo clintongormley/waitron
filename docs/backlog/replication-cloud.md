@@ -437,6 +437,19 @@ category sales counted two steaks (€45.46 net), up from one (€22.73 net). Re
 lines together with `invoice_corrections`. Recheck correction reprints and further refunds
 ([A2420 checks, 26 December](../superpowers/plans/2026-12-26-i-a2420-return-invoices.md)).
 
+**A2473.** Recheck Pay when correction lines return. For a €50 bill with €37 recorded here,
+the €13 cash payment on the old box appears in Alerts and €13 remains due here. Check that
+a corrected full invoice lists its own dishes on paper. When the old box reduced a €30 bill
+to €20.50 after the last copy, the spare missed the €9.50 in Overpaid. Check with and without
+a copy of the bill.
+
+**A2530. Recheck edits after a refund.** After a €5 refund on a €37 bill, adding a €3 beer
+on the spare can put €8 due on Pay.
+Adding that beer to the €50 bill can turn €13 due into €9 overpaid. Print refused both
+edits in server tests on 28 December. Also check a deposit bill open at the last copy.
+If the old box returned €11 and then €5 more, does Pay still ask for €5 after staff
+answer the copied bill question?
+
 From any other box a late restatement is refused at every retry if the stored one is by differences or restates the
 same version, and the earlier boxes' batches after it are not sent. The old box's own restatement of an earlier box's
 correction is refused until the main box has accepted the earlier boxes' records. Where the late
