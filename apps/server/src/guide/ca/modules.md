@@ -76,7 +76,7 @@ No pot ser posterior a avui. Tria **Senyal** per als diners que garanteixen la r
 **Pagament a compte** per als diners pagats a compte del menjar; no n’hi ha cap de triat fins que
 en tries un.
 
-A **On han entrat els diners**, tria el calaix on vas guardar l’efectiu. Waitron l’obre si has rebut el pagament avui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia.
+A **On han entrat els diners**, tria **Efectiu** i el calaix on vas guardar l’efectiu. Waitron l’obre si has rebut el pagament avui. Per a una transferència o si vas guardar l’efectiu en un altre lloc, tria **Fora de Waitron**. El recompte de caixa no canvia. Pots afegir la referència de la transferència a **Nota**.
 
 Tria **Imprimeix el tiquet** i una **Impressora de tiquets**, o **Envia per correu** i introdueix
 l’adreça. La llista s’obre amb la impressora del mateix local, si n’hi ha una triada
@@ -124,10 +124,9 @@ quant retornar al client. Retornes tot el que queda. Waitron rectifica a zero el
 moment. **Retornar…** necessita **Gestiona les reserves** i **Emet rebuts i factures
 rectificatius**.
 
-Per a tots dos retorns també necessites **Fes devolucions en efectiu**. A **D’on surten els diners**,
-tria el calaix d’on treus l’efectiu. La llista comença on va entrar el pagament. Si els pagaments van entrar en llocs diferents o el calaix ja no està disponible, tria d’on surten els diners. Comprova la selecció abans de confirmar. Si has retornat els diners per un altre mitjà,
-tria **Fora de Waitron** per registrar-ho sense obrir cap calaix. Si no hi ha calaixos,
-només veuràs **Fora de Waitron**.
+Per a tots dos retorns també necessites **Fes devolucions en efectiu**. Comprova el mètode abans de confirmar.
+Tria **Efectiu** i el calaix d’on treus els diners. Si ja els has retornat per un altre mitjà,
+tria **Fora de Waitron**. Pots afegir una referència a **Nota**.
 
 El tiquet o la factura corregits s’envien per correu a l’adreça on es va enviar l’original. Si
 l’original no es va enviar per correu, s’imprimeixen a la impressora de tiquets del local (un tiquet)

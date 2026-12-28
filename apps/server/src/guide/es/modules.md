@@ -72,7 +72,7 @@ en que recibiste el dinero, que no puede ser posterior a hoy. Elige **Señal** p
 que garantiza la reserva, o **Pago a cuenta** para el dinero que se paga a cuenta de la comida;
 ninguno está elegido hasta que eliges uno.
 
-En **Dónde entró el dinero**, elige el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia.
+En **Dónde entró el dinero**, elige **Efectivo** y el cajón en el que guardaste el efectivo. Waitron lo abre si recibiste el pago hoy. Para una transferencia o si guardaste el efectivo en otro sitio, elige **Fuera de Waitron**. El recuento de caja no cambia. Puedes añadir la referencia de la transferencia en **Nota**.
 
 Elige **Imprimir ticket** y una **Impresora de tickets**, o **Enviar por correo** e introduce la
 dirección. La lista se abre con la impresora del propio local, si hay una elegida
@@ -120,9 +120,9 @@ el menú de la fila de la reserva, por ejemplo **Devolver la señal de 40,00 €
 cuánto devolver al cliente. Devuelves todo lo que queda. Waitron rectifica a cero el ticket o la factura del pago en ese
 momento. **Devolver…** necesita **Gestionar reservas** y **Emitir tickets y facturas rectificativos**.
 
-Para ambas devoluciones también necesitas **Dar devoluciones en efectivo**. En **De dónde sale el dinero**,
-elige el cajón del que sacas el efectivo. La lista empieza en el lugar donde entró el pago. Si los pagos entraron en lugares distintos o el cajón ya no está disponible, elige de dónde sale el dinero. Comprueba la elección antes de confirmar. Si devolviste el dinero por otro medio, elige **Fuera de Waitron**
-para registrarlo sin abrir un cajón. Si no hay cajones, solo verás **Fuera de Waitron**.
+Para ambas devoluciones también necesitas **Dar devoluciones en efectivo**. Comprueba el método antes de confirmar.
+Elige **Efectivo** y el cajón del que sacas el dinero. Si ya lo devolviste por otro medio,
+elige **Fuera de Waitron**. Puedes añadir una referencia en **Nota**.
 
 El ticket o la factura corregidos se envían por correo a la dirección a la que se envió el
 original. Si el original no se envió por correo, se imprimen en la impresora de tickets del local (un ticket)

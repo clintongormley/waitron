@@ -79,7 +79,7 @@ en **Data de cobramento**, o día en que recibiches os cartos, que non pode ser 
 Escolle **Sinal** se os cartos garanten a reserva ou **Pagamento a conta** se adiantan parte
 do custo da comida. Ningún dos dous vén marcado.
 
-En **Onde entraron os cartos**, escolle o caixón no que gardaches o efectivo. Waitron ábreo se recibiches o pagamento hoxe. Para unha transferencia ou se gardaches o efectivo noutro sitio, escolle **Fóra de Waitron**. O reconto de caixa non cambia.
+En **Onde entraron os cartos**, escolle **Efectivo** e o caixón no que gardaches o efectivo. Waitron ábreo se recibiches o pagamento hoxe. Para unha transferencia ou se gardaches o efectivo noutro sitio, escolle **Fóra de Waitron**. O reconto de caixa non cambia. Podes engadir a referencia da transferencia en **Nota**.
 
 Escolle **Imprime o tícket** e unha **Impresora de tíckets**, ou **Envía por correo** e introduce
 o enderezo. A lista ábrese coa impresora do propio local se hai unha escollida
@@ -127,9 +127,9 @@ Nun móbil, está no menú da fila da reserva, por exemplo **Devolver o sinal de
 decontado o tícket ou a factura do pagamento para deixar o importe a cero. Para usar **Devolver…**
 precisas **Xestiona reservas** e **Emite tíckets e facturas rectificativas**.
 
-Para ambas as devolucións tamén precisas **Fai devolucións en efectivo**. En **De onde saen os cartos**,
-escolle o caixón do que sacas o efectivo. A lista comeza onde entrou o pagamento. Se os pagamentos entraron en lugares distintos ou o caixón xa non está dispoñible, escolle de onde saen os cartos. Comproba a elección antes de confirmar. Se devolviches os cartos por outro medio, escolle **Fóra de Waitron**
-para rexistralo sen abrir ningún caixón. Se non hai caixóns, só verás **Fóra de Waitron**.
+Para ambas as devolucións tamén precisas **Fai devolucións en efectivo**. Comproba o método antes de confirmar.
+Escolle **Efectivo** e o caixón do que sacas os cartos. Se xa os devolviches por outro medio,
+escolle **Fóra de Waitron**. Podes engadir unha referencia en **Nota**.
 
 A rectificación envíase ao mesmo enderezo que o orixinal. Se non se enviou por correo,
 imprímese na impresora de tíckets do local para un tícket ou na de facturas para unha factura

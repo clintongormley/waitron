@@ -71,7 +71,7 @@ on**, the day you received the money, which cannot be after today. Choose **Depo
 holds the booking, or **Advance payment** for money paid towards the meal; neither is chosen until
 you pick one.
 
-In **Where the money went**, choose the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged.
+In **Where the money went**, choose **Cash** and the drawer you put the cash in. Waitron opens it for payments received today. For a transfer or cash kept elsewhere, choose **Outside Waitron**. This leaves the cash count unchanged. You can add a transfer reference in **Note**.
 
 Choose **Print receipt** and a **Receipt printer**, or **Email receipt** and enter the address. The
 list starts on the venue's own printer when one is set
@@ -116,9 +116,9 @@ booking's row menu, for example **Refund €40.00 deposit…**. It opens a dialo
 how much to refund to the guest. You refund the whole amount left. Waitron corrects the payment's receipt or invoice to zero straight away. **Refund…** needs
 **Manage bookings** and **Issue corrective receipts and invoices**.
 
-For either refund you also need **Give cash refunds**. Under **Where the money comes from**,
-choose the drawer you take the cash from. The list starts where the payment came in. If the payments came in at different places or the drawer is unavailable, choose where to refund them. Check the choice before you confirm. If you returned the money another way, choose **Outside
-Waitron** to record it without opening a drawer. With no drawers, you see only **Outside Waitron**.
+For either refund you also need **Give cash refunds**. Check the selected method before you confirm.
+Choose **Cash** and the drawer you take the money from. If you already returned the money another way,
+choose **Outside Waitron**. You can add a reference in **Note**.
 
 The corrected receipt or invoice is emailed to the address the original was emailed to. If the
 original was not emailed, it prints on the venue's receipt printer (a receipt) or invoice printer (a full invoice)
