@@ -32,7 +32,8 @@ export function listedRefundsById<T extends Pick<ListedRefund, "providerRefundRe
 
 /** Those of `listed` this box did not send and has not recorded; none while a card refund of its
  * own waits for its answer, as one of them could be that one. A refund of ours confirmed by hand
- * has no provider id, so ours is told from an equal one by when it was sent. */
+ * has no provider id, so ours is told from an equal one by when it was sent. So is one staff made in
+ * the provider's app and recorded as Outside Waitron. */
 export async function newProviderRefunds(
   tx: Transaction,
   payment: Pick<typeof payments.$inferSelect, "id" | "provider" | "paymentRef" | "billPaymentId">,
@@ -55,7 +56,10 @@ export async function newProviderRefunds(
   );
   for (const refund of ours) fresh.delete(refund.providerRefundRef ?? "");
   for (const ref of await recordedRefundRefs(tx, payment.billPaymentId!)) fresh.delete(ref);
-  for (const own of unlisted) {
+  const outside = (await refundsOfPayments(tx, [payment.billPaymentId!])).filter(
+    (refund) => refund.method === "outside_waitron" && refund.state === "completed",
+  );
+  for (const own of [...unlisted, ...outside]) {
     const equal = [...fresh.values()]
       .filter(
         (refund) =>
@@ -64,7 +68,9 @@ export async function newProviderRefunds(
       )
       .sort((a, b) => a.at.getTime() - b.at.getTime());
     // The provider's clock can run behind the box's, so one just before the send can be ours.
-    const mine = equal.find((refund) => refund.at.toISOString() >= own.sentAt!) ?? equal.at(-1);
+    const mine =
+      equal.find((refund) => refund.at.toISOString() >= (own.sentAt ?? own.createdAt)) ??
+      equal.at(-1);
     if (mine) fresh.delete(mine.providerRefundRef);
   }
   return [...fresh.values()];
