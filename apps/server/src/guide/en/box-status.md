@@ -441,11 +441,11 @@ The box emails everyone who can manage the system and has an email address when:
 - it set its own clock, or tried to and could not confirm the change took;
 - it deleted old backups to make room;
 - a backup was not made for lack of room;
-- a scheduled backup is overdue and the last good one there is over two days old. After a day with
-  the box on, you can get this email even if no failure was recorded. If no backup has succeeded
-  there, the two days count from the first failure. You get another email when a backup is saved
-  there again. For a continuous copy or a copy on the spare box, you get a warning after sustained
-  trouble and another email when the copy catches up.
+- a scheduled backup to one place is overdue and the last good one there is over two days old.
+  After a day with the box on, you can get this email even if no failure was recorded. If no backup
+  has succeeded there, the two days count from the first failure. You get another email when a
+  backup is saved there again. For a continuous copy or a copy on the spare box, you get a warning
+  if the problem lasts, and another email when the copy catches up.
 
 When somebody [downloads a backup](backups.md#download), the box also emails every administrator with
 an email address.

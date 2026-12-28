@@ -437,10 +437,10 @@ O servidor envía un correo a quen pode xestionar o sistema e ten enderezo de co
 - O servidor axustou o reloxo ou tentouno e non puido confirmar o cambio.
 - Eliminou copias antigas para facer sitio.
 - Non se fixo unha copia por falta de espazo.
-- Unha copia programada leva atraso e a última correcta nese sitio ten máis de dous días. Tras un
-  día co servidor acendido, podes recibir o correo aínda que non se rexistrase ningún fallo. Se
-  nunca se gardou alí unha copia, os dous días contan desde o primeiro fallo. Recibirás outro
-  correo cando se garde alí unha copia. Para a copia continua ou a do servidor de reserva,
+- Unha copia programada nun sitio leva atraso e a última correcta nese sitio ten máis de dous días.
+  Tras un día co servidor acendido, podes recibir o correo aínda que non se rexistrase ningún
+  fallo. Se nunca se gardou alí unha copia, os dous días contan desde o primeiro fallo. Recibirás
+  outro correo cando se garde alí unha copia. Para a copia continua ou a do servidor de reserva,
   recibirás un aviso se o problema persiste e outro cando a copia se poña ao día.
 
 Cando alguén [descarga unha copia de seguridade](backups.md#download), o servidor tamén envía un correo

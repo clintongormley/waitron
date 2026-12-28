@@ -225,7 +225,8 @@ export class BackupSupervisor {
   #backends: StorageBackend[] = [];
   #db: VenueDatabase | undefined;
   #config: BackupConfig | undefined;
-  #openFailed = false;
+  #unopened:
+    Pick<BackupRuntimeStatus, "revision" | "destinations" | "cloud" | "schedule"> | undefined;
   #loadErrorCode: string | null = null;
   #loadFailures: LoadFailure[] = [];
   #lastCleanLoadAt: string | null = null;
@@ -287,7 +288,7 @@ export class BackupSupervisor {
         this.#lastCleanLoadAt = this.#now().toISOString();
         cfg = loaded;
       }
-      this.#openFailed = false;
+      this.#unopened = undefined;
       this.#config = cfg;
       this.#statusClients.keepOnly(cfg?.enabled === true ? cfg.destinations : []);
       this.#sweep = new Map();
@@ -313,7 +314,8 @@ export class BackupSupervisor {
         db = await openVenue(this.#deps.venueDir);
       } catch (err) {
         if (db !== undefined) await db.close().catch(() => {});
-        this.#openFailed = true;
+        const { revision, destinations, cloud, schedule } = this.current();
+        this.#unopened = { revision, destinations, ...(cloud && { cloud }), schedule };
         this.#deps.log("error", "backup.disabled_open_failed", { errorCode: codeOf(err) });
         this.#config = undefined;
         this.#statusClients.keepOnly([]);
@@ -701,25 +703,26 @@ export class BackupSupervisor {
   }
 
   get openFailed(): boolean {
-    return this.#openFailed;
+    return this.#unopened !== undefined;
+  }
+
+  watchSettings(): BackupRuntimeStatus {
+    return { ...this.current(), ...this.#unopened };
   }
 
   get runStartedAt(): string | undefined {
     return this.#schedule?.activeRun?.startedAt;
   }
 
-  plannedAfter(cfg: BackupConfig | undefined = this.#config): PlannedAfter | undefined {
-    if (!cfg) return undefined;
+  plannedAfter(
+    schedule = this.#config?.schedule ?? this.#unopened?.schedule,
+  ): PlannedAfter | undefined {
+    if (!schedule) return undefined;
     // One read shared by every destination: the alerts route calls this inside a transaction, where
     // queries must not run side by side.
     let clock: Promise<ScheduleClock> | undefined;
     return async (last) =>
-      nextFireMs(
-        cfg.schedule,
-        await (clock ??= this.#deps.readClock()),
-        last,
-        this.#deps.jitterSeed,
-      );
+      nextFireMs(schedule, await (clock ??= this.#deps.readClock()), last, this.#deps.jitterSeed);
   }
 
   get running(): boolean {
@@ -771,7 +774,7 @@ export class BackupSupervisor {
         archiveUnderCurrentKey: archiveUnderCurrentKey(),
       };
     const now = this.#now();
-    const planned = this.plannedAfter(cfg)!;
+    const planned = this.plannedAfter(cfg.schedule)!;
     const { writtenAt } = cfg;
     const firstNotDue = async () =>
       writtenAt !== undefined &&

@@ -138,7 +138,7 @@ async function start(): Promise<void> {
       readStream: () => stream,
       readSpare: () => readSpare(),
       supervisor: {
-        current: () =>
+        watchSettings: () =>
           ({
             enabled: true,
             isPrimary: primary,
@@ -162,7 +162,7 @@ async function start(): Promise<void> {
         duringStatusRead();
         if (current.loadErrorCode)
           return { configured: false, loadErrorCode: current.loadErrorCode };
-        if (ids.length === 0) return { configured: false };
+        if (openFailed || ids.length === 0) return { configured: false };
         return {
           configured: true,
           destinations: await Promise.all(
@@ -410,10 +410,38 @@ describe("when a backup has stopped", () => {
   it("warns if the backup database cannot open after a good backup", async () => {
     await run({ bucket: "ok" });
     await off(3 * DAY);
-    current = { enabled: false, revision: null };
-    ids = [];
     openFailed = true;
     await on(DAY);
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it("a failed open confirms a saved failure only for the remaining place", async () => {
+    ids = ["primary", "bucket"];
+    await run({ primary: "ok", bucket: "ok" });
+    await run({ primary: "fails", bucket: "fails" });
+    await off(3 * DAY);
+    ids = ["bucket"];
+    openFailed = true;
+    await on(HOUR);
+    expect(sent.map((m) => m.text)).toEqual([
+      `Not working:\n\nOff-box storage: last good backup 21 Dec 2026.${LINK}`,
+    ]);
+  });
+
+  it("without a good backup a restart still needs a fresh failure", async () => {
+    await run({ bucket: "fails" });
+    await off(3 * DAY);
+    await on(DAY);
+    expect(sent).toEqual([]);
+    await run({ bucket: "fails" });
+    expect(subjects()).toEqual([STOPPED]);
+  });
+
+  it("daily Cloud does not wait for the folder schedule", async () => {
+    ids = ["cloud"];
+    await run({ cloud: "ok" });
+    planned = async () => now.getTime();
+    await on(2 * DAY);
     expect(subjects()).toEqual([STOPPED]);
   });
 

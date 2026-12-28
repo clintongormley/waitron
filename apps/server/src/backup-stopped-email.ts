@@ -61,7 +61,10 @@ export const BACKUP_WATCH = defineSettingsDocument<BackupWatch>({
 
 export type BackupReads = Parameters<typeof backupAlertSource>[0] & {
   monotonicMs?: () => number;
-  supervisor: Pick<BackupSupervisor, "current" | "runStartedAt" | "openFailed" | "plannedAfter">;
+  supervisor: Pick<
+    BackupSupervisor,
+    "watchSettings" | "runStartedAt" | "openFailed" | "plannedAfter"
+  >;
   nodeId: string;
   readInstallationStart: () => Promise<Date | null>;
 };
@@ -167,7 +170,7 @@ export function createBackupWatch(
     const { outcomes } = deps;
     const now = deps.now();
     const nowIso = now.toISOString();
-    const settings = deps.supervisor.current();
+    const settings = deps.supervisor.watchSettings();
     const stopped =
       outcomes.runStopped?.code === "backup.settings_changed" ? undefined : outcomes.runStopped;
     const failedAt = (id: string) =>
@@ -247,7 +250,7 @@ export function createBackupWatch(
 
     await withTransaction(deps.db, async (tx) => {
       if (!deps.isPrimary()) return;
-      if (deps.supervisor.current().revision !== settings.revision) return;
+      if (deps.supervisor.watchSettings().revision !== settings.revision) return;
       const queue = async (
         key: string,
         people: string[],

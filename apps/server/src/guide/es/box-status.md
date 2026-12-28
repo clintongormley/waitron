@@ -481,11 +481,12 @@ correo cuando:
 - puso su propio reloj en hora, o lo intentó y no pudo confirmar que el cambio se aplicara;
 - borró copias de seguridad antiguas para hacer sitio;
 - no se hizo una copia de seguridad por falta de espacio;
-- una copia programada se retrasa y la última correcta en ese sitio tiene más de dos días. Tras un
-  día con el servidor encendido, puedes recibir el correo aunque no se haya registrado ningún
-  fallo. Si nunca se ha guardado una copia allí, los dos días cuentan desde el primer fallo.
-  Recibes otro correo cuando se guarda una copia allí. Para la copia continua o la del servidor de
-  reserva, recibes un aviso si el problema persiste y otro cuando la copia se pone al día.
+- una copia programada en un sitio se retrasa y la última correcta en ese sitio tiene más de dos
+  días. Tras un día con el servidor encendido, puedes recibir el correo aunque no se haya
+  registrado ningún fallo. Si nunca se ha guardado una copia allí, los dos días cuentan desde el
+  primer fallo. Recibes otro correo cuando se guarda una copia allí. Para la copia continua o la
+  del servidor de reserva, recibes un aviso si el problema persiste y otro cuando la copia se pone
+  al día.
 
 Cuando alguien [descarga una copia de seguridad](backups.md#download), el servidor también envía un
 correo a todos los administradores que tengan dirección de correo.
