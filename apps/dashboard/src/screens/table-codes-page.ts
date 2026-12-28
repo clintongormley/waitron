@@ -118,6 +118,12 @@ export class TableCodesPage extends LitElement {
       :host {
         display: block;
       }
+      wt-data-table[phone-rows]::part(phone-row-end) {
+        flex: none;
+        max-inline-size: 55%;
+        text-align: end;
+        text-wrap: wrap;
+      }
       .read-failure {
         margin-block-end: var(--wt-space-3);
       }

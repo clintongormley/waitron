@@ -53,16 +53,14 @@ export class TableCodesZoneDialog extends LitElement {
         text-wrap: balance;
       }
       .group,
-      .buttons {
-        display: grid;
-        gap: var(--wt-space-3);
-      }
-
+      .buttons,
       .choices {
         display: grid;
         gap: var(--wt-space-2);
+      }
+      .choices {
         text-wrap: balance;
-        --wt-alternative-divider-margin: 0;
+        --wt-alternative-divider-margin: var(--wt-space-1);
       }
       .choices > p:first-child {
         margin-block-end: var(--wt-space-2);
