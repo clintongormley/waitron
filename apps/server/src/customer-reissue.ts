@@ -79,7 +79,7 @@ interface CustomerAsk {
   delivery?: CorrectiveDelivery;
   credit?: CorrectiveDelivery;
   requestKey?: string;
-  /** The document the customer keeps, filed already and only to send. */
+  /** That document, filed already and only to send. */
   filed?: SaleId;
 }
 

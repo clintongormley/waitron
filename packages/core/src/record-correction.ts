@@ -146,7 +146,8 @@ export interface RecordCorrectionInput {
   partialVatBreakdown?: readonly VatBreakdownLine[];
   /**
    * Files a full invoice's corrective: it names the customer the invoice's latest version names, as
-   * stored, and the business's registered address as it is now. Refused with
+   * stored, and the business's registered address as it is now. One restating, as its bill closes, an invoice the
+   * authority holds nothing of names the customer waiting there, if any, with the reason "other". Refused with
    * `sale.correction_unsupported` when the invoice names nobody, is itself a correction other than a replacement, or beside
    * `wholeInvoice` with no `reason`, and with `fiscal.taxpayer_domicile_missing` when the
    * business has no registered address. Without it, an invoice naming a customer is refused with
@@ -182,8 +183,7 @@ export interface RecordCorrectionInput {
     | { invoiceCorrectionId: string }
     | { advanceCorrectionId: string; billPaymentId: string }
     | { reopenedBillId: string; tillSessionId: string }
-    /** `waitingOn`: its bill, whose waiting customer a restatement names if the authority holds nothing. */
-    | { reopeningId: string; waitingOn?: string }
+    | { reopeningId: string }
     | { asFirstAuthorised: true };
   /** The correction the authority refused that this one issues again, dated now, beside its own
    * `correctsSaleId`, `reason` and `fullInvoice`, a `total` of zero and no `lines`: the refused one
@@ -251,7 +251,7 @@ export async function recordCorrection(
   tx: Transaction,
   backend: FiscalBackend,
   input: RecordCorrectionInput,
-): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef; namesWaiting: boolean }> {
+): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
   return recordApprovedCorrection(tx, backend, input);
 }
 
@@ -263,7 +263,7 @@ export async function recordApprovedCorrection(
   tx: Transaction,
   backend: FiscalBackend,
   input: Omit<RecordCorrectionInput, "authz"> & { authz: CorrectionAuthz },
-): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef; namesWaiting: boolean }> {
+): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
   await refuseCreditCorrection(tx, input.correctsSaleId);
   requireWholeCreditReason(
     input.fullInvoice === true,
@@ -318,7 +318,7 @@ export async function recordApprovedCorrection(
     fullInvoice ? "full_corrective" : "corrective",
   );
 
-  let authorization =
+  let authorization: { authorizedBy: string | null; billId?: string } =
     "advanceCorrectionId" in input.authz
       ? await authorizeAdvanceRefund(tx, input.authz, correctsSaleId, input.total)
       : "reopeningId" in input.authz
@@ -551,17 +551,17 @@ export async function recordApprovedCorrection(
       );
   const restatement =
     (change && restated ? replacingWithout(change, restated) : restated) ?? undefined;
-  const billId = "reopeningId" in input.authz ? input.authz.waitingOn : undefined;
-  const nothingHeld = async () =>
-    (await backend.authorityHolds?.(tx, correctsSaleId, input.nodeId)) === "nothing";
-  const waiting =
-    billId && fullInvoice && restatement && (await nothingHeld())
+  const { billId } = authorization;
+  const asked =
+    billId && fullInvoice && restatement
       ? (await readWaitingCustomers(tx, [billId])).get(billId)?.customer
       : undefined;
+  const waiting =
+    asked && (await backend.authorityHolds?.(tx, correctsSaleId, input.nodeId)) === "nothing";
   if (billId && waiting) {
-    const { address, ...counterparty } = waiting;
-    const asked = { billId, target: correctsSaleId, counterparty, address };
-    authorization = await authorizeWaitingCustomer(tx, asked);
+    const { address, ...counterparty } = asked;
+    const theirs = { billId, target: correctsSaleId, counterparty, address };
+    authorization = await authorizeWaitingCustomer(tx, theirs);
     customer = storedCustomerOf(counterparty, address);
   }
   const reason =
@@ -686,7 +686,7 @@ export async function recordApprovedCorrection(
     restatement ? { ...named, restatement, ...(waiting && { customerChange: true }) } : named,
   );
 
-  return { saleId, fiscal, namesWaiting: waiting !== undefined };
+  return { saleId, fiscal };
 }
 
 /** The advances whose payments are on the bill whose reopening the correction closes: Reopen bill

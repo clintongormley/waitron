@@ -5,9 +5,9 @@ import {
   type WaitingCustomer,
 } from "@waitron/core";
 import type { Transaction } from "@waitron/db";
+import type { SaleId } from "@waitron/shared";
 import { readOrderInvoice } from "./cancel-credit.js";
 import { fileCustomer, makeFullInvoice } from "./customer-reissue.js";
-import type { SaleId } from "@waitron/shared";
 import type { SaleOriginConfig } from "./trading-context.js";
 import { deleteWaitingCustomer } from "./waiting-customer.js";
 import type { TillSaleDeps } from "./working-order-context.js";

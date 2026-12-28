@@ -282,7 +282,7 @@ it("moves the invoice once, though the row is still there", async () => {
   );
 });
 
-it("gives recordCorrection no way to file on a waiting customer's approval", async () => {
+it("gives recordCorrection no `waitingCustomerOf` approval", async () => {
   const { billId, saleId } = await invoicedBill();
   await store(billId, waitingFor(saleId, BOB));
   const credit: File = async (tx, correctsSaleId, _customer, authz) =>

@@ -5,7 +5,7 @@ import type { InvoiceCorrectionDelivery, StagedInvoiceDelivery, Transaction } fr
 import type { Counterparty } from "@waitron/fiscal";
 import { AppError, saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { correctionTargetFor } from "./correction-target.js";
-import { sameStoredCustomer, storedCustomerOf } from "./counterparty.js";
+import { customerOfVersion, sameStoredCustomer, storedCustomerOf } from "./counterparty.js";
 
 export const WAITING_CUSTOMER_KIND = "waiting_customer";
 
@@ -55,6 +55,13 @@ export async function readWaitingCustomers(
     );
   return new Map(rows.map(({ billId, result }) => [billId, result.value as WaitingCustomer]));
 }
+
+/** Whether `saleId`, filed as a bill reopened from `versionId` closed, names a customer who waited. */
+export const namesWaitingCustomer = async (tx: Transaction, versionId: string, saleId: string) =>
+  !sameStoredCustomer(
+    await customerOfVersion(tx, brandSaleId(versionId)),
+    await customerOfVersion(tx, brandSaleId(saleId)),
+  );
 
 /**
  * Whoever approved the change of customer waiting on `billId`, whose permission was asked then and

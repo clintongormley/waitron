@@ -307,13 +307,13 @@ it("prints the update when the day close files it for a customer who waits", asy
 });
 
 it.each([
-  ["print", RIGHT, unknownNumber, null, "receipt"],
-  ["the day close", RIGHT, unknownNumber, null, "receipt"],
-  ["the day close", RIGHT_NAME, unknownName, null, "receipt"],
-  ["the day close", RIGHT, unknownNumber, "new@example.test", "email"],
+  ["print", "another customer", RIGHT, unknownNumber, null, "receipt"],
+  ["the day close", "another customer", RIGHT, unknownNumber, null, "receipt"],
+  ["the day close", "a name put right", RIGHT_NAME, unknownName, null, "receipt"],
+  ["the day close", "an address saved", RIGHT, unknownNumber, "new@example.test", "email"],
 ])(
-  "a receipt's refused invoice, a dish off, a customer waits: %s, to %o",
-  async (how, to, refuses, recipient, medium) => {
+  "a receipt's refused invoice, a dish off, a customer waits: %s, %s",
+  async (how, _, to, refuses, recipient, medium) => {
     const bill = await invoiced(true, refuses);
     await gb.markDelivered(venue, bill.saleId, OLD_ADDRESS);
     await bill.answer();
@@ -332,11 +332,10 @@ it.each([
     const at = new Date(Date.now() + 86_400_000);
     if (how === "print") await fixture.printReopened(venue, bill.tabId);
     else expect(await newDayCloseJob(venue, { at, emailing: true }).pass()).toBeNull();
-    const id = bill.newest();
     expect(bill.documents()).toHaveLength(length + 1);
-    expect(bill.filed(id)).toMatchObject({ kind: "R4", total: "30.00" });
+    expect(bill.filed(bill.newest())).toMatchObject({ kind: "R4", total: "30.00" });
     const sent = sql`select medium, recipient, authorized_by as approved from invoice_deliveries d
-      join sales s on s.id = d.sale_id where s.id = ${id}`;
+      join sales s on s.id = d.sale_id where s.id = ${bill.newest()}`;
     expect(venue.db.all(sent)).toEqual([{ medium, recipient, approved: venue.adminId }]);
     await settlesAt(bill, "30.00");
   },
