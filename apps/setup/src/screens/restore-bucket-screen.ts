@@ -7,11 +7,9 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   FormFeedback,
   baseStyles,
-  pageTitleStyles,
   bottomMessage,
   focusFirstInvalid,
   leaveCoordinatorFor,
-  tickListStyles,
   type DraftScope,
   type MasterKeyChangeDetail,
   type WtMasterKeyInput,
@@ -45,12 +43,7 @@ import { oldBoxLiveAnswer, type OldBoxLive } from "../restore-refusal.js";
 import { currentLocale, format, invalidFieldsMessage, passwordVisibility, t } from "../i18n/t.js";
 import { masterKeyFieldWords, refusedKeyName } from "../i18n/master-key-words.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
-import {
-  OldBoxPrompt,
-  oldBoxQuestion,
-  oldBoxStyles,
-  revealUnansweredTick,
-} from "./old-box-question.js";
+import { SetupRecovery, mainOrSpare } from "./setup-recovery.js";
 
 const initialBucket = {
   endpoint: "",
@@ -80,11 +73,9 @@ export type BucketField = BucketLocationField | "masterKey" | "oldBoxGone" | Rec
 export class SetupRestoreBucketScreen extends LitElement {
   static override styles = [
     baseStyles,
-    pageTitleStyles,
     fieldStyles,
     errorStyles,
-    tickListStyles,
-    oldBoxStyles,
+    SetupRecovery.styles,
     actionsStyles,
     css`
       :host {
@@ -208,7 +199,6 @@ export class SetupRestoreBucketScreen extends LitElement {
   @state() private previewKeyName?: string | null;
   @state() private folderRequired = false;
   private readonly feedback = new FormFeedback(this);
-  readonly #oldBoxPrompt = new OldBoxPrompt();
   readonly #return = new RestoreReturn(this, {
     masterKey: () => this.masterKey,
     openedWith: () => this.#baseline?.masterKey,
@@ -286,15 +276,13 @@ export class SetupRestoreBucketScreen extends LitElement {
       this.#return.arrive(this.#reviewsAgain);
       this.#scope?.changed();
     }
-    this.#oldBoxPrompt.sync(
-      this.asked !== undefined,
-      (changed.has("refusal") || changed.has("errorMessage")) && this.errorMessage !== undefined,
-    );
   }
 
-  override updated(changed: PropertyValues<this>): void {
+  override updated(changed: PropertyValues<this> & Map<PropertyKey, unknown>): void {
     this.#registerScope();
-    this.#oldBoxPrompt.focus(this.shadowRoot!);
+    if (changed.has("oldBoxGone") && this.oldBoxGone) this.#return.fillKey();
+    if (changed.has("asked") && this.asked && !this.oldBoxGone)
+      this.shadowRoot!.querySelector<HTMLElement>("[data-test=successor-heading]")?.focus();
     // On the way back to the check page that page places the focus, not a field marked here.
     if (
       changed.has("invalidField") &&
@@ -319,7 +307,6 @@ export class SetupRestoreBucketScreen extends LitElement {
 
   /** Whether `field` is on the screen. */
   #shows(field: BucketField | undefined): boolean {
-    if (field === "oldBoxGone") return this.asked !== undefined;
     return field === "masterKey" || (!this.results && bucketFields.some((name) => name === field));
   }
 
@@ -367,30 +354,18 @@ export class SetupRestoreBucketScreen extends LitElement {
     );
   }
 
-  get #oldBoxMarked(): boolean {
-    return (
-      this.feedback.attempted &&
-      this.#oldBoxPrompt.pressed &&
-      this.asked !== undefined &&
-      !this.oldBoxGone
-    );
-  }
-
-  /** The old-box question counts only once Review was pressed while it showed. */
   #incomplete(): boolean {
     return (
       !this.results?.selected ||
       requiredBucketFields.some((field) => this.#missing(field)) ||
-      this.masterKey === "" ||
-      this.#oldBoxMarked
+      this.masterKey === ""
     );
   }
 
   #review(): void {
     this.feedback.press("refusal");
-    this.#oldBoxPrompt.press();
     if (this.search || this.#incomplete()) {
-      void this.feedback.focus(this.shadowRoot!).then(() => revealUnansweredTick(this.shadowRoot!));
+      void this.feedback.focus(this.shadowRoot!);
       return;
     }
     this.folderRequired = false;
@@ -512,12 +487,9 @@ export class SetupRestoreBucketScreen extends LitElement {
       bucketFields.map((field) => [field, this.#bucketFieldError(field, refused)]),
     );
     const missingChoice = this.results && !this.results.selected && this.feedback.attempted;
-    const marked = [
-      missingChoice,
-      ...fieldErrors.values(),
-      this.results && keyError,
-      refused === "oldBoxGone" || this.#oldBoxMarked,
-    ].filter(Boolean).length;
+    const marked = [missingChoice, ...fieldErrors.values(), this.results && keyError].filter(
+      Boolean,
+    ).length;
     const refusal = refused === undefined ? (shownRefusal ?? null) : null;
     const bottom = bottomMessage(
       this.searchError ? t(this.searchError) : refusal,
@@ -527,6 +499,27 @@ export class SetupRestoreBucketScreen extends LitElement {
         : null,
       invalidFieldsMessage(marked),
     );
+    const choice =
+      this.asked && !this.oldBoxGone
+        ? mainOrSpare(
+            null,
+            this.#return.reviewing,
+            bottom,
+            (choice) => {
+              if (choice === "spare") return dispatchSetupGoto(this, "connect");
+              this.oldBoxGone = true;
+              void this.updateComplete.then(() => this.#review());
+            },
+            () => {
+              this.#setQuestion();
+              void this.updateComplete.then(() => {
+                this.#return.fillKey();
+                this.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")?.focus();
+              });
+            },
+            this.asked.liveSince,
+          )
+        : undefined;
     const pageBefore = html`
       <h1>${t("restore_bucket.heading")}</h1>
       ${
@@ -558,17 +551,6 @@ export class SetupRestoreBucketScreen extends LitElement {
                   this.#edited("masterKey");
                 }}
               ></wt-master-key-input>
-              ${oldBoxQuestion({
-                liveSince: this.asked?.liveSince,
-                liveUnknown: this.asked?.liveUnknown ?? false,
-                checked: this.oldBoxGone,
-                invalid: this.#oldBoxMarked,
-                refusal: refused === "oldBoxGone" ? this.errorMessage : undefined,
-                onChange: (checked) => {
-                  this.oldBoxGone = checked;
-                  this.#edited("oldBoxGone");
-                },
-              })}
             `
       }
       ${this.#return.reviewing && (this.results?.selected?.kind !== "file" || this.#return.copy?.downloading) ? html`<p role="status">${this.progress ? format("restore_bucket.progress", { done: formatBytes(this.progress.done, currentLocale()), size: formatBytes(this.progress.size, currentLocale()) }) : t("restore_bucket.downloading")}</p>` : nothing}
@@ -598,7 +580,7 @@ export class SetupRestoreBucketScreen extends LitElement {
       </wt-form-actions>
     `;
     return html`
-      ${this.#return.preview === undefined ? pageBefore : nothing}
+      ${this.#return.preview === undefined ? (choice ?? pageBefore) : nothing}
       <setup-recovery-copy
         .kept=${this.#return.returned && this.request?.selectedSourceId !== undefined}
         .errorMessage=${this.#return.returned ? this.errorMessage : undefined}

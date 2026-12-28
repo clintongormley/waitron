@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { leaveCoordinatorFor, type WtInput } from "@waitron/ui";
 import { SetupApp, type Screen } from "./setup-app.js";
-import { dispatchSetupGoto } from "./events.js";
 import type { SetupApi } from "./api/client.js";
 import type { SetupRestoreBucketScreen } from "./screens/restore-bucket-screen.js";
 import type { WtUnsavedChanges } from "@waitron/ui/src/components/wt-unsaved-changes.js";
@@ -105,18 +104,25 @@ describe("setup bucket restore unsaved changes", () => {
     },
   );
   it("Spare focuses the join page only after discarding the backup draft", async () => {
-    const { el, form } = await mount();
-    await edit(form);
-    dispatchSetupGoto(form, "connect");
+    const { el, form, api } = await mount();
+    await fill(form);
+    vi.mocked(api.previewBucketRestore).mockRejectedValueOnce({
+      code: "restore.stream_source_unchecked",
+    });
+    q(form, "[data-test=review]").click();
+    await expect.poll(() => q(form, "[data-test=spare]")).not.toBeNull();
+    const spare = q(form, "[data-test=spare]").shadowRoot!.querySelector("button")!;
+    await userEvent.click(spare);
     await expect.poll(() => warning(el).open).toBe(true);
     await choose(el, "keep");
     expect(screen(el)).toBe("restore-bucket");
-    expect(folder(form).value).toBe("restaurant/new-folder");
-    dispatchSetupGoto(form, "connect");
+    expect(unload()).toBe(true);
+    await userEvent.click(spare);
     await expect.poll(() => warning(el).open).toBe(true);
     await choose(el, "discard");
     await expect.poll(() => screen(el)).toBe("connect");
-    expect(folder(form).value).toBe("");
+    expect(api.previewBucketRestore).toHaveBeenCalledOnce();
+    expect(api.restoreFromBucket).not.toHaveBeenCalled();
     const root = el.shadowRoot!.querySelector("setup-connect-screen")!.shadowRoot!;
     expect(root.activeElement).toBe(root.querySelector("h1"));
     root.querySelector<HTMLElement>("[data-test=back]")!.click();
@@ -147,9 +153,8 @@ describe("setup bucket restore unsaved changes", () => {
     };
     form.answered = { liveSince: undefined, liveUnknown: true };
     await form.updateComplete;
-    const tick = q<HTMLInputElement>(form, "[data-test=old-box-gone]");
-    tick.click();
-    expect(tick.checked).toBe(true);
+    expect(q(form, "[data-test=main]")).not.toBeNull();
+    back(form);
     await form.updateComplete;
     expect(unload()).toBe(false);
     back(form);

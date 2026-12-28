@@ -57,6 +57,7 @@ import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import {
   focusOldBoxQuestion,
   oldBoxQuestion,
+  oldBoxSentence,
   oldBoxStyles,
   revealUnansweredTick,
 } from "./old-box-question.js";
@@ -68,6 +69,9 @@ export class SetupRecovery {
     tickListStyles,
     oldBoxStyles,
     css`
+      .recovery-write time {
+        white-space: nowrap;
+      }
       .recovery-choices + wt-form-actions {
         margin-block-start: var(--wt-space-4);
       }
@@ -283,12 +287,14 @@ export function mainOrSpare(
   error: string,
   choose: (answer: "spare" | "main") => void,
   back: () => void,
+  liveSince?: string,
 ) {
   const words = initialOwnerWords(currentLocale());
   return html`
     <h1 data-test="successor-heading" tabindex="-1">
       ${successor ? words.tookOver.replace("{id}", shortNodeId(successor)) : words.anotherBox}
     </h1>
+    ${liveSince === undefined ? nothing : html`<p class="recovery-write" data-test="old-box-reason">${oldBoxSentence({ liveSince, liveUnknown: false })}</p>`}
     <p>${words.onlyOne}</p>
     <p>${words.eitherOr}</p>
     <div class="recovery-choices" ?inert=${sending}>

@@ -4570,19 +4570,13 @@ describe("restore from my bucket", () => {
     return screen;
   }
 
-  it("explains the refused oldBoxGone answer under its tick box when the request check names that field", async () => {
+  it("explains a refused Main answer above Review and clears it on a new press", async () => {
     const screen = await oldBoxAnswerRefused();
-    const input = screen.shadowRoot!.querySelector("[data-test=old-box-gone]")!;
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(screen.shadowRoot!.querySelector("#old-box-gone-error")!.textContent).toBe(
-      "Your answer about the old box was not accepted.",
-    );
-    expect(await bottomOf(screen)).toMatch(/[1-9]\d* fields? (?:is|are) not valid\./);
-    const button = screen.shadowRoot!.querySelector("[data-test=review]") as HTMLElement & {
-      disabled: boolean;
-    };
-    expect(button.disabled).toBe(false);
-    await vi.waitFor(() => expect(screen.shadowRoot!.activeElement).toBe(input));
+    expect(await bottomOf(screen)).toBe("Your answer about the old box was not accepted.");
+    expect(screen.shadowRoot!.querySelector("[aria-invalid=true]")).toBeNull();
+    screen.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
+    await screen.updateComplete;
+    expect(await bottomOf(screen)).not.toBe("Your answer about the old box was not accepted.");
   });
 
   it.each([
@@ -4602,16 +4596,6 @@ describe("restore from my bucket", () => {
       await expectBucketSharedFieldsUnmarked(screen);
     },
   );
-
-  it("drops the oldBoxGone tick box's refusal once the owner changes it", async () => {
-    const screen = await oldBoxAnswerRefused();
-    const input = screen.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!;
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    input.click();
-    await screen.updateComplete;
-    expect(screen.shadowRoot!.querySelector("#old-box-gone-error")).toBeNull();
-    expect(input.getAttribute("aria-invalid")).toBe(null);
-  });
 
   it("says the server rejected the details, naming no field, when its request check names none", async () => {
     const screen = await refusedWith({ code: "setup.request_invalid", params: {}, status: 400 });

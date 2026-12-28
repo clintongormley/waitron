@@ -352,11 +352,10 @@ it("a Review refused because the old box wrote asks its question there, and the 
   const { app, api, check } = await mountNewer();
   api.previewBucketRestore.mockRejectedValueOnce(LIVE_REFUSAL);
   await userEvent.click(inside(check, "use-live")!);
-  const page = await refusedLocation(app);
-  await expect.poll(() => inside(page, "old-box-heading")).not.toBeNull();
+  await expect.poll(() => inside(locationScreen(app), "main")).not.toBeNull();
+  const page = locationScreen(app)!;
   expect(page.request?.bucket).toEqual(BUCKET);
-  await userEvent.click(inside(page, "old-box-gone")!);
-  await userEvent.click(inside(page, "review")!);
+  await userEvent.click(inside(page, "main")!);
   const live = await locationCheck(app);
   expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, false]);
   expect(ticks(live)).toEqual([false, false, false]);

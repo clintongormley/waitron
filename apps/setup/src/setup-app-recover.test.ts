@@ -903,10 +903,10 @@ async function answerBeforeReview() {
     params: { lastChangeAt: "2026-12-12T20:14:00.000Z" },
   });
   form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
-  const question = () => form.shadowRoot!.querySelector<HTMLElement>("[data-test=old-box-gone]");
+  const question = () => form.shadowRoot!.querySelector<HTMLElement>("[data-test=main]");
   await expect.poll(question).not.toBeNull();
   question()!.click();
-  await form.updateComplete;
+  await expect.poll(() => locationCheck(app)).not.toBeNull();
   return { app, form, api };
 }
 
@@ -920,7 +920,7 @@ async function confirmFreshCopy(check: SetupRestoreCheck) {
 it.each(["countdown", "send", "business"] as const)(
   "drops the old-box answer when the copy changes at %s",
   async (stage) => {
-    const { app, form, api } = await answerBeforeReview();
+    const { app, api } = await answerBeforeReview();
     if (stage === "countdown")
       api.prepareRecovery.mockRejectedValueOnce({ code: "restore.copy_changed" });
     else
@@ -929,7 +929,7 @@ it.each(["countdown", "send", "business"] as const)(
           ? { code: "restore.copy_changed" }
           : { code: "restore.stream_venue_unconfirmed", params: { taxId: "B12345674" } },
       );
-    await confirmCheckPage(form);
+    await confirmFreshCopy(locationCheck(app)!);
     await expect
       .poll(() => locationScreen(app)?.shadowRoot?.querySelector("[data-test=review]") ?? null)
       .not.toBeNull();
@@ -946,13 +946,11 @@ it.each(["Back", "automatic"])(
   async (route) => {
     const { app, form, api } = await answerBeforeReview();
     if (route === "Back") {
-      form.shadowRoot!.querySelector<HTMLElement>("[data-test=review]")!.click();
-      await expect.poll(() => locationCheck(app)).not.toBeNull();
       inPage(locationCheck(app)!, "back")!.click();
       await expect.poll(() => form.shadowRoot!.querySelector("[data-test=review]")).not.toBeNull();
     } else {
       api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
-      await confirmCheckPage(form);
+      await confirmFreshCopy(locationCheck(app)!);
     }
     api.previewBucketRestore.mockImplementation(async () =>
       structuredClone({ ...RESTORABLE_PREVIEW, sourceId: "another-copy" }),
@@ -971,7 +969,7 @@ it.each(["Back", "automatic"])(
 it("an old-box answer given before Review outlives a send refused for another reason", async () => {
   const { app, form, api } = await answerBeforeReview();
   api.restoreFromBucket.mockRejectedValueOnce({ code: "sif.allocation_invalid", params: {} });
-  await confirmCheckPage(form);
+  await confirmFreshCopy(locationCheck(app)!);
   await returnedLocationCheck(app, form);
   expect(locationScreen(app)!.answered).toEqual({
     liveSince: "2026-12-12T20:14:00.000Z",

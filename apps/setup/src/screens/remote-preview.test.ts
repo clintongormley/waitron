@@ -182,15 +182,8 @@ it("asks the bucket's old-box question after a live-source preview refusal, then
     .mockImplementation(async () => Response.json(restorable));
   const { el } = await mount("bucket", transport);
   click(el);
-  await vi.waitFor(() =>
-    expect(el.shadowRoot!.querySelector("[data-test=old-box-gone]")).not.toBeNull(),
-  );
-  const checkbox = el.shadowRoot!.querySelector<HTMLInputElement>("[data-test=old-box-gone]")!;
-  checkbox.checked = true;
-  checkbox.dispatchEvent(new Event("change"));
-  await el.updateComplete;
-  await child(el).updateComplete;
-  click(el);
+  await vi.waitFor(() => expect(el.shadowRoot!.querySelector("[data-test=main]")).not.toBeNull());
+  el.shadowRoot!.querySelector<HTMLElement>("[data-test=main]")!.click();
   await vi.waitFor(() => expect(shown(el)).toContain("Amber Hill"));
   expect(JSON.parse(transport.mock.calls[1]![1].body)).toEqual({
     bucket: { ...REVIEWED_BUCKET.bucket, prefix: "private-folder" },
@@ -199,7 +192,7 @@ it("asks the bucket's old-box question after a live-source preview refusal, then
   });
   await backFromCheckPage(el);
   await folder(el, "other-folder");
-  expect(el.shadowRoot!.querySelector("[data-test=old-box-gone]")).toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-test=main]")).toBeNull();
 });
 it("explains when review needs an exact folder and reviews a selected copy", async () => {
   const transport = vi
