@@ -1,3 +1,4 @@
+import { selectDepartmentTab } from "../testing/department-edit-fixture.js";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -50,17 +51,27 @@ class App extends LitElement {
     children: {},
     leave: {
       isDirty: () => this.leave.coordinator.isDirty(),
-      request: (proceed, signal) =>
-        this.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed, signal }),
+      request: (proceed, signal, destination) =>
+        this.leave.coordinator.request({
+          scopes:
+            this.shadowRoot
+              ?.querySelector("venue-departments-shell")
+              ?.navigationScopes(new URL(destination, location.href)) ?? "all",
+          reason: "navigation",
+          proceed,
+          signal,
+        }),
     },
   });
   readonly api = new VenueServiceApi(
     vi.fn(async (path: string) =>
-      path.endsWith("/profiles")
-        ? []
-        : path.endsWith("/opening-hours")
-          ? departmentHoursModel()
-          : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
+      path.endsWith("/period-choices")
+        ? { departments: [] }
+        : path.endsWith("/profiles") || path.endsWith("/painted-in")
+          ? []
+          : path.endsWith("/opening-hours")
+            ? departmentHoursModel()
+            : { departmentId: "d1", receivingProfileId: null, destinationDepartmentIds: [] },
     ) as DashboardRequest,
   );
   private releaseLinks?: () => void;
@@ -411,4 +422,35 @@ it("Cancel in a zone opened by a link drops its edits and returns without asking
   await expect.poll(() => location.pathname).toBe(opener);
   expect(app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(false);
   expect(app.leave.coordinator.isDirty()).toBe(false);
+});
+
+it("keeps an unfinished period across tabs and asks before leaving the department", async () => {
+  const tab = "/venue-operations/department/d1/view/periods";
+  const { page: editor, settings } = await mount(tab);
+  expect(settings.tab).toBe("periods");
+  const list = settings.shadowRoot!.querySelector("periods-list")!;
+  const add = () =>
+    list.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-test=add-period]");
+  await expect.poll(() => add()?.disabled).toBe(false);
+  add()!.click();
+  const dialog = () => list.shadowRoot!.querySelector("period-dialog");
+  await expect.poll(dialog).not.toBeNull();
+  const name = () =>
+    dialog()!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
+  name().dispatchEvent(
+    new CustomEvent("wt-change", { detail: { value: "Dinner" }, bubbles: true, composed: true }),
+  );
+  await selectDepartmentTab(settings, "details");
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+  await selectDepartmentTab(settings, "periods");
+  await expect.poll(() => location.pathname).toBe(tab + "/period/new");
+  expect(name().value).toBe("Dinner");
+  expect(editor.shadowRoot!.querySelector("wt-form-actions")).toBeNull();
+  editor.shadowRoot!.querySelector("a")!.click();
+  await choose("keep");
+  expect(name().value).toBe("Dinner");
+  list.shadowRoot!.querySelector<HTMLAnchorElement>("a.parent")!.click();
+  await choose("discard");
+  await expect.poll(() => location.pathname).toBe(tab);
+  expect(dialog()).toBeNull();
 });

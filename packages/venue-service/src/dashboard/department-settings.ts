@@ -1,3 +1,4 @@
+import "./periods-list.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
 import { firstReadNotice, firstReadNoticeStyles } from "@waitron/ui/src/first-read-notice.js";
 import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
@@ -47,7 +48,7 @@ import type {
 import { t } from "./strings.js";
 import { counterZoneRefusal } from "./refusal.js";
 import { zonePath } from "./zone-paths.js";
-export type DepartmentTab = "details" | "service" | "tables" | "receipt" | "transfers";
+export type DepartmentTab = "details" | "service" | "tables" | "periods" | "receipt" | "transfers";
 export function offeredDepartmentTabs(
   model: VenueServiceView | undefined,
   departmentId: string,
@@ -64,6 +65,7 @@ export function offeredDepartmentTabs(
     "details",
     "service",
     ...(tables ? (["tables"] as const) : []),
+    "periods",
     ...(receipts ? (["receipt"] as const) : []),
     ...(transfers ? (["transfers"] as const) : []),
   ];
@@ -363,8 +365,13 @@ export class DepartmentSettings extends LitElement {
   private get receipt(): ReceiptEditor | undefined {
     return (this.receiptPanel?.firstElementChild ?? undefined) as ReceiptEditor | undefined;
   }
+  get periods() {
+    return this.shadowRoot?.querySelector("periods-list");
+  }
   private get scopes() {
-    return [this.scope?.id, this.receipt?.leaveScope].filter((id): id is object => !!id);
+    return [this.scope?.id, this.receipt?.leaveScope, this.periods].filter(
+      (id): id is object => !!id,
+    );
   }
   private get pending() {
     return this.busy || this.refreshing || !!this.receipt?.saving;
@@ -847,7 +854,7 @@ export class DepartmentSettings extends LitElement {
     else proceed();
   }
   get hasUnsavedChanges() {
-    return this.scope?.isDirty() ?? false;
+    return !!this.scope?.isDirty() || !!(this.periods && this.leave?.isDirty([this.periods]));
   }
   get receiptHasUnsavedChanges() {
     return !!this.receipt?.hasUnsavedChanges;
@@ -895,6 +902,7 @@ export class DepartmentSettings extends LitElement {
   }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
+    if (this.tab === "periods") return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
     const count = slot === "footer" ? 0 : Object.keys(this.shownErrors).length;
@@ -968,10 +976,10 @@ export class DepartmentSettings extends LitElement {
     const offered = this.offeredTabs;
     const tabs: TabItem[] = offered.map((key) => ({
       key,
-      label: t(`venue.department_tab.${key}`),
+      label: key === "periods" ? t("period.title") : t(`venue.department_tab.${key}`),
       ...(marked.has(key) ? { marked: t("venue.tab_needs_fixing") } : {}),
     }));
-    return html`<div class=${offered.includes("receipt") ? "form wide" : "form"}>
+    return html`<div class="form wide">
       ${
         !row.active
           ? html`<p class="readonly">${t("venue.enable_department_settings")}</p> `
@@ -1142,6 +1150,15 @@ export class DepartmentSettings extends LitElement {
             </div>
           </section>
         </div>
+        ${
+          this.api && (this.tab === "periods" || this.periods)
+            ? html`<periods-list
+                slot="periods"
+                .api=${this.api.openingHours}
+                .departmentId=${this.departmentId}
+              ></periods-list>`
+            : nothing
+        }
         ${
           offered.includes("receipt")
             ? html`<div

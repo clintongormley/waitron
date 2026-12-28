@@ -70,6 +70,12 @@ it.each([
 });
 
 it.each([
+  {
+    path: "/venue-operations/department/deli/view/periods/period/lunch",
+    department: "deli",
+    view: "periods",
+    zone: null,
+  },
   { path: "/venue-operations/department/deli", department: "deli", view: null, zone: null },
   {
     path: "/venue-operations/department/deli/view/zones",

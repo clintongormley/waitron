@@ -230,7 +230,7 @@ export const dashboardPath: UrlPathConfig = {
       year: "year",
       month: "month",
     },
-    "venue-operations": { department: "department", view: "view", zone: "zone" },
+    "venue-operations": { department: "department", view: "view", zone: "zone", period: "period" },
     menus: {
       rename: "rename",
       patch: "patch",

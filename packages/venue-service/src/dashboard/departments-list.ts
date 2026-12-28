@@ -25,7 +25,8 @@ import {
 import { format } from "./hours-view.js";
 import { t } from "./strings.js";
 import { zonePath } from "./zone-paths.js";
-import { periodsPath, specialDayPainterPath } from "./opening-hours-paths.js";
+import { departmentPeriodsPath } from "./department-periods.js";
+import { specialDayPainterPath } from "./opening-hours-paths.js";
 
 export type DepartmentZoneRow =
   | ({ kind: "department"; zoneNames: string | null } & Department)
@@ -39,10 +40,12 @@ function setupIssue(content: unknown) {
   return html`<span part="setup-issue"><span>${content}</span></span>`;
 }
 
-function periodsIssue() {
+function periodsIssue(departmentId: string) {
   return setupIssue(
     html`${t("venue.readiness.department_no_periods")}
-      <a part="link setup-link" href=${periodsPath}>${t("venue.set_up_periods")}</a>`,
+      <a part="link setup-link" href=${departmentPeriodsPath(departmentId)}
+        >${t("venue.set_up_periods")}</a
+      >`,
   );
 }
 
@@ -253,7 +256,7 @@ export class DepartmentsList extends LitElement {
               >`,
         );
       if (issue.code === "department.no_periods" && issue.departmentId === row.id)
-        return periodsIssue();
+        return periodsIssue(row.id);
     } else {
       if (issue.code === "zone.menu_unpublished" && issue.zoneId === row.id)
         return setupIssue(
@@ -426,7 +429,7 @@ export class DepartmentsList extends LitElement {
             >${t("venue.add_department_zone")}</wt-button
           >
         </div>
-        ${model.readiness.some((issue) => issue.code === "department.no_periods" && issue.departmentId === this.zonesFor) ? periodsIssue() : nothing}
+        ${model.readiness.some((issue) => issue.code === "department.no_periods" && issue.departmentId === this.zonesFor) ? periodsIssue(this.zonesFor) : nothing}
         ${rows.length ? table : nothing}`;
     const unassigned = model.readiness
       .filter((issue) => issue.code === "zone.department_missing")

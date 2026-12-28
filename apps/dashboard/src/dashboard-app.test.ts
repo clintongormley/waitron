@@ -12883,31 +12883,24 @@ describe("mounted public department pages", () => {
     },
   );
 
-  const periodsPage = "/periods";
+  const periodsPage = "/venue-operations/department/d1/view/periods";
   const periodsList = (app: DashboardApp) => find(app, "periods-list") ?? null;
 
-  it("the real Set up periods link keeps Settings edits until Discard and then pushes the Periods page", async () => {
+  it("the real Set up periods link opens the Periods tab without discarding Settings edits", async () => {
     const app = await mountDepartments("/venue-operations/department/d1", undefined, true);
     const box = await draft(app);
     const link = find(app, '[part="setup-issue"] a') as HTMLAnchorElement;
     expect(link.getAttribute("href")).toBe(periodsPage);
     const pushed = vi.spyOn(history, "pushState");
     link.click();
-    await choose(app, "keep");
-    expect(pushed).not.toHaveBeenCalled();
-    expect(location.pathname).toBe("/venue-operations/department/d1");
-    expect(new URL(navigationGuardFor(window)!.href).pathname).toBe(location.pathname);
+    await noQuestionAt(app, periodsPage);
     expect(box.value).toBe("Draft restaurant");
-    expect(leaveCoordinatorFor(box)!.isDirty()).toBe(true);
-    link.click();
-    await choose(app, "discard");
-    await expect.poll(() => location.pathname).toBe(periodsPage);
     expect(new URL(navigationGuardFor(window)!.href).pathname).toBe(location.pathname);
     expect(
       pushed.mock.calls.map((call) => new URL(String(call[2]), location.origin).pathname),
     ).toEqual([periodsPage]);
     await expect.poll(() => periodsList(app)).not.toBeNull();
-    expect(leaveCoordinatorFor(app)!.isDirty()).toBe(false);
+    expect(leaveCoordinatorFor(app)!.isDirty()).toBe(true);
   });
 
   it("the real Set up periods link has its own history entry and returns through Back and Forward", async () => {
@@ -12926,18 +12919,22 @@ describe("mounted public department pages", () => {
     expect(pushedPaths()).toEqual([periodsPage]);
     const box = await draft(app);
     history.forward();
-    await choose(app, "keep");
-    expect(location.pathname).toBe("/venue-operations/department/d1");
-    expect(pushedPaths()).toEqual([periodsPage]);
+    await noQuestionAt(app, periodsPage);
     expect(box.value).toBe("Draft restaurant");
-    expect(leaveCoordinatorFor(box)!.isDirty()).toBe(true);
-    history.forward();
-    await choose(app, "discard");
-    await expect.poll(() => location.pathname).toBe(periodsPage);
     expect(new URL(navigationGuardFor(window)!.href).pathname).toBe(location.pathname);
     expect(pushedPaths()).toEqual([periodsPage]);
     await expect.poll(() => periodsList(app)).not.toBeNull();
-    expect(leaveCoordinatorFor(app)!.isDirty()).toBe(false);
+    expect(leaveCoordinatorFor(app)!.isDirty()).toBe(true);
+  });
+
+  it("opens Add period under the department tabs", async () => {
+    const app = await mountDepartments(periodsPage);
+    await expect
+      .poll(() => find(app, "[data-test=add-period]")?.hasAttribute("disabled"))
+      .toBe(false);
+    find(app, "[data-test=add-period]")!.click();
+    await expect.poll(() => location.pathname).toBe(periodsPage + "/period/new");
+    await expect.poll(() => find(app, "period-dialog")).not.toBeNull();
   });
 
   it("the Periods page address opens its module-contributed page", async () => {

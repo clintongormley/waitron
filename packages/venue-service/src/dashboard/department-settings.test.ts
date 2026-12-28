@@ -194,7 +194,13 @@ it("offers Tables after Service and keeps its clearing change in the shared Save
   const { el, writes } = await mount();
   const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
   await tabs.updateComplete;
-  expect(tabs.items.map((item) => item.key)).toEqual(["details", "service", "tables", "transfers"]);
+  expect(tabs.items.map((item) => item.key)).toEqual([
+    "details",
+    "service",
+    "tables",
+    "periods",
+    "transfers",
+  ]);
   const tablesTab = tabs.shadowRoot!.querySelector("[role=tab][data-key=tables]")!;
   await userEvent.click(page.elementLocator(tablesTab));
   const panel = el.shadowRoot!.querySelector("[slot=tables]")!;
@@ -226,7 +232,12 @@ it("omits Tables when the selected department has no active table zone", async (
   await el.updateComplete;
   const tabs = el.shadowRoot!.querySelector("wt-tabs")!;
   await tabs.updateComplete;
-  expect(tabs.items.map((item) => item.key)).toEqual(["details", "service", "transfers"]);
+  expect(tabs.items.map((item) => item.key)).toEqual([
+    "details",
+    "service",
+    "periods",
+    "transfers",
+  ]);
   expect(tabs.value).toBe("details");
 });
 
@@ -1349,17 +1360,19 @@ it("draws Details, Service, Tables and Transfers tabs with Details first and the
     "details",
     "service",
     "tables",
+    "periods",
     "transfers",
   ]);
   expect(strip(el).items.map((item) => item.label)).toEqual([
     "Details",
     "Service",
     "Tables",
+    "Periods",
     "Transfers",
   ]);
   expect(strip(el).label).toBe("Department");
   expect(el.tab).toBe("details");
-  expect(el.offeredTabs).toEqual(["details", "service", "tables", "transfers"]);
+  expect(el.offeredTabs).toEqual(["details", "service", "tables", "periods", "transfers"]);
   const panel = shownPanel(el);
   expect(panel.querySelector("[name=name]")).not.toBeNull();
   expect(panel.querySelector("[name=tradingName]")).not.toBeNull();
@@ -1389,6 +1402,7 @@ it("names the tabs and the Orders and payment heading in Spanish", async () => {
     VENUE_SERVICE_STRINGS.es["venue.department_tab.details"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.service"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.tables"],
+    VENUE_SERVICE_STRINGS.es["period.title"],
     VENUE_SERVICE_STRINGS.es["venue.department_tab.transfers"],
   ]);
   expect(el.shadowRoot!.querySelector("[slot=service] h2")!.textContent!.trim()).toBe(
@@ -1400,8 +1414,13 @@ it("offers no Transfers tab with one active department", async () => {
   view.departments[1]!.active = false;
   const { el } = await mount(view);
   await strip(el).updateComplete;
-  expect(strip(el).items.map((item) => item.key)).toEqual(["details", "service", "tables"]);
-  expect(el.offeredTabs).toEqual(["details", "service", "tables"]);
+  expect(strip(el).items.map((item) => item.key)).toEqual([
+    "details",
+    "service",
+    "tables",
+    "periods",
+  ]);
+  expect(el.offeredTabs).toEqual(["details", "service", "tables", "periods"]);
 });
 it("a draft typed on two tabs is sent by one Save", async () => {
   const { el, writes } = await mount();
@@ -1442,6 +1461,7 @@ it("Save with a blank name from the Service tab shows Details, marks it and focu
     undefined,
     undefined,
     undefined,
+    undefined,
   ]);
   expect(shownPanel(el).querySelector("[name=name]")).not.toBeNull();
   await expect.poll(() => el.shadowRoot!.activeElement).toBe(field(el, "name"));
@@ -1462,6 +1482,7 @@ it("a refusal naming a Transfers field shows the Transfers tab and marks it", as
   expect(events).toEqual([{ tab: "transfers", replace: true }]);
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.marked)).toEqual([
+    undefined,
     undefined,
     undefined,
     undefined,
@@ -1486,6 +1507,7 @@ it("a refusal naming a Service field shows the Service tab, marks it and focuses
   expect(strip(el).items.map((item) => item.marked)).toEqual([
     undefined,
     "needs fixing",
+    undefined,
     undefined,
     undefined,
   ]);
@@ -1533,6 +1555,7 @@ it("a refusal landing while the name is blank marks Details and Transfers and sh
     "needs fixing",
     undefined,
     undefined,
+    undefined,
     "needs fixing",
   ]);
   expect(shownPanel(el).querySelector("[name=name]")).not.toBeNull();
@@ -1549,7 +1572,12 @@ it("losing the second department while Transfers shows returns to Details and ke
   await el.updateComplete;
   await strip(el).updateComplete;
   expect(el.tab).toBe("details");
-  expect(strip(el).items.map((item) => item.key)).toEqual(["details", "service", "tables"]);
+  expect(strip(el).items.map((item) => item.key)).toEqual([
+    "details",
+    "service",
+    "tables",
+    "periods",
+  ]);
   expect(shownPanel(el).querySelector("[name=name]")).not.toBeNull();
   expect(field(el, "name").value).toBe("Draft");
   expect(el.hasUnsavedChanges).toBe(true);
@@ -1632,6 +1660,7 @@ it("a refusal naming the switch, sent while Details shows, brings back Tables an
     undefined,
     undefined,
     "needs fixing",
+    undefined,
     undefined,
   ]);
   const control = needsClearing(el);
@@ -1741,6 +1770,7 @@ it("a refusal naming the late-send switch, sent while Service shows, brings back
   await strip(el).updateComplete;
   expect(strip(el).items.map((item) => item.marked)).toEqual([
     "needs fixing",
+    undefined,
     undefined,
     undefined,
     undefined,

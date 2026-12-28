@@ -58,6 +58,9 @@ export const periodsListStyles = css`
     max-inline-size: calc(28 * var(--wt-space-5));
     color: var(--wt-color-text-muted);
   }
+  .toolbar .intro {
+    margin: 0;
+  }
   .read-notice {
     margin-block-end: var(--wt-space-4);
   }

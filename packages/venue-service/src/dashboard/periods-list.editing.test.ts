@@ -159,7 +159,13 @@ async function edit(el: PeriodsList, existing?: string) {
   await dialog!.updateComplete;
   expect(dialog!.shadowRoot!.querySelector("wt-modal"), "list opens an individual page").toBeNull();
   expect(el.shadowRoot!.querySelector("nav[aria-label] a.parent")).not.toBeNull();
-  expect(location.pathname).toBe(existing ? `/periods/period/${existing}` : "/periods/view/new");
+  expect(location.pathname).toBe(
+    el.departmentId
+      ? `/venue-operations/department/${el.departmentId}/view/periods/period/${existing ?? "new"}`
+      : existing
+        ? `/periods/period/${existing}`
+        : "/periods/view/new",
+  );
   return dialog!;
 }
 async function change(dialog: PeriodDialog, name: string, value: string) {
@@ -783,6 +789,8 @@ it("cannot start a period for another department when the open one is inactive",
 });
 
 it("lists and creates periods only in the open department", async () => {
+  const tab = "/venue-operations/department/bar/view/periods";
+  history.replaceState({}, "", tab);
   const writes: string[] = [];
   const el = await mount((async (path, method) => {
     if (method === "GET") return twoDepartments();
@@ -791,12 +799,16 @@ it("lists and creates periods only in the open department", async () => {
   }) as DashboardRequest);
   el.departmentId = "bar";
   await el.updateComplete;
-  expect(
-    table(el)!
-      .rows.filter((row) => row.kind === "period")
-      .map((row) => row.name),
-  ).toEqual(["All day"]);
+  expect(table(el)!.rows.map((row) => row.name)).toEqual(["All day"]);
+  await table(el)!.updateComplete;
+  expect(table(el)!.shadowRoot!.querySelector("thead")?.textContent ?? "").toContain("Period");
+  const intro = el.shadowRoot!.querySelector(".intro")!.getBoundingClientRect();
+  const add = el.shadowRoot!.querySelector("[data-test=add-period]")!.getBoundingClientRect();
+  expect(add.left).toBeGreaterThanOrEqual(intro.right);
+  expect(add.top).toBeLessThan(intro.bottom);
+  expect(editRow(el, "p3").getAttribute("href")).toBe(`${tab}/period/p3`);
   const dialog = await edit(el);
+  expect(el.shadowRoot!.querySelector("a.parent")!.getAttribute("href")).toBe(tab);
   expect(dialog.shadowRoot!.querySelector("[name=departmentId]")).toBeNull();
   await change(dialog, "name", "Dinner");
   await change(dialog, "menuId", "lunch");
@@ -805,6 +817,7 @@ it("lists and creates periods only in the open department", async () => {
     .poll(() => writes)
     .toEqual(["/management-api/venue-service/departments/bar/menu-periods"]);
   await expect.poll(() => dialogOf(el)).toBeNull();
+  expect(new URL(location.href).searchParams.get("back")).toBe(tab);
 });
 
 it("Add period on a venue with two departments asks for the department and creates the period in the one chosen", async () => {
