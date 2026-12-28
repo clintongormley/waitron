@@ -1173,8 +1173,13 @@ Identity's password and PIN refusals carry the real cause for the server log onl
 and invalid credential-header JSON.
 Passkey and Google refusals still carry no reason. Validation that does not depend
 on the account (an empty required field, a malformed code) may still sit under its field; a
-signed-in person re-checking their OWN password, PIN or code may be told which one was wrong. These
-answers are reachable only after a credential was proved and stay: `totp.required` (asking
+signed-in person re-checking their OWN password, PIN or code may be told which one was wrong.
+
+From outside, the Dashboard’s first password step answers `codeRequired` even for an unknown
+address or a wrong password. A valid temporary password for a person without an authenticator
+app opens New password directly. Neither response signs the person in.
+
+These answers are reachable only after a credential was proved and stay: `totp.required` (asking
 for the authenticator code, after a right password), `google.second_factor_required` (after a valid
 Google sign-in) and `authorization.not_permitted` (403 from handover preparation and activation, emergency switch, the waiting
 box's carry-on (`apps/server/src/carry-on.ts`) and `GET /management-api/membership` when the password and code are right but the person lacks the

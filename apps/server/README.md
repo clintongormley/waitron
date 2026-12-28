@@ -497,7 +497,8 @@ skipped and makes no network call.
 
 The box queues invitations, password resets, sign-in codes and email changes. Its mail sender
 generates the credentials when it prepares the message. A forgotten password gets a temporary
-password like `K7MQ-4XPD-9RTW`. Save a new password within ten minutes in the same browser.
+password like `K7MQ-4XPD-9RTW`. Save a new password within ten minutes. From outside, use the
+same browser for both steps.
 Saving signs you in on the outside Dashboard. On the local Dashboard, sign in with the new password.
 
 Outside development, Demo captures account email, reminders and alerts in Mailpit even when an SMTP relay is saved. Sign in as an admin and open the

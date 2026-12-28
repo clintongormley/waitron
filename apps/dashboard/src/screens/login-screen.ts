@@ -805,7 +805,7 @@ export class LoginScreen extends LitElement {
           personId: out.personId,
           accountSetup: invitation,
           loginMethod: "password",
-          rememberEmail: false,
+          ...(invitation ? { rememberEmail: false } : this.#preferenceDetail()),
         };
         if (this.continuation || ("offerPasskey" in out && !out.offerPasskey))
           this.#announceLogin(login);
@@ -1516,7 +1516,7 @@ export class LoginScreen extends LitElement {
                     : this.step === "factor"
                       ? html`
                           <h1>${t("login.factor_heading")}</h1>
-                          ${showCodeHelp ? html`<p class="reset-acknowledgement">${t(this.#emailAvailable ? "login.code_help" : "login.code_help_no_email")}</p>` : nothing}
+                          ${showCodeHelp ? html`<p role="status" class="reset-acknowledgement">${t(this.#emailAvailable ? "login.code_help" : "login.code_help_no_email")}</p>` : nothing}
                           ${this.#renderLoginContext()} ${autofillUsername(this.email, "login")}
                           ${this.#factorField(fieldError("one-time-code"), "submit-factor")}
                           <wt-form-actions .error=${form.bottom}>

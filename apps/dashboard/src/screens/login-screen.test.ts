@@ -4774,6 +4774,9 @@ it("outside, asks for the code separately and keeps just the password on refusal
   expect(api.login).toHaveBeenCalledExactlyOnceWith({ ...credentials, codeRequest: "login" });
   expect(field(el, "password")).toBeNull();
   expect(el.shadowRoot!.textContent).toContain(t("login.code_help"));
+  expect(el.shadowRoot!.querySelector('[role="status"]')?.textContent).toContain(
+    t("login.code_help"),
+  );
   expect(field(el, "one-time-code").shadowRoot!.querySelector("input")!.inputMode).toBe("numeric");
   click(el, "submit-factor");
   await flush(el);
@@ -4827,6 +4830,47 @@ it("outside, waits a minute after each code request and resends without the type
   expect(resend()?.textContent).toContain("60");
   expect(field(el, "one-time-code").value).toBe("");
 });
+
+it.each(["saved", "new"])(
+  "outside reset keeps %s consent to remember the email",
+  async (consent) => {
+    const email = "owner@x.com";
+    if (consent === "saved")
+      localStorage.setItem(
+        "waitron-login-preference",
+        JSON.stringify({ email, method: "password" }),
+      );
+    const api = stubApi({
+      getGoogleConfig: vi.fn().mockResolvedValue({ configured: false, outside: true }),
+      login: vi.fn().mockResolvedValue({ changeRequired: "password_reset" }),
+      completePasswordResetByCode: vi
+        .fn()
+        .mockResolvedValue({ authenticated: true, personId: "p1", offerPasskey: false }),
+    });
+    const { el } = await mountWidget<LoginScreen>("dashboard-login-screen", { api });
+    const loggedIn = vi.fn();
+    el.addEventListener("logged-in", loggedIn);
+    if (consent === "new") {
+      click(el, "remember-email");
+      await continueWithEmail(el);
+    }
+    input(el, "password", "K7MQ-4XPD-9RTW");
+    click(el, "submit");
+    await flush(el);
+    input(el, "new-password", "replacement");
+    input(el, "repeat-password", "replacement");
+    click(el, "save-reset-password");
+    await flush(el);
+    expect(loggedIn).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        detail: expect.objectContaining({
+          rememberEmail: true,
+          ...(consent === "saved" ? { rememberedEmail: email } : {}),
+        }),
+      }),
+    );
+  },
+);
 
 it.each([true, false])("outside reset signs in on Save (offer %s)", async (offerPasskey) => {
   const api = stubApi({

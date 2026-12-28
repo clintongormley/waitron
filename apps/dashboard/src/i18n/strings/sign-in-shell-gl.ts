@@ -54,7 +54,7 @@ export const galicianSignInAndShell = {
     "Introduce o código da túa aplicación de autenticación. Este servidor non pode enviar un código por correo.",
   "login.code": "Código",
   "form.code_required": "Introduce o código",
-  "login.use_code": "Usar un código da aplicación ou dun correo",
+  "login.use_code": "Usa un código da aplicación ou dun correo",
   "login.code_resend": "Envía un código novo",
   "login.code_countdown": "Envía un código novo en {seconds} s",
   "login.authenticator_code": "Código da aplicación de autenticación",
