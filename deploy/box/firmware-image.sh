@@ -11,7 +11,8 @@ cp -a --reflink=auto "$root" "$work/root"
 installer="$work/root"
 boot="systemd.volatile=overlay systemd.unit=waitron-dev-install.service"
 if [[ "$payload" == --installer ]]; then
-  boot="systemd.unit=waitron-installer.service"
+  # A check of even a clean ext4 filesystem can update the installer stick.
+  boot="fsck.mode=skip systemd.unit=waitron-installer.service"
   for module in installer-{memory,inventory,drive,hardware,policy,reinstall,name-notice,clock,wifi,cable,network,hotspot} \
       disk-{start,key,recovery-key,state} preboot storage-host host-protocol name-tag network-{manager,change,host} \
       wifi-{boot-copy,record} upgrades/{transaction,copy,host,contracts} i18n/installer; do

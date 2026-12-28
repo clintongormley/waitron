@@ -395,7 +395,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   ];
   if (caseName === "installer-memory") {
     const { rehearseMemory } = await import("./installer-memory.mjs");
-    return rehearseMemory({ stick, runDir, common, diskHash, startTpm });
+    return rehearseMemory({ stick, runDir, common, startTpm });
   }
   common.push("-monitor", "none");
   const target = join(runDir, "target.img");

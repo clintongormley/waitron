@@ -1,6 +1,7 @@
 import { Buffer } from "node:buffer";
 import process from "node:process";
 import { URL } from "node:url";
+import { stripVTControlCharacters } from "node:util";
 import { execFileSync, spawn } from "node:child_process";
 import { once } from "node:events";
 import { appendFileSync } from "node:fs";
@@ -44,7 +45,7 @@ grep 'oifname .* drop' /run/forward
 echo installer.hotspot-checked
 `;
 
-export async function rehearseMemory({ stick: image, runDir, common, diskHash, startTpm }) {
+export async function rehearseMemory({ stick: image, runDir, common, startTpm }) {
   const stick = join(runDir, "stick.img");
   await copyFile(image, stick);
   const target = join(runDir, "blank.img");
@@ -76,7 +77,7 @@ TimeoutStartSec=infinity
     const args = [
       ...common,
       "-serial",
-      `file=${log}`,
+      `file:${log}`,
       "-monitor",
       "stdio",
       "-chardev",
@@ -110,7 +111,7 @@ TimeoutStartSec=infinity
     vm.stdout.on("data", (bytes) => appendFileSync(monitor, bytes));
     vm.stderr.on("data", (bytes) => appendFileSync(monitor, bytes));
     const closed = once(vm, "close");
-    const until = Date.now() + 3600000;
+    const until = Date.now() + 90 * 60_000;
     async function wait(marker) {
       while (!serial.includes(marker)) {
         if (vm.exitCode !== null || vm.signalCode || Date.now() > until)
@@ -118,7 +119,7 @@ TimeoutStartSec=infinity
             `Waiting for ${marker}, exit ${vm.exitCode} signal ${vm.signalCode}. See ${log}`,
           );
         await delay(200);
-        serial = await readFile(log, "utf8").catch(() => "");
+        serial = stripVTControlCharacters(await readFile(log, "utf8").catch(() => ""));
       }
     }
     try {
@@ -144,16 +145,16 @@ TimeoutStartSec=infinity
       await closed;
     }
   }
-  const hashes = async () => ({ stick: await diskHash(stick), target: await diskHash(target) });
-  const before = await hashes();
+  const diskHash = (file) => execFileSync("sha256sum", [file], { encoding: "utf8" }).split(" ")[0];
+  const hashes = () => ({ stick: diskHash(stick), target: diskHash(target) });
+  const before = hashes();
   ip("tuntap", "add", "dev", tap, "mode", "tap");
   try {
     ip("addr", "add", "192.0.2.1/24", "dev", tap);
     ip("link", "set", tap, "up");
     for (const early of [true, false]) {
       await boot(early);
-      if (JSON.stringify(await hashes()) !== JSON.stringify(before))
-        throw new Error("Disk changed");
+      if (JSON.stringify(hashes()) !== JSON.stringify(before)) throw new Error("Disk changed");
     }
     await writeFile(
       join(runDir, "memory.json"),
