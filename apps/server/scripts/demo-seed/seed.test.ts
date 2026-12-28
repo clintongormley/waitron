@@ -677,9 +677,8 @@ describe("seedDemoRestaurant", () => {
       const { rows: departmentRows } = await tx.execute<{
         name: string;
         trading_name: string;
-        order_start: string;
       }>(sql`
-        select d.name, d.trading_name, d.order_start
+        select d.name, d.trading_name
         from departments d
         order by d.name`);
       const { rows: serviceZoneRaw } = await tx.execute<{
@@ -690,7 +689,7 @@ describe("seedDemoRestaurant", () => {
         menus: string;
       }>(sql`
         select z.name as zone_name, d.name as department_name,
-               coalesce(z.order_start, d.order_start) as order_start,
+               z.order_start,
                z.is_counter_default,
                json_group_array(c.name order by dm.display_order, c.name) as menus
         from floor_zones z
@@ -701,7 +700,7 @@ describe("seedDemoRestaurant", () => {
           select p.department_id, s.value as menu_id, s.key + 1 as display_order from menu_periods p, json_each(p.staff_menu_ids) s
         ) dm on dm.department_id = z.department_id
         join menus c on c.id = dm.menu_id
-        group by z.name, d.name, z.order_start, d.order_start, z.is_counter_default
+        group by z.name, d.name, z.order_start, z.is_counter_default
         order by z.name`);
       const serviceZoneRows = serviceZoneRaw.map((row) => ({
         ...row,
@@ -816,12 +815,10 @@ describe("seedDemoRestaurant", () => {
       {
         name: "Deli",
         trading_name: "Deli Delgado",
-        order_start: "counter",
       },
       {
         name: "Restaurant and bar",
         trading_name: "Bar Casa Delgado",
-        order_start: "table",
       },
     ]);
     expect(read.serviceZones).toEqual([

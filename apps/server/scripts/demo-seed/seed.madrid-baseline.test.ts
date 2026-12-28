@@ -2676,7 +2676,10 @@ for (const locale of ["en", "es"] as const) {
         0,
         { name: "table_pay_first", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
       );
-      for (const row of Object.values(floorZones.rows)) row.table_pay_first = 0;
+      for (const row of Object.values(floorZones.rows)) {
+        row.table_pay_first = 0;
+        if (phase === "provisioned") row.order_start = "counter";
+      }
       const department = expected[phase].tables.departments!;
       const policyColumns = department.columns.splice(-7);
       department.columns.splice(
@@ -3666,6 +3669,12 @@ for (const locale of ["en", "es"] as const) {
           today_layout_revision: 0,
           today_occurrence: null,
         });
+        const departments = beforeOffers.tables.departments!.rows;
+        for (const zone of Object.values(zones)) {
+          zone.order_start ??= departments[String(zone.department_id)]!.order_start;
+          zone.display_order = 0;
+        }
+        departments[departmentKeys[0]!]!.order_start = "counter";
         beforeOffers.tables.floor_zones!.rows = byName(zones);
         const moved = new Map<unknown, string>();
         const [diningWord, terraceWord, barWord] =

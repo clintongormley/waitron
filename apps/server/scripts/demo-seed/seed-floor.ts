@@ -60,10 +60,6 @@ export async function seedFloor(
     update departments
     set name = ${restaurantName}, trading_name = ${departmentTradingNames.restaurant}
     where id = ${defaultPolicy.department_id}`);
-  await tx
-    .update(departments)
-    .set({ orderStart: "table" })
-    .where(eq(departments.id, defaultPolicy.department_id));
   const [deliRow] = await tx
     .insert(departments)
     .values({
@@ -86,16 +82,14 @@ export async function seedFloor(
             await createServiceZone(tx, {
               departmentId: defaultPolicy.department_id,
               name: plain(zone.name),
-              displayOrder: zone.displayOrder,
+              orderStart: zone.orderStart,
             })
           ).id;
     if (zone.key === "bar") {
-      await tx.execute(sql`
-        update floor_zones set name = ${plain(zone.name)}, display_order = ${zone.displayOrder}
-        where id = ${zoneId}`);
-    }
-    if (zone.key === "bar") {
-      await tx.update(floorZones).set({ orderStart: "counter" }).where(eq(floorZones.id, zoneId));
+      await tx
+        .update(floorZones)
+        .set({ name: plain(zone.name), orderStart: zone.orderStart })
+        .where(eq(floorZones.id, zoneId));
     }
     zoneIds.set(zone.key, zoneId);
   }
@@ -103,17 +97,13 @@ export async function seedFloor(
   const barSeating = await createServiceZone(tx, {
     departmentId: defaultPolicy.department_id,
     name: plain(floor.barSeatingZone),
-    displayOrder: 5,
+    orderStart: "table",
   });
   const upstairsBarZone = await createServiceZone(tx, {
     departmentId: defaultPolicy.department_id,
     name: plain(floor.upstairsBarZone),
-    displayOrder: 3,
+    orderStart: "counter",
   });
-  await tx
-    .update(floorZones)
-    .set({ orderStart: "counter" })
-    .where(eq(floorZones.id, upstairsBarZone.id));
 
   let lunchLastOrders: LastOrderAdjustment[] = [];
   if (menuIds !== undefined) {
@@ -175,7 +165,7 @@ export async function seedFloor(
   const deliCounterZone = await createServiceZone(tx, {
     departmentId: deliDepartmentId,
     name: plain(floor.deliCounterZone),
-    displayOrder: 4,
+    orderStart: "counter",
   });
   const starters = await tx
     .select({ id: deviceProfiles.id, starter: deviceProfiles.starter })
