@@ -869,6 +869,7 @@ describe("backup-screen failures and filled-in settings", () => {
   });
 
   it("holds an empty Pick days schedule until a day is ticked", async () => {
+    setLocale("en-GB");
     const { el, api } = await mountWith(ENABLED);
     const days = q(el, "[data-test=days-mode]")!;
     await chooseOption(days, "weekdays");
@@ -883,7 +884,7 @@ describe("backup-screen failures and filled-in settings", () => {
     expect(api.applyBackup).not.toHaveBeenCalled();
     await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(first));
     expect(days).toHaveProperty("error", EMPTY_REQUIRED);
-    expect(archiveAlertText(el)).toBe("1 campo no es válido.");
+    expect(archiveAlertText(el)).toBe("1 field is not valid.");
     expect(save).toHaveProperty("disabled", true);
     first.click();
     await el.updateComplete;
