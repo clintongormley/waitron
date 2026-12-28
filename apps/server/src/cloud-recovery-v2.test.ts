@@ -221,6 +221,21 @@ describe("live Cloud selection", () => {
     };
     await client.start();
     await client.select(source.sourceDigest, point.venueId);
+    const scratch = await mkdtemp(join(f.stateDir, "review-"));
+    const held = {
+      scratch,
+      requestId: (await f.saved()).requestId as string,
+      point: { id: source.sourceDigest },
+      until: Date.now() + 60000,
+    };
+    client.useDownloadSlot({ current: () => held, take: () => held, keep: async () => {} });
+    const refused = new Error("refused answer");
+    await expect(
+      client.readLive(source.sourceDigest, async () => {
+        throw refused;
+      }),
+    ).rejects.toBe(refused);
+    expect((await stat(scratch)).isDirectory()).toBe(true);
     await client.readLive(source.sourceDigest, async ({ bucket: store, cloud }) => {
       expect(f.calls.at(-1)?.payload.slice(3, 5)).toEqual(["read", source.sourceDigest]);
       expect(cloud).toMatchObject({
@@ -237,7 +252,45 @@ describe("live Cloud selection", () => {
       bucket.bucket = "different";
       await expect(store.credentials!()).rejects.toMatchObject(cloudUnavailable);
     });
+    for (const invalid of [
+      { prefix: "other/" },
+      { endpoint: "http://store.example.test" },
+      { expiresAt: new Date(0).toISOString() },
+    ]) {
+      const original = { ...bucket };
+      Object.assign(bucket, invalid);
+      await expect(client.readLive(source.sourceDigest, async () => true)).rejects.toMatchObject(
+        cloudUnavailable,
+      );
+      Object.assign(bucket, original);
+    }
     expect(JSON.stringify(await f.saved())).not.toContain("temporary-secret");
+  });
+  it("offers the remaining choices after a live upload and passes through expiry", async () => {
+    const f = await fixture();
+    const client = createCloudRecoveryClient({ ...f.options, live: true });
+    await client.start();
+    f.fetchImpl.mockResolvedValueOnce(new Response(null, { status: 410 }));
+    expect((await client.select(source.sourceDigest, point.venueId)).state).toBe("expired");
+    expect(await client.select(source.sourceDigest, point.venueId)).toMatchObject({
+      selectionNotice: "stale",
+      points: [{ id: point.id }, { id: older.id }],
+    });
+    f.rewrite = (action, result) =>
+      action === "points"
+        ? { ...result, live: source }
+        : action === "select"
+          ? { version: 2, source, operationExpiresAt: operationExpiresAt() }
+          : result;
+    const listing = f.rewrite;
+    f.rewrite = (action, result) => listing(action === "info" ? "select" : action, result);
+    expect((await client.status()).selectionNotice).toBe("stale");
+    await client.select(source.sourceDigest, point.venueId);
+    f.rewrite = (action, result) => {
+      if (action === "info") throw new Error("unavailable");
+      return result;
+    };
+    expect(await client.status()).toMatchObject({ selectionNotice: "stale", state: "approved" });
   });
   it("resumes a selected live copy without another listing and rejects a changed source", async () => {
     const f = await fixture();

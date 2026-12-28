@@ -1,3 +1,4 @@
+import { START_FREE_SPACE_FLOOR } from "./start-space.js";
 import { tableExists } from "@waitron/db";
 import { createHash, randomUUID } from "node:crypto";
 import { mkdir, mkdtemp, rm } from "node:fs/promises";
@@ -609,7 +610,9 @@ async function rebuildStream(
         generation,
         outPath: databasePath,
         configDir: join(scratch, "litestream"),
-        ...(deps.cloud && { reviewFreeBytes: (await freeBytes(scratch)) ?? 0 }),
+        ...(deps.cloud && {
+          reviewFreeBytes: ((await freeBytes(scratch)) ?? 0) - START_FREE_SPACE_FLOOR,
+        }),
       });
     } catch (error) {
       if (isAppError(error) && hasCode(error, "backup.stream_request_failed")) {

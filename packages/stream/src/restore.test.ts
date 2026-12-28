@@ -144,6 +144,7 @@ describe("restoreGeneration", () => {
     "one copy",
     "two copies",
     "short",
+    "bad marker",
     "bad page",
     "zero pages",
   ])(
@@ -184,7 +185,7 @@ describe("restoreGeneration", () => {
           res.writeHead(206);
           if (review && mode !== "short") {
             const header = Buffer.alloc(16);
-            header.write("LTX1");
+            header.write(mode === "bad marker" ? "XXXX" : "LTX1");
             header.writeUInt32BE(mode === "bad page" ? 3000 : 4096, 8);
             header.writeUInt32BE(mode === "zero pages" ? 0 : 261, 12);
             res.end(header);

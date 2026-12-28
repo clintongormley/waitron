@@ -1,3 +1,4 @@
+import { errnoOf } from "./errno.js";
 import { isLiveCopyId } from "./cloud-restore-request.js";
 import type { ArchiveUpload } from "./setup-archive-upload.js";
 import {
@@ -648,8 +649,9 @@ export function createSetupRecoveryPreparation(
       }
       if (held) await drop(held);
       if (!review) throw new AppError("restore.copy_changed", {});
-      const prepared = await previewCloudStream(deps);
+      let prepared;
       try {
+        prepared = await previewCloudStream(deps);
         const copy = await validateDatabaseEntries(prepared.entries, prepared.databasePath, deps);
         const entry = await workingCopy(copy, randomUUID(), prepared);
         if (input.until <= Date.now()) throw new AppError("restore.copy_changed", {});
@@ -662,7 +664,9 @@ export function createSetupRecoveryPreparation(
         await replace(entry);
         return await use(entry);
       } catch (error) {
-        await prepared.discard();
+        await prepared?.discard();
+        if (["ENOSPC", "EDQUOT"].includes(errnoOf(error) ?? ""))
+          throw new AppError("restore.stream_disk_full", {});
         throw error;
       }
     });

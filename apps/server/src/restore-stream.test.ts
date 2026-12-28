@@ -344,6 +344,11 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     },
   });
   try {
+    rebuild.mockRejectedValueOnce(Object.assign(new Error("full"), { code: "ENOSPC" }));
+    await expect(service.previewLive(source.pointId, MASTER_KEY)).rejects.toMatchObject({
+      code: "restore.stream_disk_full",
+    });
+    rebuild.mockClear();
     const preview = await service.previewLive(source.pointId, MASTER_KEY);
     expect(preview).toMatchObject({
       venueName: VENUE.venueName,
@@ -374,6 +379,10 @@ it("uses one reviewed Cloud rebuild for setup and refuses preparation after expi
     await expect(service.checkSource(source)).rejects.toMatchObject({
       code: "restore.stream_source_unchecked",
     });
+    const store = deps.openStore!(BUCKET);
+    const resumed = await bucket({ lastChangeAt: NOW, streamId: T.cloudVenueId });
+    vi.spyOn(store, "list").mockImplementationOnce(resumed.list.bind(resumed));
+    await expect(prepare(true)).rejects.toMatchObject({ code: "cloud.unavailable" });
     await expect(prepare(false)).rejects.toMatchObject({ code: "restore.stream_source_unchecked" });
     await expect(prepare(true)).rejects.toMatchObject({ code: "module.operation_invalid" });
     expect(rebuild).toHaveBeenCalledTimes(1);
@@ -431,13 +440,19 @@ describe("prepareStreamRestore", () => {
     await expect(
       previewCloudStream({ ...review, cloud: { ...cloud, issuedAt: cloud.issuedAt - 1 } }),
     ).rejects.toMatchObject({ code: "restore.stream_source_live" });
-    const space = vi.spyOn(diskSpace, "freeBytes").mockResolvedValueOnce(1593344);
+    const space = vi
+      .spyOn(diskSpace, "freeBytes")
+      .mockResolvedValueOnce(256 * 1024 * 1024 + 1593344);
     const preview = await previewCloudStream(review);
     try {
       expect(copyFixture.mock.lastCall![0].reviewFreeBytes).toBe(1593344);
       expect(space).toHaveBeenCalledWith(dirname(preview.databasePath));
       expect(preview.venue).toEqual(VENUE);
       expect(preview.lastWrittenAt).toEqual(lastChangeAt);
+      space.mockResolvedValueOnce(null);
+      const unknown = await previewCloudStream(review);
+      await unknown.discard();
+      expect(copyFixture.mock.lastCall![0].reviewFreeBytes).toBeLessThanOrEqual(0);
     } finally {
       space.mockRestore();
       await preview.discard();

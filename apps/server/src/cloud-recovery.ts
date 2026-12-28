@@ -260,6 +260,21 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       return await fn();
     } catch (error) {
       if (error instanceof ConnectionFailure) return unavailable();
+      if (
+        prior &&
+        !prior.verification &&
+        !(
+          error instanceof AppError &&
+          [
+            "cloud.unavailable",
+            "restore.copy_changed",
+            "restore.stream_source_live",
+            "restore.stream_pointer_unverified",
+            "setup.operation_conflict",
+          ].includes(error.code)
+        )
+      )
+        throw error;
       if (slot?.current() === prior) await discard().catch(() => {});
       throw error;
     } finally {
@@ -583,6 +598,12 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
       info = await post(state, "info");
     } catch (error) {
       if (error instanceof SelectionRequired) return view(state, "approved");
+      if (state.version === 2 && state.live && !(error instanceof ExpiredRequest)) {
+        const list = await listPoints(state);
+        if (list.state !== "approved") return list;
+        if (!list.points?.some((p) => p.id === state.pointId))
+          return { ...list, selectionNotice: "stale" } as const;
+      }
       if (error instanceof ExpiredRequest)
         return view(state, "expired", undefined, new Date().toISOString());
       throw error;
@@ -594,6 +615,13 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
         unavailable();
       return view(state, "approved", selected.summary, deadline);
     }
+    if (
+      state.version === 2 &&
+      state.live === null &&
+      record(reply.source) &&
+      reply.source.kind === "continuous"
+    )
+      return { ...view(state, "approved", undefined, deadline), selectionNotice: "stale" } as const;
     const p = point(reply.point);
     if (state.pointId && state.pointId !== p.id) {
       if (state.version === 1) return unavailable();
@@ -820,7 +848,10 @@ export function createCloudRecoveryClient<E extends RestoreTarget>(
           if (!uuid(pointId)) {
             if (state.live === undefined || !/^[0-9a-f]{64}$/.test(pointId)) unavailable();
             const list = await listPoints(state);
-            if (!list.points?.some((p) => p.id === pointId && p.venueId === venueId)) unavailable();
+            if (list.state !== "approved") return list;
+            const choice = list.points?.find((p) => p.id === pointId);
+            if (!choice) return { ...list, selectionNotice: "stale" };
+            if (choice.venueId !== venueId) unavailable();
           }
           result = await post(state, "select", pointId);
         } catch (error) {
