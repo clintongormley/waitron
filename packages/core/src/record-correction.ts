@@ -250,6 +250,18 @@ export async function recordCorrection(
   backend: FiscalBackend,
   input: RecordCorrectionInput,
 ): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
+  return recordApprovedCorrection(tx, backend, input);
+}
+
+type CorrectionAuthz = RecordCorrectionInput["authz"] | { approvedBy: string };
+
+/** {@link recordCorrection}, which can also file on the approval of a person its caller has already
+ * authorized in this transaction (`approvedBy`). Kept inside this package. */
+export async function recordApprovedCorrection(
+  tx: Transaction,
+  backend: FiscalBackend,
+  input: Omit<RecordCorrectionInput, "authz"> & { authz: CorrectionAuthz },
+): Promise<{ saleId: SaleId; fiscal: FiscalRecordRef }> {
   await refuseCreditCorrection(tx, input.correctsSaleId);
   requireWholeCreditReason(
     input.fullInvoice === true,
@@ -330,11 +342,13 @@ export async function recordCorrection(
                 })
               : "asFirstAuthorised" in input.authz
                 ? authorizedAtFirst(repeated)
-                : await authorize(tx, {
-                    sessionId: input.authz.sessionId,
-                    permission: "sale.rectify",
-                    override: input.authz.override,
-                  });
+                : "approvedBy" in input.authz
+                  ? { authorizedBy: input.authz.approvedBy }
+                  : await authorize(tx, {
+                      sessionId: input.authz.sessionId,
+                      permission: "sale.rectify",
+                      override: input.authz.override,
+                    });
 
   let taxpayerDomicile: string | null = null;
   if (fullInvoice) {
@@ -667,7 +681,7 @@ export async function recordCorrection(
  * difference put only its `applied` on the bill. */
 async function advancesOfReopened(
   tx: Transaction,
-  authz: RecordCorrectionInput["authz"],
+  authz: CorrectionAuthz,
 ): Promise<Map<string, number | null>> {
   if (!("reopeningId" in authz)) return new Map();
   const rows = await tx

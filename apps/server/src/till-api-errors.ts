@@ -103,6 +103,8 @@ export const STATUS: Record<string, ContentfulStatusCode> = {
   "sale.correction_line_not_reversed": 409,
   "sale.total_mismatch": 409,
   "sale.correction_exceeds_total": 409,
+  "sale.reissue_not_admitted": 409,
+  "sale.waiting_customer_invalid": 409,
   // Permanent for the same basket or bill until it is made smaller.
   "sale.total_exceeds_simplified_limit": 409,
   "sale.full_invoice_unavailable": 409,
