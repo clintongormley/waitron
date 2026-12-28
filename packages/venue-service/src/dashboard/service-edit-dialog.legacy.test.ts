@@ -17,16 +17,16 @@ afterEach(() => {
   setLocale("en");
 });
 async function mount(request?: DashboardRequest) {
-    const fixture = await mountDepartmentEditor(request);
-    return {
-      ...fixture,
-      owner: fixture.form,
-      opened: () => fixture.form.isConnected,
-      leave: () => fixture.el.leave("navigation"),
-      guard: () => fixture.form.requestLeave("cancel"),
-      change: (value: string) => editDepartmentField(fixture.form, "name", value),
-      save: () => departmentSave(fixture.form),
-    };
+  const fixture = await mountDepartmentEditor(request);
+  return {
+    ...fixture,
+    owner: fixture.form,
+    opened: () => fixture.form.isConnected,
+    leave: () => fixture.el.leave("navigation"),
+    guard: () => fixture.form.requestLeave("cancel"),
+    change: (value: string) => editDepartmentField(fixture.form, "name", value),
+    save: () => departmentSave(fixture.form),
+  };
 }
 function read(path: string) {
   if (path.endsWith("/profiles")) return [];
@@ -41,9 +41,7 @@ function unload() {
 }
 
 describe("department", () => {
-it(
-  "retains newer input when a save cancels its pending discard question",
-  async () => {
+  it("retains newer input when a save cancels its pending discard question", async () => {
     let finish!: () => void;
     const writes: unknown[][] = [];
     const { el, owner, app, leave, opened, change, save } = await mount((async (
@@ -103,19 +101,12 @@ it(
       nativeDisabled: save().shadowRoot!.querySelector("button")!.disabled,
     }).toEqual({ variant: "secondary", disabled: true, nativeDisabled: true });
     expect(unload()).toBe(false);
-  },
-);
+  });
 
-it(
-  "ignores a save completed after disconnect and reconnect",
-  async () => {
+  it("ignores a save completed after disconnect and reconnect", async () => {
     let finish!: () => void;
     const writes: unknown[][] = [];
-    const { el, owner, app, change, save } = await mount((async (
-      path,
-      method = "GET",
-      body,
-    ) => {
+    const { el, owner, app, change, save } = await mount((async (path, method = "GET", body) => {
       if (method === "GET") return read(path);
       writes.push([path, method, body]);
       await new Promise<void>((resolve) => {
@@ -142,119 +133,109 @@ it(
     expect(saved).not.toHaveBeenCalled();
     expect(owner.isConnected).toBe(true);
     expect(writes).toHaveLength(1);
-  },
-);
+  });
 
-it("keeps or discards without writing", async () => {
-  const { el, owner, app, opened, change, writes } = await mount();
-  await change("Protected draft");
-  const name = owner.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
-  await name.updateComplete;
-  const input = name.shadowRoot!.querySelector("input")!;
-  const dismiss = async () => {
-    await userEvent.click(page.elementLocator(input));
-    el.shadowRoot!.querySelector("a")!.click();
-    await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
-  };
-  const choose = async (decision: "keep" | "discard") => {
-    const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
-    await question.updateComplete;
-    question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${decision}]`)!.click();
-    await expect.poll(() => question.open).toBe(false);
-  };
-  await dismiss();
-  await choose("keep");
-  expect(opened()).toBe(true);
-  expect(input.value).toBe("Protected draft");
-  expect(unload()).toBe(true);
-  expect(writes).toEqual([]);
-  await dismiss();
-  await choose("discard");
-  await expect.poll(opened).toBe(false);
-  expect(unload()).toBe(false);
-  expect(writes).toEqual([]);
-});
-
-it.each(["en", "es"] as const)(
-  "native validation remains strict after correction in %s",
-  async (locale) => {
-    setLocale(locale);
-    const { owner, opened, change, save, writes } = await mount();
-    const field =
-      owner.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
-    await field.updateComplete;
-    const input = field.shadowRoot!.querySelector("input")!;
-    await change("");
-    expect(field.error).toBe("");
-    expect(input.getAttribute("aria-invalid")).toBe("false");
-    save().click();
-    await expect.poll(() => field.error).toBe(EMPTY_REQUIRED);
-    await field.updateComplete;
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    await expect.poll(() => field.shadowRoot!.activeElement).toBe(input);
-    expect(departmentActions(owner).error).toBe(
-      invalidFieldsMessage(1),
-    );
-    expect(save().disabled).toBe(true);
-    await change("Corrected");
-    await field.updateComplete;
-    expect(field.error).toBe("");
-    expect(input.getAttribute("aria-invalid")).toBe("false");
-    expect(departmentActions(owner).error).toBe("");
-    expect(save().disabled).toBe(false);
-    await change("");
-    await field.updateComplete;
-    expect(input.getAttribute("aria-invalid")).toBe("true");
-    expect(save().disabled).toBe(true);
-    expect(opened()).toBe(true);
-    expect(writes).toEqual([]);
-  },
-);
-
-it.each(["en", "es"] as const)(
-  "keeps a matching name refusal, then clears it on native input in %s",
-  async (locale) => {
-    setLocale(locale);
-    const writes: unknown[][] = [];
-    const { owner, opened, change, save } = await mount((async (
-      path,
-      method = "GET",
-      body,
-    ) => {
-      if (method === "GET") return read(path);
-      writes.push([path, method, body]);
-      throw { code: "department.name_taken", params: { name: 1 } };
-    }) as DashboardRequest);
-    await change("Reserved");
-    save().click();
+  it("keeps or discards without writing", async () => {
+    const { el, owner, app, opened, change, writes } = await mount();
+    await change("Protected draft");
     const name = owner.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
-    await expect
-      .poll(() => name.error)
-      .toBe(
+    await name.updateComplete;
+    const input = name.shadowRoot!.querySelector("input")!;
+    const dismiss = async () => {
+      await userEvent.click(page.elementLocator(input));
+      el.shadowRoot!.querySelector("a")!.click();
+      await expect.poll(() => app.shadowRoot!.querySelector("wt-unsaved-changes")!.open).toBe(true);
+    };
+    const choose = async (decision: "keep" | "discard") => {
+      const question = app.shadowRoot!.querySelector("wt-unsaved-changes")!;
+      await question.updateComplete;
+      question.shadowRoot!.querySelector<HTMLElement>(`[data-choice=${decision}]`)!.click();
+      await expect.poll(() => question.open).toBe(false);
+    };
+    await dismiss();
+    await choose("keep");
+    expect(opened()).toBe(true);
+    expect(input.value).toBe("Protected draft");
+    expect(unload()).toBe(true);
+    expect(writes).toEqual([]);
+    await dismiss();
+    await choose("discard");
+    await expect.poll(opened).toBe(false);
+    expect(unload()).toBe(false);
+    expect(writes).toEqual([]);
+  });
+
+  it.each(["en", "es"] as const)(
+    "native validation remains strict after correction in %s",
+    async (locale) => {
+      setLocale(locale);
+      const { owner, opened, change, save, writes } = await mount();
+      const field =
+        owner.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
+      await field.updateComplete;
+      const input = field.shadowRoot!.querySelector("input")!;
+      await change("");
+      expect(field.error).toBe("");
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+      save().click();
+      await expect.poll(() => field.error).toBe(EMPTY_REQUIRED);
+      await field.updateComplete;
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      await expect.poll(() => field.shadowRoot!.activeElement).toBe(input);
+      expect(departmentActions(owner).error).toBe(invalidFieldsMessage(1));
+      expect(save().disabled).toBe(true);
+      await change("Corrected");
+      await field.updateComplete;
+      expect(field.error).toBe("");
+      expect(input.getAttribute("aria-invalid")).toBe("false");
+      expect(departmentActions(owner).error).toBe("");
+      expect(save().disabled).toBe(false);
+      await change("");
+      await field.updateComplete;
+      expect(input.getAttribute("aria-invalid")).toBe("true");
+      expect(save().disabled).toBe(true);
+      expect(opened()).toBe(true);
+      expect(writes).toEqual([]);
+    },
+  );
+
+  it.each(["en", "es"] as const)(
+    "keeps a matching name refusal, then clears it on native input in %s",
+    async (locale) => {
+      setLocale(locale);
+      const writes: unknown[][] = [];
+      const { owner, opened, change, save } = await mount((async (path, method = "GET", body) => {
+        if (method === "GET") return read(path);
+        writes.push([path, method, body]);
+        throw { code: "department.name_taken", params: { name: 1 } };
+      }) as DashboardRequest);
+      await change("Reserved");
+      save().click();
+      const name =
+        owner.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!;
+      await expect
+        .poll(() => name.error)
+        .toBe(
           locale === "es"
             ? "Ya existe un departamento con este nombre."
             : "A department with this name already exists.",
-      );
-    await name.updateComplete;
-    expect(name.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
-    expect(departmentActions(owner).error).toBe(
-      invalidFieldsMessage(1),
-    );
-    expect(save().disabled).toBe(false);
-    expect(opened()).toBe(true);
-    expect(owner.shadowRoot!.querySelector("[data-test=enable-name-clash]")).toBeNull();
-    await change("Available");
-    await name.updateComplete;
-    expect(name.error).toBe("");
-    expect(name.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("false");
-    expect(departmentActions(owner).error).toBe("");
-    expect(writes).toHaveLength(1);
-  },
-);
+        );
+      await name.updateComplete;
+      expect(name.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("true");
+      expect(departmentActions(owner).error).toBe(invalidFieldsMessage(1));
+      expect(save().disabled).toBe(false);
+      expect(opened()).toBe(true);
+      expect(owner.shadowRoot!.querySelector("[data-test=enable-name-clash]")).toBeNull();
+      await change("Available");
+      await name.updateComplete;
+      expect(name.error).toBe("");
+      expect(name.shadowRoot!.querySelector("input")!.getAttribute("aria-invalid")).toBe("false");
+      expect(departmentActions(owner).error).toBe("");
+      expect(writes).toHaveLength(1);
+    },
+  );
 
-it(
-  "Enter submits a trimmed name exactly once and commits before saved observers",
-  async () => {
+  it("Enter submits a trimmed name exactly once and commits before saved observers", async () => {
     const { el, owner, app, opened, change, writes } = await mount();
     const observed: unknown[] = [];
     el.addEventListener("saved", (event) =>
@@ -280,16 +261,13 @@ it(
       ]);
     expect(writes).toHaveLength(1);
     expect(writes[0]!.slice(0, 2)).toEqual([
-        "/management-api/venue-service/departments/d1/settings",
+      "/management-api/venue-service/departments/d1/settings",
       "PUT",
     ]);
     expect((writes[0]![2] as { name: string }).name).toBe("Renamed");
-  },
-);
+  });
 
-it(
-  "cancels its leave question when its subject is replaced and ignores old controls",
-  async () => {
+  it("cancels its leave question when its subject is replaced and ignores old controls", async () => {
     const { el, owner, app, leave, change, save, writes } = await mount();
     await change("Departed draft");
     const closing = leave();
@@ -299,8 +277,7 @@ it(
     const oldSave = save();
     el.departmentId = "d2";
     await el.updateComplete;
-    const replacement =
-      el.shadowRoot!.querySelector("department-settings")!;
+    const replacement = el.shadowRoot!.querySelector("department-settings")!;
     await replacement.updateComplete;
     expect(await closing).toBe(false);
     await expect.poll(() => question.open).toBe(false);
@@ -327,13 +304,13 @@ it(
       }),
     );
     oldSave.click();
-      owner.dispatchEvent(
-        new CustomEvent("cancelled", {
-          detail: { departmentId: "d1" },
-          bubbles: true,
-          composed: true,
-        }),
-      );
+    owner.dispatchEvent(
+      new CustomEvent("cancelled", {
+        detail: { departmentId: "d1" },
+        bubbles: true,
+        composed: true,
+      }),
+    );
     await replacement.updateComplete;
     expect(
       replacement.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=name]")!
@@ -342,12 +319,9 @@ it(
     expect(replacement.isConnected).toBe(true);
     expect(unload()).toBe(true);
     expect(writes).toEqual([]);
-  },
-);
+  });
 
-it(
-  "ignores a departed refusal and keeps the replacement action quiet",
-  async () => {
+  it("ignores a departed refusal and keeps the replacement action quiet", async () => {
     let reject!: (error: unknown) => void;
     const writes: unknown[][] = [];
     const { el, change, save } = await mount((async (path, method = "GET", body) => {
@@ -376,12 +350,9 @@ it(
       disabled: true,
     });
     expect(writes).toHaveLength(1);
-  },
-);
+  });
 
-it(
-  "retains a close guard that refuses its pending and disconnected form",
-  async () => {
+  it("retains a close guard that refuses its pending and disconnected form", async () => {
     let finish!: () => void;
     const { el, guard, change, save } = await mount((async (path, method = "GET") => {
       if (method === "GET") return read(path);
@@ -397,6 +368,5 @@ it(
     el.remove();
     expect(await guard()).toBe(false);
     finish();
-  },
-);
+  });
 });
