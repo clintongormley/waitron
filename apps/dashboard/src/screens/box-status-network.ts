@@ -46,15 +46,21 @@ export function networkRow(
     <div class="words">
       ${network ? observations(network) : pending}
       ${accepted ? html`<p role="status">${t("box_status.network.accepted")}</p>` : nothing}
-      <a href=${guideHref("box-status.network")} target="_blank" rel="noopener"
-        >${t("box_status.network.guide")}</a
-      >
     </div>
     ${
       network && !stopped
         ? html`<div class="actions">
-            <wt-button data-test="wifi-scan" variant="secondary" ?disabled=${busy} @click=${scan}
-              >${t("box_status.network.scan")}</wt-button
+            <span class="wifi-action"
+              ><wt-button data-test="wifi-scan" variant="secondary" ?disabled=${busy} @click=${scan}
+                >${t("box_status.network.scan")}</wt-button
+              >
+              <wt-help-tooltip
+                mode="help-mode"
+                aria-label=${t("box_status.network.guide")}
+                guide-href=${guideHref("box-status.network")}
+                guide-label=${t("box_status.network.guide")}
+                >${t("box_status.network.warning")}</wt-help-tooltip
+              ></span
             >
             ${network.wifi.savedSsidHex === null ? nothing : html`<wt-button data-test="wifi-forget" variant="secondary" ?disabled=${busy} @click=${forget}>${t("box_status.network.forget")}</wt-button>`}
           </div>`

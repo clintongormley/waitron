@@ -62,12 +62,7 @@ export const galicianBoxStatus = {
   "box_status.network.recovery":
     "Se a páxina perde a conexión co servidor, conecta un cable de rede ou usa a pantalla do servidor para volver conectar.",
   "box_status.network.unknown": "Non se coñece o resultado da solicitude.",
-  "box_status.network.wired": "Conexión por cable",
-  "box_status.network.wifi": "Wifi actual",
-  "box_status.network.saved": "Wifi gardada",
   "box_status.network.disconnected": "Sen conexión",
-  "box_status.network.no_address": "Non se indicou o enderezo",
-  "box_status.network.not_reported": "Sen datos",
   "box_status.network.failed": "Non se puido cargar a rede.",
   "box_status.network.guide": "Guía da rede",
   "box_status.legend":
@@ -316,8 +311,7 @@ export const galicianBoxStatus = {
     "Waitron reiníciase no servidor. Os puntos de venda deixan de vender ata que o servidor volva estar listo.",
   "box_status.restart.stop": galicianServers["servers.handover_stop"],
   "box_status.restart.confirm": "Reinicia",
-  "box_status.restart.done":
-    "O servidor está a reiniciarse. A páxina actualízase automaticamente cando o servidor volve estar dispoñible.",
+  "box_status.restart.done": "O servidor está a reiniciarse.",
   "box_status.restart.read_only":
     "Este servidor só garda unha copia de só lectura doutro servidor e non se pode reiniciar desde aquí.",
   "box_status.restart_help_label": "Cando reiniciar o servidor",

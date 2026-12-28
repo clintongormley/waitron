@@ -1,3 +1,4 @@
+import { guideHref } from "../help-guide.js";
 import { html, nothing } from "lit";
 import type { BoxHealth, ShutdownDecision } from "../api/servers-api.js";
 import { t } from "../i18n/t.js";
@@ -32,4 +33,26 @@ export function renderShutdownPauseActions(
       >${t("box_status.shutdown.anyway")}</wt-button
     >
   `;
+}
+
+export function restartAction(accepted: boolean, open: () => void) {
+  const action = html`<span class="restart-action">
+    <wt-button variant="secondary" data-test="box-restart" @click=${open}
+      >${t("box_status.restart.title")}</wt-button
+    ><wt-help-tooltip
+      mode="help-mode"
+      aria-label=${t("box_status.restart_help_label")}
+      guide-href=${guideHref("box-status.restart")}
+      guide-label=${t("box_status.restart_help_guide")}
+      >${t("box_status.restart_help")}</wt-help-tooltip
+    >
+  </span>`;
+  return html`<section class="box-restart" data-test="box-restart-section">
+    <h2>${t("box_status.restart.title")}</h2>
+    ${
+      accepted
+        ? html`<p role="status" data-test="box-restart-done">${t("box_status.restart.done")}</p>`
+        : action
+    }
+  </section>`;
 }

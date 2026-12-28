@@ -5,7 +5,7 @@ a copia continua, as impresoras, os lectores de tarxetas e o reloxo, e canto esp
 Aquí podes liberar espazo cando se enche o disco. Se un aviso pide reiniciar Waitron no servidor,
 un responsable ou un administrador pode facelo aquí. Para ler o rexistro de actividade, abre **Diagnóstico**.
 
-Abre **Vender** para comprobar as vendas, os envíos á Axencia Tributaria, as impresoras e os lectores de tarxetas. En **Servidor** tes as copias, o reloxo, o disco, a rede e os botóns para reiniciar e apagar. En **Actualizacións** podes consultar a última oferta e configurar as actualizacións automáticas. O punto de cada lapela indica o problema máis urxente.
+Abre **Vender** para comprobar as vendas, os envíos á Axencia Tributaria, as impresoras e os lectores de tarxetas. En **Servidor** tes as copias, o reloxo, o disco, a rede e os botóns para reiniciar e apagar. En **Actualizacións** podes consultar a **Versión de Waitron** e configurar as actualizacións automáticas. O punto de cada lapela indica o problema máis urxente.
 
 ## Abre a páxina {#open}
 
@@ -134,7 +134,7 @@ a páxina advirte de que pode haber problemas que non aparezan nela.
 
 ## Configura o horario nocturno das actualizacións {#automatic-upgrades}
 
-En **Sistema → Estado do servidor**, escolle **Actualizacións automáticas**. Introduce a hora de inicio
+En **Sistema → Estado do servidor → Actualizacións**, escolle **Actualizacións automáticas**. Introduce a hora de inicio
 e a de remate na hora do local, cun mínimo de 60 minutos entre elas. Podes rematar despois da medianoite.
 
 **Permite a instalación automática** está activado de xeito predeterminado. Mentres o estea, o servidor
@@ -280,7 +280,7 @@ por si soas. Ninguén ten que reiniciar nada.
 Ao premer **Libera**, a páxina e a campá de avisos do mesmo panel consultan decontado o servidor.
 A campá aberta noutro ordenador actualízase nun minuto aproximadamente.
 
-Se **Libera** non libera espazo abondo, segue as indicacións do pé da páxina para liberar máis.
+Se **Libera** non libera espazo abondo, segue as indicacións da lapela **Servidor** para liberar máis.
 
 Se **Configura a conexión segura** avisa da falta de espazo, libera espazo primeiro. Escolle
 **Comproba de novo** nesa páxina para actualizar a lectura e segue as instrucións de conexión.
@@ -288,7 +288,7 @@ Ao reinstalar, o servidor empeza de cero e perdes o contido a menos que restaure
 
 ## Reinicia o servidor {#restart}
 
-**Reinicia o servidor** reinicia Waitron sen apagar o servidor. Todos os puntos de venda deixan de vender
+Abre a lapela **Servidor**. **Reinicia o servidor** reinicia Waitron sen apagar o servidor. Todos os puntos de venda deixan de vender
 ata que Waitron arranca de novo. Por iso a páxina pide confirmación. Escolle **Reinicia** para
 continuar ou **Detén** para deixalo como está. Úsao cando o pida un aviso. A páxina actualízase
 soa cando volve responder o servidor.
@@ -499,7 +499,7 @@ o provedor de tarxetas. Comproba o cargo no panel do provedor.
 
 Nun servidor principal independente que non envía copias a Waitron Cloud, podes apagar o servidor se tes as copias
 activadas e polo menos un destino gardado. Se tes unha chave de copia numerada e non gardaches axustes
-de copia, podes descargar a copia. Abre **Estado do servidor** e escolle **Apaga este servidor**.
+de copia, podes descargar a copia. Abre **Estado do servidor → Servidor** e escolle **Apaga este servidor**.
 Introduce o contrasinal de administrador cando se che pida. Se precisas un contrasinal, establece
 un primeiro en **Configuración da conta**. Pídelles ás persoas da lista que fichen a saída antes de continuar.
 Para imprimir outra copia do paquete de recuperación, que contén a chave mestra que precisarás para

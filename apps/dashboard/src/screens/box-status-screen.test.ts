@@ -1,3 +1,4 @@
+import { boxHealthSample as health } from "./box-status.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
 import {
@@ -33,46 +34,6 @@ afterEach(() => {
   cleanupWidgets();
   setLocale("en");
 });
-
-function health(overrides: Partial<BoxHealth> = {}, disk: Partial<BoxHealth["disk"]> = {}) {
-  return {
-    at: "2026-10-22T19:45:00.000Z",
-    sales: { lastAt: "2026-10-22T19:43:00.000Z" },
-    notices: [],
-    noticesUnavailable: [],
-    filing: true,
-    outbox: null,
-    stream: {
-      state: "streaming",
-      generation: "g1",
-      reason: null,
-      stateSince: "2026-10-22T08:00:00.000Z",
-      bucketProblem: null,
-      lagMs: 0,
-      lastConfirmedUploadAt: "2026-10-22T19:44:00.000Z",
-    },
-    clock: {
-      authority: { state: "ok", driftSeconds: -2, measuredAt: "2026-10-22T12:03:00.000Z" },
-      sync: { synced: true, source: "unavailable", warn: false },
-    },
-    printers: [{ id: "p1", name: "Bar" }],
-    readers: [{ id: "r1", name: "Reader 1" }],
-    canFree: true,
-    ...overrides,
-    disk: {
-      freeBytes: 1_800_000_000,
-      totalBytes: 32_000_000_000,
-      databaseBytes: 120_000_000,
-      backupsBytes: 300_000_000,
-      logBytes: 40_000_000,
-      otherBytes: 29_740_000_000,
-      stoppedSince: null,
-      lowSince: null,
-      reclaimable: { bytes: 45_000_000, backupRunning: false },
-      ...disk,
-    },
-  } satisfies BoxHealth;
-}
 
 function alert(code: string, area: string, overrides: Partial<AlertView> = {}): AlertView {
   return {
@@ -1135,6 +1096,8 @@ describe("dashboard-box-status-screen", () => {
     const { el } = await mount(stubApi({ getBoxHealth: vi.fn().mockReturnValue(pending.promise) }));
     await expect.poll(() => q(el, "[data-test=box-health-loading] wt-placeholder")).not.toBeNull();
     expect(qa(el, "ul.rows > li")).toHaveLength(0);
+    expect(el.shadowRoot!.querySelector("wt-tabs")?.items).toHaveLength(3);
+    expect(q(el, ".station-dot")).toBeNull();
     expect(freeButton(el)).toBeNull();
     pending.resolve(health());
     await flush(el);
@@ -2861,7 +2824,7 @@ describe("dashboard-box-status-screen's restart of the box", () => {
     expect(q(el, "[data-test=box-restart-done]")).toBeNull();
   });
 
-  it("starts the wait again when the box accepts a second restart", async () => {
+  it("replaces the power controls until the box is back, then allows a second restart", async () => {
     const { el, read } = await restartAccepted(
       vi
         .fn()
@@ -2871,6 +2834,8 @@ describe("dashboard-box-status-screen's restart of the box", () => {
     );
     await read();
     expect(q(el, "[data-test=box-restart-done]")).not.toBeNull();
+    expect(q(el, "[data-test=box-restart]")).toBeNull();
+    await read();
     await openConfirm(el);
     await userEvent.click(q(el, "[data-test=box-restart-confirm]")!);
     await flush(el);
@@ -3040,7 +3005,7 @@ describe("couldn't-load panel", () => {
     const { el } = await mount(stubApi({ getBoxHealth, getBoxNetwork, listAlerts }));
     await expect.poll(() => retryOf(panel(el))).toBeTruthy();
     expect(qa(el, "[data-first-read-retry]")).toHaveLength(1);
-    expect(q(el, "[data-test=box-network]")).not.toBeNull();
+    expect(q(el, "[data-test=box-network]")).toBeNull();
     retryOf(panel(el))!.click();
     await expect.poll(() => text(q(el, "[data-test=box-network]"))).toContain("192.0.2.8");
     expect(qa(el, "ul.rows > li")).toHaveLength(7);
@@ -3311,32 +3276,34 @@ describe("couldn't-load panels across the page's reads", () => {
     await expect.poll(() => getBoxHealth).toHaveBeenCalledTimes(2);
     el.requestUpdate();
     await el.updateComplete;
-    const guide = q(el, "[data-test=box-network] a") as HTMLElement;
-    guide.focus();
+    el.shadowRoot!.querySelector<HTMLElement>("[data-test=wifi-scan]")!.focus();
     answer(health());
     await expect.poll(() => qa(el, "ul.rows > li")).toHaveLength(7);
-    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=box-network] a"));
-    expect(el.shadowRoot!.activeElement?.getAttribute("href")).toBe(guide.getAttribute("href"));
+    expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=wifi-scan]"));
   });
 
-  it("moves focus from the page's Try again to the network's when only the alerts come back", async () => {
-    const listAlerts = vi
-      .fn()
-      .mockRejectedValueOnce(unreachable)
-      .mockResolvedValue({ visible: true, alerts: [] });
-    const getBoxNetwork = vi.fn().mockRejectedValue(unreachable);
-    const { el } = await mount(stubApi({ listAlerts, getBoxNetwork }));
-    await expect.poll(() => retryOf(panel(el))).toBeTruthy();
-    retryOf(panel(el))!.focus();
-    await userEvent.keyboard("{Enter}");
-    const networkRetry = () => retryOf(q(el, "[data-test=network-load-error]"));
-    await expect.poll(networkRetry).toBeTruthy();
-    await expect.poll(() => getBoxNetwork).toHaveBeenCalledTimes(2);
-    await flush(el);
-    expect(panel(el)).toBeNull();
-    expect(document.activeElement).not.toBe(document.body);
-    expect(el.shadowRoot!.activeElement).toBe(networkRetry());
-  });
+  it.each(["selling", "box"] as const)(
+    "moves focus to the remaining network retry only when visible on %s",
+    async (tab) => {
+      openTab(tab);
+      const listAlerts = vi
+        .fn()
+        .mockRejectedValueOnce(unreachable)
+        .mockResolvedValue({ visible: true, alerts: [] });
+      const getBoxNetwork = vi.fn().mockRejectedValue(unreachable);
+      const { el } = await mount(stubApi({ listAlerts, getBoxNetwork }));
+      await expect.poll(() => retryOf(panel(el))).toBeTruthy();
+      retryOf(panel(el))!.focus();
+      await userEvent.keyboard("{Enter}");
+      const networkRetry = () => retryOf(q(el, "[data-test=network-load-error]"));
+      await expect.poll(networkRetry).toBeTruthy();
+      await expect.poll(() => getBoxNetwork).toHaveBeenCalledTimes(2);
+      await flush(el);
+      expect(panel(el)).toBeNull();
+      expect(document.activeElement).not.toBe(document.body);
+      expect(el.shadowRoot!.activeElement).toBe(tab === "box" ? networkRetry() : q(el, "h1"));
+    },
+  );
 
   it("moves focus from the alerts' Try again to the page's when the box stops answering", async () => {
     let fail!: (error: unknown) => void;
@@ -3587,3 +3554,211 @@ it.each(["en", "es", "ca-ES", "ca-ES-valencia", "gl-ES", "eu-ES"])(
     expect(strip.scrollWidth).toBeLessThanOrEqual(strip.clientWidth);
   },
 );
+
+it("keeps the shutdown question visible on returning to Selling", async () => {
+  const { el } = await mount(stubApi({}, health({ shutdown: { phase: "idle", available: true } })));
+  el.canCheckClock = true;
+  await el.updateComplete;
+  await userEvent.click(q(el, "[data-test=box-shutdown]")!);
+  await expect.poll(() => q(el, "[data-test=box-shutdown-confirm]")?.checkVisibility()).toBe(true);
+  openTab("selling");
+  window.dispatchEvent(new PopStateEvent("popstate"));
+  await expect.poll(() => el.shadowRoot!.querySelector("wt-tabs")?.value).toBe("selling");
+  expect(q(el, "[data-test=box-shutdown-confirm]")?.checkVisibility()).toBe(true);
+});
+
+it("keeps the open hours window through recovery and tab navigation", async () => {
+  openTab("selling");
+  const getBoxHealth = vi
+    .fn()
+    .mockRejectedValueOnce({ code: "server.internal" })
+    .mockResolvedValue(health());
+  const api = stubApi({
+    getBoxHealth,
+    getBoxUpgradeSettings: async () => ({
+      version: 1,
+      revision: 0,
+      automatic: true,
+      start: "03:00",
+      end: "05:00",
+    }),
+  });
+  const { el } = await mount(api);
+  el.canManageUpgrades = true;
+  await el.updateComplete;
+  await userEvent.click(q(el, "[data-test=automatic-upgrades]")!);
+  const dialog = q(el, "dashboard-upgrade-settings-dialog")!;
+  const field = () => dialog.shadowRoot!.querySelector("wt-input[name=start]");
+  await expect.poll(() => field()?.checkVisibility()).toBe(true);
+  api.liveData.refresh();
+  await expect.poll(() => q(el, "wt-tabs")).toBeTruthy();
+  expect(q(el, "dashboard-upgrade-settings-dialog")).toBe(dialog);
+  expect(field()?.checkVisibility()).toBe(true);
+});
+
+it("keeps Automatic upgrades pressable when no offer can be refreshed", async () => {
+  openTab("upgrades");
+  const getBoxHealth = vi
+    .fn()
+    .mockResolvedValueOnce(health())
+    .mockRejectedValue({ code: "server.internal" });
+  const api = stubApi({ getBoxHealth });
+  const { el } = await mount(api);
+  el.canManageUpgrades = true;
+  api.liveData.refresh();
+  await expect.poll(() => q(el, "[data-test=load-error]")).toBeTruthy();
+  const button = q(el, "[data-test=automatic-upgrades]")!;
+  const rect = button.getBoundingClientRect();
+  expect(el.shadowRoot!.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2)).toBe(
+    button,
+  );
+  expect(getComputedStyle(q(el, "[slot=leading-box]")!).opacity).toBe(
+    getComputedStyle(el).getPropertyValue("--wt-opacity-disabled").trim(),
+  );
+});
+
+it("shows a manager why shutdown paused without offering administrator actions", async () => {
+  const { el } = await mount(
+    stubApi(
+      {},
+      health({ shutdown: { phase: "paused", available: true, errorCode: "backup.failed" } }),
+    ),
+  );
+  expect(text(q(el, "[data-test=box-shutdown-status]"))).toContain("Shutdown is paused.");
+  expect(
+    q(
+      el,
+      "[data-test=box-shutdown-cancel], [data-test=box-shutdown-confirm], [data-test=box-shutdown-retry]",
+    ),
+  ).toBeNull();
+});
+
+it("leaves room for Spanish waiting clock and Network text just above phone layout", async () => {
+  setLocale("es");
+  const { el, host } = await mount(
+    stubApi(
+      {
+        getBoxNetwork: async () => ({
+          wired: { connected: true, address: "192.0.2.1" },
+          wifi: { connectedSsidHex: null, savedSsidHex: "426172" },
+          change: null,
+          bootCopy: { state: "absent", reason: "cable-only", failure: null },
+        }),
+      },
+      health({
+        clock: {
+          ...health().clock,
+          waiting: { boxAt: health().at, agreed: 1, hostAnswers: true, cause: "start" },
+        },
+      }),
+    ),
+  );
+  el.canCheckClock = true;
+  host.style.width = "610px";
+  await flush(el);
+  for (const id of ["row-clock", "box-network"]) {
+    const words = q(el, `[data-test=${id}] .words`)!.getBoundingClientRect();
+    expect(words.width).toBeGreaterThan(240);
+    expect(q(el, `[data-test=${id}] .actions`)!.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      words.bottom,
+    );
+  }
+});
+
+it("does not take focus from a field while a linked row loads", async () => {
+  history.replaceState(null, "", "/box-status/view/box/row/disk");
+  const pending = deferred<BoxHealth>();
+  const { el, host } = await mount(stubApi({ getBoxHealth: () => pending.promise }));
+  const field = document.createElement("input");
+  const parent = document.createElement("div");
+  host.append(parent);
+  const shadow = parent.attachShadow({ mode: "open" });
+  shadow.append(field);
+  field.focus();
+  pending.resolve(health());
+  await flush(el);
+  expect(shadow.activeElement).toBe(field);
+});
+
+it("keeps keyboard focus on Restart when the first read recovers from Selling", async () => {
+  openTab("selling");
+  const api = stubApi({
+    getBoxHealth: vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal" })
+      .mockResolvedValue(health()),
+  });
+  const { el } = await mount(api);
+  el.canRestart = true;
+  await el.updateComplete;
+  q(el, "[data-test=box-restart]")!.closest<HTMLElement>("wt-button")!.focus();
+  api.liveData.refresh();
+  await flush(el);
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "[data-test=box-restart]"));
+});
+
+it("withdraws blocked actions as shutdown starts", async () => {
+  const current = health({
+    outbox: { lastAcceptedAt: null, waiting: 12, awaitingCertificate: false },
+    clock: {
+      ...health().clock,
+      waiting: { boxAt: health().at, agreed: 1, hostAnswers: true, cause: "start" },
+    },
+    upgradeBackup: { version: "1.5.0", start: "02:00", end: "04:00", lastAt: health().at },
+  });
+  const api = stubApi(
+    {
+      getBoxNetwork: async () => ({
+        wired: { connected: true, address: null },
+        wifi: { connectedSsidHex: null, savedSsidHex: null },
+        change: null,
+        bootCopy: { state: "absent", reason: "cable-only", failure: null },
+      }),
+      getBoxHealth: vi
+        .fn()
+        .mockResolvedValueOnce(current)
+        .mockResolvedValue({ ...current, shutdown: { phase: "checking", available: true } }),
+    },
+    current,
+    [alert("upgrade.waiting", "box", { params: { reason: "backup" } })],
+  );
+  const { el } = await mount(api);
+  el.canCheckClock = el.canManageUpgrades = true;
+  await el.updateComplete;
+  const actions = ["retry", "clock-check", "wifi-scan", "upgrade-allow"].map(
+    (key) => "[data-test=" + key + "]",
+  );
+  for (const selector of actions) expect(q(el, selector), selector).toBeTruthy();
+  api.liveData.refresh();
+  await expect.poll(() => q(el, "[data-test=box-shutdown-status]")).toBeTruthy();
+  expect(q(el, actions.join(","))).toBeNull();
+});
+
+it("names Automatic upgrades during shutdown when there is no version to show", async () => {
+  openTab("upgrades");
+  const { el } = await mount(
+    stubApi({}, health({ shutdown: { phase: "checking", available: true } })),
+  );
+  el.canManageUpgrades = true;
+  await el.updateComplete;
+  expect(text(q(el, "[slot=upgrades]"))).toContain(t("box_status.upgrade_settings.title"));
+  expect(q(el, "[data-test=automatic-upgrades]")).toBeNull();
+});
+
+it("aligns both power buttons and wraps the paired link on an English phone", async () => {
+  const { el, host } = await mount(
+    stubApi({}, health({ shutdown: { phase: "idle", available: true, paired: true } })),
+    () => true,
+  );
+  el.canCheckClock = el.canRestart = true;
+  host.style.width = "358px";
+  await flush(el);
+  const rect = (key: string) => q(el, "[data-test=box-" + key + "]")!.getBoundingClientRect();
+  const restart = rect("restart"),
+    stop = rect("shutdown"),
+    link = rect("shutdown-handover");
+  expect(stop.top).toBe(restart.top);
+  expect(stop.left - restart.right).toBeCloseTo(8);
+  expect(link.top - stop.bottom).toBeCloseTo(8);
+  expect(link.left).toBe(restart.left);
+});

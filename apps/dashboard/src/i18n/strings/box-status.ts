@@ -63,12 +63,7 @@ export const catalanBoxStatus = {
   "box_status.network.recovery":
     "Si la pàgina perd la connexió amb el servidor, connecta un cable de xarxa o torna a connectar-t’hi des de la pantalla del servidor.",
   "box_status.network.unknown": "No se sap quin ha estat el resultat de la sol·licitud.",
-  "box_status.network.wired": "Connexió per cable",
-  "box_status.network.wifi": "Wi-Fi actual",
-  "box_status.network.saved": "Wi-Fi desada",
   "box_status.network.disconnected": "Sense connexió",
-  "box_status.network.no_address": "No s’ha indicat l’adreça",
-  "box_status.network.not_reported": "Sense dades",
   "box_status.network.failed": "No s’ha pogut carregar la xarxa.",
   "box_status.network.guide": "Guia de xarxa",
   "box_status.legend":
@@ -323,8 +318,7 @@ export const catalanBoxStatus = {
     "Waitron es reinicia al servidor. Les caixes deixen de vendre fins que torni a estar en marxa.",
   "box_status.restart.stop": catalanServers["servers.handover_stop"],
   "box_status.restart.confirm": "Reinicia",
-  "box_status.restart.done":
-    "El servidor s’està reiniciant. Aquesta pàgina s’actualitza tota sola quan torna a estar disponible.",
+  "box_status.restart.done": "El servidor s’està reiniciant.",
   "box_status.restart.read_only":
     "Aquest servidor només conserva una còpia de lectura d’un altre servidor i no es pot reiniciar des d’aquí.",
   "box_status.restart_help_label": "Quan cal reiniciar el servidor",
@@ -381,7 +375,6 @@ export const valencianBoxStatus = {
   "box_status.network.scan_again": "Torna a buscar",
   "box_status.network.warning":
     "Si canvies la Wi-Fi, esta pàgina pot perdre la connexió amb el servidor.",
-  "box_status.network.saved": "Wi-Fi guardada",
   "box_status.upgrade_settings.hours_help":
     "Usa l’hora del local en format HH:MM. Si deixes les dos hores en blanc, el servidor no instal·la les actualitzacions que rep.",
   "box_status.upgrade_settings.save_unavailable":
@@ -504,8 +497,7 @@ export const valencianBoxStatus = {
   "box_status.restart.what":
     "Waitron es reinicia al servidor. Les caixes deixen de vendre fins que torne a estar en marxa.",
   "box_status.restart.stop": valencianServers["servers.handover_stop"],
-  "box_status.restart.done":
-    "El servidor s’està reiniciant. Esta pàgina s’actualitza tota sola quan torna a estar disponible.",
+  "box_status.restart.done": "El servidor s’està reiniciant.",
   "box_status.restart.read_only":
     "Este servidor només conserva una còpia de lectura d’un altre servidor i no es pot reiniciar des d’ací.",
   "box_status.restart_help":

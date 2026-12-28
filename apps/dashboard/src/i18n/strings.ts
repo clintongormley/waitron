@@ -5416,12 +5416,7 @@ export const en = {
   "box_status.network.recovery":
     "If the page loses the box, connect a network cable or use the box’s local screen to reconnect.",
   "box_status.network.unknown": "The request’s outcome is unknown.",
-  "box_status.network.wired": "Wired",
-  "box_status.network.wifi": "Current Wi-Fi",
-  "box_status.network.saved": "Saved Wi-Fi",
   "box_status.network.disconnected": "Not connected",
-  "box_status.network.no_address": "Address not reported",
-  "box_status.network.not_reported": "Not reported",
   "box_status.network.failed": "The network could not be loaded.",
   "box_status.network.guide": "Network guide",
 
@@ -5657,8 +5652,7 @@ export const en = {
     "Waitron restarts on the box. Every till stops selling until it has started again.",
   "box_status.restart.stop": "Stop",
   "box_status.restart.confirm": "Restart",
-  "box_status.restart.done":
-    "The box is restarting. This page catches up by itself once it is back.",
+  "box_status.restart.done": "The box is restarting.",
   "box_status.restart.read_only":
     "This box only keeps a read-only copy of another box, so it can't be restarted from here.",
   "box_status.restart_help_label": "When to restart the box",
@@ -11104,12 +11098,7 @@ export const es: Record<StringKey, string> = {
   "box_status.network.recovery":
     "Si la página pierde el servidor, conecta un cable de red o usa la pantalla local del servidor para volver a conectarlo.",
   "box_status.network.unknown": "No se conoce el resultado de la solicitud.",
-  "box_status.network.wired": "Cable",
-  "box_status.network.wifi": "Wi-Fi actual",
-  "box_status.network.saved": "Wi-Fi guardada",
   "box_status.network.disconnected": "Sin conexión",
-  "box_status.network.no_address": "Dirección no indicada",
-  "box_status.network.not_reported": "No indicado",
   "box_status.network.failed": "No se ha podido cargar la red.",
   "box_status.network.guide": "Guía de red",
 
@@ -11363,8 +11352,7 @@ export const es: Record<StringKey, string> = {
     "Waitron se reinicia en el servidor. Ninguna caja puede vender hasta que vuelva a arrancar.",
   "box_status.restart.stop": "Parar",
   "box_status.restart.confirm": "Reiniciar",
-  "box_status.restart.done":
-    "El servidor se está reiniciando. Esta página se pone al día sola cuando vuelva.",
+  "box_status.restart.done": "El servidor se está reiniciando.",
   "box_status.restart.read_only":
     "Este servidor solo guarda una copia de solo lectura de otro servidor, así que no se puede reiniciar desde aquí.",
   "box_status.restart_help_label": "Cuándo reiniciar el servidor",

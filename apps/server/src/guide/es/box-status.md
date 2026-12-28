@@ -6,7 +6,7 @@ disco. También es donde se libera espacio cuando el disco del servidor se llena
 reinicia Waitron en el servidor cuando una alerta lo indica. Para leer el
 registro del servidor, usa **Diagnóstico**.
 
-Abre **Vender** para comprobar las ventas, los envíos a Hacienda, las impresoras y los lectores de tarjetas. En **Servidor** tienes las copias, el reloj, el disco, la red y los botones para reiniciar y apagar. En **Actualizaciones** puedes consultar la última oferta y configurar las actualizaciones automáticas. El punto de cada pestaña indica el problema más urgente.
+Abre **Vender** para comprobar las ventas, los envíos a Hacienda, las impresoras y los lectores de tarjetas. En **Servidor** tienes las copias, el reloj, el disco, la red y los botones para reiniciar y apagar. En **Actualizaciones** puedes consultar la **Versión de Waitron** y configurar las actualizaciones automáticas. El punto de cada pestaña indica el problema más urgente.
 
 ## Abre la página {#open}
 
@@ -140,7 +140,7 @@ se han podido hacer, la página avisa de que puede no mostrar todos los problema
 
 ## Configura el horario nocturno de actualización {#automatic-upgrades}
 
-En **Sistema → Estado del servidor**, elige **Actualizaciones automáticas**. Introduce las horas
+En **Sistema → Estado del servidor → Actualizaciones**, elige **Actualizaciones automáticas**. Introduce las horas
 de inicio y fin en la hora local del establecimiento, con al menos 60 minutos entre ambas. La
 hora de fin puede ser después de medianoche.
 
@@ -299,7 +299,7 @@ Después de pulsar **Liberar**, esta página y la campana de avisos del mismo pa
 el servidor en ese momento. Una campana abierta en otro ordenador se pone al día en un minuto, más o
 menos.
 
-Si **Liberar** no libera bastante, sigue la línea del final de la página sobre cómo ganar más
+Si **Liberar** no libera bastante, sigue la línea de la pestaña **Servidor** sobre cómo ganar más
 espacio.
 
 Si **Configurar conexión segura** avisa del espacio en disco, libera espacio primero.
@@ -308,7 +308,7 @@ Reinstalar deja el servidor como nuevo y pierde su contenido salvo que restaures
 
 ## Reinicia el servidor {#restart}
 
-**Reiniciar el servidor** reinicia Waitron en el servidor sin apagarlo. Ninguna caja
+Abre la pestaña **Servidor**. **Reiniciar el servidor** reinicia Waitron en el servidor sin apagarlo. Ninguna caja
 puede vender hasta que Waitron vuelva a arrancar, así que la página lo pregunta antes: elige
 **Reiniciar** para seguir o **Parar** para dejarlo. Úsalo cuando una alerta lo indique. La página
 se pone al día sola cuando vuelve el servidor.
@@ -547,7 +547,7 @@ proveedor.
 
 ## Apagar este servidor {#shutdown}
 
-En un servidor principal sin servidor de reserva y que no envía copias a Waitron Cloud, puedes apagarlo si las copias de seguridad están activadas y tienes al menos un destino guardado. Si tienes una clave de copia numerada y no hay ajustes de copia guardados, puedes descargar la copia. Abre **Estado del servidor** y elige **Apagar este servidor**. Introduce tu contraseña de administrador cuando se te pida. Si necesitas una contraseña, créala primero en **Configuración de la cuenta**. Pide a las personas de la lista que fichen la salida antes de continuar. Para imprimir otra copia del paquete de recuperación, que tiene la clave maestra que necesitarás para restaurar, elige **Imprimir el paquete de recuperación** y escribe la clave maestra, si tienes el permiso **Gestionar el sistema**.
+En un servidor principal sin servidor de reserva y que no envía copias a Waitron Cloud, puedes apagarlo si las copias de seguridad están activadas y tienes al menos un destino guardado. Si tienes una clave de copia numerada y no hay ajustes de copia guardados, puedes descargar la copia. Abre **Estado del servidor → Servidor** y elige **Apagar este servidor**. Introduce tu contraseña de administrador cuando se te pida. Si necesitas una contraseña, créala primero en **Configuración de la cuenta**. Pide a las personas de la lista que fichen la salida antes de continuar. Para imprimir otra copia del paquete de recuperación, que tiene la clave maestra que necesitarás para restaurar, elige **Imprimir el paquete de recuperación** y escribe la clave maestra, si tienes el permiso **Gestionar el sistema**.
 
 En un servidor principal con un servidor de reserva vinculado, elige **Transferir al servidor de reserva** para abrir la página **Servidores** y transferir el servicio. Elige **Comprobar y apagar** para pausar las ventas hasta que un administrador vuelva a abrir el servidor principal después de encenderlo de nuevo. Deja ambos servidores encendidos mientras Waitron comprueba la copia final y envía la última actualización al servidor de reserva. Si la comprobación se pausa, lee el motivo y elige **Volver a comprobar**. Mientras el servidor principal esté apagado, el de reserva puede indicar que no consigue conectarse a él.
 

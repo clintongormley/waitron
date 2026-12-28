@@ -5,7 +5,7 @@ the continuous copy, printers, card readers, the clock and disk space. It is als
 on the box when its disk fills up, and where a Manager or Admin restarts Waitron on the box when
 an alert says to. To read the box's log, use **Diagnostics** instead.
 
-Open **Selling** to check sales, filing, printers and card readers. Choose **Box** for backups, the clock, disk space, the network and power controls. **Upgrades** shows the last offer and the automatic upgrade settings. Each tab’s dot shows its most urgent problem.
+Open **Selling** to check sales, filing, printers and card readers. Choose **Box** for backups, the clock, disk space, the network and power controls. **Upgrades** shows the **Waitron version** and the automatic upgrade settings. Each tab’s dot shows its most urgent problem.
 
 ## Open the page {#open}
 
@@ -127,7 +127,7 @@ it may not show every problem.
 
 ## Set the overnight upgrade hours {#automatic-upgrades}
 
-In **System → Box status**, choose **Automatic upgrades**. Enter the start and end in the venue’s
+In **System → Box status → Upgrades**, choose **Automatic upgrades**. Enter the start and end in the venue’s
 local time, with at least 60 minutes between them. You can end after midnight.
 
 **Allow automatic installation** is on by default. While it is on, the box installs new versions by
@@ -272,7 +272,7 @@ nobody needs to restart anything.
 After you press **Free**, this page and the alerts bell in the same dashboard read the box again
 straight away. A bell open on another computer catches up within about a minute.
 
-If **Free** does not free enough, follow the line at the bottom of the page about freeing more
+If **Free** does not free enough, follow the line on the **Box** tab about freeing more
 space.
 
 If **Set up secure connection** warns about disk space, free space first. Choose
@@ -281,7 +281,7 @@ Reinstalling starts the box fresh and loses its contents unless you restore a ba
 
 ## Restart the box {#restart}
 
-**Restart the box** restarts Waitron on the box without switching the box off. Every till stops selling
+Open the **Box** tab. **Restart the box** restarts Waitron on the box without switching the box off. Every till stops selling
 until Waitron has started again, so the page asks first: choose **Restart** to go ahead or
 **Stop** to leave it. Use it when an alert says to. The page catches up by itself once the box is
 back.
@@ -498,7 +498,7 @@ requested and what the card provider reported. Check the charge in the provider'
 
 ## Shut down this box {#shutdown}
 
-On a standalone main box that does not send backups to Waitron Cloud, you can shut down if backups are on and you have at least one saved destination. If you have a numbered backup key and no saved backup settings, you can download the backup. Open **Box status** and choose **Shut down this box**. Enter your administrator password when prompted. If you need a password, set one in **Account settings** first. Ask the people listed to clock out before you continue. To print another copy of the recovery pack, which holds the master key you’ll need to restore, choose **Print the recovery pack** and type the master key, if you have **Manage the system** permission.
+On a standalone main box that does not send backups to Waitron Cloud, you can shut down if backups are on and you have at least one saved destination. If you have a numbered backup key and no saved backup settings, you can download the backup. Open **Box status → Box** and choose **Shut down this box**. Enter your administrator password when prompted. If you need a password, set one in **Account settings** first. Ask the people listed to clock out before you continue. To print another copy of the recovery pack, which holds the master key you’ll need to restore, choose **Print the recovery pack** and type the master key, if you have **Manage the system** permission.
 
 On a main box with a joined spare, choose **Hand over to the spare** to open the **Servers** page and transfer service to the spare. Choose **Check and shut down** to pause selling until an administrator reopens the main box after you switch it back on. Leave both boxes on while Waitron checks the final backup and sends the final update to the spare. If this check pauses, read the reason and choose **Retry check** to try again. While the main box is off, the spare can report that it cannot reach the main box.
 

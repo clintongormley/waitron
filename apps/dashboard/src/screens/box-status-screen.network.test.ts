@@ -46,7 +46,9 @@ it("shows wired and ordinary UTF-8 Wi-Fi names despite a failed health read", as
   await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
   expect(card(el)!.textContent).toContain("Guest’s Wi-Fi");
   expect(card(el)!.textContent).toContain("Bar");
-  expect(card(el)!.querySelector("a")?.getAttribute("href")).toBe("/help/en/box-status#network");
+  expect(card(el)!.querySelector("wt-help-tooltip")?.getAttribute("guide-href")).toBe(
+    "/help/en/box-status#network",
+  );
 });
 
 it.each(["en", "es"])(
@@ -402,11 +404,11 @@ it("leaves focus the person moved when the retried network loads", async () => {
   await expect.poll(() => read).toHaveBeenCalledTimes(2);
   el.requestUpdate();
   await el.updateComplete;
-  const guide = card(el)!.querySelector<HTMLElement>("a")!;
-  guide.focus();
+  const heading = el.shadowRoot!.querySelector<HTMLElement>("h1")!;
+  heading.focus();
   answer(observation);
   await vi.waitFor(() => expect(card(el)?.textContent).toContain("192.0.2.8"));
-  expect(el.shadowRoot!.activeElement).toBe(guide);
+  expect(el.shadowRoot!.activeElement).toBe(heading);
 });
 
 it("moves focus from the network's Try again to the page heading when the box turns out to have no network to show", async () => {

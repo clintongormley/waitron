@@ -23,7 +23,7 @@ export const boxStatusStyles = css`
     background: var(--wt-color-warning);
   }
   .station-tabs[data-kept] .tab-dot-slot {
-    filter: grayscale(1);
+    opacity: var(--wt-opacity-disabled);
   }
   @container (max-width: 480px) {
     .station-tabs::part(tab) {
@@ -44,14 +44,14 @@ export const boxStatusStyles = css`
     margin: 0 0 var(--wt-space-4);
     padding: 0;
     display: grid;
-    grid-template-columns: auto minmax(0, 1fr) minmax(0, 3fr) auto;
     gap: var(--wt-space-2);
   }
   .rows > li,
-  .box-network {
+  .box-network,
+  .box-restart[data-stopping] {
     grid-column: 1 / -1;
     display: grid;
-    grid-template-columns: var(--wt-space-3) 13rem minmax(0, 1fr) auto;
+    grid-template-columns: var(--wt-space-3) calc(var(--wt-space-4) * 13) minmax(0, 1fr) auto;
     grid-template-areas: "dot name words actions";
     gap: var(--wt-space-3);
     align-items: start;
@@ -111,12 +111,23 @@ export const boxStatusStyles = css`
     align-items: center;
     justify-content: flex-end;
   }
-  @container (max-width: 600px) {
-    .rows {
-      grid-template-columns: auto minmax(0, 1fr);
+  @container (min-width: 601px) {
+    .rows > li:has(.clock-check-action),
+    .rows > li:has([data-test="clock-confirm"]) {
+      grid-template-areas: "dot name words words" ". . actions actions";
     }
+  }
+  @container (min-width: 601px) and (max-width: 920px) {
+    .rows > li:has(.actions:not(:empty)),
+    .box-network,
+    .box-restart[data-stopping] {
+      grid-template-areas: "dot name words words" ". . actions actions";
+    }
+  }
+  @container (max-width: 600px) {
     .rows > li,
-    .box-network {
+    .box-network,
+    .box-restart[data-stopping] {
       grid-template-columns: var(--wt-space-3) minmax(0, 1fr);
       grid-template-areas:
         "dot name"
@@ -129,6 +140,7 @@ export const boxStatusStyles = css`
       margin-top: var(--wt-space-1);
     }
   }
+  .wifi-action,
   .free,
   .restart-action,
   .retry,
@@ -166,7 +178,8 @@ export const boxStatusStyles = css`
     box-sizing: border-box;
     min-block-size: anchor-size(--box-status-first-row block);
   }
-  .health:has(.read-kept > [data-first-read-failed]) > .legend {
+  .health:has(.read-kept > [data-first-read-failed]) > :is(.legend, .note),
+  .station-tabs[data-kept] [data-test="fillers"] {
     opacity: var(--wt-opacity-disabled);
   }
   .box-network,
@@ -182,31 +195,44 @@ export const boxStatusStyles = css`
   .power h2 {
     ${visuallyHiddenStyles}
   }
-  .power .box-restart {
-    display: flex;
+  .power :is(.box-restart, .actions, .box-upgrades) {
+    display: contents;
+  }
+  .power {
     align-items: center;
-    flex-wrap: wrap;
-    gap: var(--wt-space-2) var(--wt-space-1);
+    margin-block-end: var(--wt-space-4);
   }
-  .box-restart[data-stopping] {
-    padding: var(--wt-space-3);
-    background: var(--wt-color-surface);
-    border: 1px solid var(--wt-color-border);
-    border-radius: var(--wt-radius-md);
+  .power .actions > :first-child:not(wt-button) {
+    order: -1;
+    flex-basis: 100%;
+    margin: 0 0 var(--wt-space-1);
   }
-  .box-restart > p {
-    margin: 0 0 var(--wt-space-2);
-    overflow-wrap: anywhere;
+  .power a {
+    white-space: nowrap;
+  }
+  .spinner {
+    grid-area: dot;
+  }
+  .box-restart .words {
+    margin: 0;
+  }
+  .box-restart .actions {
+    max-inline-size: calc(var(--wt-space-4) * 24);
+  }
+  .box-restart[data-stopping] .actions > :not(wt-button, p) {
+    flex-basis: 100%;
   }
   .words a,
-  .box-network a,
   .box-restart a {
     color: var(--wt-color-primary-text);
   }
   .box-network h2,
   .box-restart h2 {
-    margin: 0 0 var(--wt-space-2);
+    margin: 0;
     font-size: var(--wt-font-size-md);
+  }
+  .kept-rows:has(+ .box-network) .rows {
+    margin-bottom: var(--wt-space-2);
   }
   .clock-check p {
     margin: 0 0 var(--wt-space-2);

@@ -6,33 +6,32 @@ import { fill, t } from "../i18n/t.js";
 
 export function renderShutdownStatus(status: NonNullable<BoxHealth["shutdown"]>) {
   const { phase } = status;
+  if (phase === "idle") return nothing;
   const powerOff = phase === "ready" ? status.powerOff : undefined;
   return html`
-    <h2>
-      ${
-        phase === "checking"
-          ? html`<wt-spinner size="sm" decorative></wt-spinner>`
-          : phase === "paused" || phase === "stalled"
-            ? html`<span class="dot stopped"></span>`
-            : nothing
-      }
-      ${phase === "idle" ? t("box_status.shutdown.title") : t("box_status.shutting_down")}
-    </h2>
-    <p role="status" data-test="box-shutdown-status">
+    ${
+      phase === "checking"
+        ? html`<wt-spinner class="spinner" size="sm" decorative></wt-spinner>`
+        : phase === "paused" || phase === "stalled"
+          ? html`<span class="dot stopped"
+              ><span class="state-words">${t("box_status.state.stopped")}</span></span
+            >`
+          : nothing
+    }
+    <h2 class="name">${t("box_status.shutting_down")}</h2>
+    <p class="words" role="status" data-test="box-shutdown-status">
       ${
         powerOff !== undefined
           ? t(`box_status.shutdown.power_off_${powerOff}`)
           : phase === "ready" && status.checked === false
             ? t("box_status.shutdown.unchecked")
-            : phase === "idle"
-              ? ""
-              : t(
-                  phase === "checking" && status.paired
-                    ? "box_status.shutdown.checking_pair"
-                    : phase === "checking" && status.directBucket
-                      ? "box_status.shutdown.checking_bucket"
-                      : `box_status.shutdown.${phase}`,
-                )
+            : t(
+                phase === "checking" && status.paired
+                  ? "box_status.shutdown.checking_pair"
+                  : phase === "checking" && status.directBucket
+                    ? "box_status.shutdown.checking_bucket"
+                    : `box_status.shutdown.${phase}`,
+              )
       }
       ${powerOff !== undefined ? t("box_status.shutdown.power_off_manual") : nothing}
       ${

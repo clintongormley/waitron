@@ -60,12 +60,7 @@ export const basqueBoxStatus = {
   "box_status.network.recovery":
     "Orriak zerbitzariarekiko konexioa galtzen badu, konektatu sare-kable bat edo erabili zerbitzariaren pantaila berriro konektatzeko.",
   "box_status.network.unknown": "Ez dakigu eskaeraren emaitza.",
-  "box_status.network.wired": "Kable bidez",
-  "box_status.network.wifi": "Uneko wifi-sarea",
-  "box_status.network.saved": "Gordetako wifi-sarea",
   "box_status.network.disconnected": "Konektatu gabe",
-  "box_status.network.no_address": "Ez da helbiderik jakinarazi",
-  "box_status.network.not_reported": "Ez da jakinarazi",
   "box_status.network.failed": "Ezin izan da sarea kargatu.",
   "box_status.network.guide": "Sarearen gida",
   "box_status.legend":
@@ -319,8 +314,7 @@ export const basqueBoxStatus = {
     "Waitron zerbitzarian berrabiaraziko da. Salmenta-puntuko terminal guztiek saltzeari utziko diote zerbitzaria berriro prest egon arte.",
   "box_status.restart.stop": basqueServers["servers.handover_stop"],
   "box_status.restart.confirm": "Berrabiarazi",
-  "box_status.restart.done":
-    "Waitron zerbitzaria berrabiarazten ari da. Berriro erabilgarri dagoenean orri hau automatikoki eguneratuko da.",
+  "box_status.restart.done": "Zerbitzaria berrabiarazten ari da.",
   "box_status.restart.read_only":
     "Waitron zerbitzari honek beste zerbitzari baten irakurtzeko soilik den kopia bat gordetzen du eta ezin da hemendik berrabiarazi.",
   "box_status.restart_help_label": "Noiz berrabiarazi Waitron zerbitzaria",

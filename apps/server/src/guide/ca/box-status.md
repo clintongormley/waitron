@@ -5,7 +5,7 @@ la còpia contínua, les impressores, els lectors de targetes, el rellotge i l�
 Aquí pots alliberar espai si el disc s’omple. Quan un avís ho demana, un responsable o un
 administrador pot reiniciar Waitron des d’aquí. Per llegir el registre, obre **Diagnòstics**.
 
-Obre **Vendre** per comprovar les vendes, els enviaments a Hisenda, les impressores i els lectors de targetes. A **Servidor** tens les còpies, el rellotge, el disc, la xarxa i els botons per reiniciar i apagar. A **Actualitzacions** pots consultar la darrera oferta i configurar les actualitzacions automàtiques. El punt de cada pestanya indica el problema més urgent.
+Obre **Vendre** per comprovar les vendes, els enviaments a Hisenda, les impressores i els lectors de targetes. A **Servidor** tens les còpies, el rellotge, el disc, la xarxa i els botons per reiniciar i apagar. A **Actualitzacions** pots consultar la **Versió de Waitron** i configurar les actualitzacions automàtiques. El punt de cada pestanya indica el problema més urgent.
 
 ## Com obrir la pàgina {#open}
 
@@ -141,7 +141,7 @@ la pàgina t’avisa que hi pot faltar algun problema.
 
 ## Horari nocturn de les actualitzacions {#automatic-upgrades}
 
-A **Sistema → Estat del servidor**, tria **Actualitzacions automàtiques**. Introdueix l’hora
+A **Sistema → Estat del servidor → Actualitzacions**, tria **Actualitzacions automàtiques**. Introdueix l’hora
 d’inici i la de finalització en l’hora local del restaurant. Deixa almenys 60 minuts entre
 les dues hores. Pots acabar després de mitjanit.
 
@@ -299,7 +299,7 @@ Prem **Allibera**. Quan hi torna a haver prou espai, les caixes poden tornar a d
 sense reiniciar res. La pàgina i la campana del mateix tauler tornen a consultar el servidor
 de seguida. En un altre ordinador, la campana oberta s’actualitza en un minut aproximadament.
 
-Si encara falta espai, segueix la indicació que hi ha al peu de la pàgina.
+Si encara falta espai, segueix la indicació que hi ha a la pestanya **Servidor**.
 
 Si reps un avís d’espai en configurar la connexió segura, allibera espai primer. Torna a
 comprovar l’espai amb el botó de la pàgina i segueix les instruccions de connexió.
@@ -308,7 +308,7 @@ una còpia de seguretat.
 
 ## Com reiniciar el servidor {#restart}
 
-**Reinicia el servidor** torna a engegar Waitron sense apagar el servidor. Totes les caixes
+Obre la pestanya **Servidor**. **Reinicia el servidor** torna a engegar Waitron sense apagar el servidor. Totes les caixes
 deixen de vendre fins que Waitron torna a funcionar. Per això, la pàgina et demana confirmació.
 Tria **Reinicia** per continuar o **Atura** per deixar-ho com està. Fes-ho quan t’ho indiqui
 un avís. La pàgina s’actualitza tota sola quan torna el servidor.
@@ -546,7 +546,7 @@ Si el servidor principal funciona sol i no envia còpies a Waitron Cloud, pots a
 còpies activades i almenys una destinació desada. Si tens una clau de còpia numerada i cap
 configuració de còpies desada, pots descarregar la còpia.
 
-Obre **Estat del servidor** i tria **Apaga aquest servidor**. Introdueix la contrasenya
+Obre **Estat del servidor → Servidor** i tria **Apaga aquest servidor**. Introdueix la contrasenya
 d’administrador quan te la demani. Si no en tens, defineix-ne una abans a **Configuració del
 compte**.
 Demana a les persones de la llista que registrin la sortida abans de continuar.

@@ -1,3 +1,5 @@
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { tabEdges } from "@waitron/ui/src/tab-marks.js";
 import "@waitron/ui/src/components/wt-tabs.js";
@@ -30,7 +32,7 @@ function worst(rows: PartRow[]): PartState {
 
 export function boxStatusTabs(
   value: BoxTab,
-  rows: PartRow[],
+  rows: PartRow[] | null,
   selling: "stopped" | "hidden" | undefined,
   network: PartState | undefined,
   kept: boolean,
@@ -38,10 +40,11 @@ export function boxStatusTabs(
   panel: (tab: BoxTab, rows: PartRow[]) => TemplateResult,
 ) {
   const parts = tabs.map((key) => {
-    const content = rows.filter((row) => group[row.id] === key);
+    const content = (rows ?? []).filter((row) => group[row.id] === key);
     const level = worst(content);
-    const state =
-      key === "selling" && selling
+    const state = !rows
+      ? "hidden"
+      : key === "selling" && selling
         ? selling
         : key === "box" && level === "ok" && network
           ? network
@@ -69,32 +72,85 @@ export function boxStatusTabs(
       if (event.target === event.currentTarget) select(selectedTab(event.detail.value));
     }}
   >
-    ${parts.map((part) => part.dot)}${tabEdges()}
+    ${parts.map((part) => part.dot)}${rows ? tabEdges() : nothing}
     ${parts.map(({ item, content }) => html`<div slot=${item.key}>${panel(item.key, content)}</div>`)}
   </wt-tabs>`;
+}
+
+type PanelContent = TemplateResult | typeof nothing;
+export function boxPanel(
+  tab: BoxTab,
+  parts: PartRow[],
+  {
+    notice,
+    row,
+    network,
+    power,
+    automatic,
+  }: {
+    notice: PanelContent;
+    row: (part: PartRow) => TemplateResult;
+    network: PanelContent;
+    power: PanelContent;
+    automatic: PanelContent;
+  },
+) {
+  return html`<div class="kept-rows" data-test=${notice !== nothing ? "load-error" : nothing}>
+      ${
+        parts.length
+          ? keptRead(
+              notice,
+              html`<ul class="rows">
+                ${parts.map(row)}
+              </ul>`,
+            )
+          : notice
+      }
+    </div>
+    ${
+      tab === "box"
+        ? html`${network}
+            <p class="note" data-test="fillers">${t("box_status.fillers")}</p>
+            ${power}`
+        : nothing
+    }
+    ${tab === "upgrades" ? automatic : nothing}`;
+}
+
+export function recoveryControl(root: ShadowRoot | null) {
+  if (!root?.activeElement || root.querySelector("wt-tabs")) return null;
+  return (
+    [
+      "[data-test=box-restart]",
+      "[data-test=wifi-scan]",
+      "[data-test=wifi-forget]",
+      "[data-test=automatic-upgrades]",
+    ].find((selector) => root.activeElement?.matches(selector)) ?? null
+  );
 }
 
 export function focusBoxRow(
   root: ShadowRoot,
   tab: BoxTab,
   target: string | null,
-  guideFocused: boolean,
+  previous: string | null,
 ) {
   const tabs = root.querySelector("wt-tabs");
-  if (tabs && guideFocused && !root.activeElement) {
-    void tabs.updateComplete.then(() => root.querySelector<HTMLElement>(".box-network a")?.focus());
-  }
-  if (tabs && target) {
-    const row = target;
-
-    const name = tabs.querySelector<HTMLElement>(
-      `[slot="${tab}"] [data-test="row-${CSS.escape(row)}"] .name`,
-    );
-    if (name)
-      void tabs.updateComplete.then(() => {
+  if (!tabs) return false;
+  const control = previous ? root.querySelector<HTMLElement>(previous) : null;
+  const name = target
+    ? tabs.querySelector<HTMLElement>(
+        `[slot="${tab}"] [data-test="row-${CSS.escape(target)}"] .name`,
+      )
+    : null;
+  if (control || name)
+    void tabs.updateComplete.then(() => {
+      if (control) {
+        (control.checkVisibility() ? control : root.querySelector("h1"))?.focus();
+      } else if (name && !deepActiveElement()?.matches("input,textarea,[contenteditable]")) {
         name.focus({ preventScroll: true });
         name.scrollIntoView({ block: "nearest" });
-      });
-  }
-  return !!tabs;
+      }
+    });
+  return true;
 }

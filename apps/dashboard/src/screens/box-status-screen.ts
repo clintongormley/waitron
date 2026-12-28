@@ -1,8 +1,14 @@
 import { networkRow, networkState } from "./box-status-network.js";
-import { UrlStateController } from "@waitron/ui";
 import { tabMarkStyles } from "@waitron/ui/src/tab-marks.js";
 import { dashboardPath } from "../navigation.js";
-import { focusBoxRow, boxStatusTabs, selectedTab, type BoxTab } from "./box-status-tabs.js";
+import {
+  boxPanel,
+  recoveryControl,
+  focusBoxRow,
+  boxStatusTabs,
+  selectedTab,
+  type BoxTab,
+} from "./box-status-tabs.js";
 import type { WtDialog } from "@waitron/ui/src/components/wt-dialog.js";
 import { LitElement, type TemplateResult, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -12,10 +18,10 @@ import {
   formMessage,
   formMessageStyles,
   baseStyles,
+  UrlStateController,
   ChangeObserver,
   pageTitleStyles,
 } from "@waitron/ui";
-import { keptRead } from "@waitron/ui/src/first-read-notice.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -58,7 +64,7 @@ import {
 } from "../widgets/dashboard-read-notice.js";
 import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
-import { renderShutdownPauseActions } from "./box-shutdown-actions.js";
+import { restartAction, renderShutdownPauseActions } from "./box-shutdown-actions.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
 import { renderBoxStatusAlertWords } from "./box-status-alerts.js";
 import { focusedRetryPanel, refocusGoneRetry } from "./box-status-retry-focus.js";
@@ -163,8 +169,7 @@ export class BoxStatusScreen extends LitElement {
   #healthError: unknown;
   #alertsError: unknown;
   #networkError: unknown;
-  /** The `data-test` of the panel whose Try again had focus as this update began. */
-  #guideFocused = false;
+  #recoverFocus: string | null = null;
   #focusedRetry: string | null = null;
 
   // One controller per read: a controller's error callback does not say which query failed.
@@ -204,9 +209,9 @@ export class BoxStatusScreen extends LitElement {
 
   @state() private tab: BoxTab = "selling";
   #target: string | null = null;
-  readonly #url = new UrlStateController(this, () => this.#restoreTab(), dashboardPath);
+  readonly #url = new UrlStateController(this, () => this.restoreTab(), dashboardPath);
 
-  #restoreTab(): void {
+  restoreTab(): void {
     if (this.#url.read("dashboard") !== "box-status") return;
     this.tab = selectedTab(this.#url.read("view"));
     this.#target = this.#url.read("row");
@@ -226,12 +231,20 @@ export class BoxStatusScreen extends LitElement {
   }
 
   override willUpdate(): void {
-    this.#guideFocused = !!this.shadowRoot?.activeElement?.matches(".box-network a");
+    this.#recoverFocus = recoveryControl(this.shadowRoot);
     this.#focusedRetry = focusedRetryPanel(this.shadowRoot);
+    if (this.health && !this.#healthPending && this.#recoverFocus) {
+      this.tab = this.#recoverFocus === "[data-test=automatic-upgrades]" ? "upgrades" : "box";
+      void this.#url.write({ dashboard: "box-status", view: this.tab, row: null }, true);
+    }
   }
 
   override updated(): void {
-    if (this.shadowRoot && focusBoxRow(this.shadowRoot, this.tab, this.#target, this.#guideFocused))
+    if (
+      !this.#healthPending &&
+      this.shadowRoot &&
+      focusBoxRow(this.shadowRoot, this.tab, this.#target, this.#recoverFocus)
+    )
       this.#target = null;
     if (this.#focusUpgrade) {
       const button = this.renderRoot.querySelector<LitElement>(
@@ -928,9 +941,17 @@ export class BoxStatusScreen extends LitElement {
   #renderBody(): TemplateResult | typeof nothing {
     const health = this.health;
     const alertsFailed = this.failingReads.has("listAlerts");
-    if (this.#healthPending) return this.#healthRead.render("box-health-loading");
+    const select = (tab: BoxTab) => {
+      void this.#url.write({ dashboard: "box-status", view: tab, row: null });
+      this.restoreTab();
+    };
+    if (this.#healthPending)
+      return boxStatusTabs(this.tab, null, undefined, undefined, false, select, (tab) =>
+        tab === this.tab ? html`${this.#healthRead.render("box-health-loading")}` : html``,
+      );
     if (health === null)
-      return html`${this.#renderNetwork()}${this.#renderRestart()}${this.#automaticUpgrades()}`;
+      return html`${this.#renderNetwork()}
+        <div class="power">${this.#renderRestart()}${this.#automaticUpgrades()}</div>`;
     const alerts = this.alerts;
     const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? []);
     const kept = this.#keptUnderPanel();
@@ -950,20 +971,6 @@ export class BoxStatusScreen extends LitElement {
       }
       ${this.#stopping && !this.#stopping.goLive ? this.#renderShutdown() : nothing}
       ${
-        checksUnavailable
-          ? html`<p class="note" data-test="checks-unavailable">
-              ${t("box_status.checks_unavailable")}
-            </p>`
-          : nothing
-      }
-      ${
-        alertsFailed && !this.#inOutage(this.#alertsError)
-          ? html`<div class="load-error" data-test="alerts-unavailable">
-              ${dashboardReadNotice(this.#alertsError, () => this.#retryReads(["listAlerts"]), t("box_status.alerts_unavailable"))}
-            </div>`
-          : nothing
-      }
-      ${
         alerts === null || other === 0
           ? nothing
           : html`<p class="other" data-test="other">
@@ -981,36 +988,39 @@ export class BoxStatusScreen extends LitElement {
               >
             </p>`
       }
+      ${
+        checksUnavailable
+          ? html`<p class="note" data-test="checks-unavailable">
+              ${t("box_status.checks_unavailable")}
+            </p>`
+          : nothing
+      }
+      ${
+        alertsFailed && !this.#inOutage(this.#alertsError)
+          ? html`<div class="load-error" data-test="alerts-unavailable">
+              ${dashboardReadNotice(this.#alertsError, () => this.#retryReads(["listAlerts"]), t("box_status.alerts_unavailable"))}
+            </div>`
+          : nothing
+      }
       ${boxStatusTabs(
         this.tab,
         phase ? rows.filter((row) => row.id !== "sales") : rows,
         selling,
         networkState(this.network),
         kept,
-        (tab) => {
-          void this.#url.write({ dashboard: "box-status", view: tab, row: null });
-          this.#restoreTab();
-        },
+        select,
         (tab, parts) =>
-          html`<div
-            class="kept-rows"
-            data-test=${kept && tab === this.tab ? "load-error" : nothing}
-          >
-            ${keptRead(
-              kept && tab === this.tab ? this.#pageNotice(false) : nothing,
-              html`<ul class="rows">
-                  ${parts.map((row) => this.#renderRow(row, health))}
-                </ul>
-                ${
-                  tab === "box"
-                    ? html`${this.#renderNetwork()}
-                        <p class="note" data-test="fillers">${t("box_status.fillers")}</p>
-                        ${phase ? nothing : html`<div class="power">${this.#renderRestart()}${this.#renderShutdown()}</div>`}`
-                    : nothing
-                }
-                ${tab === "upgrades" && !phase ? this.#automaticUpgrades() : nothing}`,
-            )}
-          </div>`,
+          boxPanel(tab, parts, {
+            notice: kept && tab === this.tab ? this.#pageNotice(!parts.length) : nothing,
+            row: (row) => this.#renderRow(row, health),
+            network: this.#renderNetwork(),
+            power: phase
+              ? nothing
+              : html`<div class="power">
+                  ${this.#renderRestart()}${this.restartAsked ? nothing : this.#renderShutdown()}
+                </div>`,
+            automatic: this.#automaticUpgrades(),
+          }),
       )}
     </div>`;
   }
@@ -1095,32 +1105,10 @@ export class BoxStatusScreen extends LitElement {
 
   #renderRestart(): TemplateResult | typeof nothing {
     if (!this.canRestart) return nothing;
-    const action = html`<span class="restart-action">
-      <wt-button
-        variant="secondary"
-        data-test="box-restart"
-        @click=${() => {
-          this.restartError = "";
-          this.restartOpen = true;
-        }}
-        >${t("box_status.restart.title")}</wt-button
-      ><wt-help-tooltip
-        mode="help-mode"
-        aria-label=${t("box_status.restart_help_label")}
-        guide-href=${guideHref("box-status.restart")}
-        guide-label=${t("box_status.restart_help_guide")}
-        >${t("box_status.restart_help")}</wt-help-tooltip
-      >
-    </span>`;
-    return html`<section class="box-restart" data-test="box-restart-section">
-      <h2>${t("box_status.restart.title")}</h2>
-      ${
-        this.restartAsked
-          ? html`<p role="status" data-test="box-restart-done">${t("box_status.restart.done")}</p>`
-          : nothing
-      }
-      ${action}
-    </section>`;
+    return restartAction(this.restartAsked, () => {
+      this.restartError = "";
+      this.restartOpen = true;
+    });
   }
 
   #renderRestartDialog(): TemplateResult | typeof nothing {
@@ -1206,144 +1194,154 @@ export class BoxStatusScreen extends LitElement {
 
   #renderShutdown(): TemplateResult | typeof nothing {
     const status = this.health?.shutdown;
-    if (
-      !this.canCheckClock ||
-      status === undefined ||
-      (!status.available && status.phase === "idle")
-    )
+    if (status && !this.canCheckClock && status.phase !== "idle")
+      return html`<section class="box-restart" data-stopping>
+        ${renderShutdownStatus(status)}
+      </section>`;
+    if (!this.canCheckClock || !status || (!status.available && status.phase === "idle"))
       return nothing;
     const phase = status.phase;
     const shutdownLabel = status.paired
       ? "box_status.shutdown.check_and_shut_down"
       : "box_status.shutdown.title";
-    const anyway = this.shutdownConfirmation === "shut-down-anyway";
-    const file = typeof this.shutdownConfirmation === "object" ? this.shutdownConfirmation : null;
     return html`<section class="box-restart" ?data-stopping=${phase !== "idle"}>
       ${renderShutdownStatus(status)}
-      ${this.shutdownConfirmation === null ? formMessage(this.shutdownError) : nothing}
-      ${
-        phase === "idle"
-          ? html`<wt-button
-                variant="secondary"
-                data-test="box-shutdown"
-                ?disabled=${this.shutdownBusy}
-                ?loading=${this.shutdownBusy}
-                @click=${() => void this.#openShutdown()}
-                >${t(shutdownLabel)}</wt-button
-              >
-              ${
-                status.paired && this.canOpen("servers")
-                  ? html`
-                      <a data-test="box-shutdown-handover" href="/servers"
-                        >${t("box_status.shutdown.handover")}</a
-                      >
-                    `
-                  : nothing
-              }`
-          : nothing
-      }
-      ${renderShutdownPauseActions(
-        status,
-        this.shutdownBusy,
-        (decision) => void this.#shutdown(decision),
-        () => {
-          this.shutdownError = "";
-          this.shutdownConfirmation = "shut-down-anyway";
-        },
-      )}
-      ${
-        phase === "download"
-          ? html`<p>
-                <a
-                  href=${`/api/box/shutdown/download/${encodeURIComponent(status.name)}`}
-                  download=${status.name}
-                  >${t("box_status.shutdown.download_backup")}</a
-                >
-              </p>
-              <wt-button
-                variant=${status.delivered ? "primary" : "secondary"}
-                data-test="box-shutdown-backup-saved"
-                ?disabled=${this.shutdownBusy || !status.delivered}
-                @click=${() => {
-                  this.shutdownError = "";
-                  this.shutdownConfirmation = { name: status.name, bytes: status.bytes };
-                }}
-                >${t("box_status.shutdown.backup_saved")}</wt-button
-              >`
-          : nothing
-      }
-      ${
-        phase !== "idle" && phase !== "ready"
-          ? html`
-              <wt-button
-                variant="secondary"
-                data-test="box-shutdown-cancel"
-                ?disabled=${this.shutdownBusy}
-                @click=${() => void this.#shutdown("cancel")}
-                >${t("box_status.shutdown.cancel")}</wt-button
-              >
-            `
-          : nothing
-      }
-      <wt-dialog
-        .open=${this.shutdownConfirmation !== null}
-        .dismissible=${!this.shutdownBusy}
-        heading=${t(file ? "box_status.shutdown.saved_question" : anyway ? "box_status.shutdown.anyway_question" : "box_status.shutdown.question")}
-        @wt-close=${(event: Event) => {
-          event.stopPropagation();
-          this.shutdownConfirmation = null;
-        }}
-      >
+      <div class="actions">
+        ${this.shutdownConfirmation === null ? formMessage(this.shutdownError) : nothing}
         ${
-          file
-            ? html`<p>
-                  ${fill("box_status.shutdown.check_file", { name: file.name, size: formatBytes(file.bytes, currentLocale()) })}
-                </p>
-                <p>${t("box_status.shutdown.keys")}</p>`
-            : anyway
-              ? html`<p>${t("box_status.shutdown.anyway_warning")}</p>`
-              : html`<p>
-                    ${t(status.downloadOnly ? "box_status.shutdown.download_what" : "box_status.shutdown.what")}
-                  </p>
-                  ${status.downloadOnly ? html`<p>${t("box_status.shutdown.keys")}</p>` : nothing}
-                  ${status.paired ? html`<p>${t("box_status.shutdown.spare_check")}</p>` : nothing}
-                  ${status.directBucket ? html`<p>${t("box_status.shutdown.bucket_check")}</p>` : nothing}
-                  ${this.canMakeRecoveryPack ? html`<p><a href="/backup?recovery-pack=make">${t("recovery_pack.make")}</a></p>` : nothing}
-                  ${
-                    this.shutdownStaff.length === 0
-                      ? nothing
-                      : html`
-                          <p>${t("box_status.shutdown.clock_out_first")}</p>
-                          <ul>
-                            ${this.shutdownStaff.map(({ displayName, state }) => html`<li>${displayName} (${t(state === "working" ? "box_status.shutdown.working" : "clock.on_break")})</li>`)}
-                          </ul>
-                        `
-                  }
-                  <p>${t("box_status.shutdown.password_reason")}</p>`
+          phase === "idle"
+            ? html`<wt-button
+                  variant="secondary"
+                  data-test="box-shutdown"
+                  ?disabled=${this.shutdownBusy}
+                  ?loading=${this.shutdownBusy}
+                  @click=${() => void this.#openShutdown()}
+                  >${t(shutdownLabel)}</wt-button
+                >
+                ${
+                  status.paired && this.canOpen("servers")
+                    ? html`
+                        <a data-test="box-shutdown-handover" href="/servers"
+                          >${t("box_status.shutdown.handover")}</a
+                        >
+                      `
+                    : nothing
+                }`
+            : nothing
         }
-        <p>${t("box_status.shutdown.may_disconnect")}</p>
-        <wt-form-actions slot="footer" .error=${this.shutdownError}>
-          <wt-button
-            slot="cancel"
-            variant="secondary"
-            ?disabled=${this.shutdownBusy}
-            @click=${() => (this.shutdownConfirmation = null)}
-            >${t("box_status.restart.stop")}</wt-button
-          >
-          <wt-button
-            variant=${anyway ? "danger" : "primary"}
-            data-test="box-shutdown-confirm"
-            ?disabled=${this.shutdownBusy}
-            ?loading=${this.shutdownBusy}
-            @click=${() => {
-              const action = this.shutdownConfirmation;
-              if (action !== null) void this.#shutdown(action);
-            }}
-            >${t(file ? "box_status.shutdown.backup_saved" : anyway ? "box_status.shutdown.anyway" : shutdownLabel)}</wt-button
-          >
-        </wt-form-actions>
-      </wt-dialog>
+        ${renderShutdownPauseActions(
+          status,
+          this.shutdownBusy,
+          (decision) => void this.#shutdown(decision),
+          () => {
+            this.shutdownError = "";
+            this.shutdownConfirmation = "shut-down-anyway";
+          },
+        )}
+        ${
+          phase === "download"
+            ? html`<p>
+                  <a
+                    href=${`/api/box/shutdown/download/${encodeURIComponent(status.name)}`}
+                    download=${status.name}
+                    >${t("box_status.shutdown.download_backup")}</a
+                  >
+                </p>
+                <wt-button
+                  variant=${status.delivered ? "primary" : "secondary"}
+                  data-test="box-shutdown-backup-saved"
+                  ?disabled=${this.shutdownBusy || !status.delivered}
+                  @click=${() => {
+                    this.shutdownError = "";
+                    this.shutdownConfirmation = { name: status.name, bytes: status.bytes };
+                  }}
+                  >${t("box_status.shutdown.backup_saved")}</wt-button
+                >`
+            : nothing
+        }
+        ${
+          phase !== "idle" && phase !== "ready"
+            ? html`
+                <wt-button
+                  variant="secondary"
+                  data-test="box-shutdown-cancel"
+                  ?disabled=${this.shutdownBusy}
+                  @click=${() => void this.#shutdown("cancel")}
+                  >${t("box_status.shutdown.cancel")}</wt-button
+                >
+              `
+            : nothing
+        }
+      </div>
     </section>`;
+  }
+
+  #shutdownDialog() {
+    const status = this.health?.shutdown;
+    if (!status || !this.canCheckClock || status.goLive) return nothing;
+    const shutdownLabel = status.paired
+      ? "box_status.shutdown.check_and_shut_down"
+      : "box_status.shutdown.title";
+    const anyway = this.shutdownConfirmation === "shut-down-anyway";
+    const file = typeof this.shutdownConfirmation === "object" ? this.shutdownConfirmation : null;
+    return html`<wt-dialog
+      .open=${this.shutdownConfirmation !== null}
+      .dismissible=${!this.shutdownBusy}
+      heading=${t(file ? "box_status.shutdown.saved_question" : anyway ? "box_status.shutdown.anyway_question" : "box_status.shutdown.question")}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.shutdownConfirmation = null;
+      }}
+    >
+      ${
+        file
+          ? html`<p>
+                ${fill("box_status.shutdown.check_file", { name: file.name, size: formatBytes(file.bytes, currentLocale()) })}
+              </p>
+              <p>${t("box_status.shutdown.keys")}</p>`
+          : anyway
+            ? html`<p>${t("box_status.shutdown.anyway_warning")}</p>`
+            : html`<p>
+                  ${t(status.downloadOnly ? "box_status.shutdown.download_what" : "box_status.shutdown.what")}
+                </p>
+                ${status.downloadOnly ? html`<p>${t("box_status.shutdown.keys")}</p>` : nothing}
+                ${status.paired ? html`<p>${t("box_status.shutdown.spare_check")}</p>` : nothing}
+                ${status.directBucket ? html`<p>${t("box_status.shutdown.bucket_check")}</p>` : nothing}
+                ${this.canMakeRecoveryPack ? html`<p><a href="/backup?recovery-pack=make">${t("recovery_pack.make")}</a></p>` : nothing}
+                ${
+                  this.shutdownStaff.length === 0
+                    ? nothing
+                    : html`
+                        <p>${t("box_status.shutdown.clock_out_first")}</p>
+                        <ul>
+                          ${this.shutdownStaff.map(({ displayName, state }) => html`<li>${displayName} (${t(state === "working" ? "box_status.shutdown.working" : "clock.on_break")})</li>`)}
+                        </ul>
+                      `
+                }
+                <p>${t("box_status.shutdown.password_reason")}</p>`
+      }
+      <p>${t("box_status.shutdown.may_disconnect")}</p>
+      <wt-form-actions slot="footer" .error=${this.shutdownError}>
+        <wt-button
+          slot="cancel"
+          variant="secondary"
+          ?disabled=${this.shutdownBusy}
+          @click=${() => (this.shutdownConfirmation = null)}
+          >${t("box_status.restart.stop")}</wt-button
+        >
+        <wt-button
+          variant=${anyway ? "danger" : "primary"}
+          data-test="box-shutdown-confirm"
+          ?disabled=${this.shutdownBusy}
+          ?loading=${this.shutdownBusy}
+          @click=${() => {
+            const action = this.shutdownConfirmation;
+            if (action !== null) void this.#shutdown(action);
+          }}
+          >${t(file ? "box_status.shutdown.backup_saved" : anyway ? "box_status.shutdown.anyway" : shutdownLabel)}</wt-button
+        >
+      </wt-form-actions>
+    </wt-dialog>`;
   }
 
   #networkBusy(): boolean {
@@ -1411,17 +1409,19 @@ export class BoxStatusScreen extends LitElement {
     </wt-dialog>`;
   }
   #renderNetwork(): TemplateResult | typeof nothing {
-    if (this.networkState === "unavailable") return nothing;
+    if (
+      this.networkState === "unavailable" ||
+      (!this.network && this.#inOutage(this.#networkError))
+    )
+      return nothing;
     const network = this.network;
     const pending = network
       ? nothing
       : this.networkState !== "failed"
         ? this.#networkRead.render("box-network-loading", !this.#healthPending)
-        : this.#inOutage(this.#networkError)
-          ? nothing
-          : html`<div class="load-error" data-test="network-load-error">
-              ${dashboardReadNotice(this.#networkError, () => this.#retryReads(["getBoxNetwork"]), t("box_status.network.failed"))}
-            </div>`;
+        : html`<div class="load-error" data-test="network-load-error">
+            ${dashboardReadNotice(this.#networkError, () => this.#retryReads(["getBoxNetwork"]), t("box_status.network.failed"))}
+          </div>`;
     return networkRow(
       network,
       pending,
@@ -1442,6 +1442,7 @@ export class BoxStatusScreen extends LitElement {
 
   #automaticUpgrades() {
     if (!this.canManageUpgrades) return nothing;
+    if (this.#stopping) return html`<p class="note">${t("box_status.upgrade_settings.title")}</p>`;
     return html`<div class="box-upgrades">
       <wt-button
         variant="secondary"
@@ -1452,17 +1453,6 @@ export class BoxStatusScreen extends LitElement {
             ?.show(event.currentTarget as HTMLElement)}
         >${t("box_status.upgrade_settings.title")}</wt-button
       >
-      <dashboard-upgrade-settings-dialog
-        @upgrades-paused=${() => {
-          this.#upgradeEpoch++;
-          if (this.health?.upgradeBackup) {
-            const next = { ...this.health };
-            delete next.upgradeBackup;
-            this.health = next;
-          }
-        }}
-        .api=${this.api}
-      ></dashboard-upgrade-settings-dialog>
     </div>`;
   }
 
@@ -1471,6 +1461,22 @@ export class BoxStatusScreen extends LitElement {
       <h1 class="title" tabindex="-1">${t("box_status.title")}</h1>
       ${this.#renderError()} ${this.#renderBody()} ${this.#upgradeDialog()}
       ${this.#renderClockCheckDialog()} ${this.#renderRestartDialog()} ${this.#renderForgetDialog()}
+      ${this.#shutdownDialog()}
+      ${
+        this.canManageUpgrades
+          ? html`<dashboard-upgrade-settings-dialog
+              @upgrades-paused=${() => {
+                this.#upgradeEpoch++;
+                if (this.health?.upgradeBackup) {
+                  const next = { ...this.health };
+                  delete next.upgradeBackup;
+                  this.health = next;
+                }
+              }}
+              .api=${this.api}
+            ></dashboard-upgrade-settings-dialog>`
+          : nothing
+      }
       <dashboard-box-wifi-dialog
         .api=${this.api}
         .blocked=${this.#networkBusy()}
