@@ -435,7 +435,6 @@ export class PeriodsList extends LitElement {
   private staffMenus(row: PeriodRow): string {
     return row.staffMenuIds.map((id) => this.menuName(id)).join(", ");
   }
-
   private nowMark(row: PeriodRow) {
     return row.running ? html`<span part="now">${t("period.now")}</span>` : nothing;
   }
@@ -476,7 +475,6 @@ export class PeriodsList extends LitElement {
       "row-refusal",
     );
   }
-
   private phoneRow(row: PeriodRow) {
     const hours = this.hoursCell(row, true);
     return {
