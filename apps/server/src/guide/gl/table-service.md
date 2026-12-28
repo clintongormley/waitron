@@ -397,7 +397,7 @@ máis, tamén atopa os números máis longos que comezan así: 118 atopa o pedid
 Cando escribes ou escolles unha data, a lista inclúe as vendas rematadas. Borra a busca
 e escolle **Calquera data** para volver a **Abertas**. Se escolliches un tipo, mantense.
 Co botón de persoal podes ver as contas dunha persoa.
-Para ver só a terraza, escóllea en **Zona**. Escolle un departamento para acurtar a lista de zonas.
+Con **Departamento** ou **Zona** ves só unha parte do local, como a terraza. Ao escoller un departamento, a lista de zonas tamén se acurta. Cada botón aparece só cando neste punto de venda hai máis dun para escoller.
 
 Tras unha restauración, consulta co provedor de pagamentos con tarxeta antes de volver cobrar
 un pagamento pendente. Se na ficha aparece **Rexistra o resultado confirmado**, escolle esa

@@ -5399,11 +5399,17 @@ it("shows no results for a filtered empty list and clears the place on a fresh s
 it("narrows open bills by place and clears only an incompatible zone", async () => {
   const { el, fetcher } = await mount(withZones(places));
   await ready(el);
+  const spoken = (name: string) =>
+    sheetOf(el, name)!.shadowRoot!.querySelector('[part="trigger"]')!.getAttribute("aria-label");
+  expect(spoken("department")).toBe("Department: Any department");
+  expect(spoken("zone")).toBe("Zone: Any zone");
   const last = () => Object.fromEntries(requests(fetcher).at(-1)!.searchParams);
   await pick(el, "zone", "terrace");
   await vi.waitFor(() => expect(last()).toMatchObject({ type: "open", zoneId: "terrace" }));
   await pick(el, "department", "food");
   await vi.waitFor(() => expect(last()).toMatchObject({ departmentId: "food", zoneId: "terrace" }));
+  expect(spoken("department")).toBe("Department: Restaurant");
+  expect(spoken("zone")).toBe("Zone: Terrace");
   await pick(el, "department", "drinks");
   await vi.waitFor(() => expect(last()).toMatchObject({ type: "open", departmentId: "drinks" }));
   expect(last()).not.toHaveProperty("zoneId");

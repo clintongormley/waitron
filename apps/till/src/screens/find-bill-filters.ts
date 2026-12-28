@@ -182,7 +182,7 @@ export function placeChips(
       name,
       sheet: true,
       heading,
-      label: id ? `${heading}: ${chipText}` : any,
+      label: `${heading}: ${id ? chipText : any}`,
       chosen: id ?? "any",
       chipText,
       choices: [
