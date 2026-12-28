@@ -446,7 +446,7 @@ describe("the button on a reopened bill it may not close", () => {
   it("a guest's dish: owes, nothing filed, paying files one", async () => {
     const { tabId, tableId } = await exactlyPaid();
     const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
-    await inTx(venue(), (tx) => tx.update(floorZones).set({ tableOrdering: "once_seated" }));
+    await inTx(venue(), (tx) => tx.update(floorZones).set({ tableOrdering: "on" }));
     const code = (await inTx(venue(), (tx) => tableCodes(tx, ring, false))).get(tableId)!;
     const visit = await openVisit(venue().db, ring, code, Date.now());
     if ("error" in visit) throw new Error(visit.error);
