@@ -232,10 +232,12 @@ files:
 
 The watcher split this work from part 3 on 28 Dec 2026 at 15:28 and kept Hand over unchanged at 15:48. Check that Remove and Will not return send nothing when a confirmation is missing. Check the first press in printer setup and Wi-Fi, and distinguish cleared settings from malformed values. Name the Scheduled backup weekday group Days.
 
+On 28 Dec 2026 at 18:43 the watcher cleared up to 1,250 changed lines for #7694 (Lane D, questions.md). Including the fixes for Lane P’s second read, `git diff --numstat 52ea0619e4 9e8157f41b` gives 247 additions and 159 deletions in product files, 459 additions and 100 deletions in tests, and 32 documentation additions. That totals 997 changed lines before this note.
+
 ```
 Land-check:
-product: 110-170
-tests: 220-330
+product: 247-247
+tests: 459-459
 files:
 - docs/superpowers/plans/2026-12-28-a2565-empty-required.md
 - packages/db/src/english-only.ts
