@@ -177,7 +177,7 @@ export async function goLive(
   };
   const before = await readDetails(deps);
   const run = createGoLive(deps).run(
-    { before, personId, sessionId: randomUUID(), venue, aeatCert: CERTIFICATE },
+    { before, personId, sessionId: randomUUID(), aeatCert: CERTIFICATE },
     { ...keep, save: async (built) => (at("after the check"), save(keep, built, practice)) },
   );
   const live = await run

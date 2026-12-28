@@ -22,8 +22,8 @@ import { refuseGoLive } from "./go-live-refused.js";
 export type GoLiveDeps = LiveBuildDeps &
   GoLiveRefusalDeps & { shutdown: Pick<AdminShutdown, "status" | "stopFor"> };
 
-/** `before` is practice as it was when `venue` was taken from it. */
-export type GoLiveRun = GoLiveRequest & { before: PracticeDetails };
+/** `before` is practice at the press, and the only business details live is made from. */
+export type GoLiveRun = Omit<GoLiveRequest, "venue"> & { before: PracticeDetails };
 
 export interface GoLiveKeep {
   /** Practice stays stopped once this is done. */
@@ -54,7 +54,9 @@ export function createGoLive(deps: GoLiveDeps) {
     let prepared: PreparedLive | undefined;
     let stop: GoLiveStop | undefined;
     try {
-      const live = (prepared = await prepareLive(deps, request, closing.signal));
+      // The press has refused a practice with an address field missing.
+      const venue = request.before.venue as GoLiveRequest["venue"];
+      const live = (prepared = await prepareLive(deps, { ...request, venue }, closing.signal));
       let built!: BuiltLive;
       stop = shutdown.stopFor({
         async check(signal) {

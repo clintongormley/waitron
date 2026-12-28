@@ -48,7 +48,7 @@ async function parseDetails(
     await provisioningSecret.validate(aeatCert, { taxId: venue.taxId });
   }
   if (email !== undefined) parseEmailSettings(asObject(email, "email"));
-  return { before, venue, aeatCert, email };
+  return { before, aeatCert, email };
 }
 
 export function mountGoLiveApi(
