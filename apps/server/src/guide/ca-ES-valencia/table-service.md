@@ -2357,8 +2357,8 @@ Si el local accepta propines, tria **Indica la propina** en **Cobra** abans d’
 d’obrir **Un altre datàfon**. Per a llevar una propina abans d’iniciar el pagament, tant si l’has
 triada tu com si l’ha triada el client, tria **Trau la propina** al seu costat. En la part igual d’un
 comensal, on la caixa pregunta als comensals per la propina, prem **Canvia** davall de la seua
-propina. Si no n’ha deixat, torna a **Dividix a parts iguals** i prem **Comença** per a tornar-li-ho a
-preguntar.
+propina. Si no n’ha deixat, torna a **Dividix a parts iguals** i prem **Comença**: la caixa li ho torna a
+preguntar o mostra la seua part de la propina de la taula.
 En els pagaments normals de **Taulell**, introduïx la propina amb les altres dades del pagament. La
 confirmació mostra **Descomptat del compte**, **Propina** i **Cobrat amb targeta**.
 Un import superior al que queda pendent es convertix en propina, així que comprova amb el client

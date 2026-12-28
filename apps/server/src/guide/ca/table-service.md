@@ -2201,8 +2201,8 @@ Si **Cobra** surt en gris al dispositiu de mà perquè no hi ha cap lector a pun
 Si el local accepta propines, tria **Indica la propina** a Cobra abans d’activar el lector o d’obrir
 **Un altre datàfon**. Per treure una propina abans d’iniciar el cobrament, tant si l’has triat tu com si l’ha triat el client,
 tria **Treu la propina** al costat. A la part igual d’un comensal, on la caixa pregunta als comensals per la propina,
-prem **Canvia** sota la seva propina. Si no n’ha deixat, torna a **Divideix a parts iguals** i prem **Comença** per
-tornar-l’hi a preguntar.
+prem **Canvia** sota la seva propina. Si no n’ha deixat, torna a **Divideix a parts iguals** i prem **Comença**: la
+caixa li ho torna a preguntar o mostra la seva part de la propina de la taula.
 En els cobraments ordinaris del Taulell, introdueix la propina amb les altres dades de pagament. La confirmació mostra **Descomptat del compte**, **Propina** i **Cobrat amb targeta**.
 Si introdueixes un import per sobre del pendent, la diferència es converteix en propina. Comprova el càrrec total amb el client abans
 d’enviar-lo. Per exemple, una aportació de 50 € amb targeta quan queden 40 € pendents paga 40 € del compte i afegeix 10 € de

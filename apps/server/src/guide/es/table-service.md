@@ -2303,7 +2303,8 @@ Si el local acepta propinas, pulsa **Introducir propina** en Cobrar antes de ini
 o abrir **Otro datáfono**. Para retirar la propina antes de iniciar el pago, la hayas elegido tú o el
 cliente, pulsa **Quitar propina** a su lado. En la parte igual de un comensal, donde la caja pregunta
 a los comensales por la propina, pulsa **Cambiar** debajo de su propina. Si no dejó ninguna, vuelve a
-**Dividir a partes iguales** y pulsa **Empezar** para preguntarle otra vez.
+**Dividir a partes iguales** y pulsa **Empezar**: la caja le pregunta otra vez o muestra su parte de la
+propina de la mesa.
 En un cobro directo en el mostrador, introduce la propina con los demás datos del pago. La confirmación muestra el importe que se descuenta de la
 cuenta, la propina y el cargo en la tarjeta.
 Una cantidad superior a lo que queda se convierte en propina: confirma con el cliente el cargo

@@ -2197,7 +2197,7 @@ If the venue takes tips, choose **Enter tip** in Pay before starting the reader 
 **Other card machine**. To take a tip off before starting the payment, whether you or the guest
 chose it, choose **Remove tip** beside it. On a guest's equal share, where the till asks guests for a
 tip, press **Change** under their tip instead. If they left none, go back to **Split equally** and
-press **Start** to ask them again.
+press **Start**: the till asks them again, or shows their part of the table's tip.
 For ordinary Counter payments, enter the tip with the other payment details. The confirmation shows **Paid off the bill**, **Tip** and **Charged on the card**.
 An amount above what is still due becomes a tip, so check the full card charge with the guest before
 sending it. For example, a €50 card contribution towards €40 still due pays €40 off the bill and adds a €10

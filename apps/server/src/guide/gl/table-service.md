@@ -2380,8 +2380,8 @@ Se o local acepta propinas, escolle **Introduce a propina** en Cobra antes de in
 ou abrir **Outro datáfono**. Para quitar a propina antes de iniciar o pagamento, tanto se a
 escolliches ti como se a escolleu o cliente, toca **Retira a propina** ao seu carón. Na parte igual dun
 comensal, onde o punto de venda lles pregunta aos comensais pola propina, preme **Cambia** debaixo da
-súa propina. Se non deixou ningunha, volve a **Divide en partes iguais** e preme **Comeza** para
-preguntarlle outra vez.
+súa propina. Se non deixou ningunha, volve a **Divide en partes iguais** e preme **Comeza**: o
+punto de venda pregúntalle outra vez ou amosa a súa parte da propina da mesa.
 
 Nos pagamentos habituais de mostrador, introduce a propina cos demais datos do pagamento.
 A confirmación amosa **Pagado da conta**, **Propina** e **Cobrado con tarxeta**.
