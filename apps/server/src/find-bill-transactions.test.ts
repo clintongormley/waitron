@@ -378,6 +378,19 @@ describe("Find Transactions SQL paging", () => {
 
   const all = (filter: string) =>
     send(venue.app, venue.cookie, "GET", "/api/transactions?type=all&" + filter);
+  it("keeps open and paid bills together without completed refunds under Bills, Any status", async () => {
+    const saleId = await invoice();
+    await returned(saleId);
+    const held = await parked(venue, "Small beer");
+    expect(await all("preset=any")).toMatchObject({ json: { total: 3 } });
+    expect(
+      await send(venue.app, venue.cookie, "GET", "/api/transactions?type=bills&preset=any"),
+    ).toMatchObject({
+      status: 200,
+      json: { total: 2, rows: [{ bill: { workingOrderId: held } }, { saleId, type: "sale" }] },
+    });
+  });
+
   it("lists a bill paid after issue by the day and time the money arrived", async () => {
     const earlier = await invoice({ issuedAt: "2026-10-12T11:00:00.000Z" });
     const onDay = (day: string) => all(`preset=custom&from=${day}&to=${day}`);

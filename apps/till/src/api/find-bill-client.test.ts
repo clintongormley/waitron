@@ -77,6 +77,24 @@ describe("Find a bill client", () => {
     });
     expect(fetchStub.mock.calls[0]![1]).toEqual({ method: "GET", credentials: "include", signal });
   });
+  it("keeps the selected open status when loading the next page", async () => {
+    const fetchStub = vi.fn<typeof fetch>().mockResolvedValue(response({ rows: [] }));
+    await new TillApi("", fetchStub).listTransactions({
+      q: "",
+      page: 1,
+      dates: { preset: "any" },
+      type: "open",
+      status: "ready",
+    });
+    const url = new URL(String(fetchStub.mock.calls[0]![0]), location.origin);
+    expect(Object.fromEntries(url.searchParams)).toEqual({
+      q: "",
+      page: "1",
+      preset: "any",
+      type: "open",
+      status: "ready",
+    });
+  });
   it("leaves absent filters out and serializes a preset without custom date fields", async () => {
     const fetchStub = vi
       .fn<typeof fetch>()

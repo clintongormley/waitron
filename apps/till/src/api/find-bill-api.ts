@@ -66,6 +66,7 @@ function findBillParams(query: BillsQuery | TransactionsQuery): string {
       params.set("from", query.dates.from);
       params.set("to", query.dates.to);
     }
+    if (query.status !== undefined) params.set("status", query.status);
     if (query.type !== undefined) params.set("type", query.type);
   } else {
     params.set("sort", query.sort.key);

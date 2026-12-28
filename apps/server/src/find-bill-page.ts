@@ -168,7 +168,7 @@ export async function readOpenPage(
       );
     });
   const rows = [...listed, ...refunds];
-  if (query.type === "all") {
+  if (query.type === "all" || query.type === "bills") {
     return readMixedTransactions(tx, query, inZones, found, now, rows);
   }
   rows.sort(

@@ -306,6 +306,7 @@ function filtered(query: TransactionsQuery, dates: DateWindow, clock: BusinessDa
       sql`r.type in ('correction', 'full-correction', 'cancellation', 'full-cancellation',
         'replacement', 'full-replacement', 'receipt-credit')`,
     );
+  else if (query.type === "bills") clauses.push(sql`r.kind = 'sale'`);
   else if (query.type === "paid")
     clauses.push(sql`r.type in ('sale','full-invoice')
       and exists(select 1 from sale_settlements ss where ss.sale_id = r.sale_id)
@@ -542,6 +543,7 @@ export async function readMixedTransactions<
 ): Promise<Omit<TransactionsPage, "rows"> & { rows: (TransactionRow | T)[] }> {
   const byPayment =
     query.type === "all" ||
+    query.type === "bills" ||
     query.type === "paid" ||
     query.type === "cancelled" ||
     query.type === "deferred";
