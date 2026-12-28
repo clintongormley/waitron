@@ -54,9 +54,13 @@ import { decryptArtifact, encryptArtifact } from "./artifact-cipher.js";
 import { writeStreamRestore } from "./restore-stream.js";
 import { runRestore } from "./restore-command.js";
 import { runStagedRestore } from "./restore-request.js";
+import { useBuiltServer } from "./testing/built-server.js";
 import { eq } from "drizzle-orm";
 import { execFile } from "node:child_process";
+import { pathToFileURL } from "node:url";
 import { promisify } from "node:util";
+
+const built = useBuiltServer(["src/restore-request.ts"]);
 
 describe("selected-hour admission before archive placement", () => {
   it.each(["archive", "file"])(
@@ -189,8 +193,9 @@ describe("selected-hour admission before archive placement", () => {
       await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       await writeFile(join(f.roots.stateDir, "trading.env"), "original destination identity");
       const marker = await readFile(join(f.roots.stateDir, "flows/restore/record.json"), "utf8");
+      const bundled = built("src/restore-request.ts");
       const source = `
-        import { runStagedRestore } from ${JSON.stringify(new URL("./restore-request.ts", import.meta.url).href)};
+        import { runStagedRestore } from ${JSON.stringify(pathToFileURL(bundled).href)};
         try {
           await runStagedRestore({ ...JSON.parse(process.argv[1]), log() {} });
           process.stdout.write(JSON.stringify({ outcome: "restored" }));
@@ -202,12 +207,10 @@ describe("selected-hour admission before archive placement", () => {
         const result = await promisify(execFile)(
           process.execPath,
           [
-            "--import",
-            import.meta.resolve("tsx"),
             "--input-type=module",
             "-e",
             source,
-            JSON.stringify({ ...f.roots, migrationsRoot: null }),
+            JSON.stringify({ ...f.roots, migrationsRoot: join(dirname(bundled), "drizzle") }),
           ],
           { timeout: 45_000 },
         );
