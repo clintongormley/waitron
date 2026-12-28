@@ -49,8 +49,7 @@ export class MakeNowController {
 
   /** Devices keep their ids when a practice venue goes live, and its list must not follow them. */
   #key(deviceId: string): string {
-    const mode = currentVenueMode();
-    return `waitron.makeNow.${mode === undefined ? "" : `${mode}.`}${deviceId}`;
+    return ["waitron.makeNow", currentVenueMode(), deviceId].filter(Boolean).join(".");
   }
 
   #save(deviceId: string, items: MadeHereItem[]): void {

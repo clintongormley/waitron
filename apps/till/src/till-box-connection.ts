@@ -301,7 +301,7 @@ export class TillBoxConnection {
   willUpdate(changed: PropertyValues): void {
     // `router` may be assigned after `connectedCallback`.
     if (changed.has("router")) this.subscribeRouter();
-    if (changed.has("api")) this.host.api.venueChanged = this.#onVenueChanged;
+    if (changed.has("api")) this.host.api.onVenueChanged?.(this.#onVenueChanged);
     if (changed.has("cloudEmergency")) {
       this.#watchMainSilence();
       this.#closeCloudEmergency();

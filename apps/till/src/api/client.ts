@@ -83,7 +83,6 @@ export type {
 export type FetchLike = typeof fetch;
 
 export const SESSION_PERSON_REFUSAL = "session.person_not_signed_in";
-const VENUE_CHANGED_REFUSAL = "session.venue_changed";
 
 /** One sign-in's person. A refusal hands back the very object its request named. */
 export interface SessionPerson {
@@ -264,13 +263,16 @@ export class TillApi extends FindBillApi {
   forAccountVisit(person: SessionPerson, onRefused: () => void): TillApi {
     const api = new TillApi(this.#baseUrl, this.#fetchFor(null));
     api.namePersonFrom(() => person, onRefused);
-    api.venueChanged = this.venueChanged;
+    api.#venueChanged = this.#venueChanged;
     api.#openedFor = this.#openedFor;
     return api;
   }
 
+  #venueChanged?: () => void;
   /** What the page does when the box is no longer the kind of venue it was opened for. */
-  venueChanged?: () => void;
+  onVenueChanged(run: () => void): void {
+    this.#venueChanged = run;
+  }
   /** From the first setup read, and never a later one: what the page holds was typed for it. */
   #openedFor?: Pick<TillInfo, "onboardingIntent">;
 
@@ -947,8 +949,8 @@ export class TillApi extends FindBillApi {
         const code = typeof rawCode === "string" ? rawCode : "server.internal";
         const rawParams = envelope?.params;
         const params = isRecord(rawParams) ? rawParams : undefined;
-        if (code === VENUE_CHANGED_REFUSAL && this.venueChanged !== undefined) {
-          this.venueChanged();
+        if (code === "session.venue_changed" && this.#venueChanged !== undefined) {
+          this.#venueChanged();
           // The page is reloading: an answer would only have it drawn, or something else sent.
           return new Promise<never>(() => {});
         }
