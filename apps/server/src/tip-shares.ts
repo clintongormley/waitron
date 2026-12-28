@@ -41,7 +41,7 @@ async function dateMovements(
   const refundedOrders = movements.flatMap((m) => (m.refundId && m.orderId ? [m.orderId] : []));
   const kept = await keptTipShares(tx, [...new Set(refundedOrders)]);
   return movements.flatMap((m) => {
-    const businessDay = businessDayAt(input, new Date(m.movedAt));
+    const businessDay = businessDayAt(input, new Date(m.paidAt ?? m.movedAt));
     if (!m.refundId) return [{ ...m, day: businessDay }];
     let remaining = m.tip;
     const parts = [];

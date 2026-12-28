@@ -39,6 +39,7 @@ export async function tipMovements(
       returnedFrom
         ? sql`and m.refund_id is not null and m.payment_id in (
       select payment_id from (${cashMovements(returnedFrom)}) where refund_id is null and tip > 0
+      union all select row_id from returned_rows
     )`
         : sql``
     }

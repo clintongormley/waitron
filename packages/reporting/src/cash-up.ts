@@ -124,8 +124,6 @@ const COUNTED_AT = sql`case when exists (
   ) and not exists (select 1 from bill_advances a where a.bill_payment_id = bp.id)
   then bp.created_at else bp.received_at end`;
 
-const TENDER_AT = arrivedOr(sql`t.id`, sql`t.settled_at`);
-
 export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
   const window = businessDayRangeWindow({
     ...input,
@@ -137,7 +135,7 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
              when place.printer_id is null then 'outside_waitron'
              else 'cash' end as method,
         t.amount as amount, t.tip_amount as tip, s.id as sale_id, null as working_order_id,
-        0 as cash_for_card, t.id as payment_id, null as refund_id, ${TENDER_AT} as paid_at, s.operator_id as taker, ${TENDER_AT} as moved_at
+        0 as cash_for_card, t.id as payment_id, null as refund_id, t.settled_at as paid_at, s.operator_id as taker, ${arrivedOr(sql`t.id`, sql`t.settled_at`)} as moved_at
       from tenders t
       join sales s on s.id = t.sale_id
       left join advance_places place on place.advance_sale_id = s.id
@@ -183,7 +181,7 @@ export function cashMovements(input: DailyCloseInput, to = input.businessDay) {
       select r.source, r.device_id, r.method, -(r.applied_amount + r.tip_amount), -r.tip_amount,
         case when bp.method = 'booking_advance' then null else r.sale_id end, bp.working_order_id,
         case when r.method = 'cash' and t.method = 'card' then r.applied_amount + r.tip_amount else 0 end,
-        coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, ${TENDER_AT}), coalesce(bp.requested_by, original.operator_id), ${arrivedOr(sql`r.id`, sql`r.completed_at`)}
+        coalesce(bp.id, t.id), r.id, coalesce(${COUNTED_AT}, t.settled_at), coalesce(bp.requested_by, original.operator_id), ${arrivedOr(sql`r.id`, sql`r.completed_at`)}
       from refunds r
       left join tenders t on t.id = r.tender_id
       left join bill_payments bp on bp.id = coalesce(t.bill_payment_id, case when r.kept_tip_amount > 0 then
