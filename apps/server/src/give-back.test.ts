@@ -566,6 +566,7 @@ function recordsNeedChecking() {
     issues: [{ code: "predecessor-hash-mismatch", params: {} }],
   } as Awaited<ReturnType<typeof venue.backend.checkIntegrity>>);
   onTestFinished(() => unsound.mockRestore());
+  return unsound;
 }
 
 /** `planGiveBack`'s answer or refusal for `request`, and how many rows it wrote. */
@@ -3924,17 +3925,17 @@ describe("POST …/give-back on a card reader", () => {
     expect(noted.status, JSON.stringify(noted.json)).toBe(200);
   });
 
-  it.each<[string, (b: Tab, saleId: string) => Promise<void>]>([
+  it.each<[string, (saleId: string) => Promise<void>]>([
     [
       "invoice_correction.money_short",
-      async (b, saleId) => {
-        await cancel(b, "Paella", "1", true);
-        await gaveCash(saleId, ask("goodwill", "18.50"));
+      async (saleId) => {
+        const check = recordsNeedChecking();
+        await gaveCash(saleId, ask("goodwill", "18.50")).finally(() => check.mockRestore());
       },
     ],
     [
       "sale.correction_amount_invalid",
-      async (_b, saleId) => {
+      async (saleId) => {
         const lineIds = [lineOf(await read(saleId), "Cheesecake").id];
         await gaveCash(saleId, ask("dishes", "6.50", { lineIds }));
       },
@@ -3942,12 +3943,7 @@ describe("POST …/give-back on a card reader", () => {
     [
       "invoice_correction.chain_unsound",
       async () => {
-        const unsound = vi.spyOn(venue.backend, "checkIntegrity").mockResolvedValue({
-          ok: false,
-          checked: 1,
-          issues: [{ code: "predecessor-hash-mismatch", params: {} }],
-        } as Awaited<ReturnType<typeof venue.backend.checkIntegrity>>);
-        onTestFinished(() => unsound.mockRestore());
+        recordsNeedChecking();
       },
     ],
   ])(
@@ -3966,7 +3962,7 @@ describe("POST …/give-back on a card reader", () => {
       const calls = cardCallsNow();
       let before = effects();
       beforeReader.run = async () => {
-        await meanwhile(b, saleId);
+        await meanwhile(saleId);
         before = effects();
       };
       onTestFinished(() => {
@@ -3976,6 +3972,12 @@ describe("POST …/give-back on a card reader", () => {
       const answer = await give(saleId, body);
 
       expect(beforeReader.run).toBeUndefined();
+      if (code === "invoice_correction.money_short") {
+        expect(await refundRowsOf(saleId)).toMatchObject([
+          { method: "cash", appliedAmount: 1850, state: "completed" },
+        ]);
+        expect(lineOf(await read(saleId), "Paella").cancelled).toBeNull();
+      }
       expectRefusedUnwritten(answer, code, before);
       expect(answer.status).toBe(409);
       expect(cardCallsSince(calls)).toEqual({ refunds: [], lookups: 0 });
