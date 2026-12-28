@@ -1,3 +1,4 @@
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
@@ -34,6 +35,28 @@ const view: CollectionView = {
   periods: [],
 };
 
+it.each([15, 17])(
+  "offers standard intervals and keeps a saved %i minutes selectable",
+  async (intervalMinutes) => {
+    const save = vi.fn().mockResolvedValue(undefined);
+    const { el, host } = await mountDialog({ save });
+    el.show({ ...view, doc: { ...view.doc, intervalMinutes } }, host);
+    await el.updateComplete;
+    const interval = el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>(
+      "wt-combobox[name=intervalMinutes]",
+    );
+    expect(interval?.value).toBe(String(intervalMinutes));
+    expect(interval!.options.map((o) => o.label)).toEqual(
+      intervalMinutes === 15
+        ? ["5 min", "10 min", "15 min", "20 min", "30 min", "45 min", "60 min"]
+        : ["5 min", "10 min", "15 min", "17 min", "20 min", "30 min", "45 min", "60 min"],
+    );
+    await chooseOption(interval!, "30");
+    await userEvent.click(saveButton(el.shadowRoot!));
+    expect(save).toHaveBeenCalledWith({ ...view.doc, intervalMinutes: 30 }, 3);
+  },
+);
+
 it("enables collection at the sole counter and keeps the department address", async () => {
   const save = vi.fn().mockResolvedValue(undefined);
   const { el, host } = await mountDialog({ save });
@@ -41,10 +64,8 @@ it("enables collection at the sole counter and keeps the department address", as
   el.show({ ...view, counters: [view.counters[0]!], doc }, host);
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  await userEvent.click(
-    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
-  );
-  expect(dialog.querySelector("wt-combobox")).toBeNull();
+  await userEvent.click(dialog.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
+  expect(dialog.querySelector("wt-combobox[name=zoneId]")).toBeNull();
   expect(dialog.textContent).toContain("Orders go to");
   expect(dialog.textContent).toContain("Bar");
   await userEvent.click(saveButton(dialog));
@@ -61,9 +82,7 @@ it("suggests the department address and keeps a duplicate refusal beside the edi
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   expect(dialog.querySelector("wt-input")).toBeNull();
-  await userEvent.click(
-    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
-  );
+  await userEvent.click(dialog.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
   const word = dialog.querySelector("wt-input")!;
   expect(word?.value).toBe("cafe-bar");
   const input = word.shadowRoot!.querySelector("input")!;
@@ -91,14 +110,14 @@ it("ignores a hidden address edit and allows collection with no address word", a
   el.show({ ...view, counters: [{ ...view.counters[0]!, departmentName: "***" }] }, host);
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  const options = dialog.querySelector("wt-segmented-control")!.shadowRoot!;
+  const options = dialog.querySelector("wt-switch")!.shadowRoot!;
   const input = () => dialog.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
-  await userEvent.click(options.querySelector("button")!);
+  await userEvent.click(options.querySelector("label")!);
   expect(input().value).toBe("");
   await userEvent.fill(input(), "bar");
-  await userEvent.click(options.querySelector("button[value=off]")!);
+  await userEvent.click(options.querySelector("label")!);
   expect(saveButton(dialog).disabled).toBe(true);
-  await userEvent.click(options.querySelector("button")!);
+  await userEvent.click(options.querySelector("label")!);
   await userEvent.fill(input(), "");
   await userEvent.click(saveButton(dialog));
   expect(save).toHaveBeenCalledWith({ ...view.doc, enabled: true, zoneId: "bar" }, 3);
@@ -118,9 +137,7 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
   const submit = saveButton(dialog);
   expect(submit.disabled).toBe(true);
-  await userEvent.click(
-    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
-  );
+  await userEvent.click(dialog.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
   const counter = dialog.querySelector("wt-combobox")!;
   expect(counter.invalid).toBe(false);
   expect(submit.disabled).toBe(false);
@@ -156,7 +173,7 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
     preparationMinutes: 25,
   };
   expect(save).toHaveBeenCalledWith(doc, 3);
-  expect(dialog.querySelectorAll("wt-number-stepper")[2]!.value).toBe("9");
+  expect(dialog.querySelectorAll("wt-number-stepper")[1]!.value).toBe("9");
   const closed = dialogClosed(dialog);
   await userEvent.click(submit);
   await closed;
@@ -178,9 +195,7 @@ it.each(["bar", "new"])(
     el.show({ ...view, doc: { ...view.doc, zoneId: "bar" } }, host);
     await el.updateComplete;
     const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-    await userEvent.click(
-      dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button")!,
-    );
+    await userEvent.click(dialog.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
     await userEvent.click(saveButton(dialog));
     const counter = dialog.querySelector("wt-combobox")!;
     await expect
@@ -198,9 +213,7 @@ it("can switch collection off when its only counter has become table service", a
   el.show({ ...view, doc: { ...view.doc, zoneId: "bar", enabled: true }, counters: [] }, host);
   await el.updateComplete;
   const dialog = el.shadowRoot!.querySelector("wt-dialog")!;
-  await userEvent.click(
-    dialog.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button[value=off]")!,
-  );
+  await userEvent.click(dialog.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
   const submit = saveButton(dialog);
   expect(submit.disabled).toBe(false);
   await userEvent.click(submit);
@@ -569,17 +582,17 @@ it("edits collection inline and accepts another change after saving", async () =
   };
   const { el } = await mountDialog({ provider });
   const root = el.shadowRoot!;
-  await expect.poll(() => root.querySelector("wt-segmented-control")).not.toBeNull();
+  await expect.poll(() => root.querySelector("wt-switch")).not.toBeNull();
   expect(root.querySelector("wt-dialog")).toBeNull();
-  const options = root.querySelector("wt-segmented-control")!.shadowRoot!;
-  await userEvent.click(options.querySelector("button")!);
+  const options = root.querySelector("wt-switch")!.shadowRoot!;
+  await userEvent.click(options.querySelector("label")!);
   await userEvent.click(saveButton(root));
   await expect.poll(() => save.mock.calls.length).toBe(1);
   expect(save).toHaveBeenCalledWith(
     { ...view.doc, enabled: true, zoneId: "bar", address: "deli" },
     3,
   );
-  await userEvent.click(options.querySelector("button[value=off]")!);
+  await userEvent.click(options.querySelector("label")!);
   expect(saveButton(root).disabled).toBe(false);
   await userEvent.click(root.querySelector('[slot="cancel"]')!);
   await expect.poll(() => root.querySelector("wt-input")?.value).toBe("deli");
@@ -605,6 +618,9 @@ it("shows today's collection times and preserves the pending address through a r
   });
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("wt-input")).not.toBeNull();
+  expect.soft(root.querySelector("a[href='/opening-hours']")?.textContent).toBe("Calendar");
+  expect.soft(root.textContent).toContain("Paid when ordering.");
+  expect.soft(root.textContent).toContain("Link and QR code");
   expect.soft(root.textContent).toContain("Lunch 12:00–15:00");
   const input = () => root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
   await userEvent.fill(input(), "terrace");
@@ -641,9 +657,7 @@ it.each(["rename", "disable"])(
         "terrace",
       );
     else
-      await userEvent.click(
-        root.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button[value=off]")!,
-      );
+      await userEvent.click(root.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
     await userEvent.click(saveButton(root));
     expect(save).not.toHaveBeenCalled();
     const confirm = page.getByRole("dialog", {
@@ -685,7 +699,9 @@ it("shares only the saved collection link in the venue language without Embed", 
   });
   const root = el.shadowRoot!;
   const link = "https://cafe.example/pedir/deli";
-  await expect.poll(() => root.querySelector("a")?.href).toBe(link);
+  await expect
+    .poll(() => root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")?.href)
+    .toBe(link);
   await expect.poll(() => root.querySelector("img")?.alt).toContain(link);
   expect(root.querySelector(".online-address p")?.textContent).toBe("cafe.example/pedir/");
   expect(root.querySelector("wt-disclosure")).toBeNull();
@@ -694,7 +710,7 @@ it("shares only the saved collection link in the venue language without Embed", 
     root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
     "terrace",
   );
-  expect(root.querySelector("a")?.href).toBe(link);
+  expect(root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")?.href).toBe(link);
   expect(root.textContent).toContain(t("customer_menu.share_on_save"));
   expect(request).toHaveBeenCalledWith("/api/content-languages", "GET", undefined, {
     passive: true,
@@ -714,7 +730,7 @@ it.each([
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector(".online-availability p")?.textContent).toBeTruthy();
   expect(root.textContent).toContain(message);
-  expect(root.querySelector("a, img")).toBeNull();
+  expect(root.querySelector("a:not([href='/opening-hours']), img")).toBeNull();
 });
 
 it("explains an unavailable page and saves without a live-link warning", async () => {
@@ -733,10 +749,8 @@ it("explains an unavailable page and saves without a live-link warning", async (
   });
   const root = el.shadowRoot!;
   await expect.poll(() => root.textContent).toContain(t("customer_menu.not_public"));
-  expect(root.querySelector("a")).toBeNull();
-  await userEvent.click(
-    root.querySelector("wt-segmented-control")!.shadowRoot!.querySelector("button[value=off]")!,
-  );
+  expect(root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")).toBeNull();
+  await userEvent.click(root.querySelector("wt-switch")!.shadowRoot!.querySelector("label")!);
   await userEvent.click(saveButton(root));
   expect(save).toHaveBeenCalledWith({ ...current.doc, enabled: false }, 3);
 });
@@ -759,6 +773,8 @@ it("retries the public address without losing the edited word", async () => {
     "terrace",
   );
   await userEvent.click(root.querySelector("[data-first-read-retry]")!);
-  await expect.poll(() => root.querySelector("a")?.href).toBe("https://cafe.example/order/deli");
+  await expect
+    .poll(() => root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")?.href)
+    .toBe("https://cafe.example/order/deli");
   expect(root.querySelector("wt-input")!.value).toBe("terrace");
 });

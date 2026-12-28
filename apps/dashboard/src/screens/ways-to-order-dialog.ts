@@ -30,7 +30,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-segmented-control.js";
+import "@waitron/ui/src/components/wt-switch.js";
 import "@waitron/ui/src/components/wt-combobox.js";
 import "@waitron/ui/src/components/wt-number-stepper.js";
 import { codeMessage, codeOf, fieldOf } from "../i18n/codes.js";
@@ -65,11 +65,21 @@ export class CollectionDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-4);
       }
+      .fields {
+        grid-template-columns: minmax(0, 1fr);
+        margin-block-end: var(--wt-space-6);
+      }
       .pair {
-        grid-template-columns: repeat(
-          auto-fit,
-          minmax(min(100%, calc(var(--wt-tap-min) * 5)), 1fr)
-        );
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+      }
+      .schedule,
+      h3 {
+        color: var(--wt-color-text-muted);
+        font-size: var(--wt-font-size-sm);
+      }
+      h3 {
+        margin: var(--wt-space-3) 0 0;
+        text-transform: uppercase;
       }
       .pair > * {
         min-width: 0;
@@ -335,64 +345,75 @@ export class CollectionDialog extends LitElement {
         class="fields"
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-test=save]"))}
       >
-        <wt-segmented-control
+        <wt-switch
           name="enabled"
           label=${t("collection.online")}
-          .options=${[
-            { value: "on", label: t("collection.on") },
-            { value: "off", label: t("collection.off") },
-          ]}
-          .value=${d.enabled ? "on" : "off"}
+          .checked=${d.enabled}
           ?disabled=${this.saving}
-          @wt-change=${(e: Change) => this.#edit({ enabled: e.detail.value === "on" })}
-        ></wt-segmented-control>
-        <div class="pair">
-          ${
-            this.#view.counters.length === 1
-              ? html`<div>
-                  ${t("collection.counter")} <strong>${this.#view.counters[0]!.name}</strong>
-                </div>`
-              : html`<wt-combobox
-                  name="zoneId"
-                  label=${t("collection.counter")}
-                  ?required=${d.enabled}
-                  ?disabled=${this.saving}
-                  .options=${this.#view.counters.map((c) => ({ value: c.id, label: c.name, description: c.departmentName }))}
-                  .value=${d.zoneId}
-                  ?invalid=${invalid.zoneId}
-                  .error=${invalid.zoneId ? EMPTY_REQUIRED : ""}
-                  @wt-change=${(e: Change) => this.#edit({ zoneId: e.detail.value })}
-                ></wt-combobox>`
-          }
-          ${numbers.map(
-            (k) =>
-              html`<wt-number-stepper
-                required
-                name=${k}
-                label=${t(`collection.${k}`)}
-                .value=${d[k]}
-                .min=${1}
-                .max=${k === "limit" ? null : 1440}
-                unit=${k === "limit" ? "" : "min"}
-                .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
-                .increaseLabel=${(label: string) => fill("action.increase", { label })}
+          @wt-change=${(e: CustomEvent<{ checked: boolean }>) => this.#edit({ enabled: e.detail.checked })}
+        ></wt-switch>
+        ${
+          this.#view.counters.length === 1
+            ? html`<div>
+                ${t("collection.counter")} <strong>${this.#view.counters[0]!.name}</strong>
+              </div>`
+            : html`<wt-combobox
+                name="zoneId"
+                label=${t("collection.counter")}
+                ?required=${d.enabled}
                 ?disabled=${this.saving}
-                ?invalid=${invalid[k]}
-                .error=${invalid[k] ? (!d[k].trim() ? EMPTY_REQUIRED : t(k === "limit" ? "backup.retention_invalid" : "collection.minutes_error")) : ""}
-                @focusout=${() => this.#feedback.leaveNumber(k)}
-                @wt-change=${(e: Change) => {
-                  this.#feedback.editNumber(k);
-                  this.#edit({ [k]: e.detail.value });
-                }}
-              ></wt-number-stepper>`,
+                .options=${this.#view.counters.map((c) => ({ value: c.id, label: c.name, description: c.departmentName }))}
+                .value=${d.zoneId}
+                ?invalid=${invalid.zoneId}
+                .error=${invalid.zoneId ? EMPTY_REQUIRED : ""}
+                @wt-change=${(e: Change) => this.#edit({ zoneId: e.detail.value })}
+              ></wt-combobox>`
+        }
+        <div class="pair">
+          ${numbers.map((k) =>
+            k === "intervalMinutes"
+              ? html`<wt-combobox
+                  required
+                  name="intervalMinutes"
+                  label=${t("collection.intervalMinutes")}
+                  .options=${[...new Set([5, 10, 15, 20, 30, 45, 60, saved.intervalMinutes])]
+                    .sort((a, b) => a - b)
+                    .map((m) => ({ value: String(m), label: `${m} min` }))}
+                  .value=${d.intervalMinutes}
+                  ?disabled=${this.saving}
+                  @wt-change=${(e: Change) => this.#edit({ intervalMinutes: e.detail.value })}
+                ></wt-combobox>`
+              : html`<wt-number-stepper
+                  required
+                  name=${k}
+                  label=${t(`collection.${k}`)}
+                  .value=${d[k]}
+                  .min=${1}
+                  .max=${k === "limit" ? null : 1440}
+                  unit=${k === "limit" ? "" : "min"}
+                  .decreaseLabel=${(label: string) => fill("action.decrease", { label })}
+                  .increaseLabel=${(label: string) => fill("action.increase", { label })}
+                  ?disabled=${this.saving}
+                  ?invalid=${invalid[k]}
+                  .error=${invalid[k] ? (!d[k].trim() ? EMPTY_REQUIRED : t(k === "limit" ? "backup.retention_invalid" : "collection.minutes_error")) : ""}
+                  @focusout=${() => this.#feedback.leaveNumber(k)}
+                  @wt-change=${(e: Change) => {
+                    this.#feedback.editNumber(k);
+                    this.#edit({ [k]: e.detail.value });
+                  }}
+                ></wt-number-stepper>`,
           )}
         </div>
         ${
-          this.provider && d.enabled && this.#view.periods.length
-            ? html`<section>
-                <h3>${t("hours.today")}</h3>
-                ${this.#view.periods.map((p) => html`<div>${p.menu} ${formatTimeRange(p.startsAt, p.endsAt)}</div>`)}
-              </section>`
+          d.enabled
+            ? html`
+                <div class="schedule">
+                  ${t("collection.paid")}
+                  ${this.#view.periods.length ? html`${t("hours.today")}: ${this.#view.periods.map((p) => `${p.menu} ${formatTimeRange(p.startsAt, p.endsAt)}`).join(", ")}.` : nothing}
+                  <a href="/opening-hours">${t("collection.calendar")}</a>
+                </div>
+                <h3>${t("collection.sharing")}</h3>
+              `
             : nothing
         }
         ${d.enabled && this.linkFailure ? dashboardReadNotice(this.linkFailure.error, () => this.#readLink()) : nothing}

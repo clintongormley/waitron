@@ -1314,7 +1314,7 @@ it.each([false, true])(
     view = { ...view, revision: 4, doc: { ...view.doc, limit: 10 } };
     await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
     await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
-    await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[2]?.value).toBe("10");
+    await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[1]?.value).toBe("10");
     await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
     await expect.poll(() => view.doc.preparationMinutes).toBe(25);
     expect(location.pathname).toBe(address);
