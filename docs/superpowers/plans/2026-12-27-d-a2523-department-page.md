@@ -183,11 +183,13 @@ files:
 - [ ] Replace the window with Details rows. In `routes.ts` save department and zones together or roll back. Test venue-wide duplicates and Counter with tables mark the row and tab. Blank rows get Remove and Undo (rules-check § Deleting a zone, line 106). Confirm impacts before immediate deletion, preserving blockers and drafts.
 - [ ] Check in `venue-departments-shell` that saved zones determine tabs after Save. No supports switches. Tables bring Floor plans and Table service (Inactivity alerts, Needs clearing, per-zone Pay before sending). Counter service gets Orders are for (Eat-in/Take-away/Ask with Starts as), payment and ticket. By zone summarises and overrides the latter two for multiple counters. Clear lone overrides. Retarget zone links/search. Put the rows in new `department-zones.ts` and joint save in `department-routes.ts`. In picture 04 rename Warnings on the floor plan to Inactivity alerts, drop “A table is flagged only when nothing has happened.” and shorten Pay before sending to “Dishes go to the kitchen once the bill is paid.”
 
-<details><summary>Added lines · 650-1010 product, 400-1120 tests</summary>
+**28 December, watcher at 17:25 and 17:46, Lane P at 17:37.** Where takeaway VAT applies and there is no counter, keep **Orders without a table are for** on Details under Add zone. Search opens Details there. Only Counter service shows **Starts as**. Carry this through 2c and 3a.
+
+<details><summary>Added lines · 650-1040 product, 400-1160 tests, 2 test support</summary>
 
 Land-check:
-product: 650-1010
-tests: 400-1120
+product: 650-1040
+tests: 400-1160
 files:
 - packages/venue-service/src/dashboard/periods-list*
 - packages/venue-service/src/dashboard/floor-plans-screen*
