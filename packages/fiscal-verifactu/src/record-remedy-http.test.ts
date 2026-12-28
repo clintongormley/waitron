@@ -1029,8 +1029,10 @@ it("sends a refused -42.00 correction again with the same number and amounts", a
   const after = await snapshot();
   expect(after.records.slice(0, 2)).toEqual(before.records);
   const { numSerieFactura, fechaExpedicionFactura, desglose, facturasRectificadas } = original;
+  const { tipoFactura, tipoRectificativa } = original;
   expect(after.records[2]).toMatchObject({
     ...{ numSerieFactura, fechaExpedicionFactura, desglose, facturasRectificadas },
+    ...{ tipoFactura, tipoRectificativa, cuotaTotal: "-3.82" },
     descripcionOperacion: facts.description,
     importeTotal: "-42.00",
     subsanacion: "S",
@@ -1039,28 +1041,33 @@ it("sends a refused -42.00 correction again with the same number and amounts", a
   });
 });
 
-it("marks that record's refusal alert handled, and no other's", async () => {
-  const refused = body.registroId as string;
-  const sales = { [refused]: undefined, other: await seedSale(suite.db, node, 2) };
+it("marks that record's refusal alert handled, and no other alert", async () => {
+  const registroId = body.registroId as string;
+  const answer = { codigo: 1161, mensaje: "" };
+  const other = await seedSale(suite.db, node, 2);
   await withTransaction(suite.db, async (tx) => {
-    for (const [registroId, saleId] of Object.entries(sales))
+    for (const error of [
+      new AppError("fiscal.registro_rechazado", { registroId, ...answer }),
+      new AppError("fiscal.registro_rechazado", { registroId: other, ...answer }),
+      new AppError("fiscal.aceptado_con_errores", { registroId, ...answer }),
+    ])
       await recordIncident(tx, {
         origin: jobOrigin("fiscal_filing"),
-        saleId,
+        saleId: error.params.registroId === other ? other : undefined,
         severity: "error",
         detectedAt: NOW,
-        error: new AppError("fiscal.registro_rechazado", { registroId, codigo: 1161, mensaje: "" }),
+        error,
       });
   });
   expect((await send()).status).toBe(200);
-  const alerts = await suite.db.select().from(incidents).orderBy(incidents.saleId);
-  expect(alerts).toMatchObject([
+  const alerts = await suite.db.select().from(incidents);
+  const handled = alerts.filter(({ acknowledgedAt }) => acknowledgedAt !== null);
+  expect(alerts).toHaveLength(3);
+  expect(handled).toMatchObject([
     {
-      params: { registroId: refused },
-      acknowledgedAt: NOW.toISOString(),
-      acknowledgedBy: personId,
+      ...{ code: "fiscal.registro_rechazado", params: { registroId } },
+      ...{ acknowledgedAt: NOW.toISOString(), acknowledgedBy: personId },
     },
-    { params: { registroId: "other" }, acknowledgedAt: null, acknowledgedBy: null },
   ]);
 });
 
