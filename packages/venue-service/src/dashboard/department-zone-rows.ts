@@ -32,7 +32,7 @@ export class DepartmentZoneRows extends LitElement {
         font-size: var(--wt-font-size-sm);
         text-transform: uppercase;
       }
-      .rows:empty {
+      .rows[hidden] {
         display: none;
       }
       .rows {
@@ -56,7 +56,7 @@ export class DepartmentZoneRows extends LitElement {
       }
       .action {
         grid-area: 1/-2;
-        align-self: center;
+        margin-block-start: calc((var(--wt-field-height) - var(--wt-tap-min)) / 2);
       }
       wt-segmented-control {
         grid-column: 1/-1;
@@ -117,7 +117,7 @@ export class DepartmentZoneRows extends LitElement {
       <h2>${t("venue.list_zones")}</h2>
 
       ${this.model?.readiness.some((issue) => issue.code === "department.no_periods" && issue.departmentId === this.departmentId) ? periodsIssue(this.departmentId) : nothing}
-      <section class="rows">
+      <section class="rows" ?hidden=${!this.rows.length}>
         ${this.rows.map((row, index) => {
           const error = this.refusal?.index === index ? this.refusal : undefined;
           const edit = (event: CustomEvent, patch: Partial<ZoneDraft>) => {
@@ -141,7 +141,7 @@ export class DepartmentZoneRows extends LitElement {
               .error=${error?.field === "orderStart" ? error.message : ""}
               required
               label=${t("venue.zone_service")}
-              .options=${zoneServiceOptions()}
+              .options=${zoneServiceOptions("details")}
               .value=${row.orderStart ?? ""}
               .invalid=${this.attempted && !row.orderStart}
               @wt-change=${(e: CustomEvent<{ value: "table" | "counter" }>) => edit(e, { orderStart: e.detail.value })}

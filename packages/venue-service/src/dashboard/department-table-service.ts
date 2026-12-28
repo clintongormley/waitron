@@ -22,7 +22,7 @@ export function tablePayments(
         <wt-switch
           name="tablePayFirst"
           label=${zone.name}
-          .checked=${row.tablePayFirst === true}
+          .checked=${row.orderStart === "table" && row.tablePayFirst === true}
           ?disabled=${disabled || row.orderStart !== "table"}
           .description=${message ? `${message} ${hint}` : hint}
           aria-invalid=${message ? "true" : nothing}

@@ -8,9 +8,15 @@ import "@waitron/ui/src/components/wt-switch.js";
 import type { Dining, DiningPolicy } from "@waitron/shared";
 import { t } from "./strings.js";
 
-export const zoneServiceOptions = () => [
-  { value: "table" as const, label: t("venue.zone_table") },
-  { value: "counter" as const, label: t("venue.zone_counter") },
+export const zoneServiceOptions = (context?: "details") => [
+  {
+    value: "table" as const,
+    label: t(context === "details" ? "venue.zone_table" : "venue.table_service"),
+  },
+  {
+    value: "counter" as const,
+    label: t(context === "details" ? "venue.zone_counter" : "venue.department_tab.service"),
+  },
 ];
 
 export interface ServiceSettingsValue {

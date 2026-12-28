@@ -2237,6 +2237,13 @@ it("turns off Pay before sending with Counter service and shows the unpaid table
   await userEvent.click(service.shadowRoot!.querySelectorAll("[role=radio]")[0]!);
   expect(save(el).disabled).toBe(true);
   await userEvent.click(service.shadowRoot!.querySelectorAll("[role=radio]")[1]!);
+  await selectDepartmentTab(el, "tables");
+  const pay = shownPanel(el).querySelector<HTMLElementTagNameMap["wt-switch"]>(
+    "wt-switch[name=tablePayFirst]",
+  )!;
+  expect(pay.disabled).toBe(true);
+  expect(pay.checked).toBe(false);
+  await selectDepartmentTab(el, "details");
   save(el).click();
   await expect.poll(() => writes.length).toBe(1);
   expect(writes[0]!.body).toMatchObject({

@@ -91,15 +91,28 @@ it("keeps zone names aligned beside a long refusal, a setup note and Remove", as
   };
   const root = el.shadowRoot!;
   await userEvent.click(root.querySelector("[data-test=add-zone]")!);
+  const action = root.querySelector("wt-row-actions")!;
+  const top = action.getBoundingClientRect().top;
   el.refusal = {
     index: 0,
     field: "orderStart",
     message: "Dining room has tables, and Counter service needs a zone without tables.",
   };
   await el.updateComplete;
+  expect(action.getBoundingClientRect().top).toBe(top);
   const widths = [...root.querySelectorAll("wt-input")].map((n) => n.offsetWidth);
   expect(new Set(widths).size).toBe(1);
   expect(widths[0]).toBeGreaterThan(180);
   const note = root.querySelector("[part=setup-issue]")!;
   expect(getComputedStyle(note, "::before").content).not.toBe("none");
+});
+
+it("leaves one gap above Add zone without zones", async () => {
+  const el = await setup();
+  el.rows = [];
+  await el.updateComplete;
+  const root = el.shadowRoot!;
+  const add = root.querySelector("[data-test=add-zone]")!.getBoundingClientRect();
+  const heading = root.querySelector("h2")!.getBoundingClientRect();
+  expect(add.top - heading.bottom).toBeCloseTo(parseFloat(getComputedStyle(el).rowGap), 0);
 });

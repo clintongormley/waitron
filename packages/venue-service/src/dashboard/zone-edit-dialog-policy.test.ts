@@ -6,6 +6,7 @@ import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { VenueServiceApi } from "./client.js";
 import { zonesModel } from "../testing/department-zones-fixture.js";
+import { VENUE_SERVICE_STRINGS } from "./strings.js";
 import "./zone-edit-dialog.js";
 function settingsApi(request: DashboardRequest) {
   return new VenueServiceApi(((path, method, body, options) => {
@@ -48,6 +49,7 @@ const button = (id: string) =>
   )!;
 const fields = () => el.shadowRoot!.querySelector("dashboard-service-settings-fields")!;
 it("only offers service for a lone counter, even with other table zones", async () => {
+  setLocale("es");
   await mount("z1");
   await fields().updateComplete;
   expect(
@@ -55,6 +57,11 @@ it("only offers service for a lone counter, even with other table zones", async 
       c.getAttribute("name"),
     ),
   ).toEqual(["orderStart"]);
+  const service = fields().shadowRoot!.querySelector("wt-segmented-control")!;
+  expect(service.options.map((option) => option.label)).toEqual([
+    VENUE_SERVICE_STRINGS.es["venue.table_service"],
+    VENUE_SERVICE_STRINGS.es["venue.department_tab.service"],
+  ]);
 });
 it("saves Pay before sending for a table zone and leaves counter zones alone", async () => {
   await mount("z1");
