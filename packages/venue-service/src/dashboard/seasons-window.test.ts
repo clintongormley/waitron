@@ -206,6 +206,9 @@ it("marks a new season's missing name and start and focuses the first invalid fi
   await press(el);
   expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
   for (const part of ["day", "month"]) expect(field(el, part).hasAttribute("invalid")).toBe(true);
+  const label = root(el).querySelector("#season-start-label")!;
+  expect(label.parentElement!.getAttribute("aria-invalid")).toBe("true");
+  expect(getComputedStyle(label).color).toBe(getComputedStyle(label.querySelector("span")!).color);
   expect(root(el).querySelector("[data-error=startsOn]")).toBeNull();
   expect(root(el).querySelector('[role="group"][aria-describedby]')).toBeNull();
   expect(bottom(el)).toBe("");

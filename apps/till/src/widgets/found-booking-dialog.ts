@@ -29,6 +29,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BookingChange, FoundBooking } from "../api/find-bill-types.js";
 import { codeMessage } from "../i18n/codes.js";
+import { hoursText } from "@waitron/workforce/hours-strings";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
 import { asRefusal } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
@@ -311,6 +312,7 @@ export class TillFoundBookingDialog extends LitElement {
       html`<wt-input
         name=${name}
         type=${type}
+        .badInputMessage=${hoursText(currentLocale(), type === "date" ? "attendance.date_required" : "attendance.time_required")}
         required
         .label=${label}
         .value=${draft[name]}

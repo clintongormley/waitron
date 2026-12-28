@@ -719,6 +719,7 @@ export class MyScheduleScreen extends LitElement {
           name="abs-from"
           data-test="abs-from"
           type="date"
+          .badInputMessage=${t("attendance_export.invalid_date")}
           required
           .error=${errors.startsOn ?? ""}
           .label=${t("myschedule.absence_from")}
@@ -735,6 +736,7 @@ export class MyScheduleScreen extends LitElement {
           name="abs-to"
           data-test="abs-to"
           type="date"
+          .badInputMessage=${t("attendance_export.invalid_date")}
           required
           .error=${errors.endsOn ?? ""}
           .label=${t("myschedule.absence_to")}

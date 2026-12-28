@@ -374,6 +374,7 @@ export class ShiftEditDialog extends LitElement {
               (f) =>
                 html`<wt-input
                   type="time"
+                  .badInputMessage=${t(`staffing.shift.invalid_${f}`)}
                   .step=${900}
                   required
                   name=${f}

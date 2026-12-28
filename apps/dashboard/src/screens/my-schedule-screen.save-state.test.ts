@@ -290,6 +290,20 @@ describe("the forms contract", () => {
     expect(await state(el, "cover-submit")).toEqual(blocked);
   });
 
+  it("explains a partially typed date on submission", async () => {
+    const { el } = await mountLoaded();
+    await choose(el, "abs-kind", "sick_leave");
+    const root = q<HTMLElement>(el, "[data-test=abs-from]")!.shadowRoot!;
+    const input = root.querySelector("input")!;
+    input.focus();
+    await userEvent.keyboard("1");
+    expect(input.validity.badInput).toBe(true);
+    await press(el, "abs-submit");
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid date."),
+    );
+  });
+
   it("an absence press with no dates marks both, focuses From and sends nothing; filling them lets the press send", async () => {
     const { el, api } = await mountLoaded();
     await choose(el, "abs-kind", "sick_leave");
