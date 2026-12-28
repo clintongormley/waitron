@@ -279,8 +279,9 @@ export class CloudApi extends OrdersApi {
   ): Promise<{ requestId: string; state: "approved" | "refused" }> {
     return this.#request(`/management-api/cloud/owner-recovery/${action}`, "POST", { request });
   }
-  getCustomerMenuCloudStatus(): Promise<CustomerMenuCloudStatus> {
-    return this.#request("/management-api/cloud/customer-menu", "GET", undefined, {
+  getCustomerMenuCloudStatus(purpose?: "collection"): Promise<CustomerMenuCloudStatus> {
+    const query = purpose === "collection" ? "?purpose=collection" : "";
+    return this.#request("/management-api/cloud/customer-menu" + query, "GET", undefined, {
       passive: true,
     });
   }

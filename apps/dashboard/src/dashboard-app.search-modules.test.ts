@@ -1313,11 +1313,14 @@ it.each([false, true])(
     const minutes = () => editor()!.querySelector("wt-number-stepper")!;
     view = { ...view, revision: 4, doc: { ...view.doc, limit: 10 } };
     await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
+    const form = deep(root, "department-settings") as HTMLElementTagNameMap["department-settings"];
+    expect(form.hasUnsavedChanges).toBe(true);
     await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
     await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[1]?.value).toBe("10");
     await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
     await expect.poll(() => view.doc.preparationMinutes).toBe(25);
     expect(location.pathname).toBe(address);
+    await expect.poll(() => form.hasUnsavedChanges).toBe(false);
     expect(minutes().value).toBe("25");
   },
 );

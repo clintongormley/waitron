@@ -720,6 +720,12 @@ it("shares only the saved collection link in the venue language without Embed", 
   );
   expect(root.querySelector<HTMLAnchorElement>("a:not([href='/opening-hours'])")?.href).toBe(link);
   expect(root.textContent).toContain(t("customer_menu.share_on_save"));
+  expect(request).toHaveBeenCalledWith(
+    "/management-api/cloud/customer-menu?purpose=collection",
+    "GET",
+    undefined,
+    { passive: true },
+  );
   expect(request).toHaveBeenCalledWith("/api/content-languages", "GET", undefined, {
     passive: true,
   });

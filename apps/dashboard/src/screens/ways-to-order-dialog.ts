@@ -70,7 +70,13 @@ export class CollectionDialog extends LitElement {
         margin-block-end: var(--wt-space-6);
       }
       .pair {
-        grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr));
+        grid-template-columns: repeat(
+          auto-fit,
+          minmax(min(100%, calc(var(--wt-space-6) * 5)), 1fr)
+        );
+      }
+      .fields strong {
+        display: block;
       }
       .schedule,
       h3 {
@@ -107,7 +113,7 @@ export class CollectionDialog extends LitElement {
     const api = new CloudApi((url, method, body) => request(url, method, body, { passive: true }));
     try {
       const [cloud, languages] = await Promise.all([
-        api.getCustomerMenuCloudStatus(),
+        api.getCustomerMenuCloudStatus("collection"),
         api.getContentLanguages(),
       ]);
       if (request !== this.request) return;
@@ -411,8 +417,8 @@ export class CollectionDialog extends LitElement {
             ? html`
                 <div class="schedule">
                   ${t("collection.paid")}
-                  ${this.#view.periods.length ? html`${t("hours.today")}: ${this.#view.periods.map((p) => `${p.menu} ${formatTimeRange(p.startsAt, p.endsAt)}`).join(", ")}.` : nothing}
-                  <a href="/opening-hours">${t("collection.calendar")}</a>
+                  ${this.#view.periods.length ? html`${t("hours.today")}: ${this.#view.periods.map((p) => `${p.menu} ${formatTimeRange(p.startsAt, p.endsAt)}`).join(", ")}, ${t("collection.as_set")}` : nothing}
+                  <a class="online-live-link" href="/opening-hours">${t("collection.calendar")}</a>.
                 </div>
                 <h3>${t("collection.sharing")}</h3>
               `

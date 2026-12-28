@@ -72,6 +72,12 @@ async function person(role: "manager" | "staff", displayName: string = role) {
     return { id: p!.id, session: session.token, cookie: `${MANAGEMENT_COOKIE}=${session.token}` };
   });
 }
+const setManagerRights = (rights: string[]) =>
+  withTransaction(suite.db, async (tx) => {
+    tx.run(
+      sql`update roles set permissions = ${JSON.stringify(rights)} where built_in_key = 'manager'`,
+    );
+  });
 it("shows only the public menu origin to a signed-in menu manager without touching their session", async () => {
   const f = await installationFixture(undefined, {
     remoteAccess: () => ({
@@ -118,6 +124,25 @@ it("shows only the public menu origin to a signed-in menu manager without touchi
     ).toEqual([{ seen: oldActivity }]);
     isPrimary.mockReturnValueOnce(true).mockReturnValueOnce(false);
     expect(await (await read()).json()).toEqual({ status: "unavailable" });
+    const collection = (purpose = "collection") =>
+      app.request("/management-api/cloud/customer-menu?purpose=" + purpose, {
+        headers: { cookie: manager.cookie },
+      });
+    await setManagerRights(["menu.manage"]);
+    expect((await read()).status).toBe(200);
+    expect((await collection()).status).toBe(403);
+    await setManagerRights(["venue.configure"]);
+    expect((await read()).status).toBe(403);
+    expect((await collection("other")).status).toBe(403);
+    expect(await (await collection()).json()).toEqual({
+      status: "ready",
+      origin: "https://cafe.example.test",
+    });
+    vi.spyOn(f.client, "customerMenuStatus").mockImplementationOnce(async () => {
+      await setManagerRights(["menu.manage"]);
+      return { status: "ready", origin: "https://cafe.example.test" };
+    });
+    expect((await collection()).status).toBe(403);
   } finally {
     await f.close();
   }
@@ -2539,13 +2564,7 @@ it.each([
             legalBusinessId: f.legalBusinessId,
           }),
         });
-      const setRights = (rights: string[]) =>
-        withTransaction(suite.db, async (tx) => {
-          tx.run(
-            sql`update roles set permissions = ${JSON.stringify(rights)} where built_in_key = 'manager'`,
-          );
-        });
-      await setRights(["system.manage"]);
+      await setManagerRights(["system.manage"]);
       if (draft) {
         expect((await confirm()).status).toBe(200);
         expect((await readVenueSettings(suite.db)).doc.cloudVenueId).toBe(f.venueId);
@@ -2558,7 +2577,7 @@ it.each([
         error: { code: "authorization.not_permitted", params: { permission: "menu.manage" } },
       });
       expect(f.pairingRequests.map((r) => r[2])).not.toContain("complete");
-      await setRights(["system.manage", "menu.manage"]);
+      await setManagerRights(["system.manage", "menu.manage"]);
       const price = (grossPrice: string | null) =>
         withTransaction(suite.db, (tx) => updateMenuItem(tx, id, item.id, { grossPrice }));
       if (scenario === "address before") await address("changed", true);
@@ -2610,7 +2629,7 @@ it.each([
         if (scenario === "reassigned") await address("changed", true);
         const pending = await readFile(file);
         const other = await person("manager", "Second manager");
-        await setRights(["system.manage"]);
+        await setManagerRights(["system.manage"]);
         const check = () =>
           app.request("/management-api/cloud/check", {
             method: "POST",

@@ -838,11 +838,17 @@ export class DepartmentSettings extends LitElement {
       await this.leave.request({ scopes: this.scopes, reason: this.cancelReason, proceed });
     } else proceed();
   }
+  private get pendingTabEdits() {
+    return (
+      !!(this.periods && this.leave?.isDirty([this.periods])) ||
+      !!(this.collectionPanel && this.leave?.isDirty([this.collectionPanel]))
+    );
+  }
   private get cancelReason(): LeaveReason {
-    return this.periods && this.leave?.isDirty([this.periods]) ? "navigation" : "cancel";
+    return this.pendingTabEdits ? "navigation" : "cancel";
   }
   get hasUnsavedChanges() {
-    return !!this.scope?.isDirty() || !!(this.periods && this.leave?.isDirty([this.periods]));
+    return !!this.scope?.isDirty() || this.pendingTabEdits;
   }
   get receiptHasUnsavedChanges() {
     return !!this.receipt?.hasUnsavedChanges;
