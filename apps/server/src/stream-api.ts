@@ -19,7 +19,6 @@ import {
   readBucketConfig,
   type BucketConfig,
   type ProbeResult,
-  type StreamView,
 } from "@waitron/stream";
 import {
   archivePlace,
@@ -38,6 +37,7 @@ import {
   writeStreamSettings,
   deleteStreamSettings,
   type StreamHost,
+  type HostStreamView,
 } from "./stream-host.js";
 import { UNREADABLE_CREDENTIAL } from "./credentials.js";
 import "./errors.js";
@@ -82,7 +82,7 @@ export interface StreamSettingsView {
     prefix: string;
     accessKeyId: string;
   } | null;
-  status: StreamView;
+  status: HostStreamView;
   /** True for a key under the length floor too, which has no fingerprint here. */
   recoveryKeySet: boolean;
   keyFingerprint: string | null;
@@ -197,11 +197,11 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
   const view = async (): Promise<StreamSettingsView> => {
     const { bucket, configured, revision } = await readStored();
     const { held: recoveryKeySet, key } = await readHeldKey(deps.readRecoveryKey);
-    const status: StreamView & { pruneBlockedSince?: string } = { ...deps.stream.status() };
+    const status: HostStreamView & { pruneBlockedSince?: string } = { ...deps.stream.status() };
     delete status.pruneBlockedSince;
     return {
       isPrimary: deps.isPrimary(),
-      configured,
+      configured: configured || !!status.toCloud,
       bucket:
         bucket === null
           ? null
@@ -288,12 +288,12 @@ export function mountStreamApi(app: Hono, deps: StreamApiDeps, log: Logger): voi
       guardPrimary();
       return deps.turns(async () => {
         guardPrimary();
-        // No stored row is what `view()` answers as `configured: false`.
         const revision = await withTransaction(deps.db, (tx) =>
           credentialRevision(tx, { purpose: STREAM_PURPOSE }),
         );
-        if (revision === null) throw new AppError("backup.stream_not_configured", {});
         const status = deps.stream.status();
+        if (revision === null && !status.toCloud)
+          throw new AppError("backup.stream_not_configured", {});
         if (
           status.state === "refused" &&
           (status.reason === "pointer_changed" || status.reason === "pointer_newer_term")

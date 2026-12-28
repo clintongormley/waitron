@@ -2233,6 +2233,30 @@ describe("backup admin routes", () => {
       expect(await response.json()).toMatchObject({ cloudBackups: "unavailable", enabled: true });
     });
 
+    it("changes the Cloud writer only when scheduled Cloud backups switch on or off", async () => {
+      const changes: boolean[] = [];
+      const { post } = await primaryApp({
+        readCloudStatus: async () => cloudStatus(),
+        changeCloudCopy: async (enabled: boolean) => {
+          expect(await readSealed()).toMatchObject({ enabled, cloud: true });
+          changes.push(enabled);
+        },
+      });
+      expect((await post("/api/backup/apply", cloudOnly)).status).toBe(200);
+      expect(changes).toEqual([true]);
+      expect(
+        (
+          await post("/api/backup/apply", {
+            ...cloudOnly,
+            schedule: { kind: "interval", ms: 86400000 },
+          })
+        ).status,
+      ).toBe(200);
+      expect(changes).toEqual([true]);
+      expect((await post("/api/backup/disable")).status).toBe(200);
+      expect(changes).toEqual([true, false]);
+    });
+
     it("refuses Cloud with a weekly schedule, naming the schedule", async () => {
       const { post } = await primaryApp({
         readCloudStatus: async () => cloudStatus(),

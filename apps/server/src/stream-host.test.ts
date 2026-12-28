@@ -899,6 +899,7 @@ describe("the live copy's wiring", () => {
         try {
           await rt.start();
           expect(rt.status()).toMatchObject({ reason: "start_failed" });
+          expect(rt.status()).toMatchObject({ toCloud: true });
           const failure = rt.status();
           release = () => {};
           await vi.advanceTimersByTimeAsync(59999);
@@ -1012,6 +1013,7 @@ describe("the live copy's wiring", () => {
           store.upload(generationOf(rt.status()) + "/0000/0000000000000001-0000000000000001.ltx");
           await vi.waitFor(() => expect(rt.status().state).toBe("streaming"), { timeout: 10000 });
           expect(rt.keepVenueLog()).toBe(true);
+          expect(rt.status()).toMatchObject({ toCloud: true });
           const signed = (await readPointer(store, streamId))!.pointer;
           expect(verifyPointer(signed, keys.publicKey)).toBe(true);
           expect(signed.body.streamId).toBe(streamId);

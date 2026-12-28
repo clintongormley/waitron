@@ -3842,6 +3842,13 @@ async function bootServer(
       readBoxEnv: () => loadBoxEnv(base, config.stateDir),
       sealedState,
       readCloudStatus: cloudConnection?.status,
+      ...(seams.stream?.cloud &&
+        cloudConnection && {
+          changeCloudCopy: async (enabled: boolean) => {
+            if (enabled) await streamHost.start();
+            else if (streamHost.copyingToCloud()) await streamHost.suspend();
+          },
+        }),
       readStream: () => streamHost.status(),
       stream: streamHost,
       turns: backupTurns,

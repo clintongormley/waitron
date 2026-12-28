@@ -285,7 +285,9 @@ async function readBucketReplacement(
 
 /** The copy's status; `toSpare` is set while it goes, or was to go, to the standby's store, which
  * is not the owner's bucket. */
-export type HostStreamView = StreamView | ((StreamStatus | StreamNotStarted) & { toSpare: true });
+export type HostStreamView = (
+  StreamView | ((StreamStatus | StreamNotStarted) & { toSpare: true })
+) & { toCloud?: true };
 
 interface PairTarget {
   streamId: string;
@@ -500,6 +502,8 @@ export class StreamHost {
         this.#notStarted = undefined;
         return;
       }
+      if (this.#stopped || this.#reloadCount !== reloadCount) return;
+      this.#cloud = target === null;
       const superseded = () =>
         this.#stopped || this.#supervisor !== undefined || this.#reloadCount !== reloadCount;
       // The reseal reads the same file and answers for a key that cannot be read, so it runs first.
@@ -571,7 +575,6 @@ export class StreamHost {
           onStateChange: () => this.#publish(),
         });
         this.#notStarted = undefined;
-        this.#cloud = cloud;
         this.#supervisor = supervisor;
         await supervisor.start();
         return supervisor;
@@ -797,6 +800,8 @@ export class StreamHost {
 
   status(): HostStreamView {
     const view = this.#supervisor?.status();
+    if (this.#cloud && this.#deps.isPrimary())
+      return { ...(view ?? this.#notStarted ?? { state: "off" }), toCloud: true };
     if (view === undefined) {
       const notStarted = this.#notStarted;
       if (notStarted === undefined) return { state: "off" };
