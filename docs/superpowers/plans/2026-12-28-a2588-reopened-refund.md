@@ -15,12 +15,11 @@
 
 Lane L reads plan and change. The watcher clears the build. The owner lands it. Run each named test red, then green.
 
-- [ ] **Only this bill's payment can join its correction** (database). A settled receipt rejects new tenders (`core.sql:92`). Keep the refund on `bill_payment_id`. At `core.sql:663` allow linking it only while pending, without tip, to an open staff correction of the same settled, reclosed bill. Require received cash or card with no tender, hold or advance. Retain the unrelated-bill refusal. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core`. Lead the PR with the venue reset.
-- [ ] **Cash returns €38.50** and **Reader returns €3.85** (server, each for dishes and goodwill). Reuse `reopenedWithTenOff`, `giveBackBody` and the simulator. Count eligible meal money before advances in `readCorrectionPayments` and `paymentMoneyLeft` using `readPaymentsAndRefunds`, `netOfRefunds` and `billCardRefundRemaining`. For corrections only, resolve the later payment's ID within the receipt wherever `tenderId` selects a payment, including permission checks, reservation, status and retry.
-- [ ] **Lemonade alone returns €3.50** (server). Match increases by `dishLinesOfRows`, `productKey` and VAT rate. Show €20, €15 and €3.50 once each. Use `shareByMenuPrice` to split selected portions across filed rows within their balances. Preserve those IDs through preview, write and replay. Goodwill uses all remaining rows.
-- [ ] **Retry finishes once** (server). Include bill refunds in `refundIdsOn`. In `readCorrectionLegsOf` keep links without tenders and return the correction's sale and payment ID. Skip linked refunds in `keptCentsSql`'s direct subtraction. Check GET, preview and submission. Assert one cash payout across two payments or €3.85 sent to the original card reference then resume for €34.65 cash. Pending blocks reuse, decline releases it, replay pays once. Reject €38.51.
-
-For both full refunds require €38.50 returned, −€38.50 in refund corrections and zero kept or owed. Check base and tax net to zero at each rate (€35 at 10%, €3.50 at 21%) with `filedInvoiceOf`. Run schema guards and unchanged fiscal write-path and immutability tests. No settlement, fiscal writer or chain changes.
+- [ ] **Same bill only** (database). Keep settled tenders closed. At `core.sql:663` admit only a pending, tip-free refund on a received cash/card bill payment without tender, hold or advance, for that reclosed bill's open staff correction. At :604 allow its completed refund against the same bill's cancellation through that filed correction (`invoice-corrections.ts:735`). Test unrelated bills still fail and a cancelled dish on a full invoice files. Rebuild with `pnpm --filter @waitron/server migration-baseline rebuild --set core`. Lead with the venue reset.
+- [ ] **Cash €38.50 or original reader €3.85 then cash €34.65** (server, dishes and goodwill). Reuse `reopenedWithTenOff`, `giveBackBody` and simulator. Count eligible meal payments before advances in `readCorrectionPayments` and `paymentMoneyLeft` via `netOfRefunds` and `billCardRefundRemaining`. Limit these choices to corrections in read, preview and write. Exclude extras, plain refunds and cancellation-only payouts. Block direct bill refunds during correction.
+- [ ] **Lemonade alone €3.50 and added dessert alone**. Extend `familyOf`/`namedFor` and `allocatePicked`. Match increases by source dish (`dishLinesOfRows`), product and VAT. Show €20, €15 and €3.50 once each and unmatched additions separately. Map allocated rows to selected dishes on replay too.
+- [ ] **Retry pays once**. Resolve bill payment ID within receipt for permission, reservation, status and retry. Replay by payment and submission. Keep links without tenders in `readCorrectionLegsOf` and `refundIdsOn`. Match capture by provider and reference. Check `paymentReturned` before cash substitution and block emergency returns by payment ID. Test pending, decline, duplicate submission and split resume.
+- [ ] **Reprint still shows €38.50 paid**. Exclude correction refunds from direct deductions in `readReceivedPayments` and `keptCentsSql`. Reject €38.51. Require €38.50 returned, −€38.50 in refund corrections, zero kept and owed. Sum original, reopening and refund with `filedInvoiceOf` for zero base and tax per rate (€35 at 10%, €3.50 at 21%). Run schema guards and unchanged fiscal write-path and immutability tests. No fiscal writer or chain changes.
 
 Land-check:
 product: 280-490
@@ -28,6 +27,8 @@ tests: 140-240
 files:
 - docs/superpowers/plans/2026-12-28-a2588-reopened-refund.md
 - apps/server/src/reopened-discount-item-card.test.ts
+- apps/server/src/bill-refunds.ts
+- apps/server/src/receipt-payments.ts
 - apps/server/src/correction-payments.ts
 - apps/server/src/closed-bill-money.ts
 - apps/server/src/give-back-read.ts
