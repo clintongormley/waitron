@@ -30,7 +30,7 @@ import {
   sharedRead,
   type createPublicMenuView,
 } from "./customer-menu-public-view.js";
-import { renderBoxPage } from "./guide-pages.js";
+
 import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 
@@ -50,9 +50,6 @@ const MAX_COLLECTION_ACTIVE = 2;
 // Above the 240 POSTs a minute Cloud lets one address send.
 const MAX_COLLECTION_PER_MINUTE = 300;
 const PREVIEW_CHOICE_MIN_WIDTH = 300;
-const REPORT_LINK_STYLE = `
-.report-link { display: flex; align-items: center; inline-size: fit-content; min-block-size: var(--wt-tap-min); margin-block-start: var(--wt-space-5); color: var(--wt-color-text-muted); font-size: var(--wt-font-size-sm); }
-`;
 export type TablePress = {
   submissionId: string;
   /** Only asks what its dishes would cost. */
@@ -279,12 +276,6 @@ function previewTags(
       value ? `<meta property="og:${property}" content="${escapeHtml(value)}">` : "",
     )
     .join("");
-}
-
-function reportLink(cloudOrigin: string, address: string | undefined, requested: string) {
-  const { language, text } = guestMenuWords(requested, "en");
-  const href = escapeHtml(reportContentUrl(cloudOrigin, address, language));
-  return `<a class="report-link" lang="${language}" href="${href}" target="_top">${escapeHtml(text.reportContent!)}</a>`;
 }
 
 export function createCustomerMenuApp(
@@ -808,7 +799,7 @@ export function createCustomerMenuApp(
         const bytes = await view.readPhoto(pathname);
         return bytes === null ? c.notFound() : reply(bytes, "image/webp", LONG_CACHE);
       }
-      const { menus, previews, venueName, venueAddress } = await view.read();
+      const { menus, previews, venueName, venueAddress, frontStyle } = await view.read();
       if (!serving()) return c.body(null, 503);
       if (!page) return c.notFound();
       const { address, dishId } = page;
@@ -826,43 +817,29 @@ export function createCustomerMenuApp(
         if (page.list && list !== pathname) return redirect(list);
         if (!availability && entries.length === 1 && first)
           return redirect(customerMenuPath(defaultLanguage, first.address, language));
-        if (availability || page.list) {
-          const front = frontSnapshot(
-            availability,
-            language,
-            entries,
-            venueName,
-            venueAddress,
-            cloudOrigin,
-          );
-          return reply(
-            renderMenu(language, front.name, "", { front }),
-            "text/html; charset=UTF-8",
-            availability ? "no-store" : SHORT_CACHE,
-          );
-        }
-        const links = entries
-          .map(
-            (s) =>
-              `<li><a href="${customerMenuPath(defaultLanguage, s.address, language)}">${escapeHtml(s.menu.name)}</a></li>`,
-          )
-          .join("");
-        let report = "";
-        if (cloudOrigin) {
-          // Never the request's own host: Cloud calls the box by its private staff name.
-          const origin = await publicOrigin?.().catch(() => undefined);
-          report = reportLink(cloudOrigin, origin && origin + pathname, language);
-        }
+        const front = frontSnapshot(
+          availability,
+          language,
+          entries,
+          venueName,
+          venueAddress,
+          availability ? cloudOrigin : undefined,
+        );
+        // Cloud reaches the box by its private staff name.
+        const origin =
+          !availability && cloudOrigin ? await publicOrigin?.().catch(() => undefined) : undefined;
+        const reportUrl =
+          !availability && cloudOrigin
+            ? reportContentUrl(
+                cloudOrigin,
+                origin && origin + pathname,
+                guestMenuWords(language, defaultLanguage).language,
+              )
+            : undefined;
         return reply(
-          renderBoxPage(
-            language,
-            "Menus",
-            `<ul>${links}</ul>${report}`,
-            report && REPORT_LINK_STYLE,
-            { documentTitle: "Menus" },
-          ),
+          renderMenu(language, front.name, "", { front: { ...front, ...frontStyle, reportUrl } }),
           "text/html; charset=UTF-8",
-          SHORT_CACHE,
+          availability ? "no-store" : SHORT_CACHE,
         );
       }
       const snapshot = menus.get(address)?.get(language);

@@ -1,3 +1,6 @@
+import { styleMap } from "lit/directives/style-map.js";
+import { applyMenuAppearance } from "./customer-menu-live.js";
+import type { CustomerMenuSnapshot } from "./customer-menu-snapshot.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { html, render, nothing } from "lit";
 import { shortLanguageCode } from "@waitron/ui/src/i18n/language-chooser.js";
@@ -13,17 +16,19 @@ import {
 import { collectionOpening, type CollectionAvailability } from "./customer-menu-place.js";
 
 type Timing = Pick<CollectionAvailability, "at" | "timeZone" | "ordering">;
-export type MenuFront = (Timing | { ordering?: never }) & {
-  name: string;
-  address: string | null;
-  language: string;
-  languages: readonly string[];
-  defaultLanguage: string;
-  readyAt?: string;
-  firstTime?: string;
-  menus: { address: string; name: string }[];
-  cloudOrigin?: string;
-};
+export type MenuFront = Pick<CustomerMenuSnapshot, "appearance" | "fontUrls"> &
+  (Timing | { ordering?: never }) & {
+    name: string;
+    address: string | null;
+    language: string;
+    languages: readonly string[];
+    defaultLanguage: string;
+    readyAt?: string;
+    firstTime?: string;
+    menus: { address: string; name: string }[];
+    cloudOrigin?: string;
+    reportUrl?: string;
+  };
 
 export function menuLanguages(
   doc: Document,
@@ -64,6 +69,11 @@ export function showFront(main: HTMLElement, front: MenuFront) {
   if (!root.hasAttribute("data-wt-theme-root")) applyTokens(root);
   root.lang = language;
   doc.title = name;
+  const appearance = applyMenuAppearance(doc, front);
+  const report =
+    front.reportUrl ??
+    (cloudOrigin &&
+      reportContentUrl(cloudOrigin, location.origin + location.pathname, words.language));
   const timing = !front.ordering
     ? undefined
     : front.readyAt
@@ -93,7 +103,7 @@ export function showFront(main: HTMLElement, front: MenuFront) {
       chevron
     ></wt-menu-row>`;
   render(
-    html` <article class="menu-front">
+    html` <article class="menu-front" style=${styleMap(appearance?.tokens ?? {})}>
       <header>
         <h1>${name}</h1>
         ${languages.length > 1 ? menuLanguages(doc, front, defaultLanguage, (code) => (front.ordering ? "/" + encodeURIComponent(code) : customerMenuPath(defaultLanguage, undefined, code))) : nothing}
@@ -111,7 +121,7 @@ export function showFront(main: HTMLElement, front: MenuFront) {
           : nothing
       }
       ${address ? html`<p><wt-icon name="map-pin" aria-hidden="true"></wt-icon>${address}</p>` : nothing}
-      ${cloudOrigin ? html`<a lang=${words.language} target="_top" href=${reportContentUrl(cloudOrigin, location.origin + location.pathname, words.language)}>${text.reportContent}</a>` : nothing}
+      ${report ? html`<a lang=${words.language} target="_top" href=${report}>${text.reportContent}</a>` : nothing}
     </article>`,
     main,
   );

@@ -23,7 +23,9 @@ export function frontSnapshot(
     firstTime: live?.now ? undefined : live?.times?.[0]?.at,
     at: live?.at,
     timeZone: live?.timeZone,
-    menus: entries.map(({ address, menu }) => ({ address, name: menu.name })),
+    menus: entries
+      .map(({ address, menu }) => ({ address, name: menu.name }))
+      .sort((a, b) => a.name.localeCompare(b.name, language)),
     cloudOrigin,
   };
 }

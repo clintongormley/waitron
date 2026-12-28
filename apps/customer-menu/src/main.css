@@ -232,7 +232,9 @@ body {
 .menu-front h2 {
   font-size: calc(var(--wt-font-size-md) * 2);
   margin: 0;
-  color: var(--wt-color-primary-text);
+  font-family: var(--wt-menu-heading-font, var(--wt-font-family));
+  font-weight: var(--wt-menu-heading-weight, var(--wt-font-weight-bold));
+  color: var(--wt-menu-heading-color, var(--wt-color-primary-text));
 }
 .menu-front h2 {
   font-size: var(--wt-font-size-xl);

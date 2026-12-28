@@ -47,10 +47,10 @@ import {
   writeContentLanguages,
 } from "@waitron/menu";
 import * as menuPackage from "@waitron/menu";
-import { AppError, guestMenuWords, type CustomerMenuPhotoSize } from "@waitron/shared";
+import { AppError, type CustomerMenuPhotoSize } from "@waitron/shared";
 import { replaceZoneClosedWeek, replaceMenuWeek, saveMenuPeriod } from "@waitron/venue-service";
 import { eq } from "drizzle-orm";
-import { chromium } from "playwright";
+
 import sharp from "sharp";
 import { expect, it, onTestFinished, vi } from "vitest";
 import { createCustomerMenuApp, startCustomerMenuListener } from "./customer-menu-public.js";
@@ -272,7 +272,7 @@ it("renders only the exact public photo recipe and withdraws it when photos are 
   expect(await view.readPhoto(path)).toBeNull();
 });
 
-async function putDinnerOnline(person: string, names?: { en: string }) {
+async function putDinnerOnline(person: string, names?: { en: string; es?: string }) {
   await withTransaction(suite.db, async (tx) => {
     const dinner = await createMenu(tx, { name: "Dinner", names });
     await publishMenu(tx, dinner.id, (await previewMenu(tx, dinner.id)).hash, person);
@@ -403,15 +403,10 @@ it("distinguishes a menu named en from the English front page and keeps printed 
     const front = await ask(app, path);
     expect(front.status).toBe(200);
     const html = await front.text();
-    if (path === "/en/menu") {
-      expect(html).toContain('"front":');
-      expect(html).toContain('"address":"en"');
-      expect(html).toContain('"address":"dinner"');
-      expect(html).not.toContain('"ordering":');
-      continue;
-    }
-    expect(html).toContain('href="/en/menu/en"');
-    expect(html).toContain('href="/en/menu/dinner"');
+    expect(html).toContain('"front":');
+    expect(html).toContain('"address":"en"');
+    expect(html).toContain('"address":"dinner"');
+    expect(html).not.toContain('"ordering":');
   }
   for (const path of ["/dinner", "/dinner/en", "/en/menu/en/extra", "/fr"])
     expect((await ask(app, path)).status, path).toBe(404);
@@ -752,12 +747,32 @@ it("lists every published menu on the front page, and finds nothing for an unkno
   expect(front.headers.get("cache-control")).toBe("public, max-age=60");
   const html = await front.text();
   expect(html).toContain('<html lang="en">');
-  expect(html).toMatch(/<main>\s*<header class="box-page-header">.*aria-label="Waitron"/);
+  expect(html).toContain("<title>Venue &amp; &quot;Terrace&quot;</title>");
   expect(html).toContain(
-    '<ul><li><a href="/en/menu/dinner">Dinner &amp; &lt;late&gt;</a></li><li><a href="/en/menu/lunch">Lunch</a></li></ul>',
+    '"menus":[{"address":"dinner","name":"Dinner & \\u003clate>"},{"address":"lunch","name":"Lunch"}]',
   );
   for (const path of ["/menu/supper", "/en/menu/supper", "/_customer-menu/photos/v1/missing.webp"])
     expect((await ask(app, path)).status, path).toBe(404);
+});
+
+it("orders by the displayed name and uses the house style on every list address", async () => {
+  const { person, view } = await fixture();
+  await putDinnerOnline(person, { en: "Supper", es: "Evening" });
+  await withTransaction(suite.db, (tx) =>
+    tx
+      .update(customerMenuStyles)
+      .set({ appearance: { pageColor: "#fff1dd" } })
+      .where(eq(customerMenuStyles.isDefault, true)),
+  );
+  const app = cloudApp(await guestBuild(), view);
+  for (const path of ["/menu", "/", "/en", "/es", "/es/carta"]) {
+    const html = await (await ask(app, path)).text();
+    const names = path.startsWith("/es") ? ["Evening", "Menu"] : ["Lunch", "Supper"];
+    expect(html, path).toContain('"front":');
+    const { front } = JSON.parse(/id="customer-menu-data">(.*?)<\/script>/.exec(html)![1]!);
+    expect(front.menus.map((entry: { name: string }) => entry.name)).toEqual(names);
+    expect(front.appearance.tokens["--wt-color-bg"]).toBe("#fff1dd");
+  }
 });
 
 it.each([
@@ -767,7 +782,6 @@ it.each([
   ["ca-ES-valencia", "es"],
   ["gl", "es"],
 ])("ends the front page's list with the report link in %s", async (language, lang) => {
-  const words = guestMenuWords(language, "en").text.reportContent!;
   const { person, view } = await fixture();
   await withTransaction(suite.db, (tx) =>
     writeContentLanguages(tx, { defaultLanguage: language, languages: [language] }),
@@ -779,15 +793,15 @@ it.each([
     (
       await cloudApp(root, view, cloudOrigin, publicOrigin).request("https://staff.example/")
     ).text();
-  expect(await front()).toMatch(/<\/ul>\s*<\/main>/);
+  expect(await front()).toContain('"front":');
   expect(await front()).not.toContain("report");
   expect(publicOrigin).not.toHaveBeenCalled();
   const html = await front(cloudOrigin);
   expect(html).not.toContain("staff.example");
-  expect(html).toMatch(
-    new RegExp(
-      `</ul><a class="report-link" lang="[a-z]+" href="https://cloud\\.example/report#menu=https%3A%2F%2Fguest\\.example%2F&amp;lang=${lang}" target="_top">${words}</a>\\s*</main>`,
-    ),
+  expect(html).toContain(
+    '"reportUrl":"https://cloud.example/report#menu=https%3A%2F%2Fguest.example%2F&lang=' +
+      lang +
+      '"',
   );
 });
 
@@ -802,37 +816,8 @@ it.each([
   const response = await app.request("https://staff.example/");
   expect(response.status).toBe(200);
   const html = await response.text();
-  expect(html).toContain('href="https://cloud.example/report#lang=en"');
+  expect(html).toContain('"reportUrl":"https://cloud.example/report#lang=en"');
   expect(html).not.toContain("staff.example");
-});
-
-it("draws the front page's report link small, muted and easy to tap", async () => {
-  const { person, view } = await fixture();
-  await putDinnerOnline(person);
-  const app = cloudApp(await guestBuild(), view, cloudOrigin);
-  const html = await (await ask(app, "/")).text();
-  const browser = await chromium.launch();
-  try {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
-    await page.setContent(html);
-    const look = (name: string) =>
-      page.getByRole("link", { name }).evaluate((element) => {
-        const { fontSize, color, textDecorationLine } = getComputedStyle(element);
-        const { height, left } = element.getBoundingClientRect();
-        return { fontSize: parseFloat(fontSize), color, textDecorationLine, height, left };
-      });
-    const report = await look("Report illegal content");
-    const menu = await look("Dinner");
-    expect(report.height).toBeGreaterThanOrEqual(44);
-    expect(report.textDecorationLine).toBe("underline");
-    expect(report.fontSize).toBeLessThan(menu.fontSize);
-    expect(report.color).not.toBe(menu.color);
-    expect(report.left).toBe(
-      await page.locator(".box-page-header").evaluate((el) => el.getBoundingClientRect().left),
-    );
-  } finally {
-    await browser.close();
-  }
 });
 
 it("gives the guest page the Cloud address only where the box has one", async () => {

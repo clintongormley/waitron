@@ -8452,6 +8452,59 @@ it("closes direct Pay on waiting even without a new total", async () => {
   expect(page.getByRole("textbox").query()).toBeNull();
 });
 
+it.each(["en", "es", "ca", "ca-ES-valencia", "gl"])(
+  "uses the house colours and type on the list and ends it with the localised report link in %s",
+  async (language) => {
+    await page.viewport(390, 844);
+    const data = document.createElement("script");
+    data.type = "application/json";
+    data.id = "customer-menu-data";
+    const main = document.createElement("main");
+    main.id = "customer-menu";
+    document.body.append(data, main);
+    const reportUrl = "https://cloud.example/report#lang=" + (language === "en" ? "en" : "es");
+    const appearance = prepareMenuAppearance(WAITRON_DEFAULTS, {
+      pageColor: "#fff1dd",
+      headingColor: "#881122",
+      headingFont: "serif",
+    });
+    data.textContent = JSON.stringify({
+      front: {
+        name: "House",
+        language,
+        languages: [language],
+        defaultLanguage: language,
+        menus: [{ address: "lunch", name: "Lunch" }],
+        appearance,
+        reportUrl,
+      },
+    });
+    mountCustomerMenu(document);
+    const title = main.querySelector("h1")!;
+    expect(getComputedStyle(title).color).toBe("rgb(136, 17, 34)");
+    expect(getComputedStyle(title).fontFamily).toBe(
+      getComputedStyle(title).getPropertyValue("--wt-menu-heading-font").trim(),
+    );
+    expect(getComputedStyle(main.querySelector("article")!).backgroundColor).toBe(
+      "rgb(255, 241, 221)",
+    );
+    expect(document.documentElement.style.colorScheme).toBe("light");
+    const report = main.querySelector<HTMLAnchorElement>("article > a:last-child")!;
+    expect(report.textContent).toBe(guestMenuWords(language, "en").text.reportContent);
+    expect(report.target).toBe("_top");
+    expect(report.href).toBe(reportUrl);
+    await expect.element(page.getByRole("link", { name: "Lunch" })).toBeVisible();
+    const menu = page.getByRole("link", { name: "Lunch" }).element();
+    expect(report.getBoundingClientRect().height).toBeGreaterThanOrEqual(44);
+    expect(getComputedStyle(report).textDecorationLine).toBe("underline");
+    expect(parseFloat(getComputedStyle(report).fontSize)).toBeLessThan(
+      parseFloat(getComputedStyle(menu).fontSize),
+    );
+    expect(getComputedStyle(report).color).not.toBe(getComputedStyle(menu).color);
+    expect(report.getBoundingClientRect().left).toBe(title.getBoundingClientRect().left);
+  },
+);
+
 it("keeps English ordering, menus named en and comida, and the language root distinct", async () => {
   await page.viewport(390, 844);
   const data = document.createElement("script");
