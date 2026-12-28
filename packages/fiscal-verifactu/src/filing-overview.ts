@@ -221,6 +221,11 @@ async function readProgress(tx: Transaction): Promise<FilingProgress> {
     })
     .from(verifactuSubmissions)
     .innerJoin(verifactuRecords, eq(verifactuRecords.id, verifactuSubmissions.registroId))
+    // A refusal already put right counts only where its new record is.
+    .where(
+      sql`not (${verifactuSubmissions.estado} = 'rechazado'
+        and ${verifactuSubmissions.caseResolvedAt} is not null)`,
+    )
     .groupBy(verifactuSubmissions.estado);
   const counts = Object.fromEntries(ENVIO_STATES.map((state) => [state, 0])) as Record<
     EnvioState,
