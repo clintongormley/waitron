@@ -808,7 +808,11 @@ it("lists and creates periods only in the open department", async () => {
   expect(add.top).toBeLessThan(intro.bottom);
   expect(editRow(el, "p3").getAttribute("href")).toBe(`${tab}/period/p3`);
   expect
-    .soft(el.shadowRoot!.querySelector(".intro wt-help-tooltip")?.getAttribute("guide-href"))
+    .soft(
+      el
+        .shadowRoot!.querySelector(".intro wt-help-tooltip[placement=inline]")
+        ?.getAttribute("guide-href") ?? "",
+    )
     .toContain("periods");
   const dialog = await edit(el);
   expect.soft(getComputedStyle(el.shadowRoot!.querySelector("h2")!).fontSize).toBe("18px");

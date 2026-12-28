@@ -620,6 +620,7 @@ export class PeriodsList extends LitElement {
         : model?.departments.flatMap((d) => d.periods).find((p) => p.id === this.address)?.name
       : t("period.title");
     const help = html`<wt-help-tooltip
+      placement="inline"
       mode="help-mode"
       aria-label=${t("period.help")}
       guide-href=${guideHref("periods")}
