@@ -240,7 +240,11 @@ it("lets a different administrator submit without the first account's code", asy
   await drawCodeRefusal();
   await page.fill("#old-box-data-email", "other@example.org");
   expect(await page.locator("button[type=submit]").isEnabled()).toBe(true);
-  expect(await page.locator("#old-box-data-totp").getAttribute("aria-invalid")).toBeNull();
+  await page.click("button[type=submit]");
+  await expect.poll(() => page.locator("#old-box-data-message").count()).toBe(1);
+  expect(await page.locator("#old-box-data-totp").count()).toBe(0);
+  await page.click("button[type=submit]");
+  expect(await page.locator("#old-box-data-message").count()).toBe(0);
 });
 
 it("shows its one failure line above the button, in place of the page's refusal line and field marks", async () => {

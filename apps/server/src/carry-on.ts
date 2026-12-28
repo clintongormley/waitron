@@ -205,7 +205,7 @@ ${code}${choices}${bottom}<p class="recovery-actions">${actions}</p>
   form.addEventListener("input", update);
   form.addEventListener("change", update);
   update();
-  invalid?.focus();
+  form.querySelector('[aria-invalid=true]')?.focus();
 })();
 </script>
 `;

@@ -1888,6 +1888,12 @@ describe("recoveryApp's Start again choice", () => {
     await page.getByRole("button", { name: spanish.continue }).click();
     const marked = page.locator("input[required][aria-invalid=true]");
     expect(await marked.count()).toBe(3);
+    const danger = "rgb(179, 38, 30)";
+    expect(await page.locator("legend").evaluate((n) => getComputedStyle(n).color)).toBe(danger);
+    const choices = page.locator("fieldset label");
+    expect(
+      await choices.evaluateAll((rows) => rows.map((n) => getComputedStyle(n).borderColor)),
+    ).toEqual([danger, danger]);
     expect(await page.locator(".box-form [id$=-error]").count()).toBe(0);
     const proceed = page.getByRole("button", { name: spanish.continue });
     expect(await proceed.isEnabled()).toBe(false);

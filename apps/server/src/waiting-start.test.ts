@@ -1247,12 +1247,15 @@ describe("the waiting start", () => {
         expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(4);
         expect(await tab.locator("#carry-on [id$=-error]").count()).toBe(0);
         expect(await tab.locator("#carry-on-email:focus").count()).toBe(1);
+        const tick = tab.locator("#carry-on-switched-off");
+        expect(await tick.evaluate((n) => getComputedStyle(n.parentElement!).color)).toBe(
+          "rgb(179, 38, 30)",
+        );
         if (!javaScriptEnabled) {
           expect(await action.isEnabled()).toBe(true);
           await tab.locator("#carry-on-email").fill("ana@");
-          expect(
-            await tab.locator("#carry-on").evaluate((form: HTMLFormElement) => form.noValidate),
-          ).toBe(false);
+          const malformed = tab.locator("#carry-on:not([novalidate]) input:invalid");
+          expect(await malformed.getAttribute("name")).toBe("email");
           return;
         }
         expect(await action.isEnabled()).toBe(false);
@@ -1265,6 +1268,8 @@ describe("the waiting start", () => {
         expect(await tab.locator("#carry-on input[aria-invalid=true]").count()).toBe(0);
         await tab.locator("#carry-on-email").fill("ana@");
         expect.soft(await action.isEnabled()).toBe(true);
+        await tab.setContent(await (await post(ADMIN)).text());
+        expect(await tab.locator("#carry-on-password:focus").count()).toBe(1);
         await tab.setContent(await (await post({ password: ADMIN.password, ...BOTH })).text());
         await tab.locator("#carry-on-email").fill(ADMIN.email);
         expect(await tab.locator("#carry-on-password[aria-invalid=true]").count()).toBe(1);

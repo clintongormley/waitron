@@ -58,6 +58,10 @@ document.addEventListener("DOMContentLoaded", () => {
   for (const form of document.querySelectorAll("form.box-form[novalidate]:has(input[type=password][required])")) {
     const fields = [...form.querySelectorAll("input[required]")];
     const email = form.elements.email;
+    // A blank code belongs to the account that prompted for it.
+    if (form.elements.totp) form.addEventListener("formdata", ({formData}) => {
+      if (email.value !== email.defaultValue && !formData.get("totp")) formData.delete("totp");
+    });
     const update = () => {
       for (const line of form.querySelectorAll('.form-message, [id$="-error"]')) line.remove();
       for (const field of fields) field.removeAttribute("aria-describedby");
