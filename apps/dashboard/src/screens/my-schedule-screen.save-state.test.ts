@@ -290,17 +290,27 @@ describe("the forms contract", () => {
     expect(await state(el, "cover-submit")).toEqual(blocked);
   });
 
-  it("explains a partially typed date on submission", async () => {
+  it("shows a partially typed date’s explanation above the request button", async ({
+    onTestFinished,
+  }) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
     const { el } = await mountLoaded();
     await choose(el, "abs-kind", "sick_leave");
     const root = q<HTMLElement>(el, "[data-test=abs-from]")!.shadowRoot!;
     const input = root.querySelector("input")!;
-    input.focus();
+    await userEvent.click(input);
     await userEvent.keyboard("1");
     expect(input.validity.badInput).toBe(true);
     await press(el, "abs-submit");
     await vi.waitFor(() =>
       expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid date."),
+    );
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector("[data-error]")!.getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(actions(el, "request-absence").getBoundingClientRect().top),
     );
   });
 

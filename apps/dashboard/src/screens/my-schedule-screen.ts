@@ -391,7 +391,7 @@ export class MyScheduleScreen extends LitElement {
 
   #focusFirstInvalid(feedback: FormFeedback, section: string): void {
     const form = this.shadowRoot?.querySelector(`.${section} .form`);
-    if (form) void feedback.focus(form);
+    if (form) void feedback.focus(form).then(() => form.scrollIntoView({ block: "nearest" }));
   }
 
   #submitCover(): void {
