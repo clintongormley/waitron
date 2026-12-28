@@ -40,6 +40,7 @@ import {
   ChangeObserver,
   ContentLanguageController,
   currentContentLanguages,
+  EMPTY_REQUIRED,
   FormFeedback,
   submitOnEnter,
   draftScopeFor,
@@ -785,7 +786,7 @@ export class ImageLibrary extends LitElement {
     ]);
     if (!this.#feedback.attempted) return errors;
     if (!editor.names[config.defaultLanguage]?.trim())
-      errors.set(`name-${config.defaultLanguage}`, t("image.required"));
+      errors.set(`name-${config.defaultLanguage}`, EMPTY_REQUIRED);
     return errors;
   }
   async #save(): Promise<void> {

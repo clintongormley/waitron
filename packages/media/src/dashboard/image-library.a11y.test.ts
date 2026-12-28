@@ -5,7 +5,6 @@ import { chooseOption, cleanup, formMessageOf, host } from "@waitron/ui/src/test
 import { expectNoA11yViolations, mountThemed } from "@waitron/ui/src/a11y-helpers.js";
 import type { ImageApi, LibraryImage } from "./client.js";
 import type { ImageLibrary } from "./image-library.js";
-import { t } from "./strings.js";
 import "./image-library.js";
 
 const image: LibraryImage = {
@@ -124,8 +123,8 @@ describe.each(["light", "dark"] as const)("image library accessibility (%s)", (t
     const input = name.shadowRoot!.querySelector("input")!;
     await expect.poll(() => name.shadowRoot!.activeElement).toBe(input);
     expect(input.getAttribute("aria-invalid")).toBe("true");
-    const description = name.shadowRoot!.getElementById(input.getAttribute("aria-describedby")!);
-    expect(description?.textContent?.trim()).toBe(t("image.required"));
+    expect(input.hasAttribute("aria-describedby")).toBe(false);
+    expect(input.required).toBe(true);
     expect(await formMessageOf(actions)).toBeNull();
     await expectNoA11yViolations(host);
   });
