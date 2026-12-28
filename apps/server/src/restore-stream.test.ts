@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import * as sealedState from "./sealed-state.js";
 import { saveVenueFields } from "@waitron/db";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -282,6 +283,60 @@ function refusePointerRead(store: ObjectStore, status: 403 | 500): ObjectStore {
 }
 
 describe("prepareStreamRestore", () => {
+  it("requires both shutdown confirmation and ten quiet minutes on the approved Cloud copy without probing", async () => {
+    const lastChangeAt = new Date(NOW.getTime() - 11 * 60_000);
+    const store = await bucket({ lastChangeAt });
+    const put = vi.spyOn(store, "put");
+    const remove = vi.spyOn(store, "delete");
+    const deps = await prepareDeps(store, { oldBoxGone: true });
+    const cloud = {
+      streamId: T.streamId,
+      sourceNodeId: T.nodeId,
+      pointerSignerPublicKey: signer.publicKey,
+      sourceDigest: createHash("sha256")
+        .update(signPointer(POINTER, signer.privateKey).signature)
+        .update(lastChangeAt.toISOString())
+        .digest("hex"),
+      recoverableAt: lastChangeAt.toISOString(),
+      issuedAt: NOW.getTime(),
+    };
+    await expect(
+      prepareStreamRestore({ ...deps, cloud: { ...cloud, issuedAt: cloud.issuedAt - 1 } }),
+    ).rejects.toMatchObject({ code: "restore.stream_source_live" });
+    await expect(prepareStreamRestore({ ...deps, cloud, oldBoxGone: false })).rejects.toMatchObject(
+      { code: "restore.stream_source_unchecked" },
+    );
+    for (const mismatch of [
+      { streamId: T.seriesId },
+      { sourceNodeId: T.seriesId },
+      { pointerSignerPublicKey: generateNodeKeyPair().publicKey },
+      { sourceDigest: "0".repeat(64) },
+    ]) {
+      await expect(
+        prepareStreamRestore({ ...deps, cloud: { ...cloud, ...mismatch } }),
+      ).rejects.toMatchObject({ code: "cloud.unavailable" });
+    }
+    const prepared = await prepareStreamRestore({ ...deps, cloud });
+    try {
+      expect(prepared.lastWrittenAt).toEqual(lastChangeAt);
+    } finally {
+      await prepared.discard();
+    }
+    await expect(
+      prepareStreamRestore({
+        ...deps,
+        cloud,
+        openStore: () => ({ ...store, list: async () => [] }),
+      }),
+    ).rejects.toMatchObject({ code: "cloud.unavailable" });
+    const resumed = await bucket({ lastChangeAt: NOW });
+    await expect(
+      prepareStreamRestore({ ...deps, cloud, openStore: () => resumed }),
+    ).rejects.toMatchObject({ code: "cloud.unavailable" });
+    expect(put).not.toHaveBeenCalled();
+    expect(remove).not.toHaveBeenCalled();
+  });
+
   it("opens the stream and sealed state with numbered backup key 2", async () => {
     const deps = await masterKeyDeps(await numberedBucket());
     const prepared = await prepareStreamRestore(deps);

@@ -67,7 +67,18 @@ const SCRATCH = STREAM_RESTORE_PREFIX;
 
 type RecoveryStore = ObjectStore & Partial<Pick<S3ObjectStore, "listFolders">>;
 
-type BucketRecoveryInput = { bucket: BucketConfig; masterKey: string };
+type BucketRecoveryInput = {
+  bucket: BucketConfig;
+  masterKey: string;
+  cloud?: {
+    streamId: string;
+    sourceNodeId: string;
+    pointerSignerPublicKey: string;
+    sourceDigest: string;
+    recoverableAt: string;
+    issuedAt: number;
+  };
+};
 
 export type PrepareStreamDeps = BucketRecoveryInput & {
   stateDir: string;
@@ -452,18 +463,46 @@ async function holdsBackupFiles(store: ObjectStore, signal?: AbortSignal): Promi
   return listed.some(({ key }) => parseBackupArchiveKey(key) !== null);
 }
 
+async function checkCloudActivity(
+  store: ObjectStore,
+  generation: string,
+  cloud: NonNullable<BucketRecoveryInput["cloud"]>,
+  confirmed: boolean,
+  signal?: AbortSignal,
+) {
+  const newest = await newestUpload(store, generation, {}, { signal });
+  if (!newest || newest.toISOString() !== cloud.recoverableAt)
+    throw new AppError("cloud.unavailable", {});
+  // Cloud accepts a signed read up to a minute ahead of its clock. The grant cannot write a clock probe.
+  if (!(cloud.issuedAt - 60_000 - newest.getTime() >= LIVE_WINDOW_MS))
+    throw new AppError("restore.stream_source_live", { lastChangeAt: newest.toISOString() });
+  if (!confirmed) throw new AppError("restore.stream_source_unchecked", { reason: "bucket" });
+  return newest;
+}
+
 async function openBucketCopy(
   input: BucketRecoveryInput,
   openStore: (bucket: BucketConfig) => RecoveryStore,
   signal?: AbortSignal,
 ) {
   const bucket = checkedRestoreBucket(input.bucket);
+  if (input.cloud && input.bucket.credentials) bucket.credentials = input.bucket.credentials;
   const selected = await locateBucketCopy(bucket, openStore, signal);
   const { pointer } = selected;
   const recovery = pointer.body.recovery!;
   if (!verifyPointer(pointer, recovery.signerPublicKey)) {
     throw new AppError("restore.stream_pointer_unverified", { reason: "signature" });
   }
+  const { cloud } = input;
+  if (
+    cloud &&
+    (pointer.body.streamId !== cloud.streamId ||
+      pointer.body.nodeId !== cloud.sourceNodeId ||
+      recovery.signerPublicKey !== cloud.pointerSignerPublicKey ||
+      createHash("sha256").update(pointer.signature).update(cloud.recoverableAt).digest("hex") !==
+        cloud.sourceDigest)
+  )
+    throw new AppError("cloud.unavailable", {});
   const wrongKey = new AppError("promotion.break_glass_invalid", {
     masterKeyId: recovery.masterKeyId,
     keyNumber: recovery.keyNumber,
@@ -515,14 +554,16 @@ export async function prepareStreamRestore(
     deps.signal,
   );
   const { streamId, generation, nodeId } = body;
-  const checked = await refuseIfSourceLive({
-    store,
-    streamId,
-    generation,
-    now: deps.now,
-    oldBoxGone: deps.oldBoxGone,
-    signal: deps.signal,
-  });
+  const checked = deps.cloud
+    ? await checkCloudActivity(store, generation, deps.cloud, deps.oldBoxGone, deps.signal)
+    : await refuseIfSourceLive({
+        store,
+        streamId,
+        generation,
+        now: deps.now,
+        oldBoxGone: deps.oldBoxGone,
+        signal: deps.signal,
+      });
   const lastWrite =
     checked === undefined && deps.readLastWrite === true
       ? newestUpload(store, generation, {}, { signal: deps.signal }).catch(() => null)
