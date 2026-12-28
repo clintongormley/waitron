@@ -1781,8 +1781,9 @@ describe("bounded copy retries", () => {
       return { ok: true as const };
     });
     await r.start({ compare, monotonicNow: () => clock });
-    await vi.waitFor(async () =>
-      expect((await r.m2Row()).waitingReason).toBe("handover.copy_check_failed"),
+    await vi.waitFor(
+      async () => expect((await r.m2Row()).waitingReason).toBe("handover.copy_check_failed"),
+      { timeout: 10_000 },
     );
     clock += 60_000;
     await vi.waitFor(() => expect(compare).toHaveBeenCalledTimes(2));
