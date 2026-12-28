@@ -122,12 +122,7 @@ import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
 import { leavingSheet } from "./widgets/leaving-sheet.js";
 import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
-import type {
-  Adjusting,
-  CancellingItem,
-  FinishRefunds,
-  FinishingTable,
-} from "./state/bill-windows.js";
+import type { Adjusting, CancellingItem, FinishingTable } from "./state/bill-windows.js";
 import { seatingError, unknownAfterRefusalBeforeRoute } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure } from "./api/client.js";
 import { eventElement } from "./event-element.js";
@@ -752,7 +747,6 @@ export class TillApp extends TillStartup {
     this.#tableAllergy.stop();
     this.#tableAllergy.close();
     this.#finishTable.closeFinishTable();
-    this.#finishTable.closeFinishRefunds();
     this.#tableServiceActions.disconnect();
     this.#deviceSettings.closeZones();
     this.deviceSettingsOpen = false;
@@ -1939,7 +1933,6 @@ export class TillApp extends TillStartup {
   @state() private cancellingItem: CancellingItem | null = null;
   #cancelItems = 0;
   @state() private finishingTable: FinishingTable | null = null;
-  @state() private finishRefunds: FinishRefunds | null = null;
   #cancelItemRead?: CancellationOpening;
   /** The people who can approve the adjustment being confirmed; set, their PIN prompt is open. */
   @state() private adjustApprovers?: StaffMember[];
@@ -4290,10 +4283,7 @@ export class TillApp extends TillStartup {
         app.result = ticket;
         app.#showTicket(billId, true, document);
       },
-      say: (message) =>
-        app.finishRefunds
-          ? (app.finishRefunds = { ...app.finishRefunds, refunded: message })
-          : (app.nfcNotice = { message, tone: "info", stays: true }),
+      say: (message) => (app.nfcNotice = { message, tone: "info", stays: true }),
       unsay: (said) => app.nfcNotice === said && (app.nfcNotice = null),
       rereadPayingOrder: app.#paymentChecks.rereadPayingOrder.bind(app.#paymentChecks),
 
@@ -4831,7 +4821,6 @@ export class TillApp extends TillStartup {
       get activeTabId() {
         return app.activeTabId;
       },
-      activeTabKey: () => app.activeTabKey,
       get orderParty() {
         return app.orderParty;
       },
@@ -4842,18 +4831,11 @@ export class TillApp extends TillStartup {
       get finishingTable() {
         return app.finishingTable;
       },
-      get finishRefunds() {
-        return app.finishRefunds;
-      },
-      billRefundOpen: () => app.billRefunding !== null,
       get renderRoot() {
         return app.renderRoot;
       },
       set finishingTable(value) {
         app.finishingTable = value;
-      },
-      set finishRefunds(value) {
-        app.finishRefunds = value;
       },
       set finishRefused(value: boolean) {
         app.finishRefused = value;
@@ -4890,11 +4872,8 @@ export class TillApp extends TillStartup {
       onTableClosed: (partyId, visit, sent) => app.#tableChecks.onTableClosed(partyId, visit, sent),
       rereadAmounts: (orderId, visit) => app.#tableReads.rereadAmounts(orderId, visit),
       loadPartyBills: () => app.#tableReads.loadPartyBills(),
-      paymentBillLabel: (billId) => app.#paymentBillLabel(billId),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
-      openFoundRefund: (excess, order, current) =>
-        app.#refunds.openRefund(excess, order, { stillCurrent: current, most: excess }),
     };
     return {
       finish: new FinishTable(host),

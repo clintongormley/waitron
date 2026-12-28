@@ -47,7 +47,7 @@ import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
 import { pinnedAt } from "./issue-moment.js";
 import type { JobDefinition } from "./job-runner.js";
 import type { Logger } from "./logger.js";
-import { VENUE_SERVICE } from "./modules.js";
+import { abandonBill } from "./settle-empty-bill.js";
 import { handOverFinishedBills } from "./party-close.js";
 import { bumpPartyRevision } from "./parties.js";
 import { deliverDayCloseReceipt } from "./receipt-undelivered.js";
@@ -295,11 +295,6 @@ function everOrdered(tx: Transaction, billId: string): boolean {
     or exists (select 1 from working_orders w join order_drafts d on d.party_id = w.party_id
       where w.id = ${billId} and d.bill_id = w.id) as ordered`)!.ordered === 1
   );
-}
-
-async function abandonBill(tx: Transaction, billId: string): Promise<void> {
-  await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
-  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
 }
 
 /** Never a cancelled bill with a dish on it, which would be issued a receipt. A function: imports run

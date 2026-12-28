@@ -78,7 +78,7 @@ export async function showChangedBill(
     return;
   if (empty) {
     const excess = overpaidOf(empty)!;
-    await host.refund(excess, { most: excess });
+    await host.refund(excess, { finish: true, most: excess });
   } else
     await host.renderRoot
       .querySelector("till-table-order-screen")

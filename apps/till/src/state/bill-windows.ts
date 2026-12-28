@@ -4,11 +4,9 @@ import type { StaffMember } from "../api/device-session-api.js";
 import type { FinishTableResolution, UnservedDish } from "../api/finish-table-types.js";
 import type { BillRevisions } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
-import type { ListedCorrection } from "../api/invoice-delivery-api.js";
 import type { BillEditExpected } from "../api/order-types.js";
 import type { AdjustmentPreview, AdjustmentReason } from "../api/payments-api.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
-import type { BuiltInScreen } from "../built-in-screens.js";
 import type { AdjustKind, AdjustmentChoice, AdjustTarget } from "./adjust-target.js";
 import type { CancelItemChoice } from "./cancel-answers.js";
 import type { DishUnit } from "../widgets/dish-format.js";
@@ -98,18 +96,6 @@ export interface FinishingTable {
   /** The rights the approver last asked for must hold, each one a refusal named. */
   approverRights?: FinishRight[];
   approval?: { authorizers: StaffMember[]; error: ApproverRefusal | null };
-}
-
-export interface FinishRefunds {
-  api: TillApi;
-  session: number;
-  visit: number;
-  tab: BuiltInScreen | undefined;
-  bills: { billId: string; overpaid: string; label: string; receiptListed?: ListedCorrection }[];
-  /** What the last refund did, until the next one opens. */
-  refunded?: string;
-  busy: boolean;
-  refusal: string;
 }
 
 export interface Adjusting {

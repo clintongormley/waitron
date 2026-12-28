@@ -25,10 +25,14 @@ import {
   parseReasonId,
   parseWithFree,
 } from "./line-cancel-input.js";
-import { parseBillEditExpected } from "./bill-editing.js";
+import { parseBillEditExpected, readBillEditState } from "./bill-editing.js";
 import { approverToCheck } from "./adjustments-api.js";
 import { requestLocale } from "./login-locale.js";
 import { invalid } from "./bill-allocation.js";
+import { billsHoldingMoney } from "./bill-payment-rows.js";
+import { hasStoredLines } from "./stored-order-lines.js";
+import { hasInvoice } from "./sent-order-open.js";
+import { abandonBill, finishEmptyTable } from "./settle-empty-bill.js";
 import { afterStaffChange } from "./after-staff-change.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
@@ -79,6 +83,7 @@ export async function admittedSession(
 export async function cancelCompletingBill<T>(
   tx: Transaction,
   deps: {
+    operatorId: string;
     fiscal: Parameters<typeof afterStaffChange>[1];
     cfg: Parameters<typeof afterStaffChange>[2];
   },
@@ -87,6 +92,17 @@ export async function cancelCompletingBill<T>(
   return cancel(async (billId) => {
     await afterStaffChange(tx, deps.fiscal, deps.cfg, billId);
     await replayPrepayMadeHere(tx, deps.cfg, billId);
+    if (
+      !(await hasStoredLines(tx, billId)) &&
+      !(await hasInvoice(tx, billId)) &&
+      !(await billsHoldingMoney(tx, [billId])).has(billId)
+    ) {
+      const edit = await readBillEditState(tx, billId);
+      if (edit.draftId === null && edit.editorId === null) {
+        await abandonBill(tx, billId);
+        await finishEmptyTable(tx, billId, deps.operatorId);
+      }
+    }
     return null;
   });
 }
@@ -398,24 +414,27 @@ export function mountLineCancelApi(
                     attempts,
                   )
                 : undefined;
-            return cancelCompletingBill(tx, { fiscal, cfg }, (completeAdjustment) =>
-              cancelItem(
-                tx,
-                cfg,
-                target,
-                lineId,
-                {
-                  ...ask,
-                  admission: deps.admission,
-                  approver: withCheckUnder(ask.approver, checked, attempts),
-                  refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
-                },
-                session.personId,
-                deps.attendance === undefined
-                  ? undefined
-                  : { recorder: deps.attendance, clock: deps.clock },
-                { fallbackLocale: requestLocale(c, deps), completeAdjustment },
-              ),
+            return cancelCompletingBill(
+              tx,
+              { fiscal, cfg, operatorId: session.personId },
+              (completeAdjustment) =>
+                cancelItem(
+                  tx,
+                  cfg,
+                  target,
+                  lineId,
+                  {
+                    ...ask,
+                    admission: deps.admission,
+                    approver: withCheckUnder(ask.approver, checked, attempts),
+                    refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
+                  },
+                  session.personId,
+                  deps.attendance === undefined
+                    ? undefined
+                    : { recorder: deps.attendance, clock: deps.clock },
+                  { fallbackLocale: requestLocale(c, deps), completeAdjustment },
+                ),
             );
           },
           log,

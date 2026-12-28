@@ -684,6 +684,21 @@ describe("finishing paid food service", () => {
       venue.managerId,
     );
     expect(rows.find((row) => row.workingOrderId === today.billId)?.authorizedBy).toBeNull();
+    for (const [bill, author] of [
+      [yesterday, venue.managerId],
+      [today, venue.staffId],
+    ] as const) {
+      const [original] = await venue.db
+        .select()
+        .from(sales)
+        .where(eq(sales.workingOrderId, bill.billId));
+      await refundExcess(bill, "26.00");
+      const filed = await venue.db
+        .select()
+        .from(sales)
+        .where(eq(sales.correctsSaleId, original!.id));
+      expect(filed).toMatchObject([{ authorizedBy: author, total: -2600 }]);
+    }
   });
 
   it("finishes joined tables only when the last emptied bill settles", async () => {

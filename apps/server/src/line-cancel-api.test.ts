@@ -338,6 +338,9 @@ describe("the public cancellation read and command", () => {
     expect(
       await venue.db.select().from(workingOrderLines).where(eq(workingOrderLines.id, line!.id)),
     ).toEqual([]);
+    const after = await frozen();
+    expect(after.bills.find((bill) => bill.id === id)?.status).toBe("abandoned");
+    expect(after.sales.filter((sale) => sale.workingOrderId === id)).toEqual([]);
     const wrong = await send(
       venue.app,
       venue.cookie.staff,
@@ -917,6 +920,20 @@ describe("the public cancellation read and command", () => {
       (await venue.db.select().from(devices).where(eq(devices.id, venue.deviceId)))[0]!.lastSeenAt,
     ).toBe("2026-01-01T00:00:00.000Z");
     expect(await frozen()).toEqual(before);
+  });
+
+  it("closes the empty table without a sale when the last unpaid sent dish comes off", async () => {
+    const p = await fixture("fire");
+    expect((await post(p, await bodyFor(p))).status).toBe(200);
+    const last = { ...p, parent: p.water };
+    const body = await bodyFor(last, { quantity: "1" });
+    const answer = await post(last, body);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    const after = await frozen();
+    expect(after.bills.find((bill) => bill.id === p.billId)?.status).toBe("abandoned");
+    expect(after.parties.find((party) => party.id === p.partyId)?.state).toBe("closed");
+    expect(after.sales.filter((sale) => sale.workingOrderId === p.billId)).toEqual([]);
+    expect(await post(last, body)).toEqual(answer);
   });
 
   it("cancels an unpaid dish once and replays after its bill row has gone", async () => {

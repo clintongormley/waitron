@@ -121,22 +121,25 @@ export function mountCancelItemsApi(
             const current = await admittedSession(tx, session);
             const cfg = sendingCfg(requestCfg(deps.cfg, current), c, current.device);
             await checkZones(tx, current, [{ partyId }]);
-            return cancelCompletingBill(tx, { fiscal, cfg }, (complete) =>
-              cancelItems(
-                tx,
-                cfg,
-                partyId,
-                {
-                  ...ask,
-                  admission: deps.admission,
-                  approver: withCheckUnder(ask.approver, checked, attempts),
-                },
-                session.personId,
-                deps.attendance === undefined
-                  ? undefined
-                  : { recorder: deps.attendance, clock: deps.clock },
-                { fallbackLocale, complete },
-              ),
+            return cancelCompletingBill(
+              tx,
+              { fiscal, cfg, operatorId: session.personId },
+              (complete) =>
+                cancelItems(
+                  tx,
+                  cfg,
+                  partyId,
+                  {
+                    ...ask,
+                    admission: deps.admission,
+                    approver: withCheckUnder(ask.approver, checked, attempts),
+                  },
+                  session.personId,
+                  deps.attendance === undefined
+                    ? undefined
+                    : { recorder: deps.attendance, clock: deps.clock },
+                  { fallbackLocale, complete },
+                ),
             );
           },
           log,

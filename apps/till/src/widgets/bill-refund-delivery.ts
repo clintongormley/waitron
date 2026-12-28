@@ -15,9 +15,7 @@ import type { BillRefunding } from "../state/till-app-types.js";
 import { needsReceiptChoice, revealDeliveryAddress } from "./pay-delivery.js";
 
 export interface RefundReceiptOffer {
-  /** What the bill is paid over: only a refund of all of it files the document. Null when Finish
-   * table already filed it. */
-  extra: string | null;
+  extra: string;
   mayPrint: boolean;
   emailAvailable: boolean;
   equipment: DeviceEquipment | null;
@@ -34,9 +32,9 @@ export function refundReceiptOffer(ask: RefundReceiptAsk): RefundReceiptOffer | 
   const { open, balance, mayPrint, equipment } = ask;
   if (!open.deliveryOptions) return null;
   const { emailAvailable, correctionDue } = open.deliveryOptions;
-  const listed = open.found?.receiptListed;
-  const extra = listed ? null : overpaidOf(balance);
-  const document = listed ?? (extra === null ? undefined : (correctionDue ?? firstReceiptOf(ask)));
+  const extra = overpaidOf(balance);
+  if (extra === null) return null;
+  const document = correctionDue ?? firstReceiptOf(ask);
   return document ? { mayPrint, equipment, extra, emailAvailable, correctionDue: document } : null;
 }
 
@@ -106,12 +104,11 @@ export class BillRefundDelivery {
     const offer = this.host.receiptOffer;
     const applied = this.applied();
     if (!offer || !applied) return "hidden";
-    if (compareDecimal(decimal(applied), decimal(offer.extra ?? applied)) !== 0) return "hidden";
+    if (compareDecimal(decimal(applied), decimal(offer.extra)) !== 0) return "hidden";
     const needed = needsReceiptChoice(offer.mayPrint, offer.equipment);
     if (!offer.emailAvailable) return needed ? "none" : "hidden";
     if (!offer.mayPrint) return "email";
-    // Filed by Finish table already, the document waits on this choice even with a printer picked.
-    return needed || offer.extra === null || offer.correctionDue.emailedTo ? "both" : "hidden";
+    return needed || offer.correctionDue.emailedTo ? "both" : "hidden";
   }
 
   #address({ email }: RefundDeliveryDraft) {

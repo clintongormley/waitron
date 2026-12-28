@@ -799,7 +799,7 @@ O aviso de cancelación para a cociña segue a
 
 Para cada prato enviado á cociña, escolle **Aínda sen empezar**, **Xa iniciado, cóbrase** ou
 **Xa iniciado, non se cobra**. Se na cociña xa o marcaron como iniciado, só verás as dúas últimas
-opcións. Os pratos en espera e os que aínda non enviaches retíranse de entrada se podes devolver o seu importe.
+opcións. Os pratos en espera e os que aínda non enviaches retíranse de entrada.
 Responde na orde que queiras. Cando respondas por todos os pratos dunha conta, comproba o total.
 Se ves **Por pagar**, podes escoller **Cancela e mantén o cobramento** para un prato que aínda
 non comezasen na cociña. Non podes pechar a mesa mentres quede algo por pagar nalgunha conta.
@@ -819,24 +819,17 @@ Revisa cada conta por separado. Unha devolución nunha conta non paga o que se d
 
 Se queda algo por pagar, cobra o importe pendente ou aplica un desconto.
 
-Comproba o total antes de escoller **Cancela e devolve**. Se non hai nada que devolver, escolle **Cancela**.
+Escolle **Cancela o prato** para retirar o importe. O pedido queda aberto para que poidas axustar os descontos.
+Se os clientes pagaron de máis, escolle **Devolve** ou deixa a diferenza de propina se tes esa opción.
+Liquida cada conta por separado. O tícket rectificativo emítese ao pechar a conta.
+Se mantés todos os cargos, escolle **Pecha a mesa**.
+
+Se retiras o último prato, ábrese **Devolución** con todo o importe pagado.
+Se non se pagou nada, o pedido baleiro péchase no momento.
+
 Con ✕ (**Pecha**) deixas a mesa aberta. Se o tícket é da xornada de hoxe, para retirar un prato precisas **Cobra pagamentos**.
 Se é dunha xornada anterior, precisas **Emite tíckets e facturas rectificativas** no seu lugar.
 Se xa empezou a preparación do prato, precisas **Aproba descontos**. Se che falta algún permiso, unha persoa que teña todos os que che faltan introduce o seu PIN.
-Se se cobrou dun xeito que
-este dispositivo non admite, a xanela indica **Este dispositivo non pode devolver este pagamento.**
-
-Ao pechar a mesa, Waitron retira os pratos que escolliches devolver de cada conta pagada. Se o último
-tícket se enviou por correo e non se imprimiu, e o servidor pode enviar correos, envía o tícket
-rectificativo por correo; se non, imprímeo. Se non pode saír de ningunha das dúas formas, aparece en
-**Avisos** do panel de control ata que se imprime ou se envía desde a xanela **Devolución** ou **Documento para o cliente**, ou desde **Contas**.
-En **Devolución**, escolle unha conta cun importe pagado de máis para devolver a diferenza.
-Se só hai unha, a xanela de devolución ábrese directamente.
-Se parte da diferenza está nun pagamento co seu propio tícket ou factura, só a podes devolver.
-A mesa segue aberta ata que o fas; se hai varias contas, a lista aparece en **Pecha a mesa**.
-Se o pagamento dunha reserva cubriu parte da conta, a mesa tamén segue aberta
-ata que devolves a diferenza ou, se se ofrece, a conservas como propina. Se
-non se pecha soa despois da devolución, escolle de novo **Pecha a mesa**.
 
 Se os clientes van agardar e recoller a comida no mostrador, escolle **⋮ → Move esta conta → O
 mostrador**. Podes mover así unha conta pagada mentres quede comida da cociña por servir. Unha
