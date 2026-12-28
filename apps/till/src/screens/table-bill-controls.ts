@@ -192,8 +192,10 @@ export function billSwitcher(options: BillSwitcherOptions): TemplateResult | typ
     }}
   >
     <span slot="trigger" class="bill-switcher-trigger">
-      <span class="bill-switcher-table"><span data-title-name>${options.tableName}</span> ·</span>
-      <span class="bill-switcher-name">${name}</span>
+      <span class="bill-switcher-names">
+        <span class="bill-switcher-table">${options.tableName}${shown?.reopened ? "" : " ·"}</span>
+        <span class="bill-switcher-name">${shown?.reopened ? "· " : ""}${name}</span>
+      </span>
       ${titleReopened(shown)} ${dropdownBoxChevron}
     </span>
     <div role="menu" class="bill-switcher-menu" aria-label=${heading}>
@@ -393,7 +395,7 @@ export const billControlStyles = css`
     font-size: var(--wt-font-size-sm);
   }
   .bill-switcher-trigger,
-  .bill-switcher-table:has(~ [data-title-reopened]),
+  .bill-switcher-names,
   .order-table-title:has(> [data-title-reopened]) {
     display: flex;
     align-items: center;
@@ -408,14 +410,21 @@ export const billControlStyles = css`
     font-weight: var(--wt-font-weight-normal);
   }
   .bill-switcher-name,
+  .bill-switcher-names:has(~ [data-title-reopened]) > *,
   [data-title-name] {
     overflow: hidden;
     text-overflow: ellipsis;
   }
-  /* Gives way first, down to about a letter and "…"; only then is the table's name cut. */
-  .bill-switcher-name:has(~ [data-title-reopened]) {
-    flex-shrink: 99999;
-    min-inline-size: calc(1.75 * var(--wt-font-size-lg));
+  /* Wraps out of sight once only about a letter and "…" would fit, before the table's name is cut. */
+  .bill-switcher-names:has(~ [data-title-reopened]) {
+    flex-flow: wrap;
+    justify-content: flex-end;
+    block-size: 1lh;
+    overflow: hidden;
+    > .bill-switcher-name {
+      flex: 1 1 calc(2.25 * var(--wt-font-size-lg));
+      max-inline-size: max-content;
+    }
   }
   .bill-switcher-trigger > wt-icon {
     flex: none;

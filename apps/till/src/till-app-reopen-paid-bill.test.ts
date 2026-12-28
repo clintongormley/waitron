@@ -90,6 +90,7 @@ function expectReopenedHere(el: TillApp) {
   const order = tableOrder(el)!;
   expect(order.orderId).toBe("wo-check");
   expect(order.party!.revision).toBe(4);
+  expect(order.busy).toBe(false);
   expect(
     order.shadowRoot!.querySelector<HTMLElement & { value: string }>(
       '[data-switch-bill="wo-check"] wt-menu-row',
@@ -121,6 +122,9 @@ it("reopens an earlier day's bill once someone with the right gives their PIN", 
     signal: expect.any(AbortSignal),
   });
   expect(errorWords(el)).toBe("");
+  expect(
+    pinWindow(el)!.shadowRoot!.querySelector("[data-override-reason]")?.textContent?.trim(),
+  ).toBe(t("split.action"));
   await chooseApprover(pinWindow(el)!, "r1");
   await authorise(el, "1111");
   expect(shownRefusal(pinWindow(el)!)).toBe(t("override.pin_invalid"));
@@ -169,6 +173,7 @@ it.each(["working_order.out_of_date", "bill.left_unpaid"])(
     expect(codeMessage(code)).not.toBe(codeMessage("server.internal"));
     expect(errorWords(el)).toContain(codeMessage(code));
     expect(api.getPartyBills.mock.calls.length).toBeGreaterThan(reads);
+    expect(tableOrder(el)!.busy).toBe(false);
     expect(pinWindow(el)).toBeNull();
   },
 );
@@ -177,6 +182,7 @@ it("a failed answer says the request failed only while the bill is still paid", 
   const { el, api, land } = await openPaid(new TypeError("Failed to fetch"));
   await pressReopen(el);
   expect(errorWords(el)).toContain(codeMessage("server.internal"));
+  expect(tableOrder(el)!.busy).toBe(false);
 
   api.reopenBill.mockImplementationOnce(async () => {
     land();
@@ -217,12 +223,14 @@ it.each(["success", "refusal"] as const)(
   },
 );
 
-it("a second press while the bills are read again sends nothing", async () => {
+it("the order's buttons wait, and a second press sends nothing, until the bills are read again", async () => {
   const { el, api } = await openPaid();
   const { call, answer } = held();
   api.getPartyBills.mockImplementationOnce(call as never);
+  expect(tableOrder(el)!.busy).toBe(false);
   await pressReopen(el);
   expect(call).toHaveBeenCalledOnce();
+  expect(tableOrder(el)!.busy).toBe(true);
 
   await pressReopen(el);
   expect(api.reopenBill).toHaveBeenCalledOnce();
@@ -237,12 +245,14 @@ it("asks for no PIN once another table is open", async () => {
   const { call, answer } = held();
   api.listApprovers.mockImplementationOnce(call);
   await pressReopen(el);
+  expect(tableOrder(el)!.busy).toBe(true);
   expect(call).toHaveBeenCalledOnce();
   emit(tableOrder(el)!, "back");
   await flush(el, 6);
   emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
   await flush(el, 6);
   expect(tableOrder(el)!.party?.id).toBe(table7.party!.id);
+  expect(tableOrder(el)!.busy).toBe(false);
 
   answer.settle([rosa]);
   await flush(el, 6);
@@ -267,6 +277,8 @@ it.each([
   await flush(el, 8);
   expect(reread.call).toHaveBeenCalledOnce();
   if (code !== "pin.invalid") emit(pinWindow(el)!, "override-cancel");
+  await flush(el);
+  expect(tableOrder(el)!.busy).toBe(false);
   reread.answer.settle([tabBill, paid]);
   await flush(el, 8);
 

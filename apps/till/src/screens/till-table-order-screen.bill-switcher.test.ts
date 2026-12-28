@@ -1163,27 +1163,29 @@ describe("a reopened bill in the picker", () => {
 
   const joined = "TER-3 + TER-4 + TER-5";
   it.each([
-    ["not reopened, only the bill's name", false, joined, 2, false, true],
-    ["reopened, the bill's name first", true, "TER-3", 2, false, true],
-    ["reopened, then the table's name", true, joined, 2, true, true],
-    ["reopened, the only bill", true, `${joined} + TER-6`, 1, true, false],
-  ])("cuts at 390 px: %s", async (_, reopened, table, count, tableCut, billCut) => {
-    await page.viewport(390, 844);
+    ["not reopened, only the bill's name", 390, false, joined, 2, false, "cut"],
+    ["reopened, the bill's name first", 390, true, "TER-3", 2, false, "cut"],
+    ["reopened, the bill's name goes, dot and all", 320, true, "TER-3", 2, false, "gone"],
+    ["reopened, only then the table's name", 390, true, joined, 2, true, "gone"],
+    ["reopened, the only bill", 390, true, `${joined} + TER-6`, 1, true, "gone"],
+  ])("cuts: %s, at %i px", async (_, width, reopened, table, count, tableCut, billIs) => {
+    await page.viewport(width, 844);
     const named = { ...bills[1]!, reopened, billName: "Marketing department" } as PartyBill;
     const party = { ...switcherParty, displayName: table };
     const el = await mountScreen([named, bills[0]!].slice(0, count), "wo-2", party);
     const find = (part: string) => title(el).querySelector<HTMLElement>(part);
-    const [name, bill] = [find("[data-title-name]")!, find(".bill-switcher-name")];
-    const cut = [name, bill].map((part) => !!part && part.scrollWidth > part.clientWidth);
-    expect(cut).toEqual([tableCut, billCut]);
-    if (tableCut && bill) expect(bill.clientWidth).toBeLessThan(40);
-    const dot = document.createRange();
-    if (bill) dot.selectNode(name.nextSibling!);
-    const whole = [bill && dot, bill, find("[data-title-reopened]"), find("wt-icon"), billMenu(el)];
-    const boxes = [name, ...whole].flatMap((part) => part?.getBoundingClientRect() ?? []);
+    const name = find(".bill-switcher-table, [data-title-name]")!;
+    const bill = find(".bill-switcher-name");
+    const isCut = (part: HTMLElement) => part.scrollWidth > part.clientWidth;
+    const { left = 0, top = 0 } = bill?.getBoundingClientRect() ?? {};
+    const gone = !bill || !el.shadowRoot!.elementsFromPoint(left + 5, top + 5).includes(bill);
+    expect([isCut(name), gone ? "gone" : isCut(bill) && "cut"]).toEqual([tableCut, billIs]);
+    const whole = [gone ? null : bill, find("[data-title-reopened]"), find("wt-icon")];
+    const parts = [name, ...whole, billMenu(el)].filter((part) => part !== null);
+    const boxes = parts.map((part) => part.getBoundingClientRect());
     for (const [i, box] of boxes.slice(1).entries()) {
       expect(box.width).toBeGreaterThan(3);
-      expect(box.left - boxes[i]!.right).toBeGreaterThanOrEqual(i === 0 && bill ? 0 : 3.9);
+      expect(box.left - boxes[i]!.right).toBeGreaterThanOrEqual(3.9);
     }
   });
 

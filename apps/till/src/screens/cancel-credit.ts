@@ -5,6 +5,7 @@ import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { GroupCommand } from "../api/order-types.js";
 import type { BillBalance } from "../api/payments-api.js";
 import type { CapabilityFlag } from "../layout.js";
+import { t } from "../i18n/t.js";
 import { refusalOf } from "../state/bill-payment.js";
 import type { Sent } from "../state/bill-windows.js";
 import type { CounterError } from "../state/counter-error.js";
@@ -94,6 +95,11 @@ export class CancelCredit {
     if (isPaid(bill) && paymentWay === undefined)
       void this.#reopenPaid({ ...opening, paid: { revision: bill.revision, error: null } });
     else this.host.cancelCrediting = opening;
+  }
+
+  billReopening(): string | null {
+    const open = this.host.cancelCrediting;
+    return open?.paid !== undefined && open.busy ? open.workingOrderId : null;
   }
 
   async #reopenPaid(open: CancelCrediting, approver?: OverrideConfirmDetail): Promise<void> {
@@ -344,6 +350,7 @@ export class CancelCredit {
         : html`<till-supervisor-override-dialog
             data-reopen-approval
             .inOrderColumn=${true}
+            .reason=${t("split.action")}
             .authorizers=${open.paid.approvers}
             .error=${open.paid.error}
             .busy=${open.busy}

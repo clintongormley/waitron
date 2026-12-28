@@ -202,6 +202,7 @@ export class TableOrderBillDocuments {
     if (
       !owing(shown) ||
       shown.leftUnpaid ||
+      shown.reopened ||
       (this.options.host.lines.length === 0 && unsent.length === 0)
     )
       return nothing;
