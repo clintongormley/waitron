@@ -111,7 +111,7 @@ Quan tot va bé, veuràs estes dades.
 
 Consulta **Última actualització oferta** per a saber quan ha acabat l’intent i si el servidor ha
 instal·lat la versió oferta o ha tornat a l’anterior.
-Abans de la primera actualització, aquesta fila només apareix mentre hi ha un avís sobre una actualització.
+Abans de la primera actualització automàtica, aquesta fila només apareix mentres hi ha un avís sobre una actualització.
 Si reps un correu que t’avisa que s’ha
 tornat a la versió anterior, obri **Sistema → Estat del servidor** i comprova esta fila.
 

@@ -303,7 +303,9 @@ describe("quiet before an offered upgrade", () => {
     ["Disk full in a Linux tool's words", "space"],
     ["failed trial", "checks"],
     ["failed capture", "other"],
-  ])("not enough room and a failed trial record their reasons (%s)", async (scenario, reason) => {
+    ["not enough room for the copy", "space", true],
+    ["failed trial", "checks", true],
+  ])("records the reason (%s, %s, prior warning %s)", async (scenario, reason, prior) => {
     const box = await imageFixture({
       prepare: false,
       beforeAutomaticStop: async () => {},
@@ -319,6 +321,9 @@ describe("quiet before an offered upgrade", () => {
       if (scenario === "failed capture" && args.includes("capture"))
         throw new Error("capture refused");
     });
+    const warning = { ...waits("backup"), failedAt: new Date(now).toISOString() };
+    if (prior) await writeFile(box.root + ".upgrade-waiting.json", JSON.stringify(warning));
+    vi.setSystemTime(prior ? now + 86_400_000 : now);
     await expect(night.apply()).rejects.toThrow();
     expect(await night.waiting()).toEqual(waits(reason));
   });

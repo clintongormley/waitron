@@ -110,7 +110,7 @@ Cuando no pasa nada, cada fila dice:
 
 Consulta **Última actualización ofrecida** para ver cuándo terminó el intento y si el servidor
 instaló la versión ofrecida o volvió a la anterior.
-Antes de la primera actualización, esta fila solo aparece mientras hay un aviso sobre una.
+Antes de la primera actualización automática, esta fila solo aparece mientras hay un aviso sobre una.
 Si recibes un correo sobre una actualización revertida,
 abre **Sistema → Estado del servidor** y consulta esta fila.
 

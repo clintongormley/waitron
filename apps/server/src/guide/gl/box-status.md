@@ -104,7 +104,7 @@ Cando todo vai ben, ves o seguinte.
 
 En **Última actualización ofrecida** ves cando rematou o intento e se o servidor instalou a versión
 ofrecida ou volveu á anterior.
-Antes da primeira actualización, esta fila só aparece mentres hai un aviso sobre unha.
+Antes da primeira actualización automática, esta fila só aparece mentres hai un aviso sobre unha.
 Se recibes un correo sobre unha actualización que se desfixo,
 abre **Sistema → Estado do servidor** e consulta esta fila.
 

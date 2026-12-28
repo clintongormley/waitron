@@ -99,7 +99,7 @@ When nothing is wrong, each row says:
 
 Check **Last offered upgrade** to see when the attempt finished and whether your box installed
 the offered version or went back to the previous one.
-Before the first upgrade, this row shows only while there is a warning about one.
+Before the first automatic upgrade, this row shows only while there is a warning about one.
 If you receive an email about an upgrade
 that rolled back, open **System → Box status** and check this row.
 
