@@ -558,8 +558,7 @@ polas palabras do nome en calquera orde. Non importan os acentos nin as maiúscu
 **cafe** atopa **Café con leite**. Mentres escribes, basta con parte da palabra. Se escribes
 un espazo despois dela, só coincide a palabra completa. Escolle unha sección para ir a ela.
 Abre **Alerxias e dietas** para indicar os alérxenos que queres excluír ou escoller unha dieta.
-Abre un prato ou menú pechado para ver que opcións están marcadas. A lenda dos alérxenos
-está debaixo dos pratos.
+Abre un prato ou menú pechado para ver que opcións están marcadas. Abre **Lenda de alérxenos e dietas**, debaixo dos pratos, para ver que significa cada icona.
 
 Comproba que o aviso sobre alerxias apareza debaixo das opcións tanto nos pratos como nos menús pechados.
 Abre un prato para comprobar as variantes, opcións e extras. Revisa os alérxenos e as declaracións

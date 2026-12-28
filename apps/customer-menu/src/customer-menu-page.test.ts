@@ -1,3 +1,4 @@
+import { excludeFish } from "../test/exclude-fish.js";
 import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
 import { contrastRatio, hexToRgb } from "@waitron/ui-core/theme";
 import { WAITRON_DEFAULTS } from "@waitron/ui-core/theme/waitron";
@@ -1216,6 +1217,51 @@ describe("Customer menu page", () => {
     expect(getComputedStyle(detailDiet).color).toBe(getComputedStyle(detail).color);
   });
 
+  it("keeps the open key heading below the section strip at 200% text", async () => {
+    await page.viewport(390, 700);
+    const root = document.documentElement;
+    const original = root.style.fontSize;
+    try {
+      root.style.fontSize = "200%";
+      const { customer } = await openMenu(publishedSections().menu, "light", true);
+      const fold = customer.shadowRoot!.querySelector("wt-disclosure")!;
+      const strip = customer.shadowRoot!.querySelector("nav")!;
+      root.scrollTop = root.scrollHeight;
+      fold.shadowRoot!.querySelector("button")!.click();
+      await fold.whenSettled();
+      expect(fold.getBoundingClientRect().top).toBeCloseTo(strip.getBoundingClientRect().bottom, 0);
+    } finally {
+      root.style.fontSize = original;
+    }
+  });
+
+  it("starts each visit with the allergen and diet key closed", async () => {
+    const { customer, host } = await openMenu(publishedSections().menu);
+    customer.publicMenuPath = "/menu";
+    customer.cloudOrigin = "https://example.com";
+    const key = page.getByRole("button", { name: "Allergen and diet key" });
+    const diets = page.getByRole("heading", { name: "Dietary declarations" });
+    await expect.element(key, { timeout: 1000 }).toHaveAttribute("aria-expanded", "false");
+    expect(diets.query()).toBeNull();
+    expect(customer.shadowRoot!.querySelector("footer + .report-link")).toBeTruthy();
+    await key.click();
+    const fold = customer.shadowRoot!.querySelector("wt-disclosure")!;
+    await fold.whenSettled();
+    await expect.element(diets).toBeVisible();
+    expect([...fold.querySelectorAll("ul")].map((list) => list.children.length)).toEqual([14, 6]);
+    await excludeFish();
+    await page.getByRole("searchbox", { name: "Search dishes" }).fill("unmatched");
+    await expect.element(page.getByText("No dishes match your search and filters.")).toBeVisible();
+    await expect.element(key).toHaveAttribute("aria-expanded", "true");
+    await key.click();
+    await fold.whenSettled();
+    expect(diets.query()).toBeNull();
+    await key.click();
+    host.remove();
+    await openMenu(publishedSections().menu);
+    await expect.element(key).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("searches displayed dish and set-menu names without losing focus or the allergen key", async () => {
     await openMenu(publishedSections().menu);
     const search = page.getByRole("searchbox", { name: "Search dishes" });
@@ -1242,7 +1288,7 @@ describe("Customer menu page", () => {
     await expect.element(page.getByText("Roast pepper", { exact: true })).toBeVisible();
     await search.fill("roas ");
     await expect.element(page.getByText(noResults, { exact: true })).toBeVisible();
-    await expect.element(page.getByRole("heading", { name: "Allergen key" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Allergen and diet key" })).toBeVisible();
     await page.getByRole("button", { name: "Clear search", exact: true }).click({ timeout: 1000 });
     await expect.element(search).toHaveValue("");
     await expect.element(page.getByText("House bread", { exact: true })).toBeVisible();

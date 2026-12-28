@@ -561,7 +561,7 @@ i menús tancats per les paraules dels seus noms, en qualsevol ordre. Els accent
 així que **cafe** troba **Café con leche**. Pots coincidir amb una part d’una paraula mentre l’escrius. Quan escrius
 un espai després d’una paraula, només coincideix la paraula sencera. Tria una secció per anar-hi. Obre **Al·lèrgies i dietes**
 per seleccionar al·lèrgens que vols excloure o triar una dieta. Obre un plat o un menú tancat per veure quines opcions estan
-marcades. Trobaràs la llegenda d’al·lèrgens sota els plats.
+marcades. Obre **Llegenda d’al·lèrgens i dietes**, sota els plats, per veure què vol dir cada icona.
 Comprova que l’avís sobre al·lèrgies aparegui sota les opcions tant als plats com als menús tancats.
 Obre un plat per comprovar-ne les variants, les opcions i els extres. Consulta els **Al·lèrgens** i les
 **Declaracions dietètiques** del plat. Comprova les icones d’al·lèrgens d’un extra al costat del seu nom i cerca aquest

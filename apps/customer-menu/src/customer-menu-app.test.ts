@@ -4093,14 +4093,21 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
       },
     });
   });
+  const bread = { ...dish, name: "Bread", productId: "bread", menuItemId: "bread", modifiers: [] };
   openMenu(
     "none",
     {},
-    { ...menu, members: [dish], ordering: { edition: "lunch", maxQuantity: 4 } },
+    {
+      ...menu,
+      members: sold === "option" ? [dish, bread] : [dish],
+      ordering: { edition: "lunch", maxQuantity: 4 },
+    },
     undefined,
     undefined,
     { order: { place: "garden", label: "Patio", visit: true } },
   );
+  if (sold === "option")
+    await page.getByRole("button", { name: "Add Bread" }).click({ timeout: 1500 });
   await page.getByRole("tab", { name: "Our order" }).click();
   const button = (name: string | RegExp) => page.getByRole("button", { name });
   await expect.element(button("Change Roast pepper"), { timeout: 1500 }).toBeVisible();
@@ -4331,6 +4338,11 @@ it.each(sharedEdits)("edits a shared dish %s %s %s", async (owed, sold, initial 
         .querySelector("customer-menu-page")!
         .shadowRoot!.querySelector("[data-dish-retry]")!;
       expect(getComputedStyle(retry!.parentElement!).position).toBe("sticky");
+      await page.viewport(390, 600);
+      await page.getByRole("tab", { name: "Menu" }).click();
+      await expect.element(button(/View order/), { timeout: 1000 }).toBeVisible();
+      await checkKeyClearance(".table-foot");
+      await page.getByRole("tab", { name: "Our order" }).click();
     }
     await button("Try again").click();
     expect(writes).toHaveLength(3);
@@ -8671,3 +8683,41 @@ it("opens the menu named en under carta", () => {
   });
   expect(main.querySelector('a[hreflang="en"]')?.getAttribute("href")).toBe("/en/menu/en");
 });
+
+async function checkKeyClearance(selector: string, interrupt = false) {
+  const root = document.querySelector("customer-menu-page")!.shadowRoot!;
+  const fold = root.querySelector("wt-disclosure")!;
+  const scroll = document.scrollingElement!;
+  scroll.scrollTop = scroll.scrollHeight;
+  const before = scroll.scrollTop;
+  fold.shadowRoot!.querySelector("button")!.click();
+  if (interrupt) {
+    await expect.poll(() => scroll.scrollTop).toBeGreaterThan(before);
+    scroll.scrollTop = 0;
+    await fold.whenSettled();
+    expect(scroll.scrollTop).toBe(0);
+    return;
+  }
+  await fold.whenSettled();
+  expect(scroll.scrollTop).toBeGreaterThan(before);
+  const bar = root.querySelector(selector)!.getBoundingClientRect();
+  expect(bar.height).toBeGreaterThan(0);
+  expect(fold.querySelectorAll("li")[19]!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    bar.top + 1,
+  );
+  expect(fold.getBoundingClientRect().top).toBeGreaterThanOrEqual(-1);
+}
+
+it.each([false, true])(
+  "keeps the key clear of View order unless the guest scrolls (%s)",
+  async (interrupt) => {
+    await page.viewport(390, 844);
+    await seatedBasket(
+      { askGuests: false },
+      undefined,
+      Array.from({ length: 9 }, (_, i) => "Side " + i),
+    );
+    await page.getByRole("button", { name: "Back to menu" }).click();
+    await checkKeyClearance(".table-foot .order-bar", interrupt);
+  },
+);

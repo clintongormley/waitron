@@ -2458,6 +2458,8 @@ immediate, not on request. §15.6 flagged the tension for the advisor; this is t
 
 ## SEPARATE — for a lawyer, not the asesor fiscal
 
+**For the food information lawyer.** May the guest menu’s allergen and diet key start closed if each dish’s page lists its allergens in words?
+
 ### Q9. Who signs the declaración responsable for source-available software?
 
 **Why it matters.** Blocks public release, not the build — but it has the largest financial

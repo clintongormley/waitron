@@ -363,7 +363,7 @@ describe("the customer menu Online preview", () => {
     await expect.element(page.getByRole("heading", { name: "Lunch for guests" })).toBeVisible();
     await expect.element(page.getByText("This preview shows the published menu.")).toBeVisible();
     await expect.element(page.getByText("Two courses")).toBeVisible();
-    await expect.element(page.getByRole("heading", { name: "Allergen key" })).toBeVisible();
+    await expect.element(page.getByRole("button", { name: "Allergen and diet key" })).toBeVisible();
     await expect
       .element(
         page.getByText(
@@ -553,7 +553,12 @@ describe("the customer menu Online preview", () => {
       const viewport = [innerWidth, innerHeight] as const;
       try {
         await page.viewport(width, 800);
-        const { el, host } = await open(() => Response.json(publishedSections()));
+        const preview = publishedSections();
+        // Leave room to align the heading without hitting the end of the folded menu.
+        const desserts = preview.menu.members.at(-1)!;
+        if (desserts.kind === "section")
+          desserts.members.push({ ...desserts.members[0]!, name: "Cake" });
+        const { el, host } = await open(() => Response.json(preview));
         host.style.cssText += "height: 700px; container-type: size; overflow-y: auto;";
         const choice = page.getByRole("radio", { name: size });
         await expect.element(choice).toBeVisible();
@@ -607,6 +612,19 @@ describe("the customer menu Online preview", () => {
         expect.soft(garden).toHaveAttribute("aria-current", "location");
         scroller.scrollTop = 0;
         await expect.element(first).toHaveAttribute("aria-current", "location");
+
+        const fold = customer.shadowRoot!.querySelector("wt-disclosure")!;
+        scroller.scrollTop +=
+          fold.getBoundingClientRect().bottom - scroller.getBoundingClientRect().bottom;
+        const before = scroller.scrollTop;
+        const outer = host.scrollTop;
+        fold.shadowRoot!.querySelector("button")!.click();
+        await fold.whenSettled();
+        expect(scroller.scrollTop).toBeGreaterThan(before);
+        expect(surface === "canvas" ? host.scrollTop : canvas.scrollTop).toBe(
+          surface === "canvas" ? outer : 0,
+        );
+        expect(doc.scrollTop).toBe(docTop);
       } finally {
         await page.viewport(...viewport);
       }

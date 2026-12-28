@@ -1,6 +1,6 @@
 import { excludeFish } from "../test/exclude-fish.js";
 import { expectNoA11yViolations } from "@waitron/ui/src/a11y-helpers.js";
-import { guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
+import { formatMoney, guestMenuWords, type PublicGuestMenu } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { page } from "vitest/browser";
 import { published } from "../test/published-menu.js";
@@ -1270,3 +1270,58 @@ it("returns to the order on Back from a cut with a dish address", async () => {
   await button("Remove Soup").click();
   await expect.element(button("Add Soup"), { timeout: 1500 }).toBeVisible();
 });
+
+it.each([
+  [390, "en", "10.00"],
+  [320, "ca", "124.50"],
+] as const)(
+  "keeps words and the whole price inside View order at 200% text at %i px",
+  async (width, language, amount) => {
+    const size = [innerWidth, innerHeight] as const;
+    const root = document.documentElement.style;
+    const original = root.fontSize;
+    onTestFinished(() => {
+      root.fontSize = original;
+      return page.viewport(...size);
+    });
+    await page.viewport(390, 844);
+    customer.standalone = true;
+    customer.place = "Table 7";
+    customer.menu = {
+      ...menu,
+      language,
+      ordering: { edition: "lunch", maxQuantity: 10 },
+      members: [{ ...soup, price: { min: amount, max: amount } }],
+    };
+    document.body.append(customer);
+    const words = guestMenuWords(language, "en").text;
+    await button(words.addDish!.replace("{dish}", "Soup")).click();
+    const total = formatMoney(amount, language);
+    const summary = customer.shadowRoot!.querySelector(".order-bar .order-summary")!;
+    const label = summary.firstElementChild!;
+    const range = document.createRange();
+    range.selectNodeContents(label);
+    expect(range.getBoundingClientRect().left).toBeCloseTo(summary.getBoundingClientRect().left, 0);
+    await page.viewport(width, 844);
+    root.fontSize = "200%";
+    const bounds = button(words.viewOrder! + " (1) " + total)
+      .element()
+      .getBoundingClientRect();
+    const price = customer.shadowRoot!.querySelector(".order-bar .order-summary span:last-child")!;
+    expect(price.textContent).toBe(total);
+
+    const text = [...label.childNodes].find((node) => node.textContent === words.viewOrder)!;
+    for (const word of words.viewOrder!.matchAll(/\S+/g)) {
+      range.setStart(text, word.index);
+      range.setEnd(text, word.index + word[0].length);
+      expect(range.getClientRects(), word[0]).toHaveLength(1);
+    }
+    range.selectNodeContents(price);
+    expect(range.getClientRects()).toHaveLength(1);
+    const rect = range.getBoundingClientRect();
+    expect(rect.right).toBeLessThanOrEqual(Math.min(innerWidth, bounds.right));
+    expect(rect.left).toBeGreaterThanOrEqual(bounds.left);
+    expect(rect.bottom).toBeLessThanOrEqual(bounds.bottom);
+    expect(rect.top).toBeGreaterThanOrEqual(bounds.top);
+  },
+);
