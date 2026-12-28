@@ -136,8 +136,8 @@ it("keeps an entered key only when the box accepts it and names a refused key be
   expect(keyField(el)?.error).toBe(EMPTY_REQUIRED);
   expect(el.shadowRoot!.activeElement).toBe(keyField(el));
   expect(proceed.disabled).toBe(true);
-  const pending = Promise.withResolvers<Response>();
-  clockRoute.mockReturnValueOnce(pending.promise);
+  let release!: (response: Response) => void;
+  clockRoute.mockImplementationOnce(() => new Promise((resolve) => (release = resolve)));
   await enter(el);
   await el.updateComplete;
   await vi.waitFor(() => expect(proceed.hasAttribute("loading")).toBe(true));
@@ -146,7 +146,7 @@ it("keeps an entered key only when the box accepts it and names a refused key be
   expect(el.shadowRoot!.activeElement).toBe(proceed);
   proceed.click();
   expect(fetchClock).toHaveBeenCalledTimes(1);
-  pending.resolve(refusedKey("2026-11-13 · QCPS"));
+  release(refusedKey("2026-11-13 · QCPS"));
   await vi.waitFor(() =>
     expect(keyField(el)?.error).toBe(
       "Wrong master key. The expected key is dated 2026-11-13 · QCPS.",
