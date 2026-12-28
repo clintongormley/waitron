@@ -363,48 +363,30 @@ describe("a receipt made a full invoice, replaced, and moved to another customer
     const secondCredit = await cancel(second, OTHER_CUSTOMER);
     const third = await sell(900, CUSTOMER);
     await reissue(receipt, secondCredit, third);
-    const credits = { receiptCredit, firstCredit, secondCredit };
-    return { sell, receipt, first, second, third, ...credits };
+    return { sell, receipt, first, second, third };
   }
 
-  it("names the document each credit cancelled, the invoice where the credit names its replacement", async () => {
+  it("names the document each credit cancelled, for a replacement its invoice, and says only the first link was made from the receipt", async () => {
     const bill = await movedTwice();
 
-    const { rows } = await suite.db.execute<{ id: string; cancelled: string }>(
-      sql`select k.id, ${documentCancelledBy(sql`k.id`)} as cancelled
-          from sales k join sale_reissues link on link.credit_sale_id = k.id`,
+    const { rows } = await suite.db.execute<Record<"id" | "cancelled" | "fromReceipt", unknown>>(
+      sql`select link.invoice_sale_id as id, ${documentCancelledBy(sql`link.credit_sale_id`)} as cancelled,
+            ${linkFromReceipt(sql`link.credit_sale_id`)} as fromReceipt
+          from sale_reissues link order by link.rowid`,
     );
 
-    expect(Object.fromEntries(rows.map((row) => [row.id, row.cancelled]))).toEqual({
-      [bill.receiptCredit]: bill.receipt,
-      [bill.firstCredit]: bill.first,
-      [bill.secondCredit]: bill.second,
-    });
-  });
-
-  it("says only the first link was made from the receipt", async () => {
-    const bill = await movedTwice();
-
-    const { rows } = await suite.db.execute<{ id: string; fromReceipt: number }>(
-      sql`select link.invoice_sale_id as id, ${linkFromReceipt(sql`link.credit_sale_id`)} as fromReceipt
-          from sale_reissues link`,
-    );
-
-    expect(Object.fromEntries(rows.map((row) => [row.id, row.fromReceipt]))).toEqual({
-      [bill.first]: 1,
-      [bill.second]: 0,
-      [bill.third]: 0,
-    });
+    expect(rows).toEqual([
+      { id: bill.first, cancelled: bill.receipt, fromReceipt: 1 },
+      { id: bill.second, cancelled: bill.first, fromReceipt: 0 },
+      { id: bill.third, cancelled: bill.second, fromReceipt: 0 },
+    ]);
   });
 
   it("says every document but the last was moved on, and none of an unmoved, corrected bill", async () => {
     const bill = await movedTwice();
     const unmoved = await bill.sell(900, CUSTOMER);
-    await bill.sell(-900, {
-      ...CUSTOMER,
-      correctsSaleId: unmoved,
-      correctionReason: "other",
-    });
+    const cancel = { correctsSaleId: unmoved, correctionReason: "other" as const };
+    await bill.sell(-900, { ...CUSTOMER, ...cancel });
 
     const { rows } = await suite.db.execute<{ id: string; moved: number }>(
       sql`select s.id, ${movedOn(sql`s.id`)} as moved from sales s

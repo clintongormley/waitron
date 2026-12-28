@@ -543,46 +543,57 @@ describe("recordCustomerReissue", () => {
     });
   });
 
-  it.each(["first", "later"])(
-    "refuses the %s move of an F1 issued as an advance, though no invoice has taken it off yet, with nothing written",
-    async (which) => {
-      const advanceId = await sellFull();
-      const askedId = which === "later" ? (await move(advanceId)).invoiceSaleId : advanceId;
-      const { id: billId } = await seedWorkingOrder(suite.db, {
+  it("refuses an F1 issued as an advance, or its later move, though no invoice has taken it off yet, with nothing written", async () => {
+    const advanceId = await sellFull();
+    const { id: billId } = await seedWorkingOrder(suite.db, {
+      source: "device",
+      deviceId,
+      nodeId,
+      orderNumber: 1,
+      status: "open",
+      openedAt: SOLD.toISOString(),
+    });
+    const [payment] = await suite.db
+      .insert(billPayments)
+      .values({
+        workingOrderId: billId,
+        submissionId: newId(),
+        fingerprint: "fingerprint",
+        kind: "contribution",
+        method: "cash",
+        applied: 3630,
+        tendered: 3630,
+        state: "received",
+        receivedAt: SOLD.toISOString(),
+        requestedBy: personId,
         source: "device",
         deviceId,
-        nodeId,
-        orderNumber: 1,
-        status: "open",
-        openedAt: SOLD.toISOString(),
-      });
-      const [payment] = await suite.db
-        .insert(billPayments)
-        .values({
-          workingOrderId: billId,
-          submissionId: newId(),
-          fingerprint: "fingerprint",
-          kind: "contribution",
-          method: "cash",
-          applied: 3630,
-          tendered: 3630,
-          state: "received",
-          receivedAt: SOLD.toISOString(),
-          requestedBy: personId,
-          source: "device",
-          deviceId,
-        })
-        .returning({ id: billPayments.id });
-      await suite.db
-        .insert(billAdvances)
-        .values({ workingOrderId: billId, advanceSaleId: advanceId, billPaymentId: payment!.id });
+      })
+      .returning({ id: billPayments.id });
+    await suite.db
+      .insert(billAdvances)
+      .values({ workingOrderId: billId, advanceSaleId: advanceId, billPaymentId: payment!.id });
 
-      await expectRefused(askedId, {
-        code: "sale.reissue_not_admitted",
-        params: { saleId: askedId, reason: "is_advance" },
-      });
-    },
-  );
+    await expectRefused(advanceId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: advanceId, reason: "is_advance" },
+    });
+
+    const movedId = await sellFull();
+    const { invoiceSaleId } = await move(movedId);
+    const [held] = await suite.db.select().from(billPayments);
+    const [other] = await suite.db
+      .insert(billPayments)
+      .values({ ...held!, id: newId(), submissionId: newId() })
+      .returning({ id: billPayments.id });
+    await suite.db
+      .insert(billAdvances)
+      .values({ workingOrderId: billId, advanceSaleId: movedId, billPaymentId: other!.id });
+    await expectRefused(invoiceSaleId, {
+      code: "sale.reissue_not_admitted",
+      params: { saleId: invoiceSaleId, reason: "is_advance" },
+    });
+  });
 
   it("refuses a corrective of an F1, naming it, with nothing written", async () => {
     const originalId = await sellFull();

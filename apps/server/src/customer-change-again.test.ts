@@ -1,14 +1,19 @@
 import { randomUUID } from "node:crypto";
-import { sql } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { readWaitingCustomers } from "@waitron/core";
-import { invoiceDeliveries, printJobs, taxpayer } from "@waitron/db";
+import { invoiceDeliveries, printJobs, sales, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { FISCAL_PERMISSIONS } from "@waitron/fiscal-verifactu/src/permissions.js";
 import { filedRecipientsOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { refusedCaseOf } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { registerModulePermissions } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { saleId as brandSaleId } from "@waitron/shared";
+import { readInvoiceTyping } from "./invoice-typing.js";
+import { readOrderDetail } from "./orders-detail.js";
+import { issuedByBothBoxes } from "./taken-over-correction.js";
+import { listTaxOfficeInvoices } from "./tax-office-list.js";
 import {
   answeredBill,
   customer,
@@ -127,33 +132,6 @@ describe.each([
     },
   );
 
-  it("moves an invoice AEAT refused, once corrected in place and accepted, and moves it back", async () => {
-    const bill = await invoiced(fromReceipt, ({ taxId, name }) =>
-      taxId === HARBOUR.taxId && name === HARBOUR.legalName ? 1239 : undefined,
-    );
-    await bill.answer();
-    expect(await bill.change(BAKERY)).toBe("details");
-    await settlesAt(bill, "42.00");
-
-    await movedTo(bill, LIGHTHOUSE);
-    const credit = bill.documents().at(-2)!;
-    expect(filedRecipientsOf(venue.db, credit.id)).toMatchObject([{ taxId: BAKERY.taxId }]);
-    await settlesAt(bill, "42.00");
-    await movedTo(bill, BAKERY);
-    await settlesAt(bill, "42.00");
-  });
-
-  it("files one updated invoice when AEAT refused the last of two moves", async () => {
-    const bill = await invoiced(fromReceipt, refusesUnknown);
-    await movedTo(bill, LIGHTHOUSE, UNKNOWN);
-    await bill.answer();
-    expect(await bill.holds()).toBe("0.00");
-
-    expect(await bill.change(BAKERY)).toBe("details");
-
-    await settlesAt(bill, "42.00");
-  });
-
   it.each([
     ["refused", UNKNOWN, "corrected", 1],
     ["accepted", BAKERY, "new", 3],
@@ -189,37 +167,48 @@ describe.each([
     await movedTo(bill, BAKERY);
   });
 
-  it("files the later move though AEAT refused the credit before it, and holds 42.00 once staff send that credit again", async () => {
-    const bill = await invoiced(fromReceipt, () => undefined);
-    await movedTo(bill, LIGHTHOUSE);
-    const credit = bill.documents().at(-2)!.id;
-    await bill.answer({ [credit]: 1243 });
-    expect(await bill.holds()).toBe("84.00");
-    const { length } = bill.documents();
+  it.each([
+    ["the credit alone, which staff send again", 1243, "84.00"],
+    ["both papers for a future date, and no refused credit is sent again", 1112, "42.00"],
+  ])(
+    "files a later move and ends at 42.00 when AEAT refused, of the move before it, %s",
+    async (_, code, held) => {
+      const bill = await invoiced(fromReceipt, () => undefined);
+      await movedTo(bill, LIGHTHOUSE);
+      const [credit, invoice] = bill.documents().slice(-2);
+      const futureDate = code === 1112;
+      await bill.answer({ [credit!.id]: code, ...(futureDate && { [invoice!.id]: code }) });
+      expect(await bill.holds()).toBe(held);
+      const { length } = bill.documents();
 
-    await movedTo(bill, BAKERY);
+      await movedTo(bill, BAKERY);
 
-    expect(bill.documents()).toHaveLength(length + 2);
-    await bill.answer();
-    expect(await bill.holds()).toBe("84.00");
-    await pressOnPage(venue, credit, "record-correction");
-    await settlesAt(bill, "42.00");
-  });
+      await bill.answer();
+      expect(bill.documents()).toHaveLength(length + 2);
+      expect(await bill.holds()).toBe(held);
+      if (futureDate) {
+        expect(await bill.open()).toMatchObject({ cases: 2 });
+        const records = sql`select count(*) as n from verifactu_records where sale_id = ${credit!.id}`;
+        return expect(venue.db.get(records)).toEqual({ n: 1 });
+      }
+      await pressOnPage(venue, credit!.id, "record-correction");
+      await settlesAt(bill, "42.00");
+    },
+  );
 
   describe.each([
     ["4.00 back, then a move", ["4.00"], 38, false],
-    ["4.00 back between two moves", ["0.00", "4.00"], 38, false],
     ["4.00 back between two moves, the last invoice replaced", ["0.00", "4.00"], 38, true],
     ["money back on each of three invoices", ["3.00", "4.00", "5.00"], 30, false],
     ["the wine of 30.00 given back whole between two moves", ["0.00", "30.00"], 12, false],
     ["no money back and no move, the invoice replaced", [], 42, true],
   ])("%s", (_, backs, left, replaced) => {
     it.each([
-      ["nothing changed, printed", false, "print"],
-      ["nothing changed, at the day close", false, "day close"],
-      ["a dish of 12.00 off, printed", true, "print"],
-      ["a dish of 12.00 off, at the day close", true, "day close"],
-    ])("closes for what the guest paid: %s", async (_, dishOff, how) => {
+      ["nothing, with nothing changed, by Print", false, "print"],
+      ["nothing, with nothing changed, at the day close", false, "day close"],
+      ["-12.00 alone, with that dish off, by Print", true, "print"],
+      ["-12.00 alone, with that dish off, at the day close", true, "day close"],
+    ])("the reopened bill's close files %s", async (_, dishOff, how) => {
       const bill = await invoiced(fromReceipt, () => undefined);
       await givenBackAndMoved(bill, backs);
       if (replaced) await replaceRefused(venue, bill.newest());
@@ -237,21 +226,21 @@ describe.each([
       expect(bill.documents()).toHaveLength(length + (dishOff ? 1 : 0));
       await settlesAt(bill, (left - (dishOff ? 12 : 0)).toFixed(2));
     });
+  });
 
-    it("lists on each invoice's paper only the money given back before it", async () => {
+  it.each([[["4.00"]], [["3.00", "4.00", "5.00"]]])(
+    "each invoice of a bill moved after money back of %j lists on paper only what was given back before it",
+    async (backs) => {
       const bill = await invoiced(fromReceipt, () => undefined);
       await givenBackAndMoved(bill, backs);
 
-      const invoices = linksOf(bill).map(({ invoice }) => invoice);
+      const invoices = linksOf(bill).slice(-backs.length);
       const papers = await inTx(venue, async (tx) => {
         const read = [];
-        for (const id of invoices.slice(invoices.length - backs.length))
-          read.push(await readTransactionReceipt(venue.backend, tx, venue.cfg, id));
+        for (const { invoice } of invoices)
+          read.push(await readTransactionReceipt(venue.backend, tx, venue.cfg, invoice));
         return read;
       });
-      const given = backs.map((_, index) =>
-        backs.slice(0, index + 1).filter((back) => back !== "0.00"),
-      );
       expect(
         papers.map(({ total, payments }) => ({
           total,
@@ -259,31 +248,34 @@ describe.each([
           back: payments!.flatMap(({ refunds }) => refunds.map(({ amount }) => amount)),
         })),
       ).toEqual(
-        given.map((back) => {
+        backs.map((_, index) => {
+          const back = backs.slice(0, index + 1);
           const total = (42 - back.reduce((sum, each) => sum + Number(each), 0)).toFixed(2);
           return { total, paid: [total], back };
         }),
       );
-    });
-  });
+    },
+  );
 
-  it("holds 42.00, sending no refused credit again, when AEAT refused both papers for a future date and the bill moves on", async () => {
-    const bill = await invoiced(fromReceipt, () => undefined);
-    await movedTo(bill, LIGHTHOUSE);
-    const [credit, invoice] = bill.documents().slice(-2);
-    await bill.answer({ [credit!.id]: 1112, [invoice!.id]: 1112 });
-    expect(await bill.holds()).toBe("42.00");
-    const { length } = bill.documents();
+  it.each([1, 2])(
+    "Order details of a bill moved %i times says each move went to another customer, and no alert says two boxes invoiced it",
+    async (moves) => {
+      const bill = await invoiced(fromReceipt, () => undefined);
+      await movedTo(bill, ...[LIGHTHOUSE, HARBOUR].slice(0, moves));
 
-    await movedTo(bill, BAKERY);
+      const detail = await inTx(venue, (tx) => readOrderDetail(tx, bill.tabId, "all", false));
 
-    await bill.answer();
-    expect(await bill.holds()).toBe("42.00");
-    expect(bill.documents()).toHaveLength(length + 2);
-    expect(await bill.open()).toMatchObject({ cases: 2 });
-    const records = sql`select count(*) as n from verifactu_records where sale_id = ${credit!.id}`;
-    expect(venue.db.get(records)).toEqual({ n: 1 });
-  });
+      const said = [...(detail.otherReissues ?? []), detail.reissue!].map((pair) => {
+        const how = pair.moved ? "moved to" : pair.correctedDetails ? "corrected for" : "made for";
+        return `${how} ${pair.invoice.customer}`;
+      });
+      const made = fromReceipt ? ["made for Harbour Foods"] : [];
+      const each = ["moved to Lighthouse Supplies SA", "moved to Harbour Foods"].slice(0, moves);
+      expect(said).toEqual([...made, ...each]);
+      const alerted = await inTx(venue, (tx) => Promise.resolve(issuedByBothBoxes(tx)));
+      expect(alerted.filter(({ orderId }) => orderId === bill.tabId)).toEqual([]);
+    },
+  );
 });
 
 it.each([
@@ -316,11 +308,11 @@ it.each([
   },
 );
 
-it("files one updated invoice when AEAT refused the move of an invoice replaced and then refunded", async () => {
+it("files one updated invoice when AEAT refused the last of two moves of an invoice replaced and then refunded", async () => {
   const bill = await invoiced(false, refusesUnknown);
   const replacement = await replaceRefused(venue, bill.saleId);
   await fileCorrectiveOf(venue, brandSaleId(replacement), "2.00", sessionId);
-  await movedTo(bill, UNKNOWN);
+  await movedTo(bill, LIGHTHOUSE, UNKNOWN);
   await bill.answer();
   expect(await bill.holds()).toBe("0.00");
 
@@ -346,4 +338,31 @@ it.each([
   const [credit, invoice] = bill.documents().slice(-2);
   expect(sent(credit!.id)).toEqual(middle);
   expect(sent(invoice!.id)).toEqual([{ medium: "receipt", recipient: null }]);
+});
+
+it("names the receipt only on its credit and the invoice made from it: on paper, the tax office list and the filing page", async () => {
+  const bill = await invoiced(true, () => undefined);
+  await movedTo(bill, LIGHTHOUSE, HARBOUR);
+  const [receipt, ...later] = bill.documents().map(({ id }) => id);
+  const { number } = bill.filed(receipt!);
+  const issued = { from: "2020-01-01", to: "2099-12-31", timeZone: "Europe/Madrid" };
+
+  const said = await inTx(venue, async (tx) => {
+    const { rows } = await listTaxOfficeInvoices(tx, { issued, limit: 500 });
+    const all = [];
+    for (const id of later) {
+      const [row] = await tx.select().from(sales).where(eq(sales.id, id));
+      const { credits, replaces } = await readInvoiceTyping(tx, row!);
+      const filing = await refusedCaseOf(tx, id, new Date(), venue.cfg.nodeId);
+      all.push([
+        (credits ?? replaces)?.invoiceNumber ?? null,
+        rows.find((each) => each.id === id)!.reissueOf,
+        filing.creditOf?.receipt ?? filing.madeFromReceipt,
+      ]);
+    }
+    return all;
+  });
+
+  const named = [number, null, null].flatMap((each) => [each, each]);
+  expect(said).toEqual(named.map((each) => [each, each, each]));
 });

@@ -580,14 +580,8 @@ describe("sale_reissues — the pair check on a full invoice moved to another cu
     );
     expect(triggerRaised(error, PAIR_REFUSAL)).toBe(true);
   });
-});
 
-describe("sale_reissues — moving an invoice again", () => {
-  const BETA = {
-    counterpartyTaxId: "B88888888",
-    counterpartyLegalName: "Beta Foods SL",
-    counterpartyCountryCode: "ES",
-  };
+  const BETA = OTHER_CUSTOMER;
   const GAMMA = {
     counterpartyTaxId: "B77777777",
     counterpartyLegalName: "Gamma Hotels SL",
@@ -635,57 +629,39 @@ describe("sale_reissues — moving an invoice again", () => {
     expect(triggerRaised(error, words)).toBe(true);
   }
 
-  it("accepts each later move of a full invoice, linked to the first sale", async () => {
-    const root = await insertSale(CUSTOMER);
-    const first = await move(root, root, CUSTOMER, BETA);
+  it.each([
+    ["a full invoice", movedTriple, OTHER_CUSTOMER],
+    ["a receipt's full invoice", wellFormedTriple, CUSTOMER],
+  ])("accepts each later move of %s, linked to the first sale", async (_, firstMove, named) => {
+    const first = await firstMove();
     expect(insertReissue(first)).toHaveLength(1);
-    const second = await move(root, first.invoice, BETA, GAMMA);
+    const second = await move(first.receipt, first.invoice, named, GAMMA);
     expect(insertReissue(second)).toHaveLength(1);
-    const third = await move(root, second.invoice, GAMMA, CUSTOMER);
+    const third = await move(first.receipt, second.invoice, GAMMA, CUSTOMER);
     expect(insertReissue(third)).toHaveLength(1);
   });
 
-  it("accepts each later move of a receipt's full invoice, linked to the receipt", async () => {
-    const first = await wellFormedTriple();
-    insertReissue(first);
-    const second = await move(first.receipt, first.invoice, CUSTOMER, BETA);
-    expect(insertReissue(second)).toHaveLength(1);
-    const third = await move(first.receipt, second.invoice, BETA, CUSTOMER);
-    expect(insertReissue(third)).toHaveLength(1);
-  });
-
-  it("refuses one box moving the first invoice twice", async () => {
-    const root = await insertSale(CUSTOMER);
-    insertReissue(await move(root, root, CUSTOMER, BETA));
-    await expectRefused(await move(root, root, CUSTOMER, GAMMA), RETURNED_REISSUE_REFUSAL);
-  });
-
-  it("refuses one box moving a moved invoice twice, its replacement counting as the invoice", async () => {
-    const root = await insertSale(CUSTOMER);
-    const first = await move(root, root, CUSTOMER, BETA);
-    insertReissue(first);
-    insertReissue(await move(root, first.invoice, BETA, GAMMA));
-    await expectRefused(await move(root, first.invoice, BETA, CUSTOMER), RETURNED_REISSUE_REFUSAL);
-    const replacement = await insertSale({
-      ...BETA,
-      correctsSaleId: first.invoice,
-      replacesOriginal: true,
-    });
-    await expectRefused(await move(root, replacement, BETA, CUSTOMER), RETURNED_REISSUE_REFUSAL);
-  });
-
-  it("accepts a later move that cancels the invoice's replacement, and then none of the invoice", async () => {
-    const root = await insertSale(CUSTOMER);
-    const first = await move(root, root, CUSTOMER, BETA);
-    insertReissue(first);
-    const replacement = await insertSale({
-      ...BETA,
-      correctsSaleId: first.invoice,
-      replacesOriginal: true,
-    });
-    expect(insertReissue(await move(root, replacement, BETA, GAMMA))).toHaveLength(1);
-    await expectRefused(await move(root, first.invoice, BETA, GAMMA), RETURNED_REISSUE_REFUSAL);
-  });
+  it.each([
+    ["invoice", "invoice"],
+    ["invoice", "replacement"],
+    ["replacement", "invoice"],
+  ] as const)(
+    "refuses one box cancelling a moved invoice twice: its %s, then its %s",
+    async (once, again) => {
+      const root = await insertSale(CUSTOMER);
+      const first = await move(root, root, CUSTOMER, BETA);
+      insertReissue(first);
+      const { invoice } = first;
+      const replacement = await insertSale({
+        ...BETA,
+        correctsSaleId: invoice,
+        replacesOriginal: true,
+      });
+      const ids = { invoice, replacement };
+      expect(insertReissue(await move(root, ids[once], BETA, GAMMA))).toHaveLength(1);
+      await expectRefused(await move(root, ids[again], BETA, CUSTOMER), RETURNED_REISSUE_REFUSAL);
+    },
+  );
 
   it("refuses a later move that credits another bill's moved invoice", async () => {
     const root = await insertSale(CUSTOMER);

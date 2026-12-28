@@ -87,6 +87,7 @@ describe.each([
     await settlesAt(bill, "42.00");
     expect(await bill.form()).not.toHaveProperty("neverMoves");
     expect(await bill.change(NEXT)).toBe("reissued");
+    await settlesAt(bill, "42.00");
     await fixture.reopenInPlace(venue, bill.tabId, { cookie: admin });
     const named = await inTx(venue, (tx) => readReopenedInvoices(tx, [bill.tabId]));
     expect(named.get(bill.tabId)!.recipientTaxId).toBe(NEXT.taxId);

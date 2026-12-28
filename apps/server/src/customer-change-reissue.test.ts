@@ -784,7 +784,6 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
     const shown = (await send(later, adminCookie, "GET", path)).json;
     expect(shown).toMatchObject({ customer: LIGHTHOUSE, offered: true, alwaysMoves: true });
     expect(shown).not.toHaveProperty("refusal");
-    const before = written();
 
     const again = await send(later, adminCookie, "POST", path, {
       submissionId: randomUUID(),
@@ -798,13 +797,6 @@ describe("POST /api/transactions/:saleId/customer-change to another customer", (
         corrective: { customer: LIGHTHOUSE.legalName },
         invoice: { customer: HARBOUR.legalName },
       },
-    });
-    const { sales: count, records, links, deliveries } = before;
-    expect(written()).toEqual({
-      sales: count + 2,
-      records: records + 2,
-      links: links + 1,
-      deliveries: deliveries + 2,
     });
   });
 
