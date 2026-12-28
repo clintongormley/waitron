@@ -55,18 +55,16 @@ it("gives nothing for a file that is too large, and says so once pressed", async
   );
 });
 
-it.each(["secret", ""])(
-  "starts empty and hidden for another account, after '%s'",
-  async (typed) => {
-    draw(new CertificateFields());
-    await fill(3, typed);
-    await userEvent.click(host.querySelector("wt-input")!.shadowRoot!.querySelector("wt-button")!);
-    await vi.waitFor(() => expect(native("wt-input").type).toBe("text"));
-    const next = new CertificateFields();
-    draw(next);
-    await vi.waitFor(() => expect(native("wt-input").type).toBe("password"));
-    expect(native("wt-input").value).toBe("");
-    expect(host.querySelector("wt-file-input")!.files).toEqual([]);
-    expect(await next.value()).toBeUndefined();
-  },
-);
+it.each(["secret", ""])("starts empty and hidden once cleared, after '%s'", async (typed) => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3, typed);
+  await userEvent.click(host.querySelector("wt-input")!.shadowRoot!.querySelector("wt-button")!);
+  await vi.waitFor(() => expect(native("wt-input").type).toBe("text"));
+  fields.clear();
+  draw(fields);
+  await vi.waitFor(() => expect(native("wt-input").type).toBe("password"));
+  expect(native("wt-input").value).toBe("");
+  expect(host.querySelector("wt-file-input")!.files).toEqual([]);
+  expect(await fields.value()).toBeUndefined();
+});

@@ -1,5 +1,4 @@
 import { html, type TemplateResult } from "lit";
-import { keyed } from "lit/directives/keyed.js";
 import { createRef, ref } from "lit/directives/ref.js";
 import "@waitron/ui/src/components/wt-file-input.js";
 import "@waitron/ui/src/components/wt-input.js";
@@ -11,7 +10,7 @@ export type CertificateDraft = { file: File | null; passphrase: string };
 export type CertificateField = "file" | "passphrase";
 export type CertificateRefusal = { field?: CertificateField; message: string };
 
-export interface CertificateFieldsState {
+interface CertificateFieldsState {
   busy: boolean;
   /** The form's own checks show once it was pressed. */
   pressed: boolean;
@@ -28,8 +27,8 @@ async function base64Of(file: File): Promise<string> {
   return btoa(binary);
 }
 
-/** The certificate's file and passphrase. The form that draws them holds one of these for each
- * account, and draws again when `changed` is called. */
+/** The certificate's file and passphrase. The form that draws them draws again when `changed` is
+ * called, and calls `clear` when the account changes. */
 export class CertificateFields {
   draft: CertificateDraft = { file: null, passphrase: "" };
   readonly #passphrase = createRef<HTMLElementTagNameMap["wt-input"]>();
@@ -64,9 +63,8 @@ export class CertificateFields {
     return own || (refusal?.field === field ? refusal.message : "");
   }
 
-  render(state: CertificateFieldsState): unknown {
-    // Another account's fields are new elements, so a passphrase shown there is hidden here.
-    return keyed(this, html`${this.#file(state)} ${this.#password(state)}`);
+  render(state: CertificateFieldsState): TemplateResult {
+    return html`${this.#file(state)} ${this.#password(state)}`;
   }
 
   #file(state: CertificateFieldsState): TemplateResult {
