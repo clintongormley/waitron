@@ -9,5 +9,10 @@ export function dishPickMessage(id: string, error?: string) {
 
 export async function focusPaymentError(feedback: FormFeedback, root: ShadowRoot) {
   const field = await feedback.focus(root);
-  field?.querySelector<HTMLElement>("wt-dish-pick-row:not([disabled])")?.focus();
+  if (field) {
+    const rows = field.querySelectorAll("wt-dish-pick-row");
+    Array.from(rows)
+      .find((row) => !row.disabled && !row.displayOnly)
+      ?.focus();
+  }
 }

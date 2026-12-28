@@ -1733,6 +1733,11 @@ describe("till-bill-pay-dialog: paying for items", () => {
     const el = await mount({
       lines: [croquette(1, "Croquettes", "0.00"), croquette(2, "Bravas"), croquette(3, "Olives")],
     });
+    await click(el, "[data-pay-continue]");
+    const firstTick = root(el).querySelectorAll("wt-dish-pick-row")[1]!.shadowRoot!;
+    await expect
+      .poll(() => firstTick.activeElement)
+      .toBe(firstTick.querySelector('input[type="checkbox"]')!);
     await pick(el, "line", "2");
     expect(scope(el)).toBe(fill(t("bill_pay.scope_items_unpriced"), { items: "Bravas" }));
     await pick(el, "line", "3");

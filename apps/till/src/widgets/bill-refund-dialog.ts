@@ -573,7 +573,7 @@ export class TillBillRefundDialog extends LitElement {
   #ownErrors(): Map<Field, string> {
     const errors = new Map<Field, string>();
     const { error } = this.#giving();
-    if (error) errors.set("amount", this.#amountShown().trim() ? error : EMPTY_REQUIRED);
+    if (error) errors.set("amount", this.typedAmountValue?.trim() === "" ? EMPTY_REQUIRED : error);
     const reason = this.#reason();
     if (this.#usesOverpaidReason()) return errors;
     if (!reason) errors.set("reason", EMPTY_REQUIRED);
