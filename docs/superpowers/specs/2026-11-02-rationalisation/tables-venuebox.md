@@ -98,6 +98,8 @@ a venue with a spare.
 
 ### 1.3 `deployment` — which environment this database was stamped for (core, `state`)
 
+> **2026-12-28, A2582:** the table also has `practice` (`demo`, `prepare` or null), with a CHECK of its own.
+
 Kept as is: `id` integer PK (CHECK `= 1`), `environment` text (CHECK in `production`,
 `preproduction`), `stamped_at` text. Not folded into `taxpayer` or `settings.venue`: an adopted mirror is
 stamped before it holds any venue row (`stampDeployment`, `apps/server/src/adopt.ts:167`; the spare

@@ -2,6 +2,10 @@
 
 # Environment variables — a rationalised design
 
+> **2026-12-28, A2582:** Demo or Preparation is also saved in the database (`deployment.practice`), so a
+> copy of the venue carries it on purpose. The `WAITRON_ONBOARDING_INTENT` row below describes the code
+> before that change.
+>
 > **2026-11-15:** the box image and compose now set `WAITRON_VENUE_DOMAIN` (default `waitron.local`);
 > the `WAITRON_TENANT_DOMAIN` row below describes the code before that change.
 >

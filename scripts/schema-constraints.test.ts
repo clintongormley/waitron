@@ -600,6 +600,7 @@ const EXPECTED_CHECK_CONSTRAINTS = [
   "opening_hours_kind_by_owner_ck",
   "declaraciones_responsables_version_ck",
   "deployment_environment_ck",
+  "deployment_practice_ck",
   "deployment_singleton_ck",
   "drawer_opens_reason_ck",
   "drawer_entries_target_ck",

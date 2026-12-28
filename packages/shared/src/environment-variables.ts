@@ -156,7 +156,7 @@ export const ENVIRONMENT_VARIABLES = {
     { default: "preproduction", rule: "preproduction, production or dev" },
   ),
   WAITRON_ONBOARDING_INTENT: variable("trading.env", "choice", server, {
-    rule: "demo, prepare or live, matching the deployment environment",
+    rule: "demo, prepare or live, matching the deployment environment and any mode the database records",
   }),
   WAITRON_CREDENTIALS_KEY: variable("secrets.env", "key", keyRing, {
     rule: "32 bytes in base64",
