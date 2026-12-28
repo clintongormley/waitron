@@ -397,7 +397,7 @@ const findBill = "till-find-bill-screen:not([hidden])";
 
 /** Leaves Find a bill, comes back and opens the other bill. */
 async function leaveForOther(el: TillApp): Promise<void> {
-  emit(shell(el), "screen-select", { screen: "floor", bills: false });
+  emit(shell(el), "screen-select", { screen: "floor", allZones: true });
   await vi.waitFor(() => expect(el.shadowRoot!.querySelector(findBill)).toBeNull());
   await flush(el);
   emit(shell(el), "find-bill");

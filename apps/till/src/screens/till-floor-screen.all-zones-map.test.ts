@@ -457,7 +457,7 @@ it("opens Bills with the room rows above parked orders and shows Tables on retur
   el.addEventListener("open-parked", opened);
   await userEvent.click(order.querySelector<HTMLElement>(".summary")!);
   expect(opened.mock.calls[0]![0].detail).toEqual({ id: "parked", zoneId: "bar" });
-  expect(currentPage(el)).toBe("Bills");
+  expect(currentPage(el)).toBe("Tables");
   el.bills = false;
   await settle(el);
   expect(root(el).querySelector("[data-floor-overview-zone]")).not.toBeNull();
@@ -502,7 +502,7 @@ it("can leave Bills after widening the window", async () => {
   await pageAt(1024, 768);
   el.wideFloor = true;
   await settle(el);
-  expect(currentPage(el)).toBe("Bills");
+  expect(currentPage(el)).toBe("Tables");
   el.allZones = false;
   el.selectedZoneId = "z1";
   await settle(el);

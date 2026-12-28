@@ -3679,15 +3679,14 @@ export class TillApp extends TillStartup {
 
   #tablesRequested = false;
   readonly #selectScreen = ({ detail }: CustomEvent<tabs.ScreenSelection>) => {
-    const { screen, counterFloor, bills } = detail;
+    const { screen, counterFloor, allZones } = detail;
     if (!this.#hasScreen(screen)) return;
-    if (bills === undefined && screen === this.activeTabKey && !this.drill) {
+    if (!allZones && screen === this.activeTabKey && !this.drill) {
       if (!counterFloor || this.showCounterFloor) return;
     }
     const open = () => {
-      if (screen === "floor" && bills !== undefined) {
-        this.billsMode = bills;
-        if (!bills && this.#tableMenuActive() && tabs.orderOnFloor(this.#navigation)) {
+      if (screen === "floor" && allZones) {
+        if (this.#tableMenuActive() && tabs.orderOnFloor(this.#navigation)) {
           this.#tablesRequested = true;
           return this.#returnToFloor(true);
         }
@@ -5270,7 +5269,6 @@ export class TillApp extends TillStartup {
     this.pinHandover = undefined;
     this.#restore.clear();
     this.#kitchenEntryCounts.close();
-    this.billsMode = false;
     this.floorAllZones = false;
     this.shadowRoot?.querySelector<TillProblemReport>("till-problem-report")?.close();
     this.#menuOffers.invalidateCounterRefresh();
@@ -5793,9 +5791,6 @@ export class TillApp extends TillStartup {
       basketHeld: () => this.basketHeld,
       billBalance: () => this.billBalance,
       billNameRefusal: () => this.billNameRefusal,
-      get billsMode() {
-        return app.billsMode;
-      },
       get cancellingItem() {
         return app.cancellingItem;
       },
@@ -6407,7 +6402,6 @@ export class TillApp extends TillStartup {
               detail,
               () => this.#onTabSelect("counter", false, true, true),
               () => {
-                this.billsMode = false;
                 tabs.openAllZones(this, this.#floorZoneChosen, this.#setFloorAllZones);
                 this.#onTabSelect("floor", false, true);
               },
@@ -6418,7 +6412,6 @@ export class TillApp extends TillStartup {
             const visit = this.#orderVisit;
             const saved = await tabs.saveBeforeRoom(this, this.#tableDraftFlow, detail);
             if (!saved || visit !== this.#orderVisit || detail.blocked()) return;
-            this.billsMode = false;
             this.#leaveTable(detail.zone);
             if (!detail.zone)
               tabs.openAllZones(this, this.#floorZoneChosen, this.#setFloorAllZones);
@@ -6611,7 +6604,7 @@ export class TillApp extends TillStartup {
                           .counterZones=${counters}
                           .selectedCounterZoneId=${this.counterServiceZoneId}
                           .showCounter=${counters.length > 0}
-                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterZoneSummaries(counters, this.counterWaiting, this.heldOrders, this.#store.id), this.billsMode) : undefined}
+                          .counterFloorContext=${!signingIn && this.activeTabKey === "counter" ? counterFloorContext(this.deviceZoneSelection?.zones ?? [], navigation?.floorZoneIds, this.zones, this.tables, counterZoneSummaries(counters, this.counterWaiting, this.heldOrders, this.#store.id)) : undefined}
                           @select-floor-zone=${(event: CustomEvent<string | null>) => {
                             const zone = event.detail;
                             if (

@@ -44,7 +44,7 @@ export function openAllZones(
 export interface ScreenSelection {
   screen: BuiltInScreen;
   counterFloor?: boolean;
-  bills?: boolean;
+  allZones?: boolean;
 }
 
 /** Shows tab `key` on `screen` and says which tab and zone its address takes: an undefined zone

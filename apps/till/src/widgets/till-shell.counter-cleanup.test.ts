@@ -301,7 +301,7 @@ it.each([390, 1024])(
       await endSlideOf(menu);
       expect(popup.matches(":popover-open")).toBe(false);
       expect(select).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ detail: { screen: "floor", bills: false } }),
+        expect.objectContaining({ detail: { screen: "floor", allZones: true } }),
       );
     } finally {
       await page.viewport(before.width, before.height);

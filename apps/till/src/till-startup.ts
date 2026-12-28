@@ -174,7 +174,6 @@ export abstract class TillStartup extends LitElement {
   @state() protected screen: Screen = "lock";
   @state() protected activeTabKey?: BuiltInScreen;
   @state() protected drill?: Drill;
-  @state() protected billsMode = false;
   @state() protected floorAllZones = false;
   /** An enrolled KDS display: no login, boots straight into its queue. Set only by {@link boot}. */
   @state() protected deviceMode = false;
@@ -904,7 +903,6 @@ export abstract class TillStartup extends LitElement {
   }
 
   protected async enterSwitchedProfile(session: number): Promise<void> {
-    this.billsMode = false;
     this.floorAllZones = false;
     try {
       const asked = ++this.setupAsked;

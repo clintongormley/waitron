@@ -534,7 +534,7 @@ it("shows the chosen collection station across the device’s zones until staff 
   await expect.element(page.getByText("Nothing to collect", { exact: true })).toBeVisible();
   await expect.element(page.getByText("To collect", { exact: true })).toBeVisible();
   await expect.element(heading).toBeVisible();
-  emit(shell(el), "screen-select", { screen: "floor", bills: false });
+  emit(shell(el), "screen-select", { screen: "floor", allZones: true });
   await vi.waitFor(() =>
     expect(floor(el)!.shadowRoot!.querySelector("[data-floor-overview-zone]")).not.toBeNull(),
   );
