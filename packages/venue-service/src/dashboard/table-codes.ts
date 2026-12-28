@@ -1,7 +1,6 @@
 import type {
   DashboardContribution,
   DashboardRequest,
-  TableCodesAddress,
   TableCodesView,
 } from "@waitron/dashboard-kit";
 import { compareLabels } from "@waitron/shared";
@@ -36,17 +35,18 @@ function zoneHours(day: Day | undefined, departmentId: string, zoneId: string) {
   );
 }
 
-async function readAddress(request: DashboardRequest): Promise<TableCodesAddress> {
+async function readAddress(
+  request: DashboardRequest,
+): Promise<Pick<TableCodesView, "address" | "publicAddressUrl">> {
   try {
-    const { status } = await request<{ status: string }>(
-      "/management-api/table-codes/address",
-      "GET",
-      undefined,
-      { passive: true },
-    );
-    return status === "ready" || status === "disconnected" ? status : "not_ready";
+    const { status, publicAddressUrl } = await request<{
+      status: string;
+      publicAddressUrl?: string;
+    }>("/management-api/table-codes/address", "GET", undefined, { passive: true });
+    if (status === "ready") return { address: status, publicAddressUrl };
+    return { address: status === "disconnected" ? status : "not_ready" };
   } catch {
-    return "unknown";
+    return { address: "unknown" };
   }
 }
 
@@ -63,7 +63,7 @@ async function readView(api: VenueServiceApi, request: DashboardRequest): Promis
     ),
   );
   return {
-    address,
+    ...address,
     zones: areas.flatMap(({ id, name, mode, tablePayFirst, devices, deviceId }) => {
       // A zone added between the two reads is listed by the next one.
       const place = placed.get(id);
@@ -93,15 +93,24 @@ export const tableCodes: NonNullable<DashboardContribution["tableCodes"]> = {
     const api = new VenueServiceApi(request, liveData);
     const watches = new ModelWatches(liveData);
     return {
-      watch: (publish) =>
-        watches.watch(
+      watch(publish) {
+        const stop = watches.watch(
           "venue-service:table-codes",
           QUERY_DEPENDENCIES["table-codes"],
           () => readView(api, request),
           publish,
           (error) => publish(null, error),
           () => {},
-        ),
+        );
+        const onReturn = () => {
+          if (document.visibilityState === "visible") watches.reread(["floor_zones"]);
+        };
+        document.addEventListener("visibilitychange", onReturn);
+        return () => {
+          document.removeEventListener("visibilitychange", onReturn);
+          stop();
+        };
+      },
       async save(zoneId, mode, deviceId) {
         await api.saveTableOrdering(zoneId, mode, deviceId);
         watches.reread(["floor_zones"]);

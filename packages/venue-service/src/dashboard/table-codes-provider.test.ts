@@ -310,3 +310,26 @@ it("saves each half with its own revision", async () => {
   await vi.waitFor(() => expect(publish).toHaveBeenCalledTimes(3));
   stop();
 });
+
+it("drops the address offer when the box no longer returns it on tab return", async () => {
+  pinToday();
+  const publicAddressUrl = "https://cloud.example/account/remote-access/venue#public-address";
+  const answer: { status: string; publicAddressUrl?: string } = {
+    status: "ready",
+    publicAddressUrl,
+  };
+  const { codes } = provider({ [CLOUD]: answer }, new LiveData());
+  const views: (TableCodesView | null)[] = [];
+  const stop = codes.watch((view) => views.push(view));
+  try {
+    await vi.waitFor(() => expect(views).toHaveLength(1));
+    expect(views[0]).toMatchObject({ address: "ready", publicAddressUrl });
+    delete answer.publicAddressUrl;
+    document.dispatchEvent(new Event("visibilitychange"));
+    await vi.waitFor(() => expect(views).toHaveLength(2));
+    expect(views[1]?.address).toBe("ready");
+    expect(views[1]?.publicAddressUrl).toBeUndefined();
+  } finally {
+    stop();
+  }
+});
