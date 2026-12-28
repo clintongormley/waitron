@@ -226,7 +226,6 @@ export function createStartReports({
 
   return {
     ...{ noteFailure, sendWaiting, keepSending },
-
     /** Counts unfinished starts only if another version ran them; the page counts the others. */
     noteStarting: () =>
       change((state, version) => {

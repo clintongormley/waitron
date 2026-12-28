@@ -90,6 +90,7 @@ const KEPT = [
   "state/scratch/backup/part",
   "state/spare-space",
   "state/spare-space.released",
+  "state/start-reports.json",
   "state/venue/migrations.lock",
   "state/venue/venue.lock",
   "tunnel/staff.sock",
@@ -107,6 +108,7 @@ const NOT_REMOVED = new Set([
   "scratch",
   "spare-space",
   "spare-space.released",
+  "start-reports.json",
   "tls",
   "venue",
 ]);

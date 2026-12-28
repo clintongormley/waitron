@@ -42,7 +42,7 @@ async function box() {
       response.writeHead(reply.status).end(reply.body);
     },
   });
-  onTestFinished(() => cloud.close());
+  onTestFinished(cloud.close);
   const { stateDir, origin } = cloud.options;
   const clock = { now: Date.now() };
   const at = (name: string) => join(stateDir, name);
