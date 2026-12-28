@@ -53,7 +53,7 @@ import {
   pastEarlyPress,
   usePressClock,
 } from "./widgets/early-press.test-helpers.js";
-import { billRow } from "../test/find-bill-fixtures.js";
+import { billRow, openPage as billsPage } from "../test/find-bill-fixtures.js";
 import {
   ACME as ACME_SL,
   OTHER_TAX_ID,
@@ -1818,35 +1818,76 @@ describe("the customer box of a reopened bill", () => {
     expect(api.setOrderInvoiceChoice).not.toHaveBeenCalled();
   });
 
+  const receipt = { invoiceType: "F2" as const, receiptAvailable: true };
+  const fullInvoiceRow = (el: TillApp) =>
+    tableOrder(el).shadowRoot!.querySelector<HTMLElement>(
+      "[data-table-menu] [data-choose-bill-invoice]",
+    );
+  async function openFromMenu(el: TillApp) {
+    fullInvoiceRow(el)!.click();
+    await expect.poll(() => page(el)).not.toBeNull();
+    await page(el)!.updateComplete;
+  }
+
+  it("closes with the full invoice asked for from the menu, once Print invoice is pressed", async () => {
+    const { el, api } = await openReopened({ bill: receipt });
+    await openFromMenu(el);
+    await fillInvoice(page(el)!, { ...SPANISH_CUSTOMER, legalName: "Beta SL" });
+    await useFullInvoice(el, page(el)!);
+    await expect.poll(() => invoiceShown(el)).toEqual([BETA, "Change"]);
+    await expect.poll(() => [off(el), words(el)]).toEqual([[false, false], INVOICE_PAIR]);
+    expect(api.closeZeroBill).not.toHaveBeenCalled();
+    press(el, "print");
+    await expect.poll(() => words(el)).toEqual(["Finish table"]);
+    expect(vi.mocked(api.closeZeroBill).mock.calls).toEqual([
+      ["wo-4", expect.objectContaining({ shownInvoice: { taxId: SPANISH_CUSTOMER.taxId } })],
+    ]);
+    expect([invoiceShown(el), fullInvoiceRow(el)]).toEqual([null, null]);
+  });
+
+  it("offers Full invoice at its table to a reopened bill opened from Bills", async () => {
+    const found = billRow({
+      ...{ workingOrderId: "wo-4", partyId: "v1", saleId: "sale-1", invoiceNumber: "A-1" },
+      ...{ total: "120.00", paid: "120.00", stillOwed: "0.00" },
+    });
+    const getFindBill = vi.fn().mockResolvedValue(found);
+    const listTransactions = vi.fn().mockResolvedValue(billsPage([found]));
+    const { el } = await openReopened({ bill: receipt, api: { getFindBill, listTransactions } });
+    const order = () => el.shadowRoot!.querySelector("till-table-order-screen");
+    const inBills = () =>
+      el
+        .shadowRoot!.querySelector("till-find-bill-screen")
+        ?.shadowRoot!.querySelector<HTMLElement>("[data-bill=wo-4]");
+    emit(shell(el), "find-bill");
+    await expect.poll(inBills).toBeTruthy();
+    expect(order()?.checkVisibility() ?? false).toBe(false);
+    inBills()!.click();
+    await expect.poll(() => order()?.checkVisibility()).toBe(true);
+    await expect.poll(() => fullInvoiceRow(el)).not.toBeNull();
+    await openFromMenu(el);
+    expect(page(el)!.savedRecipient ?? null).toBeNull();
+  });
+
   it.each<[string, Setup, unknown[] | null]>([
     ["paid exactly", {}, [BETA, "Change"]],
     ["still owing", { bill: { outstanding: "20.00" }, balance }, null],
   ])("makes the receipt of a bill %s a full invoice from its menu", async (_, setup, box) => {
-    const bill = { ...setup.bill, invoiceType: "F2" as const, receiptAvailable: true };
+    const bill = { ...setup.bill, ...receipt };
     const { el, api } = await openReopened({ ...setup, bill });
-    const row = () =>
-      tableOrder(el).shadowRoot!.querySelector<HTMLElement>(
-        "[data-table-menu] [data-choose-bill-invoice]",
-      );
     const onMenu = () =>
       expect.poll(() => focused(el)?.closest("[data-table-menu]") != null).toBe(true);
-    const openFromMenu = async () => {
-      row()!.click();
-      await expect.poll(() => page(el)).not.toBeNull();
-      await page(el)!.updateComplete;
-    };
-    await openFromMenu();
+    await openFromMenu(el);
     expect(page(el)!.savedRecipient ?? null).toBeNull();
     await leavePage(el);
     await onMenu();
     expect(api.makeFullInvoice).not.toHaveBeenCalled();
 
-    await expect.poll(() => row()!.hasAttribute("disabled")).toBe(false);
-    await openFromMenu();
+    await expect.poll(() => fullInvoiceRow(el)!.hasAttribute("disabled")).toBe(false);
+    await openFromMenu(el);
     await fillInvoice(page(el)!, { ...SPANISH_CUSTOMER, legalName: "Beta SL" });
     await useFullInvoice(el, page(el)!);
     await expect.poll(() => page(el)).toBeNull();
-    await expect.poll(() => row()).toBeNull();
+    await expect.poll(() => fullInvoiceRow(el)).toBeNull();
     expect(invoiceShown(el)).toEqual(box);
     await (box === null ? onMenu() : onChange(el));
     expect(api.makeFullInvoice.mock.calls).toEqual([
