@@ -11,13 +11,7 @@ it.each([
   ["a bill opened from Find a bill", { surface: "table", found: {} }, "open", true, refund],
   ["an open Counter order", { surface: "counter" }, "open", false, refund],
   ["a table's order", { surface: "table" }, "settled", false, refund],
-  [
-    "a closed Counter order",
-    { surface: "counter" },
-    "settled",
-    false,
-    { expectedKept: "4.00" },
-  ],
+  ["a closed Counter order", { surface: "counter" }, "settled", false, { expectedKept: "4.00" }],
   ["a bill opened from Find a bill", { surface: "table", found: {} }, "settled", false, undefined],
 ] as const)(
   "on %s, %o then %s, a message says what was refunded: %s, for %o",
