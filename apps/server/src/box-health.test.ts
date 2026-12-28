@@ -449,18 +449,25 @@ it("shows the waiting version and confirmed time only for a backup delay with au
     end: "04:00",
   };
   const waiting = { version: "1.5.0", since: at, reason: "backup" as "backup" | "busy" };
-  const read = () =>
+  const read = (last = async () => at) =>
     collectBoxHealth(
       suite.db,
       stubReaders({
         upgradeBackup: {
           status: async () => ({ waiting, result: null }),
           settings: async () => ({ ok: true, settings }),
-          last: async () => at,
+          last,
         },
       }),
     );
   expect((await read()).upgradeBackup).toEqual({ version: "1.5.0", lastAt: at });
+  expect(
+    (
+      await read(async () => {
+        throw Error();
+      })
+    ).upgradeBackup,
+  ).toEqual({ version: "1.5.0" });
   settings.automatic = false;
   expect(await read()).not.toHaveProperty("upgradeBackup");
   settings.automatic = true;

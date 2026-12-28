@@ -498,6 +498,7 @@ import { readArchiveSettingsWithMeta } from "./archive-settings.js";
 import { createBackupRoomHooks } from "./backup-deletion-alert.js";
 import { recordStartDeletions } from "./start-backup-room-record.js";
 import { lowSpaceBackupDeletion, runningLocalBackends } from "./low-space-backups.js";
+import { saveBackupConfirmation } from "./backup-confirmation.js";
 import { BackupSupervisor, backupsJob } from "./backup-supervisor.js";
 import { schemaVersionsByModule } from "./backup-manifest.js";
 import { loadBoxEnv } from "./box-env.js";
@@ -3151,6 +3152,7 @@ async function bootServer(
     // Read with no transaction of its own: the alerts route reads the backup status inside one.
     readClock: () => resolveVenueClock(db, tradingContext.nodeId),
     cloudTarget: createCloudArchiveTarget({
+      onConfirmed: (at) => saveBackupConfirmation(config.stateDir, at, log),
       stateDir: config.stateDir,
       connection: cloudConnection,
       sourceNodeId: tradingContext.nodeId,
@@ -3719,8 +3721,7 @@ async function bootServer(
           upgradeBackup: {
             status: upgradeReading.status,
             settings: () => hostClient.readUpgradeSettings?.(),
-            last: () =>
-              backupSupervisor.lastOutsideBackup(backupReads.listStatus, streamHost.status()),
+            last: () => backupSupervisor.lastOutsideBackup(),
           },
           shutdown: shutdown.view,
           disk: diskFull,

@@ -100,7 +100,7 @@ export interface SupervisorDeps {
   /** Give each replication process a private socket to confirm its uploaded position for shutdown. */
   prepareShutdownSync?: boolean;
   onStateChange?: () => void;
-  /** Absolute path of `venue.db`. */
+  onConfirmedUpload?: (at: string) => Promise<void>;
   venueDbPath: string;
   /** A directory the supervisor may write Litestream's configuration into. */
   configDir: string;
@@ -328,8 +328,11 @@ export class StreamSupervisor {
     signal: AbortSignal,
     sameTarget: () => Promise<boolean> = async () => true,
   ): Promise<boolean> {
+    const at = this.#deps.now().toISOString();
     const position = await this.#position(signal, sameTarget);
-    return position !== undefined && position.uploaded >= position.local;
+    const confirmed = position !== undefined && position.uploaded >= position.local;
+    if (confirmed) await this.#deps.onConfirmedUpload?.(at);
+    return confirmed;
   }
 
   async #position(signal: AbortSignal, sameTarget?: () => Promise<boolean>) {

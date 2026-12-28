@@ -247,10 +247,7 @@ export function boxStatusRows(
 function upgradeFacts({ version, lastAt }: NonNullable<BoxHealth["upgradeBackup"]>): string {
   const offer = fill("box_status.upgrade.version", { version });
   if (lastAt === undefined) return offer;
-  const backup =
-    lastAt === null
-      ? t("box_status.upgrade.none")
-      : fill("box_status.upgrade.last", { time: boxStatusRecentTime(lastAt) });
+  const backup = fill("box_status.upgrade.last", { time: boxStatusRecentTime(lastAt) });
   return [offer, backup].join(" · ");
 }
 

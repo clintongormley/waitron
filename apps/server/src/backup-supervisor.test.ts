@@ -447,6 +447,11 @@ describe("multi-destination shutdown", () => {
       expect(existsSync(file)).toBe(false);
       await sup.runNow();
       const saved = await savedBackupConfirmation(stateDir);
+      const listing = vi
+        .spyOn(backends[1]!, "list")
+        .mockImplementation(() => new Promise<never>(() => {}));
+      expect(await sup.lastOutsideBackup()).toBe(saved);
+      expect(listing).not.toHaveBeenCalled();
       expect(saved?.slice(0, 19)).toBe(
         parseBackupArchiveKey(put.mock.calls[1]![0])!.timestamp.toISOString().slice(0, 19),
       );

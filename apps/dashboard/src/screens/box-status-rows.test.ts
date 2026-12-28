@@ -185,7 +185,7 @@ describe("the upgrade alerts", () => {
 
   it("keeps the previous date above the backup warning and the waiting facts below it", () => {
     const waiting = alert("upgrade.waiting", "box", { params: { reason: "backup" } });
-    const upgrade = (lastAt?: string | null) =>
+    const upgrade = (lastAt?: string) =>
       row(
         boxStatusRows(
           quietHealth({
@@ -210,7 +210,6 @@ describe("the upgrade alerts", () => {
       screen: "backup",
       backupFacts: "Version 1.5.0 · Last backup outside this box · Today\u00a019:44",
     });
-    expect(upgrade(null).backupFacts).toBe("Version 1.5.0 · No backup outside this box yet");
     expect(upgrade().backupFacts).toBe("Version 1.5.0");
   });
 

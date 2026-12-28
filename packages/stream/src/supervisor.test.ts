@@ -275,9 +275,12 @@ describe("checking the spare's upload before shutdown", () => {
           return command;
         },
       });
+      h.clock.advance(5000);
+      const before = h.clock.now().toISOString();
       await expect(h.supervisor.checkShutdownUpload(new AbortController().signal)).resolves.toBe(
         expected,
       );
+      expect(h.onConfirmedUpload.mock.calls).toEqual(expected ? [[before]] : []);
     },
   );
 
@@ -2487,7 +2490,7 @@ describe("freshness", () => {
     await h.clock.next();
     await vi.waitFor(() => expect(h.supervisor.status().lagMs).toBe(0));
     expect(h.supervisor.status().lastConfirmedUploadAt).toBe(uploadedAt);
-    expect(h.onConfirmedUpload).toHaveBeenLastCalledWith(uploadedAt);
+    expect(h.onConfirmedUpload).not.toHaveBeenCalled();
   });
 
   it("is zero at open once the first full copy is in, whatever was committed before it", async () => {

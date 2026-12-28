@@ -40,7 +40,7 @@ export interface BoxHealth {
   stream: StreamView;
   spare?: SpareFollowView | null;
   lastOfferedUpgrade?: LastOfferedUpgrade;
-  upgradeBackup?: { version: string; lastAt?: string | null };
+  upgradeBackup?: { version: string; lastAt?: string };
   shutdown?: ShutdownView & { available: boolean };
   clock: {
     authority: AuthorityClockStatus;
@@ -84,7 +84,7 @@ export interface BoxHealthReaders {
   upgradeBackup?: {
     status: () => Promise<UpgradeStatus>;
     settings: () => Promise<UpgradeSettingsAnswer> | undefined;
-    last: () => Promise<string | null | undefined>;
+    last: () => Promise<string | undefined>;
   };
   lastOfferedUpgrade?: () => Promise<LastOfferedUpgrade | null>;
   shutdown?: () => Promise<BoxHealth["shutdown"]>;

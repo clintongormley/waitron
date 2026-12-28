@@ -58,6 +58,7 @@ export interface CloudArchiveTarget {
 }
 
 interface CloudArchiveDeps {
+  onConfirmed?: (at: string) => Promise<void>;
   stateDir: string;
   connection: Pick<CloudConnection, "status" | "reserveCapture" | "publishCapture"> | undefined;
   sourceNodeId: string;
@@ -257,6 +258,7 @@ export function createCloudArchiveTarget(deps: CloudArchiveDeps): CloudArchiveTa
           if (metadata.retention === "monthly") state.lastMonth = pending.month!;
           state.storedAt = Date.parse(metadata.capturedAt);
           await clearPending();
+          await deps.onConfirmed?.(metadata.capturedAt);
         };
         const reserve = async (pending: Pending) => {
           allowed();

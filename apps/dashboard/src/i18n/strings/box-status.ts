@@ -101,7 +101,6 @@ export const catalanBoxStatus = {
     "En aquest servidor, la configuració de les actualitzacions és de només lectura.",
   "box_status.upgrade.version": "Versió {version}",
   "box_status.upgrade.last": "Última còpia fora d’aquest servidor · {time}",
-  "box_status.upgrade.none": "Encara no hi ha cap còpia fora d’aquest servidor",
   "box_status.upgrade.upgraded": "S’ha passat de la versió {fromVersion} a la {toVersion}",
   "box_status.upgrade.rolled_back":
     "S’ha tornat a obrir la versió {fromVersion}. L’oferta era per a la {toVersion}.",
@@ -318,7 +317,6 @@ export const catalanBoxStatus = {
 
 export const valencianBoxStatus = {
   "box_status.upgrade.last": "Última còpia fora d’este servidor · {time}",
-  "box_status.upgrade.none": "Encara no hi ha cap còpia fora d’este servidor",
   "box_status.network.password_wpa":
     "La contrasenya ha de tindre entre 8 i 63 caràcters ASCII imprimibles (lletres sense accents, xifres, espais i signes de puntuació) o ser una clau hexadecimal de 64 dígits.",
   "box_status.network.password_sae":

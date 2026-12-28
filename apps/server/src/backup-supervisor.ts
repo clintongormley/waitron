@@ -14,7 +14,6 @@ import { codeOf } from "@waitron/server-kit";
 import { archiveNamespace } from "./archive-settings.js";
 import { waitForShutdownDrain, type ShutdownArchive } from "./admin-shutdown.js";
 import { prepareShutdownDownload, rehearseShutdownBackup } from "./admin-shutdown-backup.js";
-import type { StreamView } from "@waitron/stream";
 import { lastOutsideBackup, saveBackupConfirmation } from "./backup-confirmation.js";
 import { backupArchiveKey } from "./backup-keys.js";
 import { buildBackupBackend } from "./backup-backends.js";
@@ -36,7 +35,6 @@ import {
   STATUS_READ_TIMEOUT_MS,
   readDestinationStatus,
   unreadDestination,
-  type BackupStatus,
   type DestinationStatus,
   type PlannedAfter,
 } from "./backup-status.js";
@@ -727,16 +725,11 @@ export class BackupSupervisor {
     };
   }
 
-  lastOutsideBackup(history: () => Promise<BackupStatus>, stream: StreamView) {
-    const { destinations, cloud } = this.current();
-    const outside = destinations.filter((d) => d.kind === "s3").map((d) => d.id);
-    if (cloud) outside.push("cloud");
-    return lastOutsideBackup(this.#deps.stateDir, {
-      outside,
-      history,
-      stream,
-      cloud: async () => this.#deps.cloudTarget?.readLastStoredAt?.() ?? null,
-    });
+  lastOutsideBackup() {
+    return lastOutsideBackup(
+      this.#deps.stateDir,
+      async () => this.#deps.cloudTarget?.readLastStoredAt?.() ?? null,
+    );
   }
 
   /** `current()` plus the async per-destination freshness read and the derived `archiveUnderCurrentKey`. */
