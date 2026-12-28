@@ -47,6 +47,7 @@ import {
 import type { TradingContext } from "./trading-context.js";
 import {
   applyAdjustment,
+  voidTargetOf,
   reasonNameIn,
   type ApproverPin,
   type CheckedApprover,
@@ -71,7 +72,10 @@ import {
   bumpRevision,
 } from "./working-order-edit-state.js";
 import { isReopenedIn, requireReopenedBillParty } from "./reopened-party-guard.js";
-import { assertTabOpen } from "./stored-order-lines.js";
+import { readRows } from "./adjustment-rows.js";
+import { withWriteUndone } from "./undone-write.js";
+import { refuseBelowAdvances } from "./bill-advances.js";
+import { assertTabOpen, storedOrderTotal } from "./stored-order-lines.js";
 import {
   captureOrderEdit,
   readOrderRevision,
@@ -128,6 +132,52 @@ export type CancelItemAnswer = {
   invoice?: TillSaleResult;
 };
 
+// A smaller selection may fit again. Price the whole removal with its menu and bill discounts.
+export async function requireBlockingAdvance(
+  tx: Transaction,
+  cfg: TradingContext,
+  billId: string,
+  operatorId: string,
+  selected: { id: string; quantity: number }[],
+) {
+  try {
+    await refuseBelowAdvances(
+      tx,
+      billId,
+      () =>
+        withWriteUndone(tx, async () => {
+          const rows = await readRows(tx, billId);
+          for (const [index, { id, quantity }] of selected.entries()) {
+            const target = voidTargetOf(rows.find((row) => row.id === id)!);
+            await removeFromLine(
+              tx,
+              cfg,
+              billId,
+              target,
+              quantity === target.quantity ? null : quantity,
+              operatorId,
+              undefined,
+              false,
+              "VOID",
+              {
+                kitchenTold: true,
+                allowBelowAdvances: true,
+                paymentMode: "fixed-online-allowed",
+                menuRegroup: { last: index === selected.length - 1 },
+              },
+            );
+          }
+          return storedOrderTotal(tx, billId);
+        }),
+      "adjustment",
+    );
+  } catch (error) {
+    if (error instanceof AppError && error.code === "bill.below_advances") return;
+    throw error;
+  }
+  throw invalid("outcome");
+}
+
 export async function cancelItem(
   tx: Transaction,
   cfg: TradingContext,
@@ -139,6 +189,7 @@ export async function cancelItem(
   policy: {
     /** Names the reason for an operator with no language of their own. */
     fallbackLocale: string;
+    selectionBlocked?: boolean;
     menuRegroup?: MenuRegroup;
     reopeningApprover?: string | null;
     reopen?: (
@@ -281,8 +332,21 @@ export async function cancelItem(
               .slice(active.length - removed / 1000)
               .map((dish) => ({ dish, off: dish.quantity }));
       const takenIds = taken.map(({ dish }) => dish.id);
-      if (ask.outcome === "keep_charge" && context.billStatus !== "settled" && !started)
-        throw invalid("outcome");
+      if (
+        ask.outcome === "keep_charge" &&
+        context.billStatus !== "settled" &&
+        !started &&
+        !policy.selectionBlocked
+      ) {
+        if (context.billStatus !== "open" || ask.atFinish) throw invalid("outcome");
+        await requireBlockingAdvance(
+          tx,
+          cfg,
+          bill!.id,
+          operatorId,
+          taken.map(({ dish, off }) => ({ id: dish.id, quantity: off })),
+        );
+      }
       const refundHandoff =
         ask.outcome === "keep_charge" &&
         ask.refundHandoff === true &&

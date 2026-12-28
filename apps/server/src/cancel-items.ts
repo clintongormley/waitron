@@ -10,7 +10,7 @@ import {
   type CancellationContext,
 } from "./line-cancel-context.js";
 import { cancellationShares } from "./working-order-removal.js";
-import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
+import { cancelItem, requireBlockingAdvance, type CancelItemAsk } from "./line-cancel.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -210,6 +210,22 @@ export async function cancelItems(
           id,
           quantity: cancellable({ lineId: id }, d.expectedContext),
         }));
+      const selectionBlocked =
+        ask.outcome === "keep_charge" &&
+        dishes.some(
+          ({ expectedContext }) =>
+            expectedContext.billStatus === "open" &&
+            !cancelsStarted(expectedContext, ask.preparationStarted),
+        );
+      if (selectionBlocked) {
+        await requireBlockingAdvance(
+          tx,
+          cfg,
+          billId,
+          operatorId,
+          dishes.flatMap(portions).filter(({ quantity }) => quantity > 0),
+        );
+      }
       let reopeningApprover: string | null = null;
       if (reopening) {
         await requireOrderBillEditor(tx, billId, { operatorId, expectedEdit: ask.expectedEdit });
@@ -258,6 +274,7 @@ export async function cancelItems(
           attendance,
           {
             fallbackLocale: policy.fallbackLocale,
+            selectionBlocked,
             menuRegroup: shares?.[index],
             reopeningApprover,
           },

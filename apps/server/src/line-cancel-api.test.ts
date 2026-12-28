@@ -1782,7 +1782,7 @@ describe("the public cancellation read and command", () => {
 });
 
 describe("a cancel that leaves the bill paid in full", () => {
-  async function contribute(billId: string, amount: string) {
+  async function contribute(billId: string, amount: string, ownReceipt = false) {
     const paid = await send(
       venue.app,
       venue.cookie.staff,
@@ -1790,6 +1790,7 @@ describe("a cancel that leaves the bill paid in full", () => {
       `/api/working-orders/${billId}/payments`,
       {
         submissionId: randomUUID(),
+        ownReceipt,
         kind: "contribution",
         amount,
         method: "cash",
@@ -1807,6 +1808,27 @@ describe("a cancel that leaves the bill paid in full", () => {
       records: fiscalRecordCount(venue),
     };
   }
+
+  it("allows keeping only the quantity whose removal would undercut a guest receipt", async () => {
+    const p = await fixture("fire");
+    await contribute(p.billId, "10.00", true);
+    const before = await frozen();
+    const body = await bodyFor(p, { reasonId: undefined });
+    expect(await post(p, body)).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances", params: { advances: "10.00" } },
+    });
+    const keep = { ...body, outcome: "keep_charge" };
+    expect(await post(p, { ...keep, quantity: "1" })).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "outcome" } },
+    });
+    expect(await frozen()).toEqual(before);
+    const answer = await post(p, keep);
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await rowsOf(venue, p.billId)).toEqual([p.parent, p.extra, p.water]);
+    expect(await post(p, keep)).toEqual(answer);
+  });
 
   it("takes a not-started dish off without asking, leaves the bill open for the button, and replays", async () => {
     const p = await fixture("fire");

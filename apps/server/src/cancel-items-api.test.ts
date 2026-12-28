@@ -134,10 +134,11 @@ async function draftBy(personId: string, { partyId, billId }: { partyId: string;
   );
 }
 
-async function contribute(billId: string, amount: string) {
+async function contribute(billId: string, amount: string, ownReceipt = false) {
   const path = `/api/working-orders/${billId}/payments`;
   const body = await observedPaymentBody(venue.db, path, {
     submissionId: randomUUID(),
+    ownReceipt,
     kind: "contribution",
     amount,
     method: "cash",
@@ -333,6 +334,29 @@ describe("cancelling several sent dishes of one bill", () => {
         reasonId: reasoned ? venue.reasonId.houseVoid : null,
       })),
     );
+  });
+
+  it("rechecks the whole selection against a guest receipt before keeping unstarted charges", async () => {
+    const { billId, ids, partyId } = await sent(["Pizza", "Burger", "Water"]);
+    await contribute(billId, "10.00", true);
+    const before = await everything();
+    const selected = ids.slice(0, 2);
+    expect(await post(await ask(billId, selected))).toMatchObject({
+      status: 409,
+      json: { code: "bill.below_advances", params: { advances: "10.00" } },
+    });
+    const keep = { outcome: "keep_charge" };
+    expect(await post(await ask(billId, [ids[0]!], keep))).toMatchObject({
+      status: 400,
+      json: { code: "management.request_invalid", params: { field: "outcome" } },
+    });
+    expect(await everything()).toEqual(before);
+    const answer = await post(await ask(billId, selected, keep));
+    expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+    expect(await stateOf({ billId, partyId })).toMatchObject({
+      dishes: ["Pizza", "Burger", "Water"],
+      records: [{ chargeKept: true }, { chargeKept: true }],
+    });
   });
 
   it("reopens a paid bill once for two removals without filing or paying out", async () => {
