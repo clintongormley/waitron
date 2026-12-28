@@ -7969,8 +7969,13 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
 - It is made in `scratch/go-live`, which each try empties first. A start empties `scratch/` too,
   clearing a run cut short, unless `scratch` is a link or a delete fails (`scratch.ts`). Test: "the
   folder starts empty and is readable by its owner only".
-- Practice's database is only read (no test checks all of it) and its disk key stays. Test: "the
-  disk host is asked for exactly one slot to be added, and for none to be removed".
+- A run only reads practice's database (no test checks all of it), but for one mark: when no
+  certificate was sent and the tax agency's test ends in `fiscal.certificate_not_accepted`, the
+  installed certificate that was tested gets the date, which its card shows until another is
+  installed. The agency's reason is not kept. Tests: "the tax agency does not accept practice's
+  certificate: its card says since when" and "the installed certificate is not marked when %s".
+- Practice's disk key stays. Test: "the disk host is asked for exactly one slot to be added, and for
+  none to be removed".
 - Each run restarts the count that a new installation name waits for. With an older count, two boxes
   of one tax number took the same name. Test: "two boxes for one tax number: the second begins just
   after the first has its name; the names differ".

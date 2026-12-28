@@ -19,6 +19,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { eq, sql } from "drizzle-orm";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { ALL_MODULES } from "@waitron/composition";
 import { loadKeyRing, putCredential, tryGetCredential } from "@waitron/credentials";
 import {
   nodes,
@@ -96,6 +97,8 @@ beforeEach(async () => {
   waits = [];
   agency.accepts = agency.saves = true;
   agency.series = [];
+  agency.code = null;
+  agency.during = async () => {};
 });
 afterEach(async () => {
   vi.restoreAllMocks();
@@ -495,6 +498,55 @@ it("an expired certificate in practice is refused as setup refuses it", async ()
     params: { reason: "expired" },
   });
   expect(waits).toEqual([]);
+});
+
+const NOT_ACCEPTED = "fiscal.certificate_not_accepted";
+/** Practice with an installed certificate, which the tax agency's test answers with `code`. */
+async function certificateTested(code: string) {
+  const { certificate, provisioningSecret } = ALL_MODULES.find(
+    ({ name }) => name === "fiscal-verifactu",
+  )!.fiscal!;
+  const practice = await practiceInUse({ certificate });
+  const { nodeId } = practice.cfg;
+  const install = async () => {
+    const { value, fingerprint } = await saveCertificate();
+    await provisioningSecret!.seal({ db: source.db, ring, nodeId }, value);
+    return fingerprint;
+  };
+  await install();
+  agency.accepts = false;
+  agency.code = code;
+  const card = async () => {
+    const seat = { db: source.db, nodeId, authorize: async () => {}, nameOf: async () => null };
+    return (await certificate!.read(seat, new Date(clock.wall()))).installed;
+  };
+  return { ...practice, install, card };
+}
+
+it("the tax agency does not accept practice's certificate: its card says since when", async () => {
+  const practice = await certificateTested(NOT_ACCEPTED);
+  await expect(practice.prepare({ aeatCert: undefined })).rejects.toMatchObject({
+    params: { reason: "fiscal_test", rejectionCodes: [NOT_ACCEPTED] },
+  });
+  const notAcceptedAt = new Date(clock.wall()).toISOString();
+  expect(await practice.card()).toMatchObject({ notAcceptedAt });
+});
+
+it.each<[string, string, unknown, ((install: () => Promise<string>) => Promise<unknown>)?]>([
+  ["a file sent with the press is the one not accepted", NOT_ACCEPTED, CERTIFICATE],
+  ["the answer is another code", "4112", undefined],
+  ["the tax agency does not answer", NOT_ACCEPTED, undefined, () => Promise.reject(new Error())],
+  ["another is installed during the test", NOT_ACCEPTED, undefined, (install) => install()],
+])("the installed certificate is not marked when %s", async (_when, code, aeatCert, during) => {
+  const practice = await certificateTested(code);
+  let replaced: string | undefined;
+  agency.during = async () => (replaced = (await during?.(practice.install)) as string);
+  await expect(practice.prepare({ aeatCert })).rejects.toMatchObject({
+    params: { reason: "fiscal_test" },
+  });
+  const [newest] = rowsIn(source.db, "verifactu_certificates").slice(-1);
+  if (replaced !== undefined) expect(newest!.fingerprint).toBe(replaced);
+  expect(await practice.card()).not.toHaveProperty("notAcceptedAt");
 });
 
 it("refuses a missing certificate before any wait", async () => {
