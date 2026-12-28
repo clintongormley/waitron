@@ -16,13 +16,14 @@ const suite = useVenueDb({ migrations: TEST_MIGRATIONS });
 const NOW = Date.parse("2026-07-21T00:01:00Z");
 const MINUTE = 60_000;
 
-const pass = (aeat: ReturnType<typeof createFakeAeat>, ms: number) =>
+const pass = (aeat: ReturnType<typeof createFakeAeat>, ms: number, maxRegistrosPorEnvio = 1000) =>
   drain(
     {
       db: suite.db,
       resolveClient: staticResolver(aeat.client()),
       environment: "production",
       skipRetryMs: 5 * MINUTE,
+      maxRegistrosPorEnvio,
     },
     new Date(NOW + ms),
   );
@@ -57,13 +58,22 @@ it("sends 50 good receipts after three refusals with one code", async () => {
   expect(await estados(3)).toEqual(Array(50).fill("aceptado"));
 });
 
-it("a cancellation of the third refused invoice is still set aside, and the next sale goes", async () => {
+it("a cancellation of the third refused invoice is set aside, fills no early sending, and the next sale goes", async () => {
   const { aeat, seeded } = await refused(3);
   await appendCancellation(suite.db, seeded.registroIds[2]!, 4);
   await appendPendingAlta(suite.db, seeded, 5);
+  const gate = new Date(NOW + 2 * MINUTE);
+  await suite.db.execute(sql`
+    update verifactu_sending_state set proximo_envio_en = ${gate.toISOString()}, tiempo_espera_seg = 120
+  `);
 
-  expect(await pass(aeat, MINUTE)).toMatchObject({ recordsSubmitted: 1, recordsAccepted: 1 });
+  expect(await pass(aeat, MINUTE, 2)).toMatchObject({ batchesSent: 0, nextDueAt: gate });
+  expect(await estados(3)).toEqual(["pendiente", "pendiente"]);
 
+  expect(await pass(aeat, 2 * MINUTE, 2)).toMatchObject({
+    recordsSubmitted: 1,
+    recordsAccepted: 1,
+  });
   expect(await estados(3)).toEqual(["retenido", "aceptado"]);
 });
 

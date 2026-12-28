@@ -165,6 +165,10 @@ it("does not mistake a pending cancellation of a refused invoice for a sendable 
   expect(
     (await suite.db.execute(sql`select technical_incidence from verifactu_submissions`)).rows,
   ).toEqual(Array.from({ length: 4 }, () => ({ technical_incidence: 0 })));
+  expect(
+    (await suite.db.execute(sql`select technical_incident_token from verifactu_sending_state`))
+      .rows,
+  ).toEqual([{ technical_incident_token: null }]);
 });
 
 it.each([false, true])(
