@@ -782,7 +782,11 @@ export class BookingPaymentDialog extends LitElement {
       ${
         this.#place === "outside_waitron"
           ? outsideNote({
-              ...{ name: "note", autocomplete: "", locale, busy, value: this.note },
+              name: "note",
+              autocomplete: "",
+              locale,
+              busy,
+              value: this.note,
               change: (value) => {
                 this.note = value;
                 this.#scope?.changed();

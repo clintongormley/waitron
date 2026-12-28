@@ -97,7 +97,10 @@ export function parseOutsideNote(
   if (!outside || body.outsideNote === undefined) return {};
   if (typeof body.outsideNote !== "string") throw invalid("outsideNote");
   const outsideNote = body.outsideNote.trim();
-  if (outsideNote.length > NOTE_LIMIT) throw invalid("outsideNote");
+  // SQLite would store half a surrogate pair as other text, and the same request sent again would
+  // be refused as another one.
+  if (outsideNote.length > NOTE_LIMIT || /\p{Surrogate}/u.test(outsideNote))
+    throw invalid("outsideNote");
   return outsideNote === "" ? {} : { outsideNote };
 }
 /** A body's `override`, or the approver named `field`, refused as `field` when it is present and

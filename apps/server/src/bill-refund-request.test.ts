@@ -34,12 +34,13 @@ const parsed = (outsideNote: unknown, way: object = { outside: true }) =>
 
 it("keeps the note of a refund outside Waitron trimmed, and a blank one as none", () => {
   expect(parsed(`  ${NOTE} `).outsideNote).toBe(NOTE);
-  expect(parsed(` ${"x".repeat(200)} `).outsideNote).toBe("x".repeat(200));
+  for (const whole of ["x".repeat(200), "😀".repeat(100)])
+    expect(parsed(` ${whole} `).outsideNote).toBe(whole);
   for (const none of [undefined, "", "   "]) expect(parsed(none)).not.toHaveProperty("outsideNote");
 });
 
-it("refuses a note that is too long or not text", () => {
-  for (const wrong of ["x".repeat(201), 28, null, ["x"]])
+it("refuses a note that is too long, malformed or not text", () => {
+  for (const wrong of ["x".repeat(201), "Bank\ud800 28 Dec", 28, null, ["x"]])
     expect(() => parsed(wrong)).toThrow(
       expect.objectContaining({
         code: "management.request_invalid",

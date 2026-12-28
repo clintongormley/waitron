@@ -371,7 +371,11 @@ export class BookingPaymentActions extends LitElement {
       field:
         this.method === "outside_waitron"
           ? outsideNote({
-              ...{ name: "note", autocomplete: "", locale, busy, value: this.note },
+              name: "note",
+              autocomplete: "",
+              locale,
+              busy,
+              value: this.note,
               keydown: (event) =>
                 submitOnEnter(
                   event,
