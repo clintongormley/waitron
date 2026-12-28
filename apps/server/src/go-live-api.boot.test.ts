@@ -5,11 +5,10 @@ import { chmod, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { Socket } from "node:net";
 import { join } from "node:path";
-import { DatabaseSync } from "node:sqlite";
 import { TLSSocket } from "node:tls";
 import { eq } from "drizzle-orm";
 import type { Hono } from "hono";
-import { beforeEach, expect, it, onTestFinished, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import {
   dashboardSessions,
   dayCutoverChanges,
@@ -26,7 +25,7 @@ import { readGoLiveSwap } from "@waitron/provisioning";
 import { readRecoveryPackPdf } from "@waitron/recovery-pack/src/read-pack-pdf.js";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError, PERSON_HEADER, VENUE_MODE_HEADER } from "@waitron/shared";
-import { GO_LIVE_DIR, GO_LIVE_PACK_NOTE_FILE, VENUE_FILE } from "@waitron/store";
+import { GO_LIVE_DIR, GO_LIVE_PACK_NOTE_FILE } from "@waitron/store";
 import { request as venue } from "../test/first-fiscal.js";
 import { startServer } from "./boot.js";
 import type { GoLiveKeep } from "./go-live.js";
@@ -47,14 +46,23 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
 }));
 /** What a test puts in place of the wait for a name and of the save, and what it holds each question
  * about the time service with. `confirming` is the first answer to a page that says it has the
- * pack. */
+ * pack. `looks` counts the reads of practice's details for a press. */
 const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
   timeAsked: undefined as (() => Promise<void>) | undefined,
   keep: undefined as GoLiveKeep | undefined,
   packWaitMs: undefined as number | undefined,
   confirming: undefined as ServerResponse | undefined,
+  looks: 0,
 }));
+vi.mock("./go-live-refusals.js", async (original) => {
+  const real = await original<typeof import("./go-live-refusals.js")>();
+  const readDetails: typeof real.readDetails = (deps) => {
+    held.looks += 1;
+    return real.readDetails(deps);
+  };
+  return { ...real, readDetails };
+});
 vi.mock("./go-live.js", async (original) => {
   const { createGoLive: real } = await original<typeof import("./go-live.js")>();
   const createGoLive: typeof real = (deps) => {
@@ -171,8 +179,7 @@ const press = async (status: "saved" | "failed") => {
 it("makes the live restaurant after one press, and answers the press first", LONG, async () => {
   let release!: () => void;
   const waits = new Promise<void>((done) => (release = done));
-  const wait = vi.fn((ms: number) => waits.then(() => clock.advance(ms)));
-  held.wait = wait;
+  held.wait = (ms) => waits.then(() => clock.advance(ms));
   await served(async () => {
     expect(await read(owner)).toEqual(IDLE);
     const both = await Promise.all([1, 2].map(() => box.answer(PATH, pressed(owner))));
@@ -181,16 +188,13 @@ it("makes the live restaurant after one press, and answers the press first", LON
       running,
     ]);
     expect(await taken()).toBe(404);
-    const beside = new DatabaseSync(join(box.stateDir, "venue", VENUE_FILE));
-    onTestFinished(() => beside.close());
-    // The run's own first look is over.
-    await vi.waitFor(() => expect(wait).toHaveBeenCalled(), 30_000);
-    // Looking at practice's details would now refuse the press for the change that waits.
-    beside.exec("insert into day_cutover_changes values ('2099-01-01', '05:00:00')");
+    const { looks } = held;
     const again = await box.answer(PATH, pressed(owner));
-    beside.exec("delete from day_cutover_changes where effective_business_day = '2099-01-01'");
-    release(); // Before the check: the server cannot close while a run is held.
+    const looked = held.looks - looks;
+    release(); // Before the checks: the server cannot close while a run is held.
     expect(again).toEqual(running);
+    expect(looks).toBeGreaterThan(0);
+    expect(looked).toBe(0);
     expect(await ended("saved")).toEqual({
       status: "saved",
       shutdown: { phase: "ready", goLive: true },
