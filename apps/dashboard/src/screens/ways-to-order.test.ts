@@ -16,7 +16,7 @@ import "./ways-to-order.js";
 afterEach(cleanupWidgets);
 afterEach(() => setLocale("en-GB"));
 
-const saveButton = (dialog: Element) =>
+const saveButton = (dialog: ParentNode) =>
   dialog.querySelector<HTMLElementTagNameMap["wt-button"]>("wt-button[data-test=save]")!;
 const mountDialog = (props: Partial<CollectionDialog>) =>
   mountWidget<CollectionDialog>("dashboard-collection-dialog", props);
@@ -555,4 +555,64 @@ it("explains wrong minutes on leaving the field but waits for Save on a blank", 
   await el.updateComplete;
   expect(minutes.error).toBe("");
   expect(saveButton(el.shadowRoot!.querySelector("wt-dialog")!).disabled).toBe(false);
+});
+
+it("edits collection inline and accepts another change after saving", async () => {
+  const save = vi.fn().mockResolvedValue(undefined);
+  const provider: CollectionProvider = {
+    read: async () => view,
+    watch(publish) {
+      publish({ ...view, counters: [view.counters[0]!] });
+      return () => {};
+    },
+    save,
+  };
+  const { el } = await mountDialog({ provider });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("wt-segmented-control")).not.toBeNull();
+  expect(root.querySelector("wt-dialog")).toBeNull();
+  const options = root.querySelector("wt-segmented-control")!.shadowRoot!;
+  await userEvent.click(options.querySelector("button")!);
+  await userEvent.click(saveButton(root));
+  await expect.poll(() => save.mock.calls.length).toBe(1);
+  expect(save).toHaveBeenCalledWith(
+    { ...view.doc, enabled: true, zoneId: "bar", address: "deli" },
+    3,
+  );
+  await userEvent.click(options.querySelector("button[value=off]")!);
+  expect(saveButton(root).disabled).toBe(false);
+  await userEvent.click(root.querySelector('[slot="cancel"]')!);
+  await expect.poll(() => root.querySelector("wt-input")?.value).toBe("deli");
+});
+
+it("shows today's collection times and preserves the pending address through a retry", async () => {
+  let publish!: Parameters<CollectionProvider["watch"]>[0];
+  const current = {
+    ...view,
+    doc: { ...view.doc, enabled: true, zoneId: "bar", address: "deli" },
+    periods: [{ menu: "Lunch", startsAt: "12:00", endsAt: "15:00" }],
+  };
+  const { el } = await mountDialog({
+    provider: {
+      watch(update) {
+        publish = update;
+        publish(current);
+        return () => {};
+      },
+      read: async () => current,
+      save: vi.fn(),
+    },
+  });
+  const root = el.shadowRoot!;
+  await expect.poll(() => root.querySelector("wt-input")).not.toBeNull();
+  expect.soft(root.textContent).toContain("Lunch 12:00–15:00");
+  const input = () => root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input(), "terrace");
+  publish(null, new Error("offline"));
+  await el.updateComplete;
+  await userEvent.click(root.querySelector("[data-first-read-retry]")!);
+  await expect.poll(() => root.querySelector("[data-first-read-retry]")).toBeNull();
+  expect(input().value).toBe("terrace");
+  await userEvent.click(root.querySelector('[slot="cancel"]')!);
+  await expect.poll(() => input().value).toBe("deli");
 });

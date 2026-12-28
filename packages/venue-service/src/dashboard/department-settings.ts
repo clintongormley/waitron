@@ -1,3 +1,4 @@
+import { guard } from "lit/directives/guard.js";
 import { counterZones, tablePayments } from "./department-service-zones.js";
 import { marginInput, sameMargin } from "./department-margin.js";
 import "./floor-plans-screen.js";
@@ -341,11 +342,14 @@ export class DepartmentSettings extends LitElement {
   private get receipt(): ReceiptEditor | undefined {
     return (this.receiptPanel?.firstElementChild ?? undefined) as ReceiptEditor | undefined;
   }
+  private get collectionPanel() {
+    return this.shadowRoot?.querySelector<HTMLElement>("dashboard-collection-dialog");
+  }
   get periods() {
     return this.shadowRoot?.querySelector("periods-list");
   }
   private get scopes() {
-    return [this.scope?.id, this.receipt?.leaveScope, this.periods].filter(
+    return [this.scope?.id, this.receipt?.leaveScope, this.periods, this.collectionPanel].filter(
       (id): id is object => !!id,
     );
   }
@@ -857,7 +861,8 @@ export class DepartmentSettings extends LitElement {
   }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
-    if (this.tab === "periods" || this.tab === "floor-plans") return nothing;
+    if (this.tab === "collection" || this.tab === "periods" || this.tab === "floor-plans")
+      return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
     const { zones, ...errors } = this.shownErrors;
@@ -1079,6 +1084,21 @@ export class DepartmentSettings extends LitElement {
           </section>
           ${counterZones(this.baseline!.zones, draft, this.zoneErrorTab === "service" ? this.zoneError : undefined, this.pending, (rows) => this.changed("zones", rows))}
         </div>
+        ${
+          this.api &&
+          offered.includes("collection") &&
+          (this.tab === "collection" || this.collectionPanel)
+            ? guard(
+                [this.api, this.departmentId],
+                () =>
+                  html`<dashboard-collection-dialog
+                    class="panel"
+                    slot="collection"
+                    .provider=${this.api!.collectionFor(this.departmentId)}
+                  ></dashboard-collection-dialog>`,
+              )
+            : nothing
+        }
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.floor_warnings")}>
             <h2>${t("venue.floor_warnings")}</h2>

@@ -1,4 +1,8 @@
-import { foldForSearch, isCustomerMenuAddress } from "@waitron/shared";
+import {
+  dashboardReadNotice,
+  dashboardReadNoticeStyles,
+} from "../widgets/dashboard-read-notice.js";
+import { formatTimeRange, foldForSearch, isCustomerMenuAddress } from "@waitron/shared";
 import { onlineAddressInput } from "../widgets/online-address-input.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
@@ -33,6 +37,7 @@ type Change = CustomEvent<{ value: string }>;
 export class CollectionDialog extends LitElement {
   static override styles = [
     baseStyles,
+    dashboardReadNoticeStyles,
     css`
       .fields,
       .pair {
@@ -53,6 +58,40 @@ export class CollectionDialog extends LitElement {
       }
     `,
   ];
+  @property({ attribute: false }) provider?: CollectionProvider;
+  #stop?: () => void;
+  @state() private failure?: { error: unknown };
+  #latest?: CollectionView;
+  override willUpdate(changes: Map<PropertyKey, unknown>) {
+    if (changes.has("provider")) {
+      this.#close();
+      this.#latest = undefined;
+      this.#watch();
+    }
+  }
+  #watch() {
+    this.#stop?.();
+    this.failure = undefined;
+    const provider = this.provider;
+    if (!provider) return;
+    this.read = provider.read;
+    this.save = provider.save;
+    this.#stop = provider.watch((view, error) => {
+      this.failure = view ? undefined : { error };
+      if (!view) return;
+      this.#latest = view;
+      if (!this.draft) this.show(view, this);
+      else if (!this.saving && !this.#leave?.scope.isDirty()) this.#apply(view);
+    });
+  }
+  #apply(view: CollectionView) {
+    this.#view = view;
+    this.draft = this.#draft(view);
+    this.#leave!.scope.commit(this.draft);
+    this.#feedback.reset();
+    this.error = "";
+    this.taken = false;
+  }
   @property({ attribute: false }) read!: CollectionProvider["read"];
   @property({ attribute: false }) save!: CollectionProvider["save"];
   @state() private draft?: Draft;
@@ -118,6 +157,7 @@ export class CollectionDialog extends LitElement {
     this.saving = false;
   }
   override disconnectedCallback() {
+    this.#stop?.();
     this.#close();
     super.disconnectedCallback();
   }
@@ -161,20 +201,23 @@ export class CollectionDialog extends LitElement {
     this.error = "";
     try {
       const address = d.enabled ? d.address.toLowerCase() : this.#view.doc.address;
-      await this.save(
-        {
-          ...(address && { address }),
-          enabled: d.enabled,
-          zoneId: d.zoneId || null,
-          preparationMinutes: Number(d.preparationMinutes),
-          intervalMinutes: Number(d.intervalMinutes),
-          limit: Number(d.limit),
-        },
-        this.#view.revision,
-      );
+      const doc = {
+        ...(address && { address }),
+        enabled: d.enabled,
+        zoneId: d.zoneId || null,
+        preparationMinutes: Number(d.preparationMinutes),
+        intervalMinutes: Number(d.intervalMinutes),
+        limit: Number(d.limit),
+      };
+      await this.save(doc, this.#view.revision);
       if (scope !== this.#leave?.scope) return;
       scope.commit(d);
-      this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
+      if (this.provider) {
+        this.saving = false;
+        if (!this.#latest || this.#latest.revision <= this.#view.revision)
+          this.#latest = { ...this.#view, doc };
+        this.#apply(this.#latest);
+      } else this.renderRoot.querySelector("wt-dialog")?.closeAfter("saved");
     } catch (error) {
       if (scope !== this.#leave?.scope) return;
       const code = codeOf(error);
@@ -207,7 +250,10 @@ export class CollectionDialog extends LitElement {
   }
   override render() {
     const d = this.draft;
-    if (!d) return nothing;
+    const notice = this.failure
+      ? dashboardReadNotice(this.failure.error, () => this.#watch(), t("collection.read_failed"))
+      : nothing;
+    if (!d) return notice;
     const invalid = this.#invalid(d);
     if (!this.#feedback.attempted) {
       invalid.zoneId = false;
@@ -216,19 +262,7 @@ export class CollectionDialog extends LitElement {
         if (!d[key].trim() || !this.#feedback.checksNumber(key)) invalid[key] = false;
     }
     const action = saveActionState(this.#leave?.scope);
-    return html`<wt-dialog
-      open
-      form-width
-      heading=${t("collection.title")}
-      .opener=${this.#opener}
-      .dismissible=${!this.saving}
-      .beforeClose=${this.#beforeClose}
-      @wt-close=${(event: Event) => {
-        event.stopPropagation();
-        this.#close();
-        this.dispatchEvent(new Event("closed"));
-      }}
-    >
+    const fields = html`
       <div
         class="fields"
         @keydown=${(event: KeyboardEvent) => submitOnEnter(event, this.renderRoot.querySelector<HTMLElement>("[data-test=save]"))}
@@ -285,14 +319,22 @@ export class CollectionDialog extends LitElement {
               ></wt-number-stepper>`,
           )}
         </div>
+        ${
+          this.provider && d.enabled && this.#view.periods.length
+            ? html`<section>
+                <h3>${t("hours.today")}</h3>
+                ${this.#view.periods.map((p) => html`<div>${p.menu} ${formatTimeRange(p.startsAt, p.endsAt)}</div>`)}
+              </section>`
+            : nothing
+        }
         ${d.enabled ? onlineAddressInput("address", d.address, false, this.saving, this.taken ? t("collection.address_taken") : invalid.address ? codeMessage("customer_menu.address_invalid") : "", (address) => this.#edit({ address })) : nothing}
       </div>
-      <wt-form-actions slot="footer" .error=${this.error}>
+      <wt-form-actions slot=${this.provider ? "" : "footer"} .error=${this.error}>
         <wt-button
           slot="cancel"
           variant="secondary"
           ?disabled=${this.saving}
-          @click=${() => void this.renderRoot.querySelector("wt-dialog")?.requestClose("cancel")}
+          @click=${() => (this.provider ? this.#apply(this.#latest ?? this.#view) : void this.renderRoot.querySelector("wt-dialog")?.requestClose("cancel"))}
           >${t("action.cancel")}</wt-button
         >
         <wt-button
@@ -304,6 +346,22 @@ export class CollectionDialog extends LitElement {
           >${t("action.save")}</wt-button
         >
       </wt-form-actions>
+    `;
+    if (this.provider) return html`${notice}${fields}`;
+    return html`<wt-dialog
+      open
+      form-width
+      heading=${t("collection.title")}
+      .opener=${this.#opener}
+      .dismissible=${!this.saving}
+      .beforeClose=${this.#beforeClose}
+      @wt-close=${(event: Event) => {
+        event.stopPropagation();
+        this.#close();
+        this.dispatchEvent(new Event("closed"));
+      }}
+    >
+      ${fields}
     </wt-dialog>`;
   }
 }

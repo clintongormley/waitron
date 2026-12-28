@@ -1,3 +1,4 @@
+import { collection } from "./collection.js";
 import type { DeleteImpact, Dining, DiningPolicy, TableWarningMinutes } from "@waitron/shared";
 import type { FloorPlanSetDeleteImpact, FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import type { LocalDate } from "../hours-types.js";
@@ -171,6 +172,10 @@ export class VenueServiceApi {
   ) {
     this.openingHours = new OpeningHoursApi(request, liveData);
     this.#watches = new ModelWatches(liveData);
+  }
+
+  collectionFor(departmentId: string) {
+    return collection.create({ request: this.request, liveData: this.liveData }, departmentId);
   }
 
   getZoneDeleteImpact(id: string): Promise<DeleteImpact> {
