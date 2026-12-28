@@ -17,12 +17,8 @@ import {
   expectStartAgainRefused,
 } from "../test/start-again-deleted.js";
 import { heldSetup } from "../test/held-setup-database.js";
-import { Socket } from "node:net";
-import { TLSSocket } from "node:tls";
-import { Hono } from "hono";
 import { readFile, writeFile } from "node:fs/promises";
 import { expect, it } from "vitest";
-import { mountFirstSetupResolutionApi } from "./setup-first-fiscal-api.js";
 
 import { cutAfterFirstPage, damageIndexes, damagePages } from "../test/damaged-database.js";
 
@@ -102,35 +98,6 @@ it("a damaged recovery-key record beside a damaged database: Start again needs b
   ).resolves.toBeUndefined();
   await expectStartAgainDeleted(f.roots);
   await noConfirmations(f);
-});
-
-it("the Start again route passes confirmUnreadableDatabase on: confirming a damaged database over HTTPS starts again", async () => {
-  const f = await heldSetup();
-  damagePages(venueDb(f), "opening_hours");
-  const { ids, actions } = await withoutSignIn(f);
-  const shown = await actions.startAgainSummary(ids);
-  expect(shown).toMatchObject({ databaseUnreadable: true });
-  const app = new Hono();
-  mountFirstSetupResolutionApi(app, f.host, () => {}, {
-    startAgain: actions.startAgainFirstSetup,
-  });
-  const socket = new TLSSocket(new Socket());
-  try {
-    const response = await app.request(
-      "https://box.test/setup-api/first-setup/resolution/start-again",
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...ids, confirmUnreadableDatabase: { shown } }),
-      },
-      { incoming: { socket } },
-    );
-    expect(await response.json()).toEqual({ restarting: true });
-    expect(response.status).toBe(200);
-  } finally {
-    socket.destroy();
-  }
-  await expectStartAgainDeleted(f.roots);
 });
 
 it("a held database whose invoice table is damaged, with no sale: the summary says it cannot be read, the fiscal module's own reader failed with code 11, and Start again with that confirmation deletes it", async () => {

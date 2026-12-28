@@ -43,7 +43,7 @@ describe("maskPath", () => {
     "/setup-api/discovery",
     "/setup-api/cloud/sign-in/address-lookup",
     "/setup-api/cloud-recovery/preview",
-    "/setup-api/first-setup/resolution/start-again/summary",
+    "/setup-api/first-setup/resolution/recover",
     "/setup-api/join/confirm",
     "/setup-api/recovery/stage/discard",
     "/setup-api/restore-bucket/preview",

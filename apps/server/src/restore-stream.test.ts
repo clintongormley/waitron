@@ -2516,6 +2516,7 @@ describe("stageStreamRestore (the setup wizard's path)", () => {
     const original = await stat(source);
     const venueDir = await fresh("waitron-busy-staged-venue-");
     await writeFile(join(venueDir, "venue.db"), "previous database");
+    await suite.node.archiveTo(join(venueDir, "node.db"));
     await writeFile(join(deps.stateDir, "trading.env"), "previous identity");
     bulkReadGuard.stateDir = deps.stateDir;
     const lock = new DatabaseSync(join(venueDir, "venue.lock"));

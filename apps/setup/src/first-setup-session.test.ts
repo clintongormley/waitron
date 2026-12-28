@@ -446,6 +446,19 @@ describe("first setup tab ownership", () => {
     expect(third.session.state).toEqual(initial);
   });
 
+  it("keeps the public repair warning only while the box needs recovery", async () => {
+    let repair = true;
+    const { session } = create(() =>
+      json(repair ? { claimed: true, resolution: true, mayHaveSales: true } : { claimed: false }),
+    );
+    await session.open();
+    await session.refresh();
+    expect(session.mayHaveSales).toBe(true);
+    repair = false;
+    await session.refresh();
+    expect(session.mayHaveSales).toBeUndefined();
+  });
+
   it("a saved key the box answers from its repair page is dropped, and the tab reads as holding none", async () => {
     const first = create(claim);
     await first.session.open();
@@ -566,12 +579,18 @@ describe("first setup tab ownership", () => {
     let answers = 0;
     const next = create((path) => {
       if (ends(path, "status"))
-        return json(++answers === 1 ? { claimed: true, resolution: true } : { claimed: false });
+        return json(
+          ++answers === 1
+            ? { claimed: true, resolution: true, mayHaveSales: false }
+            : { claimed: false },
+        );
       return json({ state: replacement, capability: "B".repeat(43), ownerGeneration: 1 });
     });
     await next.session.open();
     await next.session.refresh();
+    expect(next.session.mayHaveSales).toBe(false);
     await next.session.refresh();
+    expect(next.session.mayHaveSales).toBeUndefined();
     expect(next.session.recoveryRequired).toBe(false);
     await next.session.claim(venue);
     expect(next.session.state?.attemptId).toBe(replacement.attemptId);

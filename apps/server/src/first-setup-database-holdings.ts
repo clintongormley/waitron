@@ -51,7 +51,7 @@ const readFailed = (reason: string, failure?: unknown): never => {
  * SQLite's primary code 11 (corrupt) or 26 (not a database), or a table a reader expects missing
  * (a part-applied setup, a 0-byte file); anything else is not damage.
  */
-const damageOf = (error: unknown): Damage | undefined => {
+export const damageOf = (error: unknown): Damage | undefined => {
   const { errcode, message } = (error ?? {}) as { errcode?: unknown; message?: unknown };
   if (typeof errcode !== "number") return undefined;
   const primary = errcode & 0xff;
@@ -74,6 +74,7 @@ const codeOf = (error: unknown) => {
 export async function readSetupDatabase(
   roots: Pick<FirstSetupRoots, "stateDir" | "venueDir">,
   modules: readonly WaitronModule[],
+  onFullestRead?: (connection: DatabaseSync) => Promise<void>,
 ): Promise<SetupDatabaseRead> {
   const database = join(roots.venueDir, VENUE_FILE);
   let scratch: string | undefined;
@@ -134,7 +135,16 @@ export async function readSetupDatabase(
     // too.
     const holdings =
       opened.kind === "wal" ? larger(read, await readMainFile(database, modules)) : read;
-    if (damage === undefined) return { kind: "read", holdings };
+    if (damage === undefined) {
+      // An older log can hide both newer sales and their acceptance.
+      if (
+        read.kept === holdings.kept &&
+        read.records === holdings.records &&
+        read.accepted === holdings.accepted
+      )
+        await onFullestRead?.(connection);
+      return { kind: "read", holdings };
+    }
     // Another database's journal rolled into the copy fails an intact database in the same way.
     if (journal) notReady(`journal beside a damaged read: ${damage}`);
     // An invoice committed only into the -wal may be unreadable through the damaged main file. A

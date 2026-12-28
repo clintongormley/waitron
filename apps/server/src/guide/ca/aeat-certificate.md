@@ -39,9 +39,7 @@ Si el servidor no ha pogut comprovar el certificat, torna a prémer **Següent**
 **Desa** a la finestra de substitució. Si la comprovació no acaba després de diversos intents,
 torna a exportar el certificat amb un xifratge modern o tria un altre fitxer.
 
-Si la configuració s’ha aturat durant l’activació, tria **Torna a connectar**
-i després **Torna a començar**. Aquesta última opció esborra la configuració incompleta perquè
-puguis tornar a introduir les dades.
+Si la configuració s’atura durant l’activació, segueix [els passos de recuperació](backup-recovery.md#interrupted-setup).
 
 ## Repeteix la comprovació a Ajustos del local {#dashboard-check}
 

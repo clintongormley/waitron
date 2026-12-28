@@ -21,11 +21,11 @@ import {
   unreadableSetupReply,
   type FirstSetupNoReply,
 } from "./first-setup-reply-words.js";
-import { readWipeSummary, sendWipe, wipeRefusal, type WipeRefusal } from "./start-again-wipe.js";
+import { SetupRecovery, takeRecoveryDestination } from "./screens/setup-recovery.js";
+import { wipeRefusal, type WipeRefusal } from "./start-again-wipe.js";
 import type {
   FirstSetupInspection,
   FirstSetupResolutionSnapshot,
-  StartAgainSummary,
 } from "./api/first-setup-types.js";
 import "./screens/initial-setup-screen.js";
 import { initialOwnerWords } from "./i18n/initial-owner-strings.js";
@@ -519,6 +519,7 @@ registerIcons(DROPDOWN_ICONS);
 @customElement("setup-app")
 export class SetupApp extends LitElement {
   static override styles = [
+    SetupRecovery.styles,
     readStyles,
     insideCardStyles,
     baseStyles,
@@ -951,12 +952,8 @@ export class SetupApp extends LitElement {
     this.#firstSession = undefined;
     this.firstOwnerBusy = this.#reconnecting = false;
     this.firstInspection = undefined;
-    this.firstRestartConfirm = false;
-    this.firstRetireConfirmed = false;
-    this.firstRestarting = false;
     this.firstStopped = false;
     this.#closeWipe();
-    this.#afterWipe = undefined;
     this.firstWipeError = undefined;
     ++this.#cloudRecoveryAttempt;
     this.cloudRecoveryBusy = false;
@@ -1143,12 +1140,16 @@ export class SetupApp extends LitElement {
       const first = await this.api.firstSetupStatus();
       if (!this.isConnected || generation !== this.#connectionGeneration) return;
       this.connectionFailure = undefined;
+      const destination = takeRecoveryDestination(first);
       if (first.claimed || first.conflict) {
         await this.#resumeFirstSession(
           () => this.isConnected && generation === this.#connectionGeneration,
         );
       } else if (status.interruptedAdopt !== undefined) {
         this.#offerReset(status.interruptedAdopt.contactUrl);
+      } else if (destination) {
+        this.#recoveryJoin = destination === "connect";
+        this.screen = destination;
       } else if (
         !this.#resumeCloudSignIn() &&
         this.screen === "connection" &&
@@ -1261,14 +1262,23 @@ export class SetupApp extends LitElement {
 
   #joinAbort = new AbortController();
 
+  #recoveryJoin = false;
   #connectBackScreen: "mode" | "role" = "role";
 
   override willUpdate(changed: PropertyValues): void {
+    if (
+      (changed.has("screen") || changed.has("firstInspection")) &&
+      this.screen === "first-owner" &&
+      this.firstInspection &&
+      this.#firstSession?.mayHaveSales
+    )
+      void this.#focusAfterUpdate("recovery-title");
     // The connection screen's Join question must not outlive the screen that asked it.
     if (!changed.has("screen")) return;
     if (this.screen !== "connection") this.#joinAbort.abort();
     const from = changed.get("screen") as Screen | undefined;
     if (from !== this.screen) diag.record("info", "nav", { screen: this.screen });
+    if (this.screen !== "connect") this.#recoveryJoin = false;
     if (this.screen === "connect" && (from === "mode" || from === "role"))
       this.#connectBackScreen = from;
     this.#startVenueNameReads();
@@ -1515,18 +1525,10 @@ export class SetupApp extends LitElement {
   @state() private firstReady = false;
   @state() private firstOfferings: { module: string; version: string }[] = [];
   @state() private firstInspection?: FirstSetupInspection;
-  @state() private firstRestartConfirm = false;
-  @state() private firstRetireConfirmed = false;
-  @state() private firstRestarting = false;
   /** Start again or Recover pressed on the ordinary server: the setup must be stopped first (D2). */
   @state() private firstStopConfirm = false;
   @state() private firstStopped = false;
-  /** What Start again's confirmation shows; the send stops if the box's summary differs from it. */
-  @state() private firstWipeSummary?: StartAgainSummary;
-  /** Which button the person last pressed: it picks the words drawn; both send the same request. */
   @state() private firstWipeKind: "start-again" | "recover" = "start-again";
-  /** Which wipe the box restarted for, so Reconnect opens that choice's first screen; a reload forgets it. */
-  #afterWipe?: "start-again" | "recover";
   @state() private firstWipeError?: Message;
   /** The box's refusal of Start again, drawn in Start again's place until Reconnect reads the setup again. */
   @state() private firstStartAgainRefused?: WipeRefusal;
@@ -1552,7 +1554,6 @@ export class SetupApp extends LitElement {
       if (session.state || !statusReadUnusable(error)) throw error;
       inspect = true;
     }
-    if (inspect || session.recoveryRequired || session.state) this.#afterWipe = undefined;
     if (inspectsAttempt(session, inspect)) {
       const inspection = await this.api.inspectFirstSetupResolution();
       if (this.isConnected && this.#firstSession === session) this.firstInspection = inspection;
@@ -1805,7 +1806,12 @@ export class SetupApp extends LitElement {
   }
   #readError(error: unknown, reason: FirstSetupNoReply) {
     this.firstOwnerError =
-      error instanceof TypeError ? unreachableWords : this.#describeRepairError(error, reason);
+      this.#firstSession?.mayHaveSales !== undefined &&
+      (error as ApiError | undefined)?.code === "storage.disk_full"
+        ? say("shell.configuration.disk_full")
+        : error instanceof TypeError
+          ? unreachableWords
+          : this.#describeRepairError(error, reason);
     if ((error as ApiError | undefined)?.code !== "setup.attempt_conflict")
       this.#ownerReadFailure = this.firstOwnerError;
   }
@@ -1823,18 +1829,10 @@ export class SetupApp extends LitElement {
   }
   #closeWipe(): void {
     this.firstStopConfirm = false;
-    this.firstWipeSummary = undefined;
-    this.firstRestartConfirm = false;
-    this.firstRetireConfirmed = false;
   }
-  /**
-   * Start again or Recover from backup: the confirmation is drawn from what the box says now, never
-   * from what the page read before.
-   */
   async #openWipeConfirmation(kind: "start-again" | "recover"): Promise<void> {
     if (this.firstOwnerBusy) return;
     this.firstWipeKind = kind;
-    const stop = this.#firstSession?.repairPage !== true;
     const generation = ++this.#firstGeneration;
     const current = () => this.isConnected && generation === this.#firstGeneration;
     this.firstOwnerBusy = true;
@@ -1845,16 +1843,8 @@ export class SetupApp extends LitElement {
       if (!current()) return;
       this.firstInspection = inspection;
       if (!wipeOffered(inspection)) return;
-      if (stop) {
-        this.firstStopConfirm = true;
-        void this.#focusAfterUpdate("cancel-stop");
-        return;
-      }
-      const summary = await readWipeSummary(this.api, this.#firstResolutionSnapshot());
-      if (!current()) return;
-      this.firstWipeSummary = summary;
-      this.firstRestartConfirm = true;
-      void this.#focusAfterUpdate("retire-confirmed");
+      this.firstStopConfirm = true;
+      void this.#focusAfterUpdate("cancel-stop");
     } catch (error) {
       if (!current()) return;
       this.#closeWipe();
@@ -1863,9 +1853,7 @@ export class SetupApp extends LitElement {
         this.firstStartAgainRefused = refusal;
         void this.#focusAfterUpdate("start-again-refused");
       } else {
-        this.firstWipeError = stop
-          ? this.#describeStopError(error, "read")
-          : this.#describeWipeError(error, false);
+        this.firstWipeError = this.#describeStopError(error, "read");
       }
     } finally {
       if (current()) this.firstOwnerBusy = false;
@@ -1882,55 +1870,6 @@ export class SetupApp extends LitElement {
     if (active && !screen?.contains(active)) return;
     const el = this.shadowRoot?.querySelector<HTMLElement>(`[data-test="${name}"]`);
     (el?.shadowRoot?.querySelector<HTMLElement>("button") ?? el)?.focus();
-  }
-  async #sendWipeFirstSetup(): Promise<void> {
-    const shown = this.firstWipeSummary;
-    const inspection = this.firstInspection;
-    if (this.firstOwnerBusy || !this.firstRetireConfirmed || !shown || !inspection) return;
-    const generation = ++this.#firstGeneration;
-    const current = () => this.isConnected && generation === this.#firstGeneration;
-    this.firstOwnerBusy = true;
-    this.firstWipeError = undefined;
-    this.#afterWipe = this.firstWipeKind;
-    let sent = false;
-    try {
-      await sendWipe(this.api, this.#firstResolutionSnapshot(), inspection.database, shown, () => {
-        sent = true;
-      });
-      if (!current()) return;
-      this.#closeWipe();
-      this.firstRestarting = true;
-      await this.#firstSession?.dispose();
-      this.#firstSession = undefined;
-    } catch (error) {
-      if (!current()) return;
-      const code = (error as { code?: unknown })?.code;
-      const refusal = wipeRefusal(error);
-      if (refusal !== undefined || code === "setup.attempt_conflict") this.#afterWipe = undefined;
-      // The summary showed no kept records, and an attempt conflict here means the summary or the
-      // inspection changed after the page read them.
-      if (refusal === "kept-records" || code === "setup.attempt_conflict") {
-        this.#closeWipe();
-        this.firstWipeError = () => initialOwnerWords(currentLocale()).heldChanged;
-        void this.#focusAfterUpdate(
-          this.firstWipeKind === "recover" ? "recover-backup" : "start-again",
-        );
-      } else if (refusal !== undefined) {
-        this.#closeWipe();
-        this.firstStartAgainRefused = refusal;
-        void this.#focusAfterUpdate("start-again-refused");
-      } else this.firstWipeError = this.#describeWipeError(error, sent);
-    } finally {
-      if (current()) this.firstOwnerBusy = false;
-    }
-  }
-  #describeWipeError(error: unknown, sent: boolean): Message {
-    if (unreadableSetupReply(error)) {
-      const message = sent ? "wipeUnanswered" : "wipeReadUnanswered";
-      return () => initialOwnerWords(currentLocale())[message];
-    }
-    const key = repairErrorKey(error);
-    return say(typeof key === "string" ? key : "shell.provision.failed");
   }
   async #stopFirstSetup(): Promise<void> {
     if (this.firstOwnerBusy || !this.firstStopConfirm) return;
@@ -1995,7 +1934,6 @@ export class SetupApp extends LitElement {
     const generation = ++this.#firstGeneration;
     try {
       this.firstInspection = undefined;
-      this.firstRestarting = false;
       this.firstStopped = false;
       this.#closeWipe();
       this.firstWipeError = undefined;
@@ -2011,7 +1949,6 @@ export class SetupApp extends LitElement {
         inspect = true;
       }
       const unclaimed = !inspect && !session.state && !session.recoveryRequired;
-      if (!unclaimed) this.#afterWipe = undefined;
       if (inspectsAttempt(session, inspect)) {
         const inspection = await this.api.inspectFirstSetupResolution();
         if (!this.isConnected || generation !== this.#firstGeneration) return;
@@ -2030,14 +1967,7 @@ export class SetupApp extends LitElement {
         if (!this.isConnected || generation !== this.#firstGeneration) return;
         this.#firstSession = undefined;
         this.screen =
-          this.#afterWipe === "recover"
-            ? "role"
-            : this.#afterWipe === "start-again"
-              ? "mode"
-              : this.#checkingCertificateBeforeVenue && this.#certificateFirst
-                ? "cert"
-                : "venue";
-        this.#afterWipe = undefined;
+          this.#checkingCertificateBeforeVenue && this.#certificateFirst ? "cert" : "venue";
       }
     } catch (error) {
       if (!this.isConnected || generation !== this.#firstGeneration) return;
@@ -3022,9 +2952,52 @@ export class SetupApp extends LitElement {
       ></setup-about-sheet>`;
   }
 
+  #recovery = new SetupRecovery();
   #renderFirstOwner(): TemplateResult {
     const t = initialOwnerWords(currentLocale());
-    const restarting = this.firstRestarting || this.firstStopped;
+    const sales = this.#firstSession?.mayHaveSales;
+    if (sales !== undefined && (this.#firstSession?.moveUnavailable || !this.firstInspection)) {
+      const reading = this.firstOwnerBusy && this.#reconnecting;
+      const notice = reading
+        ? this.#ownerLoading.render()
+        : failedRead(
+            this.firstOwnerError?.() ??
+              (this.#firstSession?.diskFull
+                ? say("shell.configuration.disk_full")()
+                : t.statusUnreadable),
+            () => this.#reconnectFirstSetup(),
+            this.firstOwnerError === unreachableWords,
+          );
+      return html`<section data-test="screen-first-owner">
+        <h1>
+          ${!sales ? t.setupStopped : this.#firstSession?.salesReadable === false ? t.restaurantClosed : t.didNotStart}
+        </h1>
+        ${notice}
+      </section>`;
+    }
+    const snapshot = this.firstInspection;
+    const session = this.#firstSession;
+    const focus = this.#focusAfterUpdate.bind(this);
+    if (sales !== undefined && snapshot && session)
+      return this.#recovery.render(this, snapshot, sales, session, focus, (screen, box) => {
+        if (screen === "retry" || screen === "changed") {
+          this.#recovery = new SetupRecovery(screen === "retry" ? "failed" : "changed");
+          void this.#reconnectFirstSetup();
+          return;
+        }
+        if (box) this.#applyStatus(box);
+        if (screen === "connection")
+          this.connectionFailure = {
+            message: () => initialOwnerWords(currentLocale()).secureSetup,
+            canRetry: true,
+          };
+        void this.#firstSession?.dispose();
+        this.#firstSession = this.firstInspection = undefined;
+        this.#recoveryJoin = screen === "connect";
+        this.#recovery = new SetupRecovery();
+        this.screen = screen;
+      });
+    const restarting = this.firstStopped;
     const state = this.#firstSession?.state;
     const missing = this.firstInspection?.database === "missing";
     const inspection =
@@ -3035,9 +3008,6 @@ export class SetupApp extends LitElement {
       inspection !== undefined &&
       !restarting &&
       (this.#firstSession?.keyRefused === true || notCarriedOn(state));
-    const summary = this.firstWipeSummary;
-    const ask = missing ? summary : undefined;
-    const confirmOpen = this.firstRestartConfirm && summary !== undefined;
     const refused = this.firstStartAgainRefused;
     const offered = inspection !== undefined && wipeOffered(inspection);
     const refusalWords = {
@@ -3075,8 +3045,6 @@ export class SetupApp extends LitElement {
       @click=${() => void this.#openWipeConfirmation("start-again")}
       >${t.startAgain}</wt-button
     >`;
-    const noInvoiceFound =
-      !missing && summary?.databaseUnreadable !== true && summary?.reached !== "unknown";
     const recoverBackup = html`<wt-button
       data-test="recover-backup"
       variant="secondary"
@@ -3084,61 +3052,6 @@ export class SetupApp extends LitElement {
       @click=${() => void this.#openWipeConfirmation("recover")}
       >${t.recoverBackup}</wt-button
     >`;
-    const cancelStartAgain = html`<wt-button
-      slot="cancel"
-      data-test="cancel-start-again"
-      variant="secondary"
-      ?disabled=${this.firstOwnerBusy}
-      @click=${() => this.#cancelWipe()}
-      >${t.cancel}</wt-button
-    >`;
-    const recovering = confirmOpen && this.firstWipeKind === "recover";
-    const startAgainConfirm = !confirmOpen
-      ? nothing
-      : html`${
-            summary.reached === "unknown"
-              ? html`<p data-test="setup-record-damaged">${t.setupRecordDamaged}</p>`
-              : nothing
-          }${
-            summary.recoveryRecordDamaged === true
-              ? html`<p data-test="recovery-record-damaged">${t.recoveryRecordDamaged}</p>`
-              : nothing
-          }${
-            summary.databaseUnreadable === true
-              ? html`<p data-test="setup-database-unreadable">${t.setupDatabaseUnreadable}</p>`
-              : nothing
-          }
-          ${
-            recovering
-              ? html`<p data-test="recover-deletes">
-                  ${noInvoiceFound ? `${t.recoverDeletes} ${t.noInvoiceSent} ${t.recoverThen}` : `${t.recoverDeletes} ${t.recoverThen}`}
-                </p>`
-              : html`<p data-test="start-again-deletes">
-                  ${noInvoiceFound ? `${t.heldLost} ${t.noInvoiceSent}` : t.heldLost}
-                </p>`
-          }
-          <label
-            ><input
-              data-test="retire-confirmed"
-              name=${missing ? "missing-database-confirmed" : "retire-setup"}
-              type="checkbox"
-              .checked=${this.firstRetireConfirmed}
-              ?disabled=${this.firstOwnerBusy}
-              @change=${(event: Event) => {
-                this.firstRetireConfirmed = (event.currentTarget as HTMLInputElement).checked;
-              }}
-            />${missing ? t.missingConfirm : recovering ? t.retireRecover : t.retireConfirmed}</label
-          >
-          <wt-form-actions .error=${this.firstWipeError?.() ?? ""}>
-            ${cancelStartAgain}
-            <wt-button
-              data-test=${recovering ? "confirm-recover" : "confirm-start-again"}
-              variant=${this.firstRetireConfirmed || this.firstOwnerBusy ? "danger" : "secondary"}
-              ?disabled=${!this.firstRetireConfirmed || this.firstOwnerBusy}
-              @click=${() => void this.#sendWipeFirstSetup()}
-              >${recovering ? t.recoverBackup : t.startAgain}</wt-button
-            >
-          </wt-form-actions>`;
     const stopConfirm = html`<p data-test="stop-asks">${t.stopAsk}</p>
       <wt-form-actions .error=${this.firstWipeError?.() ?? ""}>
         <wt-button
@@ -3158,7 +3071,7 @@ export class SetupApp extends LitElement {
         >
       </wt-form-actions>`;
     const wipeError =
-      !confirmOpen && !this.firstOwnerBusy && this.firstWipeError
+      !this.firstStopConfirm && !this.firstOwnerBusy && this.firstWipeError
         ? html`<wt-form-actions .error=${this.firstWipeError()}></wt-form-actions>`
         : nothing;
     const refusal =
@@ -3167,7 +3080,7 @@ export class SetupApp extends LitElement {
         : nothing;
     return html`<section data-test="screen-first-owner">
       <h1>${inspection && !restarting ? t.interrupted : t.heading}</h1>
-      ${restarting ? html`<p role="status">${this.firstStopped ? t.stopped : t.restarting}</p>` : nothing}
+      ${restarting ? html`<p role="status">${t.stopped}</p>` : nothing}
       ${missing ? html`<p data-test="missing-database">${t.missingDatabase}</p>` : nothing}
       ${noLongerHeld ? html`<p data-test="owner-required">${say("shell.first_setup.owner_required")()}</p>` : nothing}
       ${this.firstOwnerBusy ? (this.#reconnecting ? this.#ownerLoading.render() : html`<p role="status">${t.waiting}</p>`) : nothing}
@@ -3175,27 +3088,8 @@ export class SetupApp extends LitElement {
         inspection && !restarting
           ? this.firstStopConfirm
             ? stopConfirm
-            : ask
-              ? html`<p>${t.missingAsk}</p>
-                  <ul data-test="missing-reached">
-                    <li>
-                      ${
-                        ask.reached === "fiscal-started"
-                          ? t.reachedFiscalStarted
-                          : ask.reached === "fiscal-finished"
-                            ? t.reachedFiscalFinished
-                            : t.reachedNotStarted
-                      }
-                    </li>
-                  </ul>
-                  ${recovering ? nothing : html`<p>${t.missingBackup}</p>`}
-                  <div class="missing-actions" data-test="missing-actions">
-                    ${recovering ? nothing : recoverBackup}${confirmOpen ? nothing : startAgain}
-                  </div>
-                  ${startAgainConfirm} ${wipeError}`
-              : html`${refused === undefined && !confirmOpen ? startAgain : nothing} ${refusal}
-                ${startAgainConfirm}
-                ${refused === undefined && !recovering ? recoverBackup : nothing} ${wipeError}`
+            : html`${refused === undefined ? startAgain : nothing} ${refusal}
+              ${refused === undefined ? recoverBackup : nothing} ${wipeError}`
           : nothing
       }
       ${state?.status === "abandoned" ? html`<p>${t.retired}</p>` : nothing}
@@ -3375,6 +3269,7 @@ export class SetupApp extends LitElement {
       case "connect":
         return html`<setup-connect-screen
           data-test="screen-connect"
+          .focusTitle=${this.#recoveryJoin}
           .backScreen=${this.#connectBackScreen}
           .api=${this.#joinApi}
           .handle=${this.#joinValue(JOIN_HANDLE_KEY)}

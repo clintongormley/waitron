@@ -72,6 +72,7 @@ describe("selected-hour admission before archive placement", () => {
             },
       );
       await writeFile(join(f.roots.venueDir, "venue.db"), "original destination database");
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       await writeFile(join(f.roots.stateDir, "trading.env"), "original destination identity");
       await expect(runStagedRestore(f.restore)).rejects.toMatchObject({
         code: "promotion.break_glass_invalid",
@@ -107,6 +108,7 @@ describe("selected-hour admission before archive placement", () => {
   it("checks fresh isolation before replacing the destination or its identity", async () => {
     const f = await archiveHost();
     await writeFile(join(f.roots.venueDir, "venue.db"), "original destination database");
+    await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
     await writeFile(join(f.roots.stateDir, "trading.env"), "original destination identity");
     f.isolation.oldMachineOffline = false;
     await expect(
@@ -130,6 +132,7 @@ describe("selected-hour admission before archive placement", () => {
   it("refuses another encrypted archive with the same database and key before replacement", async () => {
     const f = await archiveHost();
     await writeFile(join(f.roots.venueDir, "venue.db"), "original destination database");
+    await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
     const artifact = encryptArtifact(
       decryptArtifact(f.restore.artifact, "archive password"),
       "archive password",
@@ -152,6 +155,7 @@ describe("selected-hour admission before archive placement", () => {
     async (kind) => {
       const f = await archiveHost();
       await suite.db.archiveTo(join(f.roots.venueDir, "venue.db"));
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       const before = await suite.db.select(seriesWithNextNumber).from(invoiceSeries);
       const modules = f.options.modules.map((module) =>
         module.name !== binding.module

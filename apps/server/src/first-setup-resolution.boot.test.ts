@@ -9,6 +9,8 @@ import * as entry from "./node-entry.js";
 import { FRESH } from "./recovery-state.js";
 import { firstFiscalFixture } from "../test/first-fiscal.js";
 import {
+  createFirstSetupCoordinator,
+  createFirstSetupStore,
   readStartAgainChoices,
   START_AGAIN_MARKER_FILE,
   START_AGAIN_SET_ASIDE_DIR,
@@ -76,6 +78,26 @@ const stopped = () => Promise.resolve({ close: async () => {} });
 /** Keeps the start's free-space step out of cases that do not test it, whatever the temp folder holds. */
 const plentyOfSpace = async () => ({ bavail: Number.MAX_SAFE_INTEGER, frsize: 1 });
 
+it("a journal before commitment stops trading without warning about lost sales", async () => {
+  const base = await mkdtemp(join(tmpdir(), "setup-journal-"));
+  dirs.push(base);
+  const { roots, attemptId } = await startAgainAttempt(base);
+  await rm(join(roots.venueDir, START_AGAIN_MARKER_FILE));
+  const store = createFirstSetupStore({ ...roots, coordinator: createFirstSetupCoordinator() });
+  const journal = join(roots.venueDir, "venue.db-journal");
+  await writeFile(journal, "leftover");
+  for (const stage of ["claimed", "consumption-intent", "activation-started"] as const) {
+    if (stage !== "claimed")
+      await store.update(attemptId, (await store.read())!.revision, { kind: stage });
+    const entry = await resolveFirstSetupEntry(roots, {});
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    const reply = await entry.app.request("/setup-api/first-setup/status");
+    expect(await reply.json(), stage).toMatchObject({ resolution: true, mayHaveSales: false });
+    expect((await entry.app.request("/api/till/session", { method: "POST" })).status).toBe(404);
+  }
+  expect(await readFile(journal, "utf8")).toBe("leftover");
+});
+
 it("direct entry serves resolution before strict boot or creating a missing database", async () => {
   const f = await torn();
   const boot = vi.fn(stopped);
@@ -100,6 +122,8 @@ it("direct entry serves resolution before strict boot or creating a missing data
   expect(await (await app!.request("/setup-api/first-setup/status")).json()).toEqual({
     claimed: true,
     resolution: true,
+    mayHaveSales: true,
+    salesReadable: false,
   });
   for (const path of [
     "/setup-api/provision",

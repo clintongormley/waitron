@@ -210,7 +210,12 @@ it("direct repair re-enters resolution on verified HTTPS and the returned handle
       expect(strict).not.toHaveBeenCalled();
       expect(await verifiedGet(port, "/setup-api/first-setup/status", material.caCertPem)).toEqual({
         status: 200,
-        body: JSON.stringify({ claimed: true, resolution: true }),
+        body: JSON.stringify({
+          claimed: true,
+          resolution: true,
+          mayHaveSales: true,
+          salesReadable: false,
+        }),
       });
     },
     { timeout: 10000 },

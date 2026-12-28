@@ -1,0 +1,312 @@
+import { formatDecimalNumber, shortNodeId } from "@waitron/shared";
+import type { SetupApi, SetupStatus } from "../api/client.js";
+import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";
+import { unreadableSetupReply } from "../first-setup-reply-words.js";
+
+type Destination = "role" | "mode" | "connect";
+const recoveryDestination = "waitron-setup-after-recovery";
+
+function unclaimed(first: FirstSetupStatus | undefined) {
+  return first?.claimed === false && !first.busy && !first.conflict;
+}
+
+export function takeRecoveryDestination(first: FirstSetupStatus) {
+  if (first.busy || first.resolution) return undefined;
+  const saved = sessionStorage.getItem(recoveryDestination);
+  if (saved !== null) sessionStorage.removeItem(recoveryDestination);
+  if (unclaimed(first) && (saved === "role" || saved === "mode" || saved === "connect"))
+    return saved;
+  return undefined;
+}
+
+export async function sendRecovery(
+  api: SetupApi,
+  snapshot: FirstSetupResolutionSnapshot,
+  sales: boolean,
+  confirmed: boolean,
+  destination: Destination,
+) {
+  sessionStorage.setItem(recoveryDestination, destination);
+  try {
+    await api.recoverFirstSetup(snapshot, sales, confirmed);
+  } catch (error) {
+    if (unreadableSetupReply(error)) return;
+    sessionStorage.removeItem(recoveryDestination);
+    throw error;
+  }
+}
+
+export async function waitForRecovery(api: SetupApi, current: () => boolean) {
+  const deadline = performance.now() + 60_000;
+  let stopped = false;
+  while (current() && performance.now() < deadline) {
+    const first = await api
+      .firstSetupStatus(undefined, AbortSignal.timeout(3000))
+      .catch(() => undefined);
+    if (unclaimed(first)) return current();
+    stopped = first?.resolution === true;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
+  return stopped && current() ? "stopped" : false;
+}
+
+import { css, html, nothing, type LitElement } from "lit";
+import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
+import { currentLocale, t } from "../i18n/t.js";
+import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
+import {
+  focusOldBoxQuestion,
+  oldBoxQuestion,
+  oldBoxStyles,
+  revealUnansweredTick,
+} from "./old-box-question.js";
+import type { ApiError } from "../api/client.js";
+
+export class SetupRecovery {
+  static styles = [
+    pageTitleStyles,
+    tickListStyles,
+    oldBoxStyles,
+    css`
+      .recovery-choices + wt-form-actions {
+        margin-block-start: var(--wt-space-4);
+      }
+      .recovery-choices[inert] {
+        opacity: var(--wt-opacity-disabled);
+      }
+    `,
+  ];
+  private phase: "ready" | "changed" | "sending" | "waiting" | "offline" | "full" | "failed";
+
+  constructor(initial: "ready" | "changed" | "failed" = "ready") {
+    this.phase = initial;
+  }
+  private successor?: string | null;
+  private checked = false;
+  private invalid = false;
+  private original: "role" | "mode" = "mode";
+  private destination: Destination = "mode";
+
+  render(
+    host: LitElement & { api: SetupApi },
+    inspection: FirstSetupResolutionSnapshot,
+    sales: boolean,
+    status: Pick<FirstSetupStatus, "salesReadable" | "unsentRecords">,
+    focus: (name: string) => Promise<void>,
+    arrive: (
+      screen: Destination | "connection" | "retry" | "changed",
+      status?: SetupStatus,
+    ) => void,
+  ) {
+    const { api } = host;
+    const words = initialOwnerWords(currentLocale());
+    const update = () => host.requestUpdate();
+    const current = () => host.isConnected;
+    const run = async (target: Destination) => {
+      if (this.phase === "sending" || this.phase === "waiting") return;
+      if (!sales && this.successor !== undefined && !this.checked) {
+        this.invalid = true;
+        update();
+        await host.updateComplete;
+        host.shadowRoot!.querySelector<HTMLInputElement>("input[type=checkbox]")?.focus();
+        return revealUnansweredTick(host.shadowRoot!);
+      }
+      if (target !== "connect" && this.successor === undefined) this.original = target;
+      this.destination = target;
+      if (this.phase !== "offline") {
+        this.phase = "sending";
+        update();
+        const { inspectionId, revision, ownerGeneration } = inspection;
+        try {
+          await sendRecovery(
+            api,
+            { inspectionId, revision, ownerGeneration },
+            sales,
+            sales ? this.successor !== undefined : this.checked,
+            target,
+          );
+        } catch (error) {
+          const { code, params } = error as ApiError;
+          if (code === "setup.attempt_conflict") return arrive(sales ? "retry" : "changed");
+          if (code === "setup.connection_insecure") return arrive("connection");
+          this.phase = code === "storage.disk_full" ? "full" : "failed";
+          if (code === "restore.successor_unconfirmed") {
+            this.phase = "ready";
+            this.successor =
+              typeof params?.successorNodeId === "string" ? params.successorNodeId : null;
+            this.checked = false;
+            update();
+            if (sales) return focus("successor-heading");
+            await host.updateComplete;
+            if (current()) focusOldBoxQuestion(host.shadowRoot!, "successor");
+          }
+          update();
+          if (this.phase === "full") return focus("retry-recovery");
+          if (sales && this.phase === "failed") {
+            if (this.successor !== undefined) return focus(target === "connect" ? "spare" : "main");
+            return focus(target === "role" ? "recover-backup" : "start-again");
+          }
+          return;
+        }
+      }
+      this.phase = "waiting";
+      update();
+      void focus("restart-title");
+      const result = await waitForRecovery(api, current);
+      if (result === "stopped") {
+        sessionStorage.removeItem(recoveryDestination);
+        return arrive("retry");
+      }
+      const status =
+        result && (await api.getStatus(AbortSignal.timeout(3000)).catch(() => undefined));
+      if (!current()) return;
+      if (status) {
+        sessionStorage.removeItem(recoveryDestination);
+        return arrive(target, status);
+      }
+      this.phase = "offline";
+      update();
+    };
+    const offline = this.phase === "offline";
+    const full = this.phase === "full";
+    const waiting = this.phase === "waiting";
+    const sending = this.phase === "sending";
+    const readable = status.salesReadable;
+    const unsent = readable ? status.unsentRecords : undefined;
+    const title = !sales
+      ? words.setupStopped
+      : readable === false
+        ? words.restaurantClosed
+        : words.didNotStart;
+    const error = offline
+      ? words.boxMissing
+      : this.phase === "failed" || (this.phase === "changed" && !sales)
+        ? t("shell.provision.failed")
+        : "";
+    const count =
+      sales && unsent && unsent > 0
+        ? html`<p>
+            ${unsent === 1 ? words.unsentOne : words.unsentMany.replace("{count}", formatDecimalNumber(unsent, currentLocale(), 0))}
+          </p>`
+        : nothing;
+    if (sales && !offline && !full && !waiting) {
+      if (this.successor !== undefined)
+        return html`<section data-test="screen-first-owner">
+          ${mainOrSpare(
+            this.successor,
+            sending,
+            error,
+            (answer) => run(answer === "spare" ? "connect" : this.original),
+            () => {
+              this.successor = undefined;
+              this.phase = "ready";
+              update();
+              void focus("recovery-title");
+            },
+          )}
+        </section>`;
+      return html`<section data-test="screen-first-owner">
+        <h1 data-test="recovery-title" tabindex="-1">${title}</h1>
+        ${count} ${formMessage(error)}
+        <div class="recovery-choices" ?inert=${sending}>
+          <wt-choice-row
+            data-test="recover-backup"
+            heading=${words.recoverBackup}
+            @click=${() => run("role")}
+            >${words.salesWarning}</wt-choice-row
+          >
+          <wt-choice-row
+            data-test="start-again"
+            heading=${words.setupAgain}
+            @click=${() => run("mode")}
+            >${words.withoutBackup}</wt-choice-row
+          >
+        </div>
+      </section>`;
+    }
+    return html`<section data-test="screen-first-owner">
+      <h1 data-test="restart-title" tabindex="-1">
+        ${waiting || offline ? words.restartTitle : title}
+      </h1>
+      ${
+        waiting
+          ? html`<p role="status"><wt-spinner></wt-spinner> ${words.continues}</p>`
+          : offline
+            ? nothing
+            : full
+              ? html`<p>${t("shell.configuration.disk_full")}</p>`
+              : html` <p>${words.cannotContinue}</p>
+                  <p>${words.startOptions}</p>
+                  ${oldBoxQuestion({
+                    successorNodeId: this.successor,
+                    reason: null,
+                    liveSince: undefined,
+                    liveUnknown: false,
+                    checked: this.checked,
+                    invalid: this.invalid,
+                    onChange: (value) => {
+                      this.checked = value;
+                      this.invalid = false;
+                      update();
+                    },
+                  })}`
+      }
+      ${
+        waiting
+          ? nothing
+          : html`<wt-form-actions .error=${error}>
+              ${
+                offline || full
+                  ? html`<wt-button
+                      variant="primary"
+                      data-test="retry-recovery"
+                      @click=${() => run(this.destination)}
+                      >${t("connect.try_again")}</wt-button
+                    >`
+                  : html` <wt-button
+                      data-test="start-again"
+                      variant="primary"
+                      ?disabled=${sending || this.invalid}
+                      @click=${() => run("mode")}
+                      >${words.startAgain}</wt-button
+                    >`
+              }
+            </wt-form-actions>`
+      }
+    </section>`;
+  }
+}
+
+export function mainOrSpare(
+  successor: string | null,
+  sending: boolean,
+  error: string,
+  choose: (answer: "spare" | "main") => void,
+  back: () => void,
+) {
+  const words = initialOwnerWords(currentLocale());
+  return html`
+    <h1 data-test="successor-heading" tabindex="-1">
+      ${successor ? words.tookOver.replace("{id}", shortNodeId(successor)) : words.anotherBox}
+    </h1>
+    <p>${words.onlyOne}</p>
+    <p>${words.eitherOr}</p>
+    <div class="recovery-choices" ?inert=${sending}>
+      <wt-choice-row
+        data-test="spare"
+        heading=${words.addSpare}
+        @click=${() => choose("spare")}
+      ></wt-choice-row>
+      <wt-choice-row
+        data-test="main"
+        heading=${words.beMain}
+        @click=${() => choose("main")}
+      ></wt-choice-row>
+    </div>
+    <wt-form-actions .error=${error}>
+      <wt-button slot="cancel" variant="ghost" data-test="back" ?disabled=${sending} @click=${back}
+        >${t("connect.back")}</wt-button
+      >
+    </wt-form-actions>
+  `;
+}

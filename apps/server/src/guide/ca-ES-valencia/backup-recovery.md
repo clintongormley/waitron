@@ -55,58 +55,15 @@ Si este servidor va fer vendes entre el moment en què l’altre va prendre el r
 la còpia de l’altre servidor no les inclou. Després de la restauració només queden a la còpia de la base de dades
 antiga que Waitron aparta. Conserva-la si hi pot haver vendes d’aquell període. Si l’esborres, les perdràs.
 
-## Si s’ha interromput la primera configuració {#interrupted-setup}
+## Si s’interromp la configuració o Waitron no pot obrir les dades del teu restaurant {#interrupted-setup}
 
-Fins que comença l’activació, pots reprendre la configuració tornant a carregar la pestanya on la feies. Si no, la
-pàgina oferix **Torna a començar** i **Recupera una còpia de seguretat**. Totes dues opcions esborren de la mateixa
-manera la configuració a mig fer. La segona obri després la restauració d’un servidor nou. No cal contrasenya.
-Qualsevol persona que puga obrir la pàgina de reparació pot triar una opció i veure’n el resultat. Quan en tries una,
-el servidor comprova què esborraria i la pàgina t’ho mostra.
+Si la pàgina oferix **Recupera una còpia de seguretat** i **Torna a configurar**, tria **Recupera una còpia de seguretat** i tingues a mà la clau mestra de la còpia. Pots perdre les vendes posteriors a la còpia. Si no tens cap còpia, tria **Torna a configurar** per introduir les dades des de zero.
 
-Si encara veus les pantalles de configuració, totes dues opcions et demanen primer que la pares. **Para la
-configuració** posa fi a la configuració de qui l’està fent. No es pot desfer. No esborra res i reinicia el servidor.
-Després de **Torna a connectar**, **Torna a començar** i **Recupera una còpia de seguretat** mostren què esborrarien.
-**Cancel·la** ho deixa tot com està.
+Totes dues opcions aparten els fitxers anteriors al servidor. Qualsevol persona que puga obrir esta pàgina pot iniciar el trasllat sense contrasenya. Si hi ha un altre servidor amb Waitron en marxa, tria **Afig este servidor com a reserva** per a obrir la pàgina d’incorporació després del reinici. Tria **Configura este com a servidor Waitron principal** només si el servidor de substitució, si n’hi ha, està apagat definitivament.
 
-Si tries **Torna a començar**, veuràs «L’opció Torna a començar esborra les dades que vas introduir abans que es
-parara la configuració. No es va enviar cap factura a l’AEAT.» Marca «Esborra l’intent anterior i torna a començar.» i
-torna a triar **Torna a començar** per esborrar-ho tot.
+Torna a carregar la pestanya que has fet servir per configurar el servidor. Si veus **Para la configuració**, tria **Cancel·la** perquè l’altra persona puga continuar. Si l’atures, s’acaba la seua configuració i el servidor es reinicia. Tria **Torna a connectar** quan arranque.
 
-Si tries **Recupera una còpia de seguretat**, veuràs «L’opció Recupera una còpia de seguretat esborra primer les dades
-que vas introduir abans que es parara la configuració. No es va enviar cap factura a l’AEAT. Després podràs triar la
-còpia de seguretat.» Marca «Esborra l’intent anterior i recupera una còpia de seguretat.» i torna a triar **Recupera
-una còpia de seguretat** per esborrar-ho tot.
-
-Si falta la base de dades de la configuració, les dues opcions mostren fins on va arribar segons el registre de
-configuració. No hi veuràs «No es va enviar cap factura a l’AEAT.» Per esborrar-ho tot, marca «No es va enviar res a
-l’AEAT ni es va fer cap venda.» i torna a prémer el mateix botó.
-
-Si no es pot llegir una part de la base de dades, veuràs «La configuració anterior no es va completar correctament.»
-Tampoc hi veuràs «No es va enviar cap factura a l’AEAT.», perquè pot ser que el servidor no haja pogut comprovar si hi
-ha factures. Totes dues opcions esborren igualment la base de dades.
-
-Si la configuració ja ha acabat o la base de dades conté una factura o un altre registre que Waitron no esborra mai,
-la pàgina explica el motiu i no oferix cap de les dues opcions. Tampoc no les oferix si el servidor no pot confirmar
-que siga segur esborrar la configuració. Això inclou un registre de configuració il·legible, tret que aparega la
-confirmació següent. Cap opció funciona sense una connexió segura. Configura-la primer.
-
-Si el registre està malmés, la pàgina pot oferir les dues opcions amb un avís després de comprovar que no hi ha vendes
-ni registres fiscals a la base de dades. Waitron no pot saber si la configuració va arribar a l’AEAT. Amb qualsevol de
-les dues opcions, si marques la confirmació i tornes a prémer el botó, esborres la base de dades de configuració,
-incloses les dades de la carta i del personal. Tria **Cancel·la** per conservar-ho tot. Després de **Recupera una
-còpia de seguretat**, tries la còpia que la substituirà.
-
-Quan s’esborra la configuració, el servidor es reinicia. Després de **Recupera una còpia de seguretat**, **Torna a
-connectar** obri «Unix-te a un restaurant existent o recupera’l». Tria **Restaura des de la
-meua ubicació de la còpia de seguretat** o **Restaura des d’una còpia de seguretat**, com en un servidor nou. Necessites la clau mestra de la
-còpia i, si fas servir la teua ubicació, les dades d’emmagatzematge i les claus d’accés.
-
-Després de **Torna a començar**, **Torna a connectar** obri «Configura este servidor», on tries com configurar-lo. Si
-tornes a carregar la pàgina abans de prémer **Torna a connectar**, s’obri la primera pantalla sense recordar la tria.
-Si et pregunta «És segura esta pàgina?», tria **Unix-te o recupera** per restaurar.
-
-Si després de qualsevol de les dues opcions veus «S’ha interromput l’esborrament», torna a carregar la pàgina per
-continuar.
+Si la configuració s’ha aturat abans d’acabar, tria **Torna a començar**. Després del reinici podràs configurar un restaurant nou o restaurar una còpia.
 
 Si s’interromp **Torna a començar** i el servidor troba fitxers que esta operació no ha creat, com ara un local copiat
 d’una còpia de seguretat, el servidor no arranca. Si la pàgina mostra els fitxers, també et demana, per la connexió
@@ -124,7 +81,7 @@ errors es descompta un intent fallet. Si la pàgina diu que encara no s’han ac
 a provar l’arrancada normal** per acabar de moure’ls. El servidor inicia una primera configuració nova.
 
 Fes servir la connexió segura del servidor. Si el navegador no hi confia, tria primer **Configura la connexió segura**
-a la pàgina de reparació. **Torna a comprovar** revisa la connexió sense fer cap reparació. **Para** acaba este intent.
+si veus este enllaç. **Torna a comprovar** revisa la connexió sense fer cap reparació. **Para** acaba este intent.
 Pots tancar la pestanya o tornar a fer la comprovació.
 
 Si la reparació continua fallant, para’t ací. La pàgina no pot reparar totes les configuracions de certificats ni

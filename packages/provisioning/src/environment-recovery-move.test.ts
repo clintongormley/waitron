@@ -228,7 +228,10 @@ it.each([".venue.db-replaced-x/../notes.txt", ".venue.db-replaced-x\\notes.txt"]
 
 it("keeps local history live through a setup Move and its restart, setting staged secrets aside", async () => {
   const roots = await fixture();
-  const live = ["module-records/local.json", "handover/source", "problem-reports/one"];
+  const live = ["handover/source", "problem-reports/one", "setup-clock-step.json"];
+  const record = join(roots.stateDir, "module-records/local.json");
+  const history = JSON.stringify({ version: 1, prepared: [], retained: { local: "kept" } });
+  await put(record, history);
   const staged = [
     "module-records/local.json.incoming",
     "tls/ca.key.incoming.tmp",
@@ -238,6 +241,7 @@ it("keeps local history live through a setup Move and its restart, setting stage
   await put(join(roots.venueDir, "venue.db"), "saved");
   await beginSetupMove(roots);
   const result = await resumeEnvironmentMove(roots);
+  expect(await fs.readFile(record, "utf8")).toBe(history);
   for (const name of live) expect(await fs.readFile(join(roots.stateDir, name), "utf8")).toBe(name);
   for (const name of staged) {
     expect(await fs.readFile(join(result!.folders.state, name), "utf8")).toBe(name);

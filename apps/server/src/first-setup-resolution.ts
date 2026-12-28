@@ -1,13 +1,25 @@
 import {
+  ENVIRONMENT_RECOVERY_MOVE_FILE,
   FIRST_SETUP_FILE,
   TRADING_ENV_FILE,
   VENUE_FILE,
   VENUE_WAL_FILE,
   parseEnvFile,
+  connectionPair,
+  drizzleNodeSqlite,
 } from "@waitron/store";
 import { discardHeldSetupAdmin } from "./cloud-client.js";
 import { AppError, readVariable } from "@waitron/shared";
-import { createHash } from "node:crypto";
+import { inspectSetupMove, moveSetupFiles } from "./restore-handover.js";
+import { type Database, readDeploymentEnvironment } from "@waitron/db";
+import { enabledModules, fiscalSlot } from "@waitron/module";
+import { ALL_MODULES } from "@waitron/composition";
+import { readModuleConfig } from "./module-config.js";
+import { clearMove, venueFile } from "./recovery-environment.js";
+import { createProblemReportStore } from "./problem-report-store.js";
+import { access, readFile } from "node:fs/promises";
+import { join } from "node:path";
+import { createHash, randomUUID } from "node:crypto";
 import { isDeepStrictEqual } from "node:util";
 import {
   readFirstSetupRecoveryDeliverySnapshot,
@@ -35,6 +47,7 @@ import {
   type SetupDatabaseHoldings,
   type SetupDatabaseRead,
 } from "./first-setup-database-holdings.js";
+import { fullDiskFailure } from "./boot-failure.js";
 import { SetupDatabaseReadFailed } from "./setup-database-read-failed.js";
 import type { Logger } from "./logger.js";
 
@@ -232,6 +245,7 @@ export function createFirstSetupResolutionActions(
 ) {
   const { host } = options;
   const roots = { stateDir: options.stateDir, venueDir: options.venueDir };
+  const reportId = randomUUID();
   const exactKeys = (request: unknown, keys: readonly string[]) => {
     if (
       typeof request !== "object" ||
@@ -267,11 +281,6 @@ export function createFirstSetupResolutionActions(
       unavailable("too-large");
     return marker;
   };
-  /**
-   * Start again's checks, in its order, except those on what the page sends back and the deletion
-   * marker's size (Start again builds the marker, which hashes every file it lists). No password:
-   * the repair page's wipe is offered to whoever can open it.
-   */
   const assessStartAgain = async (
     request: StartAgainFirstSetupRequest,
     kind: "summary" | "start-again",
@@ -423,7 +432,104 @@ export function createFirstSetupResolutionActions(
       databaseUnreadable,
     };
   };
+  async function countUnsent(connection: import("node:sqlite").DatabaseSync) {
+    const db = drizzleNodeSqlite(connectionPair(connection, connection), {
+      schema: {},
+    }) as unknown as Database;
+    if ((await readDeploymentEnvironment(db)) !== "production") return;
+    const { outbox } = fiscalSlot(enabledModules(ALL_MODULES, await readModuleConfig(db)), null);
+    return outbox?.countUnsent(db);
+  }
+  async function salesRisk(includeCount = false) {
+    let unsentRecords: number | undefined;
+    const pair = await host.store.readResumable().catch(() => null);
+    const stage = pair?.state.status;
+    const early =
+      stage === "claimed" || stage === "consumption-intent" || stage === "activation-started";
+    let read: SetupDatabaseRead | undefined;
+    if (host.modules && (await venueFile(roots))) {
+      read = await readSetupDatabase(roots, host.modules, async (connection) => {
+        if (includeCount) unsentRecords = await countUnsent(connection).catch(() => undefined);
+      }).catch((error: unknown) => {
+        // A short file beside its log may be unreadable without a failed system call.
+        if (error instanceof SetupDatabaseReadFailed && error.failure !== undefined) throw error;
+        if (!(error instanceof AppError) || error.code !== "setup.not_ready") throw error;
+        return undefined;
+      });
+    }
+    const counts = read?.kind === "read" ? read.holdings : read?.seen;
+    const found = counts !== undefined && (counts.kept > 0 || counts.records > 0);
+    const complete = read?.kind === "read";
+    const mayHaveSales = found || (!early && (!complete || !pair || stage === "complete"));
+    return { mayHaveSales, complete, unsentRecords };
+  }
   return {
+    recover(request: StartAgainSummaryRequest, shown: boolean, confirmed: boolean) {
+      return host.resolution.withVenueExclusion(() =>
+        host.coordinator.run(async () => {
+          const inspection = await host.resolution.inspectFirstSetupResolution();
+          matchesInspection(inspection, request);
+          if (shown !== (await salesRisk()).mayHaveSales) conflict();
+          const frozen = (await host.store.readResumable().catch(() => null))?.state.frozen.nodeId;
+          const saved = await readFile(join(roots.stateDir, TRADING_ENV_FILE), "utf8")
+            .then((text) => readVariable(parseEnvFile(text), "WAITRON_NODE_ID"))
+            .catch(() => "");
+          const source = saved && frozen && saved !== frozen ? "" : saved || frozen || "";
+          try {
+            const moved = await moveSetupFiles(roots, source, confirmed, async () => {
+              const reports = createProblemReportStore(
+                roots.stateDir,
+                () => true,
+                () => new Date(),
+              );
+              await reports
+                .save("setup", {
+                  reportId,
+                  deviceName: "Setup",
+                  description: "Setup stopped",
+                  text: JSON.stringify({ setup: inspection.pair, database: inspection.database }),
+                })
+                .catch(() => options.log?.("warn", "setup.report_failed", {}));
+            });
+            options.log?.("info", "recovery.files_set_aside", moved.setAside);
+            await clearMove(roots.stateDir);
+          } catch (error) {
+            // Once Move is recorded, only startup can finish the interrupted renames.
+            await access(join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE)).catch(() => {
+              throw error;
+            });
+          }
+        }),
+      );
+    },
+    recoveryStatus: (free: () => Promise<number | null>) =>
+      host.resolution.withVenueExclusion(() =>
+        host.coordinator.run(async () => {
+          let sales = true;
+          let salesReadable: boolean | undefined;
+          try {
+            const risk = await salesRisk(true);
+            sales = risk.mayHaveSales;
+            salesReadable = risk.complete;
+            // The source only selects the name in the confirmation question.
+            await inspectSetupMove(roots, "");
+            if (!sales) return { mayHaveSales: false };
+            return {
+              mayHaveSales: true,
+              salesReadable,
+              unsentRecords: risk.unsentRecords || undefined,
+            };
+          } catch (error) {
+            const failure = error instanceof SetupDatabaseReadFailed ? error.failure : error;
+            return {
+              mayHaveSales: sales,
+              salesReadable,
+              moveUnavailable: true,
+              diskFull: fullDiskFailure(failure, await free().catch(() => null)),
+            };
+          }
+        }),
+      ),
     startAgainSummary(request: StartAgainSummaryRequest): Promise<StartAgainSummary> {
       return host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async () => {
@@ -439,13 +545,6 @@ export function createFirstSetupResolutionActions(
         }),
       );
     },
-    /**
-     * Stops an unfinished setup so the box restarts into Start again, refusing what the repair
-     * page's summary would refuse. A claimed or consumption-intent setup is marked abandoned; any
-     * later step is left as it is, and the restart's own admission sends it to the repair page.
-     * For such a step, a database the summary's read cannot copy or read is left to the repair
-     * page, which reads it again after the restart.
-     */
     stopForStartAgain(request: StartAgainSummaryRequest): Promise<void> {
       return host.resolution.withVenueExclusion(() =>
         host.coordinator.run(async (hold) => {

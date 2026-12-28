@@ -64,6 +64,7 @@ describe("selected-hour admission before archive placement", () => {
     async (kind) => {
       const f = await archiveHost();
       await writeFile(join(f.roots.venueDir, "venue.db"), "original destination database");
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       await writeFile(join(f.roots.stateDir, "trading.env"), "original destination identity");
       const wrong = createSelectedRecoveryPreparation({ ...f.options, secret: WRONG_MASTER_KEY });
       const withModuleOperations = wrong.runner(f.outcome.input);
@@ -93,6 +94,7 @@ describe("selected-hour admission before archive placement", () => {
   it("a valid node key without module preparation refuses before replacing the destination", async () => {
     const f = await archiveHost();
     await writeFile(join(f.roots.venueDir, "venue.db"), "original destination database");
+    await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
     await writeFile(join(f.roots.stateDir, "trading.env"), "original destination identity");
     await expect(
       restoreFromArtifact({
@@ -145,6 +147,7 @@ describe("selected-hour admission before archive placement", () => {
             },
       );
       await writeFile(join(f.roots.venueDir, "venue.db"), "original destination database");
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       await writeFile(join(f.roots.stateDir, "trading.env"), "original destination identity");
       const marker = await readFile(join(f.roots.stateDir, "flows/restore/record.json"), "utf8");
       for (let attempt = 0; attempt < 2; attempt++) {
@@ -183,6 +186,7 @@ describe("selected-hour admission before archive placement", () => {
           : { ...credentials, kind: "stream", databasePath: f.database, entries: f.entries },
       );
       await writeFile(join(f.roots.venueDir, "venue.db"), "original destination database");
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       await writeFile(join(f.roots.stateDir, "trading.env"), "original destination identity");
       const marker = await readFile(join(f.roots.stateDir, "flows/restore/record.json"), "utf8");
       const source = `
@@ -256,6 +260,7 @@ describe("selected-hour admission before archive placement", () => {
         { onBox: true },
       );
       await suite.db.archiveTo(join(f.roots.venueDir, "venue.db"));
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       await (kind === "archive"
         ? restoreFromArtifact({
             ...f.restore,
@@ -285,6 +290,7 @@ describe("selected-hour admission before archive placement", () => {
   it("refuses unreadable surviving history before changing the destination or its identity", async () => {
     const f = await archiveHost();
     await writeFile(join(f.roots.venueDir, "venue.db"), "damaged surviving database");
+    await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
     await writeFile(join(f.roots.stateDir, "trading.env"), "surviving destination identity");
     await expect(
       restoreFromArtifact({
@@ -304,6 +310,7 @@ describe("selected-hour admission before archive placement", () => {
   it("refuses a destination whose database path is a directory", async () => {
     const f = await archiveHost();
     await mkdir(join(f.roots.venueDir, "venue.db"));
+    await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
     await writeFile(join(f.roots.stateDir, "trading.env"), "surviving destination identity");
     await expect(
       restoreFromArtifact({
@@ -323,6 +330,7 @@ describe("selected-hour admission before archive placement", () => {
       const f = await archiveHost("stream");
       const original = Buffer.from("original destination database");
       await writeFile(join(f.roots.venueDir, "venue.db"), original);
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       const service =
         refusal === "key"
           ? createSelectedRecoveryPreparation({ ...f.options, secret: WRONG_MASTER_KEY })
@@ -517,6 +525,7 @@ describe("selected-hour admission before archive placement", () => {
       );
     await advanceSeriesTo(suite.db, node.nodeId, 456);
     await suite.db.archiveTo(join(f.roots.venueDir, "venue.db"));
+    await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
     const previous = await suite.db.select(seriesWithNextNumber).from(invoiceSeries);
     const previousAllocations = await allocationRows(suite.db);
     external.internet.mockClear();

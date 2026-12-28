@@ -113,20 +113,17 @@ other venues so that only one fresh setup or recovery runs at a time.
 
 ## Recover while first setup is blocked
 
-On the interrupted-setup repair page, choose **Recover from backup**, tick "Delete the old attempt
-and recover from a backup." (with the venue database missing, "Nothing was filed to AEAT and nothing
-was sold.") and choose **Recover from backup** again. The box deletes the failed setup exactly as
-Start again does, and restarts. Press **Reconnect**: the page opens "Join or recover an existing
-restaurant". Choose the copy there, then follow [Check the selected copy](#check-the-selected-copy)
-above and [Start the restore](#start-the-restore) below. If the page is reloaded before
-Reconnect, it opens its first screen; if that asks "Is this page secure?", choose **Join or recover**
-there.
+If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup**
+and have the backup’s master key ready. You may lose sales made after that backup. **Set up again** opens a fresh setup
+instead. If setup stopped before the restaurant could trade, choose **Start again**.
 
-Recover from backup is not offered where Start again is not, including when the setup's own record
-cannot be read. The bilingual
-[backup recovery guide](../../apps/server/src/guide/en/backup-recovery.md) walks through the
-controls. It is served with the other guides during normal operation; the repair-only listener does
-not link to or serve those guides.
+If another box is running Waitron and you see **Add this box as a spare**, choose it. After
+the restart, enter the main box’s address to join it. To continue with recovery or a fresh
+setup on this box, choose **Set up this box as the main Waitron server**. Confirm that choice
+or **Start again** only if any replacement box is switched off for good. The box sets its old files aside and
+restarts. After **Start again**, choose **Join or recover a restaurant**. After **Recover from backup**, the page
+opens that choice of recovery sources for you. Choose your copy and follow
+[Check the selected copy](#check-the-selected-copy) and [Start the restore](#start-the-restore).
 
 ## Start the restore
 

@@ -1,10 +1,5 @@
 import { seriesWithNextNumber } from "@waitron/db/testing/seed.js";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { Hono } from "hono";
-import { Agent } from "undici";
-import { mountFirstSetupResolutionApi } from "./setup-first-fiscal-api.js";
-import { ensureBoxSecrets } from "./box-secrets.js";
-import { serveRecovery } from "./node-entry.js";
 import { DatabaseSync } from "node:sqlite";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -384,59 +379,6 @@ it.each([
     }),
   ).rejects.toMatchObject({ code });
   expect(await f.host.resolution.captureFirstSetupOriginals()).toEqual(snapshot);
-});
-
-it("HTTPS hour restart takes local observations without a register declaration", async () => {
-  const f = await fixture();
-  await suite.db.archiveTo(join(f.venueDir, "venue.db"));
-  await ensureBoxSecrets({
-    stateDir: f.stateDir,
-    hostnames: ["localhost", "waitron.local"],
-    now: () => new Date(),
-    listIpv4: () => ["127.0.0.1"],
-  });
-  const actions = createFirstSetupResolutionActions({
-    stateDir: f.stateDir,
-    venueDir: f.venueDir,
-    host: f.host,
-  });
-  const app = new Hono();
-  mountFirstSetupResolutionApi(app, f.host, () => {}, {
-    startAgain: (request) => actions.startAgainFirstSetup(request),
-  });
-  const server = await serveRecovery(app, {
-    stateDir: f.stateDir,
-    port: 0,
-    httpHost: "127.0.0.1",
-    log: () => {},
-  });
-  const address = server.address();
-  if (address === null || typeof address === "string") throw new Error("Expected TCP listener");
-  const port = address.port;
-  const agent = new Agent({ connect: { ca: await readFile(join(f.stateDir, "tls/ca.crt")) } });
-  try {
-    const inspected = await f.host.resolution.inspectFirstSetupResolution();
-    const response = await fetch(
-      `https://127.0.0.1:${port}/setup-api/first-setup/resolution/start-again`,
-      {
-        dispatcher: agent,
-        method: "POST",
-        headers: { "Content-Type": "application/json", Origin: `https://127.0.0.1:${port}` },
-        body: JSON.stringify({
-          inspectionId: inspected.inspectionId,
-          revision: inspected.revision,
-          ownerGeneration: inspected.ownerGeneration,
-        }),
-      } as RequestInit,
-    );
-    expect(response.status).toBe(200);
-    expect(await response.json()).toEqual({ restarting: true });
-  } finally {
-    await agent.close();
-    await new Promise<void>((resolve, reject) =>
-      server.close((error) => (error ? reject(error) : resolve())),
-    );
-  }
 });
 
 it("a missing hour database starts again only once confirmed", async () => {

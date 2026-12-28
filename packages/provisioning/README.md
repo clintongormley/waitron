@@ -107,14 +107,11 @@ on in the same run"). A setup that stops part way, because the command was stopp
 it began, is not carried on by a later run: that run asks nothing, changes nothing, says what
 happened, and is refused with `setup.attempt_conflict`, or `setup.attempt_uncertain` when activation
 stopped and the box could not tell whether it finished (same file, "a retained setup (%s) is refused
-before any question, and nothing on disk changes"). Start again on the box's setup page deletes what
-the setup entered. It deletes nothing, and the page says why, if the setup already recorded
-something that must be kept, such as an invoice, or if the box cannot confirm that deleting it is
-safe. A setup whose activation began but stopped before it wrote anything to the venue database is
-deleted too, when nothing else of it is left beyond what Start again deletes for a setup refused
-before activation (`apps/server/src/first-setup-command-start-again.test.ts`, "a command cut off at
-%s before its stamp, with an empty database and nothing outside it: Start again deletes it, and the
-next command run completes"). The name is five
+before any question, and nothing on disk changes"). If the setup page offers **Start again**,
+confirm only if any replacement box is switched off for good. Waitron sets the old files aside
+and restarts. If the restaurant may have traded, see
+[Recover while first setup is blocked](../../docs/operations/hour-recovery.md#recover-while-first-setup-is-blocked).
+The name is five
 symbols for the UTC minute. Pass an absolute
 `--recovery-pdf` destination outside both host state and the venue, naming a file that does not
 exist yet: the command never writes over one, and refuses before it records anything. Confirm the password and that

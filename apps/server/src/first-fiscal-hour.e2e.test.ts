@@ -1,4 +1,5 @@
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { setAsideStateFolders } from "@waitron/provisioning";
+import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { expect, it, vi } from "vitest";
 import { Agent } from "undici";
@@ -36,7 +37,7 @@ const fixture = entryWorkspaces();
 const built = useBuiltServer(["src/bin.ts", "src/node-entry.ts"]);
 
 it.each(["src/bin.ts", "src/node-entry.ts"])(
-  "%s refuses Start again while a restore or reset request waits, then deletes the attempt in place and starts fresh in the same folders",
+  "%s refuses the retired routes, sets waiting restore and reset requests aside and starts fresh in the same folders",
   async (script) => {
     const f = await fixture();
     vi.useFakeTimers({ toFake: ["Date", "performance"] });
@@ -67,7 +68,8 @@ it.each(["src/bin.ts", "src/node-entry.ts"])(
     let child = await childProcess(built(script), f.env);
     let origin = `https://127.0.0.1:${child.port}`;
     try {
-      expect(await ready(child, origin, agent)).toEqual({ claimed: true, resolution: true });
+      const reply = await ready(child, origin, agent);
+      expect(reply).toEqual({ claimed: true, resolution: true, mayHaveSales: false });
       const get = (path: string) => fetch(`${origin}${path}`, { dispatcher: agent } as RequestInit);
       const post = (path: string, body: unknown, headers: Record<string, string> = {}) =>
         fetch(`${origin}${path}`, {
@@ -88,42 +90,19 @@ it.each(["src/bin.ts", "src/node-entry.ts"])(
         revision: fresh.revision,
         ownerGeneration: fresh.ownerGeneration,
       };
-      const unconfirmed = await post("/setup-api/first-setup/resolution/start-again", ids);
-      expect(unconfirmed.status).toBe(503);
-      expect(await unconfirmed.json()).toMatchObject({ error: { code: "setup.not_ready" } });
-      const summary = await post("/setup-api/first-setup/resolution/start-again/summary", ids);
-      expect(summary.status).toBe(503);
-      expect(await summary.json()).toMatchObject({ error: { code: "setup.not_ready" } });
-      const waiting = await post("/setup-api/first-setup/resolution/start-again", {
-        ...ids,
-        confirmMissingDatabase: { nothingFiledOrSold: true, shown: { reached: "named" } },
-      });
-      expect(waiting.status).toBe(503);
-      expect(await waiting.json()).toMatchObject({ error: { code: "setup.not_ready" } });
+      for (const action of ["start-again", "start-again/summary"]) {
+        expect((await post("/setup-api/first-setup/resolution/" + action, ids)).status).toBe(404);
+      }
       expect(await readFile(join(f.stateDir, "flows/restore/record.json"), "utf8")).toBe(
         "retired restore must not run",
       );
       expect(await readFile(join(f.stateDir, "reset-request.json"), "utf8")).toBe(
         "retired reset must not run",
       );
-      await rm(join(f.stateDir, "flows/restore/record.json"));
-      await rm(join(f.stateDir, "reset-request.json"));
-      // Removing the waiting requests changes the state a Start again must match, so read it again.
-      const cleared = await (await get("/setup-api/first-setup/resolution")).json();
-      const clearedIds = {
-        inspectionId: cleared.inspectionId,
-        revision: cleared.revision,
-        ownerGeneration: cleared.ownerGeneration,
-      };
-      const clearedSummary = await post(
-        "/setup-api/first-setup/resolution/start-again/summary",
-        clearedIds,
-      );
-      expect(clearedSummary.status, await clearedSummary.clone().text()).toBe(200);
-      const shown = await clearedSummary.json();
-      const selected = await post("/setup-api/first-setup/resolution/start-again", {
-        ...clearedIds,
-        confirmMissingDatabase: { nothingFiledOrSold: true, shown },
+      const selected = await post("/setup-api/first-setup/resolution/recover", {
+        ...ids,
+        mayHaveSales: false,
+        confirmed: true,
       });
       expect(selected.status, await selected.clone().text()).toBe(200);
       expect(await selected.json()).toEqual({ restarting: true });
@@ -134,6 +113,13 @@ it.each(["src/bin.ts", "src/node-entry.ts"])(
       agent = new Agent({ connect: { ca } });
       agentClosed = false;
       expect(await ready(child, origin, agent)).toEqual({ claimed: false });
+      const [saved] = await setAsideStateFolders(f.stateDir);
+      expect(await readFile(join(saved!, "flows/restore/record.json"), "utf8")).toBe(
+        "retired restore must not run",
+      );
+      expect(await readFile(join(saved!, "reset-request.json"), "utf8")).toBe(
+        "retired reset must not run",
+      );
       expect((await stat(join(f.venueDir, "venue.db"))).size).toBeGreaterThan(0);
       expect(await readFile(join(f.stateDir, "tls", "ca.crt"))).toEqual(ca);
       await expect(stat(join(f.stateDir, "flows/setup/record.json"))).rejects.toMatchObject({

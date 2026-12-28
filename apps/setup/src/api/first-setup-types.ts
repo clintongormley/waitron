@@ -52,6 +52,11 @@ export interface FirstSetupStatus {
   claimed: boolean;
   conflict?: boolean;
   resolution?: boolean;
+  mayHaveSales?: boolean;
+  salesReadable?: boolean;
+  unsentRecords?: number;
+  moveUnavailable?: boolean;
+  diskFull?: boolean;
   state?: FirstSetupState;
 }
 export interface FirstSetupInspection {
@@ -98,19 +103,5 @@ export function firstSetupHeaders(owner: FirstSetupOwner): Record<string, string
   };
 }
 
-export type StartAgainSummary =
-  | { reached: "unknown"; recoveryRecordDamaged?: never; databaseUnreadable?: never }
-  | {
-      reached: "claimed" | "named" | "fiscal-started" | "fiscal-finished";
-      recoveryRecordDamaged?: true;
-      databaseUnreadable?: true;
-    };
-/** What Start again sends beside the snapshot; at most one `confirm*` field. */
-export interface StartAgainConfirm {
-  confirmDamagedSetupRecord?: { shown: StartAgainSummary };
-  confirmMissingDatabase?: { nothingFiledOrSold: true; shown: StartAgainSummary };
-  recoveryRecordDamagedShown?: true;
-  confirmUnreadableDatabase?: { shown: StartAgainSummary };
-}
 /** Why the server refused Start again with `setup.start_again_refused`. */
 export type StartAgainRefusalCause = "setup-finished" | "kept-records";

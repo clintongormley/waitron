@@ -58,8 +58,9 @@ function appWith(options: {
   } as unknown as Host;
   const app = new Hono();
   mountFirstSetupResolutionApi(app, host, options.log ?? (() => {}), {
-    startAgain: refuse,
-    summary: refuse,
+    recover: refuse,
+    stop: refuse,
+    requestRestart: () => {},
     freeSpace: async () => {
       options.onFreeRead?.();
       if (options.free instanceof Error) throw options.free;
@@ -71,15 +72,19 @@ function appWith(options: {
 }
 
 const STEPS = {
-  summary: (app: Hono) =>
+  recover: (app: Hono) =>
     app.request(
-      `${ROUTE}/start-again/summary`,
-      { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(IDS) },
+      `${ROUTE}/recover`,
+      {
+        method: "POST",
+        headers: JSON_HEADERS,
+        body: JSON.stringify({ ...IDS, mayHaveSales: false, confirmed: true }),
+      },
       tls(),
     ),
-  "Start again": (app: Hono) =>
+  stop: (app: Hono) =>
     app.request(
-      `${ROUTE}/start-again`,
+      `${ROUTE}/stop`,
       { method: "POST", headers: JSON_HEADERS, body: JSON.stringify(IDS) },
       tls(),
     ),
@@ -260,7 +265,7 @@ it.each(Object.entries(STEPS))(
 
 it("an owner refusal on a nearly full disk still answers setup.owner_required", async () => {
   const refusal = new AppError("setup.owner_required", {});
-  expect(await answer(await STEPS.summary(appWith({ free: NEARLY_FULL, refusal })))).toEqual({
+  expect(await answer(await STEPS.recover(appWith({ free: NEARLY_FULL, refusal })))).toEqual({
     status: 403,
     code: "setup.owner_required",
   });
@@ -302,7 +307,7 @@ it("GET /resolution answers database unknown as today when free space cannot be 
 it("a free-space reader that throws leaves a refusal a full disk could explain as it was", async () => {
   const refusal = new AppError("setup.attempt_invalid", {});
   const app = appWith({ free: new Error("statfs failed"), refusal });
-  expect(await answer(await STEPS.summary(app))).toEqual({
+  expect(await answer(await STEPS.recover(app))).toEqual({
     status: 409,
     code: "setup.attempt_invalid",
   });
@@ -311,14 +316,14 @@ it("a free-space reader that throws leaves a refusal a full disk could explain a
 it("a refusal reported as a full disk logs what it was", async () => {
   const log = vi.fn();
   const refusal = new AppError("setup.attempt_invalid", {});
-  await STEPS["Start again"](appWith({ free: NEARLY_FULL, refusal, log }));
+  await STEPS.stop(appWith({ free: NEARLY_FULL, refusal, log }));
   expect(log).toHaveBeenCalledWith("warn", "storage.disk_full_reported", {
     errorCode: "setup.attempt_invalid",
     errno: null,
     errcode: null,
   });
   log.mockClear();
-  await STEPS.summary(appWith({ free: NEARLY_FULL, refusal: cannotOpen(), log }));
+  await STEPS.recover(appWith({ free: NEARLY_FULL, refusal: cannotOpen(), log }));
   expect(log).toHaveBeenCalledWith("warn", "storage.disk_full_reported", {
     errorCode: null,
     errno: "ERR_SQLITE_ERROR",

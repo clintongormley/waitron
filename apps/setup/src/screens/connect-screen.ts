@@ -194,6 +194,7 @@ export class SetupConnectScreen extends LitElement {
     "startJoin" | "joinState" | "cancelJoin" | "confirmJoin"
   > = new SetupApi();
 
+  @property({ attribute: false }) focusTitle = false;
   @property({ attribute: false }) backScreen: "mode" | "role" = "role";
 
   /** This tab's handle for the join, kept by the shell; without it no code is shown. */
@@ -253,6 +254,10 @@ export class SetupConnectScreen extends LitElement {
   constructor() {
     super();
     new LocaleChangeController(this);
+  }
+
+  override firstUpdated(): void {
+    if (this.focusTitle) this.shadowRoot!.querySelector("h1")!.focus();
   }
 
   override connectedCallback(): void {
@@ -629,7 +634,7 @@ export class SetupConnectScreen extends LitElement {
     const message = this.#message();
     const bottom = message ?? "";
     return html`
-      <h1>${t("connect.heading")}</h1>
+      <h1 tabindex="-1">${t("connect.heading")}</h1>
       ${
         view === "reading"
           ? this.#loading.render("reading")

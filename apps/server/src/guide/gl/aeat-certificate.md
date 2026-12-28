@@ -41,8 +41,7 @@ Se o servidor non puido comprobar o certificado, preme outra vez **Seguinte** na
 ou **Garda** na xanela de substitución. Se a comprobación segue sen rematar, exporta de novo
 o certificado cun cifrado moderno ou escolle outro ficheiro.
 
-Se a configuración se detivo durante a activación, escolle **Volve conectar** e despois
-**Comeza de novo**. Esta última opción borra a configuración incompleta para que poidas repetila.
+Se a configuración se detén durante a activación, segue [os pasos de recuperación](backup-recovery.md#interrupted-setup).
 
 ## Repite a comprobación en Axustes do local {#dashboard-check}
 

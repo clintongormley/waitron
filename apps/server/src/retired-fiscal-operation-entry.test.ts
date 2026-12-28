@@ -189,6 +189,7 @@ it.each(["archive", "stream"] as const)(
           ),
       );
     else await stageRestoreRequest(stateDir, { ...common, kind: "stream", databasePath, entries });
+    await suite.node.archiveTo(join(venueDir, "node.db"));
     await writeFile(join(venueDir, "venue.db"), "existing destination database");
     await writeFile(join(stateDir, "trading.env"), "existing trading identity");
     const marker = await readFile(join(stateDir, "flows/restore/record.json"), "utf8");

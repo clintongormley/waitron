@@ -1,6 +1,6 @@
 import { seedModuleSettings } from "../test/module-settings.js";
-import { readModuleRecord } from "@waitron/provisioning";
-import { readFile, readdir, writeFile } from "node:fs/promises";
+import { setAsideStateFolders } from "@waitron/provisioning";
+import { readFile, writeFile } from "node:fs/promises";
 import { BACKUP_ENV_FILE, formatEnvFile, parseEnvFile } from "@waitron/store";
 import { join } from "node:path";
 import type { Hono } from "hono";
@@ -37,7 +37,7 @@ async function update(s: Server, change: Parameters<Server["host"]["store"]["upd
 /** The repair entry's app, as the restart serves it once the ordinary server has let go. */
 async function repairEntry(s: Server): Promise<Hono> {
   await s.closeDatabase();
-  const admission = await resolveFirstSetupEntry(roots(s), {});
+  const admission = await resolveFirstSetupEntry(roots(s), {}, vi.fn());
   expect(admission.kind).toBe("resolution");
   if (admission.kind !== "resolution") throw new Error("Expected the repair entry");
   return admission.app;
@@ -58,20 +58,21 @@ async function repairIds(app: Hono) {
   };
 }
 
-async function onlyLockFiles(s: Server) {
-  for (const dir of [s.stateDir, s.venueDir])
-    expect(
-      (await readdir(dir)).filter(
-        (name) => !name.endsWith(".lock") && (dir !== s.stateDir || name !== "module-records"),
-      ),
-      dir,
-    ).toEqual(dir === s.stateDir ? ["flows"] : []);
-  expect(await readdir(join(s.stateDir, "flows"))).toEqual([]);
-  expect(await readModuleRecord(s.stateDir, "fiscal-verifactu")).toEqual({
-    version: 1,
-    prepared: [],
-    retained: {},
+async function recover(s: Server) {
+  const app = await repairEntry(s);
+  const ids = await repairIds(app);
+  const record = "flows/setup/record.json";
+  const before = await readFile(join(s.stateDir, record));
+  const started = await s.post(app, "/setup-api/first-setup/resolution/recover", {
+    ...ids,
+    mayHaveSales: false,
+    confirmed: true,
   });
+  expect(started.status, await started.clone().text()).toBe(200);
+  const [saved] = await setAsideStateFolders(s.stateDir);
+  expect(await readFile(join(saved!, record))).toEqual(before);
+  expect(await s.host.store.read()).toBeNull();
+  return saved!;
 }
 
 const STOPPABLE: [string, () => Promise<Server>][] = [
@@ -115,44 +116,33 @@ const RESTART_ONLY: [string, () => Promise<Server>][] = [
 it.each([
   ...STOPPABLE.map(([name, reach]) => [name, reach, "normal"] as const),
   ...RESTART_ONLY.map(([name, reach]) => [name, reach, "resolution"] as const),
-])(
-  "%s: then the repair entry serves Start again for it, and Start again deletes it",
-  async (_, reach, before) => {
-    const s = await reach();
-    expect((await resolveFirstSetupEntry(roots(s), {})).kind).toBe(before);
-    const stopped = await s.stop(await s.ids());
-    expect(stopped.status, await stopped.clone().text()).toBe(200);
-    await vi.waitFor(() => expect(s.requestRestart).toHaveBeenCalledOnce());
-    const app = await repairEntry(s);
-    const ids = await repairIds(app);
-    const summary = await s.post(app, START_AGAIN_ROUTES.summary.path, ids);
-    expect(summary.status, await summary.clone().text()).toBe(200);
-    const started = await s.post(app, START_AGAIN_ROUTES.startAgain.path, ids);
-    expect(started.status, await started.clone().text()).toBe(200);
-    await onlyLockFiles(s);
-  },
-);
+])("%s: Stop leads to recovery and the setup record is kept", async (_, reach, before) => {
+  const s = await reach();
+  expect((await resolveFirstSetupEntry(roots(s), {})).kind).toBe(before);
+  const stopped = await s.stop(await s.ids());
+  expect(stopped.status, await stopped.clone().text()).toBe(200);
+  await vi.waitFor(() => expect(s.requestRestart).toHaveBeenCalledOnce());
+  await recover(s);
+});
 
 async function startAgain(s: Server) {
   const stopped = await s.stop(await s.ids());
   expect(stopped.status, await stopped.clone().text()).toBe(200);
-  const app = await repairEntry(s);
-  const ids = await repairIds(app);
-  const started = await s.post(app, START_AGAIN_ROUTES.startAgain.path, ids);
-  expect(started.status, await started.clone().text()).toBe(200);
+  return recover(s);
 }
 
-it("Start again removes the backup key Live setup wrote from the staged master key it throws away", async () => {
+it("Start again sets aside the backup key written during live setup", async () => {
   const s = await ordinaryServer({ until: "node-key" });
-  const held = parseEnvFile(await readFile(join(s.stateDir, BACKUP_ENV_FILE), "utf8"));
-  expect(held.WAITRON_BACKUP_KEY_NUMBER).toBe("1");
-  await startAgain(s);
+  const held = await readFile(join(s.stateDir, BACKUP_ENV_FILE), "utf8");
+  expect(parseEnvFile(held).WAITRON_BACKUP_KEY_NUMBER).toBe("1");
+  const saved = await startAgain(s);
+  expect(await readFile(join(saved, BACKUP_ENV_FILE), "utf8")).toBe(held);
   await expect(readFile(join(s.stateDir, BACKUP_ENV_FILE))).rejects.toMatchObject({
     code: "ENOENT",
   });
 });
 
-it("control: Start again keeps a backup key of another master key", async () => {
+it("Start again sets aside a backup key of another master key", async () => {
   const s = await ordinaryServer({ until: "node-key" });
   const path = join(s.stateDir, BACKUP_ENV_FILE);
   const other = formatEnvFile({
@@ -160,8 +150,8 @@ it("control: Start again keeps a backup key of another master key", async () => 
     WAITRON_BACKUP_MASTER_KEY_ID: "0123456789abcdef",
   });
   await writeFile(path, other, { mode: 0o600 });
-  await startAgain(s);
-  expect(await readFile(path, "utf8")).toBe(other);
+  const saved = await startAgain(s);
+  expect(await readFile(join(saved, BACKUP_ENV_FILE), "utf8")).toBe(other);
 });
 
 it("stops and resets a setup holding only its module selection row", async () => {
@@ -170,12 +160,7 @@ it("stops and resets a setup holding only its module selection row", async () =>
   await seedModuleSettings(s.venueDir, {});
   const stopped = await s.stop(await s.ids());
   expect(stopped.status).toBe(200);
-  const app = await repairEntry(s);
-  const ids = await repairIds(app);
-  const started = await s.post(app, START_AGAIN_ROUTES.startAgain.path, ids);
-  expect(started.status).toBe(200);
-  await onlyLockFiles(s);
-  expect(await s.host.store.read()).toBeNull();
+  await recover(s);
 });
 
 it("published trading configuration still refuses stopping a setup with no committed venue", async () => {
@@ -205,3 +190,15 @@ it("the owner's tab is refused after another page stopped the setup", async () =
     }),
   ).rejects.toMatchObject({ code: "setup.attempt_conflict" });
 });
+
+it.each([true, false])(
+  "Stop on an empty setup offers Start again after reconnect (bare claim %s)",
+  async (claimed) => {
+    const s = await ordinaryServer(claimed ? { claimed: true } : {});
+    expect((await s.stop(await s.ids())).status).toBe(200);
+    await vi.waitFor(() => expect(s.requestRestart).toHaveBeenCalledOnce());
+    const app = await repairEntry(s);
+    const reply = await app.request("/setup-api/first-setup/status");
+    expect(await reply.json()).toMatchObject({ resolution: true, mayHaveSales: false });
+  },
+);

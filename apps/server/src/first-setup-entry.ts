@@ -3,6 +3,7 @@ import { listBoxIpv4 } from "./box-reach.js";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { lstat } from "node:fs/promises";
 import { join } from "node:path";
+import { joinedAnotherBox } from "./box-tls-install.js";
 import { venuePageRisk, JOURNAL_SUFFIX, VENUE_FILE } from "@waitron/store";
 import { errorReportExampleField } from "./cloud-error-reports.js";
 import { mountSetupSpa } from "./setup-spa.js";
@@ -91,12 +92,24 @@ export async function resolveFirstSetupEntry(
     const phase = await readRestoreFlowPhase(roots.stateDir);
     if (phase === "staged" || phase === "placing")
       return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
-    if (risk === "missing-journal-only") {
-      const host = createFirstSetupModuleHost({ ...roots, environment, modules: ALL_MODULES });
-      const pair = await host.store.readResumable().catch(() => null);
-      if (pair && !pair.publicationComplete)
-        return resolveLegacyFirstSetupEntry(roots, environment, requestRestart, log, spare);
-    }
+    log("warn", "recovery.serving_refused_start", {
+      errorCode: "provisioning.database_unreachable",
+      file: VENUE_FILE,
+    });
+    const joined = await joinedAnotherBox(roots.stateDir).catch(() => true);
+    if (
+      !joined &&
+      (await lstat(roots.venueDir).then(
+        (info) => info.isDirectory(),
+        () => false,
+      ))
+    )
+      return {
+        kind: "resolution" as const,
+        retry: undefined,
+        roots,
+        ...(await resolutionApp(roots, environment, requestRestart, log, spare)),
+      };
     const code = "provisioning.database_unreachable";
     const error = new AppError(code, { attempts: 0 });
     const refusal: StartRefused = { kind: "refused", code, roots, error };
@@ -333,13 +346,24 @@ async function resolutionApp(
       { "Cache-Control": "no-store" },
     ),
   );
-  app.get("/setup-api/first-setup/status", (c) =>
-    c.json({ claimed: true, resolution: true }, 200, { "Cache-Control": "no-store" }),
+  app.get("/setup-api/first-setup/status", async (c) =>
+    c.json(
+      {
+        claimed: true,
+        resolution: true,
+        ...(await actions
+          .recoveryStatus(() => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs))
+          .catch(() => ({ mayHaveSales: true, moveUnavailable: true }))),
+      },
+      200,
+      {
+        "Cache-Control": "no-store",
+      },
+    ),
   );
-  const actions = createFirstSetupResolutionActions({ ...roots, host });
+  const actions = createFirstSetupResolutionActions({ ...roots, host, log });
   mountFirstSetupResolutionApi(app, host, log, {
-    startAgain: actions.startAgainFirstSetup,
-    summary: actions.startAgainSummary,
+    recover: actions.recover,
     freeSpace: () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
     ...(spare === undefined ? {} : { restartDeletesLogs: () => restartDeletesLogs(spare) }),
     ...(requestRestart === undefined ? {} : { requestRestart }),

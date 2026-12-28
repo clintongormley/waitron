@@ -122,7 +122,13 @@ it.each(["bin.ts", "node-entry.ts"])(
         req.end();
       });
       expect(response.status).toBe(200);
-      expect(await response.json()).toEqual({ claimed: true, resolution: true });
+      const reply = await response.json();
+      expect(reply).toEqual({
+        claimed: true,
+        resolution: true,
+        mayHaveSales: true,
+        salesReadable: false,
+      });
       expect(output.match(/"event":"recovery.listening"/g)).toHaveLength(1);
       await expect(stat(join(venueDir, "venue.db"))).rejects.toMatchObject({ code: "ENOENT" });
     } finally {

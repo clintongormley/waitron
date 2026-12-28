@@ -151,7 +151,11 @@ export class FirstSetupSession {
   #generation = 0;
   #needsRefresh = false;
   #keyRefused = false;
-  #repairPage = false;
+  #mayHaveSales?: boolean;
+  salesReadable?: boolean;
+  unsentRecords?: number;
+  moveUnavailable = false;
+  diskFull = false;
   #releases = new Set<() => void>();
   #lockTasks: Promise<void>[] = [];
   #attemptLock?: string;
@@ -184,9 +188,11 @@ export class FirstSetupSession {
   get keyRefused(): boolean {
     return this.#keyRefused;
   }
-  /** Whether the last status read came from the box's repair page, which alone deletes a setup. */
+  get mayHaveSales(): boolean | undefined {
+    return this.#mayHaveSales;
+  }
   get repairPage(): boolean {
-    return this.#repairPage;
+    return this.#mayHaveSales !== undefined;
   }
   get recoveryRequired(): boolean {
     return this.#needsRefresh || this.#saved?.claimPending === true;
@@ -410,7 +416,12 @@ export class FirstSetupSession {
             return undefined;
           });
         current();
-        this.#repairPage = result?.resolution === true;
+        this.salesReadable = result?.salesReadable;
+        this.unsentRecords = result?.unsentRecords;
+        this.diskFull = result?.diskFull === true;
+        this.moveUnavailable = result?.moveUnavailable === true;
+        this.#mayHaveSales =
+          result?.resolution === true ? result.mayHaveSales !== false : undefined;
         if (result?.claimed && result.resolution === true && result.state === undefined) {
           this.#forgetOwner();
           return false;
@@ -426,7 +437,11 @@ export class FirstSetupSession {
       }
       const result = await this.#api.firstSetupStatus();
       current();
-      this.#repairPage = result.resolution === true;
+      this.salesReadable = result.salesReadable;
+      this.unsentRecords = result.unsentRecords;
+      this.diskFull = result.diskFull === true;
+      this.moveUnavailable = result.moveUnavailable === true;
+      this.#mayHaveSales = result.resolution === true ? result.mayHaveSales !== false : undefined;
       if (typeof result.claimed !== "boolean" || result.conflict || result.state !== undefined)
         failure("setup.attempt_conflict");
       this.#saved!.claimPending = result.claimed;

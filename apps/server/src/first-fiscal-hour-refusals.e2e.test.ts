@@ -146,7 +146,14 @@ it.each([
     const child = await childProcess(built(script), f.env, [], { landing: true });
     try {
       const base = `https://127.0.0.1:${child.port}`;
-      expect(await ready(child, base, agent)).toEqual({ claimed: true, resolution: true });
+      const reply = await ready(child, base, agent);
+      const mayHaveSales = interrupted === "torn";
+      expect(reply).toEqual({
+        claimed: true,
+        resolution: true,
+        mayHaveSales,
+        ...(mayHaveSales && { salesReadable: false }),
+      });
       const inspection = await fetch(`${base}/setup-api/first-setup/resolution`);
       expect(inspection.status).toBe(200);
       const inspected = await inspection.json();
@@ -181,7 +188,7 @@ it.each([
         await response.body?.cancel();
       }
       const refused = await globalThis.fetch(
-        `http://127.0.0.1:${child.landingPort}/setup-api/first-setup/resolution/start-again`,
+        `http://127.0.0.1:${child.landingPort}/setup-api/first-setup/resolution/recover`,
         {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -189,7 +196,8 @@ it.each([
             inspectionId: inspected.inspectionId,
             revision: inspected.revision,
             ownerGeneration: inspected.ownerGeneration,
-            register: { kind: "no-current-master", confirmed: true },
+            mayHaveSales: false,
+            confirmed: true,
           }),
         },
       );

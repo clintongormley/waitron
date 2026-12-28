@@ -1,5 +1,27 @@
 export const initialOwnerStrings = {
   en: {
+    secureSetup: "Setup needs a secure connection.",
+    setupStopped: "Setup stopped before it finished",
+    cannotContinue: "Waitron cannot use what was entered so far, so setup cannot carry on.",
+    startOptions:
+      "Start again. You can then set up a new restaurant, or recover yours from a backup.",
+    didNotStart: "Waitron did not start",
+    restaurantClosed: "Waitron cannot open this restaurant's data",
+    unsentOne: "1 invoice record on this box has not been sent to the tax agency.",
+    unsentMany: "{count} invoice records on this box have not been sent to the tax agency.",
+    salesWarning: "Sales made after the last backup may be lost.",
+    withoutBackup: "Only if there is no backup. All data will be lost.",
+    setupAgain: "Set up again",
+    anotherBox: "Is this the main box or a spare?",
+    tookOver: "Box {id} was set up to replace this one",
+    onlyOne: "Only one Waitron box should be allowed to take sales at a time.",
+    eitherOr:
+      "If another box is running Waitron, either (a) add this box as a spare or (b) shut down the other box to set up this box as the main Waitron server.",
+    addSpare: "Add this box as a spare",
+    beMain: "Set up this box as the main Waitron server",
+    restartTitle: "The box is restarting",
+    continues: "This page will continue when the box is ready.",
+    boxMissing: "This page cannot find the box.",
     heading: "First setup",
     recoverBackup: "Recover from backup",
     waiting: "Saving setup ownership…",
@@ -20,10 +42,9 @@ export const initialOwnerStrings = {
     cancel: "Cancel",
     restarting: "The old attempt is deleted. Reconnect to continue.",
     stopAsk:
-      "First this setup must be stopped. Stopping cannot be undone: it ends the setup for whoever is doing it, but deletes nothing. After Reconnect, Start again and Recover from backup show what they would delete before they delete anything. Cancel keeps everything as it is.",
+      "First this setup must be stopped. Stopping cannot be undone: it ends the setup for whoever is doing it, but deletes nothing. Cancel keeps everything as it is.",
     stopConfirm: "Stop this setup",
-    stopped:
-      "This setup is stopped, and nothing is deleted. Reconnect: then Start again and Recover from backup show what they would delete before they delete anything.",
+    stopped: "This setup is stopped, and nothing is deleted.",
     stopNotAccepted:
       "The box did not accept a stop from this page, so nothing changed. It stops a setup only from its own page over a secure connection, so from this page Start again and Recover from backup are refused the same way.",
     stopUnanswered:
@@ -70,8 +91,33 @@ export const initialOwnerStrings = {
     carryOnFailed: "This page could not read the next step of this setup.",
   },
   es: {
+    secureSetup: "La configuración necesita una conexión segura.",
+    setupStopped: "La configuración se detuvo antes de terminar",
+    cannotContinue:
+      "Waitron no puede usar los datos introducidos hasta ahora y la configuración no puede continuar.",
+    startOptions:
+      "Empieza de nuevo. Podrás configurar un restaurante nuevo o recuperar el tuyo desde una copia de seguridad.",
+    didNotStart: "Waitron no ha arrancado",
+    restaurantClosed: "Waitron no puede abrir los datos de este restaurante",
+    unsentOne:
+      "En este servidor hay 1 registro de facturación que no se ha enviado a la Agencia Tributaria.",
+    unsentMany:
+      "En este servidor hay {count} registros de facturación que no se han enviado a la Agencia Tributaria.",
+    salesWarning: "Las ventas posteriores a la última copia de seguridad se pueden perder.",
+    withoutBackup: "Solo si no hay copia de seguridad. Se perderán todos los datos.",
+    setupAgain: "Configurar de nuevo",
+    anotherBox: "¿Es este el servidor principal o uno de reserva?",
+    tookOver: "El servidor {id} se configuró para sustituir a este",
+    onlyOne: "Solo un servidor Waitron debe poder registrar ventas a la vez.",
+    eitherOr:
+      "Si hay otro servidor con Waitron en marcha, puedes (a) añadir este servidor como reserva o (b) apagar el otro para configurar este como servidor Waitron principal.",
+    addSpare: "Añadir este servidor como reserva",
+    beMain: "Configurar este como servidor Waitron principal",
+    restartTitle: "El servidor se está reiniciando",
+    continues: "Esta página continuará cuando el servidor esté listo.",
+    boxMissing: "Esta página no encuentra el servidor.",
     heading: "Primera configuración",
-    recoverBackup: "Recuperar desde una copia",
+    recoverBackup: "Recuperar desde una copia de seguridad",
     waiting: "Guardando titularidad de configuración…",
     interrupted: "La configuración inicial se interrumpió",
     missingDatabase: "Falta la base de datos de configuración.",
@@ -91,10 +137,9 @@ export const initialOwnerStrings = {
     cancel: "Cancelar",
     restarting: "El intento anterior se ha borrado. Reconecta para continuar.",
     stopAsk:
-      "Primero hay que detener esta configuración. Detenerla no se puede deshacer: termina la configuración para quien la esté haciendo, pero no borra nada. Después de reconectar, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada. Cancelar lo deja todo como está.",
+      "Primero hay que detener esta configuración. Detenerla no se puede deshacer: termina la configuración para quien la esté haciendo, pero no borra nada. Cancelar lo deja todo como está.",
     stopConfirm: "Detener esta configuración",
-    stopped:
-      "Esta configuración está detenida y no se ha borrado nada. Reconecta: después, Empezar de nuevo y Recuperar desde una copia muestran lo que borrarían antes de borrar nada.",
+    stopped: "Esta configuración está detenida y no se ha borrado nada.",
     stopNotAccepted:
       "El servidor no aceptó detener la configuración desde esta página, así que no cambió nada. Solo la detiene desde su propia página con una conexión segura, así que desde esta página Empezar de nuevo y Recuperar desde una copia se rechazan igual.",
     stopUnanswered:
@@ -144,6 +189,31 @@ export const initialOwnerStrings = {
 } as const;
 
 export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string> = {
+  secureSetup: "La configuració necessita una connexió segura.",
+  setupStopped: "La configuració s’ha aturat abans d’acabar",
+  cannotContinue:
+    "Waitron no pot fer servir les dades introduïdes fins ara i la configuració no pot continuar.",
+  startOptions:
+    "Torna a començar. Podràs configurar un restaurant nou o recuperar el teu des d’una còpia de seguretat.",
+  didNotStart: "Waitron no s’ha iniciat",
+  restaurantClosed: "Waitron no pot obrir les dades d’aquest restaurant",
+  unsentOne:
+    "En aquest servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
+  unsentMany:
+    "En aquest servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
+  salesWarning: "Es poden perdre les vendes posteriors a l’última còpia de seguretat.",
+  withoutBackup: "Només si no hi ha cap còpia de seguretat. Es perdran totes les dades.",
+  setupAgain: "Torna a configurar",
+  anotherBox: "Aquest servidor és el principal o un de reserva?",
+  tookOver: "El servidor {id} es va configurar per substituir aquest",
+  onlyOne: "Només un servidor Waitron ha de poder registrar vendes alhora.",
+  eitherOr:
+    "Si hi ha un altre servidor amb Waitron en marxa, pots (a) afegir aquest servidor com a reserva o (b) apagar l’altre per configurar aquest com a servidor Waitron principal.",
+  addSpare: "Afegeix aquest servidor com a reserva",
+  beMain: "Configura aquest com a servidor Waitron principal",
+  restartTitle: "El servidor s’està reiniciant",
+  continues: "Aquesta pàgina continuarà quan el servidor estigui a punt.",
+  boxMissing: "Aquesta pàgina no troba el servidor.",
   heading: "Primera configuració",
   recoverBackup: "Recupera una còpia de seguretat",
   waiting: "S’està desant qui és el titular de la configuració…",
@@ -165,10 +235,9 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
   cancel: "Cancel·la",
   restarting: "S’ha esborrat l’intent anterior. Tria Torna a connectar per continuar.",
   stopAsk:
-    "Primer has d’aturar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Després de triar Torna a connectar, les opcions Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho. Tria Cancel·la per deixar-ho tot com està.",
+    "Primer has d’aturar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Tria Cancel·la per deixar-ho tot com està.",
   stopConfirm: "Atura la configuració",
-  stopped:
-    "La configuració s’ha aturat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
+  stopped: "La configuració s’ha aturat i no s’ha esborrat res. Tria Torna a connectar.",
   stopNotAccepted:
     "El servidor no ha permès aturar la configuració des d’aquesta pàgina. No s’ha fet cap canvi. Només es pot aturar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’aquí.",
   stopUnanswered:
@@ -217,6 +286,21 @@ export const initialOwnerCa: Record<keyof typeof initialOwnerStrings.en, string>
 };
 
 export const initialOwnerValencia = {
+  didNotStart: "Waitron no s’ha iniciat",
+  restaurantClosed: "Waitron no pot obrir les dades d’este restaurant",
+  unsentOne:
+    "En este servidor hi ha 1 registre de facturació que no s’ha enviat a l’Agència Tributària.",
+  unsentMany:
+    "En este servidor hi ha {count} registres de facturació que no s’han enviat a l’Agència Tributària.",
+  salesWarning: "Es poden perdre les vendes posteriors a l’última còpia de seguretat.",
+  anotherBox: "Este servidor és el principal o un de reserva?",
+  tookOver: "El servidor {id} es va configurar per a substituir este",
+  eitherOr:
+    "Si hi ha un altre servidor amb Waitron en marxa, pots (a) afegir este servidor com a reserva o (b) apagar l’altre per a configurar este com a servidor Waitron principal.",
+  addSpare: "Afig este servidor com a reserva",
+  beMain: "Configura este com a servidor Waitron principal",
+  continues: "Esta pàgina continuarà quan el servidor estiga a punt.",
+  boxMissing: "Esta pàgina no troba el servidor.",
   waiting: "S’està guardant qui és el titular de la configuració…",
   reachedFiscalStarted: "L’activació va començar, però no consta que acabara",
   setupRecordDamaged:
@@ -225,10 +309,9 @@ export const initialOwnerValencia = {
     "El registre de la clau de recuperació de la configuració està danyat i no es pot llegir.",
   restarting: "S’ha esborrat l’intent anterior. Tria Torna a connectar per a continuar.",
   stopAsk:
-    "Primer has de parar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Després de triar Torna a connectar, les opcions Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho. Tria Cancel·la per a deixar-ho tot com està.",
+    "Primer has de parar la configuració. No es pot desfer: tanca la configuració a la persona que l’està fent i no esborra res. Tria Cancel·la per a deixar-ho tot com està.",
   stopConfirm: "Para la configuració",
-  stopped:
-    "La configuració s’ha parat i no s’ha esborrat res. Tria Torna a connectar. Després, Torna a començar i Recupera una còpia de seguretat et mostraran què esborraran abans de fer-ho.",
+  stopped: "La configuració s’ha parat i no s’ha esborrat res. Tria Torna a connectar.",
   stopNotAccepted:
     "El servidor no ha permés parar la configuració des d’esta pàgina. No s’ha fet cap canvi. Només es pot parar des de la pàgina del servidor amb una connexió segura. Les opcions Torna a començar i Recupera una còpia de seguretat tampoc es poden fer servir des d’ací.",
   stopUnanswered:
@@ -262,6 +345,30 @@ export const initialOwnerValencia = {
 } satisfies Partial<typeof initialOwnerCa>;
 
 const galicianOwnerWords: typeof initialOwnerCa = {
+  secureSetup: "A configuración precisa dunha conexión segura.",
+  setupStopped: "A configuración detívose antes de rematar",
+  cannotContinue:
+    "Waitron non pode usar os datos introducidos ata agora e a configuración non pode continuar.",
+  startOptions:
+    "Comeza de novo. Poderás configurar un restaurante novo ou recuperar o teu desde unha copia de seguridade.",
+  didNotStart: "Waitron non se iniciou",
+  restaurantClosed: "Waitron non pode abrir os datos deste restaurante",
+  unsentOne: "Neste servidor hai 1 rexistro de facturación que non se enviou á Axencia Tributaria.",
+  unsentMany:
+    "Neste servidor hai {count} rexistros de facturación que non se enviaron á Axencia Tributaria.",
+  salesWarning: "Pódense perder as vendas posteriores á última copia de seguridade.",
+  withoutBackup: "Só se non hai copia de seguridade. Perderanse todos os datos.",
+  setupAgain: "Configurar de novo",
+  anotherBox: "É este o servidor principal ou un de reserva?",
+  tookOver: "O servidor {id} configurouse para substituír este",
+  onlyOne: "Só un servidor Waitron debe poder rexistrar vendas á vez.",
+  eitherOr:
+    "Se hai outro servidor con Waitron en marcha, podes (a) engadir este servidor como reserva ou (b) apagar o outro para configurar este como servidor Waitron principal.",
+  addSpare: "Engadir este servidor como reserva",
+  beMain: "Configurar este como servidor Waitron principal",
+  restartTitle: "O servidor está a reiniciarse",
+  continues: "Esta páxina continuará cando o servidor estea listo.",
+  boxMissing: "Esta páxina non atopa o servidor.",
   heading: "Primeira configuración",
   recoverBackup: "Recupera unha copia de seguridade",
   waiting: "Gardando quen é o titular da configuración…",
@@ -283,10 +390,9 @@ const galicianOwnerWords: typeof initialOwnerCa = {
   cancel: "Cancela",
   restarting: "Borrouse o intento anterior. Escolle Volve conectar para continuar.",
   stopAsk:
-    "Primeiro tes que deter a configuración. Non se pode desfacer. Péchalle a configuración á persoa que a está a facer e non borra nada. Cando escollas Volve conectar, as opcións Comeza de novo e Recupera unha copia de seguridade amosaranche que van borrar antes de facelo. Escolle Cancela para deixar todo como está.",
+    "Primeiro tes que deter a configuración. Non se pode desfacer. Péchalle a configuración á persoa que a está a facer e non borra nada. Escolle Cancela para deixar todo como está.",
   stopConfirm: "Detén a configuración",
-  stopped:
-    "Detívose a configuración e non se borrou nada. Escolle Volve conectar. Despois, Comeza de novo e Recupera unha copia de seguridade amosaranche que van borrar antes de facelo.",
+  stopped: "Detívose a configuración e non se borrou nada. Escolle Volve conectar.",
   stopNotAccepted:
     "O servidor non permitiu deter a configuración desde esta páxina. Non se fixo ningún cambio. Só se pode deter desde a páxina do servidor cunha conexión segura. As opcións Comeza de novo e Recupera unha copia de seguridade tampouco están dispoñibles aquí.",
   stopUnanswered:
@@ -344,6 +450,31 @@ export function initialOwnerWords(locale: string): typeof initialOwnerCa {
 }
 
 const basqueOwnerWords: typeof initialOwnerCa = {
+  secureSetup: "Konfigurazioak konexio segurua behar du.",
+  setupStopped: "Konfigurazioa amaitu aurretik gelditu da",
+  cannotContinue:
+    "Waitronek ezin ditu orain arte sartutako datuak erabili eta konfigurazioak ezin du aurrera egin.",
+  startOptions:
+    "Hasi berriro. Jatetxe berri bat konfiguratu edo zurea segurtasun-kopia batetik leheneratu ahal izango duzu.",
+  didNotStart: "Waitron ez da abiarazi",
+  restaurantClosed: "Waitronek ezin ditu jatetxe honen datuak ireki",
+  unsentOne:
+    "Waitron zerbitzari honetan, fakturazio-erregistro bat ez zaio bidali Zerga Agentziari.",
+  unsentMany:
+    "Waitron zerbitzari honetan, {count} fakturazio-erregistro ez zaizkio bidali Zerga Agentziari.",
+  salesWarning: "Baliteke azken segurtasun-kopiaren ondorengo salmentak galtzea.",
+  withoutBackup: "Segurtasun-kopiarik ez badago soilik. Datu guztiak galduko dira.",
+  setupAgain: "Konfiguratu berriro",
+  anotherBox: "Hau zerbitzari nagusia da ala ordezkoa?",
+  tookOver: "{id} zerbitzaria hau ordezkatzeko konfiguratu zen",
+  onlyOne: "Waitron zerbitzari bakar batek erregistratu behar ditu salmentak aldi berean.",
+  eitherOr:
+    "Beste zerbitzari batean Waitron martxan badago, (a) gehitu zerbitzari hau ordezko gisa edo (b) itzali bestea hau Waitron zerbitzari nagusi gisa konfiguratzeko.",
+  addSpare: "Gehitu zerbitzari hau ordezko gisa",
+  beMain: "Konfiguratu hau Waitron zerbitzari nagusi gisa",
+  restartTitle: "Zerbitzaria berrabiarazten ari da",
+  continues: "Zerbitzaria prest dagoenean, orri honek aurrera egingo du.",
+  boxMissing: "Orri honek ezin du Waitron zerbitzaria aurkitu.",
   heading: "Hasierako konfigurazioa",
   recoverBackup: "Leheneratu segurtasun-kopiatik",
   waiting: "Konfigurazioaren ardura nork duen gordetzen…",
@@ -365,10 +496,9 @@ const basqueOwnerWords: typeof initialOwnerCa = {
   cancel: "Utzi",
   restarting: "Aurreko saiakera ezabatu da. Konektatu berriro jarraitzeko.",
   stopAsk:
-    "Lehenik, konfigurazioa gelditu behar da. Ezin da atzera egin. Konfigurazioa egiten ari denari saioa amaituko zaio, baina ez da ezer ezabatuko. Berriro konektatu ondoren, «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerek zer ezabatuko luketen erakutsiko dute ezer ezabatu aurretik. Utzi sakatuz gero, dena bere horretan geratuko da.",
+    "Lehenik, konfigurazioa gelditu behar da. Ezin da atzera egin. Konfigurazioa egiten ari denari saioa amaituko zaio, baina ez da ezer ezabatuko. Utzi sakatuz gero, dena bere horretan geratuko da.",
   stopConfirm: "Gelditu konfigurazio hau",
-  stopped:
-    "Konfigurazioa gelditu da eta ez da ezer ezabatu. Konektatu berriro. «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerek zer ezabatuko luketen erakutsiko dute ezer ezabatu aurretik.",
+  stopped: "Konfigurazioa gelditu da eta ez da ezer ezabatu. Konektatu berriro.",
   stopNotAccepted:
     "Waitron zerbitzariak ez du onartu orri honetatik konfigurazioa gelditzea. Ez da ezer aldatu. Bere orritik eta konexio seguru baten bidez soilik onartzen du gelditzea. Horregatik, orri honetatik «Hasi berriro» eta «Leheneratu segurtasun-kopiatik» aukerak ere ukatzen ditu.",
   stopUnanswered:

@@ -1,0 +1,486 @@
+import { afterEach, expect, it, vi } from "vitest";
+import {
+  sendRecovery,
+  takeRecoveryDestination,
+  waitForRecovery,
+} from "./screens/setup-recovery.js";
+import { wizardApi } from "../test/first-setup-browser.js";
+import { click, q, shown } from "../test/missing-database-browser.js";
+import { userEvent } from "vitest/browser";
+import type { WtChoiceRow } from "@waitron/ui";
+import type { LitElement } from "lit";
+import type { SetupApp } from "./setup-app.js";
+import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "./widgets/test-helpers.js";
+import { FIRST_SETUP_SESSION_KEY } from "./first-setup-session.js";
+
+const destination = "waitron-setup-after-recovery";
+afterEach(() => {
+  vi.useRealTimers();
+  cleanupWidgets();
+  sessionStorage.removeItem(destination);
+  sessionStorage.removeItem(FIRST_SETUP_SESSION_KEY);
+});
+
+it.each([
+  { claimed: true, resolution: true },
+  { claimed: false, busy: true },
+])("keeps the recovery destination across a reload during restart %j", async (first) => {
+  sessionStorage.setItem(destination, "role");
+  expect(takeRecoveryDestination(first)).toBeUndefined();
+  expect(takeRecoveryDestination({ claimed: false })).toBe("role");
+});
+
+it.each(["role", "mode", "connect"])(
+  "a reload after recovery opens %s once on an unclaimed box",
+  async (screen) => {
+    sessionStorage.setItem(destination, screen);
+    const { api } = wizardApi();
+    const { el } = await mountWidget<SetupApp>("setup-app", { api });
+    await expect.poll(() => q(el, "screen-" + screen)).not.toBeNull();
+    if (screen === "connect") {
+      const root = q(el, "screen-connect")!.shadowRoot!;
+      expect(root.activeElement).toBe(root.querySelector("h1"));
+    }
+    expect(sessionStorage.getItem(destination)).toBeNull();
+  },
+);
+
+it("a saved recovery choice never bypasses a claimed setup", async () => {
+  sessionStorage.setItem(destination, "role");
+  const { api } = wizardApi({ claimed: true, resolution: false });
+  const { el } = await mountWidget<SetupApp>("setup-app", { api });
+  await expect.poll(() => q(el, "screen-first-owner")).not.toBeNull();
+  expect(q(el, "screen-role")).toBeNull();
+  expect(sessionStorage.getItem(destination)).toBeNull();
+});
+
+it("waits through the stopped box and a busy start after a lost reply without sending twice", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "performance"] });
+  let offline = true;
+  const replies = [
+    { claimed: true, resolution: true },
+    { claimed: false, busy: true },
+    { claimed: false, conflict: true },
+    { claimed: false },
+  ];
+  const { api, requests } = wizardApi({
+    intercept(path) {
+      if (path.endsWith("/recover")) throw new TypeError("disconnected");
+      if (path.endsWith("/first-setup/status")) {
+        if (offline) throw new TypeError("box offline");
+        return Response.json(replies.shift());
+      }
+    },
+  });
+  const snapshot = { inspectionId: "a".repeat(64), revision: 1, ownerGeneration: 1 };
+  await sendRecovery(api, snapshot, true, false, "role");
+  expect(sessionStorage.getItem(destination)).toBe("role");
+  expect(await waitForRecovery(api, () => false)).toBe(false);
+  expect(sessionStorage.getItem(destination)).toBe("role");
+  const waiting = waitForRecovery(api, () => true);
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(await waiting).toBe(false);
+  expect(sessionStorage.getItem(destination)).toBe("role");
+  offline = false;
+  const retry = waitForRecovery(api, () => true);
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(await retry).toBe(true);
+  expect(replies).toHaveLength(0);
+  expect(requests.filter(({ path }) => path.endsWith("/recover"))).toHaveLength(1);
+});
+
+it("clears the destination on refusal and leaves the reason for the page", async () => {
+  const { api } = wizardApi({
+    intercept: () => Response.json({ error: { code: "storage.disk_full" } }, { status: 507 }),
+  });
+  const snapshot = { inspectionId: "a".repeat(64), revision: 1, ownerGeneration: 1 };
+  await expect(sendRecovery(api, snapshot, false, false, "mode")).rejects.toMatchObject({
+    code: "storage.disk_full",
+  });
+  expect(sessionStorage.getItem(destination)).toBeNull();
+});
+
+async function stopped(
+  mayHaveSales: boolean,
+  refusal?: string,
+  unavailable = () => false,
+  unsentRecords?: number,
+  salesReadable?: boolean,
+  refreshedSales = mayHaveSales,
+  successorNodeId: string | null = null,
+) {
+  let changed = false;
+  let restarted = false;
+  const { api, requests } = wizardApi({
+    claimed: true,
+    intercept(path) {
+      if (changed && path.endsWith("/resolution"))
+        return Response.json({
+          version: 2,
+          inspectionId: "b".repeat(64),
+          pair: "valid",
+          database: "occupied",
+          revision: 2,
+          ownerGeneration: 1,
+          emptyDatabase: false,
+          artifacts: [],
+        });
+      if (path.endsWith("/resolution") && refusal === "inspection")
+        return Response.json({ error: { code: "storage.disk_full" } }, { status: 507 });
+      if (restarted && path === "/setup-api/status")
+        return Response.json({
+          provisioned: false,
+          environment: "preproduction",
+          developmentMode: true,
+          needs: ["venue"],
+        });
+      if (path.endsWith("/first-setup/status"))
+        return Response.json(
+          restarted
+            ? { claimed: false }
+            : {
+                claimed: true,
+                resolution: true,
+                mayHaveSales: changed ? refreshedSales : mayHaveSales,
+                unsentRecords,
+                salesReadable,
+                moveUnavailable: unavailable(),
+                diskFull: refusal === "full",
+              },
+        );
+      if (path.endsWith("/recover")) {
+        if (refusal) {
+          if (refusal === "lost") throw new TypeError("lost");
+          changed = refusal === "setup.attempt_conflict";
+          const code = refusal;
+          refusal = undefined;
+          return Response.json({ error: { code, params: { successorNodeId } } }, { status: 409 });
+        }
+        restarted = true;
+        return Response.json({ restarting: true });
+      }
+    },
+  });
+  const { el, host } = await mountWidget<SetupApp>("setup-app", {
+    api,
+    browserLanguages: ["en-GB"],
+  });
+  await expect.poll(() => q(el, "screen-first-owner")).not.toBeNull();
+  return { el, host, requests };
+}
+
+it.each([false, true])(
+  "offers recovery according to possible sales (%s), without a wipe",
+  async (sales) => {
+    const { el, host, requests } = await stopped(sales, undefined, undefined, sales ? 0 : 2);
+    expect(shown(el)).not.toContain("invoice records on this box");
+    expect(shown(el)).toContain(
+      sales ? "Sales made after the last backup" : "Setup stopped before it finished",
+    );
+    expect(!!q(el, "recover-backup")).toBe(sales);
+    if (sales) {
+      const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
+      expect(rows.map((row) => [row.getAttribute("heading"), row.textContent!.trim()])).toEqual([
+        ["Recover from backup", "Sales made after the last backup may be lost."],
+        ["Set up again", "Only if there is no backup. All data will be lost."],
+      ]);
+    }
+    expect(
+      el.shadowRoot!.querySelector("wt-input[type=password], input[type=password]"),
+    ).toBeNull();
+    expect(q(el, "retire-confirmed")).toBeNull();
+    expect(q(el, "reconnect-first")).toBeNull();
+    await expectNoA11yViolations(host);
+    await click(el, sales ? "recover-backup" : "start-again");
+    await expect.poll(() => q(el, sales ? "screen-role" : "screen-mode")).not.toBeNull();
+    expect(sessionStorage.getItem(destination)).toBeNull();
+    if (!sales) expect(q(el, "screen-mode")).toHaveProperty("environment", "preproduction");
+    if (sales) {
+      const role = q<LitElement>(el, "screen-role")!;
+      await role.updateComplete;
+      const choose = role.shadowRoot!.querySelector<WtChoiceRow>("[data-test=choose-restore]")!;
+      await userEvent.click(choose.shadowRoot!.querySelector("button")!);
+      await expect.poll(() => q(el, "screen-restore")).not.toBeNull();
+    }
+    expect(requests.filter((r) => r.path === "/setup-api/status")).toHaveLength(2);
+    const sent = requests.find(({ path }) => path.endsWith("/recover"))!;
+    expect(sent.headers.has("X-Waitron-Setup-Owner")).toBe(false);
+    expect(sent.body).toEqual({
+      inspectionId: "a".repeat(64),
+      revision: 1,
+      ownerGeneration: 1,
+      mayHaveSales: sales,
+      confirmed: false,
+    });
+    expect(
+      requests.filter(({ path }) => path.includes("/resolution/")).map(({ path }) => path),
+    ).toEqual(["/setup-api/first-setup/resolution/recover"]);
+  },
+);
+
+it.each([
+  ["recover-backup", "main", "role"],
+  ["start-again", "main", "mode"],
+  ["recover-backup", "spare", "connect"],
+  ["start-again", "spare", "connect"],
+] as const)("after %s, %s sends one confirmation and opens %s", async (start, answer, screen) => {
+  const id = start === "start-again" ? "5f3a9c12abcd" : null;
+  const { el, host, requests } = await stopped(
+    true,
+    "restore.successor_unconfirmed",
+    undefined,
+    undefined,
+    false,
+    true,
+    id,
+  );
+  await click(el, start);
+  const title = q(el, "successor-heading");
+  expect(title?.textContent?.trim()).toBe(
+    id ? "Box 5F3A 9C12 was set up to replace this one" : "Is this the main box or a spare?",
+  );
+  expect(el.shadowRoot!.activeElement).toBe(title);
+  const footer = q(el, "back")!.parentElement!;
+  expect(getComputedStyle(footer).marginBlockStart).toBe("16px");
+  expect(shown(el)).toContain("Only one Waitron box should be allowed to take sales at a time.");
+  expect(shown(el)).toContain(
+    "If another box is running Waitron, either (a) add this box as a spare or (b) shut down the other box to set up this box as the main Waitron server.",
+  );
+  expect(shown(el)).not.toContain("Only if there is no backup");
+  expect(shown(el)).not.toContain("Sales made after the last backup");
+  expect(el.shadowRoot!.querySelector("input[type=checkbox]")).toBeNull();
+  expect([...el.shadowRoot!.querySelectorAll("wt-choice-row")].map((row) => row.heading)).toEqual([
+    "Add this box as a spare",
+    "Set up this box as the main Waitron server",
+  ]);
+  await expectNoA11yViolations(host);
+  await click(el, answer);
+  await expect.poll(() => q(el, "screen-" + screen)).not.toBeNull();
+  expect(requests.filter(({ path }) => path.endsWith("/recover")).map(({ body }) => body)).toEqual(
+    [false, true].map((confirmed) => ({
+      confirmed,
+      mayHaveSales: true,
+      inspectionId: "a".repeat(64),
+      revision: 1,
+      ownerGeneration: 1,
+    })),
+  );
+  if (screen === "connect") {
+    const root = q(el, "screen-connect")!.shadowRoot!;
+    expect(root.activeElement).toBe(root.querySelector("h1"));
+    root.querySelector<HTMLElement>("[data-test=back]")!.click();
+    await expect.poll(() => q(el, "screen-role")).not.toBeNull();
+  }
+});
+
+it("refocuses Spare after failure and keeps the confirmation through a full disk", async () => {
+  const { el, requests } = await stopped(true, "restore.successor_unconfirmed");
+  await click(el, "recover-backup");
+  let refuse!: (error: Error) => void;
+  const pending = new Promise<never>((_, reject) => {
+    refuse = reject;
+  });
+  const send = vi
+    .spyOn(el.api, "recoverFirstSetup")
+    .mockReturnValueOnce(pending)
+    .mockRejectedValueOnce({ code: "storage.disk_full" });
+  await click(el, "spare");
+  expect(q(el, "back")!.hasAttribute("disabled")).toBe(true);
+  for (const name of ["main", "spare"]) expect(q(el, name)!.closest("[inert]")).not.toBeNull();
+  refuse(new Error());
+  await expect.poll(() => shown(el)).toContain("Request unsuccessful, please try again.");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "spare"));
+  await click(el, "spare");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "retry-recovery"));
+  await click(el, "retry-recovery");
+  await expect.poll(() => q(el, "screen-connect")).not.toBeNull();
+  expect(send.mock.calls.map((args) => args[2])).toEqual([true, true, true]);
+  expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(2);
+});
+
+it("explains a full disk and lets the person try again", async () => {
+  const { el } = await stopped(false, "storage.disk_full");
+  await click(el, "start-again");
+  await expect.poll(() => shown(el)).toContain("disk is full");
+  expect(q(el, "retry-recovery")!.getAttribute("variant")).toBe("primary");
+  await click(el, "retry-recovery");
+  await expect.poll(() => q(el, "screen-mode")).not.toBeNull();
+});
+
+it("opens connection help when the stopped box refuses an insecure request", async () => {
+  const { el } = await stopped(true, "setup.connection_insecure");
+  await click(el, "recover-backup");
+  await expect
+    .poll(
+      () => q(el, "screen-connection")?.shadowRoot?.querySelector("[data-test=trust-help]") ?? null,
+    )
+    .not.toBeNull();
+  expect(
+    q(el, "screen-connection")?.shadowRoot?.querySelector("wt-form-actions")?.shadowRoot
+      ?.textContent,
+  ).toContain("Setup needs a secure connection.");
+});
+
+it("offers only Retry until the box can check its files", async () => {
+  let blocked = true;
+  const { el, requests } = await stopped(true, undefined, () => blocked, undefined, true);
+  expect(shown(el)).toContain("Waitron did not start");
+  expect(q(el, "start-again")).toBeNull();
+  expect(q(el, "recover-backup")).toBeNull();
+  let offline!: (error: Error) => void;
+  const pending = new Promise<never>((_, reject) => {
+    offline = reject;
+  });
+  vi.spyOn(el.api, "firstSetupStatus").mockReturnValueOnce(pending);
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => q(el, "loading")).not.toBeNull();
+  expect(el.shadowRoot!.querySelector("[data-first-read-failed]")).toBeNull();
+  offline(new TypeError("offline"));
+  await expect.poll(() => shown(el)).toContain("reach the box");
+  blocked = false;
+  el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+  await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
+  expect(q(el, "start-again")).not.toBeNull();
+  expect(requests.some((r) => r.path.endsWith("/recover"))).toBe(false);
+});
+
+it("asks without mentioning invoices before any sale", async () => {
+  const { el } = await stopped(false, "restore.successor_unconfirmed");
+  await click(el, "start-again");
+  await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
+  expect(q(el, "successor-reason")).toBeNull();
+  expect(q(el, "successor-heading")!.hasAttribute("aria-describedby")).toBe(false);
+});
+it.each(["full", "inspection"])("shows disk full before a choice (%s)", async (failure) => {
+  const { el } = await stopped(false, failure, () => failure === "full");
+  expect(shown(el)).toContain("Setup stopped before it finished");
+  expect(el.shadowRoot!.querySelector("[role=alert]")?.textContent?.trim()).toBe(
+    "The box's disk is full.",
+  );
+  expect(q(el, "start-again")).toBeNull();
+});
+it("offers a fresh choice if a lost request never reached the box", async () => {
+  const { el, requests } = await stopped(true, "lost");
+  const now = performance.now();
+  using clock = vi.spyOn(performance, "now");
+  await click(el, "start-again");
+  await expect.poll(() => shown(el)).toContain("restarting");
+  expect(shown(el)).toContain("The box is restarting");
+  expect(el.shadowRoot!.activeElement).toBe(el.shadowRoot!.querySelector("section h1"));
+  expect(shown(el)).toContain("This page will continue when the box is ready.");
+  clock.mockReturnValue(now + 65000);
+  await expect.poll(() => q(el, "recover-backup"), { timeout: 4000 }).not.toBeNull();
+  expect(shown(el)).toContain("Request unsuccessful, please try again.");
+  expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+});
+
+it.each([false, true])(
+  "asks again when clearing discovers sales (readable %s)",
+  async (salesReadable) => {
+    const { el, requests } = await stopped(
+      false,
+      "setup.attempt_conflict",
+      undefined,
+      undefined,
+      salesReadable,
+      true,
+    );
+    await click(el, "start-again");
+    await expect.poll(() => requests.filter((r) => r.path.endsWith("/resolution"))).toHaveLength(2);
+    await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
+    expect(shown(el)).toContain(salesReadable ? "Waitron did not start" : "this restaurant's data");
+    expect(shown(el)).not.toContain("Request unsuccessful");
+    expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+    await click(el, "start-again");
+    await expect.poll(() => q(el, "screen-mode")).not.toBeNull();
+    expect(requests.filter((r) => r.path.endsWith("/recover")).at(-1)?.body).toMatchObject({
+      inspectionId: "b".repeat(64),
+      revision: 2,
+      mayHaveSales: true,
+    });
+  },
+);
+
+it.each([
+  [1, "1 invoice record on this box has"],
+  [1250, "1,250 invoice records on this box have"],
+] as const)("shows %i unsent records on entry and Back only", async (count, phrase) => {
+  const { el, requests } = await stopped(
+    true,
+    "restore.successor_unconfirmed",
+    undefined,
+    count,
+    true,
+  );
+  expect(shown(el)).toContain(phrase);
+  await click(el, "start-again");
+  await expect.poll(() => q(el, "successor-heading")).not.toBeNull();
+  expect(shown(el)).not.toContain(phrase);
+  await click(el, "back");
+  expect(el.shadowRoot!.activeElement).toBe(q(el, "recovery-title"));
+  expect(shown(el)).toContain(phrase);
+  expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+});
+
+it.each([
+  [false, 3, "Waitron cannot open this restaurant's data"],
+  [undefined, 3, "Waitron did not start"],
+  [true, 0, "Waitron did not start"],
+  [true, undefined, "Waitron did not start"],
+] as const)(
+  "identifies readable sales (%s) without an unreliable or empty count (%s)",
+  async (salesReadable, count, title) => {
+    const { el } = await stopped(true, undefined, undefined, count, salesReadable);
+    const heading = el.shadowRoot!.querySelector("h1")!;
+    expect(heading.textContent!.trim()).toBe(title);
+    expect(shown(el)).not.toContain("invoice record");
+    expect(el.shadowRoot!.activeElement).toBe(heading);
+  },
+);
+
+it.each(["recover-backup", "start-again"])(
+  "keeps both choices after a refusal of %s",
+  async (name) => {
+    const { el, requests } = await stopped(true);
+    let refuse!: (error: Error) => void;
+    const pending = new Promise<never>((_, reject) => {
+      refuse = reject;
+    });
+    const send = vi.spyOn(el.api, "recoverFirstSetup").mockReturnValueOnce(pending);
+    const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
+    await click(el, name);
+    expect(rows).toHaveLength(2);
+    for (const row of rows) {
+      expect(row.closest("[inert]")).not.toBeNull();
+      expect(getComputedStyle(row.parentElement!).opacity).toBe("0.5");
+      row.shadowRoot!.querySelector("button")!.click();
+    }
+    expect(send).toHaveBeenCalledTimes(1);
+    refuse(new Error("Request failed"));
+    const alert = () => el.shadowRoot!.querySelector("[role=alert]");
+    await expect
+      .poll(() => alert()?.textContent?.trim())
+      .toBe("Request unsuccessful, please try again.");
+    expect(rows[0]!.getBoundingClientRect().top - alert()!.getBoundingClientRect().bottom).toBe(12);
+    expect(getComputedStyle(rows[0]!.parentElement!).opacity).toBe("1");
+    const choice = q(el, name)!;
+    expect(choice.shadowRoot!.activeElement).toBe(choice.shadowRoot!.querySelector("button"));
+    await click(el, name);
+    await expect
+      .poll(() => q(el, name === "start-again" ? "screen-mode" : "screen-role"))
+      .not.toBeNull();
+    expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+  },
+);
+
+it.each([true, false])(
+  "reports a refusal if a new inspection leaves the same choices (sales %s)",
+  async (mayHaveSales) => {
+    const { el, requests } = await stopped(mayHaveSales, "setup.attempt_conflict");
+    const name = mayHaveSales ? "recover-backup" : "start-again";
+    await click(el, name);
+    await expect.poll(() => shown(el)).toContain("Request unsuccessful, please try again.");
+    expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+    expect(q(el, name)).not.toBeNull();
+  },
+);

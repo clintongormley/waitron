@@ -20,9 +20,12 @@ and [restore procedures](../developers/offline-fiscal-restore.md).
 
 ## Recover from an interrupted first setup
 
-Choose **Recover from backup** on the repair page: it deletes the failed setup as Start again does,
-and after the box restarts **Reconnect** opens "Join or recover an existing restaurant", where you
-restore as on a new box ([procedure](hour-recovery.md#recover-while-first-setup-is-blocked)). Keep
+If the repair page offers **Start again**, choose it. After the box restarts, choose **Join or
+recover a restaurant**. If the page offers **Recover from backup**, choose that to open
+**Join or recover an existing restaurant** after the restart. If another box is running Waitron, choose **Add
+this box as a spare** when offered. Continue as the main box only if any replacement box is
+switched off for good. Either way, Waitron sets the old files aside.
+[Restore as on a new box](hour-recovery.md#recover-while-first-setup-is-blocked). Keep
 the selected copy's master key ready and, for a bucket or Cloud copy, its recovery pack, kit or
 Cloud login. A backup file
 carries two databases, the venue's (`db.dump`) and the old box's own (`node.dump`), and a file

@@ -70,7 +70,7 @@ export const startGl: Record<keyof typeof startEn, string> = {
   "role.back": "Volve",
   "connect.heading": "Incorpórate ao servidor principal",
   "connect.intro":
-    "Este servidor incorpórase ao principal como reserva. Mantén unha copia actualizada dos datos do local para poder tomar o relevo se falla o principal ou cando escollas facer un traspaso programado.",
+    "Este servidor únese ao principal como servidor de reserva. Garda unha copia ao día dos datos do restaurante e pode tomar o relevo se falla o principal.",
   "connect.primary_url.label": "Enderezo do servidor principal",
   "connect.primary_url.error": "Escribe o enderezo do servidor principal.",
   "connect.primary_url.refused":

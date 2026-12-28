@@ -36,56 +36,15 @@ Si solo tienes una copia anterior al traspaso, perderás todo el trabajo posteri
 
 La copia del servidor de sustitución deja fuera las ventas que este servidor registró entre el momento en que el otro se hizo cargo y la parada de este. Después de restaurar aquí, esas ventas solo quedarán en la copia de la base de datos anterior que Waitron guarda aparte. Conserva esa copia si este servidor pudo registrar ventas durante ese tiempo. Si la descartas, perderás esas ventas.
 
-## Si se interrumpió la primera configuración {#interrupted-setup}
+## Si se interrumpe la configuración o Waitron no puede abrir los datos de tu restaurante {#interrupted-setup}
 
-Recargar la pestaña que estaba haciendo la configuración sigue con ella, hasta que la configuración
-empieza la activación. Si no, la página ofrece **Empezar de nuevo** y **Recuperar desde una
-copia**. Las dos borran de la misma manera la configuración que se detuvo a
-medias, y **Recuperar desde una copia** lleva después a la restauración que usa un servidor nuevo.
-Ninguna pide contraseña: cualquiera que pueda abrir la página de reparación puede usarlas, y puede
-ver lo que la página muestra al pulsar una. Cuando eliges una, el servidor comprueba lo que borraría
-y la página lo muestra.
+Si la página ofrece **Recuperar desde una copia de seguridad** y **Configurar de nuevo**, elige **Recuperar desde una copia de seguridad** y ten a mano la clave maestra de la copia. Puedes perder las ventas posteriores a esa copia. Si no tienes una copia, elige **Configurar de nuevo** para introducir los datos desde cero.
 
-Si el servidor sigue mostrando sus pantallas de configuración en lugar de la página de reparación,
-cualquiera de las dos te pide primero detener la configuración. **Detener esta configuración**
-termina la configuración para quien la esté haciendo, algo que no se puede deshacer, no borra nada y
-reinicia el servidor; después de **Reconectar**, **Empezar de nuevo** y **Recuperar desde una copia**
-muestran lo que borrarían. **Cancelar** lo deja todo como está.
+Ambas opciones apartan los archivos anteriores en el servidor. Cualquiera que pueda abrir esta página puede iniciar el traslado sin contraseña. Si hay otro servidor con Waitron en marcha, elige **Añadir este servidor como reserva** para abrir la página de unión tras el reinicio. Elige **Configurar este como servidor Waitron principal** solo si el servidor de sustitución, de haberlo, está apagado definitivamente.
 
-Cuando eliges **Empezar de nuevo**, la página muestra «Empezar de nuevo borra lo que se introdujo en
-la configuración que se detuvo a medias. No se envió ninguna factura a la AEAT.», y lo borra todo
-cuando marcas «Borrar el intento anterior y empezar de nuevo.» y vuelves a elegir **Empezar de
-nuevo**. Cuando eliges **Recuperar desde una copia**, muestra «Recuperar desde una copia primero
-borra lo que se introdujo en la configuración que se detuvo a medias. No se envió ninguna factura a
-la AEAT. Después eliges la copia.», y lo borra todo cuando marcas «Borrar el intento anterior y
-recuperar desde una copia.» y vuelves a elegir **Recuperar desde una copia**.
+Vuelve a cargar la pestaña que usaste para la configuración. Si ves **Detener esta configuración**, elige **Cancelar** para que la otra persona pueda continuar. Si la detienes, termina su configuración y el servidor se reinicia. Pulsa **Reconectar** cuando vuelva a arrancar.
 
-Si la página dice que falta la base de datos de configuración, cualquiera de las dos muestra hasta
-dónde llegó la configuración según su propio registro, no dice «No se envió ninguna factura a la
-AEAT.», y lo borra todo cuando marcas «No se envió nada a la AEAT ni se vendió nada.» y vuelves a
-pulsar el mismo botón. Si parte de la base de datos de configuración no se puede leer, la página
-dice «El proceso de configuración anterior no tuvo éxito.» y no dice «No se envió ninguna factura a
-la AEAT.», porque puede que el servidor no haya podido comprobar si esa base de datos tiene facturas.
-Empezar de nuevo y Recuperar desde una copia la borran igualmente.
-
-No se ofrece ninguna de las dos, y la página dice por qué con las mismas palabras para ambas, si la
-configuración ya terminó, o si la base de datos de configuración tiene una factura u otro registro
-que Waitron nunca borra. Si el servidor no puede confirmar que borrar la configuración sea seguro, la
-página lo indica y no ofrece ninguna. Eso incluye un registro de configuración que no se puede leer, salvo que la página ofrezca la confirmación de registro dañado que se explica a continuación. Con una conexión sin cifrar no funciona ninguna: configura antes la conexión segura.
-
-Si el propio registro de configuración está dañado, la página puede ofrecer **Empezar de nuevo** o **Recuperar desde una copia** con una advertencia, tras comprobar que la base de datos no contiene ventas ni registros fiscales. Waitron no puede saber si esa configuración llegó a la AEAT. Cualquiera de las dos opciones borra la base de datos de configuración, incluidos los datos de menús o personal, cuando marcas la confirmación y vuelves a pulsar el mismo botón. Elige **Cancelar** para conservarlo todo. Después de **Recuperar desde una copia**, eliges la copia que la sustituirá.
-
-Cuando se ha borrado la configuración, el servidor se reinicia. Después de **Recuperar desde una
-copia**, **Reconectar** abre «Unirse a un restaurante existente o recuperarlo», donde eliges
-**Restaurar desde mi ubicación de la copia de seguridad** o **Restaurar desde una copia de seguridad**, como en un servidor nuevo;
-restaurar necesita la clave maestra de esa copia y, para tu ubicación de la copia de seguridad, los datos de almacenamiento y las claves de acceso. Después de
-**Empezar de nuevo**, **Reconectar** abre «Configura este servidor», donde eliges cómo configurar
-este servidor. Si se recarga la página antes de pulsar **Reconectar**, no recuerda cuál
-elegiste y abre su primera pantalla. Si esa pantalla pregunta «¿Es segura esta página?», elige ahí
-**Unirse o recuperar** para restaurar.
-
-Si la página dice «Borrado interrumpido», después de **Empezar de nuevo** o de **Recuperar desde una
-copia**, recárgala para continuar.
+Si la configuración se detuvo antes de terminar, elige **Empezar de nuevo**. Tras el reinicio podrás configurar un restaurante nuevo o restaurar una copia.
 
 Si un «Empezar de nuevo» se interrumpió y después el servidor encuentra archivos que «Empezar de
 nuevo» no creó, como un local copiado desde una copia de seguridad, el servidor no arranca. Si su
@@ -104,7 +63,7 @@ la página dice que «Empezar de nuevo» estaba apartando archivos y no ha termi
 configuración inicial nueva.
 
 Usa la conexión segura del servidor. Si el navegador no confía en ella, elige primero **Configurar
-conexión segura** en la página de reparación. **Comprobar de nuevo** vuelve a leer la conexión
+conexión segura** si aparece ese enlace. **Comprobar de nuevo** vuelve a leer la conexión
 sin repararla. **Detener** finaliza este intento; puedes cerrar la pestaña o comprobar de nuevo.
 Si la reparación sigue fallando, detente aquí. Esta página no puede reparar todos los archivos
 de certificados guardados ni sustituir un certificado instalado por separado. Para uno instalado

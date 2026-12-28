@@ -108,6 +108,7 @@ describe("selected-hour admission before archive placement", () => {
       const f = await archiveHost(kind);
       await advanceSeriesTo(suite.db, node.nodeId, 456);
       await suite.db.archiveTo(join(f.roots.venueDir, "venue.db"));
+      await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
       if (kind === "archive")
         await restoreFromArtifact({
           ...f.restore,
@@ -689,6 +690,7 @@ describe("selected-hour admission before archive placement", () => {
       deps.argv[deps.argv.indexOf("--confirm-venue") + 1] = "another taxpayer";
     await advanceSeriesTo(suite.db, node.nodeId, 456);
     await suite.db.archiveTo(join(f.roots.venueDir, "venue.db"));
+    await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
     const previous = await suite.db.select(seriesWithNextNumber).from(invoiceSeries);
     if (reason === "changed point") {
       await advanceSeriesTo(suite.db, node.nodeId, 789);

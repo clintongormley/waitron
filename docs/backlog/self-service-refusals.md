@@ -711,33 +711,26 @@ _2026-11-16, SETUP-RECORD-WAY-OUT: a syntax-damaged setup record now has a warne
 
 **Setup state refusals need a usable next step.** Read A1042's S7l change first. Handle retained-operation mismatch and damaged setup without directing the owner to support; keep operation ownership and fiscal evidence.
 
-Remaining from A1158 and Recover from backup: a damaged setup record with an installed box row still refuses both choices, even without sales or fiscal records.
-
 #### A1159: some setup databases the box cannot read still refuse Start again
 
-Left open by A1099. Since A1131bc slice 2 the existing warning covers a present database
-that reads as damaged in the cases the box can check. A2028 extends the missing-database warning
-to a setup that stopped at `committed` or `publication`, provided the saved trading settings name
-the same box as the setup record and the venue write-ahead log is missing or empty.
+_2026-12-27. The stopped setup page now sets files aside. It no longer asks for the deletion
+summary that refused oversized and unreadable databases, a damaged node database, rollback
+journals, a retained box row or missing files with uncertain settings. When sales may exist,
+it offers Recover from backup and Set up again. Neither choice recovers sales made after a
+backup by itself._
 
-These cases still refuse `setup.not_ready`:
-
-- The box cannot open `venue.db`, so it cannot check for sales or fiscal records.
-- `venue.db` exceeds 128 MiB, the per-file limit for the repair snapshot.
-- The database reads as damaged with a rollback journal beside it. The journal can change what
-  the private copy shows, so the read cannot establish what was kept.
-- A present database has a hot rollback journal. The box cannot reconcile the journal's read
-  with the database state it inspected.
-- `node.db` is damaged, so the box cannot check which identity and keys it holds.
-- `venue.db` is missing and `state/trading.env` remains. An earlier or uncertain attempt cannot
-  establish that the box was still publishing this setup. A missing or
-  different node ID cannot tie the settings to this attempt. A damaged setup record cannot
-  establish either fact. A nonempty venue write-ahead log can still hold committed records.
+- When the settings file is missing, empty or damaged, keep the encrypted copy in the restaurant
+  database and check for a replacement box (A2560). Recover the settings from that copy with
+  the master key when the box can establish it is still the main box (A2561).
+- An open outgoing handover can block both choices. With a damaged database and a journal
+  or write-ahead log, the box may be unable to check what the database holds
+  (`apps/server/src/restore-handover.ts`, `moveSetupFiles`). Keep the files in place.
+  In the A2552 test with a damaged setup record, recovery gave the same refusal when the
+  box had only prepared a move and when another box had already taken over
+  (`~/waitron-campaign-k/receipts/a2552/cases.md`).
 
 _2026-12-17. The owner closed [A1161](setup.md#a1161-start-again-keeps-unexpected-fiscal-evidence).
 The refusal for unexpected fiscal evidence remains in place._
-
-Start again (former A1158) and Recover from backup still have no warned way out when a damaged setup retains its installed box row, even without sales or fiscal records.
 
 ### setup-readiness
 

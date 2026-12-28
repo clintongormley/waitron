@@ -19,8 +19,6 @@ import type {
   FirstSetupProvisionBody,
   FirstSetupInspection,
   FirstSetupResolutionSnapshot,
-  StartAgainConfirm,
-  StartAgainSummary,
 } from "./first-setup-types.js";
 
 // Local copies of the server's JSON shapes: a runtime import of `@waitron/provisioning` would pull
@@ -1027,12 +1025,13 @@ export class SetupApi {
     return this.#request("/setup-api/first-setup/offerings", "POST", { fiscalTerritory });
   }
 
-  firstSetupStatus(owner?: FirstSetupOwner): Promise<FirstSetupStatus> {
+  firstSetupStatus(owner?: FirstSetupOwner, signal?: AbortSignal): Promise<FirstSetupStatus> {
     return this.#request(
       "/setup-api/first-setup/status",
       "GET",
       undefined,
       owner === undefined ? {} : firstSetupHeaders(owner),
+      signal,
     );
   }
 
@@ -1059,22 +1058,20 @@ export class SetupApi {
     return this.#request("/setup-api/first-setup/resolution", "GET");
   }
 
-  startAgainSummary(snapshot: FirstSetupResolutionSnapshot): Promise<StartAgainSummary> {
-    return this.#request("/setup-api/first-setup/resolution/start-again/summary", "POST", snapshot);
+  recoverFirstSetup(
+    snapshot: FirstSetupResolutionSnapshot,
+    mayHaveSales: boolean,
+    confirmed: boolean,
+  ): Promise<{ restarting: true }> {
+    return this.#request("/setup-api/first-setup/resolution/recover", "POST", {
+      ...snapshot,
+      mayHaveSales,
+      confirmed,
+    });
   }
 
   stopFirstSetup(snapshot: FirstSetupResolutionSnapshot): Promise<{ restarting: true }> {
     return this.#request("/setup-api/first-setup/resolution/stop", "POST", snapshot);
-  }
-
-  startAgainFirstSetup(
-    snapshot: FirstSetupResolutionSnapshot,
-    confirm: StartAgainConfirm = {},
-  ): Promise<{ restarting: true }> {
-    return this.#request("/setup-api/first-setup/resolution/start-again", "POST", {
-      ...snapshot,
-      ...confirm,
-    });
   }
 
   firstSetupPreparation(

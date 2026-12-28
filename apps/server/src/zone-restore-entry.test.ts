@@ -124,6 +124,7 @@ it.each(["archive", "stream"] as const)(
     await savedZone("Not/A_Zone");
     const f = await archiveHost(kind);
     const destination = join(f.roots.venueDir, "venue.db");
+    await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
     await writeFile(destination, "original destination");
     const service = createSelectedRecoveryPreparation({ ...f.options, secret: WRONG_MASTER_KEY });
     await expect(
@@ -168,6 +169,7 @@ it("an artifact naming an unknown recovery node still refuses before placement",
     ),
   };
   const destination = join(f.roots.venueDir, "venue.db");
+  await suite.node.archiveTo(join(f.roots.venueDir, "node.db"));
   await writeFile(destination, "original destination");
   await expect(previewRecoveryArchive(restore)).rejects.toMatchObject({
     code: "restore.identity_unknown",

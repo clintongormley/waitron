@@ -3,6 +3,7 @@ import { basename, dirname, join } from "node:path";
 import { randomUUID } from "node:crypto";
 import {
   STATE_LAYOUT,
+  SETUP_CLOCK_STEP_FILE,
   MODULE_RECORDS_DIR,
   HANDOVER_DIR,
   PROBLEM_REPORTS_DIR,
@@ -53,6 +54,7 @@ import {
   type SetAsideIo,
 } from "./first-setup-start-again-set-aside.js";
 import type { StartAgainUnit } from "./first-setup-start-again-leftovers.js";
+import { setAsideUnreadablePreparations } from "./module-preparation-state.js";
 import "./errors.js";
 
 type Roots = { stateDir: string; venueDir: string };
@@ -298,12 +300,15 @@ async function beginMove(given: Roots, io: SetAsideIo, purpose: "environment" | 
   const pieces = (await environmentMoveInventory(roots)).filter(
     (piece) =>
       piece.root !== "state" ||
-      (piece.path !== DISK_ROOT_DIR && (purpose !== "setup" || !historyFolders.has(piece.path))),
+      (piece.path !== DISK_ROOT_DIR &&
+        (purpose !== "setup" ||
+          (piece.path !== SETUP_CLOCK_STEP_FILE && !historyFolders.has(piece.path)))),
   );
   pieces.push(...(await interruptedVenueFiles(roots)));
   await workingSecrets(roots.stateDir, pieces);
   const setAside = setAsideDestinations(`${Date.now()}-${randomUUID()}`);
   await prepareSetAside(roots, pieces.map(unit), setAside, io);
+  if (purpose === "setup") await setAsideUnreadablePreparations(roots.stateDir);
   const record: Move = { version: 1, roots, pieces, setAside };
   await writeFileDurable(
     join(roots.stateDir, ENVIRONMENT_RECOVERY_MOVE_FILE),

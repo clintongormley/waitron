@@ -15,7 +15,12 @@ import { catalogues, en, es } from "./strings.js";
 // (owner, 2026-11-22). The dashboard page kept its name "Servers", so a sentence names it as a page
 // or by its menu path. Weaker than its name: only the string tables below are read, not English
 // written inline in screens nor the guide pages.
-const ALLOWED_EN = [/\bmail servers?\b/gi, /\bServers page\b/g, /\bSystem(, then | → )Servers\b/g];
+const ALLOWED_EN = [
+  /\bmain Waitron server\b/g,
+  /\bmail servers?\b/gi,
+  /\bServers page\b/g,
+  /\bSystem(, then | → )Servers\b/g,
+];
 
 function namesTheBoxAServer(text: string): boolean {
   return /\bservers?\b/i.test(ALLOWED_EN.reduce((left, phrase) => left.replace(phrase, ""), text));
@@ -75,6 +80,7 @@ describe("setup's word for the Waitron machine", () => {
   });
 
   it("still sees the machine named beside an allowed phrase", () => {
+    expect(namesTheBoxAServer("Set up this box as the main Waitron server")).toBe(false);
     expect(namesTheBoxAServer("Open Servers on the main box")).toBe(true);
     expect(namesTheBoxAServer("Check its address in Servers before trying again.")).toBe(true);
     expect(namesTheBoxAServer("leave the server, sender email, username and password blank")).toBe(

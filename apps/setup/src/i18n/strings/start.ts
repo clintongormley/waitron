@@ -71,7 +71,7 @@ export const startEn = {
 
   "connect.heading": "Join the main box",
   "connect.intro":
-    "This box joins the main box as a spare. It keeps an up-to-date copy of the venue's data, so it can take over if the main box fails, or when you choose a planned handover.",
+    "This box joins the main box as a spare. It keeps an up-to-date copy of the restaurant's data and can take over if the main box fails.",
   "connect.primary_url.label": "Main box address",
   "connect.primary_url.error": "Enter the main box's address.",
   "connect.primary_url.refused":
@@ -289,7 +289,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
 
   "connect.heading": "Unirse al servidor principal",
   "connect.intro":
-    "Este servidor se une al servidor principal como servidor de reserva. Guarda una copia al día de los datos del local, así que puede tomar el relevo si el servidor principal falla o cuando elijas un traspaso planificado.",
+    "Este servidor se une al principal como servidor de reserva. Guarda una copia al día de los datos del restaurante y puede tomar el relevo si el principal falla.",
   "connect.primary_url.label": "Dirección del servidor principal",
   "connect.primary_url.error": "Escribe la dirección del servidor principal.",
   "connect.primary_url.refused":
@@ -514,7 +514,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
 
   "connect.heading": "Uneix-te al servidor principal",
   "connect.intro":
-    "El servidor nou s’incorpora al servidor principal com a servidor de reserva. Manté al dia una còpia de les dades del local. Pot prendre el relleu si el servidor principal falla o si tries fer un traspàs planificat.",
+    "Aquest servidor s’uneix al principal com a servidor de reserva. Desa una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
   "connect.primary_url.label": "Adreça del servidor principal",
   "connect.primary_url.error": "Introdueix l’adreça del servidor principal.",
   "connect.primary_url.refused":
@@ -670,6 +670,8 @@ export const startCa: Record<keyof typeof startEn, string> = {
 };
 
 export const startValencia = {
+  "connect.intro":
+    "Este servidor s’unix al principal com a servidor de reserva. Guarda una còpia al dia de les dades del restaurant i pot prendre el relleu si el principal falla.",
   "successor.heading": "Pot ser que un altre servidor haja pres el relleu",
   "successor.reason": "En restaurar esta còpia es perd tota la faena posterior.",
   "emergency.copy_failed": "No s’ha pogut carregar esta còpia.",

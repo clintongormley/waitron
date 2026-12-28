@@ -36,51 +36,15 @@ If you only have a backup from before the handover, you lose all later work. If 
 
 The replacement’s backup leaves out sales this box made between the replacement taking over and this box stopping. After you restore here, those sales survive only in the old database copy that Waitron sets aside. Keep that copy if this box might have taken sales during that time. Discarding the set-aside copy deletes them.
 
-## When first setup was interrupted {#interrupted-setup}
+## When setup stops or Waitron cannot open your restaurant’s data {#interrupted-setup}
 
-Reloading the tab that was doing the setup carries on with it, until the setup starts activation.
-Otherwise the page offers **Start again** and **Recover from backup**. Both delete the setup that stopped part way in the same way, and **Recover from backup**
-then leads to the restore a new box uses. Neither asks for a password: anyone who can open the
-repair page can use them, and can see what the page shows when one is pressed. When you choose one,
-the box checks what it would delete and the page shows it.
+If the page offers **Recover from backup** and **Set up again**, choose **Recover from backup** and have the backup’s master key ready. You may lose sales made after that backup. Without a backup, choose **Set up again** to enter the restaurant’s details from scratch.
 
-If the box is still showing its setup screens rather than the repair page, either one first asks
-you to stop the setup. **Stop this setup** ends the setup for whoever is doing it, which cannot be
-undone, deletes nothing, and restarts the box; after **Reconnect**, **Start again** and **Recover
-from backup** show what they would delete. **Cancel** keeps everything as it is.
+Both choices set the old files aside on the box. Anyone who can open this page can start the move without a password. If another box is running Waitron, choose **Add this box as a spare** to open the join page after the restart. Set up this box as the main box only when any replacement box is switched off for good.
 
-When you choose **Start again**, the page shows "Start again deletes what was entered in the setup
-that stopped part way. No invoice was sent to AEAT.", and deletes it all once you tick "Delete the
-old attempt and start again." and choose **Start again** once more. When you choose **Recover from
-backup**, it shows "Recover from backup first deletes what was entered in the setup that stopped
-part way. No invoice was sent to AEAT. Then you choose the backup.", and deletes it all once you
-tick "Delete the old attempt and recover from a backup." and choose **Recover from backup** once
-more.
+Reload the tab you used for setup. If you see **Stop this setup**, choose **Cancel** to let the other person continue. Stopping ends their setup and restarts the box. Choose **Reconnect** when it comes back.
 
-If the page says the setup database is missing, either one shows what the setup's own record says
-it reached, leaves out "No invoice was sent to AEAT.", and deletes it all once you tick "Nothing was
-filed to AEAT and nothing was sold." and press the same button once more. If part of the setup
-database cannot be read, the page says "The previous setup process was unsuccessful." and leaves
-out "No invoice was sent to AEAT.", because the box may not have been able to check that database
-for invoices. Start again and Recover from backup still delete it.
-
-Neither is offered, and the page says why in the same words for both, if the setup already
-finished, or if the setup database holds an invoice or another record Waitron never deletes. If the
-box cannot confirm that deleting the setup is safe, the page says so and offers neither. That
-includes an unreadable setup record unless the page offers the damaged-record confirmation below.
-Over a plain connection neither works: set up the secure connection first.
-
-If the setup’s own record is damaged, the page may offer a warned **Start again** or **Recover from backup** after checking that the database holds no sales or fiscal records. Waitron cannot tell whether that setup reached AEAT. Either choice deletes the setup database, including any menu or staff details, once you tick the confirmation and press the same button again. Choose **Cancel** to keep everything. After **Recover from backup**, you choose a backup to replace it.
-
-Once the setup is deleted the box restarts. After **Recover from backup**, **Reconnect** opens "Join
-or recover an existing restaurant", where you choose **Restore from my backup location**
-or **Restore from backup**, as on a new box; restoring needs that backup's master key and, for your backup location, storage details and access keys. After
-**Start again**, **Reconnect** opens "Set up this box", where you choose how to set up this box. If the page is reloaded before you press **Reconnect**, it does not remember which you
-chose and opens its first screen. If that screen asks "Is this page secure?", choose **Join or recover**
-there to restore.
-
-If the page says "Deletion interrupted", after **Start again** or after **Recover from backup**,
-reload it to continue.
+If setup stopped before it finished, choose **Start again**. After the restart you can set up a new restaurant or restore a backup.
 
 If a Start again was cut off and the box then finds files that Start again did not create, such as
 a venue copied from a backup, the box does not start. If its page lists the files, it also asks,
@@ -97,7 +61,7 @@ says that Start again was moving files aside and has not finished, press **Retry
 finish moving them; the box then starts a new first setup.
 
 Use the box's secure connection. If your browser does not trust it, choose **Set up secure
-connection** on the repair page first. **Check again** rereads the connection without running
+connection** if that link appears. **Check again** rereads the connection without running
 a repair. **Stop** ends this attempt; you can close the tab or check again. If repair keeps
 failing, stop here. This page cannot repair every saved certificate layout or replace a separately
 installed certificate. For a separately installed certificate, check the box’s HTTPS address

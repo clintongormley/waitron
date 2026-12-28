@@ -1,21 +1,149 @@
-import { heldSetup } from "../test/held-setup-database.js";
+import { acceptedByAeat } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { verifactuRecords } from "@waitron/fiscal-verifactu/src/schema/verifactu-records.js";
 import { invoiceTable, venueDb } from "../test/start-again-held-fixture.js";
 import * as setup from "../test/start-again-held-fixture.js";
-import { checkpointed } from "../test/damaged-database.js";
+import { heldSetup } from "../test/held-setup-database.js";
+import * as handover from "./restore-handover.js";
+import * as copies from "./venue-private-copy.js";
+import { secureSetupPost } from "../test/hour-first-fiscal.js";
+import { startAgainAttempt } from "@waitron/provisioning/testing/start-again-attempt";
+import {
+  START_AGAIN_MARKER_FILE,
+  START_AGAIN_SET_ASIDE_DIR,
+  setAsideDestinations,
+} from "@waitron/provisioning";
+import { readdir } from "node:fs/promises";
+import { checkpointed, damagePages } from "../test/damaged-database.js";
 import { unchangedVenue, foreignWal, foreignHotJournal } from "../test/foreign-journal.js";
-import { join } from "node:path";
-import { FIRST_SETUP_FILE } from "@waitron/store";
+import { dirname, join } from "node:path";
+import { FIRST_SETUP_FILE, TLS_JOINED_FILE } from "@waitron/store";
 import { openVenueDatabase } from "@waitron/db";
 import { classifyBootFailure } from "./boot-failure.js";
 import { readRestoreFlow, updateRestoreFlow } from "./restore-flow.js";
 import { runStagedRestore, readRestoreAdminVerifiers } from "./restore-request.js";
 import { DatabaseSync } from "node:sqlite";
 import { copyFileSync } from "node:fs";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { expect, it, vi } from "vitest";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
-import { runEntry } from "./node-entry.js";
+import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+
+const first = "https://box.test/setup-api/first-setup";
+async function confirmRecovery(app: import("hono").Hono, mayHaveSales: boolean) {
+  const { inspectionId, revision, ownerGeneration } = await (
+    await app.request(first + "/resolution")
+  ).json();
+  return secureSetupPost(app, first + "/resolution/recover", {
+    method: "POST",
+    headers: { "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+    body: JSON.stringify({
+      inspectionId,
+      revision,
+      ownerGeneration,
+      mayHaveSales,
+      confirmed: true,
+    }),
+  });
+}
+
+it.each(["complete", "partial"])(
+  "rechecks a sale beside an early attempt (%s read)",
+  async (kind) => {
+    const f = await heldSetup({ invoices: 1 });
+    const { roots } = await startAgainAttempt(join(f.roots.stateDir, "early"));
+    await rm(join(roots.venueDir, START_AGAIN_MARKER_FILE));
+    const file = join(roots.venueDir, "venue.db");
+    await writeFile(file + "-journal", "leftover");
+    const restart = vi.fn();
+    const entry = await resolveFirstSetupEntry(roots, {}, restart);
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    const check = async () => (await entry.app.request(first + "/status")).json();
+    expect(await check()).toMatchObject({ mayHaveSales: false });
+    await rm(file + "-journal");
+    copyFileSync(venueDb(f), file);
+    if (kind === "partial") damagePages(file, "opening_hours");
+    const before = await readFile(file);
+    const response = await confirmRecovery(entry.app, false);
+    expect(response.status).toBe(409);
+    expect(await response.json()).toMatchObject({ error: { code: "setup.attempt_conflict" } });
+    expect((await readFile(file)).equals(before)).toBe(true);
+    expect(await setup.exists(join(roots.stateDir, START_AGAIN_SET_ASIDE_DIR))).toBe(false);
+    expect(restart).not.toHaveBeenCalled();
+    expect(await check()).toEqual({
+      claimed: true,
+      resolution: true,
+      mayHaveSales: true,
+      ...(kind === "partial"
+        ? { salesReadable: false }
+        : { salesReadable: true, unsentRecords: 1 }),
+    });
+  },
+);
+
+it("keeps a damaged sales file and its log together on confirmed Move", async () => {
+  const f = await heldSetup();
+  const file = venueDb(f);
+  await writeFile(file, "x");
+  foreignWal(file + "-wal", "page-1");
+  const log = await readFile(file + "-wal");
+  const entry = await resolveFirstSetupEntry(f.roots, {}, vi.fn());
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+    claimed: true,
+    resolution: true,
+    mayHaveSales: true,
+    salesReadable: false,
+  });
+  expect((await confirmRecovery(entry.app, true)).status).toBe(200);
+  const [folder] = await readdir(join(f.roots.stateDir, START_AGAIN_SET_ASIDE_DIR));
+  const saved = join(f.roots.stateDir, setAsideDestinations(folder!).venue, "venue.db");
+  expect(await readFile(saved, "utf8")).toBe("x");
+  expect(await readFile(saved + "-wal")).toEqual(log);
+  expect(await setup.exists(file)).toBe(false);
+  expect(await setup.exists(file + "-wal")).toBe(false);
+  expect(await setup.exists(join(f.roots.venueDir, "node.db"))).toBe(false);
+});
+
+it.each(["ENOSPC", "EIO"])("journal copy failure %s leaves Move unavailable", async (code) => {
+  const f = await heldSetup({ invoices: 1 });
+  const entry = await resolveFirstSetupEntry(f.roots, {});
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  await writeFile(venueDb(f) + "-journal", "leftover");
+  const original = copies.copyVenueFiles;
+  using copy = vi.spyOn(copies, "copyVenueFiles");
+  copy.mockImplementation((...args) =>
+    args[1].includes("waitron-setup-holdings-")
+      ? Promise.reject(Object.assign(new Error("copy"), { code }))
+      : original(...args),
+  );
+  expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+    claimed: true,
+    resolution: true,
+    mayHaveSales: true,
+    moveUnavailable: true,
+    diskFull: code === "ENOSPC",
+  });
+});
+
+it.each([
+  ["empty", false],
+  ["sold", true],
+  ["missing", true],
+  ["damaged", true],
+] as const)(
+  "committed setup with %s database reports the risk to sales",
+  async (kind, mayHaveSales) => {
+    const f = await heldSetup({ invoices: kind === "sold" ? 1 : 0 });
+    const file = venueDb(f);
+    if (kind === "missing") await rm(file);
+    if (kind === "damaged") await writeFile(file, "broken database");
+    const entry = await resolveFirstSetupEntry(f.roots, {});
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    const reply = await entry.app.request("/setup-api/first-setup/status");
+    expect(await reply.json()).toMatchObject({ resolution: true, mayHaveSales });
+  },
+);
 
 it("a finished setup opens the same invoice after a busy read", async () => {
   const f = await heldSetup({ status: "complete", invoices: 1 });
@@ -220,11 +348,12 @@ it.each(["empty", "one byte", "missing", "journal", "missing journal"])(
       const exit = vi.fn();
       const startServer = vi.fn();
       const serveRecovery = vi.fn(async (app: import("hono").Hono) => {
-        const reply = await app.request("/recovery-api/status");
+        const reply = await app.request("/setup-api/first-setup/status");
         expect(reply.status).toBe(200);
         expect(await reply.json()).toMatchObject({
-          level: "recovery",
-          lastErrorCode: "provisioning.database_unreachable",
+          resolution: true,
+          mayHaveSales: true,
+          salesReadable: false,
         });
       });
       await runEntry({
@@ -327,8 +456,132 @@ it.each(["empty", "missing", "invalid", "pages", "log", "short"])(
       await db.close();
       expect((await readFile(file)).length).toBeGreaterThan(0);
     } else {
-      expect(entry).toMatchObject({ kind: "refused", code: "provisioning.database_unreachable" });
+      expect(entry.kind).toBe("resolution");
       unchanged();
     }
   },
 );
+
+it.each(["", "broken settings"])(
+  "leaves settings alone on ordinary entry (%j)",
+  async (contents) => {
+    const f = await heldSetup({ status: "complete", invoices: 2 });
+    const node = join(f.roots.venueDir, "node.db");
+    await writeFile(node, contents);
+    const unchanged = unchangedVenue(node);
+    expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("normal");
+    unchanged();
+  },
+);
+
+it("counts unsent records from the readable copy with a leftover journal", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 2 });
+  const file = venueDb(f);
+  await writeFile(file + "-journal", "leftover");
+  const unchanged = unchangedVenue(file);
+  const entry = await resolveFirstSetupEntry(f.roots, {});
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+    claimed: true,
+    resolution: true,
+    mayHaveSales: true,
+    salesReadable: true,
+    unsentRecords: 2,
+  });
+  using blocked = vi.spyOn(handover, "inspectSetupMove");
+  blocked.mockRejectedValueOnce(new Error("blocked"));
+  expect(await (await entry.app.request(first + "/status")).json()).toMatchObject({
+    moveUnavailable: true,
+    salesReadable: true,
+  });
+  unchanged();
+});
+
+it("keeps a joined box off the recovery page for a short venue with a log", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 1 });
+  const joined = join(f.roots.stateDir, TLS_JOINED_FILE);
+  await mkdir(dirname(joined), { recursive: true });
+  await writeFile(joined, "{}");
+  await writeFile(venueDb(f), "x");
+  foreignWal(venueDb(f) + "-wal", "page-1");
+  expect((await resolveFirstSetupEntry(f.roots, {})).kind).toBe("refused");
+});
+
+it("direct entry serves recovery for a short sales file beside a log", async () => {
+  const f = await heldSetup({ status: "complete", invoices: 2 });
+  const { stateDir, venueDir } = f.roots;
+  await writeFile(venueDb(f), "x");
+  foreignWal(venueDb(f) + "-wal", "page-1");
+  const unchanged = unchangedVenue(venueDb(f));
+  const startServer = vi.fn(async () => ({ close: async () => {} }));
+  const serveResolution = vi.fn(async (app: import("hono").Hono) => {
+    const reply = await app.request("/setup-api/first-setup/status");
+    expect(reply.status).toBe(200);
+    expect(await reply.json()).toEqual({
+      claimed: true,
+      resolution: true,
+      mayHaveSales: true,
+      salesReadable: false,
+    });
+    return { close: async () => {} };
+  });
+  const handle = await startServerOrFirstSetupResolution(
+    { WAITRON_STATE_DIR: stateDir, WAITRON_VENUE_DIR: venueDir },
+    {},
+    { startServer, serveResolution },
+  );
+  await handle.close();
+  expect(startServer).not.toHaveBeenCalled();
+  expect(serveResolution).toHaveBeenCalledOnce();
+  unchanged();
+});
+
+it.each([false, true])(
+  "counts newer sales in the log but never an older total (fuller main file %s)",
+  async (fuller) => {
+    const f = await heldSetup({ crash: { walBytes: 0, invoices: 2 } });
+    if (fuller) {
+      const file = venueDb(f);
+      const wal = await readFile(file + "-wal");
+      checkpointed(file);
+      // Each sale commits separately. Restore the log only through its first commit.
+      const frame = 24 + wal.readUInt32BE(8);
+      let offset = 32;
+      while (!wal.readUInt32BE(offset + 4)) offset += frame;
+      await writeFile(file + "-wal", wal.subarray(0, offset + frame));
+    }
+    const entry = await resolveFirstSetupEntry(f.roots, {});
+    if (entry.kind !== "resolution") throw new Error(entry.kind);
+    expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+      claimed: true,
+      resolution: true,
+      mayHaveSales: true,
+      salesReadable: true,
+      ...(!fuller && { unsentRecords: 2 }),
+    });
+  },
+);
+
+it("omits the unsent count when an older log hides acceptance of the same sales", async () => {
+  const f = await heldSetup({ crash: { walBytes: 0, invoices: 2 } });
+  const file = venueDb(f);
+  const wal = await readFile(file + "-wal");
+  checkpointed(file);
+  const db = await openVenueDatabase(f.roots.venueDir);
+  try {
+    const rows = await db.venue.select({ id: verifactuRecords.saleId }).from(verifactuRecords);
+    expect(rows).toHaveLength(2);
+    for (const sale of rows) await acceptedByAeat(db.venue, sale.id);
+  } finally {
+    await db.close();
+  }
+  await writeFile(file + "-wal", wal);
+  const entry = await resolveFirstSetupEntry(f.roots, {});
+  if (entry.kind !== "resolution") throw new Error(entry.kind);
+  expect(await (await entry.app.request(first + "/status")).json()).toEqual({
+    claimed: true,
+    resolution: true,
+    mayHaveSales: true,
+    salesReadable: true,
+  });
+});
