@@ -13,7 +13,7 @@ import {
 import { computeDailyClose, resolveVenueClock } from "@waitron/reporting";
 import { businessDayAt, nodeId, type OutputLanguage } from "@waitron/shared";
 import { DAILY_REPORT_MAIL_SETTINGS } from "./daily-report-mail-settings.js";
-import { readStaffEmailRecipients } from "./manager-email-recipients.js";
+import { type SignInMail, readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { openStuckBills } from "./overpaid-bills.js";
 import { summariseClosures } from "./daily-sales-figures.js";
 import { cloudEmailLocale } from "./cloud-email.js";
@@ -63,6 +63,7 @@ export function dailyReportMail(deps: {
   nodeId: string;
   managementOrigin: string;
   outsideHostname?: () => string | undefined | Promise<string | undefined>;
+  signInMail?: SignInMail;
 }): MailKindOwner<PreparedReport> & {
   readRecipient(tx: Transaction, mail: ClaimedMail): Promise<{ email: string } | null>;
 } {
@@ -79,6 +80,7 @@ export function dailyReportMail(deps: {
       "report.view",
       personId,
       await deps.outsideHostname?.(),
+      deps.signInMail,
     );
     return recipient ?? null;
   }

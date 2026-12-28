@@ -637,6 +637,7 @@ it("chooses the backup link at send time", async () => {
     log,
     managementOrigin: "https://box.test",
     outsideHostname: () => outside,
+    signInMail: async () => true,
   });
   await queue("backup.overdue", { incident: false, params: overdue });
   const [mail] = await suite.db.select().from(outgoingMail);

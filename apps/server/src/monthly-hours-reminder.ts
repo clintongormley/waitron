@@ -6,7 +6,7 @@ import { businessDayAt, businessDayBoundaryAt } from "@waitron/shared";
 import { countMonthlyHoursIssues } from "@waitron/workforce";
 import type { RetryRead } from "./paid-mail-retry.js";
 import type { MailKindOwner } from "./mail-sender.js";
-import { readStaffEmailRecipients } from "./manager-email-recipients.js";
+import { type SignInMail, readStaffEmailRecipients } from "./manager-email-recipients.js";
 import { nextMonthlyHoursClose } from "./monthly-hours-close.js";
 
 type MonthlyClose = NonNullable<Awaited<ReturnType<typeof nextMonthlyHoursClose>>>;
@@ -69,6 +69,7 @@ interface PreparedReminder {
 export function monthlyHoursReminderMail(deps: {
   managementOrigin: string;
   outsideHostname?: () => string | undefined | Promise<string | undefined>;
+  signInMail?: SignInMail;
   venueLanguage: string;
 }): MailKindOwner<PreparedReminder> & { readRetry: RetryRead<PreparedReminder> } {
   const readRetry: RetryRead<PreparedReminder> = async (tx, { personId, params }, now, cache) => {
@@ -79,6 +80,7 @@ export function monthlyHoursReminderMail(deps: {
       "workforce.correct",
       personId,
       await deps.outsideHostname?.(),
+      deps.signInMail,
     );
     if (recipient === undefined) return null;
     const close = await nextMonthlyHoursClose(tx);

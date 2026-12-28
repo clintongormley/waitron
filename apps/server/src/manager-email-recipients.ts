@@ -9,6 +9,8 @@ import {
   type Permission,
 } from "@waitron/identity";
 
+export type SignInMail = (tx: Transaction) => Promise<boolean>;
+
 export interface ManagerEmailRecipient {
   readonly outsideOrigin?: string;
   readonly personId: string;
@@ -23,6 +25,7 @@ export async function readStaffEmailRecipients(
   permission: Permission | (string & {}),
   personId?: string,
   outsideHostname?: string,
+  signInMail?: SignInMail,
 ): Promise<(ManagerEmailRecipient & { displayName: string; localLanguage: OutputLanguage })[]> {
   const admitted = new Map(
     (await listActivePersonsWithPermission(tx, permission)).map(({ personId, displayName }) => [
@@ -33,7 +36,10 @@ export async function readStaffEmailRecipients(
   const outside =
     outsideHostname && personId
       ? or(
-          isNotNull(persons.passwordHash),
+          and(
+            isNotNull(persons.passwordHash),
+            (await signInMail?.(tx)) ? undefined : isNotNull(persons.totpSecret),
+          ),
           exists(
             tx
               .select({ id: webauthnCredentials.id })
@@ -95,6 +101,7 @@ export async function readManagerEmailRecipient(
   venueLanguage: string,
   permission: Permission = "system.manage",
   outsideHostname?: string,
+  signInMail?: SignInMail,
 ): Promise<(ManagerEmailRecipient & { localLanguage: OutputLanguage }) | undefined> {
   const [recipient] = await readStaffEmailRecipients(
     tx,
@@ -102,6 +109,7 @@ export async function readManagerEmailRecipient(
     permission,
     personId,
     outsideHostname,
+    signInMail,
   );
   return (
     recipient && {

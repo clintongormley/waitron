@@ -58,6 +58,7 @@ it.each(["send", "resolved", "moved"])(
     let outside: string | undefined;
     const owner = monthlyHoursReminderMail({
       outsideHostname: () => outside,
+      signInMail: async () => true,
       venueLanguage: "es",
       managementOrigin: "https://box.test",
     });

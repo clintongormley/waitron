@@ -2505,14 +2505,18 @@ async function bootServer(
         readReceiptEmailDocument(nodeBackend, tx, tradingContext, delivery.saleId),
       readPrivacy: (tx, delivery) => readInvoiceEmailPrivacy(nodeBackend, tx, delivery.saleId),
     });
+    const signInMail = async (tx: Transaction) =>
+      (await accountMailMode(tx, "sign_in")) !== "unconfigured";
     const dailyReportOwner = dailyReportMail({
       outsideHostname: staff.outsideHostname,
+      signInMail,
       managementOrigin: config.managementOrigin,
       nodeId: tradingContext.nodeId,
       venueLanguage: venueLocale,
     });
     const boxAlertOwner = boxAlertMail({
       outsideHostname: staff.outsideHostname,
+      signInMail,
       managementOrigin: config.managementOrigin,
       previousEpisodeMailIds,
       venueLanguage: venueLocale,
@@ -2526,6 +2530,7 @@ async function bootServer(
           }),
           monthlyHoursReminderMail({
             outsideHostname: staff.outsideHostname,
+            signInMail,
             managementOrigin: config.managementOrigin,
             venueLanguage: venueLocale,
           }),

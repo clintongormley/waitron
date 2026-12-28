@@ -239,6 +239,7 @@ The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md
   pending, wrong-secret and till-profile-inadmissible accounts answer `password.invalid` or `pin.invalid`
   after the same hashing work, as one sentence with no field marked. Only missing/malformed
   input marks a field; the real cause is a log-only `reason`. Owner-approved exception: `passkey.not_registered`.
+  From outside, Log in without a code asks everybody for one instead.
   An email sign-in through a queue keyed by person id takes its id from `personIdForLoginEmail`,
   stable per address, or attempts sent at once finish sooner for an unknown address.
   Guards: identity login and route suites, weaker than the set looks.

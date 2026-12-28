@@ -89,7 +89,8 @@ it("does not give a Galician manager Catalan mail when Galician wording is unava
 });
 
 it.each([
-  ["password", "https://staff.test"],
+  ["password and mail", "https://staff.test"],
+  ["password", undefined],
   ["password and app", "https://staff.test"],
   ["app alone", undefined],
   ["staff.test", "https://staff.test"],
@@ -123,6 +124,7 @@ it.each([
     "en",
     "system.manage",
     "staff.test",
+    async () => proof === "password and mail",
   );
   expect(recipient!.outsideOrigin).toBe(origin);
 });

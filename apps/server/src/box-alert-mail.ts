@@ -14,7 +14,7 @@ import {
 } from "./box-alert-email.js";
 import { cloudEmailLocale, cloudNoticeLabel, type CloudBoxAlertFacts } from "./cloud-email.js";
 import type { Logger } from "./logger.js";
-import { readManagerEmailRecipient } from "./manager-email-recipients.js";
+import { type SignInMail, readManagerEmailRecipient } from "./manager-email-recipients.js";
 import type { MailKindOwner } from "./mail-sender.js";
 
 export const BOX_ALERT_RETRY_DELAYS_MS: readonly number[] = [
@@ -148,6 +148,7 @@ export function boxAlertMail(deps: {
   venueLanguage: string;
   managementOrigin: string;
   outsideHostname?: () => string | undefined | Promise<string | undefined>;
+  signInMail?: SignInMail;
   log: Logger;
 }): MailKindOwner<BoxAlertWords> {
   const logged = new Map<string, Set<string>>();
@@ -167,6 +168,7 @@ export function boxAlertMail(deps: {
         deps.venueLanguage,
         code === BACKUP_DOWNLOADED_EMAIL_CODE ? "node.manage" : "system.manage",
         await deps.outsideHostname?.(),
+        deps.signInMail,
       );
       if (!recipient) return null;
       let params: Readonly<Record<string, unknown>> | undefined;

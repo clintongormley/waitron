@@ -53,6 +53,7 @@ function mailPass(nodeIdForMail: string, outsideHostname?: () => string | undefi
         venueLanguage: "en",
         nodeId: nodeIdForMail,
         outsideHostname,
+        signInMail: async () => true,
         managementOrigin: "https://box.test",
       }),
     ],
