@@ -233,6 +233,7 @@ export type ReceiptFacts = ReceiptFigures & {
     owed?: Decimal;
     deferred?: DeferredPayment;
   };
+  /** Only with a total above zero. */
   guests?: number;
   footerMessage?: string;
 };
