@@ -1184,7 +1184,8 @@ What each element sends, and what its code does not show at a glance:
   `wt-number-stepper`. `wt-change` — `{ value }` (`null` when `clearable` empties it); `wt-remove` —
   `{ value }` (a bin press; the count is unchanged).
 - `wt-share-list`: the marker is hidden from screen readers, so `detail` carries anything it alone
-  would show.
+  would show. Content in the `current` slot shows under the share whose `state` is `current`, starting
+  in line with its name, and is not shown while no share is current.
 - `wt-switch` draws a 32 × 16 px track by default. For **Bill requested**, set `size="menu"`
   for a 44 × 26 px track with a 20 px thumb inset by 3 px. Both sizes keep a 44 px tap target.
   `description` is read, not drawn; mark a visible hint that repeats it

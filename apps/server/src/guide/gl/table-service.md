@@ -2211,11 +2211,13 @@ pagar, **Divide en partes iguais** para cobrar unha parte igual ás demais, **Pr
 concretos ou **Un importe** para unha achega. Para dividir a partes iguais nunha mesa, indica o
 número de comensais con − e + e preme **Comeza** para cobrar a parte do seguinte comensal.
 
-Se o local acepta propinas e o dispositivo pode cobrar con tarxeta, vira primeiro a pantalla cara
-a cada comensal. Verá a súa parte e poderá deixar propina sobre ela. Se a mesa xa escolleu unha
-propina para a conta enteira, aparece resaltada a parte dese comensal. Pode tocar a porcentaxe
-acordada ou escoller outra. Se introduciron a propina a man, **Outro importe** ábrese co total
-do comensal xa cuberto. **Sen propina** pasa a Cobra sen propina.
+Se o local acepta propinas e o dispositivo pode cobrar con tarxeta, a propina funciona así. Se a mesa
+xa escolleu unha propina para a conta enteira, a propina de cada comensal aparece debaixo da súa parte:
+preme **Cambia** para cambiala. Se non escolleu ningunha, ou xa non queda nada dela, vira primeiro a
+pantalla cara a cada comensal: pode deixar propina sobre a súa parte. **Sen propina** pasa a Cobra sen
+propina. Se a mesa escribiu un importe, a propina de ningún comensal comeza por riba da súa parte
+igual, aínda que outro deixe menos; se alguén pagou despois co móbil, o punto de venda pregunta a cada
+comensal.
 
 Na pantalla de cobramento de cada comensal aparecen todos e verás quen pagou. Para cobrar doutro
 xeito ou devolver un pagamento, volve a **Divide en partes iguais** e logo a **Cobra**. No

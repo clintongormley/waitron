@@ -2057,9 +2057,11 @@ Si el dispositiu no té impressora de tiquets, tria **Envia per correu** quan ap
 Tria **Divideix a parts iguals** per cobrar una part igual, **Plats** per a plats concrets o **Un import** per a
 una aportació. Per a una part igual en una taula, indica el nombre de comensals amb − i + i prem
 **Comença** per a la part del comensal següent. En un local que accepta propines, en un dispositiu que pot cobrar amb targeta,
-gira primer la pantalla cap a cada comensal. Cadascun hi veu la seva part i hi pot deixar propina. Si la taula ja ha triat una propina per a tot el compte, la part d’aquell comensal apareix destacada. Pot tocar el
-percentatge acordat o triar-ne un altre. Si la propina acordada es va introduir a mà, **Un altre import** s’obre amb el
-total del comensal emplenat. **Sense propina** continua fins a Cobra sense propina.
+la propina funciona així. Si la taula ja ha triat una propina per a tot el compte, la propina de cada comensal apareix
+sota la seva part: prem **Canvia** per canviar-la. Si no n’ha triat cap, o ja no en queda res, gira primer la pantalla
+cap a cada comensal: pot deixar propina sobre la seva part. **Sense propina** continua fins a Cobra sense propina.
+Si la taula va escriure un import, la propina de cap comensal comença per sobre de la seva part igual, encara que un
+altre deixi menys; si després algú ha pagat amb el mòbil, la caixa pregunta a cada comensal.
 La pantalla Cobra del comensal llista tots els comensals i indica qui ha pagat.
 Per cobrar d’una altra manera o retornar un pagament, torna a **Divideix a parts iguals** i després a **Cobra**. Al
 Taulell, indica quantes persones encara han de pagar, comptant-hi aquest client.
