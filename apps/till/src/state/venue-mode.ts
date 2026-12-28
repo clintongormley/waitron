@@ -11,6 +11,10 @@ export function setVenueMode(mode: VenueMode): void {
   venueMode = mode;
 }
 
+export function currentVenueMode(): VenueMode {
+  return venueMode;
+}
+
 /** The badge's word for a demo venue or one in preparation; empty for a live one. */
 export function venueModeLabel(): string {
   return venueMode && venueMode !== "live" ? t(`mode.${venueMode}`) : "";

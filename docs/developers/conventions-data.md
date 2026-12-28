@@ -7354,6 +7354,16 @@ case reads `apps/server/src` as text, skipping test files and `src/testing/`, an
 `till-session.ts` and the sign-out handler name `readSessionToken` or `SESSION_COOKIE`; a cookie
 name spelt out as a string is missed.
 
+### The kind of venue a till page was opened for
+
+The till names its page's first `onboardingIntent` in `x-waitron-venue-mode` on every later request
+its client (`TillApi`) sends; the live stream names none. A box refuses another kind with 409
+`session.venue_changed`, and a live box also refuses a request carrying `x-waitron-person` that names
+none; the till then reloads its page. A box with no mode outside production refuses nothing.
+
+The guards, `apps/server/src/venue-mode-gate.test.ts` and the practice-page case in
+`apps/server/src/boot.identity-change.test.ts`, are weaker than the rule: named cases only.
+
 ## Root receipts moved on 2026-11-06
 
 These excerpts retain the root instruction receipts from `CLAUDE.md` at

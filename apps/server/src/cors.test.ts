@@ -1,4 +1,10 @@
-import { BUILD_HEADER, PERSON_HEADER, REQUEST_ID_HEADER, LIVE_HEADER } from "@waitron/shared";
+import {
+  BUILD_HEADER,
+  PERSON_HEADER,
+  REQUEST_ID_HEADER,
+  LIVE_HEADER,
+  VENUE_MODE_HEADER,
+} from "@waitron/shared";
 import { DEV_DEVICE_HEADER, DEVICE_CLOCK_HEADER } from "./device-session.js";
 import { Hono } from "hono";
 import { describe, expect, it, vi } from "vitest";
@@ -101,6 +107,7 @@ it("allows the device request headers and exposes the answering box's build", as
     DEV_DEVICE_HEADER,
     DEVICE_CLOCK_HEADER,
     PERSON_HEADER,
+    VENUE_MODE_HEADER,
     REQUEST_ID_HEADER,
     LIVE_HEADER,
   ];

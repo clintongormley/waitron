@@ -366,6 +366,11 @@ are relative to this file.
   them.** Guard: `apps/server/src/till-api.session-person.test.ts`, weaker than its name. A new route the walk sees answered as with nobody signed
   in goes in its `BLIND` list, and one that needs a body in `BODIES`.
   [Receipt](../../docs/developers/conventions-data.md#a-till-requests-person-is-checked-where-the-sign-in-is-read).
+- **Anything that acts as a signed-in till on a live box names the venue's mode in
+  `x-waitron-venue-mode`, or it is refused `session.venue_changed`; a request naming another mode than
+  the box's is refused too.** Guards: `apps/server/src/venue-mode-gate.test.ts` and the practice-page
+  case in `apps/server/src/boot.identity-change.test.ts`, weaker than the rule: named cases only.
+  [Detail](../../docs/developers/conventions-data.md#the-kind-of-venue-a-till-page-was-opened-for).
 - **A box sends another box an HTTP request only through `openBoxRequest` (`apps/server/src/mirror-bundle-fetch.ts`), except the spare's bucket-stream pipe, which always connects over TLS
   (`apps/server/src/spare-pipe.ts`); `openBoxRequest` refuses plain http unless the address's host and every address it dials are on this machine,
   in every environment; `parseHello` refuses a joining spare's plain-http contact address off this

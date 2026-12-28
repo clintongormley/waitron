@@ -917,3 +917,49 @@ describe("the till through its real client", () => {
     expect(loggedOutLine(el)).toBeNull();
   });
 });
+
+describe("a page opened for practice, once the box is live", () => {
+  const VENUE_CHANGED = "session.venue_changed";
+  const practiceTill = async () => {
+    const server = tillServer();
+    server.serve("GET /api/till", () => ({ ...till, onboardingIntent: "prepare" }));
+    const mounted = await mountTill(server);
+    const reload = vi.fn();
+    mounted.el.reload = reload;
+    // The lock screen can be drawn before the setup is read.
+    await mounted.api.getTill();
+    return { ...mounted, server, reload };
+  };
+
+  it("reloads at a refused sign-in, which named practice", async () => {
+    const { el, server, reload } = await practiceTill();
+    server.refuse("POST /api/session", 409, VENUE_CHANGED);
+    await keyIn(el, ANA, PIN);
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(server.sentTo("POST /api/session")[0]!.headers["x-waitron-venue-mode"]).toBe("prepare");
+  });
+
+  it("reloads once for an account visit's refusal and another request's", async () => {
+    const { api, server, reload } = await practiceTill();
+    server.refuse("GET /api/staff", 409, VENUE_CHANGED);
+    const visit = api.forAccountVisit(ANA, vi.fn());
+    void visit.listStaff();
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    expect(server.sentTo("GET /api/staff").at(-1)!.headers["x-waitron-venue-mode"]).toBe("prepare");
+    void api.listStaff();
+    await new Promise((done) => setTimeout(done, 50));
+    expect(reload).toHaveBeenCalledOnce();
+  });
+
+  it("reloads once at the refused save of an unsent table order, and saves it no more", async () => {
+    const { el, server, reload } = await practiceTill();
+    await signInAsAna(el, server);
+    const order = await openAnasTable(el);
+    server.refuse("PUT /api/parties/v1/drafts", 409, VENUE_CHANGED);
+    order.draftStore!.setLineExtras(0, { note: "No sugar" });
+    await vi.waitFor(() => expect(reload).toHaveBeenCalledOnce());
+    await new Promise((done) => setTimeout(done, 3 * DRAFT_SAVE_DELAY_MS));
+    expect(reload).toHaveBeenCalledOnce();
+    expect(server.sentTo("PUT /api/parties/v1/drafts")).toHaveLength(1);
+  });
+});

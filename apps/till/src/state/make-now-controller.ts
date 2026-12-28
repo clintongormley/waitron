@@ -3,6 +3,7 @@ import type { ReactiveControllerHost } from "lit";
 import type { MadeHereItem } from "../api/client.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
 import { queuedLiveRefresh } from "./live-gate.js";
+import { currentVenueMode } from "./venue-mode.js";
 
 export function watchMakeNow(live: TillLiveConnection, run: () => Promise<void>): { stop(): void } {
   return queuedLiveRefresh(live, { types: TILL_LIVE_TYPES.makeNow!, run });
@@ -46,8 +47,9 @@ export class MakeNowController {
     this.#host.requestUpdate();
   }
 
+  /** Devices keep their ids when a practice venue goes live, and its list must not follow them. */
   #key(deviceId: string): string {
-    return `waitron.makeNow.${deviceId}`;
+    return ["waitron.makeNow", currentVenueMode(), deviceId].filter(Boolean).join(".");
   }
 
   #save(deviceId: string, items: MadeHereItem[]): void {

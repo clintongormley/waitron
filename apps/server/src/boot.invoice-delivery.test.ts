@@ -938,6 +938,7 @@ describe("invoice-choice email context at trading boot", () => {
             headers: {
               "content-type": "application/json",
               cookie,
+              "x-waitron-venue-mode": intent,
             },
             body: JSON.stringify({
               revision: 0,

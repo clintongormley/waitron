@@ -1,8 +1,9 @@
 import { Hono } from "hono";
 import { createErrorBoundary } from "@waitron/server-kit";
-import { AppError } from "@waitron/shared";
+import { AppError, VENUE_MODE_HEADER } from "@waitron/shared";
 import { createHandoverGate } from "./handover-gate.js";
 import { readOnlyGate } from "./read-only-gate.js";
+import { venueModeGate } from "./venue-mode-gate.js";
 import "./errors.js";
 import { describe, expect, it } from "vitest";
 import { createLogger } from "./logger.js";
@@ -152,13 +153,17 @@ describe("requestIdMiddleware", () => {
   it.each([
     [403, "node.read_only", "POST", readOnlyGate(() => true)],
     [503, "handover.stepping_down", "GET", handover.middleware],
+    [409, "session.venue_changed", "POST", venueModeGate("live")],
   ])("logs the code on a direct refusal with status %s", async (status, code, method, gate) => {
     const { a, lines } = app();
     a.use("*", gate);
     a.on(method, "/api/sales/:id", (c) => c.text("should stay gated"));
     a.get("*", (c) => c.text("HTML fallback"));
     const path = "/api/sales/2ecbbef3-e05d-4c56-9b52-81d596ebc74c";
-    const response = await a.request(path, { method });
+    const response = await a.request(path, {
+      method,
+      headers: { [VENUE_MODE_HEADER]: "prepare" },
+    });
     expect(response.status).toBe(status);
     expect(await response.json()).toEqual({ error: { code, params: {} } });
     expect(JSON.parse(lines[0]!)).toMatchObject({

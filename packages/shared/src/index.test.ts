@@ -8,6 +8,7 @@ import {
   BAND_RANK,
   BUILD_HEADER,
   PERSON_HEADER,
+  VENUE_MODE_HEADER,
   DEFAULT_READY_WARNING_AFTER_MINUTES,
   classifyBand,
   compareDecimal,
@@ -98,6 +99,7 @@ describe("package public surface (./index.js)", () => {
 
   it("re-exports the person header name", () => {
     expect(PERSON_HEADER).toBe("x-waitron-person");
+    expect(VENUE_MODE_HEADER).toBe("x-waitron-venue-mode");
   });
 
   it("re-exports AppError, isAppError and hasCode", () => {

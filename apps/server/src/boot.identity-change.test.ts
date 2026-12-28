@@ -21,7 +21,7 @@ import type { MembershipNode } from "@waitron/membership";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { setSingletonRole } from "@waitron/node-db";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
-import { isAppError } from "@waitron/shared";
+import { isAppError, VENUE_MODE_HEADER } from "@waitron/shared";
 import { installBenchClock, type BenchClock } from "../scripts/bench/bench-clock.js";
 import type { BoxHostClient } from "./box-host-client.js";
 import type { ClockWatch, createClockWatch } from "./clock-watch.js";
@@ -37,6 +37,7 @@ import { copyMigrationsRoot, tradingBootEnv } from "./testing/boot-trading-fixtu
 import { ephemeralServerFixture } from "./testing/ephemeral-server-fixture.js";
 import { filedRecordOf, lastFiledProducer } from "./testing/fiscal-fixtures.js";
 import { freePorts } from "./testing/free-ports.js";
+import { rowsIn } from "./testing/missing-ids.js";
 import { listener } from "./testing/ephemeral-listener.js";
 import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
@@ -258,13 +259,19 @@ function productIdOf(name: string): string {
   return venue.db.all<{ id: string }>(sql`select id from products where name = ${name}`)[0]!.id;
 }
 
+const tillHeaders = () => ({
+  "content-type": "application/json",
+  cookie: venue.cookie,
+  [VENUE_MODE_HEADER]: "live",
+});
+
 async function sell() {
   const workingOrderId = randomUUID();
   const answer = await fetch(
     `http://127.0.0.1:${httpPort()}/api/working-orders/${workingOrderId}/payments`,
     {
       method: "POST",
-      headers: { "content-type": "application/json", cookie: venue.cookie },
+      headers: tillHeaders(),
       body: JSON.stringify({
         submissionId: randomUUID(),
         kind: "share",
@@ -532,7 +539,7 @@ describe("an opening refused at the start", () => {
       await built.watch!.check();
       const challenge = await fetch(`http://127.0.0.1:${httpPort()}/api/box-clock/challenge`, {
         method: "POST",
-        headers: { "content-type": "application/json", cookie: venue.cookie },
+        headers: tillHeaders(),
         body: "{}",
       });
       const waiting = {
@@ -700,6 +707,7 @@ async function post(path: string, cookie: string, body: unknown) {
     headers: {
       "content-type": "application/json",
       cookie,
+      [VENUE_MODE_HEADER]: "live",
       origin: "https://dashboard.example.com",
     },
     body: JSON.stringify(body),
@@ -907,4 +915,56 @@ describe("two devices that agree with the box's time", () => {
     expect(installations()).toBe(before);
     expect(await noteExists(stateDir)).toBe(true);
   });
+});
+
+it("takes no payment and no order from a till page opened for practice, or naming no mode", async () => {
+  const basket = {
+    zoneId: counter.zoneId,
+    lines: [{ menuItemId: counter.offerFor(productIdOf(TORTE)), quantity: "1" }],
+  };
+  const payment = {
+    submissionId: randomUUID(),
+    ...{ kind: "share", shareOf: 1, method: "cash", tendered: "20.00", dining: "eat_in", basket },
+  };
+  const pay = `/api/working-orders/${randomUUID()}/payments`;
+  const sent: [string, unknown][] = [
+    [pay, payment],
+    [pay, payment],
+    ["/api/working-orders", { id: randomUUID(), dining: "eat_in", ...basket }],
+  ];
+  // The server tests' setup adds the person header to this known sign-in.
+  const answers = async (mode: Record<string, string>) => {
+    const got: [number, string | undefined][] = [];
+    for (const [path, body] of sent) {
+      const answer = await fetch(`http://127.0.0.1:${httpPort()}${path}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", cookie: venue.cookie, ...mode },
+        body: JSON.stringify(body),
+      });
+      const { error } = (await answer.json()) as { error?: { code: string } };
+      got.push([answer.status, error?.code]);
+    }
+    return got;
+  };
+  const held = () =>
+    ["sales", "bill_payments", "verifactu_records", "working_orders"].map(
+      (table) => rowsIn(suite.db, table).length,
+    );
+  const before = held();
+  const refused = sent.map(() => [409, "session.venue_changed"]);
+  const stateDir = await newStateDir();
+  // No saved mode: a production box counts as live.
+  await serving({ producer: producerAtHead(), host: synchronisedBoxHost(), stateDir }, async () => {
+    const practice = await answers({ [VENUE_MODE_HEADER]: "prepare" });
+    const unnamed = await answers({});
+    expect({ practice, unnamed, held: held() }).toEqual({
+      practice: refused,
+      unnamed: refused,
+      held: before,
+    });
+    const live = await answers({ [VENUE_MODE_HEADER]: "live" });
+    expect(live).toEqual(sent.map(() => [200, undefined]));
+  });
+  // One sale for the payment sent twice.
+  expect(held().map((count, i) => count - before[i]!)).toEqual([1, 1, 1, 2]);
 });

@@ -6,8 +6,9 @@ import type { MadeHereItem } from "./made-here-types.js";
 import type { Dining } from "@waitron/shared";
 import { readEventStream } from "./transfer-events.js";
 import { NO_BOX_ANSWERING } from "./server-router.js";
-import { PERSON_HEADER, compareDecimal, decimal } from "@waitron/shared";
+import { PERSON_HEADER, VENUE_MODE_HEADER, compareDecimal, decimal } from "@waitron/shared";
 import { readLimit, type TillRequest, type ReadOptions } from "./till-request.js";
+import type { TillInfo } from "./device-session-api.js";
 import type {
   SaleLine,
   BillEditExpected,
@@ -272,7 +273,23 @@ export class TillApi extends FindBillApi {
   forAccountVisit(person: SessionPerson, onRefused: () => void): TillApi {
     const api = new TillApi(this.#baseUrl, this.#fetchFor(null));
     api.namePersonFrom(() => person, onRefused);
+    api.#venueChanged = this.#venueChanged;
+    api.#openedFor = this.#openedFor;
     return api;
+  }
+
+  #venueChanged?: () => void;
+  /** What the page does when the box is no longer the kind of venue it was opened for. */
+  onVenueChanged(run: () => void): void {
+    this.#venueChanged = run;
+  }
+  /** From the first setup read, and never a later one: what the page holds was typed for it. */
+  #openedFor?: Pick<TillInfo, "onboardingIntent">;
+
+  override async getTill(options: ReadOptions = {}): Promise<TillInfo> {
+    const till = await super.getTill(options);
+    this.#openedFor ??= { onboardingIntent: till.onboardingIntent };
+    return till;
   }
 
   /**
@@ -923,8 +940,13 @@ export class TillApi extends FindBillApi {
             body: JSON.stringify(body),
           };
     const person = namesPerson ? (this.#personSource?.() ?? null) : null;
-    if (headers !== undefined)
-      init.headers = { ...(init.headers as Record<string, string> | undefined), ...headers };
+    const mode = this.#openedFor?.onboardingIntent;
+    if (headers !== undefined || mode !== undefined)
+      init.headers = {
+        ...(init.headers as Record<string, string> | undefined),
+        ...headers,
+        ...(mode && { [VENUE_MODE_HEADER]: mode }),
+      };
     const madeHereSource = this.#madeHereSource?.();
     const limit = method === "GET" ? readLimit(signal) : undefined;
     if (limit) init.signal = limit.signal;
@@ -943,6 +965,11 @@ export class TillApi extends FindBillApi {
         const code = typeof rawCode === "string" ? rawCode : "server.internal";
         const rawParams = envelope?.params;
         const params = isRecord(rawParams) ? rawParams : undefined;
+        if (code === "session.venue_changed" && this.#venueChanged !== undefined) {
+          this.#venueChanged();
+          // The page is reloading: an answer would only have it drawn, or something else sent.
+          return new Promise<never>(() => {});
+        }
         this.#noticeRefusal(code, person);
         // `params` first, so a `code` or `status` key inside it cannot overwrite the validated ones.
         throw { ...params, code, status: res.status };
