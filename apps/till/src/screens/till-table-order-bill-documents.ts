@@ -25,7 +25,7 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
-import { billActions, discountBillRow, isPaid } from "./table-bill-controls.js";
+import { billActions, correctedToZero, discountBillRow, isPaid } from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 import type { TableOrderActionWindow } from "./till-table-order-action-window.js";
@@ -145,6 +145,7 @@ export class TableOrderBillDocuments {
       () => this.options.placeOrderPanels(),
       this.options.pay.payAmount(this.options.draftStore),
       this.options.pay.balanceShown(),
+      this.options.host.party,
     );
   }
 
@@ -364,7 +365,10 @@ export class TableOrderBillDocuments {
       bill.receiptAvailable &&
       bill.invoiceType === "F2" &&
       bill.latestCustomer === undefined;
-    const reopens = (bill.status === "placed" || isPaid(bill)) && bill.receiptAvailable;
+    const reopens =
+      (bill.status === "placed" ||
+        (isPaid(bill) && !correctedToZero(bill, this.options.pay.balanceShown()))) &&
+      bill.receiptAvailable;
     return {
       invoice:
         host.fullInvoices &&

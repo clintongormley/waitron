@@ -1635,6 +1635,7 @@ Para cambiar unha conta xa pagada mentres a mesa segue aberta, abre **⋮** e es
 A mesma conta ábrese de novo ao momento e conserva o tícket ou a factura e os pagamentos. Precisas
 **Cobra pagamentos**. Se o tícket ou a factura é dunha xornada anterior, tamén precisas **Emite tíckets e
 facturas rectificativas** ou o PIN de quen teña ese permiso.
+Para [pechala](table-service.md#close-paid-bill) sen cambiar nada, escolle **Pecha sen cambios**.
 
 ## Responder a «Pagou esta mesa?» {#copied-bill}
 

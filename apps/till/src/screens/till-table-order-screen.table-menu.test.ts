@@ -20,6 +20,9 @@ import { warningAnswerKey } from "../state/warning-replies.js";
 import "./till-table-order-screen.js";
 import "../widgets/table-details-sheet.js";
 import type { TillTableOrderScreen } from "./till-table-order-screen.js";
+import { pendingCard } from "../../test/bill-pay-fixtures.js";
+import { footerBalance } from "./till-table-order-screen.panel-footer.test-helpers.js";
+import type { BillPaymentView } from "../api/payments-api.js";
 import type { PartyBill, TableParty, TableState } from "../api/floor-api.js";
 import type { TabLine } from "../api/kitchen-api.js";
 import {
@@ -1860,6 +1863,30 @@ describe("Table and bill actions", () => {
         "Name this bill",
         "Reopen bill",
       ]);
+    });
+
+    // A refund leaves the bill's own total and `holdsMoney` as they were.
+    it.each<[string, boolean, Partial<PartyBill>, Partial<BillPaymentView>[] | null]>([
+      ["refunded to 0.00", false, {}, [{}]],
+      ["refunded to 0.00, its payments not read yet", true, {}, null],
+      ["corrected to 0.00 with no payment", false, { hasPayments: false }, null],
+      ["corrected to 0.00 with no dish left to charge", false, { total: "0.00" }, null],
+      ["with a payment on account left", true, {}, [{ hasTicket: true, left: "18.90" }]],
+      ["with its payment on account given back", false, {}, [{ hasTicket: true, left: "0.00" }]],
+      ["corrected in part", true, { amountDue: "8.00" }, [{}]],
+      ["that came to 0.00 uncorrected", true, { correctives: [], total: "0.00" }, null],
+    ])("a paid bill %s offers Reopen bill: %s", async (_, offered, over, payments) => {
+      const zero = { correctives: ["R/1"], amountDue: "0.00", holdsMoney: true as const };
+      const bill = { ...paid, ...zero, ...over };
+      const el = await mountScreen({ bills: [bill] });
+      el.billBalance = payments && {
+        ...footerBalance,
+        workingOrderId: "wo-2",
+        payments: payments.map((over) => ({ ...pendingCard, state: "received", ...over })),
+      };
+      await el.updateComplete;
+
+      expect(billActionsOf(el).items.includes("Reopen bill")).toBe(offered);
     });
 
     it.each([

@@ -1575,6 +1575,7 @@ Para cambiar una cuenta ya pagada mientras su mesa sigue abierta, abre **⋮** y
 La misma cuenta se abre otra vez al momento y conserva su ticket o factura y sus pagos. Necesitas
 **Cobrar pagos**. Si su ticket o factura es de un día de trabajo anterior, también necesitas **Emitir tickets y
 facturas rectificativos**, o el PIN de alguien que tenga ese permiso.
+Para [cerrarla](table-service.md#close-paid-bill) sin haber cambiado nada, elige **Cerrar sin cambios**.
 
 ## Responder «¿Ha pagado esta mesa?» {#copied-bill}
 

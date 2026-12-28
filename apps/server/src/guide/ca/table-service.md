@@ -1514,6 +1514,7 @@ Per canviar un compte ja pagat mentre la taula continua oberta, obre **⋮** i t
 El mateix compte es torna a obrir a l’instant i conserva el tiquet o la factura i els pagaments. Et cal
 **Cobra pagaments**. Si el tiquet o la factura és d’una jornada anterior, també et cal **Emet rebuts i factures
 rectificatius** o el PIN d’algú que tingui aquest permís.
+Per [tancar-lo](table-service.md#close-paid-bill) sense haver canviat res, tria **Tanca sense canvis**.
 
 ## Respon «Aquesta taula ha pagat?» {#copied-bill}
 

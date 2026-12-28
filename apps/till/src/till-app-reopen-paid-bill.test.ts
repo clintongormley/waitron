@@ -24,7 +24,10 @@ import {
   shownRefusal,
   typeApproverPin,
 } from "./widgets/approval-step.test-helpers.js";
+import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
+
+usePressClock();
 
 const paid: PartyBill = {
   ...checkBill,
@@ -68,6 +71,10 @@ async function openPaid(...answers: unknown[]) {
       return reopened;
     }),
     splitAfterPrint: vi.fn(),
+    getInvoiceDeliveryOptions: vi
+      .fn()
+      .mockResolvedValue({ emailAvailable: true, printers: [], nothingToCorrect: true }),
+    closeZeroBill: vi.fn().mockResolvedValue({}),
     listApprovers: vi.fn().mockResolvedValue([rosa]),
   };
   const { el } = await mountApp(api);
@@ -112,6 +119,15 @@ it("reopens a paid bill at its table at one press, asking nothing and cancelling
   expect(api.splitAfterPrint).not.toHaveBeenCalled();
   expect(api.listApprovers).not.toHaveBeenCalled();
   expectReopenedHere(el);
+
+  const foot = tableOrder(el)!.shadowRoot!.querySelectorAll<HTMLElement>("[data-foot]");
+  expect([...foot].map((button) => button.textContent!.trim())).toEqual(["Close, no changes"]);
+  pastEarlyPress();
+  foot[0]!.click();
+  await flush(el, 8);
+  expect(api.closeZeroBill.mock.calls).toEqual([
+    ["wo-check", expect.objectContaining({ revision: 6 })],
+  ]);
 });
 
 it("reopens an earlier day's bill once someone with the right gives their PIN", async () => {

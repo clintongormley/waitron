@@ -1135,6 +1135,58 @@ describe("a reopened bill in the picker", () => {
     expect(mark(el, "wo-3")).toEqual(["floor-bill", "Invoice to correct"]);
   });
 
+  const title = (el: TillTableOrderScreen) =>
+    el.shadowRoot!.querySelector<HTMLElement>("[data-order-top-bar] > [slot='title']")!;
+  const shownTitle = (el: TillTableOrderScreen) =>
+    (title(el).querySelector("[slot='trigger']") ?? title(el))
+      .textContent!.replace(/\s+/g, " ")
+      .trim();
+
+  it.each([
+    ["the table's only bill", [bills[1]!], "wo-2", "4 · Reopened", "Bill 2 · Reopened"],
+    ["one of several", bills, "wo-2", "4 · Bill 2 · Reopened", "Bill 2 · Reopened"],
+    ["one that owes", bills, "wo-3", "4 · Bill 3 · Reopened", "Bill 3 · €6.50"],
+    [
+      "one overpaid",
+      [{ ...bills[1]!, overpaid: "5.00" }],
+      "wo-2",
+      "4 · Reopened",
+      "Bill 2 · €5.00 overpaid",
+    ],
+    ["not the bill on screen", bills, "wo-1", "4 · Bill 1", "Bill 1 · €50.00"],
+  ])("says Reopened in the title: %s", async (_, shown, id, words, heading) => {
+    const el = await mountScreen(shown, id);
+    expect(shownTitle(el)).toBe(words);
+    if (shown.length > 1) expect(closedLabel(el)).toBe(words);
+    expect(billHeading(el)).toBe(heading);
+  });
+
+  it.each([1, 2])("cuts long names at 390 px, never Reopened, with %i bill(s)", async (count) => {
+    await page.viewport(390, 844);
+    const long = "Terrace by the old fountain and the lemon trees";
+    const named = { ...bills[1]!, billName: "The birthday party from the office" };
+    const el = await mountScreen([named, bills[0]!].slice(0, count), "wo-2");
+    el.party = { ...switcherParty, displayName: long };
+    el.tables = [{ ...table4, label: long, shortName: long, party: el.party }];
+    await el.updateComplete;
+    expect(shownTitle(el)).toContain(long);
+    const word = title(el).querySelector<HTMLElement>("[data-title-reopened]")!;
+    const text = document.createRange();
+    text.selectNodeContents(word);
+    const [drawn, box] = [text, title(el)].map((node) => node.getBoundingClientRect());
+    expect(drawn!.width).toBeGreaterThan(40);
+    expect(drawn!.left).toBeGreaterThanOrEqual(box!.left);
+    expect(drawn!.right).toBeLessThanOrEqual(box!.right);
+    expect(box!.right).toBeLessThanOrEqual(390);
+    const names = [...title(el).querySelectorAll<HTMLElement>("[data-title-name]")];
+    expect(names).toHaveLength(count);
+    for (const name of names) {
+      expect(getComputedStyle(name).textOverflow).toBe("ellipsis");
+      expect(name.scrollWidth).toBeGreaterThan(name.clientWidth);
+      expect(name.clientWidth).toBeGreaterThan(40);
+    }
+  });
+
   it("keeps the check on the bill on screen, with its job under it", async () => {
     const el = await mountReopened();
     el.orderId = "wo-2";

@@ -1512,6 +1512,7 @@ To change a bill already paid while its table is still open, open **⋮** and ch
 The same bill opens again at once and keeps its receipt or invoice and its payments. You need **Take
 payments**. If its receipt or invoice is from an earlier business day, you also need **Issue
 corrective receipts and invoices**, or the PIN of someone who has it.
+To [close it](table-service.md#close-paid-bill) unchanged, choose **Close, no changes**.
 
 ## Answer "Has this table paid?" {#copied-bill}
 
