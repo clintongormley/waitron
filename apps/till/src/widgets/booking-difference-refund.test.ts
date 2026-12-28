@@ -126,11 +126,7 @@ describe("Refund the difference", () => {
     await press('[data-way="outside_waitron"]');
     expect(said("[data-take-off-refusal]")).toBe("");
     await press("[data-take-off-refund]");
-    await vi.waitFor(() =>
-      expect(said("[data-take-off-refusal]")).toBe(
-        "What stays on the booking's payment has changed.",
-      ),
-    );
+    await vi.waitFor(() => expect(said("[data-take-off-refusal]")).toBe("The bill changed."));
     expect(said("[data-keep-question]")).toContain(
       "€5.00 is refunded and F/3 is corrected to €5.00.",
     );

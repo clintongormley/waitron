@@ -1701,11 +1701,11 @@ const CODE_MESSAGES: Record<string, { en: string; es: string } & RegionalStaffTe
     "gl-ES": "O pagamento da reserva ({advances}) supera o importe desta conta ({mealTotal}).",
   },
   "advance.keep_changed": {
-    "eu-ES": "Erreserbaren ordainketan geratzen dena aldatu da.",
-    en: "What stays on the booking's payment has changed.",
-    es: "Lo que queda en el pago de la reserva ha cambiado.",
-    "ca-ES": "L’import que queda al pagament de la reserva ha canviat.",
-    "gl-ES": "Cambiou o importe que queda no pagamento da reserva.",
+    "eu-ES": "Kontua aldatu da.",
+    en: "The bill changed.",
+    es: "La cuenta ha cambiado.",
+    "ca-ES": "El compte ha canviat.",
+    "gl-ES": "A conta cambiou.",
   },
   "advance.party_bill_open": {
     "eu-ES": "Mahai honetako beste kontu bat irekita dago oraindik.",

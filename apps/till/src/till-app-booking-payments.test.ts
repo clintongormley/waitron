@@ -275,9 +275,7 @@ it("Keep refused as changed reads the bill again and asks once more with what st
   await userEvent.click(inDialog(el, "[data-take-off-keep]")!);
 
   await vi.waitFor(() =>
-    expect(text(inDialog(el, "[data-take-off-refusal]"))).toBe(
-      "What stays on the booking's payment has changed.",
-    ),
+    expect(text(inDialog(el, "[data-take-off-refusal]"))).toBe("The bill changed."),
   );
   expect(getBillBalance.mock.calls.length).toBeGreaterThan(reads);
   await vi.waitFor(() =>

@@ -164,9 +164,7 @@ describe("Keep the difference", () => {
     await askKeep(el);
     await userEvent.click(button(el, "keep")!);
 
-    await vi.waitFor(() =>
-      expect(refusalLine(el)).toBe("What stays on the booking's payment has changed."),
-    );
+    await vi.waitFor(() => expect(refusalLine(el)).toBe("The bill changed."));
     const action = button(el, "keep")!;
     const line = root(el)
       .querySelector("[data-take-off-refusal] [role=alert]")!
@@ -218,7 +216,7 @@ describe("Keep the difference", () => {
       `Full invoice F/3 · Acme SL ${money("1000.00")}`,
       `Still to pay after it ${money("200.00")}`,
     ]);
-    expect(refusalLine(el)).toBe("What stays on the booking's payment has changed.");
+    expect(refusalLine(el)).toBe("The bill changed.");
 
     await userEvent.click(button(el, "confirm")!);
     await vi.waitFor(() => expect(root(el).querySelector("[data-take-off]")).toBeNull());
