@@ -1170,6 +1170,7 @@ it("reserves the total row while the box answers", async () => {
     preview: () => answer.promise,
   });
   const height = () => root(el).querySelector(".balance")!.getBoundingClientRect().height;
+  expect(root(el).querySelector(".balance wt-placeholder")).toBeNull();
   const waiting = height();
   await expect.poll(() => root(el).querySelector(".balance wt-placeholder")).not.toBeNull();
   const loading = height();
@@ -1190,11 +1191,18 @@ it("keeps keyboard focus above the pinned total row", async () => {
     refunds: Object.fromEntries(dishes.map((d) => [d.lineId, "3.00"])),
   });
   await slidIn(slideOf(el).sheet);
-  for (const tile of root(el).querySelectorAll<HTMLElement>(
-    '[data-answer="table.sent_not_started"]',
-  ))
-    tile.click();
+  const answers = [
+    ...root(el).querySelectorAll<HTMLElement>('[data-answer="cancel.started_no_charge"]'),
+  ];
+  const last = answers[3]!;
+  for (const tile of answers) if (tile !== last) tile.click();
   await el.updateComplete;
+  last.closest('[role="group"]')!.scrollIntoView({ block: "end", behavior: "instant" });
+  await userEvent.click(last);
+  await el.updateComplete;
+  expect(last.getBoundingClientRect().bottom).toBeLessThanOrEqual(
+    root(el).querySelector("dl")!.getBoundingClientRect().top,
+  );
   const cards = [...root(el).querySelectorAll("wt-choice-tile")];
   expect(root(el).querySelector("dl")!.getBoundingClientRect().bottom).toBeLessThanOrEqual(
     button(el).getBoundingClientRect().top,
@@ -1203,7 +1211,7 @@ it("keeps keyboard focus above the pinned total row", async () => {
   for (const card of cards) {
     expect(root(el).activeElement).toBe(card);
     expect(card.getBoundingClientRect().bottom).toBeLessThanOrEqual(
-      root(el).querySelector("dl")!.getBoundingClientRect().top + 1,
+      root(el).querySelector("dl")!.getBoundingClientRect().top - 4,
     );
     await userEvent.tab();
   }

@@ -162,6 +162,7 @@ export class TillFinishTableDialog extends LitElement {
         display: grid;
         gap: var(--wt-space-3);
       }
+      wt-choice-tile,
       wt-choice-tile::part(button) {
         scroll-margin-block-end: calc(var(--wt-font-size-xl) * 1.5 + 2 * var(--wt-space-3));
       }
@@ -186,6 +187,10 @@ export class TillFinishTableDialog extends LitElement {
       .loading {
         align-items: center;
         min-block-size: calc(1lh + 2 * var(--wt-space-3) + 1px);
+      }
+      .loading wt-placeholder {
+        inline-size: calc(3 * var(--wt-space-6));
+        block-size: var(--wt-font-size-xl);
       }
       dd {
         margin: 0;
@@ -463,12 +468,15 @@ export class TillFinishTableDialog extends LitElement {
         .label=${t(key as StringKey)}
         .disabled=${this.#busy() || this.confirmationLocked || (refund && !!this.priceFailure && !!this.#priced(dish))}
         .selected=${choice.preparationStarted === preparationStarted && choice.refund === refund}
-        @click=${() => {
+        @click=${async (event: Event) => {
+          const card = event.currentTarget as HTMLElement;
           this.#set({
             choices: this.draft.choices.map((row) =>
               row === choice ? { ...row, preparationStarted, refund } : row,
             ),
           });
+          await this.updateComplete;
+          card.scrollIntoView({ block: "nearest" });
         }}
       ></wt-choice-tile>`;
     const keep = this.allowKeepCharge || this.#keepBills.has(dish.billId);
@@ -721,7 +729,7 @@ export class TillFinishTableDialog extends LitElement {
                     ${label ? html`<p class="bill">${fill(t("finish_table.on_bill"), { dishes: heading(rows), billInText: ["es", "ca", "gl"].includes(currentLocale().split("-")[0]!) ? billLabelInText(label) : label })}</p>` : nothing}
                     ${rows.map((dish) => this.#dish(dish, this.draft.choices[this.dishes.indexOf(dish)]!))}
                     <div class="balance" aria-live="polite" aria-atomic="true">
-                      ${amount !== undefined ? html`<dl>${billTotalPair(t(debt ? "paid.still_to_pay" : "close_without_paying.total_refund"), debt ? negateDecimal(amount) : compareDecimal(amount, decimal("0")) === 0 ? null : amount)}</dl>` : loading ? html`<div class="loading">${this.#priceRead.view === "quiet" ? nothing : html`<wt-placeholder style="width: 5em;height:1em"></wt-placeholder><wt-placeholder style="width: 4em;height:1em"></wt-placeholder>`}</div>` : nothing}
+                      ${amount !== undefined ? html`<dl>${billTotalPair(t(debt ? "paid.still_to_pay" : "close_without_paying.total_refund"), debt ? negateDecimal(amount) : compareDecimal(amount, decimal("0")) === 0 ? null : amount)}</dl>` : loading ? html`<div class="loading">${this.#priceRead.view === "quiet" ? nothing : html`<wt-placeholder></wt-placeholder><wt-placeholder></wt-placeholder>`}</div>` : nothing}
                     </div>
                   </div>`;
                 })}
