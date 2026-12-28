@@ -74,6 +74,7 @@ const BUCKET = {
 const GENERATION = "gen-3-n1-20260923T101500Z";
 
 type Bounds = {
+  reviewFreeBytes?: number;
   stallMs?: number;
   ceilingMs?: number;
   pollMs?: number;
@@ -135,10 +136,22 @@ describe("restoreGeneration", () => {
     await expect(fetch(url)).rejects.toThrow();
   });
 
-  it.each(["ok", "refused", "paged", "empty"])(
+  it.each([
+    "ok",
+    "refused",
+    "paged",
+    "empty",
+    "one copy",
+    "two copies",
+    "short",
+    "bad page",
+    "zero pages",
+  ])(
     "checks a real database object with a ranged keyed read before starting restore: %s",
     async (mode) => {
       const objectKey = `waitron/${generationPrefix(GENERATION)}0000/0000000000000001-0000000000000001.ltx`;
+      const review = !["ok", "refused", "paged", "empty"].includes(mode);
+      const latest = objectKey.replace("0001-0000000000000001", "0002-0000000000000002");
       const requests: { key: string | undefined; range: string | undefined; path: string }[] = [];
       const tokens: (string | null)[] = [];
       const server = createServer((req, res) => {
@@ -149,13 +162,13 @@ describe("restoreGeneration", () => {
           tokens.push(token);
           if (mode === "empty")
             res.end("<ListBucketResult><IsTruncated>false</IsTruncated></ListBucketResult>");
-          else if (mode === "paged" && token === null)
+          else if ((mode === "paged" || review) && token === null)
             res.end(
-              `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken><Contents><Key>${objectKey.replace(/0000\/.*$/, "marker.json")}</Key></Contents></ListBucketResult>`,
+              `<ListBucketResult><IsTruncated>true</IsTruncated><NextContinuationToken>next</NextContinuationToken><Contents><Key>${review ? objectKey : objectKey.replace(/0000\/.*$/, "marker.json")}</Key></Contents></ListBucketResult>`,
             );
           else
             res.end(
-              `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>${objectKey}</Key></Contents></ListBucketResult>`,
+              `<ListBucketResult><IsTruncated>false</IsTruncated><Contents><Key>${review ? latest : objectKey}</Key></Contents></ListBucketResult>`,
             );
           return;
         }
@@ -169,7 +182,13 @@ describe("restoreGeneration", () => {
           res.end("<Error><Code>AccessDenied</Code></Error>");
         } else {
           res.writeHead(206);
-          res.end("x");
+          if (review && mode !== "short") {
+            const header = Buffer.alloc(16);
+            header.write("LTX1");
+            header.writeUInt32BE(mode === "bad page" ? 3000 : 4096, 8);
+            header.writeUInt32BE(mode === "zero pages" ? 0 : 261, 12);
+            res.end(header);
+          } else res.end("x");
         }
       });
       await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
@@ -178,14 +197,20 @@ describe("restoreGeneration", () => {
       try {
         const { out, outPath, promise } = await run(
           "ok",
-          {},
+          review ? { reviewFreeBytes: 4096 * 261 * (mode === "one copy" ? 1 : 2) } : {},
           {
             ...BUCKET,
             prefix: "waitron/",
             endpoint: `http://127.0.0.1:${(server.address() as AddressInfo).port}`,
           },
         );
-        if (mode === "refused" || mode === "empty") {
+        if (mode === "one copy") {
+          await expect(promise).rejects.toMatchObject({
+            code: "backup.stream_restore_failed",
+            params: { diskFull: true },
+          });
+          await expect(stat(join(out, "argv"))).rejects.toMatchObject({ code: "ENOENT" });
+        } else if (mode === "refused" || mode === "empty" || (review && mode !== "two copies")) {
           await expect(promise).rejects.toMatchObject({ code: "backup.stream_request_failed" });
           await expect(stat(join(out, "argv"))).rejects.toMatchObject({ code: "ENOENT" });
         } else {
@@ -195,9 +220,15 @@ describe("restoreGeneration", () => {
         expect(requests).toEqual(
           mode === "empty"
             ? []
-            : [{ key: STREAM_KEY, range: "bytes=0-0", path: `/venue-copy/${objectKey}` }],
+            : [
+                {
+                  key: STREAM_KEY,
+                  range: review ? "bytes=0-15" : "bytes=0-0",
+                  path: `/venue-copy/${review ? latest : objectKey}`,
+                },
+              ],
         );
-        expect(tokens).toEqual(mode === "paged" ? [null, "next"] : [null]);
+        expect(tokens).toEqual(mode === "paged" || review ? [null, "next"] : [null]);
       } finally {
         vi.mocked(verifyStreamKey).mockImplementation(async () => {});
         server.closeAllConnections();

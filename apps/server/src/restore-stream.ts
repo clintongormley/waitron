@@ -29,6 +29,7 @@ import {
 import type { ArchiveEntry } from "./backup-archive.js";
 import { BACKUP_KEY_PREFIX, parseBackupArchiveKey } from "./backup-keys.js";
 import { withinBucketReadLimit } from "./bounded-store.js";
+import { freeBytes } from "./free-bytes.js";
 import { parseEnvFile } from "./env-file.js";
 import { checkCopyIntegrity } from "./handover-integrity.js";
 import type { Logger } from "./logger.js";
@@ -593,6 +594,7 @@ async function rebuildStream(
         generation,
         outPath: databasePath,
         configDir: join(scratch, "litestream"),
+        ...(deps.cloud && { reviewFreeBytes: (await freeBytes(scratch)) ?? 0 }),
       });
     } catch (error) {
       if (isAppError(error) && hasCode(error, "backup.stream_request_failed")) {

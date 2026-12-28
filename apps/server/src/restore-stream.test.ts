@@ -12,6 +12,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { sql } from "drizzle-orm";
+import * as diskSpace from "./free-bytes.js";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/shared";
 import { loadKeyRing, sealingPublicKey } from "@waitron/credentials";
@@ -311,11 +312,15 @@ describe("prepareStreamRestore", () => {
     await expect(
       previewCloudStream({ ...review, cloud: { ...cloud, issuedAt: cloud.issuedAt - 1 } }),
     ).rejects.toMatchObject({ code: "restore.stream_source_live" });
+    const space = vi.spyOn(diskSpace, "freeBytes").mockResolvedValueOnce(1593344);
     const preview = await previewCloudStream(review);
     try {
+      expect(copyFixture.mock.lastCall![0].reviewFreeBytes).toBe(1593344);
+      expect(space).toHaveBeenCalledWith(dirname(preview.databasePath));
       expect(preview.venue).toEqual(VENUE);
       expect(preview.lastWrittenAt).toEqual(lastChangeAt);
     } finally {
+      space.mockRestore();
       await preview.discard();
     }
     await expectStateUntouched(deps.stateDir);
