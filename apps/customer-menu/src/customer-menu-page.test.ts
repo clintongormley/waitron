@@ -81,7 +81,6 @@ describe("Customer menu page", () => {
       to_clear: "This table is waiting to be cleared",
       area_closed: "This area is closed",
       outside_hours: "Online orders are closed",
-      not_seated: "This table has not been seated yet",
       menu_only: null,
     })) {
       customer.table = { ...table, ordering: { state, bookedFor: "13:25" } };

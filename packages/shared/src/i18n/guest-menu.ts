@@ -14,7 +14,6 @@ menuChanged|The menu has changed|La carta ha cambiado|La carta ha canviat|A cart
 bookedSoon|Reserved for {time}|Reservada para las {time}|Reservada per a les {time}|Reservada para as {time}
 table.to_clear|This table is waiting to be cleared|Esta mesa está pendiente de recoger|Aquesta taula està pendent de recollir|Esta mesa está pendente de recoller
 table.area_closed|This area is closed|Esta zona está cerrada|Aquesta zona està tancada|Esta zona está pechada
-table.not_seated|This table has not been seated yet|Aún no se ha abierto esta mesa|Encara no s’ha obert aquesta taula|Aínda non se abriu esta mesa
 change|Change|Cambiar|Canvia|Cambiar
 changeDish|Change {dish}|Cambiar {dish}|Canvia {dish}|Cambiar {dish}
 save|Save|Guardar|Desa|Gardar

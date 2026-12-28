@@ -38,7 +38,7 @@ useVenueDb({
     counterZone = (
       await inTx(bills, (tx) => offerProducts(tx, { zone: "counter", orderStart: "counter" }))
     ).zoneId;
-    await db.update(floorZones).set({ tableOrdering: "once_seated" });
+    await db.update(floorZones).set({ tableOrdering: "on" });
   },
 });
 

@@ -71,7 +71,7 @@ async function cancellation(held = true, ...more: string[]) {
     tableId,
     tabId: billId,
   } = await (held ? seatedHeldWith : seatedWith)(venue, "Octopus", ...more);
-  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
   const now = () => new Date();
   const code = (await withTransaction(db, (tx) => tableCodes(tx, ring, false))).get(tableId)!;
@@ -234,7 +234,7 @@ async function heldOnReopenedBill(withBread: boolean, weighed = false) {
   });
   expect(ordered).toMatchObject({ status: 200 });
   vi.useRealTimers();
-  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
   const now = () => new Date();
   const code = (await inTx(venue, (tx) => tableCodes(tx, ring, false))).get(tableId)!;

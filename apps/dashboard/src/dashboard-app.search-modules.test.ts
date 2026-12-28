@@ -1331,7 +1331,7 @@ const withZonesOn = (names: string[], other = request) =>
       return names.map((name) => ({
         id: name.toLowerCase(),
         name,
-        mode: "once_seated",
+        mode: "on",
         tablePayFirst: false,
         devices: [],
         deviceId: null,

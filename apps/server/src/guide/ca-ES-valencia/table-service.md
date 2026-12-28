@@ -912,6 +912,7 @@ Si encara no heu assegut el grup o si la taula supera el límit de plats o d’i
 la comanda en línia espera la teua confirmació. Toca **Revisa** a l’avís o a la llista de **Taules**.
 Comprova la taula, els plats, les al·lèrgies i el total. Toca **Accepta** per enviar la comanda
 a cuina. Si la taula era lliure, el grup ja queda assegut.
+Si el grup ja ha pagat però encara espera el menjar, la comanda d’un mòbil que escanege el codi després també espera la teua confirmació.
 
 Toca **Rebutja** per rebutjar la comanda. Els mòbils de la taula no podran fer més comandes
 fins que hi assegues un grup o tornes a permetre les comandes.

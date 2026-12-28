@@ -279,7 +279,7 @@ export function followTable(
 }
 
 function waiting(table?: GuestTable) {
-  return table?.ordering.state === "not_seated" || table?.ordering.state === "booked_soon";
+  return table?.ordering.state === "booked_soon";
 }
 
 export function callButton(

@@ -826,7 +826,7 @@ it("rolls back Water when regrouping would leave a phone reservation uncovered",
   await send(bill, ["Soup", "Hake"]);
   await seedSpecial(bill.tabId);
   const { db, backend, clock } = venue;
-  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   const { ring, pass } = await scanTable(db, bill.tableId);
   await setPhonePaymentForTest(db, true, ring);
   await reserveOnlinePayment(

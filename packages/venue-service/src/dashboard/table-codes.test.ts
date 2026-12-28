@@ -24,7 +24,7 @@ it("saves only the chosen area's mode and requests its sheet separately from rep
     .mockResolvedValueOnce(Response.json({ queued: 2 }, { status: 202 }));
   const api = new VenueServiceApi(createRequest({ fetchImpl }));
   expect(await api.tableOrderingAreas()).toEqual(areas);
-  await api.saveTableOrdering("room", "once_seated");
+  await api.saveTableOrdering("room", "on");
   expect(await api.tableCodeSheet("room")).toEqual(sheet);
   await api.replaceTableCodes(["table-door", "table-2"]);
   expect(await api.tableCodePrinters()).toEqual(printers);
@@ -33,7 +33,7 @@ it("saves only the chosen area's mode and requests its sheet separately from rep
     fetchImpl.mock.calls.map(([url, options]) => [url, options?.method, options?.body]),
   ).toEqual([
     ["/management-api/venue-service/table-ordering", "GET", undefined],
-    ["/management-api/venue-service/table-ordering/room", "PUT", '{"mode":"once_seated"}'],
+    ["/management-api/venue-service/table-ordering/room", "PUT", '{"mode":"on"}'],
     ["/management-api/zones/room/table-codes", "POST", undefined],
     ["/management-api/table-codes/replace", "POST", '{"tables":["table-door","table-2"]}'],
     ["/management-api/table-codes/printers", "GET", undefined],

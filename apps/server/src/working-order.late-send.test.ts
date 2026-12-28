@@ -1318,7 +1318,7 @@ describe("extras added later to a stored dish", () => {
     const ring = { current: { version: 1, key: Buffer.alloc(32, 7) } };
     const { billId, code } = await withTransaction(db, async (tx) => {
       await updateDepartment(tx, v.restaurant, { orderStart: "table" });
-      await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+      await tx.update(floorZones).set({ tableOrdering: "on" });
       const table = await createTable(tx, { label: randomUUID(), zoneId: v.diningZone });
       const cfg = { ...v.cfg, origin: { source: "readiness_test", deviceId: null } } as const;
       const { tabId: billId, partyId } = await openPartyTab(tx, cfg, { tableId: table.id });

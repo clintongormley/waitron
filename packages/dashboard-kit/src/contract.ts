@@ -226,7 +226,7 @@ export interface CollectionProvider {
 /** `unknown` when the address may not be read, or its read fails. */
 export type TableCodesAddress = "ready" | "disconnected" | "not_ready" | "unknown";
 
-export type TableOrderingMode = "off" | "on_their_own" | "once_seated";
+export type TableOrderingMode = "off" | "on";
 
 /** A till or handheld that takes orders and serves the zone. */
 export interface TableCodesDevice {

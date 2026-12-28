@@ -219,7 +219,7 @@ it.each(["phone", "cash", "email", "two emails", "open correction"])(
       request,
       pay,
     } = await checkout({ cash: false, extra: [TORTE], noReceipt });
-    await db.update(floorZones).set({ tableOrdering: "once_seated" });
+    await db.update(floorZones).set({ tableOrdering: "on" });
     const [printer] = await db.select().from(printers);
     await inTx(venue, (tx) =>
       saveSettings(tx, VENUE_PRINTERS, {
@@ -813,7 +813,7 @@ it.each(["open", "covered", "settled"])(
     };
     expect(await pay(during, body)).toEqual({ state: "paid" });
     expect(await pay(undefined, body)).toEqual({ state: "paid" });
-    await db.update(floorZones).set({ tableOrdering: "once_seated" });
+    await db.update(floorZones).set({ tableOrdering: "on" });
     const read = tableSummary(request.visit.ring, undefined, db);
     expect(
       await inTx(venue, (tx) =>
@@ -988,7 +988,7 @@ it.each(["no printer at day close", "failed original"])(
       printReceipts: problem === "failed original",
     });
     const read = tableSummary(request.visit.ring, undefined, db);
-    await db.update(floorZones).set({ tableOrdering: "once_seated" });
+    await db.update(floorZones).set({ tableOrdering: "on" });
     const balance = () =>
       inTx(venue, (tx) => read(tx, request.visit.pass, venue.clock.now().instant, workingOrderId));
     if (problem === "failed original") {
@@ -1026,7 +1026,7 @@ it("keeps Pay and settles while the printer still has an automatic retry", async
     .update(printJobs)
     .set({ status: "failed", attempts: MAX_DELIVERY_ATTEMPTS - 1 })
     .where(eq(printJobs.saleId, sale!.id));
-  await db.update(floorZones).set({ tableOrdering: "once_seated" });
+  await db.update(floorZones).set({ tableOrdering: "on" });
   const read = tableSummary(request.visit.ring, undefined, db);
   expect(
     await inTx(venue, (tx) =>

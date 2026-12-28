@@ -69,11 +69,11 @@ beforeEach(async () => {
   );
 });
 
-const orderingIs = (zoneId: string, tableOrdering: "off" | "once_seated" | "on_their_own") =>
+const orderingIs = (zoneId: string, tableOrdering: "off" | "on") =>
   v.db.update(floorZones).set({ tableOrdering }).where(eq(floorZones.id, zoneId));
 
 async function eating() {
-  await orderingIs(v.tables.zoneId, "on_their_own");
+  await orderingIs(v.tables.zoneId, "on");
   const { partyId, tabId: billId } = await seat(v, await v.table("Window"));
   await orderForParty(v, partyId, ["Burger"], billId);
   return { partyId, billId };
@@ -118,7 +118,7 @@ it("refuses with one answer, never kept, whatever stops the link", async () => {
   await refuses("made-up");
   await orderingIs(v.tables.zoneId, "off");
   await refuses();
-  await orderingIs(v.tables.zoneId, "on_their_own");
+  await orderingIs(v.tables.zoneId, "on");
   publicOrigin.mockResolvedValue(undefined);
   await refuses();
   publicOrigin.mockRejectedValue(new Error("unreadable"));
@@ -170,10 +170,8 @@ it("refuses without a sign-in", async () => {
 it("marks a room only while its table ordering is on and the restaurant has its online address", async () => {
   const { zoneId } = v.tables;
   expect(await rooms()).toEqual([]);
-  for (const mode of ["once_seated", "on_their_own"] as const) {
-    await orderingIs(zoneId, mode);
-    expect(await rooms()).toMatchObject([{ id: zoneId, showsBillCodes: true }]);
-  }
+  await orderingIs(zoneId, "on");
+  expect(await rooms()).toMatchObject([{ id: zoneId, showsBillCodes: true }]);
   publicOrigin.mockResolvedValue(undefined);
   expect(await rooms()).toEqual([]);
   publicOrigin.mockImplementation(publicSite);
@@ -182,7 +180,7 @@ it("marks a room only while its table ordering is on and the restaurant has its 
 });
 
 it("lists the rooms when the address file cannot be read", async () => {
-  await orderingIs(v.tables.zoneId, "on_their_own");
+  await orderingIs(v.tables.zoneId, "on");
   publicOrigin.mockRejectedValue(new Error("unreadable"));
   expect(await rooms()).toEqual([]);
 });

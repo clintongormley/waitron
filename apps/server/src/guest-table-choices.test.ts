@@ -187,7 +187,7 @@ it("cancels once at both stations only while both screens work", async () => {
     await routeProductTo(tx, productId, kitchen.id);
     await republishMenus(tx);
     const tableId = await makeTable(tx);
-    await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+    await tx.update(floorZones).set({ tableOrdering: "on" });
     const { tabId } = await openPartyTab(tx, cfg, { tableId });
     await addGroupedRound(tx, cfg, tabId, [
       {
@@ -262,7 +262,7 @@ it.each([
         await updateProduct(tx, syrup.productId, { allergens: { eggs: {}, fish: {} } });
         await republishMenus(tx);
         const tableId = await makeTable(tx);
-        await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+        await tx.update(floorZones).set({ tableOrdering: "on" });
         const { tabId: billId, partyId } = await openPartyTab(tx, cfg, { tableId });
         const choice = (i: number) => [{ listId: milk.listId, labelId: milk.labelIds[i]! }];
         await addGroupedRound(tx, cfg, billId, [
@@ -430,7 +430,7 @@ it.each([
         await routeProductTo(tx, extra.productId, bar.id);
         await republishMenus(tx);
         const tableId = await makeTable(tx);
-        await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+        await tx.update(floorZones).set({ tableOrdering: "on" });
         const { tabId: billId, partyId } = await openPartyTab(tx, cfg, { tableId });
         await tx.insert(kitchenCourses).values({ id: courseId, name: "Dessert", displayOrder: 1 });
         const offers = await tableOffers(tx);
@@ -586,7 +586,7 @@ async function heldMains(opts: { alone?: boolean; pass?: boolean } = {}) {
     for (const { productId } of [syrup, sugar]) await routeProductTo(tx, productId, bar.station.id);
     await republishMenus(tx);
     const tableId = await makeTable(tx);
-    await tx.update(floorZones).set({ tableOrdering: "once_seated" });
+    await tx.update(floorZones).set({ tableOrdering: "on" });
     const { tabId: billId, partyId } = await openPartyTab(tx, cfg, { tableId });
     await tx.insert(kitchenCourses).values([
       { id: courseId, name: "Mains", displayOrder: 1 },

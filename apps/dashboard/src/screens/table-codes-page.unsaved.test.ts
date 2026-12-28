@@ -61,15 +61,15 @@ it("asks before Escape or the browser's Back drops a choice, and Cancel saves no
     const table = codes.shadowRoot!.querySelector("wt-data-table")!;
     await userEvent.click(table.shadowRoot!.querySelector("tbody a")!);
     await expect.poll(() => choice()?.value).toBe("off");
-    await userEvent.click(choice()!.shadowRoot!.querySelector("button[value=once_seated]")!);
-    expect(choice()!.value).toBe("once_seated");
+    await userEvent.click(choice()!.shadowRoot!.querySelector("button[value=on]")!);
+    expect(choice()!.value).toBe("on");
   };
 
   await change();
   for (const leave of [() => userEvent.keyboard("{Escape}"), () => history.back()]) {
     await leave();
     await answer("keep");
-    expect(choice()?.value).toBe("once_seated");
+    expect(choice()?.value).toBe("on");
     await expect.poll(() => location.pathname).toBe(ZONE);
   }
   history.back();
@@ -86,7 +86,7 @@ it("asks before Escape or the browser's Back drops a choice, and Cancel saves no
 });
 
 it("asks before opening a zone while the limits are unsaved", async () => {
-  mode = "once_seated";
+  mode = "on";
   history.replaceState(null, "", PAGE);
   const { el } = await mountWidget<TableCodesHost>("table-codes-leave-host", {});
   const codes = el.shadowRoot!.querySelector("dashboard-table-codes-page")!.shadowRoot!;

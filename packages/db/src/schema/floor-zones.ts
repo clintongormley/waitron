@@ -34,9 +34,7 @@ export const floorZones = table(
     collectionNumber: collectionNumber("collection_number"),
     tablePayFirst: flag("table_pay_first").notNull().default(false),
     orderDeviceId: id("order_device_id").references((): AnySQLiteColumn => devices.id),
-    tableOrdering: enumText("table_ordering", ["off", "once_seated", "on_their_own"])
-      .notNull()
-      .default("off"),
+    tableOrdering: enumText("table_ordering", ["off", "on"]).notNull().default("off"),
     todayBusinessDay: day("today_business_day"),
     todayRevision: count("today_revision").notNull().default(0),
     todaySetId: id("today_set_id").references((): AnySQLiteColumn => floorPlanSets.id),

@@ -39,6 +39,7 @@ import {
   isUuid,
 } from "@waitron/shared";
 import { bodyId, invalid, object } from "./menu-request-fields.js";
+import { readFamilyBills } from "./party-close.js";
 import { insertPartyBill, requireBillOfParty, runServiceCommand } from "./parties.js";
 import type { KeyRing } from "@waitron/credentials";
 import { answer, refuse, type CollectionDeps } from "./collection-send.js";
@@ -137,6 +138,7 @@ export async function tableOrderTarget(
     }
     return {
       tableId: visit.tableId,
+      noVisibleBills: visit.bills.length === 0,
       previous: "previousParty" in visit ? visit.previousParty : undefined,
       partyId: visit.partyId,
       phoneId: visit.phoneId,
@@ -167,6 +169,7 @@ export async function tableOrderTarget(
     tableId: visit.tableId,
     partyId: visit.partyId,
     phoneId: visit.phoneId,
+    noVisibleBills: false,
     billId: separate ? undefined : billId,
     header,
     menu: selection.menu,
@@ -447,13 +450,15 @@ export function acceptTableOrder(
       let allergy = false;
       const checked = await tableAnswer(async () => {
         let request = body;
-        let expectedParty = review && partyId ? await survivingParty(tx, partyId) : partyId;
-        if (!partyId) {
+        const paidTable = row.reason === "paid_table";
+        let expectedParty =
+          (review || paidTable) && partyId ? await survivingParty(tx, partyId) : partyId;
+        if (!partyId || (paidTable && !review)) {
           const current = await resolveVisit(tx, deps.ring, pass, at.getTime());
           if (!current.error && current.partyId) {
             const open = current.bills.filter((bill) => !bill.paid);
             if (open.length === 1) {
-              expectedParty = current.partyId;
+              expectedParty ??= current.partyId;
               request = {
                 ...body,
                 table: { ...object(body.table, "table"), bill: { billId: open[0]!.billId } },
@@ -779,6 +784,11 @@ export async function tableApproval(
   const { doc } = await readSettings(tx, TABLE_APPROVAL_SETTINGS);
   const reasons = [];
   if (!order.partyId) reasons.push("first");
+  else if (order.noVisibleBills) {
+    // Withdrawing a pay-first order can also leave an approved party without a visible bill.
+    const bills = await readFamilyBills(tx, [order.partyId]);
+    if (bills.some((bill) => bill.status === "settled")) reasons.push("paid_table");
+  }
   if (previous.dishes + dishes > doc.dishes) reasons.push("dishes");
   if (previous.cents + cents > doc.cents) reasons.push("cents");
   return { dishes, cents, reason: reasons[0] ?? null, reasons };

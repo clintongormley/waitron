@@ -14,10 +14,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import { rowLinkColumn } from "@waitron/ui/src/row-activate.js";
 import "@waitron/ui/src/components/wt-data-table.js";
-import {
-  phoneRowJoined,
-  phoneRowLabelled,
-} from "@waitron/ui/src/components/wt-data-table-phone-row.js";
+import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import {
   makeT,
   panelReadFailure,
@@ -55,9 +52,6 @@ export const isOn = (zone: TableCodesZone) => zone.mode !== "off" && !zone.paidB
 
 export const needsCloud = (address: TableCodesAddress) =>
   address === "disconnected" || address === "not_ready";
-
-const choiceWord = ({ mode }: TableCodesZone) =>
-  t(mode === "on_their_own" ? "table_codes.on_their_own" : "table_codes.once_seated");
 
 const acceptedOn = ({ devices, deviceId }: TableCodesZone) =>
   devices.find(({ id }) => id === deviceId)?.name ?? t("table_codes.any_till");
@@ -97,11 +91,6 @@ export class TableCodesPage extends LitElement {
         flex-wrap: wrap;
         align-items: center;
         gap: var(--wt-space-3);
-      }
-      wt-data-table::part(choice) {
-        padding-inline-start: var(--wt-space-4);
-        color: var(--wt-color-text-muted);
-        font-size: var(--wt-font-size-sm);
       }
       dashboard-table-codes-limits-card {
         margin-block-start: var(--wt-space-5);
@@ -251,13 +240,13 @@ export class TableCodesPage extends LitElement {
     await this.#open(path);
   };
 
-  #state(zone: TableCodesZone, phone: boolean) {
+  #state(zone: TableCodesZone) {
     const [tone, text]: [StatusDotTone, string] = zone.paidBeforeSending
       ? ["hollow", t("table_codes.paid_first")]
       : isOn(zone)
         ? this.#needsCloud
           ? ["hollow", t("table_codes.needs_cloud")]
-          : ["success", phone ? t("table_codes.on") : choiceWord(zone)]
+          : ["success", t("table_codes.on")]
         : zone.tableCount === 0
           ? ["hollow", t("table_codes.no_tables")]
           : ["muted", t("table_codes.off")];
@@ -294,12 +283,7 @@ export class TableCodesPage extends LitElement {
       {
         key: "guests",
         label: t("table_codes.guests"),
-        cell: (zone) =>
-          html`${this.#state(zone, false)}${
-            isOn(zone) && this.#needsCloud
-              ? html`<div part="choice">${choiceWord(zone)}</div>`
-              : nothing
-          }`,
+        cell: (zone) => this.#state(zone),
       },
       ...(view?.zones.some(isOn)
         ? [
@@ -322,22 +306,9 @@ export class TableCodesPage extends LitElement {
       .rowKey=${({ id }: TableCodesZone) => id}
       .phoneRow=${(zone: TableCodesZone) => ({
         title: zone.name,
-        end: this.#state(zone, true),
+        end: this.#state(zone),
         detail: isOn(zone)
-          ? phoneRowJoined(
-              [
-                choiceWord(zone),
-                phoneRowLabelled(
-                  t(
-                    zone.mode === "on_their_own"
-                      ? "table_codes.first_orders"
-                      : "table_codes.large_orders",
-                  ),
-                  acceptedOn(zone),
-                ),
-              ],
-              " · ",
-            )
+          ? phoneRowLabelled(t("table_codes.first_orders"), acceptedOn(zone))
           : nothing,
       })}
       .rowHref=${zoneHref}

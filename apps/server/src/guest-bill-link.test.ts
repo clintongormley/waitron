@@ -212,7 +212,7 @@ it("refuses an altered link, and a correct 88-character link body signed as a ta
 });
 
 async function publicDoor() {
-  await v.db.update(floorZones).set({ tableOrdering: "on_their_own" });
+  await v.db.update(floorZones).set({ tableOrdering: "on" });
   const guest = await ana();
   const view = createPublicMenuView(v.db, "en", {
     zoneId: v.tables.zoneId,
@@ -276,7 +276,7 @@ it.each(Object.keys(endings))("answers every dead link alike: %s", async (end) =
 
 it("shares no bill and opens no link while the area's table ordering is Off", async () => {
   const { ordering, post, pass, billId, link } = await publicDoor();
-  const orderingIs = (tableOrdering: "off" | "once_seated") =>
+  const orderingIs = (tableOrdering: "off" | "on") =>
     v.db.update(floorZones).set({ tableOrdering });
   await orderingIs("off");
   const calling = await ordering.call!(pass, "waiter", billId);
@@ -285,7 +285,7 @@ it("shares no bill and opens no link while the area's table ordering is Off", as
     expect(reply).not.toHaveProperty("table.bill.link");
   }
   expect((await post(link)).status).toBe(401);
-  await orderingIs("once_seated");
+  await orderingIs("on");
   expect((await post(link)).status).toBe(200);
   const closed = vi.spyOn(VENUE_SERVICE, "closedZoneIdsAt");
   onTestFinished(() => closed.mockRestore());
@@ -332,13 +332,12 @@ it("an order's and a dish's saved reply hold no link", async () => {
   expect(kept).not.toHaveProperty("table.bill.link");
 });
 
-const orderingIs = (tableOrdering: "off" | "on_their_own") =>
-  v.db.update(floorZones).set({ tableOrdering });
+const orderingIs = (tableOrdering: "off" | "on") => v.db.update(floorZones).set({ tableOrdering });
 const waiterLink = (partyId: string, billId: string) =>
   run((tx) => tillBillLink(tx, ring, partyId, billId, now));
 
 async function eatingAt(label: string) {
-  await orderingIs("on_their_own");
+  await orderingIs("on");
   const tableId = await v.table(label);
   const { partyId, tabId: billId } = await seat(v, tableId);
   await orderForParty(v, partyId, ["Burger", "Flan"], billId);
@@ -360,7 +359,7 @@ it("makes no link while the room's table ordering is Off", async () => {
   const { partyId, billId } = await eatingAt("Window");
   await orderingIs("off");
   expect(await waiterLink(partyId, billId)).toBeNull();
-  await orderingIs("on_their_own");
+  await orderingIs("on");
   expect(await waiterLink(partyId, billId)).toEqual(expect.any(String));
 });
 

@@ -165,6 +165,10 @@ and **Resume collection orders**. Guests at tables can still order from their ph
 
 ## 6. Table codes
 
+**27 December 2026 · [A2517](../plans/2026-12-27-a2517-table-orders.md).** Choose **Off** or **On**.
+With **On**, choose where to accept orders. The first order at a free table waits for staff.
+So does an order from a new phone when the party has paid but is still waiting for food.
+
 **24 December 2026:** the Dashboard side of this section and drawing `d2` are replaced by
 [Table QR codes](2026-12-24-a2373-table-codes-design.md).
 

@@ -67,7 +67,7 @@ export async function saveTableOrdering(
   deviceId: unknown,
 ) {
   if (
-    (mode !== "off" && mode !== "once_seated" && mode !== "on_their_own") ||
+    (mode !== "off" && mode !== "on") ||
     (await resolveZoneContext(tx, zoneId)).serviceMode !== "table_tab"
   )
     throw new AppError("management.request_invalid", { field: "mode" });
