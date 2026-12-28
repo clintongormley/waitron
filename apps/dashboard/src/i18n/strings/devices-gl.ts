@@ -262,7 +262,6 @@ export const galicianDevices = {
   "device_profiles.err_department_required":
     "Este perfil non ten un departamento para tomar pedidos.",
   "device_profiles.err_department": "O departamento deste perfil falta ou non está dispoñible.",
-  "device_profiles.err_zones_required": "Este perfil non ten zonas de servizo seleccionadas.",
   "device_profiles.err_department_no_zones": "Este departamento non ten zonas.",
   "device_profiles.err_zones":
     "Falta unha zona de servizo, está desactivada ou pertence a outro departamento.",

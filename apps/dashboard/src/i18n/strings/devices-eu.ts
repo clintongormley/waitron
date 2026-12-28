@@ -159,7 +159,6 @@ export const basqueDevices = {
   "device_profiles.err_starting_zone_required": "Profil honek ez du hasierako eremurik aukeratuta.",
   "device_profiles.err_zones":
     "Zerbitzu-eremu bat falta da, desaktibatuta dago edo beste sail batekoa da.",
-  "device_profiles.err_zones_required": "Profil honek ez du zerbitzu-eremurik aukeratuta.",
   "device_profiles.every_station": "Partida guztiak",
   "device_profiles.every_zone": "Sail honetako eremu guztiak",
   "device_profiles.every_zone_venue": "Eremu guztiak",

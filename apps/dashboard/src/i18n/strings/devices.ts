@@ -265,7 +265,6 @@ export const catalanDevices = {
     "Aquest perfil no té cap departament per prendre comandes.",
   "device_profiles.err_department":
     "A aquest perfil li falta el departament o el departament no està disponible.",
-  "device_profiles.err_zones_required": "Aquest perfil no té cap zona de servei seleccionada.",
   "device_profiles.err_department_no_zones": "Aquest departament no té zones.",
   "device_profiles.err_zones":
     "Falta una zona de servei, està desactivada o pertany a un altre departament.",
@@ -402,7 +401,6 @@ export const valencianDevices = {
     "Este perfil no té cap departament per a prendre comandes.",
   "device_profiles.err_department":
     "A este perfil li falta el departament o el departament no està disponible.",
-  "device_profiles.err_zones_required": "Este perfil no té cap zona de servici seleccionada.",
   "device_profiles.err_department_no_zones": "Este departament no té zones.",
   "device_profiles.err_zones":
     "Falta una zona de servici, està desactivada o pertany a un altre departament.",

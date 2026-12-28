@@ -4028,7 +4028,6 @@ export const en = {
   "device_profiles.starting_zone_help_label": "Help with the starting zone",
   "device_profiles.err_department_required": "This profile has no department for taking orders.",
   "device_profiles.err_department": "This profile's department is missing or unavailable.",
-  "device_profiles.err_zones_required": "This profile has no service zones selected.",
   "device_profiles.err_department_no_zones": "This department has no zones.",
   "device_profiles.err_zones":
     "A service zone is missing, switched off or outside this department.",
@@ -9668,7 +9667,6 @@ export const es: Record<StringKey, string> = {
     "Este perfil no tiene un departamento para tomar pedidos.",
   "device_profiles.err_department":
     "A este perfil le falta el departamento o el departamento no está disponible.",
-  "device_profiles.err_zones_required": "Este perfil no tiene zonas de servicio seleccionadas.",
   "device_profiles.err_department_no_zones": "Este departamento no tiene zonas.",
   "device_profiles.err_zones":
     "Falta una zona de servicio, está desactivada o pertenece a otro departamento.",

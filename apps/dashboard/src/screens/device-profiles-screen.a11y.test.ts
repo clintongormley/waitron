@@ -437,7 +437,11 @@ describe.each(["light", "dark"] as const)("device-profiles-screen a11y (%s theme
         expect(window.innerWidth).toBe(width);
         expect(
           el.shadowRoot!.querySelector("[data-test=profile-zones-error]")?.textContent?.trim(),
-        ).toBe(t("device_profiles.err_zones_required"));
+        ).toBeUndefined();
+        const zones = el.shadowRoot!.querySelector("[data-test=profile-zones]")!;
+        expect(zones.getAttribute("aria-invalid")).toBe("true");
+        expect(zones.getAttribute("aria-description")).toBe(t("content_languages.required"));
+        expect(zones.querySelector("[data-required]")).not.toBeNull();
         expect(inScreenOrRow(el, ".form-message")?.textContent?.trim()).toBe(
           invalidFieldsMessage(2, locale),
         );
