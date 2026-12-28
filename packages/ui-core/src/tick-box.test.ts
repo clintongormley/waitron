@@ -1,5 +1,5 @@
 import { html, render } from "lit";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished } from "vitest";
 import { mountThemed } from "./a11y-helpers.js";
 import { cleanup, emulateForcedColours } from "./test-helpers.js";
 import { CHECK_ICON_PATH } from "./components/wt-icon.js";
@@ -55,6 +55,51 @@ describe.each(["light", "dark"] as const)("%s theme", (theme) => {
     const dash = getComputedStyle(box, "::before");
     expect([dash.width, dash.height]).toEqual(["12px", "2px"]);
     expect(dash.backgroundColor).toBe(colour("--wt-color-on-primary"));
+  });
+});
+
+describe.each([
+  ["100%", 16, 14],
+  ["200%", 32, 16],
+])("with text at %s", (_, root, iconSize) => {
+  const inside = (box: HTMLElement) => {
+    const { left, top } = box.getBoundingClientRect();
+    return {
+      left: left + box.clientLeft,
+      top: top + box.clientTop,
+      right: left + box.clientLeft + box.clientWidth,
+      bottom: top + box.clientTop + box.clientHeight,
+    };
+  };
+
+  it("keeps the tick within the box's edge, in the middle", async () => {
+    onTestFinished(() => void document.documentElement.style.removeProperty("font-size"));
+    document.documentElement.style.fontSize = `${root}px`;
+    const { box } = await draw(true);
+    const icon = box.querySelector("wt-icon")!;
+    await icon.updateComplete;
+    const room = inside(box);
+    const mark = icon.shadowRoot!.querySelector("path")!.getBoundingClientRect();
+    expect(mark.width).toBeGreaterThan(0);
+    expect.soft(mark.left).toBeGreaterThanOrEqual(room.left);
+    expect.soft(mark.top).toBeGreaterThanOrEqual(room.top);
+    expect.soft(mark.right).toBeLessThanOrEqual(room.right);
+    expect.soft(mark.bottom).toBeLessThanOrEqual(room.bottom);
+    const drawn = icon.getBoundingClientRect();
+    expect.soft([drawn.width, drawn.height]).toEqual([iconSize, iconSize]);
+    expect.soft(drawn.left - room.left).toBeCloseTo(room.right - drawn.right);
+    expect.soft(drawn.top - room.top).toBeCloseTo(room.bottom - drawn.bottom);
+    expect([box.offsetWidth, box.offsetHeight]).toEqual([24, 24]);
+  });
+
+  it("keeps the dash and the box at their sizes", async () => {
+    onTestFinished(() => void document.documentElement.style.removeProperty("font-size"));
+    document.documentElement.style.fontSize = `${root}px`;
+    const { box } = await draw("mixed");
+    const dash = getComputedStyle(box, "::before");
+    expect([dash.width, dash.height]).toEqual(["12px", "2px"]);
+    expect([box.clientWidth, box.clientHeight]).toEqual([20, 20]);
+    expect([box.offsetWidth, box.offsetHeight]).toEqual([24, 24]);
   });
 });
 

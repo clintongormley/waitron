@@ -28,6 +28,8 @@ export const tickBoxStyles = css`
     background: var(--wt-color-primary);
   }
   .tick-box wt-icon {
+    width: min(var(--wt-font-size-md), var(--wt-space-4));
+    height: min(var(--wt-font-size-md), var(--wt-space-4));
     color: var(--wt-color-on-primary);
   }
   .tick-box[data-mixed]::before {
