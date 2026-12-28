@@ -5,21 +5,17 @@ import {
   customerOfVersion,
   latestVersionOf,
   previewCustomerReissue,
-  recordCustomerCorrection,
   requireCustomerCorrectable,
   requireTaxpayerDomicile,
   type CustomerCorrectable,
 } from "@waitron/core";
-import { readLiveSeriesIdTx, sales, type Transaction } from "@waitron/db";
-import { prepareIssueClock, type Counterparty } from "@waitron/fiscal";
+import { sales, type Transaction } from "@waitron/db";
 import type { AuthzInput } from "@waitron/identity";
-import { AppError, seriesId as brandSeriesId, type SaleId } from "@waitron/shared";
+import { AppError, type SaleId } from "@waitron/shared";
 import {
   checkCorrectiveDelivery,
   readCorrectiveChoices,
   readSentCorrective,
-  readShownCorrectiveDelivery,
-  sendFiledCorrective,
   storedCorrectiveDelivery,
   type CorrectiveChoice,
   type CorrectiveDelivery,
@@ -30,10 +26,9 @@ import type { InvoiceCorrectionDeps } from "./invoice-corrections.js";
 import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { resolveTransactionScope } from "./find-bill-transactions.js";
 import { openCorrectionOf } from "./invoice-correction-legs.js";
-import { moveToCustomer } from "./customer-reissue.js";
+import { fileCustomer, moves } from "./customer-reissue.js";
 import { withEmailFailure, type EmailFailure } from "./unsent-email-cause.js";
 import { storedInvoiceRecipient, type InvoiceRecipient } from "./invoice-selection.js";
-import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { closeReopenedBillsFirst } from "./bill-reopen-close.js";
 import type { TillSaleDeps } from "./working-order-context.js";
@@ -73,7 +68,7 @@ export interface CustomerChangeView {
   alwaysMoves: boolean;
   delivery: CorrectiveChoice;
   /** What the form offers for the new invoice of a move: as `delivery`, but by default never to
-   * the address the original went to, which is the old customer's ({@link moveToCustomer}). */
+   * the address the original went to, which is the old customer's ({@link fileCustomer}). */
   moveDelivery: CorrectiveChoice;
 }
 
@@ -95,11 +90,6 @@ export interface CustomerChangeFiled {
   delivery: Awaited<ReturnType<typeof storedCorrectiveDelivery>>;
   invoiceSaleId?: string;
 }
-
-/** Core's refusals of a details fix that a move to the customer asked for answers instead. */
-const MOVES = new Set(["sale.customer_different", "sale.customer_fix_after_difference"]);
-
-const moves = (error: unknown) => error instanceof AppError && MOVES.has(error.code);
 
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
@@ -214,11 +204,8 @@ export async function readCustomerChange(
 }
 
 /**
- * Corrects the details of the customer `ids.saleId`'s latest version names with an R4 "S"
- * (`recordCustomerCorrection`), then sends it the way `ask.delivery` names, else the
- * way the give-back form would show (`readShownCorrectiveDelivery`); another customer, or any
- * change to an invoice holding a correction by differences, moves the invoice instead
- * (`moveToCustomer`). A bill of the invoice still reopened is closed first
+ * Files the customer `ask.recipient` on `ids.saleId` ({@link fileCustomer}). A bill of the invoice
+ * still reopened is closed first
  * ({@link closeReopenedBillsFirst}). Refused before anything is written on a bill copied from the old box whose
  * table's payment is unanswered (`copied_bill.unanswered`), while a give-back is open or a card
  * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
@@ -240,44 +227,7 @@ export async function changeCustomer(
     await checkCorrectiveDelivery(tx, deps, cfg, actor.device, ids.contactId, ask.delivery);
   // The change then corrects, or credits, the invoice as the close leaves it standing.
   await closeReopenedBillsFirst(tx, deps, cfg, workingOrderIds, actor.personId);
-  const { address, ...counterparty } = ask.recipient;
-  try {
-    await requireCustomerCorrectable(tx, await correctionTargetFor(tx, ids.saleId), counterparty);
-  } catch (error) {
-    if (moves(error)) return moveToCustomer(tx, deps, cfg, ids, ask, actor);
-    throw error;
-  }
-  const delivery = await storedCorrectiveDelivery(
-    tx,
-    cfg,
-    ids.contactId,
-    ask.delivery ?? (await readShownCorrectiveDelivery(tx, deps, cfg, ids.contactId)),
-  );
-  const fixed = await recordCustomerCorrection(tx, deps.backend, {
-    origin: cfg.origin,
-    operationDescription: await filedOrCurrentOperationDescription(
-      tx,
-      deps.backend,
-      cfg,
-      ids.saleId,
-    ),
-    nodeId: cfg.nodeId,
-    seriesId: brandSeriesId(await readLiveSeriesIdTx(tx, cfg.nodeId, "full_corrective")),
-    correctsSaleId: ids.saleId,
-    counterparty: counterparty satisfies Counterparty,
-    recipientAddress: address,
-    authz: actor.authz,
-    clock: await prepareIssueClock(tx, cfg, deps.clock),
-  });
-  await sendFiledCorrective(
-    tx,
-    deps,
-    cfg,
-    { id: fixed.saleId, requestedBy: actor.personId },
-    fixed.saleId,
-    delivery ?? undefined,
-  );
-  return { correctiveSaleId: fixed.saleId, delivery };
+  return fileCustomer(tx, deps, cfg, ids, ask, actor);
 }
 
 /** The answer to the press that filed `filed`. */

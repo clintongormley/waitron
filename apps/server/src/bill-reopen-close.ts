@@ -1,10 +1,5 @@
 import { and, eq, inArray, isNull, or, sql } from "drizzle-orm";
-import {
-  correctionTargetFor,
-  correctionTargetNamesACustomer,
-  recordCorrection,
-  type RecordCorrectionInput,
-} from "@waitron/core";
+import { correctionTargetNamesACustomer } from "@waitron/core";
 import {
   billAdvances,
   billPayments,
@@ -12,14 +7,12 @@ import {
   billReopenings,
   correctivesOf,
   invoiceDeliveries,
-  readLiveSeriesIdTx,
   sales,
   withRecoverableWrite,
   workingOrderLines,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
-import { prepareIssueClock } from "@waitron/fiscal";
 import { payments } from "@waitron/payments";
 import {
   AppError,
@@ -29,7 +22,6 @@ import {
   hasCode,
   isAppError,
   saleId as brandSaleId,
-  seriesId as brandSeriesId,
   type Decimal,
   type SaleId,
   type SaleOrigin,
@@ -38,7 +30,7 @@ import { fileCorrectionIn } from "./invoice-corrections.js";
 import { type BillFunds, ZERO } from "./bill-allocation.js";
 import { coversBill, fundsOf, readBillFigures, readHeld } from "./bill-payment-rows.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
-import { fullInvoiceCorrectionFields } from "./bill-reopen-full-invoice.js";
+import { fileChange, fileWholeCredit } from "./bill-reopen-filing.js";
 import {
   changeSinceLastClose,
   dishLinesStillCharged,
@@ -46,7 +38,7 @@ import {
   readLastClosed,
   type ReopenedBillChange,
 } from "./bill-reopen-change.js";
-import { readOrderInvoice, wholeCreditOf } from "./cancel-credit.js";
+import { readOrderInvoice } from "./cancel-credit.js";
 import { refuseUnansweredCopiedBill } from "./copied-bill-mark.js";
 import { readEmailNow, readShownCorrectiveDelivery } from "./corrective-delivery.js";
 import { recordClosedByBox } from "./day-close-alert.js";
@@ -64,7 +56,6 @@ import { printsAsFullInvoice } from "./invoice-typing.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
 import { billLinesToKeep, type KeptBillLines } from "./kept-bill-lines.js";
-import { linkSaleDishes } from "./order-portions.js";
 import { correctiveReceiptPrints, deliverPartialCorrective } from "./partial-corrective.js";
 import { bumpPartyRevision } from "./parties.js";
 import { refuseOtherEditor } from "./bill-editing.js";
@@ -81,7 +72,6 @@ import { storedDeviceOrigin } from "./request-config.js";
 import { hasInvoice } from "./sent-order-open.js";
 import { readReceiptCopies, receiptDocumentsOf } from "./receipt-version.js";
 import { correctionPrints } from "./restated-receipt-lines.js";
-import { filedOrCurrentOperationDescription } from "./sale-operation-description.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { requireEconomicWrite } from "./trading-admission.js";
 import {
@@ -632,31 +622,6 @@ async function openReopeningOf(tx: Transaction, billId: string) {
   return { partyId: bill.partyId, ...bill.reopening, countsAt };
 }
 
-async function fileChange(
-  tx: Transaction,
-  deps: Pick<TillSaleDeps, "backend" | "clock">,
-  cfg: SaleOriginConfig,
-  change: ReopenedBillChange,
-  reopeningId: string,
-): Promise<SaleId> {
-  const saleId = await fileCorrection(
-    tx,
-    deps,
-    cfg,
-    {
-      correctsSaleId: change.correctsSaleId,
-      total: change.total,
-      lines: change.lines,
-      partialVatBreakdown: change.split,
-      authz: { reopeningId },
-    },
-    { saleId: change.correctsSaleId },
-    change.onlyMovedOff,
-  );
-  await linkSaleDishes(tx, saleId, change.identities);
-  return saleId;
-}
-
 async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
   const [dish] = await tx
     .select({ id: workingOrderLines.id })
@@ -664,68 +629,6 @@ async function holdsADish(tx: Transaction, billId: string): Promise<boolean> {
     .where(eq(workingOrderLines.workingOrderId, billId))
     .limit(1);
   return dish !== undefined;
-}
-
-async function fileWholeCredit(
-  tx: Transaction,
-  deps: Pick<TillSaleDeps, "backend" | "clock">,
-  cfg: SaleOriginConfig,
-  billId: string,
-  reopeningId: string,
-): Promise<SaleId> {
-  const invoice = (await readOrderInvoice(tx, billId))!;
-  const target = await correctionTargetFor(tx, invoice.id);
-  return fileCorrection(
-    tx,
-    deps,
-    cfg,
-    {
-      correctsSaleId: target,
-      ...(await wholeCreditOf(tx, target, invoice)),
-      wholeInvoice: true,
-      authz: { reopeningId },
-    },
-    { saleId: invoice.id, target },
-    false,
-  );
-}
-
-/** Files `request` under its reopening, in the corrective series of the kind of invoice it
- * corrects, its operation described as `described` names it. */
-async function fileCorrection(
-  tx: Transaction,
-  deps: Pick<TillSaleDeps, "backend" | "clock">,
-  cfg: SaleOriginConfig,
-  request: Pick<
-    RecordCorrectionInput,
-    "correctsSaleId" | "total" | "lines" | "wholeInvoice" | "partialVatBreakdown"
-  > & { authz: { reopeningId: string } },
-  described: { saleId: SaleId; target?: SaleId },
-  onlyMovedOff: boolean,
-): Promise<SaleId> {
-  const fullInvoice = await fullInvoiceCorrectionFields(tx, request, onlyMovedOff);
-  const { saleId } = await recordCorrection(tx, deps.backend, {
-    operationDescription: await filedOrCurrentOperationDescription(
-      tx,
-      deps.backend,
-      cfg,
-      described.saleId,
-      described.target,
-    ),
-    origin: cfg.origin,
-    nodeId: cfg.nodeId,
-    seriesId: brandSeriesId(
-      await readLiveSeriesIdTx(
-        tx,
-        cfg.nodeId,
-        fullInvoice === null ? "corrective" : "full_corrective",
-      ),
-    ),
-    clock: await prepareIssueClock(tx, cfg, deps.clock),
-    ...request,
-    ...fullInvoice,
-  });
-  return saleId;
 }
 
 /**

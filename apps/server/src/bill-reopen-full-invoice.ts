@@ -1,8 +1,9 @@
-import { and, eq, isNull } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { correctionTargetNamesACustomer } from "@waitron/core";
-import { billReopenings, workingOrders, type Transaction } from "@waitron/db";
-import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
-import { invoicedCustomer } from "./split-after-print.js";
+import { workingOrders, type Transaction } from "@waitron/db";
+import type { SaleId } from "@waitron/shared";
+import { readReopenedChoices } from "./reopened-choices.js";
+import { readInvoiceChoiceColumns } from "./working-order-invoice.js";
 
 /**
  * What a reopened bill's correction of `request.correctsSaleId` adds when that invoice is a full
@@ -26,35 +27,18 @@ export async function fullInvoiceCorrectionFields(
 }
 
 /**
- * Gives `toBillId`, a bill Move dishes just made from `fromBillId`, the customer of the full
- * invoice `fromBillId`'s open reopening started from, as its latest version names them: the moved
- * dishes issue as a new full invoice to that customer, which staff may still change before it
- * issues. The bill's delivery goes with it only while the bill names that same customer. Nothing
- * for a bill not reopened, or reopened from a receipt.
+ * Gives `toBillId`, a bill Move dishes just made from `fromBillId`, the customer the reopened
+ * `fromBillId` now names ({@link readReopenedChoices}): the moved dishes issue as a new full invoice
+ * to that customer, which staff may still change before it issues. Nothing for a bill not reopened,
+ * or one whose invoice is a receipt.
  */
 export async function carryReopenedInvoiceCustomer(
   tx: Transaction,
   fromBillId: string,
   toBillId: string,
 ): Promise<void> {
-  const [open] = await tx
-    .select({
-      versionId: billReopenings.reopenedVersionId,
-      taxId: workingOrders.recipientTaxId,
-      invoiceDelivery: workingOrders.invoiceDelivery,
-    })
-    .from(billReopenings)
-    .innerJoin(workingOrders, eq(workingOrders.id, billReopenings.workingOrderId))
-    .where(and(eq(billReopenings.workingOrderId, fromBillId), isNull(billReopenings.closedAt)));
-  if (open === undefined) return;
-  const { recipient } = await invoicedCustomer(tx, brandSaleId(open.versionId));
-  if (recipient === null) return;
-  await tx
-    .update(workingOrders)
-    .set({
-      invoiceType: "F1",
-      ...recipient,
-      ...(open.taxId === recipient.recipientTaxId ? { invoiceDelivery: open.invoiceDelivery } : {}),
-    })
-    .where(eq(workingOrders.id, toBillId));
+  const from = { id: fromBillId, ...(await readInvoiceChoiceColumns(tx, fromBillId)) };
+  const choice = (await readReopenedChoices(tx, [from])).get(fromBillId);
+  if (choice?.invoiceType !== "F1") return;
+  await tx.update(workingOrders).set(choice).where(eq(workingOrders.id, toBillId));
 }

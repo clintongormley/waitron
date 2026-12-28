@@ -54,6 +54,8 @@ import {
   billInvoiceDelivery,
 } from "./parties.js";
 import { readBillsSetMenus } from "./set-menu-bill.js";
+import { readReopenedChoices } from "./reopened-choices.js";
+import { INVOICE_CHOICE_SELECT } from "./working-order-invoice.js";
 import { soldProduct } from "./stored-order-lines.js";
 import { readBillKitchen, type CounterPreparationTiming } from "./table-signals.js";
 import { paysAfterSending, type WorkingOrderDeps } from "./working-order-context.js";
@@ -114,11 +116,11 @@ export interface HeldOrder {
   total: string;
   /** The receipt language staff chose for the order; absent while the venue's own applies. */
   receiptLanguage?: string;
-  /** The invoice the order is set to issue: `F1` once a full invoice has been chosen for it. */
+  /** `F1` for a full invoice: chosen for the order, or, once reopened, what its invoice now is. */
   invoiceType: "F1" | "F2";
   /** The customer a full invoice names; absent on a simplified invoice or one without a customer. */
   recipient?: NonNullable<PartyBill["recipient"]>;
-  /** How the invoice is to be delivered; absent while no delivery has been chosen. */
+  /** How the invoice is to be delivered; absent while none is chosen for the customer it names. */
   invoiceDelivery?: BillInvoiceDelivery;
   /** Only on a placed order whose invoice is issued. */
   invoiced?: true;
@@ -338,14 +340,7 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
       billName: workingOrders.billName,
       revision: workingOrders.revision,
       receiptLocale: workingOrders.receiptLocale,
-      invoiceType: workingOrders.invoiceType,
-      invoiceDelivery: workingOrders.invoiceDelivery,
-      taxId: workingOrders.recipientTaxId,
-      identifierType: workingOrders.recipientIdentifierType,
-      identifierCountryCode: workingOrders.recipientIdentifierCountryCode,
-      legalName: workingOrders.recipientLegalName,
-      address: workingOrders.recipientAddress,
-      countryCode: workingOrders.recipientCountryCode,
+      ...INVOICE_CHOICE_SELECT,
       partyId: workingOrders.partyId,
       beforeRestore: workingOrders.beforeRestore,
       collectedAt: workingOrders.collectedAt,
@@ -563,6 +558,8 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
   const edit = order.partyId === null ? null : await readBillEditState(tx, order.id);
   const zoneId = (await VENUE_SERVICE.findOrderZones(tx, [order.id])).get(order.id) ?? null;
   const fromCopy = isUnansweredCopy(order);
+  const invoice =
+    (order.invoiced && (await readReopenedChoices(tx, [order])).get(order.id)) || order;
   const canAddRound =
     order.status === "placed" &&
     order.collectedAt === null &&
@@ -592,13 +589,13 @@ async function readBasketOrder(tx: Transaction, id: string, which: SQL): Promise
     total: rawCentsToDecimal(total!),
     kitchenNote,
     ...(order.receiptLocale === null ? {} : { receiptLanguage: order.receiptLocale }),
-    invoiceType: order.invoiceType,
-    ...(order.invoiceType === "F1"
-      ? optional("recipient", storedBillRecipient(order) ?? undefined)
+    invoiceType: invoice.invoiceType,
+    ...(invoice.invoiceType === "F1"
+      ? optional("recipient", storedBillRecipient(invoice) ?? undefined)
       : {}),
-    ...(order.invoiceDelivery === null
+    ...(invoice.invoiceDelivery === null
       ? {}
-      : { invoiceDelivery: billInvoiceDelivery(order.invoiceDelivery) }),
+      : { invoiceDelivery: billInvoiceDelivery(invoice.invoiceDelivery) }),
     ...(order.invoiced ? { invoiced: true as const } : {}),
     ...(fromCopy ? { fromCopy: true as const } : {}),
     ...(canAddRound ? { canAddRound: true as const } : {}),

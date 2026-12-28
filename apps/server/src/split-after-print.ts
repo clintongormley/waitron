@@ -48,6 +48,8 @@ import { handedOver, servedOrCharged } from "./served-dishes.js";
 import { readInvoiceNumber } from "./stored-order-lines.js";
 import { removeFromLine } from "./working-order-removal.js";
 import { type TillSaleDeps } from "./working-order-context.js";
+import { INVOICE_CHOICE_SELECT } from "./working-order-invoice.js";
+import { withDelivery, type NamedInvoice } from "./reopened-choices.js";
 import type { TillSaleResult } from "./till-sale.js";
 import "./errors.js";
 
@@ -430,7 +432,7 @@ async function takeOffCopies(
 export async function invoicedCustomer(
   tx: Transaction,
   invoiceId: SaleId,
-): Promise<{ saleId: SaleId; recipient: Partial<typeof workingOrders.$inferInsert> | null }> {
+): Promise<{ saleId: SaleId; recipient: Omit<NamedInvoice, "invoiceType"> | null }> {
   const saleId = await correctionTargetFor(tx, invoiceId);
   const [sale] = await tx
     .select({
@@ -448,7 +450,7 @@ export async function invoicedCustomer(
 
 /**
  * A new open bill of the party, made as Move dishes makes one, holding copies of the bill's dishes;
- * a full invoice for the printed invoice's customer, staged as the printed bill was, when it names
+ * a full invoice for the printed invoice's customer, its delivery {@link withDelivery}'s, when it names
  * one.
  */
 async function openSplitBill(
@@ -462,7 +464,7 @@ async function openSplitBill(
   const [from] = await tx
     .select({
       receiptLocale: workingOrders.receiptLocale,
-      invoiceDelivery: workingOrders.invoiceDelivery,
+      ...INVOICE_CHOICE_SELECT,
     })
     .from(workingOrders)
     .where(eq(workingOrders.id, fromBillId));
@@ -485,9 +487,7 @@ async function openSplitBill(
     .update(workingOrders)
     .set({
       reopenedFrom: fromBillId,
-      ...(recipient === null
-        ? {}
-        : { invoiceType: "F1", ...recipient, invoiceDelivery: from!.invoiceDelivery }),
+      ...(recipient === null ? {} : withDelivery({ invoiceType: "F1", ...recipient }, from!)),
     })
     .where(eq(workingOrders.id, billId));
   const lineCopies = await copyBillDishes(tx, fromBillId, billId, closedOff);
