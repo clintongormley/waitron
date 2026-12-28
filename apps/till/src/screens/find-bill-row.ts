@@ -250,7 +250,7 @@ export function upcomingBookingRow(
 
 export const findBillRowStyles = css`
   [data-transactions][data-other-days] {
-    --find-bill-date-size: 70px;
+    --find-bill-date-size: 4.375rem;
   }
   .sale {
     display: grid;
@@ -264,7 +264,7 @@ export const findBillRowStyles = css`
     inline-size: 100%;
     min-block-size: var(--wt-tap-min);
     padding: calc(var(--wt-space-2) + var(--wt-space-1) / 2)
-      calc(var(--wt-space-3) + var(--wt-space-1) / 2 + var(--find-bill-edge, 0px));
+      calc(var(--wt-space-3) + var(--wt-space-1) / 2);
     border: 0;
     border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
     background: var(--wt-color-surface);
@@ -289,6 +289,9 @@ export const findBillRowStyles = css`
   }
   [data-mark] {
     color: var(--floor-mark-color, var(--wt-color-warning));
+  }
+  :is([data-mark="overdue"], [data-mark="forgotten"]) {
+    font-weight: var(--wt-font-weight-bold);
   }
   [data-mark]::before {
     content: "";

@@ -96,7 +96,12 @@ export async function readOpenPage(
       centsToDecimal(group.reduce((n, b) => n + stringToCents(b[field]), 0));
     const { restored, reopened, billRequested, awaitingHandover, ...newest } = group[0]!;
     if (query.status === "parked") {
-      if (newest.state !== "held" || progress?.get(newest.workingOrderId)?.sentAt) return [];
+      if (
+        newest.partyId !== null ||
+        newest.orderStatus !== "open" ||
+        progress?.get(newest.workingOrderId)?.sentAt
+      )
+        return [];
     } else if (progress) {
       if (!awaitingHandover) return [];
       const { counts, sentAt } = progress.get(newest.workingOrderId)!;

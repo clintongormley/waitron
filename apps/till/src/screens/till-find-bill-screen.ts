@@ -11,7 +11,7 @@ import {
 } from "../widgets/refusal-box.js";
 import { emptyReadMessage } from "@waitron/ui/src/empty-read-message.js";
 import { FirstListRead } from "@waitron/ui/src/first-list-read.js";
-import { LitElement, css, html, nothing, unsafeCSS, type PropertyValues } from "lit";
+import { LitElement, css, html, nothing, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { formMessageStyles, baseStyles, TickingClock, visuallyHiddenStyles } from "@waitron/ui";
 import { formatDecimalNumber } from "@waitron/shared";
@@ -42,7 +42,6 @@ import type { StringKey } from "../i18n/strings.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { firstReadNoticeStyles, firstReadNotice } from "../widgets/first-read-notice.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { PHONE_WIDTH } from "../widgets/chooser-styles.js";
 import { billRefundCompactStyles } from "../widgets/bill-refund-compact.js";
 import { DialogKeysFit } from "../widgets/compact-keys.js";
 import { typedAmountEntryStyles } from "../widgets/till-amount-entry.js";
@@ -109,7 +108,6 @@ export class TillFindBillScreen extends LitElement {
         block-size: 100%;
         min-width: 0;
         color: var(--wt-color-text);
-        --find-bill-edge: var(--wt-screen-edge, 0px);
       }
       wt-top-bar::part(bar) {
         ${floorTitleStyles}
@@ -123,23 +121,11 @@ export class TillFindBillScreen extends LitElement {
         position: absolute;
         bottom: var(--wt-space-2);
       }
-      /* The search band's and the rows' white runs to the drill's sides; their words keep
-         --find-bill-edge more inside it. Frame be puts a phone's words nearer the window. */
-      @media ${unsafeCSS(PHONE_WIDTH)} {
-        :host {
-          --find-bill-edge: 0px;
-        }
-      }
-      @media not all and ${unsafeCSS(PHONE_WIDTH)} {
-        wt-top-bar::part(bar) {
-          padding-inline: calc(var(--wt-space-3) + var(--find-bill-edge));
-        }
-      }
       .band {
-        --wt-filter-inset: calc(var(--wt-space-3) + var(--find-bill-edge));
+        --wt-filter-inset: var(--wt-space-3);
         display: grid;
         gap: var(--wt-space-2);
-        padding: var(--wt-space-2) calc(var(--wt-space-3) + var(--find-bill-edge));
+        padding: var(--wt-space-2) var(--wt-space-3);
         background: var(--wt-color-surface);
         border-block-end: var(--wt-field-line-width) solid var(--wt-color-border);
       }
@@ -150,15 +136,14 @@ export class TillFindBillScreen extends LitElement {
         display: flex;
         align-items: center;
         min-height: var(--wt-tap-min);
-        padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2 + var(--find-bill-edge));
+        padding-inline: calc(var(--wt-space-3) + var(--wt-space-1) / 2);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
       }
       .order {
         margin: 0;
-        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge))
-          calc(var(--wt-space-1) + var(--wt-space-1) / 2);
+        padding: var(--wt-space-3) var(--wt-space-4) calc(var(--wt-space-1) + var(--wt-space-1) / 2);
         color: var(--wt-color-text-muted);
         font-size: var(--wt-font-size-sm);
         font-weight: var(--wt-font-weight-bold);
@@ -166,7 +151,7 @@ export class TillFindBillScreen extends LitElement {
       [data-test="options-loading"],
       [data-list-loading],
       .read-error {
-        margin: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge));
+        margin: var(--wt-space-3) var(--wt-space-4);
       }
       .retained-transactions > .read-error {
         position: sticky;
@@ -205,7 +190,7 @@ export class TillFindBillScreen extends LitElement {
       }
       ${historyStyles}
       .more {
-        padding: var(--wt-space-3) calc(var(--wt-space-4) + var(--find-bill-edge)) var(--wt-space-4);
+        padding: var(--wt-space-3) var(--wt-space-4) var(--wt-space-4);
       }
       .visually-hidden {
         ${visuallyHiddenStyles}

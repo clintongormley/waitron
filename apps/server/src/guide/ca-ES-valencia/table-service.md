@@ -331,10 +331,10 @@ Si **Local** perd la connexió amb el servidor, tria **Torna-ho a provar** per a
 
 Toca **Comptes** en la barra inferior.
 
-Toca **Obertes** i tria **Pagades** per a buscar comptes cobrats o **A punt per lliurar** per a vore comandes de taulell.
+Toca **Oberts** i tria **Pagats** per a buscar comptes cobrats o **A punt per lliurar** per a vore comandes de taulell.
 Per a vore les devolucions, toca **Comptes** al costat de l’estat i tria **Devolucions**.
 
-Per defecte, **Obertes** mostra primer els comptes més recents, sense límit de data. Si abans tries una data, **Obertes** la manté. Toca una taula,
+Per defecte, **Oberts** mostra primer els comptes més recents, sense límit de data. Si abans tries una data, **Oberts** la manté. Toca una taula,
 una comanda aparcada o pendent de lliurar, un compte sense pagar o una devolució en curs.
 En el camp de busca de dalt pots escriure el nom, el telèfon o el correu d’un client, una taula, un
 número de comanda, de tiquet o de factura, les quatre últimes xifres d’una targeta o un import, com ara
@@ -348,7 +348,7 @@ Un número troba primer la comanda, el tiquet o la factura amb eixe número exac
 més, també troba els números més llargs que comencen així: 118 troba la comanda 1187.
 
 Quan escrius o tries una data, la llista inclou les vendes acabades. Esborra la busca
-i tria **Qualsevol data** per a tornar a **Obertes**. Si has triat un tipus, es manté.
+i tria **Qualsevol data** per a tornar a **Oberts**. Si has triat un tipus, es manté.
 Amb **Personal** pots vore els comptes d’una persona.
 
 Per a trobar imports pagats de més, a **Comptes**, toca el botó d’estat i tria **Pagat de més**.
@@ -862,7 +862,7 @@ Si la caixa no té cap impressora de tiquets que puga usar, una correcció de ti
 s’envia per correu electrònic a l’adreça a la qual es va enviar el tiquet, si el servidor pot enviar correus. Si no pot eixir de cap de les dues
 maneres, apareix en **Avisos** del tauler fins que s’imprimix o s’envia per correu des de **Comptes**.
 
-Si tanques la finestra abans que s’hagen retornat tots els diners, busca el tiquet en **Comptes → Obertes**. Si no hi és, la devolució espera en este
+Si tanques la finestra abans que s’hagen retornat tots els diners, busca el tiquet en **Comptes → Oberts**. Si no hi és, la devolució espera en este
 dispositiu: torna a obrir **Devolució** en el tiquet per a continuar. Si hi és, tria’l en **Comptes** per a continuar:
 
 - Tria **Efectiu** o una targeta i prem **Retorna** per l’import indicat. Si queden diners per retornar, tria com retornar la resta.
@@ -1449,7 +1449,7 @@ ja ha pagat. Si els plats servits es registren com a no pagats en un compte que 
 tiquet, el tiquet s’imprimix en este dispositiu. Si el dispositiu no pot imprimir tiquets, ix per la
 [impressora de tiquets del departament](printers.md#venue-printers). La factura completa s’envia per la via triada. Si
 no es pot imprimir ni enviar, apareix en **Avisos** del tauler: imprimix-lo des de **Comandes**
-allí. Quan el client torne a pagar, obri el compte en **Comptes → Obertes** i cobra-hi la resta. La taula continua oberta mentre un altre compte s’haja de
+allí. Quan el client torne a pagar, obri el compte en **Comptes → Oberts** i cobra-hi la resta. La taula continua oberta mentre un altre compte s’haja de
 tancar o quede menjar pagat per servir. Servix el menjar que queda i després tria **Tanca la taula**
 quan tots hagen acabat.
 
@@ -1609,7 +1609,7 @@ clients van pagar en el servidor anterior. No ho tornes a cobrar: els cobraries 
 ## Comandes en línia per recollir {#copied-collection}
 
 Després d’un canvi d’emergència o d’una restauració, obre **Comptes**.
-Tria la comanda en **Obertes**. Comprova el pagament a SumUp.
+Tria la comanda en **Oberts**. Comprova el pagament a SumUp.
 
 - **No ha pagat**. El client té deu minuts des que toca **Paga**. Si ja han passat, la comanda caduca. Torna a consultar SumUp al cap de deu minuts perquè el client encara pot pagar en una pàgina oberta en el servidor anterior.
 - **Pagada en el servidor anterior**. Comprova amb la cuina si ja té la comanda. Este servidor no envia cap tiquet a la cuina.
@@ -2099,7 +2099,7 @@ retorna res més, l’avís ho indica i Waitron rebutja **Efectiu**. Si retornes
 l’aplicació de SumUp després que falle la devolució a la targeta, l’avís continua mostrant l’import
 pendent fins que algú torne a provar-ho amb la targeta.
 Fins llavors, Waitron continua acceptant **Efectiu**.
-Si ja hi ha una devolució en curs, obri-la en **Obertes** per a acabar-la.
+Si ja hi ha una devolució en curs, obri-la en **Oberts** per a acabar-la.
 
 Per a reprendre la comanda d’un company, busca-la en **Aparcades**, ací o en **Totes les zones**.
 Comprova qui l’ha aparcada i fa quant de temps,

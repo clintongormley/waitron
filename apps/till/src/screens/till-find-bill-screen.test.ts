@@ -378,6 +378,8 @@ it("marks late and forgotten counter orders by time since sending", async () => 
   expect
     .soft(forgotten!.querySelector('[data-mark="forgotten"]')?.textContent)
     .toBe("Forgotten 12 min");
+  for (const order of [late, forgotten])
+    expect.soft(getComputedStyle(order!.querySelector("[data-mark]")!).fontWeight).toBe("600");
 });
 
 it("labels single counter orders in Spanish", async () => {
@@ -2231,6 +2233,14 @@ it.each(["en-GB", "es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])(
         expect(lines.length, id).toBe(id === "today" ? 1 : id === "year" ? 3 : 2);
         for (const text of textRects(time)) expect(text.width, id).toBeLessThanOrEqual(70);
       }
+      const root = document.documentElement.style;
+      const previous = root.fontSize;
+      try {
+        root.fontSize = "130%";
+        expect(column(second.el, "yesterday")).toBeCloseTo(91, 1);
+      } finally {
+        root.fontSize = previous;
+      }
     } finally {
       document.fonts.delete(face);
       await resetPage();
@@ -3206,14 +3216,16 @@ it("in Spanish, the Staff and Kind chips read a short word until something is ch
   await vi.waitFor(() => expect(chipText("staff")).toBe("Former worker"));
 });
 
-it("aligns the wide Bills title with the search field", async () => {
+it("keeps the room title and search insets on wide Bills", async () => {
   await pageAt(1280, 844);
   try {
     const { el, host } = await mount();
     host.style.setProperty("--wt-screen-edge", "24px");
     await ready(el);
     const heading = topBar(el).shadowRoot!.querySelector("h2")!;
-    expect(heading.getBoundingClientRect().left).toBe(searchField(el).getBoundingClientRect().left);
+    const left = el.getBoundingClientRect().left;
+    expect.soft(heading.getBoundingClientRect().left - left).toBe(20);
+    expect(searchField(el).getBoundingClientRect().left - left).toBe(12);
   } finally {
     await resetPage();
   }

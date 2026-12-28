@@ -163,6 +163,10 @@ describe("Find a bill list routes", () => {
     const table = await seatedWith(venue, TORTE);
     const part = await parked(venue, TORTE);
     await contribute(venue, part, "4.00");
+    expect((await get("/api/transactions?type=open&status=parked")).json).toMatchObject({
+      total: 1,
+      rows: [{ bill: { workingOrderId: part, state: "part-paid" } }],
+    });
     const invoice = await placedIssuedBill(venue, TORTE);
     const paid = await placedIssuedBill(venue, TORTE);
     expect((await collect(venue, paid, "18.00")).status).toBe(200);
