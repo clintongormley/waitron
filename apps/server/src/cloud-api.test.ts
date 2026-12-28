@@ -2481,7 +2481,7 @@ it("the production boot connection refuses an import from a different Cloud befo
       peer,
       peer,
       () => true,
-      { turns: createTurns(), reload: async () => {} },
+      { turns: createTurns(), reload: async () => {}, reconnectStream: async () => {} },
     )!;
     await expect(client.start()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
     expect(f.requests).toEqual([]);

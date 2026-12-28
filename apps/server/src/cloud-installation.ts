@@ -87,6 +87,12 @@ const oneOf = (allowed: readonly string[], v: unknown) =>
   typeof v === "string" && allowed.includes(v);
 const date = (v: unknown) =>
   v === null || (typeof v === "string" && Number.isFinite(Date.parse(v)));
+export class CloudAccessRefused extends AppError<"cloud.unavailable"> {
+  constructor() {
+    super("cloud.unavailable", {});
+  }
+}
+
 function unavailable(): never {
   throw new AppError("cloud.unavailable", {});
 }
@@ -516,6 +522,7 @@ export function installationClient<T extends CloudInstallationCredentials>(
           delete c.pending;
           delete c.lease;
         }
+        if (response.status === 401 || response.status === 403) throw new CloudAccessRefused();
         unavailable();
       }
       const view = readView(value, state),

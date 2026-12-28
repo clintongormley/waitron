@@ -1,3 +1,7 @@
+import { randomUUID } from "node:crypto";
+import { installationFixture } from "../test/cloud-installation-fixture.js";
+import { createCloudBootConnection } from "./cloud-boot-connection.js";
+import { createTurns } from "./backup-turns.js";
 import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import { createServer as createHttpServer, request as httpRequest, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -787,6 +791,95 @@ describe("the live copy's wiring", () => {
         await withTransaction(db, (tx) => deleteStreamSettings(tx, null));
       }
 
+      it("uses the new registration after reconnecting through the boot connection", async () => {
+        await cloudOnly();
+        const grants: string[] = [];
+        let deny = true;
+        const f = await installationFixture(async (_v, saved, _req, res) => {
+          if (deny) {
+            res.writeHead(403).end(JSON.stringify({ error: "permission_denied" }));
+            return;
+          }
+          const { registration } = saved.view as {
+            registration: { installationId: string; venueId: string };
+          };
+          grants.push(registration.installationId);
+          res.end(
+            JSON.stringify({
+              ...registration,
+              sourceNodeId: NODE_ID,
+              streamId: f.venueId,
+              configurationRevision: 0,
+              bucket: {
+                ...SETTINGS,
+                endpoint: "https://storage.test",
+                prefix: "streams/" + f.venueId + "/",
+                sessionToken: "token",
+                expiresAt: new Date(Date.now() + 900000).toISOString(),
+              },
+            }),
+          );
+        });
+        const peer = { db, node: suite.node, nodeId: NODE_ID, log: vi.fn(), ring: RING };
+        const turns = createTurns();
+        const client = createCloudBootConnection(
+          {
+            stateDir: f.stateDir,
+            environment: "preproduction",
+            managementOrigin: "https://venue.test",
+            tunnelControlDir: f.stateDir,
+          },
+          f.options.origin,
+          f.options,
+          undefined,
+          undefined,
+          peer,
+          peer,
+          () => true,
+          { turns, reload: async () => {}, reconnectStream: () => rt.reconnectCloud() },
+        )!;
+        const binary = new FakeLitestream();
+        const rt: StreamHost = runtime({
+          configureCloud: client.configureStream,
+          spawn: binary.spawn,
+          store: new SwitchableStore(() => new Date()),
+        });
+        try {
+          await rt.start();
+          await vi.waitFor(() =>
+            expect(rt.status()).toMatchObject({ bucketProblem: { reason: "access_denied" } }),
+          );
+          deny = false;
+          await rt.reload();
+          await vi.waitFor(() => expect(binary.running()).toBeDefined(), { timeout: 10000 });
+          const old = binary.running();
+          f.revoke();
+          await client.refresh();
+          f.acceptAgain();
+          const request = await client.start(false, async () => {});
+          f.approve();
+          await client.check();
+          const { venueId, organisationId, legalBusinessId } = f;
+          const installationId = randomUUID();
+          f.patchReply({
+            registration: { venueId, installationId, organisationId, legalBusinessId },
+          });
+          await client.complete(
+            { requestId: request.requestId!, organisationId, legalBusinessId },
+            async () => {},
+          );
+          await turns(async () => {});
+          await vi.waitFor(() => expect(grants).toEqual([f.installationId, installationId]), {
+            timeout: 5000,
+          });
+          await vi.waitFor(() => expect(binary.running()).toBeDefined(), { timeout: 10000 });
+          expect(binary.running()).not.toBe(old);
+        } finally {
+          await rt.stop();
+          await f.close();
+        }
+      });
+
       it("tries again a minute after Cloud was offline at startup", async () => {
         await cloudOnly();
         let release!: () => void;
@@ -898,7 +991,9 @@ describe("the live copy's wiring", () => {
             "s3://venue-copies/",
           );
           expect(rt.copyingToCloud()).toBe(false);
+          const personal = litestream.running();
           await rt.reconnectCloud();
+          expect(litestream.running()).toBe(personal);
           expect(configureCloud).not.toHaveBeenCalled();
           now += 2000;
           await rt.reload(() => withTransaction(db, (tx) => deleteStreamSettings(tx, null)));
