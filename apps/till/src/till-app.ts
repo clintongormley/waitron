@@ -4861,7 +4861,7 @@ export class TillApp extends TillStartup {
       refund: (excess, options) =>
         app.#refunds.openRefund(
           excess,
-          app.activeTabId !== undefined
+          options?.finish && app.activeTabId !== undefined
             ? { surface: "table", billId: app.activeTabId, visit: app.#orderVisit }
             : undefined,
           options,
