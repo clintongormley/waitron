@@ -8,6 +8,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   filedInvoiceOf,
   filedRecipientsOf,
+  markAccepted,
   openRefusalsOf,
 } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -1111,6 +1112,42 @@ describe("changing the customer of a reopened bill", () => {
     expect(Math.round(100 * (Number(agency.holds(main)) - others))).toBe(leaves);
   });
 
+  it.each([false, true])(
+    "sends no old customer's paper to the new one's address, once a refused invoice is accepted after the change (a dish off: %s)",
+    async (cut) => {
+      await agency.file(main);
+      const bill = await reopened(true);
+      const { tabId } = bill;
+      const ownSale = await receipts.ownSale(tabId);
+      agency.refuse(main, ownSale);
+      await agency.file(main);
+      await okd(change(tabId, true, LIGHTHOUSE));
+      expect(await row(tabId)).toMatchObject({ files: "corrected" });
+      markAccepted(venue().db, ownSale);
+      if (cut) await discounted(bill);
+
+      const rowid = lastSaleRowid(venue());
+      const app = venue().appWith({ invoiceEmailAvailable: () => Promise.resolve(true) });
+      const recipient = "new@example.test";
+      const receipt = { medium: "email" as const, recipient };
+      if (cut)
+        await settled.refund(tabId, bill.paymentId, "9.50", { overpaid: true, app, receipt });
+      else await okd(pressClose({ ...venue(), app }, venue().cookie, tabId, { receipt }));
+
+      expect(await filedSince(rowid)).toEqual([
+        ...(cut ? [dishes("customer A to B", -950, 2050)] : []),
+        ...customerDocuments("customer A to B", cut ? 2050 : 3000),
+      ]);
+      const sent = sql`select counterparty_legal_name as name, d.recipient from sales s
+      join invoice_deliveries d on d.sale_id = s.id where s.rowid > ${rowid} order by s.rowid`;
+      expect(venue().db.all(sent)).toEqual([
+        ...(cut ? [{ name: HARBOUR.legalName, recipient: null }] : []),
+        { name: HARBOUR.legalName, recipient: null },
+        { name: LIGHTHOUSE.legalName, recipient },
+      ]);
+    },
+  );
+
   it("names the approver whose PIN allowed it, and waits for nobody without one", async () => {
     const { tabId } = await reopened(true);
     const path = `/api/transactions/${await receipts.ownSale(tabId)}/customer-change`;
@@ -1349,18 +1386,25 @@ describe("changing the customer of a reopened bill", () => {
     },
   );
 
-  it.each<[string, boolean, Filed[]]>([
+  it.each<[string, boolean, boolean, Filed[]]>([
     [
       "a receipt with a company waiting",
       false,
+      true,
       [dishes("receipt to full", -1000, 2000), ...customerDocuments("receipt to full", 2000)],
     ],
-    ["already a full invoice", true, [["R4", -1000, 2000, HARBOUR]]],
+    [
+      "a full invoice with another company waiting",
+      true,
+      true,
+      [["R4", -1000, 2000, HARBOUR], ...customerDocuments("customer A to B", 2000)],
+    ],
+    ["a full invoice nobody waits on", true, false, [["R4", -1000, 2000, HARBOUR]]],
   ])(
-    "gives a guest paying for their own dish a receipt, asking for none, on a bill that is %s",
-    async (_, fullInvoice, corrected) => {
+    "files a guest's own dish, no choice made, as the bill list marks it: %s",
+    async (_, fullInvoice, waits, corrected) => {
       const { partyId, tabId } = await reopened(fullInvoice);
-      if (!fullInvoice) await okd(change(tabId, false, LIGHTHOUSE));
+      if (waits) await okd(change(tabId, fullInvoice, LIGHTHOUSE));
       const { json: bills } = await send(
         venue().app,
         venue().cookie,
@@ -1368,7 +1412,8 @@ describe("changing the customer of a reopened bill", () => {
         `/api/parties/${partyId}/bills`,
       );
       expect(bills).toMatchObject([{ workingOrderId: tabId, invoiceType: "F1" }]);
-      expect(bills).not.toMatchObject([{ itemsStartAsFullInvoice: true }]);
+      const [bill] = bills as unknown as { itemsStartAsFullInvoice?: boolean }[];
+      expect(bill!.itemsStartAsFullInvoice).toBe(waits ? undefined : true);
       const croquettes = (await dishesOf(venue(), tabId)).find(
         ({ name }) => name === "Croquettes",
       )!;
@@ -1395,7 +1440,7 @@ describe("changing the customer of a reopened bill", () => {
             ),
           ),
         ),
-      ).toEqual([...corrected, ["F2", 1000, null, null]]);
+      ).toEqual([...corrected, waits ? ["F2", 1000, null, null] : ["F1", 1000, null, HARBOUR]]);
     },
   );
 

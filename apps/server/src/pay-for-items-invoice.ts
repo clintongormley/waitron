@@ -1,5 +1,5 @@
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
-import { correctionTargetsFor } from "@waitron/core";
+import { correctionTargetsFor, readWaitingCustomers } from "@waitron/core";
 import { sales, workingOrders, type Transaction } from "@waitron/db";
 import type { FiscalBackend } from "@waitron/fiscal";
 import { saleId as brandSaleId } from "@waitron/shared";
@@ -40,8 +40,9 @@ export interface ItemsBillFacts {
  * invoice: a placed bill with a sale whose correction target names a customer, reopened as a full
  * invoice to that customer first (`invoicedCustomer`); and any other open or placed bill that was
  * reopened, either as a copy set for a full invoice or in place, when `readReopenedChoices` names a
- * customer for it, whose type and customer `moveDishes` gives the new bill.
- * Reads nothing unless a placed bill has a sale.
+ * customer for it, whose type and customer `moveDishes` gives the new bill. While a customer waits on
+ * a bill its items start as a receipt. Reads nothing unless a placed bill has a sale, or a reopened
+ * one would start its items so.
  */
 export async function itemsStartAsFullInvoice(
   tx: Transaction,
@@ -64,18 +65,18 @@ export async function itemsStartAsFullInvoice(
             ),
           );
   const namesCustomer = new Set(named.map((sale) => sale.id));
-  return new Set(
-    bills.flatMap((bill) => {
-      const full =
-        bill.status === "placed" && bill.saleId !== null
-          ? namesCustomer.has(targets.get(brandSaleId(bill.saleId))!)
-          : (bill.status === "open" || bill.status === "placed") &&
-            // An open bill with a sale is one reopened in place.
-            (bill.reopenedFrom !== null || bill.saleId !== null) &&
-            bill.invoiceType === "F1";
-      return full ? [bill.id] : [];
-    }),
-  );
+  const full = bills.flatMap((bill) => {
+    const starts =
+      bill.status === "placed" && bill.saleId !== null
+        ? namesCustomer.has(targets.get(brandSaleId(bill.saleId))!)
+        : (bill.status === "open" || bill.status === "placed") &&
+          // An open bill with a sale is one reopened in place.
+          (bill.reopenedFrom !== null || bill.saleId !== null) &&
+          bill.invoiceType === "F1";
+    return starts ? [bill.id] : [];
+  });
+  const waiting = await readWaitingCustomers(tx, full);
+  return new Set(full.filter((id) => !waiting.has(id)));
 }
 
 async function readItemsBillFacts(tx: Transaction, billId: string): Promise<ItemsBillFacts[]> {

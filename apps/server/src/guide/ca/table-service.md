@@ -2086,10 +2086,10 @@ Per tancar la càmera de codis QR i quedar-te a **Cobra**, torna enrere un cop a
 Si hi ha una finestra damunt de **Cobra**, com ara la llengua del tiquet o les dades de facturació, Enrere tanca la finestra i et deixa a **Cobra**.
 En una caixa que pren comandes, tria **Fes una factura completa** sota les opcions de pagament ([Emet una factura completa](table-service.md#full-invoice)).
 Quan cobres alguns plats amb **Plats**, s’emet una factura completa per al client del compte
-si el compte és una factura completa impresa o si aquesta factura es va anul·lar en reobrir el compte. En els altres
-comptes, els plats reben un tiquet propi, fins i tot si el compte torna a estar obert i la seva factura completa
-continua vigent o encara s’ha d’emetre. Després del cobrament, pots [passar aquest tiquet a factura
-completa](table-service.md#full-invoice). Quan els plats reben una factura completa, en una caixa que pren comandes, tria **Canvia** per indicar un altre client o **Fes un
+si el compte és una factura completa impresa o un compte reobert configurat per fer una factura completa. En els altres
+comptes, els plats reben un tiquet propi. També reben un tiquet mentre [un client
+nou](table-service.md#full-invoice) del compte espera la factura; després del cobrament, pots passar aquest tiquet
+a factura completa. Quan els plats reben una factura completa, en una caixa que pren comandes, tria **Canvia** per indicar un altre client o **Fes un
 tiquet** per emetre un tiquet. La tria s’aplica a aquest pagament i el compte conserva la seva. Si es rebutja la targeta
 o no s’arriba a cobrar, torna a triar l’opció abans de tornar a provar la targeta.
 En una caixa que pren comandes, tria **Canvia** al costat de la llengua del tiquet si el local n’ofereix

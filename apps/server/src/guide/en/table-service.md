@@ -2083,10 +2083,10 @@ To close the QR camera and stay in **Pay**, go Back once in your browser.
 With a window open over **Pay**, such as the receipt language or invoice details, Back closes the window and keeps you in **Pay**.
 On a till that takes orders, choose **Full invoice instead** below the payment choices ([Issue a full invoice](table-service.md#full-invoice)).
 When you pay for some dishes with **Items**, they get a full invoice for the bill’s customer
-if the bill is a printed full invoice, or if its full invoice was cancelled when it was reopened. For other
-bills, the dishes get a receipt of their own, even on a bill open again whose full invoice still stands or
-is waiting to be issued. After the payment, you can [make that receipt a full invoice](table-service.md#full-invoice).
-When the dishes get a full invoice, on a till that takes orders, choose **Change** to name another customer or **Receipt
+if the bill is a printed full invoice or a reopened bill set to use a full invoice. For other
+bills, the dishes get a receipt of their own. They also get a receipt while the bill has [a new
+customer](table-service.md#full-invoice) waiting for an invoice; after the payment, you can make that receipt
+a full invoice. When the dishes get a full invoice, on a till that takes orders, choose **Change** to name another customer or **Receipt
 instead** for a receipt. The choice applies to this payment and the bill keeps its own. If the card
 is declined or no payment is taken, choose again before you try the card again.
 On a till that takes orders, choose **Change** beside the receipt language if the venue offers

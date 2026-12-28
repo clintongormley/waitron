@@ -404,8 +404,12 @@ export async function stopRecord(db: Database, recordId: string): Promise<void> 
     .where(eq(verifactuSubmissions.registroId, recordId));
 }
 
-/** Puts the record of `saleId` back to waiting for AEAT's answer. */
-export function markUnanswered(db: Database, saleId: string): void {
-  db.run(sql`update verifactu_submissions set estado = 'pendiente'
+const answered = (db: Database, saleId: string, estado: "pendiente" | "aceptado") =>
+  void db.run(sql`update verifactu_submissions set estado = ${estado}, codigo_error = null
     where registro_id = (select id from verifactu_records where sale_id = ${saleId})`);
-}
+
+/** Puts the record of `saleId` back to waiting for AEAT's answer. */
+export const markUnanswered = (db: Database, saleId: string) => answered(db, saleId, "pendiente");
+
+/** Has AEAT accept the record of `saleId`, whatever it answered before. */
+export const markAccepted = (db: Database, saleId: string) => answered(db, saleId, "aceptado");

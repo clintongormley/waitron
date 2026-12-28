@@ -2246,10 +2246,10 @@ Nun punto de venda que toma pedidos, escolle **Usa unha factura completa** debai
 de pagamento ([Emitir unha factura completa](table-service.md#full-invoice)).
 
 Cando cobras algúns pratos con **Pratos**, emítese unha factura completa por eles a nome do
-cliente da conta se esta xa ten unha factura completa impresa ou se esa factura se anulou ao reabrir
-a conta. Nas demais contas, eses pratos levan un tícket propio, mesmo se a conta volve estar aberta e a
-súa factura completa segue en vigor ou está por emitir. Despois do pagamento, podes [converter ese tícket en
-factura completa](table-service.md#full-invoice). Cando os pratos levan factura completa, nun punto de venda que toma pedidos, escolle **Cambia** para indicar outro cliente ou **Usa un
+cliente da conta se esta xa ten unha factura completa impresa ou se se reabriu e está configurada
+para usar unha factura completa. Nas demais contas, eses pratos levan un tícket propio. Tamén levan un tícket
+mentres [un novo cliente](table-service.md#full-invoice) da conta agarda a súa factura; despois do pagamento, podes
+converter ese tícket en factura completa. Cando os pratos levan factura completa, nun punto de venda que toma pedidos, escolle **Cambia** para indicar outro cliente ou **Usa un
 tícket** para emitir un tícket. A elección só se aplica a este pagamento. A conta conserva a súa.
 Se se rexeita a tarxeta ou non se cobra nada, volve escoller antes de probar outra vez coa tarxeta.
 

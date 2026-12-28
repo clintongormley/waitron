@@ -89,7 +89,7 @@ import {
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import { withTransactionUndone, withWriteUndone } from "./undone-write.js";
 import { printOnDepartmentReceiptPrinter } from "./venue-print.js";
-import { fileWaitingCustomer } from "./waiting-customer-filing.js";
+import { fileWaitingCustomer, waitsForAnother } from "./waiting-customer-filing.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import { bumpRevisionKeepingPayment, refusePaymentInFlight } from "./working-order-edit-state.js";
 import "./errors.js";
@@ -275,9 +275,10 @@ export async function closeAndDeliverReopenedBill(
     billId,
     // Read before the correction is filed, which is then the newest document itself.
     async (changed, waiting) => {
-      // An address typed while a new invoice waits is for that invoice, so the dishes' correction goes
+      // An address typed while another customer waits is for their invoice, so the dishes' correction goes
       // as it would with none typed.
-      const theirs = chosen?.email != null && waiting?.files === "new";
+      const theirs =
+        chosen?.email != null && waiting !== undefined && (await waitsForAnother(tx, waiting));
       if (changed && (personId !== null || !isDeviceConfig(cfg)))
         emailTo = await withRecoverableWrite(
           tx,
@@ -474,8 +475,8 @@ export async function readCorrectionDue(
       const way = waiting?.delivery?.way;
       const email = way?.medium === "email" ? way.recipient : null;
       const theirs =
-        waiting?.files === "new" ||
-        (waiting !== undefined && (await heldOf(tx, deps, cfg, id)) === "nothing");
+        waiting !== undefined &&
+        ((await waitsForAnother(tx, waiting)) || (await heldOf(tx, deps, cfg, id)) === "nothing");
       const chosen = email !== null || theirs ? { email } : undefined;
       const emailedTo = showAddress ? await readEmailTo(tx, deps, billId, chosen) : null;
       return {

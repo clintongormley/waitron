@@ -2223,10 +2223,10 @@ Enrere tanca la finestra i et manté en **Cobra**.
 En una caixa que pren comandes, tria **Fes una factura completa** davall de les opcions de pagament
 ([Emet una factura completa](table-service.md#full-invoice)).
 Quan cobres uns plats amb **Plats**, reben una factura completa per al client del compte si el
-compte és una factura completa impresa o si eixa factura es va anul·lar en reobrir el compte. En els
-altres comptes, els plats reben un tiquet propi, fins i tot si el compte torna a estar obert i la seua
-factura completa continua vigent o encara s’ha d’emetre. Després del cobrament, pots [passar eixe tiquet a
-factura completa](table-service.md#full-invoice). Quan els plats reben una factura completa, en una caixa que pren comandes,
+compte és una factura completa impresa o un compte reobert configurat per a fer servir factura
+completa. En els altres comptes, els plats reben un tiquet propi. També reben un tiquet mentre [un client
+nou](table-service.md#full-invoice) del compte espera la factura; després del cobrament, pots passar eixe tiquet
+a factura completa. Quan els plats reben una factura completa, en una caixa que pren comandes,
 tria **Canvia** per a indicar un altre client o **Fes un tiquet** per a un tiquet. L’elecció s’aplica
 a este pagament i el compte conserva la seua. Si la targeta és rebutjada o no es cobra cap pagament,
 torna a triar abans de tornar a provar la targeta.

@@ -1,9 +1,13 @@
 import {
   correctionTargetFor,
   correctionTargetNamesACustomer,
+  customerOfVersion,
+  latestVersionOf,
   standsAtCents,
+  storedCounterparty,
   type WaitingCustomer,
 } from "@waitron/core";
+import { sameCustomer } from "@waitron/country-packs";
 import type { Transaction } from "@waitron/db";
 import type { SaleId } from "@waitron/shared";
 import { readOrderInvoice } from "./cancel-credit.js";
@@ -12,11 +16,19 @@ import type { SaleOriginConfig } from "./trading-context.js";
 import { deleteWaitingCustomer } from "./waiting-customer.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 
+/** Whether `waiting` is another customer than their bill's invoice names, or takes a new invoice: an
+ * address given for them then gets no document of the one it names. */
+export async function waitsForAnother(tx: Transaction, waiting: WaitingCustomer): Promise<boolean> {
+  const { files, invoiceSaleId, customer } = waiting;
+  const latest = await customerOfVersion(tx, await latestVersionOf(tx, invoiceSaleId));
+  return files === "new" || !sameCustomer(storedCounterparty(latest)!, customer);
+}
+
 /**
  * Files `waiting`, the customer waiting on `billId`, on the bill's invoice as its close leaves it,
  * and sends what that files, then deletes the row; an invoice left at nothing takes no customer.
  * What staff pressed (`cfg.receiptWay`) comes before the way chosen at the change: an address typed
- * takes the invoice the customer keeps, and any credit when the change was to correct the invoice;
+ * takes the invoice the customer keeps, and any credit unless {@link waitsForAnother};
  * Print takes the place of an address. A receipt's credit goes on receipt paper. The document the
  * customer keeps is sent under `reopeningId`, unless with no till it prints on the department's
  * receipt printer. `unsent`, for a close about to be undone, asks nothing about email.
@@ -48,7 +60,7 @@ export async function fileWaitingCustomer(
       await makeFullInvoice(tx, deps, cfg, own, ask, by);
     } else {
       const chosen = kept?.by === "customer_change" ? kept.way : undefined;
-      const credit = waiting.files === "corrected" ? typed : undefined;
+      const credit = (await waitsForAnother(tx, waiting)) ? undefined : typed;
       await fileCustomer(
         tx,
         noEmail ? { ...deps, invoiceEmailAvailable: undefined } : deps,

@@ -2183,10 +2183,10 @@ Para cerrar la cámara QR y seguir en **Cobrar**, retrocede una vez en el navega
 Con una ventana abierta sobre **Cobrar**, como el idioma del ticket o los datos de factura, Atrás la cierra y te deja en **Cobrar**.
 En un punto de venta que toma pedidos, elige **Factura completa en su lugar** debajo de las opciones de cobro ([Emitir una factura completa](table-service.md#full-invoice)).
 Cuando cobras algunos platos con **Artículos**, llevan una factura completa para el cliente de
-la cuenta si ya se imprimió una factura completa o si esa factura se anuló al reabrir la cuenta.
-En las demás cuentas, los platos llevan un ticket propio, incluso si la cuenta vuelve a estar abierta y su
-factura completa sigue en vigor o está por emitir. Después del cobro, puedes [pasar ese ticket a factura
-completa](table-service.md#full-invoice). Cuando los platos llevan factura completa, en un punto de venta que toma pedidos, elige **Cambiar** para indicar
+la cuenta si ya se imprimió una factura completa o si la cuenta reabierta tiene factura completa.
+En las demás cuentas, los platos llevan un ticket propio. También llevan un ticket mientras [un nuevo
+cliente](table-service.md#full-invoice) de la cuenta espera su factura; después del cobro, puedes pasar ese ticket
+a factura completa. Cuando los platos llevan factura completa, en un punto de venta que toma pedidos, elige **Cambiar** para indicar
 otro cliente o **Ticket en su lugar** para un ticket. La elección vale para este cobro y la cuenta
 conserva la suya. Si la tarjeta se rechaza o no se cobra nada, vuelve a elegir antes de intentarlo
 de nuevo. En un punto de venta que toma pedidos, elige **Cambiar** junto al idioma del ticket

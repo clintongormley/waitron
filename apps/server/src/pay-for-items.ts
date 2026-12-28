@@ -280,9 +280,8 @@ async function namingDiscountsAsBefore<T>(
  * they are served, and the kitchen screen lists every order not yet collected, so the new bill takes the
  * source's hand-over. `sentOrder` is whether the source is a sent Counter order with no receipt,
  * when the caller has read it in this transaction. `mealEndedBy`, for a source reopened from a
- * printed bill, is when that bill's meal had ended by, so the source's invoice is dated no later; the
- * new bill then starts as the invoice the source had. A source left with nothing to pay sends its
- * waiting dishes ({@link releaseWhenNothingOwed}).
+ * printed bill, is when that bill's meal had ended by, so the source's invoice is dated no later.
+ * A source left with nothing to pay sends its waiting dishes ({@link releaseWhenNothingOwed}).
  */
 export async function moveItemsToNewBill(
   tx: Transaction,
@@ -317,7 +316,7 @@ export async function moveItemsToNewBill(
       );
       return moveOrderDishes(tx, cfg, fromBillId, null, lineIds, command, {
         tellKitchen: false,
-        startsAsReceipt: options.mealEndedBy === undefined,
+        paidItems: true,
       });
     },
     options.sentOrder,
@@ -548,7 +547,7 @@ async function breaksInPlace(
         admission: deps.admission,
       },
       { deps, cfg },
-      { holdSourceInvoice: true, mealEndedBy: source.mealEndedBy },
+      { holdSourceInvoice: true },
     );
     return refuseSourcesNotClosing(tx, deps, cfg, billId).then(
       () => false,
