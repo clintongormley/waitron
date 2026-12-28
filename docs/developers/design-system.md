@@ -1172,7 +1172,9 @@ What each element sends, and what its code does not show at a glance:
   query, a `pressMemory` key and the `data-test` names of its notice and button. Call `watch(allowed)`
   after sign-in, `clear()` at sign-out, and draw `view()` in the shell. When the box answers a
   press on **Download**, call the press memory's `remember(id)` with the file's id. Set `requestEnds`
-  to `true` if the box stops reporting `fileRequestedByYou` when a download breaks off.
+  to `true` if the box stops reporting `fileRequestedByYou` when a download breaks off. If the box
+  refuses the read with `node.operation_page_required`, the notice stops reading until the next
+  `watch(true)`.
 - `wt-notice`: the host takes `role="status"` unless given a role, hides itself (`hidden`) when its
   time is up and paints no colour of its own. `wt-notice-gone` — `{}`, not `wt-close`, which a dialog
   around it sends.

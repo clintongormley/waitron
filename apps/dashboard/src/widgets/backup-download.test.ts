@@ -7,6 +7,7 @@ import type { DashboardApi } from "../api/client.js";
 import type { BackupDownloadDto } from "../api/backup-api.js";
 import { backupBox, idle, making, ready, refused } from "../testing/backup-download-fixture.js";
 import { useLocale } from "../testing/locale-setup.js";
+import { codeMessage } from "../i18n/codes.js";
 import { setLocale } from "../i18n/t.js";
 import type { BackupDownloadButton } from "./backup-download.js";
 import "./backup-download.js";
@@ -193,6 +194,34 @@ it.each([
     await says(el, { error: "The file was not prepared because this box holds no backup key." });
   },
 );
+
+it.each([
+  ["stops asking when the box will not tell this page", "node.operation_page_required", [0, 0]],
+  ["keeps asking after any other failure", "connection.failed", [1, 1]],
+] as const)("%s, and Download still says why it failed", async (_name, code, expected) => {
+  const read = vi.fn().mockRejectedValue({ code });
+  const startBackupDownload = vi.fn().mockRejectedValue({ code });
+  const { el, api } = await mount(idle, { getBackupDownload: read, startBackupDownload });
+  await vi.waitFor(() => expect(main(el)!.disabled).toBe(false));
+  const asked: number[] = [];
+  for (const act of [
+    () => api.liveData.invalidate([{ type: "backup_download" }]),
+    () => api.liveData.catchUp([]),
+  ]) {
+    read.mockClear();
+    act();
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    await el.updateComplete;
+    asked.push(read.mock.calls.length);
+  }
+  expect(asked).toEqual(expected);
+  expect(main(el)!.disabled).toBe(false);
+  main(el)!.click();
+  await vi.waitFor(() => expect(said(el).error).toBe(codeMessage(code)));
+  expect(startBackupDownload).toHaveBeenCalledOnce();
+  expect(main(el)!.disabled).toBe(false);
+  expect(main(el)!.loading).toBe(false);
+});
 
 it("cancels the file being made, and puts the keyboard on Download", async () => {
   const { el, api } = await mount(making());
