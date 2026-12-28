@@ -127,6 +127,10 @@ beside the copy you want, if possible one marked **Verified**. If Cloud asks, ve
 Keep the file's name as it is: the box recognises the files on a USB stick by their names. On the new
 box, choose **Upload a file** or plug in the stick, as above. The file opens with that copy's master key.
 
+After you [connect the new box to the venue you practised with](going-live.md#connect-cloud), Cloud keeps
+the practice copies for 30 days under **Preparation backups**. Setup does not offer them from Cloud, and
+a live box cannot be reset. To open one, download it in time and restore the file on another, empty box.
+
 For a backup in your own storage, enter the **Bucket name**, region, folder and both access keys.
 If you use a provider other than Amazon S3, enter its storage address too. Choose **Find backups**.
 Check the date and, if you see backups from several boxes, the box number. Choose the backup

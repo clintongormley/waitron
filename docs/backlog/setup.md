@@ -224,6 +224,9 @@ temporary sort. Include samples with individual tables in the hundreds of MB and
 representative year's size. The `print_jobs` controls reached the 1 GiB container ceiling with a
 373 MB SQLite copy and ran out of memory with a 1.47 GB print table. Use those sizes as trial
 points if a capture is dominated by one of the four tables.
+Copies over 512 MB wait until the Cloud machine's size is settled (watcher, 28 December 2026): that
+day a copy with 1 GiB of photos needed more than Cloud's 270 seconds in both runs on a busy Mac, and
+the checker, which needs 1 GiB of memory, does not fit beside Madrid's other programs.
 See the [Cloud transfer plan](../superpowers/plans/2026-11-17-cloud-snapshot-stream.md).
 
 The owner asked on 17 November 2026 at 23:16 and 23:19 for time-ordered IDs and real venue

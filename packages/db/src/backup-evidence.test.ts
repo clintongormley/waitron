@@ -78,23 +78,11 @@ describe("complete backup table comparison", () => {
     after.db.run(sql`insert into evidence values ('b', 0, x'02'), ('a', 0, x'01')`);
 
     const plans: string[][] = [];
-    const explain = (db: typeof before.db, query: BackupQuery): BackupQuery => ({
-      rows(statement, values) {
-        if (statement.includes("order by")) {
-          plans.push(
-            db
-              .all<{ detail: string }>(sql.raw(`explain query plan ${statement}`))
-              .map(({ detail }) => detail),
-          );
-        }
-        return query.rows(statement, values);
-      },
-    });
     await queries(before.db, after.db, async (a, b) => {
       expect(
         await compareBackupTables({
-          before: explain(before.db, a),
-          after: explain(after.db, b),
+          before: explained(before.db, a, plans),
+          after: explained(after.db, b, plans),
           policies: [{ table: "evidence", immutable: true, addedColumns: {} }],
         }),
       ).toBe(true);
@@ -758,22 +746,11 @@ describe("generated complete core preservation", () => {
       insert(after.db, first, one, [2]);
 
       const plans: string[][] = [];
-      const explained = (db: typeof before.db, query: BackupQuery): BackupQuery => ({
-        rows(statement, parameters) {
-          if (statement.includes("order by"))
-            plans.push(
-              db
-                .all<{ detail: string }>(sql.raw(`explain query plan ${statement}`))
-                .map((step) => step.detail),
-            );
-          return query.rows(statement, parameters);
-        },
-      });
       await queries(before.db, after.db, async (a, b) => {
         const compare = () =>
           compareBackupTables({
-            before: explained(before.db, a),
-            after: explained(after.db, b),
+            before: explained(before.db, a, plans),
+            after: explained(after.db, b, plans),
             policies: [{ table, immutable: true, addedColumns: {} }],
           });
         expect(await compare()).toBe(true);
@@ -850,6 +827,24 @@ describe("generated complete core preservation", () => {
 
 function quote(name: string) {
   return `"${name.replaceAll('"', '""')}"`;
+}
+/** Records SQLite's plan for each ordered read before running it. */
+function explained(
+  db: ReturnType<typeof useVenueDb>["db"],
+  query: BackupQuery,
+  plans: string[][],
+): BackupQuery {
+  return {
+    rows(statement, parameters) {
+      if (statement.includes("order by"))
+        plans.push(
+          db
+            .all<{ detail: string }>(sql.raw(`explain query plan ${statement}`))
+            .map((step) => step.detail),
+        );
+      return query.rows(statement, parameters);
+    },
+  };
 }
 function dropTriggers(db: ReturnType<typeof useVenueDb>["db"], table: string) {
   const triggers = db.all<{ name: string; sql: string }>(

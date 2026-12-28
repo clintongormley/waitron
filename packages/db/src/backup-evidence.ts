@@ -63,7 +63,8 @@ export async function compareBackupTables(input: {
       added.some((name) => !Object.hasOwn(policy.addedColumns, name))
     )
       return false;
-    // Starting with the primary key lets SQLite read by its index instead of sorting whole rows.
+    // Starting with the primary key lets SQLite read a table of up to 31 columns by its index; a
+    // wider one is still sorted whole.
     // A checker may not run PRAGMA, so the key is found by name: any order gives the same answer.
     const key = ["id", "hash"].find((name) => columns.includes(name));
     const orderColumns =

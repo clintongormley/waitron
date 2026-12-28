@@ -29,9 +29,9 @@ Later changes, including thread-free verification, require their own exact-build
 ## Switch Waitron Cloud to the new checker
 
 Waitron Cloud test-opens every copy a box sends, using a checker built from one Waitron release. A box
-that has moved to a newer release can send copies the older checker refuses. So each release has one
-more step, which the person who runs Waitron Cloud does once the release's tag exists and before
-boxes install it.
+that has moved to a newer release can send copies the older checker refuses. So a release can need one
+more step, which the person who runs Waitron Cloud does once the tag's run is green and before boxes
+install it. Switch only to the newest release, never to a later release on an older line.
 
 You need the step after a release that changes any of these:
 
@@ -51,10 +51,10 @@ git -C "$WAITRON_CHECKOUT" fetch --tags https://github.com/clintongormley/waitro
 node packages/backups/src/checker-switch-cli.ts v0.1.0
 ```
 
-Cloud's notes record no switch on a running Cloud yet. On 28 December 2026 the checker described in
-Cloud's repository was built from Waitron `948e12ea6e`, and it refused a copy made by that day's
-Waitron (`target_incompatible`). Copies from today's boxes do not pass until Cloud is switched.
-Remove this paragraph in the change that records the first switch.
+On 28 December 2026 Cloud's notes said that its Amazon test Cloud and LAN worker still had to be
+switched. The checkers described for them (`amazon-test-target.json` and `streamed-target.json`,
+Waitron `948e12ea6e`) refuse copies from the Waitron of 27 December (`target_incompatible`). Remove
+this paragraph in the change that records the first switch.
 
 The command changes Cloud's database only. The worker that checks the copies has to change with it,
 so read
@@ -62,16 +62,23 @@ so read
 before you type `yes`. They cover the worker, open recoveries, going back, and the release gates that
 must pass before you run this on a Cloud with real venues.
 
-Restaurants keep selling and sending copies throughout. What changes is which copies setup offers
-when a restaurant restores from Waitron Cloud:
+Restaurants keep selling throughout. After a switch, Cloud's **Backups** page shows each copy as
+**Pending** until it passes again, an owner can get the email about no checked copy from the last
+48 hours, and a recovery already open pauses. Setup also offers fewer copies when a restaurant
+restores from Waitron Cloud:
 
 - **Before the switch**, a copy the old checker refuses is not offered. Older copies that passed
   stay on offer to the boxes that
   [can take them](../developers/conventions-data.md#backup-data-verification-has-a-separate-authority-boundary).
-- **After the switch**, every copy is checked again, one at a time, and none is offered until it has
-  passed. A restaurant that needs a copy from Cloud in that time finds none.
-- **A box still on the previous release** is not offered copies passed by a checker with a newer
-  database. Install the new release on a replacement box before you restore.
+- **After the switch**, Cloud checks the copies again, one at a time, and setup offers none until it
+  has passed.
+- **A box still on the previous release** is not offered copies passed by the new checker if the
+  release changed the database or a module's data checks, version, dependencies or check version.
+  Install the new release on a replacement box before you restore.
+
+Meanwhile the owner can still
+[download a copy and restore the file](../../apps/server/src/guide/en/backup-recovery.md#source),
+whatever its check result.
 
 ## Check the protocol and the recovery boundary
 

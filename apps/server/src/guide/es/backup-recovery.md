@@ -138,6 +138,11 @@ tu identidad. No cambies el nombre del archivo: el servidor reconoce por su nomb
 memoria USB. En el servidor nuevo, elige **Subir un archivo** o conecta la memoria, como se explica arriba.
 El archivo se abre con la clave maestra de esa copia.
 
+Después de [conectar el servidor nuevo al local con el que practicaste](going-live.md#connect-cloud), Cloud
+conserva las copias de práctica 30 días en **Copias de preparación**. La configuración no las ofrece desde
+Cloud, y un servidor con ventas reales no se puede restablecer. Para abrir una, descárgala a tiempo y
+restaura el archivo en otro servidor vacío.
+
 Para una copia en tu propio almacenamiento, introduce el **Nombre del bucket**, la región, la carpeta
 y las dos claves de acceso. Si usas un proveedor distinto de Amazon S3, introduce también la dirección
 de almacenamiento. Elige **Buscar copias**. Comprueba la fecha y, si hay copias de varios servidores,
