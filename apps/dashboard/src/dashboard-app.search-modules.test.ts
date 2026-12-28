@@ -1,4 +1,5 @@
 // Dashboard search and navigation connect available modules to screens and browser history.
+import { deep, venueServiceModel } from "./testing/department-receipt-app-fixture.js";
 import { deferred } from "./testing/backup-settings-evidence-fixture.js";
 import { page, userEvent } from "vitest/browser";
 import { afterEach, expect, it, onTestFinished, vi } from "vitest";
@@ -139,6 +140,7 @@ const request = (async (path: string) => {
       stations: [],
       canMakeDefault: true,
     };
+  if (path === "/management-api/venue-service") return venueServiceModel(model.departments);
   if (path.endsWith("/opening-hours")) return model;
   if (
     ["stations", "categories", "zones", "products", "printers", "devices"].some(
@@ -600,14 +602,18 @@ it.each(["sidebar", "Back", "Back within Calendar", "loss of edit rights"])(
   },
 );
 it("Painted in opens its painter through the shell and Close returns to Periods", async () => {
-  const { el } = await mount();
-  await userEvent.click(
-    el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-group-operations]")!,
-  );
-  await userEvent.click(el.shadowRoot!.querySelector<HTMLElement>("[data-test=nav-periods]")!);
+  const department = "/venue-operations/department/restaurant";
+  const list = department + "/view/periods";
+  const { el } = await mount({
+    path: department,
+    waitForScreen: "dashboard-venue-operations-screen",
+  });
+  const tab = () => deep(el.shadowRoot!, 'button[data-key="periods"]');
+  await expect.poll(tab).toBeTruthy();
+  await userEvent.click(tab()!);
+  await expect.poll(() => location.pathname).toBe(list);
   const chip = () =>
-    el
-      .shadowRoot!.querySelector("periods-list")
+    deep(el.shadowRoot!, "periods-list")
       ?.shadowRoot?.querySelector("wt-data-table")
       ?.shadowRoot?.querySelector<HTMLAnchorElement>("a[data-painted-in]");
   await vi.waitFor(() => expect(chip()).toBeTruthy());
@@ -624,16 +630,16 @@ it("Painted in opens its painter through the shell and Close returns to Periods"
         "/opening-hours/view/season/season/spring/department/restaurant",
       ),
     );
-    expect(location.search).toBe("?back=/periods");
+    expect(location.search).toBe("?back=" + encodeURIComponent(list));
     expect(navigation).toHaveBeenCalledTimes(1);
     const painter = calendar(el).shadowRoot!.querySelector("season-painter")!;
     await vi.waitFor(() => expect(painter.shadowRoot?.querySelector("painter-frame")).toBeTruthy());
     const frame = painter.shadowRoot!.querySelector("painter-frame")!;
     await frame.updateComplete;
     await userEvent.click(frame.shadowRoot!.querySelector<HTMLElement>("[data-test=cancel]")!);
-    await vi.waitFor(() => expect(location.pathname).toBe("/periods"));
+    await vi.waitFor(() => expect(location.pathname).toBe(list));
     expect(back).toHaveBeenCalledTimes(1);
-    expect(el.shadowRoot!.querySelector("periods-list")).not.toBeNull();
+    await expect.poll(() => deep(el.shadowRoot!, "periods-list")).not.toBeNull();
   } finally {
     document.removeEventListener("click", preventNativeNavigation);
   }
@@ -940,7 +946,9 @@ const menusTable = (el: DashboardApp) =>
     .shadowRoot!.querySelector("dashboard-menus-screen")
     ?.shadowRoot?.querySelector("wt-data-table");
 const periodLink = (el: DashboardApp) =>
-  menusTable(el)?.shadowRoot?.querySelector<HTMLAnchorElement>('a[href="/periods/period/lunch"]');
+  menusTable(el)?.shadowRoot?.querySelector<HTMLAnchorElement>(
+    'a[href="/venue-operations/department/restaurant/view/periods/period/lunch"]',
+  );
 
 it("opens the exact period from Menus and follows changes passively while the list is open", async () => {
   const read = vi.fn(request);
@@ -960,9 +968,11 @@ it("opens the exact period from Menus and follows changes passively while the li
   await expect.poll(reads).toBe(first + 1);
 
   await userEvent.click(periodLink(el)!);
-  await expect.poll(() => location.pathname).toBe("/periods/period/lunch");
+  await expect
+    .poll(() => location.pathname)
+    .toBe("/venue-operations/department/restaurant/view/periods/period/lunch");
   const editor = () =>
-    el.shadowRoot!.querySelector("periods-list")?.shadowRoot?.querySelector("period-dialog");
+    deep(el.shadowRoot!, "periods-list")?.shadowRoot?.querySelector("period-dialog");
   await expect
     .poll(() => editor()?.shadowRoot?.querySelector<WtInput>("[name=name]")?.value)
     .toBe("Lunch");
@@ -977,7 +987,9 @@ it("opens the exact period from Menus and follows changes passively while the li
   await userEvent.click(
     editor()!.shadowRoot!.querySelector<HTMLElement>("wt-button[slot=cancel]")!,
   );
-  await expect.poll(() => location.pathname).toBe("/periods");
+  await expect
+    .poll(() => location.pathname)
+    .toBe("/venue-operations/department/restaurant/view/periods");
   history.back();
   await expect
     .poll(() =>

@@ -1450,27 +1450,35 @@ it.each([
   },
 );
 
-it("closes the day box before the navigation guard handles its Periods link", async () => {
-  const { el } = await mount("/opening-hours/view/week/show/all/week/2026-12-09");
-  await userEvent.click(dayName(el, "2026-12-09"));
-  await expect.poll(() => boxOpen(el)).toBe(true);
-  const guard = new NavigationGuard(window, {
-    isDirty: () => false,
-    request: async () => "proceeded",
-  });
-  onTestFinished(() => guard.dispose());
-  onTestFinished(captureAppLinks(el, (path) => path === "/periods"));
-  const write = guard.write.bind(guard);
-  const openDuringNavigation: boolean[] = [];
-  vi.spyOn(guard, "write").mockImplementation((url, replace) => {
-    if (new URL(url, location.href).pathname === "/periods") openDuringNavigation.push(boxOpen(el));
-    return write(url, replace);
-  });
-  const link = dayBox(el)!.querySelector<HTMLAnchorElement>('a[href="/periods"]')!;
-  await userEvent.click(link);
-  await expect.poll(() => location.pathname).toBe("/periods");
-  expect(openDuringNavigation).toEqual([false]);
-});
+it.each([
+  ["show/all", "/periods"],
+  ["department/rest", "/venue-operations/department/rest/view/periods"],
+])(
+  "closes the day box before the navigation guard handles its Periods link for %s",
+  async (filter, destination) => {
+    const { el } = await mount("/opening-hours/view/week/" + filter + "/week/2026-12-09");
+    await userEvent.click(dayName(el, "2026-12-09"));
+    await expect.poll(() => boxOpen(el)).toBe(true);
+    const guard = new NavigationGuard(window, {
+      isDirty: () => false,
+      request: async () => "proceeded",
+    });
+    onTestFinished(() => guard.dispose());
+    onTestFinished(captureAppLinks(el, (path) => path === destination));
+    const write = guard.write.bind(guard);
+    const openDuringNavigation: boolean[] = [];
+    vi.spyOn(guard, "write").mockImplementation((url, replace) => {
+      if (new URL(url, location.href).pathname === destination)
+        openDuringNavigation.push(boxOpen(el));
+      return write(url, replace);
+    });
+    const link = dayBox(el)!.querySelector<HTMLAnchorElement>('a[slot="station-action"]')!;
+    expect(link.getAttribute("href")).toBe(destination);
+    await userEvent.click(link);
+    await expect.poll(() => location.pathname).toBe(destination);
+    expect(openDuringNavigation).toEqual([false]);
+  },
+);
 
 it.each(["en", "es"])("groups stations with confirmed matching hours in %s", async (locale) => {
   setLocale(locale);

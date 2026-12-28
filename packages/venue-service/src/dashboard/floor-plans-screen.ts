@@ -58,7 +58,8 @@ import type {
 import "./floor-plan-set-delete-dialog.js";
 import { format } from "./hours-view.js";
 import { guideHref } from "./help-guide.js";
-import { periodPath, periodsPath } from "./opening-hours-paths.js";
+import { departmentPeriodsPath } from "./department-periods.js";
+import { periodsPath } from "./opening-hours-paths.js";
 import { refusalOf } from "./refusal.js";
 import { t } from "./strings.js";
 import { layoutPath } from "./zone-paths.js";
@@ -436,7 +437,7 @@ export class FloorPlansScreen extends LitElement {
     return set.isDefault ? html`<wt-lozenge>${t("floor_plans.default")}</wt-lozenge>` : nothing;
   }
 
-  private periods(set: FloorPlanSet) {
+  private periods(department: Department, set: FloorPlanSet) {
     if (!set.usedBy.length) return html`<span class="muted">${t("floor_plans.not_used")}</span>`;
     return html`<div class="chips">
       ${set.usedBy.map((period) => {
@@ -448,7 +449,9 @@ export class FloorPlansScreen extends LitElement {
           ><span>${period.name}</span>`;
         return this.readOnly
           ? html`<span class="chip">${content}</span>`
-          : html`<a class="chip" href=${periodPath(period.id)}>${content}</a>`;
+          : html`<a class="chip" href=${departmentPeriodsPath(department.id, period.id)}
+              >${content}</a
+            >`;
       })}
     </div>`;
   }
@@ -522,7 +525,7 @@ export class FloorPlansScreen extends LitElement {
             ${repeat(
               sets,
               (set) => set.id,
-              (set) => html`<td class="periods-cell">${this.periods(set)}</td>`,
+              (set) => html`<td class="periods-cell">${this.periods(department, set)}</td>`,
             )}
           </tr>
           ${repeat(

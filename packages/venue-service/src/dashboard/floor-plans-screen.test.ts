@@ -108,9 +108,11 @@ it("compares each set in a column with zone and period row headers", async () =>
     ["10 on the plan · 6 spare", "8 on the plan · 8 spare", "None on the plan · 16 spare"],
   ]);
   expect(rows[0]!.querySelector("a[data-colour=blue], a [data-colour=blue]")).not.toBeNull();
-  expect(rows[0]!.querySelector("a")?.getAttribute("href")).toBe("/periods/period/lunch");
+  expect(rows[0]!.querySelector("a")?.getAttribute("href")).toBe(
+    "/venue-operations/department/restaurant/view/periods/period/lunch",
+  );
   expect(rows[0]!.cells[2]!.querySelector("a")?.getAttribute("href")).toBe(
-    "/periods/period/dinner-period",
+    "/venue-operations/department/restaurant/view/periods/period/dinner-period",
   );
   const cell = rows[2]!.cells[2]!.querySelector("a")!;
   expect(cell.getAttribute("href")).toBe("/floor-plan/set/dinner/zone/terrace?back=%2Ffloor-plans");

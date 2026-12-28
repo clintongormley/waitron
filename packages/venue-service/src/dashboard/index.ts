@@ -19,7 +19,7 @@ import type { FloorPlansScreen } from "./floor-plans-screen.js";
 import "./floor-plans-screen.js";
 import { ModelWatches } from "./model-watch.js";
 import { QUERY_DEPENDENCIES } from "./live-queries.js";
-import { periodPath } from "./opening-hours-paths.js";
+import { departmentPeriodsPath } from "./department-periods.js";
 
 export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherScreen = {
   module: "venue-service",
@@ -105,7 +105,7 @@ export const VENUE_SERVICE_DASHBOARD: DashboardContribution & DashboardFurtherSc
                 periods.flatMap(({ id, department, period, zones }) => {
                   const link = {
                     periodId: period.id,
-                    ...(canEdit ? { href: periodPath(period.id) } : {}),
+                    ...(canEdit ? { href: departmentPeriodsPath(id, period.id) } : {}),
                   };
                   const label =
                     counts.get(period.name) === 1 ? period.name : department + ": " + period.name;

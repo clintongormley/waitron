@@ -1747,7 +1747,9 @@ it("while the offer to add to a same-named day is shown, the paint row and the C
   await settle(painter);
   expect(tick(painter, "2026-12-25").disabled).toBe(false);
   expect(
-    part(painter, "paint-row")!.querySelector('a.edit[href="/periods/period/p1"]'),
+    part(painter, "paint-row")!.querySelector(
+      'a.edit[href="/venue-operations/department/d1/view/periods/period/p1"]',
+    ),
   ).not.toBeNull();
   expect(paintButtons(part(painter, "paint-row")!).some((button) => button.disabled)).toBe(false);
 });

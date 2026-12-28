@@ -542,14 +542,18 @@ describe("menu period usage", () => {
               label: "Restaurant: Lunch",
               menuId: "m1",
               staffMenuIds: [],
-              ...(canEdit ? { href: "/periods/period/p1" } : {}),
+              ...(canEdit
+                ? { href: "/venue-operations/department/d1/view/periods/period/p1" }
+                : {}),
             },
             {
               periodId: "p2",
               label: "Dinner",
               menuId: "m1",
               staffMenuIds: [],
-              ...(canEdit ? { href: "/periods/period/p2" } : {}),
+              ...(canEdit
+                ? { href: "/venue-operations/department/d1/view/periods/period/p2" }
+                : {}),
             },
             {
               periodId: "q1",
@@ -557,14 +561,18 @@ describe("menu period usage", () => {
               menuId: "m1",
               ...(collectionAvailable ? { onlineMenuId: "pickup" } : {}),
               staffMenuIds: ["evening"],
-              ...(canEdit ? { href: "/periods/period/q1" } : {}),
+              ...(canEdit
+                ? { href: "/venue-operations/department/d3/view/periods/period/q1" }
+                : {}),
             },
             {
               periodId: "q1",
               label: "Bar: Lunch (Terrace)",
               menuId: "garden",
               staffMenuIds: [],
-              ...(canEdit ? { href: "/periods/period/q1" } : {}),
+              ...(canEdit
+                ? { href: "/venue-operations/department/d3/view/periods/period/q1" }
+                : {}),
             },
           ]);
       } finally {

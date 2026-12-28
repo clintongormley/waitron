@@ -43,7 +43,6 @@ import {
   hoursPath,
   openingHoursPath,
   openingHoursPathFields,
-  periodsPath,
   closeLinkedPainter,
   keepPainterOrigin,
   calendarReturn,
@@ -1466,7 +1465,7 @@ export class OpeningHoursScreen extends LitElement {
         this.view === "year" || this.view === "month"
           ? () => this.openWeekFromBox(open.date)
           : undefined,
-      openPeriods: () => this.writeAddress(new URL(periodsPath, location.href)),
+      openPeriods: (href) => this.writeAddress(new URL(href, location.href)),
     });
   }
   /** Focus left on the page by the box's Open this week goes to the date's name in the Week, which
