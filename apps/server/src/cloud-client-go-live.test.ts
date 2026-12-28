@@ -57,6 +57,8 @@ async function pending(automatic = true) {
     );
   return {
     ...f,
+    file,
+    saved,
     options,
     tick,
     finish,
@@ -338,4 +340,37 @@ it("releases the connection turn when shutdown interrupts a silent status read",
     release();
     await tick;
   }
+});
+
+it("refuses to contact Cloud without the saved confirming person", async () => {
+  const f = await pending();
+  const { file, saved } = f;
+  delete saved.goLive.confirmedBy;
+  await writeFile(file, JSON.stringify(saved));
+  await expect(f.tick()).rejects.toMatchObject({ code: "cloud.binding_conflict" });
+  expect(f.actions()).toEqual([]);
+});
+
+it("keeps the bell failure when completion returns no registration", async () => {
+  const f = await pending();
+  f.patchReply({ state: "awaiting_local", registration: undefined });
+  await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.actions()).toEqual(["status", "complete"]);
+});
+
+it("reports a changed source on Try again and retires the billing message on a different refusal", async () => {
+  const f = await pending();
+  const { file, saved } = f;
+  saved.goLive.businessConflict = "billing_business_change";
+  await writeFile(file, JSON.stringify(saved));
+  const client = createCloudConnection({
+    ...f.options,
+    preparation: { ...f.options.preparation, nodeId: randomUUID() },
+  });
+  await expect(client.refresh(undefined, undefined, async () => {})).rejects.toMatchObject({
+    code: "cloud.binding_conflict",
+  });
+  f.loseCompletion();
+  await expect(f.tick()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect((await createCloudConnection(f.options).status()).automaticGoLive).toBe("waiting");
 });

@@ -225,6 +225,16 @@ export function pairingKeyConflict(error: AppError) {
   return error.reason === "placement_conflict" || error.reason === "binding_conflict";
 }
 
+export function pairingRefusal(error: unknown) {
+  return (
+    error instanceof AppError &&
+    error.code === "cloud.binding_conflict" &&
+    (pairingKeyConflict(error) ||
+      error.reason === "billing_business_change" ||
+      error.reason === "business_match_ambiguous")
+  );
+}
+
 export async function finishAutomaticPairing(
   state: SavedCloudState,
   checkPrimary: () => Promise<void>,
@@ -269,8 +279,17 @@ export async function finishAutomaticPairing(
       if (!state.view.registration) throw new AppError("cloud.unavailable", {});
     }
   } catch (error) {
+    if (!(error instanceof AppError)) throw error;
     if (
-      error instanceof AppError &&
+      !checking &&
+      error.code === "cloud.unavailable" &&
+      attempt.businessConflict &&
+      !state.view?.registration
+    ) {
+      delete attempt.businessConflict;
+      await save(state);
+    }
+    if (
       (error.reason === "billing_business_change" || error.reason === "business_match_ambiguous") &&
       attempt.businessConflict !== error.reason
     ) {
@@ -280,7 +299,6 @@ export async function finishAutomaticPairing(
     // At expiry a refused complete can still be renewed by the next signed status.
     if (
       !attempt.refused &&
-      error instanceof AppError &&
       ((checking && error.code === "cloud.request_unavailable") || pairingKeyConflict(error))
     ) {
       delete attempt.businessConflict;

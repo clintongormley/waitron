@@ -20,6 +20,7 @@ import {
 import {
   finishAutomaticPairing,
   pairingKeyConflict,
+  pairingRefusal,
   requestPairing,
   leaveEndedPairing,
   newPairing,
@@ -798,8 +799,7 @@ export function createCloudConnection(input: CloudConnectionOptions) {
             try {
               await finishAutomaticPairing(state, checkPrimary, exchange, savePairing, signal);
             } catch (error) {
-              if (authorize && error instanceof AppError && error.code === "cloud.binding_conflict")
-                return project(state);
+              if (authorize && pairingRefusal(error)) return project(state);
               throw error;
             }
           }
