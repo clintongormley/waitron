@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { useLocale } from "../testing/locale-setup.js";
 import { LiveData } from "@waitron/dashboard-kit";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -776,7 +777,7 @@ describe("my-schedule-screen — dropdowns that keep their choice", () => {
       expect(
         el.shadowRoot!.querySelector<HTMLElement & { error: string }>(`[data-test=cover-${field}]`)!
           .error,
-      ).toBe(t(`myschedule.cover_${field as "shift" | "colleague"}_required`));
+      ).toBe(EMPTY_REQUIRED);
     },
   );
 

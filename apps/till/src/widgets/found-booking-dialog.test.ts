@@ -1,7 +1,7 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { formatMoney } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
 import { deferred } from "../../test/clock-app.js";
 import { TillApi } from "../api/client.js";
 import type { FoundBooking } from "../api/find-bill-types.js";
@@ -218,6 +218,23 @@ it("sends only what changed, the date with a new time, and offers this device's 
       body: { bookingDate: "2027-01-09", bookingTime: "20:30", partySize: 6, tableId: null },
     },
   ]);
+});
+
+it.each([
+  ["bookingTime", "Enter a valid time."],
+  ["bookingDate", "Enter a valid date."],
+] as const)("explains a partially typed %s on submission", async (name, message) => {
+  const { el } = await opened();
+  await changing(el);
+  send(field(el, "wt-input", name), "wt-change", { value: "" });
+  await el.updateComplete;
+  const root = field(el, "wt-input", name).shadowRoot!;
+  const input = root.querySelector("input")!;
+  input.focus();
+  await userEvent.keyboard("1");
+  expect(input.validity.badInput).toBe(true);
+  await press(el, "save");
+  await vi.waitFor(() => expect(root.querySelector("[data-error]")?.textContent).toBe(message));
 });
 
 it("marks a missing date on Save and sends a corrected date with its time", async () => {

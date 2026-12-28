@@ -145,8 +145,6 @@ export const galicianHours = {
   "myschedule.cover_shift": "Que quenda",
   "myschedule.cover_colleague": galicianScheduleWords.coverColleague,
   "myschedule.cover_submit": galicianScheduleWords.coverSubmit,
-  "myschedule.cover_shift_required": "Escolle unha quenda.",
-  "myschedule.cover_colleague_required": "Escolle unha persoa do equipo.",
   "myschedule.absences_title": "As miñas ausencias",
   "myschedule.absences_empty": galicianScheduleWords.absencesEmpty,
   "myschedule.absence_title": "Solicita unha ausencia",
@@ -155,7 +153,5 @@ export const galicianHours = {
   "myschedule.absence_to": "Ata",
   "myschedule.absence_note": "Nota (opcional)",
   "myschedule.absence_submit": "Solicita unha ausencia",
-  "myschedule.absence_from_required": "Escolle o primeiro día.",
-  "myschedule.absence_to_required": "Escolle o último día.",
   "myschedule.absence_to_before_from": galicianScheduleWords.absenceToBeforeFrom,
 };

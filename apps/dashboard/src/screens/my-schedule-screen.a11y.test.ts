@@ -1,9 +1,9 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, expectNoA11yViolations, mountWidget } from "../widgets/test-helpers.js";
 import "./my-schedule-screen.js";
-import { t } from "../i18n/t.js";
 import { codeMessage } from "../i18n/codes.js";
 import type { MyScheduleScreen } from "./my-schedule-screen.js";
 import type { DashboardApi } from "../api/client.js";
@@ -139,10 +139,10 @@ describe.each(["light", "dark"] as const)("my-schedule-screen a11y (%s theme)", 
     expect(
       root.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[data-test=cover-colleague]")!
         .error,
-    ).toBe(t("myschedule.cover_colleague_required"));
+    ).toBe(EMPTY_REQUIRED);
     expect(
       root.querySelector<HTMLElementTagNameMap["wt-input"]>("[data-test=abs-from]")!.error,
-    ).toBe(t("myschedule.absence_from_required"));
+    ).toBe(EMPTY_REQUIRED);
     await expectNoA11yViolations(host);
     await chooseOption(root.querySelector("[data-test=cover-colleague]")!, "col1");
     await el.updateComplete;

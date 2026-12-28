@@ -201,20 +201,20 @@ it("requires an explicit choice and sends the chosen replacement or closure", as
 it("gives the disabled Delete button a description for both incomplete choices", async () => {
   const el = await mount(impactOf({ seasons: ["Winter"] }));
   const button = confirm(el);
-  const hint = () => el.shadowRoot!.getElementById("delete-choice-hint");
+  const body = () => el.shadowRoot!.querySelector(".body")!.textContent;
   await button.updateComplete;
-  expect(hint()?.textContent).toBe("Choose what happens to the hours to enable Delete.");
+  expect(body()).not.toContain("Choose what happens to the hours to enable Delete.");
   await expect
     .element(button.shadowRoot!.querySelector("button")!)
     .toHaveAccessibleDescription("Choose what happens to the hours to enable Delete.");
   el.shadowRoot!.querySelector<HTMLInputElement>("#transfer-hours")!.click();
   await el.updateComplete;
-  expect(hint()?.textContent).toBe("Choose a replacement period to enable Delete.");
+  expect(body()).not.toContain("Choose a replacement period to enable Delete.");
   await expect
     .element(button.shadowRoot!.querySelector("button")!)
     .toHaveAccessibleDescription("Choose a replacement period to enable Delete.");
   await choose(el, "p2");
-  expect(hint()).toBeNull();
+  expect(body()).not.toContain("Choose a replacement period to enable Delete.");
   await expect.element(button.shadowRoot!.querySelector("button")!).toHaveAccessibleDescription("");
 });
 

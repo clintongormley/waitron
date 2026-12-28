@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -217,7 +218,12 @@ export class FloorPlanAddTables extends LitElement {
     const count = wholeWithin(form.count, 1, MAX_TABLES);
     const seatsValid = form.seats.trim() === "" || wholeWithin(form.seats, 0, MAX_SEATS) !== null;
     const errors: AddErrors = {
-      count: count === null ? t("floor_plan_editor.count_invalid") : "",
+      count:
+        form.count.trim() === ""
+          ? EMPTY_REQUIRED
+          : count === null
+            ? t("floor_plan_editor.count_invalid")
+            : "",
       seats: seatsValid ? "" : t("floor_plan_editor.seats_invalid"),
       prefix: "",
       names: form.names.map(() => ""),
@@ -246,14 +252,14 @@ export class FloorPlanAddTables extends LitElement {
       const used = this.#used();
       errors.names = form.names.map((name) => {
         const label = name.trim();
-        if (label === "") return t("floor_plan_editor.name_missing");
+        if (label === "") return EMPTY_REQUIRED;
         if (used.has(label)) return codeMessage("table.label_taken");
         used.add(label);
         return "";
       });
       errors.shortNames = form.shortNames.map((typed, i) => {
         const shortName = typed.trim();
-        if (shortName === "") return t("floor_plan_editor.short_name_missing");
+        if (shortName === "") return EMPTY_REQUIRED;
         if (shortNameLength(shortName) > SHORT_NAME_MAX)
           return t("floor_plan_editor.short_name_too_long");
         if (refusesShortNamePlus(shortName)) return t("floor_plan_editor.short_name_plus");

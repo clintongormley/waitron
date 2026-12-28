@@ -5,6 +5,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   type DraftScope,
@@ -341,13 +342,13 @@ export class RoutingCellEditor extends LitElement {
     const lines = new Map<number, { periods?: string; target?: string }>();
     for (const line of this.draft.lines) {
       const errors = {
-        ...(line.periodIds.length === 0 ? { periods: t("routing.periods_required") } : {}),
-        ...(line.target === "" ? { target: t("routing.station_required") } : {}),
+        ...(line.periodIds.length === 0 ? { periods: EMPTY_REQUIRED } : {}),
+        ...(line.target === "" ? { target: EMPTY_REQUIRED } : {}),
       };
       if (errors.periods || errors.target) lines.set(line.id, errors);
     }
     return {
-      ...(this.draft.target === "" ? { target: t("routing.station_required") } : {}),
+      ...(this.draft.target === "" ? { target: EMPTY_REQUIRED } : {}),
       lines,
     };
   }

@@ -6,13 +6,15 @@ import {
   baseStyles,
   draftScopeFor,
   saveActionState,
+  EMPTY_REQUIRED,
   FormFeedback,
   submitOnEnter,
   type DraftScope,
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import { codeMessage, codeOf } from "@waitron/dashboard-kit";
+import { hoursText } from "@waitron/workforce/hours-strings";
+import { codeMessage, codeOf, currentLocale } from "@waitron/dashboard-kit";
 import { areaKey, blockSpan } from "../slots.js";
 import type { RotaWeek } from "../staffing-types.js";
 import type { StaffingApi } from "./client.js";
@@ -133,7 +135,7 @@ export class ShiftEditDialog extends LitElement {
     }
   }
   private ownError(field: Field): string {
-    if (!this.draft[field]) return t(`staffing.shift.invalid_${field}`);
+    if (!this.draft[field]) return EMPTY_REQUIRED;
     if (
       field === "area" &&
       !this.week.areas.some((a) => a.active && areaKey(a.area) === this.draft.area)
@@ -373,6 +375,7 @@ export class ShiftEditDialog extends LitElement {
               (f) =>
                 html`<wt-input
                   type="time"
+                  .badInputMessage=${hoursText(currentLocale(), "attendance.time_required")}
                   .step=${900}
                   required
                   name=${f}

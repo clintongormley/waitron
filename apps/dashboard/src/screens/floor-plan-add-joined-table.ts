@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import {
@@ -185,25 +186,23 @@ export class FloorPlanAddJoinedTable extends LitElement {
 
   #errors(form: JoinedForm): JoinedErrors {
     const label = form.name.trim();
+    const parts = this.#parts(form).length;
     const used = new Set([...this.draft.tables.map((t) => t.label.trim()), ...this.takenElsewhere]);
     return {
-      name:
-        label === ""
-          ? t("floor_plan_editor.name_missing")
-          : used.has(label)
-            ? codeMessage("table.label_taken")
-            : "",
+      name: label === "" ? EMPTY_REQUIRED : used.has(label) ? codeMessage("table.label_taken") : "",
       shortName: this.#shortNameError(form.shortName.trim()),
       seats:
-        wholeWithin(form.seats, 1, MAX_SEATS) === null
-          ? t("floor_plan_editor.joined_seats_invalid")
-          : "",
-      parts: this.#parts(form).length < 2 ? t("floor_plan_editor.parts_too_few") : "",
+        form.seats.trim() === ""
+          ? EMPTY_REQUIRED
+          : wholeWithin(form.seats, 1, MAX_SEATS) === null
+            ? t("floor_plan_editor.joined_seats_invalid")
+            : "",
+      parts: parts === 0 ? EMPTY_REQUIRED : parts < 2 ? t("floor_plan_editor.parts_too_few") : "",
     };
   }
 
   #shortNameError(shortName: string): string {
-    if (shortName === "") return t("floor_plan_editor.short_name_missing");
+    if (shortName === "") return EMPTY_REQUIRED;
     if (shortNameLength(shortName) > SHORT_NAME_MAX)
       return t("floor_plan_editor.short_name_too_long");
     if (refusesShortNamePlus(shortName)) return t("floor_plan_editor.short_name_plus");

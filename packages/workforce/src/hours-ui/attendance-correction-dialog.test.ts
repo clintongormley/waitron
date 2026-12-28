@@ -1130,7 +1130,7 @@ it("saves just the second shift's departments without asking the worker or requi
 
 it.each([
   ["attendanceTime4", "20", "Enter a valid time."],
-  ["attendanceDate4", "{Backspace}", "Choose a valid date."],
+  ["attendanceDate4", "{Backspace}", "Enter a valid date."],
 ])("explains incomplete input in %s", async (name, keys, sentence) => {
   const { el } = await mount({ managerDay: { name: "Javier", view: dayWithShifts() } });
   await page.getByRole("button", { name: "Add a shift" }).click();

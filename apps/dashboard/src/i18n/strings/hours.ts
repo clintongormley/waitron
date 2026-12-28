@@ -15,7 +15,7 @@ export const catalanHours = {
     "Aquesta versió omet els motius en text lliure i les dades de contacte. Conserva els noms i les referències dels registres.",
   "attendance_export.format": "Format",
   "attendance_export.download": "Descarrega",
-  "attendance_export.invalid_date": "La data no és vàlida.",
+  "attendance_export.invalid_date": hoursText("ca-ES", "attendance.date_required"),
   "attendance_export.invalid_range": "La data final ha de ser posterior a la inicial.",
   "attendance_export.invalid_person": "La persona seleccionada no és d’aquest centre de treball.",
   "attendance_export.invalid_choice": "L’opció no és vàlida.",
@@ -134,8 +134,6 @@ export const catalanHours = {
   "myschedule.cover_shift": "Quin torn",
   "myschedule.cover_colleague": "Ofereix a",
   "myschedule.cover_submit": "Demana un canvi",
-  "myschedule.cover_shift_required": "Falta triar un torn.",
-  "myschedule.cover_colleague_required": "Falta triar una persona de l’equip.",
   "myschedule.absences_title": "Les meves absències",
   "myschedule.absences_empty": "No tens absències registrades",
   "myschedule.absence_title": "Sol·licita una absència",
@@ -144,8 +142,6 @@ export const catalanHours = {
   "myschedule.absence_to": "Fins a",
   "myschedule.absence_note": "Nota (opcional)",
   "myschedule.absence_submit": "Sol·licita una absència",
-  "myschedule.absence_from_required": "Falta el primer dia.",
-  "myschedule.absence_to_required": "Falta l’últim dia.",
   "myschedule.absence_to_before_from": "L’últim dia no pot ser anterior al primer.",
   "attendance.no_times": hoursText("ca-ES", "attendance.no_times"),
   "attendance.author_automatic": hoursText("ca-ES", "attendance.author_automatic"),
@@ -160,6 +156,7 @@ export const catalanHours = {
 };
 
 export const valencianHours = {
+  "attendance_export.invalid_date": hoursText("ca-ES-valencia", "attendance.date_required"),
   "approvals.remove_one": "Torn que es llevarà:",
   "approvals.remove_many": "Torns que es llevaran:",
   "approvals.keep_one": "Ja començat, es manté:",

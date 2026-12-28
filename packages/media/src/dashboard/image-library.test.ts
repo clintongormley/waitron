@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { mediaTestReference, useMediaPresentations } from "@waitron/ui/src/test-helpers.js";
 import { invalidateMediaImages } from "@waitron/ui/src/live-media-image.js";
 import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
@@ -1510,7 +1511,7 @@ it("focuses the default-language name when an edit is saved without one", async 
       nameInput("es").shadowRoot!.querySelector("input"),
     ),
   );
-  expect(nameInput("es").error).toBe("This field is required.");
+  expect(nameInput("es").error).toBe(EMPTY_REQUIRED);
 });
 
 it("re-checks every change after a failed submission, and Save works again once fixed", async () => {
@@ -1536,7 +1537,7 @@ it("re-checks every change after a failed submission, and Save works again once 
 
   field("name-es", " ");
   await el.updateComplete;
-  expect(nameInput("es").error).toBe("This field is required.");
+  expect(nameInput("es").error).toBe(EMPTY_REQUIRED);
   expect(await bottomOf()).toBe("");
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 });
@@ -1725,7 +1726,7 @@ it("keeps the request refusal visible alongside an inline name error", async () 
   field("name-es", "");
   await el.updateComplete;
   expect(await bottomOf()).toBe(refused);
-  expect(nameInput("es").error).toBe("This field is required.");
+  expect(nameInput("es").error).toBe(EMPTY_REQUIRED);
   expect(saveButton().hasAttribute("disabled")).toBe(true);
 });
 

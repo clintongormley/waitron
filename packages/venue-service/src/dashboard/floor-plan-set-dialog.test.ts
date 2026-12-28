@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, EMPTY_REQUIRED } from "@waitron/ui";
 import { casaMarina } from "./floor-plans-fixture.js";
 import type { FloorPlanSetDialog, FloorPlanSetSave } from "./floor-plan-set-dialog.js";
 import "./floor-plan-set-dialog.js";
@@ -70,7 +70,7 @@ it("explains an invalid copy source beside the field", async () => {
   save(el).click();
   await el.updateComplete;
   expect(saves).toEqual([]);
-  expect(field(el, "fromSetId")!.error).toBe("Choose a set to start from.");
+  expect(field(el, "fromSetId")!.error).toBe(EMPTY_REQUIRED);
   expect(field(el, "name")!.error).toBe("");
   expect(bottom(el)).toBe("");
   expect(save(el).disabled).toBe(true);
@@ -83,7 +83,7 @@ it("explains an invalid copy source beside the field", async () => {
   expect(bottom(el)).toBe("");
   expect(save(el).disabled).toBe(false);
   await change(el, "name", " ");
-  expect(field(el, "name")!.error).toBe("Enter a name.");
+  expect(field(el, "name")!.error).toBe(EMPTY_REQUIRED);
 });
 
 it("a department's first set asks no Start from and sends no fromSetId", async () => {
@@ -107,8 +107,14 @@ it("offers the department's sets, preselects its default and explains the copy",
   expect(from.value).toBe("standard");
   expect(from.options.map(({ value }) => value)).toEqual(["standard", "dinner", "private"]);
   await change(el, "fromSetId", "dinner");
+  expect(save(el).disabled).toBe(false);
+  expect(save(el).variant).toBe("primary");
+  save(el).click();
+  await el.updateComplete;
+  expect(saves).toEqual([]);
+  expect(field(el, "name")!.error).toBe(EMPTY_REQUIRED);
   expect(save(el).disabled).toBe(true);
-  expect(save(el).variant).toBe("secondary");
+  expect(save(el).variant).toBe("primary");
   await change(el, "name", "Brunch");
   save(el).click();
   expect(saves).toEqual([
@@ -218,7 +224,7 @@ it("reopens Copy quietly after Add was refused by its own checks", async () => {
   await change(el, "fromSetId", "");
   save(el).click();
   await el.updateComplete;
-  expect(field(el, "fromSetId")!.error).toBe("Choose a set to start from.");
+  expect(field(el, "fromSetId")!.error).toBe(EMPTY_REQUIRED);
   el.open = false;
   await el.updateComplete;
   el.mode = "copy";

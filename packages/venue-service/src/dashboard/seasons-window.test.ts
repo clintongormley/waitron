@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { setLocale } from "@waitron/dashboard-kit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, EMPTY_REQUIRED } from "@waitron/ui";
 import type { OpeningHoursApi } from "./opening-hours-client.js";
 import type { SeasonsWindow } from "./seasons-window.js";
 import "./seasons-window.js";
@@ -204,14 +204,29 @@ it("marks a new season's missing name and start and focuses the first invalid fi
   const el = await mount("", saveSeasons);
   await change(el, "colour", "red");
   await press(el);
-  expect(field(el, "name").error).toBe("Enter a name.");
-  expect(root(el).querySelector("[data-error=startsOn]")!.textContent).toBe(
-    "Choose a day and a month.",
-  );
+  expect(field(el, "name").error).toBe(EMPTY_REQUIRED);
+  for (const part of ["day", "month"]) expect(field(el, part).hasAttribute("invalid")).toBe(true);
+  const label = root(el).querySelector("#season-start-label")!;
+  expect(label.parentElement!.getAttribute("aria-invalid")).toBe("true");
+  expect(getComputedStyle(label).color).toBe(getComputedStyle(label.querySelector("span")!).color);
+  expect(root(el).querySelector("[data-error=startsOn]")).toBeNull();
+  expect(root(el).querySelector('[role="group"][aria-describedby]')).toBeNull();
   expect(bottom(el)).toBe("");
   expect(save(el).disabled).toBe(true);
   expect(saveSeasons).not.toHaveBeenCalled();
   await expect.poll(() => root(el).activeElement).toBe(field(el, "name"));
+});
+
+it.each(["day", "month"])("marks and focuses only the missing %s", async (missing) => {
+  const el = await mount("");
+  await change(el, "name", "High summer");
+  const filled = missing === "day" ? "month" : "day";
+  await change(el, filled, filled === "month" ? "03" : "1");
+  await press(el);
+  expect(root(el).querySelector("[data-error=startsOn]")).toBeNull();
+  expect(field(el, filled).hasAttribute("invalid")).toBe(false);
+  expect(field(el, missing).hasAttribute("invalid")).toBe(true);
+  await expect.poll(() => root(el).activeElement).toBe(field(el, missing));
 });
 it.each([
   ["name", "Winter", "Another season has this name."],

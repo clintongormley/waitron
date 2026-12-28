@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import { chooseOption } from "@waitron/ui/src/test-helpers.js";
@@ -242,14 +243,14 @@ describe("the forms contract", () => {
     expect(["abs-kind", "abs-note"].map(required)).toEqual([false, false]);
   });
 
-  it("a cover press with no shift marks it, says so below, focuses it and sends nothing; choosing it lets the press send", async () => {
+  it("a cover press with no shift marks it silently, focuses it and sends nothing; choosing it lets the press send", async () => {
     const { el, api } = await mountLoaded();
     await choose(el, "cover-colleague", "col1");
     expect(await state(el, "cover-submit")).toEqual(ready);
     await press(el, "cover-submit");
     await settle(el);
     expect(api.requestSwap).not.toHaveBeenCalled();
-    expect(fieldError(el, "cover-shift")).toBe(t("myschedule.cover_shift_required"));
+    expect(fieldError(el, "cover-shift")).toBe(EMPTY_REQUIRED);
     expect(fieldError(el, "cover-colleague")).toBe("");
     expect(actions(el, "cover").error).toBe("");
     expect(actions(el, "request-absence").error).toBe("");
@@ -279,14 +280,46 @@ describe("the forms contract", () => {
     await settle(el);
     expect(api.requestSwap).not.toHaveBeenCalled();
     expect(fieldError(el, "cover-shift")).toBe("");
-    expect(fieldError(el, "cover-colleague")).toBe(t("myschedule.cover_colleague_required"));
+    expect(fieldError(el, "cover-colleague")).toBe(EMPTY_REQUIRED);
     await vi.waitFor(() => expect(focused(el)).toBe("cover-colleague"));
     await choose(el, "cover-colleague", "col1");
     expect(fieldError(el, "cover-colleague")).toBe("");
     await choose(el, "cover-colleague", "");
-    expect(fieldError(el, "cover-colleague")).toBe(t("myschedule.cover_colleague_required"));
+    expect(fieldError(el, "cover-colleague")).toBe(EMPTY_REQUIRED);
     expect(actions(el, "cover").error).toBe("");
     expect(await state(el, "cover-submit")).toEqual(blocked);
+  });
+
+  it("shows a partially typed date’s explanation above the request button", async ({
+    onTestFinished,
+  }) => {
+    const { innerWidth, innerHeight } = window;
+    onTestFinished(() => page.viewport(innerWidth, innerHeight));
+    await page.viewport(390, 844);
+    const { el } = await mountLoaded();
+    await choose(el, "abs-kind", "sick_leave");
+    const root = q<HTMLElement>(el, "[data-test=abs-from]")!.shadowRoot!;
+    const input = root.querySelector("input")!;
+    await userEvent.click(input);
+    await userEvent.keyboard("1");
+    expect(input.validity.badInput).toBe(true);
+    await press(el, "abs-submit");
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid date."),
+    );
+    const kind = q<HTMLElement>(el, "[data-test=abs-kind]")!;
+    const from = root.host.getBoundingClientRect();
+    const type = kind.getBoundingClientRect();
+    // A wrapped field starts a new row at the left edge.
+    if (from.left === type.left) expect(from.top).toBeGreaterThanOrEqual(type.bottom);
+    else expect(from.top).toBe(type.top);
+    await vi.waitFor(() =>
+      expect(
+        root.querySelector("[data-error]")!.getBoundingClientRect().bottom,
+      ).toBeLessThanOrEqual(actions(el, "request-absence").getBoundingClientRect().top),
+    );
+    await page.viewport(1280, 844);
+    expect(root.host.getBoundingClientRect().top).toBe(kind.getBoundingClientRect().top);
   });
 
   it("an absence press with no dates marks both, focuses From and sends nothing; filling them lets the press send", async () => {
@@ -295,8 +328,8 @@ describe("the forms contract", () => {
     await press(el, "abs-submit");
     await settle(el);
     expect(api.requestAbsence).not.toHaveBeenCalled();
-    expect(fieldError(el, "abs-from")).toBe(t("myschedule.absence_from_required"));
-    expect(fieldError(el, "abs-to")).toBe(t("myschedule.absence_to_required"));
+    expect(fieldError(el, "abs-from")).toBe(EMPTY_REQUIRED);
+    expect(fieldError(el, "abs-to")).toBe(EMPTY_REQUIRED);
     expect(actions(el, "request-absence").error).toBe("");
     expect(actions(el, "cover").error).toBe("");
     await vi.waitFor(() => expect(focused(el)).toBe("abs-from"));
@@ -304,7 +337,7 @@ describe("the forms contract", () => {
 
     await type(el, "abs-from", "2026-06-01");
     expect(fieldError(el, "abs-from")).toBe("");
-    expect(fieldError(el, "abs-to")).toBe(t("myschedule.absence_to_required"));
+    expect(fieldError(el, "abs-to")).toBe(EMPTY_REQUIRED);
     expect(await state(el, "abs-submit")).toEqual(blocked);
     await type(el, "abs-to", "2026-06-03");
     expect(fieldError(el, "abs-to")).toBe("");

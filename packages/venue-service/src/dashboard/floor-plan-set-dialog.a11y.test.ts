@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, describe, expect, test } from "vitest";
 import { setLocale } from "@waitron/dashboard-kit";
 import { cleanup, host } from "@waitron/ui/src/test-helpers.js";
@@ -40,7 +41,7 @@ describe.each(["light", "dark"] as const)("Floor plan set dialog (%s)", (theme) 
         expect(
           el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-combobox"]>("[name=fromSetId]")!
             .error,
-        ).toBe("Choose a set to start from.");
+        ).toBe(EMPTY_REQUIRED);
       }
       if (state === "refused") {
         await change("name", "Standard");

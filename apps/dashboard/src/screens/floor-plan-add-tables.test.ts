@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { proposeShortName } from "@waitron/shared";
 import { afterEach, beforeEach, expect, it, onTestFinished } from "vitest";
 import { page } from "vitest/browser";
@@ -245,12 +246,12 @@ it("a custom name used in another zone, or twice in the batch, is refused the sa
   expect(changes).toEqual([]);
 });
 
-it("an empty custom name asks for a name", async () => {
+it("an empty custom name is marked silently", async () => {
   const el = await openAdd();
   const { changes } = listen(el);
   await setNames(el, ["Patio 1", " "]);
   await pressAdd(el);
-  expect(nameFields(el)[1]!.error).toBe("Enter a name.");
+  expect(nameFields(el)[1]!.error).toBe(EMPTY_REQUIRED);
   expect(formError(el)).toBe("");
   expect(addAction(el, "add-confirm").disabled).toBe(true);
   expect(changes).toEqual([]);
@@ -262,7 +263,9 @@ it("a count outside 1 to 100 is refused beside its field", async () => {
   for (const value of ["", "0", "101", "2.5"]) {
     await set(el, addField(el, "table-count"), value);
     await pressAdd(el);
-    expect(addField(el, "table-count").error).toBe("Enter 1 to 100.");
+    expect(addField(el, "table-count").error).toBe(
+      value === "" ? EMPTY_REQUIRED : "Enter 1 to 100.",
+    );
     expect(addAction(el, "add-confirm").disabled).toBe(true);
   }
   await set(el, addField(el, "table-count"), "100");
@@ -435,7 +438,7 @@ it("a custom short name blank, too long, used by the draft or twice in the batch
   await setNames(el, ["Patio 1"]);
   await set(el, shortNameFields(el)[0]!, "");
   await pressAdd(el);
-  expect(shortNameFields(el)[0]!.error).toBe("Enter a short name.");
+  expect(shortNameFields(el)[0]!.error).toBe(EMPTY_REQUIRED);
   expect(formError(el)).toBe("");
   await set(el, shortNameFields(el)[0]!, "ABCDEF");
   expect(shortNameFields(el)[0]!.error).toBe("Enter up to 5 characters.");

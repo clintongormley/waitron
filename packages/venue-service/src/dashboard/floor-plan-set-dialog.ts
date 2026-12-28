@@ -4,6 +4,7 @@ import { customElement, property, state } from "lit/decorators.js";
 import {
   baseStyles,
   draftScopeFor,
+  EMPTY_REQUIRED,
   FormFeedback,
   saveActionState,
   submitOnEnter,
@@ -137,9 +138,9 @@ export class FloorPlanSetDialog extends LitElement {
   }
   private get ownErrors(): Partial<Record<Field, string>> {
     const errors: Partial<Record<Field, string>> = {};
-    if (!this.input.name) errors.name = t("menu.name_required");
+    if (!this.input.name) errors.name = EMPTY_REQUIRED;
     if (this.asksStartFrom && !this.department!.sets.some(({ id }) => id === this.draft.fromSetId))
-      errors.fromSetId = t("floor_plans.start_from_required");
+      errors.fromSetId = EMPTY_REQUIRED;
     return errors;
   }
   private get shownFields(): readonly Field[] {
@@ -232,7 +233,7 @@ export class FloorPlanSetDialog extends LitElement {
     const s = saveActionState(this.scope);
     const adding = this.mode === "add";
     const copyHint = t("floor_plans.start_from_hint");
-    const waiting = Boolean(this.unavailable) || (adding && (!this.department || !this.input.name));
+    const waiting = Boolean(this.unavailable) || (adding && !this.department);
     const bottom =
       this.refusal && this.refusalField() === undefined
         ? this.refusal.code === "floor_plan_set.not_found"

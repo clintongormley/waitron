@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { userEvent } from "vitest/browser";
 import type { LitElement } from "lit";
-import { applyTokens } from "@waitron/ui";
+import { applyTokens, EMPTY_REQUIRED } from "@waitron/ui";
 import { codeMessage, setLocale } from "@waitron/dashboard-kit";
 import { rotaWeek } from "../testing/rota-fixture.js";
 import { STAFFING_STRINGS } from "./strings.js";
@@ -144,14 +145,31 @@ it("assigns an unlinked shift through a patch and closes after writing", async (
     endsAt: "17:00",
   });
 });
+it.each(["startsAt", "endsAt"] as const)(
+  "explains a partially typed %s on submission",
+  async (name) => {
+    await mount(false);
+    await change(name === "startsAt" ? "endsAt" : "startsAt", "10:00");
+    const root = field(name).shadowRoot!;
+    const input = root.querySelector("input")!;
+    input.focus();
+    await userEvent.keyboard("1");
+    expect(input.validity.badInput).toBe(true);
+    button("save").click();
+    await vi.waitFor(() =>
+      expect(root.querySelector("[data-error]")?.textContent).toBe("Enter a valid time."),
+    );
+  },
+);
+
 it("marks missing fields after an invalid attempt, then lets a server refusal retry without another edit", async () => {
   const api = await mount(false);
   await change("startsAt", "09:00");
   button("save").click();
   await el.updateComplete;
-  expect(field("area").error).toBeTruthy();
-  expect(field("staffRoleId").error).toBeTruthy();
-  expect(field("endsAt").error).toBeTruthy();
+  expect(field("area").error).toBe(EMPTY_REQUIRED);
+  expect(field("staffRoleId").error).toBe(EMPTY_REQUIRED);
+  expect(field("endsAt").error).toBe(EMPTY_REQUIRED);
   await vi.waitFor(() => expect(el.shadowRoot!.activeElement).toBe(field("area")));
   expect(button("save").disabled).toBe(true);
   expect(el.shadowRoot!.querySelector("wt-form-actions")!.error).toBe("");

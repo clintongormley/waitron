@@ -1,3 +1,4 @@
+import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import { page, userEvent } from "vitest/browser";
 import "@waitron/dashboard-modules";
@@ -186,6 +187,7 @@ it("a blank short name is marked at Save and holds Save until filled", async () 
   await change(el, patchTable(moved, "m2", { shortName: "" }));
   await press(el, "save");
   expect(el.fieldError).toEqual({ key: "m2", field: "shortName", message: "Enter a short name." });
+  expect(panelField(el, "short-name").error).toBe(EMPTY_REQUIRED);
   expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
   await change(el, patchTable(moved, "m2", { shortName: "T2" }));
@@ -797,6 +799,8 @@ it("Save with a joined table of one part marks it and keeps Save disabled until 
   });
   expect(message(el)).toBe("1 field is not valid.");
   expect(button(el, "save").disabled).toBe(true);
+  await change(el, setParts(start, "long", []));
+  expect(panelField(el, "made-of").error).toBe(EMPTY_REQUIRED);
   await change(el, setParts(start, "long", ["c3", "c4"]));
   expect(el.fieldError).toBeNull();
   expect(message(el)).toBe("");
@@ -842,6 +846,7 @@ it("an empty name is told in Spanish", async () => {
   await change(el, renamed(opened(), "m2", ""));
   await press(el, "save");
   expect(el.fieldError?.message).toBe("Escribe un nombre.");
+  expect(panelField(el, "table-name").error).toBe(EMPTY_REQUIRED);
 });
 
 it("a repeated name stops the save the same way", async () => {
@@ -1037,6 +1042,30 @@ const panelField = (el: FloorPlanEditor, name: string) =>
   tablePanel(el).shadowRoot!.querySelector<HTMLElement & { error: string; value: string }>(
     `[name=${name}]`,
   )!;
+
+it("marks all blank names on the selected table and focuses the first on Save", async () => {
+  await wide();
+  const el = await open(stubApi());
+  await change(el, patchTable(opened(), "m2", { label: " ", shortName: "" }));
+  await press(el, "save");
+  expect(panelField(el, "table-name").error).toBe(EMPTY_REQUIRED);
+  expect(panelField(el, "short-name").error).toBe(EMPTY_REQUIRED);
+  expect(message(el)).toBe("2 fields are not valid.");
+  await expect
+    .poll(() => tablePanel(el).shadowRoot!.activeElement)
+    .toBe(panelField(el, "table-name"));
+});
+
+it("marks cleared seats on a joined table without losing the range message for zero", async () => {
+  await wide();
+  const el = await open(stubApi({ getFloorPlan: vi.fn().mockResolvedValue(joinedPlan()) }));
+  await select(el, "long");
+  await typeIntoPanel(el, "seats", "0");
+  expect(panelField(el, "seats").error).toBe("Enter 1 to 999.");
+  await userEvent.clear(panelField(el, "seats").shadowRoot!.querySelector("input")!);
+  await el.updateComplete;
+  expect(panelField(el, "seats").error).toBe(EMPTY_REQUIRED);
+});
 
 it("a taken name from Save shows under the table's name field", async () => {
   const el = await open(refusing(taken));
