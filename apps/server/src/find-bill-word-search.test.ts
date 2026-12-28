@@ -973,15 +973,13 @@ describe("with more than a thousand matches", () => {
             createdAt: settledAt,
             receivedAt: settledAt,
           });
-        await tx
-          .insert(tenders)
-          .values({
-            saleId: id,
-            billPaymentId,
-            method: manual ? "card" : "cash",
-            amount: 1210,
-            settledAt,
-          });
+        await tx.insert(tenders).values({
+          saleId: id,
+          billPaymentId,
+          method: manual ? "card" : "cash",
+          amount: 1210,
+          settledAt,
+        });
         if (manual)
           await tx.insert(payments).values({
             workingOrderId,
