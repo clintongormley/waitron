@@ -8,7 +8,8 @@ import {
 } from "./copy.mjs";
 
 // The Node-only host uses the default layout; the nested-lock test reads the store constants.
-const RETAINED_LOCK_PATHS = ["recovery.lock", "venue/venue.lock"];
+// `start-reports.json` stays too: it tells Waitron Cloud why the version going back did not start.
+const RETAINED_PATHS = ["recovery.lock", "venue/venue.lock", "start-reports.json"];
 
 export async function syncDirectory(path) {
   const handle = await fs.open(path, "r");
@@ -202,7 +203,7 @@ async function restore(directory, host, marker, resultPath) {
   marker = await record(directory, { ...marker, phase: "restoring" });
   if (marker.copied) {
     for (const [index, path] of marker.paths.entries()) {
-      await restoreStoppedTree(copies[index], path, RETAINED_LOCK_PATHS);
+      await restoreStoppedTree(copies[index], path, RETAINED_PATHS);
     }
   }
   if (marker.mode === "automatic") marker = { ...marker, restored: true };

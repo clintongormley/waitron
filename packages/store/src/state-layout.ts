@@ -77,6 +77,7 @@ export const TRADING_ENV_FILE = "trading.env";
 export const BACKUP_ENV_FILE = "backup.env";
 export const CHECKED_ADDRESSES_FILE = "checked-addresses.json";
 export const RECOVERY_STATE_FILE = "recovery.json";
+export const START_REPORTS_FILE = "start-reports.json";
 export const MODULE_RECORDS_DIR = "module-records";
 export const FIRST_FISCAL_DOCUMENTS_DIR = "flows/setup/documents";
 export const FIRST_SETUP_FILE = "flows/setup/record.json";
@@ -307,6 +308,13 @@ export const STATE_LAYOUT: readonly StateEntry[] = [
     kind: "file",
     reset: "deleted",
     why: "Recovery state outlives replacement of the venue database.",
+  },
+  {
+    name: START_REPORTS_FILE,
+    backup: { exclude: "Failed starts belong to this box." },
+    kind: "file",
+    reset: "deleted",
+    why: "A failed start is reported even when no database opens.",
   },
   {
     name: MODULE_RECORDS_DIR,

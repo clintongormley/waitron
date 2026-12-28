@@ -47,6 +47,10 @@ type Cursor = { row: string; id: string };
 type Occurrence = Cursor & { code: string; source: string; version: string; time: string };
 type Pending = { end: Cursor | null; operationId: string; body: string };
 type State = CloudReportBinding & {
+  /** The database's choice, for a start that cannot read it. */
+  enabled?: boolean;
+  /** When reports were last turned back on: a failed start from before then is never sent. */
+  since?: number;
   cursor: Cursor | null;
   pending?: Pending;
   unreadableReplies?: Pick<ReportedOccurrence, "code" | "version" | "time">[];
@@ -62,7 +66,12 @@ type ReportedOccurrence = Pick<Occurrence, "code" | "source" | "version"> & {
   count: number;
 };
 
-function errorReportBody({ code, source, version, time, count }: ReportedOccurrence): string {
+export function isReportableCode(code: string): boolean {
+  return code.length <= 128 && /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(code);
+}
+
+export function errorReportBody(error: ReportedOccurrence): string {
+  const { code, source, version, time, count } = error;
   return JSON.stringify({ code, source, version, time, count, logs: [] });
 }
 
@@ -147,13 +156,15 @@ export function createCloudErrorReports({
   async function bound(): Promise<{ state: State; registration?: string } | undefined> {
     if (!connection) return undefined;
     let state = await read();
-    const saved = await readSettings(db, CLOUD_ERROR_REPORTS);
-    if (!saved.doc.enabled || state === null) return undefined;
-    if (!state) {
-      // A replacement has the choice but no position separating earlier opt-outs.
-      state = await start(true, saved.revision ? latest() : null);
+    const { doc, revision } = await readSettings(db, CLOUD_ERROR_REPORTS);
+    if (state === null) return undefined;
+    // A replacement has the choice but no position separating earlier opt-outs.
+    state ??= await start(doc.enabled, revision ? latest() : null);
+    if (state.enabled !== doc.enabled) {
+      state.enabled = doc.enabled;
       await save(state);
     }
+    if (!doc.enabled) return undefined;
     const current = await binding.current();
     const { registration } = current;
     if (!sameCloudReportBinding(state, current) || !cursorMatches(state.cursor)) {
@@ -208,8 +219,7 @@ export function createCloudErrorReports({
     const cursor = { row: end.row, id: end.id };
     if (
       !sources.has(first.source) ||
-      !/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(first.code) ||
-      first.code.length > 128 ||
+      !isReportableCode(first.code) ||
       !Number.isSafeInteger(time) ||
       time < 0
     ) {
@@ -231,8 +241,9 @@ export function createCloudErrorReports({
         if (revision && (initialiseOnly || (doc.enabled === enabled && (await read()) !== null)))
           return doc.enabled;
         const state = await start(enabled, latest());
+        if (enabled && !doc.enabled) state.since = Date.now();
         // Establish the cutoff before allowing sends. A failed opt-out must not reset the queue.
-        if (enabled) await save(state);
+        if (enabled) await save({ ...state, enabled: doc.enabled });
         await withTransaction(db, (tx) =>
           saveSettings(tx, CLOUD_ERROR_REPORTS, {
             doc: { enabled },
@@ -240,10 +251,8 @@ export function createCloudErrorReports({
             personId,
           }),
         );
-        if (!enabled) {
-          active?.abort();
-          await save(state);
-        }
+        if (!enabled) active?.abort();
+        await save({ ...state, enabled });
         return enabled;
       }),
     queue: (code: string) =>

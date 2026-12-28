@@ -79,6 +79,7 @@ import { createCloudRecoveryClient, reportSavedCloudRestore } from "./cloud-reco
 import { FULL_DISK_BYTES, startFailureCode } from "./boot-failure.js";
 import { SPARE_SPACE_BYTES, releaseSpare, topUpSpare } from "./spare-space.js";
 import { errnoOf } from "./errno.js";
+import { createStartReports, type StartReports } from "./start-reports.js";
 import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./start-space.js";
 import { resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
@@ -248,7 +249,19 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
     (deps.reportFailure ?? (() => {}))(argumentsRefused(deps.args));
     throw new AppError("server.entry_arguments_refused", {});
   }
+  const reports = createStartReports(deps);
+  try {
+    await startOrServePage(deps, reports);
+  } catch (error) {
+    const dirs = [deps.stateDir, deps.venueDir];
+    const code =
+      recordedStartFailureCode(error) ?? (await startFailureCode(error, dirs, deps.statfs));
+    await reports.reportFailedStart(code, error);
+    throw error;
+  }
+}
 
+async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise<void> {
   // A wiping reset finishes its own Move without clearing recovery.json.
   const wiping = (await readReplacedResetMarker(deps.stateDir))?.phase === "wiping";
   let moveError: AppError | undefined;
@@ -436,12 +449,14 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
         },
         freeSpace: () => lowestFreeBytes(dirs, deps.statfs),
         log: deps.log,
+        reports,
       }),
       transport,
     );
     deps.log("warn", reset ? "recovery.reset_failed" : "recovery.serving_disk_full", {
       freeBytes: check.freeBytes,
     });
+    void reports.keepSending(reset ? reason : "storage.disk_full");
     return;
   }
 
@@ -460,7 +475,6 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   if (admission.kind === "refused") {
     const logDir = deps.logDir ?? join(rooted.stateDir, LOGS_DIR);
-    const exit = deps.exit ?? DEFAULT_EXIT;
     const reason = admission.error.reason ?? null;
     deps.log("warn", "recovery.serving_refused_start", {
       errorCode: admission.code,
@@ -484,10 +498,9 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
         refusedAtStart: true,
         logDir,
         knownSecrets: await boxSecrets(deps.baseEnv, rooted.stateDir),
-        onRetry: async () => {
-          exit(0);
-        },
+        onRetry: onFinished,
         log: deps.log,
+        reports,
         ...(admission.survey === undefined
           ? {}
           : {
@@ -495,14 +508,13 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
                 roots: admission.roots,
                 survey: admission.survey,
                 environmentKeys: keyRingVariables(deps.baseEnv),
-                onFinished: async () => {
-                  exit(0);
-                },
+                onFinished,
               },
             }),
       }),
       transport,
     );
+    void reports.keepSending(admission.code);
     return;
   }
 
@@ -543,7 +555,7 @@ export async function runEntry(deps: EntryDeps): Promise<void> {
 
   const selected = !moved ? deps : rooted;
   return admission.run((venueHeld) =>
-    runAdmittedEntry(selected, transport, venueHeld, previousStop),
+    runAdmittedEntry(selected, transport, venueHeld, previousStop, reports),
   );
 }
 
@@ -590,6 +602,7 @@ async function runAdmittedEntry(
   transport: RecoveryServeOptions,
   venueHeld: boolean,
   previousStop: PreviousStop,
+  reports: StartReports,
 ): Promise<void> {
   // Outside the recovery lock: it decides only whether this start boots or serves the page. Every change
   // below re-reads under the lock, so a write made since is kept rather than overwritten.
@@ -640,6 +653,7 @@ async function runAdmittedEntry(
         },
         freeSpace: () => lowestFreeBytes([deps.stateDir, deps.venueDir], deps.statfs),
         log: deps.log,
+        reports,
       }),
       {
         stateDir: deps.stateDir,
@@ -653,13 +667,19 @@ async function runAdmittedEntry(
         operatorTls: transport.operatorTls,
       },
     );
+    void reports.keepSending(BOOT_INCOMPLETE);
     return;
   }
 
   // Written before the first step that can fail, so a boot that hangs is counted. Accepted
   // consequence: an attempt cut short counts too — three power-cycles during a long cold restore
   // land a box on the page, where the retry button clears it.
-  let attempt = await changeState(deps, (current) => afterFailure(current, BOOT_INCOMPLETE, now()));
+  const countAttempt = () =>
+    changeState(deps, (current) => afterFailure(current, BOOT_INCOMPLETE, now()));
+  await reports.noteStarting();
+  let attempt = await countAttempt();
+  const takeBackAttempt = () =>
+    persistState(deps, (current) => withoutAttempt(current, attempt.before, attempt.after));
   const page = pageLog(logDir, now, deps.log);
   // Marks where this attempt's lines begin, so the page never presents an earlier run's as its own.
   page("info", "server.boot_started");
@@ -783,16 +803,16 @@ async function runAdmittedEntry(
               },
             };
           }
-          const taken = attempt;
-          await persistState(deps, (current) => withoutAttempt(current, taken.before, taken.after));
+          // Reports keep their own order, so the wait does not stand still for them.
+          void reports.takeBackStarting();
+          await takeBackAttempt();
           deps.log("warn", "server.start_waiting_for_clock", { reason });
           await waitForClockReason(
             waiting.page,
             deps.timeServiceSynchronised ?? timeServiceReader(),
           );
-          attempt = await changeState(deps, (current) =>
-            afterFailure(current, BOOT_INCOMPLETE, now()),
-          );
+          void reports.noteStarting();
+          attempt = await countAttempt();
         }
       }
     } catch (error) {
@@ -860,8 +880,7 @@ async function runAdmittedEntry(
     markRestart: server.markRestart,
     close: () => server.close(),
     // A restart the server asked for itself is not a failed start.
-    beforeRestart: () =>
-      persistState(deps, (current) => withoutAttempt(current, attempt.before, attempt.after)),
+    beforeRestart: () => (void reports.takeBackStarting(), takeBackAttempt()),
   });
   // A box waiting for its peers has answered, but its start has not finished: a failure after the
   // wait is a failed start, and the wait alone is not staying up.
@@ -873,6 +892,7 @@ async function runAdmittedEntry(
   }
   deps.scheduleStayedUp(STAYED_UP_MS, () => {
     void persistState(deps, stayedUpClear);
+    void reports.ranProperly().then(() => reports.keepSending());
     void endFinishedSetup(deps.stateDir).catch((error: unknown) => {
       deps.log("warn", "setup.finished_cleanup_failed", {
         errorCode: codeOf(error),

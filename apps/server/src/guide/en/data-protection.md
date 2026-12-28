@@ -174,7 +174,7 @@ asks the notice to say:
   send problem reports, include Waitron as a recipient through Waitron Cloud. It receives the
   error codes, their sources, the Waitron version, the report time and basic installation details
   linked to your box’s Cloud registration, plus any description an administrator sends. If automatic error reports are on (the default), include Waitron as a recipient of error codes, sources, versions,
-  times and incident counts. **Review and provision** shows an example report or says that this version has none.
+  times and incident counts. If Waitron does not start, the report can also name the Waitron function where it stopped. **Review and provision** shows an example report or says that this version has none.
   In **System → Cloud services**, choose **What is sent** to see the example if available.
   [Automatic error reports](servers.md#error-reports).
 - where it applies, that you intend to transfer the data to a third country or an international

@@ -58,6 +58,7 @@ it("sets aside registered venue state, keeps unrelated files and preserves first
     "recovery.lock",
     "flows/setup/start-again-guesses.json",
     "recovery.json",
+    "start-reports.json",
     "logs",
     "tls",
     "records",

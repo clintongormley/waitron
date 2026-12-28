@@ -53,6 +53,7 @@ import { redactSecrets } from "./redact-secrets.js";
 import { secretMask } from "./recovery-secrets.js";
 import { outgoingOf, restartAfterResponse } from "./restart-after-response.js";
 import type { RecoveryLevel, RecoveryState } from "./recovery-state.js";
+import type { StartReports } from "./start-reports.js";
 import {
   mountStartAgainChoice,
   renderStartAgainSection,
@@ -119,6 +120,7 @@ export interface RecoveryDeps {
   /** This start was refused before it began, so `failures` does not count it. */
   refusedAtStart?: true;
   log?: Logger;
+  reports?: Pick<StartReports, "acceptedFor">;
   environment?: EnvironmentRecoveryDeps;
   restore?: RestoreRecoveryDeps;
   failedStart?: FailedStartDeps;
@@ -267,11 +269,16 @@ function freeSpaceRow(bytes: FreeSpaceReading, locale: SupportedLocale): string 
   return detailRow(page.freeSpace(amount));
 }
 
-const causeLine = (title: string) => `<p>${escapeHtml(title)}</p>\n`;
+async function causeLines(deps: RecoveryDeps, state: RecoveryState, locale: SupportedLocale) {
+  const lines = [operatorText(state)[locale].title];
+  if (await deps.reports?.acceptedFor(state.lastErrorCode))
+    lines.push(RECOVERY_PAGE_WORDS[locale].reportSent);
+  return lines.map((line) => `<p>${escapeHtml(line)}</p>\n`).join("");
+}
 const shownTime = (at: string, locale: SupportedLocale) =>
   Number.isFinite(Date.parse(at)) ? formatAbsoluteTime(at, locale) : at;
 
-function renderPage(
+async function renderPage(
   deps: RecoveryDeps,
   log: LogView,
   locale: SupportedLocale,
@@ -280,7 +287,7 @@ function renderPage(
   section = "",
   answer?: string,
   secondaryRetry = false,
-): BoxMessage {
+): Promise<BoxMessage> {
   const page = RECOVERY_PAGE_WORDS[locale];
   const text = operatorText(state)[locale];
   const refused = state.refused === true;
@@ -313,7 +320,7 @@ function renderPage(
   // An `answer` (a finished choice, or the open Go back form) replaces that form and the text above it.
   const lead =
     answer ??
-    `${causeLine(text.title)}<p>${escapeHtml(text.action)}</p>
+    `${await causeLines(deps, state, locale)}<p>${escapeHtml(text.action)}</p>
 ${section}${RETRY_FORM}
 <button${secondaryRetry ? ' class="secondary"' : ""} type="submit">${escapeHtml(page.retry)}</button>
 </form>
@@ -496,7 +503,7 @@ export function recoveryApp(deps: RecoveryDeps) {
     const drawn = await renderGoBack(
       failedStart!,
       view,
-      causeLine(operatorText(deps.state)[view.locale].title),
+      await causeLines(deps, deps.state, view.locale),
     );
     if ("line" in drawn) {
       const base = await draw(unanswered(view));

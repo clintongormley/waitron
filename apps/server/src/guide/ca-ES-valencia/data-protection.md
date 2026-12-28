@@ -176,7 +176,7 @@ tenen al·lèrgies. Per a cada col·lectiu, la llei demana que hi indiques els p
   versió de Waitron, l’hora de l’informe i dades bàsiques de la instal·lació vinculades al registre
   del servidor a Cloud, a més de la descripció que envie l’administrador. Si l’enviament automàtic
   d’informes d’errors està activat (l’opció per defecte), inclou Waitron com a destinatari dels codis d’error, orígens, versions, hores
-  i recomptes d’incidències. **Revisa i activa el servidor** mostra un exemple d’informe o indica que esta versió no en té cap.
+  i recomptes d’incidències. Si Waitron no s’inicia, l’informe també pot incloure el nom de la funció de Waitron on s’ha parat. **Revisa i activa el servidor** mostra un exemple d’informe o indica que esta versió no en té cap.
   A **Sistema → Serveis al núvol**, tria **Què s’envia** per veure l’exemple si està disponible. Consulta [Informes
   automàtics d’errors](servers.md#error-reports).
 - Si preveus transferir dades a un tercer país o a una organització internacional, en els termes de

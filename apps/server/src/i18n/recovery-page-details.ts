@@ -47,10 +47,12 @@ interface RecoveryPageWords {
   noTime: string;
   noLog: string;
   logHidden: string;
+  reportSent: string;
 }
 const levelsEu = { normal: "normala", recovery: "berreskuratzea" };
 const levelsCa = { normal: "normal", recovery: "recuperació" };
 const pageCa: RecoveryPageWords = {
+  reportSent: "S’ha enviat un informe a Waitron.",
   heading: "Waitron no s’ha iniciat",
   stoppedHeading: "Waitron s’ha aturat",
   retry: "Torna a provar l’inici normal",
@@ -86,6 +88,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<Record<WaitingUiLocale, RecoveryPageW
     stoppedStatus: (level) => ["Nivell", `${levelsCa[level]}. S’ha parat mentre funcionava.`],
   },
   "eu-ES": {
+    reportSent: "Txosten bat bidali da Waitronera.",
     heading: "Waitron ez da abiarazi",
     stoppedHeading: "Waitron gelditu egin da",
     retry: "Saiatu berriro normal abiarazten",
@@ -117,6 +120,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<Record<WaitingUiLocale, RecoveryPageW
       "Erregistroa eta azken abioaren hutsegitearen arrazoia ezkutatuta daude. Ezin izan da Waitron zerbitzariko ezarpen-fitxategi bat irakurri, edo balio sekretu batek 8 karaktere baino gutxiago ditu eta ezin da modu seguruan ezkutatu.",
   },
   "gl-ES": {
+    reportSent: "Enviouse un informe a Waitron.",
     heading: "Waitron non se iniciou",
     stoppedHeading: "Waitron detívose",
     retry: "Volve tentar un arranque normal",
@@ -145,6 +149,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<Record<WaitingUiLocale, RecoveryPageW
       "Ocúltanse o rexistro e o motivo polo que fallou o último inicio porque non se puido ler un ficheiro de configuración do servidor ou un valor secreto ten menos de 8 caracteres e non se pode ocultar con seguridade.",
   },
   "en-GB": {
+    reportSent: "A report has been sent to Waitron.",
     heading: "Waitron did not start",
     stoppedHeading: "Waitron stopped",
     retry: "Retry a normal boot",
@@ -173,6 +178,7 @@ export const RECOVERY_PAGE_WORDS: Readonly<Record<WaitingUiLocale, RecoveryPageW
       "The log, and why the last start failed, are hidden: a settings file on the box could not be read, or a secret value has fewer than 8 characters and cannot be hidden safely.",
   },
   "es-ES": {
+    reportSent: "Se ha enviado un informe a Waitron.",
     heading: "Waitron no ha arrancado",
     stoppedHeading: "Waitron se ha detenido",
     retry: "Reintentar un arranque normal",

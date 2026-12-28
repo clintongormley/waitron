@@ -75,6 +75,7 @@ read (A2475).
   This replaces the 2026-10-24 opt-in decision. The venue backup carries the choice.
   Pending reports stay on the box. While reporting is on, a connected box sends error-severity incident codes, sources, versions, times
   and counts through its Cloud registration, and the code of each kind of answer from AEAT it
-  cannot read, once for each version (A2475). The Cloud receiver contract carries
+  cannot read, once for each version (A2475). It also sends failed starts
+  ([how](../developers/cloud-connection.md#reports-of-failed-starts)). The Cloud receiver contract carries
   an empty log list from this sender. Masked log text and crash files remain in
   the logging and diagnostics work above. [Cloud receiver contract](https://github.com/waitron-io/waitron-cloud/blob/8a01c948da6abe35b03967e9e09b3e62bc2c7465/docs/box-error-reports.md#send-a-report).

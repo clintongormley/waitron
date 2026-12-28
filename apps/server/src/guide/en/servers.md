@@ -507,6 +507,10 @@ registration. If the same open incident repeats, it counts once. The box holds
 reports while it cannot reach Cloud. Choose **Turn off** to discard
 the reports still waiting to be sent.
 
+The box also reports when Waitron does not start. This report holds the same details and, for an
+unknown error, can also hold the name of the Waitron function where it stopped. The same switch
+turns it off.
+
 ## Approve Cloud owner recovery {#cloud-owner-recovery}
 
 If you are recovering a Cloud owner account, verify your email on Cloud’s recovery page first.
