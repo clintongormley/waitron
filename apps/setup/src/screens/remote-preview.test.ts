@@ -195,7 +195,7 @@ it("asks the bucket's old-box question after a live-source preview refusal, then
   expect(JSON.parse(transport.mock.calls[1]![1].body)).toEqual({
     bucket: { ...REVIEWED_BUCKET.bucket, prefix: "private-folder" },
     masterKey: REVIEWED_BUCKET.masterKey,
-    oldBoxGone: true,
+    oldBoxGone: false,
   });
   await backFromCheckPage(el);
   await folder(el, "other-folder");

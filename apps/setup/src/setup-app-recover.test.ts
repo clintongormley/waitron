@@ -659,8 +659,7 @@ it.each([
     const check = await returnedLocationCheck(app, form);
     expect(checkTicks(check)).toEqual([true, true, true]);
     expect(inPage(check, "old-box-heading")).not.toBeNull();
-    // The second Review only skips its own check; the restore's answer is still the person's.
-    expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true]);
+    expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, false]);
     expect(inPage<HTMLInputElement>(check, "old-box-gone")!.checked).toBe(false);
     const made = check.shadowRoot!.querySelector("dl.details")!.textContent;
     expect(made).toContain(

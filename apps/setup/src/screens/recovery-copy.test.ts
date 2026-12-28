@@ -775,3 +775,28 @@ it.each([
     expect(panel.textContent!.includes("not in this backup")).toBe(shown);
   },
 );
+
+const answeredAt = "2026-10-02T09:30:00.000Z";
+it.each([
+  [false, undefined, undefined, [false]],
+  [false, answeredAt, answeredAt, [false]],
+  [true, undefined, undefined, [false, true]],
+  [true, undefined, answeredAt, [false]],
+  [true, answeredAt, answeredAt, [false, true]],
+  [true, answeredAt, "2026-10-02T09:30:00.001Z", [false]],
+] as const)(
+  "Review checks again with Main %s, answer %s and a clock refusal at %s",
+  async (main, answered, lastChangeAt, expected) => {
+    const { api, previewBucketRestore } = fakeFileRestoreApi();
+    const refusal = { code: "restore.stream_source_unchecked", params: { lastChangeAt } };
+    previewBucketRestore.mockRejectedValueOnce(refusal).mockRejectedValueOnce(refusal);
+    const { el } = await mountWidget<SetupRecoveryCopy>("setup-recovery-copy", { api });
+    sources.bucket(el);
+    el.oldBoxGone = main;
+    el.answeredLastWriteAt = answered;
+    await el.updateComplete;
+    await el.review();
+    expect(previewBucketRestore.mock.calls.map(([, gone]) => gone)).toEqual(expected);
+    expect(el.shadowRoot!.querySelector("setup-restore-check")).toBeNull();
+  },
+);

@@ -1140,7 +1140,7 @@ describe("the backup file's check page", () => {
       expect(fieldMessages(el)).toEqual(["The backup file was not accepted."]);
       expect(await bottomOf(el)).toBe(`${line}1 field is not valid.`);
       expect(refusals.at(-1)).toBe("file");
-      expect(checkRecoverySource).toHaveBeenCalledOnce();
+      expect(checkRecoverySource).toHaveBeenCalledTimes(copies ? 1 : 2);
       expect(stageRecovery).toHaveBeenCalledTimes(2);
       expect(prepareRecovery).toHaveBeenCalledTimes(copies ? 0 : 1);
       expect(requests).toEqual([]);
@@ -1331,17 +1331,15 @@ describe("the backup file's check page", () => {
     expect(requests).toEqual([]);
   });
 
-  it("Cancel while the file uploads for the countdown sends no clock request for it", async () => {
-    const { el, requests, stageRecovery, checkRecoverySource, prepareRecovery } = await mountFile();
-    checkRecoverySource.mockRejectedValueOnce({ code: "restore.stream_source_unchecked" });
+  it("Cancel while uploading a lost copy sends no clock request for the new upload", async () => {
+    const { el, requests, stageRecovery, prepareRecovery } = await mountFile();
+    prepareRecovery.mockRejectedValueOnce({ code: "restore.staged_copy_missing" });
     await review(el);
     await tickAll(el);
-    inCheck(el, "[data-test=restore]")!.click();
-    await vi.waitFor(() => expect(inCheck(el, "[data-test=old-box-gone]")).not.toBeNull());
     const upload = held<{ stagedId: string }>();
-    stageRecovery.mockImplementationOnce(() => upload.promise);
-    inCheck(el, "[data-test=old-box-gone]")!.click();
-    await checkOf(el)!.updateComplete;
+    stageRecovery
+      .mockResolvedValueOnce({ stagedId: "lost" })
+      .mockImplementationOnce(() => upload.promise);
     inCheck(el, "[data-test=restore]")!.click();
     await vi.waitFor(() => expect(stageRecovery).toHaveBeenCalledTimes(2));
     await vi.waitFor(() => expect(inCheck(el, "[data-test=cancel]")).not.toBeNull());
@@ -1349,7 +1347,8 @@ describe("the backup file's check page", () => {
     await vi.waitFor(() => expect(inCheck(el, "[data-test=restore]")).not.toBeNull());
     upload.resolve({ stagedId: "late-copy" });
     await settle();
-    expect(prepareRecovery).not.toHaveBeenCalled();
+    expect(prepareRecovery).toHaveBeenCalledOnce();
+    expect(prepareRecovery.mock.calls[0]![0]).toEqual({ kind: "staged", stagedId: "lost" });
     expect(requests).toEqual([]);
   });
 

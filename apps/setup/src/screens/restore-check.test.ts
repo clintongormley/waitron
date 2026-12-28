@@ -760,8 +760,28 @@ it("the top-level answer is true only after the box asked and the old-box tick w
   await el.updateComplete;
   await press(el, "restore");
   await vi.waitFor(() => expect(confirmed).toHaveLength(1));
-  expect(checkSource).toHaveBeenCalledOnce();
+  expect(checkSource).toHaveBeenCalledTimes(2);
   expect(confirmed[0]!.oldBoxGone).toBe(true);
+});
+
+it("a later write needs a fresh answer before the countdown", async () => {
+  const lastChangeAt = "2026-09-23T11:59:55.001Z";
+  const { el, prepare } = await mount({
+    liveSince: "2026-09-23T11:59:55.000Z",
+    checkSource: vi.fn().mockRejectedValue({
+      code: "restore.stream_source_unchecked",
+      params: { reason: "clock", lastChangeAt },
+    }),
+  });
+  await tickAll(el);
+  q(el, "[data-test=old-box-gone]")!.click();
+  await el.updateComplete;
+  await press(el, "restore");
+  await vi.waitFor(() =>
+    expect(q(el, "[data-test=old-box-reason] time")?.getAttribute("datetime")).toBe(lastChangeAt),
+  );
+  expect(q<HTMLInputElement>(el, "[data-test=old-box-gone]")!.checked).toBe(false);
+  expect(prepare).not.toHaveBeenCalled();
 });
 
 it("shows the exact last write when read-only storage prevents the clock check", async () => {

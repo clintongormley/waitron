@@ -791,7 +791,7 @@ describe("Cloud's check page", () => {
     inCheck(el, "restore")!.click();
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     expect(sent[0]).toMatchObject({ oldBoxGone: true });
-    expect(checkRecoverySource).toHaveBeenCalledOnce();
+    expect(checkRecoverySource).toHaveBeenCalledTimes(2);
   });
 
   it("Back returns to the Cloud page with its key kept and the cursor on Review backup", async () => {

@@ -41,7 +41,12 @@ import {
   type RestorablePreview,
 } from "./recovery-entry.js";
 import { redLine } from "./red-line.js";
-import { oldBoxLiveAnswer, restoreRefusalWords, type Message } from "../restore-refusal.js";
+import {
+  answeredWrite,
+  oldBoxLiveAnswer,
+  restoreRefusalWords,
+  type Message,
+} from "../restore-refusal.js";
 import { restoreFacts, restoreFactsStyles, restoreMore } from "./restore-facts.js";
 
 export type RestoreCheckSource = "file" | "location" | "cloud";
@@ -353,22 +358,21 @@ export class SetupRestoreCheck extends LitElement {
     const press = ++this.#press;
     const current = () => this.isConnected && press === this.#press;
     const oldBoxGone = this.#askingOldBox && this.draft.oldBoxGone;
-    if (!oldBoxGone) {
-      // The page stays editable while the box answers: any answer changed meanwhile, even back
-      // again, needs a new press.
-      const { draft } = this;
-      const unchanged = () => current() && this.draft === draft;
-      this.checking = true;
-      try {
-        await this.checkSource?.(binding.eventId, unchanged);
-      } catch (cause) {
-        if (unchanged()) this.#checkRefused(cause);
-        return;
-      } finally {
-        if (press === this.#press) this.checking = false;
-      }
+    const { draft } = this;
+    const unchanged = () => current() && this.draft === draft;
+    this.checking = true;
+    try {
+      await this.checkSource?.(binding.eventId, unchanged);
+    } catch (cause) {
       if (!unchanged()) return;
+      if (!answeredWrite(cause, oldBoxGone, this.liveSince)) {
+        this.#checkRefused(cause);
+        return;
+      }
+    } finally {
+      if (press === this.#press) this.checking = false;
     }
+    if (!unchanged()) return;
     const otherKey = this.#askingKey ? this.draft.otherKey : "";
     const entry = createRecoveryEntry(preview, {
       showRetry: (retry) => {
@@ -425,6 +429,10 @@ export class SetupRestoreCheck extends LitElement {
     const live = oldBoxLiveAnswer(cause);
     if (live === undefined) this.checkRefusal = restoreRefusalWords(cause);
     else {
+      if (this.draft.oldBoxGone) {
+        this.draft = { ...this.draft, oldBoxGone: false };
+        this.#focusAfterUpdate = "[data-test=old-box-heading]";
+      }
       this.liveSince = live.liveSince;
       this.liveUnknown = live.liveUnknown;
     }

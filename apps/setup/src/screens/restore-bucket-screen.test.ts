@@ -693,8 +693,10 @@ describe("the old-box question on the page before", () => {
   it("an old-box answer given before Review is carried to Restore", async () => {
     const { el, sent, previewBucketRestore } = await mountAsked();
     await answer(el);
+    previewBucketRestore.mockRejectedValueOnce(LIVE);
     await confirmCheckPage(el);
     expect(previewBucketRestore.mock.calls.map(([, oldBoxGone]) => oldBoxGone)).toEqual([
+      false,
       false,
       true,
     ]);
@@ -960,7 +962,7 @@ describe("a refused send back on the location's page", () => {
       invalidField: "recoveryOperation",
     });
     const check = await checkShown(el);
-    expect(previewBucketRestore.mock.calls[0]![1]).toBe(true);
+    expect(previewBucketRestore.mock.calls[0]![1]).toBe(false);
     expect(inCheck(el, "[data-test=old-box-heading]")).toBeNull();
     expect(madeRow(el)).toContain(localTime(LAST_WRITE, "absolute"));
     expect(await bottomIn(check)).toBe("The box could not make the new invoice numbers.");

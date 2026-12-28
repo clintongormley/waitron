@@ -336,11 +336,6 @@ export class SetupRestoreBucketScreen extends LitElement {
     return this.liveSince !== undefined || this.liveUnknown;
   }
 
-  /** Whether a Review may read the copy although the old box still writes. */
-  get #skipsLiveCheck(): boolean {
-    return this.#answeredOldBox || (this.#return.returned && this.#sendAsksOldBox);
-  }
-
   get #answeredOldBox(): boolean {
     return this.asked !== undefined && this.oldBoxGone;
   }
@@ -407,7 +402,7 @@ export class SetupRestoreBucketScreen extends LitElement {
     this.searchError = undefined;
     this.progress = undefined;
     if (selected.kind === "live") {
-      void this.#return.copy?.review({ skipLiveCheck: this.#skipsLiveCheck });
+      void this.#return.copy?.review();
       return;
     }
     const progress = (done: number, size: number) => {

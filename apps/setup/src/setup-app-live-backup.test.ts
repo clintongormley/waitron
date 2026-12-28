@@ -358,7 +358,7 @@ it("a Review refused because the old box wrote asks its question there, and the 
   await userEvent.click(inside(page, "old-box-gone")!);
   await userEvent.click(inside(page, "review")!);
   const live = await locationCheck(app);
-  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true]);
+  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, false]);
   expect(ticks(live)).toEqual([false, false, false]);
   await userEvent.click(inside(live, "back")!);
   await expectFileCheck(app);
@@ -417,8 +417,11 @@ it("a refused send returns to the live backup's check page with its ticks, and B
   const file = await expectFileCheck(app);
   await userEvent.click(inside(file, "use-live")!);
   expect(ticks(await locationCheck(app))).toEqual([false, false, false]);
-  // Each second argument skips the old-box check; the answer given before Back no longer does.
-  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([false, true, false]);
+  expect(api.previewBucketRestore.mock.calls.map(([, skip]) => skip)).toEqual([
+    false,
+    false,
+    false,
+  ]);
 });
 
 it("leaving the route drops the storage keys, and nothing puts them in the address or the browser's storage", async () => {

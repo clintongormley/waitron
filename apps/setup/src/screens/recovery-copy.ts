@@ -14,6 +14,7 @@ import { t } from "../i18n/t.js";
 import { refusedKeyName } from "../i18n/master-key-words.js";
 import { fileRefusal, sameBackupFile } from "../api/client.js";
 import type { StorageSelection } from "../events.js";
+import { answeredWrite } from "../restore-refusal.js";
 import "./restore-check.js";
 
 interface StorageDownload {
@@ -393,11 +394,7 @@ export class SetupRecoveryCopy extends LitElement {
         : this.file !== undefined && this.masterKey !== "";
   }
 
-  /**
-   * As the Review backup button does. `skipLiveCheck` only keeps the box from refusing this read
-   * while the old box still writes; it answers nothing for the restore.
-   */
-  review(options: { skipLiveCheck?: boolean; download?: StorageDownload } = {}): Promise<void> {
+  review(options: { download?: StorageDownload } = {}): Promise<void> {
     return this.#review(options);
   }
 
@@ -420,11 +417,9 @@ export class SetupRecoveryCopy extends LitElement {
   }
 
   async #review({
-    skipLiveCheck = this.oldBoxGone,
     fileChanged = false,
     download,
   }: {
-    skipLiveCheck?: boolean;
     fileChanged?: boolean;
     download?: StorageDownload;
   }): Promise<void> {
@@ -477,7 +472,11 @@ export class SetupRecoveryCopy extends LitElement {
       }
       const preview =
         bucket !== undefined
-          ? await api.previewBucketRestore({ bucket, masterKey }, skipLiveCheck)
+          ? await api.previewBucketRestore({ bucket, masterKey }, false).catch((cause: unknown) => {
+              if (!current() || !answeredWrite(cause, this.oldBoxGone, this.answeredLastWriteAt))
+                throw cause;
+              return api.previewBucketRestore({ bucket, masterKey }, true);
+            })
           : cloudPointId !== undefined
             ? await api.previewCloudRestore(cloudPointId, masterKey)
             : await api.previewRestore(this.#chosenFile!, masterKey);

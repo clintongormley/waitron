@@ -77,6 +77,11 @@ export function oldBoxLiveAnswer(error: unknown): OldBoxLive | undefined {
   return { liveSince, liveUnknown: liveSince === undefined };
 }
 
+export function answeredWrite(error: unknown, main: boolean, answeredAt?: string): boolean {
+  const live = oldBoxLiveAnswer(error);
+  return main && live !== undefined && (live.liveUnknown || live.liveSince === answeredAt);
+}
+
 /**
  * A refused restore in words. `fieldCheck` is the line for the request field the refusal names,
  * when the caller found one. A refusal with no known cause says only that the request failed.
