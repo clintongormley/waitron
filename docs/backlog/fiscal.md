@@ -1223,7 +1223,7 @@ lane L's trials against the stand-in agency and the plan's reader:
 - **There is one alert for each receipt, not each bill.** A bill with a deposit can raise two.
 - **With three boxes**, a second doubled refund is silent once the first alert was marked handled.
 - **Silent:** two earlier boxes sold the bill and this box did not (60.00 where 30.00 is right); one box cancels a
-  receipt and the other corrects it; both cancel it (A2485); only part of a bill was
+  receipt and the other corrects it; only part of a bill was
   split off and sold there, and the whole bill here; an advance was taken on both and the bill is still open; the old
   box gave 12.00 back and filed no correction; both swapped a dish for one of the same price at the same VAT rate, where
   the agency's total is right.
