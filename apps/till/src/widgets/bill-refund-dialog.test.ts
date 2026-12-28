@@ -265,7 +265,7 @@ it("requires Cash from before requesting approval and clears a vanished drawer",
   await click(el, "[data-refund-continue]");
   expect(asks).toEqual([]);
   const drawer = () => field(el, "drawer")!;
-  expect(drawer().error).toBe("Choose where the cash comes from.");
+  expect(drawer()).toMatchObject({ invalid: true, error: "" });
   await vi.waitFor(() => expect(root(el).activeElement).toBe(drawer()));
   expect(button(el, "[data-refund-continue]").disabled).toBe(true);
   drawer().dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));

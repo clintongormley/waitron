@@ -12,7 +12,6 @@ export function billMoneyWords(locale: string) {
         "give_back.cash_from": "Origen del efectivo",
         "give_back.drawer": "Cajón de {printer}",
         "give_back.no_drawer": "No sale de un cajón",
-        "give_back.choose_drawer": "Elige de dónde sale el efectivo.",
         "give_back.money_from": "De dónde sale el dinero",
         "give_back.choose_place": "Elige de dónde sale el dinero.",
         "give_back.drawer_unavailable": "Ese cajón no está disponible.",
@@ -24,7 +23,6 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_explain":
           "Esta tarjeta se cobró en un datáfono aparte, así que Waitron no puede devolverla por sí mismo. Devuelve ahora {amount} en ese datáfono y luego confírmalo aquí.",
         "give_back.terminal_done": "He devuelto {amount} en el datáfono aparte",
-        "give_back.terminal_required": "Confirma que has devuelto el dinero en el datáfono aparte.",
         "give_back.terminal_record": "Registrar la devolución",
         "bill_pay.method_booking": "Pago de la reserva",
         "bill_pay.refund_failed_row": "No se completó",
@@ -82,7 +80,6 @@ export function billMoneyWords(locale: string) {
         "give_back.cash_from": "Origen de l’efectiu",
         "give_back.drawer": "Calaix de {printer}",
         "give_back.no_drawer": "No surt d’un calaix",
-        "give_back.choose_drawer": "Tria d’on surten els diners.",
         "give_back.money_from": "D’on surten els diners",
         "give_back.choose_place": "Tria d’on surten els diners.",
         "give_back.drawer_unavailable": "Aquest calaix no està disponible.",
@@ -94,7 +91,6 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_explain":
           "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho aquí.",
         "give_back.terminal_done": "He retornat {amount} a l’altre datàfon",
-        "give_back.terminal_required": "Confirma que has retornat els diners a l’altre datàfon.",
         "give_back.terminal_record": "Registra la devolució",
         "bill_pay.method_booking": "Pagament de la reserva",
         "bill_pay.refund_failed_row": "No s’ha completat",
@@ -140,7 +136,6 @@ export function billMoneyWords(locale: string) {
           ? {
               "give_back.drawer_unavailable": "Este calaix no està disponible.",
               "give_back.no_drawer": "No ix d’un calaix",
-              "give_back.choose_drawer": "Tria d’on ixen els diners.",
               "give_back.money_from": "D’on ixen els diners",
               "give_back.choose_place": "Tria d’on ixen els diners.",
               "give_back.way_terminal": "En l’altre datàfon",
@@ -150,8 +145,6 @@ export function billMoneyWords(locale: string) {
               "give_back.terminal_explain":
                 "El pagament amb targeta es va fer en un altre datàfon i Waitron no el pot retornar. Retorna {amount} en aquell datàfon i confirma-ho ací.",
               "give_back.terminal_done": "He retornat {amount} en l’altre datàfon",
-              "give_back.terminal_required":
-                "Confirma que has retornat els diners en l’altre datàfon.",
             }
           : {}),
       };
@@ -173,7 +166,6 @@ export function billMoneyWords(locale: string) {
         "give_back.cash_from": "Orixe do efectivo",
         "give_back.drawer": "Caixón de {printer}",
         "give_back.no_drawer": "Non sae dun caixón",
-        "give_back.choose_drawer": "Escolle de onde sae o efectivo.",
         "give_back.money_from": "De onde saen os cartos",
         "give_back.choose_place": "Escolle de onde saen os cartos.",
         "give_back.drawer_unavailable": "Ese caixón non está dispoñible.",
@@ -181,7 +173,6 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_busy": "{name} xa está devolvendo {amount} no outro datáfono.",
         "give_back.terminal_heading": "Devolve o importe no outro datáfono",
         "give_back.terminal_record": "Rexistra a devolución",
-        "give_back.terminal_required": "Confirma que devolviches o importe no outro datáfono.",
         "bill_pay.method_booking": "Pagamento da reserva",
         "bill_pay.refund_failed_row": "Non se completou",
         "paid.title": "Pagado",
@@ -234,7 +225,6 @@ export function billMoneyWords(locale: string) {
         "give_back.cash_from": "Eskudiruaren jatorria",
         "give_back.drawer": "{printer} inprimagailuaren tiradera",
         "give_back.no_drawer": "Tiraderatik kanpokoa",
-        "give_back.choose_drawer": "Aukeratu nondik atera eskudirua.",
         "give_back.money_from": "Dirua nondik datorren",
         "give_back.choose_place": "Aukeratu nondik datorren dirua.",
         "give_back.drawer_unavailable": "Tiradera hori ez dago erabilgarri.",
@@ -246,7 +236,6 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_explain":
           "Txartel honekin beste datafono batean kobratu zen. Waitronek ezin du dirua bere kabuz itzuli. Itzuli orain {amount} datafono hartan eta gero baieztatu hemen.",
         "give_back.terminal_done": "Beste datafonoan {amount} itzuli dut",
-        "give_back.terminal_required": "Baieztatu dirua beste datafonoan itzuli duzula.",
         "give_back.terminal_record": "Erregistratu itzulketa",
         "bill_pay.method_booking": "Erreserbaren ordainketa",
         "bill_pay.refund_failed_row": "Ez da gauzatu",
@@ -298,7 +287,6 @@ export function billMoneyWords(locale: string) {
         "give_back.cash_from": "Cash from",
         "give_back.drawer": "{printer} drawer",
         "give_back.no_drawer": "Not from a drawer",
-        "give_back.choose_drawer": "Choose where the cash comes from.",
         "give_back.money_from": "Where the money comes from",
         "give_back.choose_place": "Choose where the money comes from.",
         "give_back.drawer_unavailable": "That drawer is unavailable.",
@@ -310,8 +298,6 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_explain":
           "This card was keyed on a separate card terminal, so Waitron cannot refund it itself. Refund {amount} on that terminal now, then confirm it here.",
         "give_back.terminal_done": "I have refunded {amount} on the separate card terminal",
-        "give_back.terminal_required":
-          "Confirm you have refunded the money on the separate card terminal.",
         "give_back.terminal_record": "Record the refund",
         "bill_pay.method_booking": "Booking payment",
         "bill_pay.refund_failed_row": "Did not go through",

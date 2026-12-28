@@ -1442,6 +1442,5 @@ it("words closing a paid bill in every language the till ships", () => {
 it("uses the same Valencian drawer choices and refusals as the refund field", () => {
   const locale = "ca-ES-valencia";
   expect(t("give_back.no_drawer", locale)).toBe("No ix d’un calaix");
-  expect(t("give_back.choose_drawer", locale)).toBe("Tria d’on ixen els diners.");
   expect(t("give_back.drawer_unavailable", locale)).toBe("Este calaix no està disponible.");
 });

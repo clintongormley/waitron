@@ -236,7 +236,7 @@ it("requires confirmation on the separate terminal before recording the refund",
   const record = root.querySelector<HTMLElement>("[data-record]")!;
   record.click();
   await el.updateComplete;
-  expect(root.querySelector("[data-terminal-error]")).toBeTruthy();
+  expect(root.querySelector("wt-switch[name=terminal-done][invalid]")).toBeTruthy();
   expect(getComputedStyle(root.querySelector("[data-terminal] .total")!).fontWeight).toBe("600");
   expect(refundOrderOverpayment).not.toHaveBeenCalled();
   root
@@ -781,7 +781,7 @@ it("requires a cash source then sends one mixed refund and remembers the drawer"
     const send = root.querySelector<HTMLElement>("[data-send-card]")!;
     send.click();
     await el.updateComplete;
-    expect(drawer.error).toBe("Choose where the cash comes from.");
+    expect(drawer).toMatchObject({ invalid: true, error: "" });
     expect(root.activeElement === drawer).toBe(true);
     expect(send).toMatchObject({ disabled: true });
     expect(refundOrderOverpayment).not.toHaveBeenCalled();

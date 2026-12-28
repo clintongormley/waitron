@@ -3408,7 +3408,7 @@ describe("sending", () => {
     const drawer = root(el).querySelector<HTMLElementTagNameMap["wt-combobox"]>(
       "wt-combobox[name=drawer]",
     )!;
-    expect(drawer.error).toBe("Choose where the cash comes from.");
+    expect(drawer).toMatchObject({ invalid: true, error: "" });
     expect(text(way(el, "cash"))).not.toContain("From the drawer");
     drawer.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "bar" } }));
     await el.updateComplete;
@@ -3688,11 +3688,9 @@ describe("sending", () => {
     const record = root(el).querySelector<HTMLElement>("[data-record]")!;
     record.click();
     await el.updateComplete;
-    const terminalError = root(el).querySelector("[data-terminal-error]")!;
-    expect(text(terminalError)).toBe(t("give_back.terminal_required"));
-    expect
-      .soft(terminalError.getBoundingClientRect().top - done.getBoundingClientRect().bottom)
-      .toBe(4);
+    const toggle = root(el).querySelector("wt-switch[name=terminal-done]")!;
+    expect(toggle.hasAttribute("invalid")).toBe(true);
+    expect(toggle.shadowRoot!.activeElement).toBe(toggle.shadowRoot!.querySelector("input"));
     expect(record.closest("wt-foot-button-bar")).not.toBeNull();
     expect(bottom(el)).toBe("");
     expect(api.listApprovers).not.toHaveBeenCalled();

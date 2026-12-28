@@ -48,9 +48,8 @@ it("requires confirmation of the displayed amount without a till PIN prompt", as
     const toggle = root.querySelector("wt-switch")!;
     await toggle.updateComplete;
     expect(toggle.label).toContain("5,00 €");
-    expect(root.querySelector('[role="alert"]')?.textContent).toContain(
-      billMoneyWords("ca-ES-valencia")["give_back.terminal_required"],
-    );
+    expect(root.querySelector('[role="alert"]')).toBeNull();
+    expect(toggle.shadowRoot!.activeElement).toBe(toggle.shadowRoot!.querySelector("input"));
     expect(root.textContent).not.toContain("PIN");
     expect(root.querySelector("wt-button")!.disabled).toBe(true);
     toggle.dispatchEvent(new CustomEvent("wt-change", { detail: { checked: true } }));
@@ -77,8 +76,9 @@ it.each([
   ["after a press without the tick", true, { attempted: true, confirmed: false }],
   ["once ticked", false, { attempted: true, confirmed: true }],
 ])("%s, asks for the tick and holds Record back: %s", async (_when, held, state) => {
-  const { root, record } = await draw(state);
-  expect([root.querySelector("[role=alert]") !== null, record.disabled]).toEqual([held, held]);
+  const { root, toggle, record } = await draw(state);
+  expect(root.querySelector("[role=alert]")).toBeNull();
+  expect([toggle.invalid, record.disabled]).toEqual([held, held]);
 });
 
 it("locks the tick and both buttons while the refund is being recorded", async () => {

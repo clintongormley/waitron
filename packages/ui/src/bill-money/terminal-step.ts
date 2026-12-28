@@ -1,8 +1,13 @@
 import { css, html, nothing } from "lit";
 import type { DirectiveResult } from "lit/directive.js";
-import "../components/wt-switch.js";
+import { ref } from "lit/directives/ref.js";
+import { WtSwitch } from "../components/wt-switch.js";
 import "../components/wt-button.js";
 import { billMoneyWords } from "../i18n/bill-money-strings.js";
+
+function focusConfirmation(toggle?: Element) {
+  if (toggle instanceof WtSwitch) void toggle.updateComplete.then(() => toggle.focus());
+}
 
 export function terminalStep(state: {
   locale: string;
@@ -29,6 +34,8 @@ export function terminalStep(state: {
       <wt-switch
         name="terminal-done"
         required
+        .invalid=${missing}
+        ${missing ? ref(focusConfirmation) : nothing}
         .label=${words["give_back.terminal_done"].replace("{amount}", () => total)}
         .checked=${state.confirmed}
         .disabled=${state.sending}
@@ -37,13 +44,6 @@ export function terminalStep(state: {
           state.confirm(event.detail.checked);
         }}
       ></wt-switch>
-      ${
-        missing
-          ? html`<p class="error" data-terminal-error role="alert">
-              ${words["give_back.terminal_required"]}
-            </p>`
-          : nothing
-      }
     </div>
     ${state.pinHint ? html`<p class="muted">${state.pinHint}</p>` : nothing}
   </div>`;
