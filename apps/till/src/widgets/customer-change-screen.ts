@@ -131,7 +131,9 @@ export class TillCustomerChangeScreen extends LitElement {
 
   /** The way as a press would send it: choosing the default again is no change. */
   #way(chosen: CorrectiveDelivery | null): string {
-    return JSON.stringify(chosenDelivery(this.change.choice(this.#typed()), chosen) ?? null);
+    const typed = this.#typed();
+    const kept = this.change.kept(chosen, typed);
+    return JSON.stringify(chosenDelivery(this.change.choice(typed), kept) ?? null);
   }
 
   #countWay(fields: WtInvoiceRecipientFields): void {
@@ -277,6 +279,7 @@ export class TillCustomerChangeScreen extends LitElement {
     const typed = this.#typed();
     const moves = this.change.moves(typed);
     const choice = this.change.choice(typed);
+    const chosen = this.change.kept(this.change.chosen, typed);
     const heading = t("customer_change.title");
     const { reopened } = this.change.view;
     return html`<wt-dialog
@@ -318,9 +321,9 @@ export class TillCustomerChangeScreen extends LitElement {
               : html`${reopened ? nothing : html`<p data-customer-change-line>${this.#line(moves)}</p>`}
                 ${correctiveLine(
                   choice,
-                  this.change.chosen,
+                  chosen,
                   this.change.memory,
-                  correctiveError(choice, this.change.chosen, this.wayRefusal),
+                  correctiveError(choice, chosen, this.wayRefusal),
                   (delivery) => this.#choose(delivery),
                   moves ? "invoice" : "corrective",
                 )}`

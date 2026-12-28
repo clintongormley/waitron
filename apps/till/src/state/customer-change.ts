@@ -51,6 +51,19 @@ export class CustomerChange {
     return this.view.neverMoves || this.moves(typed) ? this.view.moveDelivery : this.view.delivery;
   }
 
+  /** `chosen` for a press naming `typed`: the old customer's address, filled in by the form rather
+   * than typed by staff, is dropped once `typed` is another customer. */
+  kept(
+    chosen: CorrectiveDelivery | null,
+    typed: RecipientIdentifier | null,
+  ): CorrectiveDelivery | null {
+    const { default: old } = this.view.delivery;
+    if (chosen?.medium !== "email" || old?.medium !== "email") return chosen;
+    if (chosen.recipient !== old.recipient || chosen.recipient === this.memory.email) return chosen;
+    const latest = this.view.customer;
+    return typed !== null && latest !== null && sameCustomer(latest, typed) ? chosen : null;
+  }
+
   /** The press's body. A move's kept default is sent as no way at all, so the box works out the
    * new invoice's way itself and never takes the old customer's address; `neverMoves` too. */
   body(recipient: InvoiceRecipient): CustomerChangeRequest {
@@ -60,9 +73,10 @@ export class CustomerChange {
       ...(this.view.reopened && { reopened: true as const }),
       ...(this.override !== null && { override: this.override }),
     };
+    const way = this.kept(this.chosen, recipient);
     if (!this.view.neverMoves && !this.moves(recipient))
-      return withCorrective(request, this.view.delivery, this.chosen);
-    const chosen = chosenDelivery(this.view.moveDelivery, this.chosen);
+      return withCorrective(request, this.view.delivery, way);
+    const chosen = chosenDelivery(this.view.moveDelivery, way);
     return chosen === undefined ? request : { ...request, correctiveDelivery: chosen };
   }
 

@@ -1,7 +1,8 @@
 import { EMPTY_REQUIRED } from "@waitron/ui";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanupWidgets, mountWidget, resetPage } from "./test-helpers.js";
-import { page } from "vitest/browser";
+import { page, userEvent } from "vitest/browser";
+import { chooseOption } from "@waitron/ui/src/test-helpers.js";
 import { invalidFieldsMessage, setLocale } from "../i18n/t.js";
 import { invoiceMessage } from "../../test/invoice-screen.js";
 import {
@@ -267,6 +268,98 @@ describe("Change customer screen", () => {
       },
       LIMITED,
     );
+  });
+
+  describe("once staff open the way again and pick email", () => {
+    const printers = [{ id: "rp-1", name: "Bar", kind: "receipt" as const }];
+    const ways = { printers, emailAvailable: true, emailNeedsReceiptContact: false };
+    const choice = (screen: TillCustomerChangeScreen) =>
+      screen.shadowRoot!.querySelector("till-corrective-choice")!.shadowRoot!;
+    const address = (screen: TillCustomerChangeScreen) =>
+      choice(screen)
+        .querySelector("till-corrective-sheet")!
+        .shadowRoot!.querySelector<HTMLElementTagNameMap["wt-input"]>("wt-input[name=email]");
+    async function pickWay(screen: TillCustomerChangeScreen, way: string, typed?: string) {
+      choice(screen).querySelector<HTMLElement>("[data-corrective-change]")!.click();
+      await vi.waitFor(() =>
+        expect(choice(screen).querySelector("till-corrective-sheet")).not.toBeNull(),
+      );
+      const sheet = choice(screen).querySelector("till-corrective-sheet")!;
+      await sheet.updateComplete;
+      await chooseOption(sheet.shadowRoot!.querySelector("wt-combobox")!, way);
+      await sheet.updateComplete;
+      if (typed !== undefined) {
+        const input = address(screen)!.shadowRoot!.querySelector("input")!;
+        await userEvent.fill(page.elementLocator(input), typed);
+        await sheet.updateComplete;
+      }
+      sheet.shadowRoot!.querySelector<HTMLElement>("[data-corrective-done]")!.click();
+      await vi.waitFor(() =>
+        expect(choice(screen).querySelector("till-corrective-sheet")).toBeNull(),
+      );
+    }
+    const open = () =>
+      mount(
+        changeView({
+          delivery: { ...ways, default: { medium: "email", recipient: "accounts@acme.test" } },
+          moveDelivery: {
+            ...ways,
+            default: { medium: "receipt", printerId: "rp-1", printerName: "Bar" },
+          },
+        }),
+      );
+    async function sentFor(taxId: string, { screen, api }: Awaited<ReturnType<typeof open>>) {
+      await fill(screen, "taxId", taxId);
+      await fill(screen, "legalName", "New name SL");
+      api.changeCustomer.mockResolvedValue({ kind: "waiting" });
+      confirmButton(screen).click();
+      await vi.waitFor(() => expect(api.changeCustomer).toHaveBeenCalledOnce());
+      return api.changeCustomer.mock.calls[0]![1].correctiveDelivery;
+    }
+
+    it("drops the old customer's address, filled in by the form, for another customer", async () => {
+      const opened = await open();
+      await pickWay(opened.screen, "print:rp-1");
+      await pickWay(opened.screen, "email");
+      expect(wayLine(opened.screen)).toBe("Invoice correction: emailed to accounts@acme.test");
+      expect(await sentFor(OTHER_TAX_ID, opened)).toBeUndefined();
+      expect(wayLine(opened.screen)).toBe("New invoice: printed on the receipt printer · Bar");
+    });
+
+    it("does not fill in the old customer's address once another customer is typed", async () => {
+      const { screen } = await open();
+      await pickWay(screen, "print:rp-1");
+      await pickWay(screen, "email");
+      await fill(screen, "taxId", OTHER_TAX_ID);
+      choice(screen).querySelector<HTMLElement>("[data-corrective-change]")!.click();
+      await vi.waitFor(() =>
+        expect(choice(screen).querySelector("till-corrective-sheet")).not.toBeNull(),
+      );
+      const sheet = choice(screen).querySelector("till-corrective-sheet")!;
+      await sheet.updateComplete;
+      await chooseOption(sheet.shadowRoot!.querySelector("wt-combobox")!, "email");
+      await sheet.updateComplete;
+      expect(address(screen)!.value).toBe("");
+    });
+
+    it("keeps an address staff typed, also the old customer's own", async () => {
+      for (const typed of ["guest@example.test", "accounts@acme.test"]) {
+        const opened = await open();
+        await pickWay(opened.screen, "print:rp-1");
+        await pickWay(opened.screen, "email", typed);
+        await pickWay(opened.screen, "print:rp-1");
+        await pickWay(opened.screen, "email");
+        expect(await sentFor(OTHER_TAX_ID, opened)).toEqual({ medium: "email", recipient: typed });
+        cleanupWidgets();
+      }
+    });
+
+    it("keeps the filled-in address for the same customer", async () => {
+      const opened = await open();
+      await pickWay(opened.screen, "print:rp-1");
+      await pickWay(opened.screen, "email");
+      expect(await sentFor(ACME.taxId, opened)).toMatchObject({ recipient: "accounts@acme.test" });
+    });
   });
 
   it("shows a move when the box says a press keeping the customer moves the invoice", async () => {
