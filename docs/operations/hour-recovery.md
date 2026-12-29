@@ -339,7 +339,9 @@ served, or the restore is refused for another reason, the start counts as failed
 by itself after a failed start (`restart: unless-stopped`, `deploy/compose.yml`); after three failed
 starts in a row (`RECOVERY_AT`, `apps/server/src/recovery-state.ts`) it shows the start-failure
 page (`apps/server/src/recovery-surface.test.ts`). After five minutes without a page visit,
-report download or form submission, the box retries automatically. Choose **Try again**, where the page has it, to try sooner.
+report download or form submission, the box retries automatically, unless the saved cause waits for
+another version (`waitsForAnotherVersion`, `apps/server/src/start-failure-cause.ts`).
+Choose **Try again**, where the page has it, to try sooner.
 An open page goes on by itself when Waitron starts, or shows the new failure if it does not.
 If the page says the recovery could not be discarded completely, automatic retries stop.
 You see **Discard

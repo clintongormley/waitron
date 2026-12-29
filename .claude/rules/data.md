@@ -106,13 +106,18 @@ are relative to this file.
   never opened and holds no sale, payment, refund or invoice record. After `go_live.swap_unfinished`, a
   swap between practice and live that the start could not finish, it offers only **Try again**. An open
   page asks `/recovery-api/report-sent` whether Cloud has the report, and opens `/` only when another start answers: a visit to `/` restarts the
-  five minutes after which the box tries again by itself. The
+  five minutes after which the box tries again by itself. A numbered version whose failure needs
+  another version (`waitsForAnotherVersion`, `apps/server/src/start-failure-cause.ts`) is not tried
+  again on that timer: another version starts at once, and the same one gets one try per machine
+  restart. After altered protections none of these starts it. The
   tail's span and the cost of taking that password without HTTPS:
   [conventions-ui.md](../../docs/developers/conventions-ui.md#root-receipts-moved-on-2026-11-06). Guard:
   the never-delete cases in `apps/server/src/recovery-surface.test.ts`, weaker than their name;
   for each cause's page, "shows its own page for" in `apps/server/src/start-failure-cause.test.ts`; for the
   way to another box, "the lines and the ways out" in `apps/server/src/start-failure-box.test.ts`; for the five
   minutes, "ignores probes" in `apps/server/src/recovery-surface.test.ts`;
+  for the wait for another version, "does not try a version again that cannot work" there and "a
+  different version starts at once on a box that shows the page" in `apps/server/src/node-entry.test.ts`;
   for what stays off the page, "keeps what only the report says off the page of" in that file;
   after an unfinished swap, `apps/server/src/go-live-swap-start.test.ts`; for the way back, "does not
   go back to practice when" in `packages/provisioning/src/go-live-swap-move.test.ts` and "offers the

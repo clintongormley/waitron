@@ -248,6 +248,14 @@ The checked manual path retains a stopped copy, requires a successful disposable
 not yet in force: its trial sale stops with `hours.clock_change_conflict`, because no round-the-clock
 week can be saved then. It works once the change has taken effect.
 
+## Can the version before still read the data
+
+**Decide before the first real venue.** An older version refuses data that a newer one has changed, so
+once something is written after such an upgrade the box can only go forward. The files that change the
+data were touched on 27 of the 30 days before 29 December 2026. Decide whether every release must
+leave the data readable by the release before it, for instance by adding in one release and removing
+only in a later one.
+
 ## Resetting a box without a terminal
 
 - The owner asked on 2026-10-02 for a reset on the dashboard and probably on the recovery page.

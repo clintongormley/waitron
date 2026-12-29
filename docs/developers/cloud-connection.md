@@ -736,7 +736,8 @@ Cloud is unavailable. If the box stops before the restore is saved, the next sta
 drops the unfinished restore; retry the selected snapshot. If the cold restore fails, the box keeps its staged request and tries the same
 snapshot at the next start. After three failed starts in a row it shows the recovery page instead,
 where **Try again**, if the page has it, starts Waitron again. The box retries by itself after five minutes without
-a page visit, report download or form submission unless a discard failed to finish.
+a page visit, report download or form submission unless a discard failed to finish or the cause waits
+for another version ([which causes](../../deploy/README.md#when-the-app-will-not-boot)).
 **Discard this recovery**, where that page offers it,
 also deletes `cloud/recovery.json`, so restoring from Cloud again needs a new request and a new
 approval.

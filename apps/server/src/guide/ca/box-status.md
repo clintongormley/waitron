@@ -152,7 +152,9 @@ les dues hores. Pots acabar després de mitjanit.
 instal·la les versions noves tot sol durant aquest horari, però només si ningú no ha venut ni pagat
 en els últims deu minuts i no hi ha cap compte obert. Si hi ha còpies de seguretat
 configurades fora del servidor, primer comprova que n’hi hagi una al dia. Si no ho pot confirmar,
-normalment manté la versió i ho torna a intentar la nit següent.
+normalment manté la versió i ho torna a intentar la nit següent. Si Waitron no arrenca
+i el servidor mostra la pàgina de recuperació, normalment no espera que es tanquin els comptes ni que
+hi hagi una còpia de seguretat al dia.
 Un servidor que en té un altre de reserva encara no instal·la versions noves tot sol.
 
 La campana avisa els responsables i administradors quan una actualització automàtica no s’ha

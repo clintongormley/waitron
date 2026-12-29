@@ -464,6 +464,19 @@ but `docker compose up -d` on a fresh image starts a new container and the previ
 goes with the old one, so read it before pulling a new image. The failed start's report is also in
 `waitron.log` on the `logs` volume, which a new container keeps.
 
+After three failed starts, the box normally tries again by itself once five minutes pass without a
+page visit, report download or form submission. A numbered release does not do that for a cause that
+the same version meets again at every start: `provisioning.database_ahead`,
+`provisioning.schema_mismatch`, `migrations.set_missing`, `migrations.incomplete`,
+`sif.producer_unset`, `sif.producer_invalid`, `sif.producer_changed`, `software_producer.invalid` and
+`server.unreleased_build`. A different version starts at once. The same version tries once more after
+the machine restarts. If you corrected a setting, restart the machine or ask for a new start from the
+box's terminal:
+
+```bash
+curl -k -X POST https://127.0.0.1/recovery-api/retry
+```
+
 #### When the report names `append_only.triggers_changed`
 
 Some of the venue's records, such as its tax filings and staff clock-ins, must never be changed or
@@ -724,9 +737,18 @@ sudo bash /opt/waitron-host/waitron.sh install-offered-upgrade
 ```
 
 The installer checks the signed offer and requires ten minutes without trading activity.
-An open order or unresolved payment or refund puts off the attempt. The installer checks the
-offer again after the migration trial. It asks the running server to confirm a current backup
-outside the box, as for a manual upgrade. With no remote backup configured, it carries on.
+An open order or unresolved payment or refund puts off the attempt.
+
+A box that shows the recovery page cannot sell, settle a bill or confirm a backup, so the installer
+waits for none of these. It asks the page itself, and waits as usual if the answer is anything else,
+if the page reports `append_only.triggers_changed`, or if another part of Waitron still holds the data
+(`provisioning.database_holder_stalled`). The hours, the pause and Waitron Cloud's pause still apply.
+If the box opens again, or anything is sold, paid or ordered before the stop is complete, the old
+version stays.
+
+The installer checks the offer again after the migration trial. It asks the running server to
+confirm a current backup outside the box, as for a manual upgrade. With no remote backup configured,
+it carries on.
 It allows up to 20 minutes for the backup, reserving the last half hour of the venue’s window
 and the installation service’s hour. If it cannot confirm the backup, the old version normally keeps
 running and the bell warns managers.
@@ -742,7 +764,9 @@ The installer checks the offer, time and trading activity
 again before stopping. If trading resumes during shutdown, the old version
 reopens before Waitron copies any data. The old version has up to 25 seconds to close, or 8 if it
 is a release from before this longer limit. If the old version does not confirm that it closed,
-Waitron copies nothing, reopens it and records the result as `rolled-back`. If the candidate fails
+Waitron copies nothing, reopens it and records the result as `rolled-back`. Before the new version
+is put in place, the box's own copy must pass [Restore's check](#checked-manual-upgrades); if it does
+not, the old version reopens and that version is not offered again. If the candidate fails
 its checks, Waitron restores the old version automatically. If the saved copy then fails
 [Restore's check](#checked-manual-upgrades), Waitron
 stays closed. Waitron also restores the old version when the candidate passes its checks but does not open: the
@@ -1019,6 +1043,13 @@ command against it treat that entrypoint differently:
   docker compose stop app
   docker compose run --rm --entrypoint node app /app/bin-restore.js <args>
   docker compose start app
+  ```
+
+  A restore from the command line does not clear the failed starts the box saved. If it was waiting
+  at the recovery page for another version, the page comes back; ask for a new start:
+
+  ```bash
+  curl -k -X POST https://127.0.0.1/recovery-api/retry
   ```
 
   The same `--entrypoint node` applies to `docker compose run app /app/bin-rejoin.js …` and to

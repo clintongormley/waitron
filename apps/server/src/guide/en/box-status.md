@@ -140,7 +140,8 @@ local time, with at least 60 minutes between them. You can end after midnight.
 **Allow automatic installation** is on by default. While it is on, the box installs new versions by
 itself during these hours, but only when nobody has sold or paid for ten minutes and no bill is
 open. If backups outside the box are set up, it first makes sure that one is up to date. If it
-cannot, it normally keeps its version and tries again the next night. A box with a spare does not install new versions by itself yet.
+cannot, it normally keeps its version and tries again the next night. If Waitron does not
+start and the box shows the recovery page, it normally waits for neither open bills nor the backup. A box with a spare does not install new versions by itself yet.
 
 The bell warns managers and administrators when an automatic upgrade did not finish and the box went
 back to the previous version, when an automatic upgrade installed a new version that did not start
