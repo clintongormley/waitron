@@ -74,3 +74,30 @@ files:
 - apps/server/src/working-order.pay-and-dispatch.test.ts
 - docs/superpowers/plans/2026-12-29-test-helper-venue.md
 ```
+
+## Third PR · Server suites with local address, language and series choices
+
+Keep those choices and each administrator override at the call site. Use the same before and after checks as the first batch.
+
+```text
+Land-check:
+product: 0-0
+tests: 140-195
+files:
+- apps/server/src/bill-payments-api.test.ts
+- apps/server/src/bill-payments.issue-clock.test.ts
+- apps/server/src/bill-payments.signed-in.test.ts
+- apps/server/src/bill-payments.test.ts
+- apps/server/src/email-inbox-api.test.ts
+- apps/server/src/email-settings-api.test.ts
+- apps/server/src/issuance-pass.test.ts
+- apps/server/src/management-api.membership.test.ts
+- apps/server/src/receipt-guests.routes.test.ts
+- apps/server/src/receipt-language.test.ts
+- apps/server/src/receipt-print.test.ts
+- apps/server/src/sale-till-source.receipt.test.ts
+- apps/server/src/till-api.receipt.test.ts
+- apps/server/src/till-sale.test.ts
+- apps/server/src/vat-rate-at-issue.test.ts
+- docs/superpowers/plans/2026-12-29-test-helper-venue.md
+```

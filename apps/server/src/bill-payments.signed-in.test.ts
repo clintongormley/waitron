@@ -24,8 +24,7 @@ import { tillSessions } from "@waitron/identity";
 import { payments } from "@waitron/payments";
 import { FakePaymentProvider } from "@waitron/payments/src/testing/fake-provider.js";
 import { createPrinter } from "@waitron/printing";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import {
   takeBillPayment,
@@ -34,7 +33,6 @@ import {
 } from "./testing/bill-payment-fixture.js";
 import { deploymentEnvironment } from "./config.js";
 import { deleteDevice, disableDevice } from "./device-delete.js";
-import { ALL_MODULES } from "./modules.js";
 import { createTable } from "./testing/live-table.js";
 import { offerProducts, type ZoneOffers } from "./testing/zone-offers.js";
 import { openPartyTab } from "./testing/serve-line.js";
@@ -92,36 +90,17 @@ async function provision(db: typeof suite.db): Promise<Venue> {
     environment: deploymentEnvironment(process.env),
     deploymentEnvironment: deploymentEnvironment(process.env),
   });
-  const provisioned = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "62000001M",
-        legalName: "Payments Ltd",
-        taxpayerDomicile: "Market Street 8, 28013 Madrid",
-        name: "Dining room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "High Street 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db, modules: ALL_MODULES },
-  );
+  const provisioned = await provisionTestVenue(db, {
+    taxId: "62000001M",
+    legalName: "Payments Ltd",
+    taxpayerDomicile: "Market Street 8, 28013 Madrid",
+    name: "Dining room",
+    addressLine1: "High Street 1",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg = await deviceRequestCfg(db, {
     nodeId: brandNodeId(provisioned.nodeId),
     seriesId: brandSeriesId(provisioned.seriesIds[0]!),

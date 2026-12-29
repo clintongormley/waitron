@@ -32,8 +32,7 @@ import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 
 import { insertCapturedPayment } from "@waitron/payments";
 import type { PaymentProvider, PaymentResult } from "@waitron/payments";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import { nodeId as brandNodeId, seriesId as brandSeriesId } from "@waitron/shared";
 import type { ExtraSelection } from "@waitron/shared";
 import {
@@ -43,7 +42,6 @@ import {
   type BillPaymentRequest,
 } from "./testing/bill-payment-fixture.js";
 import { deploymentEnvironment } from "./config.js";
-import { ALL_MODULES } from "./modules.js";
 import type { OrderFlow } from "./testing/bill-payment-fixture.js";
 import { parkOrder } from "./working-order-open.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -141,35 +139,14 @@ function nextNif(): string {
 async function setupVenue(orderFlow: OrderFlow = "prepay") {
   if (orderFlow === "ticket_then_pay")
     await seedPerson(suite.db, { id: OPERATOR, displayName: "Operator" });
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "New Year Bar SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    legalName: "New Year Bar SL",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg = await deviceRequestCfg(suite.db, {
     nodeId: brandNodeId(venue.nodeId),
     seriesId: brandSeriesId(venue.seriesIds[0]!),

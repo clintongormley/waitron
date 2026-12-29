@@ -87,8 +87,7 @@ import {
   departments,
   setProfileServiceAccess,
 } from "@waitron/venue-service";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 import {
   basisPointsToDecimal,
   centsToDecimal,
@@ -102,7 +101,6 @@ import { deploymentEnvironment } from "./config.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import type { Logger } from "./logger.js";
 import { mountRequestId } from "./request-id.js";
-import { ALL_MODULES } from "./modules.js";
 import { createTable } from "./testing/live-table.js";
 import { printedLines, withoutRules } from "./testing/decode-ticket.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
@@ -248,36 +246,16 @@ async function provision(db: typeof suite.db): Promise<Venue> {
     environment: deploymentEnvironment(process.env),
     deploymentEnvironment: deploymentEnvironment(process.env),
   });
-  const provisioned = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "61000001E",
-        legalName: "Accounts SL",
-        taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
-        name: "Dining room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db, modules: ALL_MODULES },
-  );
+  const provisioned = await provisionTestVenue(db, {
+    taxId: "61000001E",
+    legalName: "Accounts SL",
+    taxpayerDomicile: "Calle Fiscal 8, 28013 Madrid",
+    name: "Dining room",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg: OriginConfig = {
     origin: jobOrigin("dashboard"),
     nodeId: brandNodeId(provisioned.nodeId),
