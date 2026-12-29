@@ -1,5 +1,5 @@
 import "./errors.js";
-import { bookingAdvances } from "@waitron/bookings";
+import { storeBookingAdvance } from "@waitron/bookings";
 import { readIssueZone } from "@waitron/fiscal";
 import { civilDateOf } from "@waitron/reporting";
 import { linkCardBillPayments, type PaymentRow } from "./bill-payment-rows.js";
@@ -185,7 +185,7 @@ export async function settleBookingCard(
     },
     payment,
   );
-  await tx.insert(bookingAdvances).values({
+  await storeBookingAdvance(tx, {
     bookingId: order.advanceBookingId,
     advanceSaleId: saleId,
     recordedBy: operatorId,
