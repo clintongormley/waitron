@@ -167,17 +167,15 @@ const safeCa = {
     "Lectors de targetes, reserves, comandes en línia i Waitron Cloud amb les còpies de seguretat i els correus",
   cards: "Per cobrar amb targeta necessites un datàfon que no estigui connectat a Waitron.",
   bookings: "Les reserves es conserven, però ningú no les pot veure en mode segur.",
-  ends: "El mode segur continua actiu fins que un administrador el finalitza al Tauler.",
+  ends: "El mode segur continua actiu fins que un administrador l’acabi al Tauler.",
   cancel: "Cancel·la",
-  notFinished: "No s’ha pogut iniciar en mode segur. Waitron no s’ha reiniciat.",
-  unavailable: "Aquesta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
 };
 export const SAFE_MODE_RECOVERY_WORDS = {
   "ca-ES": safeCa,
   "ca-ES-valencia": {
     ...safeCa,
+    ends: "El mode segur continua actiu fins que un administrador l’acabe al Tauler.",
     cards: "Per cobrar amb targeta necessites un datàfon que no estiga connectat a Waitron.",
-    unavailable: "Esta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
   },
   "en-GB": {
     move: "Start in safe mode",
@@ -191,8 +189,6 @@ export const SAFE_MODE_RECOVERY_WORDS = {
     bookings: "Bookings are kept, but nobody can see them in safe mode.",
     ends: "Safe mode stays on until an administrator ends it in the Dashboard.",
     cancel: "Cancel",
-    notFinished: "Safe mode could not start. Waitron has not restarted.",
-    unavailable: "This recovery action is not available. Waitron has not restarted.",
   },
   "es-ES": {
     move: "Arrancar en modo seguro",
@@ -207,12 +203,10 @@ export const SAFE_MODE_RECOVERY_WORDS = {
     bookings: "Las reservas se conservan, pero nadie puede verlas en modo seguro.",
     ends: "El modo seguro sigue activo hasta que un administrador lo termine en el Panel.",
     cancel: "Cancelar",
-    notFinished: "No se ha podido arrancar en modo seguro. Waitron no se ha reiniciado.",
-    unavailable: "Esta acción de recuperación no está disponible. Waitron no se ha reiniciado.",
   },
   "gl-ES": {
     move: "Inicia en modo seguro",
-    failed: "Waitron tampouco arrancou en modo seguro.",
+    failed: "Waitron tampouco se iniciou en modo seguro.",
     row: "Vende sen lectores de tarxetas, reservas nin pedidos en liña.",
     works: "Funciona",
     worksList: "Pedidos, cociña, impresión, efectivo e facturas",
@@ -223,8 +217,6 @@ export const SAFE_MODE_RECOVERY_WORDS = {
     bookings: "As reservas consérvanse, pero ninguén pode velas en modo seguro.",
     ends: "O modo seguro segue activo ata que un administrador o remate no Panel.",
     cancel: "Cancelar",
-    notFinished: "Non se puido iniciar en modo seguro. Waitron non se reiniciou.",
-    unavailable: "Esta acción de recuperación non está dispoñible. Waitron non se reiniciou.",
   },
   "eu-ES": {
     move: "Abiarazi modu seguruan",
@@ -239,8 +231,6 @@ export const SAFE_MODE_RECOVERY_WORDS = {
     bookings: "Erreserbak gordetzen dira, baina inork ezin ditu ikusi modu seguruan.",
     ends: "Modu seguruak aktibo jarraitzen du administratzaile batek Aginte-panelean amaitu arte.",
     cancel: "Utzi",
-    notFinished: "Ezin izan da modu seguruan abiarazi. Waitron ez da berrabiarazi.",
-    unavailable: "Berreskuratzeko ekintza hau ez dago erabilgarri. Waitron ez da berrabiarazi.",
   },
 } as const;
 

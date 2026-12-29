@@ -137,6 +137,7 @@ h2 + .line { margin-block-start: 0; }
 .foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: end; gap: var(--wt-space-2); }
 .foot, .box-form .field + .recovery-actions, setup-recovery-reset wt-form-actions { margin-block-start: 25px; }
 .foot, .box-form .field + .recovery-actions { margin-block-end: var(--wt-space-2); }
+.foot button { margin-top: 0; }
 .foot .quiet { margin-inline-end: auto; }
 @media (max-width: 640px) {
 .logo { flex-grow: 0; }
