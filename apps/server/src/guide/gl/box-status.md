@@ -29,6 +29,8 @@ datos de pagamento nin información persoal na descrición.
 
 Se Waitron non se inicia, ou se detén por si só, o servidor amosa unha páxina que o indica. Ábrea noutro dispositivo, escolle **Informa dun problema** na parte superior e despois **Descarga o informe**. O ficheiro, en inglés, contén o código de erro, a versión de Waitron e as últimas liñas do rexistro de actividade do servidor, ou indica por que se omitiu.
 
+Se o disco está cheo, consulta **Que ocupa o espazo** ao final da páxina. O que máis ocupa aparece primeiro.
+
 Abre **Sistema → Estado do servidor**, xusto enriba de **Diagnóstico**.
 Só ven esta opción as persoas que poden xestionar o sistema.
 

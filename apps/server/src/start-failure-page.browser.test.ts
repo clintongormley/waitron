@@ -1,4 +1,9 @@
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
+import { mkdir, mkdtemp, realpath, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import * as disk from "./disk-usage.js";
+import { writeBackupRoomNote } from "./backup-room-note.js";
 import { Socket } from "node:net";
 import { TLSSocket } from "node:tls";
 import { Hono } from "hono";
@@ -277,4 +282,114 @@ it("keeps the chosen language without scripts, and offers no menu that needs the
     await page.getByLabel(words.password).fill("pw");
     await page.getByRole("button", { name: ENVIRONMENT_RECOVERY_WORDS["gl-ES"].move }).click();
   }
+});
+
+it("shows the largest disk uses first on full-disk starts and resets only", async () => {
+  const root = await realpath(await mkdtemp(join(tmpdir(), "start-space-")));
+  onTestFinished(() => rm(root, { recursive: true, force: true }));
+  const venueDir = join(root, "venue");
+  const stateDir = join(root, "state");
+  const dir = join(root, "local");
+  const old = join(stateDir, "records", "set-aside", "old");
+  await mkdir(old, { recursive: true });
+  await mkdir(venueDir);
+  await mkdir(dir);
+  await writeFile(join(venueDir, "venue.db"), "");
+  await writeFile(join(venueDir, "photo"), Buffer.alloc(20000));
+  await writeFile(join(old, "old-data"), Buffer.alloc(30000));
+  await writeFile(join(dir, "copy"), Buffer.alloc(10000));
+  const nodeId = "node-1";
+  await writeBackupRoomNote({
+    stateDir,
+    venueDir,
+    nodeId,
+    installationStartedAt: new Date(),
+    folders: [{ destination: "local", dir, configuredDir: dir }],
+    now: () => new Date(),
+    log: vi.fn(),
+  });
+  const logDir = join(root, "logs");
+  await mkdir(logDir);
+  await writeFile(join(logDir, "box.log"), Buffer.alloc(8000));
+  const read = disk.readDiskUsage;
+  const measured = vi
+    .spyOn(disk, "readDiskUsage")
+    .mockImplementation((args) =>
+      read({ ...args, statfs: async () => ({ blocks: 100000, bfree: 0, bavail: 0, frsize: 1 }) }),
+    );
+  onTestFinished(() => {
+    measured.mockRestore();
+  });
+  const deps = {
+    logDir,
+    box: { roots: { stateDir, venueDir }, baseEnv: { WAITRON_NODE_ID: nodeId } },
+    state: { ...FRESH, level: "recovery" as const, lastErrorCode: "storage.disk_full" },
+  };
+  const app = startOf(deps);
+  const responses = await Promise.all(Array.from({ length: 10 }, () => app.request("/")));
+  for (const response of responses) expect(await response.text()).toContain("40 kB");
+  expect.soft(measured).toHaveBeenCalledTimes(1);
+  await writeFile(join(dir, "copy"), Buffer.alloc(15000));
+  expect.soft(await (await app.request("/?box-language=es-ES")).text()).toContain("10 kB");
+  await writeFile(join(dir, "copy"), Buffer.alloc(10000));
+  const { page, serve } = await open("/", deps, { viewport: { width: 390, height: 844 } });
+  expect(await page.getByRole("heading", { name: "What is using the space" }).count()).toBe(1);
+  expect(await page.locator("dl dt").allTextContents()).toEqual([
+    "Other files",
+    "Data from before the last setup",
+    "This restaurant's data and photos",
+    "Backups on this box",
+  ]);
+  expect(await page.locator("dl dd").allTextContents()).toEqual([
+    "40 kB",
+    "30 kB",
+    "20 kB",
+    "10 kB",
+  ]);
+  expect(await page.locator("html").evaluate((el) => el.scrollWidth)).toBe(390);
+  serve(startOf({ ...deps, state: { ...deps.state, lastErrorCode: "reset.space" } }));
+  await page.reload();
+  expect(await page.locator("dl dd").last().textContent()).toBe("10 kB");
+  await page.setViewportSize({ width: 320, height: 844 });
+  await page.goto("https://box.example/?box-language=es-ES");
+  expect(await page.locator("html").evaluate((el) => el.scrollWidth)).toBe(320);
+  const lines = await page.locator("dl dd").evaluateAll((cells) =>
+    cells.map((cell) => {
+      const range = document.createRange();
+      range.selectNodeContents(cell);
+      return range.getClientRects().length;
+    }),
+  );
+  expect(lines).toEqual([1, 1, 1, 1]);
+  await page.goto("https://box.example/?box-language=ca-ES-valencia");
+  const labels = await page.locator("dl dt").allTextContents();
+  for (const key of ["restaurant", "backups"] as const) {
+    expect.soft(labels).not.toContain(START_FAILURE_FRAME_WORDS["ca-ES"][key]);
+    expect.soft(labels).toContain(START_FAILURE_FRAME_WORDS["ca-ES-valencia"][key]);
+  }
+  const box = { roots: deps.box.roots, baseEnv: { WAITRON_LOCAL_BACKUPS_DIR: dir } };
+  serve(startOf({ ...deps, box }));
+  await page.goto("https://box.example/");
+  expect(await page.locator("dl dd").last().textContent()).toBe("10 kB");
+  serve(startOf({ ...deps, box: { ...box, baseEnv: {} } }));
+  await page.reload();
+  expect(await page.locator("dl dd").allTextContents()).toEqual(["50 kB", "30 kB", "20 kB"]);
+  await writeBackupRoomNote({
+    stateDir,
+    venueDir,
+    nodeId,
+    installationStartedAt: new Date(),
+    folders: [],
+    now: () => new Date(),
+    log: vi.fn(),
+  });
+  serve(startOf(deps));
+  await page.reload();
+  expect(await page.locator("dl dd").last().textContent()).toBe("0 MB");
+  serve(startOf({ ...deps, box: { roots, baseEnv: {} } }));
+  await page.reload();
+  expect(await page.locator("dl").count()).toBe(0);
+  serve(startOf({ box: deps.box }));
+  await page.reload();
+  expect(await page.locator("dl").count()).toBe(0);
 });

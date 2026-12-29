@@ -42,7 +42,11 @@ afterEach(async () => {
   vi.restoreAllMocks();
   await Promise.all(dirs.splice(0).map((dir) => rm(dir, { recursive: true, force: true })));
 });
-async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable", log?: Logger) {
+async function fixture(
+  phase: "staged" | "placing" | "first-start" | "unreadable",
+  log?: Logger,
+  lastErrorCode = "restore.flow_unreadable",
+) {
   const stateDir = await mkdtemp(join(tmpdir(), "restore-discard-"));
   dirs.push(stateDir);
   const venueDir = join(stateDir, "venue");
@@ -65,13 +69,16 @@ async function fixture(phase: "staged" | "placing" | "first-start" | "unreadable
   );
   if (phase === "unreadable")
     await writeFile(join(stateDir, "flows/restore/record.json"), "broken");
-  const state = { ...FRESH, level: "recovery" as const, lastErrorCode: "restore.flow_unreadable" };
+  const state = { ...FRESH, level: "recovery" as const, lastErrorCode };
   await writeRecoveryState(stateDir, state);
   const onRetry = vi.fn(() => Promise.resolve());
   const app = recoveryApp({
     knownSecrets: NO_SECRETS,
     state,
     logDir: stateDir,
+    ...(lastErrorCode === "storage.disk_full"
+      ? { box: { roots: { stateDir, venueDir }, baseEnv: {} } }
+      : {}),
     onRetry,
     ...(log === undefined ? {} : { log }),
     restore: {
@@ -433,4 +440,16 @@ it("shows a destructive restore discard in red with an outlined Stop", async () 
   } finally {
     await browser.close();
   }
+});
+
+it("refreshes disk sizes after a partial discard removes the database", async () => {
+  const f = await fixture("placing", undefined, "storage.disk_full");
+  const db = join(f.venueDir, "venue.db");
+  await writeFile(db, Buffer.alloc(25000));
+  await mkdir(join(f.stateDir, "flows/setup/operation.json"), { recursive: true });
+  const sizes = async () => (await (await f.request("/")).text()).split("data and photos</dt>")[1];
+  expect(await sizes()).toMatch(/^<dd>25 kB/);
+  expect((await f.discard()).status).toBe(409);
+  await expect(stat(db)).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await sizes()).toMatch(/^<dd>0 MB/);
 });

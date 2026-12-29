@@ -14,6 +14,7 @@ export interface DiskUsage {
   totalBytes: number | null;
   databaseBytes: number | null;
   backupsBytes: number | null;
+  setAsideBytes?: number | null;
   logBytes: number | null;
   otherBytes: number | null;
 }
@@ -40,6 +41,7 @@ export async function readDiskUsage(deps: {
   venueDir: string;
   logDir: string;
   backupDirs: readonly string[];
+  setAsideDir?: string;
   statfs?: DiskStatfs;
   deviceOf?: DeviceOf;
   lstat?: (path: string) => Promise<Stats>;
@@ -109,11 +111,21 @@ export async function readDiskUsage(deps: {
   const log = await measure(deps.logDir);
   const logBytes = log === OFF_DISK ? null : log;
 
+  const saved = deps.setAsideDir === undefined ? undefined : await measure(deps.setAsideDir);
+  const setAsideBytes = saved === OFF_DISK ? 0 : saved;
   const otherBytes = Math.max(
     0,
-    usedBytes - (databaseBytes ?? 0) - (backupsBytes ?? 0) - (logBytes ?? 0),
+    usedBytes - (databaseBytes ?? 0) - (backupsBytes ?? 0) - (logBytes ?? 0) - (setAsideBytes ?? 0),
   );
-  return { freeBytes, totalBytes, databaseBytes, backupsBytes, logBytes, otherBytes };
+  return {
+    freeBytes,
+    totalBytes,
+    databaseBytes,
+    backupsBytes,
+    logBytes,
+    otherBytes,
+    ...(setAsideBytes === undefined ? {} : { setAsideBytes }),
+  };
 }
 
 /** Regular files under `dir`, never following a link or leaving the walk's device, skipping `skip`'s
