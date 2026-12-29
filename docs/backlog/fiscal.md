@@ -33,8 +33,9 @@ Close without paying; and an email choice for a receipt
 first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy
 of a correction whose first print gave up, and a listed document prints as a copy from the bill's own Reprint and
 the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
-arrive can hold two. A print queued under a minute ago at a printer that is switched on cannot yet be replaced by an email
-(`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`).
+arrive can hold two. **Print again** also gives a copy of a guest's own receipt, or of a receipt's correction or credit, whose original still waits
+at a stuck printer. At a printer that is switched on, an email cannot replace a print queued under a minute ago, or one an
+agent has already taken or tried (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`).
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it

@@ -305,7 +305,7 @@ async function readStates(
       ),
     );
   const receipts = await readOriginalReceiptPrints(tx, ids);
-  const waiting = new Set((await originalsEmailMayEnd(tx, ids)).map(({ id }) => id));
+  const waiting = new Set(await originalsEmailMayEnd(tx, ids));
   const rowsOf = bySale(rows);
   const jobsOf = bySale(jobs);
   const sendingHolds =

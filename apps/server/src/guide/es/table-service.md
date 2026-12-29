@@ -481,9 +481,9 @@ falla la impresión, comprueba el destino de **Reintentar original** o elige la 
 indicada en su lugar.
 
 Si el correo está configurado, desde **Cuentas** también puedes enviar por correo un ticket o una
-factura completa que no ha llegado a su cliente, incluidos los propios de un comensal. También sirve
-para un documento que sigue esperando a una impresora desactivada o, pasado un minuto, a una que no está
-conectada. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
+factura completa que no ha llegado a su cliente, incluidos los propios de un comensal, si ahí se
+ofrece el envío por correo. También sirve para un documento que sigue esperando a una impresora de
+tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
 **No se ha entregado.** en un ticket así, salvo que haya fallado su impresión. También puede aparecer en
 **Avisos** del panel.
 
@@ -505,7 +505,7 @@ El ticket o la factura completa del pago de una reserva, y la corrección que se
 impresora desactivada. Si es el pago, **Ir a Pedidos** lo abre y ahí puedes imprimirlo, salvo
 que sea una factura completa que aún espera a su impresora. Una factura completa, o su corrección, que
 espera a una impresora de tickets desactivada se imprime cuando vuelves a activarla. También puedes enviarla
-por correo desde **Cuentas** en una caja o elegir **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
+por correo desde **Cuentas** en una caja, si se ofrece, o elegir **Imprimir en otra impresora** en la [Cola de impresión](printers.md#print-queue).
 El aviso de una corrección de ticket, una corrección de ticket por sustitución, un ticket de anulación o
 un abono de un ticket no tiene botón: abre el documento en **Cuentas** en una caja para
 imprimirlo o enviarlo por correo. Cada aviso desaparece cuando su documento se imprime o se envía por correo o, si esperaba a una impresora

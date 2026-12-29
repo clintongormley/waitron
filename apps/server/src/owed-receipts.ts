@@ -275,18 +275,16 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
   return rows.map(({ id }) => id);
 }
 
-/** Long enough for a working agent to have asked for a queued receipt. */
 const NEVER_HANDED_OUT_AFTER_MS = 60_000;
 
 /** The original receipt prints of `saleIds` an email may end, no agent holding them: each waits on a
  * printer switched off, or has been queued a while and never handed out. */
-export function originalsEmailMayEnd(
+export async function originalsEmailMayEnd(
   tx: Transaction,
   saleIds: readonly string[],
-  now = new Date(),
-): Promise<{ id: string; saleId: string | null }[]> {
-  return tx
-    .select({ id: waitingPrint.id, saleId: waitingPrint.saleId })
+): Promise<string[]> {
+  const rows = await tx
+    .select({ id: waitingPrint.id })
     .from(waitingPrint)
     .where(
       and(
@@ -301,12 +299,13 @@ export function originalsEmailMayEnd(
             isNull(waitingPrint.claimedAt),
             lt(
               waitingPrint.createdAt,
-              new Date(now.getTime() - NEVER_HANDED_OUT_AFTER_MS).toISOString(),
+              new Date(Date.now() - NEVER_HANDED_OUT_AFTER_MS).toISOString(),
             ),
           ),
         ),
       ),
     );
+  return rows.map(({ id }) => id);
 }
 
 export async function owesOriginal(tx: Transaction, saleId: string): Promise<boolean> {

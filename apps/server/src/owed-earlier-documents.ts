@@ -53,11 +53,7 @@ async function endWaitingPrints(tx: Transaction, jobIds: readonly string[]): Pro
 /** Ends the prints {@link originalsEmailMayEnd} names, for an email that replaces them; whether
  * there was one. The caller's transaction must be undone if that email is refused. */
 export async function endPrintsForEmail(tx: Transaction, saleId: string): Promise<boolean> {
-  const waiting = await originalsEmailMayEnd(tx, [saleId]);
-  return endWaitingPrints(
-    tx,
-    waiting.map(({ id }) => id),
-  );
+  return endWaitingPrints(tx, await originalsEmailMayEnd(tx, [saleId]));
 }
 
 /**

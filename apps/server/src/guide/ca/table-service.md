@@ -456,8 +456,9 @@ correu, prem **Imprimeix a {printer}** amb el nom de la impressora de tiquets. S
 falla, comprova la destinació que indica **Torna a provar d’imprimir l’original** o tria la impressora de tiquets que hi apareix.
 
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
-completa que no hagi arribat al client, inclosos els propis d’un comensal. També ho pots fer si el document encara
-espera una impressora desactivada o, al cap d’un minut, una que no està connectada. El correu
+completa que no hagi arribat al client, inclosos els propis d’un comensal, si s’hi ofereix l’enviament
+per correu. També ho pots fer si el document encara espera una impressora de tiquets desactivada o si, al cap
+d’un minut, cap impressora de tiquets no l’ha recollit. El correu
 cancel·la la impressió pendent, de manera que no sortirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
 així, tret que n’hagi fallat la impressió. També pot aparèixer a **Avisos** del tauler.
 
@@ -477,7 +478,7 @@ El tiquet o la factura completa del pagament d’una reserva, i la rectificació
 impressora desactivada. Si és el pagament, **Ves a Comandes** l’obre i des d’allà el pots imprimir, tret
 que sigui una factura completa que encara espera la seva impressora. Una factura completa, o la seva
 rectificació, que espera una impressora de tiquets desactivada s’imprimeix quan la tornes a activar. També
-la pots enviar per correu des de **Comptes** en una caixa o triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
+la pots enviar per correu des de **Comptes** en una caixa, si s’ofereix, o triar **Imprimeix en una altra impressora** a la [Cua d’impressió](printers.md#print-queue).
 Si l’avís és d’un tiquet rectificatiu, un tiquet
 rectificatiu per substitució, un tiquet d’anul·lació o un abonament d’un tiquet, no hi ha cap botó. Obre el document a **Comptes** en una caixa per imprimir-lo o enviar-lo per correu. Cada avís desapareix quan el document s’imprimeix
 o s’envia per correu o, si esperava una impressora desactivada, quan la tornes a activar o l’envies a una altra des de la Cua d’impressió.

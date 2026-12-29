@@ -8,6 +8,7 @@ import { reserveInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries, type PrinterOffer } from "./invoice-delivery-status.js";
 import { deliverOwedEarlier, endPrintsForEmail, owedEarlierOf } from "./owed-earlier-documents.js";
 import { requireReceiptBytes, resolveInvoicePrinter } from "./receipt-print.js";
+import { correctionSaleOf } from "./sale-payments.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 
@@ -26,11 +27,8 @@ async function creditOf(tx: Transaction, invoiceSaleId: string): Promise<SaleId 
 
 /** Whether `saleId` is the full invoice Make a full invoice or Change customer filed. */
 export async function isReissue(tx: Transaction, saleId: string): Promise<boolean> {
-  const [reissue] = await tx
-    .select({ id: saleReissues.id })
-    .from(saleReissues)
-    .where(eq(saleReissues.invoiceSaleId, saleId));
-  return reissue !== undefined;
+  const id = brandSaleId(saleId);
+  return (await correctionSaleOf(tx, id)) !== id;
 }
 
 /** Whether `saleId` is a full invoice made from a receipt whose original has not gone out. */
@@ -72,7 +70,7 @@ async function owedCreditOf(tx: Transaction, invoiceSaleId: string): Promise<Sal
 }
 
 /** Emails the credit owed with full invoice `invoiceSaleId`, whose original goes to the same
- * address, ending a print of the credit that waits. Once a print of either was ended
+ * address, ending the credit's stuck print. Once a print of either was ended
  * (`printEnded`: the invoice's), a credit that cannot go too refuses the request. */
 export async function emailOwedCredit(
   tx: Transaction,

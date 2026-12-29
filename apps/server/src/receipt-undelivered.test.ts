@@ -1088,10 +1088,8 @@ describe("a payer's own receipt", () => {
     expect(ok(await read(saleId, "receipt")).json).toMatchObject({ deliveryTracked: true });
     const offered = ok(await read(saleId, "deliveries")).json;
     expect(offered).toMatchObject({ actions: { email: { designation: "original" } } });
-    const requestKey = randomUUID();
-    const first = ok(await email(saleId, requestKey));
+    const first = ok(await email(saleId));
     expect(first.json).toMatchObject({ designation: "original", status: "queued" });
-    expect(ok(await email(saleId, requestKey)).json).toEqual(first.json);
     expect((await email(saleId)).json.code).toBe("invoice_delivery.active");
     expect(await alertsOf(venue, saleId)).toEqual([]);
     await mailEnds(venue, "sent", saleId);

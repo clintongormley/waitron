@@ -76,8 +76,8 @@ import { readOfferedReceiptLanguages } from "./venue-locale.js";
 import { withEmailFailure } from "./unsent-email-cause.js";
 import { checkZones } from "./zone-access.js";
 import "./errors.js";
-/** Whether full invoice `sale` is a corrective or was made from a receipt: the full invoices Find a
- * bill may email. */
+/** Whether full invoice `sale` is a corrective or one {@link isReissue} names, which Find a bill may
+ * email however it went out before. */
 async function emailsFromFindABill(
   tx: Transaction,
   sale: { id: string; correctsSaleId: string | null },

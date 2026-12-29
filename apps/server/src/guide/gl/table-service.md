@@ -514,8 +514,9 @@ comproba o destino que indica **Volve tentar imprimir o orixinal** ou escolle a 
 tíckets que se indica.
 
 Se o correo está configurado, desde **Contas** tamén podes enviar por correo un tícket ou unha factura
-completa que non chegou ao cliente, incluídos os propios dun comensal. Tamén podes facelo se o documento
-aínda agarda por unha impresora desactivada ou, pasado un minuto, por unha que non está conectada. O
+completa que non chegou ao cliente, incluídos os propios dun comensal, se alí se ofrece o envío por
+correo. Tamén podes facelo se o documento aínda agarda por unha impresora de tíckets desactivada ou
+se, pasado un minuto, ningunha impresora de tíckets o recolleu. O
 correo cancela a impresión pendente, así que non sairá máis tarde. **Contas** mostra **Non se entregou.**
 nun tícket así, agás se fallou a súa impresión. Tamén pode aparecer en **Avisos** do panel de control.
 
@@ -541,7 +542,7 @@ ou enviar por correo, ou agardan por unha impresora desactivada. Se é o pagamen
 imprimilo, agás que sexa unha factura completa que aínda agarda pola súa impresora. Unha factura
 completa, ou a súa corrección, que agarda por unha impresora de tíckets desactivada imprímese cando
 volves activala. Tamén podes enviala por correo desde **Contas** nun
-punto de venda ou escoller **Imprime noutra impresora** na
+punto de venda, se se ofrece, ou escoller **Imprime noutra impresora** na
 [Cola de impresión](printers.md#print-queue).
 
 Os avisos de corrección dun tícket, de corrección dun tícket substitutivo, de tícket de anulación

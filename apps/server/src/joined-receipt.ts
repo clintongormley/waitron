@@ -77,7 +77,7 @@ export async function joinCollectionNumber(
   return joined;
 }
 
-/** With `exceptMoved`, a print ended before it came out, for another delivery, does not count. */
+/** With `exceptMoved`, a print `endMovedPrintJob` ended does not count. */
 export async function hasOriginalReceiptJob(
   tx: Transaction,
   saleId: string,

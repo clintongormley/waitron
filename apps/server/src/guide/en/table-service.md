@@ -461,8 +461,8 @@ printer or email, press **Print on {printer} instead**, which names the receipt 
 fails, check the destination named by **Retry original** or choose the named receipt printer instead.
 
 If email is set up, you can also email a receipt or full invoice that did not reach its customer, a
-guest's own included, from **Bills**. That covers one still waiting for a printer that is switched off
-or, after a minute, one that is not connected. The email cancels the waiting print, so it does not
+guest's own included, from **Bills**, if sending by email is offered there. That covers one still waiting for
+a receipt printer that is switched off, or one no receipt printer has taken after a minute. The email cancels the waiting print, so it does not
 come out later. **Bills** says **Not delivered.** on such a receipt, unless its print failed. It may
 also be listed under **Alerts** on the dashboard.
 
@@ -482,7 +482,7 @@ A booking payment's receipt or full invoice, and the correction that **No-show**
 **Refund…** issues for it, have an alert too when they could not be printed or emailed, or are waiting for a printer that is switched off.
 For the payment, **Go to Orders** opens it, where you can print it, unless it is a full invoice still
 waiting for its printer. A full invoice, or its correction, that is waiting for a switched-off receipt
-printer prints once you switch that printer back on. You can also email it from **Bills** on a till, or choose
+printer prints once you switch that printer back on. You can also email it from **Bills** on a till, if that is offered, or choose
 **Print on another printer** in [Print queue](printers.md#print-queue).
 An alert for a receipt correction, a replacement
 receipt correction, a cancellation receipt or a credit of a receipt has no button: open it in **Bills** on a till to print or email it. Each alert goes once its document

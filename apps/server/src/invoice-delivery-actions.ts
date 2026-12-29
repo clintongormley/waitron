@@ -160,9 +160,9 @@ export async function requestPrintDelivery(
   return rowAttempt(row);
 }
 
-/** Emails the invoice, ending an original print of it that waits ({@link endPrintsForEmail}), and
- * with an original a credit owed with it. `transport` is asked only for a
- * new request, so a replay is answered even when it would throw. */
+/** Emails the invoice, ending its stuck original print ({@link endPrintsForEmail}), and with an
+ * original a credit owed with it. `transport` is asked only for a new request, so a replay is
+ * answered even when it would throw. */
 export async function requestEmailDelivery(
   tx: Transaction,
   saleId: string,
