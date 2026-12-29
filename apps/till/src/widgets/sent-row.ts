@@ -44,6 +44,8 @@ export interface SentRowView {
   open: (event: MouseEvent) => void;
   opened: boolean;
   sheetVisible: boolean;
+  /** The row cannot be pressed. */
+  disabled?: boolean;
   sheet: (opener: TemplateResult) => TemplateResult;
   /** What the end column holds: the unfold arrow, or nothing. */
   end?: TemplateResult | typeof nothing;
@@ -200,6 +202,7 @@ export function sentRow(view: SentRowView): TemplateResult {
         aria-haspopup=${selecting ? nothing : "dialog"}
         class="sent-row-open"
         data-sent-row=${dish.lineId}
+        ?disabled=${view.disabled}
         aria-expanded=${selecting ? nothing : view.sheetVisible}
         @pointerdown=${view.press}
         @contextmenu=${preventTouchContextMenu}
