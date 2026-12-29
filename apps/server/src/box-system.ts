@@ -9,7 +9,6 @@ import type { BoxHostRequests, PersonActor, SystemReading, SystemStep } from "./
 import type { Logger } from "./logger.js";
 import { createTtlCache } from "./ttl-cache.js";
 
-/** Longer than one reading may take, so at most one is open at a time. */
 const READING_MS = 3_000;
 
 const STEPS = { copy: 1, fetch: 2, install: 3, key: 4 } as const satisfies Record<
@@ -70,11 +69,14 @@ export function boxSystem({
   tested?: string;
 }) {
   const cache = createTtlCache<SystemReading | null>({ ttlMs: READING_MS, now });
+  let known: SystemReading | null = null;
   const read = async () => {
     if (!serving()) return null;
     return cache.get("system", async () => {
       const answer = await systemRead({ source: "server" });
-      return answer.available ? answer : null;
+      if (answer.available) known = answer;
+      else if (answer.reason === "unsupported") known = null;
+      return known;
     });
   };
   const day = { date: tested };

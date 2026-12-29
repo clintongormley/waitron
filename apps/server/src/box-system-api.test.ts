@@ -104,16 +104,20 @@ describe("the system update's reading", () => {
     expect(host.systemRead).not.toHaveBeenCalled();
   });
 
-  it("a box whose host cannot answer shows nothing", async () => {
-    const { system } = setUp({
-      systemRead: async () => ({
-        available: false,
-        reason: "unsupported",
-        detail: "unknown_request",
-      }),
-    });
-    expect(await system.row()).toBeUndefined();
-    expect(await system.updateWaits()).toBe(false);
+  it("keeps the last answer while the host is silent, and shows nothing once it cannot answer", async () => {
+    const host = fakeHost();
+    const { system, pass } = setUp(host);
+    await system.row();
+    for (const [reason, kept] of Object.entries({
+      timeout: true,
+      unsupported: false,
+      lost: false,
+    })) {
+      host.systemRead.mockResolvedValue({ available: false, reason } as never);
+      pass(3_000);
+      expect(await system.updateWaits(), reason).toBe(kept);
+      expect(await system.row()).toEqual(kept ? { state: "available", date: TESTED } : undefined);
+    }
     expect(await setUp({}).system.row()).toBeUndefined();
   });
 
