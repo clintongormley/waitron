@@ -38,8 +38,13 @@ import { stayedUpCheck } from "./upgrade.mjs";
 
 const { caseName, runDir } = parseRigArgs(process.argv.slice(2));
 const notLockedCase = caseName === "installed-not-locked";
-const upgradeCase = ["upgrade-manual", "upgrade-power-cut"].includes(caseName);
+const upgradeCase = ["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"].includes(caseName);
 if (upgradeCase && !process.env.B3_UPGRADE_STATE) throw new Error("B3_UPGRADE_STATE must be set");
+const release = process.env.B3_UPGRADE_RELEASE;
+if (caseName === "upgrade-goes-back" && !release) throw new Error("B3_UPGRADE_RELEASE must be set");
+const bucket = process.env.B3_UPGRADE_BUCKET === "1";
+if (bucket && caseName !== "upgrade-goes-back")
+  throw new Error("B3_UPGRADE_BUCKET is for upgrade-goes-back only");
 // An emulated PC is slower than a real box, so the rehearsal lifts these limits inside it.
 // Each entry ends with how many lines of the file hold the limit.
 const liftedLimits = [
@@ -515,7 +520,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
   }
   const proof = join(tpmRoot, "proof.img");
   await writeFile(proof, "", { mode: 0o600 });
-  await truncate(proof, 32 * 1024 ** 2);
+  await truncate(proof, (release ? 512 : 32) * 1024 ** 2);
   execFileSync("mkfs.ext4", ["-q", "-F", proof]);
   if (upgradeCase) {
     execFileSync("debugfs", [
@@ -530,6 +535,7 @@ async function installedDiskRun(stick, tpmRoot, startTpm) {
       `write ${process.env.B3_UPGRADE_STATE}.json fixture-env.json`,
       proof,
     ]);
+    if (release) execFileSync("debugfs", ["-w", "-R", `write ${release} a950-release.tar`, proof]);
   }
   let usbDrive;
   const measuredFiles =
@@ -1021,26 +1027,36 @@ console.log("B3_NETWORK_RECONCILE:"+JSON.stringify({savedCopy,forgotten,startupC
       const { upgradeStage, upgradePayload } = await import("./upgrade.mjs");
       const stage = await boot("upgrade-stage", false, "A950_STAGED", 6300000, undefined, {
         stage: true,
-        payload: upgradeStage(),
+        payload: upgradeStage({ offered: caseName === "upgrade-goes-back", bucket }),
       });
       await stage.finish();
-      const modes =
-        caseName === "upgrade-manual"
-          ? [
-              ["manual", "A950_MANUAL_OK"],
-              ["reopened", "A950_REOPENED_OK"],
-            ]
-          : [
-              ["copy", "A950_CUT"],
-              ["held", "A950_HELD_OK"],
-              ["restore", "A950_CUT"],
-              ["restored", "A950_RESTORED_OK"],
-            ];
+      const modes = {
+        "upgrade-manual": [
+          ["manual", "A950_MANUAL_OK"],
+          ["reopened", "A950_REOPENED_OK"],
+        ],
+        "upgrade-power-cut": [
+          ["copy", "A950_CUT"],
+          ["held", "A950_HELD_OK"],
+          ["restore", "A950_CUT"],
+          ["restored", "A950_RESTORED_OK"],
+        ],
+        "upgrade-goes-back": [
+          ["goes-back", "A950_WENT_BACK_OK"],
+          // With a bucket the offered version never answers healthy, so it cannot open again.
+          ...(bucket
+            ? []
+            : [
+                ["cut-opening", "A950_CUT"],
+                ["opened-again", "A950_OPENED_AGAIN_OK"],
+              ]),
+        ],
+      }[caseName];
       for (const [mode, marker] of modes) {
         const guest = await boot(`upgrade-${mode}`, false, marker, 6300000, undefined, {
-          payload: upgradePayload(mode),
+          payload: upgradePayload(mode, { bucket }),
         });
-        if (["copy", "restore"].includes(mode)) await guest.cut();
+        if (marker === "A950_CUT") await guest.cut();
         else await guest.stop();
       }
       await writeFile(

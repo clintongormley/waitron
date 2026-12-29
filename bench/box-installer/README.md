@@ -193,7 +193,8 @@ unit and boots its kernel directly, so it does not test Secure Boot. The startup
 menu and `start.cfg` are not signed: the disk key's registers 8 and 9 cover them.
 An emulated PC is slower than a real box, so before its network checks the rehearsal lengthens the installed box's own time limits
 for network commands and host requests, inside the emulated box only (`liftedLimits` in `run.mjs`).
-The upgrade cases and the USB drive requests keep the shipped limits.
+The USB drive requests keep the shipped limits, and so do the upgrade cases, except `upgrade-goes-back` with a
+bucket (below).
 The network checks say nothing about whether a real box meets the shipped limits.
 Use only disposable disks with no venue data. A disk with an enrolled master slot can use the
 master key on its attached console when the chip refuses. Reinstall a rehearsal disk whose
@@ -243,6 +244,46 @@ Keep after an owned port blocker refuses readiness, then checks a normal reboot 
 restored container restart policies. The power-cut case kills QEMU during
 the initial copy and during restore, then checks the held boot and repeated restore.
 The guest needs real internet time synchronisation.
+
+`upgrade-goes-back` takes the same inputs and runs the step that applies an offered version at night
+(`apply-offered-upgrade`), with throw-away signing keys and stand-ins for the download. The timer and
+`waitron.sh` do not run. The new version is the installed app with the files that a
+release build changes, which `B3_UPGRADE_RELEASE` names. The rig first marks the archive's open order
+abandoned. It kills the new server once that listens and
+has kept its declaration, and requires the old version, with the same sales and orders and without
+that declaration. It then offers the same build again as 0.0.3, cuts the power while that opens, and
+requires Waitron to open on it by itself at the next start.
+
+Make those files from a throw-away copy of the source, not a git checkout, because the script adds a
+declaration that must never be committed. Run `pnpm install --frozen-lockfile` in this checkout first, and
+pass the same producer as the state archive's `.json`:
+
+```sh
+source_copy=$(mktemp -d)
+tar -xf "$inputs/source.tar" -C "$source_copy"
+WAITRON_PRODUCER_NAME='PRODUCER PERSON' WAITRON_PRODUCER_TAX_ID=00000000T \
+  WAITRON_PRODUCER_ADDRESS='1 Example Street, 00000 Nowhere (Province), Spain' \
+  bash bench/box-installer/release-files.sh "$source_copy" "$inputs"
+docker cp "$inputs/release-0.0.2.tar" waitron-b3-rehearsal:/inputs/
+# Copy your state archive to /inputs/source-state.tar in the same way, with its .json beside it.
+docker exec -w /source -e B3_INSTALLER_IMAGE=/work/output/waitron-install-dev.img \
+  -e B3_UPGRADE_STATE=/inputs/source-state.tar -e B3_UPGRADE_RELEASE=/inputs/release-0.0.2.tar \
+  waitron-b3-rehearsal node bench/box-installer/run.mjs \
+  --case upgrade-goes-back --run-dir /work/goes-back
+```
+
+Add `-e B3_UPGRADE_BUCKET=1` to run the first half of `upgrade-goes-back` with a bucket. The state
+archive must then name the bucket `rehearsal` at `http://127.0.0.1:7070`, region `us-east-1`, with
+the access key `rehearsal` and the secret `SYNTHETIC-bucket-secret`; an S3 server from the app's own
+image answers there inside the emulated PC. The new version never answers healthy, and it is killed
+only once Litestream has written a new folder to the bucket and moved its counter in `venue.db`. The
+box waits ten minutes for it instead of three.
+
+The repository has no script that builds either state archive.
+
+Each `upgrade-goes-back` run leaves about 160 MB in the tool container's `/run`, which holds 512 MB. When
+no run is going, delete the `/run/waitron-b3-tpm-*` folders there before the next one.
+
 These current-build synthetic checks create no qualified historical release in the index.
 
 ## Remove the rehearsal resources
@@ -254,8 +295,9 @@ if you need it; otherwise deleting this container also deletes the built image.
 ```sh
 docker stop waitron-b3-rehearsal
 docker rm waitron-b3-rehearsal
-docker image rm waitron-b3-tools:rehearsal "$app" waitron-b3-agent:rehearsal
-rm -rf "$inputs"
+docker image rm waitron-b3-tools:rehearsal "$app" waitron-b3-agent:rehearsal waitron-b3-tunnel:rehearsal
+docker image rm waitron-b3-release:rehearsal # only after upgrade-goes-back
+rm -rf "$inputs" "$source_copy"
 ```
 
 ## Enter a master key on the box

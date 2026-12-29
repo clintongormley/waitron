@@ -10,9 +10,6 @@ lane on the owner's instruction, in two commands: `pnpm release prepare` writes 
 and `pnpm release tag` puts the version's name (a git tag, `v0.1.0`) on the release branch tip once that pull
 request has landed. Use `main` for new releases and a protected maintenance branch for an older release line.
 
-**Publish no version until the rehearsal `upgrade-goes-back` has passed in the emulator (A950).** Nothing is
-signed or published yet (owner, 2026-12-27). Remove this paragraph in the change that brings that result.
-
 For a disk failure during an upgrade, check the time of the last confirmed backup
 outside the box. A manager can allow one overnight upgrade to proceed if the backup fails.
 In that case the backup may lack recent sales. Try the previous release with the last
@@ -128,6 +125,11 @@ cd ~/workspace/worktrees/waitron-release-0.1.0
   `"visibility":"PUBLIC"`). The declaration's annex item 2.b) links its releases page, the public
   archive of every declaration. If the repository is not public, stop: the
   declarations move to a public place first, and this version's item 2.b) names the new address.
+- The rehearsal `upgrade-goes-back` has passed in the emulator on this worktree's commit
+  (`git rev-parse HEAD`, which is `main`'s latest), once without a backup bucket and once with one
+  ([how to run it](../../bench/box-installer/README.md#check-a-manual-upgrade-and-interrupted-recovery)).
+  First build the saved venue data for both runs by hand: the repository has no script for it. The
+  rehearsal shows that a box goes back by itself when a new version does not open. If it fails, stop.
 
 ### Keep the sources for a box release
 

@@ -33,7 +33,7 @@ Housekeeping's 10-minute wait (`housekeeping.ts:168`, a bare number today); `ste
 
 **Changed checks:** only 3. The existing cases in `box-alert-email.duty.test.ts` stay as they are.
 
-**Rehearsal** (`B3_UPGRADE_BUCKET=1`, commit 4939f63013, not yet run): it stops the new server only after `_litestream_seq` has moved, then requires "rolled-back" and the same sales and records. It must fail before this change, naming `_litestream_seq`, and pass after. Give its new version a declaration folder, or it cannot see the finding above.
+**Rehearsal** (`B3_UPGRADE_BUCKET=1`, commit 4939f63013, not yet run): it stops the new server only after `_litestream_seq` has moved, then requires "rolled-back" and the same sales and records. It must fail before this change, naming `_litestream_seq`, and pass after. Give its new version a declaration folder, or it cannot see the finding above. *27 December, later: it passed with this change in the emulator ([what it covered](../../backlog/box.md#automatic-upgrades-with-rollback-until-a-clean-running-restart)).*
 
 ## Every other writer in the first 3–4 minutes (no paired spare)
 | When | What | Stops going back? |

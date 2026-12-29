@@ -69,7 +69,7 @@ it.each([
   expect(bootHasOrderingCycle(serial)).toBe(expected);
 });
 
-it.each(["upgrade-manual", "upgrade-power-cut"])(
+it.each(["upgrade-manual", "upgrade-power-cut", "upgrade-goes-back"])(
   "requires a source-state fixture before %s",
   (caseName) => {
     const env = { ...process.env };

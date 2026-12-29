@@ -147,6 +147,7 @@ describe("parseRigArgs", () => {
       "installer-memory",
       "upgrade-manual",
       "upgrade-power-cut",
+      "upgrade-goes-back",
     ]);
     for (const caseName of RIG_CASES)
       expect(parseRigArgs(["--case", caseName, "--run-dir", "/tmp/r"]).caseName).toBe(caseName);
