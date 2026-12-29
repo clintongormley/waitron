@@ -1,7 +1,7 @@
 # Box status
 
 **Box status** shows, on one page, whether each part of the box is working: sales, the tax agency,
-the continuous copy, printers, card readers, the clock and disk space. It is also where you free space
+backups, printers, card readers, the clock and disk space. It is also where you free space
 on the box when its disk fills up, and where a Manager or Admin restarts Waitron on the box when
 an alert says to. To read the box's log, use **Diagnostics** instead.
 
@@ -58,7 +58,7 @@ A row without a dot gives information only.
   record a sale, or payments wait for the box's time to be confirmed. Each of these also turns
   **Sales** red.
 
-A row shows the alerts for that part. The **Continuous copy**, **Spare box**, **Printers** and
+A row shows the alerts for that part. The **Backups**, **Spare box**, **Printers** and
 **Card readers** rows have a **Go to …** button, such as **Go to Backups**, that opens their own page
 when you can open it, and an alert that has a page of its own adds a button for that page too.
 Alerts that belong to none of the rows are counted above the tabs, beside **See all alerts**.
@@ -76,10 +76,11 @@ When nothing is wrong, each row says:
   send records to the tax agency says so instead.
   Before your first live sale, you may see **Nothing to send yet**.
   In Demo and Preparation, you see **Practice sales are not sent**.
-- **Continuous copy**: **Up to date**, with the time under **Last confirmed upload**. It says **Not set up**
-  when no copy is set up, and how many minutes behind the copy is when it falls behind.
-  If the copy stops, read the reason here, then open [Backups](backups.md#bucket-copy) for the available steps.
-- **Spare box**: when your main box copies to a paired spare, this replaces **Continuous copy**.
+- **Backups** shows the latest time from your scheduled backups and continuous copy.
+  If a backup is overdue, you still see the warning even when another copy is up to date.
+  Open [Backups](backups.md) for the details.
+- **Spare box** shows the continuous copy when it goes to a paired spare.
+  In that case, **Backups** covers scheduled backups only.
   It shows the measured delay in seconds and when the spare last applied an update.
   Keep both boxes on when you see **Receiving the latest changes** or **Rebuilding the copy**.
   If you see **The box cannot tell how recent the copy is**, open the **Servers** page to check the pair.

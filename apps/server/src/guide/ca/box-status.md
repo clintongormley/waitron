@@ -1,7 +1,7 @@
 # Estat del servidor
 
 A **Estat del servidor** pots veure d’un cop d’ull com van les vendes, els enviaments a Hisenda,
-la còpia contínua, les impressores, els lectors de targetes, el rellotge i l’espai al disc.
+les còpies de seguretat, les impressores, els lectors de targetes, el rellotge i l’espai al disc.
 Aquí pots alliberar espai si el disc s’omple. Quan un avís ho demana, un responsable o un
 administrador pot reiniciar Waitron des d’aquí. Per llegir el registre, obre **Diagnòstics**.
 
@@ -60,7 +60,7 @@ Les files sense punt són informatives.
   sigui ple, que la data no permeti registrar vendes o que els cobraments esperin la confirmació
   de l’hora. En tots tres casos, **Vendes** també es posa en vermell.
 
-Cada fila mostra els avisos corresponents. A **Còpia contínua**, **Servidor de reserva**,
+Cada fila mostra els avisos corresponents. A **Còpies de seguretat**, **Servidor de reserva**,
 **Impressores** i **Lectors de targetes**, si tens accés a la pàgina, hi trobaràs un botó per
 obrir-la, com ara **Ves a Còpies de seguretat**. Els avisos amb pàgina pròpia també tenen un
 botó per obrir-la. Damunt de les pestanyes, al costat de **Mostra tots els avisos**, veuràs quants
@@ -79,12 +79,12 @@ Quan tot va bé, veuràs aquestes dades.
   registres a Hisenda, ho veuràs aquí.
   Abans de la primera venda real, pots veure **Encara no hi ha res per enviar**.
   A Demostració i Preparació veuràs **Les vendes de pràctica no s’envien**.
-- **Còpia contínua** indica **Al dia** i l’hora de l’**Últim enviament confirmat**. Si no hi ha
-  cap còpia, hi diu **Sense configurar**. Si va endarrerida, veuràs els minuts de retard.
-  Si s’atura, llegeix el motiu i obre [Còpies de seguretat](backups.md#bucket-copy) per veure
-  què pots fer.
-- **Servidor de reserva** substitueix **Còpia contínua** quan el principal envia la còpia a un
-  servidor de reserva aparellat. Veuràs el retard en segons i quan ha aplicat l’última actualització.
+- **Còpies de seguretat** mostra l’hora de la còpia més recent entre les programades i la contínua.
+  Si una còpia va endarrerida, veuràs l’avís encara que una altra estigui al dia.
+  Obre [Còpies de seguretat](backups.md) per veure els detalls.
+- **Servidor de reserva** mostra la còpia contínua quan s’envia al servidor de reserva aparellat.
+  En aquest cas, **Còpies de seguretat** només mostra les còpies programades.
+  Veuràs el retard en segons i quan ha aplicat l’última actualització.
   Si hi diu **S’estan rebent els últims canvis** o **S’està reconstruint la còpia**, deixa tots dos servidors
   encesos. Si hi diu **El servidor no pot saber quan es va fer la còpia**, comprova la parella a **Servidors**.
   Abans del traspàs es posa al dia la còpia del servidor de reserva. La campana avisa si hi ha més d’un minut de canvis pendents o si fa dos minuts que el

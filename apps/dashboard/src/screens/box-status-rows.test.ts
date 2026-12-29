@@ -117,15 +117,16 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "box", code })).toBeNull();
   });
 
-  it("keeps a scheduled backup failure off a running continuous copy", () => {
+  it("includes scheduled backup faults even while the continuous copy runs", () => {
     const warning = alert("backup.archive_settings_unusable", "backup");
-    expect(partOfAlert(warning, "streaming")).toBeNull();
-    expect(partOfAlert(warning, "off")).toBe("bucket");
+    const { rows, other } = boxStatusRows(quietHealth(), [warning]);
+    expect(row(rows, "bucket")).toMatchObject({ state: "attention", alerts: [warning] });
+    expect(other).toBe(0);
   });
 
   it("leaves every other alert off the rows", () => {
     expect(partOfAlert({ area: "kitchen", code: "station.printer_down" })).toBeNull();
-    expect(partOfAlert({ area: "backup", code: "backup.destination_failed" })).toBeNull();
+    expect(partOfAlert({ area: "backup", code: "backup.destination_failed" })).toBe("bucket");
     expect(partOfAlert({ area: "invoice_delivery", code: "invoice_delivery.failed" })).toBeNull();
   });
 });
@@ -328,7 +329,7 @@ describe("boxStatusRows", () => {
     });
     expect(row(rows, "bucket")).toMatchObject({
       line: t("box_status.bucket.ok"),
-      details: ["Last confirmed upload · Today\u00a019:44"],
+      details: ["Last backup · Today\u00a019:44"],
       screen: "backup",
     });
     expect(row(rows, "printers")).toMatchObject({
@@ -853,13 +854,16 @@ describe("spare copy row", () => {
     lastAppliedAt: UPLOADED,
     clockAt: UPLOADED,
   };
-  it("replaces the to-spare bucket with measured seconds, last applied without switch instructions", () => {
+  it("keeps scheduled backups separate from the spare’s measured delay and last applied time", () => {
     const result = boxStatusRows(
-      quietHealth({ stream: { state: "off", toSpare: true }, spare: { ...spare, lagMs: 2300 } }),
+      quietHealth({
+        stream: { ...quietHealth().stream, toSpare: true },
+        spare: { ...spare, lagMs: 2300 },
+      }),
       [],
     );
     const copy = row(result.rows, "spare");
-    expect(result.rows.some((r) => r.id === "bucket")).toBe(false);
+    expect(row(result.rows, "bucket").details).toEqual([]);
     expect(copy.line).toBe("3\u00a0s behind");
     expect(copy.details).toContain("Last copy received · Today\u00a019:44");
     expect(copy.details).not.toContain("A switch first brings this spare's copy up to date.");
@@ -890,11 +894,12 @@ describe("spare copy row", () => {
         stream: { state: "off", toSpare: true },
         spare: { ...spare, appliedTXID: "0000000000000001" },
       }),
-      [alert("backup.stream_behind", "backup")],
+      [alert("backup.stream_behind", "backup"), alert("backup.disabled", "backup")],
     );
     const copy = row(result.rows, "spare");
     expect(copy.line).not.toBe("Up to date");
-    expect(copy.alerts).toHaveLength(1);
+    expect(copy.alerts.map((a) => a.code)).toEqual(["backup.stream_behind"]);
+    expect(row(result.rows, "bucket").alerts.map((a) => a.code)).toEqual(["backup.disabled"]);
   });
   it("keeps an actual bucket copy row beside a paired spare", () => {
     const rows = boxStatusRows(quietHealth({ spare }), []).rows;

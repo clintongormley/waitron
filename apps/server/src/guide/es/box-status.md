@@ -1,7 +1,7 @@
 # Estado del servidor
 
 **Estado del servidor** muestra en una sola página si cada parte del servidor funciona: las ventas,
-Hacienda, la copia continua, las impresoras, los lectores de tarjetas, el reloj y el espacio en
+Hacienda, las copias de seguridad, las impresoras, los lectores de tarjetas, el reloj y el espacio en
 disco. También es donde se libera espacio cuando el disco del servidor se llena, y donde un encargado o administrador
 reinicia Waitron en el servidor cuando una alerta lo indica. Para leer el
 registro del servidor, usa **Diagnóstico**.
@@ -64,7 +64,7 @@ Las filas sin punto son informativas.
   servidor es tan incorrecta que no se puede registrar una venta, o los cobros esperan a que se
   confirme la hora del servidor. Cualquiera de ellos pone también en rojo **Ventas**.
 
-Cada fila muestra los avisos de esa parte. Las filas **Copia continua**, **Servidor de reserva**,
+Cada fila muestra los avisos de esa parte. Las filas **Copias de seguridad**, **Servidor de reserva**,
 **Impresoras** y **Lectores de tarjetas** tienen un botón **Ir a …**, como **Ir a Copias de seguridad**,
 que abre su propia página cuando puedes abrirla, y un aviso que tiene su propia página añade un botón
 para esa página. Los avisos que no corresponden a ninguna fila se cuentan encima de las pestañas, junto a
@@ -83,12 +83,12 @@ Cuando no pasa nada, cada fila dice:
   servidor que no envía registros a Hacienda lo dice.
   Antes de tu primera venta real, puedes ver **Todavía no hay nada que enviar**.
   En Demostración y Preparación verás **Las ventas de práctica no se envían**.
-- **Copia continua**: **Al día**, con la hora en **Último envío confirmado**. Dice **No
-  configurada** cuando no hay ninguna copia configurada, y cuántos minutos de retraso lleva
-  cuando se retrasa.
-  Si se detiene la copia, lee aquí el motivo y abre [Copias de seguridad](backups.md#bucket-copy) para ver qué puedes hacer.
-- **Servidor de reserva**: cuando el servidor principal copia a un servidor de reserva emparejado, esta fila sustituye
-  a **Copia continua**. Muestra el retraso medido en segundos y cuándo se recibió la
+- **Copias de seguridad** muestra la hora de la copia más reciente entre las programadas y la continua.
+  Si una copia se retrasa, verás el aviso aunque otra esté al día.
+  Abre [Copias de seguridad](backups.md) para ver los detalles.
+- **Servidor de reserva** muestra la copia continua cuando se envía al servidor de reserva emparejado.
+  En ese caso, **Copias de seguridad** solo muestra las copias programadas.
+  Muestra el retraso medido en segundos y cuándo se recibió la
   última copia. Deja ambos servidores encendidos cuando veas **Recibiendo los últimos cambios** o
   **Reconstruyendo la copia**.
   Si ves **El servidor no puede saber cuándo se hizo la copia**, abre la página **Servidores** para comprobar el par.

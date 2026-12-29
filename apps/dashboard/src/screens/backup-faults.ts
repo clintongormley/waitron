@@ -223,7 +223,7 @@ const STREAM_FAULTS: Readonly<
     ),
 };
 
-function disconnectedCopy(stream: StreamSettingsView, cloud?: BackupDestinationStatus) {
+function disconnectedCopy(stream: CopyStatus, cloud?: BackupDestinationStatus) {
   if (!stream.status.toCloud || !cloud) return undefined;
   return copy(
     "stopped",
@@ -258,12 +258,12 @@ export function continuousDetail(
 }
 
 /** Neither running nor meant to be: a stopped or refused copy is a fault, not a missing copy. */
-function noContinuousCopy({ status }: StreamSettingsView): boolean {
+function noContinuousCopy({ status }: CopyStatus): boolean {
   return status.state === "off" && (!("reason" in status) || status.reason === null);
 }
 
 /** With no badge: the block's first line has already said it. */
-function continuousRow(stream: StreamSettingsView, fault: StreamFault | undefined): ContinuousRow {
+function continuousRow(stream: CopyStatus, fault: StreamFault | undefined): ContinuousRow {
   const { status } = stream;
   const time = "lastConfirmedUploadAt" in status ? (status.lastConfirmedUploadAt ?? null) : null;
   const row = { ...NOTHING, toSpare: status.toSpare === true, time };
@@ -275,10 +275,10 @@ function continuousRow(stream: StreamSettingsView, fault: StreamFault | undefine
   return { ...row, word: time === null ? "not_yet" : null };
 }
 
-const storesNothingYet = ({ status }: StreamSettingsView) =>
+const storesNothingYet = ({ status }: CopyStatus) =>
   "lagMs" in status && status.lastConfirmedUploadAt === null;
 
-function waitsForFirstStart({ status }: StreamSettingsView): boolean {
+function waitsForFirstStart({ status }: CopyStatus): boolean {
   return "reason" in status && status.reason === "first_start_pending";
 }
 
@@ -342,7 +342,7 @@ const ownStop = ({ runStoppedCode: errorCode }: BackupStatusView) =>
     params: { errorCode },
   };
 /** Faults the status and the copy tell themselves, in the bell's codes: its answer can be older. */
-function ownFaults(scheduled: BackupStatusView, copy: StreamSettingsView) {
+function ownFaults(scheduled: BackupStatusView, copy: CopyStatus) {
   const { status } = copy;
   const { toSpare } = status;
   return [
@@ -492,27 +492,33 @@ function otherAlert({ code, params, severity }: Told): Fault {
   return name ? ofCopy(fault) : fault;
 }
 
-/**
- * The front of the Backups page: each block's worst fault with the button that mends it, and every row.
- * Nothing until all four reads have answered, so that green never rests on an unread one.
- */
-export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
-  const { status, stream, pack, alerts, demo } = answers;
-  if (!status || !stream || !pack || !alerts?.visible) return undefined;
+type CopyStatus = Pick<StreamSettingsView, "status" | "configured">;
 
-  const packed = packRow(pack);
-  if (!status.isPrimary)
-    return {
-      line: first("not_main_box"),
-      tone: "muted",
-      button: null,
-      packButton: null,
-      pack: packed,
-      canDownload: false,
-    };
+export function boxBackupSummary(
+  status: BackupStatusView,
+  copy: StreamSettingsView["status"],
+  alerts: readonly AlertView[],
+) {
+  const stream: CopyStatus = { status: copy, configured: "stateSince" in copy };
+  const { faults, places, continuous } = orderedFaults(status, stream, alerts, false);
+  const times = [...places.map((place) => place.lastBackupAt), continuous.time].filter(
+    (time): time is string => time !== null,
+  );
+  const last = times.sort((a, b) => Date.parse(b) - Date.parse(a))[0];
+  const fault =
+    faults[0]?.line ?? (continuous.word === "starting" ? first("stream_starting") : undefined);
+  return { last, fault };
+}
 
+function orderedFaults(
+  status: BackupStatusView,
+  stream: CopyStatus,
+  alerts: readonly AlertView[],
+  demo: boolean,
+  pack?: RecoveryPackStatus,
+) {
   const own = ownFaults(status, stream);
-  const bell: Told[] = alerts.alerts.filter(
+  const bell: Told[] = alerts.filter(
     ({ kind, area, code }) => kind === "ongoing" && area === "backup" && !TOLD_BY_STATUS.has(code),
   );
   const ongoing = [...own, ...bell];
@@ -582,14 +588,15 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   const stopReason = "reason" in stream.status ? stream.status.reason : null;
   // The box then holds a key, but one with no number.
   const unnumbered = stopReason === "numbered_key_required";
-  const resealing = pack.backupKey === null && stopReason === "reseal_required";
+  const missingKey = pack ? pack.backupKey === null : !status.recoveryKeySet;
+  const resealing = missingKey && stopReason === "reseal_required";
   const copyNamesKey = !demo && (resealing || unnumbered);
 
   // Red comes before amber; within each, this order is each block's.
   const faults: Fault[] = [
     ...when(resealing, ofCopy(red(noKey, "open_keys"))),
     ...when(copyNamesKey && loadedNoKey(status), red(first("off"), null)),
-    ...when(pack.backupKey === null && !unnumbered && loadedNoKey(status), red(noKey, "open_keys")),
+    ...when(missingKey && !unnumbered && loadedNoKey(status), red(noKey, "open_keys")),
     ...fromStream("stopped", "failed"),
     ...when(
       cloud,
@@ -612,7 +619,7 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
     ...none("warning", awaitingFirst),
     ...atPlace(failed, "warning", "failed"),
     ...when(onlyOnBox, amber(first("only_on_box"), null)),
-    ...keyFaults(pack, copyNamesKey || pack.masterKey === null ? null : noKey),
+    ...(pack ? keyFaults(pack, copyNamesKey || pack.masterKey === null ? null : noKey) : []),
     ...others.filter(({ tone }) => tone === "warning"),
     // Last, so that it hides no alert.
     ...when(
@@ -620,6 +627,35 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
       ofCopy(amber(first(`stream_starting${spareOf(stream.status)}`), null)),
     ),
   ];
+  return { faults, continuous, places, onlyOnBox, stopped, ongoing };
+}
+
+/**
+ * The front of the Backups page: each block's worst fault with the button that mends it, and every row.
+ * Nothing until all four reads have answered, so that green never rests on an unread one.
+ */
+export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
+  const { status, stream, pack, alerts, demo } = answers;
+  if (!status || !stream || !pack || !alerts?.visible) return undefined;
+
+  const packed = packRow(pack);
+  if (!status.isPrimary)
+    return {
+      line: first("not_main_box"),
+      tone: "muted",
+      button: null,
+      packButton: null,
+      pack: packed,
+      canDownload: false,
+    };
+
+  const { faults, continuous, places, onlyOnBox, stopped, ongoing } = orderedFaults(
+    status,
+    stream,
+    alerts.alerts,
+    demo,
+    pack,
+  );
   const inCopy = (fault: Fault) =>
     fault.ofCopy === true && !demo && continuous.word !== "not_configured";
   const copyFault = faults.find(inCopy);
@@ -671,7 +707,7 @@ function quietCopy({ status }: StreamSettingsView, { word }: ContinuousRow): Blo
 }
 
 /** With no copy of any kind: never set up, or switched off. */
-function noCopies(status: BackupStatusView, stream: StreamSettingsView, waiting: boolean): Fault {
+function noCopies(status: BackupStatusView, stream: CopyStatus, waiting: boolean): Fault {
   const neverSetUp = !status.storedDisabled && !stream.configured && !waiting;
   return amber(first(neverSetUp ? "none_yet" : "off"), "turn_on");
 }

@@ -1,13 +1,16 @@
 import { html, nothing, type TemplateResult } from "lit";
 import { alertMessage } from "../i18n/alerts.js";
 import {
+  streamAlertSuggestsDiagnostics,
   filingCaseLink,
   type FilingCaseLink,
   openFilingCaseIds,
   renderAlertMessage,
   wholeTimes,
 } from "../widgets/alert-format.js";
-import type { PartRow } from "./box-status-rows.js";
+import { streamFailureAlert } from "./stream-status-guidance.js";
+import type { BoxHealth } from "../api/servers-api.js";
+import { cloudConnectionEnded, type PartRow } from "./box-status-rows.js";
 
 export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string) => boolean) {
   const openIds = openFilingCaseIds(row.alerts);
@@ -58,4 +61,32 @@ export function renderBoxStatusAlertWords(row: PartRow, canOpen: (screen: string
         : nothing
     }
     ${row.backupFacts ? html`<p class="detail">${wholeTimes(row.backupFacts)}</p>` : nothing}`;
+}
+
+export function screensOf(
+  canOpen: (screen: string) => boolean,
+  row: PartRow,
+  health: BoxHealth,
+  exhausted: boolean,
+): string[] {
+  const ended = row.alerts.find(cloudConnectionEnded);
+  if (health.stream.toCloud && ended?.screen) return canOpen(ended.screen) ? [ended.screen] : [];
+  const screens = [row.screen, ...row.alerts.map((alert) => alert.screen ?? null)];
+  if (exhausted && health.disk.backupsBytes) screens.push("backup");
+  const failure =
+    row.id === (health.stream.toSpare && health.spare ? "spare" : "bucket")
+      ? streamFailureAlert(health.stream)
+      : undefined;
+  if (
+    row.alerts.some(streamAlertSuggestsDiagnostics) ||
+    (failure !== undefined && streamAlertSuggestsDiagnostics(failure))
+  )
+    screens.push("diagnostics");
+  return [
+    ...new Set(
+      screens.filter(
+        (screen): screen is string => screen !== null && screen !== "box-status" && canOpen(screen),
+      ),
+    ),
+  ];
 }

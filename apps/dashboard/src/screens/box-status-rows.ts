@@ -1,3 +1,6 @@
+import { readStateCopy } from "@waitron/ui/src/i18n/read-state-strings.js";
+import type { BackupStatusView } from "../api/backup-api.js";
+import { boxBackupSummary } from "./backup-faults.js";
 import { formatAbsoluteTime } from "@waitron/shared";
 import type { AlertView, BoxHealth, BoxNetwork, SpareFollowView } from "../api/servers-api.js";
 import { formatRecentMinute } from "../date-utils.js";
@@ -144,18 +147,10 @@ export function cloudConnectionEnded(alert: AlertView): boolean {
   return alert.code === "backup.destination_overdue" && alert.params.cloudEnded === true;
 }
 
-export function partOfAlert(
-  alert: Pick<AlertView, "area" | "code">,
-  streamState?: BoxHealth["stream"]["state"],
-): PartId | null {
+export function partOfAlert(alert: Pick<AlertView, "area" | "code">): PartId | null {
   if (alert.area === "printing" || alert.code === "station.no_output") return "printers";
   if (alert.area === "card_reader") return "readers";
-  if (
-    alert.code.startsWith("backup.stream_") ||
-    (streamState === "off" &&
-      (alert.code === "backup.disabled" || alert.code === "backup.archive_settings_unusable"))
-  )
-    return "bucket";
+  if (alert.area === "backup") return "bucket";
   if (alert.code === "fiscal.clock_drift") return null;
   if (alert.code === IDENTITY_CHANGE_BLOCKED || alert.code.startsWith("clock.")) return "clock";
   if (alert.code.startsWith("upgrade.")) return "upgrade";
@@ -187,6 +182,7 @@ export function boxStatusRows(
   health: BoxHealth,
   alerts: readonly AlertView[],
   practice = false,
+  scheduled?: BackupStatusView | null | "pending",
 ): { rows: PartRow[]; other: number; checksUnavailable: boolean } {
   const parts = PART_ORDER.filter(
     (id) =>
@@ -194,9 +190,8 @@ export function boxStatusRows(
       (id !== "upgrade" ||
         health.lastOfferedUpgrade !== undefined ||
         health.upgradeBackup?.permission !== undefined ||
-        alerts.some((alert) => partOfAlert(alert, health.stream.state) === "upgrade")) &&
-      (id !== "spare" || health.spare != null) &&
-      (id !== "bucket" || health.spare == null || health.stream.toSpare !== true),
+        alerts.some((alert) => partOfAlert(alert) === "upgrade")) &&
+      (id !== "spare" || health.spare != null),
   );
   const noticesOn = new Map<PartId, Notice[]>(parts.map((id) => [id, []]));
   const alertsOn = new Map<PartId, AlertView[]>(parts.map((id) => [id, []]));
@@ -211,18 +206,17 @@ export function boxStatusRows(
     if (alert.code === "clock.unconfirmed") continue;
     if (alert.code === "clock.sync_off" && health.clock.sync.synced && !health.clock.waiting)
       continue;
-    const part =
-      health.stream.toCloud && cloudConnectionEnded(alert)
-        ? "bucket"
-        : partOfAlert(alert, health.stream.state);
     const id =
-      part === "bucket" && health.spare != null && health.stream.toSpare === true ? "spare" : part;
+      health.spare && health.stream.toSpare && alert.code.startsWith("backup.stream_")
+        ? "spare"
+        : partOfAlert(alert);
     const list = id === null ? undefined : alertsOn.get(id);
     if (list === undefined) other += 1;
     else list.push(alert);
   }
   const blocked = identityChangeBlocked(alerts);
-  const bucketFailure = streamFailureMessage(health.stream);
+  const stream = health.spare && health.stream.toSpare ? { state: "off" as const } : health.stream;
+  const bucketFailure = streamFailureMessage(stream);
   const rows = parts.map((id): PartRow => {
     if (practice && id === "tax") {
       return {
@@ -236,6 +230,28 @@ export function boxStatusRows(
     }
     const notices = noticesOn.get(id)!;
     const rowAlerts = alertsOn.get(id)!;
+    if (id === "bucket" && (scheduled !== undefined || stream !== health.stream)) {
+      const summary =
+        scheduled && scheduled !== "pending"
+          ? boxBackupSummary(scheduled, stream, rowAlerts)
+          : undefined;
+      let fault = summary?.fault;
+      if (!fault && rowAlerts[0])
+        fault = alertMessage(rowAlerts[0].code, rowAlerts[0].params, currentLocale());
+      if (!fault && scheduled === null) fault = t("box_status.checks_unavailable");
+      if (!fault && scheduled === "pending") fault = readStateCopy(currentLocale()).waiting;
+      if (!fault && scheduled === undefined) fault = t("backup.fault.off.first");
+      return {
+        id,
+        state: fault ? "attention" : "ok",
+        line: fault ?? t("box_status.bucket.ok"),
+        details: summary?.last
+          ? [fill("box_status.backups.last", { time: boxStatusRecentTime(summary.last) })]
+          : [],
+        alerts: rowAlerts,
+        screen: "backup",
+      };
+    }
     const stopped = notices.filter((notice) => notice.severity === "error");
     const state: PartState =
       (stopped.length > 0 || waitingOn(id, health)) && (id !== "disk" || health.role === "main")
@@ -471,7 +487,7 @@ function detailsOf(
         "lastConfirmedUploadAt" in health.stream ? health.stream.lastConfirmedUploadAt : null;
       return last == null
         ? []
-        : [fill("box_status.bucket.last", { time: boxStatusRecentTime(last) })];
+        : [fill("box_status.backups.last", { time: boxStatusRecentTime(last) })];
     }
     case "printers":
       return names(health.printers);

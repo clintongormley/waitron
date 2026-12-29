@@ -50,13 +50,8 @@ import type {
 import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import type { StringKey } from "../i18n/strings.js";
-import {
-  goToLabel,
-  streamAlertSuggestsDiagnostics,
-  wholeTimes,
-  wholeTimesStyles,
-} from "../widgets/alert-format.js";
-import { streamFailureAlert } from "./stream-status-guidance.js";
+import { goToLabel, wholeTimes, wholeTimesStyles } from "../widgets/alert-format.js";
+import type { BackupStatusView } from "../api/backup-api.js";
 import {
   clockDoneWords,
   clockUnusable,
@@ -77,14 +72,13 @@ import { guideHref } from "../help-guide.js";
 import "./upgrade-settings-dialog.js";
 import { restartAction, renderShutdownPauseActions } from "./box-shutdown-actions.js";
 import { renderShutdownStatus } from "./box-shutdown-status.js";
-import { renderBoxStatusAlertWords } from "./box-status-alerts.js";
+import { renderBoxStatusAlertWords, screensOf } from "./box-status-alerts.js";
 import { focusedRetryPanel, refocusGoneRetry } from "./box-status-retry-focus.js";
 import { wifiRequestError } from "./box-wifi-dialog.js";
 import {
   boxStatusAbsoluteTime,
   boxStatusRows,
   unmarkedRow,
-  cloudConnectionEnded,
   ssidName,
   type PartRow,
 } from "./box-status-rows.js";
@@ -175,6 +169,14 @@ export class BoxStatusScreen extends LitElement {
   #healthReadAt = 0;
   #healthError: unknown;
   #alertsError: unknown;
+  @state() private scheduled?: BackupStatusView | null;
+  readonly #backups = new DashboardQueries(
+    this,
+    () => this.api,
+    () => {
+      this.scheduled = null;
+    },
+  );
   #networkError: unknown;
   #recoverFocus: string | null = null;
   #focusedRetry: string | null = null;
@@ -235,6 +237,12 @@ export class BoxStatusScreen extends LitElement {
     void this.#watchNetwork();
     void this.#watchHealth();
     void this.#watchAlerts();
+    if (this.canOpen("backup"))
+      void this.#backups
+        .watch("getBackupStatus", [], (answer) => {
+          this.scheduled = answer;
+        })
+        .catch(() => undefined);
   }
 
   override willUpdate(changes: Map<PropertyKey, unknown>): void {
@@ -755,27 +763,6 @@ export class BoxStatusScreen extends LitElement {
     >`;
   }
 
-  #screensOf(row: PartRow, health: BoxHealth, exhausted: boolean): string[] {
-    const ended = row.alerts.find(cloudConnectionEnded);
-    if (ended?.screen) return this.canOpen(ended.screen) ? [ended.screen] : [];
-    const screens = [row.screen, ...row.alerts.map((alert) => alert.screen ?? null)];
-    if (exhausted && health.disk.backupsBytes) screens.push("backup");
-    const failure = row.id === "bucket" ? streamFailureAlert(health.stream) : undefined;
-    if (
-      row.alerts.some(streamAlertSuggestsDiagnostics) ||
-      (failure !== undefined && streamAlertSuggestsDiagnostics(failure))
-    )
-      screens.push("diagnostics");
-    return [
-      ...new Set(
-        screens.filter(
-          (screen): screen is string =>
-            screen !== null && screen !== "box-status" && this.canOpen(screen),
-        ),
-      ),
-    ];
-  }
-
   #freeAction(bytes: number, urgent: boolean): TemplateResult {
     const label = fill("box_status.free", { size: formatBytes(bytes, currentLocale()) });
     return html`<span class="free">
@@ -884,7 +871,9 @@ export class BoxStatusScreen extends LitElement {
               ></span
             >`
       }
-      <div class="name" tabindex="-1">${t(`box_status.part.${row.id}` as StringKey)}</div>
+      <div class="name" tabindex="-1">
+        ${t(row.id === "bucket" ? "nav.backup" : (`box_status.part.${row.id}` as StringKey))}
+      </div>
       <div class="words" role=${row.id === "upgrade" ? "status" : nothing}>
         ${renderBoxStatusAlertWords(row, this.canOpen)}
         ${row.id === "upgrade" && health.upgradeBackup?.permission && !this.upgradeQuestion && this.upgradeError ? formMessage(this.upgradeError) : nothing}
@@ -938,7 +927,7 @@ export class BoxStatusScreen extends LitElement {
       </div>
       <div class="actions">
         ${this.#stopping || outbox === null ? nothing : this.#retryAction(health)}
-        ${this.#screensOf(row, health, exhausted).map((screen) => this.#goToButton(screen))}
+        ${screensOf(this.canOpen, row, health, exhausted).map((screen) => this.#goToButton(screen))}
         ${!this.#stopping && row.id === "upgrade" ? this.#upgradeAction(health.upgradeBackup, row) : nothing}
         ${offerFree ? this.#freeAction(bytes, urgent) : nothing}
         ${!this.#stopping && row.id === "clock" ? this.#clockActions(health, row) : nothing}
@@ -959,7 +948,12 @@ export class BoxStatusScreen extends LitElement {
       return html`${this.#renderNetwork()}
         <div class="power">${this.#renderRestart()}${this.#automaticUpgrades()}</div>`;
     const alerts = this.alerts;
-    const { rows, other, checksUnavailable } = boxStatusRows(health, alerts ?? [], this.practice);
+    const { rows, other, checksUnavailable } = boxStatusRows(
+      health,
+      alerts ?? [],
+      this.practice,
+      this.canOpen("backup") && this.scheduled === undefined ? "pending" : this.scheduled,
+    );
     const kept = this.#keptUnderPanel();
     if (health.role !== "main")
       return localChecks(

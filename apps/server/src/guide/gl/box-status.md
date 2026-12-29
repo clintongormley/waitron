@@ -1,7 +1,7 @@
 # Estado do servidor
 
 En **Estado do servidor** ves nunha soa páxina como funcionan as vendas, os envíos á Axencia Tributaria,
-a copia continua, as impresoras, os lectores de tarxetas e o reloxo, e canto espazo queda no disco.
+as copias de seguridade, as impresoras, os lectores de tarxetas e o reloxo, e canto espazo queda no disco.
 Aquí podes liberar espazo cando se enche o disco. Se un aviso pide reiniciar Waitron no servidor,
 un responsable ou un administrador pode facelo aquí. Para ler o rexistro de actividade, abre **Diagnóstico**.
 
@@ -59,7 +59,7 @@ As filas sen punto son informativas.
   impide rexistrar vendas ou os cobramentos agardan a que se confirme a hora. En todos estes casos
   tamén se pon en vermello a fila **Vendas**.
 
-Cada fila amosa os avisos que lle corresponden. En **Copia continua**, **Servidor de reserva**,
+Cada fila amosa os avisos que lle corresponden. En **Copias de seguridade**, **Servidor de reserva**,
 **Impresoras** e **Lectores de tarxetas** tes un botón **Vai a…** para abrir a páxina correspondente
 se tes acceso, por exemplo **Vai a Copias de seguridade**. Se un aviso ten páxina propia, tamén
 aparece un botón para abrila. Enriba das lapelas, a carón de **Ve todos os avisos**, ves cantos
@@ -78,11 +78,12 @@ Cando todo vai ben, ves o seguinte.
   Se o servidor non envía rexistros á Axencia Tributaria, indícao aquí.
   Antes da primeira venda real, podes ver **Aínda non hai nada que enviar**.
   En Demostración e Preparación verás **As vendas de práctica non se envían**.
-- **Copia continua** indica **Ao día** e a hora do **Último envío confirmado**. Se non hai copia,
-  indica **Sen configurar**. Se leva atraso, ves cantos minutos. Se para, le aquí o motivo
-  e abre [Copias de seguridade](backups.md#bucket-copy) para ver as opcións.
-- **Servidor de reserva** substitúe a **Copia continua** cando o principal copia a un servidor de
-  reserva vinculado. Ves o atraso medido en segundos e cando aplicou a última actualización.
+- **Copias de seguridade** amosa a hora da copia máis recente entre as programadas e a continua.
+  Se unha copia leva atraso, verás o aviso aínda que outra estea ao día.
+  Abre [Copias de seguridade](backups.md) para ver os detalles.
+- **Servidor de reserva** amosa a copia continua cando se envía ao servidor de reserva vinculado.
+  Nese caso, **Copias de seguridade** só amosa as copias programadas.
+  Ves o atraso medido en segundos e cando aplicou a última actualización.
   Se ves **Recibindo os últimos cambios** ou **Reconstruíndo a copia**, deixa os dous servidores acendidos.
   Se ves **O servidor non pode saber cando se fixo a copia**, abre **Servidores** para comprobar a parella.
   Antes do traspaso ponse ao día a copia da reserva.

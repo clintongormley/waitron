@@ -1,3 +1,5 @@
+import { deferred } from "../testing/backup-settings-evidence-fixture.js";
+import { place, scheduled, switchedOff } from "../testing/backup-answers-fixture.js";
 import { boxHealthSample as health } from "./box-status.test-helpers.js";
 import { page, userEvent } from "vitest/browser";
 import { setHelpMode } from "@waitron/ui";
@@ -74,6 +76,7 @@ function stubApi(
   alerts: AlertView[] = [],
 ): DashboardApi {
   return {
+    getBackupStatus: async () => switchedOff(),
     getBoxNetwork: vi.fn().mockRejectedValue({ code: "box_host.unavailable" }),
     getBoxHealth: vi.fn().mockResolvedValue(answer),
     getBoxShutdownStaff: async () => [],
@@ -597,12 +600,6 @@ function tokenColour(host: HTMLElement, token: string): string {
   return colour;
 }
 
-function deferred<T>() {
-  let resolve!: (value: T) => void;
-  const promise = new Promise<T>((r) => (resolve = r));
-  return { promise, resolve };
-}
-
 describe("dashboard-box-status-screen", () => {
   it("opens upgrade settings for a system manager even before the first offer", async () => {
     openTab("upgrades");
@@ -944,6 +941,40 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, "[data-test=row-upgrade]")).toBeNull();
   });
 
+  it("does not give an all-clear before the scheduled read answers or after it fails", async () => {
+    const read = deferred<never>();
+    const api = stubApi({ getBackupStatus: () => read.promise });
+    const { el } = await mount(api, () => true);
+    const backups = () => q(el, "[data-test=row-bucket]")!;
+    expect(text(backups())).not.toContain("Up to date");
+    read.reject(new Error("unavailable"));
+    await flush(el);
+    expect(backups().getAttribute("data-state")).toBe("attention");
+    expect(text(backups())).toContain("Some checks could not be made");
+  });
+
+  it("shows the newest backup, but an overdue destination still takes precedence", async () => {
+    vi.setSystemTime(new Date("2026-10-22T20:00:00Z"));
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const older = place("bucket", { lastBackupAt: "2026-10-22T18:00:00Z" });
+    const newer = place("primary", { lastBackupAt: "2026-10-22T19:45:00Z" });
+    const getBackupStatus = vi
+      .fn()
+      .mockResolvedValueOnce(scheduled([older]))
+      .mockResolvedValue(scheduled([{ ...older, stale: true }, newer]));
+    const api = stubApi({ getBackupStatus });
+    const { el } = await mount(api, () => true);
+    const backups = () => q(el, "[data-test=row-bucket]")!;
+    expect(text(backups())).toContain("Last backup · Today 19:44");
+    api.liveData.refresh();
+    await flush(el);
+    expect(text(backups())).toContain("Last backup · Today 19:45");
+    expect(text(backups())).toContain("Backups to off-box storage are overdue");
+    expect(backups().getAttribute("data-state")).toBe("attention");
+  });
+
   it("shows the spare copy without instructions and receives freshness through the passive page refresh", async () => {
     const spare = {
       peerNodeId: "spare",
@@ -974,7 +1005,8 @@ describe("dashboard-box-status-screen", () => {
         ),
     });
     const { el } = await mount(api);
-    expect(q(el, "[data-test=row-bucket]")).toBeNull();
+    expect(text(q(el, "[data-test=row-bucket] .name"))).toBe("Backups");
+    expect(text(q(el, "[data-test=row-bucket] .line"))).toBe("Backups off");
     expect(text(q(el, "[data-test=row-spare]"))).toContain("Rebuilding the copy");
     expect(text(q(el, "[data-test=row-spare]"))).not.toContain(
       "A switch first brings this spare's copy up to date.",
@@ -1524,7 +1556,7 @@ describe("dashboard-box-status-screen", () => {
   });
 
   it.each([true, false])(
-    "links an ended connection only to a Cloud copy (Cloud %s)",
+    "keeps the scheduled Cloud alert alongside a local copy failure (Cloud copy %s)",
     async (cloud) => {
       const ended = alert("backup.destination_overdue", "backup", {
         params: { destination: "cloud", cloudEnded: true },
@@ -1538,9 +1570,9 @@ describe("dashboard-box-status-screen", () => {
       };
       const { el } = await mount(stubApi({}, health({ stream }), [ended]), () => true);
       const bucket = q(el, "[data-test=row-bucket]")!;
-      expect(text(bucket).includes("no longer connected to Waitron Cloud")).toBe(cloud);
+      expect(text(bucket).includes("no longer connected to Waitron Cloud")).toBe(true);
       expect(text(bucket).includes("Go to Diagnostics")).toBe(!cloud);
-      expect(text(bucket).includes(goToLabel("cloud"))).toBe(cloud);
+      expect(text(bucket).includes(goToLabel("cloud"))).toBe(true);
     },
   );
 
