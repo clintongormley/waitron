@@ -80,11 +80,13 @@ Three parts:
 installation to keep up with security updates."
 
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
-  Built: the disk has room for two systems, and starts through Debian's signed files; the code
-  that works out and changes the second system's disk key is written. Open, in the
-  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the update itself with its
-  trial start (PR B2), the first to use that code, then the button on Box status for managers and administrators (PR C). Both
-  wait for part of the installer for real machines (B3-REAL).
+  Built: the disk has room for two systems, and starts through Debian's signed files;
+  the box updates the second system, tries it once and returns to the old one if a check fails; its
+  rehearsal cases are written. Open, in the
+  [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the button on Box status for
+  managers and administrators (PR C), without which nobody can start an update; and an update in the
+  emulator on a disk that is not locked, which was never run. A restaurant also needs the installer
+  for real machines (B3-REAL).
 - **Update Docker itself**, before the first restaurant. The update above leaves Docker at the
   version the box was installed with.
 - **Update a spare box's system too**, before the first restaurant with two boxes. PR B2 updates only
@@ -111,10 +113,6 @@ read that anybody who steals its disk can read everything on it.
   the answer before anything is downloaded or erased. Nothing opens the page yet.
 - **Open:** connecting that page to the installer, the phone and the writer. A restaurant also needs
   the installer for real machines (B3-REAL).
-- **Open:** the update of the box's own system (A2412, PR B2) is planned around the chip opening the
-  disk. On a disk marked as not locked it must skip the chip key and the chip check, and copy the
-  option `rd.waitron.not-locked` to the other system's `start.cfg`. Without the option, a computer
-  with no chip restarts for ever.
 
 <a id="automatic-upgrades-that-can-be-undone-until-the-first-order"></a>
 
@@ -545,7 +543,7 @@ The [development rehearsal](../../bench/box-installer/README.md) covers installa
 retaining the recovery key, virtual chip unlock and reaching Prepare without Demo.
 This remains a disposable development image, with no theft-protection or release-readiness
 claim. **2026-12-26 (A2412):** the disk now has room for two systems, and starts through
-Debian's signed files; the command that updates the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
+Debian's signed files; the button that starts an update of the second system is open ([A2412](#a2412-security-fixes-for-the-boxs-own-system)).
 Secure Boot on physical machines, parent experiments (b) and (i), failure/recovery screens, key sheets,
 update resealing and real stick/box/Android checks remain release gates. On the physical box, also check that
 a network read finishes inside its shipped limit of 3 seconds, a Wi-Fi scan, join and forget inside 12 seconds

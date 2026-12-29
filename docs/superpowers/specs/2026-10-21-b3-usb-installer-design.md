@@ -943,6 +943,9 @@ installer once with Secure Boot off and once with no virtual TPM, and expects bo
 
 ## 8. The box's operating system
 
+> **2026-12-29 (A2412):** the update of a second copy, called "planned, not built" below, is built;
+> the button that starts it is not. [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
+
 > **2026-12-26 (A2412):** Debian's signed start files are copied into the image, not installed as
 > packages, so `apt` on a box does not replace them. The menu starts the kernel and startup image in
 > `/boot/a`, not the ones at the top of `/boot` where Debian's packages put theirs. Updating Debian on
@@ -1525,6 +1528,10 @@ under `/usr/share/doc` on the box rather than in `/app/third-party/`. A940's lis
 with it.
 
 ## 14. Updates after install
+
+> **2026-12-29 (A2412):** Debian's fixes reach a box installed from the stick through an update of a
+> second copy of its system, which a person starts, not through `unattended-upgrades`.
+> [Plan](../plans/2026-12-26-a-a2412-one-command-update.md).
 
 A950 designs how a box upgrades; this design says only where it learns a release exists.
 
