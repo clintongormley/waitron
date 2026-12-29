@@ -515,7 +515,9 @@ describe("the program that starts Waitron", () => {
         checkCandidate: async () => [{ name: "sale", ok: true }],
         open: async () => {
           build("1.11.0");
-          void b.start(failing).catch(() => {});
+          const candidate = b.start(failing);
+          if (failing === boom) await expect(candidate).rejects.toThrow("Ana Smith");
+          else void candidate.catch(() => {});
           await vi.waitFor(async () => expect(await b.waiting()).toHaveLength(waiting));
           return ["stopped"];
         },
