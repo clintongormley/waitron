@@ -201,6 +201,12 @@ export interface CalendarViewEntry {
   canWrite: boolean;
 }
 
+export type TaxDetails = { legalName: string; taxId: string };
+export type TaxDetailsSave = TaxDetails & {
+  expected: TaxDetails;
+  certificate?: { pfxBase64: string; passphrase: string; expectedRevision: string | null };
+};
+
 /** A Venue settings tab key; the app validates each contributed panel's tab against its own list. */
 export type SettingsTabId = string;
 
