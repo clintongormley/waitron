@@ -35,6 +35,10 @@ import {
   split,
 } from "./testing/split-after-print-fixture.js";
 import { TORTE } from "./testing/venue-dessert.js";
+import { attestTenderRefund } from "./tender-refund-sends.js";
+import { recoverTenderRefunds } from "./tender-refund-recovery.js";
+import { systemClock } from "./till-backend.js";
+import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import "./errors.js";
 
@@ -191,6 +195,32 @@ describe("GET /api/working-orders/:id/reopening on a closed bill", () => {
       expect(ok(await reopening(bill.tabId))).toMatchObject({ mayReopen: true });
     },
   );
+
+  it("does not offer a bill whose card refuses a second try, until a manager says nothing went back", async () => {
+    const bill = await finished();
+    const submissionId = await waitingRefund(bill, "8.00", {});
+    venue.card.scriptNextRefund({
+      made: false,
+      answer: { kind: "refused", httpStatus: 400, documented: true },
+    });
+    // The refusal answers the second try alone: the first may still have moved the money.
+    expect(await refund(bill.tabId, bill.cardId, "8.00", { submissionId })).toMatchObject({
+      json: { refund: { state: "pending" } },
+    });
+    const deps = {
+      ...venue,
+      admission: testTradingAdmission(),
+      clock: systemClock(),
+      refundProviderFor: async () => venue.card,
+    };
+    await recoverTenderRefunds(deps);
+    expect(ok(await reopening(bill.tabId))).toMatchObject({ mayReopen: false });
+
+    const { id } = venue.db.get<{ id: string }>(sql`select id from refunds
+      where submission_id = ${submissionId}`)!;
+    await attestTenderRefund(deps, id, "failed", { attestedBy: venue.operatorId, note: "None" });
+    expect(ok(await reopening(bill.tabId))).toMatchObject({ mayReopen: true });
+  });
 
   it("refuses an unknown bill", async () => {
     expect(await reopening(randomUUID())).toMatchObject({
@@ -399,6 +429,25 @@ describe("a finished table's reopened bill", () => {
     expect(JSON.parse(filed[0]!.vat)).toEqual([
       expect.objectContaining({ rate: "10.00", base: "-16.36" }),
     ]);
+  });
+
+  it("stays open while its card refund waits, and is closed with one correction once the card pays it back", async () => {
+    const bill = await finished();
+    await reopen(bill.tabId);
+    ok(await discountDish(bill.tabId, TORTE, "18.00"));
+    const submissionId = await waitingRefund(bill, "18.00", { overpaid: true });
+    expect(ok(await reopening(bill.tabId))).toMatchObject({ reopened: true });
+    expect(corrections(bill.tabId)).toEqual([]);
+
+    venue.card.scriptNextRefund({ made: "completed", answer: "made" });
+    ok(await refund(bill.tabId, bill.cardId, "18.00", { overpaid: true, submissionId }));
+
+    const filed = corrections(bill.tabId);
+    expect(filed).toEqual([expect.objectContaining({ total: -1800 })]);
+    expect(ok(await reopening(bill.tabId))).toMatchObject({
+      reopened: false,
+      receipt: { saleId: filed[0]!.id },
+    });
   });
 
   it("closes unchanged a bill part refunded before it was reopened, filing nothing", async () => {
