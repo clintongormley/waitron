@@ -92,16 +92,16 @@ Usa **Cambiar cliente** en la caja.
 Si la AEAT responde con un error técnico propio, no se abre ningún caso y no hay que hacer nada: el
 servidor vuelve a enviar el registro por sí solo.
 
-Cuando la AEAT rechaza todo lo que envía el servidor, **Avisos** muestra el código y el mensaje de la
-AEAT. Las ventas continúan y el servidor lo vuelve a intentar al menos cada hora. La solución depende
-de la causa:
+Cuando la AEAT rechaza todo lo que envía el servidor por cualquier otro motivo, **Avisos** muestra el
+código y el mensaje de la AEAT. Las ventas continúan y el servidor lo vuelve a intentar al menos cada
+hora. La solución depende de la causa:
 
-- **El nombre no es el que la AEAT tiene para ese NIF:** en **Ajustes del local → Negocio**, elige
-  **Cambiar** junto a **Razón social** y corrígelo.
-- **El certificado no permite enviar en nombre de este negocio:** instala otro en **Ajustes del local
-  → Negocio** o registra en la AEAT el apoderamiento de su titular.
-- **La AEAT no reconoce el NIF o ha suspendido el acceso del negocio:** solo la AEAT puede
-  resolverlo.
+- **La AEAT no reconoce el NIF (4104 o 4107):** comprueba **Razón social** en **Ajustes del local →
+  Negocio**. Si no es el nombre que tiene la AEAT, elige **Cambiar** junto a ese dato y corrígelo.
+  Si lo es, solo la AEAT puede resolverlo.
+- **El certificado no permite enviar en nombre de este negocio (4112):** instala otro en **Ajustes
+  del local → Negocio** o registra en la AEAT el apoderamiento de su titular.
+- **La AEAT ha suspendido el acceso del negocio (4141):** solo la AEAT puede resolverlo.
 - **Cualquier otro código:** normalmente nadie del local puede resolverlo. Lo tiene que corregir
   Waitron.
 

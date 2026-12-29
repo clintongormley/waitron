@@ -90,15 +90,16 @@ aquest número. Si el NIF del client és incorrecte, l’AEAT torna a rebutjar l
 Si l’AEAT respon amb un error tècnic propi, no s’obre cap cas i no cal fer res: el servidor torna a
 enviar el registre per si sol.
 
-Quan l’AEAT rebutja tot el que envia el servidor, a **Avisos** veuràs el codi i el missatge de
-l’AEAT. Les vendes continuen i el servidor ho torna a provar com a mínim cada hora. La solució depèn
-de la causa:
+Quan l’AEAT rebutja tot el que envia el servidor per qualsevol altre motiu, a **Avisos** veuràs el
+codi i el missatge de l’AEAT. Les vendes continuen i el servidor ho torna a provar com a mínim cada
+hora. La solució depèn de la causa:
 
-- **El nom no és el que l’AEAT té per a aquest NIF:** a **Ajustos del local → Negoci**, tria
-  **Canvia** al costat de **Nom o raó social** i corregeix-lo.
-- **El certificat no permet enviar en nom d’aquest negoci:** instal·la’n un altre a **Ajustos del
-  local → Negoci** o registra a l’AEAT l’apoderament del titular.
-- **L’AEAT no reconeix el NIF o ha suspès l’accés del negoci:** només l’AEAT ho pot resoldre.
+- **L’AEAT no reconeix el NIF (4104 o 4107):** comprova **Nom o raó social** a **Ajustos del local →
+  Negoci**. Si no és el nom que té l’AEAT, tria **Canvia** al costat i corregeix-lo. Si ho és, només
+  l’AEAT ho pot resoldre.
+- **El certificat no permet enviar en nom d’aquest negoci (4112):** instal·la’n un altre a **Ajustos
+  del local → Negoci** o registra a l’AEAT l’apoderament del titular.
+- **L’AEAT ha suspès l’accés del negoci (4141):** només l’AEAT ho pot resoldre.
 - **Qualsevol altre codi:** normalment ningú del local no ho pot resoldre. Ho ha de corregir Waitron.
 
 Després, els registres surten en l’intent següent, o abans amb **Torna-ho a provar ara** a

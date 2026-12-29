@@ -89,14 +89,16 @@ de venda.
 Se a AEAT responde cun erro técnico propio, non se abre ningún caso e non hai que facer nada: o
 servidor volve enviar o rexistro por si só.
 
-Cando a AEAT rexeita todo o que envía o servidor, en **Avisos** verás o código e a mensaxe da AEAT. As
-vendas continúan e o servidor volve tentalo polo menos cada hora. A solución depende da causa:
+Cando a AEAT rexeita todo o que envía o servidor por calquera outro motivo, en **Avisos** verás o
+código e a mensaxe da AEAT. As vendas continúan e o servidor volve tentalo polo menos cada hora. A
+solución depende da causa:
 
-- **O nome non é o que a AEAT ten para ese NIF:** en **Axustes do local → Negocio**, escolle
-  **Cambia** xunto a **Nome ou razón social** e corríxeo.
-- **O certificado non permite enviar en nome deste negocio:** instala outro en **Axustes do local →
-  Negocio** ou rexistra na AEAT o apoderamento do seu titular.
-- **A AEAT non recoñece o NIF ou suspendeu o acceso do negocio:** só a AEAT pode resolvelo.
+- **A AEAT non recoñece o NIF (4104 ou 4107):** comproba **Nome ou razón social** en **Axustes do
+  local → Negocio**. Se non é o nome que ten a AEAT, escolle **Cambia** ao seu lado e corríxeo. Se o
+  é, só a AEAT pode resolvelo.
+- **O certificado non permite enviar en nome deste negocio (4112):** instala outro en **Axustes do
+  local → Negocio** ou rexistra na AEAT o apoderamento do seu titular.
+- **A AEAT suspendeu o acceso do negocio (4141):** só a AEAT pode resolvelo.
 - **Calquera outro código:** normalmente ninguén do local pode resolvelo. Teno que corrixir Waitron.
 
 Despois, os rexistros saen no seguinte intento, ou antes con **Téntao de novo agora** en
