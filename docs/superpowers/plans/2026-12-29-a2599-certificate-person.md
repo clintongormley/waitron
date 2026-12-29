@@ -5,7 +5,7 @@ First fail `certificate-file.test.ts` on personal details. Test full and partial
 **Pieces used** — Keep cert-screen.ts, venue-screen.ts and review-screen.ts and their existing fields. Reuse Spain’s taxIdentifier.validate.
 Watcher clearance with Lane L, 29 December 07:29. Only when both company fields are absent, read single SN, GN and IDCES- serial fields.
 Suggest both in setup for a valid personal ID, including NIE. Keep SN before GN ([AEAT](https://sede.agenciatributaria.gob.es/Sede/ayuda/consultas-informaticas/presentacion-declaraciones-ayuda-tecnica/mensajes-especificos-error.html) “primer apellido, segundo apellido, nombre”).
-Fill blanks only. Keep both editable. Check edits in the claim, import and replacement in setup-app-first-fiscal and inspection in setup-certificate.
+Suggest the pair only when both fields are empty. Keep both editable. Check edits in the claim, import and replacement in setup-app-first-fiscal and inspection in setup-certificate.
 Keep company ID locking. Test that Dashboard reaches the live check, honours 4112 and stores no adviser details. No new refusal.
 Update five guides and add a dated A795 pointer. Lane L reads the finished difference.
 

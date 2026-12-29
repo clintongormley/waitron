@@ -2367,7 +2367,7 @@ it.each([
   await screen(app, "admin");
 });
 
-it("keeps the name the owner typed when switching to Preparation", async () => {
+it.each([true, false])("Preparation keeps only edits (personal %s)", async (personal) => {
   const { app } = await mount({
     intercept(path) {
       if (path === "/setup-api/status")
@@ -2376,22 +2376,21 @@ it("keeps the name the owner typed when switching to Preparation", async () => {
           environment: "preproduction",
           needs: ["venue"],
         });
-      if (path.endsWith("/certificate/inspect"))
-        return Response.json({ taxId: venue.taxId, legalName: "Certificate Company" });
+      if (path.endsWith("/certificate/inspect")) return Response.json(personal ? adviser : company);
     },
   });
   const cert = await certificateFirst(app);
   await selectCertificate(cert, "live");
   clickStep(cert, "next");
   await screen(app, "venue");
-  emit(app, "setup-patch", { patch: { venue: { legalName: "Corrected Company" } } });
+  if (!personal) emit(app, "setup-patch", { patch: { venue: { legalName: "Corrected Company" } } });
   emit(app, "setup-goto", { screen: "mode" });
   clickStep(await screen(app, "mode"), "choose-prepare");
   clickStep(await screen(app, "admin"), "next");
   const preparation = await screen(app, "venue");
   expect(nativeInput(preparation, "taxId").value).toBe("");
   expect(nativeInput(preparation, "taxId").readOnly).toBe(false);
-  expect(nativeInput(preparation, "legalName").value).toBe("Corrected Company");
+  expect(nativeInput(preparation, "legalName").value).toBe(personal ? "" : "Corrected Company");
 });
 
 it.each(["reload", "reconnect", "start empty", "unchanged email", "offline recipient"])(
@@ -2753,6 +2752,7 @@ it.each([
   }
 });
 
+const company = { taxId: "B12345674", legalName: "Certificate Company" };
 const adviser = {
   taxId: null,
   legalName: null,
@@ -2769,12 +2769,9 @@ it("suggests the adviser but claims the company typed over both fields", async (
   await selectCertificate(cert, "adviser");
   clickStep(cert, "next");
   const details = await screen(app, "venue");
-  for (const [key, value] of [
-    ["taxId", "00000000T"],
-    ["legalName", "TEST SAMPLE FIXTURE"],
-  ] as const) {
+  for (const key of ["taxId", "legalName"] as const) {
     const input = nativeInput(details, key);
-    expect(input.value).toBe(value);
+    expect(input.value).toBe(adviser.person[key]);
     expect(input.readOnly).toBe(false);
     await userEvent.fill(input, venue[key]);
   }
@@ -2782,11 +2779,8 @@ it("suggests the adviser but claims the company typed over both fields", async (
   await screen(app, "email");
   emit(app, "setup-goto", { screen: "review" });
   clickStep(await screen(app, "review"), "provision");
-  await expect
-    .poll(() => claims(requests)[0]?.body)
-    .toMatchObject({
-      venue: { taxId: "B12345674", legalName: "Olive SL" },
-    });
+  const saved = { taxId: "B12345674", legalName: "Olive SL" };
+  await expect.poll(() => claims(requests)[0]?.body).toMatchObject({ venue: saved });
 });
 
 it("replaces only the personal suggestions and leaves imported details intact", () => {
@@ -2796,9 +2790,11 @@ it("replaces only the personal suggestions and leaves imported details intact", 
     environment: "production",
     configurationImport: true,
   } as const;
-  const company = { taxId: "B12345674", legalName: "Certificate Company" };
+
   const suggested = certificateVenue({}, adviser, undefined, undefined, false, false);
   expect(suggested).toEqual(adviser.person);
+  const typed = { legalName: venue.legalName };
+  expect(certificateVenue(typed, adviser, undefined, undefined, false, false)).toEqual(typed);
   expect(certificateVenue(suggested, company, adviser, undefined, false, false)).toEqual(company);
   expect(certificateVenue(venue, company, adviser, undefined, false, false)).toEqual(venue);
   const replace = (draft: typeof company) =>

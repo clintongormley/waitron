@@ -110,10 +110,10 @@ export function certificateVenue(
     if (venue.legalName === previous.person.legalName) delete venue.legalName;
   }
   if (identity.person) {
-    if (!venue.taxId || venue.taxId === previous?.taxId) venue.taxId = identity.person.taxId;
-    if (!venue.legalName || venue.legalName === previous?.legalName)
-      venue.legalName = identity.person.legalName;
-    return venue;
+    if (previous?.taxId === venue.taxId) delete venue.taxId;
+    if (previous?.legalName === venue.legalName) delete venue.legalName;
+    // Never pair an adviser's number with a name already entered for the business.
+    return venue.taxId || venue.legalName ? venue : { ...venue, ...identity.person };
   }
   const sameReplacementTaxId =
     (replacing || (editing && !previous)) &&
