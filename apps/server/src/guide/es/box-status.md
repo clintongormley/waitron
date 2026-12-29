@@ -154,8 +154,8 @@ servidor instala las versiones nuevas por sí solo durante ese horario, pero sol
 ni pagado en los últimos diez minutos y no hay ninguna cuenta abierta. Si hay copias de seguridad
 configuradas fuera del servidor, primero comprueba que haya una al día. Si no puede confirmarlo,
 normalmente mantiene su versión y vuelve a intentarlo la noche siguiente. Si Waitron no
-arranca y el servidor muestra la página de recuperación, normalmente no espera a que se cierren las
-cuentas ni a que haya una copia de seguridad al día. Un servidor que tiene otro de
+arranca y el servidor muestra la página de recuperación, sigue esperando a ese horario,
+pero normalmente no espera a que se cierren las cuentas ni a que haya una copia de seguridad al día. Un servidor que tiene otro de
 reserva todavía no instala versiones nuevas por sí solo.
 
 La campana avisa a los encargados y administradores cuando una actualización automática no ha
