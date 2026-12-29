@@ -873,7 +873,6 @@ export class DashboardApp extends LitElement {
   /** Ignored on a phone, whose drawer always holds the full sidebar. */
   @state() private sidebarFolded = false;
 
-  /** The section whose panel is open beside its strip icon. */
   @state() private stripPanel: NavGroupId | null = null;
   #stopWatchingStripAnchor?: () => void;
 
@@ -1028,7 +1027,6 @@ export class DashboardApp extends LitElement {
   #sessionRead = 0;
   @state() private tradingAdmission: TradingAdmissionView = { state: "ready" };
 
-  /** Set once this page is navigating away, to the handover page or onto the box's own page. */
   #leaving = false;
   @state() private reloadingForReplacedBox = false;
 
@@ -1230,7 +1228,10 @@ export class DashboardApp extends LitElement {
       for (const type of ["click", "auxclick"])
         this.addEventListener(type, this.#openBoxLink, true);
     }
-    this.#releaseAppLinks = captureAppLinks(this, isDashboardPath);
+    this.#releaseAppLinks = captureAppLinks(
+      this,
+      (path) => !(path === "/" && this.safeEnd === "done") && isDashboardPath(path),
+    );
     window.addEventListener("waitron-session-invalid", this.#onSessionInvalid);
     window.addEventListener("waitron-session-active", this.#onSessionActive);
     window.addEventListener(BUILD_CHANGED_EVENT, this.#onBuildChanged);
@@ -3695,7 +3696,6 @@ export class DashboardApp extends LitElement {
     `;
   }
 
-  /** The shell handles sign-in before selecting a dashboard screen. */
   #renderScreen(): TemplateResult {
     const mod = this.#activeScreens.get(this.screen);
     if (mod)

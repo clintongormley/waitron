@@ -10687,7 +10687,7 @@ describe("dashboard-app: safe mode", () => {
     expect(endSafeMode).not.toHaveBeenCalled();
   });
 
-  it("offers Reload only after a confirmed failed start and keeps checking", async () => {
+  it("keeps checking after offering Reload", { timeout: 20000 }, async () => {
     const { el, root, bar, getMe } = await mount(true);
     el.reload = vi.fn();
     bar!.shadowRoot!.querySelector("wt-button")!.click();
@@ -10710,8 +10710,19 @@ describe("dashboard-app: safe mode", () => {
     expect(overview(el)).not.toBeNull();
     expect(el.reload).not.toHaveBeenCalled();
     expect(bar!.getAttribute("action-label")).toBe(t("update.reload"));
-    const link = bar!.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("a");
+    const pending = deferred<never>();
+    const check = vi.fn(() => pending.promise);
+    el.request = check;
+    await expect.poll(() => check.mock.calls.length, { timeout: 3500 }).toBe(1);
+    el.requestUpdate();
+    await el.updateComplete;
+    const link = bar!.shadowRoot!.querySelector("wt-button")?.shadowRoot!.querySelector("a");
     expect(link?.getAttribute("href")).toBe("/");
+    const navigate = vi.fn((event: Event) => event.preventDefault());
+    link!.addEventListener("click", navigate, { once: true });
+    link!.click();
+    expect(navigate).toHaveBeenCalledOnce();
+    pending.resolve({ level: "recovery" } as never);
     getMe.mockRejectedValue({ code: "connection.failed" });
     await expect
       .poll(() => bar!.getAttribute("message"), { timeout: 3500 })
