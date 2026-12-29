@@ -20,6 +20,7 @@ import { COVERAGE_REFUSAL } from "./trigger-refusals.js";
 import { captureError } from "./testing/errors.js";
 import { CORE_MIGRATIONS } from "./migrations.js";
 import { billReopenings } from "./schema/bill-reopenings.js";
+import { handoverActivations, handoverReturnBatches } from "./schema/handover/index.js";
 import { returnedSaleBills } from "./schema/returned-sale-bills.js";
 import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
@@ -27,6 +28,7 @@ import {
   correctionReasonFor,
   seedDevice,
   seedNode,
+  seedPerson,
   seedVenue,
   seedWorkingOrder,
 } from "./testing/seed.js";
@@ -549,7 +551,25 @@ describe("advanceGivenUp", () => {
         await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId });
       return taking(saleId, deduction);
     };
-    return { sell, advance, placed, bill, cameBack };
+    return { sell, advance, nodeId, placed, bill, cameBack };
+  }
+
+  /** A box taken over from; the answer records one batch of its records as back. */
+  async function returning(sourceNodeId: string) {
+    const operationId = randomUUID();
+    await suite.db.insert(handoverActivations).values({
+      operationId,
+      scenario: "emergency",
+      sourceNodeId,
+      destinationNodeId: await seedNode(suite.db),
+      evidence: {} as never,
+      personId: await seedPerson(suite.db, { displayName: operationId }),
+      activatedAt: "2026-11-01T12:00:00.000Z",
+    });
+    return async (inventory: string, batchIndex: number, batchCount: number) => {
+      const batch = { operationId, inventory, batchIndex, batchCount, batchDigest: "0" };
+      await suite.db.insert(handoverReturnBatches).values(batch);
+    };
   }
 
   it("holds for a bill reopened, or that no longer takes it off, while another's receipt does", async () => {
@@ -645,6 +665,52 @@ describe("advanceGivenUp", () => {
     const saleId = await sell(-100, { correctsSaleId: mine.receipt });
     await suite.db.insert(returnedSaleBills).values({ saleId, workingOrderId: mine.id });
     await (await cameBack(await placed())).reverse();
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("does not count a receipt of a bill this box charged too, until that is given back", async () => {
+    const { bill, placed, sell, cameBack } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    const theirs = await placed();
+    await cameBack(theirs);
+    expect(await mine.givenUp()).toBe(true);
+    const correctsSaleId = await sell(1500, { workingOrderId: theirs });
+    await sell(-500, { correctsSaleId });
+    expect(await mine.givenUp()).toBe(false);
+    await sell(-1000, { correctsSaleId });
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("counts no receipt of a box whose records are only partly back, until one return is whole", async () => {
+    const { bill, cameBack, nodeId } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    const theirs = await returning(nodeId);
+    await (
+      await returning(await seedNode(suite.db))
+    )("another box's", 0, 1);
+    expect(await mine.givenUp()).toBe(true);
+    await theirs("stopped", 0, 2);
+    expect(await mine.givenUp()).toBe(false);
+    await theirs("sent again", 0, 2);
+    expect(await mine.givenUp()).toBe(false);
+    await theirs("sent again", 1, 2);
+    expect(await mine.givenUp()).toBe(true);
+  });
+
+  it("counts a receipt of a box whose records are all back, another box's only partly", async () => {
+    const { bill, cameBack, nodeId } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    await (
+      await returning(nodeId)
+    )("whole", 0, 1);
+    await (
+      await returning(await seedNode(suite.db))
+    )("stopped", 0, 2);
     expect(await mine.givenUp()).toBe(true);
   });
 

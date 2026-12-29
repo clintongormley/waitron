@@ -2,7 +2,9 @@ import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
 import { invoiceSeries } from "@waitron/db";
+import { seedNode } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { recordTakeover } from "@waitron/fiscal-verifactu/test/takeover-fixture.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import { inTx, send } from "./testing/bill-venue.js";
@@ -234,6 +236,92 @@ it.each([
     expect(await agencyHolds(now, agency)).toBe(filedThen);
   },
 );
+
+it.each([
+  { back: "the old box's 5.00", held: "30.00", asked: "0.00", then: "30.00" },
+  { back: "nothing", held: "35.00", asked: "0.00", then: "35.00" },
+  { back: "this box's 15.00", held: "20.00", asked: "10.00", then: "30.00" },
+])(
+  "asks for it, both boxes having charged the other bill, only once this box's is given back: $back",
+  async ({ back, held, asked, then }) => {
+    const { now, billId, other } = await usedTwice();
+    await answerNotPaid(now, other);
+    await pay(now, other, "15.00", "cash");
+    papersGone(now);
+    const { advances, receipts } = on(now);
+    const [theirs] = now.venue.db.all<{ id: string }>(
+      sql`select sale_id as id from returned_sale_bills where working_order_id = ${other}`,
+    );
+    if (back.startsWith("the old")) await advances.giveBack(theirs!.id, "5.00");
+    if (back.startsWith("this")) await advances.giveBack(await receipts.ownSale(other), "15.00");
+    papersGone(now);
+    const agency = standInAgency();
+    expect(await agencyHolds(now, agency)).toBe(held);
+
+    await on(now).reopen(billId);
+    expect(await shown(now, billId)).toMatchObject({ outstanding: asked, overpaid: "0.00" });
+    on(now).ok(await on(now).onAdvance.close(billId));
+    expect(await agencyHolds(now, agency)).toBe(then);
+  },
+);
+
+describe("the old box's records back only in part", () => {
+  /** Has the one batch recorded as back be the first of two. */
+  const oneOfTwo = ({ venue: { db } }: AdvanceVenue) =>
+    db.run(sql`update handover_return_batches set batch_count = 2`);
+  const theSecond = ({ venue: { db } }: AdvanceVenue) =>
+    db.run(sql`insert into handover_return_batches
+      select operation_id, inventory, 1, 2, batch_digest from handover_return_batches`);
+
+  it("asks for it only once they are all back", async () => {
+    const { now, billId } = await usedTwice();
+    oneOfTwo(now);
+    await on(now).reopen(billId);
+    expect(await shown(now, billId)).toMatchObject(paidUp);
+    theSecond(now);
+    expect(await shown(now, billId)).toMatchObject({ outstanding: "10.00", overpaid: "0.00" });
+    await pay(now, billId, "10.00", "cash");
+    expect(await agencyHolds(now)).toBe("30.00");
+  });
+
+  it("asks for it while only a third box's are", async () => {
+    const { old, now, billId } = await usedTwice();
+    const { db } = now.venue;
+    const third = await seedNode(db);
+    await recordTakeover(db, third, old.venue.cfg.nodeId, "emergency");
+    db.run(sql`insert into handover_return_batches select operation_id, 'stopped', 0, 2, '0'
+      from handover_activations where source_node_id = ${third}`);
+    await on(now).reopen(billId);
+    expect(await shown(now, billId)).toMatchObject({ outstanding: "10.00", overpaid: "0.00" });
+    await pay(now, billId, "10.00", "cash");
+    expect(await agencyHolds(now)).toBe("30.00");
+  });
+
+  it("files nothing for a table the old box split, its own receipt of it still to come", async () => {
+    const { old, billId, payments } = await twoTables({ plates: 4 });
+    const now = await takeOverOnCopy(old);
+    const half = await on(old).moveToNewBill(billId, 4);
+    await on(old).moveDish(billId, half, 3);
+    await paidWith(old, half, payments, "0.00");
+    await answerNotPaid(now, billId);
+    await paidWith(now, billId, payments, "10.00");
+    papersGone(now);
+    await returnedTo(now, old);
+    oneOfTwo(now);
+    const filed = totals(now);
+    await on(now).reopen(billId);
+    expect(await shown(now, billId)).toMatchObject({ total: "20.00", ...paidUp });
+    on(now).ok(await on(now).onAdvance.close(billId));
+    expect(totals(now)).toEqual(filed);
+
+    await pay(old, billId, "10.00", "cash");
+    await returnedTo(now, old);
+    theSecond(now);
+    expect(totals(now)).toEqual([...filed, 1000]);
+    expect(await shown(now, billId)).toMatchObject(paidUp);
+    expect(await agencyHolds(now)).toBe("30.00");
+  });
+});
 
 it("shows nothing left of the booking payment on the bill that gave it up", async () => {
   const { now, billId, mia } = await usedTwice();
