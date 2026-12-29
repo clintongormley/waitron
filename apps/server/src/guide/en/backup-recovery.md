@@ -252,6 +252,7 @@ clock is right. When **Master key** opens, enter the selected backup's key and c
 **Continue**. The restore then carries on by itself. If Waitron does not start,
 choose **Try again** where the page offers it, or **Discard this recovery** and restore again.
 After three failed starts, the box tries again on its own if nobody opens the recovery page, downloads its report or submits a form there for five minutes.
+If you choose **Try again** and Waitron still cannot start, the recovery page returns after that one attempt.
 
 If the page cannot find the box after the restore, it shows **Dashboard** and **Point of Sale**.
 Open one of them. Your browser may warn you about the box's certificate again, because a restore

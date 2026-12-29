@@ -289,6 +289,7 @@ només és correcta l’hora del dispositiu. Quan s’obri **Clau mestra**, escr
 Si Waitron no s’inicia, tria **Torna-ho a provar** si la pàgina ho ofereix, o
 **Descarta aquesta recuperació** i torna a restaurar.
 Després de tres intents d’arrencada fallits, el servidor ho torna a provar automàticament si passen cinc minuts sense que ningú obri la pàgina de recuperació, en baixi l’informe ni hi enviï cap formulari.
+Si tries **Torna-ho a provar** i Waitron encara no arrenca, la pàgina de recuperació torna a aparèixer després d’aquest únic intent.
 
 Si la pàgina no troba el servidor després de restaurar, mostra **Tauler** i **Punt de venda**. Obre’n un. Pot ser que
 el navegador et torni a avisar sobre el certificat del servidor, perquè la restauració el canvia: accepta l’avís. Si la

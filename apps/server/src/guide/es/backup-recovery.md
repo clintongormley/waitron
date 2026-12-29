@@ -271,6 +271,7 @@ introduce la clave de la copia elegida y elige **Continuar**. Después la restau
 arranca, elige **Reintentar** donde la página lo ofrezca, o **Descartar esta recuperación** y vuelve a
 restaurar.
 Tras tres arranques fallidos, el servidor vuelve a intentarlo solo si pasan cinco minutos sin que nadie abra la página de recuperación, descargue su informe ni envíe un formulario desde ella.
+Si eliges **Reintentar** y Waitron sigue sin arrancar, la página de recuperación vuelve a aparecer tras ese único intento.
 
 Si la página no encuentra el servidor después de restaurar, muestra **Panel** y **Punto de venta**.
 Abre uno de los dos. Puede que el navegador te avise otra vez sobre el certificado del servidor,
