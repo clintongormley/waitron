@@ -31,11 +31,11 @@ const input = (field: Element) => field.shadowRoot!.querySelector("input")!;
 const button = (el: Element) => el.shadowRoot!.querySelector("button")!;
 
 describe("the question before a box is reset", () => {
-  it("says what is erased and what is kept, then the caller's own note, and names the word to type", async () => {
+  it("says what is erased and when the box restarts, then the caller's own note, and names the word to type", async () => {
     const { root, field } = await draw({ beforeInput: html`<p>Export first</p>` });
     expect([...root.querySelectorAll("p")].map((line) => line.textContent)).toEqual([
-      expect.stringContaining("erases the venue’s data"),
-      expect.stringContaining("keeps its certificate"),
+      "This erases the restaurant's data, the backups on this box and the connection to Waitron Cloud.",
+      "The box restarts, ready to be set up again.",
       "Export first",
     ]);
     expect(field.label).toBe("Type “reset” to confirm");
@@ -71,7 +71,9 @@ describe("the question before a box is reset", () => {
 
   it("keeps Stop on the leading side, and puts Reset beside it only on the box's own page", async () => {
     const slots = ({ stop, reset }: Awaited<ReturnType<typeof draw>>) => [stop.slot, reset.slot];
-    expect(slots(await draw({ boxPage: true }))).toEqual(["cancel", "cancel"]);
+    const box = await draw({ boxPage: true });
+    expect(box.field.hasAttribute("label-above")).toBe(false);
+    expect(slots(box)).toEqual(["cancel", "cancel"]);
     expect(slots(await draw())).toEqual(["cancel", ""]);
   });
 

@@ -31,7 +31,7 @@ export function resetConfirmation({
   const label = t("servers.self_reset_confirm").replace("{word}", expected);
   const ready = word === expected && !busy;
   return html`<p>${t("servers.self_reset_loss")}</p>
-    <p>${t("servers.self_reset_keeps")}</p>
+    <p>${t("servers.self_reset_after")}</p>
     ${beforeInput}
     <wt-input
       name="confirmation"
@@ -40,7 +40,6 @@ export function resetConfirmation({
       autocapitalize="none"
       autocorrect="off"
       label=${label}
-      ?label-above=${boxPage}
       .value=${word}
       ?disabled=${busy}
       @wt-change=${(event: CustomEvent<{ value: string }>) => change(event.detail.value)}

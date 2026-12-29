@@ -325,10 +325,7 @@ it.each([
   ["person.reset_login", "Restablix l’accés"],
   ["person.set_password", "Definix la contrasenya"],
   ["permission.fiscal.remedy", "Corregix els enviaments fiscals"],
-  [
-    "servers.self_reset_keeps",
-    "El servidor conserva el certificat. Es reinicia, a punt per a tornar-lo a configurar.",
-  ],
+  ["servers.self_reset_after", "El servidor es reinicia, a punt per a tornar-lo a configurar."],
   [
     "servers.self_reset_environment",
     "Ací només es poden restablir servidors en mode Demostració o Preparació.",

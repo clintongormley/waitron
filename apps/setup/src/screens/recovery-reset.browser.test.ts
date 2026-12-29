@@ -60,7 +60,7 @@ it.each([
   }
 });
 
-it("leaves only the title and the theme menu of its page once the reset is accepted", async () => {
+it("leaves only the restart title, spinner and the theme menu of its page once the reset is accepted", async () => {
   // As `apps/server/src/start-failure-page.ts` draws it.
   document.body.innerHTML = `<main><header class="box-page-header">
     <div class="logo"></div><div class="report"><a href="/?report">Report a problem</a></div>
@@ -75,7 +75,7 @@ it("leaves only the title and the theme menu of its page once the reset is accep
   const reset = page.getByRole("button", { name: words["servers.self_reset"] });
   await page.getByRole("textbox").fill(words["servers.self_reset_word"]);
   await reset.click();
-  await expect.element(page.getByText(words["servers.self_reset_wait"])).toBeVisible();
+  await expect.element(page.getByRole("heading", { name: "The box is restarting" })).toBeVisible();
   expect(document.querySelectorAll("header :is(a, nav)")).toHaveLength(0);
   expect(document.querySelectorAll("header .theme-menu, h1")).toHaveLength(2);
 });

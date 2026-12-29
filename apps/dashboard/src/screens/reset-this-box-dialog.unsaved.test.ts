@@ -138,11 +138,9 @@ it.each([
   expect(confirm.disabled).toBe(false);
 });
 
-it("shows the approved certificate warning and stops on Enter", async () => {
+it("shows what happens after reset and stops on Enter", async () => {
   const { root, field, el } = await mount();
-  expect(root.textContent).toContain(
-    "The box keeps its certificate. It restarts, ready to be set up again.",
-  );
+  expect(root.textContent).toContain("The box restarts, ready to be set up again.");
   await page.elementLocator(field.shadowRoot!.querySelector("input")!).fill("reset");
   const closed = vi.fn();
   el.addEventListener("wt-close", closed);
