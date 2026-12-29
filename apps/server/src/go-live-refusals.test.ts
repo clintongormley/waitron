@@ -216,6 +216,15 @@ it.each([
   expect(await said(short)).toEqual(["space_low", { freeable }]);
 });
 
+it("refuses an active production registration on a practice box", async () => {
+  await preparationBox();
+  const f = await installationFixture(undefined, { environment: "production" });
+  onTestFinished(() => f.close());
+  await f.client.refresh();
+  expect((await f.client.status()).installation?.state).toBe("active");
+  expect(await answer({ cloud: f.client })).toBe("cloud.registration_conflict");
+});
+
 it("Go live rechecks an old stop without restoring access, and remembers a replacement", async () => {
   await preparationBox();
   const f = await installationFixture(undefined, { startupRenewal: true });

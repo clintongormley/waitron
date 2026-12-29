@@ -1,3 +1,4 @@
+import { startConnected } from "./cloud-pairing.js";
 import { connectedStart } from "./testing/connected-start.js";
 import { jobFailingAlertSource } from "./alert-sources.js";
 import { runTestJob } from "./testing/run-job.js";
@@ -433,6 +434,44 @@ it("signs one start with both installations and checks status with Live alone", 
         : [],
     ]);
   }
+});
+
+it.each(["production", "demo", "revoked", "installationId", "venueId"] as const)(
+  "refuses a changed practice connection before sending anything (%s)",
+  async (change) => {
+    const f = await connectedStart();
+    const saved = structuredClone(f.practice);
+    if (change === "production") saved.environment = change;
+    else if (change === "demo") saved.demo = true;
+    else if (change === "revoked") saved.lifecycle.revoked = true;
+    else saved.view.registration[change] = randomUUID();
+    await expect(
+      startConnected(
+        f.options,
+        saved,
+        f.request,
+        () => ({
+          ...f.reply,
+          requestId: randomUUID(),
+          state: "awaiting_local",
+          environment: "production",
+        }),
+        new AbortController().signal,
+      ),
+    ).rejects.toMatchObject({ code: "cloud.registration_conflict" });
+    expect(f.sent).toEqual([]);
+  },
+);
+
+it("keeps practice when Cloud already completed the switch", async () => {
+  const f = await connectedStart();
+  Object.assign(f.reply, {
+    state: "complete",
+    registration: { ...f.registration, installationId: randomUUID() },
+  });
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
+  expect(f.sent).toHaveLength(1);
+  await f.unchanged();
 });
 
 it.each([

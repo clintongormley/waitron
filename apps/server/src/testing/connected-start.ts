@@ -19,18 +19,16 @@ export async function connectedStart(
   await mkdir(tunnelDir);
   const tunnelPublicKey = Buffer.alloc(32, 3).toString("base64");
   await writeFile(join(tunnelDir, "public-key"), tunnelPublicKey);
-  const client = createCloudConnection({ ...f.options, tunnelDir });
+  const options = { ...f.options, tunnelDir };
+  const client = createCloudConnection(options);
   const { registration } = practice.view;
-  const start = () =>
-    client.startGoLive(
-      {
-        nodeId,
-        confirmedBy,
-        registration,
-        business: { country: "ES", taxId: "B12345674", legalName: "Oak Ltd" },
-      },
-      new AbortController().signal,
-    );
+  const request = {
+    nodeId,
+    confirmedBy,
+    registration,
+    business: { country: "ES", taxId: "B12345674", legalName: "Oak Ltd" },
+  };
+  const start = () => client.startGoLive(request, new AbortController().signal);
   const reply = {
     organisationId: f.organisationId,
     legalBusinessId: f.legalBusinessId,
@@ -56,6 +54,8 @@ export async function connectedStart(
     tunnelDir,
     restoreFetch: () => spy.mockRestore(),
     start,
+    options,
+    request,
     client,
     reply,
     sent,
