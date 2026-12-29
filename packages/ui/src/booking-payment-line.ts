@@ -71,6 +71,22 @@ function words(locale: string): BookingPaymentWords {
     : bookingPaymentWords.en;
 }
 
+const paymentWord = (value: string | TemplateResult | undefined) =>
+  html`<span part="booking-payment-word">${value}</span>`;
+
+export function pendingCardLine(
+  amount: string,
+  createdAt: string,
+  locale: string,
+  timeZone: string,
+) {
+  return html`<span part="booking-payment-line"
+    >${words(locale)["payment.purpose_advance"]}: ${paymentWord(formatMoney(amount, locale))} ·
+    ${billMoneyWords(locale)["tender.card"].toLocaleLowerCase(locale)} ·
+    ${paymentWord(formatAbsoluteDate(createdAt, locale, timeZone))}</span
+  >`;
+}
+
 export type TableBooking = { time: string; guestName: string; partySize: number };
 
 export const alsoBookedStyles = css`
@@ -149,7 +165,7 @@ export function paymentLine(
     if (name === undefined) return piece;
     if (name === "purpose" || (name === "place" && typeof payment.place === "object"))
       return parts[name];
-    return html`<span part="booking-payment-word">${parts[name]}</span>`;
+    return paymentWord(parts[name]);
   })}`;
 }
 

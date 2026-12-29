@@ -24,6 +24,7 @@ import "@waitron/ui/src/components/wt-count-row.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-menu-row.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
@@ -82,7 +83,11 @@ const sameDraft = (a: Draft, b: Draft) =>
   (Object.keys(a) as (keyof Draft)[]).every((key) => a[key] === b[key]);
 
 /** Why a booking cannot be cancelled here, or "" when no payment on it waits. */
-function waitingText({ payments }: FoundBooking): string {
+function waitingText({ payments, pendingReaderPayment }: FoundBooking): string {
+  if (pendingReaderPayment)
+    return fill(t("bill_pay.earlier_pending"), {
+      amount: formatMoney(pendingReaderPayment.amount, currentLocale()),
+    });
   const waiting = payments.filter((payment) => payment.waiting);
   if (waiting.length === 0) return "";
   const amount = waiting.reduce(
@@ -123,6 +128,15 @@ export class TillFoundBookingDialog extends LitElement {
       .body > .first-read-notice.inline {
         margin-block-start: var(--wt-space-3);
       }
+      wt-menu-row {
+        margin-block-start: var(--wt-space-4);
+        border: var(--wt-field-line-width) solid var(--wt-color-border);
+        border-radius: var(--wt-radius-md);
+      }
+      strong {
+        color: var(--wt-color-warning);
+        font-size: var(--wt-font-size-sm);
+      }
       [data-booking-cancel] {
         --wt-action-border-color: var(--wt-color-danger);
         --wt-action-text: var(--wt-color-danger);
@@ -135,6 +149,7 @@ export class TillFoundBookingDialog extends LitElement {
 
   @property({ attribute: false }) api!: TillApi;
   @property() bookingId = "";
+  @property() timeZone!: string;
 
   @state() private found?: Awaited<ReturnType<TillApi["getBooking"]>>;
   @state() private readError?: FailedReadView;
@@ -167,11 +182,15 @@ export class TillFoundBookingDialog extends LitElement {
     super.disconnectedCallback();
   }
 
+  async #refresh() {
+    this.found = await this.api.getBooking(this.bookingId);
+    if (this.found.booking.status !== "booked") this.closed = this.#changed = true;
+  }
+
   async #read(): Promise<void> {
     this.readError = undefined;
     try {
-      this.found = await this.api.getBooking(this.bookingId);
-      if (this.found.booking.status !== "booked") this.closed = this.#changed = true;
+      await this.#refresh();
     } catch (error) {
       const code = asRefusal(error)?.refused;
       if (this.found) return;
@@ -290,7 +309,23 @@ export class TillFoundBookingDialog extends LitElement {
     }
   }
 
+  async #check({ billId, submissionId }: NonNullable<FoundBooking["pendingReaderPayment"]>) {
+    if (this.busy) return;
+    this.busy = true;
+    this.refusal = "";
+    try {
+      await this.api.checkBillReaderPayment(billId, submissionId);
+      this.#changed = true;
+      await this.#refresh();
+    } catch (error) {
+      this.#refuse(asRefusal(error)?.refused ?? "server.internal");
+    } finally {
+      this.busy = false;
+    }
+  }
+
   #facts(booking: FoundBooking) {
+    const pending = booking.pendingReaderPayment;
     const row = (label: string, value: string | number | null) =>
       value === null || value === "" ? nothing : detailRow(label, value);
     return html`<dl class="details">
@@ -302,7 +337,22 @@ export class TillFoundBookingDialog extends LitElement {
         ${row(t("found_booking.table"), booking.tableName)}
         ${row(t("found_booking.notes"), booking.notes)}
       </dl>
-      ${bookingText.paymentLines(booking.payments, currentLocale())}`;
+      ${bookingText.paymentLines(booking.payments, currentLocale())}
+      ${
+        pending
+          ? html`${bookingText.pendingCardLine(pending.amount, pending.createdAt, currentLocale(), this.timeZone)}
+              <strong>${t("bill_pay.state_pending")}</strong>
+              <wt-menu-row
+                action
+                .label=${t("bill_pay.recheck")}
+                .busy=${this.busy}
+                .disabled=${this.busy}
+                @click=${() => void this.#check(pending)}
+              >
+                <wt-icon slot="leading" name="menu-retry" size="lg" aria-hidden="true"></wt-icon>
+              </wt-menu-row>`
+          : nothing
+      }`;
   }
 
   #fields(draft: Draft) {

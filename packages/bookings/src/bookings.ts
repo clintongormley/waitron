@@ -276,6 +276,7 @@ export async function pendingReaderPayment(tx: Transaction, id: string) {
       billId: workingOrders.id,
       submissionId: billPayments.submissionId,
       applied: billPayments.applied,
+      createdAt: billPayments.createdAt,
     })
     .from(workingOrders)
     .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
@@ -286,6 +287,7 @@ export async function pendingReaderPayment(tx: Transaction, id: string) {
     billId: pending.billId,
     submissionId: pending.submissionId,
     amount: centsToDecimal(pending.applied),
+    createdAt: pending.createdAt,
   };
 }
 
