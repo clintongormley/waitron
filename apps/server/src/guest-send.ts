@@ -2,7 +2,7 @@ import { phonePaymentAvailable } from "./table-payment.js";
 import { checkoutChanges } from "./guest-pay-first-settlement.js";
 import { survivingParty } from "./party-allergy.js";
 import { ensureToday } from "./floor-today-store.js";
-import { unusedSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
+import { firstRoundSeat, abandonUnusedSeat, awaitingReview } from "./guest-reservations.js";
 import { approvalTables, closeEndedOrders, recentTableOrders } from "./guest-approval.js";
 import { refuseOverSimplifiedLimit } from "@waitron/core";
 import { seatGuests } from "./guest-seat.js";
@@ -731,7 +731,7 @@ export async function reserveApprovedOrder(
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)
-    .where(unusedSeat(tx, partyId, row.pending))
+    .where(firstRoundSeat(tx, partyId, row.pending))
     .get();
   const billId =
     seat?.id ??
