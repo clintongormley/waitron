@@ -115,6 +115,9 @@ const en = {
     "Installed. AEAT answered a check with this certificate at {time}. The next filing will use it.",
   "aeat_certificate.practice.none_installed": "No certificate installed.",
   "aeat_certificate.practice.installed_line": "Installed. AEAT accepted this certificate.",
+  "aeat_certificate.practice.not_accepted_on":
+    "AEAT did not accept this certificate on {date}. It gave no reason.",
+  "aeat_certificate.practice.refused_for": "AEAT refused this certificate for {taxId} on {date}.",
   "aeat_certificate.practice.accepted": "Accepted by AEAT",
   "aeat_certificate.kind.sello": "Company seal (sello)",
   "aeat_certificate.kind.representante": "Representative (representante)",
@@ -573,6 +576,10 @@ const es: Record<AeatCertificateKey, string> = {
     "Instalado. La AEAT ha respondido a una comprobación con este certificado a las {time}. El próximo envío lo usará.",
   "aeat_certificate.practice.none_installed": "No hay ningún certificado instalado.",
   "aeat_certificate.practice.installed_line": "Instalado. La AEAT ha aceptado este certificado.",
+  "aeat_certificate.practice.not_accepted_on":
+    "La AEAT no aceptó este certificado el {date}. No dio el motivo.",
+  "aeat_certificate.practice.refused_for":
+    "La AEAT rechazó este certificado para el NIF {taxId} el {date}.",
   "aeat_certificate.practice.accepted": "Aceptado por la AEAT",
   "aeat_certificate.kind.sello": "Sello electrónico",
   "aeat_certificate.kind.representante": "Representante",

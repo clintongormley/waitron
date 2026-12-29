@@ -16,6 +16,14 @@ import type { Logger } from "./logger.js";
 import type { CertificateDiagnosisRunner } from "./fiscal-certificate-diagnosis-runner.js";
 import "./errors.js";
 
+/** The tax agency's answer to a failed Go live's test with the certificate `certificateRevision`. */
+export interface GoLiveCertificateRefusal {
+  certificateRevision: string | null | undefined;
+  taxId: string;
+  at: string;
+  rejectionCodes: (string | null)[];
+}
+
 export interface FiscalCertificateApiDeps {
   db: Database;
   ring: KeyRing;
@@ -26,6 +34,7 @@ export interface FiscalCertificateApiDeps {
   filing(): boolean;
   /** Whether this box may use a certificate though its sales are never sent. */
   practice(): boolean;
+  goLiveRefusal?(): GoLiveCertificateRefusal | undefined;
   now(): Date;
 }
 
@@ -72,9 +81,11 @@ export function mountFiscalCertificateApi(
         },
         deps.now(),
       );
+      const { certificateRevision, ...goLiveRefusal } = deps.goLiveRefusal?.() ?? {};
+      const refused = certificateRevision && certificateRevision === card.revision;
       return c.json({
         filing: mayUseCertificate(),
-        ...(deps.practice() ? { practice: true } : {}),
+        ...(deps.practice() ? { practice: true, ...(refused && { goLiveRefusal }) } : {}),
         ...card,
       });
     }),

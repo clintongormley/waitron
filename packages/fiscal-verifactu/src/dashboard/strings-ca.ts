@@ -115,6 +115,10 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.none_installed": "No hi ha cap certificat instal·lat.",
   "aeat_certificate.practice.installed_line":
     "Certificat instal·lat. L’AEAT ha acceptat aquest certificat.",
+  "aeat_certificate.practice.not_accepted_on":
+    "L’AEAT no va acceptar aquest certificat el {date}. No en va donar el motiu.",
+  "aeat_certificate.practice.refused_for":
+    "L’AEAT va rebutjar aquest certificat per al NIF {taxId} el {date}.",
   "aeat_certificate.practice.accepted": "Acceptat per l’AEAT",
   "aeat_certificate.kind.sello": "Segell electrònic",
   "aeat_certificate.kind.representante": "Representant",
@@ -506,6 +510,10 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "Este certificat ha caducat el {date}. Les vendes continuen, però els registres fiscals queden pendents fins que instal·les un certificat nou.",
   "aeat_certificate.installed_line":
     "Certificat instal·lat. L’AEAT ha respost a una comprovació amb este certificat a les {time}. El proper enviament el farà servir.",
+  "aeat_certificate.practice.not_accepted_on":
+    "L’AEAT no va acceptar este certificat el {date}. No en va donar el motiu.",
+  "aeat_certificate.practice.refused_for":
+    "L’AEAT va rebutjar este certificat per al NIF {taxId} el {date}.",
   "aeat_certificate.practice.installed_line":
     "Certificat instal·lat. L’AEAT ha acceptat este certificat.",
   "aeat_certificate.dialog.title": "Substituïx el certificat de l’AEAT",

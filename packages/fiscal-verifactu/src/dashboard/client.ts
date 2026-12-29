@@ -11,6 +11,8 @@ export interface CertificateCardView {
   /** True where the box may use a certificate; `practice` marks one whose sales are never sent. */
   filing: boolean;
   practice?: true;
+  /** The tax agency's answer when a Go live failed with this certificate. */
+  goLiveRefusal?: { taxId: string; at: string; rejectionCodes: (string | null)[] };
   revision: string | null;
   timeZone: string;
   installed: null | {

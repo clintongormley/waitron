@@ -25,7 +25,7 @@ import {
 import type { AdminShutdown } from "./admin-shutdown.js";
 import type { CloudConnection } from "./cloud-client.js";
 import { errnoOf } from "./errno.js";
-import { nameOf } from "./fiscal-certificate-api.js";
+import { nameOf, type GoLiveCertificateRefusal } from "./fiscal-certificate-api.js";
 import { createGoLiveKeep } from "./go-live-keep.js";
 import {
   assertMayOpen,
@@ -144,6 +144,8 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   };
   let setting = false;
   let run: Run = { status: "idle" };
+  /** When the last run failed; undefined where it was given another certificate than practice's. */
+  let failedWithOwn: string | undefined;
   let closing = false;
   const refuseWhileRunning = () => {
     if (closing) throw new AppError("box.shutdown_in_progress", {});
@@ -168,6 +170,15 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   };
   return {
     known,
+    /** Kept in this process only. */
+    certificateRefusal(): GoLiveCertificateRefusal | undefined {
+      if (run.status !== "failed" || failedWithOwn === undefined) return undefined;
+      const { taxId, certificateRevision } = run.pressed;
+      const params = run.error.params as Partial<GoLiveRefused>;
+      if (params.reason !== "fiscal_test") return undefined;
+      const { rejectionCodes = [] } = params;
+      return { certificateRevision, taxId, at: failedWithOwn, rejectionCodes };
+    },
     async setTime(
       personId: string,
       session: string,
@@ -269,6 +280,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
             ? cause
             : { code: "server.internal", params: {} };
           const ended = { code, params };
+          failedWithOwn = request.aeatCert === undefined ? deps.now().toISOString() : undefined;
           run = { status: "failed", error: ended, pressed };
           log("warn", "go_live.failed", {
             errorCode: errnoOf(error) ?? codeOf(error),

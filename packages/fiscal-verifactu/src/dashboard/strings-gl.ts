@@ -114,6 +114,10 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.none_installed": "Non hai ningún certificado instalado.",
   "aeat_certificate.practice.installed_line":
     "Certificado instalado. A AEAT aceptou este certificado.",
+  "aeat_certificate.practice.not_accepted_on":
+    "A AEAT non aceptou este certificado o {date}. Non deu o motivo.",
+  "aeat_certificate.practice.refused_for":
+    "A AEAT rexeitou este certificado para o NIF {taxId} o {date}.",
   "aeat_certificate.practice.accepted": "Aceptado pola AEAT",
   "aeat_certificate.kind.sello": "Selo electrónico",
   "aeat_certificate.kind.representante": "Representante",

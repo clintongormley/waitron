@@ -2550,6 +2550,7 @@ async function bootServer(
         environment: config.environment,
         filing: filesRecords,
         practice: () => isPreparationBox(config) && holders.singletonRole.current === "primary",
+        goLiveRefusal: () => goLive.certificateRefusal(),
         now,
       },
       log,

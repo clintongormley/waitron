@@ -642,7 +642,7 @@ it(
       { pfxBase64: pfx.toString("base64"), passphrase, certKind: "sello" },
     );
     await practice.close();
-    Object.assign(agency, { accepts: false, code: "4104" });
+    Object.assign(agency, { accepts: false, code: "4112" });
     const wall = Date.now;
     let ahead = 0;
     const later = vi.spyOn(Date, "now").mockImplementation(() => wall() + ahead);
@@ -650,14 +650,27 @@ it(
       const written = await served(async () => {
         const { certificate } = (await page(owner)).body as { certificate: { revision: string } };
         expect(certificate).toMatchObject({ installed: { taxIdMatches: true } });
+        const card = () =>
+          box.read("/management-api/fiscal-certificate", { headers: { cookie: owner } });
+        expect(await card()).not.toHaveProperty("goLiveRefusal");
+        const held = pressed(owner, { shown: SHOWN, email: EMAIL });
+        expect((await box.answer(PATH, held)).status).toBe(202);
+        await ended("failed");
+        const { taxId } = SHOWN;
+        expect(await card()).toMatchObject({
+          goLiveRefusal: { taxId, at: expect.any(String), rejectionCodes: ["4112"] },
+        });
+        agency.code = "4104";
         // Its holder, issuer and dates need a right that a press does not.
-        const pressed = { ...SHOWN, certificateRevision: certificate.revision };
+        const details = { ...SHOWN, certificateRevision: certificate.revision };
         const why = { reason: "fiscal_test", status: "rejected", rejectionCodes: ["4104"] };
         const failure = {
           ...{ status: "failed", shutdown: { phase: "idle" } },
-          ...{ ...refusal("go_live.refused", why), pressed },
+          ...{ ...refusal("go_live.refused", why), pressed: details },
         };
         expect(await press("failed")).toEqual(failure);
+        // That one was typed, so it says nothing about the one practice holds.
+        expect(await card()).not.toHaveProperty("goLiveRefusal");
         const headers = { cookie: owner, ...JSON_TYPE };
         // A new tax ID takes a new installation name, which a minute gives once.
         ahead = 60_000;

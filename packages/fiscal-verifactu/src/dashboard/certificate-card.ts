@@ -17,6 +17,7 @@ import {
 import type { AeatCertificateClient, CertificateCardView } from "./client.js";
 import { t, type AeatCertificateKey } from "./strings.js";
 import { day, time } from "./dates.js";
+import { agencyAnswer } from "./agency-test.js";
 import "./certificate-dialog.js";
 import "./certificate-diagnosis.js";
 import { consumeDiagnosisReturn } from "./certificate-diagnosis-state.js";
@@ -63,13 +64,19 @@ function statusLine(c: Installed, timeZone: string, practice: boolean): string {
 
 function cardStatus(
   c: Installed,
-  { timeZone, practice }: CertificateCardView,
+  { timeZone, practice, goLiveRefusal: refusal }: CertificateCardView,
 ): { stage: string; text: string } | null {
+  const stage = "not-accepted";
   if (c.notAcceptedAt !== undefined) {
+    const line = practice ? "practice.not_accepted_on" : "not_accepted_on";
     return {
-      stage: "not-accepted",
-      text: t("aeat_certificate.not_accepted_on", { date: day(c.notAcceptedAt, timeZone) }),
+      stage,
+      text: t(`aeat_certificate.${line}`, { date: day(c.notAcceptedAt, timeZone) }),
     };
+  }
+  if (refusal && agencyAnswer(refusal.rejectionCodes[0] ?? null).words === "certificate") {
+    const details = { taxId: refusal.taxId, date: day(refusal.at, timeZone) };
+    return { stage, text: t("aeat_certificate.practice.refused_for", details) };
   }
   return c.stage === null
     ? null
@@ -325,13 +332,13 @@ export class AeatCertificateCard extends LitElement {
       </dl>`;
     }
     const zone = card.timeZone;
+    const status = cardStatus(c, card);
     const until =
       c.stage === "expired"
         ? remaining(c, zone)
-        : c.notAcceptedAt !== undefined
+        : status?.stage === "not-accepted"
           ? day(c.validUntil, zone)
           : `${day(c.validUntil, zone)} · ${remaining(c, zone)}`;
-    const status = cardStatus(c, card);
     return html`${
         this.checkedAt === undefined
           ? nothing

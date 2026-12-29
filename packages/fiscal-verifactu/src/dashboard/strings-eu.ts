@@ -111,6 +111,10 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.none_installed": "Ez dago ziurtagiririk instalatuta.",
   "aeat_certificate.practice.installed_line":
     "Ziurtagiria instalatu da. AEATk ziurtagiri hau onartu du.",
+  "aeat_certificate.practice.not_accepted_on":
+    "AEATk ez zuen ziurtagiri hau onartu ({date}). Ez zuen arrazoirik eman.",
+  "aeat_certificate.practice.refused_for":
+    "AEATk ziurtagiri hau baztertu zuen {taxId} IFZrako ({date}).",
   "aeat_certificate.practice.accepted": "AEATk onartua",
   "aeat_certificate.kind.sello": "Enpresaren zigilu elektronikoa (sello)",
   "aeat_certificate.kind.representante": "Ordezkaria (representante)",
