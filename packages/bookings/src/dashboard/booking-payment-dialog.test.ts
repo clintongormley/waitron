@@ -366,6 +366,20 @@ describe("Record a payment: its own fields and keys", () => {
     );
   });
 
+  it("marks Amount on a press after only the date changed", async () => {
+    const { el, sent } = await open();
+    await setReceivedOn(el, "2026-12-01");
+    const record = q<HTMLElementTagNameMap["wt-button"]>(el, "[data-test=record-payment]")!;
+    expect(amountField(el).invalid).toBe(false);
+    expect(record.disabled).toBe(false);
+    record.shadowRoot!.querySelector("button")!.click();
+    await settle(el);
+    expect(amountField(el).invalid).toBe(true);
+    await expect.poll(() => el.shadowRoot!.activeElement).toBe(amountField(el));
+    expect(record.disabled).toBe(true);
+    expect(sent).toEqual([]);
+  });
+
   it("sends the day the person chose as the day the money arrived", async () => {
     const { el, sent } = await open();
     await typeAmount(el, "1000.00");

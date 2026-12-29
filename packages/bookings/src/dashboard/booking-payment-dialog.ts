@@ -815,8 +815,8 @@ export class BookingPaymentDialog extends LitElement {
   override render() {
     const opening = this.#opening;
     const save = saveActionState(this.#scope);
-    const own = this.#ownErrors();
-    const shown = { ...this.#feedback.validation(own), ...this.#refusalErrors() };
+    const own = this.#feedback.validation(this.#ownErrors());
+    const shown = { ...own, ...this.#refusalErrors() };
     const ownValid = Object.keys(own).length === 0;
     const failed = this.#drawnForm()?.failed === true;
     const fieldKeys = new Set<string>(Object.keys(shown));

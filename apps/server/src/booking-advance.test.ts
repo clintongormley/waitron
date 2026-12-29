@@ -20,13 +20,7 @@ import {
   tenders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import {
-  decodeRegistroRow,
-  fromRegistroRow,
-  type RegistroRow,
-} from "@waitron/fiscal-verifactu/src/registro-row.js";
-import { serializeEnvio, type RegistroAlta } from "@waitron/verifactu";
-import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
+import { filedInvoiceOf, filedInvoiceXml } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { ModuleRouteContext } from "@waitron/module";
@@ -283,13 +277,7 @@ describe("a booking payment (E1)", () => {
     const res = await record(id, payment(invoice));
     expect(res.status).toBe(201);
     const { saleId } = res.json as { saleId: string };
-    const [row] = venue.db.all<RegistroRow>(
-      sql`select * from verifactu_records where sale_id = ${saleId}`,
-    );
-    const xml = serializeEnvio(
-      { ObligadoEmision: { NombreRazon: row!.nombre_razon_emisor, NIF: row!.id_emisor_factura } },
-      [{ RegistroAlta: fromRegistroRow(decodeRegistroRow(row!)) as RegistroAlta }],
-    );
+    const xml = filedInvoiceXml(venue.db, saleId);
     expect(createHash("sha256").update(xml).digest("hex")).toBe(expected);
   });
 
