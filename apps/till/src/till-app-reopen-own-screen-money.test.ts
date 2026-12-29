@@ -99,9 +99,9 @@ async function sendRefund(el: TillApp) {
   pastEarlyPress();
   inWindow(el, "[data-refund-continue]")!.click();
 }
-const news = (stream: ReturnType<typeof liveReadFixture>) => {
+const news = (stream: ReturnType<typeof liveReadFixture>, type = "working_orders") => {
   stream.event("ready");
-  stream.event("change", '[{"type":"working_orders"}]');
+  stream.event("change", JSON.stringify([{ type }]));
 };
 const receiptsRead = (api: Awaited<ReturnType<typeof openFromBills>>["api"]) =>
   api.getTransactionReceipt!.mock.calls.map(([saleId]) => saleId as string);
@@ -559,4 +559,67 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
       expect(own(el)!.shadowRoot!.activeElement).toBe(opener);
     },
   );
+});
+
+describe("a card refund still waiting on a finished table's reopened bill", () => {
+  beforeEach(() => (box.lines = [steak, glass]));
+  /** The €20.00 refund of the free wine, sent, which the card has not answered. */
+  async function waiting() {
+    overpaid();
+    const paid = box.balance;
+    box.bill = { ...box.bill, discounts: [heldOn({ kind: "line", lineId: "wine" })] };
+    box.removable = ["d-1"];
+    const pending = refundOf({ state: "pending", completedAt: null });
+    const stream = liveReadFixture();
+    const opened = await openFromBills({
+      readLiveEvents: stream.read,
+      refundBillPayment: vi.fn(async () => {
+        box.balance = { ...paid, overpaid: "0.00", payments: [paidCard([pending])] };
+        return answer(pending);
+      }),
+    });
+    expect(offered(opened.el)).toEqual({ foot: "Refund €20.00", menu: true, dish: true, x: true });
+    await openRefund(opened.el);
+    await sendRefund(opened.el);
+    await expect.poll(() => window(opened.el)).toBeNull();
+    await expect.poll(() => foot(opened.el)).toEqual([]);
+    await flush(opened.el, 6);
+    return { ...opened, paid, pending, news: (type?: string) => news(stream, type) };
+  }
+  const offered = (el: TillApp) => ({
+    foot: foot(el)[0]?.[0],
+    menu: inOwn(el, "[data-table-menu]") !== null,
+    dish: inOwn(el, "[data-sent-row]:enabled") !== null,
+    x: removes(el).length > 0,
+  });
+  const NOTHING = { foot: undefined, menu: false, dish: false, x: false };
+
+  it("offers nothing, and shows the corrected receipt once the card has paid it back", async () => {
+    const { el, api, news } = await waiting();
+    expect(offered(el)).toEqual(NOTHING);
+    expect(banner(el)).toBeNull();
+    expect(receipt(el)).toBeNull();
+
+    closedByRefund();
+    news();
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(receiptsRead(api)).toEqual(["sale-r"]);
+    expect(own(el)).toBeNull();
+  });
+
+  it("offers Refund again once the card has refused it", async () => {
+    const { el, paid, pending, news } = await waiting();
+    box.balance = { ...paid, payments: [paidCard([{ ...pending, state: "failed" }])] };
+    news("refunds");
+    await expect.poll(() => foot(el)).toEqual([["Refund €20.00", "primary"]]);
+    expect(offered(el)).toEqual({ foot: "Refund €20.00", menu: true, dish: true, x: true });
+    expect(receipt(el)).toBeNull();
+  });
+
+  it("offers nothing when it is opened while the refund waits", async () => {
+    overpaid();
+    box.balance = { ...box.balance, payments: [paidCard([refundOf({ state: "pending" })])] };
+    const { el } = await openFromBills();
+    expect(offered(el)).toEqual(NOTHING);
+  });
 });
