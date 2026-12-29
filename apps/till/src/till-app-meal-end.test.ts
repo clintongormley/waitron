@@ -3244,7 +3244,8 @@ describe("till-app: Print the bill from Finish table's refusal", () => {
 });
 
 describe("till-app: Print the bill on a reopened bill", () => {
-  const reopened = { ...printedBill, status: "open" as const, reopened: true as const, revision: 7 };
+  const still = { status: "open", reopened: true } as const;
+  const reopened = { ...printedBill, ...still, revision: 7 };
   const CLOSED = { ...printedBill, revision: 8 };
 
   /** A box whose bill 1 is reopened and owes; each of `answers` is a refusal, or undefined to close. */
@@ -3255,11 +3256,12 @@ describe("till-app: Print the bill on a reopened bill", () => {
       if (refusal !== undefined) throw refusal;
       return (row = CLOSED);
     });
+    const noPrinters = { printers: [], nothingToCorrect: true };
     const opened = await openBill({
       getPartyBills: vi.fn(async () => [row]),
       finishTable: vi.fn().mockRejectedValue({ code: "party.bill_outstanding" }),
       closeReopenedBill,
-      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue({ printers: [], nothingToCorrect: true }),
+      getInvoiceDeliveryOptions: vi.fn().mockResolvedValue(noPrinters),
     });
     return { ...opened, closeReopenedBill, land: (now: PartyBill) => (row = now) };
   }

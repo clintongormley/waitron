@@ -643,18 +643,10 @@ it("asks when Reopen bill is refused for an unanswered copied bill", async () =>
 });
 
 it("asks when reopening a bill left unpaid is refused for an unanswered copied bill, and closes that window", async () => {
+  const printed = { status: "placed", receiptAvailable: true, invoiceNumber: "A/1" } as const;
+  const bill = billOf({ ...printed, revision: 5, leftUnpaid: true });
   const { el, order } = await openMarked({
-    getPartyBills: vi
-      .fn()
-      .mockResolvedValue([
-        billOf({
-          status: "placed",
-          receiptAvailable: true,
-          invoiceNumber: "A/1",
-          revision: 5,
-          leftUnpaid: true,
-        }),
-      ]),
+    getPartyBills: vi.fn().mockResolvedValue([bill]),
     splitAfterPrint: vi.fn().mockRejectedValue(unanswered("wo-4")),
   });
   emit(order, "split-after-print-bill", { workingOrderId: "wo-4" });
