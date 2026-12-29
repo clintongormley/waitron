@@ -83,6 +83,7 @@ export function watchAvailability(
       page.orderPass = pass ?? undefined;
       if (!pass && page.isConnected) page.orderRefusal = linkRefusal(main);
     });
+  let acceptedBill: string | undefined;
   let sawDecline = false;
   page.addEventListener(
     "click",
@@ -115,6 +116,17 @@ export function watchAvailability(
             view?.ordering.state === "open"
           )
             page.orderOutcome = undefined;
+          if (page.orderOutcome === "dish.sent") {
+            const bill = JSON.stringify(view?.bill);
+            acceptedBill ??= bill;
+            const mine = view?.bill?.courses
+              .flatMap((course) => course.dishes)
+              .filter((dish) => dish.mine);
+            const served = mine?.length && mine.every((dish) => dish.state === "served");
+            const paid = view?.bills.some((item) => item.billId === view.bill?.billId && item.paid);
+            if ((acceptedBill !== bill || served || paid) && !page.checkout?.active)
+              clearOutcome(page);
+          }
           page.table = view;
           if (selected || !view || view.movedAlone) page.chooseBill = false;
           page.place = view?.table.name;
@@ -283,6 +295,11 @@ export function watchAvailability(
   }
 }
 
+function clearOutcome(page: MenuPage) {
+  page.orderOutcome = undefined;
+  if (page.orderAnnouncement) page.orderAnnouncement.textContent = "";
+}
+
 export function watchPage(
   page: HTMLElementTagNameMap["customer-menu-page"],
   read: (
@@ -319,8 +336,7 @@ export function watchPage(
   }
   function pressed(event: Event) {
     if (page.orderOutcome && !["table.declined", "pay.visit.ended"].includes(page.orderOutcome)) {
-      page.orderOutcome = undefined;
-      if (page.orderAnnouncement) page.orderAnnouncement.textContent = "";
+      clearOutcome(page);
     }
     page.waitingRefusal = undefined;
     page.orderRefusal = undefined;

@@ -5691,6 +5691,14 @@ it.each(["0.00", "2.00", "3.00", "7.00"])(
   },
 );
 
+async function refreshGuestBill() {
+  const bill = () => document.querySelector("customer-menu-page")!.table?.bill;
+  const before = bill();
+  document.dispatchEvent(new Event("visibilitychange"));
+  await expect.poll(bill).not.toBe(before);
+  return bill();
+}
+
 it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", async (state) => {
   const { key, read, respond, show, order } = await payFirstBasket();
   const charges: unknown[] = [];
@@ -5726,6 +5734,15 @@ it.each(["sent", "paid"])("keeps the basket until the paid order result is %s", 
   if (state === "sent")
     await expect.element(paid.getByText("Sent to the kitchen", { exact: true })).toBeVisible();
   else await expect.element(paid).toHaveTextContent("Paid €7.00");
+  await refreshGuestBill();
+  read.mockImplementation(async (url, init) => {
+    if (url !== "/_order/api/table/first") return respond(url, init);
+    const view = await (await respond(url, init)).json();
+    view.bill.paid = "7.00";
+    return Response.json(view);
+  });
+  expect((await refreshGuestBill())?.paid).toBe("7.00");
+  if (state === "sent") expect(paid.element()).toMatchTextContent("Sent to the kitchen");
   await page.getByRole("button", { name: "Back to our order" }).click();
   await expect
     .element(page.getByRole("tab", { name: "Our order" }))
@@ -6276,6 +6293,10 @@ const decisions = [
   "payment on another bill",
   "withdrawn",
   "sent",
+  "sent on waking served",
+  "sent on waking paid",
+  "sent then served",
+  "sent then paid",
   "declined",
   "first decline",
   "reopened",
@@ -6307,6 +6328,8 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
     const original = read.getMockImplementation()!;
     let submissionId = "";
     let reloaded = false;
+    const waking = outcome.startsWith("sent on waking");
+    let changed = false;
     let answer = false;
     const replies: (() => void)[] = [];
     let supper: unknown;
@@ -6359,6 +6382,23 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
       if (submissionId && String(url).startsWith("/_order/api/table")) {
         const view = await (await original(url, init)).json();
+        if (outcome.startsWith("sent ") && view.bill && reloaded) {
+          const paid = changed && outcome === "sent then paid";
+          const portion = { quantity: 1, cancelledQuantity: 0, choices: [], setMenu: null };
+          const pepper = { ...portion, lineId: "pepper", name: "Roast pepper", price: "7.00" };
+          const settled = outcome === "sent on waking paid";
+          if (settled)
+            view.bills = [{ billId: view.bill.billId, number: 1, name: null, paid: true }];
+          const state =
+            (changed && !paid) || outcome === "sent on waking served" ? "served" : "preparing";
+          const dish = { ...pepper, mine: true, money: settled ? "paid" : "owed", state };
+          Object.assign(view.bill, {
+            total: "7.00",
+            paid: settled ? "7.00" : paid ? "3.00" : "0.00",
+            owed: settled ? "0.00" : paid ? "4.00" : "7.00",
+            courses: [{ name: "", after: null, dishes: [dish] }],
+          });
+        }
         if (outcome === "payment on another bill" && view.bill)
           view.bills.push({ billId: "second", number: 2, name: null, paid: false });
         if (outcome.startsWith("payment") && view.bill) {
@@ -6413,7 +6453,9 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
                 ? "declined"
                 : rechecks[outcome]
                   ? "refused"
-                  : outcome
+                  : outcome.startsWith("sent ")
+                    ? "sent"
+                    : outcome
               : "waiting",
           submissionId,
           reason: rechecks[outcome]?.[0],
@@ -6603,7 +6645,7 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
       }
     }
     reloaded = true;
-    if (outcome === "live change") document.dispatchEvent(new Event("visibilitychange"));
+    if (outcome === "live change" || waking) document.dispatchEvent(new Event("visibilitychange"));
     else {
       document
         .querySelector("#customer-menu")!
@@ -6764,12 +6806,35 @@ it.each([...decisions, ...Object.keys(rechecks), "401", "410"])(
         .element(page.getByRole("tab", { name: "Our order" }))
         .toHaveAttribute("aria-selected", "true");
       expect(takenBack().query()).toBeNull();
+    } else if (waking) {
+      await expect.element(orderTab).toHaveAttribute("aria-selected", "true");
+      if (outcome === "sent on waking served")
+        await expect.element(menuPage().getByText("Served")).toBeVisible();
+      else
+        await expect
+          .poll(() => document.querySelector("customer-menu-page")!.table?.bill?.owed)
+          .toBe("0.00");
+      expect(menuPage().getByText("Sent", { exact: true }).query()).toBeNull();
+      expect(announcement()).toBeEmptyDOMElement();
     } else {
       await expect.poll(() => menuPage().getByText("Sent", { exact: true }).query()).toBeVisible();
       expect(announcement()).toHaveTextContent("Sent");
       await expect
         .element(page.getByRole("tab", { name: "Our order" }))
         .toHaveAttribute("aria-selected", "true");
+      if (outcome.startsWith("sent then")) {
+        const bill = () => document.querySelector("customer-menu-page")!.table?.bill;
+        await expect.poll(() => bill()?.total).toBe("7.00");
+        await refreshGuestBill();
+        expect(menuPage().getByText("Sent", { exact: true }).query()).toBeVisible();
+        changed = true;
+        document.dispatchEvent(new Event("visibilitychange"));
+        if (outcome === "sent then served")
+          await expect.element(menuPage().getByText("Served")).toBeVisible();
+        else await expect.poll(() => bill()?.owed).toBe("4.00");
+        expect(menuPage().getByText("Sent", { exact: true }).query()).toBeNull();
+        expect(announcement()).toBeEmptyDOMElement();
+      }
       await page.getByRole("tab", { name: "Menu" }).click();
       expect(menuPage().getByText("Sent", { exact: true }).query()).toBeNull();
       expect(announcement()).toBeEmptyDOMElement();
