@@ -124,7 +124,8 @@ export async function keepOverpaidAsTip(
     .limit(1);
   const mealExtra = Math.max(0, -((closedAgain && closed?.owed) ?? 0));
   const { excess: billExtra, held, advances } = await readBillExcess(tx, workingOrderId);
-  const extra = advancesForTip(await advanceExcessesOnce(tx, workingOrderId), advances.payments);
+  const excesses = await advanceExcessesOnce(tx, workingOrderId, closed?.most);
+  const extra = advancesForTip(excesses, advances.payments);
   const settled = undecided.length > 0 || mealExtra > 0 || extra.length > 0;
   const own = undecided.reduce((sum, move) => sum + move.cents, mealExtra);
   if (dashboard && !settled)

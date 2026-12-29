@@ -490,7 +490,7 @@ async function closedOverpaidCents(
   const closed = (await closedMoneyCountedOnce(tx, [bill.id])).get(bill.id);
   const overpaid = Math.max(0, -(closed?.owed ?? 0));
   if (!includeHeld) return { overpaid };
-  const inAdvances = (await advanceExcessesOnce(tx, bill.id)).length > 0;
+  const inAdvances = (await advanceExcessesOnce(tx, bill.id, closed?.most)).length > 0;
   if (bill.source !== "business_day_close" && !inAdvances) return { overpaid };
   const balance = await readBillBalance(tx, bill.id, { now: null });
   if (!(balance.dayClosed || inAdvances) || balance.saleId !== saleId) return { overpaid };

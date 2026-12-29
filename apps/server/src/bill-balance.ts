@@ -634,7 +634,13 @@ export async function readBillBalance(
     rows.filter((row) => row.method === "card").map((row) => row.id),
   );
   const { meal, due, issued } = await readBillFigures(tx, workingOrderId, advances, total);
-  const excesses = advanced.size ? await advanceExcessesOnce(tx, workingOrderId) : [];
+  const closed =
+    order.status === "settled"
+      ? (await closedMoneyCountedOnce(tx, [workingOrderId])).get(workingOrderId)
+      : undefined;
+  const excesses = advanced.size
+    ? await advanceExcessesOnce(tx, workingOrderId, closed?.most)
+    : [];
   const inAdvances = heldInAdvances(excesses);
   const inAdvance = centsToDecimal(inAdvances);
   // The total follows the receipts, so a refund whose correction is still to be filed leaves it.
@@ -654,10 +660,6 @@ export async function readBillBalance(
       : addDecimal(meal, centsToDecimal(reopened.returnedAdjustment));
   const funds = fundsOf(workingOrderId, totalAtPay, current);
   const alreadyRefunded = reopened && money(centsToDecimal(reopened.handedBack));
-  const closed =
-    order.status === "settled"
-      ? (await closedMoneyCountedOnce(tx, [workingOrderId])).get(workingOrderId)
-      : undefined;
   const owed = (closed ?? reopened)?.owed;
   const received =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));

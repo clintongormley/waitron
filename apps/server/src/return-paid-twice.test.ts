@@ -216,9 +216,14 @@ async function bothCorrected(
 
 type Closed = Awaited<ReturnType<typeof bothCorrected>>;
 /** What the closed bill says is overpaid, what it offers of that in cash, and what the overpaid
- * alert lists. */
+ * alert lists, once its total is checked. */
 async function offered({ now, billId }: Pick<Closed, "now" | "billId">) {
-  const { status, overpaid, refundDestinations } = await on(now).onAdvance.balance(billId);
+  const { status, overpaid, refundDestinations, total } = await on(now).onAdvance.balance(billId);
+  const filed = now.venue.db.get<{ cents: number | null }>(sql`select sum(c.total) as cents
+    from sales s join sales c on s.id in (c.id, c.corrects_sale_id) where s.working_order_id = ${billId}
+      and not exists (select 1 from bill_advances where working_order_id = ${billId})`)!;
+  // Without a deposit, the total is what its receipt and every correction of it come to.
+  if (filed.cents !== null) expect.soft(cents(total)).toBe(filed.cents);
   const cash = refundDestinations?.overpaid.find(({ method }) => method === "cash");
   const listed = await on(now).listed(billId);
   return { status, overpaid, cash: cash?.maximum ?? "0.00", listed };
@@ -234,25 +239,34 @@ const giveMoneyBack = async ({ venue: { app, cookie } }: AdvanceVenue, saleId: s
   (await send(app, cookie, "GET", `/api/transactions/${saleId}/give-back`)).json;
 
 const plateOff = { both: [off(PLATE)] };
-it.each<[string, Switched, stale: string, overpaid: string]>([
+it.each<[string, Switched, stale: string, overpaid: string, total: string]>([
   [
     "a 22.00 deposit, the plate off on both",
     { ...plateOff, table: TABLE, back: "5.00", fromDeposit: true },
     "3.00",
     "0.00",
+    "17.00",
   ],
   [
     "the same, a 4.00 snack added here",
     { ...plateOff, table: TABLE, here: [snack], back: "1.00" },
     "2.00",
     "0.00",
+    "21.00",
   ],
-  ["35.00 in cash, the plate off on both", { ...plateOff, back: "5.00" }, "5.00", "0.00"],
+  [
+    "35.00 in cash, the plate off on both",
+    { ...plateOff, back: "5.00" },
+    "5.00",
+    "0.00",
+    "25.00",
+  ],
   [
     "the plate off on both, the Wine off here and only 10.00 given back",
     { ...plateOff, here: [off("Wine")], back: "10.00" },
     "10.00",
     "5.00",
+    "15.00",
   ],
   // Different changes, each owed: only more than that is refused.
   [
@@ -260,21 +274,24 @@ it.each<[string, Switched, stale: string, overpaid: string]>([
     { there: [off(PLATE)], here: [off("Wine")], back: "10.00" },
     "5.01",
     "5.00",
+    "20.00",
   ],
   [
     "a 5.00 discount there and a 2.00 one here",
     { there: [discount("5.00")], here: [discount("2.00")], back: "2.00" },
     "5.01",
     "5.00",
+    "28.00",
   ],
 ])(
   "gives back once what both boxes took off a closed bill: %s",
-  async (_, how, stale, overpaid) => {
+  async (_, how, stale, overpaid, total) => {
     const bill = await bothCorrected(how);
     const { now, billId, cashId } = bill;
     const { settled, ok } = on(now);
     const refund = (amount: string) => settled.refund(billId, cashId, amount, { overpaid: true });
     expect.soft(await offered(bill)).toEqual(all(overpaid));
+    expect.soft((await on(now).onAdvance.balance(billId)).total).toBe(total);
 
     const before = given(now);
     expect
@@ -624,14 +641,18 @@ it.each<[string, Switched]>([
   await onAdvance.reopen(billId);
   for (const refund of refunds) expect((await refund()).status).toBe(409);
   expect(given(now)).toEqual(before);
-  // Until the filing is cured, a deposit bill both corrected cannot be closed again.
-  if (depositIds.length > 0) return;
   const filed = await correctionsOf(billId);
+  if (depositIds.length > 0) {
+    const refused = { status: 409, json: { code: "bill.changed_since_last_close" } };
+    expect(await onAdvance.close(billId, "unchanged")).toMatchObject(refused);
+    expect(await correctionsOf(billId)).toEqual(filed);
+    return;
+  }
   ok(await onAdvance.close(billId, "unchanged"));
   expect(await correctionsOf(billId)).toEqual(filed);
 });
 
-it("says a deposit bill's extra changed, not that its deposit holds it, when kept as a tip", async () => {
+it("does not say a deposit holds the extra of such a bill when it is kept as a tip", async () => {
   const how = { ...plateOff, table: TABLE, back: "5.00", fromDeposit: true } as const;
   const { now, billId } = await bothCorrected(how);
   const { json } = await keepAsTip(now, billId, "3.00");

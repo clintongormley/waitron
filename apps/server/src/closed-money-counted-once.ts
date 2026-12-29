@@ -133,14 +133,17 @@ const heldByOwn = (tx: Transaction, billId: string) =>
       and not exists (select 1 from bill_advances a where a.bill_payment_id = p.id)`)!.cents;
 
 /** {@link advanceExcesses}, holding no more in all than what {@link mostOverpaid} leaves once the
- * bill's own payments have given back all they hold. */
+ * bill's own payments have given back all they hold. `most` is that figure where
+ * {@link closedMoneyCountedOnce} has read it. */
 export async function advanceExcessesOnce(
   tx: Transaction,
   billId: string,
+  most?: number,
 ): Promise<AdvanceExcess[]> {
   const excesses = advanceExcesses(tx, billId);
-  const most = excesses.length > 0 ? (await mostOverpaid(tx, [billId])).get(billId) : undefined;
-  let left = most === undefined ? Infinity : Math.max(0, most - heldByOwn(tx, billId));
+  if (excesses.length === 0) return [];
+  const whole = most ?? (await mostOverpaid(tx, [billId])).get(billId) ?? Infinity;
+  let left = whole === Infinity ? whole : Math.max(0, whole - heldByOwn(tx, billId));
   return excesses.flatMap((excess) => {
     const over = Math.max(0, excess.held - left);
     left -= excess.held - over;
@@ -163,7 +166,7 @@ export async function closedMoneyCountedOnce(
       answers.set(billId, { kept, owed, most: Infinity, own: Infinity });
       continue;
     }
-    const own = most - heldInAdvances(await advanceExcessesOnce(tx, billId));
+    const own = most - heldInAdvances(await advanceExcessesOnce(tx, billId, most));
     const setAside = await undecidedPayments(tx, billId, undefined, own);
     const left = setAside.reduce((cents, move) => cents - move.cents, own);
     answers.set(billId, { kept, owed: Math.max(owed, -left), most, own });
