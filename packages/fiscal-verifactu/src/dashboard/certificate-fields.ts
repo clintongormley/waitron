@@ -227,7 +227,7 @@ export function certificateFacts(
     .filter(Boolean)
     .join(" · ");
   return html`<dl class="details">
-    ${detailRow(t("aeat_certificate.issued_to"), who)}
-    ${detailRow(t("aeat_certificate.valid_until"), expired ? html`<span style="color: var(--wt-color-danger)">${t("aeat_certificate.expired_on", { date: day(validUntil, timeZone) })}</span>` : day(validUntil, timeZone))}
+    ${holder.legalName || holder.taxId ? detailRow(t("aeat_certificate.issued_to"), who) : null}
+    ${detailRow(t("aeat_certificate.valid_until"), expired ? html`<strong style="color: var(--wt-color-danger)">${t("aeat_certificate.expired_on", { date: day(validUntil, timeZone) })}</strong>` : day(validUntil, timeZone))}
   </dl>`;
 }
