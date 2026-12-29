@@ -2,6 +2,7 @@ import "./errors.js";
 import {
   adjustmentLines,
   type Transaction,
+  billDiscounts,
   billReopenings,
   workingOrderLines,
   lineServiceCancellations,
@@ -506,7 +507,16 @@ export async function cancellationShares(
 
 // A menu can lose its discount if we rebuild it before the last cancellation.
 export async function regroupTogether(tx: Transaction, billId: string, ids: string[]) {
-  return ids.length > 1 && (await paidMenuRows(tx, billId, ids)).some((row) => row.role !== null);
+  if (ids.length < 2) return false;
+  const paid = await paidMenuRows(tx, billId, ids);
+  if (paid.length) return paid.some((row) => row.role !== null);
+  const [discount] = await tx
+    .select({ id: billDiscounts.id })
+    .from(workingOrderLines)
+    .innerJoin(billDiscounts, eq(billDiscounts.setMenuLineId, workingOrderLines.setMenuLineId))
+    .where(and(eq(workingOrderLines.workingOrderId, billId), inArray(workingOrderLines.id, ids)))
+    .limit(1);
+  return discount !== undefined;
 }
 
 // Payment folds discounts into stored prices. Regrouping an untouched menu would
