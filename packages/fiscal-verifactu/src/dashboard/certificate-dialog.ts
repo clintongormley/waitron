@@ -244,12 +244,9 @@ export class AeatCertificateDialog extends LitElement {
 
   protected override updated(changes: Map<PropertyKey, unknown>) {
     if (changes.get("step") === undefined && changes.get("help") === undefined) return;
-    const rejected = this.#answer?.reason === "tax_id_unknown" ? "taxId" : this.#detailError?.field;
-    const target =
-      (rejected && this.shadowRoot!.querySelector<HTMLElement>(`wt-input[name=${rejected}]`)) ||
-      this.shadowRoot!.querySelector<HTMLElement>(
-        "wt-input[name=legalName], wt-file-input, [slot=cancel]",
-      );
+    const target = this.shadowRoot!.querySelector<HTMLElement>(
+      "wt-input[name=legalName], wt-file-input, [slot=cancel]",
+    );
     void this.updateComplete.then(() => target?.focus());
   }
 
@@ -456,8 +453,7 @@ export class AeatCertificateDialog extends LitElement {
     const result = this.step === "result";
     const checking = result && this.busy && !valid;
     const answer = this.#answer && certificateAnswer(this.#answer, window.mode === "preparation");
-    const otherCompany =
-      read?.holder.kind === "company" && read.holder.taxId && read.holder.taxId !== details.taxId;
+    const otherHolder = read?.holder.taxId && read.holder.taxId !== details.taxId;
     const label =
       valid || checking
         ? "aeat_certificate.dialog.save"
@@ -497,7 +493,6 @@ export class AeatCertificateDialog extends LitElement {
                 details: draft,
                 until,
                 expired,
-                unknownCard: !this.savedCard,
                 read: facts,
                 busy: this.busy,
                 refusal: this.#detailError,
@@ -505,10 +500,10 @@ export class AeatCertificateDialog extends LitElement {
                 change: (edit) => {
                   if (this.#detailError && this.#detailError.field in edit)
                     this.#detailError = undefined;
-                  if (edit.taxId !== undefined) this.#answer = undefined;
-                  if (edit.taxId !== undefined && edit.legalName !== undefined)
+                  if (edit.taxId !== undefined) {
+                    this.#answer = undefined;
                     this.#beforeAdoption ??= { ...this.#edits };
-                  else if (this.#beforeAdoption) Object.assign(this.#beforeAdoption, edit);
+                  } else if (this.#beforeAdoption) Object.assign(this.#beforeAdoption, edit);
                   Object.assign(this.#edits, edit);
                   this.#scope?.changed();
                   this.requestUpdate();
@@ -534,7 +529,7 @@ export class AeatCertificateDialog extends LitElement {
               >`
         }
         ${
-          otherCompany || (unchanged && read)
+          otherHolder || (unchanged && read)
             ? null
             : html`<wt-button
                 data-test="certificate-save"

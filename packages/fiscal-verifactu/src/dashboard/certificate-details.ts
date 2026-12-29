@@ -41,7 +41,6 @@ interface DetailFields {
   labels: { name: string; live: string; note: string };
   refusal?: { field: keyof TaxDetails; message: string };
   unknownId?: boolean;
-  unknownCard?: boolean;
   busy: boolean;
   change(edit: Partial<TaxDetails>): void;
 }
@@ -57,14 +56,9 @@ export function detailFields({
   expired,
   refusal,
   unknownId,
-  unknownCard,
   busy,
 }: DetailFields): TemplateResult {
   const other = read?.holder.taxId && read.holder.taxId !== details.taxId;
-  const locked =
-    !!unknownCard ||
-    mode !== "preparation" ||
-    (read?.holder.kind === "company" && !!read.holder.taxId && !other);
   const renamed = saved.legalName !== details.legalName;
   const reason =
     mode === "live" ? labels.live : mode === "demo" ? t("aeat_certificate.dialog.demo") : "";
@@ -72,9 +66,9 @@ export function detailFields({
     saved.taxId && details.taxId && saved.taxId !== details.taxId
       ? t("aeat_certificate.dialog.changed_id", { a: saved.taxId, b: details.taxId })
       : "";
-  const edit = (key: keyof TaxDetails) => (event: CustomEvent<{ value: string }>) => {
+  const editName = (event: CustomEvent<{ value: string }>) => {
     event.stopPropagation();
-    change({ [key]: event.detail.value });
+    change({ legalName: event.detail.value });
   };
   return html` ${
       other
@@ -100,18 +94,16 @@ export function detailFields({
       .value=${details.legalName}
       ?invalid=${refusal?.field === "legalName"}
       .error=${refusal?.field === "legalName" ? refusal.message : ""}
-      @wt-change=${edit("legalName")}
+      @wt-change=${editName}
     ></wt-input>
     <wt-input
       name="taxId"
       label=${t("aeat_certificate.tax_id")}
-      ?required=${!locked}
-      ?disabled=${busy || locked}
+      disabled
       .value=${details.taxId}
       ?invalid=${unknownId || refusal?.field === "taxId"}
       .error=${refusal?.field === "taxId" ? refusal.message : unknownId ? pickStaffText(AGENCY_TEST_STRINGS.unknown_id, currentLocale()).replace("{taxId}", () => details.taxId) : ""}
       .helpText=${reason}
-      @wt-change=${edit("taxId")}
     ></wt-input>
     ${until ? html`<wt-input name="validUntil" disabled label=${t("aeat_certificate.valid_until")} .value=${until} ?invalid=${expired} .error=${expired ? t("aeat_certificate.expired_on", { date: until }) : ""}></wt-input>` : null}
     ${changedId ? html`<p>${changedId}</p>` : null}
