@@ -77,7 +77,7 @@ function paymentReturn(
     if (venue && (status?.state === "stopped" || status?.state === "refunded")) {
       const back = main.ownerDocument.createElement("wt-button");
       back.textContent = text.backToMenu!;
-      back.onclick = () => location.replace("/_order/collect");
+      back.onclick = () => collectionPage.backToCollection(venue.defaultLanguage);
       const foot = main.ownerDocument.createElement("wt-foot-button-bar");
       foot.append(back);
       panel.append(foot);
@@ -956,7 +956,7 @@ function showMenu(
     else if (!page.querySelector(".collection-status"))
       refreshOrder = liveMenu.watchAvailability(page, order, main, refusal);
     const changeLanguage = () => {
-      const language = location.hash.slice(1).split("/")[0] || defaultLanguage;
+      const language = collectionPage.pageLanguage(defaultLanguage);
       if (language !== menu.language) mountCustomerMenu(doc, previousOrder);
     };
     page.addController({

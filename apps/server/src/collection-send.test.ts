@@ -991,4 +991,17 @@ it("identifies the collection department and its saved address before and after 
       expect.objectContaining({ departmentId: deli.departmentId, departmentName: "Deli" }),
     ]),
   );
+  const view = createPublicMenuView(
+    suite.db,
+    deps.cfg.locale,
+    { zoneId: lunch.zoneId, now: deps.now, collection: { ring } },
+    deps.cfg,
+  );
+  try {
+    const first = await view.ordering!.menu(undefined, "en", true, lunch.departmentId);
+    expect(first?.menu.ordering?.edition).toBe(menuVersionId);
+    expect(first?.menu.members.length).toBeGreaterThan(0);
+  } finally {
+    view.close();
+  }
 });

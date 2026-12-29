@@ -33,7 +33,6 @@ import {
   sharedRead,
   type createPublicMenuView,
 } from "./customer-menu-public-view.js";
-
 import { escapeHtml } from "./html-page.js";
 import type { Logger } from "./logger.js";
 
@@ -773,11 +772,12 @@ export function createCustomerMenuApp(
           );
         }
         if ((collect && (!page?.ordering || selected)) || table) {
-          const snapshot = await view.ordering!.menu?.(undefined, page?.language, collect);
+          const id = (departments.length ? selected : availability)?.departmentId ?? undefined;
+          const snapshot = await view.ordering!.menu?.(undefined, page?.language, collect, id);
           if (!snapshot) return c.notFound();
           const environment = await view.ordering!.environment?.();
           const order = !table
-            ? { place: "collect", label: "Collection", departmentId: selected?.departmentId }
+            ? { place: "collect", label: "Collection", departmentId: id }
             : {
                 place: table.zoneId,
                 label: table.visitor!.label,

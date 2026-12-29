@@ -1,5 +1,5 @@
 import { checkOtherPayment, postCollection, prepareCheckout } from "./collection-checkout.js";
-import { collectionKeys } from "./collection-page.js";
+import { collectionKeys, keepPendingPage } from "./collection-page.js";
 
 export const retryUntil = () => Date.now() + 300_000;
 
@@ -20,6 +20,7 @@ export async function sendCollection(
     sessionStorage.setItem(pending, body);
   }
 
+  keepPendingPage(keys.departmentId);
   // A lost reply can hide a saved order. Only a definite answer releases its submission ID.
   const response = await postCollection("/_order/api/orders", body, undefined, until);
   if (!response.ok) {

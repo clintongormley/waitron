@@ -1387,8 +1387,12 @@ it("keeps the basket, contact and time with the counter across translated links"
   const name = page.getByRole("textbox", { name: /^Name/ });
   await expect.element(name).toHaveValue("");
   await name.fill("Jo");
+  snapshot.defaultLanguage = "es";
   reopen("/en/order/deli", "deli");
   await expect.poll(card).toContain("Now · ready about 20:45");
+  const current = main.querySelector("customer-menu-page");
+  window.dispatchEvent(new HashChangeEvent("hashchange"));
+  expect(main.querySelector("customer-menu-page") === current).toBe(true);
   await page.getByRole("button", { name: /View order/ }).click();
   await expect.element(name).toHaveValue("Sam");
   await expect.element(page.getByRole("textbox", { name: /Email/ })).toHaveValue("sam@example.org");
@@ -3104,7 +3108,7 @@ it.each(["missing", "different", "matching", "cancelled", "unknown version"])(
       const back = page.getByRole("button", { name: "Back to menu" });
       if (kind === "cancelled") {
         await back.click();
-        expect(destination).toBe(location.origin + "/_order/collect");
+        expect(destination).toBe(location.origin + "/order");
       } else expect(back.query()).toBeNull();
     }
     expect(main.textContent).not.toContain("Payment received");

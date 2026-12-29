@@ -424,7 +424,7 @@ export function createPublicMenuView(
     }
   }
 
-  async function collectionMenu(requested?: string, language?: string) {
+  async function collectionMenu(requested?: string, language?: string, departmentId?: string) {
     if (!area?.collection || !cfg) return;
     for (;;) {
       const building = revision;
@@ -433,10 +433,15 @@ export function createPublicMenuView(
       for (const id of collected.keys()) {
         if (!editions.some((item) => item.versionId === id)) collected.delete(id);
       }
+      const current = departmentId
+        ? days.find((item) => item.departmentId === departmentId)
+        : days.length === 1
+          ? days[0]
+          : undefined;
       const selected = requested
         ? editions.find((item) => item.versionId === requested)
-        : days.length === 1
-          ? (days[0]!.day.menu ?? editions[0])
+        : current
+          ? (current.day.menu ?? collectionEditions(current.day).editions[0])
           : undefined;
       if (!selected) {
         if (requested) return;
@@ -562,8 +567,8 @@ export function createPublicMenuView(
         ...(area.tables &&
           tableReads(db, area.now, area.tables.ring, { booking, payment: area.payment })),
         read: async () => (await readAvailability(db, venueLocale, area)).live,
-        async menu(edition?: string, language?: string, collect = false) {
-          if (collect) return collectionMenu(edition, language);
+        async menu(edition?: string, language?: string, collect = false, departmentId?: string) {
+          if (collect) return collectionMenu(edition, language, departmentId);
           if (edition && area.collection && cfg) {
             const menu = await collectionMenu(edition, language);
             if (menu || !area.visitor) return menu;

@@ -608,10 +608,12 @@ paths redirects to that same path with the query removed. Forward relative redir
 their cache headers. The box uses the new edition when a scheduled publication falls due.
 An absent or switched-off menu returns 404. [Route contract](../superpowers/plans/2026-11-28-h-a1637-public-customer-menu.md#what-cloud-can-request)
 
-With collection enabled, `/` and language roots show the collection link and any
-published menus together. Use `/order`, `/pedir` or `/demanar` for the ordering page.
-The box redirects aliases to the word for the selected language. The guest app uses
-the existing collection basket at `/_order/collect`.
+With collection enabled, `/` and language roots show collection before the published menus.
+Forward the ordering page (`/order`, `/pedir` or `/demanar`) and department links such as
+`/pedir/deli` and `/ca-valencia/demanar/deli`. The box redirects aliases to the word for
+the selected language. With several departments the ordering page lists them and their
+times. With one it opens that department. Keep forwarding `/_order/collect` for pending
+orders and payment returns even after collection is switched off.
 
 On the front page and collection entry pages, forward the box's
 `X-Waitron-Collection` value to the gateway even on HEAD, redirects and 404s.

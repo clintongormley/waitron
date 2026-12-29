@@ -2716,4 +2716,5 @@ it("keeps a named collection link on its department even when only another remai
   live = restaurant;
   expect((await ask(app, "/pedir/deli")).status).toBe(404);
   expect(await (await ask(app, "/pedir")).text()).toContain(restaurant.departmentId);
+  expect(await (await ask(app, "/_order/collect")).text()).toContain(restaurant.departmentId);
 });

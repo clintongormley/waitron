@@ -1,4 +1,4 @@
-import { parseCustomerMenuPath } from "@waitron/shared";
+import { customerOrderPath, parseCustomerMenuPath } from "@waitron/shared";
 import type { CollectionAvailability } from "./customer-menu-place.js";
 
 export function selectedCollection<T extends CollectionAvailability>(
@@ -57,12 +57,37 @@ export function openCollectionPage(departmentId?: string) {
     history.replaceState(null, "", "/_order/collect" + location.hash);
     return openSavedOrder(key).departmentId;
   }
-  if (!entry?.ordering && location.pathname === "/_order/collect" && !departmentId) {
+  if (location.pathname === "/_order/collect") {
     try {
-      return sessionStorage.getItem("collection-page") ?? undefined;
+      return sessionStorage.getItem("collection-page") ?? departmentId;
     } catch {
-      return undefined;
+      return departmentId;
     }
   }
   return departmentId;
+}
+
+export function keepPendingPage(departmentId?: string) {
+  if (!departmentId) return;
+  const entry = parseCustomerMenuPath(location.pathname);
+  if (!entry?.ordering) return;
+  sessionStorage.setItem("collection-page", departmentId);
+  const language = location.hash.slice(1).split("/")[0] || entry.language;
+  history.replaceState(
+    null,
+    "",
+    "/_order/collect" + (language ? "#" + encodeURIComponent(language) : ""),
+  );
+}
+
+export function pageLanguage(fallback: string) {
+  return (
+    location.hash.slice(1).split("/")[0] ||
+    parseCustomerMenuPath(location.pathname)?.language ||
+    fallback
+  );
+}
+
+export function backToCollection(defaultLanguage: string) {
+  location.replace(customerOrderPath(defaultLanguage));
 }

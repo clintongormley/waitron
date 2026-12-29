@@ -165,6 +165,23 @@ it("keeps two counters' payments independent while blocking duplicates at each c
   }
 });
 
+it("keeps a pending order on reload when the public link stops working", async () => {
+  const { openCollectionPage } = await import("./collection-page.js");
+  const original = location.href;
+  try {
+    history.replaceState(null, "", "/en/order/deli");
+    vi.spyOn(window, "fetch").mockRejectedValueOnce(new TypeError("lost reply"));
+    await expect(sendCollection(basket, undefined, collectionKeys("deli"))).rejects.toThrow(
+      "lost reply",
+    );
+    expect(location.pathname + location.hash).toBe("/_order/collect#en");
+    expect(openCollectionPage("restaurant")).toBe("deli");
+    expect(sessionStorage.getItem("collection-pending:deli")).toBeTruthy();
+  } finally {
+    history.replaceState(null, "", original);
+  }
+});
+
 it("reopens each payment at its own counter and keeps earlier orders there", async () => {
   const { redirectAfterPayment, rememberOrder, orderLinks } =
     await import("./collection-navigation.js");
@@ -184,6 +201,7 @@ it("reopens each payment at its own counter and keeps earlier orders there", asy
     for (const id of ["deli", "restaurant"]) {
       expect(redirectAfterPayment(id)).toBe(true);
       expect(openCollectionPage()).toBe(id);
+      expect(openCollectionPage("remaining")).toBe(id);
       expect(sessionStorage.getItem("collection-order-key:" + id)).toBe(id + "-order");
       expect(sessionStorage.getItem("collection-return:" + id)).toBe(id);
       const page = document.createElement("section");
