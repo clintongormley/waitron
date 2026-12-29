@@ -529,7 +529,13 @@ export async function readCurrentOrders(tx: Transaction, partyId: string): Promi
   return (await readCurrentOrdersWithState(tx, partyId)).orders;
 }
 
-export async function readCurrentOrdersWithState(tx: Transaction, partyId: string) {
+/** With `billId`, that bill's dishes alone, all of them in `ungrouped` in line order, and with them
+ * each set menu's own row, which carries its price. */
+export async function readCurrentOrdersWithState(
+  tx: Transaction,
+  partyId: string,
+  billId?: string,
+) {
   const [party] = await tx
     .select({ revision: parties.revision, state: parties.state })
     .from(parties)
@@ -611,7 +617,11 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
     .leftJoin(kitchenCourses, eq(kitchenCourses.id, workingOrderLines.courseId))
     .leftJoin(lineServiceCancellations, eq(lineServiceCancellations.lineId, workingOrderLines.id))
     .leftJoin(ticketItems, eq(ticketItems.workingOrderLineId, workingOrderLines.id))
-    .where(and(inArray(workingOrders.partyId, family), onShownBill(), notSetMenuLine()))
+    .where(
+      billId === undefined
+        ? and(inArray(workingOrders.partyId, family), onShownBill(), notSetMenuLine())
+        : eq(workingOrders.id, billId),
+    )
     .orderBy(
       asc(workingOrders.openedAt),
       asc(workingOrders.orderNumber),
@@ -658,8 +668,9 @@ export async function readCurrentOrdersWithState(tx: Transaction, partyId: strin
     if (line.parentLineId !== null) continue;
     if (line.course !== null)
       retainedCourses.set(line.course.id, courseForTill(line.course, defaults));
-    const group = line.groupId === null ? undefined : byId.get(line.groupId);
-    if (line.groupId !== null && group === undefined) continue;
+    const groupId = billId === undefined ? line.groupId : null;
+    const group = groupId === null ? undefined : byId.get(groupId);
+    if (groupId !== null && group === undefined) continue;
     dishes.push({
       groupId: line.groupId,
       courseId: line.courseId,

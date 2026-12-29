@@ -55,6 +55,17 @@ export function refundNeedsApproval(
   return needed !== undefined && !permissions.includes(needed);
 }
 
+/** A card payment or a refund of the bill has no answer yet. */
+export function moneyMoves(balance: BillBalance): boolean {
+  return (
+    reservedOf(balance) !== null ||
+    balance.payments.some(
+      ({ state, refunds }) =>
+        state === "pending" || refunds.some((refund) => refund.state === "pending"),
+    )
+  );
+}
+
 /** Open or placed; unlike `stillToPay`, counts an open bill with nothing outstanding. */
 export function owing(bill: Pick<PartyBill, "status">): boolean {
   return bill.status === "open" || bill.status === "placed";

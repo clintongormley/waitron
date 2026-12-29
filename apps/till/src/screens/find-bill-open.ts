@@ -63,6 +63,17 @@ export type BillSources = [
   canOpen: BillSnapshot["canOpen"],
 ];
 
+/** Shows the payments of a bill no order screen holds, while `stillCurrent`. */
+export function viewPayments(
+  refunds: BillRefunds,
+  billId: string,
+  visit: number,
+  stillCurrent: () => boolean,
+): void {
+  const from = { surface: "counter" as const, billId, visit, found: { expectedEdit: null } };
+  void refunds.openRefund(null, from, { stillCurrent });
+}
+
 export function billSnapshot(
   h: FoundBillOpeningHost,
   [live, waiting, held, refunds, refreshCounter, canOpen]: BillSources,
@@ -77,11 +88,7 @@ export function billSnapshot(
       refreshCounter();
     },
     payments: (billId) =>
-      void refunds.openRefund(
-        null,
-        { surface: "counter", billId, visit: h.operatorSession(), found: { expectedEdit: null } },
-        { stillCurrent: () => h.drill?.kind === "find-bill" },
-      ),
+      viewPayments(refunds, billId, h.operatorSession(), () => h.drill?.kind === "find-bill"),
   };
 }
 

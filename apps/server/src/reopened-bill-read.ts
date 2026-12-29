@@ -3,14 +3,23 @@ import { billReopenings, parties, workingOrders, type Transaction } from "@waitr
 import { AppError, isAppError } from "@waitron/shared";
 import { readBillEditState } from "./bill-editing.js";
 import { refuseUnreopenable } from "./bill-reopen.js";
+import { readOrderInvoice } from "./cancel-credit.js";
 import { paidUncorrected } from "./day-close-reopened.js";
 import type { BillRow } from "./find-bill-types.js";
 import type { Logger } from "./logger.js";
+import { readCurrentOrdersWithState, type CurrentOrderRow } from "./order-group-reads.js";
+import { newestDocumentsOf } from "./receipt-version.js";
 import type { TillApiDeps } from "./till-api-deps.js";
 import { readTillPartyBills } from "./till-party-bills.js";
 import type { SaleOriginConfig, TradingContext } from "./trading-context.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 import "./errors.js";
+
+/** The newest document filed for a bill; `workingOrderId` is null for a correction, as in the lists. */
+interface NewestReceipt {
+  saleId: string;
+  workingOrderId: string | null;
+}
 
 export type BillReopening =
   | {
@@ -18,7 +27,7 @@ export type BillReopening =
       revision: number;
       /** Reopen bill would admit it, whoever presses; false for a Counter order. */
       mayReopen: boolean;
-      atTable: boolean;
+      receipt?: NewestReceipt;
     }
   | {
       reopened: true;
@@ -27,9 +36,9 @@ export type BillReopening =
       place: string[];
       /** Null for a bill closed but never settled. */
       paidAt: string | null;
-      /** Its receipt is from before the current trading day. */
-      earlierDay: boolean;
       atTable: boolean;
+      receipt?: NewestReceipt;
+      dishes: CurrentOrderRow[];
       edit: Awaited<ReturnType<typeof readBillEditState>>;
       /** The held discounts that may be taken off without the bill owing more than it did. */
       removable: string[];
@@ -62,24 +71,34 @@ export async function readBillReopening(
   if (found === undefined)
     throw new AppError("working_order.not_found", { workingOrderId: billId });
   const { revision, partyId, reopenedAt, paidAt } = found;
-  const atTable = found.partyState === "open";
+  const receipt = await newestReceipt(tx, billId);
   if (reopenedAt === null) {
     const mayReopen = partyId !== null && (await reopenable(tx, billId));
-    return { reopened: false, revision, mayReopen, atTable };
+    return { reopened: false, revision, mayReopen, ...receipt };
   }
   if (partyId === null) throw new AppError("bill.not_at_table", { workingOrderId: billId });
   const bills = await readTillPartyBills(tx, deps, cfg, log, partyId);
-  const bill = bills.find(({ workingOrderId }) => workingOrderId === billId)!;
   return {
     reopened: true,
-    bill,
+    bill: bills.find(({ workingOrderId }) => workingOrderId === billId)!,
     place: found.tableNames ?? [],
     paidAt,
-    earlierDay: bill.reopenNeedsRectify,
-    atTable,
+    atTable: found.partyState === "open",
+    ...receipt,
+    dishes: (await readCurrentOrdersWithState(tx, partyId, billId)).orders.ungrouped,
     edit: await readBillEditState(tx, billId),
     removable: await removableDiscounts(tx, billId, reopenedAt),
   };
+}
+
+async function newestReceipt(
+  tx: Transaction,
+  billId: string,
+): Promise<{ receipt?: NewestReceipt }> {
+  const own = await readOrderInvoice(tx, billId);
+  if (!own) return {};
+  const { newest } = (await newestDocumentsOf(tx, [own.id])).get(own.id)!;
+  return { receipt: { saleId: newest, workingOrderId: newest === own.id ? billId : null } };
 }
 
 async function reopenable(tx: Transaction, billId: string): Promise<boolean> {

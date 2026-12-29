@@ -1,5 +1,5 @@
 import { page } from "vitest/browser";
-import { beforeEach, expect, it, onTestFinished, vi, type Mock } from "vitest";
+import { beforeEach, describe, expect, it, onTestFinished, vi, type Mock } from "vitest";
 import {
   banner,
   checkBill,
@@ -15,9 +15,16 @@ import {
   tableOrder,
   toFloor,
 } from "../test/party-app-fixture.js";
-import { billOptions, billRow, openPage, settled } from "../test/find-bill-fixtures.js";
+import {
+  billOptions,
+  billOrderRows,
+  billRow,
+  openPage,
+  settled,
+} from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import type { BillRow } from "./api/find-bill-types.js";
+import type { NewestReceipt } from "./api/orders-api.js";
 import type { PartyBill } from "./api/floor-api.js";
 import type { BillBalance, BillPaymentView, ZeroCloseResult } from "./api/payments-api.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -60,6 +67,7 @@ const balance: BillBalance = {
   received: "60.00",
   payments: [card],
 };
+const wine = { ...tabLine, id: "wine", name: "Red wine", quantity: "1", unitPriceGross: "60.00" };
 const reopenedRow = (patch: Partial<BillRow> = {}): BillRow =>
   billRow({
     workingOrderId: ID,
@@ -82,6 +90,7 @@ let box: {
   atTable: boolean;
   unchanged: boolean;
   listed: BillRow;
+  receipt: NewestReceipt;
 };
 beforeEach(() => {
   history.replaceState(null, "", "/app/");
@@ -92,6 +101,7 @@ beforeEach(() => {
     atTable: false,
     unchanged: true,
     listed: reopenedRow(),
+    receipt: { saleId: "sale-1203", workingOrderId: ID },
   };
 });
 
@@ -107,8 +117,9 @@ const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock> => ({
           bill: { ...row, ...box.bill },
           place: ["Table 12"],
           paidAt: PAID_AT,
-          earlierDay: true,
           atTable: box.atTable,
+          receipt: box.receipt,
+          dishes: billOrderRows(ID, [wine]),
           edit: {
             billId: ID,
             editorId: null,
@@ -119,10 +130,10 @@ const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock> => ({
           },
           removable: [],
         }
-      : { reopened: false, revision: 7, mayReopen: true, atTable: false },
+      : { reopened: false, revision: 7, mayReopen: true, receipt: box.receipt },
   ),
   getTabLines: vi.fn(async () => ({
-    lines: [{ ...tabLine, id: "wine", name: "Red wine", quantity: "1", unitPriceGross: "60.00" }],
+    lines: [wine],
     revision: 6,
     receiptTradingName: null,
   })),
@@ -141,6 +152,11 @@ const boxApi = (over: Record<string, unknown> = {}): Record<string, Mock> => ({
           ...saleResult,
           correction: { saleId: "sale-r", way: "printed", fullInvoice: false },
         } as unknown as ZeroCloseResult);
+  }),
+  closeReopenedUnchanged: vi.fn(async () => {
+    box.reopened = false;
+    box.balance = { status: "settled" };
+    return { ...row, status: "settled", reopened: false };
   }),
   getTransactionReceipt: vi.fn().mockResolvedValue(saleResult),
   getRefundableTenders: vi.fn().mockResolvedValue([]),
@@ -318,18 +334,8 @@ it("Close, no changes closes the bill and shows its receipt, with Bills behind i
   press(el, '[data-foot="close-close"]');
 
   await expect.poll(() => receipt(el)).not.toBeNull();
-  expect(vi.mocked(api.closeZeroBill!).mock.calls).toEqual([
-    [
-      ID,
-      {
-        method: "card",
-        entry: "reader",
-        shownInvoice: null,
-        revision: 6,
-        expectedEdit: { billId: ID, editorVersion: 2, draftId: null, draftRevision: null },
-      },
-    ],
-  ]);
+  expect(api.closeReopenedUnchanged!).toHaveBeenCalledExactlyOnceWith(ID, 6, expect.anything());
+  expect(api.closeZeroBill!).not.toHaveBeenCalled();
   expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith(
     "sale-1203",
     expect.anything(),
@@ -339,6 +345,76 @@ it("Close, no changes closes the bill and shows its receipt, with Bills behind i
   await expect.poll(() => billsShown(el)).toBe(true);
 });
 
+describe("a bill that owed money when it was reopened", () => {
+  const owes = () => {
+    box.bill = { outstanding: "10.00" };
+    box.balance = { received: "50.00", outstanding: "10.00" };
+  };
+  // The box takes no ordinary close of a bill that owes.
+  const refused = () =>
+    vi.fn().mockRejectedValue({
+      code: "management.request_invalid",
+      field: "amount",
+      status: 400,
+    });
+
+  it("is closed by Close, no changes", async () => {
+    owes();
+    const { el, api } = await openFromBills({ closeZeroBill: refused() });
+    press(el, '[data-foot="close-close"]');
+
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(api.closeReopenedUnchanged!).toHaveBeenCalledExactlyOnceWith(ID, 6, expect.anything());
+    expect(banner(el)).toBeNull();
+  });
+
+  it("is closed by Back where this till reopened it", async () => {
+    owes();
+    const { el, api } = await reopenAfterFinish({ closeZeroBill: refused() });
+    back(el);
+
+    await expect.poll(() => box.reopened).toBe(false);
+    expect(api.closeReopenedUnchanged!).toHaveBeenCalledExactlyOnceWith(ID, 6);
+    expect(billsShown(el)).toBe(true);
+  });
+});
+
+it("a close whose answer was lost shows the receipt, and says nothing", async () => {
+  const { el, api } = await openFromBills({
+    closeReopenedUnchanged: vi.fn(async () => {
+      box.reopened = false;
+      throw new TypeError("Failed to fetch");
+    }),
+  });
+  press(el, '[data-foot="close-close"]');
+
+  await expect.poll(() => receipt(el)).not.toBeNull();
+  await flush(el);
+  expect(api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
+  expect(banner(el)).toBeNull();
+});
+
+it.each(["here", "elsewhere"])(
+  "shows the correction a bill already had once it is closed unchanged %s",
+  async (where) => {
+    box.receipt = { saleId: "sale-earlier-correction", workingOrderId: null };
+    const stream = liveReadFixture();
+    const { el, api } = await openFromBills({ readLiveEvents: stream.read });
+    if (where === "here") press(el, '[data-foot="close-close"]');
+    else {
+      box.reopened = false;
+      stream.event("ready");
+      stream.event("change", '[{"type":"working_orders"}]');
+    }
+
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    expect(api.getTransactionReceipt!).toHaveBeenCalledExactlyOnceWith(
+      "sale-earlier-correction",
+      expect.anything(),
+    );
+  },
+);
+
 it("closes a full invoice by the customer the bill has", async () => {
   const recipient = {
     taxId: "B12345674",
@@ -347,11 +423,19 @@ it("closes a full invoice by the customer the bill has", async () => {
     countryCode: "ES",
   };
   box.bill = { invoiceType: "F1", recipient };
+  box.unchanged = false;
   const { el, api } = await openFromBills();
-  press(el, '[data-foot="close-close"]');
+  await expect.poll(() => foot(el)).toHaveLength(2);
+  press(el, '[data-foot="close-print"]');
   await expect
-    .poll(() => api.closeZeroBill!.mock.calls[0]?.[1].shownInvoice)
-    .toMatchObject({ taxId: "B12345674" });
+    .poll(() => api.closeZeroBill!.mock.calls[0]?.[1])
+    .toMatchObject({
+      method: "card",
+      entry: "reader",
+      revision: 6,
+      expectedEdit: { billId: ID, editorVersion: 2, draftId: null, draftRevision: null },
+      shownInvoice: { taxId: "B12345674" },
+    });
 });
 
 it("Print corrected receipt shows the correction the close filed", async () => {
@@ -404,7 +488,9 @@ it("Email corrected receipt asks for the address and closes with it", async () =
 
 it("says why the box refused to close, and reads the bill again", async () => {
   const { el, api } = await openFromBills({
-    closeZeroBill: vi.fn().mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
+    closeReopenedUnchanged: vi
+      .fn()
+      .mockRejectedValue({ code: "working_order.out_of_date", status: 409 }),
   });
   const reads = api.getBillReopening!.mock.calls.length;
   press(el, '[data-foot="close-close"]');
@@ -430,7 +516,7 @@ it("Back closes a bill this till reopened and did not change, and goes to Bills"
   back(el);
 
   await expect.poll(() => billsShown(el)).toBe(true);
-  await expect.poll(() => api.closeZeroBill!).toHaveBeenCalledOnce();
+  await expect.poll(() => api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
   await flush(el);
   expect(billsShown(el)).toBe(true);
   expect(receipt(el)).toBeNull();
@@ -441,23 +527,23 @@ it("the browser's Back finds Bills behind a bill reopened at its table, and clos
   const { el, api } = await reopenAfterFinish();
   history.back();
   await expect.poll(() => billsShown(el)).toBe(true);
-  await expect.poll(() => api.closeZeroBill).toHaveBeenCalledOnce();
+  await expect.poll(() => api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
 });
 
 it("Back leaves a bill opened from Bills as it was", async () => {
   const { el, api } = await openFromBills();
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
-  expect(api.closeZeroBill!).not.toHaveBeenCalled();
+  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
   expect(location.pathname).not.toContain(ID);
 });
 
 it("Back says nothing when that close fails", async () => {
   const { el, api } = await reopenAfterFinish({
-    closeZeroBill: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+    closeReopenedUnchanged: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
   });
   back(el);
-  await expect.poll(() => api.closeZeroBill!).toHaveBeenCalledOnce();
+  await expect.poll(() => api.closeReopenedUnchanged!).toHaveBeenCalledOnce();
   await flush(el);
   expect(billsShown(el)).toBe(true);
   expect(banner(el)).toBeNull();
@@ -486,7 +572,7 @@ it.each<[string, () => void]>([
   back(el);
   await expect.poll(() => billsShown(el)).toBe(true);
   await flush(el);
-  expect(api.closeZeroBill!).not.toHaveBeenCalled();
+  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
 });
 
 it("shows the receipt once the bill is found closed, and the table once it is found at one", async () => {
@@ -502,7 +588,7 @@ it("shows the receipt once the bill is found closed, and the table once it is fo
     "sale-1203",
     expect.anything(),
   );
-  expect(api.closeZeroBill!).not.toHaveBeenCalled();
+  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
 });
 
 it("opens the table when the bill is at one after all", async () => {

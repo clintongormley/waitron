@@ -4,9 +4,8 @@ import { decimal, formatMoney } from "@waitron/shared";
 import "@waitron/ui/src/components/wt-icon.js";
 import "@waitron/ui/src/components/wt-row-actions.js";
 import "@waitron/ui/src/components/wt-top-bar.js";
-import type { CurrentOrderRow, TabLine } from "../api/kitchen-api.js";
+import type { CurrentOrderRow } from "../api/kitchen-api.js";
 import { currentLocale, t } from "../i18n/t.js";
-import { billGross } from "../state/adjust-target.js";
 import { overpaidOf } from "../state/bill-state.js";
 import { firstReadFailed, type FirstReadView } from "../state/first-read.js";
 import {
@@ -16,14 +15,14 @@ import {
   tabLinePortionKey,
 } from "../state/portion-groups.js";
 import type { OwnScreenBill } from "../state/reopened-bill-session.js";
-import { isListed } from "../state/sent-panel.js";
+import { sentPanel, type SentSlice } from "../state/sent-panel.js";
 import { toRow } from "../state/sent-sections.js";
 import { billDiscountsViews, discountFoot } from "../widgets/bill-discount-row.js";
 import { firstOrderRead, firstReadNotice } from "../widgets/first-read-notice.js";
 import { optionNames } from "../widgets/option-snapshot.js";
 import { renderOrderFoot, type OrderFoot } from "../widgets/order-foot.js";
 import { orderRefusals } from "../widgets/refusal-box.js";
-import { dishFacts, dishSheetAction, sentFactsLines } from "../widgets/sent-dish-sheet.js";
+import { sentDishSheet, sentFactsLines } from "../widgets/sent-dish-sheet.js";
 import { sentOrdersStyles } from "../widgets/sent-orders-styles.js";
 import { sentRow, sentRowDiscounts } from "../widgets/sent-row.js";
 import { coursePriceText } from "../widgets/set-menu-presentation.js";
@@ -44,44 +43,18 @@ const nameParts = ({ place, paidAt }: OwnScreenBill, timeZone?: string) => [
 export const reopenedBillName = (bill: OwnScreenBill, timeZone?: string): string =>
   nameParts(bill, timeZone).filter(Boolean).join(" · ");
 
-/** A dish of the bill as the sent list draws one: `fired`, so it reads as an ordinary dish. */
-function orderRow(dish: TabLine, extras: readonly TabLine[], billId: string): CurrentOrderRow {
-  return {
-    billStatus: "open",
-    netAmount: billGross([dish, ...extras]),
-    readyAt: null,
-    requestedAt: null,
-    firedAt: null,
-    nutrition: dish.nutrition,
-    lineId: dish.id,
-    workingOrderId: billId,
-    lineNo: dish.lineNo,
-    courseId: dish.courseId,
-    name: dish.name ?? "",
-    quantity: dish.quantity,
-    cancelledQuantity: dish.cancelledQuantity,
-    unitPrecision: dish.unitPrecision ?? null,
-    countsWholePortions: dish.countsWholePortions,
-    unitName: dish.unitName,
-    hardwareUnit: dish.hardwareUnit,
-    servedQuantity: "0",
-    servedAt: null,
-    released: true,
-    kitchen: null,
-    note: dish.note,
-    extras: extras.map((extra) => ({
-      lineId: extra.id,
-      name: extra.name ?? "",
-      quantity: extra.quantity,
-      netAmount: billGross([extra]),
-      unitPriceGross: extra.unitPriceGross,
-      priceQuantity: extra.priceQuantity ?? "1",
-      unitName: extra.unitName,
-      hardwareUnit: extra.hardwareUnit,
-      cancelledQuantity: extra.cancelledQuantity,
-    })),
-  };
-}
+/** `dish` as an ordinary one: neither who took it and when, nor how far it got, nor its allergens. */
+const ordinary = (dish: CurrentOrderRow): CurrentOrderRow => ({
+  ...dish,
+  takenBy: undefined,
+  online: undefined,
+  sentAt: undefined,
+  nutrition: undefined,
+  requestedAt: null,
+  readyAt: null,
+  servedQuantity: "0",
+  released: true,
+});
 
 /** The reopened bill of a finished table: its dishes, its money and the way to close it. */
 @customElement("till-reopened-bill-screen")
@@ -183,27 +156,26 @@ export class TillReopenedBillScreen extends LitElement {
   }
 
   #dishes(bill: OwnScreenBill, change: ((lineId: string) => void) | undefined) {
-    const { lines } = bill.tab;
+    const lines = bill.tab.lines.map((line) => ({ ...line, nutrition: undefined }));
     const { discounts, setMenus } = bill.bill;
-    const extrasOf = (dish: TabLine) => lines.filter((line) => line.parentLineNo === dish.lineNo);
     const inMenu = new Set(setMenus?.dishes.map(({ lineId }) => lineId));
-    const dishes = lines.filter(
-      (line) =>
-        line.parentLineNo == null &&
-        isListed(line, billGross([line, ...extrasOf(line)]), new Set(inMenu)),
-    );
     const key = apartInSetMenus(setMenus, (dish) =>
       tabLinePortionKey(dish, lines, tabLineHeldDiscountIds(dish, lines, discounts)),
     );
+    const lineOf = ({ row }: SentSlice) => lines.find((line) => line.id === row.lineId);
+    const current = { groups: [], ungrouped: bill.dishes.map(ordinary) };
+    const panel = sentPanel(current, this.billId, inMenu);
+    const slices = [...panel.served, ...panel.fired].sort((a, b) => a.row.lineNo - b.row.lineNo);
+    const portionKey = (slice: SentSlice) => {
+      const line = lineOf(slice);
+      return (line && key(line)) ?? slice.row.lineId;
+    };
     const view = { ...this.#discounts(discounts, lines, null), readOnly: true };
-    const rows = portionGroups(dishes, key, (dish) => dish.lineNo).map((portions) => {
-      const row = toRow(
-        portions.map((dish) => {
-          const stored = orderRow(dish, extrasOf(dish), this.billId);
-          return { row: stored, kind: "fired", quantity: dish.quantity, amount: stored.netAmount };
-        }),
-      );
-      const covered = inMenu.has(portions[0]!.id);
+    const rows = portionGroups(slices, portionKey, ({ row }) => row.lineNo).map((portions) => {
+      // A dish taken off and still charged reads as an ordinary one too.
+      const row = toRow(portions.map((slice) => ({ ...slice, kind: "fired" })));
+      const dish = row.lead.row;
+      const covered = inMenu.has(dish.lineId);
       const price = covered
         ? coursePriceText({ amount: decimal(row.amount), covered })
         : formatMoney(row.amount, currentLocale());
@@ -215,7 +187,7 @@ export class TillReopenedBillScreen extends LitElement {
         heldNow: 0,
         price,
         inMenu: covered && Number(row.amount) === 0,
-        options: optionNames(portions[0]!.optionSnapshots),
+        options: optionNames(lineOf(row.lead)?.optionSnapshots),
         notPrinted: false,
         marks: html``,
         press() {},
@@ -226,41 +198,42 @@ export class TillReopenedBillScreen extends LitElement {
         end: change
           ? html`<wt-icon class="served-mark" name="chevron-right" aria-hidden="true"></wt-icon>`
           : nothing,
-        sheet: (opener) => {
-          const name = row.lead.row.name;
-          return html`<wt-row-actions
+        sheet: (opener) =>
+          html`<wt-row-actions
             data-sent-dish-sheet
             data-sent-more
             panel
             bottom-sheet
             bottom-only
             focus-sheet
-            label=${name}
-            sheet-label=${name}
+            label=${dish.name}
+            sheet-label=${dish.name}
             @wt-row-actions-toggle=${({ detail }: CustomEvent<{ open: boolean }>) => {
               if (detail.open) this.opened = row.id;
               else if (this.opened === row.id) this.opened = null;
             }}
             >${opener}${
               change
-                ? html`${dishFacts({ row: row.lead.row, ...sentFactsLines(row.lead.row, lines), quantity: row.quantity, price }, { subtitle: price, control: nothing })}
-                    <button
-                      type="button"
-                      data-row-choice
-                      data-sent-action
-                      data-sent-line-comp
-                      @click=${() => change(row.lead.row.lineId)}
-                    >
-                      ${dishSheetAction("menu-discount", t("comp.title"), true)}
-                    </button>`
+                ? sentDishSheet({
+                    row: dish,
+                    ...sentFactsLines(dish, lines),
+                    group: undefined,
+                    station: undefined,
+                    quantity: row.quantity,
+                    price,
+                    state: nothing,
+                    served: undefined,
+                    allergy: undefined,
+                    disabled: false,
+                    choices: [{ action: "comp", act: () => change(dish.lineId) }],
+                  })
                 : nothing
             }</wt-row-actions
-          >`;
-        },
+          >`,
       });
     });
     const drawn = new Set(
-      dishes.flatMap((dish) => [dish, ...extrasOf(dish)]).map((line) => line.id),
+      slices.flatMap(({ row }) => [row, ...row.extras]).map(({ lineId }) => lineId),
     );
     return html`<fieldset ?disabled=${!change}>
         <ul class="dishes">

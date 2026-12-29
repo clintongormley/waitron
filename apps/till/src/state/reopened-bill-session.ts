@@ -1,20 +1,18 @@
 import type { TillApi } from "../api/client.js";
 import type { TabLines } from "../api/kitchen-api.js";
 import { TILL_LIVE_TYPES, type TillLiveConnection } from "../api/live-connection.js";
-import type { BillReopening } from "../api/orders-api.js";
+import type { BillReopening, NewestReceipt } from "../api/orders-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { READ_LIMIT_MS } from "../api/till-request.js";
 import { failedTillRead, watchFirstRead, type FirstReadView } from "./first-read.js";
 import { liveGate } from "./live-gate.js";
 import { withinLimit } from "./write-answer.js";
 
-type Reopened = Extract<BillReopening, { reopened: true }>;
-
 /** A reopened bill of a finished table, as last read. */
-export interface OwnScreenBill extends Omit<Reopened, "reopened"> {
+export type OwnScreenBill = Extract<BillReopening, { reopened: true }> & {
   tab: TabLines;
   balance: BillBalance;
-}
+};
 
 /** Reads one reopened bill of a finished table while its own screen is open. */
 export class ReopenedBillSession {
@@ -34,7 +32,7 @@ export class ReopenedBillSession {
     private readonly host: {
       changed(): void;
       /** The bill is closed, or is at a table: its own screen has nothing left to show. */
-      left(at: { partyId: string } | "closed"): void;
+      left(at: { partyId: string } | { receipt: NewestReceipt | undefined }): void;
     },
   ) {
     const stages = watchFirstRead((stage) => {
@@ -93,18 +91,18 @@ export class ReopenedBillSession {
             api.getBillBalance(billId, { signal }),
           ]);
           money.catch(() => undefined);
-          const { reopened, ...found } = await api.getBillReopening(billId, { signal });
-          if (!reopened || found.atTable) return reopened ? (found as Reopened) : null;
+          const found = await api.getBillReopening(billId, { signal });
+          if (!found.reopened) return { receipt: found.receipt };
+          if (found.atTable) return { partyId: found.bill.partyId };
           const [tab, balance] = await money;
-          return { ...(found as Reopened), tab, balance };
+          return { ...found, tab, balance };
         },
         READ_LIMIT_MS,
         this.#stop.signal,
       );
       if (this.ended) return;
       if (read === undefined) throw new TypeError("no answer");
-      if (read === null) return this.host.left("closed");
-      if (!("tab" in read)) return this.host.left({ partyId: read.bill.partyId });
+      if (!("tab" in read)) return this.host.left(read);
       this.bill = read;
     } catch (error) {
       if (this.ended) return;
