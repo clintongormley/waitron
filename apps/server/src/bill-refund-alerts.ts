@@ -276,8 +276,8 @@ export async function raiseExcessRefunds(db: Database, now: Date): Promise<void>
     });
 }
 
-/** Ends once `read` no longer finds the bill, as when a reopened bill has closed again. Said once for an
- * amount, also after a person marked it handled; a larger one ends the open alert and is raised again. */
+/** Ends once `read` no longer finds the bill, and can then be raised again. While open, or once a person
+ * marked it handled, its amount is said once: only a larger one ends the open alert and is raised again. */
 export async function raiseAdvancesElsewhere(
   db: Database,
   now: Date,
@@ -286,16 +286,15 @@ export async function raiseAdvancesElsewhere(
   if (!db.get(sql`select 1 from handover_activations limit 1`)) return;
   const read = (tx: Transaction) => {
     const found = (code === "bill.advance_given_back" ? advancesGivenBack : advancesUsedTwice)(tx);
-    const told = tx.all<{ id: string; sale: string; open: number; amount: number }>(sql`
+    type Told = { id: string; sale: string; open: number; amount: number };
+    const told = tx.all<Told>(sql`
       select id, sale_id as sale, acknowledged_at is null as open,
-        round(params ->> 'amount' * 100) as amount from incidents where code = ${code}`);
-    const over = told.filter(
-      ({ sale, open, amount }) =>
-        open && !found.some((row) => row.filed === sale && row.amount <= amount),
-    );
-    const untold = found.filter(
-      (row) => !told.some(({ sale, amount }) => sale === row.filed && amount >= row.amount),
-    );
+        round(params ->> 'amount' * 100) as amount from incidents where code = ${code}
+        and (acknowledged_at is null or acknowledged_by is not null)`);
+    const tells = ({ sale, amount }: Told, row: (typeof found)[number]) =>
+      sale === row.filed && amount >= row.amount;
+    const over = told.filter((alert) => alert.open && !found.some((row) => tells(alert, row)));
+    const untold = found.filter((row) => !told.some((alert) => tells(alert, row)));
     return { over, untold };
   };
   const { over, untold } = read(db);

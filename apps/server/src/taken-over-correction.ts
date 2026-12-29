@@ -86,7 +86,7 @@ export function advancesGivenBack(tx: Transaction) {
     + (select coalesce(sum(st.total), 0) from sales st where ${correctivesOf(sql`st`, advance)}))`;
   const amount = sql`iif(p.method = 'booking_advance' and ${refunded} > 0 and ${USED_ELSEWHERE} is null
     and not exists (select 1 from refunds rw where rw.sale_id = ${advance}
-      and not ${returnWholeSql(sql`rw.node_id`)}) and ${left} >= 0,
+      and rw.state = 'completed' and not ${returnWholeSql(sql`rw.node_id`)}) and ${left} >= 0,
     max(${standingDeduction(sql`own.id`, advance)} + ${left}, -${refunded}), 0)`;
   return advancesElsewhere(tx, amount, sql`null`);
 }

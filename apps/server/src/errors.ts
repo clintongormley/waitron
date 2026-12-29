@@ -944,8 +944,9 @@ declare module "@waitron/shared" {
       invoice: string;
       other: string;
     };
-    /** An incident: a box this one replaced refunded `amount` of booking payments that the bill
-     * `orderId` takes off, counting no more than the bill takes off beyond what is left of them. */
+    /** An incident: a box replaced before the bill `orderId` was sold, which may be this one after a
+     * switch back, refunded `amount` of the booking payments the bill takes off, counting no more
+     * than the bill takes off beyond what is left of them. */
     "bill.advance_given_back": { orderId: string; amount: string; invoice: string };
     /** An incident: `amount` too much was refunded on `paymentId`, a bill payment or lone tender:
      * beyond the payment, or beyond its tip. */
