@@ -61,6 +61,7 @@ import { settingsSpare } from "../i18n/settings-spare.js";
 import { RestoreSettings, type RecoveryHost } from "./restore-settings.js";
 import { css, html, nothing } from "lit";
 import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
+import { matchBrowserLocale } from "../i18n/match-browser-locale.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import {
@@ -75,6 +76,16 @@ import type { ApiError } from "../api/client.js";
 export const boxHome = () => "/?box-language=" + currentLocale();
 
 export class SetupRecovery {
+  static query() {
+    const query = new URLSearchParams(location.search);
+    return query.has("recover") ? query : undefined;
+  }
+
+  static initialLocale(languages: readonly string[]) {
+    const language = this.query()?.get("box-language");
+    return matchBrowserLocale(language ? [language, ...languages] : languages);
+  }
+
   static styles = [
     pageTitleStyles,
     fieldStyles,
