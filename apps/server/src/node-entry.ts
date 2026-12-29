@@ -459,6 +459,7 @@ async function startOrServePage(deps: EntryDeps, reports: StartReports): Promise
           ? {}
           : {
               startAgain: {
+                reportLog: page,
                 roots: admission.roots,
                 survey: admission.survey,
                 environmentKeys: keyRingVariables(deps.baseEnv),

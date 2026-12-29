@@ -9,6 +9,8 @@ import type { Hono } from "hono";
 import * as placement from "./emergency-copy-placement.js";
 import { emptyScratch } from "./scratch.js";
 import * as entry from "./node-entry.js";
+import { NO_SECRETS } from "./testing/no-secrets.js";
+import { renderStartFailureReport } from "./start-failure-report.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
 import { firstFiscalFixture } from "../test/first-fiscal.js";
 import {
@@ -1036,6 +1038,14 @@ it.each(MODES)(
     expect(await reportOver(started.port)).toContain(
       `Files moved to: state/${START_AGAIN_SET_ASIDE_DIR}/${stem}`,
     );
+    const later = await renderStartFailureReport({
+      state: { ...FRESH, level: "recovery", failures: 3 },
+      logDir: join(f.stateDir, "logs"),
+      knownSecrets: NO_SECRETS,
+      onRetry: async () => {},
+    });
+    expect(later).toContain(`"folder":"${stem}"`);
+    expect(later).not.toContain(START_AGAIN_ADMIN_PASSWORD);
     expect(answer.body).toContain("<h1>The box is restarting</h1>");
     expect(answer.body).not.toContain("records/set-aside/");
     await vi.waitFor(() => expect(started.restart).toHaveBeenCalledOnce());

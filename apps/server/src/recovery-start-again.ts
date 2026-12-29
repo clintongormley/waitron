@@ -289,12 +289,15 @@ export function mountStartAgainChoice(
     // page on its answer nor turn the answer into a 500.
     const logChoice = () => {
       try {
-        log?.("info", "recovery.start_again_choice", {
+        const fields = {
           choice: result.choice,
           ...(result.choice === "move" ? { folder: basename(movedFolder(result.setAside)) } : {}),
           attemptId: deps.survey.attemptId,
           units: deps.survey.units.length,
-        });
+        };
+        if (result.choice === "move")
+          deps.reportLog?.("info", "recovery.start_again_choice", fields);
+        log?.("info", "recovery.start_again_choice", fields);
       } catch {
         // The choice is answered either way.
       }

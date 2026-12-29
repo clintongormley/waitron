@@ -342,7 +342,7 @@ export async function renderBoxFormAnswer(
   return renderFrame(locale, current, body, undefined, head);
 }
 
-/** The page once the box is asked to restart. A reload opens "/" and sends no form again. */
+/** A reload must not submit the form again. */
 export function restartingPage(locale: SupportedLocale, recover = false): string {
   const home = recover ? `/?recover&${BOX_LANGUAGE}=${locale}` : "/";
   const ownAddress = `<script>history.replaceState(null, "", "${home}")</script>`;

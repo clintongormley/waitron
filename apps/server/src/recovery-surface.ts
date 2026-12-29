@@ -102,6 +102,7 @@ export interface RecoveryDeps {
   failedStart?: FailedStartDeps;
   /** Present when the start found files a cut-off Start again did not create. */
   startAgain?: {
+    reportLog?: Logger;
     roots: { stateDir: string; venueDir: string };
     survey: Extract<StartAgainSurvey, { kind: "choice" }>;
     /** `keyRingVariables` of the real environment, for the Move's ring copy. */

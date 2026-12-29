@@ -1593,9 +1593,8 @@ This start was refused before it began, and was not counted.", and it writes `se
 
 The reports of two of the recovery pages `runEntry` serves, the one served at once and the ordinary one, have the
 free space just below the status line; the report of a start refused before it began has none,
-and only two Start again answers on that page mention the disk: the full-disk refusal, and the refusal of a
-Move across what the system treats as separate disks (A1042 plan, Task 5b; `expectRefusedPage` in
-`apps/server/src/first-setup-resolution.boot.test.ts`). The line reads, for example: "Free space on the box's disk: 1.2 GB." It is read again
+and the full-disk refusal mentions the disk. If the folders are on separate disks, the page says
+only that the box cannot move the files aside (`apps/server/src/recovery-start-again.test.ts`). The report reads the free space again
 on every download, from the lower of the state and
 venue folders, written by `formatBytes` (`packages/shared/src/bytes-format.ts`),
 and reads "unknown" when the filesystem cannot say; each such read logs
@@ -1694,9 +1693,10 @@ does not restart, and the process keeps serving that page on `GET /`; every late
 so a stale form cannot record a second choice over the unfinished Move. After a Keep, a Move and
 `setup.start_again_move_unfinished`, `/recovery-api/status` still reports
 `setup.start_again_files_found` until the next start. The choice is logged
-`recovery.start_again_choice` (the choice, the attempt id and the number of found units) only after
-it has taken effect. A failure the page answers with `notFinished` ("Start again could not
-finish …"), and `setup.start_again_move_unfinished`, are logged `recovery.start_again_choice_failed`
+as `recovery.start_again_choice` after it takes effect, with the attempt id and number of found units.
+For a Move, the line includes the folder name and goes to the report log too. A later report shows
+it while the line remains in the visible log tail (`apps/server/src/first-setup-resolution.boot.test.ts`, both starts).
+A failure the page answers with `notFinished` and `setup.start_again_move_unfinished` are logged `recovery.start_again_choice_failed`
 with Waitron's error code (null when the error is not a Waitron error) and, when there is one, a
 `reason`: the Waitron error's own reason, or else the system error code and the path the error
 names, written and left out as above. The kept page, the move-unfinished page and the moved answer
