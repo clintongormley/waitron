@@ -10,6 +10,7 @@ import {
 } from "./testing/full-invoice-give-back.js";
 import { moveTo } from "./testing/moved-deferred-invoice.js";
 import { reopenedAdvanceSteps } from "./testing/reopened-advance-steps.js";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
 let current: AdvanceVenue;
@@ -53,6 +54,7 @@ describe.each([
     await steps.cancel(billId, "Soup bowl");
     steps.ok(await steps.refund(billId, cashId, "5.00", { overpaid: true }));
     steps.ok(await steps.refundAdvance(billId, advanceId, "4.00"));
+    steps.ok(await pressClose(current.venue, current.venue.cookie, billId));
     expect(await statusOf(current.venue, billId)).toBe("settled");
 
     if (!moves) {
@@ -76,6 +78,7 @@ describe.each([
     await steps.cancel(billId, "Side");
     steps.ok(await steps.refundAdvance(billId, advanceId, "6.00"));
 
+    steps.ok(await pressClose(current.venue, current.venue.cookie, billId));
     expect(await statusOf(current.venue, billId)).toBe("settled");
     expect(steps.correctionsAgainst(advanceId)).toEqual([
       { change: -400, leaves: 1600 },
@@ -89,6 +92,7 @@ describe.each([
     await steps.discount(billId, "Salad bowl", "2.00");
     steps.ok(await steps.refund(billId, cashId, "2.00", { overpaid: true }));
 
+    steps.ok(await pressClose(current.venue, current.venue.cookie, billId));
     expect(steps.correctionsAgainst(advanceId)).toHaveLength(2);
     expect(steps.correctionsAgainst(invoiceId).at(-1)).toEqual({ change: -200, leaves: 1800 });
     expect(steps.filedByRate(billId)).toEqual({ "10.00": 1800, "21.00": 1000 });
