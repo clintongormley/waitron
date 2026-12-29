@@ -59,6 +59,7 @@ export type CorrectiveGoes = "email" | { kind: "print"; printer: string } | "non
 export interface DescribedAdvance {
   note?: string;
   place:
+    | "card"
     | "outside_waitron"
     | { id: string; name: string; opening: "waiting" | "failed" | "unknown" | "done" };
   saleId: string;
@@ -80,19 +81,22 @@ export interface DescribedAdvance {
         note?: string;
         on: string;
         place:
-          "outside_waitron" | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
+          | "card"
+          | "outside_waitron"
+          | { name: string; opening: "waiting" | "failed" | "unknown" | "done" };
       }
     | null;
   /** While it is waiting, how the corrective a No-show, Cancel or Refund… would file now goes,
    * decided as that filing decides; null when it is not waiting. */
   correctiveGoes: CorrectiveGoes | null;
   /** The bill that took it off, by its table's name as the bill's receipt names it (null when that
-   * names none); null when no bill took it. What has gone back from it there is `refunded` in cash and
+   * names none); null when no bill took it. What has gone back from it there is `refunded` in cash, `refundedCard` by card and
    * `refundedOutside` outside Waitron. */
   usedOn: {
     table: string | null;
     countsOnOpenBill?: true;
     refunded?: Decimal;
+    refundedCard?: Decimal;
     refundedOutside?: Decimal;
   } | null;
 }

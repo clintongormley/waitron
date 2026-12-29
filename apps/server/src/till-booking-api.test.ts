@@ -1,3 +1,5 @@
+import { advanceBills } from "./testing/advance-bills.js";
+import { payments } from "@waitron/payments";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
@@ -5,6 +7,7 @@ import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
 import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import {
+  advanceOutcomes,
   billPayments,
   invoiceDeliveries,
   printers,
@@ -411,7 +414,9 @@ it("takes one advance and returns the same invoice on retry after the booking ch
   expect(await suite.db.select().from(sales)).toMatchObject([
     { total: 4000, workingOrderId: submissionId },
   ]);
-  expect((await read(id)).json.booking).toMatchObject({ payments: [{ total: "40.00" }] });
+  expect((await read(id)).json.booking).toMatchObject({
+    payments: [{ total: "40.00", place: "card" }],
+  });
 });
 
 it("checks booking approval, card access, amount, document and zone before sending anything", async () => {
@@ -504,3 +509,64 @@ it("waits for clock confirmation before reserving or charging a booking", async 
   waiting = false;
   expect((await take()).json.outcome).toBe("received");
 });
+
+it.each(["before applying", "after applying", "after closing"])(
+  "original card refund %s",
+  async (when) => {
+    const { id, take } = await readerBooking();
+    expect((await take({ ...approve(), amount: "1.00" })).json.outcome).toBe("received");
+    const [capture] = await suite.db.select().from(payments);
+    const saleId = capture!.saleId!;
+    const { pressBody, press, tenderOf, cash } = advanceBills(() => ({
+      venue,
+      offerFor: venue.offerFor,
+    }));
+    let billId: string | undefined;
+    if (when !== "before applying") {
+      const { tableId, tabId } = await seatedWith(venue, TORTE);
+      await suite.db
+        .update(bookings)
+        .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+        .where(eq(bookings.id, id));
+      const taken = await send(
+        venue.app,
+        venue.cookie,
+        "POST",
+        `/api/working-orders/${tabId}/booking-payments`,
+        { submissionId: randomUUID(), advanceSaleId: saleId },
+      );
+      billId = tabId;
+      expect(taken, JSON.stringify(taken.json)).toMatchObject({ status: 200 });
+    }
+    const body = await pressBody(saleId, "1.00", await tenderOf(saleId));
+    if (when === "after closing") {
+      expect((await cash(billId!, "17.00")).status).toBe(200);
+      expect(await press(saleId, body)).toMatchObject({
+        status: 409,
+        json: { code: "advance.taken_off_final_invoice" },
+      });
+      expect(venue.card.refundCalls).toEqual([]);
+      expect(await suite.db.select().from(advanceOutcomes)).toEqual([]);
+      return;
+    }
+    const result = await press(saleId, body);
+    expect(result, JSON.stringify(result.json)).toMatchObject({ status: 200 });
+    expect((await press(saleId, body)).status).toBe(200);
+    expect(venue.card.refundCalls).toMatchObject([
+      { amount: "1.00", processorRef: capture!.paymentRef },
+    ]);
+    expect(await suite.db.select().from(advanceOutcomes)).toMatchObject([
+      { advanceSaleId: saleId, amount: 100, outcome: "given_back" },
+    ]);
+    expect((await read(id)).json.booking).toMatchObject({
+      payments: [
+        {
+          waiting: false,
+          ...(when === "before applying"
+            ? { outcome: { kind: "given_back", place: "card" } }
+            : { usedOn: { refundedCard: "1.00" } }),
+        },
+      ],
+    });
+  },
+);
