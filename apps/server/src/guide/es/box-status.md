@@ -401,21 +401,19 @@ hora.
 
 ## Cuando los cobros esperan la hora del servidor {#clock-waiting}
 
-Tras un arranque, el servidor no acepta cobros hasta que se confirma su hora. Los pedidos siguen
-llegando a la estación. La fila **Reloj** dice entonces **Esperando a que se conecten dispositivos y
-coincidan con la hora del servidor**, con la fecha y la hora del servidor, y la campana muestra un aviso
-que lo dice. El servidor también espera cuando su reloj salta más de un minuto, hacia delante o hacia
-atrás, mientras no se pone en hora por internet: la fila **Reloj** empieza entonces con **El reloj
-del servidor ha saltado**, y su hora se confirma de las mismas maneras.
+Al arrancar, **Reloj** indica **No se puede cobrar hasta que se confirme la hora del servidor**.
+Ves la fecha y la hora del servidor y cuántos dispositivos coinciden. La campana también te avisa.
+Los pedidos siguen llegando a la estación.
 
-El servidor también espera cuando Hacienda rechaza una venta por tener fecha futura mientras el servidor
-no se pone en hora por internet: la fila **Reloj** empieza entonces con **Hacienda rechazó una
-venta**. Que los dispositivos coincidan con el servidor no termina esta espera: confirma o corrige la
-hora en esta página, o el personal usa **Comprobar la hora** en una caja.
+Si el reloj se adelanta o se atrasa más de un minuto sin estar sincronizado por internet,
+también ves **El reloj del servidor ha saltado**. Puedes confirmar la hora de las mismas maneras.
 
-Cuando la fila **Reloj** dice **El productor del software nuevo necesita una nueva instalación
-fiscal**, que los dispositivos coincidan con el servidor tampoco termina la espera: confirma o corrige
-la hora de las mismas maneras.
+Si Hacienda rechaza una venta con fecha futura mientras el reloj no está sincronizado, ves
+**Hacienda ha rechazado una venta por su hora**. No basta con que los dispositivos coincidan.
+Confirma o corrige la hora aquí o usa **Comprobar la hora** en una caja.
+
+Cuando un nuevo productor del software necesita una nueva instalación fiscal, ves la fecha y la
+hora del servidor sin el número de dispositivos. Tampoco basta con que coincidan en este caso.
 
 El servidor confirma su hora por sí solo en cuanto su [servicio de hora](box-status.md#clock-service)
 contacta con un servidor de hora por internet, o, salvo si espera por una venta

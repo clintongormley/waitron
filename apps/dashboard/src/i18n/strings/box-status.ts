@@ -135,8 +135,7 @@ export const catalanBoxStatus = {
   "box_status.sales.ok": "Es registren amb normalitat",
   "box_status.sales.last": "Última venda · {time}",
   "box_status.sales.none": "Encara no hi ha vendes",
-  "box_status.sales.clock_waiting":
-    "Els cobraments esperen que es confirmi l’hora del servidor. Consulta la fila «Rellotge».",
+  "box_status.sales.clock_waiting": "No es pot cobrar fins que es confirmi l’hora del servidor",
   "box_status.sales.disk_full": "No es poden desar vendes: el disc és ple",
   "box_status.disk.full": "El disc és ple: no es pot desar res",
   "box_status.disk.low": "Gairebé ple: {free} lliures de {total}",
@@ -184,18 +183,9 @@ export const catalanBoxStatus = {
   "box_status.clock.unreadable": "El servidor no pot saber si el seu rellotge està sincronitzat",
   "box_status.clock.sells": "Pots continuar venent.",
   "box_status.clock.says": "El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting":
-    "El servidor espera que es connectin dispositius i que coincideixin amb la seva hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "L’hora del servidor ha canviat de cop i el servidor no pot comprovar-la per internet. Espera que es connectin dispositius i que coincideixin amb la seva hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "Hisenda ha rebutjat una venda amb data futura. No s’accepten cobraments fins que es comprovi l’hora. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "El nou productor del programari necessita una instal·lació fiscal nova, que s’obrirà quan es confirmi l’hora del servidor. Fins aleshores no s’accepten cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Per això, el servidor espera així cada cop que s’engega.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "El servidor no pot consultar l’hora d’internet perquè el component que la llegeix no respon. Waitron no pot ajustar el rellotge fins que aquest component respongui.",
+  "box_status.clock.agreed": "Dispositius que coincideixen: {agreed} de 2.",
+  "box_status.clock.waiting_jumped": "El rellotge del servidor ha saltat.",
+  "box_status.clock.waiting_future_date": "Hisenda ha rebutjat una venda per la seva hora.",
   "box_status.clock.confirm": "La data i l’hora són correctes",
   "box_status.clock.confirm_help": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable. Si no coincideixen, tria «${checkThisDevice}».`,
   "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincideixen amb les d’un rellotge fiable, o tria «${checkThisDevice}» per comparar-les. Si no coincideixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon, de manera que els cobraments continuen en espera.`,
@@ -440,8 +430,7 @@ export const valencianBoxStatus = {
     "Actualitzat {time} · ambre: requerix atenció, tot continua funcionant · roig: hi ha alguna cosa que no es pot guardar o cobrar",
   "box_status.state.attention": "Requerix atenció",
   "box_status.state.stopped": "Hi ha alguna cosa que no es pot guardar o cobrar",
-  "box_status.sales.clock_waiting":
-    "Els cobraments esperen que es confirme l’hora del servidor. Consulta la fila «Rellotge».",
+  "box_status.sales.clock_waiting": "No es pot cobrar fins que es confirme l’hora del servidor",
   "box_status.sales.disk_full": "No es poden guardar vendes: el disc està ple",
   "box_status.disk.full": "El disc està ple: no es pot guardar res",
   "box_status.disk.low": "Quasi ple: {free} lliures de {total}",
@@ -460,18 +449,8 @@ export const valencianBoxStatus = {
     "No es pot enviar res fins que s’instal·le el teu certificat per a Hisenda.",
   "box_status.bucket.starting": "Arrancant",
   "box_status.clock.not_reached": "El servidor continua intentant obtindre l’hora d’internet.",
-  "box_status.clock.waiting":
-    "El servidor espera que es connecten dispositius i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "L’hora del servidor ha canviat de colp i el servidor no pot comprovar-la per internet. Espera que es connecten dispositius i que coincidisquen amb la seua hora ({agreed} de 2 fins ara). Mentrestant, no accepta cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "Hisenda ha rebutjat una venda amb data futura. No s’accepten cobraments fins que es comprove l’hora. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "El nou productor del programari necessita una instal·lació fiscal nova, que s’obrirà quan es confirme l’hora del servidor. Fins aleshores no s’accepten cobraments. El rellotge del servidor marca {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Per això, el servidor espera així cada vegada que arranca.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "El servidor no pot consultar l’hora d’internet perquè el component que la llig no respon. Waitron no pot ajustar el rellotge fins que este component responga.",
+  "box_status.clock.agreed": "Dispositius que coincidixen: {agreed} de 2.",
+  "box_status.clock.waiting_future_date": "Hisenda ha rebutjat una venda per la seua hora.",
   "box_status.clock.confirm_help": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable. Si no coincidixen, tria «${checkThisDeviceValencian}».`,
   "box_status.clock.confirm_help_host_silent": `Confirma-ho només si la data i l’hora de dalt coincidixen amb les d’un rellotge fiable, o tria «${checkThisDeviceValencian}» per a comparar-les. Si no coincidixen, el servidor no pot corregir el rellotge mentre el component que consulta l’hora d’internet no respon, de manera que els cobraments continuen en espera.`,
   "box_status.clock.confirm_refused_moved":

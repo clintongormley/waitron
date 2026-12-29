@@ -2541,11 +2541,13 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
         );
         expect(text(q(el, "h1"))).toBe(words["nav.box_status"]);
         expect(text(q(el, "[data-test=row-clock] .line"))).toBe(
-          words["box_status.clock.waiting"]!.replace("{agreed}", "1").replace(
-            "{boxAt}",
-            formatAbsoluteTime(BOX_AT, locale),
-          ),
+          words["box_status.sales.clock_waiting"],
         );
+        const clockText = text(q(el, "[data-test=row-clock]"));
+        expect(clockText).toContain(
+          words["box_status.clock.says"]!.replace("{boxAt}", formatAbsoluteTime(BOX_AT, locale)),
+        );
+        expect(clockText).toContain(words["box_status.clock.agreed"]!.replace("{agreed}", "1"));
         await userEvent.click(confirmButton(el)!);
         await flush(el);
         const refusal = q(
@@ -2733,7 +2735,10 @@ describe("dashboard-box-status-screen's check of the box's clock with this devic
       expect(text(openButton(el))).toBe("Check with this device's time");
       expect(text(confirmButton(el))).toBe(t("box_status.clock.confirm"));
       expect(text(q(el, "[data-test=row-clock] .line"))).toBe(
-        `${fill("box_status.clock.waiting", { agreed: "0", boxAt: "22 Oct 2026 18:10" })} It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start.`,
+        "Payments wait until the box’s time is confirmed",
+      );
+      expect(text(q(el, "[data-test=row-clock]"))).toContain(
+        "The box’s clock says 22 Oct 2026 18:10. Devices that agree: 0 of 2. The box cannot tell if its clock is in sync.",
       );
       expect(text(q(el, "[data-test=clock-confirm] + wt-help-tooltip"))).toBe(
         "Press this only if the date and time above match a clock you trust, or use “Check with this device's time” to compare them. If they do not match, the box cannot correct its clock while the part that reads its internet time is not answering, so payments keep waiting.",

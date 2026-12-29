@@ -735,7 +735,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     const check = t("box_status.clock.admin.open", locale);
     expect(t("box_status.clock.confirm_help", locale)).toContain(`«${check}»`);
     expect(t("box_status.clock.confirm_help_host_silent", locale)).toContain(`«${check}»`);
-    expect(t("box_status.sales.clock_waiting", locale)).toContain(
+    expect(t("box_status.sales.clock_waiting", locale)).not.toContain(
       `«${t("box_status.part.clock", locale)}»`,
     );
     expect(t("box_status.clock.admin.sign_in_hint", locale)).toContain(
@@ -782,27 +782,17 @@ it.each([
 it.each(["ca-ES", "ca-ES-valencia"])(
   "uses the clock alert's terms on Box status in %s",
   (locale) => {
-    const producer = t("box_status.clock.waiting_identity_change", locale);
-    expect(producer).toContain("productor del programari");
-    expect(producer).toContain("Fins aleshores no s’accepten cobraments");
     expect(t("box_status.clock.admin.set.refused.stopped", locale)).toContain(
       "28 d’octubre de 2024",
     );
   },
 );
 
-it.each([
-  ["ca-ES", "ha canviat de cop"],
-  ["ca-ES-valencia", "ha canviat de colp"],
-])("gives each waiting reason its own explanation in %s", (locale, jump) => {
-  const start = t("box_status.clock.waiting", locale);
-  expect(start).toContain("({agreed} de 2 fins ara)");
-  expect(start).not.toContain(jump);
-  expect(t("box_status.clock.waiting_jumped", locale)).toContain(jump);
-  expect(t("box_status.clock.waiting_future_date", locale)).toContain("venda amb data futura");
-  expect(t("box_status.clock.waiting_identity_change", locale)).toContain(
-    "instal·lació fiscal nova",
-  );
+it.each(["ca-ES", "ca-ES-valencia"])("distinguishes the clock wait causes in %s", (locale) => {
+  expect(t("box_status.sales.clock_waiting", locale)).toContain("No es pot cobrar");
+  expect(t("box_status.clock.agreed", locale)).toContain("{agreed} de 2");
+  expect(t("box_status.clock.waiting_jumped", locale)).toContain("ha saltat");
+  expect(t("box_status.clock.waiting_future_date", locale)).toContain("Hisenda ha rebutjat");
 });
 
 it("words every part of the Box status page in both languages, with the same placeholders", () => {

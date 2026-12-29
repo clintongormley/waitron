@@ -406,23 +406,19 @@ el rellotge ha fet un salt o Hisenda ha rebutjat una venda amb data futura.
 
 ## Quan els cobraments esperen la confirmació de l’hora {#clock-waiting}
 
-Després d’arrencar, el servidor no accepta cobraments fins que es confirma l’hora. Les comandes
-continuen arribant a l’estació. A **Rellotge** veuràs **El servidor espera que es connecten
-dispositius
-i que coincidisquen amb la seua hora**, amb la data i l’hora del servidor. La campana també
-t’avisa.
+En arrencar, **Rellotge** indica **No es pot cobrar fins que es confirme l’hora del servidor**.
+Veus la data i l’hora del servidor i quants dispositius coincidixen. La campana també t’avisa.
+Les comandes continuen arribant a l’estació.
 
-Si el rellotge s’avança o s’endarrerix més d’un minut de colp sense sincronització per internet,
-el servidor també espera. La fila comença amb **L’hora del servidor ha canviat de colp**.
-L’hora es confirma de la mateixa manera.
+Si el rellotge s’avança o s’endarrerix més d’un minut sense sincronització per internet,
+també veus **El rellotge del servidor ha saltat**. Pots confirmar l’hora de la mateixa manera.
 
 Si Hisenda rebutja una venda amb data futura sense que el servidor estiga sincronitzat per
-internet, la fila comença amb **Hisenda ha rebutjat una venda amb data futura**. En este cas,
-encara que els dispositius coincidisquen, cal confirmar o corregir l’hora ací o amb
-**Comprova l’hora** en una caixa.
+internet, veus **Hisenda ha rebutjat una venda per la seua hora**. No n’hi ha prou que els
+dispositius coincidisquen. Confirma o corregix l’hora ací o amb **Comprova l’hora** en una caixa.
 
-Tampoc n’hi ha prou que coincidisquen els dispositius quan veus **El nou productor del programari
-necessita una instal·lació fiscal nova**. Confirma o corregeix l’hora de la mateixa manera.
+Quan un nou productor del programari necessita una instal·lació fiscal nova, veus la data i l’hora
+del servidor sense el nombre de dispositius. Tampoc n’hi ha prou que coincidisquen en este cas.
 
 El servidor confirma l’hora a soles quan el [servici d’hora](box-status.md#clock-service) contacta
 amb un servidor d’hora per internet. Excepte en cas de venda rebutjada o instal·lació fiscal

@@ -5495,8 +5495,7 @@ export const en = {
   "box_status.sales.ok": "Recorded normally",
   "box_status.sales.last": "Last sale · {time}",
   "box_status.sales.none": "No sales yet",
-  "box_status.sales.clock_waiting":
-    "Payments wait until the box's time is confirmed: see the Clock row",
+  "box_status.sales.clock_waiting": "Payments wait until the box’s time is confirmed",
   "box_status.sales.disk_full": "Sales cannot be saved: the disk is full",
   "box_status.disk.full": "The disk is full: nothing can be saved",
   "box_status.disk.low": "Nearly full: {free} free of {total}",
@@ -5541,18 +5540,9 @@ export const en = {
   "box_status.clock.unreadable": "The box cannot tell if its clock is in sync",
   "box_status.clock.sells": "You can keep selling.",
   "box_status.clock.says": "The box’s clock says {boxAt}.",
-  "box_status.clock.waiting":
-    "Waiting for devices to connect and agree with the box's time ({agreed} of 2 so far): no payments are taken. The box's clock says {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "The box's clock jumped and it cannot check the time over the internet. Waiting for devices to connect and agree with the box's time ({agreed} of 2 so far): no payments are taken. The box's clock says {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "The tax agency refused a sale as dated in the future: no payments are taken until the time is checked. The box's clock says {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "The new software producer needs a new fiscal installation, which opens once the box's time is confirmed: no payments are taken until then. The box's clock says {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "It cannot see its internet time, because the part of the box that reads it is not answering, so it waits like this at every start.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.",
+  "box_status.clock.agreed": "Devices that agree: {agreed} of 2.",
+  "box_status.clock.waiting_jumped": "The box’s clock jumped.",
+  "box_status.clock.waiting_future_date": "The tax agency refused a sale because of its time.",
   "box_status.clock.confirm": "The date and time are right",
   "box_status.clock.confirm_help":
     "Press this only if the date and time above match a clock you trust. If they do not, use “Check with this device's time”.",
@@ -11203,8 +11193,7 @@ export const es: Record<StringKey, string> = {
   "box_status.sales.ok": "Se registran con normalidad",
   "box_status.sales.last": "Última venta · {time}",
   "box_status.sales.none": "Todavía no hay ventas",
-  "box_status.sales.clock_waiting":
-    "Los cobros esperan hasta que se confirme la hora del servidor: mira la fila Reloj",
+  "box_status.sales.clock_waiting": "No se puede cobrar hasta que se confirme la hora del servidor",
   "box_status.sales.disk_full": "No se pueden guardar ventas: el disco está lleno",
   "box_status.disk.full": "El disco está lleno: no se puede guardar nada",
   "box_status.disk.low": "Casi lleno: {free} libres de {total}",
@@ -11250,18 +11239,9 @@ export const es: Record<StringKey, string> = {
   "box_status.clock.unreadable": "El servidor no puede saber si su reloj está sincronizado",
   "box_status.clock.sells": "Puedes seguir vendiendo.",
   "box_status.clock.says": "El reloj del servidor marca {boxAt}.",
-  "box_status.clock.waiting":
-    "Esperando a que se conecten dispositivos y coincidan con la hora del servidor ({agreed} de 2 por ahora): no se aceptan cobros. El reloj del servidor indica {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "El reloj del servidor ha saltado y no puede comprobar la hora por internet. Esperando a que se conecten dispositivos y coincidan con la hora del servidor ({agreed} de 2 por ahora): no se aceptan cobros. El reloj del servidor indica {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "Hacienda rechazó una venta por tener fecha futura: no se aceptan cobros hasta que se compruebe la hora. El reloj del servidor indica {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "El productor del software nuevo necesita una nueva instalación fiscal, que se abre en cuanto se confirme la hora del servidor: hasta entonces no se aceptan cobros. El reloj del servidor indica {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "No puede ver su hora de internet porque la parte del servidor que la lee no responde, así que espera así en cada arranque.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "No puede ver su hora de internet porque la parte del servidor que la lee no responde, y su reloj no se puede corregir desde Waitron hasta que esa parte responda.",
+  "box_status.clock.agreed": "Dispositivos que coinciden: {agreed} de 2.",
+  "box_status.clock.waiting_jumped": "El reloj del servidor ha saltado.",
+  "box_status.clock.waiting_future_date": "Hacienda ha rechazado una venta por su hora.",
   "box_status.clock.confirm": "La fecha y la hora son correctas",
   "box_status.clock.confirm_help":
     "Pulsa esto solo si la fecha y la hora de arriba coinciden con un reloj de confianza. Si no, usa «Comprobar con la hora de este dispositivo».",

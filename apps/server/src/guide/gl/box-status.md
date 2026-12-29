@@ -373,19 +373,19 @@ volva agardar pola hora.
 
 ## Cando os cobramentos agardan pola hora do servidor {#clock-waiting}
 
-Tras o arranque, o servidor non acepta pagamentos ata que se confirme a hora. Os pedidos seguen chegando
-á estación. A fila **Reloxo** indica que o servidor agarda a que se conecten dispositivos coa mesma hora,
-amosa a data e a hora do servidor e aparece un aviso na campá. Se o reloxo adianta ou atrasa de golpe
-máis dun minuto sen estar sincronizado por internet, o servidor tamén agarda. En **Reloxo** ves
-**A hora do servidor cambiou de golpe**. Podes confirmar a hora do mesmo xeito.
+Ao arrancar, **Reloxo** indica **Non se pode cobrar ata que se confirme a hora do servidor**.
+Ves a data e a hora do servidor e cantos dispositivos coinciden. A campá tamén te avisa.
+Os pedidos seguen chegando á estación.
 
-O servidor tamén agarda se a Axencia Tributaria rexeita unha venda con data futura cando o reloxo non
-se sincroniza por internet. En **Reloxo** ves **A Axencia Tributaria rexeitou unha venda**.
-Neste caso non abonda con que a hora dos dispositivos coincida. Confirma ou corrixe a hora nesta páxina
-ou usa **Comproba a hora** nun punto de venda.
+Se o reloxo adianta ou atrasa máis dun minuto sen estar sincronizado por internet, tamén ves
+**O reloxo do servidor saltou**. Podes confirmar a hora do mesmo xeito.
 
-Se **Reloxo** indica **O novo produtor do programa precisa unha nova instalación fiscal**, tampouco
-abonda con que coincidan os dispositivos. Confirma ou corrixe a hora do mesmo xeito.
+Se a Axencia Tributaria rexeita unha venda con data futura cando o reloxo non está sincronizado,
+ves **A Axencia Tributaria rexeitou unha venda pola súa hora**. Non abonda con que a hora dos
+dispositivos coincida. Confirma ou corrixe a hora aquí ou usa **Comproba a hora** nun punto de venda.
+
+Cando un novo produtor do programa precisa unha nova instalación fiscal, ves a data e a hora
+do servidor sen o número de dispositivos. Tampouco abonda con que coincidan neste caso.
 
 O servidor confirma a hora por si só en canto o [servizo de hora](box-status.md#clock-service)
 contacta cun servidor de hora por internet. Salvo se agarda por unha venda rexeitada ou unha nova

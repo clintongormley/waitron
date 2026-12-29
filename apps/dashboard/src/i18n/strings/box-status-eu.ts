@@ -134,8 +134,7 @@ export const basqueBoxStatus = {
   "box_status.sales.ok": "Normaltasunez erregistratzen dira",
   "box_status.sales.last": "Azken salmenta · {time}",
   "box_status.sales.none": "Oraindik ez dago salmentarik",
-  "box_status.sales.clock_waiting":
-    "Kobrantzak etenda daude zerbitzariaren ordua berretsi arte. Ikusi «Erlojua» lerroa.",
+  "box_status.sales.clock_waiting": "Ezin da kobratu zerbitzariaren ordua berretsi arte",
   "box_status.sales.disk_full": "Ezin da salmentarik gorde: diskoa beteta dago",
   "box_status.disk.full": "Diskoa beteta dago: ezin da ezer gorde",
   "box_status.disk.low": "Ia beteta: {total} guztira, {free} libre",
@@ -184,18 +183,9 @@ export const basqueBoxStatus = {
   "box_status.clock.unreadable": "Zerbitzariak ezin du jakin erlojua sinkronizatuta dagoen",
   "box_status.clock.sells": "Saltzen jarrai dezakezu.",
   "box_status.clock.says": "Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting":
-    "Kobrantzak etenda daude. Zerbitzaria ordu bera duten gailuak konektatzeko zain dago (oraingoz 2tik {agreed}). Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "Kobrantzak etenda daude. Zerbitzariaren ordua bat-batean aldatu da eta ezin du Internet bidez egiaztatu. Ordu bera duten gailuak konektatzeko zain dago (oraingoz 2tik {agreed}). Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "Zerga Agentziak salmenta bat ukatu du etorkizuneko data zuelako. Kobrantzak etenda daude ordua egiaztatu arte. Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "Software-ekoizle berriak zerga-instalazio berri bat behar du. Zerbitzariaren ordua berrestean irekiko da. Ordura arte kobrantzak etenda daude. Zerbitzariaren ordua: {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "Zerbitzariak ezin du Interneteko ordua kontsultatu, ordua irakurtzen duen osagaiak ez duelako erantzuten. Horregatik geratzen da zain abiatzen den bakoitzean.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "Zerbitzariak ezin du Interneteko ordua kontsultatu, ordua irakurtzen duen osagaiak ez duelako erantzuten. Waitronek ezin du erlojua zuzendu osagai horrek erantzun arte.",
+  "box_status.clock.agreed": "Bat datozen gailuak: 2tik {agreed}.",
+  "box_status.clock.waiting_jumped": "Zerbitzariaren erlojuak jauzi egin du.",
+  "box_status.clock.waiting_future_date": "Zerga Agentziak salmenta bat ukatu du orduagatik.",
   "box_status.clock.confirm": "Data eta ordua zuzenak dira",
   "box_status.clock.confirm_help": `Berretsi goiko data eta ordua konfiantzazko erloju batekoekin bat badatoz soilik. Bestela, aukeratu «${checkThisDevice}».`,
   "box_status.clock.confirm_help_host_silent": `Berretsi goiko data eta ordua konfiantzazko erloju batekoekin bat badatoz soilik. Alderatzeko, aukeratu «${checkThisDevice}». Bat ez badatoz, zerbitzariak ezin du erlojua zuzendu Interneteko ordua irakurtzen duen osagaiak erantzun arte, eta kobrantzek etenda jarraituko dute.`,

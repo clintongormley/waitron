@@ -371,20 +371,18 @@ again.
 
 ## When payments wait for the box's time {#clock-waiting}
 
-After a start, the box takes no payment until its time is confirmed. Orders still reach the station.
-The **Clock** row then says **Waiting for devices to connect and agree with the box's time**, with
-the box's date and time, and the bell has an alert saying so. The box also waits when its clock
-jumps by more than a minute, forwards or back, while it is not kept in time over the internet: the
-**Clock** row then starts with **The box's clock jumped**, and its time is confirmed in the same
-ways.
+After a start, **Clock** says **Payments wait until the box’s time is confirmed**. You see the
+box’s date and time and how many devices agree. The bell also warns you. Orders still reach the station.
 
-The box also waits when the tax agency refuses a sale as dated in the future while the box is not
-kept in time over the internet: the **Clock** row then starts with **The tax agency refused a
-sale**. Devices agreeing with the box do not end this wait: confirm or correct the time on this page,
-or staff use **Check the time** on a till.
+If the clock moves forward or back by more than a minute while out of sync with internet time,
+you also see **The box’s clock jumped**. You can confirm the time in the same ways.
 
-When the **Clock** row says **The new software producer needs a new fiscal installation**, devices
-agreeing with the box do not end the wait either: confirm or correct the time in the same ways.
+If the tax agency refuses a sale dated in the future while the clock is out of sync, you see
+**The tax agency refused a sale because of its time**. Agreeing devices cannot end this wait.
+Confirm or correct the time here or use **Check the time** on a till.
+
+A new software producer needs a new fiscal installation. While it waits for confirmation, you
+see the box’s date and time without a device count. Agreeing devices cannot end this wait either.
 
 The box confirms its time by itself as soon as its [time service](box-status.md#clock-service)
 reaches a time server over the internet, or, unless it waits because

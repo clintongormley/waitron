@@ -134,8 +134,7 @@ export const galicianBoxStatus = {
   "box_status.sales.ok": "Rexístranse con normalidade",
   "box_status.sales.last": "Última venda · {time}",
   "box_status.sales.none": "Aínda non hai vendas",
-  "box_status.sales.clock_waiting":
-    "Os cobramentos están en pausa ata que se confirme a hora do servidor. Consulta a fila «Reloxo».",
+  "box_status.sales.clock_waiting": "Non se pode cobrar ata que se confirme a hora do servidor",
   "box_status.sales.disk_full": "Non se poden gardar vendas: o disco está cheo",
   "box_status.disk.full": "O disco está cheo: non se pode gardar nada",
   "box_status.disk.low": "Case cheo: quedan {free} libres de {total}",
@@ -183,18 +182,9 @@ export const galicianBoxStatus = {
   "box_status.clock.unreadable": "O servidor non pode saber se o seu reloxo está sincronizado",
   "box_status.clock.sells": "Podes seguir vendendo.",
   "box_status.clock.says": "O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting":
-    "Os cobramentos están en pausa. O servidor agarda a que se conecten dispositivos coa mesma hora ({agreed} de 2 polo de agora). O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting_jumped":
-    "Os cobramentos están en pausa. A hora do servidor cambiou de golpe e non se pode comprobar por internet. O servidor agarda a que se conecten dispositivos coa mesma hora ({agreed} de 2 polo de agora). O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting_future_date":
-    "A Axencia Tributaria rexeitou unha venda porque a data do servidor estaba adiantada. Os cobramentos están en pausa ata que se comprobe a hora. O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting_identity_change":
-    "O novo produtor do programa precisa unha nova instalación fiscal, que se abrirá cando se confirme a hora do servidor. Ata entón, os cobramentos están en pausa. O reloxo do servidor marca {boxAt}.",
-  "box_status.clock.waiting_host_silent":
-    "O servidor non pode consultar a hora por internet porque o compoñente que a le non responde. Por iso queda á espera cada vez que arranca.",
-  "box_status.clock.waiting_host_silent_jumped":
-    "O servidor non pode consultar a hora por internet porque o compoñente que a le non responde. Waitron non pode corrixir o reloxo ata que ese compoñente responda.",
+  "box_status.clock.agreed": "Dispositivos que coinciden: {agreed} de 2.",
+  "box_status.clock.waiting_jumped": "O reloxo do servidor saltou.",
+  "box_status.clock.waiting_future_date": "A Axencia Tributaria rexeitou unha venda pola súa hora.",
   "box_status.clock.confirm": "A data e a hora son correctas",
   "box_status.clock.confirm_help": `Confirma a data e a hora só se coinciden coas dun reloxo de confianza. Se non coinciden, escolle «${checkThisDevice}».`,
   "box_status.clock.confirm_help_host_silent": `Confirma a data e a hora só se coinciden coas dun reloxo de confianza. Para comparalas, escolle «${checkThisDevice}». Se non coinciden, o servidor non pode corrixir o reloxo mentres o compoñente que le a hora non responda e os cobramentos seguen en pausa.`,

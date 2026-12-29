@@ -258,7 +258,13 @@ export function boxStatusRows(
           : "ok";
     const details =
       id === "clock"
-        ? clockDetails(health, rowAlerts, state, noticesOn.get("sales")!)
+        ? clockDetails(
+            health,
+            rowAlerts,
+            state,
+            noticesOn.get("sales")!,
+            stopped.length === 0 && !blocked,
+          )
         : detailsOf(id, health, notices);
     const offer = id === "upgrade" ? health.upgradeBackup : undefined;
     if (offer?.permission) {
@@ -313,12 +319,6 @@ function waitingOn(id: PartId, health: BoxHealth): boolean {
   return (id === "clock" || id === "sales") && health.clock.waiting !== undefined;
 }
 
-const WAITING_LINES: Readonly<Record<string, StringKey>> = {
-  clock_jumped: "box_status.clock.waiting_jumped",
-  future_date_refused: "box_status.clock.waiting_future_date",
-  identity_change: "box_status.clock.waiting_identity_change",
-};
-
 function lineOf(
   id: PartId,
   health: BoxHealth,
@@ -335,30 +335,15 @@ function lineOf(
       stopped.find((notice) => notice.code === "clock.unusable");
     if (reason?.code === "storage.disk_full") return t("box_status.sales.disk_full");
     if (reason !== undefined) return t(STOPPED_WORDS[reason.code]!);
-    if (health.clock.waiting !== undefined)
-      return blocked === undefined
-        ? t("box_status.sales.clock_waiting")
-        : alertMessage(blocked.code, blocked.params, currentLocale());
-    return t("box_status.sales.ok");
+  } else {
+    const words = stopped.find((notice) => Object.hasOwn(STOPPED_WORDS, notice.code));
+    if (words !== undefined) return t(STOPPED_WORDS[words.code]!);
   }
-  const words = stopped.find((notice) => Object.hasOwn(STOPPED_WORDS, notice.code));
-  if (words !== undefined) return t(STOPPED_WORDS[words.code]!);
-  const waiting = id === "clock" ? health.clock.waiting : undefined;
-  if (waiting !== undefined) {
-    if (blocked !== undefined) return alertMessage(blocked.code, blocked.params, currentLocale());
-    const key = WAITING_LINES[waiting.cause ?? "start"] ?? "box_status.clock.waiting";
-    const line = fill(key, {
-      agreed: String(waiting.agreed),
-      boxAt: boxStatusAbsoluteTime(waiting.boxAt),
-    });
-    if (waiting.hostAnswers) return line;
-    // Only the start's wait happens at every start.
-    const silent =
-      key === "box_status.clock.waiting"
-        ? "box_status.clock.waiting_host_silent"
-        : "box_status.clock.waiting_host_silent_jumped";
-    return `${line} ${t(silent)}`;
-  }
+  if (waitingOn(id, health))
+    return blocked === undefined
+      ? t("box_status.sales.clock_waiting")
+      : alertMessage(blocked.code, blocked.params, currentLocale());
+  if (id === "sales") return t("box_status.sales.ok");
   // Keep the dated result above a waiting alert when both are present.
   const first =
     alerts.find((alert) => alert.code !== "upgrade.waiting" && alert.code !== "clock.sync_off") ??
@@ -511,7 +496,22 @@ function clockDetails(
   alerts: AlertView[],
   state: PartState,
   sales: Notice[],
+  showWait: boolean,
 ): string[] {
+  const waiting = health.clock.waiting;
+  if (waiting && showWait) {
+    const time = fill("box_status.clock.says", { boxAt: boxStatusAbsoluteTime(waiting.boxAt) });
+    if (waiting.cause === "identity_change") return [time];
+    const parts = [];
+    if (waiting.cause === "clock_jumped") parts.push(t("box_status.clock.waiting_jumped"));
+    if (waiting.cause === "future_date_refused")
+      parts.push(t("box_status.clock.waiting_future_date"));
+    parts.push(time);
+    if (waiting.cause !== "future_date_refused")
+      parts.push(fill("box_status.clock.agreed", { agreed: String(waiting.agreed) }));
+    if (!waiting.hostAnswers) parts.push(t("box_status.clock.unreadable") + ".");
+    return [parts.join(" ")];
+  }
   if (state === "stopped" || health.clock.sync.synced) return [];
   const reason = alerts.find((alert) => alert.code === "clock.sync_off")?.params.reason;
   const words: string[] = [];

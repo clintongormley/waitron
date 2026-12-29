@@ -936,75 +936,45 @@ describe("the Clock row while the start waits for its time", () => {
       },
     });
 
-  it("stops the row with what it waits for and the box's date and time, in place of the bell's sentence", () => {
-    const { rows, other } = boxStatusRows(waitingHealth(true), [UNCONFIRMED]);
-    expect(row(rows, "clock")).toMatchObject({
-      state: "stopped",
-      line: `Waiting for devices to connect and agree with the box's time (1 of 2 so far): no payments are taken. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`,
-      alerts: [],
-    });
-    expect(other).toBe(0);
-  });
-
-  it("says the clock jumped when that is why it waits, with its own silent-host sentence", () => {
-    const line = `The box's clock jumped and it cannot check the time over the internet. Waiting for devices to connect and agree with the box's time (1 of 2 so far): no payments are taken. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`;
-    expect(row(boxStatusRows(waitingHealth(true, "clock_jumped"), []).rows, "clock")).toMatchObject(
-      { state: "stopped", line },
-    );
-    expect(
-      row(boxStatusRows(waitingHealth(false, "clock_jumped"), []).rows, "clock"),
-    ).toMatchObject({
-      state: "stopped",
-      line: `${line} It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.`,
-    });
-  });
-
-  it("says the tax agency refused a sale dated in the future, with no device count or every-start sentence", () => {
-    const line = `The tax agency refused a sale as dated in the future: no payments are taken until the time is checked. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`;
-    expect(
-      row(boxStatusRows(waitingHealth(true, "future_date_refused"), []).rows, "clock"),
-    ).toMatchObject({ state: "stopped", line });
-    expect(
-      row(boxStatusRows(waitingHealth(false, "future_date_refused"), []).rows, "clock"),
-    ).toMatchObject({
-      state: "stopped",
-      line: `${line} ${t("box_status.clock.waiting_host_silent_jumped")}`,
-    });
-  });
-
-  it("says the tax agency refused a sale dated in the future in Spanish", () => {
-    setLocale("es");
-    expect(
-      row(boxStatusRows(waitingHealth(false, "future_date_refused"), []).rows, "clock").line,
-    ).toBe(
-      `${es["box_status.clock.waiting_future_date"].replace("{boxAt}", "22\u00a0oct\u00a02026\u00a019:45")} ${es["box_status.clock.waiting_host_silent_jumped"]}`,
-    );
-  });
-
+  const headline = "Payments wait until the box’s time is confirmed";
   it.each([
-    [
-      "en",
-      `The new software producer needs a new fiscal installation, which opens once the box's time is confirmed: no payments are taken until then. The box's clock says 22\u00a0Oct\u00a02026\u00a019:45.`,
-      "It cannot see its internet time, because the part of the box that reads it is not answering, and its clock cannot be corrected from Waitron until that part answers.",
-    ],
-    [
-      "es",
-      es["box_status.clock.waiting_identity_change"].replace(
+    ["start", says + " Devices that agree: 1 of 2."],
+    ["clock_jumped", "The box’s clock jumped. " + says + " Devices that agree: 1 of 2."],
+    ["future_date_refused", "The tax agency refused a sale because of its time. " + says],
+    ["identity_change", says],
+  ] as const)("shows only the applicable confirmation details for %s", (cause, detail) => {
+    for (const answers of [true, false]) {
+      const { rows, other } = boxStatusRows(waitingHealth(answers, cause), [UNCONFIRMED]);
+      const silent =
+        answers || cause === "identity_change"
+          ? ""
+          : " The box cannot tell if its clock is in sync.";
+      expect(row(rows, "clock")).toMatchObject({
+        state: "stopped",
+        line: headline,
+        details: [detail + silent],
+        alerts: [],
+      });
+      expect(other).toBe(0);
+    }
+  });
+
+  it.each(["future_date_refused", "identity_change"] as const)(
+    "omits device agreement in Spanish for %s",
+    (cause) => {
+      setLocale("es");
+      const time = es["box_status.clock.says"].replace(
         "{boxAt}",
         "22\u00a0oct\u00a02026\u00a019:45",
-      ),
-      es["box_status.clock.waiting_host_silent_jumped"],
-    ],
-  ])(
-    "says a new fiscal installation opens once the time is confirmed, with no device count, in %s",
-    (locale, line, silent) => {
-      setLocale(locale);
-      expect(
-        row(boxStatusRows(waitingHealth(true, "identity_change"), [UNCONFIRMED]).rows, "clock"),
-      ).toMatchObject({ state: "stopped", line, alerts: [] });
-      expect(
-        row(boxStatusRows(waitingHealth(false, "identity_change"), []).rows, "clock").line,
-      ).toBe(`${line} ${silent}`);
+      );
+      expect(row(boxStatusRows(waitingHealth(false, cause), []).rows, "clock")).toMatchObject({
+        line: es["box_status.sales.clock_waiting"],
+        details: [
+          cause === "identity_change"
+            ? time
+            : `${es["box_status.clock.waiting_future_date"]} ${time} ${es["box_status.clock.unreadable"]}.`,
+        ],
+      });
     },
   );
 
@@ -1030,10 +1000,10 @@ describe("the Clock row while the start waits for its time", () => {
     },
   );
 
-  it("tells the Sales row that payments wait, pointing at the Clock row", () => {
+  it("tells the Sales row that payments wait", () => {
     expect(row(boxStatusRows(waitingHealth(true), []).rows, "sales")).toMatchObject({
       state: "stopped",
-      line: "Payments wait until the box's time is confirmed: see the Clock row",
+      line: headline,
     });
   });
 
@@ -1047,9 +1017,7 @@ describe("the Clock row while the start waits for its time", () => {
       line: "The box could not open its new fiscal installation for the new software producer, so it is not taking payments. It keeps trying.",
       alerts: [],
     });
-    expect(sales(waiting, []).line).toBe(
-      "Payments wait until the box's time is confirmed: see the Clock row",
-    );
+    expect(sales(waiting, []).line).toBe(headline);
     expect(sales(quietHealth(), [blocked]).line).toBe(t("box_status.sales.ok"));
   });
 
