@@ -4,7 +4,7 @@ import { userEvent } from "vitest/browser";
 import { LeaveController, applyTokens } from "@waitron/ui";
 import { currentLocale, setLocale, type DashboardRequest } from "@waitron/dashboard-kit";
 import { VERIFACTU_DASHBOARD } from "./index.js";
-import { held, permission, savedCard } from "../../test/certificate-window-fixtures.js";
+import { held, permission, savedCard, taxWindow } from "../../test/certificate-window-fixtures.js";
 import { AeatCertificateClient } from "./client.js";
 import type { AeatCertificateDialog } from "./certificate-dialog.js";
 const auth = permission();
@@ -12,6 +12,7 @@ const requests: { path: string; body: unknown }[] = [];
 class CertificateAccountApp extends LitElement {
   readonly leave = new LeaveController(this);
   readonly handle = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
+    taxWindow,
     permissionContinuation: auth.hook,
     request: (async (path: string, method: string, body: unknown) => {
       requests.push({ path, body });
@@ -63,7 +64,7 @@ async function fill(dialog: AeatCertificateDialog) {
   await userEvent.fill(query(pass, "input"), "PRIVATE_PASSPHRASE");
   await dialog.updateComplete;
 }
-it("a second Save after a refusal sends the same file, and leaving still asks", async () => {
+it("a second Continue after a refusal sends the same file, and leaving still asks", async () => {
   const dialog = await editor();
   await fill(dialog);
   await userEvent.click(query(dialog, "[data-test=certificate-save]"));
@@ -79,19 +80,18 @@ it("a second Save after a refusal sends the same file, and leaving still asks", 
     query<HTMLElementTagNameMap["wt-file-input"]>(dialog, "wt-file-input").files[0]!.name,
   ).toBe("PRIVATE_FILE.p12");
   const installs = requests.filter(
-    (r) => r.path === "/management-api/fiscal-certificate" && r.body,
+    (r) => r.path === "/management-api/fiscal-certificate/read" && r.body,
   );
   expect(installs).toHaveLength(1);
   await userEvent.click(query(dialog, "[data-test=certificate-save]"));
   await vi.waitFor(() =>
     expect(
-      requests.filter((r) => r.path === "/management-api/fiscal-certificate" && r.body),
+      requests.filter((r) => r.path === "/management-api/fiscal-certificate/read" && r.body),
     ).toHaveLength(2),
   );
   expect(requests.at(-1)!.body).toEqual({
     pfxBase64: "AQID",
     passphrase: "PRIVATE_PASSPHRASE",
-    expectedRevision: "revision-1",
   });
   const proceed = vi.fn();
   const leaving = app.leave.coordinator.request({ scopes: "all", reason: "navigation", proceed });
@@ -144,7 +144,7 @@ it.each(["account", "detach"] as const)(
     await Promise.resolve();
     await dialog.updateComplete;
     expect(
-      requests.filter((r) => r.path === "/management-api/fiscal-certificate" && r.body),
+      requests.filter((r) => r.path === "/management-api/fiscal-certificate/read" && r.body),
     ).toHaveLength(0);
   },
 );

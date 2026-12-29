@@ -66,6 +66,7 @@ export function signInInPlace(
 
 /** What a contributed screen is handed at construction. */
 export interface DashboardModuleContext {
+  taxWindow?(): Promise<TaxWindow>;
   request: DashboardRequest;
   liveData?: LiveData;
   renderPanel?: DashboardPanelRenderer;

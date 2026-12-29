@@ -72,6 +72,7 @@ export const VERIFACTU_DASHBOARD: DashboardContribution = {
         return {
           render: (readOnly = false, onConnectionFailure) =>
             html`<dashboard-aeat-certificate-card
+              .taxWindow=${ctx.taxWindow}
               .client=${client}
               .readOnly=${readOnly}
               .onConnectionFailure=${onConnectionFailure}

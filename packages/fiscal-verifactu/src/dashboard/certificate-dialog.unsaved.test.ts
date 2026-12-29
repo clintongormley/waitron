@@ -1,3 +1,4 @@
+import { taxWindow, openedFile } from "../../test/certificate-window-fixtures.js";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import { LitElement, html } from "lit";
@@ -16,17 +17,18 @@ const card: CertificateCardView = {
   installed: null,
 };
 
-const install = vi.fn<() => Promise<InstallAnswerView>>(async () => ({
-  outcome: "installed",
-  reason: "installed",
-  details: { checkedAt: "2026-10-18T11:05:00.000Z" },
-}));
+const install = vi.fn<() => Promise<InstallAnswerView | typeof openedFile>>(async () => openedFile);
 
 class CertificateLeaveApp extends LitElement {
   readonly leave = new LeaveController(this);
   readonly panel = VERIFACTU_DASHBOARD.settingsPanels![0]!.create({
+    taxWindow,
     request: ((_path: string, method: string) =>
-      method === "GET" ? Promise.resolve(card) : install()) as unknown as DashboardRequest,
+      method === "GET"
+        ? Promise.resolve(card)
+        : _path.endsWith("/read")
+          ? install()
+          : Promise.resolve({ reason: "valid" })) as unknown as DashboardRequest,
   });
   override render() {
     return html`${this.panel.render(false)}
@@ -150,9 +152,17 @@ it("after a successful install nothing is asked", async () => {
   await dialog.updateComplete;
   expect(unload()).toBe(true);
   const atInstall: boolean[] = [];
-  dialog.addEventListener("aeat-certificate-installed", () => {
+  dialog.addEventListener("venue-identity-changed", () => {
     atInstall.push(unload(), app.leave.coordinator.isDirty());
   });
+  const advance = () =>
+    userEvent.click(dialog.shadowRoot!.querySelector("[data-test=certificate-save]")!);
+  await advance();
+  await vi.waitFor(() => expect(dialog.shadowRoot!.querySelector("dl")).not.toBeNull());
+  await advance();
+  await vi.waitFor(() =>
+    expect(dialog.shadowRoot!.querySelector("[role=status]")?.textContent).toContain("Valid"),
+  );
   const close = closed(dialog);
   await userEvent.click(dialog.shadowRoot!.querySelector("[data-test=certificate-save]")!);
   await close;
