@@ -63,6 +63,8 @@ it("builds and copies the program that opens a certificate, and its generated no
   expect(shipping("", image)).toEqual(["missing child build"]);
   const without = (file: string) => image.replaceAll(`/dist/${file} `, "/dist/other ");
   expect(shipping(build, without("certificate-open.js"))).toEqual(["missing image child"]);
+  const oneLine = "COPY --from=build /src/apps/server/dist/certificate-open.js /app/";
+  expect(shipping(build, `${without("certificate-open.js")}\n${oneLine}\n`)).toEqual([]);
   expect(shipping(build, without("certificate-open.js.NOTICES.txt"))).toEqual([
     "missing child notices",
   ]);

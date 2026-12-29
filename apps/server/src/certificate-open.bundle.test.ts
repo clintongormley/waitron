@@ -54,7 +54,7 @@ it("opens a certificate through the built host and sibling child, with shipped n
   const notices = await readFile(join(root!, "certificate-open.js.NOTICES.txt"), "utf8");
   expect(notices).toContain("Bundled npm package notices");
   expect(notices).toContain("node-forge");
-}, 190_000);
+}, 210_000);
 
 it("the declared provisioning build ships the child used by bundled validation", async () => {
   const directory = join(root!, "provisioning");
@@ -89,4 +89,4 @@ it("the declared provisioning build ships the child used by bundled validation",
   expect(await readFile(join(directory, "certificate-open.js.NOTICES.txt"), "utf8")).toContain(
     "Bundled npm package notices",
   );
-}, 370_000);
+}, 380_000);

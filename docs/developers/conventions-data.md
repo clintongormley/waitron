@@ -309,6 +309,10 @@ mounts modules without naming one, exactly as generic provisioning does not.
 **What the guard does not see.** `scripts/module-seams.test.ts` blanks comments then reads text; the
 shared reader guesses whether `/` opens a regular expression, and import-like strings can still
 match.
+`scripts/fiscal-regime-imports.test.ts` also reads `packages/fiscal/src`, `packages/dashboard-kit/src`
+and `apps/server/src`, and there sees side-effect and dynamic imports. It does not blank comments,
+misses indirect imports, and does not read `packages/provisioning/src`, so neither guard sees a
+side-effect or dynamic import there.
 
 ### Modules can describe staff shifts
 
