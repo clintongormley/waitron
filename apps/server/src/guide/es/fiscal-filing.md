@@ -31,6 +31,8 @@ incluye las facturas ya corregidas o enviadas de nuevo. Para volver a intentar l
 esperan sin aguardar la pausa del servidor, usa **Reintentar ahora** en
 [Estado del servidor](box-status.md#retry-now).
 
+En Demostración y Preparación, las ventas de práctica nunca se envían a la AEAT. El informe las cuenta como aceptadas y **Última aceptación** muestra la hora del registro más reciente. Una factura con advertencia puede decir **Práctica: se muestra como aceptado.**
+
 Si la página dice que no se puede enviar nada hasta que se instale el certificado de la AEAT,
 instálalo en **Ajustes del local → Negocio**.
 
@@ -118,6 +120,8 @@ Una advertencia sale de la lista cuando su aviso se marca como resuelto en la ca
 **Avisos**. La exportación incluye todas las advertencias abiertas, no solo las de la pantalla.
 
 ## Exporta los casos {#export}
+
+En una exportación de práctica, los totales cuentan los registros como aceptados. Cada caso y aviso conserva el estado de envío guardado.
 
 **Exportar estos casos para tu asesor fiscal** vuelve a leer el servidor y descarga un archivo con
 todos los casos abiertos, no solo los 200 de la pantalla, junto con el resto de la página.

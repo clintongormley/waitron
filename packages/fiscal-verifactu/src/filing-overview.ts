@@ -34,10 +34,10 @@ import { verifactuIdentities } from "./schema/verifactu-identities.js";
  */
 export async function readFilingOverview(
   tx: Transaction,
-  scope: { nodeId: string | null; limit: number | null },
+  scope: { nodeId: string | null; limit: number | null; practice?: boolean },
 ): Promise<FilingOverview> {
   const readAt = new Date().toISOString();
-  const progress = await readProgress(tx);
+  const progress = await readProgress(tx, scope.practice);
   const { cases, total, recordIds: listed } = await openFilingCases(tx, scope.limit);
   const conflictRows = await observedConflicts(tx, listed);
   const lookupRows = await lookupConflicts(tx, listed);
@@ -211,13 +211,15 @@ async function readIdentityChanges(
   }));
 }
 
-async function readProgress(tx: Transaction): Promise<FilingProgress> {
+async function readProgress(tx: Transaction, practice = false): Promise<FilingProgress> {
   const groups = await tx
     .select({
       estado: verifactuSubmissions.estado,
       n: count(),
       oldestGenerated: sql<string | null>`min(${verifactuRecords.fechaHoraHusoGenRegistro})`,
-      latestConfirmed: sql<string | null>`max(${verifactuSubmissions.confirmadoEn})`,
+      latestConfirmed: sql<
+        string | null
+      >`max(${practice ? verifactuRecords.fechaHoraHusoGenRegistro : verifactuSubmissions.confirmadoEn})`,
     })
     .from(verifactuSubmissions)
     .innerJoin(verifactuRecords, eq(verifactuRecords.id, verifactuSubmissions.registroId))
@@ -249,6 +251,11 @@ async function readProgress(tx: Transaction): Promise<FilingProgress> {
       (lastConfirmed === null || group.latestConfirmed > lastConfirmed)
     )
       lastConfirmed = group.latestConfirmed;
+  }
+  if (practice) {
+    counts.aceptado += counts.pendiente + counts.enviando;
+    counts.pendiente = counts.enviando = 0;
+    oldestWaiting = null;
   }
   return {
     counts,

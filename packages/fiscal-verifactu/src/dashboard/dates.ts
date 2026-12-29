@@ -12,7 +12,7 @@ export function calendarDay(date: string): string {
   return formatAbsoluteDate(date, currentLocale());
 }
 
-/** AEAT writes an invoice's date `DD-MM-YYYY`; the screen shows dates as the box stores them. */
+/** AEAT writes an invoice's date `DD-MM-YYYY` while the calendar formatter takes `YYYY-MM-DD`. */
 export function storedDate(aeatDate: string): string {
   const [day, month, year] = aeatDate.split("-");
   return `${year}-${month}-${day}`;

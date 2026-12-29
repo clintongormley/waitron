@@ -157,7 +157,13 @@ export interface ModuleRouteContext {
   /** The host's fiscal submission loop: whether this box files records now, whether its last pass
    * with work was skipped for a missing tax-agency certificate, and a wake that ends the loop's
    * sleep. Absent on a host that runs no submission loop. */
-  fiscalDrain?: { filing(): boolean; awaitingCertificate(): boolean; wake(): void };
+  fiscalDrain?: {
+    filing(): boolean;
+    /** Practice follows the venue even while this box is the spare. */
+    practice?(): boolean;
+    awaitingCertificate(): boolean;
+    wake(): void;
+  };
   replacementDelivery?: ReplacementDelivery;
 }
 

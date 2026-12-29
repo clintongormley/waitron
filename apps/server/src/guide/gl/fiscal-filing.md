@@ -30,6 +30,8 @@ facturas xa corrixidas ou enviadas de novo. Para repetir o envío dos pendentes 
 remate a pausa do servidor, preme **Téntao de novo agora** en
 [Estado do servidor](box-status.md#retry-now).
 
+En Demostración e Preparación, as vendas de práctica nunca se envían á AEAT. O informe cóntaas como aceptadas e **Último aceptado** amosa a hora do rexistro máis recente. Unha factura cunha advertencia pode dicir **Práctica: amósase como aceptado.**
+
 Se a páxina indica que non se pode enviar nada ata que instales o certificado da AEAT,
 instálao en **Axustes do local → Negocio**.
 
@@ -114,6 +116,8 @@ A advertencia desaparece da lista cando marcas o aviso como atendido na campá o
 A exportación inclúe todas as advertencias abertas, mesmo as que non ves na pantalla.
 
 ## Exporta os casos {#export}
+
+Nunha exportación de práctica, os totais contan os rexistros como aceptados. Cada caso e aviso conserva o estado de envío gardado.
 
 **Exporta estes casos para a asesoría fiscal** volve ler o servidor e descarga un único ficheiro
 con todos os casos abertos, incluídos os que non caben nas 200 filas, e co resto da páxina.

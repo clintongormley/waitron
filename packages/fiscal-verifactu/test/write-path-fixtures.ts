@@ -13,6 +13,12 @@ import { decodeRegistroRow, fromRegistroRow } from "../src/registro-row.js";
 import { verifactuRecords } from "../src/schema/verifactu-records.js";
 import { verifactuSubmissions } from "../src/schema/verifactu-submissions.js";
 
+export function savedSubmissionCounts(db: Database) {
+  return db.all<{ state: string; n: number }>(
+    sql`select estado as state, count(*) as n from verifactu_submissions group by estado`,
+  );
+}
+
 const BASE = new Date("2026-03-01T13:05:00+01:00");
 
 /**

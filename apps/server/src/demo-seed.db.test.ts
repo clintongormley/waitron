@@ -3,6 +3,7 @@
  * venue, then `seedInstalledDemo`, which the setup route runs next.
  */
 
+import { savedSubmissionCounts } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -18,6 +19,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { parseModuleConfig } from "@waitron/module";
 import { readPaymentsSettings } from "@waitron/payments";
 import type { VenueRequest } from "@waitron/provisioning";
+import { readFilingOverview } from "@waitron/fiscal-verifactu/src/filing-overview.js";
 import { seedInstalledDemo } from "./demo-seed.js";
 import { ALL_MODULES } from "./modules.js";
 import { provisionAllocatedTestVenue as provisionVenue } from "./testing/allocated-provision.js";
@@ -79,6 +81,11 @@ it("provisions Spain's demo business and files its practice sales under the demo
     expect(departments.map((d) => d.trading_name)).toEqual(["Bar Casa Delgado", "Deli Delgado"]);
     expect(sales[0]!.n).toBeGreaterThan(0);
     expect(records).toEqual([{ issuer: "B00000000", n: sales[0]!.n }]);
+    const report = await withTransaction(suite.db, (tx) =>
+      readFilingOverview(tx, { nodeId: result.nodeId, limit: 200, practice: true }),
+    );
+    expect(report.progress.counts).toMatchObject({ aceptado: sales[0]!.n, pendiente: 0 });
+    expect(savedSubmissionCounts(suite.db)).toEqual([{ state: "pendiente", n: sales[0]!.n }]);
     expect((await readPaymentsSettings(suite.db)).doc.tipsEnabled).toBe(true);
   } finally {
     await rm(stateDir, { recursive: true, force: true });

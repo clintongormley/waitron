@@ -2653,6 +2653,7 @@ async function bootServer(
     },
     fiscalDrain: {
       filing: filesRecords,
+      practice: () => isPractice(config.onboardingIntent),
       awaitingCertificate: () => awaitingFiscalCert.current,
       wake: wakeFiscalDrain,
     },

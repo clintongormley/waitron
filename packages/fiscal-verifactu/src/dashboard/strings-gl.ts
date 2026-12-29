@@ -159,6 +159,9 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.read_at": "Última lectura · {time}",
   "fiscal_filing.refresh": "Actualiza",
   "fiscal_filing.export": "Exporta estes casos para a asesoría fiscal",
+  "fiscal_filing.practice":
+    "As vendas de práctica nunca se envían á AEAT. Este informe amósaas como aceptadas.",
+  "fiscal_filing.practice_accepted": "Práctica: amósase como aceptado.",
   "fiscal_filing.not_filing": "Este servidor non envía rexistros de facturación á AEAT.",
   "fiscal_filing.awaiting_certificate":
     "Non se pode enviar nada ata que se instale o certificado da AEAT.",

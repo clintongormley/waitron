@@ -28,6 +28,8 @@ whether records are still going out. **Refused** leaves out an invoice once it h
 or sent again. To try waiting records again without waiting for the box's pause, use **Retry now**
 on [Box status](box-status.md#retry-now).
 
+In Demo and Preparation, practice sales are never sent to the tax agency. The report counts them as accepted, and **Last accepted** shows the time of the newest record. An invoice with a warning may say **Practice: shown as accepted.**
+
 If the page says nothing can be sent until the tax agency's certificate is installed, install it in
 **Venue settings → Business**.
 
@@ -106,6 +108,8 @@ A warning leaves the list once its alert is marked handled in the bell or on the
 The export carries every open warning, not only those on screen.
 
 ## Export the cases {#export}
+
+In a practice export, the totals count records as accepted. Individual cases and warnings keep the saved sending status.
 
 **Export these cases for your tax adviser** reads the box again and downloads one file with every
 open case, not only the 200 on screen, together with the rest of the page.

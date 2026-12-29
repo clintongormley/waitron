@@ -214,6 +214,28 @@ describe("vf-fiscal-filing-screen", () => {
     );
   });
 
+  it("labels practice on refresh and in warnings and case details", async () => {
+    const data = structuredClone(overview({ filing: false, practice: true }));
+    data.warnings.recordWarnings[0]!.record!.estado = "pendiente";
+    data.cases[0]!.submission!.estado = "enviando";
+    const request = vi.fn(async () => data).mockResolvedValueOnce(overview({ filing: false }));
+    const { screen } = await mount(request);
+    button(screen, "refresh").click();
+    await vi.waitFor(() =>
+      expect(text(screen, "[data-test=filing-off]")).toBe(
+        "Practice sales are never sent to the tax agency. This report shows them as accepted.",
+      ),
+    );
+    expect(text(screen, "[data-test=record-warnings]")).toContain("Practice: shown as accepted.");
+    expect(text(screen, "[data-test=reply-mismatches]")).toContain(
+      "T1/50 · 9 Nov 2026 · Practice: shown as accepted.",
+    );
+    const details = await openDetails(screen);
+    expect(flat(details.querySelector("[data-test=state] dd"))).toBe(
+      "Practice: shown as accepted.",
+    );
+  });
+
   it("says when this box does not send records at all", async () => {
     const { screen } = await mount(vi.fn(async () => overview({ filing: false })));
     expect(text(screen, "[data-test=filing-off]")).toBe(
@@ -347,15 +369,15 @@ describe("vf-fiscal-filing-screen", () => {
     const notIssued = [...screen.shadowRoot!.querySelectorAll("[data-test=not-issued-here] li")];
     expect(notIssued).toHaveLength(2);
     expect(unfolded(notIssued[0]!)).toBe(
-      `AEAT holds invoice T0/12 (2026-10-28); this box did not issue it. Found ${minute("2026-11-04T10:15:00.000Z")}`,
+      `AEAT holds invoice T0/12 (28 Oct 2026); this box did not issue it. Found ${minute("2026-11-04T10:15:00.000Z")}`,
     );
     const evidence = flat(notIssued[0]!.querySelector("wt-disclosure[data-test=technical]"));
     for (const shown of ["Correcto", THEIRS, "B87654321", "XX", "ELSEWHERE-7"])
       expect(evidence).toContain(shown);
-    expect(unfolded(notIssued[1]!)).toContain("AEAT holds invoice T9/3 (2026-10-28)");
+    expect(unfolded(notIssued[1]!)).toContain("AEAT holds invoice T9/3 (28 Oct 2026)");
     const change = text(screen, "[data-test=identity-changes] li");
     expect(change).toBe(
-      "The fiscal identity changed from BOX-01 to BOX-02 without a handover. The last invoice this box holds under BOX-01 is T1/40 (2026-11-02). Invoices under BOX-01 that this box does not hold may exist. " +
+      "The fiscal identity changed from BOX-01 to BOX-02 without a handover. The last invoice this box holds under BOX-01 is T1/40 (2 Nov 2026). Invoices under BOX-01 that this box does not hold may exist. " +
         `Changed ${minute("2026-11-03T08:00:00.000Z")}`,
     );
     expect(
@@ -366,9 +388,9 @@ describe("vf-fiscal-filing-screen", () => {
     const spanish = await mount(vi.fn(answer));
     expect(
       unfolded(spanish.screen.shadowRoot!.querySelector("[data-test=not-issued-here] li")!),
-    ).toContain("La AEAT tiene la factura T0/12 (2026-10-28); este servidor no la emitió.");
+    ).toContain("La AEAT tiene la factura T0/12 (28 oct 2026); este servidor no la emitió.");
     expect(text(spanish.screen, "[data-test=identity-changes] li")).toContain(
-      "La identidad fiscal cambió de BOX-01 a BOX-02 sin un traspaso. La última factura que este servidor tiene bajo BOX-01 es la T1/40 (2026-11-02). Puede haber facturas bajo BOX-01 que este servidor no tiene.",
+      "La identidad fiscal cambió de BOX-01 a BOX-02 sin un traspaso. La última factura que este servidor tiene bajo BOX-01 es la T1/40 (2 nov 2026). Puede haber facturas bajo BOX-01 que este servidor no tiene.",
     );
   });
 
@@ -439,9 +461,9 @@ describe("vf-fiscal-filing-screen", () => {
     const evidence = flat(fold);
     for (const shown of [
       "A-YZ3K7QW2",
-      "T1/50 · 2026-11-09 · Waiting to be sent to AEAT.",
-      "T1/51 · 2026-11-09 · Being sent to AEAT now.",
-      "T1/50 · 2026-11-09 · Alta Incorrecto 1100",
+      "T1/50 · 9 Nov 2026 · Waiting to be sent to AEAT.",
+      "T1/51 · 9 Nov 2026 · Being sent to AEAT now.",
+      "T1/50 · 9 Nov 2026 · Alta Incorrecto 1100",
       "These are the lines AEAT gave the first time while this warning is open; a later answer may differ.",
     ])
       expect(evidence).toContain(shown);
@@ -554,8 +576,8 @@ describe("vf-fiscal-filing-screen", () => {
     );
     const items = [...screen.shadowRoot!.querySelectorAll("[data-test=record-warnings] > ul > li")];
     expect(items.map(unfolded)).toEqual([
-      "The totals of invoice T1/47 (2026-11-08) do not match its tax lines. AEAT accepted it.",
-      "Invoice T1/44 (2026-11-07) has something AEAT accepts but may point out. AEAT accepted it.",
+      "The totals of invoice T1/47 (8 Nov 2026) do not match its tax lines. AEAT accepted it.",
+      "Invoice T1/44 (7 Nov 2026) has something AEAT accepts but may point out. AEAT accepted it.",
     ]);
     const totals = flat(items[0]!.querySelector("wt-disclosure[data-test=technical]"));
     expect(totals).toContain("CuotaTotal · CUOTA_TOTAL_MISMATCH");
@@ -573,10 +595,10 @@ describe("vf-fiscal-filing-screen", () => {
       "Facturas con una advertencia de la comprobación de Waitron",
     );
     expect(unfolded(spanishItems[0]!)).toContain(
-      "Los totales de la factura T1/47 (2026-11-08) no cuadran con sus líneas de impuestos.",
+      "Los totales de la factura T1/47 (8 nov 2026) no cuadran con sus líneas de impuestos.",
     );
     expect(unfolded(spanishItems[1]!)).toContain(
-      "La factura T1/44 (2026-11-07) tiene algo que la AEAT acepta pero puede señalar.",
+      "La factura T1/44 (7 nov 2026) tiene algo que la AEAT acepta pero puede señalar.",
     );
   });
 
@@ -1143,7 +1165,12 @@ describe("vf-fiscal-filing-screen", () => {
   });
 
   it("exports every open case, read again, as one file of that answer", async () => {
-    const all = overview({ readAt: "2026-11-10T02:15:00.000Z", totalCases: 1 });
+    const all = overview({
+      practice: true,
+      filing: false,
+      readAt: "2026-11-10T02:15:00.000Z",
+      totalCases: 1,
+    });
     const request = vi.fn(async (path: string) => (path.endsWith("?cases=all") ? all : overview()));
     const blobs: Blob[] = [];
     vi.spyOn(URL, "createObjectURL").mockImplementation((blob) => {

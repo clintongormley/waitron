@@ -205,7 +205,11 @@ function technicalDetails(found: FilingCaseView): TemplateResult {
   </wt-disclosure>`;
 }
 
-function caseDetails(found: FilingCaseView, active: readonly ActiveConflictView[]): TemplateResult {
+function caseDetails(
+  found: FilingCaseView,
+  active: readonly ActiveConflictView[],
+  practice = false,
+): TemplateResult {
   const { record, submission, evidence } = found;
   const latest = aeatWords(submission?.mensajeError ?? null);
   const sentAt = submission?.enviadoEn ?? null;
@@ -216,7 +220,7 @@ function caseDetails(found: FilingCaseView, active: readonly ActiveConflictView[
         "invoice",
       )}
       ${field(t("fiscal_filing.detail.kind"), recordKind(record), "kind")}
-      ${field(t("fiscal_filing.detail.state"), recordState(submission), "state")}
+      ${field(t("fiscal_filing.detail.state"), recordState(submission, practice), "state")}
       ${field(t("fiscal_filing.detail.total"), total(record), "total")}
       ${field(t("fiscal_filing.detail.recorded"), minute(record.fechaHoraHusoGenRegistro))}
       ${field(t("fiscal_filing.detail.then"), aeatWords(evidence.mensaje), "reply-then")}
@@ -237,7 +241,7 @@ function notIssuedLine(found: NotIssuedHereView): TemplateResult {
     <span
       >${t("fiscal_filing.history.not_issued.line", {
         number: found.invoice.NumSerieFactura,
-        date: storedDate(found.invoice.FechaExpedicionFactura),
+        date: calendarDay(storedDate(found.invoice.FechaExpedicionFactura)),
       })}</span
     >
     <span class="muted"
@@ -275,7 +279,7 @@ function identityChangeLine(change: IdentityChangeView): TemplateResult {
               ...names,
               number: t("fiscal_filing.history.identity.invoice", {
                 number: held.numSerieFactura,
-                date: held.fechaExpedicionFactura,
+                date: calendarDay(held.fechaExpedicionFactura),
               }),
             })
       }</span
@@ -327,11 +331,11 @@ function missingHistory({ notIssuedHere, identityChanges }: MissingHistory): Tem
   </section>`;
 }
 
-function sentRecord(record: WarnedRecordView): TemplateResult {
-  const state = record.estado === null ? null : recordState({ estado: record.estado });
+function sentRecord(record: WarnedRecordView, practice = false): TemplateResult {
+  const state = record.estado === null ? null : recordState({ estado: record.estado }, practice);
   const kind = recordKind({ tipoRegistro: record.tipoRegistro, tipoFactura: null });
   return html`<li>
-    ${[record.numSerieFactura, record.fechaExpedicionFactura, state, kind]
+    ${[record.numSerieFactura, calendarDay(record.fechaExpedicionFactura), state, kind]
       .filter((part) => part !== null)
       .join(" · ")}
   </li>`;
@@ -344,13 +348,13 @@ function replyLine(line: ReplyMismatchView["lines"][number]): TemplateResult {
   const message = aeatWords(line.mensaje);
   return html`<li>
     ${line.numSerieFactura} ·
-    ${storedDate(line.fechaExpedicionFactura)}${
+    ${calendarDay(storedDate(line.fechaExpedicionFactura))}${
       said === "" ? nothing : html` · ${aeatWords(said)}`
     }${message === null ? nothing : html` · ${message}`}
   </li>`;
 }
 
-function replyMismatchLine(mismatch: ReplyMismatchView): TemplateResult {
+function replyMismatchLine(mismatch: ReplyMismatchView, practice = false): TemplateResult {
   return html`<li>
     <span
       >${t("fiscal_filing.warnings.reply.line", {
@@ -368,7 +372,7 @@ function replyMismatchLine(mismatch: ReplyMismatchView): TemplateResult {
         ${field(
           t("fiscal_filing.warnings.reply.sent"),
           html`<ul>
-            ${mismatch.sent.map(sentRecord)}
+            ${mismatch.sent.map((record) => sentRecord(record, practice))}
           </ul>`,
         )}
         ${field(
@@ -383,7 +387,7 @@ function replyMismatchLine(mismatch: ReplyMismatchView): TemplateResult {
   </li>`;
 }
 
-function recordWarningLine(warning: RecordWarningView): TemplateResult {
+function recordWarningLine(warning: RecordWarningView, practice = false): TemplateResult {
   const record = warning.record;
   const said =
     record === null
@@ -392,10 +396,12 @@ function recordWarningLine(warning: RecordWarningView): TemplateResult {
         })
       : t(`fiscal_filing.warnings.record.${warning.kind}`, {
           number: record.numSerieFactura,
-          date: record.fechaExpedicionFactura,
+          date: calendarDay(record.fechaExpedicionFactura),
         });
   const state =
-    record === null || record.estado === null ? null : recordState({ estado: record.estado });
+    record === null || record.estado === null
+      ? null
+      : recordState({ estado: record.estado }, practice);
   return html`<li>
     <span>${said}</span>
     ${state === null ? nothing : html`<span class="muted">${state}</span>`}
@@ -414,7 +420,10 @@ function recordWarningLine(warning: RecordWarningView): TemplateResult {
   </li>`;
 }
 
-function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): TemplateResult {
+function warnings(
+  { replyMismatches, recordWarnings, total }: FilingWarnings,
+  practice = false,
+): TemplateResult {
   const shown = replyMismatches.length + recordWarnings.length;
   return html`<section aria-labelledby="fiscal-filing-warnings" data-test="warnings">
     <h2 id="fiscal-filing-warnings">${t("fiscal_filing.warnings")}</h2>
@@ -440,7 +449,7 @@ function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): T
                   t("fiscal_filing.warnings.reply"),
                   "reply-mismatches",
                   replyMismatches,
-                  replyMismatchLine,
+                  (row) => replyMismatchLine(row, practice),
                   "",
                 )
           }
@@ -451,7 +460,7 @@ function warnings({ replyMismatches, recordWarnings, total }: FilingWarnings): T
                   t("fiscal_filing.warnings.record"),
                   "record-warnings",
                   recordWarnings,
-                  recordWarningLine,
+                  (row) => recordWarningLine(row, practice),
                   "",
                 )
           }`
@@ -1351,7 +1360,7 @@ export class FiscalFilingScreen extends LitElement {
       ${
         found === null
           ? nothing
-          : html`${caseDetails(found, this.overview?.activeConflicts ?? [])}${this.#putRight(found, problem)}`
+          : html`${caseDetails(found, this.overview?.activeConflicts ?? [], this.overview?.practice)}${this.#putRight(found, problem)}`
       }
       ${
         found !== null && this.#scope
@@ -1427,11 +1436,13 @@ export class FiscalFilingScreen extends LitElement {
   }
 
   #parts(overview: FilingOverviewAnswer): TemplateResult {
-    const sendingOff = !overview.filing
-      ? t("fiscal_filing.not_filing")
-      : overview.awaitingCertificate
-        ? t("fiscal_filing.awaiting_certificate")
-        : null;
+    const sendingOff = overview.practice
+      ? t("fiscal_filing.practice")
+      : !overview.filing
+        ? t("fiscal_filing.not_filing")
+        : overview.awaitingCertificate
+          ? t("fiscal_filing.awaiting_certificate")
+          : null;
     return html`${
         overview.activeConflicts.length === 0
           ? nothing
@@ -1475,6 +1486,6 @@ export class FiscalFilingScreen extends LitElement {
         <h2>${t("fiscal_filing.cases")}</h2>
         ${this.#again.lines()} ${this.#cases(overview)}
       </section>
-      ${warnings(overview.warnings)} ${missingHistory(overview.missingHistory)}`;
+      ${warnings(overview.warnings, overview.practice)} ${missingHistory(overview.missingHistory)}`;
   }
 }
