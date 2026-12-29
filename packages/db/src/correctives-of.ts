@@ -126,8 +126,8 @@ const standingDeduction = (sale: SQL, advance: SQL) => sql`(select coalesce(sum(
  * back names its bill only where this box holds that bill, so one naming none counts as another bill's.
  * A full invoice made from a receipt names none either, and that receipt answers for it. Nor does one
  * count while a receipt of its bill that this box issued stands above zero, that bill being charged
- * twice, or while the return of the box that issued it is known to be partial. That counts batches,
- * where `returnCompletedFor` also checks their digests. */
+ * twice, or while the return after the latest switch from the box that issued it is known to be partial.
+ * That counts batches, where `returnCompletedFor` also checks their digests. */
 export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | null> {
   return sql<
     string | null
@@ -143,7 +143,9 @@ export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | n
               where ${correctivesOf(sql`tz`, sql`tw.id`)}), 0) > 0)
         and coalesce((select max(whole) from (select count(*) = hb.batch_count as whole
           from handover_activations ha join handover_return_batches hb on hb.operation_id = ha.operation_id
-          where ha.source_node_id = te.node_id group by hb.operation_id, hb.inventory)), 1)
+          where ha.source_node_id = te.node_id and not exists (select 1 from handover_activations hn
+            where hn.source_node_id = ha.source_node_id and hn.rowid > ha.rowid)
+          group by hb.operation_id, hb.inventory)), 1)
         and ${standingDeduction(sql`te.id`, advance)} < 0 limit 1)`;
 }
 

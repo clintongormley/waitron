@@ -1393,11 +1393,12 @@ Two more cases count no receipt:
   put right. Once this box's €15.00 is given back, Reopen bill brings €20.00 to €30.00. Where this
   box charges the other bill only after the cure, the cured bill shows €10.00 overpaid (€45.00
   filed); giving that and the old receipt's €5.00 back ends at €30.00.
-- One from a box whose return has begun and is not complete: its receipt of the reopened bill may be
-  still to come. A return that never completes leaves the bill as before A2601. It is read from
-  `handover_return_batches`, so a return that recorded no batch there is not seen as partial: one to
-  a box that did not itself take over from the sender, or one whose only batches so far were
-  incomplete.
+- One from a box whose return after its latest switch has begun and is not complete: its receipt of
+  the reopened bill may be still to come. For a box replaced twice, an earlier whole return does not
+  answer for the later one. A return that never completes leaves the bill as before A2601. It is
+  read from `handover_return_batches`, so a return that recorded no batch there is not seen as
+  partial (read in the code, not run): one to a box that did not itself take over from the sender,
+  or one whose only batches so far were incomplete.
 
 Limits, for a €15.00 table paid on the spare with a €10.00 booking payment and €5.00 cash. Where two
 figures are given, they are what AEAT holds before and after Reopen bill, then Print or payment:

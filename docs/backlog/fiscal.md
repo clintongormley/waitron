@@ -1303,9 +1303,12 @@ left open there and the payment used on the other, it ends 10.00 too high when 1
 bill, and 5.00 too high when a 5.00 dish had moved to a bill this box also holds. It ends 5.00 too high when the old
 box had used only 5.00 of the 10.00 and nobody kept the rest. It stays 10.00 too low when the old box had closed the
 bill, given all its money back and used the payment on a separate table, and 5.00 too low when 5.00 of the payment had
-been given back on this box first. Staff can still take the 10.00 off a second bill here after the old box's receipt
-using it is back, as before A2601; Reopen bill then asks for it. The amounts, and a case with two lost boxes, are in
+been given back on this box first. The amounts, and a case with two lost boxes, are in
 [conventions-data.md](../developers/conventions-data.md#a-reopened-bill-can-stop-taking-off-a-booking-payment-another-bill-used).
+
+**A booking payment the old box used can be used a second time here (A2632).** With the old box's records back, staff
+can still take the same 10.00 off a second bill on this box, as before A2601, so the agency holds 10.00 too little.
+Reopen bill then asks for it; nothing refuses the second use.
 
 **The box issues a refused correction again by itself (owner, 2026-12-22, "By itself
 (Recommended)").** Once for each correction AEAT refused for a future date
