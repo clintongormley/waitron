@@ -11,7 +11,7 @@ Extend `openOrGoBack`. Reuse `changeSinceCopy` in `copy.mjs`, `halt` and `restor
 ## Finish line
 
 Checked manual upgrades follow overnight rollback rules, replacing the watcher’s
-27 December rule. Close settled attempts even when the new version stays, so later
+27 December rule and the manual choice in `docs/backlog/box.md:123` (9 November). Close settled attempts even when the new version stays, so later
 upgrades can proceed. Lane A handles retries and delivery. No rollback after a
 successful start or use of old software on newer data.
 
@@ -20,7 +20,7 @@ successful start or use of old software on newer data.
 Watch each changed test fail, then pass.
 
 - **Host** — In `host.mjs`, `prepareImages` records server and print agent health
-  before every upgrade. Save `assertSingleBox`’s `hasVenue` on the attempt. Keep the manual mode.
+  before every upgrade. Save `assertSingleBox`’s `hasVenue` on the attempt, outside `images`. Keep manual mode and check the lock at each opening.
 - **Failed final check** — In `transaction.mjs`, restore automatically on configured
   boxes, even if already stopped. Do likewise at restart after interrupted checks.
   Only unfinished setup allows `keep`, subject to the existing producer restriction. Invalid copies leave Waitron closed.
@@ -32,7 +32,15 @@ Watch each changed test fail, then pass.
   the next install through `applyByHand`.
 - **Console** — Replace `say_not_opened` with the actual outcome. Remove “The old
   version cannot be put back”. In `scripts/waitron-sh.test.mjs` at line 1048 check
-  both failures exit without announcing readiness. Update the listed guidance.
+  both failures exit without announcing readiness. Say the old version was put
+  back without claiming it runs. For a retained version name the failed part
+  only when known. A pending attempt says the upgrade is unfinished. Check
+  that wording in the shell, CLI and restart tests. Update the listed guidance.
+
+As in lane A’s PR B, service startup resolves interrupted checks. An interrupted
+manual command can leave the server without automatic restarts until then.
+Manual results stay separate from overnight offers, so the timer can try the
+same release again. Both limits need watcher confirmation before building.
 
 Adapt the manual and power-cut rehearsals without adding tests of the rehearsal itself. Once lane A frees the emulator, repeat
 `upgrade-goes-back` with manual install for run 2. Kill the new server before it becomes
@@ -46,6 +54,10 @@ tests: 110-160
 files:
 - scripts/box/upgrades/host*.mjs
 - scripts/box/upgrades/transaction*.mjs
+- scripts/box/upgrades/cli.mjs
+- scripts/box/upgrades/cli.test.mjs
+- scripts/box/upgrades/restart.test.mjs
+- deploy/box/upgrade-restart.sh
 - deploy/waitron.sh
 - scripts/waitron-sh.test.mjs
 - bench/box-installer/upgrade.mjs
