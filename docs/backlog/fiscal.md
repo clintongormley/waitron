@@ -1706,7 +1706,9 @@ paying**, which cancels the receipt rather than correcting it, still refuses bot
 `recordVoid`).)
 In Preparation, **Close without paying** refused a bill printed before the tax ID changed
 with nothing served. Preparation sends no filing to get an answer. Taking payment closed the bill
-(A2370-TAXID, Lane L, 2026-12-29, `409 fiscal.original_unanswered`).
+(A2370-TAXID, Lane L, 2026-12-29, `409 fiscal.original_unanswered`). A **Change customer** made after that tax ID
+change, first or later, files its credit from the new tax ID for an invoice from the old one (tried in A2572's review,
+2026-12-29); a Live restaurant cannot change its tax ID this way.
 
 _2026-12-10 (A1986, pull requests 1a-i and 1a-ii): the box can close a table's bill whose guests left
 without paying (a Counter order too since pull request 1c), when something on it was served (`/api/bills/:id/close-without-paying`). The owner, 9 December: "If a dish is served then it should be billed". What the
@@ -2138,8 +2140,10 @@ leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
 **Change customer** can be used again on the same invoice, or to go back to the first customer. A change
 to another customer files a credit of the invoice being left and a new invoice, also when AEAT refused papers
 of the change before. It files one updated invoice instead when AEAT has answered every document of the bill,
-refused at least one, and holds €0.00 in all (A2559's rule). Correcting only the same customer's details files
-one updated invoice, as before, unless the invoice holds a correction by differences.
+refused at least one, and holds €0.00 in all (A2559's rule). When it has refused one document and still has
+to answer another, the change is refused (`customer_change.unanswered`); a document answered 1241, 1243, 1256
+or 1288 counts as unanswered, as the box sends the same one again by itself (A2571). Correcting
+only the same customer's details files one updated invoice, as before, unless the invoice holds a correction by differences.
 The change never sends those refused papers again, because the box cannot know whether that would put the
 sum right or wrong. The box's own job can still send one of them (last point below). *Example, tried with a pretend AEAT:* a bill of €42.00 has a receipt AEAT
 accepted. The receipt is made a full invoice, which files a credit of -€42.00 (the first credit) and an

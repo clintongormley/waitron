@@ -120,7 +120,6 @@ export async function settlesAt(
   expect(await bill.open()).toEqual({ cases: 0, alerts });
 }
 
-/** Presses the filing page's `kind` for the record of `saleId`. */
 export async function pressOnPage(
   venue: OrderVenue,
   saleId: string,
@@ -142,7 +141,6 @@ export async function pressOnPage(
   expect(pressed.status, JSON.stringify(pressed.json)).toBe(200);
 }
 
-/** Reopens the bill and takes its salad of 12.00 off. */
 export async function saladOff({ venue, admin }: Seat, tabId: string) {
   await fixture.reopenInPlace(venue, tabId, { cookie: admin });
   const salad = (await fixture.dishesOf(venue, tabId)).at(-1)!;

@@ -902,7 +902,7 @@ it("does not take 0.00 held for a refusal when an accepted receipt was refunded 
 
 it("issues a receipt's correction again as replacing 0.00 when AEAT refused the receipt too", async () => {
   const billed = await invoice();
-  await refused(billed, 1243);
+  await refused(billed, 1239);
   const { record } = await repeat(await takeOff(billed, 1, TOMORROW));
   expect(record.importeRectificacion).toMatchObject({ BaseRectificada: "0.00" });
 });

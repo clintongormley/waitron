@@ -71,7 +71,6 @@ const linksOf = (bill: Bill) =>
     from sale_reissues r join sales c on c.id = r.credit_sale_id
     where r.original_sale_id = ${bill.documents()[0]!.id} order by r.rowid`);
 
-/** Moves the bill to each of `customers` in turn, answered or not. */
 async function movedTo(bill: Bill, ...customers: (typeof HARBOUR)[]) {
   for (const each of customers) expect(await bill.change(each)).toBe("reissued");
 }
