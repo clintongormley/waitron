@@ -88,17 +88,20 @@ export async function readOpenPage(
   );
   const returned = new Map<string, { priceAfterRefunds: string; refunded: string }>();
   if (settled.length) {
+    const saleIds = idSet(settled.map((b) => b.saleId));
     const relation = findTransactionsRelation(inZones, {
-      saleIds: idSet(settled.map((b) => b.saleId)),
-      columns: ["kind", "working_order_id", "sale_id", "issued_at", "amount_cents"],
-      refunds: sql`r.applied_amount > 0 and not exists (
-        select 1 from invoice_correction_refunds cr join invoice_corrections c on c.id = cr.invoice_correction_id
-        where cr.tender_refund_id = r.id and c.state = 'open')`,
+      saleIds,
+      columns: ["refund_id", "working_order_id", "amount_cents"],
+      refunds: sql`r.id in (
+        select f.id from refunds f where f.sale_id in ${saleIds}
+          and not exists (select 1 from invoice_correction_refunds cr where cr.tender_refund_id = f.id)
+        union all select cr.tender_refund_id from invoice_corrections c
+          join invoice_correction_refunds cr on cr.invoice_correction_id = c.id
+          where c.original_sale_id in ${saleIds} and c.state = 'filed')`,
     });
     const { rows } = await tx.execute<{ id: string; amount: number }>(sql`${relation}
       select t.working_order_id as id, sum(t.amount_cents) as amount from transactions t
-      join sale_settlements ss on ss.sale_id = t.sale_id
-      where t.kind = 'refund' and t.issued_at >= ss.settled_at group by t.working_order_id`);
+      join refunds r on r.id = t.refund_id group by t.working_order_id having sum(r.applied_amount) > 0`);
     const ids = rows.map((r) => r.id);
     const prices = await readPriceAfterRefunds(tx, ids, await readIssuedSales(tx, ids));
     for (const { id, amount } of rows) {
@@ -176,10 +179,9 @@ export async function readOpenPage(
       )
     )
       return [];
-    const refund = returned.get(newest.workingOrderId);
-    const price = refund?.priceAfterRefunds;
+    const back = returned.get(newest.workingOrderId);
     const bill = {
-      ...(price && stringToCents(price) < stringToCents(newest.total) && refund),
+      ...(back && stringToCents(back.priceAfterRefunds) < stringToCents(newest.total) && back),
       ...newest,
       workingOrderId: restored
         ? newest.workingOrderId

@@ -328,7 +328,10 @@ describe("Find a bill list routes", () => {
       },
     });
   });
-  const { giveBack } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+  const { giveBack, press, pressBody, tenderOf } = advanceBills(() => ({
+    venue,
+    offerFor: venue.offerFor,
+  }));
   const openRows = async () =>
     (await get("/api/transactions?type=open")).json.rows as { bill?: unknown }[];
 
@@ -347,52 +350,59 @@ describe("Find a bill list routes", () => {
       expect((await get("/api/transactions?type=refund&preset=any")).json.rows).toContainEqual(
         expect.objectContaining({ amount: "-" + amount }),
       );
-      expect
-        .soft(await openRows())
-        .toMatchObject([
-          { bill: { workingOrderId: id, total: "3.00", priceAfterRefunds, refunded } },
-        ]);
+      const bill = { workingOrderId: id, total: "3.00", priceAfterRefunds, refunded };
+      expect.soft(await openRows()).toMatchObject([{ bill }]);
     }
+  });
+
+  it("Open includes the tip returned with the meal after a clock correction", async () => {
+    const id = await placedIssuedBill(venue, TORTE);
+    await takeContribution(venue, id, "18.00", { method: "card", tip: "3.00" });
+    const sale = await saleOf(venue, id);
+    const body = await pressBody(sale, "4.00", await tenderOf(sale), { extra: "1.00" });
+    const reading = { ...venue.clock.now(), instant: new Date(Date.now() - 600_000) };
+    venue.app = venue.appAt({ ...venue.clock, now: () => reading });
+    const result = await press(sale, { ...body, manualConfirmed: true });
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    expect(await openRows()).toMatchObject([
+      { bill: { priceAfterRefunds: "14.00", refunded: "-5.00" } },
+    ]);
   });
 
   it("Open keeps the full price when a returned contribution was replaced before settlement", async () => {
     const id = await placedIssuedBill(venue, TORTE);
     const payment = await takeContribution(venue, id, "5.00");
-    expect((await refundAsManager(venue, id, payment, "5.00")).status).toBe(200);
+    const reading = { ...venue.clock.now(), instant: new Date(Date.now() + 600_000) };
+    const app = venue.appAt({ ...venue.clock, now: () => reading });
+    expect((await refundAsManager({ ...venue, app }, id, payment, "5.00")).status).toBe(200);
     expect((await collect(venue, id, "18.00")).status).toBe(200);
     const rows = await openRows();
-    expect(rows).toMatchObject([
-      { bill: { workingOrderId: id, total: "18.00", stillOwed: "0.00" } },
-    ]);
+    const bill = { workingOrderId: id, total: "18.00", stillOwed: "0.00" };
+    expect(rows).toMatchObject([{ bill }]);
     expect(rows[0]!.bill).not.toHaveProperty("refunded");
+    await giveBack(await saleOf(venue, id), "2.00");
+    expect(await openRows()).toMatchObject([{ bill: { refunded: "-2.00" } }]);
   });
 
   it("Open keeps an unfinished correction separate from the paid order", async () => {
     const id = await placedIssuedBill(venue, TORTE);
     expect((await collect(venue, id, "18.00")).status).toBe(200);
     const sale = await saleOf(venue, id);
+    await giveBack(sale, "2.00");
     const [reason] = await inTx(venue, (tx) => listAdjustmentReasons(tx));
     const override = { personId: venue.adminId, pin: "1234" };
-    const correction = await openedCorrection(
-      venue,
-      sale,
-      {
-        submissionId: randomUUID(),
-        gross: "5.50",
-        reasonId: reason!.id,
-        note: "Overcharged",
-        expectedSplit: [{ rate: "10.00", base: "5.00", tax: "0.50" }],
-        override,
-      },
-      venue.cookie,
-    );
-    const paid = await send(
-      venue.app,
-      venue.cookie,
-      "POST",
-      `/api/invoice-corrections/${correction}/cash`,
-      { submissionId: randomUUID(), amount: "3.00", override },
-    );
+    const ask = {
+      submissionId: randomUUID(),
+      gross: "5.50",
+      reasonId: reason!.id,
+      note: "Overcharged",
+      expectedSplit: [{ rate: "10.00", base: "5.00", tax: "0.50" }],
+      override,
+    };
+    const correction = await openedCorrection(venue, sale, ask, venue.cookie);
+    const url = `/api/invoice-corrections/${correction}/cash`;
+    const cash = { submissionId: randomUUID(), amount: "3.00", override };
+    const paid = await send(venue.app, venue.cookie, "POST", url, cash);
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const rows = await openRows();
     expect(rows).toContainEqual(
@@ -400,7 +410,7 @@ describe("Find a bill list routes", () => {
     );
     const bill = rows.find((row) => row.bill)!.bill;
     expect(bill).toMatchObject({ total: "18.00", stillOwed: "0.00" });
-    expect(bill).not.toHaveProperty("refunded");
+    expect(bill).toMatchObject({ refunded: "-2.00", priceAfterRefunds: "16.00" });
   });
 
   it("Open leaves the other bill at a table alone after a refund", async () => {

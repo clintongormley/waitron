@@ -398,14 +398,14 @@ Toca **Abertas** e escolle **Pagadas** para buscar contas cobradas ou **Listas p
 Para buscar un pagamento, toca **Contas** a carón do estado e escolle **Pagamentos**. Toca **Estado**
 para ver só as **Devolucións** ou consultar un pagamento co estado **Fallou** ou **Rexeitado**.
 
-Se devolves todo ou parte do importe dun pedido de mostrador xa cobrado antes de entregalo e non queda nada por cobrar, **Abertas** mostra o prezo reducido. **Devolución** indica canto devolviches, incluída a propina que devolviches co pedido.
-
 Busca o importe que figura no extracto do cliente, coa propina incluída. Se só sabes a hora,
 escribe 21:15 para ver os pagamentos das 21:05 ás 21:25. Toca un pagamento para abrir a conta ou o tícket.
 Se un pedido cancelado non ten conta nin tícket, o pagamento segue na lista pero non se pode abrir.
 
 Por defecto, **Abertas** amosa primeiro as contas máis recentes, sen límite de data. Se escolles antes unha data, **Abertas** mantena. Toca unha mesa,
 un pedido aparcado ou pendente de entrega, unha conta sen pagar ou unha devolución en curso.
+
+Se devolves todo ou parte do importe dun pedido de mostrador xa cobrado antes de entregalo e non queda nada por cobrar, **Abertas** mostra o prezo reducido. **Devolución** indica canto devolviches, incluída a propina que devolviches co pedido.
 
 No campo de busca da parte superior podes escribir o nome, o teléfono ou o
 correo dun cliente, unha mesa, un número de pedido, de tícket ou de factura, os catro últimos díxitos dunha

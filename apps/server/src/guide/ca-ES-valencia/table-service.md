@@ -358,8 +358,6 @@ Toca **Oberts** i tria **Pagats** per a buscar comptes cobrats o **A punt per ll
 Per a buscar un pagament, toca **Comptes** al costat de l’estat i tria **Pagaments**. Toca **Estat**
 per a vore només les **Devolucions** o consultar un pagament amb l’estat **Ha fallat** o **Rebutjat**.
 
-Si tornes tot o part de l’import d’una comanda de taulell ja cobrada abans de lliurar-la i no queda res per cobrar, **Oberts** mostra el preu reduït. **Devolució** indica quant has tornat, inclosa la propina que hages tornat amb la comanda.
-
 Busca l’import que apareix en l’extracte del client, amb la propina inclosa. Si només saps l’hora,
 escriu 21:15 per a vore els pagaments de 21:05 a 21:25. Toca un pagament per a obrir el compte o el tiquet.
 Si una comanda cancel·lada no té compte ni tiquet, el pagament continua en la llista però no es pot obrir.
@@ -369,6 +367,8 @@ una comanda aparcada o pendent de lliurar, un compte sense pagar o una devoluci�
 En el camp de busca de dalt pots escriure el nom, el telèfon o el correu d’un client, una taula, un
 número de comanda, de tiquet o de factura, les quatre últimes xifres d’una targeta o un import, com ara
 80,52. També servixen el nom i el telèfon d’una reserva.
+
+Si tornes tot o part de l’import d’una comanda de taulell ja cobrada abans de lliurar-la i no queda res per cobrar, **Oberts** mostra el preu reduït. **Devolució** indica quant has tornat, inclosa la propina que hages tornat amb la comanda.
 
 D’entrada es busca en totes les dates. Per a acotar la busca, toca **Dates** i tria un període o
 tria **Des de / Fins a** i introduïx les dos dates. Les dates es mantenen quan escrius o tries

@@ -357,8 +357,6 @@ Tap **Open** and choose **Paid** to find settled bills, or **Ready to hand over*
 To find a payment, tap **Bills** beside the status and choose **Payments**. Tap **Any status**
 to narrow the list to **Refunds** or to check a failed or declined payment.
 
-If you refund all or part of a paid counter order before handover and nothing is owed, **Open** shows the reduced price. **Refund** shows how much you gave back, including any tip returned with it.
-
 Search for the amount on the guest’s statement, including the tip. If you only know the time,
 type 21:15 to see payments from 21:05 to 21:25. Tap a payment to open the bill or its receipt.
 If a cancelled order has no bill or receipt, its payment stays on the list but won’t open.
@@ -367,6 +365,8 @@ By default, **Open** shows bills from any day, newest first. If you choose a dat
 waiting for handover, an unpaid bill or a refund in progress. To include finished sales, type
 in the search field at the top. You can look up a guest's name, phone or email, a table, an order, receipt or invoice number, the
 last four digits of a card or an amount, such as 80.52. The name and phone on a booking work too.
+
+If you refund all or part of a paid counter order before handover and nothing is owed, **Open** shows the reduced price. **Refund** shows how much you gave back, including any tip returned with it.
 
 Bills starts on **Any date**. To narrow the search, tap that button and choose a period, or choose
 **From / To** and enter both dates. Your dates stay selected when you type or switch to **Overpaid**.
