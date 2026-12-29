@@ -621,9 +621,9 @@ imprimir, l’adreça ja surt escrita. Si el tiquet no s’imprimeix ni s’envi
 al tauler.
 Si aquest punt de venda no té impressora de tiquets, prem la icona de pagament sense contacte a dalt de la finestra de devolució i tria’n una.
 
-Si abaixes l’import del compte abans d’emetre’l, pot ser que un client que ja ha pagat hagi pagat de més.
-Tria [Retorna](table-service.md#give-money-back) al compte. Waitron corregeix el tiquet o la factura
-del client quan retornes la diferència.
+Si abaixes l’import d’un compte obert, pot ser que un client que ja ha pagat hagi pagat de més.
+Tria **Retorna** al compte o conserva la diferència com a propina. Si aquell pagament té tiquet
+o factura propis, Waitron corregeix aquell document.
 
 Si el proveïdor de la targeta encara no pot retornar el pagament, l’intent no ha retornat cap import.
 Pots tancar la finestra i iniciar una devolució nova més tard.

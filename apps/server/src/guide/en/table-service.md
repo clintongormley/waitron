@@ -622,9 +622,9 @@ When the refund window offers both, choose **Print receipt** or **Email receipt*
 in. If the receipt is neither printed nor emailed, **Alerts** on the dashboard lists it.
 If this till has no receipt printer, press the contactless icon at the top of the refund window and choose one.
 
-If you lower the bill before issuing it, a guest who paid earlier may have paid too much.
-Choose [Refund](table-service.md#give-money-back) on the bill. Waitron corrects the guest’s
-receipt or invoice when you return the extra.
+If you lower an open bill, a guest who paid earlier may have paid too much.
+Choose **Refund** on the bill or keep the extra as a tip. If that payment has its own
+receipt or invoice, Waitron corrects it.
 
 If the card provider cannot refund the payment yet, this attempt refunded no money.
 You can close the window and start a new refund later.
