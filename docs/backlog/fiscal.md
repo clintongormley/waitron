@@ -1253,6 +1253,8 @@ stays open:
   a bill with nothing left to give back, or 10.00 where 5.00 is left.
 - The closed bill's figures then do not add up on screen: 35.00 paid less 5.00 back shows a total of 25.00 and nothing
   overpaid, and once reopened a total of 30.00. With a 22.00 deposit on 25.00 the total reads 17.00.
+- A 25.00 bill, 22.00 of it a deposit, paid at the switch and corrected only by the old box, says 5.00 can be kept
+  as a tip. Pressing it is refused: only the deposit's 2.00 can be kept. Refund offers all 5.00.
 - A deposit bill both boxes corrected, once reopened, owes nothing, is overpaid nothing and cannot be closed again
   (`bill.changed_since_last_close`).
 - Once closed, it takes no goodwill refund, full invoice or customer change on the main box.

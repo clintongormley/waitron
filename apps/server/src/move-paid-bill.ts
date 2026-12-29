@@ -132,7 +132,7 @@ export async function checkPaidCounter(tx: Transaction, tabId: string) {
   if (
     collection ||
     (await readDeferredBillIds(tx, [tabId])).has(tabId) ||
-    (await closedBillMoney(tx, [tabId])).get(tabId)?.owed !== 0 ||
+    (await closedMoneyCountedOnce(tx, [tabId])).get(tabId)?.owed !== 0 ||
     !(await kitchenFoodToCome(tx, tabId)) ||
     (await heldDishes(tx, tabId)).size > 0
   )

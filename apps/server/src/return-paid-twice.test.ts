@@ -10,6 +10,7 @@ import { addMember, addSetMenuDishes, createMenu, requireMenuRoot } from "@waitr
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { mountOrdersApi } from "./orders-api.js";
+import { canTransferPaidCounter } from "./move-paid-bill.js";
 import { raiseCorrectedTwice } from "./bill-refund-alerts.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
@@ -183,6 +184,8 @@ interface Switched {
   /** What staff here give back, in cash or off the deposit. */
   back: string;
   fromDeposit?: true;
+  /** They keep it as a tip instead. */
+  asTip?: true;
 }
 
 /** The box that took over and closed its bill, once the old box's own correction came back. */
@@ -190,7 +193,7 @@ async function bothCorrected(
   given: Switched,
   then?: (now: AdvanceVenue, saleId: string) => Promise<unknown>,
 ) {
-  const { table = CASH, both = [], there = [], here = [], back, fromDeposit } = given;
+  const { table = CASH, both = [], there = [], here = [], back } = given;
   const old = await provisionOldBox(main.db);
   const bill = await paidTable(old, table);
   const change = async (box: AdvanceVenue, changes: Change[]) => {
@@ -206,7 +209,8 @@ async function bothCorrected(
   if (now.venue.db.get(asked)) await answerNotPaid(now, bill.billId);
   await change(now, here);
   const { settled, onAdvance, ok } = on(now);
-  if (fromDeposit) ok(await onAdvance.refundAdvance(bill.billId, bill.depositIds[0]!, back));
+  if (given.asTip) ok(await keepAsTip(now, bill.billId, back));
+  else if (given.fromDeposit) ok(await onAdvance.refundAdvance(bill.billId, bill.depositIds[0]!, back));
   else ok(await settled.refund(bill.billId, bill.cashId, back, { overpaid: true }));
   if (isOpen(now, bill.billId)) ok(await onAdvance.close(bill.billId));
   await then?.(now, bill.saleId);
@@ -346,6 +350,46 @@ const keepAsTip = ({ venue: { app, cookie } }: AdvanceVenue, billId: string, ove
     submissionId: randomUUID(),
     overpaid,
   });
+
+const deposit = { ...plateOff, table: TABLE };
+it.each<[string, Switched, left: string]>([
+  ["2.00 went back on the deposit", { ...deposit, back: "2.00", fromDeposit: true }, "3.00"],
+  ["5.00 went back on the deposit", { ...deposit, back: "5.00", fromDeposit: true }, "0.00"],
+  ["5.00 was kept as a tip before", { ...deposit, back: "5.00", asTip: true }, "0.00"],
+  [
+    "5.00 went back on the booking's payment",
+    { ...plateOff, table: { ...TABLE, booked: true }, back: "5.00", fromDeposit: true },
+    "0.00",
+  ],
+])("keeps as a tip only what is left of a deposit bill once %s", async (_, how, left) => {
+  const { now, billId } = await bothCorrected(how);
+  const { onAdvance, ok } = on(now);
+  // The balance names it only where a deposit holds some of it.
+  const { overpaid, keepAsTip: offers = overpaid } = await onAdvance.balance(billId);
+  expect.soft(offers).toBe(left);
+  const before = given(now);
+  expect.soft((await keepAsTip(now, billId, "5.00")).status).toBe(409);
+  expect(given(now)).toEqual(before);
+  if (left === "0.00") return;
+  ok(await keepAsTip(now, billId, left));
+  expect(await offered({ now, billId })).toEqual(all("0.00"));
+  expect((await keepAsTip(now, billId, left)).status).toBe(409);
+});
+
+it("keeps all of a deposit bill still open as a tip while nothing has gone back", async () => {
+  const old = await provisionOldBox(main.db);
+  const { billId } = await paidTable(old, TABLE);
+  await takeOffPlate(old, billId);
+  const now = await takeOverOnCopy(old);
+  await answerNotPaid(now, billId);
+  await dayClose(old, 1);
+  await comesBack(old, now, daysOn(1));
+  const { onAdvance, ok } = on(now);
+  expect((await onAdvance.balance(billId)).overpaid).toBe("5.00");
+  ok(await keepAsTip(now, billId, "5.00"));
+  expect((await onAdvance.balance(billId)).overpaid).toBe("0.00");
+  expect((await keepAsTip(now, billId, "5.00")).status).toBe(409);
+});
 
 // What goes back comes from the other payment, so the 1.00 stays set aside.
 it.each([
@@ -532,6 +576,8 @@ it.each<[string, Switched, status: number]>([
     status,
     json: status === 200 ? {} : { code: "bill.overpaid" },
   });
+  if (status === 200)
+    expect(await inTx(venue, (tx) => canTransferPaidCounter(tx, billId))).toBe(true);
 });
 
 const W = off("Wine");
@@ -640,6 +686,7 @@ it.each<[string, Switched]>([
   for (const refund of refunds) expect((await refund()).status).toBe(409);
   await onAdvance.reopen(billId);
   for (const refund of refunds) expect((await refund()).status).toBe(409);
+  expect((await keepAsTip(now, billId, "5.00")).status).toBe(409);
   expect(given(now)).toEqual(before);
   const filed = await correctionsOf(billId);
   if (depositIds.length > 0) {
