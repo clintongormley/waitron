@@ -476,7 +476,6 @@ describe("dashboard-aeat-certificate-dialog", () => {
       {
         outcome: "refused",
         reason: "aeat_refused",
-        details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
       "bottom",
       "This certificate cannot submit records for your tax ID.",
@@ -486,14 +485,13 @@ describe("dashboard-aeat-certificate-dialog", () => {
       {
         outcome: "refused",
         reason: "aeat_fault",
-        details: { faultCode: "env:Client", faultReason: "Codigo[4102]." },
       },
       "bottom",
       "AEAT answered with an error.",
     ],
     [
       "an HTTP error",
-      { outcome: "refused", reason: "aeat_http", details: { status: 503 } },
+      { outcome: "refused", reason: "aeat_http" },
       "bottom",
       "AEAT answered with an error.",
     ],
@@ -707,7 +705,6 @@ describe("dashboard-aeat-certificate-dialog", () => {
       {
         outcome: "refused",
         reason: "aeat_refused",
-        details: { codigo: "4112", taxpayerNif: "B12345678" },
       },
       "Este certificado no permite enviar registros para tu NIF.",
     ],
@@ -892,7 +889,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
 
 describe("certificate check self-service choices", () => {
   const refusals: Array<[string, InstallAnswerView]> = [
-    ["HTTP 403", { outcome: "refused", reason: "aeat_http", details: { status: 403 } }],
+    ["HTTP 403", { outcome: "refused", reason: "aeat_http" }],
     ["unexpected failure", { outcome: "refused", reason: "check_failed" }],
     ["unknown reason", { outcome: "refused", reason: "future_reason" }],
   ];
