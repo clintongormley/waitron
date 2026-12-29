@@ -398,16 +398,12 @@ export class TillDiscountSheet extends LitElement {
     await this.updateComplete;
     this.renderRoot.querySelector<HTMLElement>("wt-price-input")?.focus();
   }
-  #enter(oneTap = false): void {
-    if (this.busy) return;
-    if (!this.#whole()) this.#feedback.refuse(this.renderRoot);
-    else this.#ask(oneTap);
-  }
   #press(): void {
     const state = this.#state();
     if (this.busy || state === null) return;
     if (this.#current() === null) {
-      this.#enter(this.kind === "amount");
+      if (!this.#whole()) this.#feedback.refuse(this.renderRoot);
+      else this.#ask(this.kind === "amount");
       return;
     }
     this.shownRefusal = "";
@@ -537,9 +533,10 @@ export class TillDiscountSheet extends LitElement {
       keydown: (event) => {
         if (event.key !== "Enter") return;
         event.preventDefault();
-        this.#enter();
+        // A held Enter's repeats would take off an answer nobody has read.
+        if (!event.repeat) this.#press();
       },
-      enter: () => this.#enter(),
+      enter: () => this.#press(),
     });
     return html`<div class="entry">${entry.field}${entry.pad}</div>`;
   }

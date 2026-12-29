@@ -387,7 +387,7 @@ it("lets the quick tiles a limit leaves fill the whole row", async () => {
   );
 });
 
-it("€ shows its typed field at once, and Enter asks its preview", async () => {
+it("€ shows its typed field at once, and Enter sends it as one press", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
   await tap(el, discountKindRadio(el, "amount"));
@@ -404,7 +404,7 @@ it("€ shows its typed field at once, and Enter asks its preview", async () => 
   );
   await settle(el);
   expect(previews).toEqual([
-    { action: "discount_amount", reasonId: "Regular", note: null, amount: "3" },
+    { action: "discount_amount", reasonId: "Regular", note: null, amount: "3", oneTap: true },
   ]);
 });
 
@@ -424,6 +424,42 @@ it("the button sends a typed € amount as one press, and a typed percentage as 
   ]);
   expect(confirms).toEqual([]);
 });
+
+it.each([
+  {
+    name: "amount",
+    value: "3",
+    reduction: "2.99",
+    action: { action: "discount_amount", amount: "3" },
+  },
+  {
+    name: "percent",
+    value: "15",
+    reduction: "2.10",
+    action: { action: "discount_percent", percentBp: 1500 },
+  },
+])(
+  "Enter on a typed $name whose answer waits takes it off on a fresh Enter, never on a held one's repeats",
+  async ({ name, value, reduction, action }) => {
+    const { el, previews, confirms } = await mount({ target: single });
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, name === "amount" ? discountKindRadio(el, "amount") : "[data-quick-more]");
+    const field = await type(el, name, value);
+    const enter = async (repeat: boolean) => {
+      const init = { key: "Enter", repeat, bubbles: true, composed: true, cancelable: true };
+      field.dispatchEvent(new KeyboardEvent("keydown", init));
+      await settle(el);
+    };
+    await enter(false);
+    await answer(el, preview({ reduction }));
+    await enter(true);
+    expect(previews).toHaveLength(1);
+    expect(confirms).toEqual([]);
+    await enter(false);
+    expect(confirms).toEqual([{ reasonId: "Regular", note: null, ...action }]);
+    expect(previews).toHaveLength(1);
+  },
+);
 
 it("picking another What tile with an € amount typed asks about it without sending it as one press", async () => {
   const { el, previews } = await mount({ target: withExtras });
@@ -1259,7 +1295,7 @@ it("Free after a percentage asks the box about Free again", async () => {
   expect(discountKindRadio(el, "free").getAttribute("aria-checked")).toBe("true");
 });
 
-it("a key typed into the € field asks nothing, and Enter routed to its keypad asks", async () => {
+it("a key typed into the € field asks nothing, and Enter routed to its keypad sends it as one press", async () => {
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
   await tap(el, discountKindRadio(el, "amount"));
@@ -1274,7 +1310,7 @@ it("a key typed into the € field asks nothing, and Enter routed to its keypad 
   pad.dispatchEvent(new CustomEvent("pad-enter", { bubbles: true, composed: true }));
   await settle(el);
   expect(previews).toEqual([
-    { action: "discount_amount", reasonId: "Regular", note: null, amount: "4" },
+    { action: "discount_amount", reasonId: "Regular", note: null, amount: "4", oneTap: true },
   ]);
 });
 
