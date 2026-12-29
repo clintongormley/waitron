@@ -434,8 +434,10 @@ Prem **Imprimix a {printer}**. El botó o el gest Enrere del navegador tanca el 
 i deixa el tiquet obert. Les teues tries valen només per a eixa impressió: la impressora d’este
 dispositiu no canvia. En el cas d’un tiquet, s’imprimix l’original si és segur que al client no li ha
 arribat ni en paper ni per correu; si no, s’imprimix una còpia. Si el compte encara no s’ha pagat, pot
-eixir una còpia marcada. En un compte, un tiquet que encara no s’ha enviat enlloc normalment només
-s’imprimix en la impressora de tiquets d’este dispositiu. Si al cap d’un minut cap impressora no ha arreplegat l’original d’un tiquet, o no es pot connectar amb la seua, el full mostra les altres impressores de tiquets. L’original ix llavors per la que tries, i ja no per la primera. Les dos versions d’una factura completa conserven les dades del client registrades.
+eixir una còpia marcada. Si **Comptes** mostra **No s’ha lliurat.** o **No s’ha pogut imprimir.** en
+un tiquet, el full mostra les impressores de tiquets actives que pot usar este dispositiu. Abans
+d’això, el tiquet d’un compte normalment només s’imprimix en la impressora de tiquets d’este
+dispositiu. Si al cap d’un minut cap impressora no ha arreplegat l’original d’un tiquet, o no es pot connectar amb la seua, el full mostra les altres impressores de tiquets. L’original ix llavors per la que tries, i ja no per la primera. Les dos versions d’una factura completa conserven les dades del client registrades.
 
 Si és possible que una factura completa vinculada a un compte s’haja imprés, obri-la en **Comptes**
 i comprova primer la impressora d’oficina indicada. Si no s’ha imprés, tria **Torna a imprimir**. La
@@ -1492,8 +1494,8 @@ El que passa després depén del compte:
   [impressora de tiquets del departament](printers.md#venue-printers). Si no s’imprimix, apareix en
   **Avisos** del tauler: imprimix-lo des de **Comandes** allí.
 - **Queden diners per cobrar:** Waitron registra la resta com a no pagada. Quan el client torne, obri el compte en
-  [**Comptes**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i ja s’ha
-  imprés, o és possible que s’haja imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
+  [**Comptes**](table-service.md#find-a-bill) i cobra’l amb **Cobra**. Si vol un tiquet i el seu ja
+  s’ha imprés, o pot ser que s’haja imprés, tria **Torna a imprimir** per a donar-li una còpia marcada. Només pots reobrir el compte d’una
   taula per a canviar-lo si almenys un dels plats es va marcar com a servit. Una comanda del Taulell que ha
   quedat així sense pagar no es pot reobrir.
   Si el compte va ser un error, tria-hi **Cancel·la el compte**. Així també se’n cancel·la el tiquet. Servix per al

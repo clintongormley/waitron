@@ -484,8 +484,9 @@ Preme **Imprime en {printer}**. Co botón ou xesto de retroceso do navegador pec
 deixas o tícket aberto. O que escollas só vale para esa impresión. A impresora do dispositivo
 segue a ser a mesma. No caso dun tícket, imprímese o orixinal se é seguro que ao cliente non
 lle chegou nin en papel nin por correo; se non, sae unha copia. Se a conta segue sen pagar, pode saír
-unha copia marcada. Nunha conta, un tícket que aínda non se enviou a ningures normalmente só se
-imprime na impresora de tíckets deste dispositivo. Se pasado un minuto ningunha impresora recolleu o orixinal dun
+unha copia marcada. Se **Contas** mostra **Non se entregou.** ou **Non se puido imprimir.** nun
+tícket, a ficha mostra as impresoras de tíckets activas que pode usar este dispositivo. Antes diso,
+o tícket dunha conta normalmente só se imprime na impresora de tíckets deste dispositivo. Se pasado un minuto ningunha impresora recolleu o orixinal dun
 tícket, ou non se pode conectar coa súa, a ficha mostra as demais impresoras de tíckets. O orixinal sae entón pola
 que escollas, e xa non pola primeira. As dúas versións da factura completa conservan os datos rexistrados do cliente.
 
@@ -1544,8 +1545,8 @@ O que pasa despois depende da conta:
   [impresora de tíckets do departamento](printers.md#venue-printers). Se non se imprime, veralo en
   **Avisos** do panel de control. Imprímeo desde **Pedidos**.
 - **Queda algo por cobrar:** Waitron rexistra o resto como impagado. Cando o cliente volva, abre a conta en
-  [**Contas**](table-service.md#find-a-bill) e cobra con **Cobra**. Se quere un tícket e xa se
-  imprimiu, ou pode que se imprimise, escolle **Imprime de novo** para darlle unha copia marcada. Só podes reabrir a conta dunha
+  [**Contas**](table-service.md#find-a-bill) e cobra con **Cobra**. Se quere un tícket e o seu xa se
+  imprimiu, ou puido imprimirse, escolle **Imprime de novo** para darlle unha copia marcada. Só podes reabrir a conta dunha
   mesa para cambiala se polo menos un dos seus pratos se marcou como servido. Un pedido de Mostrador que
   quedou así sen pagar non se pode reabrir.
   Se a conta foi un erro, escolle alí **Cancela a conta**. Así cancélase tamén o seu tícket. Serve para a conta dunha

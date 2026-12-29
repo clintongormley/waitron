@@ -455,9 +455,10 @@ del ticket. Pulsa **Imprimir en {printer}**. El botón o el gesto Atrás del
 navegador cierra la hoja y deja el ticket abierto. Lo que eliges vale solo
 para esa impresión: la impresora de este dispositivo no cambia. En el caso de
 un ticket, se imprime el original si es seguro que al cliente no le ha llegado ni en papel ni por
-correo; si no, se imprime una copia. Si la cuenta sigue sin pagar, puede salir una copia marcada. En
-una cuenta, un ticket que aún no se ha enviado a ningún sitio normalmente solo se imprime en la
-impresora de tickets de este dispositivo. Si al cabo de un minuto ninguna
+correo; si no, se imprime una copia. Si la cuenta sigue sin pagar, puede salir una copia marcada. Si
+**Cuentas** muestra **No se ha entregado.** o **La impresión falló.** en un ticket, la hoja muestra
+las impresoras de tickets activas que puede usar este dispositivo. Antes de eso, el ticket de una
+cuenta normalmente solo se imprime en la impresora de tickets de este dispositivo. Si al cabo de un minuto ninguna
 impresora ha recogido el original de un ticket, o no se puede conectar con la suya, la hoja muestra las demás
 impresoras de tickets. El original sale entonces por la que elijas, y ya no por la primera. Ambas versiones de una factura
 completa conservan los datos del cliente registrados.
@@ -1494,8 +1495,8 @@ Lo que pasa después depende de la cuenta:
   [impresora de tickets del departamento](printers.md#venue-printers). Si no se imprime, aparece en
   **Avisos** del panel: imprímelo allí desde **Pedidos**.
 - **Queda dinero por cobrar:** Waitron registra el resto sin pagar. Cuando el cliente vuelva, abre la cuenta en
-  [**Cuentas**](table-service.md#find-a-bill) y cobra con **Cobrar**. Si quiere un ticket y ya se ha
-  impreso, o puede haberse impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
+  [**Cuentas**](table-service.md#find-a-bill) y cobra con **Cobrar**. Si quiere un ticket y el suyo
+  ya se ha impreso, o puede haberse impreso, elige **Imprimir otra vez** para darle una copia marcada. Solo puedes reabrir la cuenta de
   una mesa para cambiarla si al menos uno de sus platos se marcó como servido. Un pedido de mostrador que
   quedó así sin pagar no se puede reabrir.
   Si la cuenta fue un error, elige allí **Cancelar cuenta**. Así se cancela también su ticket. Sirve para la cuenta de

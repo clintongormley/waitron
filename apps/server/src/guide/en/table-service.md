@@ -438,8 +438,9 @@ Press **Print on {printer}**. Your browser's Back button or gesture closes the s
 and keeps the receipt open. Your choices apply to that print only: this device's
 printer stays the same. For a receipt, the original prints if
 no paper or email of it can have reached the guest; otherwise a copy prints. If the bill is still
-unpaid, a marked copy can print instead. On a bill, a receipt that has not been sent anywhere yet
-normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
+unpaid, a marked copy can print instead. If **Bills** says **Not delivered.** or
+**Printing failed.** on a receipt, the sheet lists the receipt printers this device can use that are
+switched on. Before that, a bill's receipt normally prints only on this device's receipt printer. If, after a minute, no printer has taken a receipt's original or its printer cannot be reached, the sheet lists the other receipt printers. The original then prints on the one you choose, and no longer on the first. Both versions of a full invoice keep the recorded customer details.
 
 If a full invoice linked to a bill may have printed, open it in **Bills**
 and check the named office printer first. If it did not print, choose **Print it again**. The
