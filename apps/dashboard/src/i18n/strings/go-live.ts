@@ -4,7 +4,7 @@ import type { StringKey } from "../strings.js";
 export const TABLE_LABEL = /^(table|mesa|taula)(?![\p{L}\p{N}])/iu;
 
 export const englishGoLive = {
-  "go_live.time_wrong": "The box's time is wrong.",
+  "go_live.time_wrong": "The two times do not match.",
   "go_live.time_intro":
     "The box could not check its time over the internet. If both times are right, confirm them to carry on.",
   "go_live.box_time": "Time on the box",
@@ -56,7 +56,7 @@ export const englishGoLive = {
 };
 
 export const spanishGoLive = {
-  "go_live.time_wrong": "La hora del servidor no es correcta.",
+  "go_live.time_wrong": "Las dos horas no coinciden.",
   "go_live.time_intro":
     "El servidor no ha podido comprobar su hora por internet. Si las dos horas son correctas, confírmalas para continuar.",
   "go_live.box_time": "Hora del servidor",
@@ -109,7 +109,7 @@ export const spanishGoLive = {
 };
 
 export const catalanGoLive = {
-  "go_live.time_wrong": "L’hora del servidor no és correcta.",
+  "go_live.time_wrong": "Les dues hores no coincideixen.",
   "go_live.time_intro":
     "El servidor no ha pogut comprovar l’hora per internet. Si totes dues hores són correctes, confirma-les per continuar.",
   "go_live.box_time": "Hora del servidor",
@@ -163,6 +163,7 @@ export const catalanGoLive = {
 };
 
 export const valencianGoLive = {
+  "go_live.time_wrong": "Les dos hores no coincideixen.",
   "go_live.time_intro":
     "El servidor no ha pogut comprovar l’hora per internet. Si les dos hores són correctes, confirma-les per a continuar.",
   "go_live.device_time": "Hora d’este dispositiu",

@@ -32,3 +32,25 @@ for (const theme of ["light", "dark"] as const)
     }
     await expectNoA11yViolations(host);
   });
+
+for (const theme of ["light", "dark"] as const)
+  it(`offers the two times and reports a disagreement in ${theme}`, async () => {
+    let offset = 0;
+    const api = {
+      getGoLivePage: async () => ({
+        refusal: { code: "go_live.refused", params: { reason: "time_not_synchronised" } },
+      }),
+      goLiveClockChallenge: async () => ({ boxAt: Date.now() - offset, challengeId: "fresh" }),
+    } as unknown as DashboardApi;
+    const { el, host } = await mountWidget<GoLiveScreen>("dashboard-go-live", { api }, theme);
+    const press = () => el.shadowRoot!.querySelector<WtButton>('wt-button[variant="primary"]');
+    await vi.waitFor(() => expect(press()).not.toBeNull());
+    press()!.click();
+    const times = () => el.shadowRoot!.querySelectorAll("strong");
+    await vi.waitFor(() => expect(times()).toHaveLength(2));
+    await expectNoA11yViolations(host);
+    offset = 31_000;
+    press()!.click();
+    await vi.waitFor(() => expect(times()[0]!.textContent).not.toBe(times()[1]!.textContent));
+    await expectNoA11yViolations(host);
+  });

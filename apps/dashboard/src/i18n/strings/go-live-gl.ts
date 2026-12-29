@@ -1,5 +1,5 @@
 export const galicianGoLive = {
-  "go_live.time_wrong": "A hora do servidor non é correcta.",
+  "go_live.time_wrong": "As dúas horas non coinciden.",
   "go_live.time_intro":
     "O servidor non puido comprobar a hora por internet. Se as dúas horas son correctas, confírmaas para continuar.",
   "go_live.box_time": "Hora do servidor",

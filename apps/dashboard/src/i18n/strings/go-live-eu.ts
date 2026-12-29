@@ -1,6 +1,6 @@
 /** `[one|other]`: the first after "Going live cannot start.", the other after "failed because". */
 export const basqueGoLive = {
-  "go_live.time_wrong": "Waitron zerbitzariaren ordua ez da zuzena.",
+  "go_live.time_wrong": "Bi orduak ez datoz bat.",
   "go_live.time_intro":
     "Waitron zerbitzariak ezin izan du ordua Internet bidez egiaztatu. Bi orduak zuzenak badira, berretsi jarraitzeko.",
   "go_live.box_time": "Waitron zerbitzariaren ordua",

@@ -362,6 +362,7 @@ describe("stopped when the page opens", () => {
       .mockResolvedValueOnce({
         refusal: refused("time_not_synchronised"),
       })
+      .mockResolvedValueOnce({ refusal: refused("time_not_synchronised") })
       .mockResolvedValue(goLivePage);
     const goLiveClockChallenge = vi.fn(async () => ({
       challengeId: crypto.randomUUID(),
@@ -413,7 +414,7 @@ describe("stopped when the page opens", () => {
   it("does not offer confirmation when the clocks are 31 seconds apart", async () => {
     const { m } = await checkClock(31_000);
     expect(choice(m).textContent!.trim()).toBe("Check again");
-    expect(m.el.shadowRoot!.textContent).toContain("The box's time is wrong.");
+    expect(m.el.shadowRoot!.textContent).toContain(cannot("The two times do not match."));
   });
 
   it("shows seconds and focuses the heading when the times disagree", async () => {
@@ -449,10 +450,46 @@ describe("stopped when the page opens", () => {
     expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "node.manage" }));
   });
 
+  it("reads again before asking when the box found internet time", async () => {
+    const refusal = refused("time_not_synchronised");
+    const goLiveClockChallenge = vi.fn();
+    const m = await stopped(refusal, {
+      api: {
+        getGoLivePage: vi.fn().mockResolvedValueOnce({ refusal }).mockResolvedValue(goLivePage),
+        goLiveClockChallenge,
+      } as unknown as DashboardApi,
+    });
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(button(m)).not.toBeNull());
+    expect(goLiveClockChallenge).not.toHaveBeenCalled();
+  });
+
+  it("keeps both readings moving while the page is open", async () => {
+    const { m } = await checkClock(31_000);
+    const times = () => [...m.el.shadowRoot!.querySelectorAll("strong")].map((e) => e.textContent);
+    const first = times();
+    await vi.waitFor(() => {
+      expect(times()[0]).not.toBe(first[0]);
+      expect(times()[1]).not.toBe(first[1]);
+    }, 2500);
+  });
+
+  it("keeps rejected times rejected if sign-in is cancelled on Check again", async () => {
+    const { m } = await checkClock(31_000);
+    const check = vi.fn().mockRejectedValue({ code: "management_session.proof_required" });
+    m.el.api.goLiveClockChallenge = check;
+    await userEvent.click(choice(m));
+    await vi.waitFor(() => expect(check).toHaveBeenCalledOnce());
+    expect(choice(m).textContent!.trim()).toBe("Check again");
+    expect(m.el.shadowRoot!.textContent).toContain(cannot("The two times do not match."));
+  });
+
   it("withdraws confirmation when both times are wrong", async () => {
     const { m, confirmGoLiveClock } = await checkClock(0);
-    await userEvent.click(m.find("button.wrong"));
-    expect(m.el.shadowRoot!.textContent).toContain("Please correct the time on this device");
+    await userEvent.click(m.find('wt-button[variant="link"]'));
+    expect(m.find("p").textContent).toContain("Please correct the time on this device");
+    expect(m.find('wt-button[variant="link"]')).toBeNull();
+    await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
     expect(choice(m).textContent!.trim()).toBe("Check again");
     await userEvent.click(choice(m));
     await vi.waitFor(() => expect(choice(m).textContent!.trim()).toBe("Confirm the time"));
@@ -460,15 +497,18 @@ describe("stopped when the page opens", () => {
   });
 
   it.each([
-    ["same_machine", "This screen is the box itself"],
+    ["same_machine", cannot("This screen is on the box itself, so it cannot confirm the time.")],
     ["boot_unavailable", "The box could not check its time."],
-    ["differs", "The box's time is wrong."],
+    ["differs", cannot("The two times do not match.")],
   ])("keeps the form closed after %s", async (result, message) => {
     const { m } = await checkClock(0, result);
     await userEvent.click(choice(m));
     await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(message));
     expect(button(m)).toBeNull();
-    expect(choice(m).textContent!.trim()).toBe("Check again");
+    if (result === "same_machine") {
+      expect(choice(m)).toBeNull();
+      expect(m.find('wt-button[variant="link"]')).toBeNull();
+    } else expect(choice(m).textContent!.trim()).toBe("Check again");
   });
 
   it("says only why, with Cancel and the choice, and sends nothing", async () => {
