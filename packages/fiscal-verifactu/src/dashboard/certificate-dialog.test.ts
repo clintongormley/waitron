@@ -1256,7 +1256,7 @@ it("shows a personal holder on the card and keeps the saved name in Change", asy
   expect(save(dialog).disabled).toBe(true);
 });
 
-it("omits Issued to when the installed holder is unknown", async () => {
+it("shows Valid until without Issued to when the installed holder is unknown", async () => {
   const installed = { ...view().installed!, organisation: null, taxId: null };
   const { dialog } = await open({ details: true, reads: [async () => view({ installed })] });
   expect(q(dialog, "dl")).toBeNull();
