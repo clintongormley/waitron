@@ -1,4 +1,4 @@
-import { restartDialog } from "./restart-dialog.js";
+import { RestartWait, restartDialog } from "./restart-dialog.js";
 import {
   capturePhoneLink,
   closePhoneWindow,
@@ -115,7 +115,6 @@ import type { StringKey } from "./i18n/strings.js";
 // kit's untyped resolver: a module's label keys are not in the app's `StringKey` union.
 import {
   CALENDAR_OWN_VIEW_IDS,
-  isUnreachableReadError,
   contributedScreens,
   registerCatalogue,
   signInInPlace,
@@ -1355,7 +1354,7 @@ export class DashboardApp extends LitElement {
       if (!this.isConnected || generation !== this.sessionGeneration || read !== this.#sessionRead)
         return;
       const code = codeOf(error);
-      if (this.safeEnd === "done" && isUnreachableReadError(error)) {
+      if (this.safeEnd === "done" && this.#safeRestart.away(error)) {
         this.#afterSafeRestart();
         return;
       }
@@ -1421,7 +1420,8 @@ export class DashboardApp extends LitElement {
     // A plain field: redraw so the screens given a permission see the change.
     this.requestUpdate();
     this.onboardingIntent = me.onboardingIntent;
-    if (this.safeEnd === "done" || !me.safeMode || !me.permissions.includes("node.manage"))
+    if (this.safeEnd === "done" && me.safeMode && !this.#safeRestart.back) this.#afterSafeRestart();
+    else if (this.safeEnd === "done" || !me.safeMode || !me.permissions.includes("node.manage"))
       this.safeEnd = "idle";
     this.safeMode = me.safeMode === true;
     this.simulatedCardPayments = me.simulatedCardPayments;
@@ -2405,6 +2405,7 @@ export class DashboardApp extends LitElement {
     this.safeEnd = "confirm";
   }
 
+  #safeRestart!: RestartWait;
   #afterSafeRestart(): void {
     setTimeout(() => {
       if (this.isConnected && this.safeEnd === "done") void this.#probeSession();
@@ -2415,6 +2416,7 @@ export class DashboardApp extends LitElement {
     this.safeEnd = "busy";
     try {
       await this.api.endSafeMode();
+      this.#safeRestart = new RestartWait();
       this.safeEnd = "done";
       this.#afterSafeRestart();
     } catch (error) {
