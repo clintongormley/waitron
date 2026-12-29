@@ -729,10 +729,10 @@ describe("waitron-restore restore --from-bucket", () => {
 
   // It goes ahead only when --confirm-venue names the copy's tax id exactly.
   it.each([
-    [[], false, "production", ", mode Live"],
+    [[], false, "production", "Live"],
     [["--confirm-venue", "B00000000"], false, null, ""],
-    [["--confirm-venue", "89890001k"], false, "production", ", mode Live"],
-    [["--confirm-venue", "89890001K"], true, "preproduction", ", mode Preparation or demo"],
+    [["--confirm-venue", "89890001k"], false, "production", "Live"],
+    [["--confirm-venue", "89890001K"], true, "preproduction", "Preparation, demo or development"],
   ] as const)(
     "shows the restored venue and, with %j, confirms it: %s (%s)",
     async (flags, confirmed, environment, mode) => {
@@ -749,7 +749,7 @@ describe("waitron-restore restore --from-bucket", () => {
       });
       expect(answer).toBe(confirmed);
       const shown = "the copy in the bucket is: Waitron SL, tax id 89890001K, venue Local";
-      expect(out).toContain(shown + mode);
+      expect(out).toContain(shown + (mode && `, mode ${mode}`));
     },
   );
 

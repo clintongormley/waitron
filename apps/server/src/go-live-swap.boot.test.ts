@@ -278,7 +278,7 @@ it("lets no till connect before live is written down as opened", LONG, async () 
   expect(await sale()).toMatchObject({ fiscalRecords: 1 });
 });
 
-it("deletes practice once live has opened, and then has no such job", LONG, async () => {
+it("deletes practice once live has opened, then has no job on an open disk", LONG, async () => {
   await boxAs("saved");
   await start();
   expect(await sale()).toMatchObject({ fiscalRecords: 1 });
@@ -289,9 +289,9 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
   };
   const usb = { WAITRON_INSTALLATION_ORIGIN: "usb" };
   const requests = { ...boxHostRequests({ socketPath: "/nonexistent/sock" }), diskMasterSlot };
-  const jobs = async (held = async () => {}, synchronised = true) => {
+  const jobs = async (held = async () => {}, synchronised = true, origin = usb) => {
     const clockStatus = async () => clockServiceAnswer(synchronised);
-    const server = await startServer({ ...(await box.boxEnv()), ...usb }, box.env, {
+    const server = await startServer({ ...(await box.boxEnv()), ...origin }, box.env, {
       boxHost: { ...synchronisedBoxHost(), clockStatus },
       boxHostRequests: requests,
     });
@@ -333,7 +333,8 @@ it("deletes practice once live has opened, and then has no such job", LONG, asyn
   expect(host.slots).toEqual([slots[1]]);
   expect(await diskKeys()).toEqual([slots[1]!.split("/")[1]]);
   cleanup.fast = false;
-  expect(await jobs()).not.toContain("go_live.cleanup");
+  const open = { WAITRON_INSTALLATION_ORIGIN: "" };
+  expect(await jobs(undefined, true, open)).not.toContain("go_live.cleanup");
   host.slots.push(slots[0]!);
   await writeFile(at("disk-root/0123456789abcdef"), "left");
   await jobs(() => vi.waitFor(async () => expect(await diskKeys()).toHaveLength(1), 20_000));
