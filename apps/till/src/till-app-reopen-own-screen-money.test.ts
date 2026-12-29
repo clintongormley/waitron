@@ -614,6 +614,22 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     expect(focused()).toBe("steak");
   });
 
+  it("keeps a dish's sheet open through the box's news when nothing has the focus", async () => {
+    const stream = liveReadFixture();
+    const { el, api } = await openFromBills({ readLiveEvents: stream.read });
+    dishOf(el, "Red wine").click();
+    await expect.poll(() => openSheets(el)).toBe(1);
+    await flush(el);
+    (deepActiveElement() as HTMLElement).blur();
+    expect(document.activeElement).toBe(document.body);
+    const reads = api.getBillReopening!.mock.calls.length;
+    box.bill = { ...box.bill, revision: 7 };
+    news(stream);
+    await expect.poll(() => api.getBillReopening!.mock.calls.length).toBeGreaterThan(reads);
+    await flush(el);
+    expect(openSheets(el)).toBe(1);
+  });
+
   it("puts the focus on the title once this till has made a dish free", async () => {
     const { el } = await openFromBills(discounts());
     await giveFree(el, "Red wine");

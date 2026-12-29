@@ -16,6 +16,7 @@ import { codeMessage } from "./i18n/codes.js";
 import { t } from "./i18n/t.js";
 import { saleResult } from "../test/party-app-fixture.js";
 import type { TillApp } from "./till-app.js";
+import { ReopenedBillSession } from "./state/reopened-bill-session.js";
 import { expectNoA11yViolations } from "./widgets/test-helpers.js";
 import {
   chooseApprover,
@@ -822,4 +823,13 @@ it("lights Bills under a receipt opened from Bills", async () => {
   const { el } = await openReceipt();
   const lit = [...shell(el).shadowRoot!.querySelectorAll("[data-floor-bar] [aria-current]")];
   expect(lit.map((button) => button.hasAttribute("data-bills"))).toEqual([true]);
+});
+
+it("stops reading its bill once the till leaves the page", async () => {
+  const stop = vi.spyOn(ReopenedBillSession.prototype, "stop");
+  onTestFinished(() => stop.mockRestore());
+  const { el } = await openFromBills();
+  expect(stop).not.toHaveBeenCalled();
+  el.remove();
+  expect(stop).toHaveBeenCalledOnce();
 });
