@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, onTestFinished, vi } from "vitest";
 import { TillApi } from "./api/client.js";
 import type { BillBalance } from "./api/payments-api.js";
 import type { CapabilityFlag } from "./layout.js";
@@ -340,6 +340,19 @@ it.each([
   expect(payButton(el)).toBeNull();
 });
 
+it("offers Pay on the receipt opened from one of the bill's payments", async () => {
+  const { el } = await openReceipt();
+  emit(ticket(el)!, "back-to-find-bill");
+  await expect.poll(() => ticket(el)).toBeNull();
+  emit(bills(el)!, "find-payment-open", {
+    payment: { id: "p0", saleId: "s-101", workingOrderId: "wo-52", state: "received" },
+    found: "",
+  });
+  await expect.poll(() => history(el)?.querySelectorAll("[data-found-payment]").length).toBe(1);
+  expect(label(payButton(el))).toBe("Pay €26.70");
+  expect((await openPay(el)).billName).toBe("S/101");
+});
+
 it("draws Pay 52 px tall, as the rows above it", async () => {
   const { el } = await openReceipt();
   expect(payButton(el)!.getBoundingClientRect().height).toBe(52);
@@ -463,6 +476,36 @@ it("keeps Pay open for the 20.00 left when the answer to a card of 6.70 was lost
   await stillOwes20(el);
   expect(posts).toHaveLength(1);
 });
+
+it.each(["pressing Check again on the receipt after Back", "waiting on Pay"])(
+  "shows Paid, charging once, when the box learns that a card with no answer was taken, by %s",
+  async (way) => {
+    vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+    onTestFinished(() => void vi.useRealTimers());
+    const { el, api, posts } = await openReceipt(() => ({
+      outcome: "timeout",
+      payment: waiting,
+      balance: held,
+    }));
+    await openPay(el);
+    await takeBillPaymentFromDialog(el);
+    await vi.waitFor(() => expect(posts).toHaveLength(1));
+    await expect.poll(() => dialog(el)?.busy).toBe(false);
+    if (way !== "waiting on Pay") await backFromPay(el);
+    const submissionId = posts[0]!.body.submissionId as string;
+    vi.mocked(api.getBillBalance).mockResolvedValue(
+      paidWith(cardPaymentOf({ id: "p2", submissionId, applied: "26.70" })),
+    );
+    if (way === "waiting on Pay") await vi.advanceTimersByTimeAsync(10_000);
+    else {
+      expect(label(payButton(el))).toBe("Check again");
+      payButton(el)!.click();
+    }
+    await expect.poll(() => paidScreen(el)).not.toBeNull();
+    expect(dialog(el)).toBeNull();
+    expect(posts).toHaveLength(1);
+  },
+);
 
 it.each([
   ["its table was opened again", unoffered],
