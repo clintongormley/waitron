@@ -366,7 +366,7 @@ describe("while reads fail or a run is under way", () => {
   it.each([true, false])(
     "asks for an administrator part-way, and carries what went (page drawn anew: %s)",
     async (anew) => {
-      let handed: { value: unknown } | undefined;
+      let handed: { key: string; value: unknown } | undefined;
       const venue = box(refusals(5), (id) => {
         if (!signIn.mock.calls.length && id === "1179-4")
           throw refusal("authorization.not_permitted");
@@ -381,7 +381,8 @@ describe("while reads fail or a run is under way", () => {
         snapshot: () => ({ accountGeneration: 1, authenticated: true, permissions }),
         subscribe: () => () => {},
         signIn,
-        takeHandOver: () => [handed?.value, (handed = undefined)][0],
+        takeHandOver: (key) =>
+          handed?.key === key ? [handed.value, (handed = undefined)][0] : undefined,
       };
       const first = await open(venue, continuation);
       await first.ask();
@@ -392,7 +393,10 @@ describe("while reads fail or a run is under way", () => {
       signIn.mockResolvedValueOnce("stopped");
       await first.send();
       expect(signIn).toHaveBeenCalledExactlyOnceWith(
-        expect.objectContaining({ title: "permission_sign_in.filing" }),
+        expect.objectContaining({
+          permission: "fiscal.remedy",
+          title: "permission_sign_in.filing",
+        }),
       );
       expect(first.window()!.slice(1)).toEqual(asking);
       first.find("again-send").click();
