@@ -7,7 +7,6 @@ import {
   printJobs,
   receiptReprints,
   receiptRollColumns,
-  saleReissues,
   sales,
   withTransaction,
   type Transaction,
@@ -44,6 +43,7 @@ import {
   listedCorrection,
   owesRecordedAdvance,
   owesUndeliveredAdvance,
+  recordReceiptUndelivered,
 } from "./receipt-undelivered.js";
 import { canEmailInvoice } from "./invoice-email-contact.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
@@ -59,6 +59,7 @@ import {
 } from "./receipt-print.js";
 import {
   invoicePrinterOffer,
+  isReissue,
   owesInvoiceMadeFromReceipt,
   printOwedCredit,
 } from "./reissue-credit-delivery.js";
@@ -81,12 +82,7 @@ async function emailsFromFindABill(
   tx: Transaction,
   sale: { id: string; correctsSaleId: string | null },
 ): Promise<boolean> {
-  if (sale.correctsSaleId !== null) return true;
-  const [reissue] = await tx
-    .select({ id: saleReissues.id })
-    .from(saleReissues)
-    .where(eq(saleReissues.invoiceSaleId, sale.id));
-  return reissue !== undefined;
+  return sale.correctsSaleId !== null || (await isReissue(tx, sale.id));
 }
 async function deliveryRequested(
   tx: Transaction,
@@ -139,12 +135,16 @@ export function mountTransactionReceiptApi(
    * `requestKey` of a delivery already made passes, so its repeat is answered once it has gone. */
   async function emailableSale(
     tx: Transaction,
-    session: Parameters<typeof checkZones>[1],
+    session: Parameters<typeof checkZones>[1] & { personId: string },
     id: string,
     requestKey: string,
   ): Promise<string> {
     const sale = await orderlessSale(tx, session, id);
-    if (await owesUndeliveredAdvance(tx, id)) return id;
+    if (await owesUndeliveredAdvance(tx, id)) {
+      // Keeps it tracked once this email ends whatever print it had.
+      await recordReceiptUndelivered(tx, id, session.personId);
+      return id;
+    }
     if ((await listedCorrection(tx, id))?.owed) return id;
     if (await deliveryRequested(tx, id, requestKey)) return id;
     if (!deliversAsFullInvoice(sale))
@@ -505,6 +505,7 @@ export function mountTransactionReceiptApi(
             printers: async () => printer,
             personId: session.personId,
             language,
+            exceptMoved: true,
           });
           if (original === "not_queued") return;
           if (original !== "exists") {

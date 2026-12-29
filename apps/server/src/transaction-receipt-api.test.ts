@@ -1888,6 +1888,38 @@ it("emails a correction whose email failed again to the same address", async () 
     }),
   ).toMatchObject({ status: 200, json: { designation: "original", status: "queued" } });
 });
+it.each([
+  ["correction", () => refundCorrection(null)],
+  [
+    "credit",
+    async () => (await seedReissuedReceipt(venue, await parked(venue, "Small beer"))).credit.saleId,
+  ],
+] as const)(
+  "emails a %s waiting at a switched-off printer, and prints its original once that email failed",
+  async (_, made) => {
+    const app = await emailingApp();
+    const id = await made();
+    await originalPrint(id, "queued");
+    const switched = (active: boolean) =>
+      venue.db.update(printers).set({ active }).where(eq(printers.id, venue.printerId));
+    await switched(false);
+    const path = deliveriesPath(id);
+    expect((await get(id)).json).toMatchObject({ deliveryTracked: true });
+    const offered = await send(app, venue.cookie, "GET", path);
+    expect(offered.json.actions).toMatchObject({ email: { designation: "original" } });
+    expect((await send(app, venue.cookie, "POST", path, emailTo())).status).toBe(200);
+    expect(await alertsOf(venue, id)).toEqual([]);
+    const ended = { status: "failed", lastError: "print_job.moved" };
+    const printsOf = async () => (await jobs()).prints.filter((job) => job.saleId === id);
+    expect(await printsOf()).toMatchObject([ended]);
+
+    await mailEnds(venue, "failed", id);
+    await switched(true);
+    expect(await alertsOf(venue, id)).toEqual(["failed"]);
+    expect((await reprint(id)).status).toBe(200);
+    expect(await printsOf()).toMatchObject([ended, { status: "queued", receiptCopy: false }]);
+  },
+);
 it("emails a listed credit of a receipt made a full invoice", async () => {
   const app = await emailingApp();
   const { credit } = await seedReissuedReceipt(venue, await parked(venue, "Small beer"));
