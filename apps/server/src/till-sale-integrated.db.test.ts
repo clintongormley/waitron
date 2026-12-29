@@ -34,8 +34,6 @@ import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import { openFilingCase, recordCaseEvent } from "@waitron/fiscal-verifactu/src/filing-cases.js";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { hashPassword, hashPin, loginWithPin } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
 import {
   invoiceSeries,
@@ -64,7 +62,7 @@ import { StripeTerminalProvider } from "@waitron/payments-stripe";
 import { FakeStripe } from "@waitron/payments-stripe/src/testing/fake-stripe.js";
 import { deploymentEnvironment } from "./config.js";
 import type { Logger } from "./logger.js";
-import { ALL_MODULES, VENUE_SERVICE } from "./modules.js";
+import { VENUE_SERVICE } from "./modules.js";
 import type { OrderFlow } from "./testing/bill-payment-fixture.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
 import type { ServiceMode } from "@waitron/module";
@@ -92,6 +90,7 @@ import {
   deviceRequestCfg,
 } from "./testing/session-device.js";
 import { withoutRefundNeeds } from "./testing/refund-advice.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 /** `quantity` of one offer as request lines of at most {@link PORTIONS_AT_ONCE}, the most
  * `refuseTooManyPortions` lets one line expand into. */
@@ -174,35 +173,13 @@ interface SeededVenue {
 /** A fresh venue with one "Coffee" (each, 1.50 gross) product offered in the counter
  * zone under `orderFlow`. */
 async function setupVenue(orderFlow: OrderFlow = "prepay"): Promise<SeededVenue> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+    },
+  });
 
   const cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));
   const rows = await suite.db.select().from(departments);

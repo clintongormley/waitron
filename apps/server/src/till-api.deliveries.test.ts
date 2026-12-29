@@ -34,8 +34,6 @@ import {
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 
-import { planVenue } from "@waitron/provisioning";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import {
   MAX_DELIVERY_ATTEMPTS,
   columnsFor,
@@ -59,7 +57,6 @@ import {
 import { nifWithControlLetter } from "@waitron/fiscal-verifactu/src/testing/seed.js";
 import { deploymentEnvironment } from "./config.js";
 import { readSettledTicket } from "./till-sale.js";
-import { ALL_MODULES } from "./modules.js";
 import { mountTillApi } from "./till-api.js";
 import { mountDeviceApi } from "./device-api.js";
 import { createPairingMode } from "./pairing-mode.js";
@@ -87,6 +84,7 @@ import { invoiceMail } from "./invoice-mail.js";
 import { runMailPass } from "./mail-sender.js";
 import type { ReceiptDocumentInput } from "./receipt-document.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 const LOCALE = "es-ES";
 const suite = useVenueDb({
@@ -148,35 +146,14 @@ const NO_EMAIL = NO_DRAWER.filter((flag) => !EMAILS.some((action) => action === 
 
 async function venue(): Promise<Venue> {
   nifCounter += 1;
-  const result = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nifWithControlLetter(65_000_000 + nifCounter),
-        legalName: "Deli Invoices SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const result = await provisionTestVenue(suite.db, {
+    taxId: nifWithControlLetter(65_000_000 + nifCounter),
+    legalName: "Deli Invoices SL",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+    },
+  });
   const cfg: TradingContext = {
     nodeId: brandNodeId(result.nodeId),
     locale: LOCALE,

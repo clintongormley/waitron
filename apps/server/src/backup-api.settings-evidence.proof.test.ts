@@ -27,8 +27,6 @@ import {
 } from "@waitron/credentials";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { planVenue } from "@waitron/provisioning";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import {
   ARCHIVE_PURPOSE,
@@ -52,6 +50,7 @@ import { ALL_MODULES } from "./modules.js";
 import { RECOVERY_FILES } from "./state-secrets.js";
 import { STREAM_PURPOSE, writeStreamSettings } from "./stream-host.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 // Lets one case make the record's read throw a settings error whose params no stored record can
 // produce; every other call is the real one.
@@ -277,35 +276,14 @@ async function snapshot(sc: Scenario, sup: BackupSupervisor, folders: string[]):
 }
 
 async function setupVenue(): Promise<void> {
-  await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "76000002K",
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["es-ES"],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: fixturePinHash("1234"),
-          passwordHash: fixturePasswordHash("dashPass123"),
-          email: "admin@x.com",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  await provisionTestVenue(suite.db, {
+    taxId: "76000002K",
+    admin: {
+      pinHash: fixturePinHash("1234"),
+      passwordHash: fixturePasswordHash("dashPass123"),
+      email: "admin@x.com",
+    },
+  });
   cookies = await withTransaction(suite.db, async (tx) => {
     const start = async (role: "manager" | "staff") => {
       const [inserted] = await seedPersons(tx, {
