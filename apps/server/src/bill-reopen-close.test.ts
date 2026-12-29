@@ -71,6 +71,7 @@ import {
   printed,
   reopenInPlace,
   revisionOf,
+  split,
 } from "./testing/split-after-print-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { offerProducts } from "./testing/zone-offers.js";
@@ -1466,5 +1467,30 @@ describe("A reopened bill closed with more paid than its new total", () => {
     ok(left);
     expect(left.json).toMatchObject({ state: "open" });
     await settled.expectHeldOverpaid(tabId, "5.00");
+  });
+});
+
+describe("Reopen bill asked from Pay, naming the bill's revision", () => {
+  const splitAt = (billId: string, expectedRevision: number) =>
+    split(venue, billId, venue.cookie, venue.app, { expectedRevision });
+
+  it("refuses a bill reopened, changed and printed since, and takes one that has not moved", async () => {
+    const { tabId } = await printedBill(TORTE, "Croquettes");
+    const asked = await billRevisionOf(venue, tabId);
+    await reopen(tabId);
+    await giveAway(tabId, "Croquettes");
+    ok(await close(tabId, "print"));
+    const now = await billRevisionOf(venue, tabId);
+    const was = filed();
+
+    expect(refusal(await splitAt(tabId, asked))).toEqual({
+      status: 409,
+      code: "working_order.out_of_date",
+      params: { workingOrderId: tabId, revision: now },
+    });
+    expect(filed()).toEqual(was);
+    expect(await statusOf(venue, tabId)).toBe("placed");
+
+    ok(await splitAt(tabId, now));
   });
 });

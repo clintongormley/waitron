@@ -84,7 +84,7 @@ export class CancelCredit {
     if (party === null || bill === undefined || this.host.cancelCrediting !== null) return;
     const opening: CancelCrediting = {
       id: ++this.#cancelCreditings,
-      ...(paymentWay === undefined ? {} : { paymentWay }),
+      ...(paymentWay === undefined ? {} : { paymentWay, revision: bill.revision }),
       partyId: party.id,
       workingOrderId,
       invoiceNumber: bill.invoiceNumber ?? null,
@@ -200,6 +200,7 @@ export class CancelCredit {
       answer = await this.host.api.splitAfterPrint(open.workingOrderId, {
         signal: limit.signal,
         stopUnserved,
+        expectedRevision: open.revision,
       });
     } catch (error) {
       if (this.host.copiedBills.refused(error, open.workingOrderId)) return this.close();

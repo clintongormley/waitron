@@ -645,12 +645,14 @@ export class OrdersApi extends FloorApi {
     id: string,
     options: ReadOptions & {
       stopUnserved?: true;
+      expectedRevision?: number;
       to?: MoveBillTarget;
       revisions?: ReopenRevisions;
     } = {},
   ): Promise<ReopenAnswer> {
-    const { stopUnserved, to, revisions } = options;
+    const { stopUnserved, expectedRevision, to, revisions } = options;
     const body = {
+      ...(expectedRevision === undefined ? {} : { expectedRevision }),
       ...(stopUnserved ? { stopUnserved: true } : {}),
       ...(to === undefined ? {} : { to, ...revisions }),
     };

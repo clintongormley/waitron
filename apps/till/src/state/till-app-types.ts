@@ -331,6 +331,8 @@ export interface ReopenedPaymentWay {
 export interface CancelCrediting {
   id: number;
   paymentWay?: ReopenedPaymentWay;
+  /** The bill's revision when Pay asked; only Pay's question sends it. */
+  revision?: number;
   partyId: string;
   workingOrderId: string;
   invoiceNumber: string | null;

@@ -1,6 +1,13 @@
 import { and, asc, eq, inArray, isNotNull, isNull } from "drizzle-orm";
 import { correctionTargetsFor, readWaitingCustomers } from "@waitron/core";
-import { billReopenings, parties, sales, unpaidDepartures, type Transaction } from "@waitron/db";
+import {
+  billReopenings,
+  parties,
+  sales,
+  unpaidDepartures,
+  workingOrders,
+  type Transaction,
+} from "@waitron/db";
 import { AppError, saleId as brandSaleId, type SaleId, type TableSignal } from "@waitron/shared";
 import "./errors.js";
 
@@ -107,4 +114,23 @@ export async function readBillsToCorrect(
       ...(files && { files }),
     };
   });
+}
+
+/** The bill `id`'s party, once its revision is `expectedRevision`. */
+export async function requireRevisionOf(
+  tx: Transaction,
+  id: string,
+  expectedRevision: number,
+): Promise<{ partyId: string | null }> {
+  const [bill] = await tx
+    .select({ revision: workingOrders.revision, partyId: workingOrders.partyId })
+    .from(workingOrders)
+    .where(eq(workingOrders.id, id));
+  if (bill === undefined) throw new AppError("working_order.not_found", { workingOrderId: id });
+  if (bill.revision !== expectedRevision)
+    throw new AppError("working_order.out_of_date", {
+      workingOrderId: id,
+      revision: bill.revision,
+    });
+  return { partyId: bill.partyId };
 }

@@ -1,7 +1,6 @@
 import type { Hono } from "hono";
-import { eq } from "drizzle-orm";
 import { readWaitingCustomers, withIssuanceTransaction, type WaitingCustomer } from "@waitron/core";
-import { withTransaction, workingOrders, type Transaction } from "@waitron/db";
+import { withTransaction, type Transaction } from "@waitron/db";
 import type { PinThrottle } from "@waitron/identity";
 import { readRawJsonBody, requireBodyUuid, requireEnum } from "@waitron/server-kit";
 import { AppError } from "@waitron/shared";
@@ -17,6 +16,7 @@ import {
   requireReceiptPrinter,
   type ReopenCloseHow,
 } from "./bill-reopen-close.js";
+import { requireRevisionOf } from "./bill-reopen-state.js";
 import { assertBillHasNoUnsent } from "./bill-unsent.js";
 import { readEmailNow } from "./corrective-delivery.js";
 import { assertMayReopenPrinted, assertProfileAction } from "./device-session.js";
@@ -215,22 +215,3 @@ const CLOSE_HOW = {
   print: "printed",
   email: "emailed",
 } as const satisfies Record<string, ReopenCloseHow>;
-
-/** The bill `id`'s party, once its revision is `expectedRevision`. */
-async function requireRevisionOf(
-  tx: Transaction,
-  id: string,
-  expectedRevision: number,
-): Promise<{ partyId: string | null }> {
-  const [bill] = await tx
-    .select({ revision: workingOrders.revision, partyId: workingOrders.partyId })
-    .from(workingOrders)
-    .where(eq(workingOrders.id, id));
-  if (bill === undefined) throw new AppError("working_order.not_found", { workingOrderId: id });
-  if (bill.revision !== expectedRevision)
-    throw new AppError("working_order.out_of_date", {
-      workingOrderId: id,
-      revision: bill.revision,
-    });
-  return { partyId: bill.partyId };
-}
