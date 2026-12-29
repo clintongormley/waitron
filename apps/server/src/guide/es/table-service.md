@@ -1612,6 +1612,13 @@ Mientras hay un pago con tarjeta o una devolución en curso, no puedes cambiar n
 cierra, la cuenta dice **Reabierta** en la lista **Abiertas** de **Cuentas**: tócala para continuar. El ticket de
 un pedido de mostrador no ofrece **Reabrir cuenta**.
 
+En **Cuentas**, **Ticket corregido por imprimir** o **Factura corregida por imprimir** junto a la cuenta significa que
+solo falta cerrarla.
+
+Cuando cierras la cuenta con los botones de su pantalla, o una devolución que haces ahí la cierra al momento, se
+abre su ticket. Una línea encima dice adónde va el ticket o la factura corregidos, o que no ha cambiado nada. Si el
+documento no se ha podido enviar, el punto de venta lo indica.
+
 ## Responder «¿Ha pagado esta mesa?» {#copied-bill}
 
 Tras un traspaso de emergencia o una restauración, este servidor arranca con una copia de los datos

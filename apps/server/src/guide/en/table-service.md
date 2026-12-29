@@ -1548,6 +1548,13 @@ While a card payment or refund on the bill is under way, you cannot change or cl
 bill says **Reopened** in the **Open** list in **Bills**: tap it to carry on. The receipt of a Counter order does
 not offer **Reopen bill**.
 
+In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
+closing.
+
+When you close the bill with the buttons on its screen, or a refund you make there closes it straight away, its
+receipt opens. A line above it says where the corrected receipt or invoice is going, or that nothing changed. If
+the document could not be sent, the till says so.
+
 ## Answer "Has this table paid?" {#copied-bill}
 
 After an emergency switch or a restore, this box starts from a copy of the old box's data. A bill
