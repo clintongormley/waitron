@@ -1227,18 +1227,23 @@ in `return-every-dish-off.test.ts`, the old box took 10.00 off. The new box cred
 goes on a new bill. Reopening an already empty bill and pressing Print does not do this.
 A closed bill at zero can still have amounts left at different VAT rates. In the late-record
 example in the same test, Reopen refuses with 10.00 at one rate and −10.00 at the other.
+The wrong amounts at those rates remain filed. This change does not repair them.
 
 When one box made a full invoice and the other corrected the receipt, Print can now refuse
 a close that would leave the receipt at −10.00. Paying a second bill can also fail when it
 has dishes moved from the first and payment needs the first to close.
 In the 42.00 example with a 10.00 credit here and a full invoice there, removing a further 6.00 and
 printing left 16.00 with the simulated agency instead of 26.00. Removing the rest and refunding
-42.00 left the bill open. In a separate trial, keeping the money as a tip also left it open.
+42.00 left the bill open with 16.00 still at the simulated agency. In a separate trial without
+the 6.00 removal, guests got 42.00 back while the simulated agency still held 32.00. Keeping the
+money as a tip also left the bill open.
 With 10.00 goodwill there and the full invoice here, taking 10.00 of food
 off left the right 22.00. Removing the rest left the bill open and the refund was refused.
 
 When only a change of customer details came back, cancelling every dish in the 37.00 example
-in `return-old-box-corrected.test.ts` left the bill open. Moving them to another bill closed it at zero.
+in `return-old-box-corrected.test.ts` left the bill open. The other test moved every row in the
+database, including the cancelled salad, before Print closed the bill at zero. It did not use
+the till's Move action.
 
 **With dishes left**, an unchanged close can file nothing. The comparison starts at the switch for
 a bill open then and at this reopening for a closed bill (watcher, 26 December 2026). A dish that never got a receipt row, such as a
