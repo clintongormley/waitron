@@ -52,13 +52,8 @@ import {
   readInvoiceDeliveriesFor,
   readSendingPagePrinters,
 } from "./invoice-delivery-status.js";
-import {
-  leftUnpaidByStaff,
-  listableDocument,
-  neitherVoidedNorReissued,
-  noCompletedOriginal,
-  exhaustedReceipt,
-} from "./owed-receipts.js";
+import { leftUnpaidByStaff, noCompletedOriginal, exhaustedReceipt } from "./owed-receipts.js";
+import { listableDocument, neitherVoidedNorReissued } from "./receipt-stands.js";
 import { emailTransportNow } from "./corrective-delivery.js";
 import { latestNextAttempt } from "./invoice-delivery.js";
 import { listedWithoutOrder } from "./orders-list.js";

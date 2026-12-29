@@ -7,8 +7,9 @@ import { recordUnsentInvoiceDelivery } from "./invoice-delivery.js";
 import { readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
 import { optionalDocument } from "./optional-document.js";
-import { neitherVoidedNorReissued, UNDELIVERED_KEY } from "./owed-receipts.js";
+import { UNDELIVERED_KEY } from "./owed-receipts.js";
 import { deviceMayPrintReceipts, printerLookup, type PrinterLookup } from "./receipt-print.js";
+import { neitherVoidedNorReissued } from "./receipt-stands.js";
 import {
   queueOriginal,
   saleReceiptLookup,

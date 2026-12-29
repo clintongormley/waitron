@@ -283,6 +283,7 @@ export function mountPrintAgentRoutes(
           agentId,
           {
             visibleKeys,
+            layOut: deps.layOutSaleReceipt,
           },
           deps.now?.(),
         );

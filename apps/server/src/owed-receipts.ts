@@ -23,9 +23,7 @@ import {
   isReceiptPrinter,
   printers,
   printJobs,
-  saleReissues,
   sales,
-  saleVoids,
   unpaidDepartures,
   withTransaction,
 } from "@waitron/db";
@@ -54,6 +52,7 @@ import { RECEIPT_OUT_OF_DATE, type LayOutSaleReceipt } from "./receipt-print.js"
 import type { FiscalBackend } from "@waitron/fiscal";
 import { queueOriginal, savedElsewhere, usedInvoiceDelivery } from "./staged-invoice-printer.js";
 import { queueOwedOriginal } from "./till-sale.js";
+import { neitherVoidedNorReissued } from "./receipt-stands.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 import { readTransactionReceipt } from "./transaction-receipt.js";
 import type { OriginConfig, TradingContext } from "./trading-context.js";
@@ -63,62 +62,11 @@ const laterOriginal = alias(printJobs, "owed_later_original");
 const undeliveredRecord = alias(invoiceDeliveries, "owed_undelivered_record");
 const completedPrint = alias(printJobs, "owed_completed_print");
 const completedPrinter = alias(printers, "owed_completed_printer");
-const reissuedReplacement = alias(sales, "owed_reissued_replacement");
-const reissueCredit = alias(sales, "owed_reissue_credit");
 const waitingPrint = alias(printJobs, "owed_waiting_print");
 const waitingPrinter = alias(printers, "owed_waiting_printer");
 
 /** With the sale's id, the request key of the delivery recording that its receipt went out no way. */
 export const UNDELIVERED_KEY = "undelivered:";
-
-/**
- * Neither voided nor made a full invoice, whose customer gets the full invoice instead: a receipt
- * made one, or that receipt's replacement filed before it was, which the full invoice's credit
- * cancelled. A replacement filed afterwards is a document of its own, still owed. A void of the
- * receipt does not count for its replacement. `saleId` names `sales.id` or a column equal to it.
- */
-export function neitherVoidedNorReissued(q: Transaction, saleId: SQLiteColumn): SQL {
-  return and(
-    notExists(
-      q
-        .select({ one: sql`1` })
-        .from(saleVoids)
-        .where(eq(saleVoids.saleId, saleId)),
-    ),
-    notExists(
-      q
-        .select({ one: sql`1` })
-        .from(saleReissues)
-        .where(eq(saleReissues.originalSaleId, saleId)),
-    ),
-    notExists(
-      q
-        .select({ one: sql`1` })
-        .from(reissuedReplacement)
-        .innerJoin(
-          saleReissues,
-          eq(saleReissues.originalSaleId, reissuedReplacement.correctsSaleId),
-        )
-        .innerJoin(reissueCredit, eq(reissueCredit.id, saleReissues.creditSaleId))
-        .where(
-          and(
-            eq(reissuedReplacement.id, saleId),
-            eq(reissuedReplacement.replacesOriginal, true),
-            // Filing order, which the box's clock does not reorder.
-            sql`${reissuedReplacement}.rowid < ${reissueCredit}.rowid`,
-          ),
-        ),
-    ),
-  )!;
-}
-
-/**
- * A full invoice, or any other document {@link neitherVoidedNorReissued} keeps. `saleId` names
- * `sales.id` or a column equal to it, and the caller's query has `sales` in its FROM.
- */
-export function listableDocument(q: Transaction, saleId: SQLiteColumn): SQL {
-  return or(deliversAsFullInvoiceSql(), neitherVoidedNorReissued(q, saleId))!;
-}
 
 /**
  * Whether a person's unpaid departure left the sale's bill owing, which delivered its receipt then.

@@ -12,6 +12,7 @@ type SaleDocument =
   | "sendFiledReplacement"
   | "reserveStagedInvoiceDelivery"
   | "refreshWaitingOriginal"
+  | "markPossibleCopy"
   | "releaseCollectionNumber"
   | "recordReceiptUndelivered"
   | "enqueueDepartureReceipt"

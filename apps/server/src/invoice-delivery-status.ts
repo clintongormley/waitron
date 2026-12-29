@@ -16,8 +16,9 @@ import { AppError } from "@waitron/shared";
 import type { InvoiceDelivery } from "./invoice-delivery.js";
 import { type OriginalReceiptPrint, readOriginalReceiptPrints } from "./receipt-print.js";
 import { deliversAsFullInvoice } from "./invoice-selection.js";
-import { listableDocument, originalsEmailMayEnd } from "./owed-receipts.js";
+import { originalsEmailMayEnd } from "./owed-receipts.js";
 import type { PageTestPages } from "./page-test-pages.js";
+import { listableDocument } from "./receipt-stands.js";
 
 export const invoiceDeliveryAttemptColumns = {
   ...getTableColumns(invoiceDeliveries),

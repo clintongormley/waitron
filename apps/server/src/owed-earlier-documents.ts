@@ -5,13 +5,13 @@ import { saleId as brandSaleId, type SaleId } from "@waitron/shared";
 import { optionalDocument } from "./optional-document.js";
 import { endInvoicePrintDeliveries } from "./invoice-print.js";
 import {
-  listableDocument,
   movablePrintsOf,
   noCompletedPrint,
   noDeliveryDoneOrUnderway,
   originalsEmailMayEnd,
   printMayStillCome,
 } from "./owed-receipts.js";
+import { listableDocument } from "./receipt-stands.js";
 import { recordReceiptUndelivered } from "./receipt-undelivered.js";
 
 /**

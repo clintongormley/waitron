@@ -195,12 +195,13 @@ export function mountPrintApi(app: Hono, deps: PrintApiDeps, log: Logger): void 
     signal.addEventListener("abort", end, { once: true });
     deps.stopping?.addEventListener("abort", end, { once: true });
     let lastClaimAt: number;
+    const layOut = deps.layOutSaleReceipt;
     const claim = () => {
       lastClaimAt = Date.now();
       return withTransaction(deps.db, (tx) =>
         ended
           ? Promise.resolve([])
-          : claimInvoicePrintJobs(tx, agentId, { visibleKeys }, deps.now?.()),
+          : claimInvoicePrintJobs(tx, agentId, { visibleKeys, layOut }, deps.now?.()),
       );
     };
     try {
