@@ -562,10 +562,9 @@ export class EmailScreen extends LitElement {
         ? this.#renderInboxPanel()
         : this.#firstRead.render("email-inbox-loading");
     const local = inbox.mode === "local_capture";
+    const paused = this.safeMode && !local && inbox.mode !== "smtp";
     return html`
-      <p class="status" data-test=${local ? "local-capture" : inbox.mode}>
-        ${t(this.safeMode && !local && inbox.mode !== "smtp" ? "mode.safe.off" : `email.${inbox.mode}`)}
-      </p>
+      ${paused ? (this.canManage ? nothing : html`<p>Waitron Cloud · <span>${t("mode.safe.off")}</span></p>`) : html`<p class="status" data-test=${local ? "local-capture" : inbox.mode}>${t(`email.${inbox.mode}`)}</p>`}
       ${this.#renderInboxPanel()}
       ${
         local && this.canReadCaptured

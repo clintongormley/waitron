@@ -386,7 +386,11 @@ export class ModulesScreen extends LitElement {
     return text(row.enabled ? "modules.enabled" : "modules.disabled");
   }
   #restartPending(row: ModuleRow) {
-    if (this.safeMode && row.enabled && ["bookings", "payments"].includes(row.id))
+    if (
+      this.safeMode &&
+      row.enabled &&
+      (row.category === "card-provider" || ["bookings", "payments"].includes(row.id))
+    )
       return html`<span part="switch-reason">${t("mode.safe.off")}</span>`;
     return row.applied !== undefined && row.applied !== row.enabled
       ? html`<span part="switch-reason">${text("modules.restart_pending")}</span>`

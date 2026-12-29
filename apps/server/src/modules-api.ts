@@ -31,6 +31,7 @@ export function mountModulesApi(
     db: Database;
     modules: readonly WaitronModule[];
     enabled: readonly string[];
+    safeMode?: boolean;
     providers: readonly CardProviderContribution[];
     isPrimary: () => boolean;
     migrationsRoot: string | null;
@@ -61,7 +62,9 @@ export function mountModulesApi(
           id: provider.providerId,
           category: "card-provider",
           enabled:
-            deps.enabled.includes("payments") &&
+            (deps.safeMode
+              ? modules.doc.modules["payments"] !== false
+              : deps.enabled.includes("payments")) &&
             payments.doc.providers[provider.providerId] !== false,
           revision: payments.revision,
         })),

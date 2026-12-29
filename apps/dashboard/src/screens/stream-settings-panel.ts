@@ -186,7 +186,6 @@ export class StreamSettingsPanel extends LitElement {
 
   @property({ attribute: false }) scheduled?: BackupStatusView;
   @property({ attribute: false }) behind?: AlertView;
-  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) api!: DashboardApi;
   /** Opens the form that changes the location, once the settings have loaded. */
   @property({ type: Boolean }) openRequested = false;
@@ -568,11 +567,6 @@ export class StreamSettingsPanel extends LitElement {
     if (!s.isPrimary) {
       return html`<div class="box"><p data-test="not-primary">${t("stream.not_primary")}</p></div>`;
     }
-    if (this.safeMode && s.status.toCloud)
-      return html`<div class="box">
-        <p>Waitron Cloud</p>
-        <p>${t("mode.safe.off")}</p>
-      </div>`;
     const detail = continuousDetail(s, this.behind, this.scheduled);
     const connect = detail.fault?.action === "connect_cloud";
     const cloudAction = connect || detail.fault?.action === "open_cloud";

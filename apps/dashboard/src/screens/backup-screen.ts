@@ -936,7 +936,6 @@ export class BackupScreen extends LitElement {
   #renderStream(): TemplateResult {
     return html`<div class="page">
       <dashboard-stream-settings
-        .safeMode=${this.safeMode}
         .behind=${this.behind}
         .scheduled=${this.status}
         .api=${this.api}
@@ -986,7 +985,7 @@ export class BackupScreen extends LitElement {
   }
 
   #renderPlaces(s: BackupStatusView): TemplateResult | typeof nothing {
-    const places = placeRows(s);
+    const places = placeRows(s, undefined, this.safeMode);
     if (places.length === 0) return nothing;
     const stopped = notMade(s);
     return html`<section class="box places">

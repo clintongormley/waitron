@@ -10648,62 +10648,57 @@ describe("dashboard-app: session signals", () => {
 });
 
 describe("dashboard-app: optional pages", () => {
-  it.each([
-    "payments",
-    "cloud",
-    "bookings",
-    "ways-to-order",
-    "modules",
-    "backup",
-    "backup/view/scheduled",
-    "backup/view/continuous",
-    "email",
-    "smtp",
-  ])("explains %s in safe mode without reporting a fault", async (screen) => {
+  const pages =
+    "payments cloud bookings ways-to-order modules backup backup/view/scheduled invalid email smtp";
+  it.each(pages.split(" "))("explains %s in safe mode", async (screen) => {
     const collection = DASHBOARD_MODULES.find((m) => m.collection)!.collection!;
     const before = collection.available;
     collection.available = true;
-    onTestFinished(() => {
-      collection.available = before;
-    });
-    const { frontReads, STATES, stream } = await import("./testing/backup-answers-fixture.js");
+    onTestFinished(() => void (collection.available = before));
+    const { frontReads, scheduled, place, CLOUD_ENDED } =
+      await import("./testing/backup-answers-fixture.js");
     const mode = screen === "smtp" ? "smtp" : "unconfigured";
-    const route = screen === "smtp" ? "email" : screen;
+    const route = ["smtp", "invalid"].includes(screen) ? "email" : screen;
     history.replaceState(null, "", "/" + route);
+    const settings = screen === "invalid" ? { server: "smtp.test" } : null;
     const stopped = { category: "module", enabled: true, applied: false };
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
-        ...frontReads({
-          ...STATES["cloud-disconnected"],
-          stream: stream({ state: "off", toCloud: true }),
-        }),
+        ...frontReads({ status: scheduled([place("cloud", CLOUD_ENDED)], { cloud: true }) }),
         getMe: async () => ({
           ...meResponse,
           sessionDefault: "en-GB",
           safeMode: true,
+          stoppedModules: screen === "cloud" ? [] : ["bookings", "payments"],
           modules: ["venue-service"],
         }),
-        listModules: async () => ["bookings", "payments"].map((id) => ({ id, ...stopped })),
+        listModules: async () => [
+          ...["bookings", "payments"].map((id) => ({ id, ...stopped })),
+          { id: "stripe", category: "card-provider", enabled: true },
+        ],
         listPaymentProviders: async () => [],
-        listReaders: async () => [],
         getEmailInbox: async () => ({ mode, count: 0, messages: [] }),
-        getEmailSettings: async () => ({ mode, editable: true, settings: null }),
+        getEmailSettings: async () => ({ mode, editable: true, settings }),
         getEmailFailures: async () => null,
       }),
       request: async () => new Promise<never>(() => {}),
     });
     await flush(el);
     expect(navItem(el, route.split("/")[0]!)?.getAttribute("aria-current")).toBe("page");
+    if (screen === "backup") expect(page.getByText(t("backup.run_now")).elements()).toHaveLength(0);
+    if (screen === "cloud") expect(navItem(el, "bookings")).toBeNull();
     const off = page.getByText("Off in safe mode.", { exact: true });
-    if (screen === "smtp") {
-      await expect.element(page.getByText(t("email.smtp"))).toBeVisible();
+    if (route === "email" && screen !== "email") {
+      const key = screen === "smtp" ? "email.smtp" : "email.settings.invalid_sender";
+      await expect.element(page.getByText(t(key))).toBeVisible();
       expect(off.elements()).toHaveLength(0);
       return;
     }
     await expect.element(off.first(), { timeout: 1500 }).toBeVisible();
-    if (screen === "backup") expect(off.elements()).toHaveLength(2);
+    const heading = el.shadowRoot!.querySelector("main h1");
+    if (heading) expect(getComputedStyle(heading).marginTop).toBe("0px");
     if (screen === "modules") {
-      expect(off.elements()).toHaveLength(2);
+      expect(off.elements()).toHaveLength(3);
       expect(page.getByText("Waiting for restart").elements()).toHaveLength(0);
     }
     for (const key of ["backup.fault.cloud_disconnected.first", "email.unconfigured"] as const)

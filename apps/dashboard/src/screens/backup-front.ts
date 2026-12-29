@@ -180,11 +180,8 @@ export class BackupFrontPage extends LitElement {
   }
 
   #front(): BackupFront | undefined {
-    return backupFaults({
-      ...this.answers,
-      safeMode: this.safeMode,
-      demo: this.onboardingIntent === "demo",
-    });
+    const demo = this.onboardingIntent === "demo";
+    return backupFaults({ ...this.answers, safeMode: this.safeMode, demo });
   }
 
   #retry(): Promise<unknown> {
@@ -345,8 +342,10 @@ export class BackupFrontPage extends LitElement {
     if (!status?.isPrimary) return nothing;
     const since = status.activeRun?.startedAt;
     const running = since !== undefined || this.pressed === "run";
+    const places = front.scheduled?.places ?? [];
+    const paused = places.length === 1 && places[0]?.word === "safe";
     const buttons = html`${this.#mend(front.button, { block: "backups", alone: !status.enabled })}${
-      status.enabled
+      status.enabled && !paused
         ? html`<wt-button
             data-test="run-now"
             variant=${front.button?.action === "run_now" && front.button.filled ? "primary" : "secondary"}
@@ -397,10 +396,6 @@ export class BackupFrontPage extends LitElement {
 
   #copyCard({ copy, continuous }: BackupFront): TemplateResult | typeof nothing {
     if (!copy || !continuous) return nothing;
-    if (this.safeMode && this.answers.stream?.status.toCloud)
-      return html`<section class="card">
-        ${this.#row("continuous", t("stream.status.state"), t("mode.safe.off"))}
-      </section>`;
     return html`<section class="card">
       ${this.#says("copy", copy)} ${this.#lone(copy.button)}
       ${continuous.word === "not_configured" ? nothing : this.#continuousRow(continuous)}

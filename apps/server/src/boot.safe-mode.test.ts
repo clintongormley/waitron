@@ -73,7 +73,9 @@ it.each([true, false, "damaged"] as const)(
           headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
         });
         expect(session.status).toBe(200);
-        expect(((await session.json()) as { safeMode?: boolean }).safeMode).toBe(own || undefined);
+        const me = (await session.json()) as { safeMode?: boolean; stoppedModules?: string[] };
+        expect(me.safeMode).toBe(own || undefined);
+        expect.soft(me.stoppedModules?.sort()).toEqual(own ? ["bookings", "payments"] : undefined);
         const equipment = await fetch(base + "/api/device/equipment", { headers: { cookie } });
         expect(equipment.status).toBe(200);
         const { notices } = (await equipment.json()) as { notices: { code: string }[] };
@@ -94,8 +96,12 @@ it.each([true, false, "damaged"] as const)(
           headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
         });
         expect(response.status).toBe(200);
+        const rows = await response.json();
         expect
-          .soft(await response.json())
+          .soft(rows)
+          .toContainEqual(expect.objectContaining({ category: "card-provider", enabled: true }));
+        expect
+          .soft(rows)
           .toEqual(
             expect.arrayContaining(
               ["bookings", "payments"].map((id) =>

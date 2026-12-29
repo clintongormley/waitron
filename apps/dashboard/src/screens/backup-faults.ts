@@ -307,9 +307,14 @@ function splitSchedule(status: BackupStatusView) {
   return status.enabled && status.cloud && status.cloudWeekly;
 }
 
-export function placeRows(status: BackupStatusView, places = placesOf(status)): PlaceRow[] {
+export function placeRows(
+  status: BackupStatusView,
+  places = placesOf(status),
+  safe = false,
+): PlaceRow[] {
   const mode = splitSchedule(status);
   return places.map((place) => {
+    if (safe && place.id === "cloud") return { ...NO_OFF_BOX, id: "cloud", word: "safe" };
     const row = placeRow(place);
     if (!mode) return row;
     if (place.id === "cloud" && mode === "now") row.weekly = true;
@@ -413,8 +418,10 @@ function scheduledRow(
   places: BackupDestinationStatus[],
   onlyOnBox: boolean,
   run: { reason: string | null } | undefined,
+  paused: boolean,
 ): ScheduledRow {
   const stopped = { badge: run ? ("failed" as const) : null, reason: run?.reason ?? null };
+  if (paused) return { ...NOTHING, ...stopped, places: placeRows(status, undefined, true) };
   if (places.length === 0)
     return {
       ...stopped,
@@ -563,8 +570,7 @@ function orderedFaults(
   const ongoing = [...own, ...bell];
   const isOfStream = ({ code }: Told) => Object.hasOwn(STREAM_FAULTS, code);
   // The bell's answer can be older, so it tells of the copy only where the page's own does not.
-  const ofStream =
-    answers.safeMode && stream.status.toCloud ? [] : own.some(isOfStream) ? own : bell;
+  const ofStream = own.some(isOfStream) ? own : bell;
   const canRetry = canRetryStream(stream.status);
   const all = placesOf(status);
   const places = answers.safeMode ? all.filter((p) => p.id !== "cloud") : all;
@@ -627,14 +633,6 @@ function orderedFaults(
       .map(({ line, action }) => ofCopy(red(line, action)));
 
   const continuous = continuousRow(stream, streamFaults[0]);
-  const scheduled = scheduledRow(status, places, onlyOnBox, stopped);
-  if (paused) {
-    scheduled.places = [
-      ...places.map(placeRow),
-      { ...NOTHING, id: "cloud", word: "safe", oldBackups: null },
-    ];
-    scheduled.time = scheduled.word = null;
-  }
   const noKey = noKeyLine(status);
   const stopReason = "reason" in stream.status ? stream.status.reason : null;
   // The box then holds a key, but one with no number.
@@ -727,16 +725,14 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
   const says = (fault: Fault | undefined, quiet: BlockSays): BlockSays =>
     fault ? { line: fault.line, tone: fault.tone, button: buttonOf(fault) } : quiet;
 
+  const quiet: BlockSays = paused
+    ? { tone: "muted", line: t("backup.page.scheduled"), button: null }
+    : quietBackups(places.length === 0);
   return {
-    ...says(
-      backupFault,
-      paused
-        ? { tone: "muted", line: t("backup.page.scheduled"), button: null }
-        : quietBackups(places.length === 0),
-    ),
+    ...says(backupFault, quiet),
     ...(demo ? {} : { copy: says(copyFault, quietCopy(stream, continuous)), continuous }),
     packButton: buttonOf(packFault),
-    scheduled,
+    scheduled: scheduledRow(status, places, onlyOnBox, stopped, paused),
     pack: packed,
     canDownload:
       !pack.backupsUseOlderKey &&
