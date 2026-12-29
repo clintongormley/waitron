@@ -52,7 +52,7 @@ export function refundLines(
   payments: readonly RefundedPayment[],
   locale: string,
   timeZone?: string,
-  grouped = false,
+  choice?: RefundOffer["method"],
 ) {
   const words = billMoneyWords(locale);
   return payments
@@ -67,9 +67,9 @@ export function refundLines(
       const key =
         method === "outside_waitron"
           ? "give_back.refunded_outside"
-          : method === "cash" && payment.method !== "cash"
+          : method === "cash" && (payment.method !== "cash" || choice === "outside_waitron")
             ? "give_back.refunded_cash"
-            : method === "card" && grouped
+            : method === "card" && choice && choice !== "card"
               ? payment.cardLast4
                 ? "give_back.refunded_card"
                 : "give_back.refunded_card_any"
@@ -119,7 +119,7 @@ export function refundChoices<T extends RefundOffer>(
           ),
           options.locale,
           options.history.timeZone,
-          offer.method !== "card",
+          offer.method,
         ),
       most: refundMaximum(offer.maximum, options.requested),
       reason: offer.available ? undefined : options.reason(offer.reason?.code ?? ""),
@@ -196,12 +196,15 @@ export const refundWayStyles = css`
     color: var(--wt-color-text);
     overflow-wrap: anywhere;
   }
-  :is([data-how], p[data-way]):has([data-refunded]) {
+  :is([data-how], p[data-way])[data-scroll-refunds]:has([data-refunded]) {
     max-block-size: var(--refund-room);
     overflow-y: auto;
     grid-auto-rows: max-content;
   }
 
+  [data-scroll-refunds] wt-choice-tile::part(button) {
+    outline-offset: calc(-1 * var(--wt-focus-offset));
+  }
   [data-how] wt-choice-tile::part(detail) {
     color: var(--wt-color-text);
     font-size: var(--wt-font-size-md);

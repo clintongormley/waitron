@@ -187,7 +187,8 @@ export class DialogKeysFit implements ReactiveController {
       ":is([data-how],p[data-way]):has([data-refunded])",
     );
     if (ways && overflow > 0) {
-      // Leave at least one choice reachable, even when the keys alone fill a sideways phone.
+      // Reserve a tap target even on a sideways phone.
+      ways.toggleAttribute("data-scroll-refunds", true);
       ways.style.setProperty(
         "--refund-room",
         `max(var(--wt-tap-min), ${ways.offsetHeight - overflow}px)`,
@@ -212,9 +213,9 @@ export class DialogKeysFit implements ReactiveController {
   }
 
   #release(): void {
-    this.#dialog
-      ?.querySelector<HTMLElement>("[data-how],p[data-way]")
-      ?.style.removeProperty("--refund-room");
+    const ways = this.#dialog?.querySelector<HTMLElement>("[data-scroll-refunds]");
+    ways?.removeAttribute("data-scroll-refunds");
+    ways?.style.removeProperty("--refund-room");
     this.#held?.style.removeProperty("min-block-size");
     this.#held = null;
     this.#gap = Infinity;

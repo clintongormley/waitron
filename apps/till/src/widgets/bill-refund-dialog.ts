@@ -779,7 +779,7 @@ export class TillBillRefundDialog extends LitElement {
             ? fill(t("bill_refund.card_digits"), { last4: payment.cardLast4 })
             : t(PAYMENT_METHODS[payment.method])
         }
-        .description=${[this.#paid(payment), ...refundLines([payment], currentLocale(), this.timeZone)].join("\n")}
+        .description=${[this.#paid(payment), ...refundLines([this.recordedPayments?.find((p) => p.id === payment.id) ?? payment], currentLocale(), this.timeZone)].join("\n")}
         @click=${() => {
           if (!current) this.#emit("bill-refund-payment", payment);
         }}

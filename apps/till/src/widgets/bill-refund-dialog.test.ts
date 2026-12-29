@@ -1891,9 +1891,20 @@ describe("till-bill-refund-dialog: the part refund window's layout", () => {
       expect(ways.scrollTop).toBeGreaterThan(0);
     }
   });
+  it("keeps a refund choice reachable above the keys sideways", async () => {
+    await pageAt(844, 390);
+    const el = await mount({ payment: paymentOf({ refunds: [returned] }) });
+    await settled(el);
+    const ways = root(el).querySelector("[data-how]")!.getBoundingClientRect();
+    expect(ways.height).toBeGreaterThanOrEqual(44);
+  });
   it("keeps earlier refunds under their own payment in the older picker", async () => {
-    const payment = { ...digits, refunds: [returned] };
-    const el = await mount({ payment, overpaid: { ...overpaid, payments: [payment, cash] } });
+    const payment = digits;
+    const el = await mount({
+      payment,
+      recordedPayments: [cash, { ...digits, refunds: [returned] }],
+      overpaid: { ...overpaid, payments: [payment, cash] },
+    });
     expect(root(el).querySelector("wt-answer-row")!.description).toContain("€1.00 refunded");
     expect(root(el).querySelector("[data-way] [data-refunded]")).toBeNull();
   });

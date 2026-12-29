@@ -196,7 +196,10 @@ it("puts completed refunds under the original choice once, including a card no l
       {
         id: "c",
         method: "cash",
-        refunds: [{ ...refund, method: "outside_waitron", completedAt: null }],
+        refunds: [
+          { ...refund, method: "outside_waitron", completedAt: null },
+          { ...refund, appliedAmount: "3.00" },
+        ],
       },
     ] as const;
     const offers = [
@@ -227,10 +230,12 @@ it("puts completed refunds under the original choice once, including a card no l
     expect(lines("cash")).toEqual([
       "€2.50 refunded outside Waitron · Yesterday 11:00",
       "€2.50 refunded on card 3456 · Yesterday 13:00",
+      "€3.50 refunded · Yesterday 13:00",
     ]);
     expect(lines("outside_waitron")).toEqual([]);
     draw("en-GB", 2);
-    expect(lines("outside_waitron")).toHaveLength(4);
+    expect(lines("outside_waitron")).toHaveLength(5);
+    expect(lines("outside_waitron")).toContain("€3.50 refunded in cash · Yesterday 13:00");
     draw("es-ES", 1);
     expect(lines("a")[1]).toContain("01:14");
   } finally {
