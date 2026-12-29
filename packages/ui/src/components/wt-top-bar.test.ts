@@ -214,6 +214,11 @@ test("cuts the start of a long subtitle and keeps its end whole, or wraps both i
     middle(element.shadowRoot!.querySelector("h2")!.getBoundingClientRect()),
     0,
   );
+  const { width } = range.getBoundingClientRect();
+  (element as WtTopBar).subtitleEnd = "";
+  await (element as WtTopBar).updateComplete;
+  range.selectNodeContents(line);
+  expect(width).toBeCloseTo(range.getBoundingClientRect().width, 0);
 });
 
 test("a subtitle's end too long for the bar keeps its start and is cut with an ellipsis", async () => {

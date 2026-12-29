@@ -361,7 +361,7 @@ describe("× pressed on a till that has not read the bill since", () => {
     expect(heldDiscounts(bill.tabId)).toHaveLength(1);
   });
 
-  it("is refused for a discount of the receipt's own on a finished table's bill", async () => {
+  it("takes a discount of the receipt's own off a finished table's bill, which then owes it", async () => {
     const party = await seatedWith(venue, "Octopus", "Croquettes", TORTE);
     ok(await discountDish(party.tabId, "Octopus", "5.00"));
     ok(await serve(venue, party, party.tabId));
@@ -370,10 +370,9 @@ describe("× pressed on a till that has not read the bill since", () => {
     await reopen(party.tabId);
 
     const [own] = heldDiscounts(party.tabId);
-    expect(await removeDiscount(party.tabId, own!)).toMatchObject({
-      status: 409,
-      json: { code: "working_order.out_of_date" },
-    });
+    ok(await removeDiscount(party.tabId, own!));
+    expect(heldDiscounts(party.tabId)).toEqual([]);
+    expect(ok(await reopening(party.tabId))).toMatchObject({ bill: { stillOwed: "5.00" } });
   });
 
   it("takes the discount off a bill at its table, where Pay takes what is then owed", async () => {
