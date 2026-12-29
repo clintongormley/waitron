@@ -2259,7 +2259,7 @@ file-progress line. An unset or empty selector emits no detail lines. Existing f
 start/end lines still feed the outer deadline's unfinished-file report.
 
 The dashboard shard selects A1230's three unfinished files and sets `DEBUG=pw:api`
-for Playwright's API log. The Till job traces both parties files, line detail, wide order screen
+for Playwright's API log. The Till job traces all parties files, line detail, wide order screen
 and the unsaved refund dialog and enables the same browser-call log. The GitHub-hosted group
 containing the wide order-screen file also logs Vitest viewport requests and replies. The
 watcher kept tracing on when relaying the owner’s nine-group choice on 4 December 2026.
@@ -4001,6 +4001,12 @@ in `apps/till`. The remaining table cases, presented bills, unanswered cards, sh
 document choice and readers took 90.6, 79.7, 71.2, 44.5, 109.8 and 48.7 seconds locally. Their
 initial weights of 65.1, 57.3, 51.2, 32, 79 and 35 seconds are estimates until a coverage run
 measures the separate files.
+
+The 29 December 2026 split of `till-app-parties.test.ts` divided its 180.2 seconds in
+proportion to file times from a local Chromium run with two workers. Bills, current orders,
+edits, kitchen, tables and the cases at the original path took 22.853, 23.204, 14.856,
+18.454, 10.923 and 12.140 seconds respectively. The initial estimates were 40.2, 40.8,
+26.1, 32.5, 19.2 and 21.4 seconds.
 
 The A2137 split of `till-app.test.ts` divided its 297.8 seconds in proportion to the nine local
 Chromium file times from `pnpm exec vitest run src/till-app.test.ts
