@@ -203,7 +203,7 @@ export class AeatCertificateCard extends LitElement {
   });
   @property({ attribute: false }) taxWindow!: () => Promise<TaxWindow>;
   @state() private opening = false;
-  @state() private dialog?: { revision: string | null; window: TaxWindow };
+  @state() private dialog?: { revision: string | null; window: TaxWindow; details: boolean };
   /** Set when the open dialog learned the vault changed under it; closing it then reads again. */
   #stale = false;
   #generation = 0;
@@ -250,6 +250,23 @@ export class AeatCertificateCard extends LitElement {
     this.onConnectionFailure?.(failure?.unreachable ?? false, () => this.#load());
   }
 
+  async openWindow(details: boolean) {
+    const card = this.card;
+    if (!card || this.opening) return;
+    const generation = this.#generation;
+    this.opening = true;
+    try {
+      const window = await this.taxWindow();
+      if (generation === this.#generation)
+        this.dialog = { revision: card.revision, window, details };
+    } catch (error) {
+      if (generation === this.#generation)
+        this.#setLoadError(readFailure(error, t("aeat_certificate.load_error")));
+    } finally {
+      this.opening = false;
+    }
+  }
+
   #action(card: CertificateCardView): TemplateResult | typeof nothing {
     if (this.readOnly || !card.filing) return nothing;
     const stage = card.installed === null ? undefined : cardStatus(card.installed, card)?.stage;
@@ -259,19 +276,7 @@ export class AeatCertificateCard extends LitElement {
       data-test="certificate-action"
       variant=${urgent ? "primary" : "secondary"}
       ?loading=${this.opening}
-      @click=${async () => {
-        const generation = this.#generation;
-        this.opening = true;
-        try {
-          const window = await this.taxWindow();
-          if (generation === this.#generation) this.dialog = { revision: card.revision, window };
-        } catch (error) {
-          if (generation === this.#generation)
-            this.#setLoadError(readFailure(error, t("aeat_certificate.load_error")));
-        } finally {
-          this.opening = false;
-        }
-      }}
+      @click=${() => void this.openWindow(false)}
       >${t(label)}</wt-button
     >`;
   }
@@ -388,6 +393,7 @@ export class AeatCertificateCard extends LitElement {
         ? nothing
         : html`<dashboard-aeat-certificate-dialog
             .client=${this.client}
+            .startDetails=${this.dialog.details}
             .revision=${this.dialog.revision}
             .taxWindow=${this.dialog.window}
             .savedCard=${card!}

@@ -61,7 +61,7 @@ afterEach(() => {
   setLocale(locale);
 });
 
-async function open() {
+async function open(details = false) {
   app = document.createElement("aeat-certificate-leave-test") as CertificateLeaveApp;
   applyTokens(app);
   document.body.append(app);
@@ -72,7 +72,8 @@ async function open() {
   await vi.waitFor(() =>
     expect(el.shadowRoot?.querySelector("[data-test=certificate-action]")).not.toBeNull(),
   );
-  await userEvent.click(el.shadowRoot!.querySelector("[data-test=certificate-action]")!);
+  if (details) app.panel.changeTaxDetails!();
+  else await userEvent.click(el.shadowRoot!.querySelector("[data-test=certificate-action]")!);
   await vi.waitFor(() =>
     expect(el.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
   );
@@ -267,3 +268,31 @@ it.each(["en", "es"])(
     expect(unload()).toBe(false);
   },
 );
+
+it("protects the name draft when Change opens directly on Details", async () => {
+  const { dialog } = await open(true);
+  const input = dialog.shadowRoot!.querySelector("wt-input")!.shadowRoot!.querySelector("input")!;
+  await userEvent.fill(input, "Different");
+  expect(unload()).toBe(true);
+  await userEvent.fill(input, "Bar");
+  expect(unload()).toBe(false);
+});
+
+it("Cancel stops a pending Save from Business Change", async () => {
+  const { dialog } = await open(true);
+  const pending = held<void>();
+  const save = vi.spyOn(dialog.taxWindow, "save").mockReturnValue(pending.promise);
+  const root = dialog.shadowRoot!;
+  await userEvent.fill(
+    root.querySelector("wt-input")!.shadowRoot!.querySelector("input")!,
+    "Different",
+  );
+  await userEvent.click(root.querySelector("[data-test=certificate-save]")!);
+  await vi.waitFor(() => expect(save).toHaveBeenCalledOnce());
+  const close = closed(dialog);
+  await userEvent.click(root.querySelector("[slot=cancel]")!);
+  expect(save.mock.calls[0]![1].aborted).toBe(true);
+  pending.resolve();
+  await close;
+  expect(unload()).toBe(false);
+});

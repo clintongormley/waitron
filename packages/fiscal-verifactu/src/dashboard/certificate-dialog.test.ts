@@ -64,6 +64,7 @@ afterEach(() => {
 });
 
 async function open(options: {
+  details?: boolean;
   reads?: Reads;
   install?: (body: InstallBody) => Promise<InstallAnswerView>;
 }) {
@@ -98,7 +99,8 @@ async function open(options: {
   await vi.waitFor(() =>
     expect(card.shadowRoot?.querySelector("[data-test=certificate-action]")).not.toBeNull(),
   );
-  await userEvent.click(card.shadowRoot!.querySelector("[data-test=certificate-action]")!);
+  if (options.details) handle.changeTaxDetails!();
+  else await userEvent.click(card.shadowRoot!.querySelector("[data-test=certificate-action]")!);
   await vi.waitFor(() =>
     expect(card.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")).not.toBeNull(),
   );
@@ -1157,3 +1159,32 @@ describe("certificate check self-service choices", () => {
     });
   });
 });
+
+it.each(["company", "person"] as const)(
+  "Change shows the installed %s and checks a new ID with the installed file",
+  async (kind) => {
+    const installed = {
+      ...view().installed!,
+      holder: { ...openedFile.holder, kind },
+      stage: "expired" as const,
+    };
+    const { dialog, request } = await open({
+      details: true,
+      reads: [async () => view({ installed })],
+    });
+    expect(dialog.shadowRoot!.textContent).toContain("Bar Ltd");
+    expect(dialog.shadowRoot!.textContent).toContain("Expired on");
+    expect(passField(dialog).value).toBe("Bar");
+    const id = q<HTMLElementTagNameMap["wt-input"]>(dialog, "[name=taxId]");
+    expect(id.hasAttribute("readonly")).toBe(kind === "company");
+    if (kind === "company") return;
+    await userEvent.fill(id.shadowRoot!.querySelector("input")!, "B98765432");
+    expect(text(save(dialog))).toBe("Validate certificate");
+    await press(dialog);
+    expect(request.mock.calls.at(-1)?.slice(0, 3)).toEqual([
+      "/management-api/fiscal-certificate/check",
+      "POST",
+      { legalName: "Bar", taxId: "B98765432" },
+    ]);
+  },
+);

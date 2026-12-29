@@ -11,6 +11,7 @@ export interface CertificateCardView {
   timeZone: string;
   installed: null | {
     kind: CertificateKind;
+    holder?: CertificateFacts["holder"];
     organisation: string | null;
     taxId: string | null;
     taxIdMatches: boolean | null;
