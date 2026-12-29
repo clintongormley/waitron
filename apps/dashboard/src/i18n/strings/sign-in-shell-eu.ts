@@ -235,7 +235,7 @@ export const basqueSignInAndShell = {
   "permission_sign_in.manager": "Hasi saioa arduradun gisa {action}",
   "permission_sign_in.admin": "Hasi saioa administratzaile gisa {action}",
   "permission_sign_in.cloud": "Waitron Cloud aldatzeko",
-  "permission_sign_in.certificate": "ziurtagiri hau egiaztatzeko",
+  "permission_sign_in.certificate": "ziurtagiri hau balioztatzeko",
   "permission_sign_in.filing": "bidalketa hau zuzentzeko",
   "permission_sign_in.print": "paperezko kodeak inprimatzeko",
   "permission_sign_in.replace": "paperezko kodeak ordezteko",

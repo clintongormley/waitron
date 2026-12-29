@@ -14,7 +14,7 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.revision_changed": "O certificado instalado cambiou.",
   "aeat_certificate.validate.sign_in": "Inicia sesión con permiso para xestionar o sistema",
   "aeat_certificate.validate.authority":
-    "Inicia sesión para comprobar este certificado. Pode cambiar a conta do panel.",
+    "Inicia sesión para validar este certificado. Pode cambiar a conta do panel.",
 
   "aeat_certificate.title": "Certificado da AEAT",
   "aeat_certificate.load_error": "Non se puido cargar o certificado da AEAT.",

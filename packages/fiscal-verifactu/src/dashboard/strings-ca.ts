@@ -14,7 +14,7 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.revision_changed": "El certificat instal·lat ha canviat.",
   "aeat_certificate.validate.sign_in": "Inicia la sessió amb permís per gestionar el sistema",
   "aeat_certificate.validate.authority":
-    "Inicia la sessió per comprovar el certificat. Pot canviar el compte del tauler.",
+    "Inicia la sessió per validar el certificat. Pot canviar el compte del tauler.",
 
   "aeat_certificate.title": "Certificat de l’AEAT",
   "aeat_certificate.load_error": "No s’ha pogut carregar el certificat de l’AEAT.",
@@ -392,6 +392,8 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.detail.now": "Què passa ara",
 };
 export const valencia: Partial<Record<AeatCertificateKey, string>> = {
+  "aeat_certificate.validate.authority":
+    "Inicia la sessió per a validar el certificat. Pot canviar el compte del tauler.",
   "aeat_certificate.validate.other_taxpayer": "Este certificat correspon a un altre NIF.",
   "aeat_certificate.matches": "coincidix amb el negoci",
   "aeat_certificate.does_not_match": "no coincidix amb el negoci",

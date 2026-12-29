@@ -14,7 +14,7 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.revision_changed": "Instalatutako ziurtagiria aldatu egin da.",
   "aeat_certificate.validate.sign_in": "Hasi saioa sistema kudeatzeko baimenarekin",
   "aeat_certificate.validate.authority":
-    "Hasi saioa ziurtagiri hau aztertzeko. Saioa hastean, kontrol-paneleko kontua alda daiteke.",
+    "Hasi saioa ziurtagiri hau balioztatzeko. Saioa hastean, kontrol-paneleko kontua alda daiteke.",
 
   "aeat_certificate.title": "AEATren ziurtagiria",
   "aeat_certificate.load_error": "Ezin izan da AEATren ziurtagiria kargatu.",

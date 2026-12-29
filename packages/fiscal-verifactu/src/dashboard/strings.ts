@@ -16,7 +16,7 @@ const en = {
   "aeat_certificate.validate.revision_changed": "The installed certificate changed.",
   "aeat_certificate.validate.sign_in": "Sign in with permission to manage the system",
   "aeat_certificate.validate.authority":
-    "Sign in to inspect this certificate. Sign-in can change the dashboard account.",
+    "Sign in to validate this certificate. Sign-in can change the dashboard account.",
 
   "aeat_certificate.title": "AEAT certificate",
   "aeat_certificate.load_error": "The AEAT certificate could not be loaded.",
@@ -399,7 +399,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.validate.revision_changed": "El certificado instalado ha cambiado.",
   "aeat_certificate.validate.sign_in": "Iniciar sesión con permiso para gestionar el sistema",
   "aeat_certificate.validate.authority":
-    "Inicia sesión para inspeccionar este certificado. Esto puede cambiar la cuenta del panel.",
+    "Inicia sesión para validar este certificado. Esto puede cambiar la cuenta del panel.",
 
   "aeat_certificate.title": "Certificado de la AEAT",
   "aeat_certificate.load_error": "No se pudo cargar el certificado de la AEAT.",

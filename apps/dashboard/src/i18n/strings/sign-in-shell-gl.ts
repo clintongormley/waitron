@@ -235,7 +235,7 @@ export const galicianSignInAndShell = {
   "permission_sign_in.manager": "Inicia sesión como responsable para {action}",
   "permission_sign_in.admin": "Inicia sesión como administrador para {action}",
   "permission_sign_in.cloud": "cambiar Waitron Cloud",
-  "permission_sign_in.certificate": "comprobar este certificado",
+  "permission_sign_in.certificate": "validar este certificado",
   "permission_sign_in.filing": "corrixir este envío",
   "permission_sign_in.print": "imprimir os códigos en papel",
   "permission_sign_in.replace": "substituír os códigos en papel",

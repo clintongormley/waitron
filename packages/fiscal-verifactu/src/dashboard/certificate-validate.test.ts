@@ -198,7 +198,7 @@ it("a reader signs in in place, and a permission lost later asks again", async (
   const { find, words, press, answer, error } = await open({ readOnly: true, auth });
   expect(find("validate")!.disabled).toBe(true);
   expect(words("p")).toEqual([
-    "Sign in to inspect this certificate. Sign-in can change the dashboard account.",
+    "Sign in to validate this certificate. Sign-in can change the dashboard account.",
   ]);
   await press("validate-sign-in");
   expect(signIn.mock.calls[0]![0].permission).toBe("system.manage");
