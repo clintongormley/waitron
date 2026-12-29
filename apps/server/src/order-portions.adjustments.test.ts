@@ -3150,7 +3150,7 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
   }
 
   type CancelAsk = Pick<CancelItemAsk, "quantity" | "outcome"> &
-    Partial<Pick<CancelItemAsk, "refundHandoff" | "preparationStarted" | "lineIds">>;
+    Partial<Pick<CancelItemAsk, "preparationStarted" | "lineIds">>;
 
   function cancelOn(bill: Bill, lineId: string, ask: CancelAsk) {
     return inTx(venue, async (tx) => {
@@ -3207,13 +3207,6 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
       tx.select().from(tenders).where(eq(tenders.saleId, sale!.id)),
     );
     return { saleId: sale!.id, tenderId: tender!.id };
-  }
-
-  async function capOf(adjustmentId: string) {
-    const [row] = await inTx(venue, (tx) =>
-      tx.select().from(adjustments).where(eq(adjustments.id, adjustmentId)),
-    );
-    return row!.refundValue;
   }
 
   const cancelledOf = (lineIds: readonly string[]) =>
@@ -3363,31 +3356,35 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     });
   });
 
-  it("A803 portions: a keep-charge cancel of 1 of a paid row of three burgers, refund ticked, caps €12.00 and links the row's first portion; a second one naming the two not cancelled caps €12.00 too; a €20.00 correction succeeds", async () => {
+  it("A803 portions: a keep-charge cancel of 1 of a paid row of three burgers, records the first portion and leaves the price unchanged twice; a €20.00 correction succeeds", async () => {
     const bill = await portionsBill(burgerRow("3"));
     const members = await dishesNamed(bill.billId, "Burger");
     const sale = await paid(bill);
 
-    const first = await cancelOn(bill, members[0]!, {
+    await cancelOn(bill, members[0]!, {
       quantity: "1",
       outcome: "keep_charge",
-      refundHandoff: true,
       lineIds: members,
     });
-    expect(first.refundLinks).toEqual([{ lineId: members[0], adjustmentId: expect.any(String) }]);
-    const one = first.refundLinks![0]!.adjustmentId;
+    expect(await cancelRecord(bill.billId, members)).toMatchObject({
+      line: 0,
+      reduction: 0,
+      nominalValue: 1200,
+    });
     expect(await cancelledOf(members)).toEqual({ [members[2]!]: 1000 });
 
-    const second = await cancelOn(bill, members[0]!, {
+    await cancelOn(bill, members[0]!, {
       quantity: "1",
       outcome: "keep_charge",
-      refundHandoff: true,
       lineIds: members.slice(0, 2),
     });
-    const two = second.refundLinks![0]!.adjustmentId;
     expect(await cancelledOf(members)).toEqual({ [members[1]!]: 1000, [members[2]!]: 1000 });
 
-    expect([await capOf(one), await capOf(two)]).toEqual([1200, 1200]);
+    expect(
+      (await recordedOn(bill.billId))
+        .filter((row) => row.action === "cancel")
+        .map((row) => row.nominalValue),
+    ).toEqual([1200, 1200]);
     await refundAdjustmentCash(venue, sale.saleId, "20.00");
   });
 
@@ -3419,14 +3416,15 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     expect(left).toEqual(members.slice(0, 6));
     const sale = await paid(bill);
 
-    const answer = await cancelOn(bill, left[0]!, {
+    await cancelOn(bill, left[0]!, {
       quantity: "1",
       outcome: "keep_charge",
-      refundHandoff: true,
       lineIds: left,
     });
-    const id = answer.refundLinks![0]!.adjustmentId;
-    expect(await capOf(id)).toBe(1200);
+    expect((await recordsOn(bill.billId)).find((row) => row.chargeKept)).toMatchObject({
+      nominalValue: 1200,
+      reduction: 0,
+    });
     await refundAdjustmentCash(venue, sale.saleId, "12.00");
   });
 
@@ -3434,35 +3432,36 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     const bill = await portionsBill(burgerRow("3"));
     const members = await dishesNamed(bill.billId, "Burger");
     await paid(bill);
-    const ask = { quantity: "1", outcome: "keep_charge", refundHandoff: true } as const;
+    const ask = { quantity: "1", outcome: "keep_charge" } as const;
 
     await cancelOn(bill, members[0]!, { ...ask, lineIds: members });
-    const again = await cancelOn(bill, members[0]!, { ...ask, lineIds: members });
+    await cancelOn(bill, members[0]!, { ...ask, lineIds: members });
 
     expect(await cancelledOf(members)).toEqual({ [members[1]!]: 1000, [members[2]!]: 1000 });
-    expect(await capOf(again.refundLinks![0]!.adjustmentId)).toBe(1200);
+    expect((await recordsOn(bill.billId)).map((row) => row.beforeAmount)).toEqual([1200, 1200]);
     await expect(
       cancelOn(bill, members[0]!, { quantity: "2", outcome: "keep_charge", lineIds: members }),
     ).rejects.toMatchObject({ code: "adjustment.quantity_invalid" });
   });
 
-  it("A803 portions: a keep-charge cancel of 1 of a row of three discounted 10% caps the refund as one line of three does", async () => {
-    const caps = [];
+  it("A803 portions: a keep-charge cancel of 1 of a row of three discounted 10% keeps the same discounted price as one line of three does", async () => {
+    const prices = [];
     for (const shape of ["grouped", "portions"] as const) {
       const bill = await (shape === "grouped" ? groupedBill : portionsBill)(burgerRow("3"));
       const members = await dishesNamed(bill.billId, "Burger");
       await adjust(bill.billId, { ...rowOf(members), action: "discount_percent", percentBp: 1000 });
       await paid(bill);
-      const answer = await cancelOn(bill, members[0]!, {
+      await cancelOn(bill, members[0]!, {
         quantity: "1",
         outcome: "keep_charge",
-        refundHandoff: true,
         ...(shape === "portions" ? { lineIds: members } : {}),
       });
-      caps.push(await capOf(answer.refundLinks![0]!.adjustmentId));
+      prices.push(
+        (await recordedOn(bill.billId)).find((row) => row.action === "cancel")!.beforeAmount,
+      );
     }
-    expect(caps[0]).toBe(1080);
-    expect(caps[1]).toBe(caps[0]);
+    expect(prices[0]).toBe(1080);
+    expect(prices[1]).toBe(prices[0]);
   });
 
   async function postCancel(
@@ -3582,18 +3581,16 @@ describe("A803 portions: a cancel on a row of identical portions", () => {
     expect(pizzas).toHaveLength(3);
   });
 
-  it("A803 portions: a keep-charge cancel sent on the row's second portion records the cancel and the refund link on its first", async () => {
+  it("A803 portions: a keep-charge cancel sent on the row's second portion records the cancel on its first", async () => {
     const bill = await portionsBill(burgerRow("3"));
     const members = await dishesNamed(bill.billId, "Burger");
     await paid(bill);
-    const answer = await cancelOn(bill, members[1]!, {
+    await cancelOn(bill, members[1]!, {
       quantity: "1",
       outcome: "keep_charge",
-      refundHandoff: true,
       lineIds: members,
     });
-    expect(answer.refundLinks).toEqual([{ lineId: members[0], adjustmentId: expect.any(String) }]);
-    expect((await cancelRecord(bill.billId, members)).line).toBe(0);
+    expect(await cancelRecord(bill.billId, members)).toMatchObject({ line: 0, reduction: 0 });
     expect(await cancelledOf(members)).toEqual({ [members[2]!]: 1000 });
   });
 

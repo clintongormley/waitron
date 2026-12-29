@@ -102,18 +102,9 @@ async function paidTender(b: Bill) {
   return { saleId: sale!.id, tenderId: tender!.id };
 }
 
-/** A still-charge cancel of `quantity` of the row; `refundHandoff` is the Refund tick. */
-async function cancel(
-  b: Bill,
-  row: { lineId: string; lineIds?: string[] },
-  quantity: string,
-  refundHandoff: boolean,
-  authority?: { requestedBy: string; approvedBy?: string },
-) {
-  const answer = await cancelLine(b, row, quantity, refundHandoff, "keep_charge", authority);
+async function cancel(b: Bill, row: { lineId: string; lineIds?: string[] }, quantity: string) {
+  await cancelLine(b, row, quantity, "keep_charge");
   const { lineId } = row;
-  const linked = answer.refundLinks?.[0]?.adjustmentId;
-  if (linked !== undefined) return linked;
   const rows = await venue.db.select().from(adjustments).where(eq(adjustments.lineId, lineId));
   return rows.filter((row) => row.action === "cancel").at(-1)!.id;
 }
@@ -122,9 +113,7 @@ async function cancelLine(
   b: Bill,
   row: { lineId: string; lineIds?: string[] },
   quantity: string,
-  refundHandoff: boolean,
   outcome: CancelItemCommand["outcome"],
-  authority?: { requestedBy: string; approvedBy?: string },
 ) {
   const { lineId, lineIds } = row;
   return inTx(venue, async (tx) => {
@@ -140,8 +129,6 @@ async function cancelLine(
       expectedContext: await readCancellationContext(tx, b.partyId, lineId, lineIds),
       ...(lineIds === undefined ? {} : { lineIds }),
       submissionId: randomUUID(),
-      ...(refundHandoff ? { refundHandoff: true } : {}),
-      ...(authority?.approvedBy === undefined ? {} : { refundApprovedBy: authority.approvedBy }),
     };
     return cancelItem(
       tx,
@@ -149,7 +136,7 @@ async function cancelLine(
       b.partyId,
       lineId,
       { ...ask, admission: testTradingAdmission() },
-      authority?.requestedBy ?? venue.managerId,
+      venue.managerId,
     );
   });
 }
@@ -256,12 +243,12 @@ async function chooseCustomer(b: Bill) {
 }
 
 /** A paid table of a Burger (€12.00), a Ham (€24.00) and a Steak (€25.00); Burger then Ham are
- * cancelled with the Refund tick. */
+ * cancelled without reducing the bill. */
 async function twoCancels() {
   const b = await bill([{ name: "Burger" }, { name: "Ham" }, { name: "Steak" }]);
   const paid = await pay(b, "61.00");
-  const burger = await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
-  const ham = await cancel(b, await todayLine(venue, b.billId, 2), "1", true);
+  const burger = await cancel(b, await todayLine(venue, b.billId, 1), "1");
+  const ham = await cancel(b, await todayLine(venue, b.billId, 2), "1");
   return { b, paid, burger, ham };
 }
 
@@ -419,10 +406,10 @@ describe("direct refunds after cancellation", () => {
       await refused(paid, [comp]);
     });
 
-    it("a paid-bill cancel with nothing ticked", async () => {
+    it("a paid-bill cancel that kept the charge", async () => {
       const b = await bill([{ name: "Burger" }, { name: "Ham" }]);
       const paid = await pay(b, "36.00");
-      await refused(paid, [await cancel(b, await todayLine(venue, b.billId, 1), "1", false)]);
+      await refused(paid, [await cancel(b, await todayLine(venue, b.billId, 1), "1")]);
     });
 
     it("a still-charge cancel made while the bill was unpaid, the bill paid after", async () => {
@@ -434,9 +421,9 @@ describe("direct refunds after cancellation", () => {
           .where(eq(ticketItems.workingOrderLineId, b.lineIds[0]!));
         await advanceTicketItem(tx, ticket!.id, "preparing");
       });
-      const early = await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+      const early = await cancel(b, await todayLine(venue, b.billId, 1), "1");
       const [row] = await venue.db.select().from(adjustments).where(eq(adjustments.id, early));
-      expect(row).toMatchObject({ chargeKept: true, refundHandoff: false });
+      expect(row).toMatchObject({ chargeKept: true, reduction: 0 });
       const paid = await pay(b, "36.00");
       await refused(paid, [early]);
     });
@@ -482,9 +469,9 @@ describe("direct refunds after cancellation", () => {
         tx.run(sql.raw(trigger!.sql));
       });
       // On portions the drifted extra sets its pizza apart from the other two: a row of its own.
-      const id = await cancel(b, { lineId: b.lineIds[0]! }, "1", true);
+      const id = await cancel(b, { lineId: b.lineIds[0]! }, "1");
       const [row] = await venue.db.select().from(adjustments).where(eq(adjustments.id, id));
-      expect(row).toMatchObject({ refundHandoff: true, refundValue: null });
+      expect(row).toMatchObject({ chargeKept: true, reduction: 0 });
       await refused(paid, [id]);
     });
   });
@@ -544,9 +531,6 @@ function staffRefund(paid: { saleId: string }, body: object) {
 }
 
 describe("cancellation does not authorize a refund", () => {
-  /** A paid table of a Burger (€12.00) and a Steak (€25.00); the Burger is cancelled with the
-   * Refund tick. With `tipped`, the table is the Burger alone and its cash tender carries a €1.00
-   * tip; with `customer`, its invoice is a full invoice naming a customer. */
   async function oneCancel(tipped = false, customer = false) {
     const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     if (customer) await chooseCustomer(b);
@@ -568,7 +552,7 @@ describe("cancellation does not authorize a refund", () => {
         },
       );
       expect(part.status, JSON.stringify(part.json)).toBe(200);
-      await cancelLine(b, await todayLine(venue, b.billId, 2), "1", false, "remove_charge");
+      await cancelLine(b, await todayLine(venue, b.billId, 2), "1", "remove_charge");
       const kept = await send(
         venue.app,
         venue.cookie.manager,
@@ -582,7 +566,7 @@ describe("cancellation does not authorize a refund", () => {
       expect(kept.status, JSON.stringify(kept.json)).toBe(200);
     }
     const paid = tipped ? await paidTender(b) : await pay(b, "37.00");
-    return { paid, burger: await cancel(b, await todayLine(venue, b.billId, 1), "1", true) };
+    return { paid, burger: await cancel(b, await todayLine(venue, b.billId, 1), "1") };
   }
 
   it("refuses a direct refund €0.01 above its cancels as Correct invoice's money, with or without approval", async () => {
@@ -697,7 +681,7 @@ describe("cancellation does not authorize a refund", () => {
       );
     });
     const paid = await pay(b, "72.00");
-    await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+    await cancel(b, await todayLine(venue, b.billId, 1), "1");
     await refundAdjustmentCash(venue, paid.saleId, "12.00");
   });
 });
@@ -779,18 +763,14 @@ describe("a correction's leg", () => {
 });
 
 describe("Refund a payment naming no cancels", () => {
-  /** A paid table of a Burger (€12.00) and a Steak (€25.00), the Burger cancelled with the Refund
-   * tick and €6.00 of it already given back: the cancel owes €6.00. */
   async function owingSix() {
     const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     const paid = await pay(b, "37.00");
-    const burger = await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+    const burger = await cancel(b, await todayLine(venue, b.billId, 1), "1");
     await refundAdjustmentCash(venue, paid.saleId, "6.00");
     return { b, paid, burger };
   }
 
-  /** A Burger (€12.00) and a Steak (€25.00) paid on one hand-keyed card, the Burger cancelled
-   * with the Refund tick. */
   async function handKeyedOwingTwelve() {
     const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     const paid = await send(
@@ -812,7 +792,7 @@ describe("Refund a payment naming no cancels", () => {
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     const [sale] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, b.billId));
     const [tender] = await venue.db.select().from(tenders).where(eq(tenders.saleId, sale!.id));
-    await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+    await cancel(b, await todayLine(venue, b.billId, 1), "1");
     return { saleId: sale!.id, tenderId: tender!.id };
   }
 
@@ -891,7 +871,7 @@ describe("Refund a payment naming no cancels", () => {
   it("after Correct invoice gave back part, still requires correction for the cancelled dish", async () => {
     const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     const paid = await pay(b, "37.00");
-    await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+    await cancel(b, await todayLine(venue, b.billId, 1), "1");
     const correctionId = await correctionOf(paid.saleId, "5.00");
     const given = await send(
       venue.app,
@@ -909,7 +889,7 @@ describe("Refund a payment naming no cancels", () => {
   it("a cancellation grants no saved authority to a replay or a retry", async () => {
     const b = await bill([{ name: "Burger" }, { name: "Steak" }]);
     const paid = await pay(b, "37.00");
-    await cancel(b, await todayLine(venue, b.billId, 1), "1", true);
+    await cancel(b, await todayLine(venue, b.billId, 1), "1");
     correctionUnavailable(venue.backend);
     const ask = refundBody(paid, "12.00");
     const approved = await staffRefund(paid, { ...ask, override: managerPin() });

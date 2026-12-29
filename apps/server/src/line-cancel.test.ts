@@ -1461,7 +1461,7 @@ describe("Cancel item service command", () => {
   });
 });
 
-describe("What a cancel records for refunds", () => {
+describe("What a cancel records", () => {
   async function pay(billId: string, amount: string) {
     await payCash(billId, amount);
   }
@@ -1493,8 +1493,7 @@ describe("What a cancel records for refunds", () => {
       .map((row) => ({
         chargeKept: row.chargeKept,
         preparationStarted: row.preparationStarted,
-        refundHandoff: row.refundHandoff,
-        refundValue: row.refundValue,
+        reduction: row.reduction,
       }));
   }
   async function filedValue(order: Fixture) {
@@ -1508,44 +1507,19 @@ describe("What a cancel records for refunds", () => {
     await startExtra(order);
     await cancel(order, await askFor(order));
     expect(await cancels(order)).toEqual([
-      { chargeKept: true, preparationStarted: true, refundHandoff: false, refundValue: null },
+      { chargeKept: true, preparationStarted: true, reduction: 0 },
     ]);
   });
 
-  it("does not record a refund handoff on a bill that is not paid", async () => {
-    const order = await fixture();
-    await startExtra(order);
-    await cancel(order, { ...(await askFor(order)), refundHandoff: true });
-    expect(await cancels(order)).toEqual([
-      { chargeKept: true, preparationStarted: true, refundHandoff: false, refundValue: null },
-    ]);
-  });
-
-  it("answers no refund link and records no approver for a Refund tick on a bill that is not paid", async () => {
-    const order = await fixture();
-    await startExtra(order);
-    const answer = await cancel(order, {
-      ...(await askFor(order)),
-      refundHandoff: true,
-      approver: approverPin(venue.managerId, PINS.manager),
-    });
-    const { party, adjustments: rows } = await snapshot(order);
-    expect(answer).toEqual({ revision: party[0]!.revision });
-    expect(
-      rows.map((row) => ({ approvedBy: row.approvedBy, refundHandoff: row.refundHandoff })),
-    ).toEqual([{ approvedBy: null, refundHandoff: false }]);
-  });
-
-  it("records a paid-bill cancel answered No as not started, and its Refund tick", async () => {
+  it("records a paid-bill cancel answered No as not started", async () => {
     const order = await fixture();
     await pay(order.billId, "36.00");
     await cancel(order, {
       ...(await askFor(order)),
       preparationStarted: false,
-      refundHandoff: true,
     });
     expect(await cancels(order)).toEqual([
-      { chargeKept: true, preparationStarted: false, refundHandoff: true, refundValue: 2400 },
+      { chargeKept: true, preparationStarted: false, reduction: 0 },
     ]);
   });
 
@@ -1554,7 +1528,7 @@ describe("What a cancel records for refunds", () => {
     await pay(order.billId, "36.00");
     await cancel(order, await askFor(order));
     expect(await cancels(order)).toEqual([
-      { chargeKept: true, preparationStarted: false, refundHandoff: false, refundValue: null },
+      { chargeKept: true, preparationStarted: false, reduction: 0 },
     ]);
   });
 
@@ -1573,7 +1547,7 @@ describe("What a cancel records for refunds", () => {
         approver: approverPin(venue.supervisorId, PINS.supervisor),
       });
       expect(await cancels(order)).toEqual([
-        { chargeKept: false, preparationStarted: true, refundHandoff: false, refundValue: null },
+        { chargeKept: false, preparationStarted: true, reduction: 2400 },
       ]);
     },
   );
@@ -1603,7 +1577,7 @@ describe("What a cancel records for refunds", () => {
       ["void", expect.stringContaining("OLIV"), "4.000", true],
     ]);
     expect(await cancels(order)).toEqual([
-      { chargeKept: false, preparationStarted: true, refundHandoff: false, refundValue: null },
+      { chargeKept: false, preparationStarted: true, reduction: 2400 },
     ]);
   });
 
@@ -1628,14 +1602,14 @@ describe("What a cancel records for refunds", () => {
     expect(await cancels(dropped)).toMatchObject([{ chargeKept: false, preparationStarted: true }]);
   });
 
-  it("stores the amount the till showed as the refund cap", async () => {
+  it("keeps the full charge for both portions at €12 each", async () => {
     const order = await fixture("fire", "Burger", "3");
     await pay(order.billId, "36.00");
     const value = await filedValue(order);
     expect(value).toEqual({ quantity: "3.000", gross: "36.00" });
     const shown = [];
     for (let round = 0; round < 2; round++) {
-      const ask = { ...(await askFor(order, "keep_charge", "1")), refundHandoff: true };
+      const ask = await askFor(order, "keep_charge", "1");
       const before = ask.expectedContext.components.find(
         (row) => row.lineId === order.parent.id,
       )!.cancelledQuantity;
@@ -1643,7 +1617,7 @@ describe("What a cancel records for refunds", () => {
       await cancel(order, ask);
     }
     expect(shown).toEqual(["12.00", "12.00"]);
-    expect((await cancels(order)).map((row) => row.refundValue)).toEqual([1200, 1200]);
+    expect((await cancels(order)).map((row) => row.reduction)).toEqual([0, 0]);
   });
 
   it("leaves out a don't-charge cancel made before payment", async () => {
@@ -1652,13 +1626,13 @@ describe("What a cancel records for refunds", () => {
     await pay(order.billId, "72.00");
     const value = await filedValue(order);
     expect(value).toEqual({ quantity: "6.000", gross: "72.00" });
-    const ask = { ...(await askFor(order, "keep_charge", "1")), refundHandoff: true };
+    const ask = await askFor(order, "keep_charge", "1");
     const before = ask.expectedContext.components.find(
       (row) => row.lineId === order.parent.id,
     )!.cancelledQuantity;
     expect(before).toBe("0.000");
     await cancel(order, ask);
-    expect(await cancels(order)).toMatchObject([{ refundHandoff: true, refundValue: 1200 }]);
+    expect(await cancels(order)).toMatchObject([{ reduction: 0 }]);
     expect(cancelRefundShare(value!, before, "1")).toBe("12.00");
   });
 
@@ -1691,17 +1665,17 @@ describe("What a cancel records for refunds", () => {
     await pay(newBillId, "24.00");
     const value = await filedValue(moved);
     expect(value).toEqual({ quantity: "2.000", gross: "24.00" });
-    const ask = { ...(await askFor(moved, "keep_charge", "1")), refundHandoff: true };
+    const ask = await askFor(moved, "keep_charge", "1");
     const before = ask.expectedContext.components.find(
       (row) => row.lineId === line!.id,
     )!.cancelledQuantity;
     expect(before).toBe("1.000");
     await cancel(moved, ask);
-    expect(await cancels(moved)).toMatchObject([{ refundHandoff: true, refundValue: 1200 }]);
+    expect(await cancels(moved)).toMatchObject([{ reduction: 0 }]);
     expect(cancelRefundShare(value!, before, "1")).toBe("12.00");
   });
 
-  it("stores no refund cap when the filed sale no longer matches the bill", async () => {
+  it("keeps the charge when the filed sale no longer matches the bill", async () => {
     const order = await fixture();
     await pay(order.billId, "36.00");
     await inTx(venue, async (tx) => {
@@ -1718,25 +1692,9 @@ describe("What a cancel records for refunds", () => {
       tx.run(sql.raw(trigger!.sql));
     });
     expect(await filedValue(order)).toBeUndefined();
-    await cancel(order, { ...(await askFor(order, "keep_charge", "1")), refundHandoff: true });
+    await cancel(order, await askFor(order, "keep_charge", "1"));
     expect(await cancels(order)).toEqual([
-      { chargeKept: true, preparationStarted: false, refundHandoff: true, refundValue: null },
+      { chargeKept: true, preparationStarted: false, reduction: 0 },
     ]);
-  });
-
-  it("refuses a Refund tick on a settled bill that has no filed sale", async () => {
-    const order = await fixture();
-    await inTx(venue, (tx) =>
-      tx
-        .update(workingOrders)
-        .set({ status: "settled", settledAt: "2026-10-22T12:00:00.000Z" })
-        .where(eq(workingOrders.id, order.billId)),
-    );
-    const ask = { ...(await askFor(order, "keep_charge", "1")), refundHandoff: true };
-    await expect(cancel(order, ask)).rejects.toMatchObject({
-      code: "working_order.not_found",
-      params: { workingOrderId: order.billId },
-    });
-    expect(await cancels(order)).toEqual([]);
   });
 });
