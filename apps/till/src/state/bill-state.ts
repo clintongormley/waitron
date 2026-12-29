@@ -66,7 +66,7 @@ export function awaitsReceipt(status: PartyBill["status"], issued: string | unde
 }
 
 /** All a listed bill is overpaid, its advances' part too, or null: what a screen shows, while
- * Refund offers {@link refundableOverpaid} and Keep as tip {@link overpaidOf}. */
+ * Refund offers {@link refundableOverpaid} and Keep as tip the amount the box allows. */
 export function wholeOverpaidOf(bill: Pick<PartyBill, "overpaid" | "wholeOverpaid">) {
   return bill.wholeOverpaid ?? overpaidOf(bill);
 }

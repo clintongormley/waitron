@@ -393,7 +393,7 @@ If the tip was €3 in cash and €2 by card, you can refund up to €5 in cash 
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day. So does **Outside Waitron**, for a tip you send back yourself.
 The original tip and the refund both stay in the history.
 
-Open an **Overpaid** row to refund the extra or keep it as a tip. **Refund** also covers payments with their own receipt or invoice, such as a booking's, and the corrected document is printed or emailed, or listed under **Alerts** when it can be neither; keeping a tip covers only the rest. To give the whole amount back to the booking's customer, choose **Reopen bill** before you press **Refund**.
+Open an **Overpaid** row to refund the extra or keep it as a tip. You can also refund or keep the extra from a payment with its own receipt or invoice, such as a booking payment. Waitron prints or emails the corrected document. If neither is possible, you’ll find it under **Alerts**. To give the whole amount back to the booking's customer, choose **Reopen bill** before you press **Refund**.
 
 If the list fails to load, choose **Try again**. Your search and date choice stay in place.
 

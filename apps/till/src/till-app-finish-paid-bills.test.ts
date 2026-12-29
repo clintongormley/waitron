@@ -879,7 +879,7 @@ it("settles an overpaid bill as before, and closes the paid one beside it on Fin
   await expect.poll(() => log).toEqual(["print wo-5", "close wo-4", "print wo-4", "finish"]);
 });
 
-it("names all a bill is overpaid, offers only the part its advance does not hold, and ticks neither", async () => {
+it("keeps the eligible advance with ordinary money and leaves the protected part unticked", async () => {
   const over: Row = { ...already, total: "16.00", overpaid: "5.00", wholeOverpaid: "9.00" };
   const inAdvance: Row = { ...second, status: "settled", total: "3.00", wholeOverpaid: "17.00" };
   let kept = false;
@@ -892,8 +892,9 @@ it("names all a bill is overpaid, offers only the part its advance does not hold
           total: "16.00",
           received: "25.00",
           outstanding: "0.00",
-          overpaid: kept ? "4.00" : "9.00",
-          overpaidInAdvances: "4.00",
+          overpaid: kept ? "2.00" : "9.00",
+          overpaidInAdvances: kept ? "2.00" : "4.00",
+          keepAsTip: kept ? "0.00" : "7.00",
           payments: [cardPaymentOf({ applied: "25.00" })],
         }),
       ),
@@ -901,7 +902,7 @@ it("names all a bill is overpaid, offers only the part its advance does not hold
   });
   vi.mocked(api.keepOverpaidAsTip).mockImplementation(async (id: string) => {
     kept = true;
-    const left = { overpaid: undefined, wholeOverpaid: "4.00", keptTip: "5.00" };
+    const left = { overpaid: undefined, wholeOverpaid: "2.00", keptTip: "7.00" };
     Object.assign(box.billFor(id), left);
     return api.getBillBalance(id);
   });
@@ -912,7 +913,7 @@ it("names all a bill is overpaid, offers only the part its advance does not hold
   expect(text(block.querySelector("p"))).toBe("Bill 3 is overpaid by €9.00.");
   expect([...block.querySelectorAll("wt-button")].map(text)).toEqual([
     "Refund €5.00",
-    "Keep €5.00 as tip",
+    "Keep €7.00 as tip",
   ]);
   expect(rowsOf(el)).toEqual([["Bill 2 · €3.00", "€17.00 overpaid", false]]);
 
@@ -921,8 +922,14 @@ it("names all a bill is overpaid, offers only the part its advance does not hold
     .poll(() => rowsOf(el))
     .toEqual([
       ["Bill 2 · €3.00", "€17.00 overpaid", false],
-      ["Bill 3 · €16.00", "€4.00 overpaid", false],
+      ["Bill 3 · €16.00", "€2.00 overpaid", false],
     ]);
+  expect(api.keepOverpaidAsTip).toHaveBeenCalledWith(
+    "wo-9",
+    expect.any(String),
+    { overpaid: "7.00" },
+    expect.anything(),
+  );
   await finish(el);
   await expect.poll(() => log).toEqual(["print wo-9", "finish"]);
 });

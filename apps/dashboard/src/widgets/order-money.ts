@@ -72,7 +72,7 @@ export function stale(request: Settlement, balance: OrderMoney | null) {
   if ("refundId" in request) return false;
   return "target" in request
     ? changed(request.target, balance)
-    : request.overpaid !== ui.overpaidOf(balance);
+    : request.overpaid !== ui.keepableOverpaid(balance);
 }
 
 const offersFor = (balance: OrderMoney, kind: "overpaid" | "keptTip") =>
@@ -380,12 +380,12 @@ export function settlementButtons(
     (o) => o.available && (o.paymentId || o.shares?.length),
   );
   const amount = formatMoney(selected.amount, currentLocale());
-  const own = ui.overpaidOf(balance);
+  const tip = ui.keepableOverpaid(balance);
   return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
   ${
-    own
+    tip
       ? html`<wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
-          >${label("orders.detail.keep_tip", { amount: formatMoney(own, currentLocale()) })}</wt-button
+          >${label("orders.detail.keep_tip", { amount: formatMoney(tip, currentLocale()) })}</wt-button
         >`
       : nothing
   }`;

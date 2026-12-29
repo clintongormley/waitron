@@ -1628,19 +1628,31 @@ it("clears a failed balance read when a kept tip arrives without a new order rea
   expect(failure()).toBeNull();
 });
 
-it.each(["allowed", "own part", "sign in", "remount", "stop", "changed"])(
+it.each(["allowed", "advance", "own part", "sign in", "remount", "stop", "changed"])(
   "keeps the displayed excess once with payment.take: %s",
   async (mode) => {
     setLocale("en");
-    const direct = mode === "allowed" || mode === "own part";
+    const direct = mode === "allowed" || mode === "own part" || mode === "advance";
     const balance = {
       ...paidOrder().balance,
-      ...(mode === "own part" && { overpaid: "9.00", overpaidInAdvances: "4.00" }),
+      ...(mode === "own part" && {
+        overpaid: "9.00",
+        overpaidInAdvances: "4.00",
+        keepAsTip: "5.00",
+      }),
+      ...(mode === "advance" && { overpaidInAdvances: "5.00", keepAsTip: "5.00" }),
       payments: [],
       refundDestinations: undefined,
     };
     const inAdvances = mode === "own part" ? "4.00" : "0.00";
-    const settled = { ...balance, received: "30.00", tips: "5.00", overpaid: inAdvances };
+    const settled = {
+      ...balance,
+      received: "30.00",
+      tips: "5.00",
+      overpaid: inAdvances,
+      overpaidInAdvances: inAdvances,
+      keepAsTip: "0.00",
+    };
     const keepOrderOverpayment = vi.fn(async () => {
       if (mode === "changed") throw Object.assign(new Error(), { code: "bill.overpaid_changed" });
       return settled;

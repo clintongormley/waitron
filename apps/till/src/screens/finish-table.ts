@@ -1,3 +1,4 @@
+import { keepableOverpaid } from "@waitron/ui";
 import type { TableServiceActions } from "./table-service-actions.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { CancelCreditHost } from "./cancel-credit.js";
@@ -319,7 +320,7 @@ export class FinishTable {
       !this.#overpaidCurrent(open) ||
       open.activity !== undefined ||
       open.retry ||
-      overpaidOf(open.balances.get(id) ?? null) !== excess
+      (action === "keep" ? keepableOverpaid : overpaidOf)(open.balances.get(id) ?? null) !== excess
     )
       return;
     open.error = "";

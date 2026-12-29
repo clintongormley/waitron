@@ -438,7 +438,7 @@ efectivo ou ata 2 € á tarxeta. Para devolver cartos en efectivo cómpre o per
 en efectivo** ou o PIN de quen o teña, mesmo no día do pagamento. Tamén para **Fóra de Waitron**, se envías ti a propina. No historial quedan tanto
 a propina orixinal como a devolución.
 
-Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo de propina. **Devolve** tamén abrangue os pagamentos con tícket ou factura propios, como o dunha reserva, e o documento corrixido imprímese ou envíase por correo, ou aparece en **Avisos** cando non se pode facer ningunha das dúas cousas; de propina só se pode deixar o resto. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** antes de premer **Devolve**.
+Abre unha fila **Pago de máis** para devolver o importe de máis ou deixalo de propina. Tamén podes devolver ou deixar de propina o importe de máis dun pagamento con tícket ou factura propios, como o dunha reserva. Waitron imprime o documento corrixido ou envíao por correo. Se non pode facer ningunha das dúas cousas, atoparalo en **Avisos**. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** antes de premer **Devolve**.
 
 Se a lista non carga, escolle **Téntao de novo**. Mantéñense a busca e as datas que escolliches.
 
