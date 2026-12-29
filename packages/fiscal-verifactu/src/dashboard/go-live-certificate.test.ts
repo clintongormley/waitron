@@ -45,7 +45,7 @@ afterEach(() => {
 });
 
 type Failure = { code: string; params: object };
-async function draw(certificate: unknown, pressed = false, failure?: Failure) {
+async function draw(certificate: unknown, pressed = false, error?: Failure, then = certificate) {
   const ref = createRef<GoLiveCertificatePart>();
   const changed = vi.fn();
   const again = async (nowPressed: boolean) => {
@@ -57,7 +57,7 @@ async function draw(certificate: unknown, pressed = false, failure?: Failure) {
           taxId: "B12345674",
           busy: false,
           pressed: nowPressed,
-          failure,
+          failure: error && { error, certificate: then },
           changed,
         },
         html`<a href="/x">Between</a>`,
@@ -263,7 +263,10 @@ it.each([
   },
 );
 
-it("does not ask for another after a failure about something else", async () => {
-  const m = await draw(holding(), false, refusedTest("4104"));
+it.each([
+  ["about something else", refusedTest("4104"), holding()],
+  ["of a certificate since replaced", refusedTest("4112"), { ...holding(), revision: "0" }],
+])("does not ask for another after a failure %s", async (_which, failure, then) => {
+  const m = await draw(holding(), false, failure, then);
   expect(m.find(".another")).toBeNull();
 });

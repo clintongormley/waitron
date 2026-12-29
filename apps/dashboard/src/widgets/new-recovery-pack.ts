@@ -13,7 +13,7 @@ import { codeMessage, codeOf } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { packDownloadName } from "./recovery-pack-words.js";
 
-type PackApi = Pick<
+export type PackApi = Pick<
   DashboardApi,
   "reportSetupPackUse" | "makeRecoveryPack" | "markRecoveryPackReceived" | "getRecoveryPackStatus"
 >;
@@ -35,7 +35,7 @@ interface Listeners {
 }
 
 /** A refusal envelope carries the status the box answered with; a lost answer has none. */
-function answeredByBox(error: unknown): boolean {
+export function answeredByBox(error: unknown): boolean {
   return (
     typeof error === "object" &&
     error !== null &&
@@ -61,6 +61,8 @@ export class NewRecoveryPack {
   #backupKeyUnchanged = false;
   #diskRefusal: "unavailable" | "retry" | undefined;
   #pendingOnly = false;
+  /** Draws a repeated "not-known" anew, so it is announced again. */
+  #confirms = 0;
   #generation = 0;
   /** The new master key's pack while the box has not confirmed taking it. */
   #unconfirmed: NewKeyPack | null = null;
@@ -138,6 +140,7 @@ export class NewRecoveryPack {
 
   /** Sends the shown key back, which is when the box takes it. */
   async #confirm(api: PackApi, generation: number, made: NewKeyPack): Promise<Confirmed> {
+    this.#confirms++;
     const confirming = new AbortController();
     this.#confirming = confirming;
     this.#changed();
@@ -272,10 +275,9 @@ export class NewRecoveryPack {
       ${this.#keyBox(used)}`;
   }
 
-  /** Another `settled` draws the message anew, so it is announced again. */
-  renderNotKnown(settled: number, used: (detail: MasterKeyUsedDetail) => void): TemplateResult {
+  renderNotKnown(used: (detail: MasterKeyUsedDetail) => void): TemplateResult {
     return html`${keyed(
-      settled,
+      this.#confirms,
       html`<div data-test="not-known" role="alert" tabindex="-1">
         <wt-banner tone="warning" role="presentation"
           ><span slot="message">

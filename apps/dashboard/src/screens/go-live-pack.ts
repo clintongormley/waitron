@@ -15,12 +15,11 @@ import { packWarningStyles } from "@waitron/ui/src/components/wt-master-key-box.
 import { focusAsHeading } from "@waitron/ui/src/heading-focus.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { packCoverLocaleFor } from "@waitron/recovery-pack/src/i18n/pack-words.js";
-import type { DashboardApi } from "../api/client.js";
 import { alertMessage } from "../i18n/alerts.js";
 import { codeMessage } from "../i18n/codes.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import { LocaleChangeController } from "../state/locale-controller.js";
-import { NewRecoveryPack, packRefusalText } from "../widgets/new-recovery-pack.js";
+import { NewRecoveryPack, packRefusalText, type PackApi } from "../widgets/new-recovery-pack.js";
 import { ALL_STEPS, goLiveSteps } from "./go-live-progress.js";
 
 /** The live restaurant's recovery pack, as a page. Emits `go-live-done` when the person goes to the
@@ -35,11 +34,6 @@ export class GoLivePack extends LitElement {
     css`
       :host {
         display: block;
-        max-width: var(--wt-form-max-width);
-        margin-inline: auto;
-        overflow-wrap: anywhere;
-        --wt-form-actions-surface: var(--wt-color-bg);
-        --wt-form-actions-in-place: true;
       }
       h1,
       p {
@@ -48,18 +42,15 @@ export class GoLivePack extends LitElement {
     `,
   ];
 
-  @property({ attribute: false }) api!: Pick<
-    DashboardApi,
-    "reportSetupPackUse" | "makeRecoveryPack" | "markRecoveryPackReceived" | "getRecoveryPackStatus"
-  >;
+  @property({ attribute: false }) api!: PackApi;
   /** The restaurant's name. */
   @property() name = "";
-  /** "live": going live has just ended; "again": opened later, while nobody saved the pack. */
+  /** "live": going live has just ended; "again": opened later, while nobody saved the pack, so a
+   * page that says so stands before the making. */
   @property() opened: "live" | "again" = "live";
-  @state() private step: "start" | "shown" | "not-known" | "taken" = "start";
+  @state() private step: "start" | "unsaved" | "shown" | "not-known" | "taken" = "start";
   @state() private busy = false;
   @state() private refusal = "";
-  @state() private settled = 0;
   readonly #phone = new MediaQueryController(this, "(max-width: 40rem)");
   readonly #pack = new NewRecoveryPack(this, { changed: () => this.#scope?.changed() });
   #scope?: DraftScope<boolean>;
@@ -130,9 +121,11 @@ export class GoLivePack extends LitElement {
       await this.#show(outcome);
       // The box refuses the use of a key it has not taken yet.
       if (outcome === "shown" && this.#pack.used) await this.#report();
+      else if (outcome === "shown" && this.opened === "again")
+        this.renderRoot.querySelector("wt-master-key-box")?.download();
       return;
     }
-    this.step = "start";
+    this.step = this.opened === "again" ? "unsaved" : "start";
     this.refusal =
       typeof outcome === "object" && "refused" in outcome
         ? packRefusalText(outcome.refused)
@@ -140,9 +133,8 @@ export class GoLivePack extends LitElement {
   }
 
   /** The button that was pressed is gone, so the focus goes to the heading. */
-  async #show(step: "shown" | "not-known" | "taken"): Promise<void> {
+  async #show(step: "unsaved" | "shown" | "not-known" | "taken"): Promise<void> {
     this.step = step;
-    this.settled++;
     await this.updateComplete;
     if (this.isConnected) this.#focusHeading();
   }
@@ -195,6 +187,7 @@ export class GoLivePack extends LitElement {
     if (this.step === "taken") return this.#toDashboard();
     if (this.step === "shown") return used ? this.#toDashboard() : nothing;
     const again = this.step === "not-known";
+    const ask = this.step === "start" && this.opened === "again";
     return html`${used || this.refusal ? this.#toDashboard(true) : nothing}
     ${
       again
@@ -203,17 +196,17 @@ export class GoLivePack extends LitElement {
           )
         : this.#button(
             "make-pack",
-            t(this.opened === "live" ? "go_live.next_pack" : "todo.pack_action"),
-            () => this.#make(),
+            t(this.step === "start" ? "go_live.next_pack" : "todo.pack_action"),
+            () => (ask ? this.#show("unsaved") : this.#make()),
           )
     }`;
   }
 
   #body() {
     if (this.step === "shown") return this.#pack.renderShown(true, this.#used);
-    if (this.step === "not-known") return this.#pack.renderNotKnown(this.settled, this.#used);
+    if (this.step === "not-known") return this.#pack.renderNotKnown(this.#used);
     if (this.step === "taken") return nothing;
-    if (this.opened === "live") return goLiveSteps(ALL_STEPS);
+    if (this.step === "start") return goLiveSteps(ALL_STEPS);
     return html`<wt-banner tone="warning"
         ><span slot="message"
           >${alertMessage("backup.recovery_pack_not_received", {})}</span
@@ -223,9 +216,8 @@ export class GoLivePack extends LitElement {
   }
 
   override render() {
-    const live = this.step === "start" && this.opened === "live";
     return html`<h1>
-        ${live ? fill("go_live.is_live", { name: this.name }) : t("master_key_shown.heading")}
+        ${this.step === "start" ? fill("go_live.is_live", { name: this.name }) : t("master_key_shown.heading")}
       </h1>
       ${this.#body()}
       <wt-form-actions

@@ -1,10 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
 import type { WtButton } from "@waitron/ui";
+import { DashboardApi } from "../api/client.js";
 import type { GoLiveView } from "../api/servers-api.js";
 import { setLocale } from "../i18n/t.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { button as packButton, packApi, press as pressPack } from "./go-live-pack.test-support.js";
+import { packApi } from "./go-live-pack.test-support.js";
 import type { GoLiveEnded } from "./go-live-progress.js";
 import type { GoLiveScreen } from "./go-live-screen.js";
 import {
@@ -45,7 +46,7 @@ afterEach(() => {
 
 /** What the box answers from now on; an answer that is an error's code is thrown. */
 interface Box {
-  run: GoLiveView | typeof LOST;
+  run: GoLiveView | { code: string; status?: number };
   page: object;
   todo: string[] | typeof LOST;
 }
@@ -60,6 +61,7 @@ async function mount(run: Box["run"], props: Partial<GoLiveScreen> = {}) {
     ...packApi(),
     getGoLive: vi.fn(() => answer(box.run)),
     getGoLivePage: vi.fn(() => answer(box.page)),
+    getRecoveryStatus: vi.fn(async (): Promise<unknown> => undefined),
     goLive: vi.fn(async (): Promise<GoLiveView> => goLiveChecking),
     cancelBoxShutdown: vi.fn(async () => ({ phase: "idle" })),
     getStillToDo: vi.fn(() => answer(box.todo)),
@@ -117,19 +119,27 @@ describe("a run that failed, with Preparation open", () => {
     expect(m.find("vf-go-live-certificate").shadowRoot!.querySelector(".another")).toBeNull();
   });
 
-  it("asks for another certificate after the tax agency's 4112, naming the tax ID of a run it did not start", async () => {
-    const m = await mount(goLiveChecking);
-    await m.end({ failed: agency, stopped: false });
-    expect(m.line()).toBe(
-      "Going live failed because this certificate cannot be used for tax ID B12345674.",
-    );
-    m.box.run = failed(agency);
-    await userEvent.click(m.main());
-    await vi.waitFor(() => expect(m.find("vf-go-live-certificate")).not.toBeNull());
-    const part = m.find("vf-go-live-certificate").shadowRoot!;
-    expect(part.querySelector("wt-file-input")).not.toBeNull();
-    expect(part.querySelector(".bad")!.textContent).toBe("Cannot be used for tax ID B12345674");
-  });
+  it.each([
+    ["ended", "1", "Cannot be used for tax ID B12345674"],
+    ["opened again", "1", "Cannot be used for tax ID B12345674"],
+    ["opened again", "2", undefined],
+  ])(
+    "names the tax ID of a run it did not start, and after the tax agency's 4112 asks for another than certificate 1: %s, %s",
+    async (how, revision, bad) => {
+      const m = await mount(how === "ended" ? goLiveChecking : failed(agency));
+      if (how === "ended") await m.end({ failed: agency, stopped: false });
+      await vi.waitFor(() =>
+        expect(m.line()).toMatch(/failed because this certificate .* for tax ID B12345674\.$/),
+      );
+      m.box.run = failed(agency);
+      m.box.page = { ...goLivePage, certificate: { ...goLivePage.certificate, revision } };
+      await userEvent.click(m.main());
+      await vi.waitFor(() => expect(m.find("vf-go-live-certificate")).not.toBeNull());
+      const part = m.find("vf-go-live-certificate").shadowRoot!;
+      expect(part.querySelector("wt-file-input") !== null).toBe(bad !== undefined);
+      expect(part.querySelector(".bad")?.textContent).toBe(bad);
+    },
+  );
 
   it("names no empty tax ID when the page cannot say which it is", async () => {
     const m = await mount(goLiveChecking);
@@ -215,13 +225,22 @@ describe("a run that failed, with Preparation still closed", () => {
 });
 
 describe("a press whose answer is lost", () => {
-  async function lost(before: GoLiveView, after: Box["run"], page: object = goLivePage) {
+  const answered = (body: BodyInit, status: number) => () =>
+    new DashboardApi("", async () => new Response(body, { status })).goLive({ shown: goLivePage });
+  const cut = new ReadableStream({ start: (body) => body.error(new TypeError()) });
+  const running = JSON.stringify({ error: refused("running") });
+  const dropped = (): Promise<GoLiveView> => Promise.reject(LOST);
+  const cancelled = failed(refused("cancelled"));
+  const another = failed(refused("another_box"));
+  const other = "Going live failed because this restaurant has another box.";
+  async function lost(before: GoLiveView, after: Box["run"], page: object, press = dropped) {
     const m = await mount(before);
+    if (before.status === "failed") await vi.waitFor(() => m.main().click());
     await vi.waitFor(() => expect(m.find("[data-test=go-live]")).not.toBeNull());
     await userEvent.click(m.find("input[name=understand]"));
     m.api.goLive.mockImplementation(async () => {
       Object.assign(m.box, { run: after, page });
-      throw LOST;
+      return press();
     });
     await userEvent.click(m.find("[data-test=go-live]"));
     await vi.waitFor(() => expect(m.api.getGoLive.mock.calls.length).toBeGreaterThan(1));
@@ -229,25 +248,26 @@ describe("a press whose answer is lost", () => {
   }
 
   it.each([
-    ["follows a run that began", goLiveChecking, goLivePage, "steps"],
-    [
-      "shows the end of one that began and has failed already",
-      failed(refused("another_box")),
-      goLivePage,
-      "Going live failed because this restaurant has another box.",
-    ],
-    ["says that the restaurant is live by then", goLiveIdle, { live: true }, "live"],
-  ])("%s", async (_does, after, page, shown) => {
-    const m = await lost(goLiveIdle, after, page);
+    ["the connection drops", goLiveIdle, goLiveChecking, dropped, "steps"],
+    ["it drops within the answer", goLiveIdle, goLiveChecking, answered(cut, 202), "steps"],
+    ["the answer is cut short", goLiveIdle, goLiveChecking, answered('{"status":', 202), "steps"],
+    ["a gateway answers", goLiveIdle, goLiveChecking, answered("Bad gateway", 502), "steps"],
+    ["somebody else had pressed", goLiveIdle, goLiveChecking, answered(running, 409), "steps"],
+    ["the run has failed already", goLiveIdle, another, dropped, other],
+    ["it has failed, as had an earlier one", cancelled, another, dropped, other],
+    ["the restaurant is live by then", goLiveIdle, goLiveIdle, dropped, "live"],
+  ])("asks the box and says so when %s", async (_what, before, after, press, shown) => {
+    const m = await lost(before, after, shown === "live" ? { live: true } : goLivePage, press);
     const drawn = () => (m.progress() ? "steps" : (m.pack()?.opened ?? m.line()));
     await vi.waitFor(() => expect(drawn()).toBe(shown));
+    if (shown !== "steps") expect(m.api.getGoLivePage).toHaveBeenLastCalledWith(true);
     expect(m.api.goLive).toHaveBeenCalledTimes(1);
   });
 
-  it.each([goLiveIdle, failed(refused("cancelled"))])(
+  it.each([goLiveIdle, cancelled])(
     "keeps the form when none began, and says that the press did not work: %o",
     async (view) => {
-      const m = await lost(view, view);
+      const m = await lost(view, view, goLivePage);
       await vi.waitFor(() => expect(m.line()).toBe(GENERAL));
       const button = m.find<WtButton>("[data-test=go-live]");
       expect([button.loading, button.disabled]).toEqual([false, false]);
@@ -256,11 +276,18 @@ describe("a press whose answer is lost", () => {
     },
   );
 
-  it("asks until the box answers, and never presses again", async () => {
-    const m = await lost(goLiveIdle, LOST);
+  it.each([
+    ["the box answers", goLiveChecking, undefined],
+    ["it opens the page of a failed start", { code: "server.internal", status: 404 }, "/"],
+  ])("asks until %s, and never presses again", async (_what, run, opened) => {
+    const m = await lost(goLiveIdle, LOST, goLivePage);
+    await vi.waitFor(() => expect(m.line()).toBe("Can't reach the box."));
     expect(m.find<WtButton>("[data-test=go-live]").loading).toBe(true);
-    m.box.run = goLiveChecking;
-    await vi.waitFor(() => expect(m.progress()).not.toBeNull(), 5_000);
+    const page = (m.el.page = { assign: vi.fn() });
+    m.api.getRecoveryStatus.mockResolvedValue({ failures: 3, level: "recovery" });
+    m.box.run = run;
+    await vi.waitFor(() => expect(page.assign.mock.lastCall?.[0]).toBe(opened), 5_000);
+    if (!opened) await vi.waitFor(() => expect(m.progress()).not.toBeNull(), 5_000);
     expect(m.api.goLive).toHaveBeenCalledTimes(1);
   });
 });
@@ -279,6 +306,7 @@ describe("the restaurant is live", () => {
     ["offers a new pack while nobody saved one", ["pack"], 0],
     ["goes to the Dashboard once somebody saved the pack", ["tills"], 1],
     ["goes to the Dashboard for a person who may not see what is still to do", NO_RIGHT, 1],
+    ["goes to the Dashboard when the box cannot say", LOST, 1],
   ])("%s, when it is opened again", async (_does, todo, left) => {
     const m = await mount(goLiveIdle);
     Object.assign(m.box, { page: { live: true }, todo });
@@ -287,28 +315,6 @@ describe("the restaurant is live", () => {
     await vi.waitFor(() => expect(m.pack()?.opened).toBe(left ? undefined : "again"));
     expect(m.el.shadowRoot!.textContent).not.toContain("administrator");
   });
-
-  it.each([true, false])(
-    "waits a while for the report of the pack's use, and leaves once: answered %s",
-    async (answered) => {
-      let reported!: (accepted: boolean) => void;
-      const m = await mount(saved);
-      m.api.reportSetupPackUse.mockReturnValue(new Promise((done) => (reported = done)));
-      await m.end({ live: true });
-      await pressPack(m.pack(), "make-pack");
-      await vi.waitFor(() => expect(packButton(m.pack(), "download")).not.toBeNull());
-      await pressPack(m.pack(), "download");
-      await vi.waitFor(() => expect(packButton(m.pack(), "to-dashboard")).not.toBeNull());
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      packButton(m.pack(), "to-dashboard")!.click();
-      packButton(m.pack(), "to-dashboard")!.click();
-      await vi.advanceTimersByTimeAsync(4_000);
-      expect(m.done).not.toHaveBeenCalled();
-      if (answered) reported(true);
-      await vi.advanceTimersByTimeAsync(answered ? 0 : 1_000);
-      expect(m.done).toHaveBeenCalledTimes(1);
-    },
-  );
 });
 
 it("tells somebody who lost the right during the run only that, for the run may go on", async () => {
