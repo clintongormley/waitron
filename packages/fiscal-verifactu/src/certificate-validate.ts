@@ -9,8 +9,9 @@ import {
   prepareCandidate,
   type CertMaterial,
 } from "./aeat-transport.js";
+import { dateFault, taxpayerFault } from "./certificate-candidate.js";
 import { checkWithAuthority, type CheckTransport } from "./certificate-check.js";
-import { dateFault, taxpayerFault, venueTimeZone } from "./certificate-install.js";
+import { venueTimeZone } from "./certificate-install.js";
 import { openCertificate } from "./certificate-open.js";
 import { latestInstall } from "./certificate-record.js";
 import type { CertificateValidation } from "./certificate-validate-types.js";

@@ -13,7 +13,7 @@ import "./errors.js";
 export interface FiscalCertificateApiDeps {
   db: Database;
   ring: KeyRing;
-  seat: Pick<FiscalCertificateSeat, "read" | "install" | "validate">;
+  seat: Pick<FiscalCertificateSeat, "read" | "readFile" | "install" | "validate">;
   nodeId: string;
   environment: DeploymentEnvironment;
   filing(): boolean;
@@ -107,6 +107,48 @@ export function mountFiscalCertificateApi(
         return c.json(answer);
       }),
   );
+
+  const readFile = deps.seat.readFile;
+  if (readFile !== undefined)
+    app.post(
+      `${path}/read`,
+      bodyLimit({
+        maxSize: 200_000,
+        onError: (c) =>
+          c.json({ error: { code: "fiscal.certificate_too_large", params: {} } }, 413),
+      }),
+      (c) =>
+        run(c, log, async () => {
+          const { signal } = c.req.raw;
+          try {
+            const managementSessionId = requireManagementSession(c);
+            const body = await readJsonBody<unknown>(c);
+            const answer = await readFile(
+              {
+                db: deps.db,
+                nodeId: deps.nodeId,
+                environment: deps.environment,
+                signal,
+                authorize: async (tx) => {
+                  await authorizeManager(tx, {
+                    managementSessionId,
+                    permission: "system.manage",
+                    touch: false,
+                  });
+                  if (!mayUseCertificate()) throw new AppError("fiscal.certificate_not_used", {});
+                  await requireFreshManagementSignIn(tx, managementSessionId);
+                },
+              },
+              body,
+              deps.now(),
+            );
+            return c.json(answer);
+          } catch (error) {
+            if (signal.aborted) return new Response(null, { status: 499 });
+            throw error;
+          }
+        }),
+    );
 
   const validate = deps.seat.validate;
   if (validate !== undefined)

@@ -78,6 +78,20 @@ export interface FiscalCertificateSeat {
     },
     now: Date,
   ): Promise<Readonly<Record<string, unknown>>>;
+  /** Says whose certificate a file holds, as JSON the host passes on unread. It asks the authority
+   * nothing and writes nothing. `authorize` runs before the file is opened. Aborting `signal`
+   * rejects. */
+  readFile?(
+    deps: {
+      db: Database;
+      nodeId: string;
+      environment: DeploymentEnvironment;
+      signal: AbortSignal;
+      authorize(tx: Transaction): Promise<unknown>;
+    },
+    body: unknown,
+    now: Date,
+  ): Promise<Readonly<Record<string, unknown>>>;
   /** Every check, then one write; a refusal is an answer, not a throw. Throws only for the request
    * itself. `authorize` runs in the read before anything leaves the box, and again in the write. */
   install(
