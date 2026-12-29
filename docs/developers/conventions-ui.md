@@ -1343,14 +1343,15 @@ calibration. Deleting a Bluetooth printer asks each box that reports it paired t
 the delete commits. A printer unpaired outside Waitron stays listed. Guards: `packages/printing/src/printers.test.ts`
 (matching/settings), `apps/server/src/printer-delete.db.test.ts` and
 `printer-delete-history.test.ts` (assignments/history), `apps/server/src/print-api.test.ts`
-(discovery and routes), `apps/dashboard/src/screens/printers-screen.test.ts` (staff controls).
+(discovery and routes), `apps/dashboard/src/screens/printers-screen.assignments.test.ts` (Delete) and
+`printers-screen.details.test.ts` (Add again).
 
 For an A4 printer, Delete hides the retained row,
 clears device and profile invoice-printer choices, and ends queued or sending A4 deliveries.
 Add matches host, port and resource path, retaining the name and refreshing capabilities and
 agent; it restores neither assignments nor ended deliveries. Guards: `apps/server/src/page-printers.test.ts`
 (assignments/history/restoration), `page-printers-api.test.ts` (routes), and dashboard
-`printers-screen.test.ts` (Delete/Add and confirmation).
+`printers-screen.office.test.ts` (Delete/Add and confirmation).
 
 For a paired card reader whose provider can unpair and is connected,
 Delete switches the reader off, asks the provider to remove it, then takes it off the list. A
