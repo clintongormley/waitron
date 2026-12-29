@@ -1142,7 +1142,7 @@ What each element sends, and what its code does not show at a glance:
   current page heading without passing Close to the enclosing window.
   A list read owns its own feedback.
 - `wt-master-key-box`: nothing is drawn until `copy` and `masterKey` are set; the screen owns the
-  button that carries on. Set `copy.downloaded` for a status message in the same place as
+  button that carries on. Call `download()` to start the same download as the button when the PDF is ready. Set `copy.downloaded` for a status message in the same place as
   `copy.copied` when the download starts. `wt-master-key-used` — `{ action }`, for Download, a Print whose window
   opened and a Copy the browser accepted. A refused Copy or Print shows `copyFailed` or
   `printFailed` on the shared red line above the buttons.

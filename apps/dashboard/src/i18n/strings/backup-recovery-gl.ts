@@ -57,6 +57,8 @@ export const galicianBackupRecovery = {
   "master_key_dialog.stop": "Detén",
   "master_key_shown.heading": "Paquete de recuperación",
   "master_key_shown.lead": SETUP_PACK_LEAD["gl-ES"],
+  "master_key_shown.earlier":
+    "Se tes un paquete de recuperación anterior, gárdao: abre as túas copias de seguridade anteriores.",
   "master_key_shown.warning": PACK_WARNING["gl-ES"],
   "master_key_shown.downloaded": PACK_DOWNLOADED["gl-ES"],
   "master_key_shown.backup_key_unchanged":

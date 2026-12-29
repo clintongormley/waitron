@@ -86,7 +86,11 @@ test("draws no name line for a key with no name", async () => {
 });
 
 test("without a pack PDF it offers only Copy", async () => {
-  const { el } = await box({ pdfUrl: undefined });
+  const { el, used } = await box({ pdfUrl: undefined });
+  const downloads = captureDownloads();
+  el.download();
+  expect(downloads).toEqual([]);
+  expect(used).toEqual([]);
   expect(part(el, "download")).toBeNull();
   expect(part(el, "print")).toBeNull();
   expect(words(el, "copy")).toBe("Copy");

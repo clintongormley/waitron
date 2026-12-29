@@ -2226,6 +2226,8 @@ export const en = {
   "master_key_dialog.stop": "Stop",
   "master_key_shown.heading": "Recovery pack",
   "master_key_shown.lead": SETUP_PACK_LEAD["en"],
+  "master_key_shown.earlier":
+    "If you have an earlier recovery pack, keep it: it opens your earlier backups.",
   "master_key_shown.warning": PACK_WARNING["en"],
   "master_key_shown.downloaded": PACK_DOWNLOADED["en"],
   "master_key_shown.backup_key_unchanged":
@@ -7827,6 +7829,8 @@ export const es: Record<StringKey, string> = {
   "master_key_dialog.stop": "Parar",
   "master_key_shown.heading": "Paquete de recuperación",
   "master_key_shown.lead": SETUP_PACK_LEAD["es"],
+  "master_key_shown.earlier":
+    "Si tienes un paquete de recuperación anterior, guárdalo: abre tus copias de seguridad anteriores.",
   "master_key_shown.warning": PACK_WARNING["es"],
   "master_key_shown.downloaded": PACK_DOWNLOADED["es"],
   "master_key_shown.backup_key_unchanged":

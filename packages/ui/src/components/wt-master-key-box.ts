@@ -103,9 +103,9 @@ export class WtMasterKeyBox extends LitElement {
     );
   }
 
-  #download(event: Event, url: string): void {
-    event.stopPropagation();
-    saveFileUrl(url, this.fileName, document.body);
+  download(): void {
+    if (this.pdfUrl === undefined) return;
+    saveFileUrl(this.pdfUrl, this.fileName, document.body);
     this.feedback = "downloaded";
     this.#used("download");
   }
@@ -162,7 +162,10 @@ export class WtMasterKeyBox extends LitElement {
             : html`<wt-button
                   data-test="download"
                   variant="secondary"
-                  @click=${(event: Event) => this.#download(event, url)}
+                  @click=${(event: Event) => {
+                    event.stopPropagation();
+                    this.download();
+                  }}
                   >${copy.download}</wt-button
                 >
                 <wt-button

@@ -371,6 +371,48 @@ describe("the new master key", () => {
   const KEY = "88DP 74BA YPVB RRM5 XFV2 WPQY B5M5";
   const NAME = "2026-11-23 · QZJV";
 
+  it("downloads the pending pack once from Overview, only after confirmation", async () => {
+    setLocale("en-GB");
+    const api = stubApi();
+    api.makeRecoveryPack.mockResolvedValue({
+      pdf: pdf(),
+      number: 4,
+      madeAt: "2026-11-23T09:00:00.000Z",
+      fileName: "live.pdf",
+      masterKey: { key: KEY, name: NAME },
+    });
+    const answer = deferred<undefined>();
+    api.markRecoveryPackReceived.mockReturnValue(answer.promise);
+    const clicked = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+    const { el } = await mountWidget<RecoveryPackDialog>("dashboard-recovery-pack-dialog", {
+      api: api as unknown as DashboardApi,
+    });
+    el.downloadPendingPack();
+    await el.updateComplete;
+    expect(api.makeRecoveryPack).toHaveBeenCalledWith({
+      locale: "en",
+      newMasterKey: true,
+      pendingOnly: true,
+    });
+    await expect.poll(() => api.markRecoveryPackReceived.mock.calls.length).toBe(1);
+    expect(clicked).not.toHaveBeenCalled();
+    expect(api.reportSetupPackUse).not.toHaveBeenCalled();
+    answer.resolve(undefined);
+    await expect.poll(() => words(inBox(el, "downloaded"))).toBe("Download started.");
+    expect(clicked).toHaveBeenCalledOnce();
+    expect((clicked.mock.contexts[0] as HTMLAnchorElement).download).toBe("live.pdf");
+    expect(api.reportSetupPackUse).toHaveBeenCalledWith(KEY);
+    expect(el.shadowRoot!.textContent).toContain(
+      "If you have an earlier recovery pack, keep it: it opens your earlier backups.",
+    );
+    const close = button(el, "key-continue")!;
+    expect(words(close)).toBe("Close");
+    expect(close.slot).toBe("cancel");
+    expect(close.getAttribute("variant")).toBe("secondary");
+    close.click();
+    await expect.poll(() => el.isOpen).toBe(false);
+  });
+
   async function shown(locale: Parameters<typeof setLocale>[0] = "en-GB") {
     setLocale(locale);
     const api = stubApi();

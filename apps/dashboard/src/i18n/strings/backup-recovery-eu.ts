@@ -58,6 +58,8 @@ export const basqueBackupRecovery = {
   "master_key_dialog.stop": "Gelditu",
   "master_key_shown.heading": "Berreskuratze-paketea",
   "master_key_shown.lead": SETUP_PACK_LEAD["eu-ES"],
+  "master_key_shown.earlier":
+    "Aurreko berreskuratze-pakete bat baduzu, gorde ezazu: aurreko segurtasun-kopiak irekitzen ditu.",
   "master_key_shown.warning": PACK_WARNING["eu-ES"],
   "master_key_shown.downloaded": PACK_DOWNLOADED["eu-ES"],
   "master_key_shown.backup_key_unchanged":

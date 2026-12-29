@@ -98,6 +98,15 @@ export class RecoveryPackDialog extends LitElement {
 
   @state() private opened = false;
   @state() private status: RecoveryPackStatus | null = null;
+  #overview = false;
+  downloadPendingPack(): void {
+    if (this.opened) return;
+    this.showSetupOffer();
+    if (!this.opened) return;
+    this.#overview = true;
+    void this.#make();
+  }
+
   #setupOffer = false;
   showSetupOffer(): void {
     if (this.opened) return;
@@ -213,6 +222,7 @@ export class RecoveryPackDialog extends LitElement {
     this.#scope = undefined;
     this.#leave = undefined;
     this.opened = false;
+    this.#overview = false;
     this.#setupOffer = false;
     this.busy = false;
     this.step = "form";
@@ -451,6 +461,11 @@ export class RecoveryPackDialog extends LitElement {
     }
     this.#scope?.changed();
     if (this.step !== "shown") void this.#focusMessage();
+    else if (this.#overview) {
+      await this.updateComplete;
+      if (generation === this.#generation && api === this.api)
+        this.renderRoot.querySelector("wt-master-key-box")?.download();
+    }
   }
 
   /** The press that led here was on a control now gone, so focus goes to the message. */
@@ -634,6 +649,7 @@ export class RecoveryPackDialog extends LitElement {
   #shown(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
     const lead = t("master_key_shown.lead");
     return html`<p data-test="shown-lead">${lead}</p>
+      ${this.#overview ? html`<p>${t("master_key_shown.earlier")}</p>` : nothing}
       <wt-banner tone="warning"
         ><span slot="message" data-test="shown-warning"
           >${t("master_key_shown.warning")}</span
@@ -690,12 +706,13 @@ export class RecoveryPackDialog extends LitElement {
         ? html`<wt-form-actions slot="footer">
             <wt-button
               data-test="key-continue"
-              variant="primary"
+              slot=${this.#overview ? "cancel" : nothing}
+              variant=${this.#overview ? "secondary" : "primary"}
               @click=${() => {
                 this.#dialog()?.closeAfter("saved");
                 this.#close();
               }}
-              >${t("master_key_shown.continue")}</wt-button
+              >${t(this.#overview ? "action.close" : "master_key_shown.continue")}</wt-button
             >
           </wt-form-actions>`
         : html``;
