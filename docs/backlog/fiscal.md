@@ -1031,6 +1031,12 @@ Limits of which paper is the original (A2011):
   all three buttons give a DUPLICADO once staff recorded it as left without paying and its print gave up.
 - The receipt routes behind **Print again**, **Reprint** and **Orders** refuse a full invoice whose print gave up;
   **Retry original**, **Invoice printer** and **Print queue** print its original.
+- When the old box printed a receipt's original after the last copy before an emergency
+  switch, **Reprint**, **Print again**, **Orders** and **Retry original** on the new box can print a second unmarked
+  original. Lane L ran it on 29 December 2026 by deleting the print's record, not with a real switch.
+- After an emergency switch, two cases give only a DUPLICADO: a receipt with a DUPLICADO already printed on the old box,
+  whose first print was waiting or then gave up; and **Reprint** and **Orders** on an unpaid bill whose print gave up on
+  the old box (**Print again** still prints the original).
 
 ## A1571. What AEAT's answers to real certificates change
 
