@@ -10,7 +10,7 @@ import {
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { clearOnce, readNotes, writeOnce, writeUsual } from "./notes.mjs";
+import { clearOnce, readNotes, writeMark, writeOnce, writeUsual } from "./notes.mjs";
 import { grubNote as note } from "./state.test-support.mjs";
 
 let folder, paths;
@@ -63,6 +63,9 @@ describe("the start notes", () => {
     rmSync(boot("usual.env"));
     symlinkSync(join(folder, "private"), boot("usual.env"));
     await expect(writeUsual(paths, "a")).rejects.toMatchObject({ code: "ELOOP" });
+    symlinkSync(join(folder, "private"), boot("trial.tmp"));
+    await writeMark(paths, "b");
+    expect(readFileSync(boot("trial"), "utf8")).toBe("b\n");
     expect(readFileSync(join(folder, "private"), "utf8")).toBe("private");
   });
 
