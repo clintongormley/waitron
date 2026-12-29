@@ -180,6 +180,17 @@ export function mountPaymentsResolutionRoutes(
     if (compareDecimal(reserved, ZERO) > 0)
       throw new AppError("order.payment_in_flight", { workingOrderId: payment.workingOrderId });
     await refuseRefundInProgress(tx, [payment.workingOrderId]);
+    const [order] = await tx
+      .select({ advanceBookingId: workingOrders.advanceBookingId })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, payment.workingOrderId));
+    if (order!.advanceBookingId)
+      return {
+        remaining: decimal(remaining),
+        applied: decimal(remaining),
+        tip: ZERO,
+        outstanding: ZERO,
+      };
     const preview = previewAllocation(
       {
         workingOrderId: payment.workingOrderId,
