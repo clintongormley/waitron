@@ -137,7 +137,8 @@ export async function startConnected(
 ) {
   const source = practice?.view?.registration;
   const installation = practice && projectCloudInstallation(practice);
-  if (installation?.state === "unavailable") throw new AppError("cloud.unavailable", {});
+  if (installation?.state === "unavailable" || installation?.state === "pending")
+    throw new AppError("cloud.unavailable", {});
   if (
     !practice ||
     !source ||

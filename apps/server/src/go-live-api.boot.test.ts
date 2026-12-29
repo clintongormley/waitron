@@ -96,9 +96,9 @@ vi.mock("./go-live-boot.js", async (original) => {
       leftovers: async () => (await held.survey, deps.leftovers()),
       cloud: {
         ...(deps.cloud ?? NO_CLOUD),
-        async status(purpose) {
-          held.asks.push(purpose ?? "cloud");
-          return (deps.cloud ?? NO_CLOUD).status(purpose);
+        async status(purpose, signal) {
+          held.asks.push(signal ? `${purpose} with signal` : (purpose ?? "cloud"));
+          return (deps.cloud ?? NO_CLOUD).status(purpose, signal);
         },
       },
     });
@@ -236,8 +236,8 @@ it("makes the live restaurant after one press, and answers the press first", LON
       status: "saved",
       shutdown: { phase: "ready", goLive: true },
     });
-    const looksMoved = [firstLook, held.asks.slice(length)];
-    expect(looksMoved).toEqual(Array(2).fill(expect.arrayContaining(["move", "go-live"])));
+    for (const checks of [firstLook, held.asks.slice(length)])
+      expect(checks).toEqual(expect.arrayContaining(["move", "go-live with signal"]));
     expect(await taken()).toBe(503);
     pages.push(await page(owner));
     expect(pages).toEqual([pageSays({ running: true }), pageSays({ running: true })]);

@@ -188,6 +188,7 @@ export async function assertMayOpen(
   deps: GoLiveRefusalDeps,
   personId: string,
   purpose?: "go-live",
+  signal?: AbortSignal,
 ) {
   const { practice, config } = deps;
   assertPreparation(config);
@@ -203,8 +204,12 @@ export async function assertMayOpen(
   if (open !== null) refuseGoLive({ reason: "money_open", ...open });
   if (readerCheckRunning(practice.venue)) refuseGoLive("reader_test");
   if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
-  const connection = await deps.cloud.status(purpose);
-  if (connection.installation?.state === "unavailable") throw new AppError("cloud.unavailable", {});
+  const connection = await deps.cloud.status(purpose, signal);
+  if (
+    connection.installation?.state === "unavailable" ||
+    connection.installation?.state === "pending"
+  )
+    throw new AppError("cloud.unavailable", {});
   const registration =
     connection.state === "complete" &&
     connection.environment === "test" &&
@@ -222,8 +227,12 @@ export async function assertMayOpen(
 }
 
 /** Refuses what must not go live. Asked before the wait and again once practice has stopped. */
-export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string) {
-  const registration = await assertMayOpen(deps, personId, "go-live");
+export async function assertMayGoLive(
+  deps: GoLiveRefusalDeps,
+  personId: string,
+  signal?: AbortSignal,
+) {
+  const registration = await assertMayOpen(deps, personId, "go-live", signal);
   // The swap cannot move a file between two disks. This moves folders, so two at once can collide.
   await probeEnvironmentMove(deps.config, deps.moveIo).catch((error: unknown) => {
     if (codeOf(error) !== "setup.start_again_set_aside_unavailable") throw error;

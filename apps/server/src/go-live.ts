@@ -63,7 +63,7 @@ export function createGoLive(deps: GoLiveDeps) {
 
   async function make(request: GoLiveRun, keep: GoLiveKeep): Promise<BuiltLive> {
     if (shutdown.status().phase !== "idle") throw new AppError("box.shutdown_in_progress", {});
-    const registration = await assertMayGoLive(deps, request.personId);
+    const registration = await assertMayGoLive(deps, request.personId, closing.signal);
     let prepared: PreparedLive | undefined;
     let stop: GoLiveStop | undefined;
     try {
@@ -85,7 +85,7 @@ export function createGoLive(deps: GoLiveDeps) {
       let built!: BuiltLive;
       stop = shutdown.stopFor({
         async check(signal) {
-          const current = await assertMayGoLive(deps, request.personId);
+          const current = await assertMayGoLive(deps, request.personId, signal);
           if (
             current?.installationId !== registration?.installationId ||
             current?.venueId !== registration?.venueId

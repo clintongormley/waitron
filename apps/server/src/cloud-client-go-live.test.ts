@@ -468,6 +468,16 @@ it("waits for other Cloud work before checking and starting Go live", async () =
   expect(live.view?.state).toBe("awaiting_local");
 });
 
+it("cancels the Go live check while another Cloud job has the turn", async () => {
+  const f = await connectedStart();
+  const controller = new AbortController();
+  const busy = f.client.syncTunnel();
+  const check = f.client.status("go-live", controller.signal);
+  controller.abort();
+  await expect(check).rejects.toBe(controller.signal.reason);
+  await busy;
+});
+
 it("reports an outage if refresh fails while preparing Live", async () => {
   const f = await connectedStart();
   vi.mocked(fetch).mockResolvedValue(new Response(null, { status: 503 }));
@@ -491,7 +501,7 @@ it("refuses a registration still waiting for its first lease", async () => {
   const f = await connectedStart();
   delete f.practice.lifecycle;
   await writeFile(f.file, JSON.stringify(f.practice));
-  await expect(f.start()).rejects.toMatchObject({ code: "cloud.registration_conflict" });
+  await expect(f.start()).rejects.toMatchObject({ code: "cloud.unavailable" });
   expect(f.sent).toEqual([]);
 });
 

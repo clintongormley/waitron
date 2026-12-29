@@ -747,9 +747,13 @@ export function createCloudConnection(input: CloudConnectionOptions) {
         true,
         signal,
       ),
-    async status(purpose?: "go-live") {
+    async status(purpose?: "go-live", signal?: AbortSignal) {
       if (purpose === "go-live")
-        return run(async () => statusOf(await checkPracticeStop(await readState(), save)), true);
+        return run(
+          async () => statusOf(await checkPracticeStop(await readState(), save)),
+          true,
+          signal,
+        );
       return statusOf(await readState());
     },
     async syncTunnel() {

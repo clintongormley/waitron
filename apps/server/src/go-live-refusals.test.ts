@@ -177,6 +177,13 @@ it.each<[string, string, () => Partial<GoLiveRefusalDeps>]>([
   ["a time service not synchronised", "time_not_synchronised", () => unsynchronised],
   ["a Cloud connection", "cloud.registration_conflict", () => ({ cloud: connection(paired) })],
   [
+    "waiting for the first Cloud lease",
+    "cloud.unavailable",
+    () => ({
+      cloud: connection({ ...paired, installation: { ...installation!, state: "pending" } }),
+    }),
+  ],
+  [
     "a Cloud outage",
     "cloud.unavailable",
     () => ({
