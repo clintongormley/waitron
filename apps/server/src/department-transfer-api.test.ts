@@ -1,3 +1,11 @@
+import { pressClose } from "./testing/exactly-paid-fixture.js";
+import { currentBusinessDay, resolveVenueClock } from "@waitron/reporting";
+import { readDailySalesFigures } from "./daily-sales-figures.js";
+import { listFreeItems } from "./free-items.js";
+import { readTransactionReceipt } from "./transaction-receipt.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
+import { reasonIdOf, COMP_BILL_REASON } from "./testing/cancel-line.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
 import { closeReopenedBill } from "./bill-reopen-close.js";
 import { readBillEditState } from "./bill-editing.js";
 import { moveSettledBillToCounter } from "./move-bill.js";
@@ -237,10 +245,22 @@ async function whileReadingBody(
 }
 const requestPath = (tab: string) => `/api/working-orders/${tab}/department-transfers`;
 const resolutionPath = (id: string, action: string) => `/api/department-transfers/${id}/${action}`;
-async function paidCounter() {
+async function paidCounter(givenFree = false) {
   const f = await ready();
   await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.az, "orderStart", "counter"));
-  f.tab = await counterOrder(v, "Burger");
+  if (givenFree) {
+    f.tab = randomUUID();
+    await parkOrder(v, v.cfg, {
+      id: f.tab,
+      zoneId: v.counter.zoneId,
+      operatorId: personId,
+      customItemConfirmation: { confirm: async () => null },
+      lines: [
+        { menuItemId: v.counterItem("Burger"), quantity: "1" },
+        { custom: { name: "Cake", unitPriceGross: "8.00", takeawayRateBp: null }, quantity: "1" },
+      ],
+    });
+  } else f.tab = await counterOrder(v, "Burger");
   await inTx(v, async (tx) => {
     await setProfileServiceScope(tx, f.otherProfile, {
       departmentId: f.a,
@@ -248,6 +268,22 @@ async function paidCounter() {
       startingZoneId: f.hidden,
     });
     await retargetOrderServiceContext(tx, f.tab, f.az);
+    if (givenFree) {
+      await tx
+        .update(departments)
+        .set({ name: "Lunch bar", estimatedMarginBp: 7000 })
+        .where(eq(departments.id, f.a));
+      await tx.update(departments).set({ estimatedMarginBp: 4000 }).where(eq(departments.id, f.b));
+      const [dish] = (
+        await tx.select().from(workingOrderLines).where(eq(workingOrderLines.workingOrderId, f.tab))
+      ).filter((line) => line.offerDepartmentId === null);
+      const giver = {
+        staffId: personId,
+        reasonId: { complaint: await reasonIdOf(tx, COMP_BILL_REASON) },
+      };
+      await holdDiscount(tx, giver, { lineId: dish!.id, action: "comp", percentBp: null });
+      await holdDiscount(tx, giver, { workingOrderId: f.tab, percentBp: 10000, position: 2 });
+    }
     await VENUE_SERVICE.writePartyAllergy(
       tx,
       { orderId: f.tab },
@@ -255,13 +291,11 @@ async function paidCounter() {
       personId,
     );
   });
-  await paySavedBillInCash(
-    { ...v, admission: testTradingAdmission() },
-    v.cfg,
-    operator,
-    f.tab,
-    "100.00",
-  );
+  const deps = { ...v, admission: testTradingAdmission() };
+  if (givenFree) {
+    const result = await pressClose({ db: v.db, app }, f.source.cookie, f.tab);
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+  } else await paySavedBillInCash(deps, v.cfg, operator, f.tab, "100.00");
   return f;
 }
 
@@ -335,6 +369,52 @@ beforeAll(async () => {
 });
 
 describe("department transfer till writes", () => {
+  it("keeps a closed day's free dishes, bill discount, receipt and totals at the selling counter", async () => {
+    const f = await paidCounter(true);
+    const clock = await inTx(v, (tx) => resolveVenueClock(tx, v.cfg.nodeId));
+    const businessDay = currentBusinessDay(clock);
+    const witness = await v.table(randomUUID(), f.bz);
+    await seat(v, witness);
+    const job = newDayCloseJob(v, { at: new Date() });
+    expect(await job.pass()).toBeNull();
+    try {
+      vi.setSystemTime(new Date(Date.now() + 2 * 86400000));
+      expect(await job.pass(new Date())).toBeNull();
+      expect(await inTx(v, (tx) => holderOf(tx, witness))).toBeNull();
+      const [sale] = await v.db.select().from(sales).where(eq(sales.workingOrderId, f.tab));
+      const reports = () =>
+        inTx(v, async (tx) => ({
+          free: await listFreeItems(tx, clock, {
+            year: Number(businessDay.slice(0, 4)),
+            period: { kind: "month", month: Number(businessDay.slice(5, 7)) },
+          }),
+          totals: await readDailySalesFigures(tx, {
+            ...clock,
+            businessDay,
+            nodeIds: [v.cfg.nodeId],
+          }),
+          receipt: await readTransactionReceipt(v.backend, tx, v.cfg, sale!.id),
+        }));
+      const before = await reports();
+      expect(before.free).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ department: "Lunch bar", item: "Cake", estimatedCost: "2.18" }),
+          expect.objectContaining({ department: "Lunch bar", item: null }),
+        ]),
+      );
+      const id = await pending(f);
+      const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: (await state(f.tab)).tab!.revision,
+        zoneId: f.bz,
+        tableId: await v.table(randomUUID(), f.bz),
+      });
+      expect(accepted.body).toMatchObject({ status: "accepted" });
+      expect(await reports()).toEqual(before);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it("creates a request without moving responsibility and lets the source withdraw", async () => {
     const f = await ready();
     const id = await pending(f);
@@ -917,6 +997,13 @@ describe("department transfer till writes", () => {
     },
   );
 
+  it("withdraws the pending request when the counter hands over the paid food", async () => {
+    const f = await paidCounter();
+    const id = await pending(f);
+    expect((await post(f.source.cookie, `/api/orders/${f.tab}/collect`)).status).toBe(200);
+    expect((await state(f.tab)).requests).toMatchObject([{ id, status: "withdrawn" }]);
+  });
+
   it("withdraws a paid request on reopening before the receiving till can move the sale", async () => {
     const f = await paidCounter();
     const id = await pending(f);
@@ -931,6 +1018,13 @@ describe("department transfer till writes", () => {
       tableId: null,
     });
     expect(reopened.requests[0]?.status).toBe("withdrawn");
+    expect((await get(f.source.cookie, requestPath(f.tab))).body.requests).toMatchObject([
+      { id, status: "withdrawn" },
+    ]);
+    expect((await get(f.desk.cookie, "/api/department-transfers/incoming")).body).toMatchObject({
+      receiving: true,
+      requests: [],
+    });
     expect(accepted.body).toMatchObject({ error: { code: "department_transfer.not_pending" } });
     expect((await state(f.tab)).tab!.departmentId).toBe(f.a);
   });
