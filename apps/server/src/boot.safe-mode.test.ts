@@ -10,6 +10,8 @@ import {
   ephemeralServerFixture,
   withTradingBootServer,
 } from "./testing/ephemeral-server-fixture.js";
+import { deviceCookieForTest } from "./testing/enrol.js";
+import { seedSessionDevice } from "./testing/session-device.js";
 import { setupVenue } from "./testing/venue-fixtures.js";
 
 vi.mock("@hono/node-server", async () => {
@@ -25,6 +27,7 @@ it.each([true, false])(
   async (own) => {
     const { cfg } = await setupVenue(suite.db);
     const { token } = await openFreshManagementSession(suite.db, "admin");
+    const cookie = await deviceCookieForTest(suite.db, await seedSessionDevice(suite.db));
     const marker = JSON.stringify({
       nodeId: own ? cfg.nodeId : randomUUID(),
       startedAt: new Date().toISOString(),
@@ -44,6 +47,22 @@ it.each([true, false])(
         },
       },
       async (base) => {
+        const equipment = await fetch(base + "/api/device/equipment", { headers: { cookie } });
+        expect(equipment.status).toBe(200);
+        const { notices } = (await equipment.json()) as { notices: { code: string }[] };
+        expect(notices.filter((n) => n.code === "box.safe_mode")).toEqual(
+          own
+            ? [
+                {
+                  owner: "box-mode",
+                  key: "box.safe_mode",
+                  code: "box.safe_mode",
+                  severity: "warning",
+                  params: {},
+                },
+              ]
+            : [],
+        );
         const response = await fetch(base + "/management-api/modules", {
           headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
         });
