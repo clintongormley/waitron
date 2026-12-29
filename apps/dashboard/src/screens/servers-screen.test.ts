@@ -1229,7 +1229,7 @@ describe("servers screen at phone width", () => {
   );
 });
 
-it("shows cached spare delay, last copy and how a switch brings the copy up to date through passive refresh", async () => {
+it("shows cached spare delay, last copy without switch instructions through passive refresh", async () => {
   const liveData = new LiveData();
   const spare = {
     peerNodeId: STANDBY,
@@ -1249,7 +1249,7 @@ it("shows cached spare delay, last copy and how a switch brings the copy up to d
   const copy = () => inTable(el, `follow-${STANDBY}`);
   expect(copy()!.textContent).toContain("61\u00a0s behind");
   expect(copy()!.textContent).toContain("Last copy received");
-  expect(copy()!.textContent).toContain("A switch first brings this spare's copy up to date.");
+  expect(copy()!.textContent).not.toContain("A switch first brings this spare's copy up to date.");
   expect(copy()!.getAttribute("data-state")).toBe("attention");
   expect(inTable(el, `follow-${SELF}`)).toBeNull();
   vi.mocked(api.listServers).mockResolvedValue({ ...listing, spare: { ...spare, lagMs: 3000 } });
@@ -1268,7 +1268,9 @@ it("shows cached spare delay, last copy and how a switch brings the copy up to d
     await vi.waitFor(async () => {
       await flush(el);
       expect(copy()!.textContent).toContain(
-        state === "rebuilding" ? "Rebuilding the copy" : "Freshness unknown",
+        state === "rebuilding"
+          ? "Rebuilding the copy"
+          : "The box cannot tell how recent the copy is",
       );
     });
   }

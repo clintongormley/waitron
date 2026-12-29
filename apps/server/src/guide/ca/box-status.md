@@ -85,11 +85,9 @@ Quan tot va bé, veuràs aquestes dades.
   què pots fer.
 - **Servidor de reserva** substitueix **Còpia contínua** quan el principal envia la còpia a un
   servidor de reserva aparellat. Veuràs el retard en segons i quan ha aplicat l’última actualització.
-  Si hi diu **Actualització pendent** o **S’està reconstruint la còpia**, deixa tots dos servidors
-  encesos. **No se sap si la còpia està al dia** indica que el principal no pot confirmar el
-  progrés.
-  Comprova la parella a **Servidors**. Abans del traspàs es posa al dia la còpia del servidor de
-  reserva. La campana avisa si hi ha més d’un minut de canvis pendents o si fa dos minuts que el
+  Si hi diu **S’estan rebent els últims canvis** o **S’està reconstruint la còpia**, deixa tots dos servidors
+  encesos. Si hi diu **El servidor no pot saber quan es va fer la còpia**, comprova la parella a **Servidors**.
+  Abans del traspàs es posa al dia la còpia del servidor de reserva. La campana avisa si hi ha més d’un minut de canvis pendents o si fa dos minuts que el
   principal no hi pot contactar.
 - **Impressores** indica **No s’ha detectat cap problema** i els noms de les impressores
   configurades.

@@ -83,9 +83,9 @@ Cando todo vai ben, ves o seguinte.
   e abre [Copias de seguridade](backups.md#bucket-copy) para ver as opcións.
 - **Servidor de reserva** substitúe a **Copia continua** cando o principal copia a un servidor de
   reserva vinculado. Ves o atraso medido en segundos e cando aplicou a última actualización.
-  Se ves **Actualización pendente** ou **Reconstruíndo a copia**, deixa os dous servidores acendidos.
-  **Estado da copia descoñecido** significa que o principal non pode confirmar o progreso.
-  Abre **Servidores** para comprobar a parella. Antes do traspaso ponse ao día a copia da reserva.
+  Se ves **Recibindo os últimos cambios** ou **Reconstruíndo a copia**, deixa os dous servidores acendidos.
+  Se ves **O servidor non pode saber cando se fixo a copia**, abre **Servidores** para comprobar a parella.
+  Antes do traspaso ponse ao día a copia da reserva.
   A campá avisa se hai máis dun minuto de cambios pendentes ou se pasan dous minutos sen contactar coa reserva.
 - **Impresoras** indica **Non se detectou ningún problema** e os nomes das impresoras configuradas.
   Aquí e na campá verás o nome da estación se un prato enviado nas últimas 24 horas non ten tícket impreso e a estación non ten impresora nin pantalla de estación en uso.

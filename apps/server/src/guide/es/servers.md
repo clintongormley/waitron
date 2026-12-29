@@ -69,7 +69,7 @@ Servidores** en el servidor principal e inicia sesión. Si su fila todavía dice
 reinicie, abre su página de configuración para pedir un código nuevo.
 
 En el servidor principal, abre **Sistema → Servidores** y busca las filas **Servidor principal** y **Servidor de reserva**. En la fila de reserva, comprueba su retraso en segundos y la **Última copia recibida**.
-Deja ambos servidores encendidos. Si la copia lleva más de un minuto de retraso o sigue apareciendo **Actualización desconocida**,
+Deja ambos servidores encendidos. Si la copia lleva más de un minuto de retraso o sigue apareciendo **El servidor no puede saber cuándo se hizo la copia**,
 comprueba que el servidor de reserva esté conectado a la red del restaurante. **Reconstruyendo la copia** indica que debes dejar ambos servidores encendidos mientras se restaura la copia.
 
 Al cambiar, primero se pone al día la copia de este servidor de reserva. Comprueba la copia que ofrece la página de traspaso antes de cambiar.

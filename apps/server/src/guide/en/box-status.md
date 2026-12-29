@@ -81,8 +81,8 @@ When nothing is wrong, each row says:
   If the copy stops, read the reason here, then open [Backups](backups.md#bucket-copy) for the available steps.
 - **Spare box**: when your main box copies to a paired spare, this replaces **Continuous copy**.
   It shows the measured delay in seconds and when the spare last applied an update.
-  Keep both boxes on when you see **Update pending** or **Rebuilding the copy**.
-  **Freshness unknown** means the main box cannot confirm its progress. Open the **Servers** page to check the pair.
+  Keep both boxes on when you see **Receiving the latest changes** or **Rebuilding the copy**.
+  If you see **The box cannot tell how recent the copy is**, open the **Servers** page to check the pair.
   A switch first brings this spare's copy up to date. The bell warns above a minute of pending changes and after two minutes without reaching the spare.
 - **Printers**: **No problems reported**, and the names of the printers set up.
   Here and in the bell, you’ll see the station name if a dish sent in the last 24 hours has no printed ticket and the station has no printer or station screen in use.

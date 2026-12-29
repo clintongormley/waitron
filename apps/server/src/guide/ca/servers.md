@@ -65,7 +65,7 @@ i demana un altre codi.
 
 A **Sistema → Servidors** del principal, busca les files **Servidor principal** i **Servidor de reserva**.
 A la de reserva, comprova el retard en segons i **Última còpia rebuda**. Mantén tots dos encesos.
-Si la còpia porta més d’un minut de retard o continua apareixent **No se sap si la còpia està al dia**,
+Si la còpia porta més d’un minut de retard o continua apareixent **El servidor no pot saber quan es va fer la còpia**,
 comprova la connexió del servidor de reserva a la xarxa del restaurant. Si hi diu
 **S’està reconstruint la còpia**, deixa tots dos encesos mentre es restaura.
 

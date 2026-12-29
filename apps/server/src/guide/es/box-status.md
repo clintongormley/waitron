@@ -89,11 +89,10 @@ Cuando no pasa nada, cada fila dice:
   Si se detiene la copia, lee aquí el motivo y abre [Copias de seguridad](backups.md#bucket-copy) para ver qué puedes hacer.
 - **Servidor de reserva**: cuando el servidor principal copia a un servidor de reserva emparejado, esta fila sustituye
   a **Copia continua**. Muestra el retraso medido en segundos y cuándo se recibió la
-  última copia. Deja ambos servidores encendidos cuando veas **Actualización pendiente** o
+  última copia. Deja ambos servidores encendidos cuando veas **Recibiendo los últimos cambios** o
   **Reconstruyendo la copia**.
-  **Actualización desconocida** significa que el servidor principal no puede confirmar su progreso.
-  Abre la página **Servidores** para comprobar el par. Al cambiar, primero se pone al día la copia de este
-  servidor de reserva. La campana avisa si hay cambios pendientes durante más de un minuto o no se puede contactar con el servidor de reserva durante dos minutos.
+  Si ves **El servidor no puede saber cuándo se hizo la copia**, abre la página **Servidores** para comprobar el par.
+  Al cambiar, primero se pone al día la copia de este servidor de reserva. La campana avisa si hay cambios pendientes durante más de un minuto o no se puede contactar con el servidor de reserva durante dos minutos.
 - **Impresoras**: **Sin problemas**, y los nombres de las impresoras configuradas.
   Aquí y en la campana verás el nombre de la estación si un plato enviado en las últimas 24 horas no tiene ticket impreso y la estación no tiene impresora ni pantalla de estación en uso.
 - **Lectores de tarjetas**: **Sin problemas**, y los nombres de los lectores configurados. Un

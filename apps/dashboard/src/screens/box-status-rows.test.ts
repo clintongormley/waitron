@@ -892,7 +892,7 @@ describe("spare copy row", () => {
     lastAppliedAt: UPLOADED,
     clockAt: UPLOADED,
   };
-  it("replaces the to-spare bucket with measured seconds, last applied and how a switch brings the copy up to date", () => {
+  it("replaces the to-spare bucket with measured seconds, last applied without switch instructions", () => {
     const result = boxStatusRows(
       quietHealth({ stream: { state: "off", toSpare: true }, spare: { ...spare, lagMs: 2300 } }),
       [],
@@ -901,7 +901,7 @@ describe("spare copy row", () => {
     expect(result.rows.some((r) => r.id === "bucket")).toBe(false);
     expect(copy.line).toBe("3\u00a0s behind");
     expect(copy.details).toContain("Last copy received · Today\u00a019:44");
-    expect(copy.details).toContain("A switch first brings this spare's copy up to date.");
+    expect(copy.details).not.toContain("A switch first brings this spare's copy up to date.");
     expect(copy.screen).toBe("servers");
   });
   it("keeps rebuilding and unknown separate from a quiet caught-up copy", () => {
@@ -918,7 +918,7 @@ describe("spare copy row", () => {
         boxStatusRows(quietHealth({ spare: { ...spare, state: "unknown", lagMs: null } }), []).rows,
         "spare",
       ).line,
-    ).toBe("Freshness unknown");
+    ).toBe("The box cannot tell how recent the copy is");
     expect(boxStatusRows(quietHealth({ spare: null }), []).rows.some((r) => r.id === "spare")).toBe(
       false,
     );
@@ -954,7 +954,8 @@ describe("spare copy row", () => {
       boxStatusRows(quietHealth({ spare: { ...spare, appliedTXID: "0000000000000001" } }), []).rows,
       "spare",
     );
-    expect(copy.line).toBe("Update pending");
+    expect(copy.state).toBe("attention");
+    expect(copy.line).toBe("Receiving the latest changes");
   });
 });
 

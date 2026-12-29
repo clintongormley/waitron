@@ -64,7 +64,7 @@ and sign in. If its row still says **Removed**, choose **Clear from list**. On t
 **Start again** and confirm. After it restarts, open its setup page to ask for a new code.
 
 On the main box, open **System → Servers** and find the **Main box** and **Spare box** rows. On the spare's row, check its delay in seconds and **Last copy received**.
-Keep both boxes switched on. If the copy is more than a minute behind or **Freshness unknown** stays on screen,
+Keep both boxes switched on. If the copy is more than a minute behind or **The box cannot tell how recent the copy is** stays on screen,
 check that the spare is connected to the restaurant's network. **Rebuilding the copy** means you should leave both boxes on while the copy is restored.
 
 A switch first brings this spare's copy up to date. Check the copy offered on the handover page before switching.

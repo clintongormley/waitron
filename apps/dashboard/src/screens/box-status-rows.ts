@@ -552,23 +552,27 @@ function diskDetails(disk: BoxHealth["disk"]): string[] {
   return [line.charAt(0).toLocaleUpperCase(locale) + line.slice(1)];
 }
 
+function sparePending(spare: SpareFollowView): boolean {
+  return spare.lagMs === 0 && spare.appliedTXID !== spare.uploadedTXID;
+}
 export function spareNeedsAttention(spare: SpareFollowView): boolean {
-  return spare.state !== "following" || spare.lagMs === null || spare.lagMs > 60000;
+  return (
+    spare.state !== "following" ||
+    spare.lagMs === null ||
+    spare.lagMs > 60000 ||
+    sparePending(spare)
+  );
 }
 export function spareLine(spare: SpareFollowView): string {
   if (spare.state === "rebuilding") return t("box_status.spare.rebuilding");
   if (spare.state !== "following" || spare.lagMs === null) return t("box_status.spare.unknown");
-  if (spare.lagMs === 0 && spare.appliedTXID !== spare.uploadedTXID)
-    return t("box_status.spare.pending");
-  return spare.lagMs === 0 && spare.appliedTXID === spare.uploadedTXID
+  if (sparePending(spare)) return t("box_status.spare.pending");
+  return spare.lagMs === 0
     ? t("box_status.bucket.ok")
     : fill("box_status.spare.behind", { seconds: String(Math.ceil(spare.lagMs / 1000)) });
 }
 export function spareDetails(spare: SpareFollowView): string[] {
-  return [
-    t("box_status.spare.switch_copy"),
-    ...(spare.lastAppliedAt === null
-      ? []
-      : [fill("box_status.spare.last", { time: boxStatusRecentTime(spare.lastAppliedAt) })]),
-  ];
+  return spare.lastAppliedAt === null
+    ? []
+    : [fill("box_status.spare.last", { time: boxStatusRecentTime(spare.lastAppliedAt) })];
 }

@@ -934,7 +934,7 @@ describe("dashboard-box-status-screen", () => {
     expect(q(el, "[data-test=row-upgrade]")).toBeNull();
   });
 
-  it("shows the spare copy limit and receives freshness through the passive page refresh", async () => {
+  it("shows the spare copy without instructions and receives freshness through the passive page refresh", async () => {
     const spare = {
       peerNodeId: "spare",
       generation: "gen-1-main-20261114T120000Z",
@@ -966,7 +966,7 @@ describe("dashboard-box-status-screen", () => {
     const { el } = await mount(api);
     expect(q(el, "[data-test=row-bucket]")).toBeNull();
     expect(text(q(el, "[data-test=row-spare]"))).toContain("Rebuilding the copy");
-    expect(text(q(el, "[data-test=row-spare]"))).toContain(
+    expect(text(q(el, "[data-test=row-spare]"))).not.toContain(
       "A switch first brings this spare's copy up to date.",
     );
     api.liveData.refresh();
