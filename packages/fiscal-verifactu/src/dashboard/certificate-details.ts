@@ -5,6 +5,7 @@ import { t } from "./strings.js";
 import { currentLocale, type TaxDetails } from "@waitron/dashboard-kit";
 import { pickStaffText } from "@waitron/shared";
 import { AGENCY_TEST_STRINGS } from "./agency-test.js";
+import { holderRow } from "./certificate-fields.js";
 import type { CertificateRead } from "./client.js";
 
 type Suggestion = Pick<Extract<CertificateRead, { outcome: "read" }>, "holder" | "nameDiffers">;
@@ -80,12 +81,13 @@ export function detailFields({
         ? html`<p>${t("aeat_certificate.validate.other_taxpayer")}</p>
             ${
               mode === "preparation"
-                ? html`<wt-button
-                    variant="secondary"
-                    ?disabled=${busy}
-                    @click=${() => change(certificateDetails(saved, details, read, true))}
-                    >${t("aeat_certificate.dialog.use_holder")}</wt-button
-                  >`
+                ? html`<dl class="details">${holderRow(read.holder)}</dl>
+                    <wt-button
+                      variant="secondary"
+                      ?disabled=${busy}
+                      @click=${() => change(certificateDetails(saved, details, read, true))}
+                      >${t("aeat_certificate.dialog.use_holder")}</wt-button
+                    >`
                 : null
             }`
         : null
