@@ -837,6 +837,7 @@ describe("where a reopened bill's documents go when it closes with a customer wa
         db.run(sql`update printers set active = 0 where id = ${id}`);
         onTestFinished(() => void db.run(sql`update printers set active = 1 where id = ${id}`));
       };
+      await thenClose(tabId, settled.refund(tabId, paymentId, "9.50", sent));
       expect(await refund()).toEqual({ way: "printed" });
       const saleId = lastSaleId();
       const { id: other } = await receiptPrinter(venue());
