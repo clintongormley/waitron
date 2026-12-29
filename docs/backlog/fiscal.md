@@ -876,7 +876,9 @@ opens a filing case unless AEAT exempts the code (2004, 2009); a re-sent one AEA
 duplicate (3000), and one the reconciliation sweep corrects (`reconcile`, run by the daily
 reconciliation sweep), are judged by the stored copy's own error, read from the duplicate detail or
 AEAT's consulta. What still holds later records: the wait behind an unknown answer. Refusals hold
-none, however many come in a row (owner, 2026-12-28, A2571).
+none, however many come in a row (owner, 2026-12-28, A2571). When AEAT refuses a whole sending, for
+any reason but a technical fault of its own, its records wait and the manager gets the alert and the
+email at once; a refused certificate sends that email too (watcher, 2026-12-29, A2571).
 
 **2026-10-13, old-backup authentication:** the owner chose the verifier in the selected
 backup for cold restore; live takeover keeps the live verifier. The key name is now stored

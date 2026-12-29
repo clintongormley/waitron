@@ -3876,7 +3876,7 @@ admissible). Only a remedy that is switched off sets `SinRegistroPrevio` (Q40(c)
 > registro anterior y está pendiente su reenvío: se remiten junto con ese reenvío o tras su
 > respuesta. El segundo, mientras la AEAT rechaza el envío completo, por ejemplo porque no identifica
 > el NIF del obligado (4107) o porque el titular del certificado no está facultado (4112): los mismos
-> registros se vuelven a enviar, como máximo, cada hora.
+> registros se vuelven a enviar al menos cada hora.
 >
 > Tras uno o varios rechazos seguidos, seguimos remitiendo los posteriores, también tras un
 > rechazo por duplicado (error 3000) cuando la AEAT conserva con ese número y fecha otro registro
