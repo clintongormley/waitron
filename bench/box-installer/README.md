@@ -337,6 +337,8 @@ system_case system-update-accept
 - `system-update-accept`: the update is accepted, and the sale and its fiscal record are unchanged.
   The case also requires each check by name, the trial's mark and notes that `grub-editenv` reads. Its
   log gives the free bytes of the system part and the boot part after each step (`A2412_FREE`).
+  Then the box updates once more, from `b` to a new `a`, to the day after `B3_SYSTEM_DATE`, so that
+  day must be over too.
 - `system-update-stopped`: Waitron is kept stopped in the copy. The box must return within the
   trial's limit, with the reason.
 - `system-update-power-cut`: the power goes while packages are unpacked, once the new disk key's slot

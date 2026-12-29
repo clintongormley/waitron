@@ -94,35 +94,35 @@ export async function rehearseSystemUpdate({ caseName, settings, runDir, paths, 
       encoding: "utf8",
       stdio: ["ignore", "pipe", "ignore"],
     });
-  const expectNotes = (when, once) => {
-    if (note("trial") !== "b\n" || /^once=b$/m.test(note("once.env")) !== once)
+  const expectNotes = (when, once, to = "b") => {
+    if (note("trial") !== `${to}\n` || note("once.env").includes(`\nonce=${to}\n`) !== once)
       throw new Error(`${when}: the start notes are not as expected`);
   };
 
-  const ask = `echo ${date} >/run/waitron-system-date\n`;
-  const prepare = `${ask}systemctl start ${PREPARE}\nat '.state=="ready"'\n`;
+  const ask = (day = date) => `echo ${day} >/run/waitron-system-date\n`;
+  const prepare = (day) => `${ask(day)}systemctl start ${PREPARE}\nat '.state=="ready"'\n`;
   // In a unit of its own, because the restart would end this one as failed and power the PC off.
-  const leave = `${ask}${opened}
+  const leave = (day) => `${ask(day)}${opened}
 echo A2412_DONE
 systemd-run --collect --no-block bash -c 'systemctl start ${RESTART} || { journalctl -b --no-pager -u ${RESTART} >/dev/ttyS0; systemctl poweroff; }'
 `;
-  const restarted = async (name, payload) => {
-    await whole(name, `test "$(system)" = a\n${start}${payload}${leave}`, { hours: 6 });
-    expectNotes(name, true);
+  const restarted = async (name, payload, day, [from, to] = "ab") => {
+    await whole(name, `test "$(system)" = ${from}\n${start}${payload}${leave(day)}`, { hours: 6 });
+    expectNotes(name, true, to);
   };
   const onTrial = `test "$(system)" = b
 test -e /run/waitron-trial
 at '.state=="trial"'
 test "$(systemctl is-active ${TRIAL})" = activating
 `;
-  const accepted = `test "$(system)" = b
+  const accepted = (system = "b", day = date) => `test "$(system)" = ${system}
 test -e /run/waitron-trial
 until [ "$(systemctl is-active ${TRIAL})" = active ]; do sleep 2; done
 at '.state=="updated"'
-test "$(grub-editenv /boot/usual.env list)" = usual=b
+test "$(grub-editenv /boot/usual.env list)" = usual=${system}
 test -z "$(grub-editenv /boot/once.env list)"
 test ! -e /boot/trial
-test "$(cat /etc/waitron-system)" = ${date}
+test "$(cat /etc/waitron-system)" = ${day}
 ${start}${compare}`;
   const back = (name, filter) =>
     whole(
@@ -149,18 +149,22 @@ at '${filter}'${done}`,
         "prepare",
         `dpkg-query -W >/opt/waitron/a2412-packages
 echo 'sync; echo "A2412_FREE $step" $(df -B1 --output=avail / /boot)' >>/opt/waitron-host/box/system-update/system/copy.sh
-${prepare}journalctl -b -o cat --no-pager -u ${PREPARE} | grep A2412_FREE
+${prepare()}journalctl -b -o cat --no-pager -u ${PREPARE} | grep A2412_FREE
 `,
       );
       await whole(
         "trial",
-        `${accepted}
+        `${accepted()}
 at '.passed | contains(["disk:chip","network","clock","docker","container:app","container:print-agent","waitron"])'
 if dpkg-query -W | cmp - /opt/waitron/a2412-packages; then exit 1; fi${done}`,
       );
+      // Every box after its first: it removes a system that has really run, and replaces its key.
+      const later = new Date(Date.parse(date) + 86_400_000).toISOString().slice(0, 10);
+      await restarted("prepare-again", prepare(later), later, "ba");
+      await whole("trial-again", `${accepted("a", later)}${done}`);
     },
     async "system-update-stopped"() {
-      await restarted("prepare", prepare);
+      await restarted("prepare", prepare());
       const guest = await begin(
         "trial",
         `${onTrial}echo A2412_TRIAL
@@ -177,7 +181,7 @@ while sleep 1; do docker ps -q --filter label=com.docker.compose.service=app | x
     async "system-update-power-cut"() {
       const cut = async (name, payload) =>
         (await begin(name, payload, { marker: "A2412_CUT", hours: 6 })).cut();
-      const during = (condition) => `${start}${ask}before=$(slots)
+      const during = (condition) => `${start}${ask()}before=$(slots)
 systemctl start --no-block ${PREPARE}
 sleep 2
 set +x
@@ -200,12 +204,12 @@ sleep infinity
         ),
       );
       await back("after-key", '.state=="preparing" and .step=="key"');
-      await restarted("prepare", prepare);
+      await restarted("prepare", prepare());
       await cut("cut-trial", `${onTrial}echo A2412_CUT\nsleep infinity\n`);
       await back("after-trial", '.state=="failed"');
     },
     async "system-update-broken-copy"() {
-      await whole("prepare", `${start}${prepare}${done}`, { hours: 6 });
+      await whole("prepare", `${start}${prepare()}${done}`, { hours: 6 });
       const ready = join(runDir, "ready.img");
       copyFile(target, ready);
       const broken = {
@@ -228,10 +232,10 @@ umount /run/a2412-copy\n`,
       }
     },
     async "system-update-old-system"() {
-      await restarted("prepare", prepare);
+      await restarted("prepare", prepare());
       await whole(
         "upgrade",
-        `${accepted}${openHours}${opened}
+        `${accepted()}${openHours}${opened}
 ${applyOffered("0.0.2")}
 jq -e '.status=="upgraded" and .toVersion=="0.0.2"' /opt/waitron.upgrade-result.json
 ${opened}${compare}
@@ -253,7 +257,7 @@ test "$(docker inspect --format '{{index .Config.Labels "a950"}}' "${app}")" = n
     async "system-update-record"() {
       await restarted(
         "record-a",
-        `${prepare}sed -i '/^linux /s/ quiet / quiet nowatchdog /' /boot/b/start.cfg
+        `${prepare()}sed -i '/^linux /s/ quiet / quiet nowatchdog /' /boot/b/start.cfg
 grep -q ' nowatchdog ' /boot/b/start.cfg
 ${emptyJournal}${rightKey}
 ${record("a")}`,
