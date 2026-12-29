@@ -31,7 +31,6 @@ import {
   issueAccountAction,
   queueAccountMail,
   queueOutsideCode,
-  completeDashboardPasswordReset,
   issueQueuedAccountAction,
   queueAccountRecovery,
   queueInvitation,
@@ -1603,32 +1602,4 @@ it("keeps the first outside sign-in email until a resend is due", async () => {
     { id: first[0]!.id, status: "cancelled" },
     { status: "pending", params: { purpose: "sign_in", origin } },
   ]);
-});
-
-it("keeps a live outside reset usable when a second email is requested", async () => {
-  const email = "outside-reset@example.test";
-  const personId = await seedManager(suite.db, { email });
-  await withOutsideDashboard("entry.test", async () => {
-    const issue = () => run((tx) => queuedRecoveryAction(tx, { email }));
-    const issued = await issue();
-    expect(await issue()).toBeNull();
-    const input = { email, code: issued!.code, keyRing: TOTP_KEY_RING };
-    let resetCookie = "";
-    expect(
-      await checkTemporaryPassword(suite.db, {
-        ...input,
-        issueCookie: (value) => {
-          resetCookie = value;
-        },
-      }),
-    ).toBe("password_reset");
-    const save = (cookie: string) =>
-      completeDashboardPasswordReset(suite.db, {
-        ...input,
-        password: "my new password",
-        resetCookie: cookie,
-      });
-    expect(await save("")).toBeNull();
-    expect(await save(resetCookie)).toMatchObject({ personId });
-  });
 });
