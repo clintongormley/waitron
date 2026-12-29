@@ -1,10 +1,10 @@
 import {
-  advanceExcesses,
   canRetryCollection,
   emergencyRefundTenders,
   returnedElsewhere,
   usedByPayment,
 } from "./closed-bill-money.js";
+import { advanceExcessesOnce } from "./closed-money-counted-once.js";
 import { and, eq, inArray, or, sql } from "drizzle-orm";
 import {
   billAdvances,
@@ -149,7 +149,9 @@ async function bookingPaymentRefundable(
     onBill !== undefined &&
     (onBill.status !== "settled" ||
       (closed &&
-        advanceExcesses(tx, onBill.billId).some(({ paymentId }) => paymentId === onBill.id)))
+        (await advanceExcessesOnce(tx, onBill.billId)).some(
+          ({ paymentId }) => paymentId === onBill.id,
+        )))
   );
 }
 

@@ -18,6 +18,7 @@ import { cancelItemHttp, cancelReasonId } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { observedMoveBillBody } from "./testing/move-bill-fixture.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
+import { bookedParty } from "./testing/booked-party.js";
 import { chooseFullInvoice, markDelivered } from "./testing/full-invoice-give-back.js";
 import { publishWorkingMenu } from "./testing/publish-menu.js";
 import { markServedAtTable } from "./testing/serve-line.js";
@@ -28,6 +29,7 @@ import {
   provisionOldBox,
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
+import { readRefundableTenders } from "./tender-refund-balance.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import "./errors.js";
 
@@ -44,16 +46,33 @@ interface Table {
   rest: string;
   full?: true;
   menu?: true;
+  /** Its deposit came with a booking. */
+  booked?: true;
 }
 const TABLE: Table = { dishes: ["Salad bowl", "Small plate"], deposits: ["22.00"], rest: "3.00" };
 
+/** A table whose guest paid the deposit when booking, taken off the bill. */
+async function bookedTable(box: AdvanceVenue, dishes: string[], amount: string) {
+  const how = { dishes, dining: "takeaway", amount, invoice: "ticket" } as const;
+  const { billId, advanceSaleId } = await bookedParty(box, "Set dinner", how);
+  const { app, cookie } = box.venue;
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  on(box).ok(await send(app, cookie, "POST", path, { submissionId: randomUUID(), advanceSaleId }));
+  return { billId, depositIds: [advanceSaleId] };
+}
+
 /** A table taking away, its card deposits each on a receipt of their own, its rest paid in cash. */
-async function paidTable(box: AdvanceVenue, { dishes, deposits, rest, full, menu }: Table) {
+async function paidTable(box: AdvanceVenue, table: Table) {
+  const { dishes, deposits, rest, full, menu, booked } = table;
   const { advances, receipts, settled } = on(box);
   if (menu) await putOnSetMenu(box);
-  const billId = await (menu ? advances.seated : advances.seatedTakeaway)(...dishes);
-  const depositIds: string[] = [];
-  for (const deposit of deposits)
+  const { billId, depositIds } = booked
+    ? await bookedTable(box, dishes, deposits[0]!)
+    : {
+        billId: await (menu ? advances.seated : advances.seatedTakeaway)(...dishes),
+        depositIds: [] as string[],
+      };
+  for (const deposit of booked ? [] : deposits)
     depositIds.push(await advances.cardDeposit(billId, deposit, "reader"));
   if (full) await chooseFullInvoice(box.venue, billId);
   const cashId = await settled.pay(billId, "cash", rest);
@@ -286,6 +305,23 @@ it("gives back the cash owed once the deposit has given back its share", async (
   expect.soft(more.status).toBe(409);
   ok(await settled.refund(billId, cashId, "3.00", { overpaid: true }));
   expect(await offered(bill)).toEqual(all("0.00"));
+});
+
+it.each<[string, Switched, listed: number]>([
+  [
+    "none when its bill offers none of it",
+    { ...plateOff, table: { ...TABLE, booked: true }, back: "2.00", fromDeposit: true },
+    0,
+  ],
+  [
+    "it when its bill offers some of it",
+    { ...plateOff, there: [off("Wine")], table: { ...WITH_WINE, booked: true }, back: "5.00" },
+    1,
+  ],
+])("lists of a booking's payment to give back %s", async (_, how, listed) => {
+  const { now, depositIds } = await bothCorrected(how);
+  const tenders = await inTx(now.venue, (tx) => readRefundableTenders(tx, depositIds[0]!));
+  expect(tenders).toHaveLength(listed);
 });
 
 const keepAsTip = ({ venue: { app, cookie } }: AdvanceVenue, billId: string, overpaid: string) =>
