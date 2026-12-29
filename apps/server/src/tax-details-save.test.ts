@@ -175,6 +175,8 @@ describe("saving the name and the certificate", () => {
     "saves the name alone, with no certificate right and no valid answer, %s",
     async (mode) => {
       await withdraw("system.manage");
+      // The United Kingdom has no rule for a tax ID.
+      if (mode === "without it") await suite.db.run(sql`update taxpayer set country = 'GB'`);
       const fiscal = mode === "without it" ? {} : FISCAL_SLOT;
       const send = mount({ fiscal, mayUseCertificate: () => false });
       expect((await save(send)).status).toBe(200);
@@ -183,14 +185,17 @@ describe("saving the name and the certificate", () => {
     },
   );
 
-  it("changes nothing for a certificate that was not found valid, or no longer is at the write", async () => {
+  it("changes nothing for a certificate never found valid, or when a newer check says no meanwhile", async () => {
     const before = await stored();
     expect(await save(mount(), { certificate })).toEqual(NOT_VALIDATED);
-    let now = new Date();
-    const send = mount({
-      now: () => now,
-      ...meanwhile(() => (now = inAYear())),
-    });
+    const { pfxBase64 } = certificate;
+    const wrong = { legalName: NEW_NAME, taxId: shown.taxId, pfxBase64, passphrase: "not-it" };
+    const send: Send = mount(
+      meanwhile(async () => {
+        const { answer } = await send("POST", "/management-api/fiscal-certificate/check", wrong);
+        expect(answer).toEqual({ reason: "passphrase_wrong" });
+      }),
+    );
     await check(send);
     expect(await save(send, { certificate })).toEqual(NOT_VALIDATED);
     expect(await stored()).toEqual(before);
@@ -348,6 +353,9 @@ describe("saving a new tax ID", () => {
 
 describe("refusing a save before a file is opened", () => {
   const prepareSave = vi.fn<PrepareSave>();
+  beforeEach(() => {
+    prepareSave.mockClear();
+  });
   const send = () => mount(withPrepare(prepareSave));
   const invalid = (field: string, reason: string) =>
     refused(400, "venue.detail_invalid", { field, reason });

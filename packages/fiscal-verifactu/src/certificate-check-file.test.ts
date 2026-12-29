@@ -260,6 +260,8 @@ describe("checkCertificate", () => {
       taxId: "B12345674",
       checkedAt: NOW,
       checkedEndpoint: f.server.origin,
+      validFrom: new Date("2026-01-01T00:00:00Z"),
+      validUntil: new Date("2030-01-01T00:00:00Z"),
     });
     await f.check(personFile);
     expect(remembered()).toBeNull();

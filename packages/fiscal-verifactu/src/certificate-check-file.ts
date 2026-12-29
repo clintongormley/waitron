@@ -113,6 +113,8 @@ export async function checkCertificate(
     ...(nameBound ? { boundName: legalName } : {}),
     checkedAt,
     checkedEndpoint: checked.endpoint,
+    validFrom: opened.details.validFrom,
+    validUntil: opened.details.validUntil,
   });
   return { reason: "valid", ...(nameBound ? { nameBound } : {}) };
 }

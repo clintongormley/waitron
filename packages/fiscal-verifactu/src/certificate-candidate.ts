@@ -36,13 +36,21 @@ export function refused(
   };
 }
 
-export function expiredBy(details: CertificateDetails, timeZone: string, at: Date) {
+export function expiredBy(
+  details: Pick<CertificateDetails, "validUntil">,
+  timeZone: string,
+  at: Date,
+) {
   // The same boundary as `certificateStage`: expired at the exact end instant.
   if (at.getTime() < details.validUntil.getTime()) return null;
   return { reason: "expired", date: localDate(details.validUntil, timeZone) } as const;
 }
 
-export function dateFault(details: CertificateDetails, timeZone: string, at: Date) {
+export function dateFault(
+  details: Pick<CertificateDetails, "validFrom" | "validUntil">,
+  timeZone: string,
+  at: Date,
+) {
   const expired = expiredBy(details, timeZone, at);
   if (expired !== null) return expired;
   if (at.getTime() >= details.validFrom.getTime()) return null;

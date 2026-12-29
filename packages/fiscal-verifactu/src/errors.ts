@@ -456,7 +456,8 @@ declare module "@waitron/shared" {
      * dialog read the card. */
     "fiscal.certificate_changed": Record<string, never>;
 
-    /** `prepareCertificateSave`: no remembered valid answer fits, so nothing is saved. */
+    /** `prepareCertificateSave`: no remembered valid answer fits, or the certificate has expired or is
+     * not valid yet, so nothing is saved. */
     "fiscal.certificate_not_validated": Record<string, never>;
 
     /** `installCertificate`: a malformed request body. Names the field, never its value. */

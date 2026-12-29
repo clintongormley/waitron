@@ -10,7 +10,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { beforeEach, expect, it, vi } from "vitest";
 import { outsideManagement } from "./cloud-remote-management.js";
 import type { Logger } from "./logger.js";
-import { mountTaxDetailsApi } from "./tax-details-api.js";
+import { mountTaxDetailsApi, type TaxDetailsApiDeps } from "./tax-details-api.js";
 import { aeatNetwork, firstCertificate, standInForAeat } from "./testing/aeat-stand-in.js";
 import { setFreshManagementSignIn } from "./testing/fresh-management-sign-in.js";
 import { setupVenue, type Venue } from "./testing/venue-fixtures.js";
@@ -46,7 +46,10 @@ function seat(open: (admitted: Admitted, signal: AbortSignal) => void = () => {}
   });
 }
 
-function mount(check: Check | undefined, over: { allowed?: boolean; log?: Logger } = {}) {
+function mount(
+  check: Check | undefined,
+  over: { allowed?: boolean; log?: Logger; environment?: TaxDetailsApiDeps["environment"] } = {},
+) {
   const app = new Hono();
   mountTaxDetailsApi(
     app,
@@ -55,7 +58,7 @@ function mount(check: Check | undefined, over: { allowed?: boolean; log?: Logger
       ring,
       fiscal: { ...FISCAL_SLOT, certificate: { ...FISCAL_SLOT.certificate!, check } },
       nodeId: "node-1",
-      environment: "preproduction",
+      environment: over.environment ?? "preproduction",
       mayUseCertificate: () => over.allowed ?? true,
       now: () => NOW,
     },
@@ -75,14 +78,14 @@ it("hands over who asks, the tidied name and tax ID and the body, and is no use 
   const opened = vi.fn();
   const check = seat(opened);
   const body = { ...asked, legalName: "  Santet Deli Co SL ", taxId: "b-12345674" };
-  const response = await mount(check).request(path, request(body));
+  const response = await mount(check, { environment: "production" }).request(path, request(body));
   expect([response.status, await response.json()]).toEqual([200, { reason: "valid" }]);
   expect(opened.mock.calls[0]![0]).toEqual({
     personId: expect.any(String),
     legalName: "Santet Deli Co SL",
     taxId: TAX_ID,
   });
-  const about = { nodeId: "node-1", environment: "preproduction" };
+  const about = { nodeId: "node-1", environment: "production" };
   expect(check.mock.calls[0]).toMatchObject([about, body, NOW]);
   expect(check.mock.calls[0]![0].clock()).toEqual(NOW);
   expect(await sessions()).toEqual(before);

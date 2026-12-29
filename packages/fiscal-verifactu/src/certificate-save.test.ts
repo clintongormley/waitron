@@ -11,7 +11,7 @@ import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { steadyNow } from "@waitron/shared";
 import { sql } from "drizzle-orm";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { makeAuthority, type Candidate } from "../test/certificate-fixtures.js";
 import { seedTaxpayerNodeSif, TAXPAYER_A } from "../test/fixtures.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
@@ -44,6 +44,8 @@ const answer: ValidAnswer = {
   taxId: "B12345674",
   checkedAt: CHECKED_AT,
   checkedEndpoint: "https://aeat.test/",
+  validFrom: new Date("2026-01-01T00:00:00Z"),
+  validUntil: new Date("2030-01-01T00:00:00Z"),
 };
 const ref = { purpose: "fiscal.aeat" } as const;
 const ring = loadKeyRing({ WAITRON_CREDENTIALS_KEY: randomBytes(32).toString("base64") });
@@ -79,6 +81,61 @@ beforeEach(async () => {
   await seedTaxpayerNodeSif(suite.db);
   await seedPerson(suite.db, { id: "ana", displayName: "Ana" });
   remember();
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
+const install = (which: Candidate) =>
+  withTransaction(suite.db, async (tx) => {
+    const { pfxBase64, passphrase } = bodyOf(which);
+    const value = { pfxBase64, passphrase, certKind: "representante" };
+    await putCredential(tx, ring, { personId: "ana", purpose: "fiscal.aeat", value });
+    return { revision: (await credentialRevision(tx, ref))! };
+  });
+
+describe.each(["a new file", "the installed certificate"])("a save with %s", (which) => {
+  let now: Date;
+  /** Prepared with an answer of 14 minutes and 59 seconds ago. */
+  async function prepared() {
+    now = NOW;
+    const over = { clock: () => now };
+    if (which === "a new file") {
+      remember({}, 14 + 59 / 60);
+      return prepare(bodyOf(file), over);
+    }
+    remember({ certificate: await install(file) }, 14 + 59 / 60);
+    return prepareCertificateSave({ ...deps(), ...over }, asked, undefined);
+  }
+
+  it.each<[string, () => unknown]>([
+    ["a newer check began", () => beginCheck(suite.db, "ana")],
+    ["a newer check was valid", () => remember({ taxId: "B87654323" })],
+    [
+      "the answer is 15 minutes old",
+      () => vi.spyOn(performance, "now").mockReturnValue(steadyNow() + 2_000),
+    ],
+    ["the certificate expired", () => (now = answer.validUntil)],
+    ["the certificate is not valid yet", () => (now = new Date(+answer.validFrom - 1))],
+  ])("writes nothing when, before the write, %s", async (_name, happens) => {
+    const saving = await prepared();
+    const before = await revision();
+    happens();
+    await expect(save(saving)).rejects.toMatchObject(NOT_VALIDATED);
+    expect(await revision()).toBe(before);
+  });
+
+  it("forgets its own answer after the commit, never a newer one", async () => {
+    await save(await prepared());
+    expect(readValidAnswer(suite.db, "ana")).toBeNull();
+    await withTransaction(suite.db, (tx) => tx.run(sql`delete from venue_credentials`));
+    const saving = await prepared();
+    await withTransaction(suite.db, (tx) => saving.write(tx, "ana"));
+    remember({ taxId: "B87654323" });
+    saving.committed();
+    expect(readValidAnswer(suite.db, "ana")).toMatchObject({ taxId: "B87654323" });
+  });
 });
 
 describe("prepareCertificateSave", () => {
@@ -149,13 +206,6 @@ describe("prepareCertificateSave", () => {
   });
 
   describe("for a new tax ID sent without a file", () => {
-    const install = (which: Candidate) =>
-      withTransaction(suite.db, async (tx) => {
-        const { pfxBase64, passphrase } = bodyOf(which);
-        const value = { pfxBase64, passphrase, certKind: "representante" };
-        await putCredential(tx, ring, { personId: "ana", purpose: "fiscal.aeat", value });
-        return { revision: (await credentialRevision(tx, ref))! };
-      });
     const prepareWithoutFile = () => prepareCertificateSave(deps(), asked, undefined);
 
     it("needs the valid answer for the installed certificate, writes nothing and forgets it", async () => {

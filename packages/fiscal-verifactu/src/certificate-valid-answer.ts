@@ -9,6 +9,9 @@ export interface ValidAnswer {
   boundName?: string;
   checkedAt: Date;
   checkedEndpoint: string;
+  /** The certificate's own dates. */
+  validFrom: Date;
+  validUntil: Date;
 }
 
 interface Kept {
@@ -38,6 +41,8 @@ export function readValidAnswer(db: Database, personId: string): ValidAnswer | n
   return kept === undefined || steadyNow() - kept.at >= LASTS_MS ? null : kept.answer;
 }
 
-export function forgetValidAnswer(db: Database, personId: string): void {
-  people.get(db)?.delete(personId);
+/** Forgets that answer alone, never one of a newer check. */
+export function forgetValidAnswer(db: Database, personId: string, answer: ValidAnswer): void {
+  const kept = people.get(db)?.get(personId);
+  if (kept?.answer === answer) kept.answer = null;
 }
