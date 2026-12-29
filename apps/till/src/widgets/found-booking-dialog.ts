@@ -1,9 +1,15 @@
+import "./paid-screen.js";
+import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
+import { paidPayment } from "../state/paid-payment.js";
+import { takenOnReaderText } from "./payment-taken.js";
+import { cardWaitingStyles, cardWaitingView, sentCard, type SentCard } from "./card-waiting.js";
+import { requestBillReaderStop, type BillReaderStop } from "../state/bill-reader-stop.js";
 import { renderDeviceSheet, type PayDeviceSheetInputs } from "./pay-device-sheet.js";
-import { payReaderOf } from "../state/pay-equipment.js";
+import { payPrinterOf, payReaderOf, readerNotShown } from "../state/pay-equipment.js";
 import { typedMoney } from "../state/bill-payment.js";
 import { amountPay, amountPayStyles } from "./amount-pay.js";
 import { AmountFeedback } from "./till-amount-entry.js";
-import { quietPay, quietPayStyles } from "./quiet-pay.js";
+import { quietPay, quietPayStyles, quietTenderActions } from "./quiet-pay.js";
 import {
   addDecimal,
   decimal,
@@ -33,12 +39,12 @@ import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-menu-row.js";
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { isNetworkFailure, type TillApi } from "../api/client.js";
+import { wholeBillSendUnanswered, isNetworkFailure, type TillApi } from "../api/client.js";
 import type { BookingChange, FoundBooking } from "../api/find-bill-types.js";
 import { codeMessage } from "../i18n/codes.js";
 import { hoursText } from "@waitron/workforce/hours-strings";
 import { countText, currentLocale, fill, t } from "../i18n/t.js";
-import { asRefusal } from "../state/draft-sync.js";
+import { asRefusal, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { PHONE_WIDTH } from "./chooser-styles.js";
@@ -111,6 +117,7 @@ export class TillFoundBookingDialog extends LitElement {
     baseStyles,
     amountPayStyles,
     quietPayStyles,
+    cardWaitingStyles,
     detailListStyles,
     bookingText.paymentLineStyles,
     bookingText.alsoBookedStyles,
@@ -159,6 +166,9 @@ export class TillFoundBookingDialog extends LitElement {
   @property({ attribute: false }) devices?: PayDeviceSheetInputs & { active(id?: string): void };
   @state() private payStep?: "amount" | "review";
   @state() private amount = "";
+  @state() private waiting?: { card: SentCard; stop: BillReaderStop };
+  @state() private paid?: { amount: string; reader: string; document: string };
+  @state() private retry = false;
   readonly #amountFeedback = new AmountFeedback(this);
   @property() bookingId = "";
   @property() timeZone!: string;
@@ -190,8 +200,8 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   override updated(changed: Map<PropertyKey, unknown>): void {
-    if (changed.has("payStep"))
-      this.devices?.active(this.payStep === "review" ? this.bookingId : undefined);
+    if (changed.has("payStep") || changed.has("paid"))
+      this.devices?.active(this.payStep === "review" && !this.paid ? this.bookingId : undefined);
   }
 
   override disconnectedCallback(): void {
@@ -298,7 +308,9 @@ export class TillFoundBookingDialog extends LitElement {
     this.busy = true;
     this.refusal = "";
     try {
+      const charging = this.payStep === "review";
       await write(override);
+      if (charging) return;
       if (!this.isConnected) return;
       this.#changed = true;
       this.#endDraft();
@@ -387,6 +399,77 @@ export class TillFoundBookingDialog extends LitElement {
       }`;
   }
 
+  #charge() {
+    const devices = this.devices!;
+    const reader = payReaderOf(devices.equipment);
+    const printer = payPrinterOf(devices.equipment);
+    if (reader.kind !== "ready") {
+      this.refusal = devices.readerReason ?? readerNotShown(false);
+      return;
+    }
+    if (printer.kind !== "ready" || !devices.capabilities.includes("print-receipt")) return;
+    const submissionId = crypto.randomUUID();
+    const amount = typedMoney(this.amount)!;
+    void this.#send(t("found_booking.take_card"), async (override) => {
+      this.approval = undefined;
+      this.waiting = { card: sentCard(reader, amount), stop: { submissionId, status: "ready" } };
+      this.retry = false;
+      const limit = limited(TABLE_REQUEST_LIMIT_MS);
+      try {
+        const { outcome, payment, invoice } = await this.api.takeBookingPayment(
+          this.bookingId,
+          {
+            submissionId,
+            readerId: reader.id,
+            amount,
+            invoice: { kind: "ticket" },
+            delivery: { medium: "print", printerId: printer.id },
+            override,
+          },
+          { signal: limit.signal },
+        );
+        if (outcome === "received" && invoice) {
+          const kind = t(
+            invoice.invoiceType === "F1" ? "bill_pay.kind_full" : "bill_pay.kind_ticket",
+          );
+          this.paid = {
+            amount: paidPayment(payment)!.amount,
+            reader: reader.name,
+            document: `${kind} ${invoice.invoiceNumber}`,
+          };
+          this.#changed = true;
+          return;
+        }
+        if (outcome === "declined" || outcome === "failed" || outcome === "network_unavailable") {
+          this.retry = true;
+          this.refusal = t(
+            outcome === "declined"
+              ? "bill_pay.card_declined"
+              : outcome === "failed"
+                ? "bill_pay.payment_failed"
+                : "bill_pay.card_unreachable",
+          );
+          return;
+        }
+      } catch (error) {
+        if (!wholeBillSendUnanswered(error)) throw error;
+      } finally {
+        limit.done();
+        this.waiting = undefined;
+      }
+      await this.#returnToBooking();
+    });
+  }
+
+  async #returnToBooking() {
+    this.#changed = true;
+    this.paid = undefined;
+    this.amount = "";
+    this.payStep = undefined;
+    this.found = undefined;
+    await this.#read();
+  }
+
   #pay(booking: FoundBooking) {
     const billName = [
       booking.contactName,
@@ -395,17 +478,56 @@ export class TillFoundBookingDialog extends LitElement {
     ]
       .filter(Boolean)
       .join(" · ");
-    if (this.payStep === "review")
+    if (this.paid) {
+      const { amount, reader, document } = this.paid;
+      const back = () => void this.#returnToBooking();
+      return html`<till-paid-screen
+        .heading=${paymentStatusText(currentLocale(), true)}
+        .subtitle=${billName}
+        .sentence=${takenOnReaderText(formatMoney(amount, currentLocale()), reader)}
+        .receiptLine=${document}
+        .backLabel=${t("found_booking.title")}
+        .next=${fill(t("paid.back_to"), { place: t("found_booking.title") })}
+        @paid-back=${back}
+        @paid-next=${back}
+      ></till-paid-screen>`;
+    }
+    if (this.waiting) {
+      const { card, stop } = this.waiting;
+      return cardWaitingView(card, {
+        heading: t("action.pay"),
+        subtitle: billName,
+        checking: false,
+        notice: null,
+        stop: {
+          ...stop,
+          request: () =>
+            void requestBillReaderStop(this.api, stop.submissionId, stop, () =>
+              this.requestUpdate(),
+            ),
+        },
+      });
+    }
+    if (this.payStep === "review") {
+      const amount = formatMoney(typedMoney(this.amount)!, currentLocale());
       return quietPay({
         title: t("action.pay"),
         subtitle: billName,
         back: t("bill_pay.amount"),
         wrapBack: true,
-        close: () => (this.payStep = "amount"),
-        amount: formatMoney(typedMoney(this.amount)!, currentLocale()),
+        close: () => {
+          this.retry = false;
+          this.refusal = "";
+          this.payStep = "amount";
+        },
+        amount,
         ...(this.devices && { equipment: renderDeviceSheet(this, this.devices, this.busy) }),
-        actions: html``,
+        actions: quietTenderActions(amount, this.busy, false, {
+          card: { retry: this.retry, run: () => this.#charge() },
+          message: html`<wt-form-actions slot="message" .error=${this.refusal}></wt-form-actions>`,
+        }),
       });
+    }
     return amountPay(
       {
         booking: true,
@@ -565,22 +687,23 @@ export class TillFoundBookingDialog extends LitElement {
   }
 
   override render() {
-    const { approval, draft } = this;
+    const { draft } = this;
     const booking = this.found?.booking;
     if (booking && this.payStep)
       return html`<wt-dialog
-        ${trackDialog()}
-        open
-        .fullScreen=${true}
-        .ariaLabel=${t("action.pay")}
-        @wt-close=${(event: Event) => {
-          if (event.target !== event.currentTarget) return;
-          event.stopPropagation();
-          this.payStep = undefined;
-        }}
-      >
-        ${this.#pay(booking)}</wt-dialog
-      >`;
+          ${trackDialog()}
+          open
+          .beforeClose=${this.#mayLeave}
+          .fullScreen=${true}
+          .ariaLabel=${t("action.pay")}
+          @wt-close=${(event: Event) => {
+            if (event.target !== event.currentTarget) return;
+            event.stopPropagation();
+            this.payStep = undefined;
+          }}
+        >
+          ${this.#pay(booking)}</wt-dialog
+        >${this.#pin()}`;
     const changing = booking !== undefined && draft !== undefined;
     return html`<wt-dialog
         ${trackDialog()}
@@ -614,23 +737,26 @@ export class TillFoundBookingDialog extends LitElement {
         </div>
         ${changing ? this.#changeActions(booking, draft) : this.#factActions(booking)}
       </wt-dialog>
-      ${
-        approval === undefined
-          ? nothing
-          : html`<till-supervisor-override-dialog
-              .authorizers=${this.found!.authorizers}
-              .error=${approval.error}
-              .reason=${approval.reason}
-              @override-cancel=${(event: Event) => {
-                event.stopPropagation();
-                if (!this.busy) this.approval = undefined;
-              }}
-              @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
-                event.stopPropagation();
-                void this.#send(approval.reason, approval.write, event.detail);
-              }}
-            ></till-supervisor-override-dialog>`
-      }`;
+      ${this.#pin()}`;
+  }
+
+  #pin() {
+    const approval = this.approval;
+    return approval === undefined
+      ? nothing
+      : html`<till-supervisor-override-dialog
+          .authorizers=${this.found!.authorizers}
+          .error=${approval.error}
+          .reason=${approval.reason}
+          @override-cancel=${(event: Event) => {
+            event.stopPropagation();
+            if (!this.busy) this.approval = undefined;
+          }}
+          @override-confirm=${(event: CustomEvent<OverrideConfirmDetail>) => {
+            event.stopPropagation();
+            void this.#send(approval.reason, approval.write, event.detail);
+          }}
+        ></till-supervisor-override-dialog>`;
   }
 }
 
