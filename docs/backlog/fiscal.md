@@ -1249,8 +1249,12 @@ stays open:
   bill was open at a switch and nobody has changed it here since, except to close it, and it held no discount
   (A2547). It is still offered twice when each box took the wine off a set menu by itself (4.00 of 24.00), when both
   already held the same 5.00 discount, when each gave the same 5.00 discount by itself (which may be right), or when
-  the old box also added another of the dish both took off. Find a bill still uses the old sum: it can list
-  a bill with nothing left to give back, or 10.00 where 5.00 is left.
+  the old box also added another of the dish both took off. When both took a plate off a 35.00 bill and added a 4.00
+  snack before the switch, the old box then took the wine off, and here the snack came off and 5.00 went back, 10.00
+  is due and 6.00 is offered; without the plate main offers 6.00 as well. With the wine off before the switch and the
+  snack on hold then, sent here after it and cancelled by the old box, 4.00 is due after 6.00 went back and 0.00 is
+  offered. Find a bill still uses the old sum: it can list a bill with nothing left to give back, or 10.00 where 5.00
+  is left.
 - The closed bill's figures then do not add up on screen: 35.00 paid less 5.00 back shows a total of 25.00 and nothing
   overpaid, and once reopened a total of 30.00. With a 22.00 deposit on 25.00 the total reads 17.00.
 - A 25.00 bill, 22.00 of it a deposit, paid at the switch and corrected only by the old box, says 5.00 can be kept

@@ -84,6 +84,8 @@ async function paidTable(box: AdvanceVenue, table: Table) {
   return { billId, saleId, depositIds, cashId, rest };
 }
 
+type PaidTable = Awaited<ReturnType<typeof paidTable>>;
+
 async function takeOffPlate(box: AdvanceVenue, billId: string) {
   await on(box).onAdvance.reopen(billId);
   await on(box).onAdvance.cancel(billId, "Small plate");
@@ -121,10 +123,14 @@ const off =
   (box, billId) =>
     on(box).onAdvance.cancel(billId, dish);
 const add =
-  (dish: string): Change =>
+  (dish: string, release: "hold" | "fire" = "fire"): Change =>
   (box, tabId) =>
-    addDish(box.venue, { partyId: on(box).partyOf(tabId), tabId }, box.offerFor(dish), "fire");
+    addDish(box.venue, { partyId: on(box).partyOf(tabId), tabId }, box.offerFor(dish), release);
 const snack = add("Snack");
+const dishDiscount =
+  (dish: string, amount: string): Change =>
+  async (box, billId) =>
+    on(box).ok(await on(box).settled.discountDish(billId, dish, amount));
 const discount =
   (amount: string): Change =>
   async (box, billId) =>
@@ -191,7 +197,7 @@ interface Switched {
 /** The box that took over and closed its bill, once the old box's own correction came back. */
 async function bothCorrected(
   given: Switched,
-  then?: (now: AdvanceVenue, saleId: string) => Promise<unknown>,
+  then?: (now: AdvanceVenue, bill: PaidTable) => Promise<unknown>,
 ) {
   const { table = CASH, both = [], there = [], here = [], back } = given;
   const old = await provisionOldBox(main.db);
@@ -213,7 +219,7 @@ async function bothCorrected(
   else if (given.fromDeposit) ok(await onAdvance.refundAdvance(bill.billId, bill.depositIds[0]!, back));
   else ok(await settled.refund(bill.billId, bill.cashId, back, { overpaid: true }));
   if (isOpen(now, bill.billId)) ok(await onAdvance.close(bill.billId));
-  await then?.(now, bill.saleId);
+  await then?.(now, bill);
   await comesBack(old, now, daysOn(1));
   return { now, ...bill };
 }
@@ -581,6 +587,8 @@ it.each<[string, Switched, status: number]>([
 });
 
 const W = off("Wine");
+const wineOff = { both: [W, snack], back: "6.00" };
+const wineAndPlateOff = { ...wineOff, here: [off(PLATE)], back: "11.00" };
 const PLATES: Table = { dishes: [PLATE, PLATE, "Salad bowl"], deposits: [], rest: "30.00" };
 it.each<[string, Switched, overpaid: string]>([
   // Counted once.
@@ -631,6 +639,41 @@ it.each<[string, Switched, overpaid: string]>([
     "the plate off on both, the Wine off and a Snack added there",
     { there: [off(PLATE), W, snack], here: [off(PLATE)], back: "5.00" },
     "6.00",
+  ],
+  // The Wine counted once, and what the old box took off a dish added before the switch is owed.
+  ["a Snack cancelled there", { ...wineOff, there: [off("Snack")] }, "4.00"],
+  ["4.00 off a Snack there", { ...wineOff, there: [dishDiscount("Snack", "4.00")] }, "4.00"],
+  ["2.00 off a Snack there", { ...wineOff, there: [dishDiscount("Snack", "2.00")] }, "2.00"],
+  ["5.00 off the bill there", { ...wineOff, there: [discount("5.00")] }, "5.00"],
+  [
+    "a Side cancelled there",
+    { both: [W, add("Side")], there: [off("Side")], back: "4.00" },
+    "6.00",
+  ],
+  [
+    "a Snack cancelled there, with a deposit",
+    { ...wineOff, table: WITH_WINE, there: [off("Snack")] },
+    "4.00",
+  ],
+  [
+    "a Snack cancelled there, the plate off here",
+    { ...wineAndPlateOff, there: [off("Snack")] },
+    "4.00",
+  ],
+  [
+    "5.00 off the bill there, the plate off here",
+    { ...wineAndPlateOff, there: [discount("5.00")] },
+    "5.00",
+  ],
+  [
+    "a Snack never sent, cancelled there",
+    { ...wineOff, both: [W, add("Snack", "hold")], there: [off("Snack")] },
+    "4.00",
+  ],
+  [
+    "a second plate cancelled there, the first here",
+    { both: [W, add(PLATE)], there: [offLine(PLATE, 1)], here: [offLine(PLATE)], back: "10.00" },
+    "5.00",
   ],
   // Two changes, or not certainly one: as before.
   [
@@ -709,9 +752,22 @@ it("does not say a deposit holds the extra of such a bill when it is kept as a t
 it("still offers a dish only the old box took off after goodwill was given here", async () => {
   const bill = await bothCorrected(
     { ...plateOff, there: [off("Wine")], back: "5.00" },
-    async (now, saleId) => on(now).advances.giveBack(saleId, "5.00"),
+    async (now, { saleId }) => on(now).advances.giveBack(saleId, "5.00"),
   );
   expect(await offered(bill)).toEqual(all("10.00"));
+});
+
+it("sets a dish the old box cancelled against the answer once, corrected twice here", async () => {
+  const bill = await bothCorrected(
+    { ...wineOff, there: [off("Snack")] },
+    async (now, { billId, cashId }) => {
+      await on(now).onAdvance.reopen(billId);
+      await dishDiscount("Snack", "2.00")(now, billId);
+      await giveCash({ now, billId, cashId }, "2.00");
+      if (isOpen(now, billId)) on(now).ok(await on(now).onAdvance.close(billId));
+    },
+  );
+  expect(await offered(bill)).toEqual(all("2.00"));
 });
 
 // A box can take over again from the one it handed over to, with corrections of its own in the copy.

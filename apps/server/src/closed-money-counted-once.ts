@@ -28,22 +28,29 @@ interface ChangeLine {
   /** Come back from the box a takeover left behind, or filed here since: the latest takeover that
    * found the bill reopened and whose box's corrections of it are back. */
   from: "theirs" | "ours" | null;
+  /** Its dish may have been on the bill at that takeover, and no row filed before it charges it. */
+  held: number;
   copied: string | null;
 }
 
 /**
  * What two boxes' corrections certainly took off each of these bills twice, in cents; no entry for
  * a bill with nothing certain. Give-backs are left out. The larger of two readings, each no more
- * than was really taken twice:
+ * than was really taken twice, but for two cases named below:
  *
  * - a row both boxes took off whole cannot come off again. What was charged again for a dish may be
  *   that row's, so it lowers the answer: every charge that came back, as it names no dish, and here
  *   one naming no dish or a dish another row links; but not one of another product that only one box
- *   charged;
+ *   charged. A dish first charged by a correction here, and not known to be sent after the switch,
+ *   may be one both boxes held: what is charged for it here beyond the old box's charges lowers it
+ *   too;
  * - on a bill nobody changed here since the copy of a takeover that found it reopened, all filed here
  *   since is in what the box taken over filed after that copy.
  *
  * Anything else both took off, as part of a row each, may be two changes and is not counted.
+ *
+ * Too much is counted by the first when a dish both held is taken off here and charged by the old
+ * box alone, or is sent here only after the switch and taken off by the old box.
  */
 export async function takenOffTwice(
   tx: Transaction,
@@ -60,6 +67,11 @@ export async function takenOffTwice(
           and o.sale_line_id <> d.sale_line_id where d.sale_line_id = l.id) as again,
       case when ${cameBackSql(sql`c`)} then iif(c.node_id = a.source_node_id, 'theirs', null)
         when c.issued_at > a.activated_at then 'ours' end as "from",
+      exists (select 1 from sale_line_dishes d join working_order_lines w on w.id = d.dish_line_id
+        where d.sale_line_id = coalesce(r.id, l.id) and coalesce(w.sent_at, '') <= a.activated_at
+          and not exists (select 1 from sale_line_dishes o
+            join sale_lines ol on ol.id = o.sale_line_id join sales os on os.id = ol.sale_id
+            where o.dish_line_id = d.dish_line_id and os.issued_at <= a.activated_at)) as held,
       wo.copied_fingerprint as copied
     from sales s join working_orders wo on wo.id = s.working_order_id
     join sales c on ${correctivesOf(sql`c`, sql`s.id`)}
@@ -93,6 +105,11 @@ export async function takenOffTwice(
       !off.has(product) &&
       charged.every((other) => other.node === node || other.product !== product);
     whole -= sum(charged.filter((line) => line.again && !unrelated(line)));
+    const held = changes.filter((line) => line.from === "ours" && line.held);
+    for (const [product, ours] of groupBy(held, (line) => line.product)) {
+      const theirs = charged.filter((line) => line.from === "theirs" && line.product === product);
+      whole -= Math.max(0, sum(ours) - sum(theirs));
+    }
     const unchanged =
       changes.some(({ from }) => from === "theirs") && changes[0]!.copied === holds.get(bill);
     const copied = unchanged ? -sum(changes.filter(({ from }) => from === "ours")) : 0;
