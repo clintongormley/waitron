@@ -59,7 +59,7 @@ function read(file: File, over: Partial<ReadFileDeps> = {}, body: unknown = body
 
 const saveName = (name: string) => suite.db.run(sql`update taxpayer set legal_name = ${name}`);
 const writes = () => suite.db.all(sql`select total_changes() as n`);
-const company = { legalName: "WAITRON SL", taxId: "89890001K" };
+const company = { kind: "company", legalName: "WAITRON SL", taxId: "89890001K" };
 
 describe("readCertificateFile", () => {
   it("reading asks AEAT nothing and writes nothing", async () => {
@@ -92,7 +92,11 @@ describe("readCertificateFile", () => {
 
   it.each([
     ["a company", {}, company],
-    ["a person", personalSubject, { legalName: "TEST SAMPLE FIXTURE", taxId: "00000000T" }],
+    [
+      "a person",
+      personalSubject,
+      { kind: "person", legalName: "TEST SAMPLE FIXTURE", taxId: "00000000T" },
+    ],
     [
       "a person's certificate that represents a company, as the company",
       {
@@ -100,17 +104,17 @@ describe("readCertificateFile", () => {
         organisation: "BAR LUCÍA SL",
         organizationIdentifier: "VATES-B87654321",
       },
-      { legalName: "BAR LUCÍA SL", taxId: "B87654321" },
+      { kind: "company", legalName: "BAR LUCÍA SL", taxId: "B87654321" },
     ],
     [
       "a certificate with no tax ID",
       { organizationIdentifier: null },
-      { legalName: "WAITRON SL", taxId: null },
+      { kind: "company", legalName: "WAITRON SL", taxId: null },
     ],
     [
       "a person whose tax ID cannot exist, as first setup does",
       { ...personalSubject, subjectSerial: "IDCES-00000000A" },
-      { legalName: null, taxId: null },
+      { kind: "person", legalName: null, taxId: null },
     ],
   ])("answers %s", async (_name, options, holder) => {
     await expect(read(authority.issue(options))).resolves.toMatchObject({
@@ -150,7 +154,7 @@ describe("readCertificateFile", () => {
 
   const past = { notAfter: new Date("2026-10-01T10:00:00Z") };
   const foreign = { organisation: "BAR LUCÍA SL", organizationIdentifier: "VATES-B87654321" };
-  const lucia = { legalName: "BAR LUCÍA SL", taxId: "B87654321" };
+  const lucia = { kind: "company", legalName: "BAR LUCÍA SL", taxId: "B87654321" };
   it.each([
     [
       "an expired file",

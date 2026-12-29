@@ -12,11 +12,12 @@ export type ReadFileDeps = Parameters<NonNullable<FiscalCertificateSeat["readFil
 /** A person's name counts only with a valid personal tax ID, as in `inspectSetupAeatCert`. */
 function issuedTo({ organisation, taxId, person, validUntil }: CertificateDetails) {
   const id = person && getCountryPack("ES")?.taxIdentifier?.validate(person.taxId);
-  const holder =
+  const named =
     person && id?.valid && id.kind !== "entity"
       ? { legalName: person.legalName, taxId: id.normalized }
       : { legalName: organisation, taxId };
-  return { holder, validUntil: validUntil.toISOString() };
+  const kind = organisation === null && taxId === null ? "person" : "company";
+  return { holder: { kind, ...named }, validUntil: validUntil.toISOString() };
 }
 
 const nameKey = (name: string) => foldForSearch(name).replace(/[\s.,]/g, "");
