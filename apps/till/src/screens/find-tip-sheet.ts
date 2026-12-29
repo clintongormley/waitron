@@ -647,6 +647,7 @@ export function tipSheet(
       },
     });
     const unsure = maybeRefunded(refund.inDoubt(undecided));
+    const red = refusal || (cash && refund.drawer.error) || unsure;
     const back = () => {
       if (!refund.busy) refund.choose();
     };
@@ -679,8 +680,8 @@ export function tipSheet(
           ${entry.pad}
         </div>
         ${refundFooter(
-          html`<wt-form-actions .error=${refusal || (cash && refund.drawer.error) || unsure}>
-            ${leftToRefund(left)}
+          html`<wt-form-actions .error=${red}>
+            ${tightest && red && !Number(left) ? nothing : leftToRefund(left)}
             <wt-button
               variant="primary"
               data-refund-continue

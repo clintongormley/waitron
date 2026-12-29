@@ -3919,6 +3919,69 @@ it.each([640, 844, 800])("shows the amount and keys, unmoved, at %i px high", as
   expect(await places()).toEqual(opened);
 });
 
+it.each(
+  // 785 stands for 800 on a till whose text takes a little more room.
+  [640, 844, 800, 785].flatMap((height) =>
+    (["outside_waitron", "cash"] as const).map((way) => [height, way] as const),
+  ),
+)(
+  "shows the amount, keys and chosen way of a refund opened again after no answer, at %i px high by %s",
+  async (height, way) => {
+    onTestFinished(resetPage);
+    await pageAt([800, 785].includes(height) ? 1280 : 390, height);
+    const held = [{ paymentId: "card", amount: "5.00" }];
+    const ways = ["cash", "card", "outside_waitron"].map((each) => offer(each, "5.00", byCard));
+    const lost = () => {
+      throw new TypeError("disconnected");
+    };
+    const given = { payments: [{}], destinations: ways };
+    const rest = ["cash", held, lost, false, [bar], "", given] as Parameters<typeof refundKeptTip>;
+    const { sheet, refund } = await refundKeptTip(...rest);
+    const find = (selector: string) => sheet().querySelector<HTMLElement>(selector);
+    const press = async (button: () => HTMLElement | null) => {
+      await vi.waitFor(() => expect(button()).toBeTruthy());
+      pastEarlyPress();
+      button()!.click();
+    };
+    const fieldOf = { cash: "[name=drawer]", outside_waitron: "[name=outside-note]", card: "" };
+    const fits = async (chosen: "cash" | "outside_waitron") => {
+      await vi.waitFor(() => expect(find(fieldOf[chosen])).toBeTruthy());
+      await slidIn(slideOf(sheet()).sheet);
+      await measured();
+      const body = sheet().shadowRoot!.querySelector("[part=rows]")!;
+      const inside = (outer: Element, inner: Element) => {
+        const [a, b] = [outer, inner].map((each) => each.getBoundingClientRect());
+        return [b!.top - a!.top, a!.bottom - b!.bottom].every((room) => room > -0.5);
+      };
+      const list = find("[data-how]")!;
+      expect({
+        amount: inside(body, amountField(sheet())!),
+        keys: inside(body, find("till-numeric-pad")!),
+        way: inside(list, find(`[data-way=${chosen}]`)!),
+        field: inside(list, find(fieldOf[chosen])!),
+        // The empty line in the foot goes before the list scrolls.
+        scrolls: list.scrollHeight > list.clientHeight + 1,
+      }).toEqual({ amount: true, keys: true, way: true, field: true, scrolls: height === 640 });
+    };
+    await press(() => find(`[data-way=${way}]`));
+    await vi.waitFor(() => expect(find(fieldOf[way])).toBeTruthy());
+    await press(refund);
+    const pin = () => sheet().parentNode!.querySelector("till-supervisor-override-dialog");
+    await vi.waitFor(() => expect(pin() ?? find("[data-close]")).toBeTruthy());
+    const detail = { personId: "manager", pin: "1234" };
+    pin()?.dispatchEvent(new CustomEvent("override-confirm", { detail }));
+    await press(() => find("[data-close]"));
+    await press(refund);
+    await vi.waitFor(() =>
+      expect(sheet().querySelector("wt-form-actions")!.error).toContain("got no answer"),
+    );
+    await fits(way);
+    const other = way === "cash" ? "outside_waitron" : "cash";
+    find(`[data-way=${other}]`)!.click();
+    await fits(other);
+  },
+);
+
 const one = { card: "5.00" };
 const two = { card: "2.00", cash: "3.00" };
 it.each([

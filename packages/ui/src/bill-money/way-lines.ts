@@ -200,7 +200,7 @@ export const refundWayStyles = css`
     color: var(--wt-color-text);
     overflow-wrap: anywhere;
   }
-  :is([data-how], p[data-way])[data-scroll-refunds]:has([data-refunded]) {
+  :is([data-how], p[data-way])[data-scroll-refunds]:is(:has([data-refunded]), [data-tip] *) {
     max-block-size: var(--refund-room);
     overflow-y: auto;
     grid-auto-rows: max-content;

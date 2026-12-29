@@ -127,6 +127,7 @@ export class DialogKeysFit implements ReactiveController {
     this.#watch(this.#host.renderRoot.querySelector<LitElement>(this.#sheet));
     if (this.#pad() === null) this.#release();
     if (this.#scroller !== null) this.#watchContents();
+    if (this.#dialog?.querySelector("[data-scroll-refunds]")) this.#scheduleFit();
     void this.#amount()?.updateComplete.then(() => this.#keepErrorRoom());
   }
 
@@ -184,27 +185,25 @@ export class DialogKeysFit implements ReactiveController {
     }
     if (pad === null) return;
     const ways = this.#dialog?.querySelector<HTMLElement>(
-      ":is([data-how],p[data-way]):has([data-refunded])",
+      ":is([data-how],p[data-way]):is(:has([data-refunded]),[data-tip] *)",
     );
     if (ways && overflow > spare) {
       // Share the spare padding with the keys. A strip showing only one choice hides the others.
       const room = ways.offsetHeight - overflow + Math.floor(spare * 0.75);
       const tap = parseFloat(getComputedStyle(ways).getPropertyValue("--wt-tap-min"));
       if (room >= 1.5 * tap) {
-        const opening = !ways.hasAttribute("data-scroll-refunds");
         ways.toggleAttribute("data-scroll-refunds", true);
         ways.style.setProperty("--refund-room", room + "px");
-        if (opening) {
-          const selected = [...ways.querySelectorAll("wt-choice-tile")].find(
-            (tile) => tile.selected,
-          );
-          if (selected)
-            ways.scrollTop = Math.max(
-              0,
-              selected.getBoundingClientRect().bottom - ways.getBoundingClientRect().bottom,
-            );
-        }
         overflow = scroller.scrollHeight - scroller.clientHeight;
+      }
+    }
+    if (ways?.hasAttribute("data-scroll-refunds")) {
+      const view = ways.getBoundingClientRect();
+      const chosen = [...ways.querySelectorAll("wt-choice-tile")].find((tile) => tile.selected);
+      for (const part of [chosen?.nextElementSibling, chosen]) {
+        if (!part) continue;
+        const { top, bottom } = part.getBoundingClientRect();
+        ways.scrollTop += Math.max(0, bottom - view.bottom) + Math.min(0, top - view.top);
       }
     }
     if (
