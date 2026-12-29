@@ -1,3 +1,4 @@
+import type { TillUseTip } from "./till-use-tip.js";
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { decimal, formatMoney } from "@waitron/shared";
@@ -146,6 +147,7 @@ export class TillReopenedBillScreen extends LitElement {
   /** Opens the discount of a dish or of the bill; without it neither is offered. */
   @property({ attribute: false }) discount?: (on: AdjustDetail) => void;
   @property({ attribute: false }) removing: string | null = null;
+  @property({ attribute: false }) tip?: TillUseTip;
   /** Opens the refund of what is overpaid; without it the foot offers none. */
   @property({ attribute: false }) refund?: (excess: string) => void;
   @state() private opened: string | null = null;
@@ -329,7 +331,8 @@ export class TillReopenedBillScreen extends LitElement {
         ? html`${this.#dishes(bill, discount)}
           ${billOrderTotals({
             balance: bill.balance,
-            takesPayment: false,
+            takesPayment: !!this.tip,
+            useTip: (balance) => this.tip?.renderOrder(balance, this.moneyMoves) ?? nothing,
             busy: false,
             settledElsewhere: true,
             onGiveBack: () => this.viewPayments(),

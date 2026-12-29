@@ -90,6 +90,11 @@ export class TillUseTip {
     }
   }
 
+  renderOrder(bill: BillBalance, busy: boolean) {
+    const action = this.render(bill, busy);
+    return action === nothing ? nothing : html`<div class="bill-money-actions">${action}</div>`;
+  }
+
   render(bill: BillBalance, busy = false) {
     if (!this.#busy) this.#follow(bill);
     if (!bill.tipToUse) return nothing;
@@ -154,7 +159,6 @@ export class OrderTip {
     }
     const { step } = this.#current;
 
-    const action = step.render(bill, busy);
-    return action === nothing ? nothing : html`<div class="bill-money-actions">${action}</div>`;
+    return step.renderOrder(bill, busy);
   }
 }

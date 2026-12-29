@@ -373,6 +373,9 @@ it("matches each tip use to its payment for Refund and keeps later cash refunds 
       { id: "again", at: "2025-01-02T11:30:00Z", by: "Sam", amount: "0.50" },
     ],
   };
+  expect(ui.refundLines(balance.payments, "en-GB", "UTC")).toEqual([
+    expect.stringContaining("€0.25"),
+  ]);
   const list = rows(
     ui.paymentHistory(balance, "en-GB", "UTC", {
       payment: (payment, _, row) => html`<li data-id=${payment.id}>${row}</li>`,

@@ -852,3 +852,24 @@ it("stops reading its bill once the till leaves the page", async () => {
   el.remove();
   expect(stop).toHaveBeenCalledOnce();
 });
+
+it("uses the tip on a reopened bill and leaves closing to staff", async () => {
+  box.balance = { received: "58.00", outstanding: "2.00", tips: "2.00", tipToUse: "2.00" };
+  const useTip = vi.fn(async () => {
+    box.balance = {};
+    return boxApi().getBillBalance(ID);
+  });
+  const { el, api } = await openFromBills({ useTip });
+  press(el, "[data-use-tip]");
+  await flush(el);
+  const dialog = inOwn(el, "till-bill-use-tip-dialog")!.shadowRoot!;
+  dialog.querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
+  await expect.poll(() => inOwn(el, "[data-use-tip]")).toBeNull();
+  expect(useTip).toHaveBeenCalledExactlyOnceWith(ID, {
+    amount: "2.00",
+    outstanding: "2.00",
+    submissionId: expect.any(String),
+  });
+  expect(inOwn(el, '[data-foot="close-close"]')).not.toBeNull();
+  expect(api.closeReopenedUnchanged).not.toHaveBeenCalled();
+});

@@ -58,7 +58,7 @@ export function refundLines(
   return payments
     .flatMap((payment) =>
       payment.refunds
-        .filter((r) => r.state === "completed")
+        .filter((r) => r.state === "completed" && !r.forBill)
         .map((refund) => ({ payment, refund, at: refund.completedAt ?? refund.createdAt })),
     )
     .sort((a, b) => Date.parse(a.at) - Date.parse(b.at))
