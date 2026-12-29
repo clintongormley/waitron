@@ -19,6 +19,7 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { createConnection, createServer } from "node:net";
+import { createServer as createHttpsServer } from "node:https";
 import { once } from "node:events";
 import { performance } from "node:perf_hooks";
 import { clearInterval, setInterval } from "node:timers";
@@ -26,6 +27,7 @@ import { setTimeout as delay } from "node:timers/promises";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { isDeepStrictEqual, promisify } from "node:util";
+import { showsFailurePage } from "./host.mjs";
 import { checkInstalledUpgradeQuiet, installedVenueTimeZone, stopUpgradeWriters } from "./host.mjs";
 import { VENUE_LOCK_FILE } from "../../../packages/store/src/venue-lock.js";
 import {
@@ -56,6 +58,8 @@ import {
   IDENTITY_CHANGE_FILE,
   UPGRADE_STOP_FILE,
 } from "../../../packages/store/src/state-layout.js";
+import { HOLDER_STALLED } from "../../../apps/server/src/i18n/recovery-page.js";
+import { mintSelfSignedServerCert } from "../../../apps/server/src/self-signed-cert.js";
 import { boxHostClient } from "../../../apps/server/src/box-host-client.js";
 import { readIdentityChangeNote } from "../../../apps/server/src/identity-change-note.js";
 
@@ -2504,6 +2508,53 @@ describe("the note of a change of producer", () => {
   });
 });
 
+const failurePage = (change) =>
+  JSON.stringify({ level: "recovery", lastErrorCode: "db.schema", refused: false, ...change });
+
+describe("asking the server whether it shows the failure page", () => {
+  it.each([
+    ["the page", 200, failurePage(), true],
+    ["a 404", 404, failurePage()],
+    ["a web page", 200, "<!doctype html>"],
+    ["altered invoice protections", 200, failurePage({ refused: true })],
+    ["data still held", 200, failurePage({ lastErrorCode: HOLDER_STALLED })],
+    ["no cause", 200, failurePage({ lastErrorCode: null })],
+    ["a box not at the page", 200, failurePage({ level: "normal" })],
+    ["silence", 0],
+  ])(
+    "believes only the failure page's own answer (%s)",
+    async (_, status, body, page = false) => {
+      const names = { hostnames: ["localhost"], ipAddresses: ["127.0.0.1"], now: new Date() };
+      const { serverCertPem: cert, serverKeyPem: key } = mintSelfSignedServerCert(names);
+      const server = createHttpsServer({ cert, key }, (_request, response) => {
+        if (status) response.writeHead(status).end(body);
+      });
+      await once(server.listen(0, "127.0.0.1"), "listening");
+      onTestFinished(() => (server.closeAllConnections(), server.close()));
+      const env = { ...process.env, WAITRON_HTTP_PORT: String(server.address().port) };
+      const run = (_file, args, _input, { timeout }) => {
+        expect(timeout).toBe(10_000);
+        return promisify(execFile)(process.execPath, args.slice(-2), { env });
+      };
+      expect(await showsFailurePage([], run)).toBe(page);
+    },
+    20_000,
+  );
+
+  it("asks for what the server really answers", async () => {
+    let request;
+    await showsFailurePage([], async (_, args) => (request = args.at(-1)));
+    const source = new URL("../../../apps/server/src/recovery-surface.ts", import.meta.url);
+    const route = `app.get("${request.match(/path:"([^"]+)"/)[1]}"`;
+    const answer = readFileSync(source, "utf8")
+      .split(route)[1]
+      .match(/c\.json\(\{(.+)\}/)[1];
+    expect(answer.split(/\W+/)).toEqual(
+      expect.arrayContaining(["level", "lastErrorCode", "refused"]),
+    );
+  });
+});
+
 describe("a chosen version that does not open", () => {
   const start = Date.parse("2026-11-21T03:45:00.000Z");
   const SALE = "insert into sales values ('2026-11-21T03:46:00.000Z')";
@@ -2519,7 +2570,7 @@ describe("a chosen version that does not open", () => {
     onTestFinished(() => steady.mockRestore());
     const box = await imageFixture({ prepare: false });
     const { root } = box;
-    for (const name of ["result", "waiting", "permission"])
+    for (const name of ["result", "waiting", "permission", "settings"])
       onTestFinished(() => rm(`${root}.upgrade-${name}.json`, { force: true }));
     for (const config of [box.config, box.candidate])
       for (const service of Object.values(config.services)) service.restart = "unless-stopped";
@@ -2612,6 +2663,7 @@ describe("a chosen version that does not open", () => {
       if (file === "curl") return { stdout: offer(1, "1.2.3") };
       if (file === "systemctl") return { stdout: "inactive\ninactive\n" };
       calls.push(args);
+      if (args.at(-1).includes("/recovery-api/status")) return { stdout: docker.page?.() ?? "" };
       if (args.includes("exec") && args.includes("app") && args.includes("node"))
         return { stdout: (await docker.backup?.(rest[1].timeout)) ?? "current" };
       if (docker.down(args)) throw new Error("Cannot connect to the Docker daemon");
@@ -3605,5 +3657,135 @@ describe("a chosen version that does not open", () => {
     await expect(box.recover()).rejects.toThrow("not healthy");
     expect(box.docker.app.image).toBe("sha256:app:new");
     expect(await box.marker()).toEqual(older);
+  });
+
+  describe("on a box that shows the failure page", () => {
+    const busy = "venue has recent or unresolved trading activity";
+    const before = "'2026-11-21T03:40:00.000Z'";
+    const later = before.replace("40", "46");
+    const openBill = `insert into working_orders values ('open', ${before}, null)`;
+    const offered = { status: "offered", version: "1.2.3" };
+    const noBackup = { status: "deferred", reason: "backup" };
+    const sick = (container) => (container.health = "unhealthy");
+    const untouched = (box) =>
+      expect(box.calls.filter((args) => args.includes("stop"))).toEqual([]);
+    async function pageBox() {
+      const box = await night();
+      sick(box.docker.app);
+      const backup = () => Promise.reject(new Error("no backup socket"));
+      Object.assign(box.docker, { page: () => failurePage(), backup, returning: sick });
+      return box;
+    }
+
+    const billPayment = `insert into bill_payments values ('pending', ${before}, null)`;
+    const refund = `insert into refunds values ('pending', ${before}, null)`;
+    const card = `insert into payments values ('initiated', ${before}, ${before})`;
+    it.each([
+      ["an open bill", openBill, () => {}, "upgraded"],
+      ["a pending bill payment", billPayment, () => {}, "upgraded"],
+      ["a pending refund", refund, () => {}, "upgraded"],
+      ["an unfinished card payment", card, () => {}, "upgraded"],
+      ["a version that stops", openBill, crashes, "rolled-back"],
+      ["a version that runs unhealthy", openBill, hangs, "not-opened"],
+    ])("installs at night without a backup answer: %s", async (_, left, opening, status) => {
+      const box = await pageBox();
+      box.sql(left);
+      box.docker.opening = opening;
+      expect(await box.check()).toEqual(offered);
+      expect(await box.apply()).toMatchObject({ status });
+      expect(box.docker.app).toMatchObject(status === "rolled-back" ? oldAgain : opensAgain);
+      if (status === "rolled-back")
+        expect(await box.check()).toEqual({ status: "deferred", reason: "version-returned" });
+    });
+
+    it.each([
+      ["the time-confirmation page", () => "<!doctype html>"],
+      ["a page after altered protections", () => failurePage({ refused: true })],
+      ["an unhealthy server", () => failurePage({ level: "normal" })],
+      ["no answer", () => crashes()],
+    ])("%s keeps the backup and open-bill waits", async (_, page) => {
+      const box = await pageBox();
+      box.docker.page = page;
+      box.sql(openBill);
+      expect(await box.check()).toEqual({ status: "deferred", reason: busy });
+      expect(await box.apply()).toEqual({ status: "deferred", reason: busy });
+      box.sql("delete from working_orders");
+      expect(await box.apply()).toEqual(noBackup);
+      untouched(box);
+      expect(await box.check()).toEqual(noBackup);
+      box.docker.page = () => failurePage(); // Tonight's failed backup does not hold a page box.
+      expect(await box.check()).toEqual(offered);
+    });
+
+    const trades = (sql) => (box) => (box.docker.stopping = () => box.sql(sql));
+    const ends = (hook, when) => (box) => {
+      const { [hook]: real, app } = box.docker;
+      let asked = 0;
+      box.docker[hook] = (args) => {
+        if (when(args, ++asked)) app.running = false;
+        return real(args);
+      };
+    };
+    const opens = ({ docker }) => (docker.page = () => ((docker.page = undefined), failurePage()));
+    it.each([
+      ["opening before the stop", opens, "deferred"],
+      ["an earlier-dated sale", trades(`insert into sales values (${before})`)],
+      ["a payment", trades(`insert into payments values ('captured', ${later}, ${later})`)],
+      ["a new bill", trades(`insert into working_orders values ('open', ${later}, null)`)],
+      ["the page ending unrestarted", ends("down", (args) => args[1] === "--restart=no")],
+      ["the page ending before the last health look", ends("page", (_, asked) => asked === 2)],
+    ])("left alone for %s, is offered it again", async (_, act, status = "deferred-at-stop") => {
+      const box = await pageBox();
+      act(box);
+      expect(await box.apply()).toMatchObject({ status });
+      expect(box.docker.app).toMatchObject({ ...oldAgain, health: "unhealthy" });
+      expect(await box.attempts()).toEqual([]);
+      vi.setSystemTime(start + 86_400_000);
+      expect(await box.check()).toEqual(offered);
+    });
+
+    it("installs nothing when the box's own copy cannot be put back", async () => {
+      const box = await pageBox();
+      box.docker.opening = () => expect.unreachable("the new version was opened");
+      box.docker.stopping = () => writeFileSync(join(box.root, "state/venue/node.db"), "");
+      const reason = "The saved copy cannot be put back: venue/node.db (it is empty)";
+      expect(await box.apply()).toEqual({ status: "rolled-back", reason });
+      expect(box.docker.app).toMatchObject(oldAgain);
+      expect(box.count("sales")).toBe(1);
+    });
+
+    const paused = '{"version":1,"revision":1,"automatic":false,"start":"03:00","end":"05:00"}';
+    const spare = "create table nodes (id); insert into nodes values (1), (2)";
+    it.each([
+      ["the hours", () => vi.setSystemTime(start + 8 * 3_600_000), "outside the offered upgrade"],
+      ["the switch", (box) => writeFileSync(`${box.root}.upgrade-settings.json`, paused), "paused"],
+      ["Cloud's pause", ({ docker }) => (docker.held = true), "release-unavailable"],
+      ["a spare", (box) => box.sql(spare), "paired upgrades are not available"],
+    ])("still waits for %s", async (_, act, why) => {
+      const box = await pageBox();
+      act(box);
+      const reason = expect.stringContaining(why);
+      expect(await box.check()).toEqual({ status: "deferred", reason });
+      const refused = await box.apply().catch((error) => ({ reason: error.message }));
+      expect(refused).toMatchObject({ reason });
+      untouched(box);
+    });
+
+    it("lets a person install the repaired version by day", async () => {
+      const box = await pageBox();
+      vi.setSystemTime(start + 8 * 3_600_000);
+      box.sql(openBill);
+      await expect(box.applyByHand(() => false)).rejects.toThrow("could not confirm");
+      untouched(box);
+      const confirm = vi.fn(() => true);
+      expect(await box.applyByHand(confirm)).toMatchObject({ target: "candidate" });
+      expect(confirm).toHaveBeenCalledOnce();
+      expect(box.docker.app).toMatchObject(opensAgain);
+      expect(await box.attempts()).toEqual([]);
+      box.docker.app.image = "sha256:app:old";
+      box.docker.opening = hangs;
+      await expect(box.applyByHand(confirm)).rejects.toThrow("not healthy");
+      await expect(box.applyByHand(confirm)).rejects.toThrow("resolve the upgrade attempt");
+    });
   });
 });

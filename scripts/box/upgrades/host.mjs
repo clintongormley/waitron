@@ -250,6 +250,27 @@ async function appIsRunning(compose, run) {
   );
 }
 
+/** Only the failure page's own answer counts; after any other, the box may still sell. */
+export async function showsFailurePage(compose, run) {
+  // Ending `docker exec` may leave the script running, so it also ends itself.
+  const script =
+    'setTimeout(()=>process.exit(),8000).unref();require("node:https").get({host:"127.0.0.1",port:Number(process.env.WAITRON_HTTP_PORT||443),path:"/recovery-api/status",rejectUnauthorized:false},(s)=>{if(s.statusCode===200)s.pipe(process.stdout);else s.resume()})';
+  const args = [...compose, "exec", "-T", "app", "node", "-e", script];
+  try {
+    const { stdout } = await run("docker", args, undefined, { timeout: 10_000 });
+    const { level, refused, lastErrorCode } = JSON.parse(stdout);
+    return (
+      level === "recovery" &&
+      refused === false &&
+      typeof lastErrorCode === "string" &&
+      // Another part of Waitron still holds the data.
+      lastErrorCode !== "provisioning.database_holder_stalled"
+    );
+  } catch {
+    return false;
+  }
+}
+
 const changeDuringBackup =
   "A receipt, invoice or tax agency record was made or cancelled during the upgrade, so the backup outside this box may not include that change.";
 
@@ -312,41 +333,43 @@ async function upgradeBackup(state, compose, run, confirm, budget = Infinity, al
   if (!(await confirm(reason))) throw new Error(reason);
 }
 
-function assertUpgradeQuiet(stateDirectory, now) {
+/** Nobody can settle on the failure page what was left before `now`: only later activity counts. */
+function assertUpgradeQuiet(stateDirectory, now, page = false) {
   const db = new DatabaseSync(join(stateDirectory, "venue", "venue.db"), { readOnly: true });
   try {
     db.exec("begin");
-    const since = new Date(now - 10 * 60_000).toISOString();
-    const cardActivity = recentCardActivity(db, since);
+    const since = new Date(page ? now : now - 10 * 60_000).toISOString();
+    const waits = page ? 0 : 1;
+    const cardActivity = recentCardActivity(db, since, waits);
     const { busy } = db
       .prepare(
         `select exists (
       select 1 from working_orders
-        where status in ('open', 'placed') or opened_at > $since or settled_at > $since
+        where ($waits and status in ('open', 'placed')) or opened_at > $since or settled_at > $since
       union all select 1 from sales where issued_at > $since
       union all select 1 from bill_payments
-        where state = 'pending' or created_at > $since or received_at > $since
+        where ($waits and state = 'pending') or created_at > $since or received_at > $since
       union all select 1 from refunds
-        where state = 'pending' or created_at > $since or completed_at > $since
+        where ($waits and state = 'pending') or created_at > $since or completed_at > $since
     ) as busy`,
       )
-      .get({ $since: since });
+      .get({ $since: since, $waits: waits });
     if (busy || cardActivity) throw new OfferedUpgradeDeferred(busyVenue);
   } finally {
     db.close();
   }
 }
 
-function recentCardActivity(db, since) {
+function recentCardActivity(db, since, waits) {
   if (hasTable(db, "payments")) {
     return (
       db
         .prepare(
           `select 1 from payments
-      where state in ('attempting', 'initiated') or created_at > ?1 or updated_at > ?1
+      where (?2 and state in ('attempting', 'initiated')) or created_at > ?1 or updated_at > ?1
       limit 1`,
         )
-        .get({ "?1": since }) !== undefined
+        .get({ "?1": since, "?2": waits }) !== undefined
     );
   }
   const disabled = db
@@ -359,10 +382,13 @@ function recentCardActivity(db, since) {
   return false;
 }
 
+/** Answers `true` only for a box that shows the failure page. */
 export async function checkInstalledUpgradeQuiet(boxDirectory, run = command, now = Date.now()) {
-  if (!(await appIsRunning(composeFor(boxDirectory), run))) throw new Error("app is stopped");
+  const compose = composeFor(boxDirectory);
+  if (!(await appIsRunning(compose, run))) throw new Error("app is stopped");
   const state = await installedStateDirectory(boxDirectory, run);
   await assertSingleBox(state);
+  if (await showsFailurePage(compose, run)) return true;
   assertUpgradeQuiet(state, now);
 }
 
@@ -468,7 +494,7 @@ export async function createUpgradeHost({
     if (error.code !== "ENOENT") throw error;
   }
   const tags = [];
-  let backedUpCount, quietAt, bypass;
+  let backedUpCount, quietAt, bypass, page;
   let releaseState;
   const release = () => {
     releaseState?.();
@@ -547,11 +573,13 @@ export async function createUpgradeHost({
           await beforeManualStop?.();
           if (beforeAutomaticStop) {
             quietAt = Date.now();
-            assertUpgradeQuiet(paths[0], quietAt);
+            page = await showsFailurePage(compose, run);
+            if (page) backedUpCount = recordCount(paths[0]);
+            else assertUpgradeQuiet(paths[0], quietAt);
           }
           if (confirmBackupRisk || beforeAutomaticStop) {
             const { hasVenue } = await assertSingleBox(paths[0]);
-            if (hasVenue) {
+            if (hasVenue && !page) {
               const allowed = await backupPermission?.();
               const copy = await upgradeBackup(
                 paths[0],
@@ -580,7 +608,9 @@ export async function createUpgradeHost({
           }
           if (beforeAutomaticStop) {
             await beforeAutomaticStop();
-            assertUpgradeQuiet(paths[0], quietAt);
+            if (page && !(await showsFailurePage(compose, run)))
+              throw new OfferedUpgradeDeferred(busyVenue);
+            assertUpgradeQuiet(paths[0], quietAt, page);
           }
           const unhealthyBefore = beforeAutomaticStop && (await notHealthy(compose, run));
           if (bypass && unhealthyBefore.includes("stopped"))
@@ -621,7 +651,7 @@ export async function createUpgradeHost({
           await assertNoGoLive(paths[0]); // One may have begun during the download.
           if (backedUpCount !== undefined && backedUpCount !== recordCount(paths[0]))
             throw new Error(beforeAutomaticStop ? busyVenue : changeDuringBackup);
-          if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], quietAt);
+          if (beforeAutomaticStop) assertUpgradeQuiet(paths[0], quietAt, page);
         }
       },
       async installCandidate(images) {

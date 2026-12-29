@@ -175,8 +175,10 @@ async function reopen(directory, host, marker, resultPath) {
   const chosen = marker.target === "candidate";
   if (decides && chosen && marker.finishedAt === undefined)
     return openOrGoBack(directory, host, marker, resultPath);
-  // Once decided, the box keeps that version whether or not it opens.
-  const resume = decides && (chosen || marker.restored) ? host.start : host.resume;
+  // Once decided, the box keeps that version whether or not it opens. A server that was not healthy
+  // before may never be, and waiting for it would keep the attempt.
+  const unhealthy = decides && marker.unhealthyBefore.some((part) => part !== "print-agent");
+  const resume = decides && (chosen || marker.restored || unhealthy) ? host.start : host.resume;
   // Pre-Docker recovery returns false until the selected image can reopen the venue.
   if ((await resume(marker.images[marker.target])) === false) return marker;
   marker = await saveOfferedResult(directory, marker, resultPath);
@@ -261,6 +263,8 @@ export async function applyUpgrade({ directory, paths, mode, host, versions, res
     for (const [index, path] of paths.entries()) {
       await copyStoppedTree(path, join(directory, "copies", String(index)));
     }
+    // While `copied` is still false: a copy that fails this is never put back.
+    await assertCopyHoldsVenue(paths[0], join(directory, "copies", "0"));
     marker = await record(directory, { ...marker, phase: "candidate", copied: true });
     await host.installCandidate(images.candidate);
     const checks = await host.checkCandidate();
