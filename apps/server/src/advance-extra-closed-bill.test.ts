@@ -579,6 +579,11 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
   it("returns a booking tip the next morning without correcting the meal again", async () => {
     const { bill, acme } = await closedOver({ guest: "none" });
     ok(await keepOnTill(bill, "3.00"));
+    expect(await advances.viewOf(acme)).toMatchObject({
+      extraPaid: "0.00",
+      choices: { extra: { available: false } },
+      refundDestinations: { extra: [], goodwill: [] },
+    });
     expect((await moneyOf(bill)).refundDestinations?.keptTip ?? []).toContainEqual(
       expect.objectContaining({ method: "outside_waitron", maximum: "3.00" }),
     );
@@ -607,6 +612,43 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     expect(await moneyOf(bill)).toMatchObject({ tips: "2.00", overpaid: "0.00" });
   });
 
+  it("keeps the original card tip out of a refund while the correction waits", async () => {
+    const bill = await advances.seated("Small plate", "Small plate");
+    ok(
+      await advances.cash(bill, "5.00", {
+        method: "card",
+        entry: "reader",
+        tendered: undefined,
+        ownReceipt: true,
+        addedTip: "2.00",
+        tip: "2.00",
+      }),
+    );
+    const [guest] = await advances.advancesOf(bill);
+    await settled.pay(bill, "cash", "5.00");
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "8.00"));
+    await receipts.draft(partyOf(bill), bill, advanceVenue.offerFor("Small plate"));
+    ok(await keepOnTill(bill, "8.00"));
+    const tooMuch = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/transactions/${guest}/refunds`,
+      {
+        submissionId: randomUUID(),
+        tenderId: await advances.tenderOf(guest!),
+        appliedAmount: "0.00",
+        tipAmount: "3.01",
+        reason: "Tip",
+        override: settled.ADMIN_PIN(),
+      },
+    );
+    expect(tooMuch.json).toMatchObject({ code: "invoice_correction.already_open" });
+    ok(await undoTip(bill, guest!, "3.00", {}));
+    expect((await onAdvance.balance(bill)).tips).toBe("7.00");
+  });
+
   it("returns a guest tip to the reader card after Keep closes the mixed bill", async () => {
     const bill = await advances.seated("Small plate", "Small plate");
     const guest = await advances.cardDeposit(bill, "5.00", "reader");
@@ -615,6 +657,7 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     ok(await settled.billDiscount(bill, "8.00"));
     ok(await keepOnTill(bill, "8.00"));
     expect(billOf(bill).status).toBe("settled");
+    expect(await advances.viewOf(guest)).toMatchObject({ extraPaid: "3.00" });
     ok(await undoTip(bill, guest, "1.00", {}));
     expect(await onAdvance.balance(bill)).toMatchObject({ tips: "7.00", overpaid: "0.00" });
     expect(corrected(guest)).toEqual([-300]);
