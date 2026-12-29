@@ -231,9 +231,14 @@ it("does not turn failed reads into certificate corruption", async () => {
   both((db) => db.exec("drop table nodes"));
   await expect(verify()).rejects.toThrow();
 });
-it("binds the recorded certificate taxpayer to the captured taxpayer", async () => {
+it("binds the recorded certificate taxpayer to the captured taxpayer in production", async () => {
   await capture(foreign);
-  expect(await verify()).toBe("invalid");
+  expect(await verify({ environment: "production" })).toBe("invalid");
+});
+it("keeps a saved certificate after a tax ID correction in Preparation", async () => {
+  await capture();
+  both((db) => db.exec("update taxpayer set tax_id='11111111H' where id=1"));
+  expect(await verify({ environment: "preproduction" })).toBe("passed");
 });
 it("accepts a personal certificate without inventing a subject taxpayer", async () => {
   await capture(personal);
