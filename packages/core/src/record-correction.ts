@@ -813,7 +813,7 @@ function assertReversesLineForLine(
  * the caller's; null for an invoice nothing corrects yet. Refused with
  * `sale.correction_not_whole` unless the credit's total is minus what the invoice stands at
  * (`standsAt`, in cents) and that is not zero, unless it closes a reopening and `returnedCredit`
- * answers in place of `standingCredit`; then as `standingCredit` refuses; then as
+ * has a rate left; then as `standingCredit` refuses; then as
  * `refuseMovedFigures` refuses filed figures that moved from the stored ones; then with
  * `sale.correction_not_whole` unless its lines match that answer's in the fields compared below.
  */
@@ -843,7 +843,8 @@ async function standingFor(
     });
   const returned = read.closesReopening ? await returnedCredit(tx, saleId, stored) : null;
   // Two boxes' corrections can come to nothing in all and not at each rate.
-  if (totalCents !== -standsAt || (standsAt === 0 && returned === null)) throw notWhole();
+  if (totalCents !== -standsAt || (standsAt === 0 && !returned?.vatBreakdown.length))
+    throw notWhole();
   const standing =
     returned ??
     (await standingCredit(

@@ -1230,8 +1230,9 @@ example in the same test, Reopen refuses with 10.00 at one rate and −10.00 at 
 The wrong amounts at those rates remain filed. This change does not repair them.
 
 When one box made a full invoice and the other corrected the receipt, Print can now refuse
-a close that would leave the receipt at −10.00. Paying a second bill can also fail when it
-has dishes moved from the first and payment needs the first to close.
+a close that would leave the receipt at −10.00. Paying for dishes moved to a second bill closes the
+first as part of payment. In the two moved-dish examples the simulated agency held 10.00 for
+20.00 paid with the full invoice on the old box, and 20.00 for 30.00 paid with it here.
 In the 42.00 example with a 10.00 credit here and a full invoice there, removing a further 6.00 and
 printing left 16.00 with the simulated agency instead of 26.00. Removing the rest and refunding
 42.00 left the bill open with 16.00 still at the simulated agency. In a separate trial without
@@ -1239,6 +1240,11 @@ the 6.00 removal, guests got 42.00 back while the simulated agency still held 32
 money as a tip also left the bill open.
 With 10.00 goodwill there and the full invoice here, taking 10.00 of food
 off left the right 22.00. Removing the rest left the bill open and the refund was refused.
+
+If the old box refunded part of a payment, the till can offer the rest and then refuse the
+refund. In the 61.00 example, Print closed at zero with 51.00 still owed to the guest. Keep as
+tip recorded that amount as a tip. Goodwill given on this box can prevent staff taking off the
+last dishes at all.
 
 When only a change of customer details came back, cancelling every dish in the 37.00 example
 in `return-old-box-corrected.test.ts` left the bill open. The other test moved every row in the

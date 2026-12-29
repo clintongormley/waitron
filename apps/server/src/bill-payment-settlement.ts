@@ -515,6 +515,7 @@ async function issueOrSettleWhenFullyPaid(
   if (!("customerPayment" in cfg) || cfg.customerPayment === null)
     await closeReopenedSourcesFirst(tx, { ...deps, clock }, cfg, workingOrderId, {
       personId: operatorId ?? null,
+      forPayment: true,
       asked,
     });
   const { saleId, fiscal } = await recordSale(tx, deps.backend, {

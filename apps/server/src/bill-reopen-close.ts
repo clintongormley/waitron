@@ -106,6 +106,8 @@ export type ReopenCloseHow = "unchanged" | "printed" | "emailed" | "day_close" |
 
 /** How a reopened bill closes, and with it the reopened bills its dishes came from. */
 export interface SourceClosing {
+  /** A discrepancy on the emptied source must not block payment for the moved dishes. */
+  forPayment?: true;
   /** False once money has moved, and at Finish table: a discount that no longer holds is written as
    * it stands (`crystalliseBillDiscounts`) instead of refused. */
   asked?: boolean;
@@ -192,7 +194,7 @@ export async function closeReopenedBill(
     correctiveSaleId && (await namesWaitingCustomer(tx, reopening.versionId, correctiveSaleId));
   const filed = named ? correctiveSaleId : undefined;
 
-  await refuseSomethingLeft(tx, billId);
+  if (!sources.forPayment) await refuseSomethingLeft(tx, billId);
 
   // While the bill is still open, which is the only status whose revision moves.
   await bumpRevisionKeepingPayment(tx, [billId]);
@@ -755,6 +757,7 @@ export async function refuseSourcesNotClosing(
   await withWriteUndone(tx, () =>
     closeReopenedSourcesFirst(tx, { ...deps, log: undefined }, cfg, billId, {
       asked,
+      forPayment: true,
       personId: null,
       unsent: true,
     }),

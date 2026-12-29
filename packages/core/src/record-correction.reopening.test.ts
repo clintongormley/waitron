@@ -342,6 +342,16 @@ describe("a whole credit where another box's correction came back without its li
     ]);
   });
 
+  it("refuses an empty second credit when nothing remains at any rate", async () => {
+    const { reopeningId, fileWhole } = await correctedElsewhere();
+    await fileWhole({ reopeningId });
+    await expect(
+      fileWhole({ reopeningId }, { total: "0.00", lines: [], vatBreakdown: [] }),
+    ).rejects.toMatchObject({
+      code: "sale.correction_not_whole",
+    });
+  });
+
   it("refuses any other total, and the same credit on a person's own authority", async () => {
     const { reopeningId, fileWhole } = await correctedElsewhere();
     await expect(fileWhole({ reopeningId }, { total: "-6.04" })).rejects.toMatchObject({

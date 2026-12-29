@@ -443,6 +443,28 @@ describe("a bill whose receipt another box corrected, every dish taken off here 
     await nothingLeft(now, id);
   });
 
+  it.each([
+    { where: "there", there: toFull, before: TEN, paid: "20.00", held: "10.00" },
+    { where: "here", there: TEN, before: toFull, paid: "30.00", held: "20.00" },
+  ])(
+    "takes payment for moved dishes with a full invoice $where",
+    async ({ where, there, before, paid, held }) => {
+      const { now, id } = await switched({
+        setUp: async (old) => (await on(old).printedUnpaid()).tabId,
+        there,
+        before,
+      });
+      await on(now).reopen(id);
+      const other = await on(now).moveToNewBill(id, 1);
+      if (where === "here") await on(now).moveDish(id, other, 2);
+      on(now).ok(await on(now).advances.cash(other, paid));
+      expect(isOpen(now, id)).toBe(false);
+      const agency = standInAgency();
+      await agency.file(now);
+      expect(agency.holds(now)).toBe(held);
+    },
+  );
+
   it("refuses a full invoice made here before the old box's correction came back", async () => {
     const { now, id } = await switched({ before: toFull });
     expect(totals(now)).toEqual([4200, -4200, 4200, -1000]);
