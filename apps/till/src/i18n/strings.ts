@@ -2915,8 +2915,6 @@ export const en = {
     "This bill will come to {total} and close now; {left} stays on {number}. Anything ordered after this goes on a new bill.",
   "bill_pay.keep_amount": "Keep {amount}",
   "bill_pay.keep_question_unpriced": "{left} stays on {number}.",
-  "bill_pay.refund_question_unpriced":
-    "{difference} is refunded and {number} is corrected to {left}.",
   "bill_pay.keep_question_unsent": "This bill will come to {total}; {left} stays on {number}.",
   "bill_pay.keep_comes_to": "This bill comes to",
   "bill_pay.keep_stays_full": "Stays on Full invoice {number}",
@@ -2924,6 +2922,8 @@ export const en = {
   "bill_pay.refund_difference": "Refund the difference",
   "bill_pay.refund_question":
     "{difference} is refunded and {number} is corrected to {left}. This bill will come to {total} and close now.",
+  "bill_pay.refund_question_unpriced":
+    "{difference} is refunded and {number} is corrected to {left}.",
   "bill_pay.refund_question_unsent":
     "{difference} is refunded and {number} is corrected to {left}. This bill will come to {total}.",
   "bill_pay.taken_off_on": "Taken off on {number}",
@@ -6117,7 +6117,6 @@ export const es: Record<StringKey, string> = {
     "Esta cuenta quedará en {total} y se cerrará ahora; {left} quedan en {number}. Lo que se pida después irá en una cuenta nueva.",
   "bill_pay.keep_amount": "Quedarse con {amount}",
   "bill_pay.keep_question_unpriced": "{left} quedan en {number}.",
-  "bill_pay.refund_question_unpriced": "Se devuelven {difference} y {number} se corrige a {left}.",
   "bill_pay.keep_question_unsent": "Esta cuenta quedará en {total}; {left} quedan en {number}.",
   "bill_pay.keep_comes_to": "Esta cuenta queda en",
   "bill_pay.keep_stays_full": "Queda en la factura completa {number}",
@@ -6125,6 +6124,7 @@ export const es: Record<StringKey, string> = {
   "bill_pay.refund_difference": "Devolver la diferencia",
   "bill_pay.refund_question":
     "Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {total} y se cerrará ahora.",
+  "bill_pay.refund_question_unpriced": "Se devuelven {difference} y {number} se corrige a {left}.",
   "bill_pay.refund_question_unsent":
     "Se devuelven {difference} y {number} se corrige a {left}. Esta cuenta quedará en {total}.",
   "bill_pay.taken_off_on": "Descontado en {number}",

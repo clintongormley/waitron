@@ -107,8 +107,8 @@ export class TableOrderPaySummary {
     }
   }
 
-  /** Quiets Pay's refusal once its cause is gone, and tells the app when {@link unsentAdds} changes:
-   * the box's price reaches only this screen, and an open Pay shows it too. */
+  /** Takes down Pay's refusal once its cause is gone, and tells the app when {@link unsentAdds}
+   * changes: the box's price reaches only this screen, and an open Pay shows it too. */
   followUnsent(changed: PropertyValues<TillTableOrderScreen>): void {
     const adds = this.unsentAdds();
     if (adds !== this.#unsentAdded) this.options.dispatch("unsent-adds-changed", {});

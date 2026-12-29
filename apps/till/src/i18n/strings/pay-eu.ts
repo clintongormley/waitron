@@ -191,8 +191,6 @@ export const basquePay = {
     "Kontu hau {total} izango da eta orain itxiko da. {left} geratuko dira {number} zenbakiko agirian. Ondoren eskatutakoa beste kontu batean sartuko da.",
   "bill_pay.keep_amount": "Mantendu {amount}",
   "bill_pay.keep_question_unpriced": "{left} geratuko dira {number} zenbakiko agirian.",
-  "bill_pay.refund_question_unpriced":
-    "{difference} itzuliko da eta {number} zenbakiko agiria zuzenduko da: {left}.",
   "bill_pay.keep_question_unsent":
     "Kontu hau {total} izango da. {left} geratuko dira {number} zenbakiko agirian.",
   "bill_pay.keep_comes_to": "Kontu honen guztizkoa",
@@ -201,6 +199,8 @@ export const basquePay = {
   "bill_pay.refund_difference": "Itzuli aldea",
   "bill_pay.refund_question":
     "{difference} itzuliko da eta {number} zenbakiko agiria zuzenduko da: {left}. Kontu hau {total} izango da eta orain itxiko da.",
+  "bill_pay.refund_question_unpriced":
+    "{difference} itzuliko da eta {number} zenbakiko agiria zuzenduko da: {left}.",
   "bill_pay.refund_question_unsent":
     "{difference} itzuliko da eta {number} zenbakiko agiria zuzenduko da: {left}. Kontu hau {total} izango da.",
   "bill_pay.taken_off_on": "{number} zenbakiko agirian aplikatuta",
