@@ -115,7 +115,7 @@ export async function raisePendingRefundUnresolved(
 }
 
 /** Its open alert is the mark that nobody has decided what a refund found at the provider was for.
- * The money stays on a bill's first sale, so the alert names the invoice the bill has since moved to. */
+ * The money stays on a bill's first sale; the alert names the invoice the bill stands on when raised. */
 export function raiseRefundFound(
   tx: Transaction,
   refund: RefundRow,

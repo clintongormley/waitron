@@ -183,7 +183,7 @@ Si reemborses un pagament antic a l’aplicació de SumUp, comprova-l’hi tamb�
 el mostra el dia del reemborsament. Aquest procediment encara s’ha de provar amb SumUp.
 
 Si la comprovació de pagaments de cada nit troba una devolució feta a l’aplicació del teu proveïdor de targetes que Waitron no tenia,
-**Avisos** del tauler indica el proveïdor, l’import i el tiquet, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
+**Avisos** del tauler indica el proveïdor, l’import i el tiquet o la factura completa, per exemple **SumUp ha retornat 26,70 € del tiquet A/118.**
 Si el client encara deu aquests diners i el compte mostra **Cobra**, cobra’ls allà: a la taula si encara està oberta o, si no, al tiquet, a **Comptes**.
 
 ## Tria els documents després de cobrar {#settlement-document}

@@ -2141,9 +2141,10 @@ leaves as it is, tried on 28 December 2026 with a pretend AEAT unless marked:
 to another customer files a credit of the invoice being left and a new invoice, also when AEAT refused papers
 of the change before. It files one updated invoice instead when AEAT has answered every document of the bill,
 refused at least one, and holds €0.00 in all (A2559's rule). When it has refused one document and still has
-to answer another, the change is refused (`customer_change.unanswered`); a document answered 1241, 1243, 1256
-or 1288 counts as unanswered, as the box sends the same one again by itself (A2571). Correcting
-only the same customer's details files one updated invoice, as before, unless the invoice holds a correction by differences.
+to answer another, the change is refused (`customer_change.unanswered`), unless a customer already waits on the reopened
+bill, or the refusal is one the box cannot count on: `1112` on the invoice being left, `3000`, or a record from
+before a restore or an emergency switch. A document answered 1241, 1243, 1256 or 1288 counts as unanswered, as the
+box sends the same one again by itself (A2571). Correcting only the same customer's details files one updated invoice, as before, unless the invoice holds a correction by differences.
 The change never sends those refused papers again, because the box cannot know whether that would put the
 sum right or wrong. The box's own job can still send one of them (last point below). *Example, tried with a pretend AEAT:* a bill of €42.00 has a receipt AEAT
 accepted. The receipt is made a full invoice, which files a credit of -€42.00 (the first credit) and an
@@ -2163,6 +2164,10 @@ invoice of €42.00, and AEAT refuses both. The customer is then changed, which 
   AEAT refuses both papers as dated in the future, and it is moved again: AEAT holds €42.00. The credit
   issued again makes it €0.00, until staff press **Send the replacement** on the invoice's own case. The
   button was pressed in the trial; the job was only read.
+
+The alert that too much was refunded (`bill.excess_refund`, `excessRefunds` in `apps/server/src/closed-bill-money.ts`)
+still names the bill's first invoice after a change of customer, a first one too; the alert of a refund found at
+the card provider names the last one (read in the code).
 
 When the first credit is a receipt's, refused as dated in the future, there may be no button at all:
 [€84.00 for a €42.00 bill](#a-4200-bill-can-end-at-8400-at-aeat-with-no-button-to-put-it-right).
