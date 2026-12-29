@@ -382,6 +382,25 @@ it("refocuses Spare after failure and keeps the confirmation through a full disk
   expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(2);
 });
 
+it.each(["firstSetupStatus", "getStatus"] as const)(
+  "says the box cannot be found when %s gets no answer, and Try again carries on without sending twice",
+  async (silent) => {
+    const { el, requests } = await stopped(true);
+    const read = vi.spyOn(el.api, silent).mockRejectedValue(new TypeError("offline"));
+    vi.useFakeTimers({ toFake: ["setTimeout", "performance"] });
+    q<HTMLElement>(el, "recover-backup")!.click();
+    await vi.waitFor(() => expect(shown(el)).toContain("The box is restarting"));
+    await vi.advanceTimersByTimeAsync(61_000);
+    vi.useRealTimers();
+    await expect.poll(() => shown(el)).toContain("This page cannot find the box.");
+    expect(sessionStorage.getItem(destination)).toBe("role");
+    read.mockRestore();
+    await click(el, "retry-recovery");
+    await expect.poll(() => q(el, "screen-role")).not.toBeNull();
+    expect(requests.filter((r) => r.path.endsWith("/recover"))).toHaveLength(1);
+  },
+);
+
 it("explains a full disk and lets the person try again", async () => {
   const { el } = await stopped(false, "storage.disk_full");
   await click(el, "start-again");

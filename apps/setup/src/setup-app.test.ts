@@ -2123,16 +2123,23 @@ describe("setup-app", () => {
     expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
   });
 
-  it("maps server.internal (the real generic-crash code) to a retryable in-place failure", async () => {
-    const provision = vi.fn().mockRejectedValue({ code: "server.internal", params: {} });
+  it("maps server.internal (the real generic-crash code) to an in-place failure whose retry sends the same details", async () => {
+    const provision = vi
+      .fn()
+      .mockRejectedValueOnce({ code: "server.internal", params: {} })
+      .mockReturnValueOnce(new Promise(() => {}));
     const el = await mountSetupApp(stubApi({ provision }));
+    patch(el, { venue: { legalName: "The Table" } });
     provisionRequest(el);
     await flush(el);
     expect(await screenText(el, "provisioning", "[data-error]")).toBe(
       "Request unsuccessful, please try again.",
     );
     const host = await screenHost(el, "provisioning");
-    expect(host.shadowRoot!.querySelector("[data-test=retry]")).not.toBeNull();
+    host.shadowRoot!.querySelector<HTMLElement>("[data-test=retry]")!.click();
+    await flush(el);
+    expect(provision).toHaveBeenCalledTimes(2);
+    expect(provision.mock.calls[1]![0]).toEqual(provision.mock.calls[0]![0]);
   });
 
   it("maps any unrecognised non-venue code through the default branch to a retryable failure", async () => {

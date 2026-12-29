@@ -406,3 +406,13 @@ it("previews the Basque recovery pack controls with the issued key and its name"
   expect(text(el, "[data-test=print]")).toBe("Inprimatu");
   expect(text(el, "[data-test=copy]")).toBe("Kopiatu");
 });
+
+it("drops Incorrect password as soon as the password is typed again", async () => {
+  vi.mocked(replacementPack).mockRejectedValueOnce({ code: "password.invalid" });
+  const { el, field } = await replacementStep("admin@example.test");
+  field.value = "wrong";
+  q(el, "[data-test=make-pack]")!.click();
+  await expect.poll(() => field.error).toBe("Incorrect password");
+  await userEvent.fill(field.shadowRoot!.querySelector("input")!, "c");
+  await expect.poll(() => field.error).toBe("");
+});
