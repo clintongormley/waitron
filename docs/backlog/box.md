@@ -81,8 +81,9 @@ installation to keep up with security updates."
 
 - **Update Debian on a second copy of the system**, so that a bad update can go back to the old one.
   Built: the disk has room for two systems, and starts through Debian's signed files;
-  the box updates the second system, tries it once and returns to the old one if a check fails; its
-  rehearsal cases are written. Open, in the
+  the box updates the second system, tries it once and returns to the old one if a check fails. An
+  update that is kept passed in the emulator on 2026-12-29, from `a` to `b` and from `b` to a new
+  `a`; the cases that return to the old system are written but have not passed there yet. Open, in the
   [plan](../superpowers/plans/2026-12-26-a-a2412-one-command-update.md): the button on Box status for
   managers and administrators (PR C), without which nobody can start an update; and an update in the
   emulator on a disk that is not locked, which was never run. A restaurant also needs the installer
