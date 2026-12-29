@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { eq, sql } from "drizzle-orm";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -826,6 +827,7 @@ describe("Dishes on a bill closed €9.50 overpaid", () => {
     );
     expect(await billRow(partyId, tabId)).toMatchObject({ status: "open", overpaid: "19.50" });
     ok(await refundAsManager(venue, tabId, cardId, "19.50", { overpaid: true }));
+    ok(await pressClose(venue, venue.cookie, tabId));
     expect(await refundsOn(cardId)).toEqual([{ applied: 1950, tip: 0 }]);
     await expectNoLongerOverpaid(partyId, tabId);
     expect((await windowOf(saleId)).lines.find((line) => line.id === dish.id)).toMatchObject({
@@ -940,6 +942,7 @@ describe("A cancelled dish's money and the €9.50 paid on top, on a bill paid �
       refundAsManager(venue, tabId, secondId!, "10.00", { overpaid: true, submissionId });
     ok(await finish());
     ok(await finish());
+    ok(await pressClose(venue, venue.cookie, tabId));
     expect(await refundsOn(fiveId)).toEqual([{ applied: 500, tip: 0 }]);
     expect((await refundsOn(secondId!)).sort((a, b) => a.applied - b.applied)).toEqual([
       { applied: 450, tip: 0 },
@@ -1049,6 +1052,7 @@ describe("Give money back on a bill closed €5.00 overpaid by cash that also ho
     for (const lineNo of [1, 2]) await inTx(venue, (tx) => serveLine(tx, venue.cfg, tabId, lineNo));
     await settled.reopenedWithDiscount(tabId);
     ok(await keepAsTip(tabId, "9.50"));
+    ok(await pressClose(venue, venue.cookie, tabId));
     ok(await reopenInPlace(venue, tabId));
     ok(await settled.discountDish(tabId, "Croquettes", "5.00"));
     await settled.closeReopenedByPrint(tabId);
@@ -1186,6 +1190,7 @@ for (const method of ["cash", "card"] as const) {
           });
           if (action === "keep") ok(await keepAsTip(tabId, "7.00"));
           else ok(await refundAsManager(venue, tabId, paymentId, "7.00", { overpaid: true }));
+          if (!print) ok(await pressClose(venue, venue.cookie, tabId));
           expect((await read()).json).toMatchObject({
             status: "settled",
             outstanding: "0.00",

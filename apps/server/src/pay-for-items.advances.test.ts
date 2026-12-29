@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { pressClose } from "./testing/exactly-paid-fixture.js";
 import { sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { listAdjustmentReasons } from "@waitron/adjustments";
@@ -740,6 +741,7 @@ describe("paying a second bill for dishes from a reopened bill that holds an adv
       await steps.discount(firstId, "Salad bowl", "9.00");
       steps.ok(await refund(firstId, own, "5.00", { overpaid: true }));
       steps.ok(await steps.refundAdvance(firstId, advanceId, "4.00"));
+      steps.ok(await pressClose(current.venue, current.venue.cookie, firstId));
       // €12.00 of goodwill from €10.00 of its own payment and €2.00 of the advance.
       await bills.giveBack(
         receiptId,
