@@ -714,14 +714,27 @@ async function pressReopen(el: TillApp) {
 }
 
 describe("Reopen bill on a receipt opened from Bills", () => {
-  it("is the first action, above Refund, and opens the bill on its own screen", async () => {
+  it("is under Print again and Make it a full invoice, above Refund, and opens the bill on its own screen", async () => {
     const { el, api } = await openReceipt({
+      getTill: vi.fn().mockResolvedValue({
+        ...till,
+        capabilities: ["print-receipt", "take-cash", "take-orders"],
+      }),
+      previewFullInvoice: vi.fn().mockResolvedValue({}),
+      getTransactionReceipt: vi.fn().mockResolvedValue({ ...saleResult, invoiceType: "F2" }),
       getRefundableTenders: vi.fn().mockResolvedValue([cashPaid]),
     });
-    const rows = [...reopenRow(el)!.parentElement!.querySelectorAll("wt-choice-tile, wt-button")];
-    expect(rows[0]).toBe(reopenRow(el));
-    expect(rows.at(-1)!.matches("[data-give-back]")).toBe(true);
-    expect(reopenRow(el)!.label).toBe("Reopen bill");
+    const rows = reopenRow(el)!.parentElement!.querySelectorAll(
+      "wt-choice-tile, till-receipt-full-invoice",
+    );
+    const labels = [...rows].map(
+      (row) =>
+        (
+          row.shadowRoot!.querySelector("wt-choice-tile") ??
+          (row as HTMLElementTagNameMap["wt-choice-tile"])
+        ).label,
+    );
+    expect(labels).toEqual(["Print again", "Make it a full invoice", "Reopen bill", "Refund"]);
     await pressReopen(el);
 
     await expect.poll(() => own(el) && inOwn(el, "[data-title-reopened]")).toBeTruthy();
