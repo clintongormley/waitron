@@ -541,7 +541,14 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
     paired,
     {
       [UNKNOWN]: page([], ...SWITCH),
-      [WRONG]: page([REAL], "Recover from backup", "Set up again"),
+      [WRONG]: page(
+        [
+          REAL,
+          "The box does not send invoice records to the tax agency from the data it sets aside.",
+        ],
+        "Recover from backup",
+        "Set up again",
+      ),
       [FULL]: page([UNUSABLE], ...SWITCH),
       [MISSING]: page([], ...SWITCH),
       "migrations.incomplete": page(["The restaurant's data is still on this box."], ...SWITCH),
