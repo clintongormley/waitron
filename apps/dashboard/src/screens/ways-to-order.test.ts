@@ -190,10 +190,10 @@ it("requires a counter and whole minutes, merges untouched fields on conflict, a
   await expect.poll(() => submit.disabled).toBe(true);
   const merged = { ...doc, limit: 9 };
   expect(save).toHaveBeenLastCalledWith(merged, 4);
-  publish({ ...view, doc: merged, revision: 5 });
+  publish({ ...view, doc: { ...merged, preparationMinutes: 35, zoneId: "front" }, revision: 5 });
   await el.updateComplete;
-  expect(el.shadowRoot!.querySelector("wt-number-stepper")!.value).toBe("25");
-  expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("bar");
+  expect(el.shadowRoot!.querySelector("wt-number-stepper")!.value).toBe("35");
+  expect(el.shadowRoot!.querySelector("wt-combobox")!.value).toBe("front");
 });
 
 it.each(["bar", "new"])(
