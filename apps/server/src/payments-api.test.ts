@@ -2533,7 +2533,7 @@ describe("reader delete", () => {
       if (!during) await expire();
       const read = vi.fn(() => expire().then(() => true));
       access.readClock = read;
-      expect(await (await save()).json()).toMatchObject({
+      expect(await (await save(during ? undefined : "11111111X")).json()).toMatchObject({
         error: { code: "management_session.proof_required" },
       });
       expect(read).toHaveBeenCalledTimes(during ? 1 : 0);

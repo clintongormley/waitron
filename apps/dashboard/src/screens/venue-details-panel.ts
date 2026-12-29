@@ -1,6 +1,8 @@
 import { FirstListRead } from "../widgets/first-list-read.js";
-import type { VenueConnectionFailure } from "@waitron/dashboard-kit";
-import type { DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import type {
+  VenueConnectionFailure,
+  DashboardPermissionContinuation,
+} from "@waitron/dashboard-kit";
 import { formatVenueZone, isUnreachableReadError } from "@waitron/dashboard-kit";
 import {
   dashboardReadNotice,
@@ -126,6 +128,7 @@ export class VenueDetailsPanel extends LitElement {
         min-width: 0;
       }
       /* Its dialog opens in the top layer; out of the grid's flow it adds no second gap between cards. */
+      dashboard-tax-id-dialog,
       dashboard-legal-name-dialog,
       dashboard-registered-address-dialog,
       dashboard-bank-account-dialog {

@@ -17,6 +17,8 @@ import { codeOf, paramsOf } from "../i18n/codes.js";
 import { PaymentsApi } from "./payments-api.js";
 import type { PrintJobPreview, PrintPaperWidth } from "./printing-api.js";
 
+const taxIdPath = "/management-api/venue-details/tax-id";
+
 export interface VenueDetailValues {
   name: string;
   addressLine1: string | null;
@@ -279,18 +281,12 @@ export class VenueApi extends PaymentsApi {
   taxIdChangeState(): Promise<
     { available: false } | { available: true; connected: boolean; activeReader: boolean }
   > {
-    return this.#request("/management-api/venue-details/tax-id", "GET", undefined, {
-      passive: true,
-    });
+    return this.#request(taxIdPath, "GET", undefined, { passive: true });
   }
   async changeTaxId(input: { taxId: string; expected: string }, current = () => true) {
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.#request<{ model: VenueDetailsModel }>(
-          "/management-api/venue-details/tax-id",
-          "PUT",
-          input,
-        );
+        return await this.#request<{ model: VenueDetailsModel }>(taxIdPath, "PUT", input);
       } catch (error) {
         const code = codeOf(error);
         const reason = paramsOf(error)?.reason;
@@ -299,7 +295,7 @@ export class VenueApi extends PaymentsApi {
           (code === "sif.identity_change_waiting" && reason === "minute_in_use");
         if (!used || attempt >= 2) throw error;
         await new Promise((resolve) => setTimeout(resolve, 60_000 - (Date.now() % 60_000)));
-        if (!current()) throw error;
+        if (!current()) throw new DOMException("Dialog closed", "AbortError");
       }
     }
   }

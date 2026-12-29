@@ -32,13 +32,10 @@ async function business(
     taxIdChangeState: async () => ({ available, activeReader, connected }),
     changeTaxId,
   };
-  const { el } = await mountWidget<HTMLElementTagNameMap["dashboard-venue-details-panel"]>(
+  const props = { section: "business", permissionContinuation, api };
+  const { el } = await mountWidget<HTMLElement & typeof props>(
     "dashboard-venue-details-panel",
-    {
-      section: "business",
-      permissionContinuation,
-      api: api as unknown as import("../api/client.js").DashboardApi,
-    },
+    props,
   );
   const root = el.shadowRoot!;
   await expect.poll(() => root.querySelector("[data-test=issuer]")).toBeTruthy();
@@ -48,6 +45,7 @@ async function business(
     button()!.click();
     const host = root.querySelector("dashboard-tax-id-dialog")!;
     await expect.poll(() => host.shadowRoot?.querySelector("wt-input")).toBeTruthy();
+    expect(getComputedStyle(host).position).toBe("absolute");
     const dialog = host.shadowRoot!;
     const input = dialog.querySelector("wt-input")!;
     const save =

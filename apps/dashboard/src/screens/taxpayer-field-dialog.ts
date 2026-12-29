@@ -69,7 +69,7 @@ export function normalizedText(value: string): string {
 
 /** Changes one taxpayer field. On success it sends a bubbling, composed `venue-identity-changed`
  *  carrying the answered model, so the panel and the dashboard banner can show the new value.
- *  A `venue.detail_changed` refusal sends a bubbling, composed `venue-identity-stale`, so both
+ *  A stale value sends a bubbling, composed `venue-identity-stale`, so both
  *  read the stored value again. */
 export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends LitElement {
   protected abstract readonly settings: TaxpayerFieldSettings<V>;
@@ -285,7 +285,7 @@ export abstract class TaxpayerFieldDialog<Draft = string, V = string> extends Li
           new CustomEvent("venue-identity-stale", { bubbles: true, composed: true }),
         );
       if (opening !== this.#opening) {
-        reportLateRefusal?.();
+        if (!(error instanceof DOMException && error.name === "AbortError")) reportLateRefusal?.();
         return;
       }
       this.busy = false;

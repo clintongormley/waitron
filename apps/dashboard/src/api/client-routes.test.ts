@@ -3395,7 +3395,7 @@ describe("Preparation tax ID", () => {
         .changeTaxId(input, () => open)
         .catch((error: unknown) => error);
       await vi.advanceTimersByTimeAsync(180_000);
-      expect(await result).toMatchObject({ params: { reason } });
+      expect(await result).toMatchObject(open ? { params: { reason } } : { name: "AbortError" });
       expect(fetchImpl).toHaveBeenCalledTimes(count);
     },
   );
