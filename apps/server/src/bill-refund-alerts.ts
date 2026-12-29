@@ -10,7 +10,14 @@ import {
   type Transaction,
 } from "@waitron/db";
 import { formatInvoiceNumber, markIncidentHandled, recordIncidentOnce } from "@waitron/core";
-import { AppError, centsToDecimal, jobOrigin, readOrigin, saleId } from "@waitron/shared";
+import {
+  AppError,
+  centsToDecimal,
+  decimalToCents,
+  jobOrigin,
+  readOrigin,
+  saleId,
+} from "@waitron/shared";
 import type { Decimal, Origin } from "@waitron/shared";
 import { collectionRefundsOwed, excessRefunds, readRefundCoverage } from "./closed-bill-money.js";
 import { openAlert } from "./correction-incidents.js";
@@ -283,8 +290,8 @@ export async function raiseAdvancesElsewhere(db: Database, now: Date): Promise<v
   await raiseOnBills(db, now, "bill.advance_given_back", advancesGivenBack);
 }
 
-/** Ends once `read` no longer finds the bill, as after Reopen bill; not raised again once a person
- * marked it handled. */
+/** Ends once `read` no longer finds the bill, as after Reopen bill. Said once for an amount, also after a
+ * person marked it handled; a larger one ends the open alert and is raised again. */
 async function raiseOnBills(
   db: Database,
   now: Date,
@@ -293,14 +300,17 @@ async function raiseOnBills(
 ): Promise<void> {
   await withTransaction(db, async (tx) => {
     const found = read(tx);
-    const told = tx.all<{ id: string; sale: string; open: number }>(sql`
-      select id, sale_id as sale, acknowledged_at is null as open from incidents
-      where code = ${code}`);
-    for (const { id, sale, open } of told)
-      if (open && !found.some(({ filed }) => filed === sale))
+    const told = tx.all<{ id: string; sale: string; open: number; amount: Decimal }>(sql`
+      select id, sale_id as sale, acknowledged_at is null as open, params ->> 'amount' as amount
+      from incidents where code = ${code}`);
+    for (const { id, sale, open, amount } of told) {
+      const row = found.find(({ filed }) => filed === sale);
+      if (open && (!row || row.amount > decimalToCents(amount)))
         await markIncidentHandled(tx, { id, personId: null, handledAt: now });
+    }
     for (const row of found) {
-      if (told.some(({ sale }) => sale === row.filed)) continue;
+      if (told.some((t) => t.sale === row.filed && decimalToCents(t.amount) >= row.amount))
+        continue;
       const { orderId, otherCode, otherNumber } = row;
       const invoice = formatInvoiceNumber(row.code, row.number);
       const bill = { orderId, amount: centsToDecimal(row.amount), invoice };

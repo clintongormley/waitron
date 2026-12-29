@@ -152,6 +152,15 @@ export function advanceUsedElsewhereSql(advance: SQL, bill: SQL): SQL<string | n
         and ${standingDeduction(sql`te.id`, advance)} < 0 limit 1)`;
 }
 
+/** What boxes replaced by the moment `before`, and not switched back to since, refunded of `advance`,
+ * in cents. */
+export const refundedByReplacedBoxSql = (advance: SQL, before: SQL): SQL<number> => sql<number>`(
+  select coalesce(sum(rr.applied_amount), 0) from refunds rr where rr.sale_id = ${advance}
+    and exists (select 1 from handover_activations ra
+      where ra.source_node_id = rr.node_id and ra.activated_at <= ${before}
+        and not exists (select 1 from handover_activations rb
+          where rb.destination_node_id = rr.node_id and rb.rowid > ra.rowid)))`;
+
 /** Whether {@link advanceUsedElsewhereSql} finds one, while `bill` is reopened or its own receipt no
  * longer takes the advance off. */
 export function givenUpAdvanceSql(advance: SQL, bill: SQL): SQL<number> {

@@ -6,6 +6,7 @@ import {
   documentCancelledBy,
   movedOn,
   newestVersionFirst,
+  refundedByReplacedBoxSql,
   standingDeduction,
   standingDocumentId,
   type Transaction,
@@ -46,8 +47,8 @@ type AdvanceElsewhere = Record<"filed" | "orderId" | "code", string> &
   Record<"amount" | "number", number> & { otherCode: string | null; otherNumber: number | null };
 const standing = (id: SQL) => sql`coalesce(${standingDocumentId(id, "invoice")}, ${id})`;
 
-/** Each bill here whose receipt takes off booking payments with an `amount`, below 0, on another box:
- * `code` and `number` name this bill's document, `otherCode` and `otherNumber` the document `other`. */
+/** Each bill here whose receipt takes off booking payments whose `amount` is below 0: `code` and `number` name
+ * this bill's document, `otherCode` and `otherNumber` the document `other`. */
 const advancesElsewhere = (tx: Transaction, amount: SQL, other: SQL) =>
   tx.all<AdvanceElsewhere>(sql`
     select own.id as filed, own.working_order_id as orderId, -sum(${amount}) as amount,
@@ -73,16 +74,15 @@ export const advancesUsedTwice = (tx: Transaction) =>
   );
 
 /** Each bill here that takes more off for a booking payment than its receipt still stands at, by money
- * another box gave back, and no bill there uses it. A tip kept has no refund. A box taken over only
- * after the bill was sold held that sale, and gave back on that same bill. */
+ * a box replaced before the bill was sold gave back, where no other bill uses the payment. A tip kept
+ * has no refund. The refund is looked up first, as few payments have one. */
 export function advancesGivenBack(tx: Transaction) {
   const advance = sql`a.advance_sale_id`;
-  const amount = sql`iif(p.method = 'booking_advance' and ${USED_ELSEWHERE} is null, max(
-    ${standingDeduction(sql`own.id`, advance)} + (select sum(st.total) from sales st
-      where st.id = ${advance} or ${correctivesOf(sql`st`, advance)}),
-    (select -sum(r.applied_amount) from refunds r
-      join handover_activations h on h.source_node_id = r.node_id
-      where r.sale_id = ${advance} and h.activated_at <= own.issued_at)), 0)`;
+  const refunded = refundedByReplacedBoxSql(advance, sql`own.issued_at`);
+  const amount = sql`iif(p.method = 'booking_advance' and ${refunded} > 0 and ${USED_ELSEWHERE} is null,
+    max(${standingDeduction(sql`own.id`, advance)} + (select total from sales where id = ${advance})
+      + (select coalesce(sum(st.total), 0) from sales st where ${correctivesOf(sql`st`, advance)}),
+      -${refunded}), 0)`;
   return advancesElsewhere(tx, amount, sql`null`);
 }
 
