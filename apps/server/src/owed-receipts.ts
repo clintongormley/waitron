@@ -32,6 +32,7 @@ import {
 import type { Database, Transaction } from "@waitron/db";
 import {
   MAX_DELIVERY_ATTEMPTS,
+  NEVER_CONNECTED,
   originalPrintDoneOrTrying,
   PRINT_JOB_MOVED,
   PRINTER_DELETED,
@@ -277,22 +278,17 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
 
 const STUCK_AFTER_MS = 60_000;
 
-/** The receipt job's last try did not connect to its printer, and no try before may have printed
- * (`claimPrintJobs` marks those). */
-export const neverConnected = (
-  jobs: Record<"lastDeliveryFailure" | "reprintDocument", SQLiteColumn>,
-): SQL =>
+/** No try of the receipt job, or of the print it resends, may have left paper: `claimPrintJobs` and
+ * `resendPrintJob` mark an earlier one. */
+const noPaperOut = (jobs: typeof waitingPrint): SQL =>
   and(
-    inArray(jobs.lastDeliveryFailure, [
-      "print_job.could_not_connect",
-      "print_job.connection_refused",
-    ]),
+    or(isNull(jobs.lastDeliveryFailure), inArray(jobs.lastDeliveryFailure, NEVER_CONNECTED)),
     sql`json_extract(${jobs.reprintDocument}, '$.mayHavePrinted') is null`,
   )!;
 
 /** The original receipt prints of `saleIds` that an email may end, no agent holding them: each waits
- * on a printer switched off, or was asked for a while ago and never handed out or
- * {@link neverConnected}. Print again on another printer ends one too, for a receipt that stands. */
+ * on a printer switched off, or was asked for a while ago and never handed out or could not connect.
+ * Print again on another printer ends one too, for a receipt that stands. */
 export async function originalsEmailMayEnd(
   tx: Transaction,
   saleIds: readonly string[],
@@ -306,13 +302,14 @@ export async function originalsEmailMayEnd(
         eq(waitingPrint.kind, "document"),
         eq(waitingPrint.receiptCopy, false),
         mayStillPrint(waitingPrint),
+        noPaperOut(waitingPrint),
         or(
           movable(tx, waitingPrint),
           and(
             lt(waitingPrint.createdAt, new Date(Date.now() - STUCK_AFTER_MS).toISOString()),
             or(
               and(eq(waitingPrint.status, "queued"), isNull(waitingPrint.claimedAt)),
-              and(eq(waitingPrint.status, "failed"), neverConnected(waitingPrint)),
+              and(eq(waitingPrint.status, "failed"), isNotNull(waitingPrint.lastDeliveryFailure)),
             ),
           ),
         ),

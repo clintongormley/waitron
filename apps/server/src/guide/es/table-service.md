@@ -485,7 +485,7 @@ indicada en su lugar.
 Si el correo está configurado, desde **Cuentas** también puedes enviar por correo un ticket o una
 factura completa que no ha llegado a su cliente, incluidos los propios de un comensal, si ahí se
 ofrece el envío por correo. También sirve para un documento que sigue esperando a una impresora de
-tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido o con cuya impresora no se puede conectar. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
+tickets desactivada o que, pasado un minuto, ninguna impresora de tickets ha recogido o con cuya impresora no se puede conectar. Si la impresión pendiente puede haber salido ya, no se ofrece el correo. El correo cancela la impresión pendiente, así que no saldrá más tarde. **Cuentas** muestra
 **No se ha entregado.** en un ticket así, salvo que haya fallado su impresión. También puede aparecer en
 **Avisos** del panel.
 

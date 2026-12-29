@@ -35,6 +35,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { departments, setProfileServiceAccess, writeKitchenNote } from "@waitron/venue-service";
 import { setTakeawayVatRate } from "@waitron/menu";
+import { startFreshRounds } from "./owed-receipts.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { payPart } from "./testing/full-invoice-give-back.js";
 import { TORTE } from "./testing/venue-dessert.js";
@@ -53,6 +54,7 @@ import { placeOrder } from "./testing/order-writer-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import type { TillSaleResult } from "./till-sale.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
+import { addPrintAgent, printNextJob } from "./testing/venue-printing.js";
 import { DEVICE_COOKIE } from "./device-session.js";
 import { createPairingMode } from "./pairing-mode.js";
 import { mountPrintApi } from "./print-api.js";
@@ -2456,6 +2458,20 @@ describe("a receipt whose original is stuck at a printer", () => {
     return { bar, saleId, jobId, press };
   }
 
+  /** What the till reads of the receipt when the box can send email, and the press that emails it. */
+  async function offeredEmail(saleId: string) {
+    const app = await emailingApp();
+    const call = (method: "GET" | "POST", body?: unknown) =>
+      send(app, venue.cookie, method, deliveriesPath(saleId), body);
+    const state = (await call("GET")).json as {
+      stuckPrinterId?: string;
+      undelivered?: boolean;
+      actions?: { email: { designation: string } | null };
+    };
+    const offered = state.actions?.email?.designation === "original";
+    return { state, offered, send: () => call("POST", emailTo()) };
+  }
+
   it.each([
     ["a bill's receipt", paidBill],
     ["a guest's own receipt", guestsOwn],
@@ -2546,15 +2562,117 @@ describe("a receipt whose original is stuck at a printer", () => {
         reprintDocument,
       });
       await switched(power === "on");
-      const waits = papers === MOVED || power === "off";
-      expect((await readState(saleId)).stuckPrinterId).toBe(waits ? venue.printerId : undefined);
+      const moves = papers === MOVED;
+      const email = await offeredEmail(saleId);
+      expect(email.state.stuckPrinterId).toBe(moves ? venue.printerId : undefined);
+      expect(email.state.undelivered).toBe(moves || undefined);
+      expect(email.offered).toBe(moves);
       const original = async () => (await jobs()).prints.find(({ id }) => id === jobId);
       const before = await original();
+      if (!moves) expect(await email.send()).toMatchObject(NOT_EMAILED);
       expect(await press()).toBe(200);
       expect(await papersOf(saleId)).toEqual(papers);
       if (papers === COPIED) expect(await original()).toEqual(before);
     });
   });
+
+  const agentPrinter = () =>
+    inTx(venue, (tx) =>
+      tx
+        .update(printers)
+        .set({ transport: "network_tcp", host: "10.0.8.2", pollId: null })
+        .where(eq(printers.id, venue.printerId)),
+    );
+  const triedAs = (agentId: string, reason: string) =>
+    printNextJob(venue, agentId, venue.printerId, () => ({
+      status: "failed",
+      error: `print_job.${reason}`,
+    }));
+  const aMinutePasses = () =>
+    inTx(venue, (tx) => tx.update(printJobs).set({ createdAt: minutesAgo(2) }));
+  const retryOriginal = async (saleId: string) => {
+    const path = `/api/transactions/${saleId}/receipt-print/retry`;
+    expect((await send(venue.app, venue.cookie, "POST", path, {})).status).toBe(200);
+  };
+  const AGAIN = [
+    ["Retry original", retryOriginal],
+    [
+      "the box's own round",
+      async () => {
+        const layOut = saleReceiptLayout(venue.backend, venue.cfg);
+        const later = new Date(Date.now() + 20 * 60_000);
+        const { nodeId } = venue.cfg;
+        const { resent } = await startFreshRounds(venue.db, layOut, nodeId, later, () => {});
+        expect(resent).toHaveLength(1);
+      },
+    ],
+  ] as const;
+
+  describe.each(AGAIN)("given up and sent again by %s", (_, again) => {
+    describe.each(["on, and nobody collects", "off"])("its printer %s", (power) => {
+      it.each([
+        ["only the fifth try stopped halfway", "could_not_connect", "stopped_answering", false],
+        ["an earlier try stopped halfway", "stopped_answering", "could_not_connect", false],
+        ["no try connected", "could_not_connect", "connection_refused", true],
+      ] as const)("moves or emails the original only if %s", async (_, fourth, fifth, moves) => {
+        const { saleId, jobId, press } = await stuck();
+        await agentPrinter();
+        await setJob(jobId, {
+          status: "failed",
+          attempts: 4,
+          claimedAt: minutesAgo(1),
+          lastDeliveryFailure: `print_job.${fourth}`,
+          lastDeliveryFailureAt: minutesAgo(1),
+        });
+        expect(await triedAs(await addPrintAgent(venue), fifth)).toBe(jobId);
+        await again(saleId);
+        await aMinutePasses();
+        await switched(power !== "off");
+
+        const email = await offeredEmail(saleId);
+        expect(email.offered).toBe(moves);
+        if (!moves) expect(await email.send()).toMatchObject(NOT_EMAILED);
+        expect(await press()).toBe(200);
+        expect(await papersOf(saleId)).toEqual(
+          moves
+            ? ["old failed original", ...MOVED]
+            : ["old failed original", "old queued original", "bar queued DUPLICADO"],
+        );
+      });
+    });
+  });
+
+  it.each([
+    ["stopped halfway", "off", "stopped_answering", false],
+    ["stopped halfway", "on", "stopped_answering", false],
+    ["did not connect", "off", "could_not_connect", true],
+    ["did not connect", "on", "could_not_connect", true],
+  ] as const)(
+    "after Retry of a full invoice that %s, its printer %s, emails it only if no paper may be out",
+    async (_, power, reason, offered) => {
+      const app = await emailingApp();
+      await agentPrinter();
+      const { saleId } = (await reissued()).fullInvoice;
+      const profileId = await profile();
+      const { printerId } = venue;
+      await inTx(venue, (tx) => listInvoicePrinter(tx, { profileId, printerId, isDefault: true }));
+      const print = { medium: "print", printerId, requestKey: randomUUID() };
+      const path = deliveriesPath(saleId);
+      expect((await send(app, venue.cookie, "POST", path, print)).status).toBe(200);
+      await triedAs(await addPrintAgent(venue), reason);
+      await retryOriginal(saleId);
+      await aMinutePasses();
+      await switched(power === "on");
+
+      const email = await offeredEmail(saleId);
+      expect(email.offered).toBe(offered);
+      const papers = await papersOf(saleId);
+      expect(await email.send()).toMatchObject({ status: offered ? 200 : 409 });
+      expect(await papersOf(saleId)).toEqual(
+        offered ? ["old failed original", "old failed original"] : papers,
+      );
+    },
+  );
 
   it.each(["queued", "done"] as const)(
     "moves the original though a copy at the old printer is %s",

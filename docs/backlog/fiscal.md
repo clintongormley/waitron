@@ -33,11 +33,14 @@ Close without paying; and an email choice for a receipt
 first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy
 of a correction whose first print gave up, and a document that is listed, or whose original still waits at a stuck printer,
 prints as a copy, marked DUPLICADO, from the bill's own Reprint and the dashboard's Orders. A full invoice's correction whose email has an unknown outcome prints as an original, so a guest whose email did
-arrive can hold two. At a printer that is switched on, neither an email nor
-**Print again** at another printer can replace a print queued under a minute ago, one being printed, or one with a
-try that may have printed (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`):
-**Print again** elsewhere then gives a copy, marked DUPLICADO. A print that never connects gives up after its
+arrive can hold two. Neither an email nor **Print again** at another printer can replace a print being printed, one with a
+try that may have printed, on that print or on one it was sent again for, or, at a printer that is switched on, one queued
+under a minute ago (`originalsEmailMayEnd`, `apps/server/src/owed-receipts.ts`):
+**Print again** elsewhere then gives a copy, marked DUPLICADO. So while its printer stays off, a receipt that stopped
+halfway cannot be emailed. A print that never connects gives up after its
 fifth try, about two minutes after the first; from then on it no longer counts as waiting.
+Limit: a print that gave up, or whose printer was deleted, after stopping halfway can still be emailed as an original,
+so a guest whose paper did come out can hold two.
 A receipt nobody printed or emailed is listed only after a day, and never once it is 31 days old (`missedReceipts`,
 `apps/server/src/owed-receipts.ts`), except one an old box returns, which is listed as soon as its records are back,
 whatever its age. After a restore, a receipt printed since the backup is listed too, and printing it

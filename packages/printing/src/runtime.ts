@@ -3,6 +3,7 @@ import { claimRows, nowIso, type Transaction } from "@waitron/db";
 import {
   isPrintSendFailureCode,
   printSendFailureCode,
+  type PrintSendFailureCode,
   type PrintTransport,
   type PrinterTarget,
   type Transport,
@@ -19,6 +20,12 @@ export const PRINT_RETRY_MAX_WAIT_MS = Math.max(...PRINT_RETRY_WAITS_MS);
 /** A lost document report may reprint rather than drop a ticket; an uncertain drawer pulse must
  * not be repeated automatically. */
 export const PRINT_JOB_LEASE_MS = 60_000;
+
+/** The failures that left no paper: the try never reached its printer. */
+export const NEVER_CONNECTED: readonly PrintSendFailureCode[] = [
+  "print_job.could_not_connect",
+  "print_job.connection_refused",
+];
 
 export const DRAWER_QUEUE_WAIT_MS = 30_000;
 
@@ -263,7 +270,7 @@ export async function claimPrintJobs(
       reprint_document = case when status in ('printing', 'failed')
         and json_extract(reprint_document, '$.builder') = 'kitchen_ticket'
           or receipt_copy = 0 and (status = 'printing' or status = 'failed' and coalesce(last_delivery_failure
-            not in ('print_job.could_not_connect', 'print_job.connection_refused'), true))
+            not in ${NEVER_CONNECTED}, true))
         then json_set(coalesce(reprint_document, '{}'), '$.mayHavePrinted', json('true')) else reprint_document end`,
     // Correlated subqueries: SQLite refuses a RETURNING column from a table an `UPDATE … FROM` joins.
     returning: sql`print_jobs.id, print_jobs.printer_id, print_jobs.payload,

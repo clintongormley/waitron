@@ -1,5 +1,5 @@
 import type { Hono } from "hono";
-import { and, eq, inArray, isNull, or } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import {
   invoiceDeliveries,
   isReceiptPrinter,
@@ -36,7 +36,7 @@ import {
   switchToReceipt,
 } from "./invoice-delivery-actions.js";
 import { readInvoiceDeliveryState, readReceiptEmailDeliveries } from "./invoice-delivery-status.js";
-import { neverConnected, originalsEmailMayEnd, owesFirstPaper } from "./owed-receipts.js";
+import { originalsEmailMayEnd, owesFirstPaper } from "./owed-receipts.js";
 import { reprintJobOn } from "./print-job-reprint.js";
 import {
   deliveryTracked,
@@ -468,24 +468,14 @@ export function mountTransactionReceiptApi(
             ? own
             : await offeredReceiptPrinter(tx, session.device, printerId);
         if (printer === undefined) throw new AppError("receipt.no_printer", {});
-        // After any other failure the paper may be out, so only a copy may follow.
-        const reachedNoPrinter = or(
-          isNull(printJobs.lastDeliveryFailure),
-          neverConnected(printJobs),
-        );
-        const [stuck] = await tx
-          .select({ id: printJobs.id })
-          .from(printJobs)
-          .where(
-            and(inArray(printJobs.id, await originalsEmailMayEnd(tx, [id])), reachedNoPrinter),
-          );
+        const [stuck] = await originalsEmailMayEnd(tx, [id]);
         if (stuck !== undefined) {
           const { stuckPrinterId } = await readReceiptEmailDeliveries(tx, id, {
             emailAvailable: false,
           });
           if (stuckPrinterId !== undefined && stuckPrinterId !== printer.id) {
             const layOut = saleReceiptLayout(deps.backend, cfg);
-            await reprintJobOn(tx, layOut, stuck.id, printer.id, session.personId, undefined, {
+            await reprintJobOn(tx, layOut, stuck, printer.id, session.personId, undefined, {
               // No agent holds the print, so its printer counts as out of reach even if an agent sees it.
               seen: () => false,
             });

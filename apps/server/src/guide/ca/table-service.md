@@ -458,7 +458,7 @@ falla, comprova la destinació que indica **Torna a provar d’imprimir l’orig
 Si el correu està configurat, des de **Comptes** també pots enviar per correu un tiquet o una factura
 completa que no hagi arribat al client, inclosos els propis d’un comensal, si s’hi ofereix l’enviament
 per correu. També ho pots fer si el document encara espera una impressora de tiquets desactivada o si, al cap
-d’un minut, cap impressora de tiquets no l’ha recollit o no es pot connectar amb la seva. El correu
+d’un minut, cap impressora de tiquets no l’ha recollit o no es pot connectar amb la seva. Si la impressió pendent ja pot haver sortit, no s’ofereix el correu. El correu
 cancel·la la impressió pendent, de manera que no sortirà més tard. **Comptes** mostra **No s’ha lliurat.** en un tiquet
 així, tret que n’hagi fallat la impressió. També pot aparèixer a **Avisos** del tauler.
 

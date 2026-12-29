@@ -61,6 +61,7 @@ export {
   PRINT_RETRY_MAX_WAIT_MS,
   PULL_BATCH_LIMIT,
   claimPrintJobs,
+  NEVER_CONNECTED,
   endKitchenPaperBefore,
   reportPrintJob,
   runAgentOnce,
