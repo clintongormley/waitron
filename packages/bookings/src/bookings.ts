@@ -344,7 +344,7 @@ export async function recordBookingAdvance(
     delivery,
     operatorId: input.recordedBy,
   });
-  await tx.insert(bookingAdvances).values({
+  await storeBookingAdvance(tx, {
     bookingId: id,
     advanceSaleId: saleId,
     recordedBy: input.recordedBy,
@@ -665,4 +665,11 @@ export async function bookingSaleIds(tx: Transaction, id: string): Promise<strin
     .where(eq(bookingAdvances.bookingId, id))
     .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
   return links.map((link) => link.saleId);
+}
+
+export async function storeBookingAdvance(
+  tx: Transaction,
+  advance: typeof bookingAdvances.$inferInsert,
+): Promise<void> {
+  await tx.insert(bookingAdvances).values(advance);
 }
