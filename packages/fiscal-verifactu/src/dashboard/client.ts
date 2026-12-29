@@ -44,6 +44,20 @@ export interface InstallAnswerView {
   details?: Record<string, string | number>;
 }
 
+interface CertificateFacts {
+  holder: { kind: "company" | "person"; legalName: string | null; taxId: string | null };
+  validUntil: string;
+}
+
+export type CertificateRead =
+  | (CertificateFacts & {
+      outcome: "read";
+      fingerprint: string;
+      installed: boolean;
+      nameDiffers: boolean;
+    })
+  | (Partial<CertificateFacts> & InstallAnswerView & { outcome: "refused" });
+
 const PATH = "/management-api/fiscal-certificate";
 
 export class AeatCertificateClient {
@@ -55,6 +69,17 @@ export class AeatCertificateClient {
 
   read(): Promise<CertificateCardView> {
     return this.#request<CertificateCardView>(PATH, "GET", undefined, { passive: true });
+  }
+
+  readFile(
+    file: Omit<InstallBody, "expectedRevision">,
+    signal: AbortSignal,
+  ): Promise<CertificateRead> {
+    return this.#request(`${PATH}/read`, "POST", file, {
+      signal,
+      timeLimitMs: 30_000,
+      activity: "none",
+    });
   }
 
   validate(expectedRevision: string | null, signal: AbortSignal): Promise<CertificateValidation> {

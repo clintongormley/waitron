@@ -29,3 +29,18 @@ describe("AeatCertificateClient", () => {
     expect(request.mock.calls[0]![2]).toBe(body);
   });
 });
+
+it("reads the chosen file without installing it and lets Back cancel the request", async () => {
+  const answer = { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" };
+  const request = vi.fn<DashboardRequest>().mockResolvedValue(answer);
+  const client = new AeatCertificateClient(request as DashboardRequest);
+  const { signal } = new AbortController();
+  const file = { pfxBase64: "AAEC", passphrase: "secret" };
+  await expect(client.readFile(file, signal)).resolves.toEqual(answer);
+  expect(request).toHaveBeenCalledExactlyOnceWith(
+    "/management-api/fiscal-certificate/read",
+    "POST",
+    file,
+    { signal, timeLimitMs: 30_000, activity: "none" },
+  );
+});

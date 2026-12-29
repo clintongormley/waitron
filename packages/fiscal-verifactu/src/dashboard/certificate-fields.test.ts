@@ -68,3 +68,14 @@ it.each(["secret", ""])("starts empty and hidden once cleared, after '%s'", asyn
   expect(host.querySelector("wt-file-input")!.files).toEqual([]);
   expect(await fields.value()).toBeUndefined();
 });
+
+it("never sends the first file's passphrase with a replacement", async () => {
+  const fields = new CertificateFields();
+  draw(fields);
+  await fill(3);
+  await userEvent.upload(native("wt-file-input"), new File(["next"], "other.p12"));
+  expect(await fields.value()).toBeUndefined();
+  expect(native("wt-input").value).toBe("");
+  await userEvent.fill(native("wt-input"), "new secret");
+  expect(await fields.value()).toEqual({ pfxBase64: btoa("next"), passphrase: "new secret" });
+});
