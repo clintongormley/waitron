@@ -136,6 +136,14 @@ export async function createOpenOrder(
     zoneId?: string;
     partyId?: string | null;
     billName?: string | null;
+    bookingAdvance?: Pick<
+      typeof workingOrders.$inferInsert,
+      | "advanceBookingId"
+      | "advanceBookingDate"
+      | "advanceTableId"
+      | "advancePartySize"
+      | "invoiceDelivery"
+    >;
     existingService?: boolean;
     zoneConfirmation?: ClosedZoneConfirmation;
     copyServiceContextFrom?: string;
@@ -277,6 +285,7 @@ export async function createOpenOrder(
     deviceId: cfg.origin.deviceId,
     nodeId: cfg.nodeId,
     orderNumber,
+    ...placement.bookingAdvance,
     label,
     billName: placement.billName ?? null,
     status: "open",

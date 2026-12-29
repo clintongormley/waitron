@@ -365,3 +365,82 @@ it("checks a pending booking charge twice through the bill and shows one advance
   expect(booking).toMatchObject({ payments: [{ total: "40.00", waiting: true }] });
   expect(await suite.db.select().from(sales)).toHaveLength(1);
 });
+
+async function readerBooking() {
+  const id = await book();
+  const submissionId = randomUUID();
+  const take = (extra: object = approve(), cookie = venue.cookie) =>
+    send(venue.app, cookie, "POST", `/api/bookings/${id}/payments`, {
+      submissionId,
+      amount: "40.00",
+      invoice: { kind: "ticket" },
+      delivery: { medium: "print", printerId: venue.printerId },
+      ...extra,
+    });
+  return { id, submissionId, take };
+}
+
+it("takes one advance and returns the same invoice on retry after the booking changes", async () => {
+  const { id, submissionId, take } = await readerBooking();
+  const first = await take();
+  expect(first).toMatchObject({
+    status: 200,
+    json: { outcome: "received", invoice: expect.any(Object) },
+  });
+  await suite.db.update(bookings).set({ status: "seated" }).where(eq(bookings.id, id));
+  expect(await take()).toMatchObject({
+    status: 200,
+    json: { outcome: "received", invoice: first.json.invoice },
+  });
+  expect((await take({ ...approve(), amount: "41.00" })).json.code).toBe("submission.id_reused");
+  expect((await take({ ...approve(), submissionId: randomUUID() })).json.code).toBe(
+    "booking.invalid_transition",
+  );
+  expect(venue.card.collectCalls).toMatchObject([
+    { amount: "40.00", workingOrderId: submissionId },
+  ]);
+  expect(await suite.db.select().from(sales)).toMatchObject([
+    { total: 4000, workingOrderId: submissionId },
+  ]);
+  expect((await read(id)).json.booking).toMatchObject({ payments: [{ total: "40.00" }] });
+});
+
+it("checks booking approval, card access, amount, document and zone before sending anything", async () => {
+  const { take } = await readerBooking();
+  expect((await take({})).json.code).toBe("authorization.not_permitted");
+  expect((await take(approve(), venue.cookieNoCard)).json.code).toBe("device.forbidden_action");
+  for (const bad of [{ amount: "0.00" }, { delivery: null }, { invoice: { kind: "full" } }])
+    expect((await take({ ...approve(), ...bad })).json.code).toBe("management.request_invalid");
+  expect(
+    (await take({ ...approve(), delivery: { medium: "print", printerId: randomUUID() } })).json
+      .code,
+  ).toBe("invoice_delivery.printer_invalid");
+  await onlyCounter(venue);
+  expect((await take()).status).toBe(403);
+  expect(venue.card.collectCalls).toEqual([]);
+  expect(await suite.db.select().from(workingOrders)).toEqual([]);
+});
+
+it("keeps a single reservation during collection, then releases a decline for a fresh attempt", async () => {
+  const { take, submissionId } = await readerBooking();
+  venue.card.failNextCollect();
+  const release = venue.card.holdNextCollect();
+  const taking = take();
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    expect((await take()).json.outcome).toBe("pending");
+    expect((await take({ ...approve(), submissionId: randomUUID() })).json.code).toBe(
+      "booking.payments_changed",
+    );
+  } finally {
+    release();
+  }
+  expect((await taking).json.outcome).toBe("declined");
+  expect
+    .soft(await suite.db.select().from(workingOrders))
+    .toMatchObject([{ id: submissionId, status: "abandoned" }]);
+  expect.soft((await take()).json.outcome).toBe("declined");
+  expect(await suite.db.select().from(sales)).toEqual([]);
+  expect((await take({ ...approve(), submissionId: randomUUID() })).json.outcome).toBe("received");
+  expect(venue.card.collectCalls).toHaveLength(2);
+});
