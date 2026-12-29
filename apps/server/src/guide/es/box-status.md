@@ -167,6 +167,16 @@ Para pausar la instalación y conservar el horario, desactiva **Permitir la inst
 y elige **Guardar**. Para omitir la instalación de actualizaciones ofrecidas, borra ambas horas y
 guarda. Elige **Cancelar** para conservar los ajustes guardados.
 
+## Actualiza el sistema del servidor {#box-system}
+
+El sistema en el que funciona Waitron necesita correcciones de seguridad de vez en cuando. Abre **Sistema → Estado del servidor → Actualizaciones**. La fila **Sistema del servidor** solo aparece mientras hay una actualización, o el resultado de una, que mostrar.
+
+Elige **Preparar actualización**. El servidor descarga las correcciones y las instala en una segunda copia de su sistema, mientras las cajas siguen vendiendo. Cuando la fila indique **La actualización está lista**, elige **Actualizar y reiniciar**. La página lo pregunta antes: elige **Actualizar y reiniciar** para seguir o **Parar** para dejarlo.
+
+Ninguna caja puede vender hasta que el servidor vuelva a arrancar. Después, el servidor comprueba la actualización. Si no funciona, el servidor vuelve por sí solo al sistema que tenía antes, así que puede reiniciarse dos veces. La fila indica si la actualización ha funcionado.
+
+Los encargados y administradores pueden preparar e instalar la actualización, y la campana les avisa cuando hay una.
+
 ## Consultar la red {#network}
 
 Cuando tu servidor puede informar de su red, **Red** muestra la conexión por cable y su dirección,

@@ -167,6 +167,16 @@ automàtica**
 i tria **Desa**. Per ometre la instal·lació de les actualitzacions ofertes, deixa les dues hores
 en blanc i desa els canvis. **Cancel·la** conserva la configuració anterior.
 
+## Com actualitzar el sistema del servidor {#box-system}
+
+El sistema en què funciona Waitron necessita correccions de seguretat de tant en tant. Obre **Sistema → Estat del servidor → Actualitzacions**. La fila **Sistema del servidor** només apareix mentre hi ha una actualització, o el resultat d’una, per mostrar.
+
+Tria **Prepara l’actualització**. El servidor descarrega les correccions i les instal·la en una segona còpia del seu sistema, mentre les caixes continuen venent. Quan la fila indiqui **L’actualització està a punt**, tria **Actualitza i reinicia**. La pàgina et demana confirmació: tria **Actualitza i reinicia** per continuar o **Atura** per deixar-ho com està.
+
+Cap caixa pot vendre fins que el servidor torni a estar en marxa. Després, el servidor comprova l’actualització. Si no funciona, el servidor torna tot sol al sistema que tenia abans, de manera que es pot reiniciar dues vegades. La fila indica si l’actualització ha funcionat.
+
+Els responsables i els administradors poden preparar i instal·lar l’actualització, i la campana els avisa quan n’hi ha una.
+
 ## Comprova la xarxa {#network}
 
 Quan el servidor pot informar de la connexió, **Xarxa** mostra la connexió per cable i la seva
