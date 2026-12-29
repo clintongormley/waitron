@@ -10670,6 +10670,7 @@ describe("dashboard-app: optional pages", () => {
     const mode = screen === "smtp" ? "smtp" : "unconfigured";
     const route = screen === "smtp" ? "email" : screen;
     history.replaceState(null, "", "/" + route);
+    const stopped = { category: "module", enabled: true, applied: false };
     const { el } = await mountWidget<DashboardApp>("dashboard-app", {
       api: stubApi({
         ...frontReads({
@@ -10682,13 +10683,7 @@ describe("dashboard-app: optional pages", () => {
           safeMode: true,
           modules: ["venue-service"],
         }),
-        listModules: async () =>
-          ["bookings", "payments"].map((id) => ({
-            id,
-            category: "module",
-            enabled: true,
-            applied: false,
-          })),
+        listModules: async () => ["bookings", "payments"].map((id) => ({ id, ...stopped })),
         listPaymentProviders: async () => [],
         listReaders: async () => [],
         getEmailInbox: async () => ({ mode, count: 0, messages: [] }),
