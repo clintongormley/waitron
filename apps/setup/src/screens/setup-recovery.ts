@@ -1,3 +1,4 @@
+import { isRecoveryAnswer } from "./done-answers.js";
 import { formatDecimalNumber, shortNodeId } from "@waitron/shared";
 import type { SetupApi, SetupStatus } from "../api/client.js";
 import type { FirstSetupResolutionSnapshot, FirstSetupStatus } from "../api/first-setup-types.js";
@@ -36,12 +37,19 @@ export async function sendRecovery(
   }
 }
 
-export async function waitForRecovery(api: SetupApi, current: () => boolean) {
+export async function waitForRecovery(api: SetupApi, current: () => boolean, failedStart = false) {
   const deadline = performance.now() + 60_000;
   let stopped = false;
   while (current() && performance.now() < deadline) {
     const first = await recoveryStatus(api);
     if (unclaimed(first)) return current();
+    if (failedStart && !first) {
+      if ((await api.getBoxHealth(AbortSignal.timeout(3000))) !== "waiting") return "home";
+      const recovery = await api
+        .getRecoveryStatus(AbortSignal.timeout(3000))
+        .catch(() => undefined);
+      if (isRecoveryAnswer(recovery)) return "home";
+    }
     stopped = first?.resolution === true;
     await new Promise((resolve) => setTimeout(resolve, 1000));
   }
@@ -53,6 +61,7 @@ import { settingsSpare } from "../i18n/settings-spare.js";
 import { RestoreSettings, type RecoveryHost } from "./restore-settings.js";
 import { css, html, nothing } from "lit";
 import { formMessage, pageTitleStyles, tickListStyles } from "@waitron/ui";
+import { matchBrowserLocale } from "../i18n/match-browser-locale.js";
 import { currentLocale, t } from "../i18n/t.js";
 import { initialOwnerWords } from "../i18n/initial-owner-strings.js";
 import {
@@ -64,7 +73,19 @@ import {
 } from "./old-box-question.js";
 import type { ApiError } from "../api/client.js";
 
+export const boxHome = () => "/?box-language=" + currentLocale();
+
 export class SetupRecovery {
+  static query() {
+    const query = new URLSearchParams(location.search);
+    return query.has("recover") ? query : undefined;
+  }
+
+  static initialLocale(languages: readonly string[]) {
+    const language = this.query()?.get("box-language");
+    return matchBrowserLocale(language ? [language, ...languages] : languages);
+  }
+
   static styles = [
     pageTitleStyles,
     fieldStyles,
@@ -86,6 +107,7 @@ export class SetupRecovery {
         display: grid;
         gap: var(--wt-space-2);
       }
+      .recovery-choices + form,
       .recovery-choices + wt-form-actions {
         margin-block-start: var(--wt-space-4);
       }
@@ -111,7 +133,7 @@ export class SetupRecovery {
     host: RecoveryHost,
     inspection: FirstSetupResolutionSnapshot,
     sales: boolean,
-    status: Pick<FirstSetupStatus, "salesReadable" | "unsentRecords" | "settings">,
+    status: Pick<FirstSetupStatus, "failedStart" | "salesReadable" | "unsentRecords" | "settings">,
     focus: (name: string) => Promise<void>,
     arrive: (
       screen: Destination | "connection" | "retry" | "changed",
@@ -172,17 +194,22 @@ export class SetupRecovery {
       this.phase = "waiting";
       update();
       void focus("restart-title");
-      const result = await waitForRecovery(api, current);
+      const result = await waitForRecovery(api, current, status.failedStart);
+      if (result === "home") {
+        sessionStorage.removeItem(recoveryDestination);
+        if (current()) host.page.assign(boxHome());
+        return;
+      }
       if (result === "stopped") {
         sessionStorage.removeItem(recoveryDestination);
         return arrive("retry");
       }
-      const status =
+      const restarted =
         result && (await api.getStatus(AbortSignal.timeout(3000)).catch(() => undefined));
       if (!current()) return;
-      if (status) {
+      if (restarted) {
         sessionStorage.removeItem(recoveryDestination);
-        return arrive(target, status);
+        return arrive(target, restarted);
       }
       this.phase = "offline";
       update();
@@ -277,6 +304,29 @@ export class SetupRecovery {
             >${words.withoutBackup}</wt-choice-row
           >
         </div>
+        ${
+          status.failedStart
+            ? html`<form action="/recovery-api/setup?box-language=${currentLocale()}" method="post">
+                <input type="hidden" name="choice" value="keep" />
+                <wt-form-actions>
+                  <wt-button
+                    slot="cancel"
+                    variant="ghost"
+                    data-test="back"
+                    ?disabled=${sending}
+                    @click=${async (event: Event) => {
+                      const form = (event.currentTarget as HTMLElement).closest("form")!;
+                      const health = await api.getBoxHealth(AbortSignal.timeout(3000));
+                      if (!form.isConnected) return;
+                      if (health === "waiting") form.requestSubmit();
+                      else host.page.assign(boxHome());
+                    }}
+                    >${t("connect.back")}</wt-button
+                  >
+                </wt-form-actions>
+              </form>`
+            : nothing
+        }
       </section>`;
     }
     return html`<section data-test="screen-first-owner">

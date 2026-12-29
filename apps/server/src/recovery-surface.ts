@@ -2,6 +2,11 @@ import { randomUUID } from "node:crypto";
 import { requestProvenFromBox } from "./request-from-box.js";
 import { mountRecoveryReset, renderRecoveryReset, resetName } from "./recovery-reset.js";
 import { isSecure } from "./encrypted-connection.js";
+import { mountSetupChoice, setupPasswords, movePath, type SetupChoice } from "./recovery-setup.js";
+import { OPEN_SETUP_WORDS, START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
+import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
+import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
+import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import {
   bookingsOffered,
   mountBookingsRecovery,
@@ -88,6 +93,7 @@ export interface RecoveryDeps {
   box?: BoxFiles;
   environment?: EnvironmentRecoveryDeps;
   restore?: RestoreRecoveryDeps;
+  setup?: SetupChoice;
   failedStart?: FailedStartDeps;
   /** Present when the start found files a cut-off Start again did not create. */
   startAgain?: {
@@ -230,7 +236,9 @@ export function recoveryApp(given: RecoveryDeps) {
   };
   app.use(async (c, next) => {
     const { method, path } = c.req;
-    const form = method === "POST" && path.startsWith("/recovery-api/");
+    const move = method === "POST" && path === movePath;
+    if (move && (requested || restarting)) return c.body(null, 409);
+    const form = move || (method === "POST" && path.startsWith("/recovery-api/"));
     if (!form && !(method === "GET" && ["/", "/recovery-api/report"].includes(path))) return next();
     clearTimeout(timer);
     active++;
@@ -275,6 +283,7 @@ export function recoveryApp(given: RecoveryDeps) {
     };
     const start = secure ? failedStart : undefined;
     return {
+      setup: once(async () => (start && deps.setup ? setupPasswords(start) : undefined)),
       bookings: once(async () => {
         if (start === undefined || !causeUnknown(deps.state)) return false;
         if ((await deps.place)?.is === "replaced") return false;
@@ -306,14 +315,32 @@ export function recoveryApp(given: RecoveryDeps) {
         name: RESTORE_DISCARD_WORDS[locale].move,
         detail: discard === "before" ? words.dataKept : words.dataLost,
       });
-    return choiceRows(locale, rows);
+    let afterSteps = "";
+    if (await offers.setup()) {
+      const place = (await deps.place)?.is;
+      const words = OPEN_SETUP_WORDS[locale];
+      const row = {
+        query: "setup",
+        name: ENVIRONMENT_RECOVERY_WORDS[locale].move,
+        detail: words.line,
+      };
+      if (place === "paired" || place === "unknown") {
+        const heading =
+          place === "paired" ? words.heading : START_FAILURE_CAUSE_WORDS[locale].ifNoOther;
+        afterSteps = "<h2>" + escapeHtml(heading) + "</h2>" + choiceRows(locale, [row]);
+      } else rows.push(row);
+    }
+    return { rows: choiceRows(locale, rows), afterSteps };
   };
   /** The first page as first opened, with `above` over Try again. */
   const drawFirst = async ({ locale, secure, offers }: View, above = "") => {
     const view = { locale, secure, offers };
-    const around = { above, rows: await rowsFor(view) };
-    if (await offers.discard()) return renderPage(deps, locale, around);
-    return (deps.environment === undefined ? startAgainPage : drawEnvironment)(view, around);
+    const { rows, afterSteps } = await rowsFor(view);
+    const around = { above, rows };
+    const message = (await offers.discard())
+      ? await renderPage(deps, locale, around)
+      : await (deps.environment === undefined ? startAgainPage : drawEnvironment)(view, around);
+    return { ...message, body: message.body + afterSteps };
   };
   const choicePage =
     (name: (locale: SupportedLocale) => string, render: (view: View) => Promise<ChoiceDrawn>) =>
@@ -362,6 +389,39 @@ export function recoveryApp(given: RecoveryDeps) {
     mountBookingsRecovery(app, { ...failedStart, elsewhere }, formAnswer(drawBookings), deps.log);
     mountGoBack(app, failedStart, formAnswer(drawGoBack), deps.log);
   }
+  if (failedStart && deps.setup) {
+    const draw = choicePage(
+      (locale) => ENVIRONMENT_RECOVERY_WORDS[locale].move,
+      async (view) => {
+        const hashes = await view.offers.setup();
+        if (!hashes)
+          return {
+            above: view.message
+              ? formLine(
+                  view.secure
+                    ? WAITING_PAGE_WORDS[view.locale].carryOn.failed
+                    : START_AGAIN_PAGE_WORDS[view.locale].insecure,
+                )
+              : "",
+          };
+        return {
+          form: renderEnvironmentSection({
+            ...view,
+            path: "/recovery-api/setup",
+            focusStop: true,
+            realSales: !(await deps.place)?.practice,
+            withoutPassword: !hashes.length,
+            text: {
+              ...ENVIRONMENT_RECOVERY_WORDS[view.locale],
+              detail: OPEN_SETUP_WORDS[view.locale].detail,
+            },
+          }),
+        };
+      },
+    );
+    pages.setup = draw;
+    mountSetupChoice(app, failedStart, deps.setup, formAnswer(draw), deps.log);
+  }
   if (deps.restore) {
     pages.discard = drawDiscard;
     mountRestoreDiscard(app, deps.restore, formAnswer(drawDiscard), deps.log);
@@ -401,7 +461,7 @@ export function recoveryApp(given: RecoveryDeps) {
     mountEnvironmentChoice(
       app,
       { ...deps.environment, elsewhere },
-      formAnswer(async (view) => drawEnvironment(view, { rows: await rowsFor(view) })),
+      formAnswer(async (view) => drawEnvironment(view, await rowsFor(view))),
       deps.log,
     );
 

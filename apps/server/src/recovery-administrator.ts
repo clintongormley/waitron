@@ -3,7 +3,7 @@ import { escapeHtml } from "./html-page.js";
 import { ENVIRONMENT_RECOVERY_WORDS } from "./i18n/recovery-actions.js";
 import { WAITING_PAGE_WORDS } from "./i18n/waiting-page.js";
 import { START_AGAIN_PAGE_WORDS } from "./i18n/start-again-page.js";
-import type { Hono } from "hono";
+import type { Context, Hono } from "hono";
 import { verifyPassword } from "@waitron/identity";
 import { beginStartAgainGuess } from "@waitron/provisioning";
 import { AppError, hasCode, isAppError, type SupportedLocale } from "@waitron/shared";
@@ -26,6 +26,7 @@ export interface AdministratorChoiceDeps {
   throttleId: string;
   choose: (authorize: AuthorizeAdministrator) => Promise<string>;
   onFinished: () => Promise<void>;
+  openSetup?: (c: Context, stop: boolean, passwordChecked: boolean) => Response;
   eventPrefix?: string;
   unexpectedFailure?: "failed" | "notFinished";
 }
@@ -91,6 +92,7 @@ export function mountAdministratorChoice(
     if (completed || unfinished) return answer(409, { kind: "notFinished" });
     if (!secure) return answer(403, { kind: "insecure" });
     if (!sentFromThisOrigin(c)) return answer(403, { kind: "otherPage" });
+    let missing = false;
     try {
       const form = new URLSearchParams(await formBody(c));
       if (
@@ -99,11 +101,17 @@ export function mountAdministratorChoice(
       )
         return answer(400, { kind: "choiceMissing" });
       const choice = form.get("choice");
-      if (choice === "keep") return answer(200, undefined, true);
+      if (choice === "keep")
+        return deps.openSetup?.(c, true, false) ?? answer(200, undefined, true);
       if (choice !== "move") return answer(400, { kind: "choiceMissing" });
-      const password = form.get("password");
-      if (password === null || password === "") return answer(400, { kind: "passwordMissing" });
+      const password = form.get("password") ?? "";
+      if (!deps.openSetup && !password) return answer(400, { kind: "passwordMissing" });
+      let passwordChecked = false;
       const folder = await deps.choose(async (hashes) => {
+        if (!password) {
+          missing = true;
+          throw new AppError("setup.owner_required", {});
+        }
         const finish = await beginStartAgainGuess(deps.stateDir, deps.throttleId, new Date());
         let verified = false;
         try {
@@ -117,12 +125,19 @@ export function mountAdministratorChoice(
         }
         if (!verified) throw new AppError("setup.owner_required", {});
         await finish("success");
+        passwordChecked = true;
       });
+      if (deps.openSetup) {
+        const response = deps.openSetup(c, false, passwordChecked);
+        record("info", "recovery.setup_opened", { password: passwordChecked });
+        return response;
+      }
       completed = true;
       restartAfterResponse(outgoingOf(c), deps.onFinished, log);
       record("info", `${deps.eventPrefix ?? "recovery.environment"}_moved`, { folder });
       return await answer(200);
     } catch (error) {
+      if (missing) return answer(400, { kind: "passwordMissing" });
       if (isAppError(error) && hasCode(error, "password.throttled")) {
         c.header("Retry-After", String(error.params.retryAfterSeconds));
         return answer(429, {
@@ -163,6 +178,7 @@ export function renderEnvironmentSection(input: {
     notFinished?: string;
   };
   path?: string;
+  withoutPassword?: boolean;
   passwordId?: string;
   secureDetail?: string;
   variant?: "secondary" | "danger";
@@ -202,8 +218,12 @@ export function renderEnvironmentSection(input: {
   if (!secure)
     return `${explanation}${error === "" ? `<p>${escapeHtml(shared.insecureForm)}</p>` : formLine(error)}`;
   return `${explanation}${input.secureDetail === undefined ? "" : `<p>${escapeHtml(input.secureDetail)}</p>`}<form method="post" action="${escapeHtml(input.path ?? "/recovery-api/environment/start-again")}" class="box-form" novalidate>
-<p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label></p>
-<p>${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>
+${
+  input.withoutPassword
+    ? ""
+    : `<p><label for="${escapeHtml(passwordId)}">${escapeHtml(shared.password)} <span class="required">*</span></label></p>
+<p>${passwordInput(passwordError === "" ? passwordMark : ` autofocus aria-invalid="true" aria-describedby="${escapeHtml(errorId)}"`, passwordId)}</p>`
+}
 ${passwordError === "" ? "" : `<p id="${escapeHtml(errorId)}">${escapeHtml(passwordError)}</p>`}
 ${error === "" ? "" : formLine(error)}
 <p class="recovery-actions"><button class="secondary" type="submit" name="choice" value="keep" formnovalidate${input.focusStop && message === undefined ? " autofocus" : ""}>${escapeHtml(text.stop)}</button>

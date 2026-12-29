@@ -129,6 +129,7 @@ export interface SpareOption {
   logDir: string;
   statfs?: Statfs;
   reports?: Pick<StartReports, "keepSending" | "acceptedFor">;
+  mayRecover?: () => Promise<boolean>;
   settingsRestored?: () => Promise<void>;
 }
 
@@ -332,7 +333,7 @@ async function resolveLegacyFirstSetupEntry(
   };
 }
 
-async function resolutionApp(
+export async function resolutionApp(
   roots: FirstSetupRoots,
   environment: Readonly<Record<string, string | undefined>>,
   requestRestart?: () => void,
@@ -397,6 +398,7 @@ async function resolutionApp(
       {
         claimed: true,
         resolution: true,
+        ...(spare?.mayRecover && { failedStart: true }),
         ...(settings && {
           settings: {
             ...(await settingsStatus(settings)),
@@ -413,7 +415,12 @@ async function resolutionApp(
       },
     ),
   );
-  const actions = createFirstSetupResolutionActions({ ...roots, host, log });
+  const actions = createFirstSetupResolutionActions({
+    ...roots,
+    host,
+    log,
+    ...(spare?.mayRecover && { mayRecover: spare.mayRecover }),
+  });
   mountFirstSetupResolutionApi(app, host, log, {
     recover: actions.recover,
     ...(settings && {
@@ -431,5 +438,13 @@ async function resolutionApp(
   });
   if (!isUnset(readVariable(environment, "WAITRON_SETUP_APP_DIR")))
     mountSetupSpa(app, readVariable(environment, "WAITRON_SETUP_APP_DIR")!, log);
-  return { app };
+  return {
+    app,
+    canMove: async () => {
+      const status = await actions.recoveryStatus(() =>
+        lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs),
+      );
+      return !status.moveUnavailable;
+    },
+  };
 }

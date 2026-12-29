@@ -21,7 +21,7 @@ import {
   unreadableSetupReply,
   type FirstSetupNoReply,
 } from "./first-setup-reply-words.js";
-import { SetupRecovery, takeRecoveryDestination } from "./screens/setup-recovery.js";
+import { boxHome, SetupRecovery, takeRecoveryDestination } from "./screens/setup-recovery.js";
 import { wipeRefusal, type WipeRefusal } from "./start-again-wipe.js";
 import type {
   FirstSetupInspection,
@@ -116,7 +116,6 @@ import type { ResetScreenOutcome } from "./screens/reset-screen.js";
 import { DEFAULT_SERIES_CODES } from "./default-series-codes.js";
 import { venueRefusal } from "./server-fields.js";
 import { LocaleChangeController } from "./i18n/locale-controller.js";
-import { matchBrowserLocale } from "./i18n/match-browser-locale.js";
 import type { StringKey } from "./i18n/strings.js";
 import { refusedKeyName } from "./i18n/master-key-words.js";
 import { currentLocale, format, setLocale, t } from "./i18n/t.js";
@@ -840,7 +839,7 @@ export class SetupApp extends LitElement {
 
   override connectedCallback(): void {
     super.connectedCallback();
-    if (!this.#localeChosen) setLocale(matchBrowserLocale(this.browserLanguages));
+    if (!this.#localeChosen) setLocale(SetupRecovery.initialLocale(this.browserLanguages));
     if (this.#rootBaseline) this.#registerRoot();
   }
 
@@ -1991,6 +1990,8 @@ export class SetupApp extends LitElement {
         this.screen = "done";
         return;
       }
+      if ((error as ApiError)?.status === 404 && SetupRecovery.query())
+        return this.page.assign(boxHome());
       if (waiting && (error instanceof TypeError || (error as ApiError)?.status === 404)) return;
       this.screen = "first-owner";
       this.#readError(error, "statusUnreadable");

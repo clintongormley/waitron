@@ -79,7 +79,9 @@ import { SPARE_SPACE_BYTES, releaseSpare, topUpSpare } from "./spare-space.js";
 import { errnoOf } from "./errno.js";
 import { createStartReports, type StartReports } from "./start-reports.js";
 import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./start-space.js";
-import { resolveFirstSetupEntry } from "./first-setup-entry.js";
+import { mayOpenSetup } from "./start-failure-box.js";
+import { setupAfterFailure } from "./start-failure-cause.js";
+import { resolutionApp, resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
 import { finishReplacedReset, readReplacedResetMarker, ArchiveFailure } from "./replaced-reset.js";
 import { redactSecrets } from "./redact-secrets.js";
@@ -572,8 +574,19 @@ async function runAdmittedEntry(
       baseEnv: deps.baseEnv,
       onFinished: async () => exit(0),
     };
+    const setup =
+      setupAfterFailure(state) && (await mayOpenSetup(choice))
+        ? await resolutionApp(choice.roots, deps.baseEnv, () => exit(0), deps.log, {
+            ...choice.roots,
+            mayRecover: () => mayOpenSetup(choice),
+            logDir,
+            statfs: deps.statfs,
+            reports,
+          })
+        : undefined;
     await deps.serveRecovery(
       recoveryApp({
+        ...(setup && { setup }),
         failedStart: choice,
         restore: choice,
         box: choice,

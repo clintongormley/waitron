@@ -312,7 +312,7 @@ describe("the program that starts Waitron", () => {
     const b = await entryBox();
     await writeFile(join(b.venueDir, "venue.db"), "not a database".repeat(400));
     await expect(b.start(serves)).rejects.toThrow();
-    expect(b.bodies()).toMatchObject([{ code: "server.start_failed", count: 1 }]);
+    expect(b.bodies()).toMatchObject([{ code: "provisioning.database_unreachable", count: 1 }]);
   });
 
   it("sends three failures as one report from the page, once there is internet", async () => {

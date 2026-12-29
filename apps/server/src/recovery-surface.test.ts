@@ -49,6 +49,33 @@ describe("recovery page idle retry", () => {
     return { app, onRetry };
   }
 
+  const move = "/setup-api/first-setup/resolution/recover";
+  it("refuses a move when the automatic retry has already begun", async () => {
+    const { app, onRetry } = listening();
+    app.post(move, (c) => c.json({ restarting: true }));
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).toHaveBeenCalledOnce();
+    const response = await app.request(move, { method: "POST" });
+    expect(response.status).toBe(409);
+    expect(await response.text()).toBe("");
+  });
+
+  it("pauses automatic retry for a move and resumes after a refusal", async () => {
+    const { app, onRetry } = listening();
+    const held = new EventEmitter();
+    app.post(move, async (c) => {
+      await once(held, "done");
+      return c.body(null, 409);
+    });
+    const answer = app.request(move, { method: "POST" });
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).not.toHaveBeenCalled();
+    held.emit("done");
+    expect((await answer).status).toBe(409);
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
+
   it.each([{}, { uncounted: true as const }])("ignores probes %j", async (options) => {
     const { app, onRetry } = listening(options);
     vi.advanceTimersByTime(299_999);

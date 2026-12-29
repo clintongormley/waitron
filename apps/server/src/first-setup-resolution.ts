@@ -241,6 +241,7 @@ export function createFirstSetupResolutionActions(
     /** Tests only: the deletion marker's size limit. */
     markerLimit?: number;
     log?: Logger;
+    mayRecover?: () => Promise<boolean>;
   },
 ) {
   const { host } = options;
@@ -483,6 +484,7 @@ export function createFirstSetupResolutionActions(
             .then((text) => readVariable(parseEnvFile(text), "WAITRON_NODE_ID"))
             .catch(() => "");
           const source = saved && frozen && saved !== frozen ? "" : saved || frozen || "";
+          if (options.mayRecover && !(await options.mayRecover())) conflict();
           try {
             const moved = await moveSetupFiles(roots, source, confirmed, async () => {
               const reports = createProblemReportStore(

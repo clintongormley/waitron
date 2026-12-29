@@ -120,6 +120,11 @@ function layoutOf(state: RecoveryState, box?: DeploymentEnvironment): Layout {
 /** Whether the page names no cause, so that a start without bookings may help. */
 export const causeUnknown = (state: RecoveryState) => layoutOf(state) === UNKNOWN;
 
+export function setupAfterFailure(state: RecoveryState): boolean {
+  const cause = layoutOf(state);
+  return cause === DATA || cause === SETTINGS;
+}
+
 export const isStuck = (state: RecoveryState) => state.lastErrorCode === HOLDER_STALLED;
 
 /** One way to open the restaurant on another box; `join` is the name `{join}` stands for. */

@@ -1520,7 +1520,10 @@ rows and forms **Discard this recovery** and **Reset this box**, and on the form
 Preparation**. A code the table does not hold gives "Waitron did not start".
 
 Each way out the box allows is a row that opens a page of its own (`/?bookings`, `/?go-back`,
-`/?reset`, `/?discard`), over HTTPS only. **Start without bookings** stands only where the page names
+`/?reset`, `/?discard`, `/?setup`), over HTTPS only. For damaged data or settings, **Open setup**
+asks for the administrator password when the box can read it. A readable restaurant with no
+administrator password has no row. Only the last browser to open setup can use the two choices.
+**Back** ends that permission. The box checks its role again before moving files. **Start without bookings** stands only where the page names
 no cause. On the page for wrong data, a spare or replaced box, or a spare taking over, shows **Try again** and no form, and refuses that form posted directly: the restaurant sells, or may sell, on another box. On all but the spare taking over, the title says that this is not the main box. Below come the steps to the spare box, or to another box for a live restaurant, where the
 cause and the box's place in the pair call for them. The place is read once, from the closed databases
 and the marks beside them, when the page is built (`apps/server/src/start-failure-box.ts`); files that
@@ -1543,7 +1546,8 @@ error or an answer of 500 or more that has no `X-Waitron-Waiting`. It stays whil
 reset word is typed, and once a reset is accepted, which has its own wait
 (`apps/setup/src/screens/recovery-reset.ts`).
 
-**Try again**, and every accepted password form except **Start again**'s Move, answer with a page titled
+**Open setup** for damaged data or settings goes straight to setup. Apart from that form and **Start again**'s Move,
+accepted password forms and **Try again** answer with a page titled
 "The box is restarting" with a spinner, and after a minute "Restarting is taking longer than expected."
 Until the program stops, `/` shows that page too. `POST /recovery-api/retry` answers `{"ok":true}` to a
 request that does not accept `text/html`, such as `curl`'s. The page shows no error code,

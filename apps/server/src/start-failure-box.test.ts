@@ -1,8 +1,11 @@
 import { randomUUID } from "node:crypto";
+import { EventEmitter, once } from "node:events";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { Socket } from "node:net";
+import { TLSSocket } from "node:tls";
 import { dirname, join } from "node:path";
-import type { Hono } from "hono";
+import { Hono } from "hono";
 import { expect, it, vi } from "vitest";
 import { withNodeTransaction, writeNodeMembership } from "@waitron/db";
 import {
@@ -12,16 +15,27 @@ import {
   recordHandoverRestrictionTx,
   type HandoverOperationState,
 } from "@waitron/node-db";
+import { loadKeyRing } from "@waitron/credentials";
+import { establishNodeIdentity } from "./node-identity.js";
+import { KEY_ENV } from "./testing/boot-harness.js";
 import { hashPassword } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { startAgainMarkerFor, writeStartAgainMarker } from "@waitron/provisioning";
+import {
+  START_AGAIN_SET_ASIDE_DIR,
+  setAsideDestinations,
+  startAgainMarkerFor,
+  writeStartAgainMarker,
+} from "@waitron/provisioning";
+import { TLS_JOINED_FILE } from "@waitron/store";
 import { loadBoxEnv } from "./box-env.js";
 import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
+import { mountSetupChoice, movePath } from "./recovery-setup.js";
+import { mayOpenSetup } from "./start-failure-box.js";
 import { requireSuccessorGone } from "./restore-handover.js";
 import { START_FAILURE_CAUSES } from "./start-failure-cause.js";
 import { writeRelinquishmentMark } from "./stop-mark.js";
-import { signedMembershipDoc } from "./testing/membership-doc-fixture.js";
+import { holdChartNamingMainBox, signedMembershipDoc } from "./testing/membership-doc-fixture.js";
 import { confirmReset, nodeId, useFailedBox } from "./testing/recovery-reset.js";
 import { reportAndPage } from "./testing/start-failure-report.js";
 
@@ -67,6 +81,8 @@ const move = (from: string, to: string, state: HandoverOperationState = "prepare
       ...{ binding: {}, fingerprint: "f", state, waitingReason: null },
     }),
   );
+const withIdentity: Arrange = ({ db, node }) =>
+  establishNodeIdentity({ ownerDb: db, node, ring: loadKeyRing(KEY_ENV) }, nodeId);
 const withAdmin: Arrange = ({ db }) =>
   seedPersons(db, {
     ...{ displayName: "Robin", role: "admin", status: "active" },
@@ -109,15 +125,354 @@ async function shown(app: Hono | undefined) {
   };
 }
 
-async function failedApp(roots: Roots, lastErrorCode: string) {
+async function failedApp(roots: Roots, lastErrorCode: string, environment = {}, log = vi.fn()) {
   const refusedTriggers = { missing: ["a"], altered: [] };
   const why = lastErrorCode === MISSING ? { refused: true as const, refusedTriggers } : {};
   await writeRecoveryState(roots.stateDir, { ...roots.state, lastErrorCode, ...why });
   const deps = entryDeps(roots);
-  await runEntry(deps);
+  await runEntry({ ...deps, log, baseEnv: { ...deps.baseEnv, ...environment } });
   return deps.serveRecovery.mock.calls[0]![0];
 }
 const failedPage = async (roots: Roots, code: string) => shown(await failedApp(roots, code));
+
+const setupStatus = "/setup-api/first-setup/status";
+async function secureRequest(
+  app: Hono,
+  path: string,
+  cookie = "",
+  body?: URLSearchParams | string,
+) {
+  const socket = new TLSSocket(new Socket());
+  try {
+    return await app.request(
+      "https://box.test" + path,
+      {
+        headers: {
+          Cookie: cookie,
+          "Accept-Language": "en-GB",
+          Origin: "https://box.test",
+          ...(typeof body === "string" && { "Content-Type": "application/json" }),
+        },
+        ...(body && { method: "POST", body }),
+      },
+      { incoming: { socket } },
+    );
+  } finally {
+    socket.destroy();
+  }
+}
+async function openSetup(app: Hono, body = typed) {
+  const response = await secureRequest(app, "/recovery-api/setup", "", body);
+  expect(response.status).toBe(303);
+  expect(response.headers.get("location")).toBe("/?recover");
+  const field = response.headers.get("set-cookie")!;
+  expect(field).toContain("HttpOnly");
+  expect(field).toContain("Secure");
+  return field.split(";")[0]!;
+}
+
+it("only the browser that last opened setup can use it, until Back", async () => {
+  const roots = await failedBox("production", true, withAdmin);
+  await writeFile(join(roots.root, "index.html"), "setup entry");
+  const log = vi.fn();
+  const app = await failedApp(
+    roots,
+    "server.config_invalid",
+    {
+      WAITRON_SETUP_APP_DIR: roots.root,
+    },
+    log,
+  );
+  expect((await secureRequest(app, setupStatus)).status).toBe(404);
+  expect(await (await app.request("/")).text()).not.toContain("setup=");
+  expect((await reportAndPage(app)).page.body).toContain("setup=");
+  expect(await (await secureRequest(app, "/?setup")).text()).toContain("Administrator password");
+  const http = await app.request("/recovery-api/setup", {
+    method: "POST",
+    body: typed,
+    headers: { "Accept-Language": "en-GB" },
+  });
+  expect(await http.text()).toContain("The choice was sent over an insecure connection.");
+  const wrong = new URLSearchParams({ choice: "move", password: "bad" });
+  expect((await secureRequest(app, "/recovery-api/setup", "", wrong)).status).toBe(403);
+  const accepted = await secureRequest(app, "/recovery-api/setup?box-language=es-ES", "", typed);
+  expect(log).toHaveBeenCalledWith("info", "recovery.setup_opened", { password: true });
+  expect(accepted.headers.get("location")).toBe("/?recover&box-language=es-ES");
+  const stop = await secureRequest(
+    app,
+    "/recovery-api/setup?box-language=es-ES",
+    "",
+    new URLSearchParams({ choice: "keep" }),
+  );
+  expect(stop.headers.get("location")).toBe("/?box-language=es-ES");
+  const first = await openSetup(app);
+  expect(await (await secureRequest(app, "/?recover", first)).text()).toBe("setup entry");
+  expect((await secureRequest(app, setupStatus, first)).status).toBe(200);
+  expect((await secureRequest(app, setupStatus)).status).toBe(404);
+  const second = await openSetup(app);
+  expect((await secureRequest(app, setupStatus, first)).status).toBe(404);
+  expect((await secureRequest(app, setupStatus, second)).status).toBe(200);
+  expect(
+    (
+      await secureRequest(
+        app,
+        "/setup-api/first-setup/resolution/stop",
+        second,
+        new URLSearchParams(),
+      )
+    ).status,
+  ).toBe(404);
+  const back = await secureRequest(
+    app,
+    "/recovery-api/setup",
+    second,
+    new URLSearchParams({ choice: "keep" }),
+  );
+  expect(back.headers.get("location")).toBe("/");
+  expect((await secureRequest(app, setupStatus, second)).status).toBe(404);
+  expect(existsSync(join(roots.venueDir, "venue.db"))).toBe(true);
+});
+
+it("asks again when administrators become readable after the form opens", async () => {
+  const roots = await failedBox("production", true, all(withAdmin, withIdentity));
+  const file = join(roots.venueDir, "venue.db");
+  const original = await readFile(file);
+  await garbage(file);
+  const app = await failedApp(roots, "provisioning.database_unreachable");
+  const page = await (await secureRequest(app, "/?setup")).text();
+  expect(page).toContain("/recovery-api/setup");
+  expect(page).not.toContain('name="password"');
+  const empty = new URLSearchParams({ choice: "move" });
+  await openSetup(app, empty);
+  await writeFile(file, original);
+  const refused = await secureRequest(app, "/recovery-api/setup", "", empty);
+  expect(refused.status).toBe(400);
+  expect(await refused.text()).toContain('autofocus aria-invalid="true"');
+});
+
+it("ends a password-free hold if the administrator password can be checked before the move", async () => {
+  const roots = await failedBox("production", true, all(withAdmin, withIdentity));
+  const file = join(roots.venueDir, "venue.db");
+  const original = await readFile(file);
+  await garbage(file);
+  const app = await failedApp(roots, "provisioning.database_unreachable");
+  const cookie = await openSetup(app, new URLSearchParams({ choice: "move" }));
+  await writeFile(file, original);
+  const url = "/setup-api/first-setup/resolution";
+  const { inspectionId, revision, ownerGeneration } = await (
+    await secureRequest(app, url, cookie)
+  ).json();
+  const attempt = await secureRequest(
+    app,
+    url + "/recover",
+    cookie,
+    JSON.stringify({
+      inspectionId,
+      revision,
+      ownerGeneration,
+      mayHaveSales: true,
+      confirmed: true,
+    }),
+  );
+  expect(attempt.status).toBe(404);
+  expect((await secureRequest(app, setupStatus, cookie)).status).toBe(404);
+  expect(await readFile(file)).toEqual(original);
+});
+
+it("a readable restaurant without an administrator password has no setup row", async () => {
+  const app = await failedApp(await failedBox("production", true), "server.config_invalid");
+  expect((await reportAndPage(app)).page.body).not.toContain("setup=");
+  expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(409);
+});
+
+it.each([
+  "provisioning.database_unreachable",
+  "server.config_missing",
+  "server.config_invalid",
+  "node.state_missing",
+  "node.membership_missing",
+  "restore.membership_invalid",
+])("a main box opens setup when a later start reports %s", async (code) => {
+  const app = await failedApp(await failedBox("production", true, withAdmin), code);
+  expect((await app.request("/recovery-api/status")).status).toBe(200);
+  expect(await (await app.request("/")).text()).toContain("/recovery-api/retry");
+  const reply = await secureRequest(app, setupStatus, await openSetup(app));
+  expect(reply.status).toBe(200);
+  expect(await reply.json()).toMatchObject({ resolution: true, failedStart: true });
+});
+
+it("a main box with a spare can recover its data here", async () => {
+  const app = await failedApp(
+    await failedBox("production", true, all(paired, withAdmin)),
+    "provisioning.database_unreachable",
+  );
+  expect((await shown(app)).ways).toEqual([...SWITCH, "If the spare box does not work"]);
+  expect(await (await secureRequest(app, setupStatus, await openSetup(app))).json()).toMatchObject({
+    resolution: true,
+    mayHaveSales: true,
+  });
+});
+
+it.each<[string, Arrange]>([
+  ["a spare", spare],
+  ["a spare taking over", all(spare, move(other, nodeId))],
+  ["a replaced box", superseded],
+  ["an unfinished source", move(nodeId, other)],
+  ["a source that stepped down", all(superseded, move(nodeId, other, "source_stepped_down"))],
+])("%s stays on the failed-start page without setup", async (_, arrange) => {
+  const roots = await failedBox("production", true, all(arrange, withAdmin));
+  for (const lostId of [false, true]) {
+    if (lostId) await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
+    const app = await failedApp(roots, "server.config_invalid");
+    expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(404);
+    expect((await app.request("/recovery-api/status")).status).toBe(200);
+  }
+});
+
+it("a handover mark closes setup only while its box ID is known", async () => {
+  const roots = await failedBox("production", true, all(handedOver, withAdmin));
+  await garbage(join(roots.venueDir, "node.db"));
+  const known = await failedApp(roots, "server.config_invalid");
+  expect((await secureRequest(known, "/recovery-api/setup", "", typed)).status).toBe(404);
+  await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
+  const unknown = await failedApp(roots, "server.config_invalid");
+  expect((await shown(unknown)).ways).toEqual([...IF_OTHER, IF_NONE]);
+  await openSetup(unknown);
+  await rm(join(roots.venueDir, "venue.db"));
+  await rm(join(roots.venueDir, "node.db"));
+  expect(await mayOpenSetup({ roots, baseEnv: {} })).toBe(true);
+});
+
+it("refuses a second browser opening setup while the first moves files", async () => {
+  const roots = await failedBox("production", true, withAdmin);
+  const app = new Hono();
+  const events = new EventEmitter();
+  const started = once(events, "started");
+  const setup = new Hono();
+  setup.post(movePath, async (c) => {
+    events.emit("started");
+    await once(events, "finish");
+    return c.body(null, 204);
+  });
+  mountSetupChoice(
+    app,
+    { roots, baseEnv: {} },
+    { app: setup, canMove: async () => true },
+    async () => "",
+  );
+  const cookie = await openSetup(app);
+  const moving = secureRequest(app, movePath, cookie, "{}");
+  await started;
+  try {
+    expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(409);
+  } finally {
+    events.emit("finish");
+    await moving;
+  }
+  await openSetup(app);
+});
+
+it.each([
+  ["spare", false, 404],
+  ["promoted", true, 303],
+  ["solo", false, 303],
+  ["unknown", true, 303],
+] as const)(
+  "a damaged node database with %s membership and joined=%s",
+  async (place, joined, expected) => {
+    const roots = await failedBox("production", true, async (databases, stateDir) => {
+      await withAdmin(databases, stateDir);
+      if (joined) await mark(TLS_JOINED_FILE)(databases, stateDir);
+      const self = { nodeId, contactUrl: "https://self.test" };
+      const peer = { nodeId: other, contactUrl: "https://peer.test" };
+      if (place === "solo")
+        await writeNodeMembership(databases.db, signedMembershipDoc(1, { signerNodeId: nodeId }));
+      if (place === "spare") await holdChartNamingMainBox(databases.db, peer, self);
+      if (place === "promoted") await holdChartNamingMainBox(databases.db, self, peer);
+    });
+    await garbage(join(roots.venueDir, "node.db"));
+    // Operator TLS keeps a lone join mark from opening connection repair first.
+    const app = await failedApp(roots, "provisioning.database_unreachable", {
+      WAITRON_TLS_CERT_FILE: "/cert",
+      WAITRON_TLS_KEY_FILE: "/key",
+    });
+    if (place === "solo") expect((await shown(app)).ways).toEqual([]);
+    if (place === "promoted")
+      expect((await shown(app)).ways).toEqual([...SWITCH, "If the spare box does not work"]);
+    expect((await secureRequest(app, "/recovery-api/setup", "", typed)).status).toBe(expected);
+    expect((await app.request("/recovery-api/status")).status).toBe(200);
+  },
+);
+
+it.each(["missing role", "damaged node database", "spare readable again"])(
+  "a %s requires the other-box answer before the shared recovery request moves the files",
+  async (scenario) => {
+    const recovered = scenario === "spare readable again";
+    const roots = await failedBox(
+      "production",
+      recovered,
+      recovered ? all(spare, withAdmin) : withAdmin,
+    );
+    const nodeFile = join(roots.venueDir, "node.db");
+    const intact = await readFile(nodeFile);
+    if (scenario !== "missing role") await garbage(nodeFile);
+    if (recovered) await writeFile(join(roots.stateDir, "trading.env"), "WAITRON_ENV=production\n");
+    const original = await readFile(nodeFile);
+    const app = await failedApp(roots, "node.state_missing");
+    const url = "https://box.test/setup-api/first-setup/resolution";
+    const cookie = await openSetup(app);
+    const inspection = await secureRequest(app, new URL(url).pathname, cookie);
+    expect(inspection.status).toBe(200);
+    const { inspectionId, revision, ownerGeneration } = await inspection.json();
+    const socket = new TLSSocket(new Socket());
+    try {
+      const send = (confirmed: boolean) =>
+        app.request(
+          url + "/recover",
+          {
+            method: "POST",
+            headers: {
+              Cookie: cookie,
+              "Sec-Fetch-Site": "same-origin",
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              inspectionId,
+              revision,
+              ownerGeneration,
+              mayHaveSales: true,
+              confirmed,
+            }),
+          },
+          { incoming: { socket } },
+        );
+      expect(await (await send(false)).json()).toMatchObject({
+        error: { code: "restore.successor_unconfirmed", params: { successorNodeId: null } },
+      });
+      const file = join(roots.venueDir, "venue.db");
+      expect(existsSync(file)).toBe(true);
+      if (recovered) {
+        await writeFile(nodeFile, intact);
+        expect(await (await secureRequest(app, "/recovery-api/setup", "", typed)).text()).toContain(
+          "Request unsuccessful, please try again.",
+        );
+        expect(await (await send(true)).json()).toMatchObject({
+          error: { code: "setup.attempt_conflict" },
+        });
+        expect(await readFile(nodeFile)).toEqual(intact);
+        expect(existsSync(file)).toBe(true);
+        return;
+      }
+      expect(await (await send(true)).json()).toEqual({ restarting: true });
+      expect(existsSync(file)).toBe(false);
+      const [folder] = await readdir(join(roots.stateDir, START_AGAIN_SET_ASIDE_DIR));
+      const saved = join(roots.stateDir, setAsideDestinations(folder!).venue, "node.db");
+      expect((await readFile(saved)).equals(original)).toBe(true);
+    } finally {
+      socket.destroy();
+    }
+  },
+);
 
 const UNUSABLE = "This box cannot be used.";
 const SPARE = "This is the spare box. The main box can keep working without it.";
@@ -231,7 +586,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
   [
     "a box without a recorded role",
     inNode((tx) => tx.delete(box)),
-    { "node.state_missing": page([], ...IF_OTHER), [VERSION]: BOTH },
+    { [UNKNOWN]: page([], ...IF_OTHER), [VERSION]: BOTH },
   ],
 ])("%s: the lines and the ways out", async (_, arrange, pages, stamp = "production") => {
   const roots = await failedBox(stamp, true, arrange);
@@ -294,7 +649,7 @@ it.each([
 
 it.each([
   ["node.db", spare],
-  ["venue.db", chart],
+  ["venue.db", all(chart, withIdentity)],
 ])("asks about any other box, and changes nothing, when %s cannot be read", async (file, given) => {
   const roots = await failedBox("production", true, given);
   await writeFile(join(roots.venueDir, file), "x".repeat(4096));

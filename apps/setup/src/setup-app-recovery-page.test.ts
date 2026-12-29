@@ -184,6 +184,7 @@ it.each([false, true])(
       sales ? "Sales made after the last backup" : "Setup stopped before it finished",
     );
     expect(!!q(el, "recover-backup")).toBe(sales);
+    expect(q(el, "back")).toBeNull();
     if (sales) {
       const rows = [...el.shadowRoot!.querySelectorAll("wt-choice-row")];
       expect(rows.map((row) => [row.getAttribute("heading"), row.textContent!.trim()])).toEqual([
@@ -796,4 +797,97 @@ it("explains which records the spare can send when settings cannot be restored",
 it("omits the spare warning when all invoice records are confirmed", async () => {
   const { el } = await damaged(true, "https:", true, false, 0);
   expect(shown(el)).not.toContain("After the switch");
+});
+
+it.each(["running", "recovery"])(
+  "Back gives up setup and a lost hold returns to the %s box",
+  async (box) => {
+    let running = false;
+    const { api } = wizardApi({
+      claimed: true,
+      intercept(path) {
+        if (path.endsWith("/first-setup/status"))
+          return running
+            ? new Response(null, { status: 404 })
+            : Response.json({
+                claimed: true,
+                resolution: true,
+                failedStart: true,
+                mayHaveSales: true,
+              });
+        if (path.endsWith("/recover")) {
+          running = true;
+          return new Response(null, { status: 409 });
+        }
+        if (path === "/recovery-api/status" && box === "recovery")
+          return Response.json({ level: "recovery", failures: 3 });
+        if (path === "/health")
+          return box === "running"
+            ? Response.json({ ok: true, startedAt: "2026-12-29T00:00:00Z" })
+            : new Response(null, { status: 404 });
+      },
+    });
+    const assign = vi.fn();
+    const { el } = await mountWidget<SetupApp>("setup-app", {
+      api,
+      page: { protocol: "https:", assign },
+    });
+    await expect.poll(() => q(el, "recover-backup")).not.toBeNull();
+    const back = q(el, "back")!;
+    expect(back).not.toBeNull();
+    const form = back.closest("form")!;
+    expect(form.getAttribute("action")).toBe("/recovery-api/setup?box-language=en-GB");
+    expect(form.method).toBe("post");
+    expect(new FormData(form).get("choice")).toBe("keep");
+    const submit = vi.spyOn(form, "requestSubmit").mockImplementation(() => {});
+    await click(el, "back");
+    if (box === "running") {
+      await expect.poll(() => assign.mock.calls).toEqual([["/?box-language=en-GB"]]);
+      expect(submit).not.toHaveBeenCalled();
+      assign.mockClear();
+    } else await expect.poll(() => submit.mock.calls.length).toBe(1);
+    await click(el, "recover-backup");
+    await expect.poll(() => assign.mock.calls).toEqual([["/?box-language=en-GB"]]);
+    expect(sessionStorage.getItem(destination)).toBeNull();
+  },
+);
+
+it("keeps the language chosen on the failed start when opening setup", async () => {
+  const before = location.href;
+  try {
+    history.replaceState(null, "", "?recover&box-language=es-ES");
+    const { api } = wizardApi({
+      claimed: true,
+      intercept(path) {
+        if (path.endsWith("/first-setup/status"))
+          return Response.json({
+            claimed: true,
+            resolution: true,
+            failedStart: true,
+            mayHaveSales: true,
+          });
+      },
+    });
+    const { el } = await mountWidget<SetupApp>("setup-app", { api, browserLanguages: ["en-GB"] });
+    await expect.poll(() => q(el, "back")).not.toBeNull();
+    expect(q(el, "back")!.closest("form")!.getAttribute("action")).toBe(
+      "/recovery-api/setup?box-language=es-ES",
+    );
+  } finally {
+    history.replaceState(null, "", before);
+  }
+});
+
+it("returns in the chosen language when retrying setup status after losing permission", async () => {
+  const before = location.href;
+  try {
+    history.replaceState(null, "", "?recover&box-language=es-ES");
+    const { el } = await stopped(true, "inspection");
+    el.page = { protocol: "https:", assign: vi.fn() };
+    vi.spyOn(el.api, "firstSetupStatus").mockRejectedValue({ status: 404 });
+    el.shadowRoot!.querySelector<HTMLElement>("[data-first-read-retry]")!.click();
+    await expect.poll(() => el.page.assign).toHaveBeenCalledWith("/?box-language=es-ES");
+  } finally {
+    history.replaceState(null, "", before);
+  }
 });

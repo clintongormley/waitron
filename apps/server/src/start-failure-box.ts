@@ -5,6 +5,7 @@ import {
   type NodeDatabase,
 } from "@waitron/db";
 import {
+  box,
   readHandoverRestriction,
   readNodeModeRow,
   readOpenHandoverOperation,
@@ -13,11 +14,14 @@ import {
 import { readRestoreFlowPhase } from "@waitron/provisioning";
 import { readVariable } from "@waitron/shared";
 import {
+  HANDOVER_DIR,
   NODE_FILE,
   PENDING_ADOPTION_FILE,
   REPLACED_RESET_FILE,
   RESET_REQUEST_FILE,
 } from "@waitron/store";
+import { standingOf } from "@waitron/membership";
+import { readdir } from "node:fs/promises";
 import { join } from "node:path";
 import { loadBoxEnv } from "./box-env.js";
 import { fileExists } from "./box-tls-install.js";
@@ -47,11 +51,26 @@ export interface StartFailureBox {
 export const sellsElsewhere = (box?: StartFailureBox) =>
   box?.is === "spare" || box?.is === "moving" || box?.is === "replaced";
 
+export async function mayOpenSetup(files: BoxFiles) {
+  const box = await readStartFailureBox(files);
+  return box.is === "main" || box.is === "paired" || box.is === "unknown";
+}
+
 /** Reads a box that is not running, writing nothing. Never rejects. */
 export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise<StartFailureBox> {
   const { stateDir } = roots;
   const env = await loadBoxEnv(baseEnv, stateDir).catch(() => ({}));
-  const nodeId = readVariable(env, "WAITRON_NODE_ID");
+  const nodeId =
+    readVariable(env, "WAITRON_NODE_ID") ||
+    (await readRecoveryDatabase(
+      roots,
+      async (db) => {
+        const node = db as unknown as NodeDatabase;
+        const rows = await node.select({ id: box.nodeId }).from(box).limit(2);
+        return rows.length === 1 ? rows[0]!.id : undefined;
+      },
+      NODE_FILE,
+    ).catch(() => undefined));
   const named = readVariable(env, "WAITRON_ENV");
   const venue = await readVenue(roots, nodeId).catch(() => undefined);
   // Setup writes the variable, so an unset one tells nothing about a box that lost its settings.
@@ -69,21 +88,34 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
         NODE_FILE,
       ).catch(() => (gone ? "none" : "unknown"));
     }
+    const marks = await readdir(join(stateDir, HANDOVER_DIR)).catch(() => []);
+    if (marks.some((name) => name.startsWith("relinquished-") && !name.endsWith(".tmp")))
+      return "unknown";
     const empty = venue?.stamp === null && (await readRestoreFlowPhase(stateDir)) === null;
     return empty ? "none" : "unknown";
   };
   const found = await which().catch(() => "unknown" as const);
+  // A join mark survives promotion. Only the chart can distinguish those roles here.
+  if (found === "unknown" && venue?.standing === "serving-secondary")
+    return { is: "spare", practice: environment === "preproduction" };
+  if (found === "unknown" && venue?.standing === "serving-primary")
+    return { is: venue.hasSpare ? "paired" : "main", practice: environment === "preproduction" };
   // Its chart, in the same file, may say that another box sells now.
   const is = found === "main" && !venue?.stamp ? "unknown" : found;
   return { is, practice: environment === "preproduction" };
 }
 
 async function readVenue(roots: BoxFiles["roots"], nodeId: string | undefined) {
-  if ((await venueFile(roots)) === null) return { stamp: null, fenced: false };
-  return readRecoveryDatabase(roots, async (db) => ({
-    stamp: await readDeploymentEnvironment(db),
-    fenced: !!nodeId && isFenced(await readNodeMembership(db), nodeId),
-  }));
+  if ((await venueFile(roots)) === null) return { stamp: null, fenced: false, standing: undefined };
+  return readRecoveryDatabase(roots, async (db) => {
+    const chart = nodeId ? await readNodeMembership(db) : null;
+    return {
+      stamp: await readDeploymentEnvironment(db),
+      fenced: !!nodeId && isFenced(chart, nodeId),
+      hasSpare: chart?.body.nodes.some((n) => standingOf(chart, n.nodeId) === "serving-secondary"),
+      standing: nodeId && chart ? standingOf(chart, nodeId) : undefined,
+    };
+  });
 }
 
 /** `gone`: its files outside `node.db` say that another box replaced it. */

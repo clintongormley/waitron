@@ -226,3 +226,42 @@ export const START_FAILURE_CAUSE_WORDS = {
     sellsElsewhere: "Jatetxe honek beste Waitron zerbitzari batean saltzen du orain.",
   },
 } satisfies Record<WaitingUiLocale, Record<keyof typeof causesCa, string>>;
+
+export const OPEN_SETUP_WORDS = {
+  "en-GB": {
+    line: "You can recover from backup or set up again.",
+    detail:
+      "In setup you can recover from backup or set up again. The box does not set the restaurant's data aside until you choose.",
+    heading: "If the spare box does not work",
+  },
+  "es-ES": {
+    line: "Puedes recuperar desde una copia de seguridad o configurar de nuevo.",
+    detail:
+      "En la configuración puedes recuperar desde una copia de seguridad o configurar de nuevo. El servidor no aparta los datos del restaurante hasta que elijas.",
+    heading: "Si el servidor de reserva no funciona",
+  },
+  "ca-ES": {
+    line: "Pots recuperar des d’una còpia de seguretat o tornar a configurar.",
+    detail:
+      "A la configuració pots recuperar des d’una còpia de seguretat o tornar a configurar. El servidor no aparta les dades del restaurant fins que triïs.",
+    heading: "Si el servidor de reserva no funciona",
+  },
+  "ca-ES-valencia": {
+    line: "Pots recuperar des d’una còpia de seguretat o tornar a configurar.",
+    detail:
+      "En la configuració pots recuperar des d’una còpia de seguretat o tornar a configurar. El servidor no aparta les dades del restaurant fins que tries.",
+    heading: "Si el servidor de reserva no funciona",
+  },
+  "gl-ES": {
+    line: "Podes recuperar desde unha copia de seguridade ou configurar de novo.",
+    detail:
+      "Na configuración podes recuperar desde unha copia de seguridade ou configurar de novo. O servidor non aparta os datos do restaurante ata que escollas.",
+    heading: "Se o servidor de reserva non funciona",
+  },
+  "eu-ES": {
+    line: "Segurtasun-kopia batetik berreskuratu edo berriro konfiguratu ahal izango duzu.",
+    detail:
+      "Konfigurazioan, segurtasun-kopia batetik berreskuratu edo berriro konfiguratu ahal izango duzu. Zerbitzariak ez ditu jatetxearen datuak bereiziko aukeratu arte.",
+    heading: "Ordezko Waitron zerbitzariak ez badu funtzionatzen",
+  },
+};
