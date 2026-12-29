@@ -2798,7 +2798,7 @@ export const ALERT_WORDS: Readonly<
         "ca-ES": "consulta a Waitron Cloud per saber si un altre servidor ha pres el relleu",
         "ca-ES-valencia":
           "consulta a Waitron Cloud per a saber si un altre servidor ha pres el relleu",
-        "eu-ES": "beste zerbitzari batek erreleboa hartu duen galdetzea Waitron Cloudi",
+        "eu-ES": "Waitron Cloudi galdetzea ea beste Waitron zerbitzari batek lekukoa hartu duen",
         "gl-ES": "a consulta a Waitron Cloud para saber se outro servidor tomou o relevo",
       },
       housekeeping: {
