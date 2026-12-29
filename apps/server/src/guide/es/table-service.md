@@ -436,8 +436,11 @@ Elige **Cambiar reserva** para cambiar los comensales, la fecha, la hora o la me
 reservas**, la caja pide el PIN de alguien que lo tenga.
 Antes de guardar, revisa las otras reservas de ese día que aparecen debajo de la mesa.
 
-Si **Cancelar reserva** está en gris, la reserva tiene un pago pendiente de usar. Cancélala en el panel,
-en **Reservas**, donde un encargado también puede decidir qué hacer con el dinero
+Si un pago con tarjeta indica **Sin respuesta aún**, pulsa **Comprobar de nuevo** antes de cancelar
+la reserva. Así consultas el pago original sin volver a cobrarlo.
+
+Si la reserva tiene un pago pendiente de usar, **Cancelar reserva** está en gris. Cancélala en
+**Reservas** del panel, donde un encargado puede decidir qué hacer con el dinero
 ([Registrar el pago de una reserva](modules.md#booking-payment-record)).
 
 ## Elegir un documento y una impresora {#invoice-printer}

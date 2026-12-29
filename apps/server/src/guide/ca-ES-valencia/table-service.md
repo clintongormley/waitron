@@ -414,8 +414,11 @@ Tria **Cancel·la la reserva** per a cancel·lar-la al moment. Si no tens **Gest
 caixa demana el PIN d’algú que tinga este permís.
 Abans de guardar, revisa les altres reserves del dia que apareixen davall de la taula.
 
-Si **Cancel·la la reserva** està en gris, la reserva té un pagament pendent d’utilitzar. Cancel·la-la
-en el tauler, en **Reserves**, on un encarregat també pot decidir què fer amb els diners
+Si un pagament amb targeta indica **Encara sense resposta**, prem **Comprova-ho de nou** abans
+de cancel·lar la reserva. Així consultes el pagament original sense tornar-lo a cobrar.
+
+Si la reserva té un pagament pendent d’utilitzar, **Cancel·la la reserva** està en gris.
+Cancel·la-la en **Reserves** del tauler, on un encarregat pot decidir què fer amb els diners
 ([Registra el pagament d’una reserva](modules.md#booking-payment-record)).
 
 ## Tria un document i una impressora {#invoice-printer}

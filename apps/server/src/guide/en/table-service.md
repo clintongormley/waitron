@@ -418,8 +418,11 @@ booking** to cancel it at once. If you don't have **Manage bookings**, the till 
 someone who has it.
 Before you save, check the other bookings listed under the table for that day.
 
-If **Cancel booking** is grey, a payment is waiting on the booking. Cancel it on the dashboard, in
-**Bookings**, where a manager can also deal with the money
+If a card payment shows **No answer yet**, press **Check again** before you cancel the booking.
+This checks the original payment without charging the card again.
+
+If the booking has a payment you haven’t taken off a bill yet, **Cancel booking** is grey.
+Cancel it in **Bookings** on the Dashboard, where a manager can decide what to do with the money
 ([Record a booking's payment](modules.md#booking-payment-record)).
 
 ## Choose a document and printer {#invoice-printer}
