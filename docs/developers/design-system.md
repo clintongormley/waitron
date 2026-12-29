@@ -1666,8 +1666,8 @@ themselves: the name on a blank plan does, and on the way in the page replaces t
 
 `navigationBar(shell, order, more, emit, tables)` in `apps/till/src/widgets/floor-bar.ts` draws the till bar.
 Pass the More template, and set `order` for Menu and `tables` for Tables. Bills lights by itself on the
-Bills page, on a reopened bill's own screen, on the refund acknowledgment and on a receipt whose Back says
-**Bills**. Tables emits `screen-select` with `screen: "floor"`, Bills emits `find-bill`, and Menu calls
+Bills page, on a reopened bill's own screen, on a refund acknowledgment opened from
+Bills and on a receipt whose Back says **Bills**. Tables emits `screen-select` with `screen: "floor"`, Bills emits `find-bill`, and Menu calls
 `shell.openOrderMenu()`.
 From 800 px wide, the buttons line up with the order column at the right, 420 px across in landscape
 and 400 px in portrait. On smaller screens they
