@@ -166,6 +166,7 @@ refresh_self() {
 #    is the test, because the v1 docker-compose binary cannot run this compose file.
 ensure_docker() {
   if ! docker compose version >/dev/null 2>&1; then
+    if has_two_systems; then die "Docker or its Compose part does not answer" 2; fi
     [ -r /etc/os-release ] || die "no /etc/os-release — install Docker Engine and the compose plugin first" 2
     # shellcheck disable=SC1091
     . /etc/os-release
@@ -187,7 +188,7 @@ ensure_docker() {
     apt_get update
     apt_get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   fi
-  if ! has_two_systems && ! command -v qrencode >/dev/null 2>&1 && command -v apt-get >/dev/null 2>&1; then
+  if adds_packages && ! command -v qrencode >/dev/null 2>&1; then
     apt_get install -y --no-install-recommends qrencode
   fi
   if command -v systemctl >/dev/null 2>&1; then as_root systemctl enable --now docker; fi
@@ -259,12 +260,12 @@ load_print_agent_apparmor() {
 
 # On a box with two systems, only a system update changes the Debian packages, and only in its copy.
 has_two_systems() { [ -e "${WAITRON_TEST_HOST_ROOT:-}/etc/waitron-system" ]; }
+adds_packages() { ! has_two_systems && command -v apt-get >/dev/null 2>&1; }
 
 # A minimal Debian install has no BlueZ, so the print agent finds no Bluetooth printer. Bluetooth is
 # optional: apt_get's die is kept inside a subshell, and a failure warns and the install carries on.
 ensure_bluez() {
-  if has_two_systems; then return 0; fi
-  command -v apt-get >/dev/null 2>&1 && command -v systemctl >/dev/null 2>&1 || return 0
+  adds_packages && command -v systemctl >/dev/null 2>&1 || return 0
   [ "$(dpkg-query -W -f '${db:Status-Status}' bluez 2>/dev/null)" != installed ] || return 0
   if ! (apt_get update && apt_get install -y --no-install-recommends bluez); then
     echo "waitron.sh: carrying on without Bluetooth: could not install BlueZ, the Linux Bluetooth service, so Bluetooth printers will not be found until it is installed; install the bluez package and re-run this command" >&2
@@ -274,9 +275,8 @@ ensure_bluez() {
 }
 
 ensure_realtek_firmware() {
-  if has_two_systems; then return 0; fi
   local os_release="${WAITRON_TEST_HOST_ROOT:-}/etc/os-release"
-  command -v apt-get >/dev/null 2>&1 && [ -r "$os_release" ] || return 0
+  adds_packages && [ -r "$os_release" ] || return 0
   if ! (unset ID; . "$os_release" && [ "${ID:-}" = debian ]); then
     return 0
   fi
@@ -1235,8 +1235,7 @@ install_upgrade_driver() {
 
 # Node's own Linux build loads libatomic.so.1, which a minimal Debian install does not have.
 ensure_host_node_libraries() {
-  if has_two_systems; then return 0; fi
-  command -v apt-get >/dev/null 2>&1 || return 0
+  adds_packages || return 0
   [ "$(dpkg-query -W -f '${db:Status-Status}' libatomic1 2>/dev/null)" != installed ] || return 0
   apt_get update
   apt_get install -y --no-install-recommends libatomic1

@@ -129,7 +129,7 @@ args="$*"
 case "$args" in
   *'--format {{.Manifest.Digest}}'*) printf 'sha256:%064d\\n' 1; exit 0 ;;
   "buildx imagetools inspect"*) printf '%s\\n' "\${WT_REGISTRY_REVISION:-}"; exit 0 ;;
-  "compose version"*) exit 0 ;;
+  "compose version"*) exit "\${WT_COMPOSE_BROKEN:-0}" ;;
 esac
 case "$1" in
   compose)
@@ -1034,6 +1034,15 @@ describe("waitron.sh and a system update", () => {
     const packages = apt.filter((call) => / install /.test(call)).map((c) => c.split(" ").at(-1));
     if (twoSystems) expect(apt).toEqual([]);
     else expect(packages).toEqual(["qrencode", "libatomic1", "bluez", "firmware-realtek"]);
+  });
+
+  it("a two-system box whose Docker does not answer is refused before anything is installed", () => {
+    const sb = updatingBox("ready");
+    writeFileSync(join(sb.root, "etc/waitron-system"), "2026-12-20\n");
+    const result = upgrade(sb, { WT_COMPOSE_BROKEN: "1" });
+    expect(result.status).toBe(2);
+    expect(result.stderr).toBe("waitron.sh: Docker or its Compose part does not answer\n");
+    expect(loggedCalls(sb).filter((call) => /^(apt-get|curl) /.test(call))).toEqual([]);
   });
 });
 
