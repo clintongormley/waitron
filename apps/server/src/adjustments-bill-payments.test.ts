@@ -321,6 +321,7 @@ it("previews a comp without saving and leaves the guest advance overpaid on appl
   );
   expect(deductions).toEqual([{ advance: saleId, gross: -4000 }]);
   expect(fiscalRecordCount(venue)).toBe(records + 2);
+  await printSaleReceipt({ db: venue.db, backend: venue.backend }, venue.cfg, billId, "owed");
   const printed = await inTx(venue, (tx) =>
     tx
       .select({ total: sales.total, copy: printJobs.receiptCopy })
@@ -588,7 +589,6 @@ it("leaves the first bill receipt for the till to email when refunding a guest a
   const { billId, id } = await overpaidCashAdvance();
   const refunded = await refundAsManager(venue, billId, id, "10.00", {
     overpaid: true,
-    receipt: { medium: "email", recipient: "guest@example.test" },
   });
   expect(refunded.status, JSON.stringify(refunded.json)).toBe(200);
   expect(await statusOf(venue, billId)).toBe("settled");
