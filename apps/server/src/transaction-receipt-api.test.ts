@@ -2535,13 +2535,15 @@ describe("a receipt whose original is stuck at a printer", () => {
       ["moves the original", "connection_refused", MOVED],
       ["prints a copy", "stopped_answering", COPIED],
       ["prints a copy", "delivery_failed", COPIED],
-    ] as const)("%s after %s", async (_, reason, papers) => {
+      ["prints a copy", "could_not_connect", COPIED, { mayHavePrinted: true }],
+    ] as const)("%s after %s", async (_, reason, papers, reprintDocument?: object) => {
       const { saleId, jobId, press } = await stuck();
       await setJob(jobId, {
         status: "failed",
         attempts: 1,
         lastDeliveryFailure: `print_job.${reason}`,
         lastDeliveryFailureAt: minutesAgo(1),
+        reprintDocument,
       });
       await switched(power === "on");
       const waits = papers === MOVED || power === "off";

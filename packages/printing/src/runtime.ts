@@ -262,7 +262,9 @@ export async function claimPrintJobs(
     set: sql`status = 'printing', claimed_at = ${claimedAt}, claimed_by = ${agentId},
       reprint_document = case when status in ('printing', 'failed')
         and json_extract(reprint_document, '$.builder') = 'kitchen_ticket'
-        then json_set(reprint_document, '$.mayHavePrinted', json('true')) else reprint_document end`,
+          or receipt_copy = 0 and (status = 'printing' or status = 'failed' and coalesce(last_delivery_failure
+            not in ('print_job.could_not_connect', 'print_job.connection_refused'), true))
+        then json_set(coalesce(reprint_document, '{}'), '$.mayHavePrinted', json('true')) else reprint_document end`,
     // Correlated subqueries: SQLite refuses a RETURNING column from a table an `UPDATE … FROM` joins.
     returning: sql`print_jobs.id, print_jobs.printer_id, print_jobs.payload,
       (select transport from printers where printers.id = print_jobs.printer_id and printers.kind = 'receipt') as transport,

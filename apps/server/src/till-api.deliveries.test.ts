@@ -71,7 +71,7 @@ import { createOpenOrder } from "./working-order-open.js";
 import { decodeTicket, opensDrawer, printedLines } from "./testing/decode-ticket.js";
 import { enrolDeviceForTest } from "./testing/enrol.js";
 import { listInvoicePrinter } from "./testing/invoice-printer.js";
-import { claimJobs } from "./testing/venue-printing.js";
+import { claimJobs, printNextJob } from "./testing/venue-printing.js";
 import { offerProducts } from "./testing/zone-offers.js";
 import { readInvoiceDeliveries } from "./invoice-delivery-status.js";
 import {
@@ -2319,6 +2319,26 @@ describe("a receipt whose first print waits", () => {
       expect(await emailIt(v, orderId)).toEqual(refusal(409, "invoice_delivery.active"));
       expect(await jobsOf(saleId)).toEqual(jobs);
       expect(await deliveryRows(saleId)).toEqual([]);
+    },
+  );
+
+  it.each([
+    ["the try before could not connect either", "print_job.could_not_connect", true],
+    ["the try before stopped halfway", "print_job.stopped_answering", false],
+    ["an agent took it before and never reported", undefined, false],
+  ] as const)(
+    "offers the email of one that could not connect only if none of its tries may have printed: %s",
+    async (_, first, offered) => {
+      const { v, printerId, read, claim } = await waitingReceipt(() => ({
+        createdAt: ago(300_000),
+      }));
+      const fails = (error: string) =>
+        printNextJob(suite, v.agentId, printerId, () => ({ status: "failed", error }));
+      if (first) await fails(first);
+      else expect(await claim()).toHaveLength(1);
+      await suite.db.update(printJobs).set({ claimedAt: ago(90_000), nextAttemptAt: null });
+      await fails("print_job.could_not_connect");
+      expect((await read()).undelivered).toBe(offered || undefined);
     },
   );
 

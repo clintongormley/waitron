@@ -277,17 +277,22 @@ export async function movablePrintsOf(tx: Transaction, saleId: string): Promise<
 
 const STUCK_AFTER_MS = 60_000;
 
-/** The job's last try never connected to its printer, so that try left no paper. */
-export const neverConnected = (jobs: Record<"lastDeliveryFailure", SQLiteColumn>): SQL =>
-  inArray(jobs.lastDeliveryFailure, [
-    "print_job.could_not_connect",
-    "print_job.connection_refused",
-  ]);
+/** The receipt job's last try did not connect to its printer, and no try before may have printed
+ * (`claimPrintJobs` marks those). */
+export const neverConnected = (
+  jobs: Record<"lastDeliveryFailure" | "reprintDocument", SQLiteColumn>,
+): SQL =>
+  and(
+    inArray(jobs.lastDeliveryFailure, [
+      "print_job.could_not_connect",
+      "print_job.connection_refused",
+    ]),
+    sql`json_extract(${jobs.reprintDocument}, '$.mayHavePrinted') is null`,
+  )!;
 
 /** The original receipt prints of `saleIds` that an email may end, no agent holding them: each waits
- * on a printer switched off, or was asked for a while ago and was never handed out or has just
- * failed to connect. Print again on another
- * printer ends one too, for a receipt that stands. */
+ * on a printer switched off, or was asked for a while ago and never handed out or
+ * {@link neverConnected}. Print again on another printer ends one too, for a receipt that stands. */
 export async function originalsEmailMayEnd(
   tx: Transaction,
   saleIds: readonly string[],
