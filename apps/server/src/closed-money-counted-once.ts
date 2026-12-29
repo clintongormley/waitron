@@ -21,6 +21,8 @@ interface ChangeLine {
   /** The row it takes from, and what that row charged; null on a line that charges a dish. */
   row: string | null;
   face: number | null;
+  /** What it charges, or what the row it takes from charged; null when that is not known. */
+  product: string | null;
   /** It may charge again a dish the bill already charged. */
   again: number;
   /** Come back from the box a takeover left behind, or filed here since: the latest takeover that
@@ -36,7 +38,8 @@ interface ChangeLine {
  *
  * - a row both boxes took off whole cannot come off again. What was charged again for a dish may be
  *   that row's, so it lowers the answer: every charge that came back, as it names no dish, and here
- *   one naming no dish or a dish another row links;
+ *   one naming no dish or a dish another row links; but not one of another product that only one box
+ *   charged;
  * - on a bill nobody changed here since the copy of a takeover that found it reopened, all filed here
  *   since is in what the box taken over filed after that copy.
  *
@@ -51,6 +54,7 @@ export async function takenOffTwice(
   const lines = tx.all<ChangeLine>(sql`
     select s.working_order_id as bill, c.node_id as node, l.line_gross as gross,
       l.corrects_line_id as row, r.line_gross as face,
+      iif(l.corrects_line_id is null, l.product_id, r.product_id) as product,
       not exists (select 1 from sale_line_dishes d where d.sale_line_id = l.id)
         or exists (select 1 from sale_line_dishes d join sale_line_dishes o on o.dish_line_id = d.dish_line_id
           and o.sale_line_id <> d.sale_line_id where d.sale_line_id = l.id) as again,
@@ -73,13 +77,22 @@ export async function takenOffTwice(
   const holds = await billFingerprints(tx, [...bills.keys()]);
   for (const [bill, changes] of bills) {
     let whole = 0;
+    const off = new Set<string | null>();
     for (const taken of groupBy(changes, ({ row }) => row).values()) {
       const { row, face } = taken[0]!;
       if (row === null || face === null || face <= 0) continue;
       const boxes = [...groupBy(taken, ({ node }) => node).values()];
-      whole += face * Math.max(0, boxes.filter((own) => sum(own) <= -face).length - 1);
+      const extra = Math.max(0, boxes.filter((own) => sum(own) <= -face).length - 1);
+      whole += face * extra;
+      if (extra > 0) off.add(taken[0]!.product);
     }
-    whole -= sum(changes.filter(({ row, again }) => row === null && again));
+    const charged = changes.filter(({ row }) => row === null);
+    const unrelated = ({ node, product }: ChangeLine) =>
+      product !== null &&
+      !off.has(null) &&
+      !off.has(product) &&
+      charged.every((other) => other.node === node || other.product !== product);
+    whole -= sum(charged.filter((line) => line.again && !unrelated(line)));
     const unchanged =
       changes.some(({ from }) => from === "theirs") && changes[0]!.copied === holds.get(bill);
     const copied = unchanged ? -sum(changes.filter(({ from }) => from === "ours")) : 0;

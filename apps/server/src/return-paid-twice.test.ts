@@ -100,8 +100,11 @@ const off =
   (dish: string): Change =>
   (box, billId) =>
     on(box).onAdvance.cancel(billId, dish);
-const snack: Change = (box, tabId) =>
-  addDish(box.venue, { partyId: on(box).partyOf(tabId), tabId }, box.offerFor("Snack"), "fire");
+const add =
+  (dish: string): Change =>
+  (box, tabId) =>
+    addDish(box.venue, { partyId: on(box).partyOf(tabId), tabId }, box.offerFor(dish), "fire");
+const snack = add("Snack");
 const discount =
   (amount: string): Change =>
   async (box, billId) =>
@@ -525,7 +528,27 @@ it.each<[string, Switched, overpaid: string]>([
     { both: [offLine("Wine")], there: [offLine("Salad bowl")], table: MENU, back: "4.00" },
     "20.00",
   ],
+  [
+    "the plate off on both, the Wine off and a Snack added there",
+    { there: [off(PLATE), W, snack], here: [off(PLATE)], back: "5.00" },
+    "6.00",
+  ],
   // Two changes, or not certainly one: as before.
+  [
+    "the plate off on both, the Wine off and another plate added there",
+    { there: [off(PLATE), W, add(PLATE)], here: [off(PLATE)], back: "5.00" },
+    "10.00",
+  ],
+  [
+    "the plate off on both, a Wine added there that makes a set menu, whose charge names no product",
+    {
+      there: [off(PLATE), add("Wine")],
+      here: [off(PLATE)],
+      table: { dishes: ["Salad bowl", PLATE], deposits: [], rest: "25.00", menu: true },
+      back: "5.00",
+    },
+    "1.00",
+  ],
   [
     "one plate off there, the other here",
     { there: [offLine(PLATE)], here: [offLine(PLATE, 1)], table: PLATES, back: "5.00" },
