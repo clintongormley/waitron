@@ -2923,8 +2923,8 @@ describe("dashboard-app", () => {
     ).toBeNull();
   });
 
-  it.each(["/kitchen", "/statuses", "/receipts", "/receipt", "/location-settings"])(
-    "treats the retired address %s as an unknown screen",
+  it.each(["/kitchen", "/statuses", "/receipts", "/receipt", "/location-settings", "/go-live"])(
+    "treats the address %s as an unknown screen",
     async (path) => {
       history.replaceState(null, "", path);
       const { el } = await mountWidget<DashboardApp>("dashboard-app", {

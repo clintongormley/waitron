@@ -53,7 +53,8 @@ it.each([
   expect(["4104", "4107", "1109"].map(say)).toEqual([name, name, name]);
   expect(say("4112")).toBe(certificate);
   expect(say("fiscal.certificate_not_accepted")).toBe(notAccepted);
-  expect(["4102", "constructor", null].map(say)).toEqual([refused, refused, refused]);
+  for (const code of ["4102", "4109", "4115", "4116", "constructor", null])
+    expect(say(code)).toBe(refused);
 });
 
 it("names no tax ID when there is none", () => {

@@ -32,21 +32,20 @@ export const AGENCY_TEST_STRINGS = {
   },
 };
 
-export type AgencyAnswer = keyof typeof AGENCY_TEST_STRINGS | "wrong_format" | "incorrect_id";
+type Reason = { words: keyof typeof AGENCY_TEST_STRINGS; corrects?: "name" | "certificate" };
 
-const ANSWERS = new Map<string | null, AgencyAnswer>([
-  ["4104", "unknown_id"],
-  ["4107", "unknown_id"],
-  ["1109", "unknown_id"],
-  ["4109", "wrong_format"],
-  ["4116", "wrong_format"],
-  ["4115", "incorrect_id"],
-  ["4112", "certificate"],
-  ["fiscal.certificate_not_accepted", "not_accepted"],
+const UNKNOWN_ID: Reason = { words: "unknown_id", corrects: "name" };
+const REASONS = new Map<string | null, Reason>([
+  ["4104", UNKNOWN_ID],
+  ["4107", UNKNOWN_ID],
+  ["1109", UNKNOWN_ID],
+  ["4112", { words: "certificate", corrects: "certificate" }],
+  ["fiscal.certificate_not_accepted", { words: "not_accepted" }],
 ]);
 
 /** What the agency's code for a refused test means. */
-export const agencyAnswer = (code: string | null): AgencyAnswer => ANSWERS.get(code) ?? "refused";
+export const agencyAnswer = (code: string | null): Reason =>
+  REASONS.get(code) ?? { words: "refused" };
 
 /** The sentence for a refused test, and what corrects it. Without a tax ID the sentence names
  * none, and nothing is said to correct it. */
@@ -58,11 +57,8 @@ export function agencyTestRefusal(refusal: {
 }): { text: string; corrects?: "name" | "certificate" } {
   const { locale, code, taxId, legalName } = refusal;
   const answer = agencyAnswer(code);
-  // Setup words these two itself.
-  const own = answer === "wrong_format" || answer === "incorrect_id";
-  const words = own || (!taxId && answer !== "not_accepted") ? "refused" : answer;
-  const corrects =
-    words === "unknown_id" ? "name" : words === "certificate" ? "certificate" : undefined;
+  const { words, corrects }: Reason =
+    taxId || answer.words === "not_accepted" ? answer : { words: "refused" };
   const text = pickStaffText(AGENCY_TEST_STRINGS[words], locale).replace(
     /\{(taxId|legalName)\}/g,
     (_, name) => (name === "taxId" ? taxId : legalName),

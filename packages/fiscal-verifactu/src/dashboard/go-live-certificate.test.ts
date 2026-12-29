@@ -84,6 +84,8 @@ async function fill(drawn: Drawn) {
   await userEvent.fill(native(password(drawn)!), "secret");
 }
 
+const afterwards =
+  "After that, sales continue, but are not sent to the tax agency until a new one is installed.";
 const name = [
   ["AEAT certificate", false],
   ["Casa Delgado S.L.", false],
@@ -97,10 +99,7 @@ it.each([
     holding({ stage: "urgent", validUntil: "2027-01-20T09:00:00.000Z", daysLeft: 9 }),
     [
       ["Expires on 20 Jan 2027 · 9 days left", true],
-      [
-        "After that, sales continue, but are not sent to the tax agency until a new one is installed.",
-        false,
-      ],
+      [afterwards, false],
     ],
   ],
   [
@@ -108,10 +107,7 @@ it.each([
     holding({ stage: "urgent", validUntil: "2027-01-12T09:00:00.000Z", daysLeft: 1 }),
     [
       ["Expires tomorrow, 10:00", true],
-      [
-        "After that, sales continue, but are not sent to the tax agency until a new one is installed.",
-        false,
-      ],
+      [afterwards, false],
     ],
   ],
 ])("asks for no file while the one it holds is %s", async (_state, certificate, lines) => {
