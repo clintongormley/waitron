@@ -432,7 +432,7 @@ describe("the restart step", () => {
   });
 
   it.each(["container:app", "waitron"])(
-    "refuses to restart without %s, and changes nothing",
+    "refuses to restart without %s, and says so in the record alone",
     async (missing) => {
       const checks = async () => serving.filter((name) => name !== missing);
       expect((await restart({ checks, waitMs: 20 })).error).toMatchObject({
@@ -440,7 +440,7 @@ describe("the restart step", () => {
       });
       expect(note("usual.env")).toBe("damaged");
       expect(readdirSync(join(root, COPY, wifi))).toEqual(["forgotten.nmconnection"]);
-      await noTrial(ready);
+      await noTrial({ ...ready, state: "failed", reason: "not_running" });
     },
   );
 
@@ -472,14 +472,15 @@ describe("the restart step", () => {
     ["the copy is the running system", { system: "a" }],
     ["a Waitron upgrade waits", {}, "upgrade_pending"],
   ])(
-    "refuses to restart while %s, and changes nothing",
+    "refuses to restart while %s, and records it only of a copy that was ready",
     async (_, change, reason = "not_ready") => {
       if (change) await writeState(paths, { ...ready, ...change });
       else rmSync(paths.state);
       if (reason === "upgrade_pending") write("opt/waitron.upgrades/attempt/attempt.json", "");
       expect((await restart()).error).toMatchObject({ reason });
       expect(note("usual.env")).toBe("damaged");
-      await noTrial(change && { ...ready, ...change });
+      const kept = reason === "not_ready" ? {} : { state: "failed", reason };
+      await noTrial(change && { ...ready, ...change, ...kept });
     },
   );
 
@@ -487,13 +488,13 @@ describe("the restart step", () => {
     let second, meanwhile;
     const checks = async () => {
       second = await restart();
+      await writeState(paths, { ...ready, state: "preparing" });
       meanwhile = await prepare();
       return serving;
     };
     await restart({ checks });
-    expect(second.error).toMatchObject({ reason: "busy" });
-    expect(meanwhile.error).toMatchObject({ reason: "busy" });
-    expect(meanwhile.state).toEqual(recorded(ready));
+    const refused = recorded({ ...ready, state: "failed", reason: "busy" });
+    expect([second.state, meanwhile.state]).toEqual([refused, refused]);
     expect(meanwhile.calls).toBe("");
     expect(await readState(paths)).toMatchObject({ state: "trial" });
   });

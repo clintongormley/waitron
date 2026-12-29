@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 import { URL, fileURLToPath } from "node:url";
 import { changeOtherChipKey, startDisk } from "../disk-start.mjs";
+import { SYSTEM_FAILURES } from "../host-protocol.mjs";
 import { passingChecks } from "./checks.mjs";
 import { clearOnce, readNotes, removeMark, writeMark, writeOnce, writeUsual } from "./notes.mjs";
 import { otherSystemRegisters } from "./start-record.mjs";
@@ -159,7 +160,6 @@ export async function underLock(paths, work) {
   try {
     // The lock belongs to the open file, which this process shares, so it outlives the tool.
     const { status } = spawnSync("flock", ["-n", "3"], { stdio: ["ignore", "ignore", 2, lock.fd] });
-    // Not recorded: without the lock, this could replace what the other step records.
     if (status !== 0) throw failed("busy");
     // A folder that cannot be read counts as waiting, as it does there.
     const refused = (await upgradeWaits(paths.upgrades).catch(() => true)) && "upgrade_pending";
@@ -169,13 +169,31 @@ export async function underLock(paths, work) {
   }
 }
 
+/**
+ * Records why a step stopped, if the record is still the one its accepted request left. That match
+ * makes it safe without the lock: a request is refused while either step runs or waits to run, so
+ * whoever holds the lock is not the other step. Never back to "ready": a Waitron upgrade deletes
+ * the record because the copy is then out of date.
+ */
+async function recordRefusal(left, date, paths, { reason }) {
+  const state = await readState(paths);
+  if (state?.state !== left || state.date !== date || reason === "not_ready") return;
+  const known = SYSTEM_FAILURES.includes(reason) ? reason : null;
+  await writeState(paths, { ...state, state: "failed", reason: known });
+}
+
 /** Runs the service's step for the day that was asked for, under the upgrade lock. */
 export async function runStep(step, { paths = SYSTEM_PATHS, ...box } = {}) {
   const date = (await fs.readFile(paths.request, "utf8")).trim();
   if (!isDay(date)) throw failed("arguments");
-  await underLock(paths, (found) =>
-    ({ prepare, restart })[step]({ date, paths, ...found, ...box }),
-  );
+  try {
+    await underLock(paths, (found) =>
+      ({ prepare, restart })[step]({ date, paths, ...found, ...box }),
+    );
+  } catch (error) {
+    await recordRefusal({ prepare: "preparing", restart: "ready" }[step], date, paths, error);
+    throw error;
+  }
 }
 
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))

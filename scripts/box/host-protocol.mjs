@@ -58,6 +58,8 @@ export const SYSTEM_STATES = Object.freeze([
 ]);
 export const SYSTEM_STEPS = Object.freeze(["copy", "fetch", "install", "key"]);
 export const SYSTEM_FAILURES = Object.freeze([
+  "busy",
+  "not_running",
   "space",
   "upgrade_pending",
   "date",
@@ -130,11 +132,16 @@ const PRINTABLE_ASCII = /^[ -~]*$/;
 const NOT_PRINTABLE_ASCII = /[^ -~]/g;
 const PERSON_ID = new RegExp(`^[A-Za-z0-9-]{1,${PERSON_ID_MAX}}$`);
 
+/** Whether `value` is a real instant, written YYYY-MM-DDTHH:MM:SS.mmmZ. @param {unknown} value */
+function isInstant(value) {
+  if (typeof value !== "string" || !/^\d{4}-/.test(value)) return false;
+  const instant = new Date(value);
+  return !Number.isNaN(instant.getTime()) && instant.toISOString() === value;
+}
+
 /** Whether `value` is a real day, written YYYY-MM-DD. @param {unknown} value */
 export function isDay(value) {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const day = new Date(value);
-  return !Number.isNaN(day.getTime()) && day.toISOString().startsWith(value);
+  return typeof value === "string" && isInstant(`${value}T00:00:00.000Z`);
 }
 
 /** @param {string} reason */
@@ -443,7 +450,7 @@ function systemFits({ date, state, step, target, reason, wentBack, at }) {
     return false;
   if (wentBack && state !== "failed") return false;
   if (state === "idle") return target === null && at === null;
-  return isDay(target) && isDay(at?.slice?.(0, 10)) && /^.{10}T\d\d:\d\d:\d\d\.\d{3}Z$/.test(at);
+  return isDay(target) && isInstant(at);
 }
 
 /**
