@@ -418,12 +418,7 @@ export class OrderDetailDialog extends LitElement {
       id: this,
       current: () => this.card!,
       snapshot: (draft) => ({ ...draft }),
-      equal: (a, b) =>
-        a.paymentId === b.paymentId &&
-        a.drawer === b.drawer &&
-        ((!a.typed && !b.typed) || a.amount === b.amount) &&
-        !!a.terminal === !!b.terminal &&
-        !!a.confirmed === !!b.confirmed,
+      equal: orderMoney.sameCardDraft,
       restore: (draft) => {
         this.card = draft;
       },

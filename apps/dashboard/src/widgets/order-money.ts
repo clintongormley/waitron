@@ -157,6 +157,16 @@ export interface CardDraft {
   amount: string;
 }
 
+export function sameCardDraft(a: CardDraft, b: CardDraft) {
+  return (
+    a.paymentId === b.paymentId &&
+    a.drawer === b.drawer &&
+    ((!a.typed && !b.typed) || a.amount === b.amount) &&
+    !!a.terminal === !!b.terminal &&
+    !!a.confirmed === !!b.confirmed
+  );
+}
+
 export function cardFields(
   offers: readonly ui.RefundOffer[],
   payments: readonly Pick<
