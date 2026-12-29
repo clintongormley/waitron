@@ -13,7 +13,15 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { payments } from "@waitron/payments";
 import { expect, it, vi } from "vitest";
-import { capturedPendingPayment, fiscalRecordCount, tendersOfBill } from "./testing/bill-venue.js";
+import { receiptLabelsFor } from "@waitron/country-packs";
+import { receiptDayNumeric } from "./receipt-dates.js";
+import { readBillTicket } from "./receipt-version.js";
+import {
+  inTx,
+  capturedPendingPayment,
+  fiscalRecordCount,
+  tendersOfBill,
+} from "./testing/bill-venue.js";
 import { provisionBookingVenue, venueToday } from "./testing/booked-party.js";
 import {
   ephemeralServerFixture,
@@ -95,6 +103,18 @@ it("recovers a captured booking charge once across two full starts", async () =>
         ]);
         expect(await db.select().from(workingOrders)).toMatchObject([{ status: "settled" }]);
         expect(await db.select().from(billAdvances)).toEqual([]);
+        const ticket = await inTx(venue, (tx) =>
+          readBillTicket(venue.backend, tx, venue.cfg, order.id),
+        );
+        const description = receiptLabelsFor("es-ES")
+          .paymentOnAccountForBooking.replace(
+            "{date}",
+            receiptDayNumeric(booking!.bookingDate, "es-ES"),
+          )
+          .replace("{guests}", "2");
+        expect(ticket.lines).toMatchObject([
+          { gross: "10.00", descriptions: { "es-ES": description } },
+        ]);
       },
     );
   }

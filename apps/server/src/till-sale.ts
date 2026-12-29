@@ -248,9 +248,11 @@ export async function readSettledTicket(
       receiptDepartmentId: sales.receiptDepartmentId,
       receiptTradingName: sales.receiptTradingName,
       receiptPrintsTradingName: sales.receiptPrintsTradingName,
+      advanceBookingId: workingOrders.advanceBookingId,
       settlementId: saleSettlements.id,
     })
     .from(sales)
+    .innerJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
     .where(eq(sales.workingOrderId, workingOrderId));
@@ -262,9 +264,10 @@ export async function readSettledTicket(
   }
   /* v8 ignore stop */
 
-  const ticketLines = (await wasReopened(tx, workingOrderId))
-    ? await readFiledReceiptLines(tx, issued.saleId)
-    : await billReceiptLines(tx, workingOrderId, issued.saleId);
+  const ticketLines =
+    issued.advanceBookingId !== null || (await wasReopened(tx, workingOrderId))
+      ? await readFiledReceiptLines(tx, issued.saleId)
+      : await billReceiptLines(tx, workingOrderId, issued.saleId);
 
   // Reads the already-filed record; never re-files.
   const filed = await backend.filedReceiptFor(tx, brandSaleId(issued.saleId));
