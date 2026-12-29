@@ -120,6 +120,26 @@ describe("recovery page idle retry", () => {
     vi.advanceTimersByTime(600_000);
     expect(onRetry).not.toHaveBeenCalled();
   });
+
+  it.each(["provisioning.database_ahead", "migrations.incomplete"])(
+    "does not try a version again that cannot work (%s)",
+    (lastErrorCode) => {
+      const { onRetry } = listening({ state: { ...state, version: "1.2.2", lastErrorCode } });
+      vi.advanceTimersByTime(3_600_000);
+      expect(onRetry).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each([
+    { version: "1.2.2", lastErrorCode: "migrations.apply_failed" },
+    { version: "1.2.2", lastErrorCode: "module.config_invalid" },
+    { version: "1.2.2", lastErrorCode: "storage.disk_full" },
+    { lastErrorCode: "provisioning.database_ahead" },
+  ])("still tries again after five minutes for %j", (saved) => {
+    const { onRetry } = listening({ state: { ...state, ...saved } });
+    vi.advanceTimersByTime(300_000);
+    expect(onRetry).toHaveBeenCalledOnce();
+  });
 });
 
 describe("recoveryApp", () => {

@@ -7,7 +7,7 @@ import { FRESH, type RecoveryState } from "./recovery-state.js";
 import { OPERATOR_WORDS, RECOVERY_PAGE_WORDS } from "./i18n/recovery-page.js";
 import { START_FAILURE_CAUSE_WORDS } from "./i18n/start-failure-page.js";
 import { recoveryApp, type RecoveryDeps } from "./recovery-surface.js";
-import { START_FAILURE_CAUSES } from "./start-failure-cause.js";
+import { START_FAILURE_CAUSES, waitsForAnotherVersion } from "./start-failure-cause.js";
 import { NO_SECRETS } from "./testing/no-secrets.js";
 import { reportAndPage, waitingRecovery } from "./testing/start-failure-report.js";
 
@@ -195,4 +195,23 @@ it.each([
 ])("puts the report's line where %s has it", async (lastErrorCode, text) => {
   const reports = { acceptedFor: async () => true };
   expect((await shown({ lastErrorCode }, { reports })).en.text).toEqual(text);
+});
+
+it("waits for another version only for a cause that a start of the saved one cannot cure", () => {
+  const waiting = (version?: string) =>
+    Object.keys(START_FAILURE_CAUSES).filter((lastErrorCode) =>
+      waitsForAnotherVersion({ ...FRESH, lastErrorCode, ...(version && { version }) }),
+    );
+  expect(waiting("1.2.2").sort()).toEqual([
+    "migrations.incomplete",
+    "migrations.set_missing",
+    "provisioning.database_ahead",
+    "provisioning.schema_mismatch",
+    "server.unreleased_build",
+    "sif.producer_changed",
+    "sif.producer_invalid",
+    "sif.producer_unset",
+    "software_producer.invalid",
+  ]);
+  expect(waiting()).toEqual([]);
 });

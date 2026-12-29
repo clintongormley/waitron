@@ -1,7 +1,8 @@
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { bootReader } from "./boot-reader.js";
 import {
   FRESH,
   afterFailure,
@@ -17,6 +18,8 @@ import {
   writeRecoveryState,
   type RecoveryState,
 } from "./recovery-state.js";
+
+vi.mock("./boot-reader.js", { spy: true });
 
 const { flushEvents } = vi.hoisted(() => ({ flushEvents: [] as string[] }));
 vi.mock("node:fs/promises", async (importOriginal) => {
@@ -482,5 +485,42 @@ describe("refusedAtStart", () => {
     const before = await readFile(join(stateDir, "recovery.json"), "utf8");
     refusedAtStart(await readRecoveryState(stateDir), "setup.start_again_incomplete", at);
     expect(await readFile(join(stateDir, "recovery.json"), "utf8")).toBe(before);
+  });
+});
+
+describe("the version that failed", () => {
+  const at = new Date("2026-12-29T10:00:00Z");
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.mocked(bootReader).mockReset();
+  });
+
+  it("saves the version and the machine start with a failure, and neither for a build without a number", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "wt-rec-version-"));
+    onTestFinished(() => rm(dir, { recursive: true, force: true }));
+    const readBoot = vi.fn(() => ({ ms: 0, id: "start-a" as string | null }));
+    vi.mocked(bootReader).mockReturnValue({ readBoot, elapsed: () => 0 });
+    const saved = async () => {
+      await writeRecoveryState(dir, afterFailure(FRESH, "boom", at));
+      const { version, bootId } = await readRecoveryState(dir);
+      return { version, bootId };
+    };
+    expect(await saved()).toEqual({});
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: null });
+    expect(await saved()).toEqual({});
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version: "1.2.2" });
+    expect(await saved()).toEqual({ version: "1.2.2", bootId: "start-a" });
+    readBoot.mockReturnValue({ ms: 0, id: null });
+    expect(await saved()).toEqual({ version: "1.2.2" });
+
+    await writeFile(join(dir, "recovery.json"), JSON.stringify({ version: 122, bootId: {} }));
+    expect(await readRecoveryState(dir)).toEqual(FRESH);
+  });
+
+  it("keeps another version's failure when an attempt is taken back", () => {
+    const before = { ...FRESH, failures: 1 };
+    const wrote: RecoveryState = { ...before, failures: 2, version: "1.2.2" };
+    const other: RecoveryState = { ...wrote, version: "1.2.3" };
+    expect(withoutAttempt(other, before, wrote)).toEqual({ ...other, failures: 1 });
   });
 });

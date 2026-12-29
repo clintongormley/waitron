@@ -38,8 +38,10 @@ import { AppError, decodeMasterKeyCode, encodeMasterKeyCode } from "@waitron/sha
 import { authorityKey, makeMasterKey } from "@waitron/credentials";
 import { lockVenueDatabase, openVenueDatabase, type VenueHolder } from "@waitron/db";
 import { applyMigrations, manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { bootReader } from "./boot-reader.js";
 import {
   FRESH,
+  afterFailure,
   levelFor,
   readRecoveryState,
   refusedWhileRunning,
@@ -71,6 +73,7 @@ import type { StagedRestoreDeps } from "./restore-request.js";
 import { checkCopyIntegrity } from "./handover-integrity.js";
 import * as cloudRecovery from "./cloud-recovery.js";
 
+vi.mock("./boot-reader.js", { spy: true });
 vi.mock("./handover-integrity.js", { spy: true });
 vi.mock("./cloud-recovery.js", { spy: true });
 
@@ -1792,6 +1795,140 @@ async function onVenue(venueDir: string, statement: SQL): Promise<void> {
     await store.close();
   }
 }
+
+describe("a start that finds a failure saved by an earlier one", () => {
+  const AHEAD = "provisioning.database_ahead";
+  const at = new Date("2026-12-29T10:00:00Z");
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+    vi.mocked(bootReader).mockReset();
+  });
+
+  /** From here on, this build and this start of the machine. */
+  function running(version: string | null, id: string | null = null) {
+    vi.stubGlobal("__WAITRON_RELEASE_VERSION__", { version });
+    const readBoot = () => ({ ms: 0, id });
+    vi.mocked(bootReader).mockReturnValue({ readBoot, elapsed: () => 0 });
+  }
+
+  function saved(version: string | null, code = AHEAD, failures = 3, id: string | null = null) {
+    running(version, id);
+    let state = FRESH;
+    for (let count = 0; count < failures; count += 1) state = afterFailure(state, code, at);
+    return recoveryVolume(state);
+  }
+
+  const failing = () =>
+    vi.fn(() => Promise.reject(new AppError("server.config_missing", { variable: "x" })));
+
+  async function start(over: Partial<EntryDeps>, shows: "server" | "page") {
+    const started = deps(over);
+    await runEntry(started);
+    expect(started.startServer).toHaveBeenCalledTimes(shows === "server" ? 1 : 0);
+    expect(started.serveRecovery).toHaveBeenCalledTimes(shows === "page" ? 1 : 0);
+  }
+
+  it.each([
+    ["saved by 1.2.2, now 1.2.3", "1.2.2", AHEAD, "1.2.3"],
+    ["saved without a version, now 1.2.3", null, AHEAD, "1.2.3"],
+    ["saved by 1.2.2, now a build without a number", "1.2.2", AHEAD, null],
+    ["after migrations.apply_failed", "1.2.2", "migrations.apply_failed", "1.2.3"],
+    ["after migrations.incomplete", "1.2.2", "migrations.incomplete", "1.2.3"],
+  ])(
+    "a different version starts at once on a box that shows the page: %s",
+    async (_case, before, code, now) => {
+      const volume = saved(before, code);
+      running(now);
+      await start(volume.deps, "server");
+      expect(volume.current()).toMatchObject({ failures: 1, clears: 1 });
+    },
+  );
+
+  it.each([
+    ["a different version", "1.2.3", "start-a"],
+    ["a new machine start", "1.2.2", "start-b"],
+  ])(
+    "a page box whose state cannot be written still shows the page: %s",
+    async (_case, version, id) => {
+      const volume = saved("1.2.2", AHEAD, 3, "start-a");
+      running(version, id);
+      const writeRecoveryState = vi.fn(() =>
+        Promise.reject(Object.assign(new Error("read-only"), { code: "EROFS" })),
+      );
+      await start({ ...volume.deps, writeRecoveryState }, "page");
+      expect(writeRecoveryState).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("a different version gets three tries of its own", async () => {
+    const volume = saved("1.2.2", AHEAD, 2);
+    running("1.2.3");
+    await expect(runEntry(deps({ ...volume.deps, startServer: failing() }))).rejects.toThrow();
+    expect(volume.current()).toMatchObject({ failures: 1, level: "normal", version: "1.2.3" });
+  });
+
+  it.each([0, 1])(
+    "a box that stopped itself over altered invoice protections shows the page on a new version and never starts by itself (%i failures)",
+    async (failures) => {
+      const stateDir = await mkdtemp(join(tmpdir(), "wt-entry-refused-"));
+      onTestFinished(() => rm(stateDir, { recursive: true, force: true }));
+      const counted = saved("1.2.2", "server.boot_incomplete", failures, "start-a").current();
+      const triggers = { missing: [], altered: ["verifactu_records_no_update"] };
+      await writeRecoveryState(
+        stateDir,
+        refusedWhileRunning(counted, "append_only.triggers_changed", at, triggers),
+      );
+      const file = () => readFile(join(stateDir, "recovery.json"), "utf8");
+      const before = await file();
+      running("1.2.3", "start-b");
+      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+      const exit = vi.fn();
+      // The first step of an automatic retry, and of any other change to the file.
+      const locked = vi.fn();
+      const withRecoveryLock = <T>(_dir: string, body: () => Promise<T>) => (locked(), body());
+      const serveRecovery = vi.fn(async (app: Hono) => {
+        (app as ReturnType<typeof recoveryApp>).startRetry();
+      });
+      const real = { stateDir, readRecoveryState, writeRecoveryState };
+      await start({ ...real, exit, withRecoveryLock, serveRecovery }, "page");
+      for (const wait of [300_000, 18_000_000]) {
+        await vi.advanceTimersByTimeAsync(wait);
+        expect(locked).not.toHaveBeenCalled();
+        expect(exit).not.toHaveBeenCalled();
+        expect(await file()).toBe(before);
+      }
+    },
+  );
+
+  it.each([
+    ["the same version", "1.2.2", "start-a", "start-a"],
+    ["another build without a number", null, "start-a", "start-b"],
+    ["an unknown machine start before", "1.2.2", null, "start-b"],
+    ["an unknown machine start now", "1.2.2", "start-a", null],
+  ])("still shows the page: %s", async (_case, version, before, now) => {
+    const volume = saved(version, AHEAD, 3, before);
+    running(version, now);
+    await start(volume.deps, "page");
+    expect(volume.deps.writeRecoveryState).not.toHaveBeenCalled();
+  });
+
+  it("after a machine restart it tries once, then shows the page again", async () => {
+    const volume = saved("1.2.2", AHEAD, 3, "start-a");
+    running("1.2.2", "start-b");
+    const startServer = failing();
+    await expect(runEntry(deps({ ...volume.deps, startServer }))).rejects.toThrow();
+    expect(startServer).toHaveBeenCalledOnce();
+    await start(volume.deps, "page");
+  });
+
+  it("two failures with a machine restart between them do not show the page", async () => {
+    const volume = saved("1.2.2", AHEAD, 1, "start-a");
+    running("1.2.2", "start-b");
+    await expect(runEntry(deps({ ...volume.deps, startServer: failing() }))).rejects.toThrow();
+    expect(volume.current()).toMatchObject({ failures: 2, level: "normal" });
+  });
+});
 
 describe("every change to recovery.json happens inside the recovery lock", () => {
   /** A volume whose read and write record whether the lock was held at the time. */

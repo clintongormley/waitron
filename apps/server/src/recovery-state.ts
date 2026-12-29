@@ -2,7 +2,8 @@ import { RECOVERY_STATE_FILE } from "@waitron/store";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import { VENUE_HOLDER_KINDS, type VenueHolderKind } from "@waitron/db";
-import type { ErrorCode } from "@waitron/shared";
+import { builtRelease, type ErrorCode } from "@waitron/shared";
+import { bootReader } from "./boot-reader.js";
 import { writeFileDurable } from "./fs-atomic.js";
 
 /** Where a box sits on the escalation, and therefore whether it can still SELL. */
@@ -26,6 +27,10 @@ export interface RecoveryState {
   refused?: true;
   /** The trigger names whose fault made the running server stop; kept only beside `refused`. */
   refusedTriggers?: RefusedTriggers;
+  /** The release number of the build that failed; absent for a build without one. */
+  version?: string;
+  /** Linux's id of the machine start it failed in; kept only beside `version`. */
+  bootId?: string;
 }
 
 export interface RefusedTriggers {
@@ -45,6 +50,11 @@ const RECOVERY_AT = 3;
 
 export function levelFor(failures: number, refused = false, triedAgain = false): RecoveryLevel {
   return refused || failures >= (triedAgain ? 1 : RECOVERY_AT) ? "recovery" : "normal";
+}
+
+function runningVersion(): string | undefined {
+  const release = builtRelease();
+  return release.bundled ? (release.version ?? undefined) : undefined;
 }
 
 /**
@@ -71,6 +81,12 @@ function failureRecord(
   if (refused) {
     record.refused = true;
     if (state.refusedTriggers !== undefined) record.refusedTriggers = state.refusedTriggers;
+  }
+  const version = runningVersion();
+  if (version !== undefined) {
+    record.version = version;
+    const { id } = bootReader().readBoot();
+    if (id !== null) record.bootId = id;
   }
   return record;
 }
@@ -108,6 +124,8 @@ export async function readRecoveryState(stateDir: string): Promise<RecoveryState
     if (raw.triedAgain === true) state.triedAgain = true;
     if (raw.setupRetried === true) state.setupRetried = true;
     if (kind !== undefined) state.holderKind = kind;
+    if (typeof raw.version === "string") state.version = raw.version;
+    if (typeof raw.bootId === "string") state.bootId = raw.bootId;
     if (refused) {
       state.refused = true;
       const triggers = triggersIn(raw.refusedTriggers);
@@ -178,6 +196,21 @@ export function retryStart(source: "pressed" | "automatic") {
   };
 }
 
+/**
+ * What a start makes of the failure an earlier one saved. `waits`: only another version can cure it.
+ * Nothing here lifts a refusal the running server made itself.
+ */
+export function beforeStart(
+  state: RecoveryState,
+  waits: (state: RecoveryState) => boolean,
+): RecoveryState {
+  if (state.refused || state.failures === 0) return state;
+  if (state.version !== runningVersion()) return cleared(state);
+  if (state.level !== "recovery" || state.bootId === undefined || !waits(state)) return state;
+  const { id } = bootReader().readBoot();
+  return id === null || id === state.bootId ? state : retryStart("pressed")(state);
+}
+
 /** The running server stopped itself: the next start serves the page, whatever the count. */
 export function refusedWhileRunning(
   current: RecoveryState,
@@ -203,6 +236,7 @@ function sameState(a: RecoveryState, b: RecoveryState): boolean {
     a.lastFailureAt === b.lastFailureAt &&
     a.holderKind === b.holderKind &&
     a.refused === b.refused &&
+    a.version === b.version &&
     sameNames(a.refusedTriggers?.missing, b.refusedTriggers?.missing) &&
     sameNames(a.refusedTriggers?.altered, b.refusedTriggers?.altered)
   );

@@ -120,6 +120,11 @@ function layoutOf(state: RecoveryState, box?: DeploymentEnvironment): Layout {
 /** Whether the page names no cause, so that a start without bookings may help. */
 export const causeUnknown = (state: RecoveryState) => layoutOf(state) === UNKNOWN;
 
+/** Whether the version that failed can never start here, so that only another one is worth a try. */
+export const waitsForAnotherVersion = (state: RecoveryState) =>
+  state.version !== undefined &&
+  (layoutOf(state) === VERSION || state.lastErrorCode === "migrations.incomplete");
+
 export function setupAfterFailure(state: RecoveryState): boolean {
   const cause = layoutOf(state);
   return cause === DATA || cause === SETTINGS;
