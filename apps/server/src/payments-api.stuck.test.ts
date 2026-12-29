@@ -1,3 +1,4 @@
+import { settlePendingBillPayments } from "./bill-payments-loop.js";
 import { jobAndBillAlertSources } from "./boot-alerts.js";
 import { createAlertRegistry, readOpenAlerts } from "./alerts.js";
 import { readFindBill } from "./find-bill-bills.js";
@@ -17,6 +18,7 @@ import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
+  incidents,
   refunds,
   sales,
   tenders,
@@ -1097,6 +1099,56 @@ describe("POST /management-api/payments/bill-payments/:id/resolve", () => {
     expect(await suite.db.select().from(bookingAdvances)).toMatchObject([
       { advanceSaleId: saleIdsFor(orderId)[0] },
     ]);
+  });
+
+  it("alerts when a provider confirms a booking charge failed after the reader stopped answering", async () => {
+    const v = await setup();
+    const orderId = await advanceOrder(v);
+    const id = await strandBillPayment(v, orderId, {
+      kind: "attempting",
+      intent: { status: "requires_payment_method" },
+    });
+    expect(await (await send(v, "POST", billResolvePath(id))).json()).toEqual({
+      outcome: "not_charged",
+    });
+    expect(
+      await suite.db.select().from(incidents).where(eq(incidents.workingOrderId, orderId)),
+    ).toMatchObject([
+      {
+        code: "payment.booking_failed",
+        params: { billPaymentId: id, bookingId: expect.any(String), amount: "1.50" },
+      },
+    ]);
+  });
+
+  it("alerts once for each booking whose captured advance cannot be invoiced", async () => {
+    const v = await setup();
+    const orders = [await advanceOrder(v), await advanceOrder(v)];
+    for (const order of orders)
+      await strandBillPayment(v, order, { kind: "captured", amount: "1.50" });
+    const settle = () =>
+      settlePendingBillPayments({
+        db: suite.db,
+        cfg: v.cfg,
+        clock,
+        backend,
+        admission: testTradingAdmission(),
+      });
+    suite.db.run(
+      sql`create trigger refuse_advances before insert on sales begin select raise(abort, 'refused for the test'); end`,
+    );
+    try {
+      expect((await settle()).errors).toHaveLength(2);
+      await settle();
+    } finally {
+      suite.db.run(sql`drop trigger refuse_advances`);
+    }
+    const rows = await suite.db
+      .select()
+      .from(incidents)
+      .where(eq(incidents.code, "payment.booking_settle_failed"));
+    expect(rows.map((row) => row.workingOrderId).sort()).toEqual(orders.sort());
+    expect((await settle()).received).toBe(2);
   });
 
   it("invoices only the nine euros captured on a ten euro booking request", async () => {

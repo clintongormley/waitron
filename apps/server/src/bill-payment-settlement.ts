@@ -1,5 +1,5 @@
 import { hasBookingPayment } from "./bill-payment-method.js";
-import { settleBookingCard } from "./booking-advance.js";
+import { abandonBookingCard, settleBookingCard } from "./booking-advance.js";
 import { reconcileOldReceipt } from "./copied-bill-return.js";
 import {
   completePaidGuestOrder,
@@ -37,7 +37,7 @@ import {
   isAppError,
   diskFullIn,
 } from "@waitron/shared";
-import { eq, and, sql, isNotNull } from "drizzle-orm";
+import { eq, and, sql } from "drizzle-orm";
 import type { AdvanceCredit } from "./advance-deduction.js";
 import { releaseWhenNothingOwed } from "./after-staff-change.js";
 import { issueAdvance, advanceWithOpenCorrection } from "./bill-advances.js";
@@ -746,6 +746,8 @@ export async function completeBillPayment(
     .innerJoin(workingOrders, eq(workingOrders.id, billPayments.workingOrderId))
     .where(eq(billPayments.id, billPaymentId));
   const provided = await findPaymentByBillPayment(tx, billPaymentId);
+  const contradicted = () =>
+    new AppError("bill.attestation_contradicted", { id: billPaymentId, evidence: "captured" });
   if (provided?.state === "partially_refunded") {
     const refunds = await tx
       .select()
@@ -760,16 +762,8 @@ export async function completeBillPayment(
       compareDecimal(net, ZERO) <= 0 ||
       compareDecimal(addDecimal(confirmedNet.applied, confirmedNet.tip), net) !== 0
     )
-      throw new AppError("bill.attestation_contradicted", {
-        id: billPaymentId,
-        evidence: "captured",
-      });
-  } else if (confirmedNet) {
-    throw new AppError("bill.attestation_contradicted", {
-      id: billPaymentId,
-      evidence: "captured",
-    });
-  }
+      throw contradicted();
+  } else if (confirmedNet) throw contradicted();
   const actual = confirmedNet
     ? decimalToCents(addDecimal(confirmedNet.applied, confirmedNet.tip))
     : provided !== undefined && provided.state === "captured"
@@ -895,16 +889,7 @@ export async function failBillPayment(
     })
     .where(eq(billPayments.id, billPaymentId))
     .returning();
-  await tx
-    .update(workingOrders)
-    .set({ status: "abandoned" })
-    .where(
-      and(
-        eq(workingOrders.id, payment!.workingOrderId),
-        isNotNull(workingOrders.advanceBookingId),
-        eq(workingOrders.status, "open"),
-      ),
-    );
+  await abandonBookingCard(tx, payment!.workingOrderId);
   await putItemsBack(tx, deps, cfg, payment!);
   await reconcileOldReceipt(tx, cfg, payment!, deps.log);
   return payment!;
