@@ -64,7 +64,7 @@ pendents. Instal·la un certificat nou.
 
 Quan hi ha un certificat instal·lat, la seva fitxa a **Ajustos del local → Negoci** té
 **Valida el certificat**. Prem-lo i després prem **Valida**. Waitron comprova les dates i el NIF del
-certificat. Si són correctes, ho consulta a l’AEAT. No envia cap factura ni canvia res.
+certificat. Si són correctes, ho consulta a l’AEAT.
 
 Reps una d’aquestes tres respostes:
 
@@ -76,7 +76,8 @@ Reps una d’aquestes tres respostes:
   contactar amb l’AEAT o ha rebut un error de l’AEAT. Si l’AEAT no ha respost, pot haver rebutjat el
   certificat.
 
-La finestra indica quin és el motiu. Prem **Torna a validar** per repetir la comprovació.
+La finestra indica quin és el motiu. Si apareix **Torna a validar**, prem-lo per repetir
+la comprovació.
 
 Si pots llegir la fitxa però no pots gestionar el sistema, prem
 **Inicia la sessió amb permís per gestionar el sistema**. Això pot canviar el compte del tauler.

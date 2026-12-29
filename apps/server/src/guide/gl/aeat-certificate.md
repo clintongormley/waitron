@@ -64,7 +64,7 @@ Instala un certificado novo.
 
 Cando hai un certificado instalado, a súa ficha en **Axustes do local → Negocio** ten
 **Valida o certificado**. Prémeo e despois preme **Valida**. Waitron comproba as datas e o NIF do
-certificado. Se son correctos, consulta a AEAT. Non envía facturas nin cambia nada.
+certificado. Se son correctos, consulta a AEAT.
 
 Recibes unha destas tres respostas:
 
@@ -75,7 +75,8 @@ Recibes unha destas tres respostas:
 - **Non se puido comprobar**: Waitron non puido ler o ficheiro do certificado, non puido contactar coa
   AEAT ou recibiu un erro da AEAT. Se a AEAT non respondeu, é posible que rexeitase o certificado.
 
-A xanela indica cal é o motivo. Preme **Valida de novo** para repetir a comprobación.
+A xanela indica cal é o motivo. Se aparece **Valida de novo**, prémeo para repetir a
+comprobación.
 
 Se podes ler a ficha pero non xestionar o sistema, preme
 **Inicia sesión con permiso para xestionar o sistema**. Isto pode cambiar a conta do Panel.

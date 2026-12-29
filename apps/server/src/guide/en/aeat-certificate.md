@@ -55,7 +55,7 @@ certificate.
 
 When a certificate is installed, its card in **Venue settings → Business** has
 **Validate certificate**. Select it, then select **Validate**. Waitron checks the dates and the tax ID
-on the certificate. If they are right, it asks AEAT. It files nothing and changes nothing.
+on the certificate. If they are right, it asks AEAT.
 
 You get one of three answers:
 
@@ -66,7 +66,8 @@ You get one of three answers:
 - **Could not be checked**: Waitron could not read the certificate file, could not reach AEAT, or got
   an error from AEAT. If AEAT did not answer at all, it may have refused the certificate.
 
-The window says which reason applies. Select **Validate again** to repeat the check.
+The window says which reason applies. If **Validate again** is shown, select it to
+repeat the check.
 
 If you can read the card but cannot manage the system, select
 **Sign in with permission to manage the system**. This can change the dashboard account.

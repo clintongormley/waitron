@@ -474,7 +474,7 @@ The answer is a `reason`, with a `date` for `expired` and `not_yet_valid`. It ne
 AEAT's own text or an HTTP status. The check writes nothing, holds no database lock while AEAT answers
 and stops when the browser goes away. Permission and revision are checked before and after it: a
 certificate replaced meanwhile is refused with `fiscal.certificate_changed`, and a box with none stored
-answers `credentials.missing` (both 409).
+answers `credentials.missing` (both 409). The check does not extend the session.
 
 After `waitron-credentials set`, the check uses the certificate just written, while the card and the
 window can still name the previous one, because that command records no install.

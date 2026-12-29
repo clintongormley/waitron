@@ -1330,6 +1330,9 @@ What each element sends, and what its code does not show at a glance:
   button is too narrow for both. Its window is `wt-modal class="pairing-dialog" size="standard"`.
   While it is open, give the window behind it `class="pairing-underlay"`, which hides it and its
   scrim.
+- `answerView(answer)`: pass the result of `certificateAnswer(answer, practice)`, or `null` before
+  there is an answer, and keep it on the page so that screen readers announce the change. Add
+  `answerStyles` to the window.
 - `wt-tabs`: the arrows move focus without selecting, because selecting can add a history entry or
   ask to leave unsaved changes. `wt-tab-change` carries `{ value }`. Set `leading` and add a
   decorative node to `leading-<key>` for a leading icon or station dot. The strip marks that node with

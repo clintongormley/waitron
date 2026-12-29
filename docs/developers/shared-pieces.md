@@ -43,7 +43,7 @@ see [Primitives](design-system.md#primitives).
 - `wt-help-switch` toggles help mode for the screen. See the Help switch in **Team**.
 - [`waitron-guide-sheet`](../../packages/ui/src/guide-sheet.ts) opens a guide above the current screen. Dashboard, Setup and handover use the till’s sheet in a browser running on the box itself. Use `guidePageHref` for the address and `localGuideHref` to recognise links to guides on the same origin.
 - [Open on your phone](../../packages/ui/src/open-on-phone.ts) shows a code and an address on the box’s Dashboard. Before preparing a download or making a recovery pack, call [`divertToPhone`](../../packages/ui/src/phone-action.ts) and return if it answers true. Use `onClose` to refresh a list when the phone window closes. Waitron’s own printers keep their usual actions.
-- `wt-help-tooltip` adds a short explanation and guide link. Turn on Help in **Team** and open the bubble beside **Selling unit**.
+- `wt-help-tooltip` adds a short explanation, a guide link or both. Turn on Help in **Team** and open the bubble beside **Selling unit**.
 - `wt-language-chooser` offers the available interface languages. The till uses the default dropdown in Language, sign-in and kitchen menus. Theme keeps its joined buttons. Pass the field label for screen readers. Use `align="start"` on the Language page.
 - `wt-theme-chooser` offers the display themes. See the theme selector beside the language selector near the bottom.
 
