@@ -74,7 +74,8 @@ Recibes unha destas tres respostas:
   aceptou ou non permite enviar rexistros para o teu NIF. Preme **Substitúe o certificado** para
   instalar outro.
 - **Non se puido comprobar**: Waitron non puido ler o ficheiro do certificado, non puido contactar coa
-  AEAT ou recibiu un erro da AEAT. Se a AEAT non respondeu, é posible que rexeitase o certificado.
+  AEAT ou recibiu un erro da AEAT.
+  Tamén pode ocorrer que a AEAT non responda.
 
 A xanela indica cal é o motivo. Se aparece **Valida de novo**, prémeo para repetir a
 comprobación.

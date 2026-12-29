@@ -65,7 +65,8 @@ You get one of three answers:
   accepted by AEAT, or cannot submit records for your tax ID. Select **Replace certificate** to
   install another one.
 - **Could not be checked**: Waitron could not read the certificate file, could not reach AEAT, or got
-  an error from AEAT. If AEAT did not answer at all, it may have refused the certificate.
+  an error from AEAT.
+  AEAT may also leave the check unanswered.
 
 The window says which reason applies. If **Validate again** is shown, select it to
 repeat the check.

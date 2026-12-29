@@ -221,13 +221,12 @@ export function certificateFacts(
     validUntil,
   }: Pick<Extract<CertificateRead, { outcome: "read" }>, "holder" | "validUntil">,
   timeZone: string,
-  expired = false,
 ): TemplateResult {
   const who = [holder.legalName, holder.taxId ?? t("aeat_certificate.no_tax_id")]
     .filter(Boolean)
     .join(" · ");
   return html`<dl class="details">
     ${holder.legalName || holder.taxId ? detailRow(t("aeat_certificate.issued_to"), who) : null}
-    ${detailRow(t("aeat_certificate.valid_until"), expired ? html`<strong style="color: var(--wt-color-danger)">${t("aeat_certificate.expired_on", { date: day(validUntil, timeZone) })}</strong>` : day(validUntil, timeZone))}
+    ${detailRow(t("aeat_certificate.valid_until"), day(validUntil, timeZone))}
   </dl>`;
 }

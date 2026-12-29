@@ -37,7 +37,7 @@ import type {
 import { t, type AeatCertificateKey } from "./strings.js";
 import { certificateDetails, detailFields } from "./certificate-details.js";
 import { answerStyles, answerView, certificateAnswer } from "./certificate-answer.js";
-import { calendarDay } from "./dates.js";
+import { calendarDay, day } from "./dates.js";
 import { exportGuidesHeading, exportGuidesStyles, exportGuidesView } from "./export-guides-view.js";
 import {
   CertificateFields,
@@ -442,6 +442,8 @@ export class AeatCertificateDialog extends LitElement {
             nameDiffers: false,
           }
         : undefined);
+    const until = facts && day(facts.validUntil, this.savedCard!.timeZone);
+    const expired = initial && installed?.stage === "expired";
     const draft = facts
       ? certificateDetails(window.saved, this.#edits, facts)
       : { ...window.saved, ...this.#edits };
@@ -469,8 +471,7 @@ export class AeatCertificateDialog extends LitElement {
                 ${detailRow(window.labels.name, details.legalName)}
                 ${detailRow(t("aeat_certificate.tax_id"), details.taxId)}
               </dl>`
-            : html` ${facts ? certificateFacts(facts, this.savedCard!.timeZone, initial && installed?.stage === "expired") : null}
-              ${
+            : html` ${
                 initial && this.savedCard?.filing
                   ? html`<wt-button
                       data-test="choose-certificate"
@@ -494,6 +495,8 @@ export class AeatCertificateDialog extends LitElement {
               ${detailFields({
                 ...window,
                 details: draft,
+                until,
+                expired,
                 unknownCard: !this.savedCard,
                 read: facts,
                 busy: this.busy,
