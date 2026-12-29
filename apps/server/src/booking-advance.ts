@@ -13,6 +13,7 @@ import {
   orderTableLabels,
   refunds,
   sales,
+  tableExists,
   workingOrders,
   type Transaction,
 } from "@waitron/db";
@@ -172,6 +173,20 @@ export async function prepareBookingReaderPayment(
   return { tableId, bookingDate, partySize };
 }
 
+async function refusePendingReaderPayment(tx: Transaction, bookingId: string) {
+  const [pending] = await tx
+    .select({ id: payments.id })
+    .from(payments)
+    .where(
+      and(
+        eq(payments.bookingId, bookingId),
+        isNull(payments.saleId),
+        inArray(payments.state, ["attempting", "captured", "partially_refunded"]),
+      ),
+    );
+  if (pending) throw new AppError("booking.payments_changed", {});
+}
+
 export async function reserveBookingReaderPayment(
   tx: Transaction,
   deps: BookingAdvanceDeps & { customerBookings?: CustomerBookings },
@@ -207,17 +222,7 @@ export async function reserveBookingReaderPayment(
       throw new AppError("submission.id_reused", { submissionId });
     return { replay: true, paymentRef: saved.paymentRef };
   }
-  const [pending] = await tx
-    .select({ id: payments.id })
-    .from(payments)
-    .where(
-      and(
-        eq(payments.bookingId, bookingId),
-        isNull(payments.saleId),
-        inArray(payments.state, ["attempting", "captured", "partially_refunded"]),
-      ),
-    );
-  if (pending) throw new AppError("booking.payments_changed", {});
+  await refusePendingReaderPayment(tx, bookingId);
   const facts = await prepareBookingReaderPayment(tx, deps, cfg, req);
   await insertAttempting(tx, {
     ...reader,
@@ -540,7 +545,10 @@ export function bookingAdvanceServices(
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
     readBookingPaymentDelivery: async (tx, tableId) =>
       readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),
-    issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),
+    issueBookingAdvance: async (tx, req) => {
+      if (await tableExists(tx, "payments")) await refusePendingReaderPayment(tx, req.bookingId);
+      return issueBookingAdvance(tx, deps, fromDashboard(), req);
+    },
     describeAdvances: (tx, saleIds) => describeAdvances(tx, deps, fromDashboard(), saleIds),
     creditBookingAdvances: (tx, req) => creditBookingAdvances(tx, deps, fromDashboard(), req),
     refuseWaitingAdvances,

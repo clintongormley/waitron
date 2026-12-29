@@ -1,5 +1,5 @@
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { captureAttempting, payments } from "@waitron/payments";
+import { captureAttempting, failAttempting, payments } from "@waitron/payments";
 import { createHash, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -718,6 +718,21 @@ describe("a confirmed booking card payment", () => {
       operatorId: venue.adminId,
     });
     expect(filedInvoiceOf(venue.db, saleId)).toMatchObject({ kind: "F1", total: "9.00" });
+  });
+
+  it("blocks manual recording while the reader is unanswered and allows it after a decline", async () => {
+    const id = await booking(null);
+    const attempt = await charged(id, RECORDED_AT, true);
+    const body = payment({ kind: "ticket" }, "10.00");
+    const before = written();
+    await expect(record(id, body)).resolves.toMatchObject({
+      status: 409,
+      json: { error: { code: "booking.payments_changed" } },
+    });
+    expect(written()).toEqual(before);
+    const [row] = await venue.db.select().from(payments).where(eq(payments.id, attempt.paymentId));
+    await inTx(venue, (tx) => failAttempting(tx, row!));
+    expect((await record(id, body)).status).toBe(201);
   });
 
   it("issues nothing for an unanswered charge or a different booking", async () => {
