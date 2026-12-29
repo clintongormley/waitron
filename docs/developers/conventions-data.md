@@ -1362,7 +1362,7 @@ columns hold the figures it files, and are empty when it files by differences.
 `scripts/corrective-sums.test.ts` holds the rule, and is weaker than its name. It reads non-test
 `.ts` files under `apps/*/src` and `packages/*/src`, leaving out `testing/` folders, one LINE at a
 time, and flags an SQL equality on `corrects_sale_id`, a Drizzle `eq(` or `inArray(` whose
-first argument is a `correctsSaleId` column, and a line containing `ownCorrectivesOf(`. Everything
+first argument is a `correctsSaleId` column, and a line containing `ownCorrectivesOf(` or `ownCorrectivesOfAny(`. Everything
 else passes it: a comparison split across lines, a column reached through an alias the pattern does
 not spell, an `in (…)` list, a column wrapped in a function call, as in `c.id = coalesce(s.restates_sale_id, s.corrects_sale_id)`, `ownCorrectivesOf` imported under another name or passed without being called on that
 line, any other helper it does not recognise, and SQL outside those folders. The `sale_settlements_check_coverage` trigger in

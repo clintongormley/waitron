@@ -151,7 +151,8 @@ with words that say only what failed. Those words supersede P11's next steps._
 _2026-12-28, beside P11: since A2572 the fourth refusal is gone, with its reason `already_moved` and its
 words. A full invoice already moved, or made from a receipt, can go to another customer again, or back to
 the first; the payment stays on the first sale. A payment on account's receipt made a full invoice stays
-refused (`is_advance`)._
+refused (`is_advance`). A booking's payment on account issued as a full invoice from the start, not taken
+off yet, can be moved once, so P18's "stays refused" does not cover it._
 
 **The owner's 25 November answer** ("once we have issued a full invoice … keep with full invoices,
 and not switch back to receipts", CORRECT-FULL-INVOICE design §6, answer 2) and **option "b"** of 28

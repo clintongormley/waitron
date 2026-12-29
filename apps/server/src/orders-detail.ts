@@ -110,7 +110,7 @@ export interface OrderInvoice extends OrderInvoiceReference {
 }
 
 /** A receipt made a full invoice, or a full invoice moved to another customer or invoiced again
- * with the same customer's corrected details. The credit belongs to the original. */
+ * with the same customer's corrected details. The credit cancels the document before it. */
 export interface OrderReissue {
   /** Set when a full invoice was moved to another customer. */
   moved?: true;
