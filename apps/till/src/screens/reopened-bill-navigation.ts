@@ -33,6 +33,7 @@ export class ReopenedBillNavigation {
       this.#showFound();
     };
     this.#close = new PaidBillClose({ requestUpdate }, this.#till());
+    app.app.addController({ hostDisconnected: () => this.session?.stop() });
   }
 
   /** `here`, from the bill's table or receipt: whether this till reopened it. */
