@@ -2181,10 +2181,10 @@ it("words a dish whose station has stopped taking orders, in both languages", ()
 it("words Take off's refusals of a booking's payment in both languages, naming both amounts", () => {
   const params = { advances: "1000.00", mealTotal: "800.00" };
   expect(codeMessage("advance.exceeds_bill", "en", params)).toBe(
-    `The booking's payment (${formatMoney("1000.00", "en")}) is more than this bill (${formatMoney("800.00", "en")}).`,
+    `The payment (${formatMoney("1000.00", "en")}) is more than this bill (${formatMoney("800.00", "en")}).`,
   );
   expect(codeMessage("advance.exceeds_bill", "es", params)).toBe(
-    `El pago de la reserva (${formatMoney("1000.00", "es")}) es mayor que esta cuenta (${formatMoney("800.00", "es")}).`,
+    `El pago (${formatMoney("1000.00", "es")}) es mayor que esta cuenta (${formatMoney("800.00", "es")}).`,
   );
   expect(codeMessage("advance.exceeds_bill", "en", { advances: "1000.00" })).toBe(
     codeMessage("no.such_code", "en"),

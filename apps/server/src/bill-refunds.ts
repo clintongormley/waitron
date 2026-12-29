@@ -1,3 +1,4 @@
+import { checkGuestRefund } from "./guest-advance-refund.js";
 import { randomUUID } from "node:crypto";
 import { correctionPaymentSales } from "./correction-payments.js";
 import { type CorrectionRead, refuseWhileCorrectionOpen } from "./invoice-correction-legs.js";
@@ -358,15 +359,6 @@ async function readRefundSubject(
 }
 
 /**
- * Give back money from a payment of an open, placed or settled bill, under {@link refundNeedsOf}'s
- * answer; it may leave the bill owing (O14). The sale covers its tender, while the day close's extra stays on the payment. When a refund leaves an unsettled bill exactly paid, issue it or settle its receipt, or
- * close it if it was reopened.
- *
- * Keyed by `submissionId` across the whole bill (design §5.1): the same refund again answers that
- * refund as it stands now, marked `replayed`, and writes nothing, except that a card refund still
- * pending is resumed, and its answer is not marked; the id with another
- * request, of another payment, or naming one of the bill's payments is `submission.id_reused`.
- *
  * Cash and staff-confirmed standalone-terminal refunds are completed in this transaction. A
  * connected card refund is written `pending` before its provider is asked (design §6b), and the
  * bill is locked until the evidence settles it.
@@ -463,6 +455,12 @@ export async function refundPayment(
           (await correctionPaymentSales(tx, finalSale)).some(
             (sale) => sale.saleId === advanceSaleId && sale.advance?.standing === false,
           );
+        const guestAdvance =
+          earlier.refund === undefined &&
+          !advanceBalance &&
+          (await checkGuestRefund(tx, workingOrderId, advanceSaleId)) &&
+          advanceExcess &&
+          !dashboard;
         const reopenedAdvance =
           advanceExcess && !backedOutExcess && (await isReopenedIn(tx, null, workingOrderId));
         // Giving back no more than this leaves the closed bill's own receipt right.
@@ -474,6 +472,7 @@ export async function refundPayment(
           advanceSaleId !== null &&
           !req.keptTip &&
           advanceCorrectionId === undefined &&
+          !guestAdvance &&
           !reopenedAdvance &&
           !closedExcess &&
           !backedOutExcess
@@ -619,14 +618,14 @@ export async function refundPayment(
             : await refundParentOf(tx, paymentId, req.keptTip);
         if (parent.kind === "tender") {
           const correction =
-            (reopenedAdvance || closedExcess) && parent.saleId === advanceSaleId
+            (guestAdvance || reopenedAdvance || closedExcess) && parent.saleId === advanceSaleId
               ? await openReopenedAdvanceCorrection(
                   tx,
                   deps,
                   cfg,
                   saleId(parent.saleId),
                   {
-                    submissionId: randomUUID(),
+                    submissionId: guestAdvance ? req.submissionId : randomUUID(),
                     gross: decimal(req.appliedAmount),
                     reason: tenderRefundReason(req, cfg.locale),
                   },
@@ -651,7 +650,7 @@ export async function refundPayment(
             cashInstead || payment.method === "booking_advance",
             correction,
           );
-          const correctionId = closedExcess ? correction?.correction.id : undefined;
+          const correctionId = guestAdvance || closedExcess ? correction?.correction.id : undefined;
           if (refund.state === "completed") {
             if (correctionId !== undefined)
               await fileCorrectionIn(

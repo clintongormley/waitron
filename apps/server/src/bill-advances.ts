@@ -1,3 +1,4 @@
+import { hasInvoice } from "./sent-order-open.js";
 import { refundableOf } from "./bill-balance.js";
 import { advancesTakenOff, readPaymentRows } from "./bill-payment-rows.js";
 import { refundsOfPayments } from "./closed-bill-money.js";
@@ -7,7 +8,7 @@ import { deliverCustomerReceipt, type CustomerPaymentConfig } from "./bill-payme
 import type { BillPaymentMethod } from "./bill-payment-method.js";
 import { paymentStaffId } from "./request-config.js";
 import "./errors.js";
-import { and, eq, inArray, sql } from "drizzle-orm";
+import { and, eq, inArray, ne, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import {
   billAdvances,
@@ -476,8 +477,13 @@ export async function refuseBelowAdvances(
     }
     if (edit === "adjustment") return;
   }
+  const guests = await guestAdvancesBeforeIssue(tx, billId);
+  const protectedCredits =
+    guests.size === 0 || (await advanceWithOpenCorrection(tx, billId))
+      ? credits
+      : credits.filter((credit) => !guests.has(credit.saleId));
   const credited = subtractDecimal(
-    sumDecimals(credits.map((credit) => credit.gross)),
+    sumDecimals(protectedCredits.map((credit) => credit.gross)),
     sumDecimals([...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO)),
   );
   const excess = subtractDecimal(credited, remaining);
@@ -487,6 +493,24 @@ export async function refuseBelowAdvances(
     advances: money(credited),
     excess: money(excess),
   });
+}
+
+// Reopening a printed bill can move the payment to a new order. Its advance stays on the original.
+export async function guestAdvancesBeforeIssue(tx: Transaction, billId: string) {
+  if (await hasInvoice(tx, billId)) return new Set<string>();
+  const guests = await tx
+    .select({ id: billAdvances.advanceSaleId })
+    .from(billAdvances)
+    .innerJoin(billPayments, eq(billPayments.id, billAdvances.billPaymentId))
+    .where(
+      and(
+        eq(billAdvances.workingOrderId, billId),
+        eq(billPayments.workingOrderId, billId),
+        ne(billPayments.method, "booking_advance"),
+        eq(billPayments.state, "received"),
+      ),
+    );
+  return new Set(guests.map((row) => row.id));
 }
 
 /** The payment of the advance `saleId` and the bill it is on; undefined when `saleId` is no advance. */

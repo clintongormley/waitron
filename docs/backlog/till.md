@@ -31,14 +31,14 @@ refund windows, including an open correction.
 On a till with no drawer, when it cannot take the cash from another, Cash is offered for money in a waiter's float and then refused. The box knows which cash is in a float
 (`billPayments.waiterFloatId`) and could mark it, so the till greys Cash (A2456).
 Owner, 2 December 2026: rebuild the rest on the simpler design. A bill or Counter order may be
-overpaid. Offer Refund and Keep as tip when cancelling. The server still needs to connect refunds to the
-[advance corrections](../superpowers/plans/2026-12-08-f-overpaid-advance-correction.md)
-and deliver both receipts. Find a bill
+overpaid. Offer Refund and Keep as tip when cancelling. Before first issue, Refund corrects a [guest’s advance](../superpowers/plans/2026-12-29-f-advance-refund-3b.md) and issues the paid bill if the dishes have been sent and some of the advance remains. After a full refund on a free meal, staff close the bill.
+If a card refund succeeds but the bill needs customer details, the correction waits with a filing alert until staff add the customer and filing runs again.
+Find a bill
 keeps one results list with an Overpaid filter (owner, 7 December 2026).
 Owner, 20 December 2026: The Overpaid filter lists kept tips as Tip rows.
 The owner can refund a tip in cash, to the card or outside Waitron from there the next morning. In cash or outside Waitron, a kept tip needs Give cash refunds
 whatever the day. See [§13](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md#13-keep-as-tip-on-every-bill-20-december-2026).
-Remove the last-dish and below-advance refusals. PR 4c
+Remove the last-dish refusal. Booking payments still limit edits before issue. PR 4c
 (#4998) is set aside. The party bills read measures a bill's `overpaid` against its total, even
 on a printed bill a correction has changed since: the till's bill heading and switcher then show
 the wrong "Overpaid" figure, and the cancel prompt's "paid €X" (`paidOn`) leaves the overpayment
@@ -50,10 +50,8 @@ It also leaves out what a refund left owing on a settled or reopened bill, which
 read does count.
 A reopened bill can come to less than an advance on it, and is then listed. Refund clears it, and
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
-`apps/server/src/bill-balance.ts`). Keep as tip is refused (`bill.below_advances`) while part of the
-extra lies in the advance. The day close closes such a bill (A2397), and Refund on the closed bill
-then covers the advance's part too (A2546). Still to build: Keep as tip for the whole extra (owner,
-26 December 2026, 13:18).
+`apps/server/src/bill-balance.ts`). Keep as tip includes the guest’s advance and the booking payment.
+The day close closes such a bill (A2397), and Refund on the closed bill then covers the advance’s part too (A2546).
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 

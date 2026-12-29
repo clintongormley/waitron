@@ -1,3 +1,4 @@
+import { refundParentOf } from "./refund-parent.js";
 import { and, eq, isNull } from "drizzle-orm";
 import { saleSettlements, sales, workingOrders, type Transaction } from "@waitron/db";
 import { AppError, hasCode } from "@waitron/shared";
@@ -13,7 +14,7 @@ import "./errors.js";
 
 type StoredCorrection = Pick<
   InvoiceCorrectionRow,
-  "id" | "originalSaleId" | "createdAt" | "state" | "gross"
+  "id" | "originalSaleId" | "createdAt" | "state" | "gross" | "submissionId"
 >;
 
 /** The ticket that took the advance `saleId` off: when it was issued, and its bill while that is
@@ -110,7 +111,24 @@ export async function approvalOfRefunds(
   const { id, originalSaleId, gross } = correction;
   const ticket = await ticketTakingOff(tx, originalSaleId);
   const bill = await billOfAdvance(tx, originalSaleId);
-  if (ticket === undefined || bill === undefined) return undefined;
+  if (bill === undefined) return undefined;
+  if (ticket === undefined) {
+    const parent = await refundParentOf(tx, bill.billPaymentId);
+    if (parent.kind !== "tender" || parent.saleId !== originalSaleId) return undefined;
+    const { refunds } = await readCorrectionLegs(tx, id);
+    if (
+      !refunds.some(
+        (one) =>
+          one.tenderId === parent.tenderId &&
+          one.submissionId === correction.submissionId &&
+          one.state === "completed" &&
+          one.appliedAmount === gross &&
+          one.tipAmount === 0,
+      )
+    )
+      return undefined;
+    return { advanceCorrectionId: id, billPaymentId: bill.billPaymentId };
+  }
   if (ticket.unpaidBillId === null) {
     const [{ status } = { status: undefined }] = await tx
       .select({ status: workingOrders.status })

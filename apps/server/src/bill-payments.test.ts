@@ -640,18 +640,6 @@ describe("the writers with no route of their own", () => {
         revision: order!.revision,
       });
 
-    if (ownReceipt) {
-      await expect(save()).rejects.toMatchObject({
-        code: "bill.below_advances",
-        params: { workingOrderId: billId, advances: "25.00", excess: "4.00" },
-      });
-      expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
-        status: "open",
-        total: "46.00",
-        outstanding: "21.00",
-      });
-      return;
-    }
     expect(await save()).toBe(order!.revision + 1);
     expect(await inTx((tx) => readBillBalance(tx, billId, { now: new Date() }))).toMatchObject({
       status: "open",

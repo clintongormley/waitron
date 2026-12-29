@@ -230,7 +230,7 @@ describe("Take off", () => {
 
     await vi.waitFor(() =>
       expect(text(root(el).querySelector("[data-take-off-refusal]"))).toBe(
-        `The booking's payment (${money("1000.00")}) is more than this bill (${money("800.00")}).`,
+        `The payment (${money("1000.00")}) is more than this bill (${money("800.00")}).`,
       ),
     );
     expect(root(el).querySelector("[data-take-off-question]")).toBeNull();

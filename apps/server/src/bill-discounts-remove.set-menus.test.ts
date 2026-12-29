@@ -331,31 +331,28 @@ async function fileAdvance(billId: string, amount: string) {
   );
 }
 
-// The Daily that taking the Hake's own 10% off puts it back in costs less than the €15.00 advance.
-it("refuses replacing the Hake's own 10% when the regrouped bill would fall below a filed advance", async () => {
+it("replaces the Hake's own 10% when the regrouped bill would fall below a filed advance", async () => {
   const billId = await billOf(["Soup", "Hake"]);
   await give(billId, await lineOf(billId, "Hake"), tenPercent);
   const [ten] = await held(billId);
   await fileAdvance(billId, "15.00");
 
-  await expect(
-    give(billId, null, { ...tenPercent, replacesDiscountId: ten!.id }),
-  ).rejects.toMatchObject({ code: "bill.below_advances" });
-
-  expect(await shown(billId)).toBe("20.40");
-  expect(await held(billId)).toMatchObject([{ id: ten!.id }]);
+  await give(billId, null, { ...tenPercent, replacesDiscountId: ten!.id });
+  expect(await shape(billId)).toEqual(daily);
+  expect(await shown(billId)).toBe("12.60");
+  expect(await held(billId)).toMatchObject([{ workingOrderId: billId, lineId: null }]);
 });
 
-it("refuses removing the Hake's own 10% when the regrouped bill would fall below a filed advance", async () => {
+it("removes the Hake's own 10% when the regrouped bill would fall below a filed advance", async () => {
   const billId = await billOf(["Soup", "Hake"]);
   await give(billId, await lineOf(billId, "Hake"), tenPercent);
   const [ten] = await held(billId);
   await fileAdvance(billId, "15.00");
 
-  await expect(remove(billId, ten!.id)).rejects.toMatchObject({ code: "bill.below_advances" });
-
-  expect(await shown(billId)).toBe("20.40");
-  expect(await held(billId)).toMatchObject([{ id: ten!.id }]);
+  await remove(billId, ten!.id);
+  expect(await shape(billId)).toEqual(daily);
+  expect(await shown(billId)).toBe("14.00");
+  expect(await held(billId)).toEqual([]);
 });
 
 it("keeps a Soup in the Daily when its Bread is given Free, where Free on the Soup itself takes it out", async () => {

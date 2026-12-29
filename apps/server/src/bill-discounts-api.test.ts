@@ -588,34 +588,19 @@ describe("a part-paid bill with held discounts", () => {
       expect(await held(billId)).toEqual(discounts);
 
       const cancel = () => inTx(venue, (tx) => cancelItemForTest(tx, venue.cfg, billId, 1));
-      if (ownReceipt) {
-        const refusal = {
-          code: "bill.below_advances",
-          params: {
-            workingOrderId: billId,
-            advances: "5.00",
-            excess: "2.00",
-          },
-        };
-        expect(preview).toEqual({ status: 409, json: refusal });
-        await expect(cancel()).rejects.toMatchObject(refusal);
-        expect(await rowsOf(venue, billId)).toEqual(lines);
-        expect(await shown(billId)).toBe("15.00");
-      } else {
-        expect(preview).toMatchObject({
-          status: 200,
-          json: { billTotal: { before: "15.00", after: "3.00" }, reduction: "12.00" },
-        });
-        await cancel();
-        expect(
-          await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() })),
-        ).toMatchObject({
-          status: "open",
-          total: "3.00",
-          received: "5.00",
-          overpaid: "2.00",
-        });
-      }
+      expect(preview).toMatchObject({
+        status: 200,
+        json: { billTotal: { before: "15.00", after: "3.00" }, reduction: "12.00" },
+      });
+      await cancel();
+      expect(
+        await inTx(venue, (tx) => readBillBalance(tx, billId, { now: new Date() })),
+      ).toMatchObject({
+        status: "open",
+        total: "3.00",
+        received: "5.00",
+        overpaid: "2.00",
+      });
       expect(await held(billId)).toEqual(discounts);
     },
   );

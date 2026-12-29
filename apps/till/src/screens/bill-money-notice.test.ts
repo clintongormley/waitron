@@ -205,6 +205,28 @@ describe("bill money notices", () => {
     expect(asked).toEqual(["keep 5.00 as tip"]);
   });
 
+  it("offers both actions on a guest advance before the bill has its own receipt", () => {
+    const own = { ...paymentOf({ applied: "50.00", tendered: "50.00" }), hasTicket: true as const };
+    const asked = overpaid({
+      balance: balance({
+        refundDestinations: {
+          overpaid: [
+            { method: "cash", paymentId: own.id, maximum: "10.00", available: true, reason: null },
+          ],
+          keptTip: [],
+        },
+        payments: [own],
+        total: "40.00",
+        received: "50.00",
+        outstanding: "-10.00",
+        overpaid: "10.00",
+      }),
+    });
+    host.querySelector<HTMLElement>("[data-give-back]")!.click();
+    host.querySelector<HTMLElement>("[data-keep-as-tip]")!.click();
+    expect(asked).toEqual(["give back 10.00", "keep 10.00 as tip"]);
+  });
+
   it("offers both actions on a bill paid over its total in cash only", () => {
     overpaid({
       balance: balance({ payments: [paymentOf({ applied: "15.00", tendered: "15.00" })] }),
