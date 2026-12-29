@@ -1076,14 +1076,9 @@ it("marks that record's refusal alert handled, and no other alert", async () => 
 it("ends the warning about a record AEAT accepted with errors when its correction closes the case", async () => {
   const decision = await acceptedDescriptionDecision();
   const params = { registroId: decision.registroId as string, codigo: 2000, mensaje: "" };
-  await withTransaction(suite.db, (tx) =>
-    recordIncident(tx, {
-      origin: jobOrigin("fiscal_filing"),
-      severity: "warning",
-      detectedAt: NOW,
-      error: new AppError("fiscal.aceptado_con_errores", params),
-    }),
-  );
+  const error = new AppError("fiscal.aceptado_con_errores", params);
+  const found = { origin: jobOrigin("fiscal_filing"), severity: "warning" as const, error };
+  await withTransaction(suite.db, (tx) => recordIncident(tx, { ...found, detectedAt: NOW }));
   expect((await sendUnder(BOTH_OUTCOMES, decision)).status).toBe(200);
   expect(await suite.db.select().from(incidents)).toMatchObject([{ acknowledgedBy: personId }]);
 });

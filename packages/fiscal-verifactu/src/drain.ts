@@ -30,7 +30,6 @@ import type { FacturaParams, LineaParams, Operacion } from "./errors.js";
 import {
   openAcceptedWithErrorsCase,
   openFilingCase,
-  type FilingCase,
   type FilingCaseCause,
 } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
@@ -1199,8 +1198,6 @@ async function applyOutcome(
         result,
       );
       await openCase(tx, row, "fiscal.registro_rechazado", linea, csv, now);
-      // Another box may already have put this record right.
-      await closePutRightCases(tx, now, row.id);
       result.recordsHalted += 1;
       return;
     }
@@ -1249,7 +1246,8 @@ async function settleAcceptedWithErrors(
   result.recordsAccepted += 1;
 }
 
-/** The case a person decides, opened in the same transaction as the outcome. */
+/** Opens the record's case in the same transaction as the outcome, and ends it at once where another
+ * box already put the record right. */
 async function openCase(
   tx: Transaction,
   row: DueRow,
@@ -1257,8 +1255,8 @@ async function openCase(
   linea: RespuestaLinea,
   csv: string | null,
   now: Date,
-): Promise<FilingCase> {
-  return openFilingCase(tx, {
+): Promise<void> {
+  await openFilingCase(tx, {
     registroId: row.id,
     cause,
     evidence: {
@@ -1268,6 +1266,7 @@ async function openCase(
     },
     now,
   });
+  await closePutRightCases(tx, now, row.id);
 }
 
 type UnknownAnswer = Omit<ErrorParams["fiscal.estado_desconocido"], "registroId" | "csv">;
