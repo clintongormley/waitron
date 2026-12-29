@@ -8,7 +8,7 @@ import {
   guestTableOrders,
   type Transaction,
 } from "@waitron/db";
-import { isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
+import { ne, isNull, notExists, sql, inArray, and, eq, or, isNotNull } from "drizzle-orm";
 
 // Staff keep the order link for the phone’s payment result, without holding the bill for checkout.
 export const guestControlsPayment = sql`${guestTableOrders.reason} is not 'staff'`;
@@ -104,7 +104,20 @@ export async function abandonUnusedSeat(
   if (abandoned) await bumpPartyRevision(tx, partyId);
 }
 
-export function unusedSeat(
+function unusedSeat(
+  tx: Transaction,
+  partyId: string,
+  pending: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  return and(
+    firstRoundSeat(tx, partyId, pending),
+    notExists(
+      tx.select().from(billPayments).where(eq(billPayments.workingOrderId, workingOrders.id)),
+    ),
+  );
+}
+
+export function firstRoundSeat(
   tx: Transaction,
   partyId: string,
   pending: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
@@ -142,6 +155,16 @@ export function unusedSeat(
         .from(orderDrafts)
         .where(and(eq(orderDrafts.billId, bill.id), eq(orderDrafts.state, "open"))),
     ),
-    notExists(tx.select().from(billPayments).where(eq(billPayments.workingOrderId, bill.id))),
+    notExists(
+      tx
+        .select()
+        .from(billPayments)
+        .where(
+          and(
+            eq(billPayments.workingOrderId, bill.id),
+            or(ne(billPayments.method, "booking_advance"), ne(billPayments.state, "received")),
+          ),
+        ),
+    ),
   );
 }

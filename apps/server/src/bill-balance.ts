@@ -660,19 +660,31 @@ export async function readBillBalance(
   const funds = fundsOf(workingOrderId, totalAtPay, current);
   const alreadyRefunded = reopened && money(centsToDecimal(reopened.handedBack));
   const owed = (closed ?? reopened)?.owed;
-  const received =
+  const appliedMoney =
     owed === undefined ? funds.received : subtractDecimal(funds.total, centsToDecimal(owed));
+  // An unissued bill has no tender for the phone charge held after a sell-out.
+  // Show the unreturned hold as paid without applying it to any dishes.
+  const unissuedHold =
+    order.status === "open" && !issued && current.some(({ row }) => row.held > 0)
+      ? await undecidedPayments(tx, workingOrderId, Infinity)
+      : [];
+  const received = addDecimal(
+    appliedMoney,
+    centsToDecimal(unissuedHold.reduce((sum, move) => sum + move.cents, 0)),
+  );
   const outstanding = subtractDecimal(subtractDecimal(funds.total, received), funds.reserved);
   const liveExcess = Math.max(0, -decimalToCents(outstanding) - (issued ? 0 : inReceipts));
   const undecided =
-    rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
-      ? await undecidedPayments(
-          tx,
-          workingOrderId,
-          order.status === "open" ? liveExcess : undefined,
-          closed?.own,
-        )
-      : [];
+    order.status === "open" && !issued
+      ? unissuedHold
+      : rows.some((row) => row.held > 0) && (order.status === "settled" || order.status === "open")
+        ? await undecidedPayments(
+            tx,
+            workingOrderId,
+            order.status === "open" ? liveExcess : undefined,
+            closed?.own,
+          )
+        : [];
   const heldTotal = undecided.reduce((sum, move) => sum + move.cents, 0);
   const mealExtra = order.status === "settled" ? liveExcess : liveExcess - heldTotal;
   const overpaid = order.status === "abandoned" ? ZERO : centsToDecimal(heldTotal + mealExtra);
