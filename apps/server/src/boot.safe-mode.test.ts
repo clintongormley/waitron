@@ -1,0 +1,68 @@
+import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { openFreshManagementSession } from "@waitron/identity/test/fixtures.js";
+import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
+import { randomUUID } from "node:crypto";
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+import { expect, it, vi } from "vitest";
+import {
+  ephemeralServerFixture,
+  withTradingBootServer,
+} from "./testing/ephemeral-server-fixture.js";
+import { setupVenue } from "./testing/venue-fixtures.js";
+
+vi.mock("@hono/node-server", async () => {
+  const { ephemeralHttpMock } = await import("./testing/ephemeral-listener.js");
+  return ephemeralHttpMock();
+});
+
+const { startServer, httpPort } = ephemeralServerFixture();
+const suite = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
+
+it.each([true, false])(
+  "safe mode belongs to this box (%s) and leaves saved modules on",
+  async (own) => {
+    const { cfg } = await setupVenue(suite.db);
+    const { token } = await openFreshManagementSession(suite.db, "admin");
+    const marker = JSON.stringify({
+      nodeId: own ? cfg.nodeId : randomUUID(),
+      startedAt: new Date().toISOString(),
+    });
+    let file: string;
+    await withTradingBootServer(
+      {
+        db: suite.db,
+        nodeId: cfg.nodeId,
+        scratchPrefix: "boot-safe-mode-",
+        httpPort,
+        start: async (env) => {
+          file = join(env.WAITRON_STATE_DIR!, "safe-mode.json");
+          await writeFile(file, marker);
+          return startServer(env, env);
+        },
+      },
+      async (base) => {
+        const response = await fetch(base + "/management-api/modules", {
+          headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
+        });
+        expect(response.status).toBe(200);
+        expect
+          .soft(await response.json())
+          .toEqual(
+            expect.arrayContaining(
+              ["bookings", "payments"].map((id) =>
+                expect.objectContaining({ id, enabled: true, applied: !own }),
+              ),
+            ),
+          );
+        const bookings = await fetch(base + "/management-api/bookings?date=2026-12-29", {
+          headers: { cookie: MANAGEMENT_COOKIE + "=" + token },
+        });
+        expect.soft(bookings.status).toBe(own ? 404 : 200);
+        if (own) expect(await readFile(file, "utf8")).toBe(marker);
+        else await expect(readFile(file)).rejects.toMatchObject({ code: "ENOENT" });
+      },
+    );
+  },
+);

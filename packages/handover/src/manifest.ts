@@ -344,6 +344,12 @@ export const NODE_LOCAL_MANIFEST: readonly NodeLocalManifestRow[] = [
     treatment: "Not carried: recovery progress belongs to each box",
   },
   {
+    item: "safe-mode.json",
+    where: "state",
+    class: "destination-owned",
+    treatment: "Each box starts in safe mode only at its own administrator's request",
+  },
+  {
     item: "start-reports.json",
     where: "state",
     class: "destination-owned",

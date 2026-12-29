@@ -56,6 +56,14 @@ it("a reset deletes the name chosen in setup, and no backup carries it", () => {
   ).toMatchObject({ kind: "file", reset: "deleted", backup: { exclude: expect.any(String) } });
 });
 
+it("a reset ends safe mode and a backup never carries it to another box", () => {
+  expect(layout.STATE_LAYOUT.find((entry) => entry.name === "safe-mode.json")).toMatchObject({
+    kind: "file",
+    reset: "deleted",
+    backup: { exclude: expect.any(String) },
+  });
+});
+
 it("every constant is in the table", () => {
   const names = layout.STATE_LAYOUT.map((entry) => entry.name);
   const suffixes = new Set([

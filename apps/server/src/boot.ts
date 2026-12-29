@@ -45,6 +45,7 @@ import { mountCloudPublic } from "./cloud-remote.js";
 import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
+import { inSafeMode } from "./safe-mode.js";
 import { createCloudBootConnection, cloudVenueSettings } from "./cloud-boot-connection.js";
 import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { cloudMove } from "./cloud-handover-box.js";
@@ -1594,6 +1595,12 @@ async function bootServer(
   const backupTurns = createTurns();
   let stopReplaced: (evidence: Replacement) => Promise<void> = () =>
     Promise.reject(new Error("replacement stop is not ready"));
+  const safeMode = await inSafeMode(config.stateDir, node.nodeId);
+  // Handover, exports and backups still need every saved module's data.
+  const running = safeMode
+    ? enabledAtStart.filter(({ name }) => name !== "bookings" && name !== "payments")
+    : enabledAtStart;
+  const paymentsEnabled = running.some((module) => module.name === "payments");
   const cloudConnection = createCloudBootConnection(
     config,
     cloudOrigin,
@@ -1752,7 +1759,7 @@ async function bootServer(
         boxAddresses,
         venueLocale,
         onboardingIntent: config.onboardingIntent,
-        modules: enabledAtStart.map((module) => module.name),
+        modules: running.map((module) => module.name),
         credentialKeyRing: ring,
         rpId: config.managementRpId,
         origin: config.managementOrigin,
@@ -1904,11 +1911,7 @@ async function bootServer(
     log,
   );
   const { contentLanguageRules, contentLanguageNote } = await readVenueContentLanguagePolicy(db);
-  const cardSimulator = buildCardProvider(
-    db,
-    config.onboardingIntent,
-    enabledAtStart.some((module) => module.name === "payments"),
-  );
+  const cardSimulator = buildCardProvider(db, config.onboardingIntent, paymentsEnabled);
   // One pool, shared by the pay route and the payments management surface below, so a reader added
   // or a credential rotated there evicts the exact provider the next sale uses.
   const cardPool =
@@ -1958,7 +1961,7 @@ async function bootServer(
     sweepOwners(tradingContext.nodeId, readSingletonRole(), takenOverFrom);
   const customerSearch = await venueCustomerSearch({
     db,
-    moduleSources: enabledSearchSources(enabledAtStart),
+    moduleSources: enabledSearchSources(running),
     runner: jobRunner,
     log,
   });
@@ -1975,9 +1978,9 @@ async function bootServer(
       liveEvents,
       clock: tillClock,
       cfg: tradingContext,
-      floorAnnotators: enabledFloorAnnotators(enabledAtStart),
-      bookingPayments: enabledBookingPayments(enabledAtStart),
-      customerBookings: enabledCustomerBookings(enabledAtStart),
+      floorAnnotators: enabledFloorAnnotators(running),
+      bookingPayments: enabledBookingPayments(running),
+      customerBookings: enabledCustomerBookings(running),
       tableRemovals,
       customerSearch,
       secureCookies,
@@ -1985,7 +1988,7 @@ async function bootServer(
       collectionOwners,
       refundSimulator: cardSimulator,
       pool: cardPool,
-      paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+      paymentsEnabled,
       modeUnknown: config.onboardingIntent === undefined,
       takesOnlinePayments: config.onboardingIntent === "live",
       disk: diskFull,
@@ -2348,7 +2351,7 @@ async function bootServer(
               // The waiting start alone: its words say devices are awaited, untrue during a set.
               startClockWaits,
             },
-            enabledAtStart,
+            running,
           ),
           deviceSources: oneDeviceNoticeSources({
             printers: printerNotices,
@@ -2406,7 +2409,7 @@ async function bootServer(
           ? {}
           : { onboardingIntent: config.onboardingIntent }),
         readerCheckStopping: AbortSignal.any([handoverGate.closed, printStop.signal]),
-        paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+        paymentsEnabled,
         providers: CARD_PROVIDERS,
         simulator: cardSimulator,
         attendance: attendanceRecorder,
@@ -2423,7 +2426,7 @@ async function bootServer(
       modules: availableModules,
       isPrimary: () => holders.singletonRole.current === "primary",
       migrationsRoot: config.migrationsRoot,
-      enabled: enabledAtStart.map((module) => module.name),
+      enabled: running.map((module) => module.name),
       providers: CARD_PROVIDERS,
     },
     log,
@@ -2485,7 +2488,7 @@ async function bootServer(
       venueLocale,
       credentialKeyRing: ring,
       tableRemovals,
-      paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+      paymentsEnabled,
       invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
       tableCodeCloud: cloudConnection && {
         isPrimary: cloudPrimary,
@@ -2611,7 +2614,7 @@ async function bootServer(
     phonePaymentAvailable: (tx) =>
       phonePaymentAvailable(tx, {
         log,
-        paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+        paymentsEnabled,
         invoiceEmailAvailable: paidMail.invoiceEmailAvailableIn,
       }),
     recordGeneration: moduleRecordGeneration({
@@ -2689,7 +2692,7 @@ async function bootServer(
     },
     log,
   );
-  for (const m of enabledAtStart) m.routes?.mount(app, routeCtx, log);
+  for (const m of running) m.routes?.mount(app, routeCtx, log);
   // `dataNodeId`, not this node's own id: see its declaration above.
   mountReportApi(
     app,
@@ -2743,7 +2746,7 @@ async function bootServer(
       devMode: config.devMode,
       deviceChooserEnabled,
       invoiceEmailAvailable: paidMail.invoiceEmailAvailable,
-      customerBookings: enabledCustomerBookings(enabledAtStart),
+      customerBookings: enabledCustomerBookings(running),
       customerFind: { customerSearch, bookingAdvances: routeCtx.core.bookingAdvances },
     },
     log,
@@ -2752,7 +2755,7 @@ async function bootServer(
     app,
     {
       ...documentDeps,
-      customerBookings: enabledCustomerBookings(enabledAtStart),
+      customerBookings: enabledCustomerBookings(running),
       bookingAdvances: routeCtx.core.bookingAdvances,
       now,
     },
@@ -2810,7 +2813,7 @@ async function bootServer(
       onboardingIntent: config.onboardingIntent,
       simulatedCardPayments: cardSimulator !== undefined,
       changePosition: () => liveEvents.position,
-      modules: enabledAtStart.map((m) => m.name),
+      modules: running.map((m) => m.name),
       credentialKeyRing: ring,
       rpId: config.managementRpId,
       origin: config.managementOrigin,
@@ -3101,7 +3104,7 @@ async function bootServer(
     }),
   );
   const emailNoticeLog = createStaffNoticeLog(log);
-  const emailNoticeSources = enabledStaffNoticeSources(enabledAtStart);
+  const emailNoticeSources = enabledStaffNoticeSources(running);
   const readModuleNotices = async () => {
     const reading = emailNoticeLog.begin();
     const read = await readStaffNoticesInTurns(
@@ -3247,7 +3250,6 @@ async function bootServer(
   jobRunner.add(refusedCorrectionJob(routeCtx, nodeBackend, clockWatch, filesRecords, log));
   monthCloseClockUnconfirmed = () => startClockHolds() || clockWatch.hasUncheckedJump();
   if (workforceEnabled) jobRunner.wake("attendance.end_of_day");
-  const paymentsEnabled = enabledAtStart.some((module) => module.name === "payments");
   const translationContext = translationContextFor({
     venueLocale,
     contentLanguageRules,
@@ -3308,7 +3310,7 @@ async function bootServer(
       }),
     );
   }
-  const alertRegistry = venueAlertRegistry(enabledAtStart, serverAlertSources, config);
+  const alertRegistry = venueAlertRegistry(running, serverAlertSources, config);
   mountAlertsApi(app, { db, registry: alertRegistry, now }, log);
   mountDiskStopApi(app, { db, disk: diskFull }, log);
 
@@ -3407,10 +3409,7 @@ async function bootServer(
   };
   const diskUsageCache = createTtlCache<DiskUsage>({ ttlMs: 60_000, now });
   const pageNoticeLog = createStaffNoticeLog(log);
-  const pageNoticeSources = deviceNoticeSources(
-    { disk: diskFull, space: freeSpace },
-    enabledAtStart,
-  );
+  const pageNoticeSources = deviceNoticeSources({ disk: diskFull, space: freeSpace }, running);
   mountBoxHealthApi(
     app,
     {
@@ -3565,7 +3564,7 @@ async function bootServer(
       ...cloudReportOptions,
       nodeId: node.nodeId,
       release,
-      paymentsEnabled: enabledAtStart.some((module) => module.name === "payments"),
+      paymentsEnabled,
       isPrimary: cloudPrimary,
       diskFull,
       now,
@@ -3953,7 +3952,7 @@ async function bootServer(
         tables: {
           removals: tableRemovals,
           ring,
-          annotators: enabledFloorAnnotators(enabledAtStart),
+          annotators: enabledFloorAnnotators(running),
           ...seams.guestOrder.tables,
         },
       },
