@@ -5,13 +5,14 @@ import {
   and,
   asc,
   eq,
+  exists,
   getTableColumns,
   inArray,
   sql,
   type InferSelectModel,
   type SQL,
 } from "drizzle-orm";
-import { tableInService, diningTables, type Transaction } from "@waitron/db";
+import { billAdvances, tableInService, diningTables, type Transaction } from "@waitron/db";
 import { AppError, bookingPartyName, isValidGuestCount, type Decimal } from "@waitron/shared";
 import type {
   BookingAdvanceServices,
@@ -469,12 +470,40 @@ function outcomeOf(by: BookingCloser): "kept" | "given_back" {
 /** Every status Cancel closes from, which includes No-show's. */
 const CANCELLABLE: readonly (typeof bookings.$inferSelect)["status"][] = ["booked", "seated"];
 
+function linkedPayment(tx: Transaction) {
+  return exists(
+    tx
+      .select({ id: bookingAdvances.id })
+      .from(bookingAdvances)
+      .innerJoin(billAdvances, eq(billAdvances.advanceSaleId, bookingAdvances.advanceSaleId))
+      .where(
+        and(
+          eq(bookingAdvances.bookingId, bookings.id),
+          eq(billAdvances.workingOrderId, bookings.tabId),
+        ),
+      ),
+  );
+}
+
+export async function completeSeatedBill(tx: Transaction, billId: string): Promise<void> {
+  await tx
+    .update(bookings)
+    .set({ status: "completed" })
+    .where(and(eq(bookings.tabId, billId), eq(bookings.status, "seated"), linkedPayment(tx)));
+}
+
 export async function cancelBooking(
   tx: Transaction,
   id: string,
   by: BookingCloser,
 ): Promise<ClosedPayment[]> {
   const outcome = outcomeOf(by);
+  const linked = await tx
+    .select({ id: bookings.id })
+    .from(bookings)
+    .where(and(eq(bookings.id, id), linkedPayment(tx)))
+    .get();
+  if (linked) throw new AppError("booking.invalid_transition", { bookingId: id });
   await advanceStatus(tx, id, CANCELLABLE, "cancelled");
   return closeWithPayments(tx, id, by, outcome);
 }

@@ -1,3 +1,6 @@
+import { bookings } from "@waitron/bookings";
+import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { bookingAdvanceServices } from "./booking-advance.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { billlessSale } from "./testing/order-venue.js";
 import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
@@ -567,6 +570,39 @@ describe("issueBillAtClose", () => {
       }
     },
   );
+
+  it("completes a seated booking when the day ends with the balance unpaid", async () => {
+    const { tabId, tableId } = await seatedWith(venue, "Red wine bottle");
+    const day = venueToday();
+    const bookingId = randomUUID();
+    await venue.db.insert(bookings).values({
+      id: bookingId,
+      tableId,
+      tabId,
+      bookingDate: day,
+      bookingTime: "21:00",
+      partySize: 2,
+      contactName: "Mia",
+      createdBy: venue.adminId,
+      status: "seated",
+    });
+    const sale = await issueBookingPayment(
+      { venue },
+      { bookingId, tableId, day },
+      { amount: "10.00", invoice: "ticket" },
+    );
+    await inTx(venue, (tx) =>
+      bookingAdvanceServices(venue.cfg, {
+        ...venue,
+        admission: testTradingAdmission(),
+      }).applySeatedAdvances(tx, tabId, venue.adminId, [sale]),
+    );
+    await close(tabId);
+    expect(leftUnpaid(tabId)).toEqual([{ amount: 2000 }]);
+    expect(
+      await venue.db.select().from(bookings).where(eq(bookings.id, bookingId)).get(),
+    ).toMatchObject({ status: "completed" });
+  });
 
   it("issues an unprinted, unpaid table bill for its total, with no print or kitchen job", async () => {
     const party = await seatedWith(venue, "Red wine bottle");
