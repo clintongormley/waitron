@@ -445,14 +445,10 @@ async function closeWithPayments(
   by: BookingCloser,
   outcome: "kept" | "given_back",
 ): Promise<ClosedPayment[]> {
-  const links = await tx
-    .select({ saleId: bookingAdvances.advanceSaleId })
-    .from(bookingAdvances)
-    .where(eq(bookingAdvances.bookingId, id))
-    .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
-  if (links.length === 0 && by.payments.length === 0) return [];
+  const saleIds = await bookingSaleIds(tx, id);
+  if (saleIds.length === 0 && by.payments.length === 0) return [];
   const credited = await by.core.creditBookingAdvances(tx, {
-    saleIds: links.map((link) => link.saleId),
+    saleIds,
     payments: by.payments,
     ...(by.place === undefined ? {} : { place: by.place, note: by.note }),
     outcome,
@@ -564,6 +560,9 @@ export async function seatBooking(
     name: bookingPartyName(booking.contactName),
   });
   await linkSeatedBooking(tx, id, tableId, tabId);
+  const saleIds = await bookingSaleIds(tx, id);
+  if (saleIds.length)
+    await core.bookingAdvances.applySeatedAdvances(tx, tabId, req.seatedBy, saleIds);
   return { tabId };
 }
 
@@ -581,4 +580,13 @@ export async function linkSeatedBooking(
   if (seated.length === 0) {
     throw new AppError("booking.invalid_transition", { bookingId: id });
   }
+}
+
+export async function bookingSaleIds(tx: Transaction, id: string): Promise<string[]> {
+  const links = await tx
+    .select({ saleId: bookingAdvances.advanceSaleId })
+    .from(bookingAdvances)
+    .where(eq(bookingAdvances.bookingId, id))
+    .orderBy(asc(bookingAdvances.createdAt), asc(bookingAdvances.id));
+  return links.map((link) => link.saleId);
 }

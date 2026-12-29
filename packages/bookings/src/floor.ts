@@ -2,7 +2,7 @@ import { and, asc, eq, gte, inArray, lt } from "drizzle-orm";
 import type { Transaction } from "@waitron/db";
 import type { FloorAnnotator, FloorDestinationBooking } from "@waitron/module";
 import { AppError } from "@waitron/shared";
-import { getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
+import { bookingSaleIds, getBooking, linkSeatedBooking, updateBooking } from "./bookings.js";
 import { bookings } from "./schema/bookings.js";
 import { venueWallClockAt } from "./wall-clock.js";
 
@@ -167,7 +167,10 @@ export const BOOKINGS_FLOOR_ANNOTATIONS: FloorAnnotator = {
         booking.bookingDate !== date
       )
         throw new AppError("booking.invalid_transition", { bookingId });
-      const seated = await seat({ name: booking.contactName, partySize: booking.partySize });
+      const seated = await seat(
+        { name: booking.contactName, partySize: booking.partySize },
+        await bookingSaleIds(tx, bookingId),
+      );
       await linkSeatedBooking(tx, bookingId, tableId, seated.tabId);
       return seated;
     },
