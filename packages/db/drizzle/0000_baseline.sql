@@ -2003,9 +2003,11 @@ CREATE TABLE `change_log` (
 CREATE TABLE `deployment` (
 	`id` integer PRIMARY KEY NOT NULL,
 	`environment` text NOT NULL,
+	`practice` text,
 	`stamped_at` text NOT NULL,
 	CONSTRAINT "deployment_singleton_ck" CHECK("deployment"."id" = 1),
-	CONSTRAINT "deployment_environment_ck" CHECK("deployment"."environment" in ('production', 'preproduction'))
+	CONSTRAINT "deployment_environment_ck" CHECK("deployment"."environment" in ('production', 'preproduction')),
+	CONSTRAINT "deployment_practice_ck" CHECK("deployment"."practice" is null or ("deployment"."practice" in ('demo', 'prepare') and "deployment"."environment" = 'preproduction'))
 );
 --> statement-breakpoint
 CREATE TABLE `node_membership` (
