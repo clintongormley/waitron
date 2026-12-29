@@ -33,7 +33,6 @@ export const englishGoLiveCauses = {
   "go_live.free_space": "Free up space",
   "go_live.see_space": "See what takes up space",
   "go_live.open_venue_settings": "Open Venue settings",
-  "go_live.change_details": "Change in Venue settings",
   "go_live.sign_in_administrator": "Sign in as an administrator to go live",
 };
 
@@ -70,7 +69,6 @@ export const spanishGoLiveCauses = {
   "go_live.free_space": "Liberar espacio",
   "go_live.see_space": "Ver qué ocupa espacio",
   "go_live.open_venue_settings": "Abrir Ajustes del local",
-  "go_live.change_details": "Cambiar en Ajustes del local",
   "go_live.sign_in_administrator": "Inicia sesión como administrador para pasar a En vivo",
 };
 
@@ -106,7 +104,6 @@ export const catalanGoLiveCauses = {
   "go_live.free_space": "Allibera espai",
   "go_live.see_space": "Mostra què ocupa espai",
   "go_live.open_venue_settings": "Obre Ajustos del local",
-  "go_live.change_details": "Canvia a Ajustos del local",
   "go_live.sign_in_administrator": "Inicia la sessió com a administrador per passar a En servei",
 };
 
@@ -114,6 +111,5 @@ export const valencianGoLiveCauses = {
   "go_live.another_box": "este restaurant té un altre servidor.",
   "go_live.test_version": "este servidor usa una versió de prova de Waitron.",
   "go_live.open_venue_settings": "Obri Ajustos del local",
-  "go_live.change_details": "Canvia en Ajustos del local",
   "go_live.sign_in_administrator": "Inicia la sessió com a administrador per a passar a En servei",
 } satisfies Partial<Record<StringKey, string>>;
