@@ -166,7 +166,6 @@ export const catalanBoxStatus = {
   "box_status.retry_awaiting_certificate":
     "No es pot enviar res fins que s’instal·li el teu certificat per a Hisenda.",
   "box_status.bucket.off": "Sense configurar",
-  "box_status.bucket.starting": "Engegant-se",
   "box_status.bucket.ok": "Al dia",
   "box_status.bucket.behind": "{minutes}\u00a0min de retard",
   "box_status.bucket.not_copying": "No s’està fent la còpia",
@@ -447,7 +446,6 @@ export const valencianBoxStatus = {
     "Es tornarà a provar d’enviar 1 registre tan prompte com Hisenda permeta el pròxim enviament.",
   "box_status.retry_awaiting_certificate":
     "No es pot enviar res fins que s’instal·le el teu certificat per a Hisenda.",
-  "box_status.bucket.starting": "Arrancant",
   "box_status.clock.not_reached": "El servidor continua intentant obtindre l’hora d’internet.",
   "box_status.clock.agreed": "Dispositius que coincidixen: {agreed} de 2.",
   "box_status.clock.waiting_future_date": "Hisenda ha rebutjat una venda per la seua hora.",

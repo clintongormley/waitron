@@ -649,7 +649,8 @@ describe("boxStatusRows", () => {
     const line = (stream: BoxHealth["stream"]) =>
       row(boxStatusRows(quietHealth({ stream }), []).rows, "bucket");
     expect(line({ ...base, state: "opening", lagMs: 0 })).toMatchObject({
-      line: t("box_status.bucket.starting"),
+      state: "attention",
+      line: "The continuous copy is starting",
       details: [],
     });
     expect(line({ ...base, state: "streaming", lagMs: 59_999 }).line).toBe(

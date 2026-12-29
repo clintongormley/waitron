@@ -1,5 +1,4 @@
 import type { StringKey } from "../strings.js";
-import { basqueBackups } from "./backups-eu.js";
 import { basqueServers } from "./servers-eu.js";
 import { basqueSignInAndShell } from "./sign-in-shell-eu.js";
 import { basqueUsersAndAccessRoles } from "./users-and-access-roles-eu.js";
@@ -165,7 +164,6 @@ export const basqueBoxStatus = {
   "box_status.retry_awaiting_certificate":
     "Ezin da ezer bidali Zerga Agentziarako zure ziurtagiria instalatu arte.",
   "box_status.bucket.off": "Konfiguratu gabe",
-  "box_status.bucket.starting": basqueBackups["stream.state.opening"],
   "box_status.bucket.ok": "Eguneratuta",
   "box_status.bucket.behind": "{minutes} min atzeratuta",
   "box_status.bucket.not_copying": "Ez da kopiatzen ari",

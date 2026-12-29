@@ -254,7 +254,7 @@ export function boxStatusRows(
             (id === "clock" &&
               !health.clock.sync.synced &&
               health.clock.sync.source === "timedatectl") ||
-            (id === "bucket" && bucketFailure !== undefined)
+            (id === "bucket" && (bucketFailure !== undefined || health.stream.state === "opening"))
           ? "attention"
           : "ok";
     const details =
@@ -413,7 +413,7 @@ function taxLine(health: BoxHealth, notices: readonly Notice[]): string {
 function bucketLine(stream: BoxHealth["stream"]): string {
   switch (stream.state) {
     case "opening":
-      return t("box_status.bucket.starting");
+      return t("backup.fault.stream_starting.first");
     case "streaming":
       return stream.lagMs >= 60_000
         ? fill("box_status.bucket.behind", { minutes: String(Math.floor(stream.lagMs / 60_000)) })

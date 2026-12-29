@@ -1,5 +1,4 @@
 import type { StringKey } from "../strings.js";
-import { galicianBackups } from "./backups-gl.js";
 import { galicianServers } from "./servers-gl.js";
 import { galicianSignInAndShell } from "./sign-in-shell-gl.js";
 import { galicianUsersAndAccessRoles } from "./users-and-access-roles-gl.js";
@@ -165,7 +164,6 @@ export const galicianBoxStatus = {
   "box_status.retry_awaiting_certificate":
     "Non se pode enviar nada ata que se instale o teu certificado para a Axencia Tributaria.",
   "box_status.bucket.off": "Sen configurar",
-  "box_status.bucket.starting": galicianBackups["stream.state.opening"],
   "box_status.bucket.ok": "Ao día",
   "box_status.bucket.behind": "{minutes}\u00a0min de atraso",
   "box_status.bucket.not_copying": "Non se está a facer a copia",

@@ -5523,7 +5523,6 @@ export const en = {
   "box_status.retry_awaiting_certificate":
     "Nothing can be sent until your certificate for the tax agency is installed.",
   "box_status.bucket.off": "Not set up",
-  "box_status.bucket.starting": "Starting",
   "box_status.bucket.ok": "Up to date",
   "box_status.bucket.behind": "{minutes}\u00a0min behind",
   "box_status.bucket.not_copying": "Not copying",
@@ -11222,7 +11221,6 @@ export const es: Record<StringKey, string> = {
   "box_status.retry_awaiting_certificate":
     "No se puede enviar nada hasta que se instale tu certificado para Hacienda.",
   "box_status.bucket.off": "No configurada",
-  "box_status.bucket.starting": "Arrancando",
   "box_status.bucket.ok": "Al día",
   "box_status.bucket.behind": "{minutes}\u00a0min de retraso",
   "box_status.bucket.not_copying": "No se está copiando",
