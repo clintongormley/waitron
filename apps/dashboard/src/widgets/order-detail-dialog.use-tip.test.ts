@@ -95,7 +95,14 @@ it("uses the same desktop width as Refund", async ({ onTestFinished }) => {
   await expect.poll(() => dialog.getBoundingClientRect().width, { timeout: 1000 }).toBe(480);
 });
 
-it("opens from a closed bill, returns focus on Cancel and follows the current offer", async () => {
+async function openBill(useTip = vi.fn(), signInRequired = false) {
+  let saved: unknown;
+  const signIn = vi.fn(async ({ handOver }) => {
+    saved = handOver.value;
+    signInRequired = false;
+    return "signed-in";
+  });
+  let tipsUsed: { id: string; at: string; by: string; amount: string }[] = [];
   setLocale("en");
   const { detail, balance } = paidOrder();
   const liveData = new LiveData();
@@ -104,10 +111,17 @@ it("opens from a closed bill, returns focus on Cancel and follows the current of
     orderId: detail.row.id,
     mayReprint: () => true,
     permissionContinuation: {
-      takeHandOver: () => undefined,
+      snapshot: () => ({ permissions: signInRequired ? [] : ["payment.take"] }),
+      signIn,
+      takeHandOver: () => {
+        const value = saved;
+        saved = undefined;
+        return value;
+      },
     } as unknown as DashboardPermissionContinuation,
     api: {
       liveData,
+      useTip,
       getOrder: async () => detail,
       getOrderMoney: async () => ({
         ...balance,
@@ -118,6 +132,7 @@ it("opens from a closed bill, returns focus on Cancel and follows the current of
         outstanding: "3.00",
         tips: "2.00",
         tipToUse,
+        tipsUsed,
       }),
     } as unknown as DashboardApi,
   });
@@ -127,16 +142,24 @@ it("opens from a closed bill, returns focus on Cancel and follows the current of
   await expect.poll(() => button()?.textContent?.trim()).toBe("Use the tip");
   button()!.click();
   await expect.poll(() => step()?.shadowRoot?.textContent).toContain("€1.00 left to pay.");
+  const update = (limit?: string, used?: string) => {
+    tipToUse = limit;
+    if (used) tipsUsed = [{ id: used, at: detail.row.at, by: "Pat", amount: "1.00" }];
+    liveData.invalidate([{ type: "bill_kept_tips" }]);
+  };
+  return { root, step, button, update, signIn };
+}
+
+it("opens from a closed bill, returns focus on Cancel and follows the current offer", async () => {
+  const { root, step, button, update } = await openBill();
   step()!.shadowRoot!.querySelector<HTMLElement>("[slot=cancel]")!.click();
   await expect.poll(step).toBeNull();
   await expect.poll(() => root.activeElement === button()).toBe(true);
   button()!.click();
   await expect.poll(() => step()?.limit).toBe("2.00");
-  tipToUse = "1.00";
-  liveData.invalidate([{ type: "bill_kept_tips" }]);
+  update("1.00");
   await expect.poll(() => step()?.limit).toBe("1.00");
-  tipToUse = undefined;
-  liveData.invalidate([{ type: "bill_kept_tips" }]);
+  update(undefined);
   await expect
     .poll(
       () => root.querySelector("wt-dialog:not(.details)")?.querySelector("wt-form-actions")?.error,
@@ -144,4 +167,83 @@ it("opens from a closed bill, returns focus on Cancel and follows the current of
     .toBe("Someone else changed this bill.");
   expect(step()).toBeNull();
   expect(button()).toBeNull();
+});
+
+it.each(["retry", "live"])(
+  "keeps the signed-in edit through a lost answer and %s",
+  async (mode) => {
+    const useTip = vi.fn().mockRejectedValueOnce({ code: "connection.failed" });
+    const { root, step, update, signIn } = await openBill(useTip, true);
+    const form = step()!;
+    form
+      .shadowRoot!.querySelector("wt-price-input")!
+      .dispatchEvent(new CustomEvent("wt-change", { detail: { value: "1" } }));
+    await form.updateComplete;
+    form.shadowRoot!.querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
+    expect(signIn).toHaveBeenCalledWith(
+      expect.objectContaining({
+        permission: "payment.take",
+        title: "permission_sign_in.use_tip",
+        handOver: expect.objectContaining({ draft: form }),
+      }),
+    );
+    await expect.poll(step).toBeNull();
+    const footer = () => root.querySelector("wt-form-actions")!;
+    await expect.poll(() => footer().error).toBe("The box did not answer.");
+    expect(useTip).toHaveBeenCalledExactlyOnceWith("bill-1", {
+      amount: "1.00",
+      outstanding: "3.00",
+      submissionId: expect.any(String),
+    });
+    const request = useTip.mock.calls[0]![1];
+    const retry = () =>
+      [...footer().querySelectorAll("wt-button")].find(
+        (b) => b.textContent?.trim() === "Check again",
+      );
+    expect(retry()).toBeDefined();
+    if (mode === "live") update("1.00", request.submissionId);
+    else {
+      useTip.mockImplementationOnce(async () => {
+        update("1.00", request.submissionId);
+        return paidOrder().balance;
+      });
+      retry()!.click();
+    }
+    await expect.poll(() => footer().error).toBe("");
+    await expect.poll(retry).toBeUndefined();
+    expect(useTip).toHaveBeenCalledTimes(mode === "live" ? 1 : 2);
+    expect(useTip).toHaveBeenLastCalledWith("bill-1", request);
+    expect(signIn).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("shows a refusal on the step and releases its controls", async () => {
+  const { step } = await openBill(vi.fn().mockRejectedValue({ code: "bill.changed" }));
+  const root = step()!.shadowRoot!;
+  root.querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
+  await expect
+    .poll(() => root.querySelector("wt-form-actions")!.error, { timeout: 1000 })
+    .toBe("Someone else changed this bill.");
+  expect(root.querySelector("wt-price-input")!.disabled).toBe(false);
+});
+
+it("recognises its own use before the reply arrives and stays done if that reply is lost", async () => {
+  let lose!: (error: unknown) => void;
+  const reply = new Promise<never>((_, reject) => {
+    lose = reject;
+  });
+  const useTip = vi.fn().mockReturnValue(reply);
+  const { step, root, update } = await openBill(useTip);
+  step()!.shadowRoot!.querySelector<HTMLElement>("wt-button[variant=primary]")!.click();
+  const [, request] = useTip.mock.calls[0]!;
+  update(undefined, request.submissionId);
+  try {
+    await expect.poll(step, { timeout: 1000 }).toBeNull();
+  } finally {
+    lose({ code: "connection.failed" });
+  }
+  await reply.catch(() => undefined);
+  await (root.host as OrderDetailDialog).updateComplete;
+  expect(root.querySelector("wt-form-actions")!.error).toBe("");
+  expect(root.textContent).not.toContain("Check again");
 });

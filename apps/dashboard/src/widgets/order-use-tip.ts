@@ -1,5 +1,6 @@
 import { compareDecimal, decimal, formatMoney, subtractDecimal } from "@waitron/shared";
 import {
+  type TipUseRequest,
   amountField,
   baseStyles,
   draftScopeFor,
@@ -17,8 +18,34 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { css, html, LitElement, type PropertyValues } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { settlementWidth } from "./order-money.js";
+import { changedRefund, settlementWidth } from "./order-money.js";
 import { currentLocale, t } from "../i18n/t.js";
+
+import type { OrderMoney } from "../api/orders-api.js";
+import { codeMessage } from "../i18n/codes.js";
+
+export function tipForm(
+  balance: OrderMoney,
+  busy: boolean,
+  error: string | null,
+  close: () => void,
+  send: (tip: TipUseRequest) => void,
+) {
+  if (!balance.tipToUse && !busy)
+    return changedRefund(
+      codeMessage("bill.changed"),
+      close,
+      billMoneyWords(currentLocale())["use_tip.title"],
+    );
+  return html`<dashboard-order-use-tip
+    .limit=${balance.tipToUse ?? "0.00"}
+    .outstanding=${balance.outstanding}
+    .error=${error ?? ""}
+    .busy=${busy}
+    @use-tip=${(event: CustomEvent<string>) => send({ submissionId: crypto.randomUUID(), amount: event.detail, outstanding: balance.outstanding })}
+    @use-tip-close=${close}
+  ></dashboard-order-use-tip>`;
+}
 
 @customElement("dashboard-order-use-tip")
 export class OrderUseTip extends LitElement {
@@ -32,6 +59,7 @@ export class OrderUseTip extends LitElement {
       }
     `,
   ];
+  @property() error = "";
   @property() limit = "0.00";
   @property() outstanding = "0.00";
   @property({ type: Boolean }) busy = false;
@@ -133,7 +161,7 @@ export class OrderUseTip extends LitElement {
     >
       <div class="body-step"><span role="status">${this.#notice}</span>${field}</div>
       ${refundFooter(
-        html`<wt-form-actions>
+        html`<wt-form-actions .error=${this.error}>
           <p data-left-room slot="above">
             ${left && compareDecimal(left, decimal("0")) > 0 ? fill(words["use_tip.left"], { amount: formatMoney(left, locale) }) : "\u00a0"}
           </p>

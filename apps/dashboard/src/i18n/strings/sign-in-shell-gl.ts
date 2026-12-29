@@ -241,6 +241,7 @@ export const galicianSignInAndShell = {
   "permission_sign_in.replace": "substituír os códigos en papel",
   "permission_sign_in.save": "gardar este cambio",
   "permission_sign_in.open_page": "abrir esta páxina",
+  "permission_sign_in.use_tip": "usar a propina",
   "permission_sign_in.keep_tip": "deixalo de propina",
   "permission_sign_in.refund": "devolver este pagamento",
   "permission_sign_in.delete_menu": "eliminar esta carta",

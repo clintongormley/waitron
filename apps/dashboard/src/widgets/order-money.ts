@@ -1,3 +1,5 @@
+import { signInInPlace, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import { ORDER_SETTLEMENT } from "../permission-continuation.js";
 import { en, es, type StringKey } from "../i18n/strings.js";
 import type { DashboardApi } from "../api/client.js";
 import { css, html, nothing } from "lit";
@@ -30,6 +32,7 @@ export function billLabel(name?: string | null, bill?: number | null, order?: nu
 
 export type Settlement = { id: string } & (
   | { submissionId: string; overpaid: string }
+  | { tip: ui.TipUseRequest }
   | { refundId: string }
   | {
       needsRefund?: boolean;
@@ -38,6 +41,61 @@ export type Settlement = { id: string } & (
       refund: Parameters<DashboardApi["refundOrderOverpayment"]>[2];
     }
 );
+
+export type Retry = Extract<Settlement, { paymentId: string } | { tip: ui.TipUseRequest }>;
+
+export function updatedBalance(previous: OrderMoney | null, result: OrderMoney) {
+  return { timeZone: previous?.timeZone, drawers: previous?.drawers, ...result };
+}
+
+export function pendingRefund(
+  balance: OrderMoney | null,
+): OrderMoney["payments"][number]["refunds"][number] | undefined {
+  return balance?.payments.flatMap((p) => p.refunds).find((r) => r.state === "pending");
+}
+
+export function answered(request: Retry, balance: OrderMoney) {
+  return "tip" in request
+    ? tipRecorded(request, balance)
+    : !!pendingRefund(balance) || stale(request, balance);
+}
+
+export function tipRecorded(
+  request: Extract<Retry, { tip: ui.TipUseRequest }>,
+  balance: OrderMoney | null,
+) {
+  return balance?.tipsUsed?.some((row) => row.id === request.tip.submissionId);
+}
+
+function permission(request: Settlement) {
+  return "refund" in request && (request.needsRefund || request.refund.manualConfirmed)
+    ? "sale.refund"
+    : "payment.take";
+}
+
+export function permitted(continuation: DashboardPermissionContinuation, request: Settlement) {
+  return continuation.snapshot().permissions.includes(permission(request));
+}
+
+export function authorize(
+  continuation: DashboardPermissionContinuation,
+  request: Settlement,
+  draft?: object,
+) {
+  const title =
+    "tip" in request
+      ? "permission_sign_in.use_tip"
+      : "refundId" in request
+        ? "permission_sign_in.check_payment"
+        : "overpaid" in request
+          ? "permission_sign_in.keep_tip"
+          : "permission_sign_in.refund";
+  return signInInPlace(continuation, permission(request), title, {
+    key: ORDER_SETTLEMENT,
+    draft,
+    value: request,
+  });
+}
 
 interface RefundTarget {
   kind: "overpaid" | "keptTip";
@@ -69,7 +127,7 @@ export function lowerRefund(previous: OrderMoney, balance: OrderMoney) {
 }
 
 export function stale(request: Settlement, balance: OrderMoney | null) {
-  if ("refundId" in request) return false;
+  if ("refundId" in request || "tip" in request) return false;
   return "target" in request
     ? changed(request.target, balance)
     : request.overpaid !== ui.keepableOverpaid(balance);
