@@ -123,14 +123,11 @@ for unit in waitron-box.socket waitron-box@.service waitron-network-change.servi
 done
 chroot "$root" groupadd --system --gid 10001 waitron-box
 systemctl --root="$root" enable waitron-box.socket waitron-network-change.service waitron-network-monitor.service
-for unit in waitron-disk-start waitron-disk-ready; do
+for unit in waitron-disk-start waitron-disk-ready waitron-system-trial waitron-system-settle; do
   install -m 0644 "$repo/deploy/box/$unit.service" "$root/etc/systemd/system/"
 done
 for unit in docker.service docker.socket; do
   install -D -m 0644 "$repo/deploy/box/docker-waitron-disk.conf" "$root/etc/systemd/system/$unit.d/waitron-disk.conf"
-done
-for unit in waitron-system-trial waitron-system-settle; do
-  install -m 0644 "$repo/deploy/box/$unit.service" "$root/etc/systemd/system/"
 done
 systemctl --root="$root" enable waitron-system-trial.service waitron-system-settle.service
 install -d -m 0755 "$root/usr/lib/dracut/modules.d/95waitron"

@@ -14,6 +14,7 @@ import {
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { DISK_NOT_LOCKED } from "./disk-start.mjs";
+import { grubNote } from "./system/state.test-support.mjs";
 
 vi.setConfig({ testTimeout: 15_000 });
 
@@ -990,8 +991,7 @@ setsid() {
     expect(readFileSync(marker, "utf8")).toBe("failed\n");
   });
 
-  const note = (line) => `# GRUB Environment Block\n${line}\n`.padEnd(1024, "#");
-  const onTrial = { "usual.env": note("usual=a"), "once.env": note(""), trial: "b\n" };
+  const onTrial = { "usual.env": grubNote("usual=a\n"), "once.env": grubNote(), trial: "b\n" };
   const started = { BOOT_ID: "test-boot", SYSTEM: "b", boot: onTrial };
   const refused = { CHIP_EXIT: "1", OPEN_EXIT: "1" };
   const asks = (calls) => calls.some((call) => call.startsWith("console "));
@@ -1044,9 +1044,9 @@ setsid() {
     ...[
       ["missing", undefined],
       ["damaged", "usual=a\n"],
-      ["empty", note("usual=")],
-      ["naming an unknown system", note("usual=c")],
-      ["naming two systems", note("usual=b\nusual=a")],
+      ["empty", grubNote("usual=\n")],
+      ["naming an unknown system", grubNote("usual=c\n")],
+      ["naming two systems", grubNote("usual=b\nusual=a\n")],
     ].map(([state, usual]) => [
       `a usual.env that is ${state} is not a trial, so a refused disk asks for the master key`,
       { boot: { ...onTrial, "usual.env": usual } },
