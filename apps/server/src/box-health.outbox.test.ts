@@ -34,7 +34,6 @@ function stubReaders(
       log: createStaffNoticeLog(log),
     },
     stream: () => ({ state: "off" }),
-    authorityClock: () => ({ state: "ok", driftSeconds: 2, measuredAt: "2026-10-22T09:00:00Z" }),
     timeHealth: async () => ({ synced: true, source: "timedatectl", warn: false }),
     disk: { since: () => null },
     space: { current: () => ({ freeBytes: null, readAt: null, lowSince: null }) },

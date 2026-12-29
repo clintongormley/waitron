@@ -21,7 +21,6 @@ export function boxHealthSample(
       lastConfirmedUploadAt: "2026-10-22T19:44:00.000Z",
     },
     clock: {
-      authority: { state: "ok", driftSeconds: -2, measuredAt: "2026-10-22T12:03:00.000Z" },
       sync: { synced: true, source: "timedatectl", warn: false },
     },
     printers: [{ id: "p1", name: "Bar" }],

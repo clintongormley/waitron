@@ -167,7 +167,7 @@ function hostReporting(synchronised: boolean): BoxHostClient {
 }
 
 describe("boot's authority clock wiring", () => {
-  it("raises the drift alert, once the start's time is confirmed by the internet, from a sample the fiscal drain observes, and runs the Translate all loop until close", async () => {
+  it("ignores a filing reply over a minute out after internet confirmation, and runs the Translate all loop until close", async () => {
     beforeServerStarts();
     const venue = await setupVenue(suite.db);
     // A step the box made to its clock, already handled, so it raises no alert or email here.
@@ -247,23 +247,8 @@ describe("boot's authority clock wiring", () => {
         return body.alerts.filter((alert) => alert.code === "fiscal.clock_drift");
       };
       await vi.waitFor(() => expect(drain.calls.length).toBeGreaterThan(0), { timeout: 10_000 });
-      await vi.waitFor(
-        async () => {
-          expect(await alerts()).toEqual([
-            {
-              key: "fiscal.clock_drift",
-              code: "fiscal.clock_drift",
-              params: { seconds: 121 },
-              severity: "warning",
-              since: "2026-10-05T12:02:02.000Z",
-              kind: "ongoing",
-              area: "fiscal",
-            },
-          ]);
-        },
-        { timeout: 10_000 },
-      );
-      expect(drain.calls.at(-1)?.observeAuthorityTime).toBeTypeOf("function");
+      expect(await alerts()).toEqual([]);
+      expect(drain.calls.at(-1)?.observeAuthorityTime).toBeUndefined();
       expect(clocks.archive!.cloudTarget?.id).toBe("cloud");
       expect(await clocks.archive!.readClock()).toEqual({
         timeZone: "Europe/Madrid",
@@ -484,7 +469,7 @@ describe("boot's authority clock wiring", () => {
     }
   });
 
-  it("hides the drift alert while the start waits for its time", async () => {
+  it("ignores filing reply times while the start waits for its time", async () => {
     beforeServerStarts();
     const venue = await setupVenue(suite.db);
     const [port] = await freePorts(1);

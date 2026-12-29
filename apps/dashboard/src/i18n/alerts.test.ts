@@ -2198,15 +2198,6 @@ it("reports faulty restored invoice records in Valencian with the Catalan senten
   );
 });
 
-it.each(["ca-ES", "ca-ES-valencia"] as const)(
-  "shows the measured difference and clock check in the AEAT alert in %s",
-  (locale) => {
-    expect(alertMessage("fiscal.clock_drift", { seconds: 91 }, locale)).toBe(
-      "L’última comparació entre el rellotge del servidor i el de l’AEAT ha mostrat una diferència de 91 segons. Comprova la data i l’hora del servidor.",
-    );
-  },
-);
-
 describe("a money back left unfinished", () => {
   it("says how much went back and how to finish it on a till", () => {
     const params = { correctionId: "c1", saleId: "s1", moneyBack: "24.20" };
@@ -2395,20 +2386,14 @@ describe("fiscal.certificate_not_accepted", () => {
   });
 });
 
-it.each(["en", "es"] as const)(
-  "keeps the clock check without promising sales, and explains refusals in %s",
-  (lang) => {
-    expect(alertMessage("fiscal.clock_drift", { seconds: 91 }, lang)).toMatch(
-      /91 (seconds|segundos)\. (Check its date and time|Comprueba su fecha y hora)\.$/,
-    );
-    expect(alertMessage("fiscal.taxpayer_domicile_missing", {}, lang)).toMatch(
-      /(registered address is missing|falta el domicilio fiscal del negocio)\.$/,
-    );
-    expect(alertMessage("fiscal.record_already_corrected", {}, lang)).toMatch(
-      /(already has a correction|ya tiene una subsanación)\.$/,
-    );
-  },
-);
+it.each(["en", "es"] as const)("explains filing refusals in %s", (lang) => {
+  expect(alertMessage("fiscal.taxpayer_domicile_missing", {}, lang)).toMatch(
+    /(registered address is missing|falta el domicilio fiscal del negocio)\.$/,
+  );
+  expect(alertMessage("fiscal.record_already_corrected", {}, lang)).toMatch(
+    /(already has a correction|ya tiene una subsanación)\.$/,
+  );
+});
 
 it("names both filing services in Galician when the box sends to production", () => {
   expect(

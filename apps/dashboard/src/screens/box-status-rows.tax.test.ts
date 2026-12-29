@@ -25,7 +25,6 @@ function health(overrides: Partial<BoxHealth> = {}): BoxHealth {
     outbox: { lastAcceptedAt: ACCEPTED, waiting: 0, awaitingCertificate: false },
     stream: { state: "off" },
     clock: {
-      authority: { state: "unknown" },
       sync: { synced: true, source: "unavailable", warn: false },
     },
     printers: [],

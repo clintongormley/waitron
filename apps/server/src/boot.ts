@@ -37,12 +37,7 @@ import {
   refuseTrading,
   tamperWatchJob,
 } from "./append-only-watch.js";
-import {
-  createAuthorityClockStatus,
-  authorityClockAlertSource,
-  checkTimeHealth,
-  type TimeHealth,
-} from "./time-health.js";
+import { checkTimeHealth, type TimeHealth } from "./time-health.js";
 import { createCloudArchiveTarget } from "./cloud-archive-target.js";
 import { uploadCloudCaptureFile } from "./cloud-backup-upload.js";
 import { cloudStaffListener } from "./cloud-staff-listener.js";
@@ -274,7 +269,6 @@ import { bootReader } from "./boot-reader.js";
 import { clockDisagreesAlertSource } from "./clock-disagrees-alert.js";
 import type { IdentityChangeNote } from "@waitron/fiscal";
 import { clockUnconfirmedAlertSource, startClockWaiting } from "./clock-unconfirmed-alert.js";
-import { clockUnusableAt } from "./clock-unusable.js";
 import { mountJoinApi } from "./join-api.js";
 import { publishState } from "./live-publish.js";
 import { createPairingMode } from "./pairing-mode.js";
@@ -1431,7 +1425,6 @@ async function bootServer(
   // Before the tills' notice sources, which read it. Closed on a node that is not primary at its
   // start: the watch looks only on the primary, so it would not close it there (plan decision 14).
   const clockStart = clockStartUp({ primaryAtStart: isSingletonPrimary });
-  const authorityClock = createAuthorityClockStatus();
   // Asked on each call, unlike `isSingletonPrimary`: the role can change while the box runs.
   const filesRecords = () =>
     fiscalDrainEnabled(config) && holders.singletonRole.current === "primary";
@@ -3304,12 +3297,6 @@ async function bootServer(
     appendOnlyRestoredAlertSource(appendOnlyRestored),
     awaitingCertAlertSource(awaitingFiscalCert),
     returnStopAlertSource(returnStops),
-    authorityClockAlertSource(
-      authorityClock.read,
-      async (_tx, at) =>
-        startClockHolds() ||
-        clockUnusableAt(nodeBackend, { instant: at, offsetMinutes: tillClock.now().offsetMinutes }),
-    ),
     clockDisagreesAlertSource(
       clockWitnesses,
       readClockService,
@@ -3473,7 +3460,6 @@ async function bootServer(
                   awaitingCertificate: () => awaitingFiscalCert.current,
                 },
               }),
-          authorityClock: authorityClock.read,
           startClock: startClockWaits,
           timeHealth: readTimeHealth,
           lastOfferedUpgrade: upgrades.lastOffered,
@@ -4093,7 +4079,6 @@ async function bootServer(
           environment: config.environment,
           skipRetryMs: timings.skipRetryMs,
           log,
-          observeAuthorityTime: authorityClock.observe,
           reportUnreadableReply,
           signal,
         },

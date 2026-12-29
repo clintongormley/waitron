@@ -23,7 +23,6 @@ afterEach(() => {
 
 const says = "The box’s clock says 22\u00a0Oct\u00a02026\u00a019:45.";
 const LAST_SALE = "2026-10-22T19:43:00.000Z";
-const MEASURED = "2026-10-22T12:03:00.000Z";
 const UPLOADED = "2026-10-22T19:44:00.000Z";
 
 function quietHealth(overrides: Partial<BoxHealth> = {}): BoxHealth {
@@ -44,7 +43,6 @@ function quietHealth(overrides: Partial<BoxHealth> = {}): BoxHealth {
       lastConfirmedUploadAt: UPLOADED,
     },
     clock: {
-      authority: { state: "ok", driftSeconds: -2, measuredAt: MEASURED },
       sync: { synced: true, source: "timedatectl", warn: false },
     },
     printers: [{ id: "p1", name: "Bar" }],
@@ -100,7 +98,6 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "card_reader", code: "reader.battery_low" })).toBe("readers");
     expect(partOfAlert({ area: "backup", code: "backup.stream_behind" })).toBe("bucket");
     expect(partOfAlert({ area: "backup", code: "backup.stream_paused" })).toBe("bucket");
-    expect(partOfAlert({ area: "fiscal", code: "fiscal.clock_drift" })).toBeNull();
     expect(partOfAlert({ area: "box", code: "clock.behind_last_sale" })).toBe("clock");
     expect(partOfAlert({ area: "box", code: "sif.identity_change_blocked" })).toBe("clock");
     expect(partOfAlert({ area: "fiscal", code: "fiscal.submission_delayed" })).toBe("tax");
@@ -500,13 +497,22 @@ describe("boxStatusRows", () => {
     });
   });
 
-  it("keeps drift under other alerts while Tax and Bucket show their own warnings", () => {
-    const drift = alert("fiscal.clock_drift", "fiscal", { params: { seconds: 90 } });
+  it.each([
+    alert("clock.disagrees", "box", {
+      params: { count: 2, deviceAt: "2026-10-22T12:05:00Z", boxAt: "2026-10-22T12:03:00Z" },
+    }),
+    alert("clock.peer_disagrees", "box", { params: { differenceMs: 20000, peer: true } }),
+  ])("marks Clock amber for $code", (warning) => {
+    const { rows } = boxStatusRows(quietHealth(), [warning]);
+    expect(row(rows, "clock")).toMatchObject({ state: "attention", alerts: [warning] });
+  });
+
+  it("keeps Clock in sync while Tax and Bucket show their own warnings", () => {
     const delayed = alert("fiscal.submission_delayed", "fiscal", {
       params: { count: 4, hours: 5 },
     });
     const behind = alert("backup.stream_behind", "backup", { params: { minutes: 20 } });
-    const { rows, other } = boxStatusRows(quietHealth(), [drift, delayed, behind]);
+    const { rows, other } = boxStatusRows(quietHealth(), [delayed, behind]);
     expect(row(rows, "clock")).toMatchObject({
       state: "ok",
       line: "In sync with internet time",
@@ -518,7 +524,7 @@ describe("boxStatusRows", () => {
       alerts: [delayed],
     });
     expect(row(rows, "bucket")).toMatchObject({ state: "attention", alerts: [behind] });
-    expect(other).toBe(1);
+    expect(other).toBe(0);
   });
 
   it("shows retention trouble on the bucket row while the copy is current", () => {
@@ -733,7 +739,6 @@ describe("boxStatusRows", () => {
       quietHealth({
         sales: { lastAt: null },
         clock: {
-          authority: { state: "unknown" },
           sync: { synced: false, source: "unavailable", warn: false },
         },
       }),
@@ -808,7 +813,6 @@ describe("internet time on the Clock row", () => {
   ) {
     const health = quietHealth({
       clock: {
-        authority: { state: "warning", driftSeconds: 90, measuredAt: MEASURED },
         sync: { source, synced: false, warn: source === "timedatectl" },
       },
       ...changes,

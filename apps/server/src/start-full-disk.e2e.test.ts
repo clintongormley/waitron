@@ -495,11 +495,6 @@ describe("the Box status read and free-space deletion on a real full disk", () =
               log: createStaffNoticeLog(() => {}),
             },
             stream: () => ({ state: "off" }),
-            authorityClock: () => ({
-              state: "ok",
-              driftSeconds: 0,
-              measuredAt: now().toISOString(),
-            }),
             timeHealth: async () => ({ synced: true, source: "timedatectl", warn: false }),
             outbox: { read: FISCAL_SLOT.outbox!.read, awaitingCertificate: () => false },
             disk: diskState,

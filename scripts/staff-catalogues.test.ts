@@ -2907,13 +2907,11 @@ const topics: {
   },
   {
     name: "Catalan and Valencian Dashboard clock alerts",
-    ...dashboardAlertTopic(/^(clock\.|fiscal\.clock_drift$)/),
+    ...dashboardAlertTopic(/^clock\./),
   },
   {
     name: "Catalan and Valencian Dashboard filing and handover alerts",
-    ...dashboardAlertTopic(
-      /^(fiscal\.(?!clock_drift$)|invoice_correction\.|chain\.set_aside_on_reset$)/,
-    ),
+    ...dashboardAlertTopic(/^(fiscal\.|invoice_correction\.|chain\.set_aside_on_reset$)/),
   },
   {
     name: "Catalan and Valencian Dashboard record protection alerts",

@@ -1602,6 +1602,8 @@ The owner approved [#2524](https://github.com/clintongormley/waitron/pull/2524) 
   synchronised and when AEAT's replies show drift; AEAT refusing a future-dated record stops once),
   and you've said you don't want code for things that don't really happen." The gap left, and
   accepted: a box running for days with no internet whose clock slowly drifts.
+  On 28 December 2026 the owner retired the warning about the time in filing replies
+  ([A2586, part 3](../superpowers/plans/2026-12-28-i-a2586-box-status.md#pr-3--retire-only-the-tax-agency-clock-warning)).
 **A798-B clock, disk and printer decisions.**
 
 The owner's four answers: no reserved
