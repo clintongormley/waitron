@@ -427,13 +427,19 @@ export class BillRefunds {
     const open = this.app.billRefunding;
     if (open === null || open.live?.current() === false) return leavingSheet(nothing);
     const pending = this.#unansweredRefund;
+    const balance = this.#balanceOf(open);
+    const latest = balance?.payments.find((p) => p.id === open.payment.id);
+    // A replay must send the original amounts even if the live list now shows that very refund.
+    const replay =
+      pending && latest?.refunds.some((r) => r.submissionId === pending.request.submissionId);
     return leavingSheet(
       renderBillRefunding({
         drawerLocked:
           this.#sentFrom?.id === open.id && !!pending?.unconfirmed && !!pending.request.drawer,
         api: this.actions.api,
-        open,
-        balance: this.#balanceOf(open),
+        open:
+          latest && !open.live && !replay && !open.terminal ? { ...open, payment: latest } : open,
+        balance,
         recorded: refundBalance(open, this.app.billPaying),
         previous:
           open.live?.cashReturned && !open.busy

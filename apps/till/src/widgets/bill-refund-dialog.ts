@@ -733,7 +733,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #summary(payment: BillPaymentView): TemplateResult {
-    const { applied, tip } = refundableOf(payment);
+    const { applied, tip } = payment;
     const amount = (value: string) => html`<dd>${this.#money(value)}</dd>`;
     return html`<dl class="summary" data-refund-payment>
       <div>
@@ -741,7 +741,7 @@ export class TillBillRefundDialog extends LitElement {
         <dd>${t(PAYMENT_METHODS[payment.method])}</dd>
       </div>
       <div>
-        <dt>${t("bill_pay.applied")}</dt>
+        <dt>${t("bill_pay.paid")}</dt>
         ${amount(applied)}
       </div>
       ${
@@ -809,8 +809,11 @@ export class TillBillRefundDialog extends LitElement {
 
   #form(): { fields: TemplateResult; actions: TemplateResult } {
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
-    const errors = this.#fieldErrors(own);
     const { applied, tip, error } = this.#giving();
+    const typed = typedAmount(this.typedAmountValue ?? "");
+    if (error && typed && compareDecimal(decimal(typed), decimal(this.#most())) > 0)
+      own.set("amount", error);
+    const errors = this.#fieldErrors(own);
     const giving = error ? null : moneyPlus(applied, tip);
     const fixedReason = this.#usesOverpaidReason();
     const reason = fixedReason

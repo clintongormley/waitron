@@ -56,6 +56,21 @@ export function changed(before: RefundTarget, balance: OrderMoney | null) {
   return before.kind !== now?.kind || before.amount !== now.amount;
 }
 
+export function lowerRefund(previous: OrderMoney, balance: OrderMoney) {
+  const before = target(previous);
+  const next = target(balance);
+  if (
+    before.kind !== next.kind ||
+    stringToCents(next.amount) <= 0 ||
+    compareDecimal(decimal(next.amount), decimal(before.amount)) >= 0
+  )
+    return null;
+  const completed = (bill: OrderMoney) =>
+    bill.payments.flatMap((p) => p.refunds.filter((r) => r.state === "completed").map((r) => r.id));
+  const seen = new Set(completed(previous));
+  return completed(balance).some((id) => !seen.has(id)) ? next.amount : null;
+}
+
 export function stale(request: Settlement, balance: OrderMoney | null) {
   if ("refundId" in request) return false;
   return "target" in request
@@ -136,6 +151,7 @@ export function refundFields(
 }
 
 export interface CardDraft {
+  typed?: boolean;
   drawer?: string;
   unavailable?: boolean;
   terminal?: boolean;
@@ -227,14 +243,14 @@ export function cardFields(
     value: value.amount,
     disabled: busy,
     error:
-      valid || !attempted
+      valid || (!attempted && !(requested && compareDecimal(requested, decimal(overpaid)) > 0))
         ? ""
         : value.amount === ""
           ? ui.EMPTY_REQUIRED
           : fill(words["bill_refund.amount_invalid"], {
               amount: formatMoney(decimal(overpaid), locale),
             }),
-    change: (event) => change({ ...value, amount: event.detail.value }),
+    change: (event) => change({ ...value, amount: event.detail.value, typed: true }),
   });
   return {
     value,
@@ -253,7 +269,15 @@ export function cardFields(
     manual,
     appliedAmount: amount,
     remainder,
-    body: html`${field}
+    body: html`${history?.payments.map((p) =>
+        p.refunds.some((r) => r.state === "completed")
+          ? html`<div data-refund-payment>
+              ${history.payments.length > 1 ? (p.method === "booking_advance" ? words["bill_pay.method_booking"] : ui.refundMethodName(locale, p.method, p.cardLast4)) : nothing}
+              <div>${words["bill_pay.paid"]} ${formatMoney(p.applied, locale)}</div>
+              ${stringToCents(p.tip) ? html`<div>${words["bill_pay.tip"]} ${formatMoney(p.tip, locale)}</div>` : nothing}
+            </div>`
+          : nothing,
+      )}${field}
       <div
         ?data-cash-room=${asksDrawer && !cash}
         style=${styleMap({ "--ways": String(available.length) })}

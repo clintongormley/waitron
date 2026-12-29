@@ -270,6 +270,35 @@ it("requires confirmation on the separate terminal before recording the refund",
   });
 });
 
+it.each([false, true])(
+  "follows a completed refund from another till in Orders (typed %s)",
+  async (typed) => {
+    const { root, el, balance } = await openCardRefund();
+    const field = () => root.querySelector("wt-price-input");
+    if (typed) field()!.dispatchEvent(new CustomEvent("wt-change", { detail: { value: "4.00" } }));
+    balance.overpaid = "3.00";
+    const paid = balance.payments[0]!;
+    balance.payments = [{ ...paid, applied: "35.00" }];
+    Object.assign(balance.payments[0]!, {
+      refunds: [
+        {
+          id: "other",
+          state: "completed",
+          appliedAmount: "2.00",
+          tipAmount: "0.00",
+          createdAt: paid.createdAt,
+        },
+      ],
+    });
+    el.api.liveData.invalidate([{ type: "refunds" }]);
+    await expect
+      .poll(() => root.querySelector("[data-refunded]")?.textContent)
+      .toContain("€2.00 refunded");
+    expect(field()?.value).toBe(typed ? "4.00" : "3.00");
+    expect(field()?.error).toBe(typed ? "The amount must be over 0 and up to €3.00." : "");
+  },
+);
+
 it("leaves only Close when the excess changes under an open card refund", async () => {
   const { root, el, balance, refundOrderOverpayment } = await openCardRefund();
   balance.overpaid = "6.00";

@@ -211,6 +211,8 @@ it("shows the recorded refund once in Orders even when two ways can return the p
       payments: [
         {
           ...paid,
+          applied: "40.00",
+          tip: "2.00",
           method: "card",
           entry: "reader",
           state: "received",
@@ -240,6 +242,9 @@ it("shows the recorded refund once in Orders even when two ways can return the p
   );
   const root = document.createElement("section");
   render(form.body, root);
+  expect(
+    root.querySelector("[data-refund-payment]")?.textContent?.replace(/\s+/g, " ").trim(),
+  ).toBe("Paid €40.00 Tip €2.00");
   expect([...root.querySelectorAll("[data-refunded]")].map((line) => line.textContent)).toEqual([
     expect.stringMatching(/€10.00 refunded.*21:14/),
   ]);

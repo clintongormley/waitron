@@ -923,20 +923,23 @@ describe("till-bill-refund-dialog: how much and why", () => {
   );
 
   it.each([
-    ["6.00 and a 5.00 tip", "10.00", "5.00", "Paid by Card Paid off the bill €6.00 Tip €5.00"],
-    ["6.00 and no tip", "10.00", "0.00", "Paid by Card Paid off the bill €6.00"],
-  ])("shows what is left of a payment part refunded: %s", async (_, applied, tip, shown) => {
-    const refunds = [
-      {
-        createdAt: "2026-09-30T20:10:00Z",
-        state: "completed",
-        appliedAmount: "4.00",
-        tipAmount: "0.00",
-      },
-    ];
-    const el = await mount({ payment: { ...cardWithTip, applied, tip, refunds } as never });
-    expect(text(root(el).querySelector("[data-refund-payment]"))).toBe(shown);
-  });
+    ["6.00 and a 5.00 tip", "10.00", "5.00", "Paid by Card Paid €10.00 Tip €5.00"],
+    ["6.00 and no tip", "10.00", "0.00", "Paid by Card Paid €10.00"],
+  ])(
+    "shows the original payment after a partial refund leaving: %s",
+    async (_, applied, tip, shown) => {
+      const refunds = [
+        {
+          createdAt: "2026-09-30T20:10:00Z",
+          state: "completed",
+          appliedAmount: "4.00",
+          tipAmount: "0.00",
+        },
+      ];
+      const el = await mount({ payment: { ...cardWithTip, applied, tip, refunds } as never });
+      expect(text(root(el).querySelector("[data-refund-payment]"))).toBe(shown);
+    },
+  );
 
   it("refunds only the whole of a payment with nothing but its tip left", async () => {
     const el = await mount({ payment: { ...cardWithTip, applied: "0.00", tip: "2.00" } });

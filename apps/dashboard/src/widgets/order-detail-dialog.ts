@@ -419,7 +419,7 @@ export class OrderDetailDialog extends LitElement {
       equal: (a, b) =>
         a.paymentId === b.paymentId &&
         a.drawer === b.drawer &&
-        a.amount === b.amount &&
+        ((!a.typed && !b.typed) || a.amount === b.amount) &&
         !!a.terminal === !!b.terminal &&
         !!a.confirmed === !!b.confirmed,
       restore: (draft) => {
@@ -605,11 +605,14 @@ export class OrderDetailDialog extends LitElement {
               this.balance &&
               orderMoney.changed(orderMoney.target(this.balance), balance)
             ) {
-              this.#balanceChanged(
-                true,
-                undefined,
-                orderMoney.target(this.balance).kind === "keptTip",
-              );
+              const lower = orderMoney.lowerRefund(this.balance, balance);
+              const editing = !this.card.terminal && !this.#submissionId;
+              if (lower && editing && this.#fields(balance).paymentId) {
+                if (!this.card.typed) this.card = { ...this.card, amount: lower };
+              } else {
+                const tip = orderMoney.target(this.balance).kind === "keptTip";
+                this.#balanceChanged(true, undefined, tip);
+              }
             }
             const { orderNumber, counter, label } = detail.row;
             const name = balance.billName ?? (counter ? label || null : null);

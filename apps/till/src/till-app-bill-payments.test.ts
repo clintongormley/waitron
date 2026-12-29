@@ -10951,6 +10951,43 @@ describe("till-app: giving back a bill payment", () => {
     expect(inRefund(el, '[name="amount"]')).toMatchObject({ value: "50.00" });
   });
 
+  it.each([false, true])(
+    "updates the limit when another till refunds while open (typed %s)",
+    async (typed) => {
+      const stream = liveReadFixture();
+      const getBillBalance = vi.fn().mockResolvedValue(holding(cashPaid));
+      const { el } = await mountApp({
+        getPartyBills: vi.fn().mockResolvedValue([partly]),
+        getBillBalance,
+        ...refundReasons(),
+        readLiveEvents: stream.read,
+      });
+      await openTable(el);
+      stream.event("ready");
+      await flush(el);
+      await openDialog(el, "rest");
+      await press(el, '[data-payment-refund="pay-1"]');
+      if (typed) await typeRefund(el, "45.00");
+      getBillBalance.mockResolvedValue(
+        holding({ ...cashPaid, refunds: [refundOf({ appliedAmount: "10.00" })] }),
+      );
+      stream.event("change", '[{"type":"bill_payments"}]');
+      await expect
+        .poll(() => inRefund(el, "[data-refunded]")?.textContent)
+        .toContain("€10.00 refunded");
+      expect(inRefund(el, '[name="amount"]')).toMatchObject({
+        value: typed ? "45.00" : "40.00",
+        error: typed ? "The amount must be over 0 and up to €40.00." : "",
+      });
+      expect(inRefund(el, '[data-way="cash"]')).toMatchObject({ hint: "up to €40.00" });
+      if (typed) {
+        expect(inRefund(el, "[data-refund-continue]")).toMatchObject({ disabled: true });
+        await typeRefund(el, "35.00");
+        expect(inRefund(el, '[name="amount"]')!.error).toBe("");
+      }
+    },
+  );
+
   it("keeps the venue clock when the refund reply omits it", async () => {
     const refund = refundOf({ appliedAmount: "10.00" });
     const { el } = await mountApp({
