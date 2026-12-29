@@ -435,7 +435,7 @@ export async function readPaymentsByBill(
     if (HOLDING_STATES.includes(state)) holding.add(bill);
     if (holdsMoney([payment])) holdingMoney.add(bill);
     if (state === "received") {
-      const waiting = money.advances.payments.get(payment.row.id)?.waitingTip ?? ZERO;
+      const waiting = money.advances.payments.get(payment.row.id)?.waitingCorrection ?? ZERO;
       received.set(
         bill,
         addDecimal(received.get(bill) ?? ZERO, subtractDecimal(payment.netApplied, waiting)),

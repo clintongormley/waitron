@@ -263,7 +263,7 @@ export interface AdvancePaymentMoney {
    * zero, what its payment took less the refunds filed corrections gave back from it. */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
-  waitingTip?: Decimal;
+  waitingCorrection?: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
   /** The applied amounts, in cents, of those refunds that are no leg of a Correct invoice: what
@@ -338,6 +338,10 @@ export async function readBillAdvances(
     .select({
       saleId: refunds.saleId,
       tips: sql<number>`sum(${refunds.tipAmount})`.mapWith(Number),
+      waiting:
+        sql<number>`sum(case when ${invoiceCorrections.state} = 'open' then ${refunds.appliedAmount} else 0 end)`.mapWith(
+          Number,
+        ),
       filed:
         sql<number>`sum(case when ${invoiceCorrections.state} = 'filed' then ${refunds.appliedAmount} else 0 end)`.mapWith(
           Number,
@@ -383,10 +387,11 @@ export async function readBillAdvances(
     });
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
+    const waiting = advance.waitingTip + (givenBack?.waiting ?? 0);
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       keptPart: tookLessThanPaid(advance),
-      ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
+      ...(waiting > 0 && { waitingCorrection: centsToDecimal(waiting) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
@@ -484,7 +489,9 @@ export async function refuseBelowAdvances(
       : credits.filter((credit) => !guests.has(credit.saleId));
   const credited = subtractDecimal(
     sumDecimals(protectedCredits.map((credit) => credit.gross)),
-    sumDecimals([...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO)),
+    sumDecimals(
+      [...advances.payments.values()].map((payment) => payment.waitingCorrection ?? ZERO),
+    ),
   );
   const excess = subtractDecimal(credited, remaining);
   if (compareDecimal(excess, ZERO) <= 0) return;
