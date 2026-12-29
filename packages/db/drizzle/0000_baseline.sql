@@ -5257,7 +5257,8 @@ BEGIN
 END;
 --> statement-breakpoint
 -- A close names no sale but a correction of the reopened version's invoice, by differences or
--- restating that version.
+-- restating that version, or of a full invoice or replacement for the bill that no replacement has
+-- superseded: another box's can come back while the bill is open.
 CREATE TRIGGER bill_reopenings_guard_update
 BEFORE UPDATE ON bill_reopenings
 FOR EACH ROW
@@ -5277,8 +5278,17 @@ BEGIN
       SELECT 1 FROM sales AS corrective
       JOIN sales AS version ON version.id = old.reopened_version_id
       WHERE corrective.id = new.corrective_sale_id
-        AND corrective.corrects_sale_id
-          = CASE WHEN version.restates_sale_id IS NULL THEN version.id ELSE version.corrects_sale_id END
+        AND corrective.corrects_sale_id IN (
+          CASE WHEN version.restates_sale_id IS NULL THEN version.id ELSE version.corrects_sale_id END,
+          (SELECT later.id FROM sales AS later
+            LEFT JOIN sale_reissues link ON link.invoice_sale_id
+              = iif(later.replaces_original = 1, later.corrects_sale_id, later.id)
+            JOIN sales receipt ON receipt.id = coalesce(link.original_sale_id,
+              iif(later.replaces_original = 1, later.corrects_sale_id, NULL))
+            WHERE receipt.working_order_id = old.working_order_id
+              AND later.id = corrective.corrects_sale_id
+              AND NOT exists (SELECT 1 FROM sales newer
+                WHERE newer.corrects_sale_id = later.id AND newer.replaces_original = 1)))
         AND corrective.replaces_original = 0
         AND (corrective.restates_sale_id IS NULL OR corrective.restates_sale_id = version.id)
     ));
