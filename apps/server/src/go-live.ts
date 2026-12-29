@@ -68,7 +68,7 @@ export function createGoLive(deps: GoLiveDeps) {
           built = await live.finish();
         },
         save: () => keep.save(built),
-        // A Cancel on the shutdown page runs this again after a failure.
+        // Cancelling the stop, on the shutdown page or the Go live page, runs this again after a failure.
         async clear() {
           // First, because what it removes may still name the folder.
           await keep.clear();

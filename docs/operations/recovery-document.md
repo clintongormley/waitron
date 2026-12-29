@@ -73,7 +73,8 @@ In **Backups**, open **More**, then **Keys and backup check**. Choose **Change t
 ## Implementation references
 
 The dashboard card is [recovery-pack-card.ts](../../apps/dashboard/src/screens/recovery-pack-card.ts)
-and its dialogs [recovery-pack-dialog.ts](../../apps/dashboard/src/widgets/recovery-pack-dialog.ts)
+and its dialogs [recovery-pack-dialog.ts](../../apps/dashboard/src/widgets/recovery-pack-dialog.ts),
+which makes a new key's pack through [new-recovery-pack.ts](../../apps/dashboard/src/widgets/new-recovery-pack.ts),
 and [backup-key-dialog.ts](../../apps/dashboard/src/widgets/backup-key-dialog.ts).
 The server's [recovery pack routes](../../apps/server/src/backup-recovery-pack-api.ts) check
 `system.manage`, the secure connection and a fresh sign-in, check a typed master key before printing, make a new master key when asked

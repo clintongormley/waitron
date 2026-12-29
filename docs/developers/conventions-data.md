@@ -7978,8 +7978,8 @@ gets no name, amount or table. While a run is on,
 The shutdown status carries `goLive: true` while the stop is a Go live's. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
 practice, checks again and that its details are unchanged since the press, calls `finish()`, then has the caller
 keep the result (`save`). If any step fails, practice sells again without a restart, unless the
-caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page
-succeeds, which also deletes what the run made), somebody's own Shut down is under way, or the server is closing. Tests:
+caller's `clear` fails too (practice then stays stopped until a Cancel on the shutdown page, or
+**Go back to Preparation** on the Go live page, succeeds, which also deletes what the run made), somebody's own Shut down is under way, or the server is closing. Tests:
 `go-live.test.ts`, and `go-live-api.boot.test.ts` for the routes. A password sign-in to the Dashboard is refused during its stop until the stop
 fails, because one with a recovery code would leave the code unused in live. A Google sign-in or
 link already begun still finishes, in practice only; no test covers that. Test: "a Dashboard sign-in
@@ -8023,7 +8023,7 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   again. Test: "a live restaurant %s is refused" in `go-live-check.test.ts`.
 - After a failure `createGoLive` cancels its own stop if one began. Undoing the stop runs the
   caller's `clear`, closes live's database, then `discardLive`, in that order and before practice
-  sells again; a Cancel on the shutdown page after a failed `clear` runs all three. What
+  sells again; Cancel on the shutdown page or **Go back to Preparation** after a failed `clear` runs all three. What
   `discardLive` cannot delete stays, with a line in the log. With no stop, `close()` and
   `discardLive` run by themselves. Nothing more is deleted when `clear` fails, and nothing at all when the closing server leaves
   the stop unfinished. Tests: "a failure at %s leaves practice selling and nothing behind (%s)", "a
