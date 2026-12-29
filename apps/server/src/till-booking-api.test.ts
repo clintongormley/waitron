@@ -3,7 +3,8 @@ import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { beforeAll, beforeEach, expect, it, vi } from "vitest";
 import { bookings } from "@waitron/bookings";
-import { sales, workingOrders, type Transaction } from "@waitron/db";
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
+import { billPayments, sales, workingOrders, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import {
   createPinThrottle,
@@ -15,7 +16,7 @@ import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { addDay } from "@waitron/shared";
 import { ALL_MODULE_PERMISSIONS } from "./modules.js";
 import * as pinCheck from "./pin-check-ahead.js";
-import { inTx, seatedWith, send } from "./testing/bill-venue.js";
+import { capturedPendingPayment, inTx, seatedWith, send } from "./testing/bill-venue.js";
 import { issueBookingPayment, venueToday } from "./testing/booked-party.js";
 import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { createTable } from "./testing/live-table.js";
@@ -326,3 +327,41 @@ it.each(["kept", "given_back"] as const)(
     expect((await stored(id)).status).toBe("cancelled");
   },
 );
+
+it("checks a pending booking charge twice through the bill and shows one advance", async () => {
+  const id = await book();
+  const order = await seedWorkingOrder(suite.db, {
+    source: "device",
+    deviceId: venue.deviceId,
+    nodeId: venue.cfg.nodeId,
+    advanceBookingId: id,
+    advanceBookingDate: day,
+    advancePartySize: 4,
+    advanceTableId: terrace,
+    invoiceDelivery: { medium: "receipt", printerId: venue.printerId },
+  });
+  const paymentId = await capturedPendingPayment(venue, order.id, 4000, venue);
+  const [payment] = await suite.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.id, paymentId));
+  const submissionId = payment!.submissionId;
+  expect.soft((await read(id)).json.booking).toHaveProperty("pendingReaderPayment", {
+    billId: order.id,
+    submissionId,
+    amount: "40.00",
+  });
+  expect((await read(await book())).json.booking).not.toHaveProperty("pendingReaderPayment");
+  expect(await cancel(id)).toEqual(refused(409, "booking.payments_changed"));
+  const url = `/api/working-orders/${order.id}/payments/${submissionId}/check`;
+  for (let attempt = 0; attempt < 2; attempt++) {
+    expect(await send(venue.app, venue.cookie, "POST", url, {})).toMatchObject({
+      status: 200,
+      json: { outcome: "received", billId: order.id },
+    });
+  }
+  const { booking } = (await read(id)).json;
+  expect(booking).not.toHaveProperty("pendingReaderPayment");
+  expect(booking).toMatchObject({ payments: [{ total: "40.00", waiting: true }] });
+  expect(await suite.db.select().from(sales)).toHaveLength(1);
+});
