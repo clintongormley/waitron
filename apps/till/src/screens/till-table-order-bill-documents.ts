@@ -25,7 +25,13 @@ import type { OrderLine, WorkingOrderStore } from "../state/working-order.js";
 import { setMenuDiscountPicker, type SetMenuDiscountChoice } from "./table-set-menu-discount.js";
 import { billActionRow } from "./order-bill-sheet.js";
 import { orderSheetPlacement } from "./table-action-panel-placement.js";
-import { billActions, correctedToZero, discountBillRow, isPaid } from "./table-bill-controls.js";
+import {
+  billActions,
+  correctedToZero,
+  discountBillRow,
+  isPaid,
+  reopensInPlace,
+} from "./table-bill-controls.js";
 import { tableBillPrintPanel } from "./table-bill-print-panel.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 import type { TableOrderActionWindow } from "./till-table-order-action-window.js";
@@ -104,7 +110,10 @@ export class TableOrderBillDocuments {
       live && shown.status === "open" && !empty
         ? verb("move-dishes", "table.action_move_dishes")
         : nothing,
-      live && shown.status === "open" && this.options.actionWindow.otherBills().length > 0
+      live &&
+      shown.status === "open" &&
+      !shown.reopened &&
+      this.options.actionWindow.otherBills().length > 0
         ? verb("merge", "table.action_merge_bills")
         : nothing,
       live && this.options.movable() ? verb("move-bill", "table.action_move_bill") : nothing,
@@ -416,7 +425,7 @@ export class TableOrderBillDocuments {
           ? billActionRow(
               "split.action",
               () => this.options.dispatch("split-after-print-bill", target),
-              { hook: "reopen", disabled: host.busy, direct: isPaid(bill) },
+              { hook: "reopen", disabled: host.busy, direct: reopensInPlace(bill) },
             )
           : nothing,
     };

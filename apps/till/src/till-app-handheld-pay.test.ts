@@ -1635,9 +1635,10 @@ describe("payment choices on an issued table bill", () => {
     takesOrders = true,
     tipsEnabled = false,
     printedFull = false,
+    shown = printed,
   ) {
     const invoice = printedFull ? fullInvoice : {};
-    let bills = [{ ...printed, ...invoice }];
+    let bills = [{ ...shown, ...invoice }];
     const splitAfterPrint = vi.fn(async () => {
       bills = [
         { ...cancelled, ...invoice },
@@ -1654,7 +1655,7 @@ describe("payment choices on an issued table bill", () => {
           getBillBalance: vi.fn(async (id: string) =>
             id === "wo-5"
               ? balanceOf({ workingOrderId: id })
-              : balanceOf({ status: "placed", saleId: "printed-sale" }),
+              : balanceOf({ status: shown.status, saleId: "printed-sale" }),
           ),
           getTransactionReceipt: vi.fn().mockResolvedValue(invoiceOf("120.00", "F2")),
           previewBillPayment: vi.fn(async (_id: string, ask: BillPaymentAsk) => {
@@ -1861,6 +1862,19 @@ describe("payment choices on an issued table bill", () => {
       expect(sent()).toEqual([]);
     },
   );
+
+  it.each([
+    ["Split equally on a bill already reopened sends no reopen", "share", "till-split-equally"],
+    ["An amount on a bill already reopened sends no reopen", "contribution", "[data-amount-pay]"],
+  ] as const)("%s", async (_, way, step) => {
+    const again = { ...printed, status: "open" as const, reopened: true };
+    const { el, splitAfterPrint } = await openPrintedPay(false, true, false, false, again);
+    await choosePayWay(el, way);
+    await expect.poll(() => inDialog(el, step)).not.toBeNull();
+    expect(reopenDialog(el)).toBeNull();
+    expect(splitAfterPrint).not.toHaveBeenCalled();
+    expect(tableOrder(el).orderId).toBe("wo-4");
+  });
 
   it("shows the reopened bill paid, with no Pay, when another till pays it as its dishes are read", async () => {
     const { el, splitAfterPrint } = await openPrintedPay();

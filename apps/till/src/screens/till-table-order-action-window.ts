@@ -456,10 +456,10 @@ export class TableOrderActionWindow {
       );
   }
 
-  /** The party's other open bills holding no payment, pending or received, which merge offers,
-   * each with its name. The server decides whether it takes the chosen one. */
+  /** The party's other open bills holding no payment, pending or received, and not reopened, which
+   * merge offers, each with its name. The server decides whether it takes the chosen one. */
   otherBills(): PartyBill[] {
-    return this.otherOpenBills().filter((bill) => !bill.hasPayments);
+    return this.otherOpenBills().filter((bill) => !bill.hasPayments && !bill.reopened);
   }
 
   actionPanel(): TemplateResult | typeof nothing {

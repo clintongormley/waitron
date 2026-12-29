@@ -29,7 +29,7 @@ import {
   type OverrideConfirmDetail,
 } from "../widgets/supervisor-override-dialog.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
-import { isPaid } from "./table-bill-controls.js";
+import { reopensInPlace } from "./table-bill-controls.js";
 import type { ServeLinesDetail } from "./table-service-details.js";
 
 export interface CancelCreditHost {
@@ -67,7 +67,8 @@ export class CancelCredit {
 
   #cancelCreditings = 0;
 
-  /** Reopen bill chosen on an invoiced bill: its dialog opens, or a paid bill reopens at once. */
+  /** Reopen bill chosen on an invoiced bill: its dialog opens, or one that
+   * {@link reopensInPlace} reopens at once. */
   open(event: Event): void {
     const { workingOrderId } = (event as CustomEvent<{ workingOrderId: string }>).detail;
     this.#open(workingOrderId);
@@ -92,7 +93,7 @@ export class CancelCredit {
       busy: false,
       done: null,
     };
-    if (isPaid(bill) && paymentWay === undefined)
+    if (reopensInPlace(bill) && paymentWay === undefined)
       void this.#reopenPaid({ ...opening, paid: { revision: bill.revision, error: null } });
     else this.host.cancelCrediting = opening;
   }
@@ -127,6 +128,7 @@ export class CancelCredit {
       limit.done();
     }
     if (refused !== undefined && this.#cancelCreditingNow(open.id) !== null && !left()) {
+      if (this.host.copiedBills.refused(refused, open.workingOrderId)) return this.close();
       const wantsRight = finishRightLacking(refused) === "sale.rectify";
       if (approver !== undefined && (wantsRight || pinRefusalKey(refusalOf(refused).code))) {
         const error = approverRefusal(refused, approver.personId);

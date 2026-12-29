@@ -12,6 +12,7 @@ import {
   canCloseRefundedZeroBill,
   emptyOpenBill,
   finishBlocker,
+  issuedTableBill,
   leftToPay,
   mayClosePaid,
   paidOpenBill,
@@ -303,6 +304,18 @@ describe("printBillOffered for a full invoice saved on another device", () => {
         noReceipts,
       ),
     ).toBe(offered);
+  });
+});
+
+describe("issuedTableBill", () => {
+  const open = { surface: "table", printed: true, billId: "wo-1" } as const;
+
+  it("a printed bill is an issued table bill", () => {
+    expect(issuedTableBill(open, [bill({ status: "placed", receiptAvailable: true })])).toBe(true);
+  });
+
+  it("a reopened bill is not an issued table bill", () => {
+    expect(issuedTableBill(open, [bill({ reopened: true, receiptAvailable: true })])).toBe(false);
   });
 });
 

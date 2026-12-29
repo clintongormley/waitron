@@ -2333,6 +2333,37 @@ describe("A1760-2: Merge bills is offered only when its picker lists a bill", ()
   });
 });
 
+describe("a reopened bill and Merge bills", () => {
+  const reopened = partyBill("wo-1", 1, "10.00", { reopened: true, receiptAvailable: true });
+  const dishes = partyBill("wo-2", 2, "4.50");
+
+  it("offers no Merge on a reopened bill, nor a reopened bill as the partner", async () => {
+    const bills = [reopened, dishes];
+    const own = await mountScreen({ bills, orderId: "wo-1" });
+    expect(billActionsOf(own).items).toContain("Move dishes");
+    expect(billActionsOf(own).items).not.toContain("Merge bills");
+
+    const beside = await mountScreen({ bills });
+    expect(billActionsOf(beside).items).not.toContain("Merge bills");
+
+    const third = await mountScreen({ bills: [...bills, partyBill("wo-3", 3, "6.00")] });
+    await userEvent.click(menu(third));
+    await userEvent.click(item(third, '[data-action="merge"]')!);
+    await third.updateComplete;
+    const panel = third.shadowRoot!.querySelector<HTMLElement>("[data-action-panel]")!;
+    expect(panel.querySelector('[data-target="wo-3"]')).not.toBeNull();
+    expect(panel.querySelector('[data-target="wo-1"]')).toBeNull();
+  });
+
+  it("still offers a reopened bill to Move dishes", async () => {
+    const el = await mountScreen({ bills: [reopened, dishes] });
+    await userEvent.click(menu(el));
+    await userEvent.click(item(el, '[data-action="move-dishes"]')!);
+    await el.updateComplete;
+    expect(el.shadowRoot!.querySelector('[data-move-dishes-to="wo-1"]')).not.toBeNull();
+  });
+});
+
 describe("A1760: Close this bill on an empty bill", () => {
   const empty = partyBill("wo-2", 2, "0.00");
   const other = partyBill("wo-1", 1, "10.00");

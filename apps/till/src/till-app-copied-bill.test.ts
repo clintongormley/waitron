@@ -624,12 +624,36 @@ it("asks when Close as paid later on a table's bill is refused for an unanswered
   expect(answers()).toEqual([["wo-4", expect.objectContaining({ expectedRevision: 5 })]]);
 });
 
-it("asks when Reopen bill is refused for an unanswered copied bill, and closes that window", async () => {
+it("asks when Reopen bill is refused for an unanswered copied bill", async () => {
   const { el, order } = await openMarked({
     getPartyBills: vi
       .fn()
       .mockResolvedValue([
         billOf({ status: "placed", receiptAvailable: true, invoiceNumber: "A/1", revision: 5 }),
+      ]),
+    reopenBill: vi.fn().mockRejectedValue(unanswered("wo-4")),
+  });
+  emit(order, "split-after-print-bill", { workingOrderId: "wo-4" });
+  await vi.waitFor(() => expect(sheet(el)).not.toBeNull());
+  await flush(el);
+  expect(api.reopenBill).toHaveBeenCalledOnce();
+  expect(tableOrder(el).busy).toBe(false);
+  expect(saysUnanswered(el)).toBe(false);
+  expect(sheet(el)!.bill).toEqual({ label: "Bill 1", invoiceNumber: "A/1" });
+});
+
+it("asks when reopening a bill left unpaid is refused for an unanswered copied bill, and closes that window", async () => {
+  const { el, order } = await openMarked({
+    getPartyBills: vi
+      .fn()
+      .mockResolvedValue([
+        billOf({
+          status: "placed",
+          receiptAvailable: true,
+          invoiceNumber: "A/1",
+          revision: 5,
+          leftUnpaid: true,
+        }),
       ]),
     splitAfterPrint: vi.fn().mockRejectedValue(unanswered("wo-4")),
   });

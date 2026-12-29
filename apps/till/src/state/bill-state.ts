@@ -207,14 +207,18 @@ export function paidInPart(bill: { status?: PartyBill["status"]; hasPayments: bo
   return bill.hasPayments && (bill.status === undefined || bill.status === "open");
 }
 
+/** A table's bill holding an issued receipt, not one already reopened, which can be paid in parts
+ * as it is. */
 export function issuedTableBill(
   open: Pick<BillPaying, "surface" | "printed" | "billId">,
-  bills: readonly Pick<PartyBill, "workingOrderId" | "receiptAvailable">[],
+  bills: readonly Pick<PartyBill, "workingOrderId" | "receiptAvailable" | "reopened">[],
 ): boolean {
   return (
     open.surface === "table" &&
     open.printed === true &&
-    bills.some((bill) => bill.workingOrderId === open.billId && bill.receiptAvailable)
+    bills.some(
+      (bill) => bill.workingOrderId === open.billId && bill.receiptAvailable && !bill.reopened,
+    )
   );
 }
 

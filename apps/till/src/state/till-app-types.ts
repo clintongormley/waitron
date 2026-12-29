@@ -339,7 +339,7 @@ export interface CancelCrediting {
   refusal: CancelCreditRefusal | null;
   busy: boolean;
   done: CancelCreditDone | null;
-  /** Set on a paid bill, which reopens without a question; `approvers` once the box wants a PIN. */
+  /** Set on a bill that reopens without a question; `approvers` once the box wants a PIN. */
   paid?: { revision: number; approvers?: StaffMember[]; error: ApproverRefusal | null };
 }
 

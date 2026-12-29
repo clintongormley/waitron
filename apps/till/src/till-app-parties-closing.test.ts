@@ -68,6 +68,7 @@ describe("till-app: reopening a printed bill", () => {
     status: "placed",
     receiptAvailable: true,
     invoiceNumber: "A/12",
+    leftUnpaid: true,
     correctives: [],
   };
   const cancelled: PartyBill = {
@@ -4680,6 +4681,7 @@ describe("till-app: a printed full invoice naming a customer", () => {
     invoiceType: "F1",
     recipient,
     invoiceNumber: "F/7",
+    leftUnpaid: true,
     correctives: [],
   };
   const credited: PartyBill = {
