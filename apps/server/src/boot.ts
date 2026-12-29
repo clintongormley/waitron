@@ -2343,6 +2343,7 @@ async function bootServer(
             {
               disk: diskFull,
               space: freeSpace,
+              safeMode,
               clockCheck: tillClockCheck({
                 startUp: clockStart,
                 backend: nodeBackend,

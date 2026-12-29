@@ -67,6 +67,9 @@ export function staffNoticeText(
       .replace("{amount}", () => (valid(amount) ? formatMoney(amount, currentLocale()) : ""));
     return { main: bill + " · " + text, hint: "" };
   }
+  if (notice.code === "box.safe_mode") {
+    return { main: t("staff_notice.box.safe_mode"), hint: t("staff_notice.box.safe_mode_hint") };
+  }
   if (notice.code === "print_job.drawer_expired") {
     return { main: t("staff_notice.print_job.drawer_expired"), hint: "" };
   }

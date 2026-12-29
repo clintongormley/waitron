@@ -107,11 +107,21 @@ export function clockCheckNoticeSource(
   };
 }
 
+const safeModeNotice: OwnedStaffNoticeSource = {
+  owner: "box-mode",
+  source: {
+    read: async () => [
+      { key: "box.safe_mode", code: "box.safe_mode", severity: "warning", params: {} },
+    ],
+  },
+};
+
 /** Call the returned function once per read, before the read's write-lock turns. It answers the
  * box's source, the clock check's when given, then the modules', so the box's notices come first
  * among equal severities. Give it the enabled modules. */
 export function deviceNoticeSources(
   box: Parameters<typeof boxStaffNoticeSource>[0] & {
+    safeMode?: boolean;
     clockCheck?: ClockCheck;
     startClockWaits?: StartClockWaits;
   },
@@ -126,6 +136,7 @@ export function deviceNoticeSources(
             source: clockCheckNoticeSource(box.clockCheck, box.startClockWaits),
           },
         ]),
+    ...(box.safeMode ? [safeModeNotice] : []),
     ...enabledStaffNoticeSources(modules),
   ];
   return async () => [
