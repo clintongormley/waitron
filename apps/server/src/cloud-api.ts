@@ -92,7 +92,8 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
   const authorize = async (
     c: Context,
     passive = false,
-    permission: "system.manage" | "node.manage" | "menu.manage" = "system.manage",
+    permission:
+      "system.manage" | "node.manage" | "menu.manage" | "venue.configure" = "system.manage",
   ) => {
     const sessionId = requireManagementSession(c);
     const check = () =>
@@ -237,10 +238,12 @@ export function mountCloudApi(app: Hono, deps: CloudApiDeps, log: Logger): void 
   app.get("/management-api/cloud/customer-menu", (c) =>
     run(c, log, async () => {
       c.header("Cache-Control", "no-store");
-      await authorize(c, true, "menu.manage");
+      const permission =
+        c.req.query("purpose") === "collection" ? "venue.configure" : "menu.manage";
+      await authorize(c, true, permission);
       if (!deps.isPrimary() || !deps.connection) return c.json({ status: "unavailable" });
       const status = await deps.connection.customerMenuStatus();
-      await authorize(c, true, "menu.manage");
+      await authorize(c, true, permission);
       return c.json(deps.isPrimary() ? status : { status: "unavailable" });
     }),
   );

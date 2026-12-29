@@ -1,6 +1,10 @@
 import { clearLoneCounterOverrides } from "./operations-service-zones.js";
 import { refuseZoneRow, saveDepartmentZones } from "./department-routes.js";
-import { readCollectionManagement, saveCollectionSettings } from "./collection-management.js";
+import {
+  collectionDepartments,
+  readCollectionManagement,
+  saveCollectionSettings,
+} from "./collection-management.js";
 import type { CollectionSettings } from "./collection-settings.js";
 import { listDepartmentReceiptReadiness } from "./department-receipts.js";
 import { and, eq } from "drizzle-orm";
@@ -419,6 +423,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
       ),
       departments: (await listDepartments(tx)).filter((department) => department.active),
       zones: await listServiceZones(tx, { withActiveFlag: true }),
+      collectionZoneIds: (await collectionDepartments(tx)).map(({ id }) => id),
       salePolicies: await listSalePolicies(tx),
       readiness: [
         ...(await listVenueReadiness(tx)),

@@ -1,3 +1,4 @@
+import { collection } from "./collection.js";
 import type { DeleteImpact, Dining, DiningPolicy, TableWarningMinutes } from "@waitron/shared";
 import type { FloorPlanSetDeleteImpact, FloorPlanSetsModel } from "../floor-plan-set-types.js";
 import type { LocalDate } from "../hours-types.js";
@@ -113,6 +114,7 @@ export interface FloorZone extends NamedRow {
 export interface VenueServiceModel {
   departments: Department[];
   zones: ServiceZone[];
+  collectionZoneIds?: string[];
   salePolicies: { departments: DepartmentSalePolicy[]; zones: ZoneSalePolicy[] };
   readiness: VenueReadinessIssue[];
   /** The active departments whose tables stay "Needs clearing" after the party leaves. */
@@ -165,12 +167,16 @@ export class VenueServiceApi {
   readonly openingHours: OpeningHoursApi;
   readonly #watches: ModelWatches;
   constructor(
-    private readonly request: DashboardRequest,
+    readonly request: DashboardRequest,
     readonly liveData?: LiveData,
     private readonly passive = false,
   ) {
     this.openingHours = new OpeningHoursApi(request, liveData);
     this.#watches = new ModelWatches(liveData);
+  }
+
+  collectionFor(departmentId: string) {
+    return collection.create({ request: this.request, liveData: this.liveData }, departmentId);
   }
 
   getZoneDeleteImpact(id: string): Promise<DeleteImpact> {

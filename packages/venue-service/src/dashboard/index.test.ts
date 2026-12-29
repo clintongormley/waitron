@@ -498,7 +498,7 @@ describe("menu period usage", () => {
     async (canEdit, collectionAvailable) => {
       const request = vi.fn().mockResolvedValue({
         ...read,
-        collectionDepartmentId: collectionAvailable ? bar.id : null,
+        collectionDepartmentIds: collectionAvailable ? [bar.id, "another"] : [],
       });
       const publish = vi.fn();
       const stop = VENUE_SERVICE_DASHBOARD.menuPeriodUsage
@@ -564,7 +564,28 @@ describe("menu period usage", () => {
   });
 });
 
-it("refreshes Ways to order with the saved revision and keeps automatic reads passive", async () => {
+it("keeps live collection reads separate for two departments", async () => {
+  const liveData = new LiveData();
+  const request = vi.fn().mockImplementation(async (url: string) => ({
+    doc: { zoneId: new URL(url, location.origin).searchParams.get("departmentId") },
+  }));
+  const bar = vi.fn();
+  const deli = vi.fn();
+  const watch = (id: string, publish: typeof bar) =>
+    VENUE_SERVICE_DASHBOARD.collection!.create({ request, liveData }, id).watch(publish);
+  const stopBar = watch("bar", bar);
+  const stopDeli = watch("deli", deli);
+  try {
+    await expect
+      .poll(() => [bar, deli].map((fn) => fn.mock.lastCall?.[0]?.doc.zoneId), { timeout: 1500 })
+      .toEqual(["bar", "deli"]);
+  } finally {
+    stopBar();
+    stopDeli();
+  }
+});
+
+it("refreshes the saved department revision and keeps automatic reads passive", async () => {
   const doc = {
     enabled: true,
     zoneId: "deli",
@@ -578,7 +599,7 @@ it("refreshes Ways to order with the saved revision and keeps automatic reads pa
     .mockResolvedValueOnce({ ...saved, revision: 3, doc: { ...doc, enabled: false } })
     .mockResolvedValueOnce({})
     .mockResolvedValueOnce(saved);
-  const api = VENUE_SERVICE_DASHBOARD.collection?.create({ request });
+  const api = VENUE_SERVICE_DASHBOARD.collection?.create({ request }, "restaurant");
   expect(api).toBeDefined();
   const publish = vi.fn();
   const stop = api!.watch(publish);
@@ -586,7 +607,7 @@ it("refreshes Ways to order with the saved revision and keeps automatic reads pa
     await expect.poll(() => publish.mock.lastCall?.[0]?.revision).toBe(3);
     await api!.save(doc, 3);
     await expect.poll(() => publish.mock.lastCall?.[0]).toEqual(saved);
-    const url = "/management-api/venue-service/collection";
+    const url = "/management-api/venue-service/collection?departmentId=restaurant";
     expect(request.mock.calls).toEqual([
       [url, "GET", undefined, { passive: true }],
       [url, "PUT", { doc, expectedRevision: 3 }],

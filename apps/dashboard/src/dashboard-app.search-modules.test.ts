@@ -1265,25 +1265,37 @@ it("keeps collection out of navigation and direct links before online ordering o
   expect(root.querySelector("dashboard-overview-screen")).toBeTruthy();
 });
 
-it.each([false, true])(
-  "opens collection from its address only with edit rights (edit %s)",
-  async (edit) => {
-    const collection = DASHBOARD_MODULES.find((m) => m.collection)!.collection!;
-    collection.available = true;
-    onTestFinished(() => {
-      collection.available = false;
-    });
+it.each([
+  [false, false],
+  [true, false],
+  [true, true],
+])(
+  "opens collection from its address only with edit rights (edit %s, cancel with changes %s)",
+  async (edit, change) => {
+    openOnlineOrdering("collection");
+    const address = "/venue-operations/department/restaurant/view/collection";
     let view = {
       revision: 3,
       doc: { enabled: true, zoneId: "bar", preparationMinutes: 20, intervalMinutes: 15, limit: 6 },
-      counters: [{ id: "bar", name: "Bar", departmentName: "Deli" }],
+      counters: [{ id: "bar", name: "Bar", departmentName: "Restaurant" }],
       periods: [],
     };
     const { el } = await mount({
-      path: "/ways-to-order/way/collection",
+      path: address,
       permissions: edit ? ["venue.view", "venue.configure"] : ["venue.view"],
       request: (async (url, method, body, options) => {
-        if (!url.endsWith("/venue-service/collection")) return request(url, method, body, options);
+        if (url === "/management-api/venue-service")
+          return venueServiceModel(model.departments, [
+            {
+              id: "bar",
+              name: "Bar",
+              departmentId: "restaurant",
+              departmentName: "Restaurant",
+              serviceMode: "prepay",
+            },
+          ]);
+        if (!url.endsWith("/venue-service/collection?departmentId=restaurant"))
+          return request(url, method, body, options);
         if (method === "PUT") {
           if ((body as { expectedRevision: number }).expectedRevision !== view.revision)
             throw { code: "settings.out_of_date" };
@@ -1291,45 +1303,40 @@ it.each([false, true])(
         }
         return view;
       }) as DashboardRequest,
-      waitForScreen: "dashboard-ways-to-order",
+      waitForScreen: edit ? "dashboard-collection-dialog" : "department-viewer",
     });
     const root = el.shadowRoot!;
-    expect(root.querySelector("[data-test=nav-ways-to-order]")?.textContent).toContain(
-      "Ways to order",
-    );
-    const list = root.querySelector("dashboard-ways-to-order")!;
-    await expect.poll(() => list.view?.doc.zoneId).toBe("bar");
-    expect(!!list.edit).toBe(edit);
-    const editor = () =>
-      list
-        .shadowRoot!.querySelector("dashboard-collection-dialog")
-        ?.shadowRoot?.querySelector("wt-dialog");
+    expect(root.querySelector("[data-test=nav-ways-to-order]")).toBeNull();
+    const editor = () => deep(root, "dashboard-collection-dialog")?.shadowRoot;
     if (!edit) {
       expect(editor()).toBeFalsy();
       return;
     }
-    await expect.poll(() => editor()?.open).toBe(true);
-    await userEvent.keyboard("{Escape}");
-    await expect.poll(() => location.pathname).toBe("/ways-to-order");
-    const row = list.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("a")!;
-    await userEvent.click(row);
-    await expect.poll(() => editor()?.open).toBe(true);
-    expect(location.pathname).toBe("/ways-to-order/way/collection");
+    await expect.poll(() => editor()?.querySelector("wt-number-stepper")?.value).toBe("20");
+    expect(location.pathname).toBe(address);
     const minutes = () => editor()!.querySelector("wt-number-stepper")!;
     view = { ...view, revision: 4, doc: { ...view.doc, limit: 10 } };
     await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
-    await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
-    await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[2]?.value).toBe("10");
-    await userEvent.click(editor()!.querySelector<HTMLElement>("[data-test=save]")!);
-    await expect.poll(() => list.view?.doc.preparationMinutes).toBe(25);
-    await expect.poll(() => location.pathname).toBe("/ways-to-order");
+    const form = deep(root, "department-settings") as HTMLElementTagNameMap["department-settings"];
+    expect(form.hasUnsavedChanges).toBe(true);
+    const department = deep(root, "department-page")!.shadowRoot!;
+    const save = () => department.querySelector<HTMLElement>("wt-form-actions [data-test=save]");
+    expect(save()).not.toBeNull();
+    await userEvent.click(save()!);
+    await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[1]?.value).toBe("10");
+    await userEvent.click(save()!);
+    await expect.poll(() => view.doc.preparationMinutes).toBe(25);
+    expect(location.pathname).toBe(address);
+    await expect.poll(() => form.hasUnsavedChanges).toBe(false);
+    expect(minutes().value).toBe("25");
+    if (change) {
+      await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "30");
+      expect(form.hasUnsavedChanges).toBe(true);
+    }
     await userEvent.click(
-      list.shadowRoot!.querySelector("wt-data-table")!.shadowRoot!.querySelector("a")!,
+      department.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!,
     );
-    await expect.poll(() => minutes()?.value).toBe("25");
-    history.back();
-    await expect.poll(() => location.pathname).toBe("/ways-to-order");
-    await expect.poll(editor).toBeFalsy();
+    await expect.poll(() => location.pathname).toBe("/venue-operations");
   },
 );
 
@@ -1391,8 +1398,9 @@ it("keeps table codes out of direct links when only collection has opened", asyn
   const { el } = await mount({
     path: TABLE_CODES,
     request: zonesLoading,
-    waitForScreen: "dashboard-ways-to-order",
+    waitForScreen: "[data-test=nav-overview]",
   });
+  expect(el.shadowRoot!.querySelector("[data-test=nav-ways-to-order]")).toBeNull();
   expect(el.shadowRoot!.querySelector("dashboard-table-codes-page")).toBeNull();
 });
 
@@ -1449,14 +1457,15 @@ it("opens table codes from its row, and Back stays true after leaving a zone's w
   await expect.poll(() => location.pathname).toBe("/ways-to-order");
 });
 
-it("shows collection alone to a person who may only look", async () => {
+it("keeps table codes out of Ways for a person who may only look", async () => {
   openOnlineOrdering("collection", "tableCodes");
   const { el } = await mount({
     path: TABLE_CODES,
     permissions: ["venue.view"],
     request: zonesLoading,
-    waitForScreen: "dashboard-ways-to-order",
+    waitForScreen: "[data-test=nav-overview]",
   });
+  expect(el.shadowRoot!.querySelector("[data-test=nav-ways-to-order]")).toBeNull();
   expect(el.shadowRoot!.querySelector("dashboard-table-codes-page")).toBeNull();
 });
 

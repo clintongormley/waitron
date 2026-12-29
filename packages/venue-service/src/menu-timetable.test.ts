@@ -162,6 +162,32 @@ describe("deleting a period menu", () => {
     });
   }
 
+  it("reserves each collection address for one department regardless of capitals", async () => {
+    const v = await venue();
+    await scoped(async (tx) => {
+      const defaults = (await collectionChoice(tx)).doc;
+      const save = (id: string, address: string, expectedRevision: number) =>
+        saveCollectionSettings(
+          tx,
+          { doc: { ...defaults, address }, expectedRevision, personId: "person-1" },
+          id,
+        );
+      await save(v.deli, "Deli", 0);
+      await save(v.deli, "deli", 1);
+      await expect(save(v.restaurant, "DELI", 2)).rejects.toMatchObject({
+        code: "settings.invalid",
+        params: { field: "address" },
+      });
+      await expect(save(v.restaurant, "eat/in", 2)).rejects.toMatchObject({
+        code: "settings.invalid",
+        params: { field: "address" },
+      });
+      await save(v.restaurant, "Eat-In", 2);
+      expect((await readCollectionManagement(tx, AT, v.restaurant)).doc.address).toBe("eat-in");
+      expect((await readCollectionManagement(tx, AT, v.deli)).doc.address).toBe("deli");
+    });
+  });
+
   it("keeps each department's counter and refuses a counter across departments", async () => {
     const v = await venue();
     await scoped(async (tx) => {
@@ -3818,6 +3844,45 @@ it("lists published collection periods for the whole day before opening", async 
         wantedAt: madrid(MONDAY, "12:00").toISOString(),
       });
     }
+  });
+});
+
+it("shows only the counter's open hours under the period name in collection settings", async () => {
+  const v = await timed();
+  await scoped(async (tx) => {
+    await saveCollectionSettings(tx, {
+      doc: { ...(await collectionChoice(tx)).doc, enabled: true, zoneId: v.counter },
+      expectedRevision: 0,
+      personId: "person-1",
+    });
+    await replaceZoneClosedWeek(
+      tx,
+      v.counter,
+      [0, 1, 2, 3, 4, 5, 6].map((weekday) => ({
+        weekday,
+        ranges:
+          weekday === 1
+            ? [{ startsAt: "12:00", endsAt: "15:00" }]
+            : [{ startsAt: "13:00", endsAt: "13:30" }],
+      })),
+      1,
+      AT,
+    );
+    const hours = async (date: string) =>
+      (await readCollectionManagement(tx, madrid(date, "08:00"), v.deli)).periods;
+    expect.soft(await hours(MONDAY)).toEqual([]);
+    expect.soft(await hours("2026-10-13")).toEqual([
+      { period: "Deli noon", menu: "Deli takeaway", startsAt: "12:00", endsAt: "13:00" },
+      { period: "Deli noon", menu: "Deli takeaway", startsAt: "13:30", endsAt: "15:00" },
+    ]);
+    await replaceMenuWeek(
+      tx,
+      v.deli,
+      weekOf(() => []),
+      AT,
+      1,
+    );
+    expect(await hours("2026-10-13")).toEqual([]);
   });
 });
 

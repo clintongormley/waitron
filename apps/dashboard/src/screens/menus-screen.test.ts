@@ -8587,18 +8587,22 @@ describe("publishing", () => {
     await page.viewport(1280, 900);
     publish([period]);
     await expect.poll(() => text(lunch())).toContain(t("menus.period_unused"));
-    expect(headings()).not.toContain("Online menu");
+    expect(headings()).not.toContain("Online collection menu");
     publish([{ ...period, onlineMenuId: "menu-lunch" }]);
-    await expect.poll(headings).toContain("Online menu");
-    expect(headings().indexOf("Online menu")).toBe(headings().indexOf(t("menus.period_staff")) + 1);
+    await expect.poll(headings).toContain("Online collection menu");
+    expect(headings().indexOf("Online collection menu")).toBe(
+      headings().indexOf(t("menus.period_staff")) + 1,
+    );
     expect(text(lunch())).not.toContain(t("menus.period_unused"));
     expect(lunch()?.querySelector('a[href="/periods/period/late"]')?.textContent).toBe("Late");
     await page.viewport(390, 900);
-    await expect.poll(() => phoneRowText(el, "menu-lunch")[2]).toContain("Online menu: Late");
+    await expect
+      .poll(() => phoneRowText(el, "menu-lunch")[2])
+      .toContain("Online collection menu: Late");
     await page.viewport(1280, 900);
-    await expect.poll(headings).toContain("Online menu");
+    await expect.poll(headings).toContain("Online collection menu");
     publish([period]);
-    await expect.poll(headings).not.toContain("Online menu");
+    await expect.poll(headings).not.toContain("Online collection menu");
   });
 
   it("only a successful read can show that a menu is unused", async () => {

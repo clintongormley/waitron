@@ -1,7 +1,15 @@
+import { collection } from "./collection.js";
 import { encodePathSegment } from "@waitron/ui";
 import type { VenueServiceView } from "./client.js";
 export type DepartmentTab =
-  "details" | "service" | "tables" | "periods" | "floor-plans" | "receipt" | "transfers";
+  | "details"
+  | "collection"
+  | "service"
+  | "tables"
+  | "periods"
+  | "floor-plans"
+  | "receipt"
+  | "transfers";
 export function offeredDepartmentTabs(
   model: VenueServiceView | undefined,
   departmentId: string,
@@ -17,6 +25,7 @@ export function offeredDepartmentTabs(
     "details",
     ...(tables ? (["tables"] as const) : []),
     ...(counters ? (["service"] as const) : []),
+    ...(counters && collection.available ? (["collection"] as const) : []),
     "periods",
     ...(tables ? (["floor-plans"] as const) : []),
     ...(receipts ? (["receipt"] as const) : []),

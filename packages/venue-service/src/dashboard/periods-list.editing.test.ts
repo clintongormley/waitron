@@ -1380,7 +1380,7 @@ it("wraps a long single-word period heading within a phone's page", async () => 
 it("hides the online choice before ordering opens even with saved collection settings", async () => {
   const el = await mount((async () => ({
     ...model(),
-    collectionDepartmentId: "restaurant",
+    collectionDepartmentIds: ["bar", "restaurant"],
   })) as DashboardRequest);
   const dialog = await edit(el, "p1");
   expect(dialog.shadowRoot!.querySelector('[name="onlineMenu"]')).toBeNull();
@@ -1393,7 +1393,7 @@ it("hides Online menu in Restaurant when Bar takes collections", async () => {
   });
   const el = await mount((async () => ({
     ...twoDepartments(),
-    collectionDepartmentId: "bar",
+    collectionDepartmentIds: ["bar"],
   })) as DashboardRequest);
   const dialog = await edit(el, "p1");
   expect(dialog.shadowRoot!.querySelector('[name="onlineMenu"]')).toBeNull();
@@ -1407,11 +1407,12 @@ it("refreshes Last orders for a fixed online menu and drops it when disabled", a
   const reads: (string | null)[] = [];
   const el = await mount((async (url: string) => {
     if (!url.includes("/last-order-choices?"))
-      return { ...model(), collectionDepartmentId: "restaurant" };
+      return { ...model(), collectionDepartmentIds: ["bar", "restaurant"] };
     reads.push(new URL(url, location.origin).searchParams.get("onlineMenuId"));
     return [];
   }) as DashboardRequest);
   const dialog = await edit(el, "p1");
+  expect(dialog.shadowRoot!.querySelector('[name="onlineMenu"]')).not.toBeNull();
   await change(dialog, "onlineMenu", "drinks");
   await expect.poll(() => reads.at(-1)).toBe("drinks");
   await change(dialog, "onlineMenu", "off");

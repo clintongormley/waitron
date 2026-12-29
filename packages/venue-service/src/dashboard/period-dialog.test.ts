@@ -732,7 +732,7 @@ async function mountAdd(list: typeof departments | (typeof departments)[number][
 
 it("offers the online choice only while adding to the collection department", async () => {
   const el = await mountAdd(departments);
-  el.collectionDepartmentId = "bar";
+  el.collectionDepartmentIds = ["bar"];
   await change(el, "departmentId", { value: "bar" });
   expect(field(el, "onlineMenu").value).toBe("customer");
   await change(el, "onlineMenu", { value: "drinks" });
@@ -1404,15 +1404,16 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
   let onlineMenu: { menuId: string | null } | null = null;
   for (const [before, choice, expected] of [
     ["customer", "Drinks", { menuId: "drinks" }],
-    ["drinks", "No online orders in this period", { menuId: null }],
+    ["drinks", "No online collection in this period", { menuId: null }],
     ["off", "Use the customer menu", null],
   ] as const) {
     const el = await mount(true, (dialog) => {
       dialog.departmentId = "restaurant";
-      dialog.collectionDepartmentId = "restaurant";
+      dialog.collectionDepartmentIds = ["restaurant"];
       dialog.period = { ...period, onlineMenu };
     });
     const control = field(el, "onlineMenu");
+    expect(control.getAttribute("label")).toBe("Online collection menu");
     expect(control.value).toBe(before);
     await userEvent.click(control.shadowRoot!.querySelector<HTMLElement>("[role=combobox]")!);
     const rows = [...control.shadowRoot!.querySelectorAll<HTMLElement>("[role=option]")];
@@ -1421,7 +1422,7 @@ it("reopens and changes a fixed online menu, no orders and the customer default"
       "Deli",
       "Drinks",
       "Lunch",
-      "No online orders in this period",
+      "No online collection in this period",
     ]);
     const writes: unknown[] = [];
     el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
@@ -1444,7 +1445,7 @@ it.each(["ca-ES", "ca-ES-valencia"] as const)(
     setLocale(locale);
     const el = await mount(true, (dialog) => {
       dialog.departmentId = "restaurant";
-      dialog.collectionDepartmentId = "restaurant";
+      dialog.collectionDepartmentIds = ["restaurant"];
       dialog.period = { ...period, onlineMenu: { menuId: null } };
     });
     const control = field(el, "onlineMenu");
@@ -1558,7 +1559,8 @@ it("saves only zones still in the department after a live update", async () => {
 it("warns under each unpublished menu without preventing a seasonal save", async () => {
   const el = await mount(true, (dialog) => {
     dialog.period = { ...period, staffMenuIds: [] };
-    dialog.departmentId = dialog.collectionDepartmentId = "shop";
+    dialog.departmentId = "shop";
+    dialog.collectionDepartmentIds = ["shop"];
     dialog.menus = [
       menus[0]!,
       { ...menus[1]!, firstSale: null },
@@ -1581,10 +1583,10 @@ it("warns under each unpublished menu without preventing a seasonal save", async
   el.addEventListener("period-save", (event) => writes.push((event as CustomEvent).detail.input));
   save(el).click();
   expect(writes).toMatchObject([{ menuId: "deli", onlineMenu: { menuId: "drinks" } }]);
-  el.collectionDepartmentId = "other";
+  el.collectionDepartmentIds = ["other"];
   await el.updateComplete;
   expect(warnings()).toHaveLength(1);
-  el.collectionDepartmentId = "shop";
+  el.collectionDepartmentIds = ["shop"];
   await el.updateComplete;
   await change(el, "onlineMenu", { value: "off" });
   await change(el, "menuId", { value: "lunch" });

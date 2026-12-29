@@ -268,7 +268,7 @@ export class PeriodEditing implements ReactiveController {
         .departmentName=${inDepartment ? "" : (department?.name ?? "")}
         .colourUsers=${colours.colourUsers}
         .departments=${colours.departments}
-        .collectionDepartmentId=${collection.available ? model.collectionDepartmentId : null}
+        .collectionDepartmentIds=${collection.available ? (model.collectionDepartmentIds ?? []) : []}
         .menus=${model.menus}
         .zoneDepartments=${model.departments}
         .floorPlans=${this.#floorPlans?.departments}

@@ -1,3 +1,4 @@
+import { collection } from "./collection.js";
 import { zonesModel } from "../testing/department-zones-fixture.js";
 import {
   departmentSave,
@@ -611,4 +612,75 @@ it("places focus on the department heading after Try again succeeds", async () =
   await expect.poll(() => shell.readFailure).toBeNull();
   const root = shell.shadowRoot!.querySelector("department-page")!.shadowRoot!;
   await expect.poll(() => root.activeElement).toBe(root.querySelector("h1"));
+});
+
+it("opens Online collection after Counter service for the department in the link", async ({
+  onTestFinished,
+}) => {
+  collection.available = true;
+  onTestFinished(() => {
+    collection.available = false;
+  });
+  const url = "/venue-operations/department/d1/view/collection";
+  const { shell, request } = await mount(url);
+  const form = await departmentForm(shell);
+  expect(form.tab).toBe("collection");
+  expect(form.offeredTabs).toEqual(["details", "service", "collection", "periods"]);
+  expect(location.pathname).toBe(url);
+  const panel = form.shadowRoot!.querySelector<
+    HTMLElement & { provider: import("@waitron/dashboard-kit").CollectionProvider }
+  >("dashboard-collection-dialog")!;
+  expect(panel.checkVisibility()).toBe(true);
+  await panel.provider.read();
+  expect(request).toHaveBeenCalledWith(
+    "/management-api/venue-service/collection?departmentId=d1",
+    "GET",
+    undefined,
+    { passive: true },
+  );
+  expect(form.saveButton).toBeFalsy();
+});
+
+it("keeps the collection link closed without an active local counter", async ({
+  onTestFinished,
+}) => {
+  collection.available = true;
+  onTestFinished(() => {
+    collection.available = false;
+  });
+  const model = view();
+  model.zones[0]!.active = false;
+  model.zones[1]!.departmentId = "d2";
+  const { shell } = await mount("/venue-operations/department/d1/view/collection", model);
+  const form = await departmentForm(shell);
+  expect(form.offeredTabs).not.toContain("collection");
+  await expect.poll(() => location.pathname).toBe("/venue-operations/department/d1");
+});
+
+it("warns before saving table service only for the counter taking online orders", async ({
+  onTestFinished,
+}) => {
+  collection.available = true;
+  onTestFinished(() => {
+    collection.available = false;
+  });
+  const model = view();
+  model.collectionZoneIds = ["z1"];
+  model.salePolicies.zones = model.zones.map(({ id }) => ({
+    ...zonesModel.salePolicies.zones[0]!,
+    zoneId: id,
+    orderStart: "counter",
+  }));
+  const { shell } = await mount("/venue-operations/department/d1", model);
+  const { root, list } = await zoneRows(shell);
+  const controls = root.querySelectorAll("wt-segmented-control");
+  const warning = "Online collection stops while this zone uses table service.";
+  emit(controls[1]!, "wt-change", { value: "table" });
+  await list.updateComplete;
+  expect(root.textContent).not.toContain(warning);
+  emit(controls[0]!, "wt-change", { value: "table" });
+  await expect.poll(() => root.querySelector("wt-banner")?.textContent ?? "").toContain(warning);
+  emit(controls[0]!, "wt-change", { value: "counter" });
+  await list.updateComplete;
+  expect(root.textContent).not.toContain(warning);
 });

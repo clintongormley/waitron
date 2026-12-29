@@ -1,3 +1,4 @@
+import { guard } from "lit/directives/guard.js";
 import { counterZones, tablePayments } from "./department-service-zones.js";
 import { marginInput, sameMargin } from "./department-margin.js";
 import "./floor-plans-screen.js";
@@ -174,6 +175,7 @@ export class DepartmentSettings extends LitElement {
         max-width: var(--wt-form-max-width);
       }
       /* The tab panel supplies the first 12px of the gap above the footer. */
+      .panel[slot="collection"],
       .form:has(> wt-form-actions) {
         row-gap: var(--wt-space-1);
       }
@@ -341,11 +343,16 @@ export class DepartmentSettings extends LitElement {
   private get receipt(): ReceiptEditor | undefined {
     return (this.receiptPanel?.firstElementChild ?? undefined) as ReceiptEditor | undefined;
   }
+  private get collectionPanel() {
+    return this.shadowRoot?.querySelector<HTMLElement & { renderFooter?: () => unknown }>(
+      "dashboard-collection-dialog",
+    );
+  }
   get periods() {
     return this.shadowRoot?.querySelector("periods-list");
   }
   private get scopes() {
-    return [this.scope?.id, this.receipt?.leaveScope, this.periods].filter(
+    return [this.scope?.id, this.receipt?.leaveScope, this.periods, this.collectionPanel].filter(
       (id): id is object => !!id,
     );
   }
@@ -834,11 +841,17 @@ export class DepartmentSettings extends LitElement {
       await this.leave.request({ scopes: this.scopes, reason: this.cancelReason, proceed });
     } else proceed();
   }
+  private pendingTabEdits(includeCollection = true) {
+    return (
+      !!(this.periods && this.leave?.isDirty([this.periods])) ||
+      !!(includeCollection && this.collectionPanel && this.leave?.isDirty([this.collectionPanel]))
+    );
+  }
   private get cancelReason(): LeaveReason {
-    return this.periods && this.leave?.isDirty([this.periods]) ? "navigation" : "cancel";
+    return this.pendingTabEdits(this.tab !== "collection") ? "navigation" : "cancel";
   }
   get hasUnsavedChanges() {
-    return !!this.scope?.isDirty() || !!(this.periods && this.leave?.isDirty([this.periods]));
+    return !!this.scope?.isDirty() || this.pendingTabEdits();
   }
   get receiptHasUnsavedChanges() {
     return !!this.receipt?.hasUnsavedChanges;
@@ -857,6 +870,7 @@ export class DepartmentSettings extends LitElement {
   }
   renderFooter(slot?: "footer"): unknown {
     if (!this.department?.active || !this.draft) return nothing;
+    if (this.tab === "collection") return this.collectionPanel?.renderFooter?.() ?? nothing;
     if (this.tab === "periods" || this.tab === "floor-plans") return nothing;
     if (this.tab === "receipt") return this.receipt?.renderFooter?.(slot) ?? nothing;
     const state = saveActionState(this.scope);
@@ -1079,6 +1093,23 @@ export class DepartmentSettings extends LitElement {
           </section>
           ${counterZones(this.baseline!.zones, draft, this.zoneErrorTab === "service" ? this.zoneError : undefined, this.pending, (rows) => this.changed("zones", rows))}
         </div>
+        ${
+          this.api &&
+          offered.includes("collection") &&
+          (this.tab === "collection" || this.collectionPanel)
+            ? guard(
+                [this.api, this.departmentId],
+                () =>
+                  html`<dashboard-collection-dialog
+                    class="panel"
+                    slot="collection"
+                    .cancelPage=${() => void this.cancel()}
+                    .request=${this.api!.request}
+                    .provider=${this.api!.collectionFor(this.departmentId)}
+                  ></dashboard-collection-dialog>`,
+              )
+            : nothing
+        }
         <div class="panel" slot="tables" @keydown=${this.submitOnEnter}>
           <section aria-label=${t("venue.floor_warnings")}>
             <h2>${t("venue.floor_warnings")}</h2>

@@ -1,3 +1,4 @@
+import { zoneOwnHours } from "./zone-own-hours.js";
 import { readSettings, saveSettings, type Transaction, type SettingsChange } from "@waitron/db";
 import { AppError } from "@waitron/shared";
 import {
@@ -62,12 +63,22 @@ export async function readCollectionManagement(tx: Transaction, at: Date, depart
     (c) => c.id === choice.doc.zoneId && c.departmentId === choice.departmentId,
   );
   const day = counter && (await collectionDay(tx, counter.id, at));
+  const service = day?.service;
   const periods =
-    day?.periods.map(({ menuId, startsAt, endsAt }) => ({
-      menu: day.menus.find((menu) => menu.menuId === menuId)!.document.menuName,
-      startsAt,
-      endsAt,
-    })) ?? [];
+    day && service
+      ? zoneOwnHours(day.periods, day.closed, {
+          dayCutover: service.clock.dayCutover,
+          endMinute: service.dayEnd,
+        }).ranges.map(({ periodId, startsAt, endsAt }) => {
+          const { menuId } = day.periods.find((p) => p.periodId === periodId)!;
+          return {
+            period: service.runs.find((run) => run.periodId === periodId)!.periodName,
+            menu: day.menus.find((menu) => menu.menuId === menuId)!.document.menuName,
+            startsAt,
+            endsAt,
+          };
+        })
+      : [];
   const doc = counter ? choice.doc : { ...choice.doc, enabled: false, zoneId: null };
   return { revision: choice.revision, doc, counters, periods };
 }

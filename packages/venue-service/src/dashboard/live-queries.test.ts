@@ -31,6 +31,7 @@ it("refreshes the routing grid and the operations screen on a routing cell chang
     "special_day_dates",
   ]);
   expect(QUERY_DEPENDENCIES.operations).toEqual([
+    "settings.collection",
     "taxpayer",
     "settings.business_day",
     "settings.venue",
@@ -80,6 +81,7 @@ it.each(["zone-delete-impact", "department-delete-impact"] as const)(
   "%s names every floor, live-work, configuration and display source without optional bookings",
   (interest) => {
     expect(QUERY_DEPENDENCIES[interest]).toEqual([
+      "settings.collection",
       "floor_zones",
       "floor_zones.today",
       "dining_tables",

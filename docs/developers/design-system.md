@@ -2399,8 +2399,17 @@ last copy went. It draws nothing: the screen supplies the button, the words, the
   the latest result is kept, so a copy from one button ends what the other says.
 - `clear()` forgets the result, as when the text changes. It does not redraw the host.
 
-`apps/dashboard/src/widgets/menu-online-save.ts` uses it with two targets, the menu's link and its
-embed code, and `apps/customer-menu/src/guest-bill-share.ts` with none.
+`onlineAddressInput` (`apps/dashboard/src/widgets/online-address-input.ts`) takes the field name,
+editable word, required and saving flags, error text, edit callback, optional prefix and optional example. The example defaults to the menu address example.
+Include `onlineAddressStyles` in your host. Pass the host name and localised path together
+as the prefix, for example `cafe.example/pedir/`. The callback receives only the editable word.
+
+`OnlineSharing` (`apps/dashboard/src/widgets/online-sharing.ts`) uses two targets for a menu's link
+and embed code. Add `onlineSharingStyles` to your host and pass the host to the constructor.
+Call `setPublicUrl` with the saved URL or `undefined` when you have no link to share.
+For a saved URL, render `controls(url, name, addressChanged, allowEmbed)`. The name goes on
+the printed label. Set `addressChanged` to show the hint while a new address is unsaved.
+Keep `allowEmbed` false for pages that take orders.
 
 ### A code to scan
 

@@ -217,6 +217,8 @@ it("shows collection settings to viewers and saves only for venue managers", asy
     await answers(await put(r.manager, invalid), 400);
   await answers(await put(r.manager), 200);
   await answers(await put(r.manager), 409);
+  const departments = async () => (await r.send("GET", "", r.manager)).json();
+  expect(await departments()).toMatchObject({ collectionZoneIds: [r.counterZone] });
   expect(
     await (await r.send("GET", "/collection?departmentId=" + r.restaurant, r.manager)).json(),
   ).toMatchObject({ doc: { enabled: false, zoneId: null }, counters: [] });
@@ -229,6 +231,7 @@ it("shows collection settings to viewers and saves only for venue managers", asy
   );
   expect(await (await get(r.supervisor)).json()).toMatchObject({ revision: 1, doc });
   await answers(await put(r.manager, { ...doc, enabled: false, zoneId: null }, 1), 200);
+  expect(await departments()).toMatchObject({ collectionZoneIds: [] });
   expect((await r.model()).collectionDepartmentId).toBeNull();
 });
 

@@ -38,7 +38,15 @@ type EditorTarget = { departmentId?: string };
 type EditorOrigin = { id: string; row?: boolean };
 const editorWords = ["view", "zone", "period", "rename"] as const;
 
-type View = "settings" | "service" | "tables" | "transfers" | "periods" | "floor-plans" | "receipt";
+type View =
+  | "settings"
+  | "collection"
+  | "service"
+  | "tables"
+  | "transfers"
+  | "periods"
+  | "floor-plans"
+  | "receipt";
 type EditorAddressChange = {
   period?: string | null;
   department?: string;
@@ -50,6 +58,7 @@ const tabOf = (view: View | null): DepartmentTab | undefined =>
     ? "details"
     : view === "floor-plans" ||
         view === "periods" ||
+        view === "collection" ||
         view === "service" ||
         view === "tables" ||
         view === "transfers" ||
@@ -469,6 +478,7 @@ export class VenueDepartmentsShell extends LitElement {
     const view = this.#url.read("view");
     this.view =
       view === "receipt" ||
+      view === "collection" ||
       view === "service" ||
       view === "floor-plans" ||
       view === "periods" ||

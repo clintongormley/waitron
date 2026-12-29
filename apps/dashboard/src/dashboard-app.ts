@@ -122,6 +122,7 @@ import {
   type DashboardFurtherScreen,
   type DashboardRequest,
   type DashboardModuleContext,
+  type TableCodesProvider,
   type MenuPeriodUsageProvider,
   type DashboardSettingSearchDestination,
   type DashboardScreenHandle,
@@ -164,7 +165,6 @@ import "./screens/units-screen.js";
 import { CoursesAddress } from "./screens/courses-address.js";
 import { StaffAddress } from "./screens/staff-address.js";
 import "./screens/ways-to-order.js";
-import { onlineOrderingOf, type OnlineOrdering } from "./screens/ways-to-order-access.js";
 import "./screens/table-codes-page.js";
 import "./screens/courses-screen.js";
 import "./screens/department-receipt-editor.js";
@@ -822,7 +822,7 @@ export class DashboardApp extends LitElement {
   @state() private navSearch = "";
   #moduleContexts = new Map<string, DashboardModuleContext>();
   #coreSearchContext?: DashboardModuleContext;
-  #online: OnlineOrdering = {};
+  #tableCodes?: TableCodesProvider;
   #menuPeriodUsage?: { module: string; canEdit: boolean; provider: MenuPeriodUsageProvider };
   #coreSettingDestinations: readonly DashboardSettingSearchDestination[] = [];
   #settingSearchEpoch = 0;
@@ -1242,7 +1242,7 @@ export class DashboardApp extends LitElement {
     this.#saveLayout = undefined;
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
-    this.#online = {};
+    this.#tableCodes = undefined;
     this.#menuPeriodUsage = undefined;
     this.#coreSearchContext = undefined;
     this.#coreSettingDestinations = [];
@@ -1737,7 +1737,7 @@ export class DashboardApp extends LitElement {
     this.renderRoot.querySelector("dashboard-recovery-pack-dialog")?.dismiss();
     this.#closeSettingSearch();
     this.#moduleContexts.clear();
-    this.#online = {};
+    this.#tableCodes = undefined;
     this.#menuPeriodUsage = undefined;
     this.#coreSearchContext = undefined;
     this.#coreSettingDestinations = [];
@@ -1786,7 +1786,7 @@ export class DashboardApp extends LitElement {
   #activate(enabled: readonly string[]): void {
     this.#moduleContexts.clear();
     const previousUsage = this.#menuPeriodUsage;
-    this.#online = {};
+    this.#tableCodes = undefined;
     this.#menuPeriodUsage = undefined;
     let hasUsageProvider = false;
     this.#coreSearchContext = undefined;
@@ -1852,7 +1852,11 @@ export class DashboardApp extends LitElement {
         invoicePreviewHref: invoicePreviewHref(this.#canOpenScreen("invoices")),
       };
       this.#moduleContexts.set(c.module, ctx);
-      Object.assign(this.#online, onlineOrderingOf(c, ctx, this.#sessionPermissions));
+      if (
+        c.tableCodes?.available &&
+        this.#sessionPermissions.includes(c.tableCodes.requiresPermission)
+      )
+        this.#tableCodes = c.tableCodes.create(ctx);
       if (c.menuPeriodUsage) {
         if (hasUsageProvider) throw new Error("dashboard has two menu period usage providers");
         hasUsageProvider = true;
@@ -2774,7 +2778,7 @@ export class DashboardApp extends LitElement {
   }
 
   #mayOpen(item: AccessRule): boolean {
-    if (item === ways) return !!(this.#online.collection ?? this.#online.tableCodes);
+    if (item === ways) return !!this.#tableCodes;
     if (item.everyone) return !this.#confinedToInvoices();
     return mayOpenRule(this.#sessionPermissions, item);
   }
@@ -3770,19 +3774,16 @@ export class DashboardApp extends LitElement {
           .address=${this.#unitsAddress}
         ></dashboard-units-screen>`;
       case "ways-to-order":
-        if (this.#online.tableCodes && this.#url.read("way") === "tables")
+        if (this.#tableCodes && this.#url.read("way") === "tables")
           return html`<dashboard-table-codes-page
-            .provider=${this.#online.tableCodes}
+            .provider=${this.#tableCodes}
             .address=${this.#url}
             .zoneId=${this.#url.read("orderingZone")}
             .zoneEntry=${this.#orderingZone}
             .permissionContinuation=${this.#permissionContinuation}
           ></dashboard-table-codes-page>`;
         return html`<dashboard-ways-to-order
-          .provider=${this.#online.collection?.provider}
-          .tableCodes=${this.#online.tableCodes}
-          .address=${this.#online.collection?.canEdit ? this.#url : undefined}
-          .selected=${this.#url.read("way") === "collection"}
+          .tableCodes=${this.#tableCodes}
         ></dashboard-ways-to-order>`;
       case "courses":
         return html`<dashboard-courses-screen
