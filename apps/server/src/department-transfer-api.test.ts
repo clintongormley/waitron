@@ -1070,16 +1070,15 @@ describe("department transfer till writes", () => {
       );
       f.tab = await counterOrder(v, "Burger");
       await inTx(v, (tx) => retargetOrderServiceContext(tx, f.tab, f.az));
+      if (moved)
+        await inTx(v, (tx) => setZoneSalePolicyOverride(tx, f.bz, "orderStart", "counter"));
       const id = await pending(f);
-      expect(
-        (
-          await post(f.desk.cookie, resolutionPath(id, "accept"), {
-            revision: (await state(f.tab)).tab!.revision,
-            zoneId: f.bz,
-            tableId: null,
-          })
-        ).status,
-      ).toBe(200);
+      const accepted = await post(f.desk.cookie, resolutionPath(id, "accept"), {
+        revision: (await state(f.tab)).tab!.revision,
+        zoneId: f.bz,
+        tableId: null,
+      });
+      expect(accepted.status).toBe(200);
       const pickup = moved
         ? await inTx(v, async (tx) => {
             await retargetOrderServiceContext(tx, f.tab, f.az);

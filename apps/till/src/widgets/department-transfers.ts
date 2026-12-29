@@ -540,11 +540,11 @@ export class TillDepartmentTransfers extends LitElement {
       this.#clearDetail();
     } else if (
       this.selected !== undefined &&
+      (!this.#saving || this.allergy?.busy === false) &&
       !this.snapshot.incoming.some((row) => row.id === this.selected)
     ) {
-      const saving = this.#saving;
       this.#clearDetail();
-      if (!saving) this.actionError = codeMessage("department_transfer.not_pending");
+      this.actionError = codeMessage("department_transfer.not_pending");
     }
     const entry = this.entry;
     if (

@@ -718,28 +718,20 @@ it("refuses a retained accept action after the receiving zone is deleted", async
   ).not.toBe("");
 });
 
-it("refuses a retained accept action after its request disappears from the snapshot", async () => {
-  const { el, writes } = await mount();
-  click(el, "[data-accept]");
-  await vi.waitFor(() =>
-    expect(
-      el.shadowRoot!.querySelector<HTMLElement & { disabled: boolean }>("[data-save-transfer]")
-        ?.disabled,
-    ).toBe(false),
-  );
-  await change(el, "zoneId", "terrace");
+it.each([false, true])("explains a vanished transfer (allergy %s)", async (asking) => {
+  const { el, writes, question } = await acceptAtTable();
   const save = el.shadowRoot!.querySelector<HTMLElement>("[data-save-transfer]")!;
+  if (asking) {
+    await change(el, "tableId", "table-one");
+    save.click();
+    await question();
+  }
   el.snapshot = { ...el.snapshot, incoming: [], notifications: [] };
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-current-tab]")).toBeNull();
-  await expect
-    .poll(() =>
-      el
-        .shadowRoot!.querySelector("wt-dialog")
-        ?.shadowRoot?.querySelector(".footer > .form-message[role=alert]")
-        ?.textContent?.trim(),
-    )
-    .toBe("This transfer request is no longer pending.");
+  const dialog = el.shadowRoot!.querySelector("wt-dialog")!.shadowRoot!;
+  const message = () => dialog.querySelector(".footer > [role=alert]")?.textContent?.trim();
+  await expect.poll(message).toBe("This transfer request is no longer pending.");
   save.click();
   expect(writes).toEqual([]);
 });
