@@ -640,8 +640,10 @@ be found is solid teal from the start.
   A dish's required choices keep their sentence (Till, the dish's choices).
   Owner, 13 Dec 2026 (A1988-1, #5909) and 28 Dec 2026 09:54, "Yes, everywhere (Recommended)"
   (A2565, in place of the sentence under an empty field); which part turns red is lane P's,
-  not an owner decision. A2565 is built in parts: a screen it has not reached still shows a
-  sentence. A form nobody has changed yet keeps its button greyed (Buttons, "Waiting for a change").
+  not an owner decision. Where the empty field is not on the step shown, as the password on the
+  Dashboard's code step, its sentence stands above the buttons instead (as built, #7734; not an
+  owner decision).
+  A form nobody has changed yet keeps its button greyed (Buttons, "Waiting for a change").
   Reset this box, on the Dashboard's Servers and on the box's failed-start page, keeps its button
   greyed until the field holds exactly the word its label shows, in the page's language; a wrong
   word shows no message (A2121, #6621; lane P's read, not an owner decision).
@@ -4940,6 +4942,22 @@ these approvals are in [design-decisions.md](docs/developers/design-decisions.md
   12:05, "Keep 30 days, words only (Recommended)" (desk
   `done/20261223-0930-b-a2305-1-practice-to-live.md`). Set aside: `1b`, and the words about deleted
   backups in `1`; the final words are the watcher's (A2305, #6939).
+- **After going live while connected (Cloud services):** the box moves its Cloud connection over by
+  itself, and until then the page is the "Not connected" card with the reports switch. On the main
+  box the state line says "Connecting to Waitron Cloud" («Conectando con Waitron Cloud») while the
+  box is trying, and "Not connected to Waitron Cloud" once Cloud has refused; under it, "You can
+  keep selling." («Puedes seguir vendiendo.»). A refusal is the red line above the buttons, which
+  start at the left as Connect to Cloud does; none is filled. A lost request or a key conflict
+  offers **Start again**. A plan that belongs to another business, or an account with no active
+  owner, offers **Try again** and **Open Waitron Cloud**, never Start again, which would tie the
+  live restaurant to the practice business. When Waitron Cloud cannot store the restaurant's
+  backups, **Try again** stands alone, because nothing in the account can change that. No sentence
+  suggests that somebody else has registered the tax ID. A box that is not the main one keeps "Not
+  connected to Waitron Cloud", says that it is not the main box, and has neither the selling
+  sentence nor any of these buttons. A failing connection's alert opens this page. Not yet true: Go
+  live still refuses a connected box, so no restaurant meets this card before A2581's part 3b. The
+  buttons for the plan, the watcher, 28 Dec 2026 23:21; naming the missing owner and the backups,
+  the watcher, 23:50; the words and places, lanes J's and P's; not owner decisions (A2581, #7723).
 - **The old box after the restaurant goes live on another one (Cloud services):**
   `mockups/2026-12-23-practice-to-live/` `2-old-box-ended-*`. It says that the restaurant sells on
   another box and that Cloud access has ended, with no way to connect again. Shown to the owner in
