@@ -85,6 +85,9 @@ diu que un NIF «no está identificado en el censo», tornar a enviar només ser
 aquest número. Si el NIF del client és incorrecte, l’AEAT torna a rebutjar la factura. Fes servir
 **Canvia el client** a la caixa.
 
+Si l’AEAT respon amb un error tècnic propi, no s’obre cap cas i no cal fer res: el servidor torna a
+enviar el registre per si sol.
+
 Si l’AEAT rebutja un tiquet ja anul·lat a Waitron, el cas queda obert al costat d’un cas
 d’**Anul·lació apartada**. Enviament fiscal no ofereix cap correcció per a cap dels dos casos.
 

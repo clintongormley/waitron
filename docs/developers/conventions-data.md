@@ -5627,6 +5627,11 @@ would cut short of a full envío. Which name a record filed across a rename must
 question for the asesor (Q37(d), S18 in the shortened list of `docs/compliance/asesor-questions.md`). Guard:
 `packages/fiscal-verifactu/src/drain.names.test.ts`.
 
+A record AEAT answered with a technical fault of its own (`AGENCY_FAULT_CODES`,
+`packages/fiscal-verifactu/src/sent-again.ts`) stays `pendiente` with that code and, until its next try
+is due, holds back no later record, by order or by name. An unknown answer clears the code, and the
+record holds its place again. Guard: `packages/fiscal-verifactu/src/sent-again.test.ts`.
+
 The due count also includes hourly retries and pending rows a brake hold or a name boundary may
 leave out. Before the sending wait expires, the assembled batch must fill the cap; a partial batch
 rolls its claim transaction back so ordinary and probe attempt stamps remain unchanged. The

@@ -242,6 +242,7 @@ _2026-11-23: full invoices' correctives now have a series of their own; the R4 "
 _2026-12-01 (A1407): AEAT's test service accepted the R4 "S" (verifactu run 46607297856) and the owner switched it on: the page now offers the replacement for a full invoice refused for a future date too._
 _2026-12-24: the page now offers to issue a correction refused for a future date again, dated today, and the box also does it by itself once its time is right and AEAT holds the bill, waiting while the bill is reopened; the customer block still has no writer._
 _2026-12-28 (A2554): any other refusal of an invoice or correction now has **Send again**, which files it unchanged; a duplicate (`3000`), a refused cancellation and an invoice cancelled in Waitron have no route._
+_2026-12-28 (A2571): AEAT's own technical faults (1241, 1243, 1256, 1288) are no longer refusals: the same record is sent again by itself, and never through Send again._
 
 ### `fiscal.respuesta_descuadrada`
 

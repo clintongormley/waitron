@@ -35,9 +35,10 @@ import {
   type FilingCaseCause,
 } from "./filing-cases.js";
 import { keepAnswerBeforeClearing } from "./history.js";
-import { altasOfIdentity, currentAltaRefused } from "./refused-current-alta.js";
+import { altasOfIdentity, currentAltaRefused, identityOf } from "./refused-current-alta.js";
 import { decodeRegistroRow, fromRegistroRow, toAeatDate } from "./registro-row.js";
 import type { Entorno, RegistroRow } from "./registro-row.js";
+import { AGENCY_FAULT_CODES, letsLaterRecordsGo, waitsAfterAgencyFault } from "./sent-again.js";
 
 /**
  * The fake AEAT's own default (`FakeAeatOptions.tiempoEsperaInicial`, `@waitron/verifactu`): the
@@ -207,7 +208,7 @@ export async function drain(deps: DrainDeps, now: Date): Promise<DrainResult> {
         deps.signal,
         sample,
       );
-      bumpNextDue(result, await nextProbeAt(deps.db, now, deps.environment));
+      bumpNextDue(result, await nextClaimOpportunity(deps.db, now, deps.environment));
     } catch (error) {
       rememberTechnicalFailure(deps.db, deps.environment, now, []);
       try {
@@ -603,10 +604,8 @@ async function requeueClaims(
       ids: interrupted.rows.filter((row) => row.entorno === env).map((row) => row.id),
     });
   }
-  await tx.execute(sql`
-    update verifactu_submissions set estado = 'pendiente', incidencia = true, proximo_intento_en = ${now.toISOString()}
-    where estado = 'enviando'${stale}
-  `);
+  const unanswered = { csv: undefined, incidencia: true, proximoIntentoEn: now };
+  for (const { id } of interrupted.rows) await setEstado(tx, id, "pendiente", now, unanswered);
 }
 
 /**
@@ -644,7 +643,7 @@ async function requeueClaims(
  *
  * **One taxpayer name per envío.** `drainDue` builds the envío's `Cabecera` from its first row, and
  * a rename leaves rows of the old and the new name due together. A row "leads its name" when no
- * earlier row of its chain is still waiting under another name. The call claims one name, that of
+ * earlier row that holds it back waits under another name. The call claims one name, that of
  * the earliest-generated candidate row that leads its name (`fecha_hora_huso_gen_registro`, a `ts`
  * column, so one ISO spelling and text order is time order), and from every chain only the rows of
  * that name that lead it. Those rows sort first, so the limit fills with them before any other row;
@@ -671,14 +670,13 @@ async function claimBatch(
   const claimed = (
     await tx.execute<Record<string, unknown>>(sql`
     with waiting as materialized (
-      -- True when no earlier row of its chain is still waiting under another name: the names of
-      -- the chain's waiting rows up to this one are all this row's name.
       select r.id,
         min(r.nombre_razon_emisor) over chain = r.nombre_razon_emisor
           and max(r.nombre_razon_emisor) over chain = r.nombre_razon_emisor as leads_its_name
       from verifactu_submissions e
       join verifactu_records r on r.id = e.registro_id
       where e.estado in ('pendiente', 'enviando')
+        and not ${letsLaterRecordsGo("e", "r", retryDue(sql`e.proximo_intento_en`, now))}
       window chain as (partition by r.sif_id order by r.secuencia)
     ),
     holding as materialized (
@@ -689,7 +687,8 @@ async function claimBatch(
       where earlier.estado = 'enviando'
         or (earlier.estado = 'pendiente' and (
           not ${retryDue(sql`earlier.proximo_intento_en`, now)}
-          or (prior.tipo_registro = 'anulacion' and not ${originalSettled("prior", "prior_original")})))
+          or (prior.tipo_registro = 'anulacion' and not ${originalSettled("prior", "prior_original")}))
+          and not ${letsLaterRecordsGo("earlier", "prior", retryDue(sql`earlier.proximo_intento_en`, now))})
       group by prior.sif_id
     ),
     candidate as materialized (
@@ -931,11 +930,7 @@ export function originalSettled(
   const alta = sql.raw(original);
   const envio = sql.raw(`${original}_envio`);
   return sql`exists (
-    select 1 from ${altasOfIdentity(original, {
-      idEmisorFactura: sql`${cancellation}.id_emisor_factura`,
-      numSerieFactura: sql`${cancellation}.num_serie_factura`,
-      fechaExpedicionFactura: sql`${cancellation}.fecha_expedicion_factura`,
-    })}
+    select 1 from ${altasOfIdentity(original, identityOf(record))}
     join verifactu_submissions ${envio} on ${envio}.registro_id = ${alta}.id
     where not exists (
         select 1 from verifactu_records replacement
@@ -950,11 +945,7 @@ export function originalSettled(
 function cancelsRefusedOriginal(record: "r"): SQL {
   const alias = sql.raw(record);
   return sql`(${alias}.tipo_registro = 'anulacion'
-    and ${alias}.sin_registro_previo is not 'S' and ${currentAltaRefused({
-      idEmisorFactura: sql`${alias}.id_emisor_factura`,
-      numSerieFactura: sql`${alias}.num_serie_factura`,
-      fechaExpedicionFactura: sql`${alias}.fecha_expedicion_factura`,
-    })})`;
+    and ${alias}.sin_registro_previo is not 'S' and ${currentAltaRefused(identityOf(record))})`;
 }
 
 /** Sets an ordinary cancellation of a refused current alta aside: `retenido`, never sent, with an incident and a
@@ -1054,7 +1045,7 @@ const HELD_HEADS = sql`
  * The first held record of each chain the same-code run still holds, for this host's environment,
  * with the instant of the chain's last send: when it was held or last probed, or when the record
  * before it was sent, whichever is later. After a refused probe, the record before it is that probe.
- * A chain with an earlier record still awaiting its answer (`pendiente` or `enviando`) is left out;
+ * A chain with an earlier record that holds it back (`pendiente` or `enviando`) is left out;
  * a record `claimBatch` claimed in the same transaction already reads `enviando`.
  */
 function brakeHeldHeads(environment: Entorno): SQL {
@@ -1069,6 +1060,7 @@ function brakeHeldHeads(environment: Entorno): SQL {
         join verifactu_records awaited on awaited.id = awaited_envio.registro_id
         where awaited.sif_id = d.sif_id and awaited.secuencia < d.secuencia
           and awaited_envio.estado in ('pendiente', 'enviando')
+          and not ${letsLaterRecordsGo("awaited_envio", "awaited", sql`0`)}
       )
   `;
 }
@@ -1171,14 +1163,15 @@ async function claimProbes(
 
 /**
  * The held heads the records before them on their chain no longer hold: the ones before the head
- * are not a same-code run, and the record before it is settled with a same-code run before THAT
+ * are not a same-code run, and the record before it is answered with a same-code run before THAT
  * record.
  */
 function releasableHeads(): SQL {
   return sql`
     select d.id, d.node_id, d.sif_id, d.secuencia
     ${HELD_HEADS}
-      and p_envio.estado in ('aceptado', 'aceptado_con_errores', 'rechazado')
+      and (p_envio.estado in ('aceptado', 'aceptado_con_errores', 'rechazado')
+        or ${waitsAfterAgencyFault("p_envio")})
       and ${sameCodeRunBefore("p")}
       and not ${sameCodeRunBefore("d")}
   `;
@@ -1236,14 +1229,22 @@ async function backoffBatch(
   result: CommittedCounts,
 ): Promise<void> {
   for (const row of batch) {
-    if (row.probe !== undefined) continue;
-    const next = new Date(now.getTime() + backoffMs(row.intentos));
-    await tx.execute(sql`
-      update verifactu_submissions set estado = 'pendiente', incidencia = true, proximo_intento_en = ${next.toISOString()}
-      where registro_id = ${row.id}
-    `);
-    bumpNextDue(result, next);
+    if (row.probe === undefined) await waitAndSendAgain(tx, row, now, result);
   }
+}
+
+/** Puts a sent record back to be sent again. With no `answer`, what AEAT did with it is unknown:
+ * an earlier error moves to the history, so later records of its chain wait behind it. */
+async function waitAndSendAgain(
+  tx: Transaction,
+  row: DueRow,
+  now: Date,
+  result: CommittedCounts,
+  answer: Parameters<typeof setEstado>[4] = { csv: undefined },
+): Promise<void> {
+  const proximoIntentoEn = new Date(now.getTime() + backoffMs(row.intentos));
+  await setEstado(tx, row.id, "pendiente", now, { ...answer, incidencia: true, proximoIntentoEn });
+  bumpNextDue(result, proximoIntentoEn);
 }
 
 async function readSendingMarks(tx: Transaction): Promise<{
@@ -1611,6 +1612,10 @@ async function applyOutcome(
     case "rejected": {
       const codigo = linea.CodigoErrorRegistro ?? null;
       const mensaje = linea.DescripcionErrorRegistro ?? null;
+      if (AGENCY_FAULT_CODES.includes(String(codigo))) {
+        const answer = { csv, codigoError: codigo, mensajeError: mensaje };
+        return waitAndSendAgain(tx, row, now, result, answer);
+      }
       await setEstado(tx, row.id, "rechazado", now, {
         csv,
         codigoError: codigo,
@@ -1722,14 +1727,7 @@ async function awaitReadableAnswer(
   result: CommittedCounts,
   answer: UnknownAnswer,
 ): Promise<void> {
-  if (row.probe === undefined) {
-    const next = new Date(now.getTime() + backoffMs(row.intentos));
-    await tx.execute(sql`
-      update verifactu_submissions set estado = 'pendiente', incidencia = true, proximo_intento_en = ${next.toISOString()}
-      where registro_id = ${row.id}
-    `);
-    bumpNextDue(result, next);
-  }
+  if (row.probe === undefined) await waitAndSendAgain(tx, row, now, result);
   await raiseIncident(
     tx,
     row,
@@ -1741,8 +1739,8 @@ async function awaitReadableAnswer(
 }
 
 /**
- * Writes one row's estado transition. `csv` is REQUIRED: every branch has the envío's own CSV in
- * hand, since AEAT's CSV is per submission, not per line. `codigoError` is converted to text here
+ * Writes one row's estado transition. `csv` is the envío's own (AEAT gives one per submission), or
+ * `undefined` to keep the earlier CSV and confirmation. `codigoError` is converted to text here
  * because `codigo_error` is a text column.
  */
 async function setEstado(
@@ -1751,11 +1749,12 @@ async function setEstado(
   estado: string,
   now: Date,
   opts: {
-    csv: string | null;
+    csv: string | null | undefined;
     confirmadoEn?: Date;
     codigoError?: number | null;
     mensajeError?: string | null;
     incidencia?: boolean;
+    proximoIntentoEn?: Date;
   },
 ): Promise<void> {
   const codigoError =
@@ -1768,18 +1767,19 @@ async function setEstado(
       csv: opts.csv,
       codigoError: opts.codigoError ?? null,
       mensajeError: opts.mensajeError ?? null,
-      confirmadoEn: opts.confirmadoEn ?? null,
+      confirmadoEn: opts.csv === undefined ? undefined : (opts.confirmadoEn ?? null),
     },
     now,
   );
   await tx.execute(sql`
     update verifactu_submissions set
       estado = ${estado},
-      csv = ${opts.csv},
-      confirmado_en = ${opts.confirmadoEn ? opts.confirmadoEn.toISOString() : null},
+      csv = ${opts.csv === undefined ? sql`csv` : opts.csv},
+      confirmado_en = ${opts.csv === undefined ? sql`confirmado_en` : (opts.confirmadoEn?.toISOString() ?? null)},
       codigo_error = ${codigoError},
       mensaje_error = ${opts.mensajeError ?? null},
-      incidencia = ${opts.incidencia ? 1 : 0} or incidencia
+      incidencia = ${opts.incidencia ? 1 : 0} or incidencia,
+      proximo_intento_en = coalesce(${opts.proximoIntentoEn?.toISOString() ?? null}, proximo_intento_en)
     where registro_id = ${registroId}
   `);
 }

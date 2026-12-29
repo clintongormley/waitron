@@ -1,5 +1,5 @@
 import { countUnsent } from "./staff-notices.js";
-import { and, desc, eq, inArray, isNull, ne, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { readActiveConflicts } from "./conflict-evidence.js";
 import { tableExists } from "@waitron/db";
 import { hasCode, isAppError } from "@waitron/shared";
@@ -97,7 +97,10 @@ export const FISCAL_SLOT: FiscalContribution = {
       .from(verifactuSubmissions)
       .where(
         and(
-          eq(verifactuSubmissions.estado, "rechazado"),
+          or(
+            eq(verifactuSubmissions.estado, "rechazado"),
+            scope === undefined ? undefined : isNotNull(verifactuSubmissions.codigoError),
+          ),
           scope === undefined ? undefined : eq(verifactuSubmissions.registroId, latest),
         ),
       )

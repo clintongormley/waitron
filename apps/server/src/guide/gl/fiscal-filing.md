@@ -84,6 +84,9 @@ está identificado en el censo», enviar de novo só serve cando a AEAT xa ten e
 cliente é incorrecto, a AEAT volve rexeitar a factura. Usa **Cambia o cliente** no punto
 de venda.
 
+Se a AEAT responde cun erro técnico propio, non se abre ningún caso e non hai que facer nada: o
+servidor volve enviar o rexistro por si só.
+
 Se a AEAT rexeita un tícket xa anulado en Waitron, o caso segue aberto xunto a outro de
 **Anulación apartada**. Envío á AEAT non ofrece unha corrección para ningún dos dous.
 

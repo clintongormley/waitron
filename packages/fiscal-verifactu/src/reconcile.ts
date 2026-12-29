@@ -557,9 +557,6 @@ function mismatchOf(row: PeriodRow, reported: EstadoRegistroConsulta | null): Re
  * `aceptado_con_errores` gets the drainer's case for it, with the error AEAT reports, and, on the
  * lost-acknowledgement path, the drainer's `fiscal.aceptado_con_errores` warning; on the drift
  * path the sweep has already raised `fiscal.reconcile_drift_errores` for it.
- *
- * A targeted `update` rather than the drainer's `setEstado`, which requires a csv: a consulta never
- * returns one, so `csv` keeps whatever the row already held.
  */
 async function correct(
   tx: Transaction,
@@ -570,9 +567,11 @@ async function correct(
 ): Promise<void> {
   const target = CORRECTION[reported.estado];
   if (target === undefined) return; // Anulado / no clean local estado — incident-only.
-  await keepAnswerBeforeClearing(tx, row.id, "reconcile", { confirmadoEn: now }, now);
+  const answer = { codigoError: null, mensajeError: null, confirmadoEn: now };
+  await keepAnswerBeforeClearing(tx, row.id, "reconcile", answer, now);
   await tx.execute(sql`
-    update verifactu_submissions set estado = ${target}, confirmado_en = ${now.toISOString()}
+    update verifactu_submissions set estado = ${target}, confirmado_en = ${now.toISOString()},
+      codigo_error = null, mensaje_error = null
     where registro_id = ${row.id}
   `);
   if (target === "aceptado_con_errores") {

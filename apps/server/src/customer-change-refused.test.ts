@@ -282,7 +282,7 @@ describe.each([
 it("files 42.00 when AEAT refused the receipt's -42.00 too, once that is sent again", async () => {
   const bill = await invoiced(true, unknownNumber);
   const credit = bill.documents()[1]!.id;
-  await bill.answer({ [credit]: 1243 });
+  await bill.answer({ [credit]: 1239 });
   expect(await bill.holds()).toBe("42.00");
   expect(await bill.change(RIGHT)).toBe("sale.reissue_not_admitted");
   await pressOnPage(credit, "record-correction");

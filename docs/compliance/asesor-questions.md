@@ -444,6 +444,9 @@ copies do not carry it. Q13(d), Q49 and Q50, on tips and service charges, were a
   remitir a la AEAT» (developer FAQ §5) and the hourly retry (OM art. 16.4), may we hold them, or
   must they be sent? If we may, until when, and what must we keep?
   *(2026-11-14: since A1420 PR 2, a run of `1112` refusals, a date in the future, holds nothing.)*
+  *(2026-12-28, A2571: a technical error of AEAT's own (1241, 1243, 1256, 1288) holds nothing either:
+  the same record is sent again by itself and may arrive after its successors. AEAT's test service
+  accepted two such late records without a warning, 28 and 29 December. Not in the Spanish text, which was already sent.)*
 
 **Review list: read, and correct only where we are wrong.**
 
@@ -3520,6 +3523,7 @@ _2026-12-01: it also offers, for a full invoice refused for a future date, a rep
 _2026-12-24: for a correction refused for a future date, it offers to issue that correction again, dated today, and the box also does it by itself once its time is right (question 17 of the [19 November sheet](2026-11-19-adviser-meeting.md))._
 _2026-12-28 (A2554): for any other refusal of an invoice or correction it offers to send the same record again, unchanged. That does not put right a wrong registered name (1)._
 _2026-12-28 (A2559): **Change customer** on the till does, for the customer of a full invoice (Q73)._
+_2026-12-28 (A2571): except when AEAT answers with a technical error of its own (1241, 1243, 1256, 1288): the box sends the same record again by itself (Q47)._
 
 **Proposed interim treatment:** preserve the rejected record and response, show the invoice as
 unresolved, and require an explicit corrective action. D2 proposes continuing later submissions
@@ -3845,6 +3849,11 @@ What Waitron does today, in `packages/fiscal-verifactu/src/drain.ts`:
    record is sent again once an hour, and an accept or a refusal with another code can release
    the rest. *(2026-11-14: since A1420 PR 2, a run of `1112` refusals, a date in the future, holds nothing.)*
 
+*(2026-12-28, A2571: when AEAT answers with a technical error of its own, 1241, 1243, 1256 or 1288,
+Waitron sends the same record again, unchanged, after a minute and then at up to hourly intervals,
+and goes on sending the later ones. That record can so reach AEAT after its successors.
+AEAT's test service accepted two such late records without a warning, 28 and 29 December.)*
+
 After a single refusal, Waitron keeps sending the later records (design D2). Since 2026-10-12 that
 includes a duplicate refusal (3000) where AEAT holds a different or cancelled record under that
 invoice number and date: the owner dropped the hold there after AEAT's test service accepted, without a
@@ -3885,10 +3894,15 @@ Waitron sets `SinRegistroPrevio` yet (Q40(c)).
 >
 > **(c)** Si la retención es admisible, ¿hay un plazo a partir del cual deben remitirse en todo caso?
 > ¿Qué debemos conservar para justificarla si la AEAT lo requiere?
+>
+> **(d)** Cuando la AEAT responde con un error técnico propio (1241, 1243, 1256 o 1288), volvemos a
+> enviar el mismo registro sin cambios y seguimos remitiendo los posteriores. ¿Puede un registro
+> llegar a la AEAT después de los que le siguen?
 
 **Proposed interim treatment (owner, 2026-10-06; revised 2026-10-12):** keep the two holds as
 built; keep sending after a duplicate conflict and after a cancellation of a refused invoice, which
-is set aside with its own case. Each held record stays unchanged.
+is set aside with its own case. Each held record stays unchanged. A technical error of AEAT's own
+holds nothing (2026-12-28, A2571).
 
 **Observed in AEAT's preproduction environment (W41s-1, 2026-10-05; W41s-1c, 2026-10-12).** Records
 chained to a record refused with 1161 were `Correcto` in the same envío, in a later envío and as

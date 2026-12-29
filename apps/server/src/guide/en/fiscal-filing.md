@@ -76,6 +76,9 @@ a new case opens. When the message says a tax number «no está identificado en 
 again helps only once AEAT has that number; if the customer's number is wrong, AEAT refuses the
 invoice again. Use **Change customer** on the till instead.
 
+When AEAT answers with a technical error of its own, no case opens and there is nothing to do: the box
+sends the record again by itself.
+
 When AEAT refuses a receipt already cancelled in Waitron, its case stays open beside a
 **Cancellation set aside** case, and Fiscal filing offers no fix for either.
 

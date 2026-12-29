@@ -236,12 +236,17 @@ describe("reconcile — the three audit cases", () => {
 
     // Our acknowledgement was lost.
     await withTransaction(suite.db, (tx) =>
-      tx.execute(sql`update verifactu_submissions set estado = 'pendiente'`),
+      tx.execute(sql`update verifactu_submissions set estado = 'pendiente', codigo_error = '1243',
+        mensaje_error = 'Fault', confirmado_en = null`),
     );
 
     const result = await reconcile(reconcileDeps(resolveClient, seeded.clock), PERIOD);
 
     expect(result.checked).toBe(3);
+    const left = sql`verifactu_submissions where coalesce(codigo_error, mensaje_error) is not null`;
+    expect(await suite.db.$count(left)).toBe(0);
+    const kept = sql`verifactu_history where json_extract(data, '$.codigoError') = 1243`;
+    expect(await suite.db.$count(kept)).toBe(3);
     expect([...result.lostAck.map((m) => m.recordId)].sort()).toEqual(
       [...seeded.registroIds].sort(),
     );

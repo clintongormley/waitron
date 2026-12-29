@@ -24,7 +24,12 @@ export const fiscalSubmissionDelayedSource: AlertSource = {
   filingOnly: true,
   async read({ tx, now }): Promise<readonly OngoingAlert[]> {
     const [waiting] = await tx
-      .select({ oldest: min(verifactuRecords.fechaHoraHusoGenRegistro), n: count() })
+      .select({
+        oldest: min(verifactuRecords.fechaHoraHusoGenRegistro),
+        n: count(),
+        // SQLite reads a column beside a lone `min` from the row that holds the minimum.
+        codigo: verifactuSubmissions.codigoError,
+      })
       .from(verifactuSubmissions)
       .innerJoin(verifactuRecords, eq(verifactuRecords.id, verifactuSubmissions.registroId))
       .where(inArray(verifactuSubmissions.estado, ["pendiente", "enviando"]));
@@ -35,7 +40,11 @@ export const fiscalSubmissionDelayedSource: AlertSource = {
       {
         key: "fiscal.submission_delayed",
         code: "fiscal.submission_delayed",
-        params: { count: Number(waiting.n), hours: Math.floor(ageMs / 3_600_000) },
+        params: {
+          count: Number(waiting.n),
+          hours: Math.floor(ageMs / 3_600_000),
+          ...(waiting.codigo !== null && { faulted: true, codigo: waiting.codigo }),
+        },
         severity: ageMs >= SUBMISSION_DELAYED_ERROR_MS ? "error" : "warning",
         since: new Date(waiting.oldest).toISOString(),
       },

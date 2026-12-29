@@ -2037,6 +2037,12 @@ version of. What the server refuses to change is unchanged. AEAT's test service 
 52204634213) took such a resend of a refused correction, refused one of an accepted
 receipt with `3000`, and refused a full invoice to an unregistered Spanish number with `1239`, so a
 customer's number that is really wrong would be refused again; Change customer puts that right (A2559)._
+_2026-12-28 (A2571): except AEAT's own technical faults (1241, 1243, 1256, 1288). They are no refusal:
+the same record waits and is sent again by itself, after a minute and then up to hourly, and later
+records go meanwhile. No case opens, so Send again is never offered for them: a new record would clash
+with the first if AEAT had kept it. Shown against the stand-in agency. AEAT's test service
+(28 December) accepted a record sent again unchanged once the cause of a refusal had gone (1112, 3002)
+and late records; that it treats these four codes the same is our conclusion._
 
 A simplified invoice AEAT refused for a future date is put right by a replacement corrective
 invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09, same

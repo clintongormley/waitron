@@ -30,6 +30,12 @@ export function altasOfIdentity(alias: string, invoice: InvoiceIdentity): SQL {
       and ${alta}.fecha_expedicion_factura = ${first}.fecha_expedicion_factura`;
 }
 
+export const identityOf = (record: string): InvoiceIdentity => ({
+  idEmisorFactura: sql.raw(`${record}.id_emisor_factura`),
+  numSerieFactura: sql.raw(`${record}.num_serie_factura`),
+  fechaExpedicionFactura: sql.raw(`${record}.fecha_expedicion_factura`),
+});
+
 /**
  * True when an alta under the invoice's identity that no later version replaced is refused, with
  * any code or none. The filing queue sets an ordinary cancellation of such an invoice aside

@@ -1342,10 +1342,10 @@ describe("putting a case right", () => {
   });
 
   it("says what will be sent, in English and Spanish", async () => {
-    const request = server(refusedCase(1243, ""));
+    const request = server(refusedCase(1239, ""));
     const { screen } = await mount(request, continuation(["fiscal.remedy"]).value);
     const details = await openDetails(screen);
-    const { numSerieFactura: number, fechaExpedicionFactura } = refusedCase(1243, "").record;
+    const { numSerieFactura: number, fechaExpedicionFactura } = refusedCase(1239, "").record;
     expect(flat(details.querySelector("[data-test=resend]"))).toBe(
       `Waitron will send ${number} of ${calendar(fechaExpedicionFactura)} to AEAT again, with the same number, date and amounts.`,
     );
