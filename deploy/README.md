@@ -869,10 +869,10 @@ restart. So restart the box once a month while the venue is closed, with `sudo s
 They do not update the Docker that `waitron.sh` installs, because it comes from Docker's own
 repository. Running `waitron.sh install` again does not update it either.
 
-To put Docker's newest version on the box, first copy a backup off the box and have its master key
-ready: the box cannot go back by itself, and we may not have tested that version. Do not leave it for
-many months: containerd, one of these packages, does not support skipping a minor version, such as
-going from 2.4 to 2.6. Run this while the venue is closed. Docker and Waitron stop while it installs:
+To put Docker's newest version on the box, wait until the venue is closed. Then copy a new backup off
+the box and have its master key ready: the box cannot go back by itself, and we may not have tested
+that version. Do not leave it for many months: containerd, one of the packages below, supports going
+from 2.4 to 2.5, but not straight from 2.4 to 2.6. Docker and Waitron stop while this installs:
 
 ```bash
 sudo apt-get update && sudo apt-get install -y --only-upgrade \

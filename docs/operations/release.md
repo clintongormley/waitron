@@ -150,9 +150,10 @@ containerd supports going from 2.4 to 2.5, not from 2.4 to 2.6. In one pull requ
    [Docker's package list](https://download.docker.com/linux/debian/dists/trixie/stable/binary-amd64/Packages).
    For a source archive without a published checksum, download it and hash it. Then collect the
    notices as [below](#keep-the-sources-for-a-box-release).
-3. Move the day in `tested-date.mjs`. A box offers an update only for a later day than its own, and a
-   USB stick gives a box the day before the stick was built. So choose a day on or after the build day
-   of the newest stick that has the old Docker; otherwise a box from it keeps the old Docker.
+3. Move the day in `tested-date.mjs` to a later day that is over. A box offers an update only for a later
+   day than its own: the day of its last update or, on a box just installed from a USB stick, the day
+   before the stick was built. So the new day must also be no earlier than the day on which the newest
+   stick with the old Docker was built; otherwise a box from it keeps the old Docker.
 4. Run `system-update-old-system` and `system-update-power-cut` in the emulator, from the oldest
    Docker still in use on a box
    ([how to run them](../../bench/box-installer/README.md#update-a-copy-of-the-system-and-try-it)).
@@ -178,8 +179,11 @@ works offline. Discard its output on any failure.
 Keep each folder's `packages.tsv`, `sources.txt`, notices and written offer together.
 Put all five folders under `WAITRON/licencias` on the stick. On the disk, put the
 disk, app, print agent and tunnel folders together before compression. Check both
-images before release. The staging command doesn’t pack them. When a new Docker package holds
-other programs, update `programs` in `scripts/release/box-sources.mjs` too.
+images before release. The staging command doesn’t pack them. When you change a Docker package,
+look at what the new one holds. `deploy/box/docker-notices.json` also names the versions of runc (in
+`containerd.io`), tini (in `docker-ce`) and the Go licence (for `docker-ce-cli`), and `programs` in
+`scripts/release/box-sources.mjs` lists each package's Go programs. Update both by hand: nothing
+reports an old version there, or a program missing from the list.
 
 On the connected Debian release machine, enable signed source indexes (`deb-src` entries) for the Debian
 suites in each root, including updates and security. Run `apt-get update`. If a version
