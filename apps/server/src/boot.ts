@@ -45,7 +45,7 @@ import { mountCloudPublic } from "./cloud-remote.js";
 import { startCustomerMenuListener } from "./customer-menu-public.js";
 import { createPublicMenuView } from "./customer-menu-public-view.js";
 import { cloudConnectionJob } from "./cloud-worker.js";
-import { inSafeMode } from "./safe-mode.js";
+import { endSafeMode, inSafeMode } from "./safe-mode.js";
 import { bootCloud, cloudVenueSettings } from "./cloud-boot-connection.js";
 import { emergencySpareReader } from "./cloud-emergency-spare.js";
 import { cloudMove } from "./cloud-handover-box.js";
@@ -3450,6 +3450,7 @@ async function bootServer(
           canFree: () => !isReadOnly(),
         }),
       restart,
+      endSafeMode: safeMode ? () => endSafeMode(config.stateDir) : undefined,
       freeSpace: createSpaceFreer({
         ...leftoverDeps,
         venueDir: config.venueDir,

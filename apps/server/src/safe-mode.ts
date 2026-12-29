@@ -10,9 +10,13 @@ export async function safeModeOwner(stateDir: string) {
   return marker.nodeId;
 }
 
+export function endSafeMode(stateDir: string) {
+  return removeFileDurable(join(stateDir, SAFE_MODE_FILE));
+}
+
 export async function inSafeMode(stateDir: string, nodeId: string): Promise<boolean> {
   const owner = await safeModeOwner(stateDir);
   if (owner === nodeId) return true;
-  if (owner !== undefined) await removeFileDurable(join(stateDir, SAFE_MODE_FILE));
+  if (owner !== undefined) await endSafeMode(stateDir);
   return false;
 }
