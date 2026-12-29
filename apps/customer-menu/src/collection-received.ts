@@ -93,7 +93,7 @@ export function receivedOrder(
     <ol>
       ${steps.map((step, index) => html`<li ?data-complete=${index < completed} aria-current=${step === current ? "step" : nothing}>${text[step]}</li>`)}
     </ol>
-    ${collectFrom(order, text)}
+    ${departmentLabel(order, text.collectFrom!)}
     ${address ? html`<div>${address}<a href=${"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(address)} rel="noreferrer" target="_blank">${text.map}</a></div>` : ""}
     ${details(order, language, text)}`;
 }
@@ -251,15 +251,15 @@ export function orderActions({
     </wt-foot-button-bar>`;
 }
 
-function collectFrom(order: OrderView, text: Record<string, string>) {
+function departmentLabel(order: OrderView, label: string) {
   return order.departmentName
-    ? html`<div>${text.collectFrom!.replace("{name}", () => order.departmentName!)}</div>`
+    ? html`<div>${label.replace("{name}", () => order.departmentName!)}</div>`
     : nothing;
 }
 
 export function declinedOrder(order: OrderView, language: string, text: Record<string, string>) {
   const money = (value: string) => formatMoney(value, language);
-  return html`${collectFrom(order, text)}
+  return html`${departmentLabel(order, text.orderFromDepartment!)}
     <collection-details .rows=${orderDishes(order.dishes, language, money)}></collection-details>
     <div>${text.orderTotal}<span>${money(order.total)}</span></div>`;
 }

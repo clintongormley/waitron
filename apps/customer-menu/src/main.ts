@@ -300,6 +300,7 @@ function showMenu(
         let failed = false;
         let waiting = false;
         let waitingView: OrderView | undefined;
+        let declinedView: OrderView | undefined;
         let payment: PaymentStatus | undefined;
         let changed: { toBill: string; owed: string } | undefined;
         let refusalMessage: string | undefined;
@@ -319,7 +320,8 @@ function showMenu(
               stopped ||
               (pending && payment?.declined))
           ) {
-            const declined = !changed && (payment?.declined || failed) ? waitingView : undefined;
+            if (changed || stopped) declinedView = undefined;
+            else if (payment?.declined) declinedView = waitingView;
             const amount = changed?.owed ?? checkout.expectedTotal;
             const total = formatMoney(amount, language);
             const entering = !panel.querySelector(".retry-time");
@@ -332,7 +334,7 @@ function showMenu(
               >${text.menu}</wt-button
             >`;
             render(
-              html`${orderSummary(language, text, checkout, total, menuButton, declined)}
+              html`${orderSummary(language, text, checkout, total, menuButton, declinedView)}
                 <wt-foot-button-bar>
                   ${failed ? (refused ?? [text.checkFailed!]).map((line) => formMessage(line, "message")) : opening || (stopped && !changed) ? "" : formMessage(changed ? text.priceChanged!.replace("{price}", formatMoney(changed.toBill, language)) : text.cardDeclined!, "message")}
                   ${

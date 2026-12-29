@@ -2775,7 +2775,7 @@ it("offers the menu once a stopped payment's order can no longer be paid", async
 });
 
 async function checkDeclinedOrder(main: HTMLElement) {
-  await expect.element(page.getByText("Collect from Deli")).toBeVisible();
+  await expect.element(page.getByText("Order from Deli")).toBeVisible();
   const details = main.querySelector("collection-details")!.shadowRoot!;
   expect(
     [...details.querySelectorAll(".order-line")].map((row) =>
@@ -2810,6 +2810,50 @@ it.each(["retry", "return"])(
   },
 );
 
+it("keeps a declined order visible while trying again after a failed request", async () => {
+  const { main } = savedOrder(
+    (url) => {
+      if (url === "/_order/api/order") return { ...waitingOrder, departmentName: "Deli" };
+      if (url === "/_order/api/payments/own")
+        return { version: 1, state: "waiting", declined: true };
+      return new Response(null, { status: 503 });
+    },
+    { paymentId: "own" },
+  );
+  await page.getByRole("button", { name: /Pay.*6.50/ }).click();
+  const again = page.getByRole("button", { name: "Try again" });
+  await expect.element(again).toBeVisible();
+  let release!: (response: Response) => void;
+  vi.mocked(window.fetch).mockReturnValueOnce(
+    new Promise<Response>((resolve) => (release = resolve)),
+  );
+  await again.click();
+  try {
+    expect(main.textContent).toContain("Order from Deli");
+    await checkDeclinedOrder(main);
+  } finally {
+    release(new Response(null, { status: 503 }));
+  }
+});
+
+it("shows the declined order total but labels Pay with the amount sent", async () => {
+  let sent: string | undefined;
+  const { main } = savedOrder(
+    (url, init) => {
+      if (url === "/_order/api/order") return { ...waitingOrder, total: "8.75" };
+      if (url === "/_order/api/payments/own")
+        return { version: 1, state: "waiting", declined: true };
+      sent = JSON.parse(String(init?.body)).collection.expectedTotal;
+      return new Response(null, { status: 503 });
+    },
+    { paymentId: "own" },
+  );
+  await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
+  expect(main.querySelector(".collection-status div > span")?.textContent).toBe("€8.75");
+  await page.getByRole("button", { name: /Pay.*6.50/ }).click();
+  await expect.poll(() => sent).toBe("6.50");
+});
+
 it("a failed retry keeps the declined collection details", async () => {
   const { main } = savedOrder(
     (url) => {
@@ -2825,7 +2869,7 @@ it("a failed retry keeps the declined collection details", async () => {
   );
   await page.getByRole("button", { name: /Pay.*6.50/ }).click();
   await expect.element(page.getByText("Receipt email is unavailable.")).toBeVisible();
-  expect(main.textContent).toContain("Collect from Deli");
+  expect(main.textContent).toContain("Order from Deli");
   await checkDeclinedOrder(main);
 });
 
@@ -2959,6 +3003,7 @@ it("keeps the basket locked until Menu gets a confirmed stop", async () => {
   await expect.element(page.getByText("The payment didn't go through")).toBeVisible();
   await expect.element(page.getByText("Roast pepper × 1")).toBeVisible();
   expect(main.textContent).not.toContain("Collect from");
+  expect(main.textContent).not.toContain("Order from");
   await expect.element(page.getByRole("button", { name: /Pay.*6.50/ })).toBeVisible();
   await expect.element(page.getByRole("textbox", { name: /Name/ })).toHaveValue("Sam");
   const menuButton = main.querySelector<HTMLElement>("wt-button[icon=chevron-left]")!;
