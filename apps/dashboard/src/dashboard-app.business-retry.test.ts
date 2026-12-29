@@ -250,12 +250,13 @@ it("Install reads first and refreshes the Business name only after explicit Save
   await expect.poll(() => detailsPanel(screen)?.shadowRoot?.textContent).toContain("New Company");
 });
 
-it("Business Change keeps a typed name through Install and Back and saves without checking", async () => {
+it.each([false, true])("Back keeps the name (conflict %s)", async (conflict) => {
+  let other = false;
   const model = venueDetailsFixture();
   const request = vi.fn(async () => ({ ...savedCard, revision: null }));
   const save = vi.fn<DashboardApi["saveTaxDetails"]>(async () => ({ model }));
   const screen = await mount(
-    async () => model,
+    async () => (other ? { ...model, issuer: { ...model.issuer, legalName: "Other Ltd" } } : model),
     request,
     ["venue.view", "venue.configure", "fiscal.view", "system.manage"],
     save,
@@ -278,6 +279,15 @@ it("Business Change keeps a typed name through Install and Back and saves withou
   expect(dialog()!.querySelector("wt-file-input")).toBeTruthy();
   await userEvent.click(dialog()!.querySelector("[slot=cancel]")!);
   expect(name()?.value).toBe("Changed");
+  if (conflict) {
+    other = true;
+    save.mockRejectedValueOnce({ code: "venue.detail_changed", params: { field: "legalName" } });
+    await userEvent.click(button());
+    await expect.poll(() => name()?.error).toBe("The legal name changed in another session.");
+    await expect.poll(() => business()?.textContent).toContain("Other Ltd");
+    expect(name()?.value).toBe("Changed");
+    return;
+  }
   save.mockRejectedValueOnce({
     code: "venue.detail_invalid",
     params: { field: "legalName", reason: "fiscal_format" },

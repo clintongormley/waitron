@@ -1168,7 +1168,7 @@ it.each(["company", "person"] as const)(
       holder: { ...openedFile.holder, kind },
       stage: "expired" as const,
     };
-    const { dialog, request } = await open({
+    const { dialog, request, reads } = await open({
       details: true,
       reads: [async () => view({ installed })],
     });
@@ -1180,11 +1180,15 @@ it.each(["company", "person"] as const)(
     if (kind === "company") return;
     await userEvent.fill(id.shadowRoot!.querySelector("input")!, "B98765432");
     expect(text(save(dialog))).toBe("Validate certificate");
+    request.mockRejectedValueOnce({ code: "credentials.missing" });
     await press(dialog);
     expect(request.mock.calls.at(-1)?.slice(0, 3)).toEqual([
       "/management-api/fiscal-certificate/check",
       "POST",
       { legalName: "Bar", taxId: "B98765432" },
     ]);
+    await userEvent.click(q(dialog, "[slot=cancel]"));
+    await userEvent.click(q(dialog, "[slot=cancel]"));
+    await vi.waitFor(() => expect(reads()).toBe(2));
   },
 );
