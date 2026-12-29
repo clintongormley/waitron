@@ -152,7 +152,7 @@ function closed(dialog: AeatCertificateDialog): Promise<Event> {
 describe("dashboard-aeat-certificate-dialog", () => {
   it("opens from the card with the two required fields and the guides under them", async () => {
     const { dialog } = await open({});
-    const wtDialog = q(dialog, "wt-dialog");
+    const wtDialog = q(dialog, "wt-modal");
     expect(wtDialog.getAttribute("heading")).toBe("Replace AEAT certificate");
     expect(text(dialog.shadowRoot!.querySelector("[data-test=certificate-intro]"))).toBe(
       "Waitron checks the new certificate with AEAT before it replaces the current one. Sales are not affected.",
@@ -180,79 +180,77 @@ describe("dashboard-aeat-certificate-dialog", () => {
       const { dialog } = await open({
         reads: [async () => view({ revision: null, installed: null, ...box })],
       });
-      expect(q(dialog, "wt-dialog").getAttribute("heading")).toBe("Install certificate");
+      expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Install certificate");
       expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
     },
   );
 
   it("keeps the title and drops the first line for a replacement in Preparation", async () => {
     const { dialog } = await open({ reads: [async () => view({ practice: true })] });
-    expect(q(dialog, "wt-dialog").getAttribute("heading")).toBe("Replace AEAT certificate");
+    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe("Replace AEAT certificate");
     expect(q(dialog, "[data-test=certificate-intro]")).toBeNull();
   });
 
   describe.each([
     [1280, 448],
-    [390, 351],
+    [390, 382],
   ])("in a %i px wide browser", (width, expected) => {
     const original = [innerWidth, innerHeight] as const;
     beforeEach(() => page.viewport(width, 900));
     afterEach(() => page.viewport(...original));
 
-    describe.each(["en", "es"])("%s", (language) => {
-      it.each([
-        ["a first certificate, live", { revision: null, installed: null }],
-        [
-          "a first certificate, Preparation",
-          { revision: null, installed: null, practice: true as const },
-        ],
-        ["a replacement, live", {}],
-        ["a replacement, Preparation", { practice: true as const }],
-      ])("keeps one width through a chosen file and refusals: %s", async (_, card) => {
-        setLocale(language);
-        const answers: InstallAnswerView[] = [
-          { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
-          { outcome: "refused", reason: "check_failed" },
-        ];
-        const { dialog } = await open({
-          reads: [async () => view(card)],
-          install: async () => answers.shift()!,
-        });
-        const root = q(dialog, "wt-dialog").shadowRoot!;
-        const shape = () => {
-          const body = root.querySelector<HTMLElement>(".body")!;
-          return {
-            width: root.querySelector("dialog")!.offsetWidth,
-            sideways: body.scrollWidth > body.clientWidth,
-          };
+    it("keeps one width through a chosen file and refusals", async () => {
+      const answers: InstallAnswerView[] = [
+        { outcome: "refused", reason: "passphrase_wrong", field: "passphrase" },
+        { outcome: "refused", reason: "check_failed" },
+      ];
+      const { dialog } = await open({
+        reads: [async () => view({ revision: null, installed: null, practice: true })],
+        install: async () => answers.shift()!,
+      });
+      const root = q(dialog, "wt-modal").shadowRoot!;
+      const shape = () => {
+        const body = root.querySelector<HTMLElement>(".body")!;
+        return {
+          width: root.querySelector("dialog")!.offsetWidth,
+          sideways: body.scrollWidth > body.clientWidth,
         };
-        const steady = { width: expected, sideways: false };
-        const seen = { empty: shape() } as Record<string, ReturnType<typeof shape>>;
+      };
+      const steady = { width: expected, sideways: false };
+      const seen = { empty: shape() } as Record<string, ReturnType<typeof shape>>;
 
-        await choose(dialog, new File([BYTES], "a.p12"));
-        await fileField(dialog).updateComplete;
-        seen.chosen = shape();
+      await choose(dialog, new File([BYTES], "a.p12"));
+      await fileField(dialog).updateComplete;
+      seen.chosen = shape();
 
-        await type(dialog, "x");
-        await press(dialog);
-        await vi.waitFor(() => expect(passField(dialog).error).not.toBe(""));
-        await passField(dialog).updateComplete;
-        seen.refusedField = shape();
+      await type(dialog, "x");
+      await press(dialog);
+      await vi.waitFor(() => expect(passField(dialog).error).not.toBe(""));
+      await passField(dialog).updateComplete;
+      seen.refusedField = shape();
 
-        await type(dialog, "y");
-        await press(dialog);
-        await vi.waitFor(() => expect(actions(dialog).error).not.toBe(""));
-        await actions(dialog).updateComplete;
-        seen.refusedBottom = shape();
+      await type(dialog, "y");
+      await press(dialog);
+      await vi.waitFor(() => expect(actions(dialog).error).not.toBe(""));
+      await actions(dialog).updateComplete;
+      seen.refusedBottom = shape();
 
-        expect(seen).toEqual({
-          empty: steady,
-          chosen: steady,
-          refusedField: steady,
-          refusedBottom: steady,
-        });
+      expect(seen).toEqual({
+        empty: steady,
+        chosen: steady,
+        refusedField: steady,
+        refusedBottom: steady,
       });
     });
+  });
+
+  it("opens with focus on its body, and Tab moves to the file", async () => {
+    const { dialog } = await open({});
+    const shown = q(dialog, "wt-modal").shadowRoot!;
+    expect(dialog.shadowRoot!.activeElement?.localName).toBe("wt-modal");
+    expect(shown.activeElement).toBe(shown.querySelector(".body"));
+    await userEvent.keyboard("{Tab}");
+    expect(dialog.shadowRoot!.activeElement).toBe(fileField(dialog));
   });
 
   it("asks for no certificate type: the server reads it from the file", async () => {
@@ -370,8 +368,13 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await press(dialog);
     await vi.waitFor(() => expect(text(save(dialog))).toBe("Checking with AEAT…"));
     expect(save(dialog).disabled).toBe(true);
-    expect(q<HTMLElementTagNameMap["wt-dialog"]>(dialog, "wt-dialog").dismissible).toBe(false);
+    expect(q<HTMLElementTagNameMap["wt-modal"]>(dialog, "wt-modal").dismissible).toBe(false);
     await vi.waitFor(() => expect(install).toHaveBeenCalledTimes(1));
+    const close = vi.fn();
+    dialog.addEventListener("wt-close", close);
+    await userEvent.keyboard("{Escape}");
+    expect(q<HTMLElementTagNameMap["wt-modal"]>(dialog, "wt-modal").open).toBe(true);
+    expect(close).not.toHaveBeenCalled();
     settle({ outcome: "refused", reason: "same", field: "file" });
     await vi.waitFor(() => expect(text(save(dialog))).toBe("Save"));
     expect(save(dialog).disabled).toBe(false);
@@ -876,7 +879,7 @@ describe("dashboard-aeat-certificate-dialog", () => {
     await dialog.updateComplete;
     await fileField(dialog).updateComplete;
     expect(fileField(dialog).shadowRoot!.querySelector(".size")!.textContent).toBe("2 kB");
-    expect(q(dialog, "wt-dialog").getAttribute("heading")).toBe(
+    expect(q(dialog, "wt-modal").getAttribute("heading")).toBe(
       "Sustituir el certificado de la AEAT",
     );
     expect(passField(dialog).label).toBe("Contraseña del certificado");

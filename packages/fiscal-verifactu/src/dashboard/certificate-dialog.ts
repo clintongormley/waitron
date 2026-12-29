@@ -10,7 +10,7 @@ import {
   type LeaveCoordinator,
   type LeaveReason,
 } from "@waitron/ui";
-import "@waitron/ui/src/components/wt-dialog.js";
+import "@waitron/ui/src/components/wt-modal.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
 import {
@@ -83,11 +83,6 @@ export class AeatCertificateDialog extends LitElement {
     baseStyles,
     exportGuidesStyles,
     css`
-      /* A wt-dialog is as wide as its content, which changes with the file and any refusal. */
-      wt-dialog::part(dialog) {
-        width: var(--wt-modal-compact-width);
-        box-sizing: border-box;
-      }
       .form {
         display: grid;
         gap: var(--wt-space-4);
@@ -227,7 +222,7 @@ export class AeatCertificateDialog extends LitElement {
         composed: true,
       }),
     );
-    this.shadowRoot!.querySelector("wt-dialog")!.closeAfter("saved");
+    this.shadowRoot!.querySelector("wt-modal")!.closeAfter("saved");
   }
 
   readonly #beforeClose = async (reason: LeaveReason): Promise<boolean> => {
@@ -239,7 +234,8 @@ export class AeatCertificateDialog extends LitElement {
   override render(): TemplateResult {
     const action = saveActionState(this.#scope);
     const first = this.revision === null;
-    return html`<wt-dialog
+    return html`<wt-modal
+      size="compact"
       open
       heading=${t(first ? "aeat_certificate.install" : "aeat_certificate.dialog.title")}
       .dismissible=${!this.busy}
@@ -283,7 +279,7 @@ export class AeatCertificateDialog extends LitElement {
           variant="secondary"
           data-test="certificate-cancel"
           ?disabled=${this.busy || this.diagnosing}
-          @click=${() => void this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel")}
+          @click=${() => void this.shadowRoot!.querySelector("wt-modal")!.requestClose("cancel")}
           >${t("aeat_certificate.dialog.cancel")}</wt-button
         >
         <wt-button
@@ -323,7 +319,7 @@ export class AeatCertificateDialog extends LitElement {
             ></dashboard-aeat-certificate-diagnosis>`
           : nothing
       }
-    </wt-dialog>`;
+    </wt-modal>`;
   }
 }
 
