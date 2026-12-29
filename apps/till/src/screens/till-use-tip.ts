@@ -32,12 +32,7 @@ export class TillUseTip {
   }
 
   #received(latest: BillBalance, code = "bill.changed") {
-    if (latest.tipsUsed?.some((use) => use.id === this.#pending?.submissionId))
-      return this.#done(latest);
-    if (!latest.tipToUse) {
-      this.#open = false;
-      this.report(this.#pending ? "use_tip.unconfirmed" : code);
-    }
+    this.#follow(latest, code);
     this.apply(latest);
   }
 
@@ -84,10 +79,23 @@ export class TillUseTip {
     this.apply(bill);
   }
 
-  render(bill: BillBalance) {
+  #follow(bill: BillBalance, code = "bill.changed") {
+    if (!this.#open) return;
+    if (bill.tipsUsed?.some((use) => use.id === this.#pending?.submissionId)) {
+      this.#pending = undefined;
+      this.#open = false;
+    } else if (!bill.tipToUse) {
+      this.#open = false;
+      this.report(this.#pending ? "use_tip.unconfirmed" : code);
+    }
+  }
+
+  render(bill: BillBalance, busy = false) {
+    if (!this.#busy) this.#follow(bill);
     if (!bill.tipToUse) return nothing;
     return html`<wt-button
         data-use-tip
+        ?disabled=${busy}
         variant="secondary"
         size="md"
         @click=${() => {
@@ -112,5 +120,41 @@ export class TillUseTip {
             ></till-bill-use-tip-dialog>`
           : nothing
       }`;
+  }
+}
+
+export class OrderTip {
+  #current?: { id: string; step: TillUseTip };
+
+  render(
+    host: HTMLElement & { api?: TillApi; requestUpdate(): void },
+    bill: BillBalance,
+    busy: boolean,
+  ) {
+    const id = bill.workingOrderId;
+    if (!host.api) return nothing;
+    if (this.#current?.id !== id) {
+      const notify = (detail: { balance?: BillBalance; code?: string }) => {
+        if (this.#current?.step === step)
+          host.dispatchEvent(
+            new CustomEvent("order-tip", {
+              bubbles: true,
+              composed: true,
+              detail: { id, ...detail },
+            }),
+          );
+      };
+      const step = new TillUseTip(
+        host.api,
+        () => host.requestUpdate(),
+        (balance) => notify({ balance }),
+        (code) => notify({ code }),
+      );
+      this.#current = { id, step };
+    }
+    const { step } = this.#current;
+
+    const action = step.render(bill, busy);
+    return action === nothing ? nothing : html`<div class="bill-money-actions">${action}</div>`;
   }
 }

@@ -1,3 +1,4 @@
+import { OrderTip } from "./till-use-tip.js";
 import {
   addDecimal,
   compareDecimal,
@@ -76,6 +77,7 @@ export class TableOrderPaySummary {
   /** The bill on screen, while its closing buttons are drawn. */
   #closing?: string | undefined;
 
+  readonly #tip = new OrderTip();
   constructor(
     private readonly screen: TillTableOrderScreen,
     private readonly options: TableOrderPayOptions,
@@ -392,6 +394,7 @@ export class TableOrderPaySummary {
       takesPayment: this.screen.takesPayment,
       busy: this.screen.overpaidBusy,
       onGiveBack: (excess) => this.options.dispatch("table-give-back", { excess }),
+      useTip: (bill, busy) => this.#tip.render(this.screen, bill, busy),
       onKeepAsTip: (overpaid) => this.options.dispatch("keep-as-tip", { overpaid }),
     });
   }

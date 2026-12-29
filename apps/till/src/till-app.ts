@@ -6363,6 +6363,16 @@ export class TillApp extends TillStartup {
         @choose-bill-invoice=${(event: Event) => this.#invoiceRecipient.chooseTable(event)}
         @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#refunds.openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
+        @order-tip=${({
+          detail: { id, balance, code },
+        }: CustomEvent<{ id: string; balance?: BillBalance; code?: string }>) => {
+          if (id !== this.activeTabId && id !== this.#store.id) return;
+          if (code) this.errorKey = code === "use_tip.unconfirmed" ? code : { code };
+          if (!balance) return;
+          if (id === this.activeTabId)
+            void this.#tableReads.rereadAmounts(id, this.#orderVisit, balance);
+          else void this.#loading.reloadCounterOrder(id, this.#operatorSession);
+        }}
         @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
         @counter-bill-pay=${(event: Event) => void this.#counterBillPay.onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
