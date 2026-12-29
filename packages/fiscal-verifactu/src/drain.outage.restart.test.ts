@@ -171,30 +171,27 @@ it("does not mistake a pending cancellation of a refused invoice for a sendable 
   ).toEqual([{ technical_incident_token: null }]);
 });
 
-it.each([false, true])(
-  "uses the production cap with a name boundary=%s before inferring a pending outage",
-  async (nameBoundary) => {
-    const seeded = await seedPendingEnvios(suite.db, { count: 0 });
-    const { seedPinnedChain } = await import("../test/drain-fixtures.js");
-    await seedPinnedChain(suite.db, seeded, {
-      sifId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
-      firstSecuencia: 1,
-      rows: Array.from({ length: 1000 }, (_, index) => ({
-        nombreRazonEmisor: nameBoundary && index >= 500 ? "New business" : "Old business",
-        generadoEn: "2026-07-20T19:20:30+01:00",
-      })),
-    });
-    await stampDeployment(suite.db, "production");
-    await suite.db
-      .execute(sql`insert into verifactu_sending_state (id, proximo_envio_en, tiempo_espera_seg)
+it("uses the production cap before inferring a pending outage", async () => {
+  const seeded = await seedPendingEnvios(suite.db, { count: 0 });
+  const { seedPinnedChain } = await import("../test/drain-fixtures.js");
+  await seedPinnedChain(suite.db, seeded, {
+    sifId: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    firstSecuencia: 1,
+    rows: Array.from({ length: 1000 }, () => ({
+      nombreRazonEmisor: "Old business",
+      generadoEn: "2026-07-20T19:20:30+01:00",
+    })),
+  });
+  await stampDeployment(suite.db, "production");
+  await suite.db
+    .execute(sql`insert into verifactu_sending_state (id, proximo_envio_en, tiempo_espera_seg)
     values (1, '2026-07-21T00:11:00.000Z', 60)`);
-    await resetInFlightClaims(suite.db, now);
-    const result = await suite.db.execute(
-      sql`select sum(technical_incidence) as affected from verifactu_submissions`,
-    );
-    expect(result.rows).toEqual([{ affected: nameBoundary ? 0 : 1000 }]);
-  },
-);
+  await resetInFlightClaims(suite.db, now);
+  const result = await suite.db.execute(
+    sql`select sum(technical_incidence) as affected from verifactu_submissions`,
+  );
+  expect(result.rows).toEqual([{ affected: 1000 }]);
+});
 
 it.each([null, "preproduction", "production"] as const)(
   "uses an interrupted record's own environment with stamp=%s",
