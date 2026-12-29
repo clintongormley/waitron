@@ -67,7 +67,8 @@ Se ao volver premer **Garda** segues sen saber que fallou, abre **Diagnostica a 
 ficha do certificado de **Axustes do local → Negocio** ou despois de que se rexeite un certificado.
 Abrir o panel non envía ningunha consulta. O panel separa **Resultado observado**, **Causa**
 e **Opcións dispoñibles**. Nin un estado HTTP nin unha conexión pechada abondan para saber
-por que fallou a solicitude.
+por que fallou a solicitude. Se a comprobación atopa o que lle pasa ao ficheiro, o panel dio
+e non mostra **Causa**.
 
 ## Escolle o que queres examinar {#diagnosis-source}
 
@@ -79,7 +80,7 @@ Se non hai ningún certificado instalado, o panel pide directamente o ficheiro e
 
 O **Rexistro da instalación gardado** describe unha instalación anterior. Non deas por actuais
 o tipo e a hora de instalación ata que o panel confirme que o ficheiro coincide co rexistro.
-Se a comprobación local remata con éxito, verás o contorno configurado, o nome do destino e
+Se a comprobación local remata con éxito, verás o contorno configurado, o destino e
 o tipo de ficheiro do certificado.
 
 ## Inicia sesión desde o panel {#diagnosis-authority}

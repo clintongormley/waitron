@@ -67,7 +67,8 @@ Si tornes a prémer **Guarda** i encara no saps què ha fallat, obri **Diagnosti
 des de la fitxa del certificat a **Ajustos del local → Negoci** o després que es rebutge un certificat.
 Obrir el tauler no envia cap consulta. El tauler separa **Observació**, **Causa** i
 **Opcions disponibles**. Un codi d’estat HTTP o una connexió tancada no expliquen per si sols
-per què ha fallat la sol·licitud.
+per què ha fallat la sol·licitud. Si la comprovació troba què li passa al fitxer, el tauler ho diu
+i no mostra **Causa**.
 
 ## Tria què vols examinar {#diagnosis-source}
 
@@ -80,7 +81,7 @@ Si no hi ha cap certificat instal·lat, el tauler demana directament el fitxer i
 El **Registre d’instal·lació guardat** descriu una instal·lació anterior. El tipus de certificat
 i l’hora d’instal·lació només es confirmen per al certificat actual quan el tauler indica que el
 fitxer coincidix amb el registre. Si la comprovació local va bé, veuràs l’entorn configurat,
-el nom de la destinació i el tipus de fitxer del certificat.
+la destinació i el tipus de fitxer del certificat.
 
 ## Inicia la sessió des del mateix tauler {#diagnosis-authority}
 

@@ -58,7 +58,8 @@ certificate.
 When repeating Save does not explain the failure, open **Diagnose connection** from the certificate
 card in **Venue settings → Business**, or after a refused install. Opening the panel sends no query.
 It keeps **Observed**, **Cause** and **Available choices** separate: an HTTP status or a closed
-connection alone does not establish why the request failed.
+connection alone does not establish why the request failed. When the check finds what is wrong with
+the file, the panel says so and leaves out **Cause**.
 
 ## Choose what you inspect {#diagnosis-source}
 
@@ -70,7 +71,7 @@ If no certificate is installed, the panel asks directly for the file and its pas
 
 The **Saved installation record** describes a past installation. Its type and installation time
 are not verified current facts until the panel says that the certificate file matches that record.
-After a successful local inspection, you can see the configured environment, destination label and
+After a successful local inspection, you can see the configured environment, destination and
 certificate file type.
 
 ## Sign in at the action {#diagnosis-authority}

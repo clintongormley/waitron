@@ -59,7 +59,8 @@ esperan. Instala un certificado nuevo.
 Si repetir Guardar no explica el fallo, abre **Diagnosticar conexión** desde la ficha del certificado
 en **Ajustes del local → Negocio** o después de que se rechace un certificado. Abrir el panel no envía ninguna consulta.
 Separa **Observado**, **Causa** y **Opciones**: un código HTTP o una conexión cerrada
-no determinan por sí solos por qué ha fallado la solicitud.
+no determinan por sí solos por qué ha fallado la solicitud. Si la comprobación encuentra qué le pasa
+al archivo, el panel lo dice y no muestra **Causa**.
 
 ## Elige qué vas a inspeccionar {#diagnosis-source}
 
@@ -71,8 +72,8 @@ Si no hay ningún certificado instalado, el panel pide directamente el archivo y
 
 El **Registro de instalación guardado** describe una instalación anterior. Su tipo y su fecha no
 son datos actuales verificados hasta que el panel indique que el archivo del certificado coincide con ese
-registro. Tras una inspección local satisfactoria, puedes ver el entorno configurado, la etiqueta
-del destino y el tipo de archivo del certificado.
+registro. Tras una inspección local satisfactoria, puedes ver el entorno configurado, el destino
+y el tipo de archivo del certificado.
 
 ## Identifícate al realizar la acción {#diagnosis-authority}
 
