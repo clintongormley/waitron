@@ -367,6 +367,10 @@ An already-stopped app skips the online trial, so you can repair a broken versio
 the same stopped-copy checks and mandatory sale. The trial copy is discarded and is never
 used for Restore. A leftover trial folder from an interrupted attempt is removed on the next attempt.
 
+On a box you’ve set up, Waitron checks that the copy holds `trading.env`, `venue.db` and
+`node.db` and that both databases open before installing the new version. If this check
+fails, Waitron starts the old version with the original data. Keep is unavailable.
+
 If the final check fails on a box you’ve set up, Waitron restores the old version and its
 copy automatically. This also applies if the check was interrupted or Waitron was already
 stopped. If the check passes but the new version fails to open, Waitron uses the
@@ -384,10 +388,13 @@ names it and leaves Waitron closed.
 
 Run `sudo bash waitron.sh status` to see an unfinished attempt. During setup, a failed check
 leaves you the choice of `sudo bash waitron.sh restore` or `sudo bash waitron.sh keep`.
-On a configured box you can choose Keep only if the saved copy fails its check before
-restoration starts. Type `keep` when asked to accept the version that failed its check.
+On a configured box you can choose Keep only if the installed candidate failed its checks
+and the copy is no longer usable before restoration starts. Type `keep` when asked to accept the version that failed its check.
 Keep still applies the usual startup checks and refuses a change of software producer.
-Install and reset refuse while an attempt is pending.
+Install and reset refuse while an attempt is pending. They also refuse while a box
+installed from the USB stick is trying an updated copy of its Debian system. An offered
+upgrade then waits with the reason `system-update-trial`. A checked upgrade forgets a copy
+that is prepared but not yet tried, so you must prepare it again.
 
 The USB recipe installs the script at `/opt/waitron-host/waitron.sh`. Status, Restore and
 Keep use the retained host runtime and make no bootstrap downloads. For upgrades the box installs by
