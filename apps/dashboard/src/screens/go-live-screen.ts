@@ -120,6 +120,9 @@ export class GoLiveScreen extends LitElement {
         margin: 0 0 var(--wt-space-2);
         font-size: var(--wt-font-size-lg);
       }
+      ol + h2 {
+        margin-block-start: var(--wt-space-5);
+      }
       .business {
         margin-block-end: var(--wt-space-2);
       }
