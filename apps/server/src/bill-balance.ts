@@ -638,9 +638,7 @@ export async function readBillBalance(
     order.status === "settled"
       ? (await closedMoneyCountedOnce(tx, [workingOrderId])).get(workingOrderId)
       : undefined;
-  const excesses = advanced.size
-    ? await advanceExcessesOnce(tx, workingOrderId, closed?.most)
-    : [];
+  const excesses = advanced.size ? await advanceExcessesOnce(tx, workingOrderId, closed?.most) : [];
   const inAdvances = heldInAdvances(excesses);
   const inAdvance = centsToDecimal(inAdvances);
   // The total follows the receipts, so a refund whose correction is still to be filed leaves it.

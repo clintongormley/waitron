@@ -216,7 +216,8 @@ async function bothCorrected(
   await change(now, here);
   const { settled, onAdvance, ok } = on(now);
   if (given.asTip) ok(await keepAsTip(now, bill.billId, back));
-  else if (given.fromDeposit) ok(await onAdvance.refundAdvance(bill.billId, bill.depositIds[0]!, back));
+  else if (given.fromDeposit)
+    ok(await onAdvance.refundAdvance(bill.billId, bill.depositIds[0]!, back));
   else ok(await settled.refund(bill.billId, bill.cashId, back, { overpaid: true }));
   if (isOpen(now, bill.billId)) ok(await onAdvance.close(bill.billId));
   await then?.(now, bill);
@@ -264,13 +265,7 @@ it.each<[string, Switched, stale: string, overpaid: string, total: string]>([
     "0.00",
     "21.00",
   ],
-  [
-    "35.00 in cash, the plate off on both",
-    { ...plateOff, back: "5.00" },
-    "5.00",
-    "0.00",
-    "25.00",
-  ],
+  ["35.00 in cash, the plate off on both", { ...plateOff, back: "5.00" }, "5.00", "0.00", "25.00"],
   [
     "the plate off on both, the Wine off here and only 10.00 given back",
     { ...plateOff, here: [off("Wine")], back: "10.00" },
