@@ -176,18 +176,12 @@ the same outside name opened under the unrestricted test control. iOS remains un
   on real Spanish systems (left open by C42, #837).
   [Detail](#the-certificate-export-help-has-never-been-followed-on-a-real-machine)
 
-## A start on a full ext4 disk is not tried
+## Full-disk starts with ZFS, snapshots or compression
 
-A1127 measured the room a lock, the emptying and the Start-again flow need on a 32 MiB HFS+ image,
-and CI runs the real-disk cases on Linux tmpfs mounts of 32 MiB (48 MiB for `start-from-spare.e2e.test.ts`).
-On the Lenovo box (Debian 13, kernel 6.12, image `eca67e9dcd`, read on 2026-11-20 from inside the
-server's container) the state, `logs` and backups volumes are all on the root ext4 filesystem (one
-device number, 4 KiB blocks); the spare file holds 8 MiB in exactly 8 MiB of blocks; and ext4 keeps
-5% of the disk (about 11.3 GiB there) for root, which the server, running as user 10001, cannot use
-and which the free space it reads (`bavail`) already leaves out. Not tried: whether a start fits in
-the spare's 8 MiB on a full ext4 disk, with its journal (a run on a small throwaway ext4 filesystem,
-not the box's own disk), and copy-on-write filesystems with snapshots or compression (btrfs, zfs).
-Detail: A1127's design, "Open, not measured".
+Does releasing the 8 MiB spare leave enough writable space to start the server and finish
+**Start again** on a full ZFS disk, or with snapshots or compression enabled?
+The [A2607 measurements](../developers/testing-guide.md#full-disk-starts-on-ext4-and-btrfs)
+cover fresh ext4 and btrfs filesystems without snapshots or compression.
 
 ## A1186. The setup tour offers Waitron Cloud's level-2 trial (owner, 2026-10-29).
 

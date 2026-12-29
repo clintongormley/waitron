@@ -4204,9 +4204,9 @@ escapes it; and `spareReleased` is not guarded at all (it changes nothing).
 Start-again flow 64 KiB; a 16 KiB spare released on a full disk was enough for the emptying and a
 4 KiB one was not. 8 MiB stays under `FULL_DISK_BYTES`, so a disk whose spare was just released still
 reads as full to `fullDiskFailure`. Random bytes written out, never `truncate`: on a 32 MiB APFS image
-a file truncated to 4 MiB took 4096 bytes. ext4 and copy-on-write filesystems are not measured (the
-backlog holds that). (2026-11-04, A1131bc slice 4: the emptying is deleted; the size still covers
-the start's lock.)
+a file truncated to 4 MiB took 4096 bytes. See the
+[ext4 and btrfs measurements](testing-guide.md#full-disk-starts-on-ext4-and-btrfs)
+for startup and **Start again** after the emptying step was removed in `14d632cbb3`.
 
 **Why no lock is taken to delete or write it.** It is in neither a venue folder nor
 `<state>/scratch/backup`, and a lock taken to delete it would need the room it exists to give. A

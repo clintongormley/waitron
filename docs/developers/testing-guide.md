@@ -2032,11 +2032,44 @@ repository; the plan names each and how it ran.
   on the holder file at 8 KiB, 4874 at 16 to 48 KiB, every one recorded `unknown` before this slice.
   The 8 KiB result did not repeat in the real-disk file (above).
 
-**Weaker than its name.** The file runs on HFS+ on a Mac and on tmpfs in CI, never on the box's
-ext4 under Docker, and never as the image's own user. ext4 with 1 KiB blocks opened the database
+**Weaker than its name.** The file runs on HFS+ on a Mac and on tmpfs in CI, never on the installer’s
+btrfs volumes under Docker, and never as the image's own user. ext4 with 1 KiB blocks opened the database
 with 16 KiB free where tmpfs refused it at 24 KiB (F6, F11), so the rows that leave a few KiB are
 written for HFS+ and tmpfs. Every fill is one filler file; a real box fills with Docker images, the
 Litestream folder and backups, and none of that was reproduced.
+
+### Full-disk starts on ext4 and btrfs
+
+On 29 December 2026, releasing the 8 MiB spare let the server start with tills stopped on
+both formats. **Start again** preserved the saved files in both the ordinary recovery and the
+crashed setup case. Without a spare, both startup paths showed the full-disk page.
+
+The Lenovo checked on 20 November used ext4 for state, logs and backups. The installer puts
+state and backups on `@volumes` and logs on `@logs` on the same btrfs filesystem
+(`deploy/box/install-dev.sh:93–111,132–133` and `deploy/compose.yml:41–44,201–204`).
+
+Lane H ran five cases from `apps/server/src/start-from-spare.e2e.test.ts` and
+`start-again-full-disk.e2e.test.ts` as user 10001 in Docker (`node:26`). All five passed on
+each format. Each suite used its own disposable image.
+
+- **ext4** at `7d6bc17a42` used 60 MiB, a journal, 4 KiB blocks and 5% reserved for root.
+  Each fill left zero bytes available to the server user. The figures below are free space
+  readings. The run did not measure how many more bytes a write could use.
+- **btrfs** at `1e0145e3eb` used 128 MiB with the installer’s two mounts. The test data went
+  under `@volumes`. A temporary change let the test helper accept just those two larger mounts.
+  Each fill refused a one-byte write. A separate run filled the disk again after each check
+  to measure how many more bytes it accepted.
+
+| After releasing the spare | ext4 bytes reported available | btrfs bytes written on the second fill |
+| --- | ---: | ---: |
+| Server start | 7,712,768 | 7,643,136 |
+| Start again | 8,290,304 | 8,323,072 |
+| Start again after a setup crash | 8,323,072 | 8,355,840 |
+
+After boot, btrfs reported 8,388,608 bytes available. The second fill wrote 745,472 fewer
+bytes. During shutdown after that fill the test worker died with `SIGBUS`. That run does
+not establish the cause or whether a serving box would stop. Lane H kept the mount and run
+logs in `~/waitron-campaign-h/receipts/a2607/`.
 
 ## A sale can wait behind Litestream's own checkpoint
 

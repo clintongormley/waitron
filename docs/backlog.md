@@ -344,9 +344,8 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 - **`restoreFromArtifact` has no production caller.** Only tests call it since A1131bc slice 4;
   decide whether they should place archives through `runStagedRestore`, then delete it.
   [Detail](backlog/setup.md#restorefromartifact-has-no-production-caller)
-- **A start on a full ext4 disk is not tried.** The spare file's room is measured on HFS+ and
-  Linux tmpfs; the box's ext4 is measured only for what it allocates. Left open by A1127.
-  [Detail](backlog/setup.md#a-start-on-a-full-ext4-disk-is-not-tried)
+- **Full-disk starts with ZFS, snapshots or compression.** Left open by A2607.
+  [Detail](backlog/setup.md#full-disk-starts-with-zfs-snapshots-or-compression)
 
 - **Starter courses for Italy.** When its country pack is built, add the four courses and settle
   their firing defaults. [Detail](backlog/setup.md#starter-courses-for-italy)
