@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from "vitest";
-import { invoiceSeries, stampDeployment, taxpayer } from "@waitron/db";
+import { invoiceSeries, stampDeployment, taxpayer, type Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { seedTaxpayers, TAXPAYER_A } from "../test/fixtures.js";
@@ -17,6 +17,9 @@ const input = () => ({
   operatorId: "manager",
   readClock: vi.fn(async () => true),
   check: vi.fn(async () => undefined),
+  setTaxId: async (tx: Transaction, taxId: string) => {
+    await tx.update(taxpayer).set({ taxId });
+  },
   clearSettings: vi.fn(async () => undefined),
 });
 

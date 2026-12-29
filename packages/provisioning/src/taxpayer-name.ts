@@ -62,3 +62,7 @@ export async function changeTaxpayerDomicile(
     });
   return { changed: updated.length > 0 };
 }
+
+export async function setPreparationTaxId(tx: Transaction, taxId: string): Promise<void> {
+  await tx.update(taxpayer).set({ taxId }).where(eq(taxpayer.id, 1));
+}

@@ -1,9 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { eq } from "drizzle-orm";
 import {
   readDeploymentEnvironment,
   readTaxpayer,
-  taxpayer,
   withTransaction,
   type Database,
   type Transaction,
@@ -76,7 +74,7 @@ export async function changePreparationTaxId(
       )
     )
       refuse("clock_corrected");
-    await tx.update(taxpayer).set({ taxId }).where(eq(taxpayer.id, 1));
+    await change.setTaxId(tx, taxId);
     const identity = encodeMinuteIdentity(minuteMs);
     const issuedAt = new Date(minuteMs).toISOString();
     const eventId = randomUUID();

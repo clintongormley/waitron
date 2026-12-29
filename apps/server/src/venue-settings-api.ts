@@ -23,6 +23,7 @@ import { getCountryPack } from "@waitron/country-packs";
 import type { FiscalContribution } from "@waitron/fiscal";
 import { authorizeManager, requireFreshManagementSignIn } from "@waitron/identity";
 import {
+  setPreparationTaxId,
   changeTaxpayerDomicile,
   readPrivacyContact,
   readBankAccount,
@@ -559,6 +560,7 @@ export function mountVenueSettingsApi(
           if (readers.length)
             throw new AppError("payment.provider_in_use", { activeReaders: readers.length });
         },
+        setTaxId: setPreparationTaxId,
         clearSettings: async (tx) => {
           for (const seat of access.providers) {
             if (
