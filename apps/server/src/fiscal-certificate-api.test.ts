@@ -587,3 +587,99 @@ describe("POST /management-api/fiscal-certificate/validate", () => {
     expect(outsideManagement("POST", validatePath)).toBe(true);
   });
 });
+
+describe("POST /management-api/fiscal-certificate/read", () => {
+  const readPath = `${path}/read`;
+  const body = JSON.stringify({ pfxBase64: FILE, passphrase: PASSPHRASE });
+  const request = (cookie?: string, sent = body): RequestInit => ({
+    method: "POST",
+    headers: { ...(cookie === undefined ? {} : { cookie }), "Content-Type": "application/json" },
+    body: sent,
+  });
+
+  type ReadFile = NonNullable<FiscalCertificateSeat["readFile"]>;
+  function reading(open: (deps: Parameters<ReadFile>[0]) => Promise<void> = async () => {}) {
+    const readFile = vi.fn<ReadFile>(async (deps, _body, now) => {
+      await deps.db.withWriteLock(() => deps.authorize(deps.db));
+      seat.calls.push("opened");
+      await open(deps);
+      return { outcome: "read", at: now.toISOString() };
+    });
+    const seat = { ...fakeSeat(), readFile };
+    return seat;
+  }
+
+  it.each([{ filing: true }, { filing: false, practice: true }])(
+    "answers a manager on a box with %j, and does not count as use of the session",
+    async (options) => {
+      const venue = await setupVenue();
+      const sessions = () => suite.db.select().from(dashboardSessions);
+      const before = await sessions();
+      const seat = reading();
+      const response = await mount(seat, options).request(readPath, request(venue.manager.cookie));
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ outcome: "read", at: "2026-10-18T10:00:00.000Z" });
+      expect(seat.readFile.mock.calls[0]).toMatchObject([
+        { nodeId: "node-1", environment: "preproduction" },
+        { pfxBase64: FILE, passphrase: PASSPHRASE },
+        {},
+      ]);
+      expect(await sessions()).toEqual(before);
+    },
+  );
+
+  it.each([
+    ["no session", 401, "management_session.required"],
+    ["no permission", 403, "authorization.not_permitted"],
+    ["an old sign-in", 400, "management_session.proof_required"],
+    ["a demo or spare box", 409, "fiscal.certificate_not_used"],
+  ] as const)("refuses %s before the file is opened", async (mode, status, code) => {
+    const venue = await setupVenue();
+    if (mode === "an old sign-in")
+      await withTransaction(suite.db, (tx) =>
+        setFreshManagementSignIn(tx, venue.manager.token, false),
+      );
+    const seat = reading();
+    const { cookie } = mode === "no permission" ? venue.supervisor : venue.manager;
+    const response = await mount(seat, { filing: mode !== "a demo or spare box" }).request(
+      readPath,
+      request(mode === "no session" ? undefined : cookie),
+    );
+    expect(response.status).toBe(status);
+    expect(await response.json()).toMatchObject({ error: { code } });
+    expect(seat.calls).toEqual([]);
+  });
+
+  it("refuses a request over 200 000 bytes before the seat sees it", async () => {
+    const venue = await setupVenue();
+    const seat = reading();
+    const big = JSON.stringify({ pfxBase64: "A".repeat(200_001), passphrase: PASSPHRASE });
+    const response = await mount(seat).request(readPath, request(venue.manager.cookie, big));
+    expect(response.status).toBe(413);
+    expect(await response.json()).toEqual({
+      error: { code: "fiscal.certificate_too_large", params: {} },
+    });
+    expect(seat.readFile).not.toHaveBeenCalled();
+  });
+
+  it("answers 499 and logs nothing when the browser leaves", async () => {
+    const venue = await setupVenue();
+    const browser = new AbortController();
+    const seat = reading(async ({ signal }) => {
+      browser.abort();
+      signal.throwIfAborted();
+    });
+    const lines: string[] = [];
+    const app = mount(seat, { log: (_level, event) => void lines.push(event) });
+    const response = await app.request(readPath, {
+      ...request(venue.manager.cookie),
+      signal: browser.signal,
+    });
+    expect(response.status).toBe(499);
+    expect(lines).toEqual([]);
+  });
+
+  it("works from outside the venue", () => {
+    expect(outsideManagement("POST", readPath)).toBe(true);
+  });
+});
