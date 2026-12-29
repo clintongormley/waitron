@@ -160,7 +160,7 @@ describe.each([
     const bill = await invoiced(fromReceipt, () => undefined);
     await movedTo(bill, LIGHTHOUSE, HARBOUR);
     await fileCorrectiveOf(venue, brandSaleId(bill.newest()), "2.00", sessionId);
-    await bill.answer({ [bill.newest()]: 1243 });
+    await bill.answer({ [bill.newest()]: 1239 });
     expect(await bill.holds()).toBe("42.00");
 
     expect(await bill.form()).not.toHaveProperty("neverMoves");
@@ -168,7 +168,7 @@ describe.each([
   });
 
   it.each([
-    ["the credit alone, which staff send again", 1243, "84.00"],
+    ["the credit alone, which staff send again", 1239, "84.00"],
     [
       "both papers for a future date, and the move does not send the refused credit again",
       1112,
