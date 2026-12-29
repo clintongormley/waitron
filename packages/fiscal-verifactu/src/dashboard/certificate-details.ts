@@ -2,7 +2,9 @@ import { html, type TemplateResult } from "lit";
 import "@waitron/ui/src/components/wt-input.js";
 import "@waitron/ui/src/components/wt-button.js";
 import { t } from "./strings.js";
-import type { TaxDetails } from "@waitron/dashboard-kit";
+import { currentLocale, type TaxDetails } from "@waitron/dashboard-kit";
+import { pickStaffText } from "@waitron/shared";
+import { AGENCY_TEST_STRINGS } from "./agency-test.js";
 import type { CertificateRead } from "./client.js";
 
 type Suggestion = Pick<Extract<CertificateRead, { outcome: "read" }>, "holder" | "nameDiffers">;
@@ -34,6 +36,7 @@ interface DetailFields {
   read?: Suggestion;
   mode: "preparation" | "live" | "demo";
   labels: { name: string; live: string; note: string };
+  unknownId?: boolean;
   busy: boolean;
   change(edit: Partial<TaxDetails>): void;
 }
@@ -45,6 +48,7 @@ export function detailFields({
   change,
   mode,
   read,
+  unknownId,
   busy,
 }: DetailFields): TemplateResult {
   const other = read?.holder.taxId && read.holder.taxId !== details.taxId;
@@ -97,6 +101,8 @@ export function detailFields({
       ?readonly=${locked}
       ?disabled=${busy}
       .value=${details.taxId}
+      ?invalid=${unknownId}
+      .error=${unknownId ? pickStaffText(AGENCY_TEST_STRINGS.unknown_id, currentLocale()).replace("{taxId}", () => details.taxId) : ""}
       .helpText=${[reason, changedId].filter(Boolean).join(" ")}
       @wt-change=${edit("taxId")}
     ></wt-input>
