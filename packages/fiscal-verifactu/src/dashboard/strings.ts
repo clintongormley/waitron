@@ -64,9 +64,7 @@ const en = {
   "aeat_certificate.practice.accepted": "Accepted by AEAT",
   "aeat_certificate.kind.sello": "Company seal (sello)",
   "aeat_certificate.kind.representante": "Representative (representante)",
-  "aeat_certificate.dialog.title": "Replace AEAT certificate",
-  "aeat_certificate.dialog.intro":
-    "Waitron checks the new certificate with AEAT before it replaces the current one. Sales are not affected.",
+  "aeat_certificate.dialog.title": "Change tax details",
   "aeat_certificate.dialog.file_label": "Certificate file (.pfx or .p12)",
   "aeat_certificate.dialog.file_drop": "Drop the certificate file here",
   "aeat_certificate.dialog.file_choose": "Choose file",
@@ -449,9 +447,7 @@ const es: Record<AeatCertificateKey, string> = {
   "aeat_certificate.practice.accepted": "Aceptado por la AEAT",
   "aeat_certificate.kind.sello": "Sello electrónico",
   "aeat_certificate.kind.representante": "Representante",
-  "aeat_certificate.dialog.title": "Sustituir el certificado de la AEAT",
-  "aeat_certificate.dialog.intro":
-    "Waitron comprueba el nuevo certificado con la AEAT antes de sustituir el actual. Las ventas no se ven afectadas.",
+  "aeat_certificate.dialog.title": "Cambiar datos fiscales",
   "aeat_certificate.dialog.file_label": "Archivo del certificado (.pfx o .p12)",
   "aeat_certificate.dialog.file_drop": "Suelta aquí el archivo del certificado",
   "aeat_certificate.dialog.file_choose": "Elegir archivo",

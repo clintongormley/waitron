@@ -66,7 +66,7 @@ async function open({
     return button && `${button.variant} ${button.textContent.trim()}`;
   };
   const error = () => root.querySelector("wt-form-actions")!.error;
-  const native = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
+  const native = root.querySelector("wt-modal")!.shadowRoot!.querySelector("dialog")!;
   const answer = async (value: Record<string, unknown>) => {
     await press(find("validate-again") ? "validate-again" : "validate");
     calls.at(-1)!.wait[value.code ? "reject" : "resolve"](value);
@@ -74,6 +74,18 @@ async function open({
   };
   return { card, onCard, panel, auth, box, calls, find, press, words, look, error, answer, native };
 }
+
+it.each([
+  [1280, 448],
+  [390, 382],
+])("keeps the compact width before and after a refusal at %i px", async (width, expected) => {
+  await page.viewport(width, 844);
+  const { native, answer } = await open();
+  expect(native.offsetWidth).toBe(expected);
+  await answer({ reason: "aeat_refused" });
+  expect(native.offsetWidth).toBe(expected);
+  expect(native.scrollWidth).toBe(native.clientWidth);
+});
 
 it("opening sends nothing, and a fast double press sends one request", async () => {
   const { calls, find, look, words, panel, press, native } = await open();
