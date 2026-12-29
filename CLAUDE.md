@@ -212,7 +212,7 @@ The rest of this section is in `.claude/rules/ui.md`, `.claude/rules/hardware.md
   `scripts/box/installer-presentation.test.mjs`.
   [Limits](docs/developers/conventions-ui.md#the-waitron-machine-is-box-and-servidor).
 - **A sentence never says "bucket" ("contenidor" in Catalan and Valencian) except in the field's
-  own name ("Bucket name"): the continuous copy's place is "your backup location" ("la ubicación de
+  own name ("Bucket name"): the live backup's place is "your backup location" ("la ubicación de
   la copia de seguridad") and the scheduled backups' is "Off-box storage"** (owner, 2026-12-02,
   A1796). Guards:
   `apps/setup/src/i18n/box-word.test.ts`, `apps/dashboard/src/i18n/box-word.test.ts`,

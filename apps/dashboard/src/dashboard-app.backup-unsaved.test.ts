@@ -258,7 +258,7 @@ const linkBack = (app: DashboardApp) =>
 
 it.each([
   ["scheduled", "Scheduled backup"],
-  ["continuous", "Continuous copy"],
+  ["continuous", "Live backup"],
   ["pack", "Recovery pack"],
   ["keys", "Keys and backup check"],
   ["export", "Configuration export"],
@@ -272,17 +272,17 @@ it.each([
     expect(front(app)!.querySelector(`[data-test=row-${name}]`)!.checkVisibility()).toBe(true);
   }
 });
-it("returning from the Continuous copy page, with the copy still not configured, focuses Set up", async () => {
+it("returning from the Live backup page, with the copy still not configured, focuses Set up", async () => {
   const { app } = await mount("/backup", undefined, frontReads(STATES["cloud-connected"]));
   const setUp = () => front(app)?.querySelector("[data-test=mend]");
   await expect.poll(setUp).toBeTruthy();
   setUp()!.shadowRoot!.querySelector("a")!.click();
-  await expect.poll(() => focused(app)).toBe("Continuous copy");
+  await expect.poll(() => focused(app)).toBe("Live backup");
   linkBack(app)!.click();
   await expect.poll(() => focused(app)).toBe("mend");
   expect(setUp()!.shadowRoot!.activeElement?.getAttribute("href")).toBe("/backup/view/continuous");
 });
-it("returning from the Continuous copy page, opened by its row, focuses that row and not the Change location button above it", async () => {
+it("returning from the Live backup page, opened by its row, focuses that row and not the Change location button above it", async () => {
   const { app } = await mount("/backup", undefined, frontReads(STATES["location-refused"]));
   await expect.poll(() => front(app)?.querySelector("[data-test=mend]")).toBeTruthy();
   await openRow(app, "continuous");

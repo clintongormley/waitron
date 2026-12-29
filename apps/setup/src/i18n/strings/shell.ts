@@ -133,7 +133,7 @@ export const shellEn = {
     "The copy could not be restored. If an earlier restore choice is still saved, it will run when the box starts.",
   "shell.bucket.refused_code":
     "The copy could not be restored. ({code}) If an earlier restore choice is still saved, it will run when the box starts.",
-  "shell.bucket.unopenable": "The continuous copy could not be opened.",
+  "shell.bucket.unopenable": "The live backup could not be opened.",
   "shell.bucket.other_version":
     "The copy in the backup location was made by a different version of Waitron. This box's version cannot restore it.",
   "shell.remote.copy_changed": "The backup changed after you reviewed it.",
@@ -336,7 +336,7 @@ export const shellEs: Record<keyof typeof shellEn, string> = {
     "No se ha podido restaurar la copia. Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
   "shell.bucket.refused_code":
     "No se ha podido restaurar la copia. ({code}) Si sigue guardada una restauración anterior, se ejecutará cuando arranque el servidor.",
-  "shell.bucket.unopenable": "No se ha podido abrir la copia continua.",
+  "shell.bucket.unopenable": "No se ha podido abrir la copia en directo.",
   "shell.bucket.other_version":
     "La copia de la ubicación de la copia de seguridad se hizo con otra versión de Waitron. La versión de este servidor no puede restaurarla.",
   "shell.remote.copy_changed": "La copia ha cambiado después de revisarla.",
@@ -545,7 +545,7 @@ export const shellCa: Record<keyof typeof shellEn, string> = {
     "No s’ha pogut restaurar la còpia. Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
   "shell.bucket.refused_code":
     "No s’ha pogut restaurar la còpia. ({code}) Si encara hi ha una restauració pendent, s’executarà en arrencar el servidor.",
-  "shell.bucket.unopenable": "No s’ha pogut obrir la còpia contínua.",
+  "shell.bucket.unopenable": "No s’ha pogut obrir la còpia en directe.",
   "shell.bucket.other_version":
     "La còpia de la ubicació de la còpia de seguretat prové d’una altra versió de Waitron i la versió instal·lada al servidor no la pot restaurar.",
   "shell.remote.copy_changed": "La còpia ha canviat després de revisar-la.",

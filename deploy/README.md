@@ -1033,7 +1033,7 @@ command against it treat that entrypoint differently:
   Cloud copy opens instead with its recovery key in `WAITRON_BACKUP_RECOVERY_KEY`; that variable
   opens only a version 1 file such as a Cloud copy, never a backup file the box keeps in its backup
   folders or bucket, which opens only with the master key.
-  To rebuild from the continuous copy, use `restore --from-bucket` with the bucket's name and
+  To rebuild from the live backup, use `restore --from-bucket` with the bucket's name and
   region. Use `--prefix` for the folder and `--endpoint` for a storage provider's custom address.
   If the command asks for a specific folder, give that copy's full folder in `--prefix`.
 

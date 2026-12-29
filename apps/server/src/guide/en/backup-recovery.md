@@ -2,11 +2,11 @@
 
 Keep the recovery pack for each master key your backups still need.
 
-Scheduled backups and the continuous copy each use the folder you choose, with no extra venue folder. Choose separate folders for scheduled backups and the continuous copy. Neither folder can be inside the other.
+Scheduled backups and the live backup each use the folder you choose, with no extra venue folder. Choose separate folders for scheduled backups and the live backup. Neither folder can be inside the other.
 
 Once scheduled backups are on, choose **Back up now** on **Backups** to make a copy at your saved destinations. Watch the status on that page for the result. It counts as one of your saved copies, so with a limit of two, two manual backups replace the older copies.
 
-Use a continuous-copy folder that holds no other stream's copy. When Waitron says the folder holds a copy it cannot use, choose **Change location** and enter a different folder.
+Choose a separate folder for each live backup. When Waitron says the folder holds a copy it cannot use, choose **Change location** and enter a different folder.
 
 You can share an archive folder between boxes: each box removes only its own backups. After a restore, choose a new folder if you want to keep all previous copies for good, because the restored box can remove them after 90 days, or sooner if you change how many backups to keep or how old they may be. Waitron leaves other boxes’ archives and files it does not recognise alone; manage those files yourself when you need more room.
 
@@ -78,7 +78,7 @@ only one person should recover this taxpayer at a time.
 ## Choose your copy {#source}
 
 On a new box you do not need to install its certificate: accept your browser's warning and
-choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from my backup location** for a scheduled backup or continuous copy in your own storage, or **Restore from backup** for a local file. For a Waitron Cloud
+choose **Join or recover** on the first screen. On "Join or recover an existing restaurant", choose **Restore from my backup location** for a scheduled backup or live backup in your own storage, or **Restore from backup** for a local file. For a Waitron Cloud
 copy, choose **Restore from backup** and then **Restore from Waitron Cloud**.
 
 **Add a spare box**: this box joins the primary and keeps a copy of the restaurant's data.
@@ -141,9 +141,9 @@ On "Restore this backup?", check how recent the copy is. For your backup locatio
 means the box has no date for the last write to that location. Recent sales and changes may
 be missing. Restoring replaces the database on this box. You lose any sales and changes made since the backup.
 
-If Waitron Cloud offers a newer continuous copy, choose **Use the continuous copy instead** to review it under the same approval. **Back** returns you to the list.
+If Waitron Cloud offers a newer live backup, choose **Use the live backup instead** to review it under the same approval. **Back** returns you to the list.
 
-For a file, if the page shows **Continuous copy**, the copy in your backup location was updated after the file you chose was made. Choose **Use the continuous copy instead** to check it, with its location and master key already filled in. **Back** returns you to the file. If the box cannot check that location, the page says
+For a file, if the page shows **Live backup**, the copy in your backup location was updated after the file you chose was made. Choose **Use the live backup instead** to check it, with its location and master key already filled in. **Back** returns you to the file. If the box cannot check that location, the page says
 nothing about it.
 
 Under **Before you restore**, tick each statement only when you know it is true.
@@ -153,7 +153,7 @@ Under **Before you restore**, tick each statement only when you know it is true.
 
 Choose **Restore backup**.
 
-If you see "The old box may still be working" while reviewing a continuous Cloud copy, keep the old box off, wait 11 minutes after the last upload and choose **Review backup** again.
+If you see "The old box may still be working" while reviewing a live backup in Waitron Cloud, keep the old box off, wait 11 minutes after the last upload and choose **Review backup** again.
 
 If you see "This box cannot restore this backup", **Choose another backup** takes you back
 to "Join or recover an existing restaurant". For Waitron Cloud, it takes you back to the list of
@@ -199,7 +199,7 @@ reads the facts again and does not turn backups on, and **Stop** closes the pane
 nothing either; to replace the saved settings, choose the destinations again and apply them. Keep
 your backup encryption keys and existing backup files.
 
-If the continuous copy says its settings could not be used safely, open **Continuous copy** in
+If the live backup says its settings could not be used safely, open **Live backup** in
 **Backups** and choose **Change location**. Correct the fields it marks. **Test** checks access, safe writes and encryption without changing settings.
 It reads a test file with the right key and checks that a wrong key or no key fails.
 If the provider lets you read the file without the right key, choose another provider.
@@ -209,7 +209,7 @@ settings remains if a later check fails. **Cancel** leaves the saved settings as
 cannot diagnose a failure in the box's own configuration. Keep your backup encryption keys and existing
 copies if the refusal persists.
 
-If the continuous copy stops or is refused, open [Backups](backups.md#bucket-copy) for the reason and
+If the live backup stops or is refused, open [Backups](backups.md#bucket-copy) for the reason and
 the available steps.
 
 If the bell or **Box status** says old copies in your backup location or on the spare box are not being
@@ -270,7 +270,7 @@ Changing the file, backup location details or key discards what it checked, and 
 first screen; from there choose **Join or recover**, or on "Set up this box" **Join or recover a
 restaurant** (**Recover a restaurant** when that page has found another Waitron box), and start the
 restore again. If the box refuses the
-restore, the page returns to the form or to "Restore this backup?". The page keeps the key you used to open a backup file or continuous copy. Enter the key again when the recovery details ask for it.
+restore, the page returns to the form or to "Restore this backup?". The page keeps the key you used to open a backup file or live backup. Enter the key again when the recovery details ask for it.
 
 Once the restore starts, the page says "Provisioning this box" and asks you to keep it
 open. The box saves the request and restarts. If it stops after saving the request, the next start

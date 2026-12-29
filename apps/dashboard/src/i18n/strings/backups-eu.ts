@@ -81,7 +81,7 @@ export const basqueBackups = {
   "backup.destination.choice_local": "Zerbitzari honetako karpeta bat",
   "backup.destination.remove_cloud": "Kendu Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "Gordetzean, Waitron Cloudeko etengabeko kopia ere eten egingo da.",
+    "Gordetzean, Waitron Cloudeko zuzeneko kopia ere eten egingo da.",
   "backup.front.next_backup": "Hurrengo segurtasun-kopia",
   "backup.destination.weekly": "astero",
   "backup.destination.choice_cloud": "Waitron Cloud",
@@ -122,10 +122,10 @@ export const basqueBackups = {
     "Kopia zaharragoak data honen aurretik sortutako paketeekin soilik ireki daitezke: {date}.",
   "backup.front.more": "Gehiago",
   "backup.fault.up_to_date.first": "Segurtasun-kopiak egunean daude",
-  "backup.fault.copy_up_to_date.first": "Etengabeko kopia egunean dago",
+  "backup.fault.copy_up_to_date.first": "Zuzeneko kopia egunean dago",
   "backup.fault.copy_up_to_date_spare.first": "Ordezko Waitron zerbitzariko kopia egunean dago",
-  "backup.fault.copy_not_configured.first": "Etengabeko kopia konfiguratu gabe dago",
-  "backup.fault.copy_off.first": "Etengabeko kopia desaktibatuta dago",
+  "backup.fault.copy_not_configured.first": "Zuzeneko kopia konfiguratu gabe dago",
+  "backup.fault.copy_off.first": "Zuzeneko kopia desaktibatuta dago",
   "backup.fault.only_on_box.first": "Segurtasun-kopiak Waitron zerbitzari honetan bakarrik daude",
   "backup.fault.none_yet.first": "Oraindik ez dago segurtasun-kopiarik",
   "backup.fault.off.first": "Segurtasun-kopiak desaktibatuta daude",
@@ -147,22 +147,21 @@ export const basqueBackups = {
   "backup.fault.run_stopped.first":
     "Azken segurtasun-kopia gelditu egin da ezein helmugatara iritsi aurretik",
   "backup.fault.run_stopped.reason": "Ez da kopia berririk gorde. {cause}",
-  "backup.fault.stream_starting.first": "Etengabeko kopia abiarazten ari da",
+  "backup.fault.stream_starting.first": "Zuzeneko kopia abiarazten ari da",
   "backup.fault.stream_starting_spare.first":
     "Ordezko Waitron zerbitzarirako kopia abiarazten ari da",
-  "backup.fault.stream_stopped.first": "Etengabeko kopia geldituta dago",
+  "backup.fault.stream_stopped.first": "Zuzeneko kopia geldituta dago",
   "backup.fault.stream_stopped.reason":
     "Aldaketa berriak ez dira segurtasun-kopien kokapenera iristen.{cause}",
   "backup.fault.stream_stopped_spare.first": "Ordezko Waitron zerbitzarirako kopia ez dago abian",
   "backup.fault.stream_stopped_spare.reason":
     "Aldaketa berriak ez dira ordezko Waitron zerbitzarira iristen.{cause}",
-  "backup.fault.stream_new_key.first":
-    "Etengabeko kopiak segurtasun-kopien gako berri bat behar du",
-  "backup.fault.stream_refused.first": "Etengabeko kopia ukatu da",
+  "backup.fault.stream_new_key.first": "Zuzeneko kopiak segurtasun-kopien gako berri bat behar du",
+  "backup.fault.stream_refused.first": "Zuzeneko kopia ukatu da",
   "backup.fault.stream_refused.reason":
     "Baliteke beste Waitron zerbitzari bat lokal honetako kopia segurtasun-kopien kokapen berean gordetzen aritzea.",
   "backup.fault.stream_refused_spare.first": "Ordezko Waitron zerbitzarirako kopia ukatu da",
-  "backup.fault.stream_settings.first": "Etengabeko kopia ez da hasi",
+  "backup.fault.stream_settings.first": "Zuzeneko kopia ez da hasi",
   "backup.fault.stream_settings.reason": "Ezin izan dira ezarpenak modu seguruan erabili.",
   "backup.fault.stream_settings_folder.reason":
     "Segurtasun-kopien kokapeneko karpetan Waitronek erabili ezin duen kopia bat dago.",
@@ -182,7 +181,7 @@ export const basqueBackups = {
     "Ordezko Waitron zerbitzaria ez da jatetxeko datuak jasotzen ari",
   "backup.fault.location_refused_spare.reason":
     "Waitron zerbitzari hau ezin da ordezkoarekin konektatu edo ordezkoak sarbidea ukatzen dio.",
-  "backup.fault.stream_paused.first": "Etengabeko kopia etenda dago",
+  "backup.fault.stream_paused.first": "Zuzeneko kopia etenda dago",
   "backup.fault.stream_paused.reason":
     "Waitron zerbitzariak denbora luzea eman du zure segurtasun-kopien kokapenarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
   "backup.fault.stream_paused_cloud.reason":
@@ -190,7 +189,7 @@ export const basqueBackups = {
   "backup.fault.stream_paused_spare.first": "Ordezko Waitron zerbitzarirako kopia etenda dago",
   "backup.fault.stream_paused_spare.reason":
     "Waitron zerbitzari honek denbora luzea eman du ordezkoarekin konektatu ezinik eta kopiatzeari utzi dio diskoa babesteko.",
-  "backup.fault.stream_behind.first": "Etengabeko kopiak {minutes} minutuko atzerapena du",
+  "backup.fault.stream_behind.first": "Zuzeneko kopiak {minutes} minutuko atzerapena du",
   "backup.fault.stream_behind.reason": "Azken salmentak ez daude oraindik kopian.",
   "backup.fault.stream_behind_spare.first":
     "Ordezko Waitron zerbitzariko kopiak {seconds} segundoko atzerapena du",
@@ -230,7 +229,7 @@ export const basqueBackups = {
   "backup.turn_off.explain":
     "Programatutako kopiak eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
   "backup.turn_off.explain_cloud":
-    "Programatutako kopiak eta Waitron Cloudeko etengabeko kopia eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
+    "Programatutako kopiak eta Waitron Cloudeko zuzeneko kopia eten egingo dira. Gordetako helmuga, zifratze-gakoa eta gordetako kopia guztiak mantenduko dira.",
   "backup.turn_off.cancel": "Utzi",
   "backup.weekday.mon": "Al.",
   "backup.weekday.tue": "Ar.",
@@ -244,7 +243,7 @@ export const basqueBackups = {
     "Waitron zerbitzari nagusiak soilik bidaltzen du kopia zure segurtasun-kopien kokapenera.",
   "stream.settings_incomplete":
     "Segurtasun-kopien kokapenerako gordetako ezarpenak osatu gabe daude.",
-  "stream.status.state": "Etengabeko kopia",
+  "stream.status.state": "Zuzeneko kopia",
   "stream.state.opening": "Abiarazten",
   "stream.state.streaming": "Aktibatuta",
   "stream.paused": "Pausatuta",
@@ -280,7 +279,7 @@ export const basqueBackups = {
     "Erabili azenturik gabeko letrak, zenbakiak, zuriuneak eta teklatuko oinarrizko ikurrak soilik. Ez erabili komatxo bakunik (').",
   "stream.field.check": "Egiaztatu balio hau.",
   "stream.error.recovery_key_too_short":
-    "Waitron zerbitzari honen segurtasun-kopien gakoa laburregia da etengabeko kopiarako.",
+    "Waitron zerbitzari honen segurtasun-kopien gakoa laburregia da zuzeneko kopiarako.",
   "stream.location": "Segurtasun-kopien kokapena",
   "stream.stopped": "Geldituta",
   "stream.turn_off": "Desaktibatu",

@@ -1449,7 +1449,7 @@ describe("switching off", () => {
       if (choice === "remove") await press(el, "remove-cloud");
       else await toggle.click();
       expect(note()).toBe(
-        choice === "own storage" ? "" : "Saving also stops the continuous copy to Waitron Cloud.",
+        choice === "own storage" ? "" : "Saving also stops the live backup to Waitron Cloud.",
       );
       if (choice === "switch") {
         await toggle.click();
@@ -1458,20 +1458,17 @@ describe("switching off", () => {
     },
   );
 
-  it.each([true, false])(
-    "warns only when the continuous copy also stops (Cloud %s)",
-    async (cloud) => {
-      const stream = {
-        state: "off" as const,
-        ...(cloud ? { toCloud: true as const } : { toSpare: true as const }),
-      };
-      const { el } = await mount({ ...LOCAL_ONLY, cloud: true, stream });
-      await press(el, "turn-off");
-      const note = text(q(el, "[data-test=turn-off-explain]")!);
-      expect(note.includes("the continuous copy to Waitron Cloud")).toBe(cloud);
-      expect(note).toContain("nothing already stored is deleted");
-    },
-  );
+  it.each([true, false])("warns only when the live backup also stops (Cloud %s)", async (cloud) => {
+    const stream = {
+      state: "off" as const,
+      ...(cloud ? { toCloud: true as const } : { toSpare: true as const }),
+    };
+    const { el } = await mount({ ...LOCAL_ONLY, cloud: true, stream });
+    await press(el, "turn-off");
+    const note = text(q(el, "[data-test=turn-off-explain]")!);
+    expect(note.includes("the live backup to Waitron Cloud")).toBe(cloud);
+    expect(note).toContain("nothing already stored is deleted");
+  });
 
   it("needs two presses, explaining what happens on the first, and sends one turn-off", async () => {
     const { el, api } = await mount(LOCAL_ONLY, turnsOff(LOCAL_ONLY));

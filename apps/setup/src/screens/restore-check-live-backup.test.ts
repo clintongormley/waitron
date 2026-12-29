@@ -16,7 +16,7 @@ import type { SetupRestoreCheck } from "./restore-check.js";
 import "./restore-check.js";
 
 const WRITTEN = new Date(2026, 11, 12, 20, 14).toISOString();
-const NEWER = "The continuous copy was updated after this file was made.";
+const NEWER = "The live backup was updated after this file was made.";
 const LIVE: RecoveryBackupPreview["liveLocation"] = {
   writtenAt: WRITTEN,
   bucket: REVIEWED_BUCKET.bucket,
@@ -59,12 +59,12 @@ async function redLines(el: SetupRestoreCheck): Promise<string[]> {
 
 it("a file older than its live backup shows the date under Backup made, the red line and the button", async () => {
   const el = await mount();
-  expect(labels(el).slice(2, 5)).toEqual(["Backup made", "Continuous copy", "Mode"]);
+  expect(labels(el).slice(2, 5)).toEqual(["Backup made", "Live backup", "Mode"]);
   const time = q(el, `dd > time[datetime="${WRITTEN}"]`)!;
   expect(time.textContent).toBe(localTime(WRITTEN, "absolute"));
   expect(getComputedStyle(time).whiteSpace).toBe("nowrap");
   expect(await redLines(el)).toEqual([NEWER]);
-  expect(button(el, "use-live")!.textContent!.trim()).toBe("Use the continuous copy instead");
+  expect(button(el, "use-live")!.textContent!.trim()).toBe("Use the live backup instead");
   expect(button(el, "use-live")!.variant).toBe("primary");
   expect(button(el, "restore")!.variant).toBe("secondary");
   expect(button(el, "restore")!.disabled).toBe(false);
@@ -100,7 +100,7 @@ it.each(["es-ES", "ca-ES", "ca-ES-valencia", "gl-ES"])("says it in %s", async (l
 
 it("without a newer live backup there is no row, line or button, and Restore backup stays primary", async () => {
   const el = await mount({ preview: checkPreview() });
-  expect(labels(el)).not.toContain("Continuous copy");
+  expect(labels(el)).not.toContain("Live backup");
   expect(await redLines(el)).toEqual([]);
   expect(button(el, "use-live")).toBeNull();
   expect(button(el, "restore")!.variant).toBe("primary");
@@ -108,7 +108,7 @@ it("without a newer live backup there is no row, line or button, and Restore bac
 
 it("without the location's settings it warns, offers no button, and Restore backup stays primary", async () => {
   const el = await mount({ preview: checkPreview({ liveLocation: { writtenAt: WRITTEN } }) });
-  expect(labels(el)).toContain("Continuous copy");
+  expect(labels(el)).toContain("Live backup");
   expect(await redLines(el)).toEqual([NEWER]);
   expect(button(el, "use-live")).toBeNull();
   expect(button(el, "restore")!.variant).toBe("primary");
@@ -118,7 +118,7 @@ it.each(["location", "cloud"] as const)(
   "says nothing of it on a %s copy's page",
   async (source) => {
     const el = await mount({ source });
-    expect(labels(el)).not.toContain("Continuous copy");
+    expect(labels(el)).not.toContain("Live backup");
     expect(await redLines(el)).toEqual([]);
     expect(button(el, "use-live")).toBeNull();
   },
@@ -191,7 +191,7 @@ it("Main returns to the live backup offer after a write", async () => {
   expect(q(el, "[data-test=restore]")).toBeNull();
   await press(el, "[data-test=main]");
   expect(await redLines(el)).toEqual([NEWER]);
-  expect(labels(el)).toContain("Continuous copy");
+  expect(labels(el)).toContain("Live backup");
   expect(button(el, "use-live")!.variant).toBe("primary");
   expect(button(el, "restore")!.variant).toBe("secondary");
   expect(q(el, "[data-test=old-box-reason]")).toBeNull();
@@ -205,7 +205,7 @@ it("Main restores the newer backup warning after a replacement question", async 
   expect(button(el, "restore")).toBeNull();
   await press(el, "[data-test=main]");
   expect(await redLines(el)).toEqual([NEWER]);
-  expect(labels(el)).toContain("Continuous copy");
+  expect(labels(el)).toContain("Live backup");
   expect(button(el, "use-live")!.variant).toBe("primary");
   await press(el, "#restore-before-newer");
   expect(await redLines(el)).toEqual([NEWER]);
@@ -216,14 +216,14 @@ it("leaves the row and the button off the waiting page and the page of a backup 
   for (const id of TICKS) await press(el, `#restore-before-${id}`);
   await press(el, "[data-test=restore]");
   await expect.poll(() => button(el, "cancel")).not.toBeNull();
-  expect(labels(el)).not.toContain("Continuous copy");
+  expect(labels(el)).not.toContain("Live backup");
   expect(button(el, "use-live")).toBeNull();
   await press(el, "[data-test=cancel]");
-  expect(labels(el)).toContain("Continuous copy");
+  expect(labels(el)).toContain("Live backup");
   expect(await redLines(el)).toEqual([NEWER]);
   el.preview = checkPreview({ nodeRecoveryKeyName: null, liveLocation: LIVE });
   await el.updateComplete;
   expect(button(el, "another")).not.toBeNull();
-  expect(labels(el)).not.toContain("Continuous copy");
+  expect(labels(el)).not.toContain("Live backup");
   expect(button(el, "use-live")).toBeNull();
 });

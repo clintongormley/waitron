@@ -119,7 +119,7 @@ export const shellGl: Record<keyof typeof shellEn, string> = {
     "Non se puido restaurar a copia. Se queda gardada unha restauración anterior, executarase cando arranque o servidor.",
   "shell.bucket.refused_code":
     "Non se puido restaurar a copia. ({code}) Se queda gardada unha restauración anterior, executarase cando arranque o servidor.",
-  "shell.bucket.unopenable": "Non se puido abrir a copia continua.",
+  "shell.bucket.unopenable": "Non se puido abrir a copia en directo.",
   "shell.bucket.other_version":
     "A copia da localización das copias de seguridade creouse cunha versión diferente de Waitron. A versión deste servidor non pode restaurala.",
   "shell.remote.copy_changed": "A copia cambiou despois de revisala.",

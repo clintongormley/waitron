@@ -121,7 +121,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
     header: (venue, number, day) => `${venue} · Recovery pack ${number} · ${day}`,
     page: (n, of) => `Page ${n} of ${of}`,
     part: {
-      bucket: "Continuous copy",
+      bucket: "Live backup",
     },
     failedTitle: (part) => `${part}: could not be drawn`,
     recovery: {
@@ -131,13 +131,13 @@ const shippedPackWords: Record<PackLocale, Words> = {
       steps: [
         "Install Waitron on a new box and open its setup page.",
         "Accept your browser's warning and choose Join or recover.",
-        "Open one of your copies. If there is a continuous copy, try it first.",
+        "Open one of your copies. If there is a live backup, try it first.",
         "When it asks for the master key, type the key above or scan its code.",
         "Choose Review backup, check it, then choose Restore backup.",
       ],
       places: (day) => `Where your copies were on ${day}`,
       continuous: {
-        label: "Continuous copy",
+        label: "Live backup",
         say: "Choose Restore from my backup location. You also need the access keys from your storage provider.",
       },
       scheduled: {
@@ -175,7 +175,7 @@ const shippedPackWords: Record<PackLocale, Words> = {
     header: (venue, number, day) => `${venue} · Paquete de recuperación ${number} · ${day}`,
     page: (n, of) => `Página ${n} de ${of}`,
     part: {
-      bucket: "Copia continua",
+      bucket: "Copia en directo",
     },
     failedTitle: (part) => `${part}: no se pudo generar`,
     recovery: {
@@ -187,13 +187,13 @@ const shippedPackWords: Record<PackLocale, Words> = {
       steps: [
         "Instala Waitron en un servidor nuevo y abre su página de instalación.",
         "Acepta el aviso del navegador y elige Unirse o recuperar.",
-        "Abre una de tus copias. Si hay copia continua, prueba primero con ella.",
+        "Abre una de tus copias. Si hay copia en directo, prueba primero con ella.",
         "Cuando te pida la clave maestra, escribe la de arriba o escanea su código.",
         "Elige Revisar copia, compruébala y elige Restaurar la copia.",
       ],
       places: (day) => `Dónde estaban tus copias el ${day}`,
       continuous: {
-        label: "Copia continua",
+        label: "Copia en directo",
         say: "Elige Restaurar desde mi ubicación de la copia de seguridad. También necesitas las claves de acceso de tu proveedor de almacenamiento.",
       },
       scheduled: {
@@ -240,13 +240,13 @@ const packCa: Words = {
     steps: [
       "Instal·la Waitron en un servidor nou i obre’n la pàgina de configuració.",
       "Accepta l’avís del navegador i tria Uneix-te o recupera.",
-      "Obre una de les teves còpies. Si hi ha còpia contínua, prova-la primer.",
+      "Obre una de les teves còpies. Si hi ha còpia en directe, prova-la primer.",
       "Quan et demani la clau mestra, escriu la de dalt o escaneja’n el codi.",
       "Tria Revisa la còpia, comprova-la i tria Restaura la còpia.",
     ],
     places: (day) => `On eren les teves còpies el ${day}`,
     continuous: {
-      label: "Còpia contínua",
+      label: "Còpia en directe",
       say: "Tria Restaura des de la meva ubicació de la còpia de seguretat. També necessites les claus d’accés del teu proveïdor d’emmagatzematge.",
     },
     scheduled: {
@@ -294,13 +294,13 @@ export const PACK_WORDS = {
       steps: [
         "Instala Waitron nun servidor novo e abre a súa páxina de configuración.",
         "Acepta o aviso do navegador e escolle Incorpórate ou recupera.",
-        "Abre unha das túas copias. Se hai copia continua, proba primeiro con ela.",
+        "Abre unha das túas copias. Se hai copia en directo, proba primeiro con ela.",
         "Cando che pida a chave mestra, escribe a de arriba ou escanea o seu código.",
         "Escolle Revisa a copia, compróbaa e escolle Restaura a copia.",
       ],
       places: (day) => `Onde estaban as túas copias o ${day}`,
       continuous: {
-        label: "Copia continua",
+        label: "Copia en directo",
         say: "Escolle Restaura desde a miña localización das copias de seguridade. Tamén necesitas as chaves de acceso do teu provedor de almacenamento.",
       },
       scheduled: {
@@ -340,13 +340,13 @@ export const PACK_WORDS = {
       steps: [
         "Instal·la Waitron en un servidor nou i obri’n la pàgina de configuració.",
         "Accepta l’avís del navegador i tria Unix-te o recupera.",
-        "Obri una de les teues còpies. Si hi ha còpia contínua, prova-la primer.",
+        "Obri una de les teues còpies. Si hi ha còpia en directe, prova-la primer.",
         "Quan et demane la clau mestra, escriu la de dalt o escaneja’n el codi.",
         "Tria Revisa la còpia, comprova-la i tria Restaura la còpia.",
       ],
       places: (day: string) => `On estaven les teues còpies el ${day}`,
       continuous: {
-        label: "Còpia contínua",
+        label: "Còpia en directe",
         say: "Tria Restaura des de la meua ubicació de la còpia de seguretat. També necessites les claus d’accés del teu proveïdor d’emmagatzematge.",
       },
       scheduled: {
@@ -385,10 +385,10 @@ type PartWords = {
 export const PART_WORDS: Record<PackLocale, PartWords> = {
   en: {
     bucket: {
-      title: "Continuous copy",
+      title: "Live backup",
       intro:
-        "The box sends a continuous copy of the venue to your backup location. A new box rebuilt from that copy asks for this restore code.",
-      codeLabel: "Restore code for the continuous copy",
+        "The box sends a live backup of the venue to your backup location. A new box rebuilt from that copy asks for this restore code.",
+      codeLabel: "Restore code for the live backup",
       bucketRow: "Backup location",
       steps: [
         "1. Install Waitron on the new box and open its setup page.",
@@ -415,10 +415,10 @@ export const PART_WORDS: Record<PackLocale, PartWords> = {
   },
   es: {
     bucket: {
-      title: "Copia continua",
+      title: "Copia en directo",
       intro:
-        "El servidor envía una copia continua del local a tu ubicación de la copia de seguridad. Un servidor nuevo reconstruido desde esa copia pide este código de restauración.",
-      codeLabel: "Código de restauración de la copia continua",
+        "El servidor envía una copia en directo del local a tu ubicación de la copia de seguridad. Un servidor nuevo reconstruido desde esa copia pide este código de restauración.",
+      codeLabel: "Código de restauración de la copia en directo",
       bucketRow: "Ubicación de la copia de seguridad",
       steps: [
         "1. Instala Waitron en el servidor nuevo y abre su página de instalación.",

@@ -28,7 +28,7 @@ o [retiri el de reserva](servers.md#remove-a-spare).
 Abans de començar, comprova dues coses al servidor principal.
 
 - Cal una clau de còpia de seguretat per al servidor de reserva. Si no en tens, obre **Més** a **Còpies de seguretat**, entra a **Claus i comprovació** i tria **Canvia la clau de les còpies**.
-- Desactiva la còpia contínua a **Còpies de seguretat**. El local només envia els canvis a una destinació alhora i el servidor de reserva ocuparà aquest lloc. Si vols afegir-lo, obre la pàgina **Còpia contínua** i tria **Desactiva**. La ubicació de la còpia de seguretat deixarà de rebre els canvis. En aquesta versió no els podrà tornar a rebre mentre hi hagi el servidor de reserva.
+- Desactiva la còpia en directe a **Còpies de seguretat**. El local només envia els canvis a una destinació alhora i el servidor de reserva ocuparà aquest lloc. Si vols afegir-lo, obre la pàgina **Còpia en directe** i tria **Desactiva**. La ubicació de la còpia de seguretat deixarà de rebre els canvis. En aquesta versió no els podrà tornar a rebre mentre hi hagi el servidor de reserva.
 
 També et cal un dispositiu amb la sessió iniciada al servidor principal amb un compte que pugui
 obrir **Sistema → Servidors**.

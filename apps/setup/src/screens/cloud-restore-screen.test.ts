@@ -255,7 +255,7 @@ describe("Cloud restore screen", () => {
     const { el } = await mountApproved({ view: { ...view, point: points[0], points } });
     const rows = () => [...el.shadowRoot!.querySelectorAll(".backup-choices label")];
     expect(rows().map((row) => row.textContent!.trim().replace(/\s+/g, " "))).toEqual(
-      ["Weekly backup", "Continuous copy", "Monthly backup", "", ""].map((label, i) =>
+      ["Weekly backup", "Live backup", "Monthly backup", "", ""].map((label, i) =>
         [localTime(points[i]!.capturedAt), label].filter(Boolean).join(" "),
       ),
     );
@@ -269,7 +269,7 @@ describe("Cloud restore screen", () => {
     expect(el.shadowRoot!.activeElement).toBe(rows()[10]!.querySelector("input"));
     expect(q(el, "[data-test=show-more]")).toBeNull();
   });
-  it("reviews the newer continuous copy under the same approval without carrying over the ticks", async () => {
+  it("reviews the newer live backup under the same approval without carrying over the ticks", async () => {
     const view = approvedView();
     const newer = {
       ...view.point,
@@ -290,7 +290,7 @@ describe("Cloud restore screen", () => {
     }
     await reviewed(el);
     await chooseMain();
-    expect(await bottomOf(checkOf(el)!)).toBe("The continuous copy is newer than this backup.");
+    expect(await bottomOf(checkOf(el)!)).toBe("The live backup is newer than this backup.");
     expect(checkOf(el)!.shadowRoot!.querySelector("time.whole")?.getAttribute("datetime")).toBe(
       newer.capturedAt,
     );
@@ -320,7 +320,7 @@ describe("Cloud restore screen", () => {
     inCheck(el, "back")!.click();
     await pageBefore(el);
   });
-  it("keeps older choices visible and does not recommend a stalled continuous copy", async () => {
+  it("keeps older choices visible and does not recommend a stalled live backup", async () => {
     const view = approvedView();
     const points = Array.from({ length: 6 }, (_, i) => ({
       ...view.point,
@@ -362,7 +362,7 @@ describe("Cloud restore screen", () => {
     await el.updateComplete;
     expect(el.readConfirmation().masterKey).toBe(KEY);
   });
-  it("keeps focus on Review when the continuous copy is still active after switching", async () => {
+  it("keeps focus on Review when the live backup is still active after switching", async () => {
     const view = approvedView();
     const newer = {
       ...view.point,

@@ -1906,7 +1906,7 @@ describe("the pages behind Backups", () => {
     ).toBeNull();
   });
 
-  it("gives continuous copy the scheduled page width", async () => {
+  it("gives live backup the scheduled page width", async () => {
     const [width, height] = [innerWidth, innerHeight];
     onTestFinished(() => page.viewport(width, height));
     await page.viewport(1280, 800);
@@ -1916,7 +1916,7 @@ describe("the pages behind Backups", () => {
 
   it.each([
     ["scheduled", "Scheduled backup"],
-    ["continuous", "Continuous copy"],
+    ["continuous", "Live backup"],
     ["pack", "Recovery pack"],
     ["keys", "Keys and backup check"],
     ["export", "Configuration export"],
@@ -1952,7 +1952,7 @@ describe("the pages behind Backups", () => {
 
   it.each([
     ["an unknown page", "/backup/view/elsewhere", {}],
-    ["the continuous copy in Demo", "/backup/view/continuous", { onboardingIntent: "demo" }],
+    ["the live backup in Demo", "/backup/view/continuous", { onboardingIntent: "demo" }],
     ["the export in Demo", "/backup/view/export", { onboardingIntent: "demo" }],
     ["the recovery pack without its permission", "/backup/view/pack", { canManage: false }],
     ["the keys without their permission", "/backup/view/keys", { canManage: false }],

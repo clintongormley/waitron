@@ -28,9 +28,9 @@ Antes de empezar, comprueba dos cosas en el servidor principal:
 
 - Tiene una clave de las copias, que el servidor de reserva necesita. Si no la tiene, abre **Más** en
   **Copias de seguridad**, entra en **Claves y comprobación** y elige **Cambiar la clave de las copias**.
-- La copia continua, en **Copias de seguridad**, está desactivada. El local copia sus cambios en un solo sitio a
+- La copia en directo, en **Copias de seguridad**, está desactivada. El local copia sus cambios en un solo sitio a
   la vez, y el servidor de reserva ocupa ese sitio. Para añadirlo de todos modos, abre
-  la página **Copia continua** y elige **Desactivar**; tu ubicación de la copia de seguridad deja entonces de recibir los cambios del local y, en
+  la página **Copia en directo** y elige **Desactivar**; tu ubicación de la copia de seguridad deja entonces de recibir los cambios del local y, en
   esta versión, no puede volver a recibirlos mientras el servidor de reserva siga en el local.
 
 También necesitas un dispositivo con la sesión iniciada en el servidor principal con una cuenta que

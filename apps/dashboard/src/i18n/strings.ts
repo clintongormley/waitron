@@ -3224,7 +3224,7 @@ export const en = {
   "backup.destination.bucket_none": "None",
   "backup.destination.choice_local": "A folder on this box",
   "backup.destination.remove_cloud": "Remove Waitron Cloud",
-  "backup.destination.stop_cloud_copy": "Saving also stops the continuous copy to Waitron Cloud.",
+  "backup.destination.stop_cloud_copy": "Saving also stops the live backup to Waitron Cloud.",
   "backup.front.next_backup": "Next backup",
   "backup.destination.weekly": "weekly",
   "backup.destination.choice_cloud": "Waitron Cloud",
@@ -3260,10 +3260,10 @@ export const en = {
   "backup.front.pack_keep": "Older backups open only with the packs from before {date}.",
   "backup.front.more": "More",
   "backup.fault.up_to_date.first": "Backups up to date",
-  "backup.fault.copy_up_to_date.first": "Continuous copy up to date",
+  "backup.fault.copy_up_to_date.first": "Live backup up to date",
   "backup.fault.copy_up_to_date_spare.first": "Copy on the spare box up to date",
-  "backup.fault.copy_not_configured.first": "Continuous copy not configured",
-  "backup.fault.copy_off.first": "Continuous copy off",
+  "backup.fault.copy_not_configured.first": "Live backup not configured",
+  "backup.fault.copy_off.first": "Live backup off",
   "backup.fault.only_on_box.first": "Backups only on this box",
   "backup.fault.none_yet.first": "No backup yet",
   "backup.fault.off.first": "Backups off",
@@ -3282,18 +3282,18 @@ export const en = {
   "backup.fault.disk_low.reason": "It needs {needed} free and the disk has {available}.",
   "backup.fault.run_stopped.first": "The last backup stopped before reaching any destination",
   "backup.fault.run_stopped.reason": "No new copy was saved. {cause}",
-  "backup.fault.stream_starting.first": "The continuous copy is starting",
+  "backup.fault.stream_starting.first": "The live backup is starting",
   "backup.fault.stream_starting_spare.first": "The copy to the spare box is starting",
-  "backup.fault.stream_stopped.first": "The continuous copy is stopped",
+  "backup.fault.stream_stopped.first": "The live backup is stopped",
   "backup.fault.stream_stopped.reason": "New changes are not reaching it.{cause}",
   "backup.fault.stream_stopped_spare.first": "The copy to the spare box is not running",
   "backup.fault.stream_stopped_spare.reason": "New changes are not reaching the spare box.{cause}",
-  "backup.fault.stream_new_key.first": "The continuous copy needs a new backup key",
-  "backup.fault.stream_refused.first": "The continuous copy was refused",
+  "backup.fault.stream_new_key.first": "The live backup needs a new backup key",
+  "backup.fault.stream_refused.first": "The live backup was refused",
   "backup.fault.stream_refused.reason":
     "Another box may be writing this venue's copy to the same backup location.",
   "backup.fault.stream_refused_spare.first": "The copy to the spare box was refused",
-  "backup.fault.stream_settings.first": "The continuous copy has not started",
+  "backup.fault.stream_settings.first": "The live backup has not started",
   "backup.fault.stream_settings.reason": "Its settings could not be used safely.",
   "backup.fault.stream_settings_folder.reason":
     "The folder in your backup location holds a copy Waitron cannot use.",
@@ -3311,7 +3311,7 @@ export const en = {
     "The spare box is not receiving the restaurant's data",
   "backup.fault.location_refused_spare.reason":
     "This box cannot reach it, or the spare is refusing this box.",
-  "backup.fault.stream_paused.first": "The continuous copy is paused",
+  "backup.fault.stream_paused.first": "The live backup is paused",
   "backup.fault.stream_paused.reason":
     "Your backup location could not be reached for so long that the box stopped copying to protect its disk.",
   "backup.fault.stream_paused_cloud.reason":
@@ -3319,7 +3319,7 @@ export const en = {
   "backup.fault.stream_paused_spare.first": "The copy to the spare box is paused",
   "backup.fault.stream_paused_spare.reason":
     "This box could not reach the spare for so long that it stopped copying to protect its disk.",
-  "backup.fault.stream_behind.first": "The continuous copy is {minutes} minutes behind",
+  "backup.fault.stream_behind.first": "The live backup is {minutes} minutes behind",
   "backup.fault.stream_behind.reason": "Your most recent sales are not in it yet.",
   "backup.fault.stream_behind_spare.first": "The copy on the spare box is {seconds} seconds behind",
   "backup.fault.older_key.first":
@@ -3355,7 +3355,7 @@ export const en = {
   "backup.turn_off.explain":
     "Scheduled backups stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
   "backup.turn_off.explain_cloud":
-    "Scheduled backups and the continuous copy to Waitron Cloud stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
+    "Scheduled backups and the live backup to Waitron Cloud stop. The saved destination and backup encryption key are kept, and nothing already stored is deleted.",
   "backup.turn_off.cancel": "Cancel",
   "backup.weekday.mon": "Mon",
   "backup.weekday.tue": "Tue",
@@ -3367,7 +3367,7 @@ export const en = {
   "stream.settings_load_error": "The backup location settings could not be loaded.",
   "stream.not_primary": "Only the main box sends the copy to your backup location.",
   "stream.settings_incomplete": "The saved backup location settings are incomplete.",
-  "stream.status.state": "Continuous copy",
+  "stream.status.state": "Live backup",
   "stream.state.opening": "Starting",
   "stream.state.streaming": "On",
   "stream.paused": "Paused",
@@ -3402,7 +3402,7 @@ export const en = {
     "Use only unaccented letters, digits, spaces and basic keyboard symbols. A single quote (') cannot be used.",
   "stream.field.check": "Check this value.",
   "stream.error.recovery_key_too_short":
-    "The backup key this box holds is too short, so the continuous copy cannot use it.",
+    "The backup key this box holds is too short, so the live backup cannot use it.",
   "stream.location": "Backup location",
   "stream.stopped": "Stopped",
   "stream.turn_off": "Turn off",
@@ -8888,7 +8888,7 @@ export const es: Record<StringKey, string> = {
   "backup.destination.choice_local": "Una carpeta de este servidor",
   "backup.destination.remove_cloud": "Quitar Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "Al guardar, también se detiene la copia continua en Waitron Cloud.",
+    "Al guardar, también se detiene la copia en directo en Waitron Cloud.",
   "backup.front.next_backup": "Próxima copia",
   "backup.destination.weekly": "semanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
@@ -8927,10 +8927,10 @@ export const es: Record<StringKey, string> = {
     "Las copias más antiguas solo se abren con los paquetes anteriores al {date}.",
   "backup.front.more": "Más",
   "backup.fault.up_to_date.first": "Copias al día",
-  "backup.fault.copy_up_to_date.first": "Copia continua al día",
+  "backup.fault.copy_up_to_date.first": "Copia en directo al día",
   "backup.fault.copy_up_to_date_spare.first": "Copia en el servidor de reserva al día",
-  "backup.fault.copy_not_configured.first": "Copia continua sin configurar",
-  "backup.fault.copy_off.first": "Copia continua desactivada",
+  "backup.fault.copy_not_configured.first": "Copia en directo sin configurar",
+  "backup.fault.copy_off.first": "Copia en directo desactivada",
   "backup.fault.only_on_box.first": "Copias solo en este servidor",
   "backup.fault.none_yet.first": "Todavía no hay copias",
   "backup.fault.off.first": "Copias desactivadas",
@@ -8950,21 +8950,21 @@ export const es: Record<StringKey, string> = {
   "backup.fault.run_stopped.first":
     "La última copia de seguridad se detuvo antes de llegar a ningún destino",
   "backup.fault.run_stopped.reason": "No se ha guardado ninguna copia nueva. {cause}",
-  "backup.fault.stream_starting.first": "La copia continua se está iniciando",
+  "backup.fault.stream_starting.first": "La copia en directo se está iniciando",
   "backup.fault.stream_starting_spare.first":
     "La copia en el servidor de reserva se está iniciando",
-  "backup.fault.stream_stopped.first": "La copia continua está detenida",
+  "backup.fault.stream_stopped.first": "La copia en directo está detenida",
   "backup.fault.stream_stopped.reason":
     "Los cambios nuevos no llegan a la ubicación de la copia de seguridad.{cause}",
   "backup.fault.stream_stopped_spare.first": "La copia en el servidor de reserva no está en marcha",
   "backup.fault.stream_stopped_spare.reason":
     "Los cambios nuevos no llegan al servidor de reserva.{cause}",
-  "backup.fault.stream_new_key.first": "La copia continua necesita una nueva clave de las copias",
-  "backup.fault.stream_refused.first": "Se ha rechazado la copia continua",
+  "backup.fault.stream_new_key.first": "La copia en directo necesita una nueva clave de las copias",
+  "backup.fault.stream_refused.first": "Se ha rechazado la copia en directo",
   "backup.fault.stream_refused.reason":
     "Puede que otro servidor esté guardando la copia de este local en la misma ubicación de la copia de seguridad.",
   "backup.fault.stream_refused_spare.first": "Se ha rechazado la copia en el servidor de reserva",
-  "backup.fault.stream_settings.first": "La copia continua no se ha iniciado",
+  "backup.fault.stream_settings.first": "La copia en directo no se ha iniciado",
   "backup.fault.stream_settings.reason": "No se han podido usar sus ajustes de forma segura.",
   "backup.fault.stream_settings_folder.reason":
     "La carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
@@ -8984,7 +8984,7 @@ export const es: Record<StringKey, string> = {
     "El servidor de reserva no está recibiendo los datos del restaurante",
   "backup.fault.location_refused_spare.reason":
     "Este servidor no consigue contactar con él, o el servidor de reserva está rechazando este servidor.",
-  "backup.fault.stream_paused.first": "La copia continua está en pausa",
+  "backup.fault.stream_paused.first": "La copia en directo está en pausa",
   "backup.fault.stream_paused.reason":
     "No se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco.",
   "backup.fault.stream_paused_cloud.reason":
@@ -8992,7 +8992,7 @@ export const es: Record<StringKey, string> = {
   "backup.fault.stream_paused_spare.first": "La copia en el servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Este servidor no ha podido contactar con él durante tanto tiempo que ha dejado de copiar para proteger su disco.",
-  "backup.fault.stream_behind.first": "La copia continua lleva {minutes} minutos de retraso",
+  "backup.fault.stream_behind.first": "La copia en directo lleva {minutes} minutos de retraso",
   "backup.fault.stream_behind.reason": "Tus ventas más recientes aún no están en ella.",
   "backup.fault.stream_behind_spare.first":
     "La copia en el servidor de reserva lleva {seconds} segundos de retraso",
@@ -9031,7 +9031,7 @@ export const es: Record<StringKey, string> = {
   "backup.turn_off.explain":
     "Las copias programadas se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
   "backup.turn_off.explain_cloud":
-    "Las copias programadas y la copia continua en Waitron Cloud se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
+    "Las copias programadas y la copia en directo en Waitron Cloud se detienen. Se conservan el destino guardado y la clave de cifrado de copias, y no se borra nada de lo ya guardado.",
   "backup.turn_off.cancel": "Cancelar",
   "backup.weekday.mon": "Lun",
   "backup.weekday.tue": "Mar",
@@ -9046,7 +9046,7 @@ export const es: Record<StringKey, string> = {
     "Solo el servidor principal envía la copia a tu ubicación de la copia de seguridad.",
   "stream.settings_incomplete":
     "Los ajustes guardados de la ubicación de la copia de seguridad están incompletos.",
-  "stream.status.state": "Copia continua",
+  "stream.status.state": "Copia en directo",
   "stream.state.opening": "Iniciando",
   "stream.state.streaming": "Activada",
   "stream.paused": "En pausa",
@@ -9081,7 +9081,7 @@ export const es: Record<StringKey, string> = {
     "Usa solo letras sin tilde, cifras, espacios y símbolos básicos del teclado. No se puede usar la comilla simple (').",
   "stream.field.check": "Revisa este valor.",
   "stream.error.recovery_key_too_short":
-    "La clave de las copias de este servidor es demasiado corta, así que la copia continua no puede usarla.",
+    "La clave de las copias de este servidor es demasiado corta, así que la copia en directo no puede usarla.",
   "stream.location": "Ubicación de la copia de seguridad",
   "stream.stopped": "Detenida",
   "stream.turn_off": "Desactivar",

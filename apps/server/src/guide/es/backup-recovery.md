@@ -2,11 +2,11 @@
 
 Conserva el paquete de recuperación de cada clave maestra que aún necesiten tus copias de seguridad.
 
-Las copias programadas y la copia continua usan cada una la carpeta que elijas, sin añadir una carpeta para el local. Elige carpetas distintas para las copias programadas y la copia continua. Ninguna puede estar dentro de la otra.
+Las copias programadas y la copia en directo usan cada una la carpeta que elijas, sin añadir una carpeta para el local. Elige carpetas distintas para las copias programadas y la copia en directo. Ninguna puede estar dentro de la otra.
 
 Con las copias programadas activadas, elige **Hacer copia ahora** en **Copias de seguridad** para hacer una copia en tus destinos guardados. Consulta el estado en esa página para ver el resultado. Cuenta como una de tus copias guardadas, así que, con un límite de dos, dos copias manuales sustituyen a las anteriores.
 
-Usa una carpeta para la copia continua que no contenga la copia de otro flujo. Cuando Waitron diga que la carpeta contiene una copia que no puede usar, elige **Cambiar la ubicación** e introduce otra carpeta.
+Usa una carpeta para la copia en directo que no contenga la copia de otro flujo. Cuando Waitron diga que la carpeta contiene una copia que no puede usar, elige **Cambiar la ubicación** e introduce otra carpeta.
 
 Puedes compartir una carpeta de copias entre servidores: cada servidor elimina solo sus propias copias. Tras una restauración, elige una carpeta nueva si quieres conservar para siempre todas las copias anteriores, porque el servidor restaurado puede eliminarlas pasados 90 días, o antes si cambias cuántas copias guardar o qué antigüedad pueden tener. Waitron deja intactas las copias de otros servidores y los archivos que no reconoce; gestiona esos archivos cuando necesites más espacio.
 
@@ -81,7 +81,7 @@ Apaga el servidor anterior y coordínate con los otros locales: solo una persona
 
 En un servidor nuevo no hace falta instalar su certificado: acepta el aviso del navegador
 y elige **Unirse o recuperar** en la primera pantalla. En «Unirse a un restaurante existente o
-recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** para una copia programada o la copia continua en tu
+recuperarlo», elige **Restaurar desde mi ubicación de la copia de seguridad** para una copia programada o la copia en directo en tu
 propio almacenamiento, o **Restaurar desde una copia de seguridad** para un archivo local. Para una copia de Waitron Cloud, elige **Restaurar desde una copia
 de seguridad** y después **Restaurar desde Waitron Cloud**.
 
@@ -151,9 +151,9 @@ En «¿Restaurar esta copia de seguridad?», comprueba la fecha de la copia. Si 
 copia de seguridad. Pueden faltar ventas y cambios recientes. La restauración sustituye la base de datos
 de este servidor. Se pierden las ventas y los cambios posteriores a la copia.
 
-Si Waitron Cloud ofrece una copia continua más reciente, elige **Usar la copia continua** para revisarla con la misma aprobación. **Volver** te devuelve a la lista.
+Si Waitron Cloud ofrece una copia en directo más reciente, elige **Usar la copia en directo** para revisarla con la misma aprobación. **Volver** te devuelve a la lista.
 
-Para un archivo, si la página muestra **Copia continua**, la copia de tu ubicación de la copia de seguridad se actualizó después de crear el archivo que elegiste. Elige **Usar la copia continua** para revisarla, con su ubicación y su clave maestra ya rellenadas. **Volver** te devuelve al archivo. Si el servidor no puede consultar esa ubicación, la página no dice nada.
+Para un archivo, si la página muestra **Copia en directo**, la copia de tu ubicación de la copia de seguridad se actualizó después de crear el archivo que elegiste. Elige **Usar la copia en directo** para revisarla, con su ubicación y su clave maestra ya rellenadas. **Volver** te devuelve al archivo. Si el servidor no puede consultar esa ubicación, la página no dice nada.
 
 En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que se cumple.
 
@@ -162,7 +162,7 @@ En **Antes de restaurar**, marca cada casilla solo cuando hayas comprobado que s
 
 Elige **Restaurar la copia**.
 
-Si aparece «Puede que el servidor anterior siga funcionando» al revisar una copia continua de Cloud, mantén apagado el servidor anterior, espera 11 minutos desde la última subida y vuelve a elegir **Revisar copia**.
+Si aparece «Puede que el servidor anterior siga funcionando» al revisar una copia en directo de Cloud, mantén apagado el servidor anterior, espera 11 minutos desde la última subida y vuelve a elegir **Revisar copia**.
 
 Si aparece «Este servidor no puede restaurar esta copia», **Elegir otra copia** te devuelve
 a «Unirse a un restaurante existente o recuperarlo». Para una copia de Waitron Cloud, te
@@ -220,8 +220,8 @@ marcador nuevo antes, un encargado o administrador puede
 usar **Estado del servidor → Servidor**, **Reiniciar el servidor** cuando no estéis atendiendo. Esto inicia una
 copia completa con un marcador nuevo; las cajas dejan de vender durante el reinicio.
 
-Si la copia continua indica que no se han podido usar sus ajustes de forma segura, abre
-**Copia continua** en **Copias de seguridad** y elige **Cambiar la ubicación**. Corrige los campos señalados. **Probar** comprueba el acceso, la escritura segura y el cifrado sin cambiar los ajustes.
+Si la copia en directo indica que no se han podido usar sus ajustes de forma segura, abre
+**Copia en directo** en **Copias de seguridad** y elige **Cambiar la ubicación**. Corrige los campos señalados. **Probar** comprueba el acceso, la escritura segura y el cifrado sin cambiar los ajustes.
 Lee un archivo de prueba con la clave correcta y comprueba que no se pueda leer con una clave incorrecta ni sin clave.
 Si el proveedor permite leer el archivo sin la clave correcta, elige otro proveedor.
 **Probar** también indica si los ajustes del proveedor bloquean las claves de cifrado proporcionadas por el cliente.
@@ -229,7 +229,7 @@ Si el proveedor permite leer el archivo sin la clave correcta, elige otro provee
 guardados como estaban. Este formulario no puede diagnosticar un fallo de configuración del propio
 servidor. Conserva las claves de cifrado de copias y las copias existentes si el rechazo persiste.
 
-Si la copia continua se detiene o se rechaza, abre [Copias de seguridad](backups.md#bucket-copy) para
+Si la copia en directo se detiene o se rechaza, abre [Copias de seguridad](backups.md#bucket-copy) para
 ver el motivo y qué puedes hacer.
 
 Si otro servidor sustituyó a este, apaga este servidor para que solo uno atienda al local.
@@ -289,7 +289,7 @@ Hasta que eliges el botón de restaurar, la página conserva lo que introdujiste
 abierta. Cambiar el archivo, los datos de la ubicación de la copia de seguridad o la clave descarta lo que comprobó, y al recargar se abre
 la primera pantalla de la página; desde ahí elige **Unirse o recuperar**, o en «Configura este
 servidor» **Unirse a un restaurante o recuperarlo** (**Recuperar un restaurante** cuando esa página
-ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario o a «¿Restaurar esta copia de seguridad?». La página conserva la clave que usaste para abrir el archivo o la copia continua. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
+ha encontrado otro servidor Waitron), y empieza de nuevo la restauración. Si el servidor rechaza la restauración, la página vuelve al formulario o a «¿Restaurar esta copia de seguridad?». La página conserva la clave que usaste para abrir el archivo o la copia en directo. Vuelve a introducir la clave cuando te la pidan los datos de recuperación.
 
 Cuando empieza la restauración, la página dice «Configurando este servidor» y te pide que la
 mantengas abierta. El servidor guarda la solicitud y se reinicia. Si se detiene después de guardar la

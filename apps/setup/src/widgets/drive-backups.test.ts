@@ -120,7 +120,7 @@ describe("setup-drive-backups", () => {
     expect(list).not.toHaveBeenCalled();
     expect(text(el, "label")).toBe("Backup");
     expect(rows(el).map((row) => row.textContent!.replace(/\s+/g, " ").trim())).toEqual([
-      "Unknown Continuous copy · Box 7C21 E09D",
+      "Unknown Live backup · Box 7C21 E09D",
       `${localTime(OLDER.takenAt)} 512 MB Box 1234 ABCD`,
     ]);
     expect(root(el).querySelector("[data-test=look-again]")).toBeNull();

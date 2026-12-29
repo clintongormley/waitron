@@ -204,3 +204,14 @@ it("distinguishes the replacement box from a spare in Basque restore confirmatio
 it("keeps wiping the old box optional after an emergency switch", () => {
   expect(t("handover.emergency.done_afterwards", "eu-ES")).toContain("aukera dezakezu");
 });
+
+it.each([
+  ["en-GB", "Live backup"],
+  ["es-ES", "Copia en directo"],
+  ["ca-ES", "Còpia en directe"],
+  ["ca-ES-valencia", "Còpia en directe"],
+  ["gl-ES", "Copia en directo"],
+  ["eu-ES", "Zuzeneko kopia"],
+])("names the live backup in %s", (locale, name) => {
+  expect(t("restore.facts.live_backup", locale)).toBe(name);
+});

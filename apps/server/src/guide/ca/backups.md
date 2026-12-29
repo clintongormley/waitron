@@ -64,17 +64,17 @@ El fitxer conté les dades de vendes i personal i només s’obre amb la teva cl
 
 ## Conserva les claus {#keys}
 
-La clau mestra de la primera pàgina del paquet de recuperació obre els fitxers de còpia de seguretat i les còpies contínues i n’autoritza la restauració. També la necessites per restaurar una còpia de Waitron Cloud. Per a cada còpia, conserva el paquet que conté la clau mestra que necessita.
+La clau mestra de la primera pàgina del paquet de recuperació obre els fitxers de còpia de seguretat i les còpies en directe i n’autoritza la restauració. També la necessites per restaurar una còpia de Waitron Cloud. Per a cada còpia, conserva el paquet que conté la clau mestra que necessita.
 
 Per canviar la clau de les còpies, obre **Més** a **Còpies de seguretat** i entra a **Claus i comprovació**. Tria **Canvia la clau de les còpies** i escriu la clau mestra. Les còpies noves, excepte les de Waitron Cloud, faran servir la clau de les còpies següent, que un servidor que hagis eliminat no pot llegir.
 
 Conserva les claus i els paquets anteriors de les còpies que encara tens. Consulta [Demostra que tens accés a la còpia triada](backup-recovery.md#proof) per saber què necessites per restaurar-la.
 
-## Còpia contínua a la teva ubicació de la còpia de seguretat {#bucket-copy}
+## Còpia en directe a la teva ubicació de la còpia de seguretat {#bucket-copy}
 
 La demostració no ofereix aquesta còpia.
 
-A **Còpies de seguretat**, tria **Configura** sota **Còpia contínua sense configurar** i escriu les dades de connexió de la ubicació de la còpia de seguretat. Tria **Prova** i després **Desa i activa**. Consulta **Última còpia confirmada** i **Canvis pendents de copiar** per saber fins a quin punt està al dia la còpia. Si perds el servidor, perds les vendes posteriors a aquesta còpia. **Última còpia confirmada** indica quant de temps fa que es va fer.
+A **Còpies de seguretat**, tria **Configura** sota **Còpia en directe sense configurar** i escriu les dades de connexió de la ubicació de la còpia de seguretat. Tria **Prova** i després **Desa i activa**. Consulta **Última còpia confirmada** i **Canvis pendents de copiar** per saber fins a quin punt està al dia la còpia. Si perds el servidor, perds les vendes posteriors a aquesta còpia. **Última còpia confirmada** indica quant de temps fa que es va fer.
 
 Tria **Canvia la ubicació** per actualitzar la connexió. Per restaurar la còpia en un altre servidor, consulta [Tria la còpia](backup-recovery.md#source).
 

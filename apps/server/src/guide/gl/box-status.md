@@ -80,10 +80,10 @@ Cando todo vai ben, ves o seguinte.
   Se o servidor non envía rexistros á Axencia Tributaria, indícao aquí.
   Antes da primeira venda real, podes ver **Aínda non hai nada que enviar**.
   En Demostración e Preparación verás **As vendas de práctica non se envían**.
-- **Copias de seguridade** amosa a hora da copia máis recente entre as programadas e a continua.
+- **Copias de seguridade** amosa a hora da copia máis recente entre as programadas e a copia en directo.
   Se unha copia leva atraso, verás o aviso aínda que outra estea ao día.
   Abre [Copias de seguridade](backups.md) para ver os detalles.
-- **Servidor de reserva** amosa a copia continua cando se envía ao servidor de reserva vinculado.
+- **Servidor de reserva** amosa a copia en directo cando se envía ao servidor de reserva vinculado.
   Nese caso, **Copias de seguridade** só amosa as copias programadas.
   Ves o atraso medido en segundos e cando aplicou a última actualización.
   Se ves **Recibindo os últimos cambios** ou **Reconstruíndo a copia**, deixa os dous servidores acendidos.
@@ -452,7 +452,7 @@ O servidor envía un correo a quen pode xestionar o sistema e ten enderezo de co
 - Unha copia programada nun sitio leva atraso e a última correcta nese sitio ten máis de dous días.
   Tras un día co servidor acendido, podes recibir o correo aínda que non se rexistrase ningún
   fallo. Se nunca se gardou alí unha copia, os dous días contan desde o primeiro fallo. Recibirás
-  outro correo cando se garde alí unha copia. Para a copia continua ou a do servidor de reserva,
+  outro correo cando se garde alí unha copia. Para a copia en directo ou a do servidor de reserva,
   recibirás un aviso se o problema persiste e outro cando a copia se poña ao día.
 
 Cando alguén [descarga unha copia de seguridade](backups.md#download), o servidor tamén envía un correo
@@ -526,10 +526,10 @@ Se Estado do servidor indica un destino, comproba ese cartafol ou o almacenament
 varios envíos, ves o primeiro destino que fallou na lista de **Copias de seguridade**.
 Abre **Copias de seguridade** para ver o resultado de cada envío.
 
-Se o servidor mantén unha copia continua na localización das copias de seguridade, déixao acendido
+Se o servidor mantén unha copia en directo na localización das copias de seguridade, déixao acendido
 ata que Waitron confirme que a última actualización chegou a esa localización. Se a comprobación queda
 en pausa, revisa a conexión coa localización das copias de seguridade e escolle **Comproba de novo**
-para continuar coa mesma copia. Se precisas reiniciar a copia continua ou cambiar os axustes,
+para continuar coa mesma copia. Se precisas reiniciar a copia en directo ou cambiar os axustes,
 escolle **Cancela e retoma o traballo**, abre **Copias de seguridade** e corrixe a copia antes de volver apagar.
 
 Se se esgota o tempo para gardar a copia completa no almacenamento fóra do servidor, escolle **Segue agardando**

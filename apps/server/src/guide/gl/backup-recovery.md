@@ -2,11 +2,11 @@
 
 Conserva o paquete de recuperación de cada chave mestra que aínda precisen as túas copias de seguridade.
 
-As copias programadas e a copia continua usan cadanseu cartafol, sen engadir outro para o local. Escolle cartafoles distintos para as copias programadas e para a copia continua. Ningún pode estar dentro do outro.
+As copias programadas e a copia en directo usan cadanseu cartafol, sen engadir outro para o local. Escolle cartafoles distintos para as copias programadas e para a copia en directo. Ningún pode estar dentro do outro.
 
 Coas copias programadas activadas, escolle **Fai unha copia agora** en **Copias de seguridade** para facer unha copia nos destinos gardados. Consulta o estado nesa páxina para ver o resultado. Conta como unha das copias gardadas, así que, se o límite é de dúas, dúas copias manuais substitúen as anteriores.
 
-Usa un cartafol para a copia continua que non conteña outra copia continua. Cando Waitron indique que o cartafol contén unha copia que non pode usar, escolle **Cambia a localización** e introduce outro cartafol.
+Usa un cartafol para a copia en directo que non conteña outra copia en directo. Cando Waitron indique que o cartafol contén unha copia que non pode usar, escolle **Cambia a localización** e introduce outro cartafol.
 
 Podes compartir un cartafol de copias programadas entre servidores. Cada servidor elimina só as súas propias copias. Tras restaurar, escolle un cartafol novo se queres conservar para sempre todas as copias anteriores, porque o servidor restaurado pode eliminalas pasados 90 días, ou antes se cambias cantas copias conservar ou que antigüidade máxima poden ter. Waitron deixa intactas as copias doutros servidores e os ficheiros que non recoñece. Xestiona eses ficheiros cando precises máis espazo.
 
@@ -58,7 +58,7 @@ Apaga o servidor anterior e coordínate cos demais locais. Só unha persoa debe 
 
 ## Escolle a túa copia {#source}
 
-Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate ou recupera** na primeira pantalla, sen instalar o certificado. En «Incorpórate a un restaurante existente ou recupérao», escolle **Restaura desde a miña localización das copias de seguridade** para restaurar unha copia programada ou a copia continua no teu propio almacenamento, ou **Restaura desde unha copia de seguridade** para restaurar un ficheiro local. Para unha copia de Waitron Cloud, escolle **Restaura desde unha copia de seguridade** e despois **Restaura desde Waitron Cloud**.
+Nun servidor novo podes aceptar o aviso do navegador e escoller **Incorpórate ou recupera** na primeira pantalla, sen instalar o certificado. En «Incorpórate a un restaurante existente ou recupérao», escolle **Restaura desde a miña localización das copias de seguridade** para restaurar unha copia programada ou a copia en directo no teu propio almacenamento, ou **Restaura desde unha copia de seguridade** para restaurar un ficheiro local. Para unha copia de Waitron Cloud, escolle **Restaura desde unha copia de seguridade** e despois **Restaura desde Waitron Cloud**.
 
 **Engade un servidor de reserva** incorpora este servidor ao principal e garda unha copia dos datos do restaurante. Cando remata de incorporarse, pode substituílo. Consulta [Traspasa o local a un servidor de reserva](servers.md#hand-over) e [Comeza aquí se fallou o servidor principal](servers.md#emergency). Un servidor novo non pode incorporarse a un principal que xa non está dispoñible. Nese caso, escolle unha opción de restauración.
 
@@ -86,9 +86,9 @@ A páxina amosa o local, a empresa, a data da copia e o seu **Modo**, **En vivo*
 
 En «Restaurar esta copia de seguridade?», comproba de cando é a copia. Para a localización das copias de seguridade, **Descoñecida** significa que o servidor non ten a data da última escritura nesa localización. Poden faltar vendas e cambios recentes. A restauración substitúe a base de datos deste servidor. Perderás as vendas e os cambios posteriores á copia.
 
-Se Waitron Cloud ofrece unha copia continua máis recente, escolle **Usa a copia continua** para revisala coa mesma aprobación. **Volve** lévate de novo á lista.
+Se Waitron Cloud ofrece unha copia en directo máis recente, escolle **Usa a copia en directo** para revisala coa mesma aprobación. **Volve** lévate de novo á lista.
 
-Para un ficheiro, se a páxina amosa **Copia continua**, a copia da túa localización das copias de seguridade actualizouse despois de crear o ficheiro que escolliches. Escolle **Usa a copia continua** para revisala, coa localización e a chave mestra xa cubertas. **Volve** lévate de novo ao ficheiro. Se o servidor non pode consultar esa localización, a páxina non indica nada.
+Para un ficheiro, se a páxina amosa **Copia en directo**, a copia da túa localización das copias de seguridade actualizouse despois de crear o ficheiro que escolliches. Escolle **Usa a copia en directo** para revisala, coa localización e a chave mestra xa cubertas. **Volve** lévate de novo ao ficheiro. Se o servidor non pode consultar esa localización, a páxina non indica nada.
 
 En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre.
 
@@ -97,7 +97,7 @@ En **Antes de restaurar**, marca cada afirmación só cando saibas que se cumpre
 
 Escolle **Restaura a copia**.
 
-Se ves «É posible que o servidor anterior siga funcionando» ao revisar unha copia continua de Cloud, mantén apagado o servidor anterior, agarda 11 minutos desde a última subida e volve escoller **Revisa a copia**.
+Se ves «É posible que o servidor anterior siga funcionando» ao revisar unha copia en directo de Cloud, mantén apagado o servidor anterior, agarda 11 minutos desde a última subida e volve escoller **Revisa a copia**.
 
 Se ves «Este servidor non pode restaurar esta copia», **Escolle outra copia** lévate de volta a «Incorpórate a un restaurante existente ou recupérao». Para Waitron Cloud, lévate de volta á lista de copias.
 
@@ -117,9 +117,9 @@ Se as copias programadas están desactivadas porque non se pode usar a súa conf
 
 Se **Copias de seguridade** indica que non se pode usar a configuración gardada, abre **Copia programada** e escolle **O que rexistrou o servidor**. O panel enumera ata cinco ocasións nas que o servidor non puido usar a configuración gardada desde o último arranque, da máis recente á máis antiga. En cada unha indica que fallou, por exemplo, o número da chave coa que se cifrou a configuración e os números das chaves que ten este servidor. Despois describe o rexistro gardado agora. Indica cando se escribiu por última vez e, se se pode ler, os cartafoles e o almacenamento fóra do servidor que figuran nel e se existe cada cartafol. Indica se o servidor ten unha chave de cifrado das copias de seguridade que se poida usar. Amosa o identificador da chave de acceso ao almacenamento sen revelar o seu segredo e identifica a chave de cifrado das copias só pola súa pegada. O panel é de só lectura. **Volve ler** actualiza os datos sen activar as copias e **Detén** pecha o panel. Para substituír a configuración gardada, volve escoller os destinos e aplícaos. Conserva as chaves de cifrado das copias e os ficheiros de copia que xa tes.
 
-Se a copia continua indica que non se puido usar a súa configuración de forma segura, abre **Copia continua** en **Copias de seguridade** e escolle **Cambia a localización**. Corrixe os campos marcados. **Proba** comproba o acceso, a escritura segura e o cifrado sen cambiar a configuración. Le un ficheiro de proba coa chave correcta e comproba que non se poida ler cunha chave incorrecta nin sen chave. Se o provedor permite ler o ficheiro sen a chave correcta, escolle outro provedor. **Proba** tamén indica se a configuración do provedor bloquea as chaves de cifrado propias. **Garda e activa** pode habilitar esas chaves e repite as comprobacións. O cambio na configuración do provedor mantense se falla unha comprobación posterior. **Cancela** conserva a configuración gardada. Este formulario non pode diagnosticar un fallo na configuración do propio servidor. Se persiste o rexeitamento, conserva as chaves de cifrado e as copias existentes.
+Se a copia en directo indica que non se puido usar a súa configuración de forma segura, abre **Copia en directo** en **Copias de seguridade** e escolle **Cambia a localización**. Corrixe os campos marcados. **Proba** comproba o acceso, a escritura segura e o cifrado sen cambiar a configuración. Le un ficheiro de proba coa chave correcta e comproba que non se poida ler cunha chave incorrecta nin sen chave. Se o provedor permite ler o ficheiro sen a chave correcta, escolle outro provedor. **Proba** tamén indica se a configuración do provedor bloquea as chaves de cifrado propias. **Garda e activa** pode habilitar esas chaves e repite as comprobacións. O cambio na configuración do provedor mantense se falla unha comprobación posterior. **Cancela** conserva a configuración gardada. Este formulario non pode diagnosticar un fallo na configuración do propio servidor. Se persiste o rexeitamento, conserva as chaves de cifrado e as copias existentes.
 
-Se a copia continua se detén ou se rexeita, abre [Copias de seguridade](backups.md#bucket-copy) para ver o motivo e os pasos dispoñibles.
+Se a copia en directo se detén ou se rexeita, abre [Copias de seguridade](backups.md#bucket-copy) para ver o motivo e os pasos dispoñibles.
 
 Se a campá ou **Estado do servidor** avisa de que non se están a limpar as copias antigas da localización das copias de seguridade ou do servidor de reserva, esas copias consérvanse. Waitron volve intentalo cada día mentres a copia funcione con normalidade e retira o aviso cando atopa o marcador. Para pedir antes un marcador novo, unha persoa co rol de Responsable ou Administrador pode abrir **Estado do servidor → Servidor** e escoller **Reinicia o servidor** cando o local non estea atendendo. Isto inicia unha copia completa cun marcador novo. Os puntos de venda deixan de vender durante o reinicio.
 
@@ -150,7 +150,7 @@ Se a copia descargada non superou as comprobacións, volve intentalo ou escolle 
 
 Se segue gardada unha restauración anterior, executarase cando arranque o servidor. Escolle outra restauración para substituíla.
 
-Ata que premes o botón de restaurar, a páxina só conserva o que introduciches mentres siga aberta. Se cambias o ficheiro, os datos da localización das copias de seguridade ou a chave, descártase o que xa se comprobou. Ao recargar ábrese a primeira pantalla. Desde alí escolle **Incorpórate ou recupera**, ou **Incorpórate a un restaurante ou recupérao** en «Configura este servidor» (**Recupera un restaurante** se esa páxina atopou outro servidor Waitron), e comeza a restauración de novo. Se o servidor rexeita a restauración, a páxina volve ao formulario ou a «Restaurar esta copia de seguridade?». A páxina conserva a chave que usaches para abrir o ficheiro de copia ou a copia continua. Introdúcea de novo cando cha pidan os datos da recuperación.
+Ata que premes o botón de restaurar, a páxina só conserva o que introduciches mentres siga aberta. Se cambias o ficheiro, os datos da localización das copias de seguridade ou a chave, descártase o que xa se comprobou. Ao recargar ábrese a primeira pantalla. Desde alí escolle **Incorpórate ou recupera**, ou **Incorpórate a un restaurante ou recupérao** en «Configura este servidor» (**Recupera un restaurante** se esa páxina atopou outro servidor Waitron), e comeza a restauración de novo. Se o servidor rexeita a restauración, a páxina volve ao formulario ou a «Restaurar esta copia de seguridade?». A páxina conserva a chave que usaches para abrir o ficheiro de copia ou a copia en directo. Introdúcea de novo cando cha pidan os datos da recuperación.
 
 Cando comeza a restauración, a páxina di «Configurando este servidor» e pídeche que a manteñas aberta. O servidor garda a solicitude e reiníciase. Se se detén despois de gardar a solicitude, execútaa no seguinte arranque. Se se detén mentres está a escribir a copia no seu sitio, cada arranque posterior volve executala.
 

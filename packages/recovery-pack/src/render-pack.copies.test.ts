@@ -116,7 +116,7 @@ async function placesOf(copies: RenderPackInput["copies"], overrides?: Partial<R
 
 const HEADING = "Where your copies were on 23 Dec 2026";
 const CONTINUOUS =
-  "Continuous copy Choose Restore from my backup location. You also need the access keys from your storage provider.";
+  "Live backup Choose Restore from my backup location. You also need the access keys from your storage provider.";
 const SCHEDULED =
   "Scheduled backups, off-box storage Choose Restore from my backup location. You also need the access keys from your storage provider.";
 const CLOUD =
@@ -129,7 +129,7 @@ const NONE =
 describe("where the copies were", () => {
   it.each<[string, RenderPackInput["copies"], boolean, string]>([
     [
-      "the continuous copy",
+      "the live backup",
       { continuous: { ...own, folder: "local-1" } },
       true,
       `${CONTINUOUS} Storage address: https://s3.eu-south-2.example.com Bucket name: casa-delgado-copias Region: eu-south-2 Folder: local-1`,
@@ -148,7 +148,7 @@ describe("where the copies were", () => {
       `There is no copy away from the box. ${FOLDER}`,
     ],
     [
-      "all four, the continuous copy first whatever order they are given in",
+      "all four, the live backup first whatever order they are given in",
       {
         boxFolder: true,
         cloud: true,

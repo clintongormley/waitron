@@ -469,16 +469,16 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.disabled": {
-    en: "No copy of your data is being kept: there are no scheduled backups, and the continuous copy is off or not up to date.",
-    es: "No se está guardando ninguna copia de tus datos: no hay copias de seguridad programadas, y la copia continua está desactivada o no está al día.",
+    en: "No copy of your data is being kept: there are no scheduled backups, and the live backup is off or not up to date.",
+    es: "No se está guardando ninguna copia de tus datos: no hay copias de seguridad programadas, y la copia en directo está desactivada o no está al día.",
     "eu-ES":
-      "Ez da zure datuen kopiarik gordetzen. Ez dago segurtasun-kopia programaturik eta etengabeko kopia desaktibatuta edo eguneratu gabe dago.",
+      "Ez da zure datuen kopiarik gordetzen. Ez dago segurtasun-kopia programaturik eta zuzeneko kopia desaktibatuta edo eguneratu gabe dago.",
     "gl-ES":
-      "Non se está a gardar ningunha copia dos teus datos. Non hai copias de seguridade programadas e a copia continua está desactivada ou sen actualizar.",
+      "Non se está a gardar ningunha copia dos teus datos. Non hai copias de seguridade programadas e a copia en directo está desactivada ou sen actualizar.",
     "ca-ES":
-      "No es desa cap còpia de les teves dades: no hi ha còpies de seguretat programades i la còpia contínua està desactivada o no està al dia.",
+      "No es desa cap còpia de les teves dades: no hi ha còpies de seguretat programades i la còpia en directe està desactivada o no està al dia.",
     "ca-ES-valencia":
-      "No es guarda cap còpia de les teues dades: no hi ha còpies de seguretat programades i la còpia contínua està desactivada o no està al dia.",
+      "No es guarda cap còpia de les teues dades: no hi ha còpies de seguretat programades i la còpia en directe està desactivada o no està al dia.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -508,14 +508,14 @@ export const ALERT_MESSAGES: Readonly<
       "Les còpies programades estan desactivades perquè no s’han pogut fer servir els ajustos guardats. Les vendes continuen.",
   },
   "backup.stream_behind": {
-    en: "The continuous copy is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue.",
-    es: "La copia continua lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan.",
+    en: "The live backup is {minutes} minutes behind: your most recent sales are not in it yet. Sales continue.",
+    es: "La copia en directo lleva {minutes} minutos de retraso: tus ventas más recientes aún no están en ella. Las ventas continúan.",
     "eu-ES":
-      "Etengabeko kopiak {minutes} minutuko atzerapena du. Azken salmentak oraindik ez daude bertan. Salmentek aurrera jarraitzen dute.",
+      "Zuzeneko kopiak {minutes} minutuko atzerapena du. Azken salmentak oraindik ez daude bertan. Salmentek aurrera jarraitzen dute.",
     "gl-ES":
-      "A copia continua leva {minutes} minutos de atraso e aínda non inclúe as vendas máis recentes. As vendas continúan.",
+      "A copia en directo leva {minutes} minutos de atraso e aínda non inclúe as vendas máis recentes. As vendas continúan.",
     "ca-ES":
-      "La còpia contínua porta {minutes} minuts de retard: encara no inclou les vendes més recents. Les vendes continuen.",
+      "La còpia en directe porta {minutes} minuts de retard: encara no inclou les vendes més recents. Les vendes continuen.",
     variants: {
       toSpare: {
         mode: "replace",
@@ -536,7 +536,7 @@ export const ALERT_MESSAGES: Readonly<
     "eu-ES":
       "Ez da segurtasun-kopien kokapeneko markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
     "gl-ES":
-      "Consérvanse as copias antigas na localización das copias de seguridade porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
+      "Consérvanse as copias antigas na localización das copias de seguridade porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia en directo.",
     "ca-ES":
       "Es conserven les còpies antigues a la ubicació de la còpia de seguretat perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
     variants: {
@@ -547,7 +547,7 @@ export const ALERT_MESSAGES: Readonly<
         "eu-ES":
           "Waitron Cloud zerbitzuko kopia zaharrak ez dira ezabatzen, markatzailea ez delako aurkitu. Kopiak behar bezala funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
         "gl-ES":
-          "Consérvanse as copias antigas en Waitron Cloud porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
+          "Consérvanse as copias antigas en Waitron Cloud porque non se atopou o marcador. Waitron volve tentalo cada día mentres funcione a copia en directo.",
         "ca-ES":
           "Es conserven les còpies antigues a Waitron Cloud perquè no se n’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
       },
@@ -558,32 +558,32 @@ export const ALERT_MESSAGES: Readonly<
         "eu-ES":
           "Ez da ordezko Waitron zerbitzariko kopien markatzailea aurkitu. Horregatik, kopia zaharrak ez dira ezabatzen. Kopiak normal funtzionatzen duen bitartean, Waitron egunero saiatzen da berriro.",
         "gl-ES":
-          "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres funcione a copia continua.",
+          "Consérvanse as copias antigas no servidor de reserva porque non se atopou o seu marcador. Waitron volve tentalo cada día mentres funcione a copia en directo.",
         "ca-ES":
           "Es conserven les còpies antigues al servidor de reserva perquè no s’ha trobat el marcador. Waitron ho torna a provar cada dia mentre la còpia funciona amb normalitat.",
       },
     },
   },
   "backup.stream_paused": {
-    en: "The continuous copy is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
-    es: "La copia continua está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+    en: "The live backup is paused: your backup location could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
+    es: "La copia en directo está en pausa: no se ha podido contactar con la ubicación de la copia de seguridad durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
     "eu-ES":
-      "Etengabeko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du segurtasun-kopien kokapenera konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+      "Zuzeneko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du segurtasun-kopien kokapenera konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
     "gl-ES":
-      "A copia continua está en pausa. O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco. As vendas continúan.",
+      "A copia en directo está en pausa. O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco. As vendas continúan.",
     "ca-ES":
-      "La còpia contínua està en pausa: ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
+      "La còpia en directe està en pausa: ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The continuous copy is paused. Waitron Cloud could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
-        es: "La copia continua está en pausa. No se ha podido contactar con Waitron Cloud durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
+        en: "The live backup is paused. Waitron Cloud could not be reached for so long that the box stopped copying to protect its disk. Sales continue.",
+        es: "La copia en directo está en pausa. No se ha podido contactar con Waitron Cloud durante tanto tiempo que el servidor ha dejado de copiar para proteger su disco. Las ventas continúan.",
         "eu-ES":
-          "Etengabeko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du Waitron Cloud zerbitzura konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
+          "Zuzeneko kopia eten da. Waitron zerbitzariak denbora gehiegi eman du Waitron Cloud zerbitzura konektatu ezinik eta kopia eten du diskoa babesteko. Salmentek aurrera jarraitzen dute.",
         "gl-ES":
-          "A copia continua está en pausa. O servidor leva tanto tempo sen poder acceder a Waitron Cloud que deixou de copiar para protexer o seu disco. As vendas continúan.",
+          "A copia en directo está en pausa. O servidor leva tanto tempo sen poder acceder a Waitron Cloud que deixou de copiar para protexer o seu disco. As vendas continúan.",
         "ca-ES":
-          "La còpia contínua està en pausa. Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
+          "La còpia en directe està en pausa. Ha passat tant de temps sense poder accedir a Waitron Cloud que el servidor ha deixat de copiar per protegir el disc. Les vendes continuen.",
       },
       toSpare: {
         mode: "replace",
@@ -601,29 +601,29 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_refused": {
-    en: "The continuous copy was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
-    es: "Se ha rechazado la copia continua. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
+    en: "The live backup was refused. {reason:bucket_copy_refusal} If another box replaced this one, switch this box off.",
+    es: "Se ha rechazado la copia en directo. {reason:bucket_copy_refusal} Si otro servidor sustituyó a este, apaga este servidor.",
     "eu-ES":
-      "Etengabeko kopia ukatu da. {reason:bucket_copy_refusal} Beste Waitron zerbitzari batek hau ordeztu badu, itzali hau.",
+      "Zuzeneko kopia ukatu da. {reason:bucket_copy_refusal} Beste Waitron zerbitzari batek hau ordeztu badu, itzali hau.",
     "gl-ES":
-      "Rexeitouse a copia continua. {reason:bucket_copy_refusal} Se outro servidor substituíu este, apágao.",
+      "Rexeitouse a copia en directo. {reason:bucket_copy_refusal} Se outro servidor substituíu este, apágao.",
     "ca-ES":
-      "S’ha rebutjat la còpia contínua. {reason:bucket_copy_refusal} Si un altre servidor ha substituït aquest servidor, apaga aquest servidor.",
+      "S’ha rebutjat la còpia en directe. {reason:bucket_copy_refusal} Si un altre servidor ha substituït aquest servidor, apaga aquest servidor.",
     "ca-ES-valencia":
-      "S’ha rebutjat la còpia contínua. {reason:bucket_copy_refusal} Si un altre servidor ha substituït este servidor, apaga este servidor.",
+      "S’ha rebutjat la còpia en directe. {reason:bucket_copy_refusal} Si un altre servidor ha substituït este servidor, apaga este servidor.",
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The continuous copy was refused. Another box may be writing this venue's copy to Waitron Cloud.",
-        es: "Se ha rechazado la copia continua. Puede que otro servidor esté guardando la copia de este local en Waitron Cloud.",
+        en: "The live backup was refused. Another box may be writing this venue's copy to Waitron Cloud.",
+        es: "Se ha rechazado la copia en directo. Puede que otro servidor esté guardando la copia de este local en Waitron Cloud.",
         "eu-ES":
-          "Etengabeko kopia ukatu da. Agian beste zerbitzari bat ari da lokal honen kopia Waitron Cloud zerbitzuan gordetzen.",
+          "Zuzeneko kopia ukatu da. Agian beste zerbitzari bat ari da lokal honen kopia Waitron Cloud zerbitzuan gordetzen.",
         "gl-ES":
-          "Rexeitouse a copia continua. Pode que outro servidor estea a gardar a copia deste local en Waitron Cloud.",
+          "Rexeitouse a copia en directo. Pode que outro servidor estea a gardar a copia deste local en Waitron Cloud.",
         "ca-ES":
-          "S’ha rebutjat la còpia contínua. Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
+          "S’ha rebutjat la còpia en directe. Pot ser que un altre servidor estigui desant la còpia d’aquest local a Waitron Cloud.",
         "ca-ES-valencia":
-          "S’ha rebutjat la còpia contínua. Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
+          "S’ha rebutjat la còpia en directe. Pot ser que un altre servidor estiga guardant la còpia d’este local a Waitron Cloud.",
       },
       toSpare: {
         mode: "replace",
@@ -644,16 +644,16 @@ export const ALERT_MESSAGES: Readonly<
     variants: {
       toCloud: {
         mode: "replace",
-        en: "The continuous copy has not started because the box could not use its Waitron Cloud copy settings.",
-        es: "La copia continua no se ha iniciado porque el servidor no ha podido usar los ajustes de la copia en Waitron Cloud.",
+        en: "The live backup has not started because the box could not use its Waitron Cloud copy settings.",
+        es: "La copia en directo no se ha iniciado porque el servidor no ha podido usar los ajustes de la copia en Waitron Cloud.",
         "eu-ES":
-          "Etengabeko kopia ez da hasi, zerbitzariak ezin izan dituelako Waitron Cloud zerbitzuko kopiaren ezarpenak erabili.",
+          "Zuzeneko kopia ez da hasi, zerbitzariak ezin izan dituelako Waitron Cloud zerbitzuko kopiaren ezarpenak erabili.",
         "gl-ES":
-          "A copia continua non se iniciou porque o servidor non puido usar os axustes da copia en Waitron Cloud.",
+          "A copia en directo non se iniciou porque o servidor non puido usar os axustes da copia en Waitron Cloud.",
         "ca-ES":
-          "La còpia contínua no s’ha iniciat perquè el servidor no ha pogut fer servir els ajustos de la còpia a Waitron Cloud.",
+          "La còpia en directe no s’ha iniciat perquè el servidor no ha pogut fer servir els ajustos de la còpia a Waitron Cloud.",
         "ca-ES-valencia":
-          "La còpia contínua no s’ha iniciat perquè el servidor no ha pogut usar els ajustos de la còpia en Waitron Cloud.",
+          "La còpia en directe no s’ha iniciat perquè el servidor no ha pogut usar els ajustos de la còpia en Waitron Cloud.",
       },
       toSpare: {
         mode: "replace",
@@ -711,37 +711,37 @@ export const ALERT_MESSAGES: Readonly<
     },
   },
   "backup.stream_stopped": {
-    en: "The continuous copy is stopped. New changes are not reaching it. Sales continue.{reason:bucket_copy_stop}",
-    es: "La copia continua está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.{reason:bucket_copy_stop}",
+    en: "The live backup is stopped. New changes are not reaching it. Sales continue.{reason:bucket_copy_stop}",
+    es: "La copia en directo está detenida. Los cambios nuevos no llegan a la ubicación de la copia de seguridad. Las ventas continúan.{reason:bucket_copy_stop}",
     "eu-ES":
-      "Etengabeko kopia geldituta dago. Ez zaio aldaketa berririk iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
+      "Zuzeneko kopia geldituta dago. Ez zaio aldaketa berririk iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
     "gl-ES":
-      "A copia continua está detida. Os cambios novos non chegan á localización das copias de seguridade. As vendas continúan.{reason:bucket_copy_stop}",
+      "A copia en directo está detida. Os cambios novos non chegan á localización das copias de seguridade. As vendas continúan.{reason:bucket_copy_stop}",
     "ca-ES":
-      "La còpia contínua està aturada. Els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
+      "La còpia en directe està aturada. Els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
     "ca-ES-valencia":
-      "La còpia contínua està parada. Els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
+      "La còpia en directe està parada. Els canvis nous no hi arriben. Les vendes continuen.{reason:bucket_copy_stop}",
     variants: {
       numberedKeyRequired: {
         mode: "replace",
-        en: "The continuous copy needs a new backup key.",
-        es: "La copia continua necesita una nueva clave de las copias.",
-        "eu-ES": "Etengabeko kopiak segurtasun-kopietarako gako berri bat behar du.",
-        "gl-ES": "A copia continua precisa unha nova chave de copia de seguridade.",
-        "ca-ES": "La còpia contínua necessita una clau nova de les còpies.",
+        en: "The live backup needs a new backup key.",
+        es: "La copia en directo necesita una nueva clave de las copias.",
+        "eu-ES": "Zuzeneko kopiak segurtasun-kopietarako gako berri bat behar du.",
+        "gl-ES": "A copia en directo precisa unha nova chave de copia de seguridade.",
+        "ca-ES": "La còpia en directe necessita una clau nova de les còpies.",
       },
       toCloud: {
         mode: "replace",
-        en: "The continuous copy is stopped. New changes are not reaching Waitron Cloud. Sales continue.{reason:bucket_copy_stop}",
-        es: "La copia continua está detenida. Los cambios nuevos no llegan a Waitron Cloud. Las ventas continúan.{reason:bucket_copy_stop}",
+        en: "The live backup is stopped. New changes are not reaching Waitron Cloud. Sales continue.{reason:bucket_copy_stop}",
+        es: "La copia en directo está detenida. Los cambios nuevos no llegan a Waitron Cloud. Las ventas continúan.{reason:bucket_copy_stop}",
         "eu-ES":
-          "Etengabeko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzura iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
+          "Zuzeneko kopia geldituta dago. Aldaketa berriak ez dira Waitron Cloud zerbitzura iristen. Salmentek aurrera jarraitzen dute.{reason:bucket_copy_stop}",
         "gl-ES":
-          "A copia continua está detida. Os cambios novos non chegan a Waitron Cloud. As vendas continúan.{reason:bucket_copy_stop}",
+          "A copia en directo está detida. Os cambios novos non chegan a Waitron Cloud. As vendas continúan.{reason:bucket_copy_stop}",
         "ca-ES":
-          "La còpia contínua està aturada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
+          "La còpia en directe està aturada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
         "ca-ES-valencia":
-          "La còpia contínua està parada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
+          "La còpia en directe està parada. Els canvis nous no arriben a Waitron Cloud. Les vendes continuen.{reason:bucket_copy_stop}",
       },
       toSpare: {
         mode: "replace",
@@ -2559,27 +2559,27 @@ export const ALERT_WORDS: Readonly<
   bucket_copy_settings: {
     words: {
       folder_in_use: {
-        en: "The continuous copy has not started because this folder in your backup location holds a copy Waitron cannot use.",
-        es: "La copia continua no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
+        en: "The live backup has not started because this folder in your backup location holds a copy Waitron cannot use.",
+        es: "La copia en directo no se ha iniciado porque esta carpeta de la ubicación de la copia de seguridad contiene una copia que Waitron no puede usar.",
         "eu-ES":
-          "Etengabeko kopia ez da hasi. Segurtasun-kopien kokapeneko karpeta honetan Waitronek erabili ezin duen kopia bat dago.",
+          "Zuzeneko kopia ez da hasi. Segurtasun-kopien kokapeneko karpeta honetan Waitronek erabili ezin duen kopia bat dago.",
         "gl-ES":
-          "A copia continua non se iniciou porque este cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
+          "A copia en directo non se iniciou porque este cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
         "ca-ES":
-          "La còpia contínua no s’ha iniciat perquè aquesta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+          "La còpia en directe no s’ha iniciat perquè aquesta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
         "ca-ES-valencia":
-          "La còpia contínua no s’ha iniciat perquè esta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
+          "La còpia en directe no s’ha iniciat perquè esta carpeta de la ubicació de la còpia de seguretat conté una còpia que Waitron no pot fer servir.",
       },
     },
     otherwise: {
-      en: "The continuous copy has not started because its settings could not be used safely.",
-      es: "La copia continua no se ha iniciado porque no se han podido usar sus ajustes de forma segura.",
+      en: "The live backup has not started because its settings could not be used safely.",
+      es: "La copia en directo no se ha iniciado porque no se han podido usar sus ajustes de forma segura.",
       "eu-ES":
-        "Etengabeko kopia ez da hasi, ezin izan direlako haren ezarpenak modu seguruan erabili.",
+        "Zuzeneko kopia ez da hasi, ezin izan direlako haren ezarpenak modu seguruan erabili.",
       "gl-ES":
-        "A copia continua non se iniciou porque non se puideron usar con seguridade os seus axustes.",
+        "A copia en directo non se iniciou porque non se puideron usar con seguridade os seus axustes.",
       "ca-ES":
-        "La còpia contínua no s’ha iniciat perquè no s’han pogut fer servir els seus ajustos amb seguretat.",
+        "La còpia en directe no s’ha iniciat perquè no s’han pogut fer servir els seus ajustos amb seguretat.",
     },
   },
   // These sentences extend the stopped-copy message only for a recognised reason.
@@ -2809,11 +2809,11 @@ export const ALERT_WORDS: Readonly<
         "gl-ES": "a actualización da chave de recuperación do disco do servidor de reserva",
       },
       stream: {
-        en: "the continuous copy",
-        es: "la copia continua",
-        "ca-ES": "còpia contínua",
-        "eu-ES": "etengabeko kopia",
-        "gl-ES": "a copia continua",
+        en: "the live backup",
+        es: "la copia en directo",
+        "ca-ES": "còpia en directe",
+        "eu-ES": "zuzeneko kopia",
+        "gl-ES": "a copia en directo",
       },
       "cloud.connection": {
         en: "the connection to Waitron Cloud",

@@ -57,7 +57,7 @@ export const catalanBackups = {
   "backup.destination.choice_local": "Una carpeta d’aquest servidor",
   "backup.destination.remove_cloud": "Treu Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "En desar, també s’atura la còpia contínua a Waitron Cloud.",
+    "En desar, també s’atura la còpia en directe a Waitron Cloud.",
   "backup.front.next_backup": "Pròxima còpia",
   "backup.destination.weekly": "setmanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
@@ -98,10 +98,10 @@ export const catalanBackups = {
     "Les còpies més antigues només s’obren amb els paquets anteriors al {date}.",
   "backup.front.more": "Més",
   "backup.fault.up_to_date.first": "Còpies al dia",
-  "backup.fault.copy_up_to_date.first": "Còpia contínua al dia",
+  "backup.fault.copy_up_to_date.first": "Còpia en directe al dia",
   "backup.fault.copy_up_to_date_spare.first": "Còpia al servidor de reserva al dia",
-  "backup.fault.copy_not_configured.first": "Còpia contínua sense configurar",
-  "backup.fault.copy_off.first": "Còpia contínua desactivada",
+  "backup.fault.copy_not_configured.first": "Còpia en directe sense configurar",
+  "backup.fault.copy_off.first": "Còpia en directe desactivada",
   "backup.fault.only_on_box.first": "Còpies només en aquest servidor",
   "backup.fault.none_yet.first": "Encara no hi ha còpies",
   "backup.fault.off.first": "Còpies desactivades",
@@ -121,18 +121,18 @@ export const catalanBackups = {
   "backup.fault.run_stopped.first":
     "L’última còpia de seguretat es va aturar abans d’arribar a cap destinació",
   "backup.fault.run_stopped.reason": "No s’ha desat cap còpia nova. {cause}",
-  "backup.fault.stream_starting.first": "La còpia contínua s’està iniciant",
+  "backup.fault.stream_starting.first": "La còpia en directe s’està iniciant",
   "backup.fault.stream_starting_spare.first": "La còpia al servidor de reserva s’està iniciant",
-  "backup.fault.stream_stopped.first": "La còpia contínua està aturada",
+  "backup.fault.stream_stopped.first": "La còpia en directe està aturada",
   "backup.fault.stream_stopped.reason": "Els canvis nous no hi arriben.{cause}",
   "backup.fault.stream_stopped_spare.first": "La còpia al servidor de reserva no funciona",
   "backup.fault.stream_stopped_spare.reason": "Els canvis nous no hi arriben.{cause}",
-  "backup.fault.stream_new_key.first": "La còpia contínua necessita una clau nova de les còpies",
-  "backup.fault.stream_refused.first": "S’ha rebutjat la còpia contínua",
+  "backup.fault.stream_new_key.first": "La còpia en directe necessita una clau nova de les còpies",
+  "backup.fault.stream_refused.first": "S’ha rebutjat la còpia en directe",
   "backup.fault.stream_refused.reason":
     "Un altre servidor pot estar desant la còpia d’aquest local a la mateixa ubicació de la còpia de seguretat.",
   "backup.fault.stream_refused_spare.first": "S’ha rebutjat la còpia al servidor de reserva",
-  "backup.fault.stream_settings.first": "La còpia contínua no s’ha iniciat",
+  "backup.fault.stream_settings.first": "La còpia en directe no s’ha iniciat",
   "backup.fault.stream_settings.reason":
     "No s’han pogut fer servir els seus ajustos amb seguretat.",
   "backup.fault.stream_settings_folder.reason":
@@ -152,7 +152,7 @@ export const catalanBackups = {
     "El servidor de reserva no rep les dades del restaurant",
   "backup.fault.location_refused_spare.reason":
     "Aquest servidor no hi pot contactar o el servidor de reserva el rebutja.",
-  "backup.fault.stream_paused.first": "La còpia contínua està en pausa",
+  "backup.fault.stream_paused.first": "La còpia en directe està en pausa",
   "backup.fault.stream_paused.reason":
     "Ha passat tant de temps sense poder accedir a la ubicació de la còpia de seguretat que el servidor ha deixat de copiar per protegir el disc.",
   "backup.fault.stream_paused_cloud.reason":
@@ -160,7 +160,7 @@ export const catalanBackups = {
   "backup.fault.stream_paused_spare.first": "La còpia al servidor de reserva està en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Ha passat tant de temps sense que aquest servidor hi pogués contactar que ha deixat de copiar per protegir el disc.",
-  "backup.fault.stream_behind.first": "La còpia contínua porta {minutes} minuts de retard",
+  "backup.fault.stream_behind.first": "La còpia en directe porta {minutes} minuts de retard",
   "backup.fault.stream_behind.reason": "Encara no inclou les vendes més recents.",
   "backup.fault.stream_behind_spare.first":
     "La còpia al servidor de reserva porta {seconds} segons de retard",
@@ -199,7 +199,7 @@ export const catalanBackups = {
   "backup.turn_off.explain":
     "Les còpies programades s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
   "backup.turn_off.explain_cloud":
-    "Les còpies programades i la còpia contínua a Waitron Cloud s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
+    "Les còpies programades i la còpia en directe a Waitron Cloud s’aturen. Es conserven la destinació desada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia desat.",
   "backup.turn_off.cancel": "Cancel·la",
   "backup.weekday.mon": "dl.",
   "backup.weekday.tue": "dt.",
@@ -214,7 +214,7 @@ export const catalanBackups = {
     "Només el servidor principal envia la còpia a la teva ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
     "Els ajustos desats de la ubicació de la còpia de seguretat són incomplets.",
-  "stream.status.state": "Còpia contínua",
+  "stream.status.state": "Còpia en directe",
   "stream.state.opening": "S’està iniciant",
   "stream.state.streaming": "Activada",
   "stream.paused": "En pausa",
@@ -250,7 +250,7 @@ export const catalanBackups = {
     "Fes servir només lletres sense accent, xifres, espais i símbols bàsics del teclat. No es pot fer servir la cometa simple (').",
   "stream.field.check": "Comprova aquest valor.",
   "stream.error.recovery_key_too_short":
-    "La clau de les còpies d’aquest servidor és massa curta i la còpia contínua no la pot fer servir.",
+    "La clau de les còpies d’aquest servidor és massa curta i la còpia en directe no la pot fer servir.",
   "stream.location": "Ubicació de la còpia de seguretat",
   "stream.stopped": "Aturada",
   "stream.turn_off": "Desactiva",
@@ -330,7 +330,7 @@ export const valencianBackups = {
   "backup.destination.choice_local": "Una carpeta d’este servidor",
   "backup.destination.remove_cloud": "Trau Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "En guardar, també es para la còpia contínua a Waitron Cloud.",
+    "En guardar, també es para la còpia en directe a Waitron Cloud.",
   "backup.destination.secret_keep": "Deixa-la buida per a no canviar-la.",
   "backup.destination.secret_refused":
     "El servidor no ha pogut conservar la clau d’accés secreta guardada.",
@@ -348,7 +348,7 @@ export const valencianBackups = {
   "backup.fault.run_stopped.first":
     "L’última còpia de seguretat es va parar abans d’arribar a cap destinació",
   "backup.fault.run_stopped.reason": "No s’ha guardat cap còpia nova. {cause}",
-  "backup.fault.stream_stopped.first": "La còpia contínua està parada",
+  "backup.fault.stream_stopped.first": "La còpia en directe està parada",
   "backup.fault.stream_refused.reason":
     "Un altre servidor pot estar guardant la còpia d’este local a la mateixa ubicació de la còpia de seguretat.",
   "backup.fault.stream_settings_spare.reason":
@@ -378,7 +378,7 @@ export const valencianBackups = {
   "backup.turn_off.explain":
     "Les còpies programades es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
   "backup.turn_off.explain_cloud":
-    "Les còpies programades i la còpia contínua a Waitron Cloud es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
+    "Les còpies programades i la còpia en directe a Waitron Cloud es paren. Es conserven la destinació guardada i la clau de xifratge de les còpies, i no s’esborra res del que ja s’havia guardat.",
   "stream.not_primary":
     "Només el servidor principal envia la còpia a la teua ubicació de la còpia de seguretat.",
   "stream.settings_incomplete":
@@ -393,7 +393,7 @@ export const valencianBackups = {
     "No es poden fer servir dos barres seguides ni una carpeta que es diga «.» o «..».",
   "stream.field.check": "Comprova este valor.",
   "stream.error.recovery_key_too_short":
-    "La clau de les còpies d’este servidor és massa curta i la còpia contínua no la pot fer servir.",
+    "La clau de les còpies d’este servidor és massa curta i la còpia en directe no la pot fer servir.",
   "stream.turn_off_confirm": "Vols desactivar esta còpia?",
   "stream.probe.encryption_blocked":
     "Els seus ajustos bloquegen les claus de xifratge proporcionades pel client.",

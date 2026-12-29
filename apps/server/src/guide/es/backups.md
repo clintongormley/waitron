@@ -64,17 +64,17 @@ El archivo contiene los datos de ventas y personal y solo se abre con tu clave m
 
 ## Guarda tus claves {#keys}
 
-La clave maestra, en la primera página de tu paquete de recuperación, abre los archivos de copia y las copias continuas y autoriza su restauración. También la necesitas para restaurar una copia de Waitron Cloud. Conserva el paquete con la clave maestra que necesita cada copia.
+La clave maestra, en la primera página de tu paquete de recuperación, abre los archivos de copia y las copias en directo y autoriza su restauración. También la necesitas para restaurar una copia de Waitron Cloud. Conserva el paquete con la clave maestra que necesita cada copia.
 
 Para cambiar la clave de las copias, abre **Más** en **Copias de seguridad** y entra en **Claves y comprobación**. Elige **Cambiar la clave de las copias** y escribe la clave maestra. Las copias nuevas, salvo las de Waitron Cloud, usan entonces la clave siguiente, que un servidor que hayas quitado no puede leer.
 
 Conserva las claves y los paquetes antiguos de las copias que aún guardes. Consulta [Identifícate ante la copia elegida](backup-recovery.md#proof) para saber qué necesitas al restaurar.
 
-## Copia continua en tu ubicación de la copia de seguridad {#bucket-copy}
+## Copia en directo en tu ubicación de la copia de seguridad {#bucket-copy}
 
 Demostración no ofrece esta copia.
 
-En **Copias de seguridad**, elige **Configurar** bajo **Copia continua sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios por copiar** para saber cómo de reciente es tu copia. Si pierdes el servidor, pierdes las ventas posteriores a esa copia. **Última copia confirmada** indica cuánto tiempo ha pasado desde que se hizo.
+En **Copias de seguridad**, elige **Configurar** bajo **Copia en directo sin configurar** e introduce los datos de conexión de la ubicación de la copia de seguridad. Elige **Probar** y después **Guardar y activar**. Revisa **Última copia confirmada** y **Cambios por copiar** para saber cómo de reciente es tu copia. Si pierdes el servidor, pierdes las ventas posteriores a esa copia. **Última copia confirmada** indica cuánto tiempo ha pasado desde que se hizo.
 
 Usa **Cambiar la ubicación** para actualizar la conexión. Si necesitas restaurar la copia en otro servidor, sigue [Elige tu copia](backup-recovery.md#source).
 

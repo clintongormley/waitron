@@ -252,7 +252,7 @@ Copia al registre les entrades següents, una per cada ús principal de les dade
 Substitueix el text en cursiva i afegeix el que fas fora de Waitron, com les nòmines que prepara la
 gestoria. Hi ha dos punts comuns a totes les entrades.
 
-- Waitron no xifra la base de dades al disc del servidor. Per a la còpia contínua, envia al
+- Waitron no xifra la base de dades al disc del servidor. Per a la còpia en directe, envia al
   proveïdor d’emmagatzematge una clau diferent derivada de la clau de xifratge de les còpies de
   seguretat. Xifra les còpies programades en una carpeta o en emmagatzematge fora del servidor amb la
   clau de xifratge de les còpies de seguretat. El servidor conserva aquestes claus. Accedir-hi també
@@ -440,16 +440,16 @@ altre local.
 
 - Finalitat — recuperar el local després d’una avaria i configurar un local nou a partir de
   l’actual.
-- Persones — totes les de les entrades anteriors a la còpia contínua, a cada còpia programada i a cada còpia que descarreguis. A
+- Persones — totes les de les entrades anteriors a la còpia en directe, a cada còpia programada i a cada còpia que descarreguis. A
   l’exportació de configuració, el personal actual i anterior.
-- Dades — la còpia contínua, cada còpia programada i cada còpia que descarreguis contenen tota la base de dades. L’exportació
+- Dades — la còpia en directe, cada còpia programada i cada còpia que descarreguis contenen tota la base de dades. L’exportació
   inclou cada persona de la llista de personal amb nom, correu, telèfon, rol, estat i dades
   laborals, incloses la retribució i la disponibilitat. També inclou el compte bancari del negoci, si l’has indicat. Indica qui va publicar cada versió de les cartes que està a la venda, qui va programar cadascuna de les pendents, i quan. Mai no conté PIN, contrasenyes, claus
   d’accés personals, secrets del segon factor, codis de recuperació ni vincles amb Google.
 - Destinataris — el proveïdor d’emmagatzematge de còpies, qualsevol altre proveïdor d’emmagatzematge
   fora del servidor on enviïs còpies programades, Waitron Cloud, si hi tens còpies, i qui rebi una còpia descarregada o el fitxer de configuració. Les còpies
   programades desades a **Una carpeta d’aquest servidor** es queden on sigui la carpeta.
-- Conservació — les dades esborrades de la base de dades solen quedar a la còpia contínua com a
+- Conservació — les dades esborrades de la base de dades solen quedar a la còpia en directe com a
   màxim unes quatre setmanes. Cada vegada que desa una còpia programada en una carpeta o en emmagatzematge
   fora del servidor, Waitron hi esborra les que no siguin les 7 més recents i les de més de 30 dies,
   tret que canviïs aquests valors. Després d’una restauració, les còpies anteriors es conserven
@@ -459,11 +459,11 @@ altre local.
   servidor també pot esborrar les còpies més antigues de les carpetes del disc, però mai la més
   recent de cada carpeta. Durant un temps després d’ajustar el rellotge, el servidor conserva
   algunes còpies amb data incorrecta o les esborra en últim lloc. Consulta [Estat del
-  servidor](box-status.md#free-space). Desactivar la còpia contínua o les programades deixa intactes
+  servidor](box-status.md#free-space). Desactivar la còpia en directe o les programades deixa intactes
   les còpies desades. Esborra-les al proveïdor o a la carpeta quan ja no les necessitis. Les còpies
   de Waitron Cloud no les pots esborrar tu. Per a la
   resta, _acorda el termini amb l’assessor_.
-- Seguretat — Waitron demana al proveïdor que xifri la còpia contínua amb una clau derivada de la
+- Seguretat — Waitron demana al proveïdor que xifri la còpia en directe amb una clau derivada de la
   clau de xifratge de les còpies de seguretat. El proveïdor rep la base de dades i la clau de
   xifratge. Les contrasenyes i les claus dels proveïdors també es desen xifrades dins la base de
   dades. El servidor conserva la clau de xifratge de les còpies de seguretat, amb què xifra cada
@@ -516,7 +516,7 @@ senzill. Una de les excepcions és que les dades estiguessin protegides de maner
 inintel·ligibles per a qui no hi té accés autoritzat, per exemple amb xifratge. Consulta amb
 l’assessor si l’excepció s’aplica quan també pot haver quedat exposada la clau, com en perdre una
 còpia programada i la clau de xifratge de les còpies o quan es pot haver filtrat la frase de pas
-d’una exportació de configuració. Inclou la còpia contínua en aquesta valoració. La clau de xifratge
+d’una exportació de configuració. Inclou la còpia en directe en aquesta valoració. La clau de xifratge
 deriva de la de les còpies de seguretat i el proveïdor d’emmagatzematge rep tant la base de dades
 com la clau derivada. Inclou-hi també les còpies que tinguis a Waitron Cloud, que conserva la clau que
 n’obre la base de dades. L’eina Comunica-Brecha RGPD de l’AEPD t’ajuda a decidir si informes les
@@ -609,7 +609,7 @@ d’autenticació** i la torna a configurar.
 **Pèrdua del paquet de recuperació.** Cada paquet conté la clau mestra. Per recuperar les dades
 calen la clau mestra i l’accés a una còpia. El paquet pot dir on són les teves còpies.
 No dona accés a la ubicació de la còpia de
-seguretat, però qui el tingui pot obrir qualsevol fitxer de còpia o còpia contínua a què també
+seguretat, però qui el tingui pot obrir qualsevol fitxer de còpia o còpia en directe a què també
 tingui accés. Pot desxifrar les contrasenyes i les claus que conté, incloses les d’accés a la
 ubicació de la còpia i la que protegeix els secrets del segon factor. Tria també **Restableix
 l’accés** per a cada persona que utilitza dos factors. Waitron ho rebutja per a l’únic administrador
@@ -617,7 +617,7 @@ actiu amb accés al tauler. Aquest administrador obre **Configuració del compte
 al costat d’**Aplicació d’autenticació** i la torna a configurar.
 
 Revoca les claus d’accés antigues al proveïdor d’emmagatzematge. Waitron no ho pot fer per tu. A
-**Còpies de seguretat**, obre la pàgina **Còpia contínua**, tria **Canvia la ubicació** i introdueix les claus
+**Còpies de seguretat**, obre la pàgina **Còpia en directe**, tria **Canvia la ubicació** i introdueix les claus
 noves. Les còpies programades fora del servidor tenen claus pròpies que aquesta acció no modifica.
 Si feien servir les antigues, obre també la pàgina **Còpia programada**, introdueix les
 noves a **Identificador de la clau d’accés** i **Clau d’accés secreta** i tria **Desa els canvis**.

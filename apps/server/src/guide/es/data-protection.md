@@ -267,7 +267,7 @@ entrada por cada uso. Cópialas en tu propio registro, sustituye cada parte en c
 haces fuera de Waitron, como las nóminas que lleva tu gestor. Dos hechos se aplican a todas las
 entradas, así que no se repiten en cada una:
 
-- Waitron no cifra la base de datos en el disco del servidor. Para la copia continua,
+- Waitron no cifra la base de datos en el disco del servidor. Para la copia en directo,
   envía al proveedor de almacenamiento una clave de cifrado independiente derivada de tu clave
   de cifrado de copias. Las copias programadas en una carpeta o en almacenamiento fuera del
   servidor van cifradas con la clave de cifrado de copias. El servidor guarda estas claves, así que
@@ -464,10 +464,10 @@ continua en una ubicación de la copia de seguridad tuya, también puede hacer c
 configuración para poner en marcha otro local.
 
 - Finalidad: recuperar el local tras un fallo, y preparar un local nuevo a partir de este.
-- Interesados: todas las personas de las entradas anteriores, en la copia continua, en cada
+- Interesados: todas las personas de las entradas anteriores, en la copia en directo, en cada
   copia programada y en cada copia que descargues; el personal, también el que ya no trabaja en el local, en la exportación de la
   configuración.
-- Datos: la copia continua, cada copia programada y cada copia que descargues contienen toda la base de datos. La exportación
+- Datos: la copia en directo, cada copia programada y cada copia que descargues contienen toda la base de datos. La exportación
   de la configuración contiene a cada persona de la lista del personal con su nombre, correo,
   teléfono, rol y estado, y sus datos de contrato con la tarifa de pago y la disponibilidad. También contiene la cuenta bancaria del negocio, si la has indicado. Indica quién publicó cada versión de las cartas que está a la venta, quién programó cada una de las pendientes, y cuándo. Nunca
   contiene un PIN, una contraseña, una llave de acceso, un secreto de verificación en dos pasos, un
@@ -476,7 +476,7 @@ configuración para poner en marcha otro local.
   otro almacenamiento fuera del servidor al que envíes copias programadas y Waitron Cloud, si guardas copias allí; quien reciba de ti una copia descargada o un archivo de exportación de la
   configuración. Las copias programadas guardadas en **Una carpeta de este servidor** quedan donde esté
   esa carpeta.
-- Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia continua como mucho unas cuatro semanas. Cada vez que Waitron
+- Plazo de conservación: lo que se borra de la base de datos suele seguir en la copia en directo como mucho unas cuatro semanas. Cada vez que Waitron
   guarda una copia programada en una carpeta o en almacenamiento fuera del servidor, borra de ese destino las copias que pasen de las 7 más
   recientes y las de más de 30 días, salvo que cambies esos ajustes. Después de una restauración, las copias
   anteriores a ella se conservan 90 días, o hasta que cambies cualquiera de esos dos ajustes, si lo haces antes. Si guardas copias en Waitron
@@ -485,11 +485,11 @@ configuración para poner en marcha otro local.
   al disco del servidor le quedan menos de unos 2 GB libres, o al arrancar con el disco lleno, también puede borrar sus copias más antiguas de las carpetas
   de ese disco, nunca la más reciente de cada una. Durante un tiempo después de que el servidor ponga
   su propio reloj en hora, conserva algunas de las copias fechadas con el reloj equivocado o las borra las
-  últimas (lo explica [Estado del servidor](box-status.md#free-space)). Desactivar la copia continua o las copias
+  últimas (lo explica [Estado del servidor](box-status.md#free-space)). Desactivar la copia en directo o las copias
   programadas deja lo que ya está guardado, así que bórralo en tu proveedor, o de la carpeta, cuando
   ya no lo necesites. Las copias de Waitron Cloud no puedes borrarlas tú. Todo lo demás: _fijar con
   tu asesor_.
-- Seguridad: Waitron pide al proveedor de almacenamiento que cifre la copia continua con una
+- Seguridad: Waitron pide al proveedor de almacenamiento que cifre la copia en directo con una
   clave derivada de tu clave de cifrado de copias. El proveedor recibe la base de datos y la clave de
   cifrado. Las contraseñas y claves que Waitron guarda para tus proveedores también van cifradas
   dentro de la base de datos. Cada copia programada en una carpeta o en almacenamiento fuera del servidor, y cada copia que descargues del servidor, va
@@ -542,7 +542,7 @@ que los hace ininteligibles para cualquier persona que no esté autorizada a acc
 cifrado. Si eso se mantiene cuando la clave también puede haber quedado expuesta, como con una copia
 programada cuando también se perdió la clave de cifrado de copias, o una exportación de la configuración
 cuya frase de paso puede haberse filtrado, es una pregunta para tu asesor. Incluye la copia
-continua en esa evaluación: su clave de cifrado se deriva de la clave de cifrado de copias, y el proveedor
+en directo en esa evaluación: su clave de cifrado se deriva de la clave de cifrado de copias, y el proveedor
 de almacenamiento recibe la base de datos y esa clave. Incluye también las copias que tengas en
 Waitron Cloud, que guarda la clave de su base de datos. La
 herramienta Comunica-Brecha RGPD de la AEPD te ayuda a decidir si debes comunicarlo a las personas
@@ -639,13 +639,13 @@ autenticación** y lo vuelve a configurar.
 la clave maestra. Una recuperación necesita la clave maestra junto con
 el acceso a una copia; para sustituirla, mira el final de esta sección. El paquete puede decir dónde están tus copias. No da
 acceso a tu ubicación de la copia de seguridad, pero quien lo tenga puede abrir cualquier archivo de copia de seguridad o copia
-continua a la que también pueda llegar, y desbloquear las contraseñas y claves guardadas en ella,
+en directo a la que también pueda llegar, y desbloquear las contraseñas y claves guardadas en ella,
 incluidas las claves de acceso de tu ubicación de la copia de seguridad y la clave que protege los
 secretos de la verificación en dos pasos, así que elige también **Restablecer acceso** para cada
 persona que la use. Waitron no permite **Restablecer acceso** para el único administrador activo que pueda entrar al panel,
 que en su lugar abre **Configuración de la cuenta**, elige **Desactivar** junto a **Aplicación de
 autenticación** y lo vuelve a configurar. Revoca las claves de acceso antiguas en tu proveedor de almacenamiento, algo
-que Waitron no puede hacer por ti. Después abre la página **Copia continua** en **Copias de seguridad**, elige **Cambiar la ubicación**
+que Waitron no puede hacer por ti. Después abre la página **Copia en directo** en **Copias de seguridad**, elige **Cambiar la ubicación**
 e introduce las claves nuevas. Las copias programadas en almacenamiento fuera del servidor
 conservan sus propias claves, que **Cambiar la ubicación** no cambia: si usaban las claves antiguas,
 abre también la página **Copia programada**, escribe las claves nuevas en **ID de la

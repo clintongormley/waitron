@@ -3034,23 +3034,24 @@ export const CODE_MESSAGES: Readonly<
   },
   "backup.spare_stream_active": {
     "eu-ES":
-      "Lokal honek badu ordezko Waitron zerbitzaria etengabeko kopiarako. Datuak aldi berean leku bakarrean kopia daitezke.",
-    en: "This venue already has a spare box for its continuous copy. The venue can copy its data to only one place at a time.",
-    es: "Este local ya tiene un servidor de reserva para su copia continua. Solo se pueden copiar los datos a un sitio a la vez.",
+      "Lokal honek badu ordezko Waitron zerbitzaria zuzeneko kopiarako. Datuak aldi berean leku bakarrean kopia daitezke.",
+    en: "This venue already has a spare box for its live backup. The venue can copy its data to only one place at a time.",
+    es: "Este local ya tiene un servidor de reserva para su copia en directo. Solo se pueden copiar los datos a un sitio a la vez.",
     "ca-ES":
-      "Aquest local ja té un servidor de reserva per a la còpia contínua. Només es poden copiar les dades a un lloc alhora.",
+      "Aquest local ja té un servidor de reserva per a la còpia en directe. Només es poden copiar les dades a un lloc alhora.",
     "ca-ES-valencia":
-      "Este local ja té un servidor de reserva per a la còpia contínua. Només es poden copiar les dades en un lloc alhora.",
+      "Este local ja té un servidor de reserva per a la còpia en directe. Només es poden copiar les dades en un lloc alhora.",
     "gl-ES":
-      "O local xa ten un servidor de reserva para a copia continua. Só se poden copiar os datos nun sitio á vez.",
+      "O local xa ten un servidor de reserva para a copia en directo. Só se poden copiar os datos nun sitio á vez.",
   },
   "backup.stream_config_unsafe": {
-    "eu-ES": "Etengabeko kopiak ezin du ezarpen hauetako bat dagoen moduan erabili.",
-    en: "The continuous copy cannot use one of these settings as written.",
-    es: "La copia continua no puede usar uno de estos ajustes tal como está escrito.",
-    "ca-ES": "La còpia contínua no pot fer servir un d’aquests ajustos tal com està escrit.",
-    "ca-ES-valencia": "La còpia contínua no pot fer servir un d’estos ajustos tal com està escrit.",
-    "gl-ES": "A copia continua non pode usar un destes axustes tal como está.",
+    "eu-ES": "Zuzeneko kopiak ezin du ezarpen hauetako bat dagoen moduan erabili.",
+    en: "The live backup cannot use one of these settings as written.",
+    es: "La copia en directo no puede usar uno de estos ajustes tal como está escrito.",
+    "ca-ES": "La còpia en directe no pot fer servir un d’aquests ajustos tal com està escrit.",
+    "ca-ES-valencia":
+      "La còpia en directe no pot fer servir un d’estos ajustos tal com està escrit.",
+    "gl-ES": "A copia en directo non pode usar un destes axustes tal como está.",
   },
   "backup.stream_test_failed": {
     "eu-ES": "Segurtasun-kopien kokapenak ez du proba gainditu.",
@@ -3068,23 +3069,23 @@ export const CODE_MESSAGES: Readonly<
     "gl-ES": "O servidor aínda non ten unha configuración de copias de seguridade.",
   },
   "backup.stream_not_configured": {
-    "eu-ES": "Etengabeko kopia ez dago konfiguratuta.",
-    en: "The continuous copy is not set up.",
-    es: "La copia continua no está configurada.",
-    "ca-ES": "La còpia contínua no està configurada.",
-    "gl-ES": "A copia continua non está configurada.",
+    "eu-ES": "Zuzeneko kopia ez dago konfiguratuta.",
+    en: "The live backup is not set up.",
+    es: "La copia en directo no está configurada.",
+    "ca-ES": "La còpia en directe no està configurada.",
+    "gl-ES": "A copia en directo non está configurada.",
   },
   "backup.archive_namespace_overlap": {
     "eu-ES":
-      "Biltegi honetan etengabeko kopiak eta programatutako segurtasun-kopiek elkarren karpetetan idatziko lukete.",
-    en: "The continuous copy and the scheduled backups would write into each other’s folder in this storage.",
-    es: "La copia continua y las copias programadas escribirían una en la carpeta de la otra en este almacenamiento.",
+      "Biltegi honetan zuzeneko kopiak eta programatutako segurtasun-kopiek elkarren karpetetan idatziko lukete.",
+    en: "The live backup and the scheduled backups would write into each other’s folder in this storage.",
+    es: "La copia en directo y las copias programadas escribirían una en la carpeta de la otra en este almacenamiento.",
     "ca-ES":
-      "La còpia contínua i les còpies programades escriurien cadascuna a la carpeta de l’altra en aquest emmagatzematge.",
+      "La còpia en directe i les còpies programades escriurien cadascuna a la carpeta de l’altra en aquest emmagatzematge.",
     "ca-ES-valencia":
-      "La còpia contínua i les còpies programades escriurien cada una en la carpeta de l’altra en este emmagatzematge.",
+      "La còpia en directe i les còpies programades escriurien cada una en la carpeta de l’altra en este emmagatzematge.",
     "gl-ES":
-      "Neste almacenamento, a copia continua e as copias programadas escribirían no cartafol da outra.",
+      "Neste almacenamento, a copia en directo e as copias programadas escribirían no cartafol da outra.",
   },
   "backup.archive_test_failed": {
     "eu-ES": "Biltegiak ez du proba gainditu. Ez da ezer gorde.",
@@ -3248,12 +3249,12 @@ export const CODE_MESSAGES: Readonly<
       "O servidor rexeitou a solicitude de recuperación porque non viña da páxina do seu propio panel.",
   },
   "backup.stream_settings_unreadable": {
-    "eu-ES": "Ezin dira irakurri etengabeko kopiaren ezarpen gordeak.",
-    en: "The saved settings for the continuous copy can't be read.",
-    es: "No se pueden leer los ajustes guardados de la copia continua.",
-    "ca-ES": "No s’han pogut llegir els ajustos desats de la còpia contínua.",
-    "ca-ES-valencia": "No s’han pogut llegir els ajustos guardats de la còpia contínua.",
-    "gl-ES": "Non se pode ler a configuración gardada da copia continua.",
+    "eu-ES": "Ezin dira irakurri zuzeneko kopiaren ezarpen gordeak.",
+    en: "The saved settings for the live backup can't be read.",
+    es: "No se pueden leer los ajustes guardados de la copia en directo.",
+    "ca-ES": "No s’han pogut llegir els ajustos desats de la còpia en directe.",
+    "ca-ES-valencia": "No s’han pogut llegir els ajustos guardats de la còpia en directe.",
+    "gl-ES": "Non se pode ler a configuración gardada da copia en directo.",
   },
   "backup.stream_request_failed": {
     "eu-ES": "Segurtasun-kopien kokapenera egindako eskaerak huts egin du.",
@@ -3789,15 +3790,15 @@ export const CODE_MESSAGES: Readonly<
   },
   "mirror.bucket_stream_active": {
     "eu-ES":
-      "Ezin da ordezko Waitron zerbitzaririk gehitu segurtasun-kopien kokapenerako etengabeko kopia aktibo dagoen bitartean.",
-    en: "A spare cannot be added while continuous copy to your backup location is on.",
-    es: "No se puede añadir un servidor de reserva mientras la copia continua a la ubicación de la copia de seguridad esté activada.",
+      "Ezin da ordezko Waitron zerbitzaririk gehitu segurtasun-kopien kokapenerako zuzeneko kopia aktibo dagoen bitartean.",
+    en: "A spare cannot be added while live backup to your backup location is on.",
+    es: "No se puede añadir un servidor de reserva mientras la copia en directo a la ubicación de la copia de seguridad esté activada.",
     "ca-ES":
-      "No es pot afegir un servidor de reserva mentre la còpia contínua a la ubicació de la còpia de seguretat estigui activada.",
+      "No es pot afegir un servidor de reserva mentre la còpia en directe a la ubicació de la còpia de seguretat estigui activada.",
     "ca-ES-valencia":
-      "No es pot afegir un servidor de reserva mentre la còpia contínua a la ubicació de la còpia de seguretat estiga activada.",
+      "No es pot afegir un servidor de reserva mentre la còpia en directe a la ubicació de la còpia de seguretat estiga activada.",
     "gl-ES":
-      "Non se pode engadir un servidor de reserva mentres estea activa a copia continua na túa localización das copias de seguridade.",
+      "Non se pode engadir un servidor de reserva mentres estea activa a copia en directo na túa localización das copias de seguridade.",
   },
   "mirror.clocks_apart": {
     "eu-ES":
@@ -4095,15 +4096,15 @@ export const CODE_MESSAGES: Readonly<
   },
   "box.shutdown_unavailable": {
     "eu-ES":
-      "Egiaztapen bidezko itzaltzea ez dago erabilgarri. Waitron zerbitzari nagusia behar da eta ez du segurtasun-kopiarik bidali behar Waitron Cloudera. Gordetako segurtasun-kopiek aktibo egon behar dute gutxienez helmuga batekin edo, gordetako ezarpenik ez badago, segurtasun-kopien gako zenbakiduna behar da. Lokalak beste zerbitzari bakarra izan dezake, eta nagusiarekin bat egindako ordezko bat izan behar du, nagusiaren eskura. Ezin dira batera egiaztatu ordezko zerbitzaria eta zuzeneko etengabeko kopia.",
-    en: "Checked shutdown is unavailable. It requires the main box, and that box must not send backups to Waitron Cloud. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a direct continuous copy together.",
-    es: "El apagado con comprobación no está disponible. Requiere el servidor principal, y que este no envíe copias a Waitron Cloud. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Si el local tiene otros servidores, solo puede haber uno y tiene que ser un servidor de reserva vinculado y accesible desde este servidor. El apagado con comprobación no puede verificar a la vez un servidor de reserva y una copia continua directa.",
+      "Egiaztapen bidezko itzaltzea ez dago erabilgarri. Waitron zerbitzari nagusia behar da eta ez du segurtasun-kopiarik bidali behar Waitron Cloudera. Gordetako segurtasun-kopiek aktibo egon behar dute gutxienez helmuga batekin edo, gordetako ezarpenik ez badago, segurtasun-kopien gako zenbakiduna behar da. Lokalak beste zerbitzari bakarra izan dezake, eta nagusiarekin bat egindako ordezko bat izan behar du, nagusiaren eskura. Ezin dira batera egiaztatu ordezko zerbitzaria eta segurtasun-kopien kokapenera bidalitako zuzeneko kopia.",
+    en: "Checked shutdown is unavailable. It requires the main box, and that box must not send backups to Waitron Cloud. It needs saved backups switched on with at least one destination, or a numbered backup key when there are no saved backup settings. If the venue has other boxes, there can only be one, and it must be a joined spare this box can reach. Checked shutdown cannot check a spare and a live backup to your backup location together.",
+    es: "El apagado con comprobación no está disponible. Requiere el servidor principal, y que este no envíe copias a Waitron Cloud. Necesita que las copias guardadas estén activadas y tengan al menos un destino, o una clave de copia numerada si no hay ajustes de copia guardados. Si el local tiene otros servidores, solo puede haber uno y tiene que ser un servidor de reserva vinculado y accesible desde este servidor. El apagado con comprobación no puede verificar a la vez un servidor de reserva y una copia en directo en la ubicación de la copia de seguridad.",
     "ca-ES":
-      "L’apagada amb comprovació no està disponible. Cal el servidor principal, i que no enviï còpies a Waitron Cloud. Calen còpies de seguretat activades amb almenys una destinació o, si no s’han configurat, una clau de còpia numerada. Si el local té altres servidors, només pot tenir un servidor de reserva vinculat i accessible des d’aquest servidor. L’apagada amb comprovació no pot comprovar alhora un servidor de reserva i una còpia contínua directa.",
+      "L’apagada amb comprovació no està disponible. Cal el servidor principal, i que no enviï còpies a Waitron Cloud. Calen còpies de seguretat activades amb almenys una destinació o, si no s’han configurat, una clau de còpia numerada. Si el local té altres servidors, només pot tenir un servidor de reserva vinculat i accessible des d’aquest servidor. L’apagada amb comprovació no pot comprovar alhora un servidor de reserva i una còpia en directe a la ubicació de la còpia de seguretat.",
     "ca-ES-valencia":
-      "L’apagada amb comprovació no està disponible. Cal el servidor principal, i que no envie còpies a Waitron Cloud. Calen còpies de seguretat activades amb almenys una destinació o, si no s’han configurat, una clau de còpia numerada. Si el local té altres servidors, només pot tindre un servidor de reserva vinculat i accessible des d’este servidor. L’apagada amb comprovació no pot comprovar alhora un servidor de reserva i una còpia contínua directa.",
+      "L’apagada amb comprovació no està disponible. Cal el servidor principal, i que no envie còpies a Waitron Cloud. Calen còpies de seguretat activades amb almenys una destinació o, si no s’han configurat, una clau de còpia numerada. Si el local té altres servidors, només pot tindre un servidor de reserva vinculat i accessible des d’este servidor. L’apagada amb comprovació no pot comprovar alhora un servidor de reserva i una còpia en directe a la ubicació de la còpia de seguretat.",
     "gl-ES":
-      "O apagado con comprobación non está dispoñible. Require o servidor principal, e que este non envíe copias a Waitron Cloud. Fan falta copias gardadas activadas con polo menos un destino ou, se non hai axustes de copia gardados, unha chave de copia numerada. Se o local ten outros servidores, só pode haber un e debe ser un servidor de reserva incorporado ao que este servidor poida acceder. O apagado con comprobación non pode verificar á vez un servidor de reserva e unha copia continua directa.",
+      "O apagado con comprobación non está dispoñible. Require o servidor principal, e que este non envíe copias a Waitron Cloud. Fan falta copias gardadas activadas con polo menos un destino ou, se non hai axustes de copia gardados, unha chave de copia numerada. Se o local ten outros servidores, só pode haber un e debe ser un servidor de reserva incorporado ao que este servidor poida acceder. O apagado con comprobación non pode verificar á vez un servidor de reserva e unha copia en directo na túa localización das copias de seguridade.",
   },
   "handover.stepping_down": {
     "eu-ES":

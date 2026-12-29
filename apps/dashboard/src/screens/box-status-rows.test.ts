@@ -124,7 +124,7 @@ describe("partOfAlert", () => {
     expect(partOfAlert({ area: "box", code })).toBeNull();
   });
 
-  it("includes scheduled backup faults even while the continuous copy runs", () => {
+  it("includes scheduled backup faults even while the live backup runs", () => {
     const warning = alert("backup.archive_settings_unusable", "backup");
     const { rows, other } = boxStatusRows(quietHealth(), [warning]);
     expect(row(rows, "bucket")).toMatchObject({ state: "attention", alerts: [warning] });
@@ -668,7 +668,7 @@ describe("boxStatusRows", () => {
       row(boxStatusRows(quietHealth({ stream }), []).rows, "bucket");
     expect(line({ ...base, state: "opening", lagMs: 0 })).toMatchObject({
       state: "attention",
-      line: "The continuous copy is starting",
+      line: "The live backup is starting",
       details: [],
     });
     expect(line({ ...base, state: "streaming", lagMs: 59_999 }).line).toBe(

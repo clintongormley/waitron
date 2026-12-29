@@ -78,7 +78,7 @@ export const galicianBackups = {
   "backup.destination.choice_local": "Un cartafol neste servidor",
   "backup.destination.remove_cloud": "Retira Waitron Cloud",
   "backup.destination.stop_cloud_copy":
-    "Ao gardar, tamén se detén a copia continua en Waitron Cloud.",
+    "Ao gardar, tamén se detén a copia en directo en Waitron Cloud.",
   "backup.front.next_backup": "Próxima copia",
   "backup.destination.weekly": "semanal",
   "backup.destination.choice_cloud": "Waitron Cloud",
@@ -116,10 +116,10 @@ export const galicianBackups = {
   "backup.front.pack_keep": "As copias máis antigas só se abren cos paquetes anteriores ao {date}.",
   "backup.front.more": "Máis",
   "backup.fault.up_to_date.first": "Copias ao día",
-  "backup.fault.copy_up_to_date.first": "Copia continua ao día",
+  "backup.fault.copy_up_to_date.first": "Copia en directo ao día",
   "backup.fault.copy_up_to_date_spare.first": "Copia no servidor de reserva ao día",
-  "backup.fault.copy_not_configured.first": "Copia continua sen configurar",
-  "backup.fault.copy_off.first": "Copia continua desactivada",
+  "backup.fault.copy_not_configured.first": "Copia en directo sen configurar",
+  "backup.fault.copy_off.first": "Copia en directo desactivada",
   "backup.fault.only_on_box.first": "Copias só neste servidor",
   "backup.fault.none_yet.first": "Aínda non hai copias",
   "backup.fault.off.first": "Copias desactivadas",
@@ -139,21 +139,21 @@ export const galicianBackups = {
   "backup.fault.run_stopped.first":
     "A última copia de seguridade detívose antes de chegar a ningún destino",
   "backup.fault.run_stopped.reason": "Non se gardou ningunha copia nova. {cause}",
-  "backup.fault.stream_starting.first": "Estase a iniciar a copia continua",
+  "backup.fault.stream_starting.first": "Estase a iniciar a copia en directo",
   "backup.fault.stream_starting_spare.first": "Estase a iniciar a copia no servidor de reserva",
-  "backup.fault.stream_stopped.first": "A copia continua está detida",
+  "backup.fault.stream_stopped.first": "A copia en directo está detida",
   "backup.fault.stream_stopped.reason":
     "Os cambios novos non chegan á localización das copias de seguridade.{cause}",
   "backup.fault.stream_stopped_spare.first": "A copia no servidor de reserva non funciona",
   "backup.fault.stream_stopped_spare.reason":
     "Os cambios novos non chegan ao servidor de reserva.{cause}",
   "backup.fault.stream_new_key.first":
-    "A copia continua precisa unha nova chave de copia de seguridade",
-  "backup.fault.stream_refused.first": "Rexeitouse a copia continua",
+    "A copia en directo precisa unha nova chave de copia de seguridade",
+  "backup.fault.stream_refused.first": "Rexeitouse a copia en directo",
   "backup.fault.stream_refused.reason":
     "Pode que outro servidor estea a gardar a copia deste local na mesma localización das copias de seguridade.",
   "backup.fault.stream_refused_spare.first": "Rexeitouse a copia no servidor de reserva",
-  "backup.fault.stream_settings.first": "A copia continua non se iniciou",
+  "backup.fault.stream_settings.first": "A copia en directo non se iniciou",
   "backup.fault.stream_settings.reason": "Non se puideron usar con seguridade os seus axustes.",
   "backup.fault.stream_settings_folder.reason":
     "O cartafol da localización das copias de seguridade contén unha copia que Waitron non pode usar.",
@@ -171,7 +171,7 @@ export const galicianBackups = {
   "backup.fault.location_refused_spare.first": "O servidor de reserva non recibe os datos do local",
   "backup.fault.location_refused_spare.reason":
     "Este servidor non pode contactar con el, ou o servidor de reserva rexeita este servidor.",
-  "backup.fault.stream_paused.first": "A copia continua está en pausa",
+  "backup.fault.stream_paused.first": "A copia en directo está en pausa",
   "backup.fault.stream_paused.reason":
     "O servidor leva tanto tempo sen poder acceder á localización das copias de seguridade que deixou de copiar para protexer o seu disco.",
   "backup.fault.stream_paused_cloud.reason":
@@ -179,7 +179,7 @@ export const galicianBackups = {
   "backup.fault.stream_paused_spare.first": "A copia no servidor de reserva está en pausa",
   "backup.fault.stream_paused_spare.reason":
     "Este servidor leva tanto tempo sen poder contactar co de reserva que deixou de copiar para protexer o seu disco.",
-  "backup.fault.stream_behind.first": "A copia continua leva {minutes} minutos de atraso",
+  "backup.fault.stream_behind.first": "A copia en directo leva {minutes} minutos de atraso",
   "backup.fault.stream_behind.reason": "Aínda non inclúe as vendas máis recentes.",
   "backup.fault.stream_behind_spare.first":
     "A copia no servidor de reserva leva {seconds} segundos de atraso",
@@ -218,7 +218,7 @@ export const galicianBackups = {
   "backup.turn_off.explain":
     "As copias programadas detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
   "backup.turn_off.explain_cloud":
-    "As copias programadas e a copia continua en Waitron Cloud detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
+    "As copias programadas e a copia en directo en Waitron Cloud detéñense. Consérvanse o destino gardado, a chave de cifrado e todas as copias xa gardadas.",
   "backup.turn_off.cancel": "Cancela",
   "backup.weekday.mon": "Lun",
   "backup.weekday.tue": "Mar",
@@ -233,7 +233,7 @@ export const galicianBackups = {
     "Só o servidor principal envía a copia á túa localización das copias de seguridade.",
   "stream.settings_incomplete":
     "A configuración gardada da localización das copias de seguridade está incompleta.",
-  "stream.status.state": "Copia continua",
+  "stream.status.state": "Copia en directo",
   "stream.state.opening": "Iniciando",
   "stream.state.streaming": "Activada",
   "stream.paused": "En pausa",
@@ -268,7 +268,7 @@ export const galicianBackups = {
     "Usa só letras sen acentos, cifras, espazos e símbolos básicos do teclado. Non uses comiñas simples (').",
   "stream.field.check": "Comproba este valor.",
   "stream.error.recovery_key_too_short":
-    "A chave das copias de seguridade deste servidor é demasiado curta para a copia continua.",
+    "A chave das copias de seguridade deste servidor é demasiado curta para a copia en directo.",
   "stream.location": "Localización das copias de seguridade",
   "stream.stopped": "Detida",
   "stream.turn_off": "Desactiva",

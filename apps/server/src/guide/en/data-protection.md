@@ -252,7 +252,7 @@ into your own record, replace each part in italics, and add what you do outside 
 payroll run by your accountant. Two facts apply to every entry, so they are not repeated in each
 one:
 
-- Waitron does not encrypt the database on the box's disk. For the continuous copy, it
+- Waitron does not encrypt the database on the box's disk. For the live backup, it
   sends your storage provider a separate encryption key derived from your backup encryption key. Scheduled
   backups in a folder or off-box storage are encrypted with the backup encryption key. The box keeps
   these keys, so access to the box can expose all these copies too. If you keep copies in Waitron
@@ -428,16 +428,16 @@ to the station. They record the details so the station can prepare food safely.
 own, can also make scheduled backups, and can export your setup to start another venue.
 
 - Purpose: recover the venue after a failure, and set up a new venue from this one.
-- Whose data: everyone in the entries above, in the continuous copy, each scheduled backup and each backup you download; staff,
+- Whose data: everyone in the entries above, in the live backup, each scheduled backup and each backup you download; staff,
   including former staff, in the configuration export.
-- What data: the continuous copy, each scheduled backup and each backup you download hold the whole database. The configuration
+- What data: the live backup, each scheduled backup and each backup you download hold the whole database. The configuration
   export holds every person on the staff list with their name, email, telephone, role and status,
   and their employment records with pay rate and availability. It also holds the business’s bank account, if you have entered one. It says who published each menu version on sale, who scheduled each one still waiting, and when. It never holds a PIN, password,
   passkey, two-factor secret, recovery code or Google link.
 - Who receives it: your backup storage provider, the provider of any other off-box storage you send
   scheduled backups to, and Waitron Cloud if you keep copies there; whoever you give a downloaded backup or a configuration export file to. Scheduled backups saved to
   **A folder on this box** stay wherever that folder is.
-- How long: something deleted from the database usually stays in the continuous copy no more than about four weeks. Each time Waitron stores a scheduled backup in
+- How long: something deleted from the database usually stays in the live backup no more than about four weeks. Each time Waitron stores a scheduled backup in
   a folder or off-box storage, it deletes from that place any backup beyond the newest 7 and any older than 30 days,
   unless you change those settings. After a restore, the backups made before it stay for 90 days,
   or until you change either of those two settings, if that is sooner. If you keep copies in Waitron Cloud, daily ones are deleted
@@ -449,10 +449,10 @@ own, can also make scheduled backups, and can export your setup to start another
   its disk full, the box can also delete its oldest backups in folders on that disk, never the newest in each. For a
   while after the box sets its own clock, it keeps some of the backups dated by the wrong clock or
   deletes them last ([Box status](box-status.md#free-space) explains). Turning off
-  the continuous copy or the scheduled backups leaves what is already stored, so delete it at your
+  the live backup or the scheduled backups leaves what is already stored, so delete it at your
   provider, or from the folder, when you no longer need it. You cannot delete copies in Waitron
   Cloud yourself. Anything else: _set with your adviser_.
-- Security: Waitron asks your storage provider to encrypt the continuous copy with a key derived from
+- Security: Waitron asks your storage provider to encrypt the live backup with a key derived from
   your backup encryption key. The provider receives the database and the encryption key. The passwords and
   keys Waitron keeps for your providers are also encrypted inside the database. Each scheduled
   backup in a folder or off-box storage, and each backup you download from the box, is encrypted with the backup encryption key, which
@@ -502,7 +502,7 @@ freedoms, you tell them without undue delay, in clear and plain language. One of
 this is not needed is when the affected data was protected in a way that makes it unintelligible to
 anyone not allowed to see it, such as encryption. Whether that holds when the key may have been
 exposed too, as with a scheduled backup when the backup encryption key was lost as well, or a configuration
-export whose passphrase may have leaked, is a question for your adviser. Include the continuous copy
+export whose passphrase may have leaked, is a question for your adviser. Include the live backup
 in that assessment: its encryption key is derived from the backup encryption key, and your storage provider
 receives the database and that key. Include any copies in Waitron Cloud too, as it keeps the key to
 the database in them. The AEPD's
@@ -585,12 +585,12 @@ settings**, chooses **Disable** beside **Authenticator app**, and sets it up aga
 
 **A lost recovery pack.** Every recovery pack holds the master key.
 A recovery needs the master key alongside access to a copy; to replace it, see the end of this section. The pack may say where your copies are. It does
-not give access to your backup location, but whoever has it can open any backup file or continuous copy they can also reach,
+not give access to your backup location, but whoever has it can open any backup file or live backup they can also reach,
 and unlock the passwords and keys stored in it, including your backup location's access keys and the key that
 protects two-factor secrets, so also choose **Reset login** for
 each person who uses two-factor sign-in. Waitron refuses **Reset login** for the venue's only active admin who can sign in to the dashboard, who instead opens **Account settings**, chooses **Disable** beside **Authenticator
 app**, and sets it up again. Revoke the old access keys at your storage provider, which
-Waitron cannot do for you. Then open the **Continuous copy** page in **Backups**, choose **Change location** and enter the new keys. Scheduled
+Waitron cannot do for you. Then open the **Live backup** page in **Backups**, choose **Change location** and enter the new keys. Scheduled
 backups to off-box storage keep their own keys, which **Change location** does not change: if they used the
 old keys, also open the **Scheduled backup** page, enter the new keys in **Access key ID**
 and **Secret access key**, and choose **Save changes**. Then, in **Backups**, open **More**, then **Keys and backup check**, and choose **Make a new master key**, which also changes the backup key, so new backups use a key that person does not have. A new backup key does not change the passwords and keys for your other providers,

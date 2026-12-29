@@ -125,7 +125,7 @@ export const shellEu: Record<keyof typeof shellEn, string> = {
     "Ezin izan da kopia leheneratu. Aurreko leheneratze-aukera bat gordeta badago oraindik, Waitron zerbitzaria abiaraztean gauzatuko da.",
   "shell.bucket.refused_code":
     "Ezin izan da kopia leheneratu. ({code}) Aurreko leheneratze-aukera bat gordeta badago oraindik, Waitron zerbitzaria abiaraztean gauzatuko da.",
-  "shell.bucket.unopenable": "Ezin izan da etengabeko kopia ireki.",
+  "shell.bucket.unopenable": "Ezin izan da zuzeneko kopia ireki.",
   "shell.bucket.other_version":
     "Waitronen beste bertsio batek sortu zuen segurtasun-kopiaren kokalekuko kopia. Waitron zerbitzari honetako bertsioak ezin du leheneratu.",
   "shell.remote.copy_changed": "Segurtasun-kopia aldatu egin da berrikusi duzunetik.",

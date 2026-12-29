@@ -2,14 +2,14 @@
 
 Conserva el paquet de recuperació de cada clau mestra que encara necessitis per obrir les còpies.
 
-Tria carpetes separades per a les còpies programades i per a la còpia contínua. Cap de les dues no pot ser dins de
+Tria carpetes separades per a les còpies programades i per a la còpia en directe. Cap de les dues no pot ser dins de
 l’altra. Waitron fa servir les carpetes que tries sense afegir-hi cap carpeta per al local.
 
 Un cop activades les còpies programades, tria **Fes una còpia ara** a **Còpies de seguretat** per fer una còpia a les
 destinacions desades. Consulta’n el resultat a la mateixa pàgina. La còpia compta per al límit que has triat. Si el
 límit és de dues, dues còpies manuals substitueixen les anteriors.
 
-Reserva una carpeta per a cada còpia contínua. Si Waitron t’avisa que la carpeta conté una còpia que no pot fer
+Reserva una carpeta per a cada còpia en directe. Si Waitron t’avisa que la carpeta conté una còpia que no pot fer
 servir, tria **Canvia la ubicació** i indica una altra carpeta.
 
 Pots compartir una carpeta de còpies programades entre servidors. Cadascun només esborra les seves còpies. Després d’una
@@ -99,7 +99,7 @@ al mateix contribuent.
 En un servidor nou no cal instal·lar el certificat. Accepta l’avís del navegador i tria **Uneix-te o
 recupera** a la primera pantalla. A «Uneix-te a un restaurant existent o recupera’l», tria segons on tens la còpia.
 
-Per a una còpia programada o la còpia contínua al teu emmagatzematge, tria **Restaura des de la meva ubicació de la còpia de seguretat**.
+Per a una còpia programada o la còpia en directe al teu emmagatzematge, tria **Restaura des de la meva ubicació de la còpia de seguretat**.
 Omple **Nom del contenidor**, **Regió** i **Carpeta** i introdueix les dues claus d’accés del proveïdor. Si no fas
 servir Amazon S3, indica també l’adreça d’emmagatzematge. Tria **Cerca còpies**.
 Comprova la data i, si hi ha còpies de diversos servidors, el número del servidor. Tria la còpia i
@@ -164,9 +164,9 @@ teva ubicació figura com a **Desconeguda**, el servidor no sap quan s’hi van 
 Hi poden faltar vendes i canvis recents. La restauració substitueix la base de dades d’aquest servidor.
 Perdràs les vendes i els canvis posteriors a la còpia.
 
-Si Waitron Cloud ofereix una còpia contínua més recent, tria **Fes servir la còpia contínua** per revisar-la amb la mateixa aprovació. **Enrere** et torna a la llista.
+Si Waitron Cloud ofereix una còpia en directe més recent, tria **Fes servir la còpia en directe** per revisar-la amb la mateixa aprovació. **Enrere** et torna a la llista.
 
-Per a un fitxer, si la pàgina mostra **Còpia contínua**, la còpia de la teva ubicació es va actualitzar després de crear el fitxer que has triat. Tria **Fes servir la còpia contínua** per revisar-la, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer. Si el servidor no pot
+Per a un fitxer, si la pàgina mostra **Còpia en directe**, la còpia de la teva ubicació es va actualitzar després de crear el fitxer que has triat. Tria **Fes servir la còpia en directe** per revisar-la, amb la ubicació i la clau mestra ja emplenades. **Enrere** et torna al fitxer. Si el servidor no pot
 consultar aquesta ubicació, la pàgina no n’indica res.
 
 A **Abans de restaurar**, marca cada casella només quan hagis comprovat que l’afirmació és certa.
@@ -176,7 +176,7 @@ A **Abans de restaurar**, marca cada casella només quan hagis comprovat que l�
 
 Tria **Restaura la còpia**.
 
-Si veus «Pot ser que el servidor anterior encara funcioni» en revisar una còpia contínua de Cloud, mantén apagat el servidor anterior, espera 11 minuts des de la darrera pujada i torna a triar **Revisa la còpia**.
+Si veus «Pot ser que el servidor anterior encara funcioni» en revisar una còpia en directe de Cloud, mantén apagat el servidor anterior, espera 11 minuts des de la darrera pujada i torna a triar **Revisa la còpia**.
 
 Si veus «Aquest servidor no pot restaurar aquesta còpia», **Tria una altra còpia** et torna a
 «Uneix-te a un restaurant existent o recupera’l». Per a una còpia de Waitron Cloud, et torna a la llista de
@@ -227,7 +227,7 @@ el secret. De la clau de xifratge només en mostra l’empremta.
 no repara res. Per substituir els ajustos desats, torna a triar les destinacions i aplica els canvis. Conserva les
 claus de xifratge i els fitxers de les còpies.
 
-Si la còpia contínua indica que no s’han pogut fer servir els ajustos amb seguretat, obre **Còpia contínua** a
+Si la còpia en directe indica que no s’han pogut fer servir els ajustos amb seguretat, obre **Còpia en directe** a
 **Còpies de seguretat** i tria **Canvia la ubicació**. Corregeix els camps marcats. **Prova** comprova l’accés, l’escriptura segura i el xifratge sense canviar els ajustos.
 Llegeix un fitxer de prova amb la clau correcta i comprova que no es pugui llegir amb una clau incorrecta ni sense clau.
 Si el proveïdor permet llegir el fitxer sense la clau correcta, tria un altre proveïdor.
@@ -236,7 +236,7 @@ Si el proveïdor permet llegir el fitxer sense la clau correcta, tria un altre p
 diagnosticar un error de configuració del servidor mateix. Si el problema continua, conserva les claus de xifratge i
 les còpies que ja tens.
 
-Si la còpia contínua s’atura o es rebutja, consulta el motiu i les opcions disponibles a [Còpies de
+Si la còpia en directe s’atura o es rebutja, consulta el motiu i les opcions disponibles a [Còpies de
 seguretat](backups.md#bucket-copy).
 
 Si la campana o **Estat del servidor** avisa que no s’estan eliminant les còpies antigues de la ubicació de la còpia
@@ -310,7 +310,7 @@ pàgina, veuràs la primera pantalla.
 Tria **Uneix-te o recupera** o, a «Configura aquest servidor», **Uneix-te a un restaurant o recupera’l** (**Recupera
 un restaurant** si la pàgina ha trobat un altre servidor de Waitron) i torna a començar la restauració. Si el servidor
 la rebutja, tornaràs al formulari o a «Vols restaurar aquesta còpia de seguretat?». La pàgina conserva la clau que has
-fet servir per obrir un fitxer o una còpia contínua. Torna a escriure-la quan el formulari de recuperació te la
+fet servir per obrir un fitxer o una còpia en directe. Torna a escriure-la quan el formulari de recuperació te la
 demani.
 
 Quan comença la restauració, veuràs «S’està configurant aquest servidor» i la pàgina et demanarà que la mantinguis
