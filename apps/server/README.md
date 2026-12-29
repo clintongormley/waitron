@@ -475,6 +475,24 @@ holder's name with the saved legal name, ignoring capitals, accents, dots, comma
 another company's file is read. A refused file that could be opened still answers `holder` and
 `validUntil`.
 
+`POST /management-api/fiscal-certificate/check` asks AEAT whether a certificate may file for a name
+and tax ID that need not be the saved ones (`checkCertificate`,
+`packages/fiscal-verifactu/src/certificate-check-file.ts`). No screen calls it yet. The body carries
+`legalName` and `taxId`, and `pfxBase64` and `passphrase`; without those two it checks the installed
+certificate. It has the same permission, sign-in and box rules as `read`. It saves nothing.
+
+A bad name or tax ID is refused with `venue.detail_invalid`, naming the field. In production, a tax
+ID other than the saved one is refused with `sif.identity_change_waiting`, reason `live`. Both come
+before the file is opened. Otherwise the answer is a `reason`, with a `date` when it is `expired` or
+`not_yet_valid`. `tax_id_unknown`, with `field: "taxId"`, means AEAT answered with error 4104, 4107
+or 1109. `nameBound: true` comes with `valid` for a personal tax ID outside production: the answer
+then holds for that name only.
+
+The server remembers a `valid` answer in memory for that person for 15 minutes, on a clock that a
+change of the box's time does not move (`certificate-valid-answer.ts`). It keeps the certificate's
+fingerprint, or the stored certificate's revision, the tax ID, a bound name, when AEAT answered and
+at which address. It never keeps the file or passphrase. The person's next check forgets it first.
+
 `waitron-credentials set --purpose fiscal.aeat` still writes the certificate, but it stores the
 file as given, so a file exported by macOS (40-bit RC2, or a `security` export under a passphrase outside ASCII, which plain Node cannot open) must be
 installed through the dashboard or setup instead, and it records no install. The dashboard card, the certificate alerts and the reminder emails read the latest install

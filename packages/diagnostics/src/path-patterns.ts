@@ -51,6 +51,7 @@ export const PATH_PATTERNS = [
   "/management-api/email",
   "/management-api/email/settings",
   "/management-api/email/settings/test",
+  "/management-api/fiscal-certificate/check",
   "/management-api/fiscal-certificate/read",
   "/management-api/fiscal-outbox/retry",
   "/management-api/folders/delete",

@@ -33,8 +33,6 @@ import {
   AppError,
   type NodeId,
   FALLBACK_LOCALE,
-  hasCode,
-  isAppError,
   normalizeIban,
   offeredReceiptLanguages,
   sameContentLanguages,
@@ -48,6 +46,7 @@ import { KITCHEN_TICKET_WORDS } from "./i18n/kitchen-ticket.js";
 import { configuredKitchenLanguage } from "./kitchen-language.js";
 import type { Logger } from "./logger.js";
 import { VENUE_SERVICE } from "./modules.js";
+import { checkedTaxId, legalNameRefusal } from "./tax-details-checks.js";
 import { readVenueReceiptLanguageRules } from "./venue-locale.js";
 import {
   normalizeVenueText,
@@ -469,20 +468,7 @@ export function mountVenueSettingsApi(
   taxpayerFieldRoute({
     path: "/management-api/venue-details/legal-name",
     field: "legalName",
-    check: (legalName) => {
-      try {
-        deps.fiscal.venueFields?.validateLegalName(legalName);
-        return undefined;
-      } catch (error) {
-        if (
-          !isAppError(error) ||
-          !hasCode(error, "setup.request_invalid") ||
-          error.params.field !== "legalName"
-        )
-          throw error;
-        return "fiscal_format";
-      }
-    },
+    check: (legalName) => legalNameRefusal(deps.fiscal, legalName),
     write: async (tx, { expected, value, personId }) =>
       (await renameTaxpayer(tx, { expected, legalName: value, personId })).renamed,
   });
@@ -517,13 +503,10 @@ export function mountVenueSettingsApi(
         const current = withTaxpayer(await readTaxpayer(tx));
         if (expected !== current.taxId)
           throw new AppError("venue.detail_changed", { field: "taxId" });
-        const checked = getCountryPack(current.country)?.taxIdentifier?.validate(value);
-        if (!checked?.valid || checked.normalized === expected)
-          throw new AppError("venue.detail_invalid", {
-            field: "taxId",
-            reason: !value ? "required" : checked?.valid ? "unchanged" : "invalid",
-          });
-        return { operatorId, taxId: checked.normalized, expected };
+        const taxId = checkedTaxId(value, current.country);
+        if (taxId === expected)
+          throw new AppError("venue.detail_invalid", { field: "taxId", reason: "unchanged" });
+        return { operatorId, taxId, expected };
       });
       if (!access || !changeId)
         throw new AppError("sif.identity_change_waiting", { reason: "live" });

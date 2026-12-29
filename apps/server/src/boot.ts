@@ -300,6 +300,7 @@ import { paidMailReaders, paidMailResume, type PaidMailRetryDeps } from "./paid-
 import { SERVER_SETTINGS_KEYS } from "./mail-settings.js";
 import { mountEmailSettingsApi } from "./email-settings-api.js";
 import { mountFiscalCertificateApi } from "./fiscal-certificate-api.js";
+import { mountTaxDetailsApi } from "./tax-details-api.js";
 import { createMailpitClient } from "./mailpit-client.js";
 import { mountSetupCloudResult } from "./setup-cloud-result.js";
 import { createSetupOperationStore } from "./setup-operation.js";
@@ -2531,6 +2532,21 @@ async function bootServer(
     },
     log,
   );
+  const practiceCertificate = () =>
+    isPreparationBox(config) && holders.singletonRole.current === "primary";
+  mountTaxDetailsApi(
+    app,
+    {
+      db,
+      ring,
+      fiscal: enabledFiscal,
+      nodeId: tradingContext.nodeId,
+      environment: config.environment,
+      mayUseCertificate: () => filesRecords() || practiceCertificate(),
+      now,
+    },
+    log,
+  );
   if (enabledFiscal.certificate !== undefined) {
     mountFiscalCertificateApi(
       app,
@@ -2541,7 +2557,7 @@ async function bootServer(
         nodeId: tradingContext.nodeId,
         environment: config.environment,
         filing: filesRecords,
-        practice: () => isPreparationBox(config) && holders.singletonRole.current === "primary",
+        practice: practiceCertificate,
         now,
       },
       log,
