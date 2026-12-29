@@ -408,7 +408,6 @@ _Formerly A2 and B1._ Detail: [backlog/setup.md](backlog/setup.md).
 
 - **A2523. Manage each department on one page.** Put online ordering on the
   department’s tabs.
-  Let guests choose which department to collect from and keep that choice through payment.
   [Plan](superpowers/plans/2026-12-27-d-a2523-department-page.md)
 
 - **A1512. Send the venue's opening hours to Google (owner, 2026-11-11; was SP19).** The hours and
