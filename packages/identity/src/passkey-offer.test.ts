@@ -1,9 +1,17 @@
-import { withOutsideDashboard } from "./management-session.js";
+import {
+  resolveManagementSession,
+  startManagementSession,
+  withOutsideDashboard,
+} from "./management-session.js";
 import { CORE_MIGRATIONS, withTransaction, webauthnCredentials } from "@waitron/db";
 import type { Transaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
-import { describe, expect, it } from "vitest";
-import { markPasskeyOffered, shouldOfferPasskey } from "./passkey-offer.js";
+import { describe, expect, it, vi } from "vitest";
+import {
+  freshOutsidePasskeyOffer,
+  markPasskeyOffered,
+  shouldOfferPasskey,
+} from "./passkey-offer.js";
 import { seedPerson } from "../test/fixtures.js";
 
 const suite = useVenueDb({
@@ -79,4 +87,39 @@ it("settles the offer independently at each outside address and locally", async 
   await settle();
   expect(await withOutsideDashboard("a.example.org", offer)).toBe(false);
   expect(await withOutsideDashboard("c.example.org", offer)).toBe(true);
+});
+
+it("offers a passkey for the first fifteen minutes after outside sign-in", async () => {
+  const personId = await seedPerson(suite.db, "manager");
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    const start = Date.now();
+    const address = "staff.example.org";
+    const { token } = await withOutsideDashboard(address, () =>
+      run((tx) => startManagementSession(tx, { personId, method: "password" })),
+    );
+    const offer = () => run((tx) => freshOutsidePasskeyOffer(tx, token));
+    expect(await offer()).toBe(false);
+    vi.setSystemTime(start + 899_999);
+    expect(await withOutsideDashboard(address, offer)).toBe(true);
+    vi.setSystemTime(start + 900_000);
+    expect(await withOutsideDashboard(address, offer)).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("offers again after a reset until the person settles the offer", async () => {
+  const personId = await seedPerson(suite.db, "manager");
+  await withOutsideDashboard("staff.example.org", async () => {
+    await run((tx) => markPasskeyOffered(tx, { personId }));
+    const { token } = await run((tx) =>
+      startManagementSession(tx, { personId, method: "password", resetPasskeyOffer: true }),
+    );
+    const offer = () => run((tx) => freshOutsidePasskeyOffer(tx, token));
+    expect(await offer()).toBe("reset");
+    const session = await run((tx) => resolveManagementSession(tx, token));
+    await run((tx) => markPasskeyOffered(tx, session));
+    expect(await offer()).toBe(false);
+  });
 });
