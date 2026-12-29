@@ -86,16 +86,6 @@ export class CloudServicesScreen extends LitElement {
     copyRowStyles,
     serviceRowStyles,
     css`
-      :host {
-        display: block;
-      }
-      h2 {
-        font-size: var(--wt-font-size-md);
-        margin: var(--wt-space-5) 0 0;
-      }
-      h1 + [data-first-read-failed] {
-        margin-block-end: var(--wt-space-3);
-      }
       .page,
       h1 + [data-first-read-failed],
       wt-card,
@@ -637,6 +627,7 @@ export class CloudServicesScreen extends LitElement {
             this.status = status;
           },
         )
+        // Only the opening read takes focus: a background read fails again on every retry.
         .catch(() => (opening ? this.#focusError(generation, true) : undefined))
     );
   }
@@ -682,6 +673,7 @@ export class CloudServicesScreen extends LitElement {
     this.#watchBilling();
   }
   #watchBilling() {
+    // A detached screen's last update must not start a watch nobody releases.
     if (!this.isConnected) return;
     // An unchanged key returns early: `watch` would replace the slot and read again.
     const key = readsBilling(this.status)
@@ -707,12 +699,16 @@ export class CloudServicesScreen extends LitElement {
     this.#billingKey = undefined;
     this.billing = undefined;
   }
+  #checkingStatus = false;
   protected override updated() {
     clearTimeout(this.#clock);
-    if (this.isConnected && this.status?.state === "complete")
+    if (!this.#checkingStatus && this.isConnected && this.status?.state === "complete")
       this.#clock = setTimeout(async () => {
-        if (!this.busy && this.status?.installation?.state === "pending")
+        if (!this.busy && this.status?.installation?.state === "pending") {
+          this.#checkingStatus = true;
           await this.#watchStatus(false, this.api.background);
+          this.#checkingStatus = false;
+        }
         this.requestUpdate();
       }, 1000);
   }
@@ -1030,6 +1026,7 @@ export class CloudServicesScreen extends LitElement {
       ${cloudRefusalAction(this.actionFailure, this.canManageMenus, this.permissionContinuation)}`;
   }
   override render() {
+    // One heading for both views, so a successful Try again can still move focus to it.
     return html`<h1>${t("nav.cloud")}</h1>
       ${this.status ? this.#detailNotice() : nothing}
       ${this.status ? this.#renderStatus(this.status) : this.#renderStatusRead()}`;
