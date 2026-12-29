@@ -59,7 +59,7 @@ import "./errors.js";
  * with no sale. A Remove sent again under its
  * submission id is answered as it was the first time. One naming a discount the bill no longer
  * holds, sent against an older revision, is `working_order.out_of_date`, so the till reads again; so is
- * one {@link removableDiscounts} bars off the table.
+ * one given since the reopening once {@link removableDiscounts} bars it off the table.
  * A Remove that would take another held discount past its limit needs an approver's PIN, as the
  * comp window's discount would (`adjustment.approval_required`, naming those discounts).
  */
@@ -184,13 +184,15 @@ async function planRemoval(tx: Transaction, ask: RemoveAsk) {
     if (elsewhere !== undefined || revision === expectedRevision) throw invalid("discountId");
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
-  const offTable = (await readBillsOffTable(tx, [orderId])).has(orderId);
-  const fixed = offTable && !(await removableDiscounts(tx, orderId)).includes(discountId);
-  if (fixed || revision !== expectedRevision) {
+  const named = bill!.held.get(discountId)!;
+  const refundedSince =
+    named.reappliesAdjustmentId === null &&
+    (await readBillsOffTable(tx, [orderId])).has(orderId) &&
+    !(await removableDiscounts(tx, orderId)).includes(discountId);
+  if (refundedSince || revision !== expectedRevision) {
     throw new AppError("working_order.out_of_date", { workingOrderId: orderId, revision });
   }
   await requireOrderBillEditor(tx, orderId, { operatorId: personId, expectedEdit });
-  const named = bill!.held.get(discountId)!;
   const gone = new Set(
     [...bill!.held.values()]
       .filter((row) => row.givenTogether === named.givenTogether)

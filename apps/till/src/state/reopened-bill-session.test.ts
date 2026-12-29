@@ -8,7 +8,13 @@ beforeEach(() => {
   resetBox();
   vi.useFakeTimers();
 });
-afterEach(() => vi.useRealTimers());
+let session: ReopenedBillSession | undefined;
+let connection: ReturnType<typeof liveConnectionFixture>["connection"] | undefined;
+afterEach(() => {
+  session?.stop();
+  connection?.stop();
+  vi.useRealTimers();
+});
 
 const settle = () => vi.advanceTimersByTimeAsync(0);
 
@@ -16,8 +22,9 @@ it("reads every 5 seconds after a failed read until one succeeds, while the box'
   const api = boxApi();
   const reads = api.getBillReopening!;
   const live = liveConnectionFixture();
+  connection = live.connection;
   live.ready();
-  const session = new ReopenedBillSession(ID, api as unknown as TillApi, live.connection, {
+  session = new ReopenedBillSession(ID, api as unknown as TillApi, connection, {
     changed() {},
     left() {},
   });
@@ -39,7 +46,4 @@ it("reads every 5 seconds after a failed read until one succeeds, while the box'
   live.keepalive();
   await vi.advanceTimersByTimeAsync(20_000);
   expect(reads).toHaveBeenCalledTimes(3);
-
-  session.stop();
-  live.connection.stop();
 });

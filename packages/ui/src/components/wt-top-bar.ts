@@ -78,12 +78,17 @@ export class WtTopBar extends LitElement {
       .subtitle:has(span) {
         display: flex;
         justify-content: center;
-        white-space-collapse: preserve;
       }
 
       .subtitle > * {
         overflow: hidden;
         text-overflow: ellipsis;
+      }
+
+      /* An invisible character keeps the space where the two parts meet. */
+      .subtitle > :first-child::after,
+      .subtitle > :last-child::before {
+        content: "\\2060";
       }
 
       .subtitle > :last-child {
