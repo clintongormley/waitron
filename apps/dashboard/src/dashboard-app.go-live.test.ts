@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { userEvent } from "vitest/browser";
-import type { WtToast } from "@waitron/ui";
+import type { WtButton, WtToast } from "@waitron/ui";
 import type { DashboardApi } from "./api/client.js";
 import type { AlertView } from "./api/servers-api.js";
 import { DashboardApp } from "./dashboard-app.js";
@@ -120,6 +120,71 @@ it("opens the tax details' window from Change, with the saved details", async ()
       .querySelector("vf-go-live-certificate-row")!
       .shadowRoot!.querySelector("dashboard-aeat-certificate-dialog");
   await vi.waitFor(() => expect(window()?.taxWindow?.saved).toEqual(issuer));
+});
+
+const openedWindow = (goLive: () => ShadowRoot | null | undefined) =>
+  goLive()
+    ?.querySelector("vf-go-live-certificate-row")
+    ?.shadowRoot!.querySelector("dashboard-aeat-certificate-dialog")?.shadowRoot;
+
+it("shows a name saved on the page in the Dashboard's header too", async () => {
+  let name = "Casa Delgado S.L.";
+  const { find, goLive } = await mount(
+    "/go-live",
+    { modules: ["fiscal-verifactu"] },
+    {
+      getMe: async () => me({ modules: ["fiscal-verifactu"], venueName: name }),
+      getGoLivePage: async () => ({ ...goLivePage, legalName: name }),
+      getVenueDetails: async () => ({ issuer: { legalName: name, taxId: goLivePage.taxId } }),
+      saveTaxDetails: async ({ legalName }: { legalName: string }) => {
+        name = legalName;
+      },
+    },
+  );
+  const header = () => find("[data-test=venue-name]")!.textContent;
+  await vi.waitFor(() => expect(goLive()?.querySelector("[data-test=go-live]")).toBeTruthy());
+  expect(header()).toBe("Casa Delgado S.L.");
+  goLive()!.querySelector<HTMLElement>("[data-test=change-tax-details]")!.click();
+  const field = () => openedWindow(goLive)?.querySelector("[name=legalName]");
+  await vi.waitFor(() => expect(field()).toBeTruthy());
+  const detail = { value: "Nueva S.L." };
+  field()!.dispatchEvent(new CustomEvent("wt-change", { detail, bubbles: true, composed: true }));
+  const save = () => openedWindow(goLive)!.querySelector<WtButton>("[data-test=certificate-save]")!;
+  await vi.waitFor(() => expect(save().disabled).toBe(false));
+  save().click();
+  await vi.waitFor(() => expect(header()).toBe("Nueva S.L."));
+  await vi.waitFor(() =>
+    expect(goLive()!.querySelector(".business")!.textContent).toBe("Nueva S.L."),
+  );
+});
+
+it("comes back to the certificate's window after a sign-in that starts the page again", async () => {
+  const without = EVERY_RIGHT.filter((right) => right !== "system.manage");
+  let permissions = without;
+  const getGoLivePage = vi.fn(async () => goLivePage);
+  const { find, goLive } = await mount(
+    "/go-live",
+    {},
+    {
+      getMe: async () => me({ modules: ["fiscal-verifactu"], permissions }),
+      getVenueDetails: async () => ({ issuer: goLivePage }),
+      getGoLivePage,
+    },
+  );
+  const row = () => goLive()?.querySelector("vf-go-live-certificate-row");
+  const replace = () =>
+    row()?.shadowRoot!.querySelector<HTMLElement>("[data-test=certificate-replace]");
+  await vi.waitFor(() => expect(replace()).toBeTruthy());
+  const before = row();
+  replace()!.click();
+  const signIn = () => find("[data-test=permission-sign-in] dashboard-login-screen");
+  await vi.waitFor(() => expect(signIn()).not.toBeNull());
+  expect(openedWindow(goLive)).toBeUndefined();
+  permissions = EVERY_RIGHT;
+  signIn()!.dispatchEvent(new CustomEvent("logged-in", { detail: {}, bubbles: true }));
+  await vi.waitFor(() => expect(openedWindow(goLive)?.querySelector("wt-file-input")).toBeTruthy());
+  expect(row()).not.toBe(before);
+  expect(getGoLivePage).toHaveBeenLastCalledWith(false);
 });
 
 it("asks before the browser's Back leaves a filled-in form, and Discard leaves", async () => {

@@ -141,7 +141,9 @@ export class GoLiveCertificateRowElement extends LitElement implements GoLiveCer
     this.opening = true;
     try {
       const window = await this.taxWindow();
-      if (this.isConnected) this.dialog = { card, window, details, edits };
+      if (!this.isConnected) return;
+      this.dialog = { card, window, details, edits };
+      this.view.opened();
     } catch (error) {
       if (this.isConnected) this.view.openFailed(error);
     } finally {

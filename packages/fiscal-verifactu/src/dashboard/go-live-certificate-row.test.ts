@@ -87,6 +87,7 @@ async function draw(
     installed: false,
     readAgain,
     openFailed,
+    opened: () => {},
     ...over,
   };
   let main = true;

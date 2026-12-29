@@ -197,6 +197,8 @@ export class GoLiveScreen extends LitElement {
   /** Why going live cannot start: above the form's buttons, or alone where there is no form. After a
    * run, why the way back did not work. */
   @state() private refused?: GoLiveError;
+  /** The `refused` that says why the window did not open. */
+  #notOpened?: GoLiveError;
   @state() private clocks?: { box: number; at: number };
   @state() private timeState?: "signed-out" | "both" | "box" | "different";
   @state() private clockError?: () => string;
@@ -320,8 +322,9 @@ export class GoLiveScreen extends LitElement {
     if (!retried && generation === this.#generation) await this.#focusHeading();
   }
 
-  /** `pressed`: Go live was pressed and its answer lost, so this asks what became of it. */
-  async #read(pressed = false, answer?: GoLivePage, reread = false): Promise<void> {
+  /** `pressed`: Go live was pressed and its answer lost, so this asks what became of it. `reread`:
+   * why the page reads again without being opened. */
+  async #read(pressed = false, answer?: GoLivePage, reread?: "press" | "window"): Promise<void> {
     const generation = this.#generation;
     try {
       const run = await this.api.getGoLive();
@@ -380,7 +383,10 @@ export class GoLiveScreen extends LitElement {
       if (this.#cause(refused).action === "sign_in_administrator") {
         this.form = undefined;
         this.refused = refused;
-      } else if (!this.form) this.failedRead = { error };
+      } else if (!this.form || reread === "window") {
+        this.form = undefined;
+        this.failedRead = { error };
+      }
     }
   }
 
@@ -521,24 +527,24 @@ export class GoLiveScreen extends LitElement {
       // The person closed the sign-in that the press asked for.
       if (cancelled) return;
       this.refused = asRefusal(error);
-      if (paramsOf(error)?.reason === "details_changed") await this.#readAgain(false);
+      if (paramsOf(error)?.reason === "details_changed") await this.#readAgain();
     }
   }
 
   /** The details may have changed, so nobody has agreed to what is drawn next. Where they cannot be
-   * read the old ones stay drawn, and the box refuses them again. */
-  async #readAgain(installed: boolean): Promise<void> {
+   * read after a refused press the old ones stay drawn, and the box refuses them again. */
+  async #readAgain(afterWindow?: { installed: boolean }): Promise<void> {
     const generation = this.#generation;
     this.understood = false;
     this.installed = false;
     this.#feedback.reset();
     this.#scope?.changed();
     this.busy = true;
-    await this.#read(false, undefined, true);
+    await this.#read(false, undefined, afterWindow ? "window" : "press");
     if (generation !== this.#generation) return;
     this.busy = false;
-    this.installed = installed;
-    if (!this.form) await this.#focusHeading();
+    this.installed = !!afterWindow?.installed;
+    if (afterWindow || !this.form) await this.#focusHeading();
     await this.updateComplete;
   }
 
@@ -831,10 +837,13 @@ export class GoLiveScreen extends LitElement {
       readAgain: (installed) => {
         this.refused = undefined;
         this.clockError = undefined;
-        return this.#readAgain(installed);
+        return this.#readAgain({ installed });
       },
       openFailed: (error) => {
-        this.refused = asRefusal(error);
+        this.refused = this.#notOpened = asRefusal(error);
+      },
+      opened: () => {
+        if (this.refused === this.#notOpened) this.refused = undefined;
       },
     };
   }

@@ -2234,6 +2234,7 @@ export class DashboardApp extends LitElement {
         permissionContinuation: this.#permissionContinuation,
         localeSelected: (event) => void this.#onLocaleSelected(event),
         cancelled: () => void this.#leaveGoLive(false),
+        identityChanged: () => void this.#rereadVenueName(),
         done: (event) => void this.#leaveGoLive(true, event.detail),
       });
     return html`

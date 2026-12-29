@@ -501,10 +501,13 @@ export interface GoLiveCertificateRowState {
   /** What `readAgain` was last given, until the page is next pressed. */
   installed: boolean;
   /** The window closed and the saved details may have changed; `installed` says whether a Save put
-   * in a certificate. Settles once the answer is drawn: the focus is then given back. */
+   * in a certificate. Settles once the answer is drawn, with the focus on the heading if it was
+   * lost: a button that is still there then takes it. */
   readAgain(installed: boolean): Promise<void>;
   /** The window could not be opened. */
   openFailed(error: unknown): void;
+  /** The window is open. */
+  opened(): void;
 }
 
 /** The certificate's row and the window for the tax details and the certificate. Keep it in one

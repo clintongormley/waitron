@@ -60,6 +60,7 @@ export function goLivePage(page: {
   permissionContinuation: DashboardPermissionContinuation;
   localeSelected: (event: CustomEvent<{ code: string }>) => void;
   cancelled: () => void;
+  identityChanged: () => void;
   done: (event: CustomEvent<Promise<void> | undefined>) => void;
 }): TemplateResult {
   return html`<div class="login-page" @wt-locale-selected=${page.localeSelected}>
@@ -73,6 +74,7 @@ export function goLivePage(page: {
         .venueName=${page.venueName}
         .permissionContinuation=${page.permissionContinuation}
         @go-live-cancelled=${page.cancelled}
+        @venue-identity-changed=${page.identityChanged}
         @go-live-done=${page.done}
       ></dashboard-go-live>
     </main>
