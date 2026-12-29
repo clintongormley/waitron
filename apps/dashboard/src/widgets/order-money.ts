@@ -485,9 +485,11 @@ export function orderPayments(detail: OrderDetailDto, date: (value: string) => s
   const tenderRows = detail.tenders.map((tender) => {
     if (tender.method === "deferred")
       return html`<li>${t("orders.detail.deferred_payment")} ${money(tender.amount)}</li>`;
-    if (detail.payments.length)
-      return tender.refunds?.map((refund) => html`<li>${refundLine(tender.method, refund)}</li>`);
     const method = tender.method === "cash" ? t("orders.detail.cash") : t("orders.detail.card");
+    if (detail.payments.length)
+      return tender.refunds?.map(
+        (refund) => html`<li>${method}${refundLine(tender.method, refund)}</li>`,
+      );
     return html`<li>
       ${method} ${money(tender.amount)} ·
       ${label("orders.detail.tip", { amount: money(tender.tip) })}${tender.refunds?.map((refund) => refundLine(tender.method, refund))}
@@ -496,8 +498,8 @@ export function orderPayments(detail: OrderDetailDto, date: (value: string) => s
   return html`<section>
     <h3>${t("orders.detail.payments")}</h3>
     <ul>
-      ${tenderRows}
       ${detail.payments.map((payment) => html`<li>${t(PAYMENT_METHODS[payment.method] ?? "orders.detail.card")} ${money(payment.applied)} · ${label("orders.detail.tip", { amount: money(payment.tip) })} · ${stateLabel(payment.state, PAYMENT_STATES)} · ${detail.row.saleId ? nothing : t("orders.detail.before_invoice") + " · "}${date(payment.createdAt)}${paymentNote(payment.note, currentLocale())}${payment.refunds.map((refund) => refundLine(payment.method, refund))}</li>`)}
+      ${tenderRows}
     </ul>
   </section>`;
 }

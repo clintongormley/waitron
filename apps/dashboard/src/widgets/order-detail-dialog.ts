@@ -242,7 +242,9 @@ export class OrderDetailDialog extends LitElement {
   readonly #unanswered = new Map<string, Extract<orderMoney.Settlement, { paymentId: string }>>();
 
   private get unanswered() {
-    return this.orderId && this.balance ? this.#unanswered.get(this.orderId) : undefined;
+    return this.orderId && this.balance && this.detail?.row.status === "paid"
+      ? this.#unanswered.get(this.orderId)
+      : undefined;
   }
 
   #balanceChanged(refund = true, code = "bill.overpaid_changed", tip = false) {
@@ -588,7 +590,10 @@ export class OrderDetailDialog extends LitElement {
         this.failure = null;
         this.detail = detail;
         this.#syncReread();
-        const reopened = detail.row.status === "open" && detail.row.saleId;
+        const reopened =
+          detail.row.status === "open" &&
+          detail.row.saleId &&
+          !detail.tenders.some((tender) => tender.method === "deferred");
         if (detail.row.kind !== "bill" || (detail.row.status !== "paid" && !reopened)) {
           this.#clearMoney();
           return;

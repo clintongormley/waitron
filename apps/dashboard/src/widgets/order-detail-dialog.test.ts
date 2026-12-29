@@ -262,6 +262,12 @@ it("shows the bill's items, invoices, payments, party, departure and copies", as
   const api = {
     getOrder: vi.fn().mockResolvedValue({
       ...detail,
+      tenders: [
+        {
+          ...detail.tenders[0]!,
+          refunds: [{ ...detail.payments[0]!.refunds[0]!, method: "cash", reason: "Cold soup" }],
+        },
+      ],
       payments: [
         ...detail.payments,
         { ...detail.payments[0]!, method: "cash", applied: "10.00", tip: "1.00", refunds: [] },
@@ -292,6 +298,11 @@ it("shows the bill's items, invoices, payments, party, departure and copies", as
     "Bar printer",
   ])
     expect(words).toContain(value);
+  expect(
+    [...el.shadowRoot!.querySelectorAll("li")].some(
+      (row) => row.textContent?.includes("Cash") && row.textContent.includes("Cold soup"),
+    ),
+  ).toBe(true);
   expect(api.getOrder).toHaveBeenCalledWith("bill-1");
 });
 
@@ -658,6 +669,27 @@ it("keeps the historical declaration block off an unsent line", async () => {
   });
   await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
   expect(el.shadowRoot!.querySelector("[data-sent-nutrition]")).toBeNull();
+});
+
+it("keeps the deferred amount on a reopened bill beside its actual payment", async () => {
+  setLocale("en-GB");
+  const order = {
+    ...detail,
+    row: { ...detail.row, status: "open" },
+    tenders: [{ method: "deferred", amount: "25.00", tip: "0.00" }],
+  };
+  const api = {
+    liveData: new LiveData(),
+    getOrder: async () => order,
+    getOrderMoney: async () => ({ ...paidOrder().balance, received: "30.00", payments: [] }),
+  } as unknown as DashboardApi;
+  const { el } = await mountWidget<OrderDetailDialog>("dashboard-order-detail-dialog", {
+    api,
+    orderId: "bill-1",
+  });
+  await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("Soup"));
+  expect(el.shadowRoot!.textContent).toContain("Deferred payment €25.00");
+  expect(el.shadowRoot!.textContent).toContain("Card €5.00");
 });
 
 it("names a deferred closure as still to be paid, with no card and no tip", async () => {
@@ -1601,7 +1633,7 @@ it("starts a paid bill with its balance and one payment history and clears both 
     getOrder: async (id: string) =>
       id === "bill-1"
         ? { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, status: "paid" } }
-        : { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, id } },
+        : { ...detail, timeZone: "Europe/Madrid", row: { ...detail.row, id, saleId: null } },
     getOrderMoney: async (id: string) => {
       const { balance } = paidOrder();
       const card = balance.payments[0]!;
@@ -1670,6 +1702,7 @@ it("starts a paid bill with its balance and one payment history and clears both 
   expect(root.textContent).not.toContain("Wrong card");
   el.orderId = "bill-2";
   await expect.poll(() => root.textContent).toContain("Wrong card");
+  expect(root.textContent).toContain("Paid before the invoice");
   expect(root.querySelector("[data-pay-balance], [data-history]")).toBeNull();
 });
 
