@@ -350,13 +350,19 @@ it("shows the largest disk uses first on full-disk starts and resets only", asyn
     .locator("dl dd")
     .evaluateAll((cells) => cells.map((cell) => cell.clientHeight));
   expect(new Set(heights).size).toBe(1);
+  await page.goto("https://box.example/?box-language=ca-ES-valencia");
+  const labels = await page.locator("dl dt").allTextContents();
+  for (const key of ["restaurant", "backups"] as const) {
+    expect.soft(labels).not.toContain(START_FAILURE_FRAME_WORDS["ca-ES"][key]);
+    expect.soft(labels).toContain(START_FAILURE_FRAME_WORDS["ca-ES-valencia"][key]);
+  }
   const box = { roots: deps.box.roots, baseEnv: { WAITRON_LOCAL_BACKUPS_DIR: dir } };
   serve(startOf({ ...deps, box }));
   await page.goto("https://box.example/");
   expect(await page.locator("dl dd").last().textContent()).toBe("10 kB");
   serve(startOf({ ...deps, box: { ...box, baseEnv: {} } }));
   await page.reload();
-  expect(await page.locator("dl dd").last().textContent()).toBe("—");
+  expect(await page.locator("dl dd").allTextContents()).toEqual(["50 kB", "30 kB", "20 kB"]);
   serve(startOf({ ...deps, box: { roots, baseEnv: {} } }));
   await page.reload();
   expect(await page.locator("dl").count()).toBe(0);

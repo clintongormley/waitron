@@ -37,7 +37,8 @@ export async function spaceUsed(
     [words.backups, backupDirs.length ? usage.backupsBytes : null],
   ];
   const rows = sizes
-    .sort((a, b) => (b[1] ?? -1) - (a[1] ?? -1))
+    .filter((row): row is [string, number] => row[1] != null)
+    .sort((a, b) => b[1] - a[1])
     .map(([label, bytes]) => `<dt>${escapeHtml(label)}</dt><dd>${formatBytes(bytes, locale)}</dd>`)
     .join("");
   return `<h2>${escapeHtml(words.uses)}</h2><dl class="sizes">${rows}</dl>`;

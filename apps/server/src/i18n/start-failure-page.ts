@@ -73,6 +73,8 @@ export const START_FAILURE_FRAME_WORDS: Record<WaitingUiLocale, typeof catalan> 
   "ca-ES": catalan,
   "ca-ES-valencia": {
     ...catalan,
+    restaurant: "Dades i fotos d’este restaurant",
+    backups: "Còpies de seguretat en este servidor",
     reportSaved:
       "Este informe explica amb detall què ha fallat en este servidor. Es guarda en este dispositiu i no s’envia.",
     download: "Descarrega l’informe",
