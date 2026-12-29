@@ -276,6 +276,15 @@ async function openOwing() {
   return { id, paid };
 }
 
+/** A person signed in to the Dashboard who holds `permission` and no more. */
+async function holding(permission: string) {
+  const personId = await personHolding(box.venue.db, [permission]);
+  const { token } = await inTx(box.venue, (tx) =>
+    startManagementSession(tx, { method: "password", personId }),
+  );
+  return { personId, sessionId: token };
+}
+
 describe("paying with the tip", () => {
   it("writes the refund and the payment together, and no drawer job, receipt or filed record", async () => {
     const { id, paid } = await closedOwing();
@@ -467,13 +476,6 @@ describe("paying with the tip", () => {
   });
 
   it("lets the Dashboard use it on a closed bill only, with the right to take payments", async () => {
-    const holding = async (permission: string) => {
-      const personId = await personHolding(box.venue.db, [permission]);
-      const { token } = await inTx(box.venue, (tx) =>
-        startManagementSession(tx, { method: "password", personId }),
-      );
-      return { personId, sessionId: token };
-    };
     const dashboard = await holding("payment.take");
     const { id: open } = await openOwing();
     await refused(press(open, "2.00", "7.90", { dashboard }), "working_order.not_settled");
@@ -484,6 +486,20 @@ describe("paying with the tip", () => {
       "authorization.not_permitted",
     );
     expect(await press(id, "2.00", "2.00", { dashboard })).toMatchObject({ outstanding: "0.00" });
+  });
+
+  it("lets a deposit's refund be declined after the Dashboard used the tip", async () => {
+    const id = await seated();
+    const deposit = await advances.cardDeposit(id, "10.00", "reader");
+    await refundedInApp(await card(id, "16.90", "2.00"), "2.00");
+    await press(id, "2.00", "2.00", { dashboard: await holding("payment.take") });
+    await onAdvance.reopen(id);
+    await onAdvance.discount(id, "House paella", "5.00");
+    box.venue.card.scriptNextRefund({ made: "failed", answer: "made" });
+    const { json } = ok(await onAdvance.refundAdvance(id, deposit, "5.00"));
+    expect(json.refund).toMatchObject({ state: "failed" });
+    expect(await advances.correctionsOf(deposit)).toMatchObject([{ state: "discarded" }]);
+    expect(await balance(id)).toMatchObject({ overpaid: "5.00", tips: "0.00" });
   });
 
   it("refuses a person no longer signed in on the till", async () => {

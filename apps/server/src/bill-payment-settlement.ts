@@ -13,6 +13,7 @@ import {
 } from "./bill-payment-customer.js";
 import { recordSale, settleSale } from "@waitron/core";
 import {
+  isTipUsed,
   receivedBeforeTip,
   type Transaction,
   workingOrders,
@@ -671,9 +672,9 @@ export async function issueHeldBill(
   if (await billHasUnsent(tx, workingOrderId)) return null;
   const { rows, advanced } = await readPaymentRows(tx, [workingOrderId]);
   // Rows come in creation order (createdAt, then rowid), so of two received in the same
-  // millisecond the later-created one wins.
+  // millisecond the later-created one wins. Using a tip took no money, so it completes nothing.
   const completing = rows
-    .filter((row) => row.state === "received" && !advanced.has(row.id))
+    .filter((row) => row.state === "received" && !advanced.has(row.id) && !isTipUsed(row))
     .reduce<PaymentRow | undefined>(
       (latest, row) =>
         latest === undefined || row.receivedAt! >= latest.receivedAt! ? row : latest,
