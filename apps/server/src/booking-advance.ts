@@ -31,6 +31,7 @@ import {
   saleId as brandSaleId,
   type Decimal,
 } from "@waitron/shared";
+import { applySeatedAdvances } from "./booking-advance-take-off.js";
 import {
   advancesLeftHere,
   advancesUsedElsewhere,
@@ -312,7 +313,7 @@ export async function describeAdvances(
   const billTables = await billTablesOf(tx, saleIds);
   for (const id of await advancesUsedElsewhere(tx, saleIds)) {
     waiting.delete(id);
-    if (!billTables.has(id) && !outcomes.has(id)) billTables.set(id, null);
+    if (!billTables.has(id) && !outcomes.has(id)) billTables.set(id, { table: null, open: false });
   }
   const refunded = await refundedOf(tx, [...billTables.keys()]);
   const targets = await correctionTargetsFor(
@@ -355,6 +356,8 @@ export function bookingAdvanceServices(
   const fromDashboard = (): SaleOriginConfig => ({ ...cfg, origin: jobOrigin("dashboard") });
   return {
     withIssuance: (db, fn) => withIssuanceTransaction(db, fn, deps.log),
+    applySeatedAdvances: (tx, tabId, personId, saleIds) =>
+      applySeatedAdvances(tx, deps, fromDashboard(), tabId, personId, saleIds),
     readBookingPaymentDelivery: async (tx, tableId) =>
       readBookingPaymentDelivery(tx, deps, (await receiptFacts(tx, tableId)).departmentId),
     issueBookingAdvance: (tx, req) => issueBookingAdvance(tx, deps, fromDashboard(), req),

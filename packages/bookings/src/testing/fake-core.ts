@@ -111,6 +111,7 @@ export function fakeCore(cfg: FakeCoreConfig): FakeCore {
     emailed,
     credited,
     bookingAdvances: {
+      applySeatedAdvances: async () => {},
       withIssuance: (db, fn) => withTransaction(db, fn),
       async readBookingPaymentDelivery(_tx, tableId) {
         waysAsked.push(tableId);
