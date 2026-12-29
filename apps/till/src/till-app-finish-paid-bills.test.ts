@@ -1155,3 +1155,32 @@ it("can return to Finish after keeping the booking as a tip and leaving the empt
   await finish(el);
   await expect.poll(() => log).toEqual(["close wo-4", "finish"]);
 });
+
+it.each([true, false])(
+  "shows the booking as paid before any dishes, small screen %s",
+  async (smallScreen) => {
+    const total = "0.00";
+    const api = stubApi({
+      getTablesState: vi
+        .fn()
+        .mockResolvedValue([{ ...heldTable(), tabLineCount: 0, tabTotal: total }]),
+      getPartyBills: vi.fn().mockResolvedValue([billOf({ ...first, total, holdsMoney: true })]),
+      getTabLines: vi.fn().mockResolvedValue({ lines: [], revision: 0 }),
+      getBillBalance: vi.fn().mockResolvedValue(
+        balanceOf({
+          total,
+          received: "10.00",
+          outstanding: "-10.00",
+          payments: [paymentOf({ method: "booking_advance", hasTicket: true, applied: "10.00" })],
+        }),
+      ),
+    });
+    const { el } = await mountWidget<TillApp>("till-app", { api, smallScreen });
+    const order = await openTable(el);
+    const root = order.shadowRoot!;
+    await expect.poll(() => text(root.querySelector("[data-bill-totals]"))).toContain("€10.00");
+    expect(text(root.querySelector("[data-bill-totals]"))).toContain("€0.00");
+    expect(root.querySelector("[data-overpaid], [data-pay-rest], [data-pay-sheet]")).toBeNull();
+    expect(root.querySelector('[data-foot="send"]')).not.toBeNull();
+  },
+);
