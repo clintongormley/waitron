@@ -5847,10 +5847,21 @@ describe("department transfers across operator lifetimes", () => {
     expect(pendingCount(el)?.textContent).toContain("0");
   });
 
-  it("accepts from the actual shell with a menu zone and reloads its durable pending count", async () => {
+  async function openPhoneAcceptance() {
     const viewport = [innerWidth, innerHeight] as const;
     onTestFinished(() => page.viewport(...viewport));
     await page.viewport(390, 844);
+    const listed = {
+      ...request,
+      summary: {
+        orderNumber: 12,
+        tabLabel: "Lunch",
+        counter: true as const,
+        sourceDepartmentName: "Deli",
+        destinationDepartmentName: "Restaurant",
+      },
+      counts: { ordered: 1, unsent: 0, held: 0, waiting: 1, ready: 0 },
+    };
     const desk = transfers();
     let accepted = false;
     const menu = zoneOffers({ menus: [defaultMenu], products: [coffee] }, "terrace", "table_tab");
@@ -5874,9 +5885,9 @@ describe("department transfers across operator lifetimes", () => {
       listIncomingDepartmentTransfers: vi.fn(async () => ({
         receiving: true,
         count: accepted ? 0 : 1,
-        requests: accepted ? [] : [request],
+        requests: accepted ? [] : [listed],
       })),
-      getDepartmentTransfer: vi.fn().mockResolvedValue(currentDetail),
+      getDepartmentTransfer: vi.fn().mockResolvedValue({ ...currentDetail, request: listed }),
       acceptDepartmentTransfer: accept,
     });
     await signIn(el);
@@ -5908,6 +5919,24 @@ describe("department transfers across operator lifetimes", () => {
         "terrace",
       ),
     );
+    return { el, accept, status };
+  }
+
+  it("keeps the Spanish table refusal above the phone buttons", async () => {
+    const { el, accept } = await openPhoneAcceptance();
+    const root = transferRoot(el)!;
+    const code = "department_transfer.table_required";
+    accept.mockRejectedValueOnce({ code, field: "tableId" });
+    const save = root.querySelector("[data-save-transfer]")!;
+    await userEvent.click(save.shadowRoot!.querySelector("button")!);
+    const table = root.querySelector("[name=tableId]")!;
+    await expect.poll(() => table.shadowRoot!.textContent).toContain(codeMessage(code));
+    const rect = (el: Element) => el.getBoundingClientRect();
+    await expect.poll(() => rect(table).bottom <= rect(save.parentElement!).top).toBe(true);
+  });
+
+  it("accepts from the actual shell with a menu zone and reloads its durable pending count", async () => {
+    const { el, accept, status } = await openPhoneAcceptance();
     transferRoot(el)!.querySelector<HTMLElement>("[data-save-transfer]")!.click();
     await vi.waitFor(() =>
       expect(accept).toHaveBeenCalledWith(

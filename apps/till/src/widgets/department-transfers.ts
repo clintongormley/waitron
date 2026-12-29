@@ -506,7 +506,15 @@ export class TillDepartmentTransfers extends LitElement {
             : field === "reason")
       ) {
         this.fieldRefusal = { field, message };
-        void this.updateComplete.then(() => focusFirstInvalid(this.renderRoot));
+        void this.updateComplete.then(async () => {
+          await focusFirstInvalid(this.renderRoot);
+          if (field === "tableId") {
+            this.renderRoot.querySelector("[data-transfer-actions]")?.scrollIntoView({
+              block: "nearest",
+              behavior: "instant",
+            });
+          }
+        });
       } else this.actionError = message;
     } finally {
       if (this.#write === identity) {

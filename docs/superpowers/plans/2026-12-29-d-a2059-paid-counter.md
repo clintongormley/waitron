@@ -32,11 +32,13 @@ Run each Vitest file alone, failing first, then passing.
 
 Update all five guides and delete both backlog entries. Full review wave. Include `Design rule change:` for the menu row. Lane P checks English and Spanish at 390 and 1024 px in both themes before D files the watcher’s landing request.
 
+**29 Dec, 08:42.** The watcher cleared scrolling the existing action row into view on a table refusal and checking in the till that the buttons leave the explanation visible.
+
 <details><summary>Land-check · estimated additions</summary>
 
 Land-check:
 product: 150-360
-tests: 250-720
+tests: 250-750
 files:
 - packages/module/src/module.ts
 - packages/venue-service/src/department-transfers*.ts
