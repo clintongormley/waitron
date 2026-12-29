@@ -1130,6 +1130,13 @@ declare module "@waitron/shared" {
       amount: string;
       errorCode: string;
     };
+    "payment.booking_failed": { bookingId: string; billPaymentId: string; amount: string };
+    "payment.booking_settle_failed": {
+      bookingId: string;
+      billPaymentId: string;
+      amount: string;
+      errorCode: string;
+    };
     "payment.tender_refund_unresolved": {
       refundId: string;
       saleId: string;
