@@ -59,6 +59,9 @@ export function overpaidBillAlertSource(
             join working_orders o on o.id = b.tab_id
             where charge.advance_booking_id is not null
             union
+            select g.tab, d.party_id from guests g join bill_departures d on d.bill_id = g.tab
+            where g.party is null and d.kind = 'move'
+            union
             select g.tab, p.merged_into_party_id from guests g join parties p on p.id = g.party
             where p.merged_into_party_id is not null
           ), bills(tab, id, status) as (

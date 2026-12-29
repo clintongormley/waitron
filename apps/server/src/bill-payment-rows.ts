@@ -290,6 +290,17 @@ function appliedToFood({ netApplied, row }: PaymentMoney): Decimal {
   return row.held > 0 && compareDecimal(netApplied, ZERO) < 0 ? ZERO : netApplied;
 }
 
+// A booking reserves what staff can collect, but only money already received can be returned.
+export function billOutstanding(
+  tx: Transaction,
+  outstanding: Decimal,
+  payments: readonly PaymentMoney[],
+) {
+  if (compareDecimal(outstanding, ZERO) >= 0) return outstanding;
+  const waiting = payments.filter((p) => isReserved(p) && isBookingPayment(tx, p.row.id));
+  const booked = waiting.reduce((sum, { row }) => sum + row.applied, 0);
+  return centsToDecimal(Math.min(0, decimalToCents(outstanding) + booked));
+}
 export function fundsOf(
   workingOrderId: string,
   total: Decimal,
@@ -333,12 +344,16 @@ export async function readBillExcess(tx: Transaction, workingOrderId: string): P
     return { workingOrderId, held, advances, excess: undefined, total: undefined };
   const total = await billPaymentTotal(tx, workingOrderId, advances);
   const { received, reserved } = fundsOf(workingOrderId, total, held);
-  const excess = subtractDecimal(addDecimal(received, reserved), total);
+  const outstanding = billOutstanding(
+    tx,
+    subtractDecimal(total, addDecimal(received, reserved)),
+    held,
+  );
   return {
     workingOrderId,
     held,
     advances,
-    excess: compareDecimal(excess, ZERO) > 0 ? excess : undefined,
+    excess: compareDecimal(outstanding, ZERO) < 0 ? subtractDecimal(ZERO, outstanding) : undefined,
     total,
   };
 }
