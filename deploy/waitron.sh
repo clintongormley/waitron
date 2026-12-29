@@ -188,9 +188,6 @@ ensure_docker() {
     apt_get update
     apt_get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin
   fi
-  if adds_packages && ! command -v qrencode >/dev/null 2>&1; then
-    apt_get install -y --no-install-recommends qrencode
-  fi
   if command -v systemctl >/dev/null 2>&1; then as_root systemctl enable --now docker; fi
 }
 
@@ -272,6 +269,13 @@ ensure_bluez() {
     return 0
   fi
   as_root systemctl enable --now bluetooth || true
+}
+
+# Optional, so apt_get's die is kept inside a subshell. cmd_checked_install leaves this out on purpose.
+ensure_qrencode() {
+  adds_packages && ! command -v qrencode >/dev/null 2>&1 || return 0
+  (apt_get update && apt_get install -y --no-install-recommends qrencode) \
+    || echo "waitron.sh: carrying on without the QR code: could not install qrencode, so the setup addresses are printed without it" >&2
 }
 
 ensure_realtek_firmware() {
@@ -1481,6 +1485,7 @@ cmd_install() (
   fetch_box_files "$source_ref"
   load_print_agent_apparmor "$source_ref"
   ensure_bluez
+  ensure_qrencode
   ensure_realtek_firmware
   disable_bluetooth_autopair
   enable_time_sync

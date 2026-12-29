@@ -226,7 +226,8 @@ plain `install` on a box with neither AppArmor nor systemd writes no `deploy/.en
 and idempotent, and running it again later to update the box does nothing destructive, apart from deleting the
 images it ran before (see Updating and operating).
 
-It finishes by printing a setup address and QR code, also shown on an attached monitor:
+It finishes by printing a setup address and, where the `qrencode` program is installed, its QR code,
+also shown on an attached monitor:
 `http://waitron.local/setup/trust`. Open that guide on the device you will use, install this box's
 connection certificate, then continue to the secure site. The guide covers common operating systems
 and browsers, and walks through removing any old certificate first and fully quitting the browser.
@@ -243,6 +244,9 @@ connection carrying the box's default route; when there is no default route, or 
 has no address, they are every address except loopback and those on connections whose names start
 `docker`, `br-`, `veth`, `virbr`, `cni`, `flannel` or `cali`. When the box's addresses cannot be
 read, nothing is printed there. The QR code always stays `http://waitron.local/setup/trust`.
+On a host with apt, a first install or one with `--reset` adds `qrencode` if it is missing; if apt
+cannot install it, `install` says so and carries on without the QR code. A box installed from the USB
+stick does not add it, and nor does running `install` again on an existing box.
 
 A browser may upgrade HTTP to HTTPS before the guide opens. Both listeners serve the guide and
 certificate downloads at matching paths, but HTTPS can still show a certificate warning. Use the
