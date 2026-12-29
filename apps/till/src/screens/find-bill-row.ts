@@ -53,7 +53,10 @@ function earlierDay(at: Date, timeZone: string) {
 }
 
 /** The day of `issuedAt` where it is not today, else its time. */
-export function dayOrTime(issuedAt: string, timeZone: string): string {
+export function dayOrTime(
+  issuedAt: string,
+  timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone,
+): string {
   const at = new Date(issuedAt);
   return earlierDay(at, timeZone) ?? clockTime(at, timeZone);
 }
@@ -91,10 +94,15 @@ export function placeName(row: SalePlace): string | null {
 
 /** The opened receipt's subtitle: where, when and by whom. */
 export function foundLine(row: TransactionRow, timeZone: string): string {
-  return [placeName(row), dayOrTime(row.issuedAt, timeZone), row.staff?.name]
-    .filter(Boolean)
-    .join(" · ");
+  return receiptLine(placeName(row), row.issuedAt, row.staff?.name, timeZone);
 }
+
+export const receiptLine = (
+  place: string | null | undefined,
+  issuedAt: string,
+  by: string | null | undefined,
+  timeZone?: string,
+): string => [place, dayOrTime(issuedAt, timeZone), by].filter(Boolean).join(" · ");
 
 function wayIcon(row: TransactionRow): string | null {
   if (row.type === "refund") return "undo";

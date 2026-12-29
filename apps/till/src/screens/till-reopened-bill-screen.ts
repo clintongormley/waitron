@@ -37,9 +37,7 @@ import { tableOrderStyleSheets } from "./table-order-screen-styles.js";
 
 const nameParts = ({ place, paidAt }: OwnScreenBill, timeZone?: string) => [
   place.join(", "),
-  ...(paidAt === null
-    ? []
-    : [dayOrTime(paidAt, timeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone)]),
+  ...(paidAt === null ? [] : [dayOrTime(paidAt, timeZone)]),
 ];
 
 /** "Table 12 · Yesterday": where the bill was, and when it was paid. */

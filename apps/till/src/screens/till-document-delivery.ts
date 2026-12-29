@@ -6,7 +6,7 @@ import { isBoxUnreachable, type TillApi } from "../api/client.js";
 import type { DeviceEquipment, EquipmentChange, RoleEquipment } from "../api/device-session-api.js";
 import type { InvoiceDeliveryStatus, OriginalReceiptPrint } from "../api/invoice-delivery-api.js";
 import type { TillLiveConnection } from "../api/live-connection.js";
-import type { TillSaleResult } from "../api/payments-api.js";
+import type { TillSaleResult, TransactionReceipt } from "../api/payments-api.js";
 import type { TenderRefundAcknowledgment } from "../api/tender-refund-types.js";
 import { READ_LIMIT_MS, limited } from "../api/till-request.js";
 import { codeMessage } from "../i18n/codes.js";
@@ -62,7 +62,7 @@ export interface HistoricalReceiptOpening {
   refundId: string | null;
   returnTo?: "origin";
   giveBack?: false | "collection";
-  found?: string;
+  found?: string | ((issued: TransactionReceipt) => string);
 }
 
 interface ReceiptCopyChoice {
