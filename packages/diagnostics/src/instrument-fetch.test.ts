@@ -71,6 +71,7 @@ describe("maskPath", () => {
     "/management-api/disk-stop",
     "/management-api/fiscal-certificate/check",
     "/management-api/fiscal-certificate/read",
+    "/management-api/venue-details/tax-details",
     "/management-api/venue-languages",
     "/management-api/session/me/profile",
     "/management-api/products/availability",

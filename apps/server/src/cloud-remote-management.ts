@@ -150,7 +150,7 @@ staffing/seasons/:seasonId staffing/special-days/:specialDayId staffing/staff-ro
 staffing/staff-roles/:staffRoleId/holders still-to-do theme-in-use
 themes/:id venue-default-menu venue-defaults venue-details/bank-account
 venue-details/business-day-start venue-details/legal-name venue-details/registered-address
-venue-details/tax-id
+venue-details/tax-details venue-details/tax-id
 venue-languages venue-printers venue-privacy venue-service/collection
 venue-service/departments/:departmentId/settings venue-service/departments/:departmentId/transfers
 venue-service/departments/:id/receipt venue-service/holiday-area venue-service/routing/cell

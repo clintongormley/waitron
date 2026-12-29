@@ -97,14 +97,18 @@ describe("prepareCertificateSave", () => {
     const stored = await tryGetCredential(suite.db, ring, ref);
     expect(stored).toMatchObject({ pfxBase64: file.pfx.toString("base64") });
     expect(log.mock.calls).toEqual([
-      ["info", "fiscal.certificate_installed", expect.objectContaining({ endpoint: answer.endpoint })],
+      [
+        "info",
+        "fiscal.certificate_installed",
+        expect.objectContaining({ endpoint: answer.endpoint }),
+      ],
     ]);
     const logged = JSON.stringify(log.mock.calls);
     for (const secret of [bodyOf(file).pfxBase64, file.passphrase, asked.legalName, asked.taxId])
       expect(logged).not.toContain(secret);
   });
 
-  it.each<[string, () => unknown, unknown?, (typeof asked)?]>([
+  it.each<[string, () => unknown, unknown?, typeof asked?]>([
     ["none", () => forgetValidAnswer(suite.db, "ana")],
     ["one for another file", () => {}, bodyOf(otherFile)],
     ["one for another tax ID", () => {}, bodyOf(file), { ...asked, taxId: "B87654323" }],
