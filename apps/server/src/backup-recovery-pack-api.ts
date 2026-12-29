@@ -605,13 +605,14 @@ export function mountBackupRecoveryPackMakeApi(
       // The backup turns serialize key changes. Disk work must leave the venue write lock free.
       await authorizeWaiting(deps.db, false);
       const current = await readCurrentMasterKey(deps.db);
+      // A start looks for these files, not for slots: a slot with no file would never be removed.
+      await saveDiskRoot(deps.stateDir, bytes);
       await deps.writeDiskMasterKey(
         nodeId,
         bytes,
         false,
         current === null ? null : masterKeyId(current.publicKey).toString("hex"),
       );
-      await saveDiskRoot(deps.stateDir, bytes);
     }
     await withTransaction(deps.db, async (tx) => {
       await authorizeWaiting(tx, true);

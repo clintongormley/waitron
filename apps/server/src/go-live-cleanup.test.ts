@@ -42,15 +42,15 @@ const at = (path: string) => join(stateDir, path);
 const there = () => [PRACTICE, NEW, SWAP].filter((path) => existsSync(at(path)));
 const keyFiles = () => readdir(at("disk-root"));
 const keyOf = (slot: string) => slot.split("/")[1]!;
-/** Makes live a new master key as the Dashboard does: its slot, its key file, then its row. */
+/** Makes live a new master key as the Dashboard does: its key file, its slot, then its row. */
 const newKey = (during?: () => Promise<unknown>, madeBy?: string) =>
   confirmMasterKey(
     { turns: deps.turns, practice: live.db, practiceNodeId: "live-box" },
     {
       ...host,
       writeDiskMasterKey: async (boxId, key, retire) => {
-        await host.writeDiskMasterKey(boxId, key, retire);
         await saveDiskRoot(stateDir, key);
+        await host.writeDiskMasterKey(boxId, key, retire);
       },
     },
     during,
