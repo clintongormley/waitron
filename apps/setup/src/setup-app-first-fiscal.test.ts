@@ -2797,16 +2797,17 @@ it("replaces only the personal suggestions and leaves imported details intact", 
     const kept = certificateVenue(typed, { ...adviser }, undefined, undefined, false, false);
     expect(kept).toEqual(typed);
   }
-  const edited = { ...adviser.person, legalName: "CORRECTED" };
+  const edited = { ...adviser.person, legalName: "Fixture Test Sample" };
   const same = certificateVenue(edited, { ...adviser }, adviser, undefined, false, false);
   expect(same).toEqual(edited);
-  const replace = (draft: typeof company) =>
-    certificateVenue(draft, company, adviser, undefined, false, false);
+  const replace = (draft: typeof company, legalName: string | null = company.legalName) =>
+    certificateVenue(draft, { ...company, legalName }, adviser, undefined, false, false);
   expect(replace(adviser.person)).toEqual(company);
   expect(replace(venue)).toEqual(venue);
   expect(replace({ ...adviser.person, taxId: company.taxId })).toEqual(company);
-  const corrected = { ...company, legalName: venue.legalName };
-  expect(replace({ ...adviser.person, legalName: venue.legalName })).toEqual(corrected);
+  expect.soft(replace({ ...adviser.person, legalName: venue.legalName })).toEqual(company);
+  expect.soft(replace(edited)).toEqual(company);
+  expect(replace(edited, null)).toEqual({ taxId: company.taxId });
   const first = { ...adviser };
   expect(certificateVenue(venue, first, undefined, imported, false, true)).toEqual(venue);
   expect(certificateVenue(venue, company, first, imported, false, true)).toEqual(venue);

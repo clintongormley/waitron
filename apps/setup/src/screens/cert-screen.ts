@@ -121,18 +121,20 @@ export function certificateVenue(
     return venue;
   }
   const sameReplacementTaxId =
-    (replacing || (editing && !previous) || (held?.configurationImport && !held.newTaxpayer)) &&
+    (previous?.person ||
+      replacing ||
+      (editing && !previous) ||
+      (held?.configurationImport && !held.newTaxpayer)) &&
     identity.taxId !== null &&
     venue.taxId === identity.taxId;
-  const keepEditedName =
-    previous?.person && venue.legalName && (!venue.taxId || venue.taxId === identity.taxId);
   const sameIdentity =
     previous?.taxId === identity.taxId && previous.legalName === identity.legalName;
   if (identity.taxId !== null) venue.taxId = identity.taxId;
   else if (previous?.taxId) delete venue.taxId;
-  if (!sameIdentity && !keepEditedName && !(sameReplacementTaxId && venue.legalName)) {
+  if (!sameIdentity && !(sameReplacementTaxId && venue.legalName)) {
     if (identity.legalName) venue.legalName = identity.legalName;
-    else if (previous?.legalName || (replacing && identity.taxId !== null)) delete venue.legalName;
+    else if (previous?.legalName || ((previous?.person || replacing) && identity.taxId !== null))
+      delete venue.legalName;
   }
   return venue;
 }
