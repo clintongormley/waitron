@@ -45,6 +45,7 @@ export interface StartFailureBox {
    */
   is: "main" | "paired" | "spare" | "moving" | "replaced" | "none" | "unknown";
   practice: boolean;
+  safeModeNodeId?: string;
 }
 
 /** The restaurant sells, or may sell, on another box, so this one may not open a second one. */
@@ -76,7 +77,9 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
   // Setup writes the variable, so an unset one tells nothing about a box that lost its settings.
   const environment = venue?.stamp ?? (isUnset(named) ? null : deploymentEnvironmentFor(named));
 
-  const which = async (): Promise<StartFailureBox["is"]> => {
+  const which = async (): Promise<
+    StartFailureBox["is"] | { place: StartFailureBox["is"]; nodeId: string }
+  > => {
     if (await hasReplacementMark(stateDir)) return "replaced";
     for (const name of [RESET_REQUEST_FILE, REPLACED_RESET_FILE, PENDING_ADOPTION_FILE])
       if (await fileExists(join(stateDir, name))) return "none";
@@ -84,7 +87,17 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
       const gone = venue?.fenced || (await hasRelinquishmentMark(stateDir, nodeId));
       return readRecoveryDatabase(
         roots,
-        (db) => placeInPair(db as unknown as NodeDatabase, nodeId, gone),
+        async (db) => {
+          const node = db as unknown as NodeDatabase;
+          const open = await readOpenHandoverOperation(node, nodeId);
+          const place = await placeInPair(node, nodeId, gone, open);
+          // A first box can sell without a role row, but has no known place in a pair.
+          const is = place === "sole" ? "unknown" : place;
+          if (!venue?.stamp || open) return is;
+          return place === "main" || place === "paired" || (place === "sole" && !venue.hasChart)
+            ? { place: is, nodeId }
+            : is;
+        },
         NODE_FILE,
       ).catch(() => (gone ? "none" : "unknown"));
     }
@@ -94,7 +107,8 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
     const empty = venue?.stamp === null && (await readRestoreFlowPhase(stateDir)) === null;
     return empty ? "none" : "unknown";
   };
-  const found = await which().catch(() => "unknown" as const);
+  const result = await which().catch(() => "unknown" as const);
+  const found = typeof result === "string" ? result : result.place;
   // A join mark survives promotion. Only the chart can distinguish those roles here.
   if (found === "unknown" && venue?.standing === "serving-secondary")
     return { is: "spare", practice: environment === "preproduction" };
@@ -102,7 +116,11 @@ export async function readStartFailureBox({ roots, baseEnv }: BoxFiles): Promise
     return { is: venue.hasSpare ? "paired" : "main", practice: environment === "preproduction" };
   // Its chart, in the same file, may say that another box sells now.
   const is = found === "main" && !venue?.stamp ? "unknown" : found;
-  return { is, practice: environment === "preproduction" };
+  return {
+    is,
+    practice: environment === "preproduction",
+    ...(typeof result === "object" && { safeModeNodeId: result.nodeId }),
+  };
 }
 
 async function readVenue(roots: BoxFiles["roots"], nodeId: string | undefined) {
@@ -110,6 +128,7 @@ async function readVenue(roots: BoxFiles["roots"], nodeId: string | undefined) {
   return readRecoveryDatabase(roots, async (db) => {
     const chart = nodeId ? await readNodeMembership(db) : null;
     return {
+      hasChart: chart !== null,
       stamp: await readDeploymentEnvironment(db),
       fenced: !!nodeId && isFenced(chart, nodeId),
       hasSpare: chart?.body.nodes.some((n) => standingOf(chart, n.nodeId) === "serving-secondary"),
@@ -123,13 +142,13 @@ async function placeInPair(
   node: NodeDatabase,
   nodeId: string,
   gone: boolean,
-): Promise<StartFailureBox["is"]> {
-  const open = await readOpenHandoverOperation(node, nodeId);
+  open: Awaited<ReturnType<typeof readOpenHandoverOperation>>,
+): Promise<StartFailureBox["is"] | "sole"> {
   // A box that signed its filing away has stopped for good, though its move stays open.
   if (open?.role === "source") return open.state === "filing_relinquished" ? "replaced" : "none";
   if (gone || (await readHandoverRestriction(node, nodeId)) !== null) return "replaced";
   const role = await readNodeModeRow(node, nodeId);
-  if (role === null) return "unknown";
+  if (role === null) return "sole";
   if (role.mode === "mirror") return open === null ? "spare" : "moving";
   // Only a chart that shuts the main box out makes it secondary.
   if (role.singletonRole !== "primary") return "replaced";

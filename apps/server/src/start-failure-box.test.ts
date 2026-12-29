@@ -629,6 +629,29 @@ it.each([
   },
 );
 
+it.each([
+  ["a move from this box", move(nodeId, other)],
+  ["a move to this box", move(other, nodeId)],
+  ["a handover restriction", superseded],
+  ["a chart excluding this box", chart],
+  ["a replacement", mark("replaced.json")],
+])("refuses a failed-start override during %s", async (_, arrange) => {
+  const roots = await failedBox("preproduction", true, all(withAdmin, arrange));
+  const app = await failedApp(roots, UNKNOWN);
+  expect((await reportAndPage(app)).page.body).not.toContain("&amp;bookings=");
+  expect((await confirmReset(app, typed, true, undefined, "bookings/off")).status).toBe(409);
+  expect((await readRecoveryState(roots.stateDir)).failures).toBe(3);
+});
+
+it("checks again if the main box handed over after the page opened", async () => {
+  const roots = await failedBox("preproduction", true, all(withAdmin, paired));
+  const app = await failedApp(roots, UNKNOWN);
+  expect((await reportAndPage(app)).page.body).toContain("&amp;bookings=");
+  await writeRelinquishmentMark(roots.stateDir, nodeId);
+  expect((await confirmReset(app, typed, true, undefined, "bookings/off")).status).toBe(409);
+  expect((await readRecoveryState(roots.stateDir)).failures).toBe(3);
+});
+
 const garbage = (file: string) => writeFile(file, "x".repeat(4096));
 const folder = (file: string) => rm(file).then(() => mkdir(file));
 it.each<[string, Arrange, ((file: string) => Promise<unknown>) | null, boolean]>([
