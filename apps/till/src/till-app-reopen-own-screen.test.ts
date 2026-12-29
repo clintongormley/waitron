@@ -12,6 +12,7 @@ import {
 import { transactionRow } from "../test/find-bill-fixtures.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import type { BillRow } from "./api/find-bill-types.js";
+import type { ZeroCloseResult } from "./api/payments-api.js";
 import { codeMessage } from "./i18n/codes.js";
 import { t } from "./i18n/t.js";
 import { saleResult } from "../test/party-app-fixture.js";
@@ -861,4 +862,66 @@ it("stops reading its bill once the till leaves the page", async () => {
   expect(stop).not.toHaveBeenCalled();
   el.remove();
   expect(stop).toHaveBeenCalledOnce();
+});
+
+describe("the line above the receipt after this till closed the bill", () => {
+  const correction = { saleId: "sale-r", fullInvoice: false };
+  it.each<[string, Partial<NonNullable<ZeroCloseResult["correction"]>> | null, string]>([
+    ["unchanged", null, "Bill closed. Nothing changed."],
+    ["printed", { way: "printed" }, "Bill closed. The corrected receipt is printing."],
+    [
+      "emailed",
+      { way: "emailed", recipient: "a@acme.com" },
+      "Bill closed. The corrected receipt is being emailed to a@acme.com.",
+    ],
+    [
+      "printed as an invoice",
+      { way: "printed", fullInvoice: true },
+      "Bill closed. The corrected invoice is printing.",
+    ],
+    [
+      "emailed as an invoice",
+      { way: "emailed", recipient: "a@acme.com", fullInvoice: true },
+      "Bill closed. The corrected invoice is being emailed to a@acme.com.",
+    ],
+  ])("says how it closed, and has the focus: %s", async (_, went, words) => {
+    box.unchanged = went === null;
+    const stream = liveReadFixture();
+    // The box's news reaches the till before its answer.
+    const news = async () => {
+      box.reopened = false;
+      stream.event("ready");
+      stream.event("change", '[{"type":"working_orders"}]');
+      await new Promise((done) => setTimeout(done, 50));
+    };
+    const { el } = await openFromBills({
+      readLiveEvents: stream.read,
+      closeReopenedUnchanged: vi.fn(news),
+      closeZeroBill: vi.fn(async () => {
+        await news();
+        return { ...saleResult, correction: { ...correction, ...went } };
+      }),
+    });
+    await expect.poll(() => foot(el).length).toBeGreaterThan(0);
+    press(el, went ? `[data-foot="close-${went.recipient ? "email" : "print"}"]` : "[data-foot]");
+    if (went?.recipient) {
+      await flush(el);
+      void el.shadowRoot!.querySelector("wt-invoice-email-dialog")!.send!(went.recipient);
+    }
+
+    await expect.poll(() => said(el)).toBe(words);
+    await expect.poll(() => receipt(el)!.shadowRoot!.activeElement).toBe(line(el));
+    expect(line(el)!.getAttribute("role")).toBe("status");
+  });
+
+  it("is not there when the bill was closed elsewhere", async () => {
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ readLiveEvents: stream.read });
+    box.reopened = false;
+    stream.event("ready");
+    stream.event("change", '[{"type":"working_orders"}]');
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    await flush(el);
+    expect(line(el)).toBeNull();
+  });
 });
