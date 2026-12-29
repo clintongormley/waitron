@@ -248,6 +248,10 @@ CREATE TABLE `working_orders` (
 	`source` text NOT NULL,
 	`device_id` text,
 	`node_id` text,
+	`advance_booking_id` text,
+	`advance_booking_date` text,
+	`advance_party_size` integer,
+	`advance_table_id` text,
 	`order_number` integer NOT NULL,
 	`label` text,
 	`status` text DEFAULT 'open' NOT NULL,
@@ -323,6 +327,7 @@ CREATE TABLE `working_orders` (
 CREATE UNIQUE INDEX `working_orders_party_bill_number_key` ON `working_orders` (`party_id`,`bill_number`) WHERE "working_orders"."bill_number" is not null;--> statement-breakpoint
 CREATE UNIQUE INDEX `working_orders_order_number_key` ON `working_orders` (`order_number`);--> statement-breakpoint
 CREATE INDEX `working_orders_uncollected_idx` ON `working_orders` (`id`) WHERE "working_orders"."collected_at" is null and "working_orders"."status" <> 'abandoned' and "working_orders"."kitchen_ticketed" = 1;--> statement-breakpoint
+CREATE INDEX `working_orders_advance_booking_idx` ON `working_orders` (`advance_booking_id`) WHERE "working_orders"."advance_booking_id" is not null;--> statement-breakpoint
 CREATE INDEX `working_orders_status_idx` ON `working_orders` (`status`);--> statement-breakpoint
 CREATE INDEX `working_orders_opened_at_idx` ON `working_orders` (`opened_at`);--> statement-breakpoint
 CREATE INDEX `working_orders_trusted_opened_at_idx` ON `working_orders` (`trusted_opened_at`);--> statement-breakpoint
@@ -4539,7 +4544,11 @@ BEFORE UPDATE ON working_orders
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'working order cannot make that transition')
-  WHERE (old.copied_fingerprint IS NOT NULL
+  WHERE new.advance_booking_id IS NOT old.advance_booking_id
+    OR new.advance_booking_date IS NOT old.advance_booking_date
+    OR new.advance_party_size IS NOT old.advance_party_size
+    OR new.advance_table_id IS NOT old.advance_table_id
+    OR (old.copied_fingerprint IS NOT NULL
          AND new.copied_fingerprint IS NOT old.copied_fingerprint)
     OR (old.status <> 'open'
         AND (new.unplaced IS NOT old.unplaced
