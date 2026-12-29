@@ -310,3 +310,16 @@ it("cuts a long place in its title, and never the day", async () => {
   expect(await title("Private terrace, the long table by the fountain")).toBe(true);
   expect(await title("Table 12")).toBe(false);
 });
+
+it("draws no arrow beside a dish already free, which cannot be pressed", async () => {
+  const beer = { ...wine, id: "beer", lineNo: 2, name: "Beer", unitPriceGross: "0" };
+  const { el } = await mount({ bill: bill([wine, beer]), discount: vi.fn() });
+  const offered = [...el.shadowRoot!.querySelectorAll(".sent-row")].map((row) => [
+    row.querySelector("[data-sent-row]")!.matches(":enabled"),
+    row.querySelector(".served-mark") !== null,
+  ]);
+  expect(offered).toEqual([
+    [true, true],
+    [false, false],
+  ]);
+});

@@ -216,9 +216,11 @@ export class TillReopenedBillScreen extends LitElement {
         opened: false,
         sheetVisible: opened,
         under: sentRowDiscounts(view, row),
-        end: change
-          ? html`<wt-icon class="served-mark" name="chevron-right" aria-hidden="true"></wt-icon>`
-          : nothing,
+        disabled: free,
+        end:
+          change && !free
+            ? html`<wt-icon class="served-mark" name="chevron-right" aria-hidden="true"></wt-icon>`
+            : nothing,
         sheet: (opener) =>
           html`<wt-row-actions
             data-sent-dish-sheet
