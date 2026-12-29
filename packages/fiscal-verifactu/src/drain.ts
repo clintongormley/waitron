@@ -525,7 +525,7 @@ async function nextClaimOpportunity(
       min(case when estado = 'pendiente' and not ${retryDue(sql`proximo_intento_en`, now)}
         then proximo_intento_en end) as next_retry,
       min(case when estado = 'enviando' then enviado_en end) as oldest_claim
-    from verifactu_submissions
+    from verifactu_submissions where estado in ('pendiente', 'enviando')
   `);
   const row = rows.rows[0];
   const candidates = [
@@ -681,6 +681,17 @@ async function claimBatch(
       where e.estado in ('pendiente', 'enviando')
       window chain as (partition by r.sif_id order by r.secuencia)
     ),
+    holding as materialized (
+      -- Each chain's first record that keeps every later one waiting, found once for the whole claim.
+      select prior.sif_id, min(prior.secuencia) as secuencia
+      from verifactu_submissions earlier
+      join verifactu_records prior on prior.id = earlier.registro_id
+      where earlier.estado = 'enviando'
+        or (earlier.estado = 'pendiente' and (
+          not ${retryDue(sql`earlier.proximo_intento_en`, now)}
+          or (prior.tipo_registro = 'anulacion' and not ${originalSettled("prior", "prior_original")})))
+      group by prior.sif_id
+    ),
     candidate as materialized (
       select r.id, r.sif_id, r.secuencia, r.nombre_razon_emisor, r.fecha_hora_huso_gen_registro,
         e.intentos, e.technical_incidence, w.leads_its_name
@@ -693,13 +704,8 @@ async function claimBatch(
         -- duplicate reply reveals that the row belongs to someone else.
         and (r.tipo_registro != 'anulacion' or ${originalSettled("r", "original")})
         and not exists (
-          select 1 from verifactu_submissions earlier
-          join verifactu_records prior on prior.id = earlier.registro_id
-          where prior.sif_id = r.sif_id and prior.secuencia < r.secuencia
-            and (earlier.estado = 'enviando'
-              or (earlier.estado = 'pendiente' and (
-                not ${retryDue(sql`earlier.proximo_intento_en`, now)}
-                or (prior.tipo_registro = 'anulacion' and not ${originalSettled("prior", "prior_original")}))))
+          select 1 from holding
+          where holding.sif_id = r.sif_id and holding.secuencia < r.secuencia
         )
     ),
     target as (
@@ -1271,8 +1277,8 @@ async function markTechnicalCohort(
       where r.entorno = ${environment}
         and not ${cancelsRefusedOriginal("r")}
         and (e.estado in ('pendiente', 'enviando')
-          or r.id in (select id from (${dueProbes(now, environment)}))
-          ${attemptedIds.length === 0 ? sql.empty() : sql`or r.id in ${attemptedIds}`})
+          or e.registro_id in (select id from (${dueProbes(now, environment)}))
+          ${attemptedIds.length === 0 ? sql.empty() : sql`or e.registro_id in ${attemptedIds}`})
     )
   `);
 }
