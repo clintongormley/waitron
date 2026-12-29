@@ -2180,7 +2180,6 @@ export class DashboardApp extends LitElement {
       `;
     }
     if (this.screen === "zone-repair") {
-      const stop = () => (this.safeEnd = "closed");
       return html`${this.leaveConfirmation()}
         <div
           class="login-page"
@@ -2391,7 +2390,11 @@ export class DashboardApp extends LitElement {
   async #askEndSafeMode(): Promise<void> {
     if (
       !this.#sessionPermissions.includes("node.manage") &&
-      (await signInInPlace(this.#permissionContinuation, "node.manage")) !== "signed-in"
+      (await signInInPlace(
+        this.#permissionContinuation,
+        "node.manage",
+        "permission_sign_in.save",
+      )) !== "signed-in"
     )
       return;
     this.safeError = "";
