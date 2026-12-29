@@ -27,7 +27,6 @@ interface Offer {
 
 const SAYS_NOTHING = new Set(["bill.reopened", "bill.not_closed", "working_order.out_of_date"]);
 
-/** Reopen bill on a receipt opened from Bills. */
 export class ReceiptReopen {
   #offer?: Offer | undefined;
   #live?: { stop(): void };
@@ -70,10 +69,10 @@ export class ReceiptReopen {
     return () => void this.#press(offer);
   }
 
-  /** `parts` with why the last press was refused. */
+  /** `parts`, and why the last press was refused. */
   parts(parts: EndLineParts): EndLineParts {
     const failure = this.#shown(this.#offer) && this.#offer.failure;
-    return failure ? { numbers: parts.numbers, failure } : parts;
+    return failure ? { ...parts, failure: [parts.failure, failure].join(" ").trim() } : parts;
   }
 
   async #press(offer: Offer, approver?: OverrideConfirmDetail): Promise<void> {

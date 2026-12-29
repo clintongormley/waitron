@@ -369,6 +369,20 @@ it("Back leaves a bill opened from Bills as it was", async () => {
   expect(location.pathname).not.toContain(ID);
 });
 
+it("Back leaves the bill open on a later visit, though this till reopened it on an earlier one", async () => {
+  const { el, api } = await reopenAfterFinish();
+  emit(shell(el), "screen-select", { screen: "floor" });
+  await expect.poll(() => own(el)).toBeNull();
+  emit(shell(el), "find-bill");
+  await expect.poll(() => billRowOf(el)).not.toBeNull();
+  billRowOf(el)!.click();
+  await expect.poll(() => own(el) && foot(el)).toEqual([["Close, no changes", "secondary"]]);
+  back(el);
+  await expect.poll(() => billsShown(el)).toBe(true);
+  await flush(el);
+  expect(api.closeReopenedUnchanged!).not.toHaveBeenCalled();
+});
+
 it("Back says nothing when that close fails", async () => {
   const { el, api } = await reopenAfterFinish({
     closeReopenedUnchanged: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
@@ -454,6 +468,29 @@ it("View payments opens the bill's payments over its screen", async () => {
   press(el, "[data-view-payments]");
   await expect.poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
   expect(own(el)).not.toBeNull();
+});
+
+it("View payments only shows them: no press there can leave the bill owing", async () => {
+  const paid = {
+    ...card,
+    method: "card",
+    entry: "reader",
+    applied: "30.00",
+    amount: "30.00",
+  } as const;
+  box.balance = {
+    outstanding: "-20.00",
+    overpaid: "20.00",
+    total: "40.00",
+    payments: [paid, { ...paid, id: "pay-2" }],
+  };
+  const { el } = await openFromBills();
+  press(el, "[data-view-payments]");
+  const shown = () => el.shadowRoot!.querySelector("till-bill-pay-dialog")?.shadowRoot;
+  await expect.poll(() => shown()?.querySelectorAll("[data-payment]").length).toBe(2);
+  expect(shown()!.querySelector("[data-payment-refund], [data-refund-limit]")).toBeNull();
+  const buttons = [...shown()!.querySelectorAll("wt-button")];
+  expect(buttons.map((button) => button.textContent.trim())).toEqual([t("bill_pay.close")]);
 });
 
 it("puts the focus on its title, read out as one line, and back on the dish after its sheet", async () => {
