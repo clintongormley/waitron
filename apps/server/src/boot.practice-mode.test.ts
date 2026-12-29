@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import * as cloudClient from "./cloud-client.js";
 import * as onlinePayment from "./online-payment.js";
 import { observedPaymentBody } from "./testing/bill-payment-fixture.js";
+import { startManagementSession } from "@waitron/identity";
+import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { provisionBillVenue, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import {
   TRADING_BOOT_KEY_ENV,
@@ -191,6 +193,7 @@ describe("a box with a real SumUp account connected", () => {
       return { status: answer.status, json: (await answer.json()) as Record<string, unknown> };
     };
     return {
+      base,
       post,
       pay: (billId: string, amount: string, how: object) =>
         post(`/api/working-orders/${billId}/payments`, {
@@ -208,6 +211,27 @@ describe("a box with a real SumUp account connected", () => {
       },
     };
   }
+
+  it.each([LIVE, { WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled" }])(
+    "keeps a waiting sale in the real report with %j",
+    async (settings) => {
+      const venue = await provisionBillVenue(suite.db);
+      const bill = await tabWith(venue, "Steak");
+      const session = await withTransaction(suite.db, (tx) =>
+        startManagementSession(tx, { method: "password", personId: venue.adminId }),
+      );
+      await onBox(venue, settings, async ({ base, pay }) => {
+        const paid = await pay(bill, "25.00", { method: "cash", tendered: "25.00" });
+        expect(paid.status, JSON.stringify(paid.json)).toBe(200);
+        const response = await fetch(base + "/management-api/fiscal-filing", {
+          headers: { cookie: `${MANAGEMENT_COOKIE}=${session.token}` },
+        });
+        const report = await response.json();
+        expect(report).not.toHaveProperty("practice");
+        expect(report).toMatchObject({ progress: { counts: { pendiente: 1, aceptado: 0 } } });
+      });
+    },
+  );
 
   it.each([
     ["is live", LIVE],

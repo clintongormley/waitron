@@ -5,8 +5,9 @@ import type { EnvioState, FilingCaseCause } from "./filing-states.js";
 
 export interface FilingProgress {
   counts: Record<EnvioState, number>;
-  /** The generation time of the oldest record still `pendiente` or `enviando`. */
+  /** Null in practice, where waiting and sending count as accepted. */
   oldestWaitingGeneratedAt: string | null;
+  /** In practice this is the newest generation time. */
   lastConfirmedAt: string | null;
 }
 

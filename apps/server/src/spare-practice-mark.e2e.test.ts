@@ -3,6 +3,8 @@
 // first copy is placed by the test, where a real one comes from the spare's store. That store needs
 // versitygw (`node scripts/setup-s3-test-server.mjs`): without it the case is SKIPPED, or fails with
 // CI=true or WAITRON_REQUIRE_TEST_TOOLS=1.
+import { savedSubmissionCounts } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -327,10 +329,9 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
           progress: { counts: { pendiente: 0, aceptado: accepted } },
         });
         expect(
-          await readOutside(box.dirs.venue, async ({ venue }) =>
-            venue.all(sql`select estado, count(*) as n from verifactu_submissions group by estado`),
-          ),
-        ).toEqual([{ estado: "pendiente", n: accepted }]);
+          await readOutside(box.dirs.venue, async ({ venue }) => savedSubmissionCounts(venue)),
+        ).toEqual([{ state: "pendiente", n: accepted }]);
+        return headers;
       }
       const onMain = await receiptOfASaleOn(boxM, till);
       expect(onMain.shown).toContain("Coffee");
@@ -348,7 +349,7 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
         checkedAt = (installed.details as Record<string, unknown>).checkedAt;
       }
 
-      await checkReport(boxM, 2);
+      const headers = await checkReport(boxM, 2);
       const joined = await pair.adopt();
       expect(joined.status, JSON.stringify(joined.body)).toBe(200);
       const spareId = parseEnvFile(
@@ -383,7 +384,11 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
       const spareContext = mounts.mock.calls.find(
         ([, ctx]) => ctx.recordGeneration?.nodeId === spareId,
       )?.[1];
-      expect(spareContext?.fiscalDrain?.practice?.()).toBe(true);
+      // Exercise the mounted report without the public mirror gate.
+      const app = new Hono();
+      FISCAL_ROUTES.mount(app, spareContext!, () => {});
+      const mirrorReport = await app.request("/management-api/fiscal-filing", { headers });
+      expect(await mirrorReport.json()).toMatchObject({ practice: true, filing: false });
       await switchFrom(boxM, boxS, pair.m.nodeId, spareId);
       await waited("S to start as the main box", BOOT_MS, async () =>
         boxS.server === undefined || boxS.server === mirror ? undefined : true,

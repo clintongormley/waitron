@@ -223,15 +223,17 @@ describe("vf-fiscal-filing-screen", () => {
     button(screen, "refresh").click();
     await vi.waitFor(() =>
       expect(text(screen, "[data-test=filing-off]")).toBe(
-        "Practice. This report shows records as accepted. Nothing is sent to AEAT.",
+        "Practice sales are never sent to the tax agency. This report shows them as accepted.",
       ),
     );
-    expect(text(screen, "[data-test=record-warnings]")).toContain("Accepted in practice.");
+    expect(text(screen, "[data-test=record-warnings]")).toContain("Practice: shown as accepted.");
     expect(text(screen, "[data-test=reply-mismatches]")).toContain(
-      "T1/50 · 2026-11-09 · Accepted in practice.",
+      "T1/50 · 2026-11-09 · Practice: shown as accepted.",
     );
     const details = await openDetails(screen);
-    expect(flat(details.querySelector("[data-test=state] dd"))).toBe("Accepted in practice.");
+    expect(flat(details.querySelector("[data-test=state] dd"))).toBe(
+      "Practice: shown as accepted.",
+    );
   });
 
   it("says when this box does not send records at all", async () => {

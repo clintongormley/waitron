@@ -154,9 +154,7 @@ export interface ModuleRouteContext {
   maxUploadBytes?: number;
   renderReceiptLogo?: (bytes: Uint8Array) => Promise<ReceiptLogoRasters>;
   core: CoreServices;
-  /** The host's fiscal submission loop: whether this box files records now, whether its last pass
-   * with work was skipped for a missing tax-agency certificate, and a wake that ends the loop's
-   * sleep. Absent on a host that runs no submission loop. */
+  /** Practice follows the venue even while this box is the spare. */
   fiscalDrain?: {
     filing(): boolean;
     practice?(): boolean;
