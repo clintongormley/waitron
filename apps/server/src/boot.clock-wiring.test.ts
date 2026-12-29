@@ -11,7 +11,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { emptyDrainResult, type FiscalDutyDeps } from "@waitron/fiscal";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { BACKUP_ROOM_START_DELETED_FILE } from "@waitron/provisioning";
-import type { Alert } from "@waitron/module";
 import type {
   TranslationCell,
   TranslationItemPage,
@@ -125,7 +124,6 @@ vi.mock("./content-suggestions-api.js", async (original) => {
 
 const drain = vi.hoisted(() => ({ calls: [] as FiscalDutyDeps[], slots: [] as unknown[] }));
 
-// Boot hands filing the authority-clock observer only through the drain's deps, so a fake drain stands in for filing.
 vi.mock("@waitron/module", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@waitron/module")>();
   return {
@@ -136,11 +134,6 @@ vi.mock("@waitron/module", async (importOriginal) => {
         ...real,
         drain: async (deps: FiscalDutyDeps) => {
           drain.calls.push(deps);
-          deps.observeAuthorityTime?.({
-            authorityTimestamp: "2026-10-05T12:00:00Z",
-            sentAt: new Date("2026-10-05T12:02:00Z"),
-            receivedAt: new Date("2026-10-05T12:02:02Z"),
-          });
           return emptyDrainResult();
         },
       };
@@ -166,8 +159,8 @@ function hostReporting(synchronised: boolean): BoxHostClient {
   };
 }
 
-describe("boot's authority clock wiring", () => {
-  it("ignores a filing reply over a minute out after internet confirmation, and runs the Translate all loop until close", async () => {
+describe("boot with internet time confirmed", () => {
+  it("wires backup jobs and runs the Translate all loop until close", async () => {
     beforeServerStarts();
     const venue = await setupVenue(suite.db);
     // A step the box made to its clock, already handled, so it raises no alert or email here.
@@ -237,18 +230,7 @@ describe("boot's authority clock wiring", () => {
       await vi.waitFor(async () => {
         expect((await fetch(`http://127.0.0.1:${httpPort()}/health`)).status).toBe(200);
       });
-      const alerts = async () => {
-        const response = await fetch(`http://127.0.0.1:${httpPort()}/management-api/alerts`, {
-          headers: { cookie: venue.managerCookie },
-        });
-        expect(response.status).toBe(200);
-        const body = (await response.json()) as { visible: boolean; alerts: Alert[] };
-        expect(body.visible).toBe(true);
-        return body.alerts.filter((alert) => alert.code === "fiscal.clock_drift");
-      };
       await vi.waitFor(() => expect(drain.calls.length).toBeGreaterThan(0), { timeout: 10_000 });
-      expect(await alerts()).toEqual([]);
-      expect(drain.calls.at(-1)?.observeAuthorityTime).toBeUndefined();
       expect(clocks.archive!.cloudTarget?.id).toBe("cloud");
       expect(await clocks.archive!.readClock()).toEqual({
         timeZone: "Europe/Madrid",
@@ -465,61 +447,6 @@ describe("boot's authority clock wiring", () => {
       vi.mocked(createContentSuggestionRunner).mockClear();
       vi.mocked(mountContentSuggestionsApi).mockClear();
       loop.ended = false;
-      if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
-    }
-  });
-
-  it("ignores filing reply times while the start waits for its time", async () => {
-    beforeServerStarts();
-    const venue = await setupVenue(suite.db);
-    const [port] = await freePorts(1);
-    let scratch: string | undefined;
-    let server: StartedServer | undefined;
-    try {
-      vi.useFakeTimers({ toFake: ["Date"] });
-      vi.setSystemTime(new Date("2026-10-14T00:00:00Z"));
-      suite.db.run(sql`update dashboard_sessions set last_seen_at = ${new Date().toISOString()}`);
-      const database = suite.db.all<{ file: string }>(sql`pragma database_list`)[0]!.file;
-      scratch = await mkdtemp(join(tmpdir(), "waitron-boot-clock-wiring-"));
-      const migrationsRoot = join(scratch, "migrations");
-      for (const [index, set] of manifestSets().entries()) {
-        await cp(migrations[index]!.migrationsFolder, join(migrationsRoot, set.name), {
-          recursive: true,
-        });
-      }
-      await seedModuleSettings(suite.db, { "fiscal-none": false });
-      const env = {
-        WAITRON_STATE_DIR: scratch,
-        WAITRON_MIGRATIONS_DIR: migrationsRoot,
-        WAITRON_HTTP_LANDING_PORT: "0",
-        WAITRON_HTTP_PORT: String(port),
-        WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 5).toString("base64"),
-        WAITRON_CREDENTIALS_KEY_VERSION: "1",
-        WAITRON_VENUE_DIR: dirname(database),
-        WAITRON_NODE_ID: venue.cfg.nodeId,
-        WAITRON_ENV: "preproduction",
-        WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled",
-      };
-      server = await startServer(env, env, { boxHost: hostReporting(false) });
-      await vi.waitFor(async () => {
-        expect((await fetch(`http://127.0.0.1:${httpPort()}/health`)).status).toBe(200);
-      });
-      // The fake drain observes its sample before it returns.
-      await vi.waitFor(() => expect(drain.calls.length).toBeGreaterThan(0), { timeout: 10_000 });
-      const response = await fetch(`http://127.0.0.1:${httpPort()}/management-api/alerts`, {
-        headers: { cookie: venue.managerCookie },
-      });
-      expect(response.status).toBe(200);
-      const body = (await response.json()) as { alerts: Alert[] };
-      expect(body.alerts.filter((alert) => alert.code === "fiscal.clock_drift")).toEqual([]);
-    } finally {
-      try {
-        if (server !== undefined) await server.close();
-      } finally {
-        vi.useRealTimers();
-      }
-      drain.calls = [];
-      drain.slots = [];
       if (scratch !== undefined) await rm(scratch, { recursive: true, force: true });
     }
   });

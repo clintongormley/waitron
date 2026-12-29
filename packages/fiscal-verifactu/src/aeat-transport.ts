@@ -219,7 +219,6 @@ export interface TransportDeps {
   endpointFor: (certKind: CertKind) => string;
   fetchFor: (material: CertMaterial) => AeatTransport;
   observeTestReply?: FiscalDutyDeps["observeTestReply"];
-  observeAuthorityTime?: FiscalDutyDeps["observeAuthorityTime"];
   reportUnreadableReply?: FiscalDutyDeps["reportUnreadableReply"];
 }
 
@@ -263,27 +262,7 @@ export function aeatClientResolver(deps: TransportDeps, log?: FiscalDutyLog): Cl
       const report = deps.reportUnreadableReply;
       const client = report ? watchedClient(options, report) : createClient(options);
       const certificateFingerprint = () => connections.get(material)?.fingerprint ?? null;
-      if (deps.observeAuthorityTime === undefined) return { ...client, certificateFingerprint };
-      return {
-        certificateFingerprint,
-        consultar: (header, filter) => client.consultar(header, filter),
-        submit: async (header, records) => {
-          const sentAt = new Date();
-          let authorityTimestamp: string | null = null;
-          try {
-            const response = await client.submit(header, records);
-            authorityTimestamp = response.DatosPresentacion?.TimestampPresentacion ?? null;
-            return response;
-          } finally {
-            // Diagnostics must not discard a reply or replace the transport's own failure.
-            try {
-              deps.observeAuthorityTime!({ authorityTimestamp, sentAt, receivedAt: new Date() });
-            } catch {
-              /* The diagnostic observer has no authority over submission. */
-            }
-          }
-        },
-      };
+      return { ...client, certificateFingerprint };
     },
     closeAll: async () => {
       // Concurrently: this runs in the drain seat's `finally`, on the critical path of every pass.

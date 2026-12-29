@@ -41,11 +41,6 @@ export interface FiscalDutyDeps {
   };
   readonly observeTestReply?: (reply: { status: number; receivedAt: string; body: string }) => void;
   readonly log?: FiscalDutyLog;
-  readonly observeAuthorityTime?: (sample: {
-    authorityTimestamp: string | null;
-    sentAt: Date;
-    receivedAt: Date;
-  }) => void;
   /** Told each reason an answer could not be read, before the answer is handed on. A promise it
    * returns is not awaited, and its failures are swallowed: it logs its own. */
   readonly reportUnreadableReply?: (reply: UnreadableReply) => void | Promise<void>;
