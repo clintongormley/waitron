@@ -1,3 +1,4 @@
+import { overpaidBillAlertSource } from "./overpaid-bill-alert.js";
 import { advanceBills } from "./testing/advance-bills.js";
 import { payments } from "@waitron/payments";
 import { TORTE } from "./testing/venue-dessert.js";
@@ -570,3 +571,40 @@ it.each(["before applying", "after applying", "after closing"])(
     });
   },
 );
+
+it("flags a card advance confirmed after the meal was paid until it is refunded", async () => {
+  const { id, take } = await readerBooking();
+  const { cash, pressBody, tenderOf, press } = advanceBills(() => ({
+    venue,
+    offerFor: venue.offerFor,
+  }));
+  const alerts = () => inTx(venue, (tx) => overpaidBillAlertSource().read({ tx, now: new Date() }));
+  const release = venue.card.holdNextCollect();
+  const taking = take();
+  try {
+    await vi.waitFor(() => expect(venue.card.collectCalls).toHaveLength(1));
+    const { tableId, tabId } = await seatedWith(venue, TORTE);
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    expect((await cash(tabId, "18.00")).status).toBe(200);
+    expect(await alerts()).toEqual([]);
+  } finally {
+    release();
+  }
+  expect((await taking).json.outcome).toBe("received");
+  const [capture] = await suite.db.select().from(payments);
+  const saleId = capture!.saleId!;
+  expect(await alerts()).toMatchObject([
+    {
+      code: "bill.booking_refund_owed",
+      screen: "orders",
+      severity: "error",
+      params: { orderId: saleId, amount: "40.00" },
+    },
+  ]);
+  const body = await pressBody(saleId, "40.00", await tenderOf(saleId));
+  expect((await press(saleId, body)).status).toBe(200);
+  expect(await alerts()).toEqual([]);
+});

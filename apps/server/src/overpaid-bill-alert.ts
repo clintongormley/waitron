@@ -3,6 +3,7 @@ import { readVenueClock } from "@waitron/db";
 import type { AlertSource, OngoingAlert } from "@waitron/module";
 import { businessDayAt, businessDayBounds, centsToDecimal } from "@waitron/shared";
 import { collectionRefundsOwed } from "./closed-bill-money.js";
+import { advancesLeftWaiting } from "./booking-advance-left.js";
 import { STUCK_AFTER_MS } from "./close-of-day.js";
 import { outstandingBills, overpaidWarning } from "./overpaid-bills.js";
 
@@ -47,6 +48,34 @@ export function overpaidBillAlertSource(
           since,
           params: { orderId, orderNumber, amount: centsToDecimal(owed) },
         });
+      }
+      // The bookings tables need not exist on a box that has never taken a booking payment.
+      if (tx.get(sql`select 1 from working_orders where advance_booking_id is not null limit 1`)) {
+        const late = tx.all<{ id: string; since: string }>(sql`
+          select advance.id, advance.issued_at as since
+          from working_orders charge
+          join bookings b on b.id = charge.advance_booking_id
+          join working_orders meal on meal.id = b.tab_id
+          join sales paid on paid.working_order_id = meal.id
+          join sales advance on advance.working_order_id = charge.id
+          where charge.advance_booking_id is not null and meal.status = 'settled'
+            and paid.rowid < advance.rowid`);
+        const left = await advancesLeftWaiting(
+          tx,
+          late.map(({ id }) => id),
+        );
+        for (const { id, since } of late) {
+          const amount = left.get(id);
+          if (amount === undefined) continue;
+          alerts.push({
+            key: `bill.booking_refund_owed:${id}`,
+            severity: "error",
+            code: "bill.booking_refund_owed",
+            screen: "orders",
+            since,
+            params: { orderId: id, amount },
+          });
+        }
       }
       const stuck = tx.all<{ orderId: string; orderNumber: number; openedAt: string }>(sql`
         select id as orderId, order_number as orderNumber, coalesce((select reopened_at from bill_reopenings
