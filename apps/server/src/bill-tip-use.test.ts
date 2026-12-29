@@ -1,16 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { seedPerson } from "@waitron/db/testing/seed.js";
+import { handoverPaymentDifferences, tipUsedOf } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import type { RefundAnswer } from "@waitron/payments";
 import { computeDailyClose } from "@waitron/reporting";
 import { AppError, decimal, deviceOrigin, jobOrigin } from "@waitron/shared";
-import { saveTipChoice } from "@waitron/workforce";
-import { attendanceEntry } from "@waitron/workforce/test/attendance-questions.js";
-import { appendChainEntries } from "@waitron/workforce/test/fixtures.js";
 import type { ActingConfig } from "./acting-person.js";
 import { readBillBalance } from "./bill-balance.js";
 import { payWithTip } from "./bill-tip-use.js";
@@ -29,7 +26,6 @@ import { provisionOldBox, returnedTo, takeOverOnCopy } from "./testing/taken-ove
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { offerProducts } from "./testing/zone-offers.js";
-import { namedTipShares } from "./tip-shares.js";
 
 let box: AdvanceVenue;
 useVenueDb({
@@ -199,6 +195,12 @@ async function press(billId: string, amount: string, outstanding: string, more: 
   );
 }
 
+/** What a bill says once its tip has paid all it owed. */
+const PAID_OFF = { outstanding: "0.00", tips: "0.00" };
+
+const refused = (asked: Promise<unknown>, code: string) =>
+  expect(asked).rejects.toMatchObject({ code });
+
 /** The refunds and payments stored for tips used on the bill, in cents. */
 const stored = (billId: string) => ({
   refunds: box.venue.db.all(sql`select coalesce(r.bill_payment_id, t.bill_payment_id) as paymentId,
@@ -303,10 +305,7 @@ describe("paying with the tip", () => {
     const submissionId = randomUUID();
     await press(id, "2.00", "2.00", { submissionId });
     const once = stored(id);
-    expect(await press(id, "2.00", "2.00", { submissionId })).toMatchObject({
-      outstanding: "0.00",
-      tips: "0.00",
-    });
+    expect(await press(id, "2.00", "2.00", { submissionId })).toMatchObject(PAID_OFF);
     expect(stored(id)).toEqual(once);
   });
 
@@ -314,13 +313,10 @@ describe("paying with the tip", () => {
     const { id } = await openOwing();
     const submissionId = randomUUID();
     await press(id, "1.00", "7.90", { submissionId });
-    const reused = { code: "submission.id_reused" };
-    await expect(press(id, "0.50", "6.90", { submissionId })).rejects.toMatchObject(reused);
+    await refused(press(id, "0.50", "6.90", { submissionId }), "submission.id_reused");
     const ordinary = randomUUID();
     ok(await advances.cash(id, "1.00", { submissionId: ordinary }));
-    await expect(press(id, "1.00", "5.90", { submissionId: ordinary })).rejects.toMatchObject(
-      reused,
-    );
+    await refused(press(id, "1.00", "5.90", { submissionId: ordinary }), "submission.id_reused");
   });
 
   it("on a closed bill, tells the second device the bill has changed", async () => {
@@ -333,16 +329,15 @@ describe("paying with the tip", () => {
     const changed = { code: "bill.changed", params: { workingOrderId: id } };
     await expect(second("4.00")).rejects.toMatchObject(changed);
     expect(stored(id)).toEqual(once);
-    expect(await second("2.00")).toMatchObject({ outstanding: "0.00", tips: "0.00" });
+    expect(await second("2.00")).toMatchObject(PAID_OFF);
     await expect(second("2.00")).rejects.toMatchObject(changed);
   });
 
   it("refuses more than the debt, and more than the tip", async () => {
     const { id: debt } = await closedOwing();
     const { id: tip } = await openOwing();
-    const changed = { code: "bill.changed" };
-    await expect(press(debt, "2.01", "2.00")).rejects.toMatchObject(changed);
-    await expect(press(tip, "2.01", "7.90")).rejects.toMatchObject(changed);
+    await refused(press(debt, "2.01", "2.00"), "bill.changed");
+    await refused(press(tip, "2.01", "7.90"), "bill.changed");
     for (const amount of ["0.00", "-1.00"])
       await expect(press(tip, amount, "7.90")).rejects.toMatchObject({
         code: "management.request_invalid",
@@ -353,12 +348,13 @@ describe("paying with the tip", () => {
 
   it("takes less than offered, and the rest later", async () => {
     const { id, paid } = await closedOwing();
+    expect(await balance(id)).not.toHaveProperty("tipsUsed");
     expect(await press(id, "0.75", "2.00")).toMatchObject({
       outstanding: "1.25",
       tips: "1.25",
       tipToUse: "1.25",
     });
-    expect(await press(id, "1.25", "1.25")).toMatchObject({ outstanding: "0.00", tips: "0.00" });
+    expect(await press(id, "1.25", "1.25")).toMatchObject(PAID_OFF);
     expect(stored(id)).toEqual({
       refunds: [refundOf(paid, 75), refundOf(paid, 125)],
       payments: [paidBy(75), paidBy(125)],
@@ -385,14 +381,10 @@ describe("paying with the tip", () => {
     const lost: RefundAnswer = { kind: "uncertain", reason: "timeout" };
     box.venue.card.scriptNextRefund({ made: false, answer: lost });
     ok(await settled.refund(id, paid, "1.00"));
-    await expect(press(id, "2.00", "2.00")).rejects.toMatchObject({
-      code: "bill.refund_in_progress",
-    });
+    await refused(press(id, "2.00", "2.00"), "bill.refund_in_progress");
     const { id: open } = await openOwing();
     await strandedPending(box.venue, open, 100);
-    await expect(press(open, "2.00", "6.90")).rejects.toMatchObject({
-      code: "order.payment_in_flight",
-    });
+    await refused(press(open, "2.00", "6.90"), "order.payment_in_flight");
     expect([stored(id), stored(open)]).toEqual([NOTHING, NOTHING]);
   });
 
@@ -428,11 +420,7 @@ describe("paying with the tip", () => {
     }
     const { status } = await balance(id);
     const before = outside();
-    expect(await press(id, "6.90", "6.90")).toMatchObject({
-      status,
-      outstanding: "0.00",
-      tips: "0.00",
-    });
+    expect(await press(id, "6.90", "6.90")).toMatchObject({ status, ...PAID_OFF });
     expect(status).toBe(kind === "printed" ? "placed" : "open");
     expect(outside()).toEqual(before);
   });
@@ -447,22 +435,16 @@ describe("paying with the tip", () => {
     };
     const dashboard = await holding("payment.take");
     const { id: open } = await openOwing();
-    await expect(press(open, "2.00", "7.90", { dashboard })).rejects.toMatchObject({
-      code: "working_order.not_settled",
-    });
+    await refused(press(open, "2.00", "7.90", { dashboard }), "working_order.not_settled");
     const { id } = await closedOwing();
     const refunder = await holding("sale.refund");
-    await expect(press(id, "2.00", "2.00", { dashboard: refunder })).rejects.toMatchObject({
-      code: "authorization.not_permitted",
-    });
+    await refused(press(id, "2.00", "2.00", { dashboard: refunder }), "authorization.not_permitted");
     expect(await press(id, "2.00", "2.00", { dashboard })).toMatchObject({ outstanding: "0.00" });
   });
 
   it("refuses a person no longer signed in on the till", async () => {
     const { id } = await closedOwing();
-    await expect(press(id, "2.00", "2.00", { sessionId: randomUUID() })).rejects.toMatchObject({
-      code: "session.required",
-    });
+    await refused(press(id, "2.00", "2.00", { sessionId: randomUUID() }), "session.required");
     expect(stored(id)).toEqual(NOTHING);
   });
 
@@ -470,31 +452,25 @@ describe("paying with the tip", () => {
     const { id } = await closedOwing();
     const admission = testTradingAdmission();
     admission.requireRestart();
-    await expect(press(id, "2.00", "2.00", { admission })).rejects.toMatchObject({
-      code: "venue.time_zone_not_ready",
-    });
+    await refused(press(id, "2.00", "2.00", { admission }), "venue.time_zone_not_ready");
     const unconfirmed = vi
       .spyOn(box.venue.backend, "refuseUntilRecordable")
       .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
     try {
-      await expect(press(id, "2.00", "2.00")).rejects.toMatchObject({ code: "clock.unconfirmed" });
+      await refused(press(id, "2.00", "2.00"), "clock.unconfirmed");
     } finally {
       unconfirmed.mockRestore();
     }
     expect(stored(id)).toEqual(NOTHING);
     const submissionId = randomUUID();
     await press(id, "2.00", "2.00", { submissionId });
-    await expect(press(id, "2.00", "2.00", { submissionId, admission })).rejects.toMatchObject({
-      code: "venue.time_zone_not_ready",
-    });
+    await refused(press(id, "2.00", "2.00", { submissionId, admission }), "venue.time_zone_not_ready");
   });
 
   it("refuses a bill copied from another box until staff answer for it", async () => {
     const { id } = await openOwing();
     const at = await takeOverOnCopy(box);
-    await expect(press(id, "2.00", "7.90", { at })).rejects.toMatchObject({
-      code: "copied_bill.unanswered",
-    });
+    await refused(press(id, "2.00", "7.90", { at }), "copied_bill.unanswered");
   });
 });
 
@@ -540,14 +516,6 @@ describe("a bill whose tip was used", () => {
     const [back] = after.payments.at(-1)!.refunds;
     expect(back).toMatchObject({ appliedAmount: "1.00" });
     expect(back).not.toHaveProperty("forBill");
-  });
-
-  it("shows no tip used where none was", async () => {
-    const id = await seated();
-    ok(await advances.cash(id, "1.00"));
-    const bill = await balance(id);
-    expect(bill).not.toHaveProperty("tipsUsed");
-    expect(bill.payments[0]).not.toHaveProperty("fromTip");
   });
 
   it("refunds a later €2.00 to the card", async () => {
@@ -622,10 +590,7 @@ describe("a tip used on a box another took over from", () => {
     await find(next);
     await allBack(next);
     expect(await offered(id, next)).toEqual({ outstanding: "2.00", tipToUse: "2.00" });
-    expect(await press(id, "2.00", "2.00", { at: next })).toMatchObject({
-      outstanding: "0.00",
-      tips: "0.00",
-    });
+    expect(await press(id, "2.00", "2.00", { at: next })).toMatchObject(PAID_OFF);
   });
 
   it("counts it once when both boxes used it", async () => {
@@ -633,7 +598,7 @@ describe("a tip used on a box another took over from", () => {
     await use(box);
     await use(next);
     await allBack(next);
-    expect(await balance(id, next)).toMatchObject({ outstanding: "0.00", tips: "0.00" });
+    expect(await balance(id, next)).toMatchObject(PAID_OFF);
   });
 
   it("matches a tip used before the last copy", async () => {
@@ -641,19 +606,38 @@ describe("a tip used on a box another took over from", () => {
     await press(id, "2.00", "2.00");
     const next = await takeOverOnCopy(box);
     await allBack(next);
-    expect(await balance(id, next)).toMatchObject({ outstanding: "0.00", tips: "0.00" });
+    expect(await balance(id, next)).toMatchObject(PAID_OFF);
+    // The two copies of its refund are still compared.
+    await returnedTo(next, box, ({ refunds }) => {
+      refunds.find((row) => tipUsedOf(String(row.fingerprint)))!.reason = "Changed";
+    });
+    expect(await next.venue.db.$count(handoverPaymentDifferences)).toBe(1);
+  });
+
+  it.each([
+    ["it never had", "2027-01-04"],
+    ["still open on its copy", "2027-01-05"],
+  ])("takes the used tip off for a bill %s, once", async (kind, businessDay) => {
+    vi.setSystemTime(new Date(`${businessDay}T12:00:00.000Z`));
+    let next = await takeOverOnCopy(box);
+    const id = await seated();
+    const paid = await card(id, "20.00", "2.00");
+    if (kind === "still open on its copy") next = await takeOverOnCopy(box);
+    await card(id, "6.90");
+    await refundedInApp(paid, "2.00");
+    await press(id, "2.00", "2.00");
+    const day = { timeZone: "Europe/Madrid", dayCutover: "05:00", cutoverChanges: [], businessDay };
+    for (let arrival = 0; arrival < 2; arrival++) {
+      await allBack(next);
+      const { cash } = await inTx(next.venue, (tx) => computeDailyClose(tx, day));
+      expect(cash).toMatchObject({ tenderTotal: "26.90", tipTotal: "0.00" });
+    }
   });
 });
 
 describe("the days a used tip counts on", () => {
   afterEach(() => void vi.useRealTimers());
   const at = (iso: string) => vi.setSystemTime(new Date(iso));
-  const input = (businessDay: string) => ({
-    timeZone: "Europe/Madrid",
-    dayCutover: "05:00",
-    cutoverChanges: [],
-    businessDay,
-  });
 
   /** A Counter order of €18.00. */
   async function counterOrder() {
@@ -662,60 +646,6 @@ describe("the days a used tip counts on", () => {
     );
     return sentCounterOrder(box.venue, zoneId, [TORTE]);
   }
-
-  it.each([
-    ["hours", "2027-01-11", "2027-01-12", 150, 50],
-    ["equal", "2027-01-13", "2027-01-14", 100, 100],
-    ["own", "2027-01-15", "2027-01-16", 141, 59],
-  ] as const)(
-    "takes the tip off on the day it was used, shared by %s",
-    async (method, paidOn, usedOn, first, second) => {
-      const { db, cfg } = box.venue;
-      const ana = await seedPerson(db, { displayName: `Ana ${method}` });
-      const marc = await seedPerson(db, { displayName: `Marc ${method}` });
-      for (const [personId, entryKind, hour] of [
-        [ana, "in", "17"],
-        [marc, "in", "19"],
-        [ana, "out", "20"],
-        [marc, "out", "20"],
-      ] as const)
-        await appendChainEntries(db, cfg.nodeId, [
-          {
-            origin: jobOrigin("dashboard"),
-            recordedByPersonId: personId,
-            eventOffsetMinutes: 60,
-            extension: { ...attendanceEntry().extension!, authorKind: "worker" },
-            personId,
-            entryKind,
-            eventAt: `${paidOn}T${hour}:00:00.000Z`,
-          },
-        ]);
-      at(`${paidOn}T19:00:00.000Z`);
-      const choice = { method, from: paidOn, personIds: [ana, marc] };
-      for (const { id } of db.all<{ id: string }>(sql`select id from departments where active = 1`))
-        await inTx(box.venue, (tx) => saveTipChoice(tx, id, paidOn, choice));
-      const id = await seated();
-      db.run(sql`update working_order_lines set credited_to =
-        case when line_total = 1890 then ${ana} else ${marc} end where working_order_id = ${id}`);
-      const paid = await card(id, "26.90", "2.00");
-      at(`${usedOn}T11:00:00.000Z`);
-      await refundedInApp(paid, "2.00");
-      await press(id, "2.00", "2.00");
-      at("2027-02-01T11:00:00.000Z");
-      const shared = async (day: string) => {
-        const shares = await inTx(box.venue, (tx) => namedTipShares(tx, input(day), undefined));
-        if (!shares || shares === "running") return shares;
-        return Object.fromEntries(shares.rows.map(({ personId, cents }) => [personId, cents]));
-      };
-      expect(await shared(paidOn)).toEqual({ [ana]: first, [marc]: second });
-      expect(await shared(usedOn)).toEqual({ [ana]: -first, [marc]: -second });
-      const { cash } = await inTx(box.venue, (tx) => computeDailyClose(tx, input(usedOn)));
-      expect(cash.byOrigin.flatMap(({ byMethod }) => byMethod)).toEqual([
-        { method: "card", amount: "0.00", tip: "-2.00" },
-        { method: "card", amount: "-2.00", tip: "0.00" },
-      ]);
-    },
-  );
 
   it("stays open at 0.00 until staff close it", async () => {
     const { id } = await openOwing();

@@ -77,14 +77,20 @@ export async function comesBack(
 }
 
 /** {@link comesBack} as the receiving route does it: what differs in the payments is kept, and a
- * bill the old box sold closes by itself. Whether each batch was complete. */
-export async function returnedTo(to: AdvanceVenue, old: AdvanceVenue): Promise<boolean[]> {
+ * bill the old box sold closes by itself. Whether each batch was complete. `edit` changes what is
+ * sent. */
+export async function returnedTo(
+  to: AdvanceVenue,
+  old: AdvanceVenue,
+  edit?: (sent: returns.ReturnedOriginals) => void,
+): Promise<boolean[]> {
   const { db, cfg } = to.venue;
   const source = old.venue.cfg.nodeId;
   const [takeover] = db.all<{ id: string }>(
     sql`select operation_id as id from handover_activations where source_node_id = ${source}`,
   );
   const originals = await inTx(old.venue, (tx) => returns.readReturnedOriginals(tx, source));
+  edit?.(originals);
   const batches = returns.makeReturnedBatches(originals);
   const inventory = returnDigest(batches.length);
   const complete: boolean[] = [];

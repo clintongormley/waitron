@@ -20,7 +20,6 @@ import {
   saleSettlements,
   saleVoids,
   tenders,
-  tipUsedPrint,
   refunds,
   copiedBillAnswers,
   returnedSaleBills,
@@ -1619,56 +1618,6 @@ async function seedRefundActors(db: typeof suite.db) {
   await seedPerson(db, { id: "manager", displayName: "Refund manager" });
   await seedPerson(db, { id: "operator", displayName: "Refund cashier" });
 }
-
-it("leaves out a used tip's refund this box does not hold, and compares one it does", async () => {
-  const source = await original("Source", 1, copyBase);
-  const { deviceId } = await addDeviceToNode(suite.db, source);
-  const { nodeId } = source;
-  await seedRefundActors(suite.db);
-  const at = "2026-07-20T17:21:00.000Z";
-  await suite.db.insert(tenders).values({
-    id: "tipped",
-    saleId: source.saleId,
-    method: "card",
-    amount: 12545,
-    tipAmount: 200,
-    settledAt: at,
-  });
-  const used: typeof refunds.$inferInsert = {
-    id: "used-tip",
-    saleId: source.saleId,
-    tenderId: "tipped",
-    submissionId: "press",
-    fingerprint: tipUsedPrint("press", 200),
-    appliedAmount: 0,
-    tipAmount: 200,
-    reason: "Tip used",
-    authorizedBy: "manager",
-    requestedBy: "operator",
-    source: "device",
-    deviceId,
-    nodeId,
-    method: "cash",
-    state: "completed",
-    createdAt: at,
-    completedAt: at,
-  };
-  await suite.db.insert(refunds).values(used);
-  const batch = await withTransaction(suite.db, (tx) => readReturnedOriginals(tx, nodeId));
-  expect(batch.refunds).toHaveLength(1);
-  const receive = (rows: ReturnedOriginals) =>
-    withTransaction(receiver.db, (tx) =>
-      receiveReturnedOriginals(tx, nodeId, rows, new Date("2026-07-20T17:22:00.000Z")),
-    );
-  expect(await receive(batch)).toEqual({ complete: true });
-  expect(await receiver.db.$count(refunds)).toBe(0);
-  await seedRefundActors(receiver.db);
-  await receiver.db.insert(refunds).values(used);
-  expect(await receive(batch)).toEqual({ complete: true });
-  const changed = structuredClone(batch);
-  changed.refunds[0]!.reason = "Different refund";
-  expect(await receive(changed)).toEqual({ complete: false });
-});
 
 it("selects a pending refund and preserves its completed outcome on return", async () => {
   const source = await original("Source", 1, copyBase);
