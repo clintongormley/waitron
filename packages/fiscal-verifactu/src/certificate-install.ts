@@ -1,4 +1,3 @@
-import { openCertificate } from "./certificate-open.js";
 import { credentialRevision, putCredential, type KeyRing } from "@waitron/credentials";
 import {
   readVenue,
@@ -18,11 +17,15 @@ import {
   type CertMaterial,
 } from "./aeat-transport.js";
 import { checkWithAuthority, type CheckTransport } from "./certificate-check.js";
-import { localDate } from "./certificate-dates.js";
-import { CERTIFICATE_MAX_BYTES } from "./certificate-limits.js";
-import { normaliseTaxId, type CertificateDetails } from "./certificate-file.js";
+import {
+  checkCandidate,
+  expiredBy,
+  invalid,
+  parseCandidate,
+  refused,
+} from "./certificate-candidate.js";
+import type { CertificateDetails } from "./certificate-file.js";
 import { latestInstall, recordInstall } from "./certificate-record.js";
-import { isBase64 } from "./provisioning-secret.js";
 import "./errors.js";
 
 export const CERTIFICATE_REFUSAL_REASONS = [
@@ -73,16 +76,9 @@ interface InstallBody {
   expectedRevision: string | null;
 }
 
-function invalid(field: string): AppError {
-  return new AppError("fiscal.certificate_request_invalid", { field });
-}
-
 function parseBody(raw: unknown): InstallBody {
-  if (typeof raw !== "object" || raw === null || Array.isArray(raw)) throw invalid("body");
-  const body = raw as Record<string, unknown>;
-  const { pfxBase64, passphrase, expectedRevision } = body;
-  if (typeof pfxBase64 !== "string" || !isBase64(pfxBase64)) throw invalid("pfxBase64");
-  if (typeof passphrase !== "string" || passphrase.length === 0) throw invalid("passphrase");
+  const { body, pfxBase64, passphrase } = parseCandidate(raw);
+  const { expectedRevision } = body;
   if (expectedRevision !== null && typeof expectedRevision !== "string") {
     throw invalid("expectedRevision");
   }
@@ -108,68 +104,23 @@ type Local =
   | { ok: true; details: CertificateDetails; pfxBase64: string; material: CertMaterial }
   | { ok: false; answer: InstallAnswer };
 
-function refused(
-  reason: RefusalReason,
-  field: "file" | "passphrase",
-  details?: Record<string, string | number>,
-): { ok: false; answer: InstallAnswer } {
-  return {
-    ok: false,
-    answer: {
-      outcome: "refused",
-      reason,
-      field,
-      ...(details === undefined ? {} : { details }),
-    },
-  };
-}
-
-function expiredBy(details: CertificateDetails, timeZone: string, at: Date) {
-  // The same boundary as `certificateStage`: expired at the exact end instant.
-  if (at.getTime() < details.validUntil.getTime()) return null;
-  return { reason: "expired", date: localDate(details.validUntil, timeZone) } as const;
-}
-
-export function dateFault(details: CertificateDetails, timeZone: string, at: Date) {
-  const expired = expiredBy(details, timeZone, at);
-  if (expired !== null) return expired;
-  if (at.getTime() >= details.validFrom.getTime()) return null;
-  return { reason: "not_yet_valid", date: localDate(details.validFrom, timeZone) } as const;
-}
-
-export function taxpayerFault(details: CertificateDetails, taxId: string) {
-  const taxpayerNif = normaliseTaxId(taxId);
-  if (details.taxId === null || details.taxId === taxpayerNif) return null;
-  return { reason: "other_taxpayer", details: { nif: details.taxId, taxpayerNif } } as const;
-}
-
 async function checkLocally(
   body: InstallBody,
   read: { taxId: string; timeZone: string; installedFingerprint: string | null },
   now: Date,
 ): Promise<Local> {
-  const pfx = Buffer.from(body.pfxBase64, "base64");
-  if (pfx.length > CERTIFICATE_MAX_BYTES) return refused("too_large", "file");
-  const opened = await openCertificate(pfx, body.passphrase, { rewriteOld: true, prepare: true });
-  if (!opened.ok) {
-    if (opened.reason === "unavailable")
-      return { ok: false, answer: { outcome: "refused", reason: "unavailable" } };
-    return refused(opened.reason, opened.reason === "passphrase_wrong" ? "passphrase" : "file");
-  }
-  const { details } = opened;
-  const badDate = dateFault(details, read.timeZone, now);
-  if (badDate !== null) return refused(badDate.reason, "file", { date: badDate.date });
-  if (details.fingerprint === read.installedFingerprint) return refused("same", "file");
-  const badTaxId = taxpayerFault(details, read.taxId);
-  if (badTaxId !== null) return refused(badTaxId.reason, "file", badTaxId.details);
-  const pfxBase64 = opened.rewritten?.toString("base64") ?? body.pfxBase64;
-  if (!opened.identity) return { ok: false, answer: { outcome: "refused", reason: "unavailable" } };
-  const material = {
-    pfx: opened.rewritten ?? pfx,
-    passphrase: body.passphrase,
-    certKind: details.kind,
-  };
-  prepareCandidate(material, opened.identity, details.fingerprint);
+  const checked = await checkCandidate(
+    body,
+    { taxId: read.taxId, timeZone: read.timeZone, notFingerprint: read.installedFingerprint },
+    now,
+    { prepare: true },
+  );
+  if (!checked.ok) return checked;
+  const { details, pfx } = checked;
+  if (!checked.identity) return refused("unavailable");
+  const pfxBase64 = checked.rewritten?.toString("base64") ?? body.pfxBase64;
+  const material = { pfx, passphrase: body.passphrase, certKind: details.kind };
+  prepareCandidate(material, checked.identity, details.fingerprint);
   return { ok: true, details, pfxBase64, material };
 }
 
