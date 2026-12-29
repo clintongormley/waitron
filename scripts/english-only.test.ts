@@ -431,6 +431,7 @@ describe("kept files", () => {
       "apps/server/src/boot.fiscal-retry.test.ts",
       "apps/server/src/boot.invoice-delivery.test.ts",
       "apps/server/src/boot.mirror.test.ts",
+      "apps/server/src/boot.practice-certificate.test.ts",
       "apps/server/src/boot.producer-change.test.ts",
       "apps/server/src/boot.promote-endpoint.test.ts",
       "apps/server/src/boot.promote.test.ts",

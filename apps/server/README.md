@@ -431,8 +431,10 @@ installs or replaces it on the dashboard, under Venue settings → Business → 
 The card behind it uses `GET /management-api/fiscal-certificate`, which needs `fiscal.view`, and
 `POST /management-api/fiscal-certificate`, which needs `system.manage`
 (`src/fiscal-certificate-api.ts`). Boot mounts both only when the enabled fiscal module offers a
-certificate seat, which today means Veri\*Factu. The read answers `filing: false` on a box that does
-not send records to AEAT: a Demo or Prepare box, a preproduction box without
+certificate seat, which today means Veri\*Factu. A primary that sends records to AEAT may use a
+certificate. So may a primary in Preparation, whose read also answers `practice: true`: it never
+sends its practice sales, with or without a certificate. The read answers `filing: false` on every
+other box: a Demo box, a preproduction box in neither mode without
 `WAITRON_FISCAL_TEST_SUBMISSIONS=enabled`, or a node that is not the primary. On such a box the POST
 is refused with `fiscal.certificate_not_used` (409).
 
@@ -461,11 +463,11 @@ installed through the dashboard or setup instead, and it records no install. The
 record, so after a write from the command line they go on describing the previous certificate. Use
 the dashboard unless you have no other way in.
 
-On a box that files, you can open **Diagnose connection** from the card or a refused replacement.
+On a box that may use a certificate, you can open **Diagnose connection** from the card or a refused replacement.
 **Read again** checks the chosen certificate file locally. **Run check** sends one read-only query. Both use
 `POST /management-api/fiscal-certificate/diagnose`, mounted only when the seat supplies both
-diagnostic methods and boot supplies its runner. This route requires `system.manage` and filing
-eligibility, checks authority before admission and before releasing evidence, and does not update
+diagnostic methods and boot supplies its runner. This route requires `system.manage` and a box that
+may use a certificate, checks authority before admission and before releasing evidence, and does not update
 the session's last-seen stamp. The ordinary card GET remains a separate read.
 
 The diagnostic child has 30 seconds for opening, connecting and reading, a 1 MiB reply cap and two

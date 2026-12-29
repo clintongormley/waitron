@@ -19,6 +19,7 @@ import { AppError } from "@waitron/shared";
 import type { Hono } from "hono";
 import { perDatabase } from "./live-in-process.js";
 import type { Logger } from "./logger.js";
+import { isPreparationBox } from "./onboarding-policy.js";
 import type { PaymentsApiDeps } from "./payments-api-deps.js";
 import { run } from "./payments-api-errors.js";
 import { requireEconomicWrite } from "./trading-admission.js";
@@ -56,7 +57,7 @@ export function mountPaymentsReaderCheckRoutes(
     refuseUntilRecordable: (tx: Transaction) => Promise<void>;
   },
 ): void {
-  if (deps.onboardingIntent !== "prepare" || deps.environment !== "preproduction") return;
+  if (!isPreparationBox(deps)) return;
   const route = "/management-api/payments/readers/:id/check";
   const checks = checksOf(deps.db);
   const requireMoney = async (tx: Transaction) => {

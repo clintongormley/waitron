@@ -5,6 +5,7 @@ import {
   alertSourcesFor,
   certificateDutiesEnabled,
   fiscalDrainEnabled,
+  isPreparationBox,
   runFiscalDrain,
 } from "./onboarding-policy.js";
 
@@ -94,6 +95,19 @@ describe("fiscalDrainEnabled", () => {
       ),
     ).resolves.toBe(expected);
     expect(drain).toHaveBeenCalledWith(now, signal);
+  });
+});
+
+describe("isPreparationBox", () => {
+  it.each([
+    ["preproduction", "prepare", true],
+    ["production", "prepare", false],
+    ["preproduction", "demo", false],
+    ["preproduction", "live", false],
+    ["preproduction", undefined, false],
+    ["production", "live", false],
+  ] as const)("in %s with mode %s answers %s", (environment, onboardingIntent, expected) => {
+    expect(isPreparationBox({ environment, onboardingIntent })).toBe(expected);
   });
 });
 
