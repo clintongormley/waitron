@@ -21,7 +21,7 @@ import {
   type AdministratorView,
   type ChoiceDrawn,
 } from "./recovery-administrator.js";
-import type { FailedStartDeps } from "./recovery-bookings.js";
+import type { FailedStartDeps } from "./recovery-safe-mode.js";
 import { bottomText } from "./recovery-start-again.js";
 import { readRestoreAdminVerifiers } from "./restore-request.js";
 import "./errors.js";

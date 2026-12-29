@@ -156,66 +156,86 @@ export const RESTORE_DISCARD_WORDS = {
   },
 } as const;
 
-const bookingsCa = {
-  detail:
-    "Pots desactivar Reserves i tornar a provar d’iniciar Waitron. Les reserves desades es conserven al servidor.",
-  secureDetail:
-    "Cal la contrasenya d’un administrador actiu. Un administrador sense contrasenya no pot fer servir aquesta acció.",
-  move: "Desactiva Reserves i torna a iniciar",
-  stop: "Atura",
+const safeCa = {
+  move: "Inicia en mode segur",
+  row: "Ven sense lectors de targetes, reserves ni comandes en línia.",
+  works: "Funciona",
+  worksList: "Comandes, cuina, impressió, efectiu i factures",
+  off: "Desactivat",
+  offList:
+    "Lectors de targetes, reserves, comandes en línia i Waitron Cloud amb les còpies de seguretat i els correus",
+  cards: "Per cobrar amb targeta necessites un datàfon que no estigui connectat a Waitron.",
+  bookings: "Les reserves es conserven, però ningú no les pot veure en mode segur.",
+  ends: "El mode segur continua actiu fins que un administrador el finalitza al Tauler.",
+  cancel: "Cancel·la",
+  notFinished: "No s’ha pogut iniciar en mode segur. Waitron no s’ha reiniciat.",
   unavailable: "Aquesta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
-  notFinished: "La recuperació de Reserves no ha acabat. Waitron no s’ha reiniciat.",
 };
-export const BOOKINGS_RECOVERY_WORDS = {
-  "ca-ES": bookingsCa,
+export const SAFE_MODE_RECOVERY_WORDS = {
+  "ca-ES": safeCa,
   "ca-ES-valencia": {
-    ...bookingsCa,
-    detail:
-      "Pots desactivar Reserves i tornar a provar d’iniciar Waitron. Les reserves guardades es conserven al servidor.",
-    stop: "Para",
-    secureDetail:
-      "Cal la contrasenya d’un administrador actiu. Un administrador sense contrasenya no pot fer servir esta acció.",
+    ...safeCa,
+    cards: "Per cobrar amb targeta necessites un datàfon que no estiga connectat a Waitron.",
     unavailable: "Esta acció de recuperació no està disponible. Waitron no s’ha reiniciat.",
   },
   "en-GB": {
-    detail:
-      "You can switch Bookings off and try starting Waitron again. Saved bookings stay on this box.",
-    secureDetail:
-      "Use an active administrator's password; an administrator without a password cannot use this action.",
-    move: "Switch Bookings off and start again",
-    stop: "Stop",
+    move: "Start in safe mode",
+    row: "Sell without card readers, bookings or online orders.",
+    works: "Works",
+    worksList: "Orders, kitchen, printing, cash and invoices",
+    off: "Off",
+    offList: "Card readers, bookings, online orders, and Waitron Cloud with its backups and emails",
+    cards: "To take cards, you need a card machine that is not connected to Waitron.",
+    bookings: "Bookings are kept, but nobody can see them in safe mode.",
+    ends: "Safe mode stays on until an administrator ends it in the Dashboard.",
+    cancel: "Cancel",
+    notFinished: "Safe mode could not start. Waitron has not restarted.",
     unavailable: "This recovery action is not available. Waitron has not restarted.",
-    notFinished: "Bookings recovery did not finish. Waitron has not restarted.",
-  },
-  "eu-ES": {
-    detail:
-      "Erreserbak desaktibatu eta Waitron berriro abiarazten saia zaitezke. Gordetako erreserbek Waitron zerbitzari honetan jarraituko dute.",
-    secureDetail:
-      "Erabili administratzaile aktibo baten pasahitza. Pasahitzik gabeko administratzaile batek ezin du ekintza hau egin.",
-    move: "Desaktibatu Erreserbak eta berrabiarazi",
-    stop: "Gelditu",
-    unavailable: "Berreskuratzeko ekintza hau ez dago erabilgarri. Waitron ez da berrabiarazi.",
-    notFinished: "Erreserbak berreskuratzeko prozesua ez da amaitu. Waitron ez da berrabiarazi.",
-  },
-  "gl-ES": {
-    detail:
-      "Podes desactivar Reservas e tentar iniciar Waitron de novo. As reservas gardadas consérvanse neste servidor.",
-    secureDetail:
-      "Cómpre o contrasinal dun administrador activo. Un administrador sen contrasinal non pode usar esta acción.",
-    move: "Desactiva Reservas e volve iniciar",
-    stop: "Detén",
-    unavailable: "Esta acción de recuperación non está dispoñible. Waitron non se reiniciou.",
-    notFinished: "A recuperación de Reservas non rematou. Waitron non se reiniciou.",
   },
   "es-ES": {
-    detail:
-      "Puedes desactivar Reservas e intentar arrancar Waitron de nuevo. Las reservas guardadas permanecen en este servidor.",
-    secureDetail:
-      "Usa la contraseña de un administrador activo; un administrador sin contraseña no puede usar esta acción.",
-    move: "Desactivar Reservas y volver a arrancar",
-    stop: "Parar",
+    move: "Arrancar en modo seguro",
+    row: "Vende sin lectores de tarjetas, reservas ni pedidos en línea.",
+    works: "Funciona",
+    worksList: "Pedidos, cocina, impresión, efectivo y facturas",
+    off: "Desactivado",
+    offList:
+      "Lectores de tarjetas, reservas, pedidos en línea y Waitron Cloud con sus copias de seguridad y correos",
+    cards: "Para cobrar con tarjeta necesitas un datáfono que no esté conectado a Waitron.",
+    bookings: "Las reservas se conservan, pero nadie puede verlas en modo seguro.",
+    ends: "El modo seguro sigue activo hasta que un administrador lo termine en el Panel.",
+    cancel: "Cancelar",
+    notFinished: "No se ha podido arrancar en modo seguro. Waitron no se ha reiniciado.",
     unavailable: "Esta acción de recuperación no está disponible. Waitron no se ha reiniciado.",
-    notFinished: "La recuperación de Reservas no ha terminado. Waitron no se ha reiniciado.",
+  },
+  "gl-ES": {
+    move: "Inicia en modo seguro",
+    row: "Vende sen lectores de tarxetas, reservas nin pedidos en liña.",
+    works: "Funciona",
+    worksList: "Pedidos, cociña, impresión, efectivo e facturas",
+    off: "Desactivado",
+    offList:
+      "Lectores de tarxetas, reservas, pedidos en liña e Waitron Cloud coas súas copias de seguridade e correos",
+    cards: "Para cobrar con tarxeta necesitas un datáfono que non estea conectado a Waitron.",
+    bookings: "As reservas consérvanse, pero ninguén pode velas en modo seguro.",
+    ends: "O modo seguro segue activo ata que un administrador o remate no Panel.",
+    cancel: "Cancelar",
+    notFinished: "Non se puido iniciar en modo seguro. Waitron non se reiniciou.",
+    unavailable: "Esta acción de recuperación non está dispoñible. Waitron non se reiniciou.",
+  },
+  "eu-ES": {
+    move: "Abiarazi modu seguruan",
+    row: "Saldu txartel-irakurgailurik, erreserbarik eta lineako eskaerarik gabe.",
+    works: "Martxan",
+    worksList: "Eskaerak, sukaldea, inprimaketa, eskudirua eta fakturak",
+    off: "Desaktibatuta",
+    offList:
+      "Txartel-irakurgailuak, erreserbak, lineako eskaerak eta Waitron Cloud, haren babeskopiak eta mezu elektronikoak barne",
+    cards: "Txartelarekin kobratzeko, Waitronera konektatuta ez dagoen datafono bat behar duzu.",
+    bookings: "Erreserbak gordetzen dira, baina inork ezin ditu ikusi modu seguruan.",
+    ends: "Modu seguruak aktibo jarraitzen du administratzaile batek Aginte-panelean amaitu arte.",
+    cancel: "Utzi",
+    notFinished: "Ezin izan da modu seguruan abiarazi. Waitron ez da berrabiarazi.",
+    unavailable: "Berreskuratzeko ekintza hau ez dago erabilgarri. Waitron ez da berrabiarazi.",
   },
 } as const;
 
