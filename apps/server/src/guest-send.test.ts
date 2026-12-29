@@ -2115,7 +2115,7 @@ async function approvedCheckout(
       },
       "https://example.org",
     );
-  return { deps, id, visit, table, v, pay, initiate, recover, paymentDeps, provider, page };
+  return { deps, id, visit, table, v, pay, initiate, recover, paymentDeps, provider, page, basket };
 }
 
 it.each([false, true])(
@@ -2764,7 +2764,7 @@ it.each([
 ])(
   "reserves only the balance of a first round on a prepaid seating bill (sold out: $missing)",
   async ({ missing, applied, held, sent }) => {
-    const { table, visit, paymentDeps, pay, initiate, recover, v, deps, id } =
+    const { table, visit, paymentDeps, pay, initiate, recover, v, deps, id, basket } =
       await approvedCheckout(false, true);
     const partyId = (await db.select().from(guestTableOrders).get())!.pending!.partyId!;
     const billId = (await seatFor(partyId))!.id;
@@ -2808,6 +2808,29 @@ it.each([
     await inTx((tx) =>
       linkBookingAdvance(tx, { workingOrderId: billId, billPaymentId: payment.id }, advanceSaleId),
     );
+    const other = await scan(table.id);
+    const second = randomUUID();
+    if (missing === "none") {
+      const round = { ...basket, submissionId: second, table: { bill: { billId }, party: null } };
+      expect.soft(await checkTableOrder(deps, other.pass, round)).toMatchObject({
+        total: "30.00",
+        owed: "20.00",
+      });
+      expect(
+        await checkTableOrder(deps, other.pass, {
+          ...round,
+          dishes: basket.dishes.slice(1),
+          expectedTotal: "8.00",
+        }),
+      ).toMatchObject({ total: "8.00", owed: "0.00" });
+      expect.soft(await tableOrderStatus(deps, visit.pass, id)).toMatchObject({
+        state: "pay",
+        owed: "20.00",
+      });
+      expect(
+        await placeTableOrder({ ...deps, serving: () => true }, other.pass, round),
+      ).toMatchObject({ state: "pay", owed: "20.00" });
+    }
     expect(await pay(visit.pass, "0.00")).toMatchObject({
       status: 409,
       error: { code: "payment.amount_changed" },
@@ -2817,6 +2840,12 @@ it.each([
     expect(
       await db.select().from(billPayments).where(eq(billPayments.state, "pending")),
     ).toMatchObject([{ workingOrderId: billId, applied: 2000 }]);
+    if (missing === "none") {
+      expect(await tableOrderStatus(deps, other.pass, second)).toEqual({
+        state: "pay",
+        submissionId: second,
+      });
+    }
     expect(initiate).toHaveBeenCalledTimes(1);
     expect(await firedTicketLineIds(partyId)).toEqual([]);
     for (const dish of ["cold", "steak"] as const) {

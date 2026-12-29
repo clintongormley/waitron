@@ -1,3 +1,4 @@
+import { readBillBalance } from "./bill-balance.js";
 import { phonePaymentAvailable } from "./table-payment.js";
 import { checkoutChanges } from "./guest-pay-first-settlement.js";
 import { survivingParty } from "./party-allergy.js";
@@ -16,6 +17,7 @@ import {
   departments,
   floorZones,
   guestTableOrders,
+  billPayments,
   workingOrders,
   parties,
   withTransaction,
@@ -360,6 +362,24 @@ function tableAnswer<T>(work: () => Promise<T>) {
   });
 }
 
+async function roundBalance(
+  tx: Transaction,
+  partyId: string | null | undefined,
+  total: string,
+  pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
+) {
+  if (!partyId) return {};
+  const seat = await tx
+    .select({ id: workingOrders.id })
+    .from(workingOrders)
+    .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
+    .where(firstRoundSeat(tx, partyId, pending))
+    .get();
+  if (!seat) return {};
+  const { outstanding } = await readBillBalance(tx, seat.id, { total: decimal(total), now: null });
+  return { owed: decimalToCents(outstanding) > 0 ? outstanding : "0.00" };
+}
+
 export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
   return tableAnswer(() =>
     deps.db.withReadTransaction(async (tx) => {
@@ -367,7 +387,11 @@ export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
       if (!order.header.payFirst || !order.quote.lines.length) return order.quote;
       const previous = recentTableOrders(tx, order.tableId, deps.now());
       const { reason } = await tableApproval(tx, order, previous);
-      return { ...order.quote, needsWaiter: !!reason };
+      return {
+        ...order.quote,
+        needsWaiter: !!reason,
+        ...(await roundBalance(tx, order.partyId, order.quote.total)),
+      };
     }),
   );
 }
@@ -420,7 +444,11 @@ export function placeTableOrder(
               ...row,
               pending: { ...pending, partyId: prepared.partyId, approved: true },
             });
-            return { state: "pay", submissionId } as const;
+            return {
+              state: "pay",
+              submissionId,
+              ...(await roundBalance(tx, prepared.partyId, order.quote.total)),
+            } as const;
           }
           await tx.insert(guestTableOrders).values({ ...row, pending });
           return { state: "waiting", submissionId } as const;
@@ -872,8 +900,19 @@ async function visitOrder(
   if (row.pending?.approved) {
     if (row.reason === "staff" && row.acceptedBillId)
       return { state: "bill", submissionId, billId: row.acceptedBillId } as const;
-    if (!withdraw || !approved || row.acceptedBillId)
-      return { state: "pay", submissionId, ...revision() } as const;
+    if (!withdraw || !approved || row.acceptedBillId) {
+      const party = row.pending.partyId;
+      const balance =
+        !row.acceptedBillId && party
+          ? await roundBalance(
+              tx,
+              await survivingParty(tx, party),
+              row.pending.body.expectedTotal as string,
+              row.pending,
+            )
+          : {};
+      return { state: "pay", submissionId, ...revision(), ...balance } as const;
+    }
   }
   if (row.pending && withdraw) {
     await tx.update(guestTableOrders).set({ pending: null, reason: "withdrawn" }).where(key);
