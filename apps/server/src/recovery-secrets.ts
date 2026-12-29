@@ -31,14 +31,15 @@ function secretValues(env: Readonly<Record<string, string | undefined>>): string
 export async function boxSecrets(
   baseEnv: NodeJS.ProcessEnv,
   stateDir: string,
+  mayHaveSales?: () => boolean,
 ): Promise<() => Promise<readonly string[]>> {
   const known = new Set(secretValues(baseEnv));
   let configured = !isUnset(readVariable(baseEnv, "WAITRON_NODE_ID"));
-  const remember = async () => {
+  const remember = async (sales = false) => {
     const files = await readBoxFilesStrictly(stateDir);
     for (const value of secretValues(files)) known.add(value);
     configured ||= !isUnset(readVariable(files, "WAITRON_NODE_ID"));
-    if (configured) {
+    if (configured || sales) {
       try {
         loadKeyRing({ ...files, ...keyRingVariables(baseEnv) });
       } catch {
@@ -54,7 +55,7 @@ export async function boxSecrets(
   }
   return async () => {
     if (unread !== null) throw unread.error;
-    await remember();
+    await remember(mayHaveSales?.());
     return [...known];
   };
 }

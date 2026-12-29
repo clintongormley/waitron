@@ -612,7 +612,7 @@ async function runAdmittedEntry(
           ? {}
           : { environment: choice }),
         logDir,
-        knownSecrets: await boxSecrets(deps.baseEnv, deps.stateDir),
+        knownSecrets: await boxSecrets(deps.baseEnv, deps.stateDir, setup?.mayHaveSales),
         // The exit is the whole retry: Docker's restart policy performs the restart.
         onRetry: async (source) => {
           await persistState(deps, retryStart(source));

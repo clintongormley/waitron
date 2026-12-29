@@ -408,6 +408,9 @@ export async function resolutionApp(
   };
   const freeSpace = () => lowestFreeBytes([roots.stateDir, roots.venueDir], spare?.statfs);
   const logDir = spare?.logDir ?? resolveLogDir(environment, roots.stateDir);
+  // A direct download can arrive before setup has checked for sales.
+  let sales = true;
+  const mayHaveSales = () => sales;
   let unreadable = false;
   const state = { ...FRESH, lastFailureAt: new Date().toISOString() };
   if (settings) state.lastErrorCode = "credentials.missing";
@@ -427,6 +430,7 @@ export async function resolutionApp(
       record(error);
       return { mayHaveSales: true, moveUnavailable: true };
     });
+    sales = result.mayHaveSales;
     unreadable = "salesReadable" in result && result.salesReadable === false;
     return result;
   };
@@ -478,7 +482,7 @@ export async function resolutionApp(
       state,
       refusedAtStart: true,
       olderLog: true,
-      knownSecrets: await boxSecrets(environment, roots.stateDir),
+      knownSecrets: await boxSecrets(environment, roots.stateDir, mayHaveSales),
       logDir,
       freeSpace,
       ...(settings && spare?.reports && { reports: { acceptedFor: spare.reports.acceptedFor } }),
@@ -511,6 +515,7 @@ export async function resolutionApp(
     mountSetupSpa(app, readVariable(environment, "WAITRON_SETUP_APP_DIR")!, log);
   return {
     app,
+    mayHaveSales,
     canMove: async () => {
       const status = await actions.recoveryStatus(freeSpace);
       return !status.moveUnavailable;

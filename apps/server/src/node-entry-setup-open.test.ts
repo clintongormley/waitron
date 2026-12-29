@@ -59,7 +59,18 @@ it.each(["complete", "partial"])(
     const entry = await resolveFirstSetupEntry(roots, {}, restart);
     if (entry.kind !== "resolution") throw new Error(entry.kind);
     const check = async () => (await entry.app.request(first + "/status")).json();
+    await mkdir(join(roots.stateDir, "logs"), { recursive: true });
+    await writeFile(
+      join(roots.stateDir, "logs", "waitron.log"),
+      JSON.stringify({
+        event: "server.boot_failed",
+        at: new Date().toISOString(),
+        detail: "setup-marker",
+      }),
+    );
+    const report = async (url: string) => (await entry.app.request(url)).text();
     expect(await check()).toMatchObject({ mayHaveSales: false });
+    expect(await report("/recovery-api/report")).toContain("setup-marker");
     await rm(file + "-journal");
     copyFileSync(venueDb(f), file);
     if (kind === "partial") damagePages(file, "opening_hours");
@@ -78,6 +89,10 @@ it.each(["complete", "partial"])(
         ? { salesReadable: false }
         : { salesReadable: true, unsentRecords: 1 }),
     });
+    const page = await report("/?report&from-setup&box-language=en-GB");
+    expect(page).toContain("The log is not shown because the box could not read its keys.");
+    expect(page).not.toContain("setup-marker");
+    expect(await report("/recovery-api/report")).not.toContain("setup-marker");
   },
 );
 
@@ -487,7 +502,9 @@ it("counts unsent records from the readable copy with a leftover journal", async
   const file = venueDb(f);
   await writeFile(file + "-journal", "leftover");
   const unchanged = unchangedVenue(file);
-  const entry = await resolveFirstSetupEntry(f.roots, {});
+  const entry = await resolveFirstSetupEntry(f.roots, {
+    WAITRON_CREDENTIALS_KEY: Buffer.alloc(32, 7).toString("base64"),
+  });
   if (entry.kind !== "resolution") throw new Error(entry.kind);
   expect(await (await entry.app.request(first + "/status")).json()).toEqual({
     claimed: true,
