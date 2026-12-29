@@ -43,12 +43,6 @@ import { catalanMenuStructure, valencianMenuStructure } from "./strings/menu-str
 import { catalanSetMenus, valencianSetMenus } from "./strings/set-menus.js";
 import { catalanMenuEditor, valencianMenuEditor } from "./strings/menu-editor.js";
 import { catalanFloorPlanEditor, valencianFloorPlanEditor } from "./strings/floor-plan-editor.js";
-import {
-  basqueGoLivePage,
-  catalanGoLivePage,
-  galicianGoLivePage,
-  valencianGoLivePage,
-} from "./strings/go-live-page.js";
 import { catalanTableCodes, valencianTableCodes } from "./strings/table-codes.js";
 import { galicianTableCodes } from "./strings/table-codes-gl.js";
 import { basqueFloorPlanEditor } from "./strings/floor-plan-editor-eu.js";
@@ -123,14 +117,9 @@ import { catalanLanguageSettings, valencianLanguageSettings } from "./strings/la
 import { galicianVenueSettings } from "./strings/venue-settings-gl.js";
 import { catalanVenueSettings, valencianVenueSettings } from "./strings/venue-settings.js";
 import { TABLE_CUSTOMISATION_STRINGS } from "@waitron/dashboard-kit/src/strings.js";
-import {
-  catalanGoLiveCauses,
-  englishGoLiveCauses,
-  spanishGoLiveCauses,
-  valencianGoLiveCauses,
-} from "./strings/go-live-causes.js";
-import { galicianGoLiveCauses } from "./strings/go-live-causes-gl.js";
-import { basqueGoLiveCauses } from "./strings/go-live-causes-eu.js";
+import { catalanGoLive, englishGoLive, spanishGoLive, valencianGoLive } from "./strings/go-live.js";
+import { galicianGoLive } from "./strings/go-live-gl.js";
+import { basqueGoLive } from "./strings/go-live-eu.js";
 import {
   RESET_BOX,
   DASHBOARD_NAMES,
@@ -1587,7 +1576,7 @@ export const en = {
   "menu_settings.takeaway_invalid": "Choose the VAT when taken away for new products.",
   "action.save": "Save",
   ...TABLE_CUSTOMISATION_STRINGS.en,
-  ...englishGoLiveCauses,
+  ...englishGoLive,
   "action.edit": "Edit",
   "action.edit_dialog": "Edit…",
   "action.remove": "Remove",
@@ -2184,17 +2173,6 @@ export const en = {
   "fresh_sign_in.authenticator_hint": "6-digit code from your app",
   "fresh_sign_in.authenticator_required":
     "Enter a current code from your authenticator app; recovery codes cannot start a handover.",
-  "go_live.title": "Go live",
-  "go_live.lead":
-    "Once you go live, every sale is real and is sent to the tax agency under this name:",
-  "go_live.change": "Change in Venue settings",
-  "go_live.changes": "What changes",
-  "go_live.deleted":
-    "All sales, bookings, hours worked and purchases from the preparation installation are deleted, including future bookings.",
-  "go_live.stays": "Your products, tables, tills and staff stay. PINs and passwords do not change.",
-  "go_live.stripe": "Your card readers stop working until you connect Stripe again.",
-  "go_live.understand": "I understand this cannot be undone",
-  "go_live.not_started": "Going live did not start. Nothing has changed.",
   "fresh_sign_in.go_live_authenticator_required":
     "Enter a current code from your authenticator app; recovery codes cannot be used to go live.",
   "fresh_sign_in.code_hint": "6-digit code or recovery code",
@@ -7236,7 +7214,7 @@ export const es: Record<StringKey, string> = {
   "menu_settings.takeaway_invalid": "Elige el IVA para llevar de los productos nuevos.",
   "action.save": "Guardar",
   ...TABLE_CUSTOMISATION_STRINGS.es,
-  ...spanishGoLiveCauses,
+  ...spanishGoLive,
   "action.edit": "Editar",
   "action.edit_dialog": "Editar…",
   "action.remove": "Eliminar",
@@ -7833,18 +7811,6 @@ export const es: Record<StringKey, string> = {
   "fresh_sign_in.authenticator_hint": "Código de 6 cifras de tu app",
   "fresh_sign_in.authenticator_required":
     "Introduce un código actual de tu app de autenticación; un código de recuperación no permite iniciar el traspaso.",
-  "go_live.title": "Pasar a En vivo",
-  "go_live.lead": "En vivo, todas las ventas son reales y se envían a Hacienda a nombre de:",
-  "go_live.change": "Cambiar en Ajustes del local",
-  "go_live.changes": "Qué cambia",
-  "go_live.deleted":
-    "Se borran todas las ventas, reservas, horas trabajadas y compras de la instalación de preparación, incluidas las reservas futuras.",
-  "go_live.stays":
-    "Tus productos, mesas, cajas y personal se quedan. Los PIN y las contraseñas no cambian.",
-  "go_live.stripe":
-    "Tus lectores de tarjetas dejan de funcionar hasta que vuelvas a conectar Stripe.",
-  "go_live.understand": "Entiendo que no se puede deshacer",
-  "go_live.not_started": "El paso a En vivo no ha empezado. No ha cambiado nada.",
   "fresh_sign_in.go_live_authenticator_required":
     "Introduce un código actual de tu app de autenticación; un código de recuperación no permite pasar a En vivo.",
   "fresh_sign_in.code_hint": "6 cifras o código de recuperación",
@@ -11543,14 +11509,13 @@ export const regionalDashboardCatalogues = {
     ...basqueBackups,
     ...basqueBoxStatus,
     ...basqueCloudServices,
-    ...basqueGoLiveCauses,
+    ...basqueGoLive,
     ...basqueAlerts,
     ...basqueServers,
     ...basqueEmail,
     ...basqueTax,
     ...basqueDiagnostics,
     ...basqueLanguageSettings,
-    ...basqueGoLivePage,
     ...basqueVenueSettings,
     ...basqueAppearance,
     ...basqueFloorPlanEditor,
@@ -11583,14 +11548,13 @@ export const regionalDashboardCatalogues = {
     ...galicianBackups,
     ...galicianBackupRecovery,
     ...galicianCloudServices,
-    ...galicianGoLiveCauses,
+    ...galicianGoLive,
     ...galicianEmail,
     ...galicianVenueSettings,
     ...galicianLanguageSettings,
     ...galicianAppearance,
     ...galicianFloorPlanEditor,
     ...galicianTableCodes,
-    ...galicianGoLivePage,
   },
   "ca-ES": {
     ...catalanFloorPlanEditor,
@@ -11599,7 +11563,7 @@ export const regionalDashboardCatalogues = {
     ...catalanUsersAndAccessRoles,
     ...catalanServers,
     ...catalanCloudAndEmail,
-    ...catalanGoLiveCauses,
+    ...catalanGoLive,
     ...catalanBackups,
     ...catalanBackupRecovery,
     ...catalanDevices,
@@ -11628,7 +11592,6 @@ export const regionalDashboardCatalogues = {
     ...catalanAlerts,
     ...catalanBoxStatus,
     ...catalanTableCodes,
-    ...catalanGoLivePage,
   },
   "ca-ES-valencia": {
     ...valencianFloorPlanEditor,
@@ -11637,7 +11600,7 @@ export const regionalDashboardCatalogues = {
     ...valencianUsersAndAccessRoles,
     ...valencianServers,
     ...valencianCloudAndEmail,
-    ...valencianGoLiveCauses,
+    ...valencianGoLive,
     ...valencianBackups,
     ...valencianBackupRecovery,
     ...valencianDevices,
@@ -11666,7 +11629,6 @@ export const regionalDashboardCatalogues = {
     ...valencianAlerts,
     ...valencianBoxStatus,
     ...valencianTableCodes,
-    ...valencianGoLivePage,
   },
 };
 

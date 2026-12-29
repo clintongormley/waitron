@@ -138,15 +138,15 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.go_live.valid_until": "Vàlid fins al {date}",
   "aeat_certificate.go_live.expires_on": "Caduca el {date} · queden {days} dies",
   "aeat_certificate.go_live.after_expiry":
-    "Després, les vendes continuen, però no s’envien a Hisenda fins que se n’instal·li un de nou.",
+    "Després, les vendes continuen, però no s’envien a l’Agència Tributària fins que se n’instal·li un de nou.",
   "aeat_certificate.go_live.not_accepted":
-    "Hisenda no el va acceptar el {date}. No en va donar el motiu.",
+    "L’Agència Tributària no el va acceptar el {date}. No en va donar el motiu.",
   "aeat_certificate.go_live.other_taxpayer": "És del NIF {nif}, no del {taxId}",
   "aeat_certificate.go_live.valid_from": "Vàlid només a partir del {date}",
   "aeat_certificate.go_live.new": "Certificat nou",
   "aeat_certificate.go_live.another": "Fes servir un altre certificat",
   "aeat_certificate.go_live.needed":
-    "El servidor necessita el certificat de {name} per enviar les teves vendes a Hisenda.",
+    "El servidor necessita el certificat de {name} per enviar les teves vendes a l’Agència Tributària.",
   "aeat_certificate.go_live.refused_expired": "Aquest certificat ha caducat.",
   "aeat_certificate.go_live.refused_not_yet_valid": "Aquest certificat encara no és vàlid.",
   "aeat_certificate.refused.passphrase_wrong": "La contrasenya no obre el fitxer.",
@@ -488,9 +488,9 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "aeat_certificate.refused.unavailable": "El servidor no ha pogut comprovar este certificat.",
   "aeat_certificate.refused.unreadable": "Waitron no pot llegir este fitxer de certificat.",
   "aeat_certificate.go_live.after_expiry":
-    "Després, les vendes continuen, però no s’envien a Hisenda fins que se n’instal·le un de nou.",
+    "Després, les vendes continuen, però no s’envien a l’Agència Tributària fins que se n’instal·le un de nou.",
   "aeat_certificate.go_live.needed":
-    "El servidor necessita el certificat de {name} per a enviar les teues vendes a Hisenda.",
+    "El servidor necessita el certificat de {name} per a enviar les teues vendes a l’Agència Tributària.",
   "aeat_certificate.go_live.refused_expired": "Este certificat ha caducat.",
   "aeat_certificate.go_live.refused_not_yet_valid": "Este certificat encara no és vàlid.",
   "aeat_certificate.refused.passphrase_wrong": "La contrasenya no obri el fitxer.",

@@ -1,6 +1,6 @@
 import { currentLocale, type DashboardContribution } from "@waitron/dashboard-kit";
 import { pickStaffText } from "@waitron/shared";
-import { agencyAnswer, type AgencyAnswer } from "./agency-test.js";
+import { agencyAnswer } from "./agency-test.js";
 
 /** Clauses, as `DashboardContribution.goLiveCause` reads them. */
 export const GO_LIVE_CAUSE_STRINGS = {
@@ -25,13 +25,6 @@ export const GO_LIVE_CAUSE_STRINGS = {
     "ca-ES": "l’Agència Tributària no reconeix el NIF {taxId} amb el nom {legalName}.",
     "gl-ES": "a Axencia Tributaria non recoñece o NIF {taxId} co nome {legalName}.",
     "eu-ES": "Zerga Agentziak ez [du|duelako] {taxId} IFZ ezagutzen {legalName} izenarekin.",
-  },
-  wrong_format: {
-    en: "the tax ID {taxId} has the wrong format.",
-    es: "el formato del NIF {taxId} es incorrecto.",
-    "ca-ES": "el format del NIF {taxId} és incorrecte.",
-    "gl-ES": "o formato do NIF {taxId} é incorrecto.",
-    "eu-ES": "{taxId} IFZren formatua ez [da|delako] zuzena.",
   },
   incorrect_id: {
     en: "the tax agency says the tax ID {taxId} is incorrect.",
@@ -88,11 +81,9 @@ export const GO_LIVE_CAUSE_STRINGS = {
 
 type Words = keyof typeof GO_LIVE_CAUSE_STRINGS;
 const NOT_ACCEPTED = "fiscal.certificate_not_accepted";
-const IN_DETAILS = new Set<Words>([
-  "unknown_id",
-  "wrong_format",
-  "incorrect_id",
-] satisfies AgencyAnswer[]);
+/** The tax ID itself is wrong. Setup's sentence does not say so. */
+const INCORRECT_ID = ["4109", "4115", "4116"];
+const IN_DETAILS = new Set<Words>(["unknown_id", "incorrect_id"]);
 
 interface Params {
   reason?: string;
@@ -105,7 +96,9 @@ function wordsFor(code: string, params: Params, when: "before" | "failed"): Word
   const { reason, status, rejectionCodes: codes = [] } = params;
   if (code === "go_live.refused" && reason === "fiscal_test") {
     if (status === "uncertain") return "uncertain";
-    return agencyAnswer(codes.includes(NOT_ACCEPTED) ? NOT_ACCEPTED : (codes[0] ?? null));
+    const answer = codes.includes(NOT_ACCEPTED) ? NOT_ACCEPTED : (codes[0] ?? null);
+    if (answer !== null && INCORRECT_ID.includes(answer)) return "incorrect_id";
+    return agencyAnswer(answer).words;
   }
   if (code === "setup.certificate_refused")
     return reason === "expired" || reason === "other_taxpayer" ? reason : "unusable";

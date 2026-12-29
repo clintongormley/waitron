@@ -2098,6 +2098,18 @@ it.each([
   },
 );
 
+it("reads and presses the box's Go live routes", async () => {
+  const fetchImpl = vi.fn(async () => jsonResponse({}));
+  const api = new DashboardApi("", fetchImpl);
+  const body = { shown: { legalName: "Casa Delgado S.L.", taxId: "B12345674" } };
+  await api.getGoLivePage();
+  await api.goLive(body);
+  expect(callsOf(fetchImpl)).toEqual([
+    ["/api/box/go-live/page", "GET", undefined],
+    ["/api/box/go-live", "POST", body],
+  ]);
+});
+
 it("asks for a bill's full invoice on the chosen printer under the given request key", async () => {
   const attempt = { id: "delivery-1", medium: "a4", status: "queued" };
   const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(attempt));
