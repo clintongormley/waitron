@@ -3275,6 +3275,40 @@ describe("BackupSupervisor says why a place holds no backup it can show", () => 
     }
   });
 
+  it("raises no alert until the first planned backup is due, then says there is none yet when it never started", async () => {
+    const { sup, clock } = await prepared();
+    const bell = backupAlertSource({
+      listStatus: async () => (await sup.status()).backupStatus,
+      outcomes: { failed: new Map() },
+      now: () => clock.now,
+      readStream: () => ({
+        state: "streaming",
+        generation: "gen-0-node-a-20261117T110000Z",
+        reason: null,
+        stateSince: SAVED_AT,
+        bucketProblem: null,
+        lagMs: 0,
+        lastConfirmedUploadAt: SAVED_AT,
+      }),
+    });
+    const alerts = () => bell.read({ tx: {} as never, now: clock.now });
+    try {
+      await sup.reload();
+      clock.now = new Date("2026-11-17T22:59:59Z");
+      expect(await alerts()).toEqual([]);
+      clock.now = new Date("2026-11-18T09:00:00Z");
+      expect(await alerts()).toEqual([
+        expect.objectContaining({
+          code: "backup.destination_overdue",
+          params: { destination: "primary", noneYet: true },
+          severity: "error",
+        }),
+      ]);
+    } finally {
+      await sup.stop();
+    }
+  });
+
   it("does not say a place waits for its first backup when it could not be read or the plan is not known", async () => {
     const unread = await prepared(
       {},
