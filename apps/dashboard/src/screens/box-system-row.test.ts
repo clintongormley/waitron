@@ -369,7 +369,7 @@ const updateAlert = (code: string): AlertView => ({
   code,
   params: {},
   severity: "warning",
-  since: "2026-10-22T19:00:00.000Z",
+  since: null,
   area: "box",
   screen: "box-status",
 });
