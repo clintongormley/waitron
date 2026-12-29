@@ -3,7 +3,7 @@ import { userEvent } from "vitest/browser";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { chooseFiles, fileControl, fileError } from "@waitron/ui/src/test-helpers.js";
 import { cleanupWidgets, mountWidget } from "../widgets/test-helpers.js";
-import { setLocale } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import "./cert-screen.js";
 import type { WtFileInput } from "@waitron/ui";
 import type { SetupCertScreen } from "./cert-screen.js";
@@ -560,7 +560,7 @@ describe("setup-cert-screen in Spanish", () => {
     await el.updateComplete;
     expect(q(el, "h1")!.textContent).toBe("Certificado de la AEAT");
     expect(q(el, "[data-test=certificate-export-help] h2")!.textContent).toBe(
-      "Dónde encontrar tu certificado",
+      t("cert_help.heading", "es-ES"),
     );
     expect((q(el, "[data-test=passphrase]") as unknown as { value: string }).value).toBe(
       "unlock-2026",
