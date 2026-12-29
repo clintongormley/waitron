@@ -6,6 +6,7 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
@@ -30,7 +31,7 @@ for (const [name, body] of Object.entries({
   mountpoint: "exit 0",
   btrfs: `case "$1 $2" in
  "subvolume snapshot") cp -R "$3" "$4"; [ "\${FAIL:-}" != copy ] ;;
- "subvolume delete") rm -rf "$4" ;;
+ "subvolume delete") [ "\${FAIL:-}" != remove ] && rm -rf "$4" ;;
  *) exit 99 ;; esac`,
   timeout: 'shift 3; exec "$@"',
   // The wall itself needs Linux; these stand-ins only say what ran inside it.
@@ -158,6 +159,22 @@ describe("a copy that is made", () => {
     expect(read(`${RUNNING}/etc/waitron-system`)).toBe("2026-12-01\n");
     expect(read(`${RUNNING}/etc/version`)).toBe("old\n");
     expect(read("boot/a/start.cfg")).toBe(startCfg());
+  });
+
+  it("names the running system as the usual one before it removes the other", async () => {
+    write("boot/usual.env", grubNote("usual=b\n"));
+    write(`${COPY}/left-over`, "");
+    await prepare({ knobs: { FAIL: "remove" } });
+    expect(existsSync(join(root, COPY, "left-over"))).toBe(true);
+    expect(read("boot/usual.env")).toBe(grubNote("usual=a\n"));
+  });
+
+  it("removes nothing when it cannot name the usual system", async () => {
+    symlinkSync("nowhere", join(root, "boot/usual.env"));
+    write("boot/b/vmlinuz", "usual kernel\n");
+    const { state } = await prepare();
+    expect(state).toMatchObject({ state: "failed", reason: "check" });
+    expect(read("boot/b/vmlinuz")).toBe("usual kernel\n");
   });
 
   it("system b makes its copy as system a", async () => {
@@ -317,6 +334,17 @@ describe("refuses before it makes a copy", () => {
     await refuses("trial_open");
     expect(await readState(paths)).toEqual(recorded(trial));
   });
+
+  it.each(["b\n", "damaged"])(
+    "refuses while the trial's mark is there (%j), whatever the record says",
+    async (mark) => {
+      write("boot/trial", mark);
+      write("boot/usual.env", grubNote("usual=b\n"));
+      await refuses("trial_open");
+      expect(await readState(paths)).toBeNull();
+      expect(read("boot/usual.env")).toBe(grubNote("usual=b\n"));
+    },
+  );
 
   it.each([
     ["a day that does not exist", "2026-02-30", "quiet rd.waitron.system=a"],

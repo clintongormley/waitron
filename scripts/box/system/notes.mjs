@@ -44,13 +44,13 @@ export async function removeMark(paths) {
   await syncDirectory(paths.boot);
 }
 
-/** Which system runs, which is the usual one and which is on trial: each `a`, `b` or null. */
+/** The running and the usual system, each `a`, `b` or null, and what the trial's mark holds, if any. */
 export async function readNotes(paths) {
   const cmdline = await fs.readFile(paths.cmdline, "utf8");
   const running = /(?:^|\s)rd\.waitron\.system=([ab])(?=\s|$)/.exec(cmdline)?.[1] ?? null;
   const note = await readText(usualPath(paths));
   const names = note.startsWith(HEADER) ? [...note.matchAll(/^usual=(.*)$/gm)] : [];
   const usual = names.length === 1 && /^[ab]$/.test(names[0][1]) ? names[0][1] : null;
-  const mark = /^([ab])\n$/.exec(await readText(markPath(paths)))?.[1] ?? null;
+  const mark = (await readText(markPath(paths))).trim() || null;
   return { running, usual, mark };
 }

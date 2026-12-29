@@ -69,7 +69,7 @@ describe("the start notes", () => {
   it.each([
     ["a trial", note("usual=a\n"), "b\n", { usual: "a", mark: "b" }],
     ["no notes", null, null, { usual: null, mark: null }],
-    ["a damaged mark", note("usual=a\n"), "b", { usual: "a", mark: null }],
+    ["a damaged mark", note("usual=a\n"), "x", { usual: "a", mark: "x" }],
     ["no header", "usual=a\n", null, { usual: null, mark: null }],
     ["an unknown name", note("usual=c\n"), null, { usual: null, mark: null }],
     ["two names", note("usual=a\nusual=b\n"), null, { usual: null, mark: null }],

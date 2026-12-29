@@ -48,7 +48,8 @@ async function prepare({
     step = next;
     return record("preparing");
   };
-  if ((await readState(paths))?.state === "trial") throw failed("trial_open");
+  if ((await readNotes(paths)).mark || (await readState(paths))?.state === "trial")
+    throw failed("trial_open");
   try {
     if (refused) throw failed(refused);
     if (date <= (await fs.readFile(paths.systemDate, "utf8")).trim()) throw failed("date");
@@ -57,6 +58,8 @@ async function prepare({
     if (!notLocked && openedBy !== "chip") throw failed("chip");
     const { bavail, bsize } = await statfs("/");
     if (bavail * bsize < FREE_BYTES) throw failed("space");
+    // Otherwise the next start could choose the system that is removed below.
+    await writeUsual(paths, from);
 
     const script = (name) =>
       run("bash", SCRIPT, name, from, to, paths.root, date, notLocked ? "not-locked" : "locked");
