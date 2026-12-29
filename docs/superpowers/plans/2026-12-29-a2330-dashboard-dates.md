@@ -1,54 +1,60 @@
-# A2330 · Lane H part 5 · When is each backup due?
+# A2330 · Lane H part 5 · When is each backup due? · PLAN FOR APPROVAL
 
 ## Reuse search
 
-Waitron `1c3deb76fc` · Lane H `questions.md:633–640`, watcher 29 Dec 01:20.
-
-- `rg -n 'backupDeadlines|readBackupDeadlines' apps/{dashboard,server}/src` traced `boot.ts:2923` (`d04d00a57c:3170`) to the business-day preview. Leave it alone. Its Cloud date repeats the ordinary run.
-- `rg -n 'weeklyCloudDueMs|cloudTiming|onScheduled' apps/server/src/{backup-supervisor,backup-sweep,boot}.ts` found both dates. Extend status only. Keep scheduling and mail unchanged.
-- `rg -n 'scheduledRow|placeRows|copyValue' apps/dashboard/src/screens/backup-*.ts` found both pages. Extend the shared rows that combine healthy places (`backup-faults.ts:409–413`).
+- `git show 41d904ffd4` · Keep the existing run (`dueAt`) and deadline (`weeklyDueAt`). Skip the business-day preview, which repeats the ordinary date for Cloud (`boot.ts:2922–2923`).
+- `cloud-installation.ts`, `backup-sweep.ts`, `backup-stopped-email.ts` · Share `weeklyUploadDue`’s nightly decision with status. Keep the existing watch and refresh.
+- `find-customer-screen.ts`, `backup-copy-rows.ts` · Use `packages/shared/src/date-time.ts` unchanged with `currentLocale()`. Last backups use `formatRecentMinute`, next ones `formatUpcomingMinute`. No hand-built dates.
+- Follow devices-list-presentation.ts and widgets/relative-time.ts. Use the existing relativeTime wrapper for wt-relative-time only on “Last confirmed copy”. Keep Day and time in the file list.
 
 ## Current design
 
-Owner approvals in `DESIGN.md:6094–6123,6128–6150` cover Scheduled backup A2372 round 3 `scheduled-page-*` (25 Dec 2026), Backups A2450 round 2 `dash-*` (26 Dec, supersedes earlier names) and Cloud A2330 frames 1–8 (27 Dec). **Weekly and mixed dates await drawings and approval** (`questions.md:835–837`). No visual build until the owner approves Lane P’s drawings.
+- Owner’s yes, 29 Dec 2026 (Lane H `questions.md:881–886`, 06:41) · `~/waitron-campaign-p/designs/a2330-weekly/` frames 01–09, `design.md` “What a person sees”, `builder-notes.md` rules 1–7. Discard round 1 and mock API.
+- Keep `DESIGN.md:867–880,6094–6123,6128–6150` elsewhere. December owner decisions cover recent dates (2nd), upcoming dates (24th), Scheduled backup A2372 round 3 (25th), Backups A2450 round 2 (26th) and Cloud A2330 frames 1–8 (27th).
 
 ## Pieces used
 
-Reuse `packages/ui/src/components/wt-menu-row.ts` for links, `wt-lozenge.ts` for badges and `backup-copy-rows.ts` for names, reasons and dates. Keep `packages/shared/src/date-time.ts`’s `formatRecentMinute` for Last backup. Lane P’s drawing must distinguish the next run from a weekly deadline that may be past. Use the approved shared format. Lane P owns any change to `DESIGN.md:867–878`. Translate beside `backup.front.last_backup`.
+- Extend `backup-copy-rows.ts` names, times, faults and `copyRowStyles`. Keep `packages/ui/src/components/{wt-menu-row,wt-lozenge,wt-switch,wt-button}.ts`, first lines, buttons and “On this box” including USB.
+- Record the owner’s 29 Dec 2026 elapsed-time decision (questions.md:888–889) in DESIGN.md with the weekly rules. No Box status or Overview screen changes. A2596 stays separate.
 
-## Tests first · one Waitron pull request
+## Tests first · one Waitron PR
 
-Run each file alone with `pnpm --filter @waitron/<app> exec vitest run --maxWorkers=2 src/<file>`. See each new case fail before building, then rerun to pass.
+Run singly with `pnpm --filter @waitron/<app> exec vitest run --maxWorkers=2 src/<file>`. See each new case fail as expected, implement, rerun to pass.
 
-- [ ] **Server** · In `backup-supervisor.test.ts` set `liveCopy: () => true`, reload and run the 17 Nov 2026 noon UTC pass before reading status. Expect the folder due at 23:00 and Cloud’s 16 Nov file due 23 Nov at 23:00, also with Cloud alone. Use fixed dates only for the schedule and Cloud. A lost file keeps 17 Nov 12:00 through retries.
-- [ ] **Status** · In `backup-supervisor.ts` retain the ordinary time from `onScheduled`, clearing it on null and teardown. Keep within 1,000 lines. Return at most one ISO date per destination from `GET /api/backup/status`. Use `dueAt` for ordinary runs and `weeklyDueAt` from `cloudTiming().due` even during nightly fallback. Test unavailable Cloud with readable weekly state and disconnected Cloud without it. Keep a known weekly deadline during an outage. Omit unknown dates and never substitute tonight for missing Cloud state. Mirror in `api/backup-api.ts`.
-- [ ] **Dashboard** · In `screens/backup-faults.test.ts` keep the daily summary and split weekly from daily even on Monday when both dates match. In `backup-front.test.ts` and `backup-screen.archive-destination.test.ts` check last and due times by place and one Overdue badge with its reason. Match the approved daily, mixed, overdue, lost, running and unknown states. Lane P checks both themes at 390 and 1280 px including Galician.
-- [ ] **Guides** · In en, es, ca, ca-ES-valencia and gl, explain in `backups.md` where to see dates and what Every day means if Cloud shows a weekly deadline. Losing both boxes can cost a week’s sales or more after missed uploads. Leave the box running beyond an hour so it can attempt nightly fallback and stopped-copy mail. Link there from `box-status.md`, which explains Overdue after 24 hours and possible mail after 48 hours past the weekly deadline. Run server `guide-content.test.ts` and compare the guides with the screens.
+- [ ] `backup-api.route.test.ts` “weekly before selection”, `backup-sweep.test.ts` “waits for the live copy”, `backup-supervisor.test.ts` “reports the weekly deadline”. After 17 Nov noon UTC, check Cloud alone and mixed, due 23 Nov 23:00, then 17 Nov 23:00 during fallback, then weekly again. Retain outage, disconnection and lost-file checks.
+- [ ] Pass `installation.weekly` from `statusBody` to `BackupSupervisor.status`. Mirror optional `cloudWeekly` in `BackupStatusView`. Omit for daily service. Weekly returns `now` even before selection. Preserve startup waiting and the first unhealthy hour. When enabled Cloud lacks a continuous copy or the watch records stream/spare failure, return `paused` with ordinary `dueAt` (07). Keep unknown dates absent and `cloudTiming()` for Overdue and mail.
+- [ ] `backup-faults.test.ts` “split by saved schedule”. Share one rule in `scheduledRow` and `placeRows`. Enabled Cloud in either weekly mode always lists each place, even alone or on matching Mondays. Preserve daily and box-only layouts. Show only future next times for places without badges. Hide all during manual or scheduled `activeRun`. First save runs immediately. Interrupted first upload shows “Not yet” without a next time.
+- [ ] `backup-front.test.ts` “last and next by place” and `backup-screen.archive-destination.test.ts` “weekly switch and rows”. Test “2 min ago” for the confirmed copy and the unchanged missing-copy words. Only `now` says “Waitron Cloud · weekly”, even overdue or unchecked. Show last time, badge and reason (one Overdue even on failure), “Next backup” left and time right, then deletion trouble. Normal weight, `--wt-color-text-muted`, 4 px above, 12 px before the next place. Translate both keys per notes.
+- [ ] **Guides** · In en, es, ca, ca-ES-valencia and gl explain both dates, Every day for the box and Waitron’s weekly choice. Losing both boxes risks a week’s sales or more after missed uploads. Link from Box status. Omit internal timers and mail unless readers can act on them (watcher 05:38). Run `guide-content.test.ts`.
+- [ ] **Pictures** · Capture 01–09 at 390/1280 px in both themes including Galician. Use 24 Dec 2026 to show “Yesterday 02:52”, “20 Dec 02:52” and “Sun 27 Dec 02:50”. Include the notes’ `Design rule change:` in the PR. Get Lane P’s pass before requesting landing.
 
 ## Before either switch
 
-Both schedules stay off. No Cloud edits, live calls, deployment or spending. On 29 Dec at 05:32 the watcher requested Lane P’s drawings and settled three separate Cloud matters. Prove owner mail locally for a production-type venue, count replacements as missing until first upload and suppress age warnings without configured service in a separate Cloud PR.
+Weekly and monthly stay off. No Cloud edits, live calls, deployment or spending here. Keep Lane H `receipts/a2330/switch-on.md` checks (PRs 11–12, lost replies, #7768 after #7752, deploy #1854 before recovery server and portal #1857, approval with only unchecked months during an outage, listing in Spain). Separately count replacements missing until upload, suppress age warnings without configured service (#1858) and prove production-type owner warning and recovery mail locally. Send the watcher one note. Part 6 stays in the live-cloud plan. After activation part 08 corrects the backlog to warn owners before 512 MiB compressed.
 
-Keep Lane H’s `receipts/a2330/switch-on.md` checks, including PRs 11–12, lost-reply cleanup and guide #7768 after #7752. Worker #1854 must be deployed before the recovery server and portal #1857. Confirm approval with only unchecked months during an outage and that the deployed server can list files in Spain. Part 6 stays in the live-cloud plan. Part 08 follows activation and updates the operator-only backlog wording to include the owner. Cloud must warn the owner plainly before backups reach today’s 512 MiB compressed limit (`docs/backlog/data-protection.md:53`).
-
-Estimates exclude guides and the plan.
+Revised totals include 28 product and 65 test lines already built plus fallback, switch and per-place cases beyond the 01:20 estimate. Exclude guides and plan.
 
 ```text
 Land-check:
-product: 40-90
-tests: 60-120
+product: 100-150
+tests: 150-220
 files:
-- apps/dashboard/src/screens/backup-faults.test.ts
-- apps/server/src/backup-supervisor.ts
-- apps/server/src/backup-status.ts
+- DESIGN.md
+- apps/server/src/backup-api.route.test.ts
 - apps/server/src/backup-supervisor.test.ts
+- apps/server/src/backup-sweep.test.ts
+- apps/server/src/backup-api.ts
+- apps/server/src/backup-status.ts
+- apps/server/src/backup-supervisor.ts
+- apps/server/src/backup-sweep.ts
 - apps/dashboard/src/api/backup-api.ts
+- apps/dashboard/src/screens/backup-faults.test.ts
+- apps/dashboard/src/screens/backup-front.test.ts
+- apps/dashboard/src/screens/backup-screen.archive-destination.test.ts
 - apps/dashboard/src/screens/backup-faults.ts
 - apps/dashboard/src/screens/backup-copy-rows.ts
 - apps/dashboard/src/screens/backup-front.ts
-- apps/dashboard/src/screens/backup-front.test.ts
 - apps/dashboard/src/screens/backup-screen.ts
-- apps/dashboard/src/screens/backup-screen.archive-destination.test.ts
 - apps/dashboard/src/i18n/strings.ts
 - apps/dashboard/src/i18n/strings/backups.ts
 - apps/dashboard/src/i18n/strings/backups-gl.ts
