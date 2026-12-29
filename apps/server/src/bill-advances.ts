@@ -261,6 +261,8 @@ export interface AdvancePaymentMoney {
   /** What is left of its advance: the advance's total plus its correctives; once they bring it to
    * zero, what its payment took less the refunds filed corrections gave back from it. */
   left: Decimal;
+  /** Still part of the issued advance until the correction is filed. */
+  waitingTip?: Decimal;
   /** The tips, in cents, of the completed `refunds` against its tender on the advance. */
   tipGivenBack: number;
   /** The applied amounts, in cents, of those refunds that are no leg of a Correct invoice: what
@@ -293,6 +295,9 @@ export async function readBillAdvances(
       billPaymentId: billAdvances.billPaymentId,
       applied: billPayments.applied,
       kept: keptOfPaymentSql,
+      waitingTip: sql<number>`(select coalesce(sum(k.amount), 0) from bill_kept_tips k
+        join invoice_corrections c on c.id = k.invoice_correction_id
+        where k.bill_payment_id = ${billPayments}.id and c.state = 'open')`.mapWith(Number),
       method: billPayments.method,
       saleId: sales.id,
       code: invoiceSeries.code,
@@ -380,6 +385,7 @@ export async function readBillAdvances(
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       keptPart: tookLessThanPaid(advance),
+      ...(advance.waitingTip > 0 && { waitingTip: centsToDecimal(advance.waitingTip) }),
       ...(advance.fullInvoice === null ? {} : { fullInvoiceSaleId: advance.fullInvoice.saleId }),
       ticket: {
         invoiceNumber,
@@ -470,7 +476,10 @@ export async function refuseBelowAdvances(
     }
     if (edit === "adjustment") return;
   }
-  const credited = sumDecimals(credits.map((credit) => credit.gross));
+  const credited = subtractDecimal(
+    sumDecimals(credits.map((credit) => credit.gross)),
+    sumDecimals([...advances.payments.values()].map((payment) => payment.waitingTip ?? ZERO)),
+  );
   const excess = subtractDecimal(credited, remaining);
   if (compareDecimal(excess, ZERO) <= 0) return;
   throw new AppError("bill.below_advances", {

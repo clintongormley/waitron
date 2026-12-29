@@ -434,8 +434,13 @@ export async function readPaymentsByBill(
     const { state, workingOrderId: bill } = payment.row;
     if (HOLDING_STATES.includes(state)) holding.add(bill);
     if (holdsMoney([payment])) holdingMoney.add(bill);
-    if (state === "received")
-      received.set(bill, addDecimal(received.get(bill) ?? ZERO, payment.netApplied));
+    if (state === "received") {
+      const waiting = money.advances.payments.get(payment.row.id)?.waitingTip ?? ZERO;
+      received.set(
+        bill,
+        addDecimal(received.get(bill) ?? ZERO, subtractDecimal(payment.netApplied, waiting)),
+      );
+    }
     if (isReserved(payment))
       reserved.set(
         bill,

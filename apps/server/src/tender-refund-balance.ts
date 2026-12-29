@@ -271,7 +271,7 @@ export async function readRefundableTenders(
       row.method === "card" ||
       (row.method === "other" &&
         (await bookingPaymentRefundable(tx, saleId, decimalToCents(row.amount), closedBooking)));
-    if (!refundable && !booked?.kept) continue;
+    if (!refundable && (!closedBooking || !booked?.kept)) continue;
     const returns = ledger.filter(
       (refund) => refund.tenderId === row.id && refund.state !== "failed",
     );

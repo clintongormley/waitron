@@ -1,3 +1,8 @@
+import { reissue } from "./testing/reissued-receipt.js";
+import { openAlert } from "./correction-incidents.js";
+import { AppError, saleId as brandSaleId } from "@waitron/shared";
+import { listHeldOrders } from "./working-order-held-read.js";
+import { listTablesWithState } from "./working-order-table-state.js";
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { Hono } from "hono";
@@ -433,16 +438,20 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     },
   );
 
-  it("reprints the original guest advance when Keep triggers the first close", async () => {
-    const bill = await advances.seated("Small plate", "Small plate");
-    const guest = await advances.advance(bill, "9.00");
-    const original = await advances.readTicket(guest);
-    expect(original.payments).toMatchObject([{ amount: "9.00", tip: "0.00" }]);
-    venue().db.run(sql`update working_order_lines set unit_price_gross = 300, line_total = 300
+  it.each([false, true])(
+    "reprints the original guest advance when Keep triggers the first close (reissued %s)",
+    async (full) => {
+      const bill = await advances.seated("Small plate", "Small plate");
+      const guest = await advances.advance(bill, "9.00");
+      const paper = full ? (await reissue(venue(), brandSaleId(guest))).invoiceSaleId : guest;
+      const original = await advances.readTicket(paper);
+      expect(original.payments).toMatchObject([{ amount: "9.00", tip: "0.00" }]);
+      venue().db.run(sql`update working_order_lines set unit_price_gross = 300, line_total = 300
       where working_order_id = ${bill}`);
-    ok(await keepOnTill(bill, "3.00"));
-    expect((await advances.readTicket(guest)).payments).toEqual(original.payments);
-  });
+      ok(await keepOnTill(bill, "3.00"));
+      expect((await advances.readTicket(paper)).payments).toEqual(original.payments);
+    },
+  );
 
   it("closes a reopened booking bill without asking for the tip again", async () => {
     const { bill, acme } = await closedOver({ guest: "none" });
@@ -457,6 +466,41 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     expect(billOf(bill).status).toBe("settled");
     expect(corrected(acme)).toEqual([-300]);
     expect(await figures({ bill, acme })).toEqual(settledAt(700));
+  });
+
+  it.each(["0.00", "2.00"])(
+    "a filing refusal reports only the %s returned before Keep",
+    async (back) => {
+      const { bill, acme } = await paidBooking({ guest: "none" });
+      ok(await reopen(bill));
+      ok(await settled.billDiscount(bill, "5.00"));
+      if (back === "2.00") ok(await tillRefund(bill, acme, back, { outside: true }));
+      const refusal = vi
+        .spyOn(venue().backend, "recordCorrection")
+        .mockRejectedValueOnce(new AppError("clock.unconfirmed", {}));
+      try {
+        ok(await keepOnTill(bill, back === "2.00" ? "3.00" : "5.00"));
+        expect(
+          await openAlert(venue().db, "invoice_correction.filing_refused", acme),
+        ).toMatchObject([{ params: { moneyBack: back } }]);
+      } finally {
+        refusal.mockRestore();
+      }
+    },
+  );
+
+  it("accepts a new dish costing less than the tip kept on a reopened booking", async () => {
+    const { bill, acme } = await paidBooking({ guest: "none" });
+    ok(await reopen(bill));
+    ok(await settled.billDiscount(bill, "6.00"));
+    const party = partyOf(bill);
+    const dish = await receipts.draft(party, bill, advanceVenue.offerFor("Small plate"));
+    ok(await keepOnTill(bill, "6.00"));
+    ok(await receipts.submit(party, bill, dish));
+    expect(await onAdvance.balance(bill)).toMatchObject({ outstanding: "5.00" });
+    await settled.pay(bill, "cash", "5.00");
+    expect(corrected(acme)).toEqual([-600]);
+    expect(await figures({ bill, acme })).toEqual({ total: 900, held: 900, filed: 900, acme: 400 });
   });
 
   it("waits for the reopened bill to close after a new dish before filing the booking correction", async () => {
@@ -481,6 +525,10 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
     });
     ok(await receipts.submit(party, bill, dish));
     expect(await onAdvance.balance(bill)).toMatchObject({ outstanding: "5.00" });
+    const held = await listHeldOrders({ db: venue().db });
+    expect.soft(held.find((row) => row.id === bill)?.outstanding).toBe("5.00");
+    const floor = await inTx(venue(), (tx) => listTablesWithState(tx));
+    expect.soft(floor.find((row) => row.party?.id === party)?.party?.outstanding).toBe("5.00");
     await settled.pay(bill, "cash", "5.00");
     expect(corrected(acme)).toEqual([-400]);
     expect(await figures({ bill, acme })).toEqual({
@@ -579,6 +627,8 @@ describe("Refund from the Dashboard on a closed bill below its booking's payment
   it("returns a booking tip the next morning without correcting the meal again", async () => {
     const { bill, acme } = await closedOver({ guest: "none" });
     ok(await keepOnTill(bill, "3.00"));
+    const payments = `/api/transactions/${acme}/refundable-tenders`;
+    expect.soft((await send(venue().app, venue().cookie, "GET", payments)).json).toEqual([]);
     expect(await advances.viewOf(acme)).toMatchObject({
       extraPaid: "0.00",
       choices: { extra: { available: false } },

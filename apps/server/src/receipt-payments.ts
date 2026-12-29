@@ -215,7 +215,7 @@ export async function readBillTenderLines(
           inArray(billKeptTips.billPaymentId, paymentIds),
           sql`(exists (select 1 from ${billAdvances} a
             where a.bill_payment_id = ${billKeptTips.billPaymentId}
-              and a.advance_sale_id = ${printed!.id})
+              and a.advance_sale_id in ${ids})
             or exists (select 1 from ${billPayments} b
             join ${billReopenings} r on r.working_order_id = b.working_order_id
             join ${sales} s on s.id = r.corrective_sale_id
