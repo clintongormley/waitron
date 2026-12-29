@@ -32,7 +32,6 @@ export interface CertificateCard {
     checkedAt?: string;
     /** Present only while AEAT's refusal names this install's certificate. */
     notAcceptedAt?: string;
-    /** Both values are null when a person's stored certificate cannot be read. */
     holder: ReturnType<typeof issuedTo>["holder"];
     /** Whether the holder's name is another than the saved one; false when there is no name. */
     nameDiffers: boolean;
