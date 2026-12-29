@@ -439,7 +439,8 @@ cuts the work into pull requests. Every point below is the owner's unless marked
   - Bills' payments and the managers' alert about an old box's money show the card as it was charged,
     tip included.
   - Notes given back from it are listed whole under one card, on the receipt, the guest's phone and the
-    Dashboard's order, also when several cards' tips were used.
+    Dashboard's order, also when several cards' tips were used, unless all of it went back before the
+    bill closed.
   - After an emergency switch, a card that the old box recorded a refund of, or whose tip it used, before
     the last copy can give nothing more back on the new box for a closed bill, so its tip is not
     offered there.

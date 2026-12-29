@@ -1053,6 +1053,29 @@ describe("where a used tip is shown", () => {
     await press(id, "1.00", "1.00");
     const notes = ["cash", "1.00", "0.00"];
     expect(await printed(id)).toEqual({ payments: [["card", "25.90", "0.00", [inApp, notes]]] });
+    const after = await balance(id);
+    const seen = await inTx(box.venue, (tx) => guestHistory(tx, after, "collection"));
+    const refunds = [
+      { appliedAmount: "5.00", tipAmount: "0.00" },
+      { method: "cash", appliedAmount: "1.00", tipAmount: "0.00" },
+    ];
+    expect(seen.history).toMatchObject({ tips: "0.00", payments: [{ applied: "31.90", refunds }] });
+  });
+
+  it("prints no more on a corrected bill's first receipt once its kept tip is used", async () => {
+    const id = await seated();
+    const paid = await card(id, "26.90");
+    await onAdvance.reopen(id);
+    await onAdvance.discount(id, "House paella", "3.00");
+    const keep = `/api/working-orders/${id}/overpaid/keep-as-tip`;
+    ok(await post(keep, { submissionId: randomUUID(), overpaid: "3.00" }));
+    ok(await pressClose(box.venue, box.venue.cookie, id));
+    await refundedInApp(paid, "2.00");
+    // Card 26.90 on paper, and its refund of 2.00 below it.
+    const payments = [["card", "24.90", "0.00", [["card", "2.00", "0.00"]]]];
+    expect((await printed(id)).payments).toEqual(payments);
+    await press(id, "2.00", "2.00");
+    expect((await printed(id)).payments).toEqual(payments);
   });
 
   it("names the card it came from in Find a bill and Close without paying", async () => {
@@ -1189,6 +1212,18 @@ describe("where a used tip is shown", () => {
     await refundedInApp(await card(id, "5.00", "2.00"), "5.00");
     const used = (await press(id, "2.00", "26.90")).payments.at(-1)!;
     ok(await settled.refund(id, used.id, "2.00"));
+    const { json } = ok(await cardAnswer(id, "26.90"));
+    const payments = [["card", "26.90", "0.00", []]];
+    expect(listed((json.invoice as { payments: BillTenderLine[] }).payments)).toEqual(payments);
+    expect(await printed(id)).toEqual({ payments });
+  });
+
+  it("prints the same twice when a third card paid what two cards' used tips did not", async () => {
+    const id = await seated();
+    await refundedInApp(await card(id, "5.00", "2.00"), "5.00");
+    await refundedInApp(await card(id, "4.00", "3.00"), "4.00");
+    const used = (await press(id, "5.00", "26.90")).payments.at(-1)!;
+    ok(await settled.refund(id, used.id, "5.00"));
     const { json } = ok(await cardAnswer(id, "26.90"));
     const payments = [["card", "26.90", "0.00", []]];
     expect(listed((json.invoice as { payments: BillTenderLine[] }).payments)).toEqual(payments);

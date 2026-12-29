@@ -100,11 +100,13 @@ export interface TenderRefund extends GivenRefund {
 function billTenderLineOf(row: BillTenderRow, refunds: readonly GivenRefund[]): BillTenderLine {
   const amount = centsToDecimal(row.amount);
   const tip = centsToDecimal(row.tip);
-  const given = refunds.map((refund) => ({
-    method: refund.method,
-    amount: centsToDecimal(refund.appliedAmount),
-    tip: centsToDecimal(refund.tipAmount),
-  }));
+  const given = refunds
+    .filter((refund) => !isTipUsed(refund))
+    .map((refund) => ({
+      method: refund.method,
+      amount: centsToDecimal(refund.appliedAmount),
+      tip: centsToDecimal(refund.tipAmount),
+    }));
   if (row.method === "cash") {
     return {
       method: "cash",
@@ -142,24 +144,30 @@ async function linesOf(tx: Transaction, held: readonly HeldPayment[]): Promise<B
     rows.push(...all.filter(({ row }) => !seen.has(row.billPaymentId)));
     const tips = (await refundsOfPayments(tx, ids)).filter(isTipUsed);
     const from = tips.map((tip) => rows.find(({ row }) => row.billPaymentId === tip.paymentId)!);
-    for (const [index, { row }] of from.entries()) row.amount += tips[index]!.tipAmount;
     // A payment whose tip's refund is missing prints as it is stored.
     const made = rows.filter(({ row }) => tips.some((tip) => tip.fingerprint === row.fingerprint));
+    // A closed bill that neither the used tip nor its cards paid prints as if no tip was used.
+    const onTender = ({ row }: HeldPayment) => row.tenderId !== undefined;
+    const counted = [...from, ...made].some(onTender) || !held.some(onTender);
+    for (const { row, given } of counted ? rows : []) {
+      for (const refund of given.filter(isTipUsed)) row.amount += refund.tipAmount;
+    }
     const source = from.find(({ row }) => !isTipUsed(row))!;
-    for (const { row, given } of made) {
+    for (const { row, given } of counted ? made : []) {
       source.row.tip += row.tip;
       row.amount = 0;
       for (const refund of given.filter((one) => !isTipUsed(one))) {
         const appliedAmount = refund.appliedAmount + refund.tipAmount;
         source.given.push({ ...refund, appliedAmount, tipAmount: 0 });
         source.row.amount -= appliedAmount;
-        // Money given back whole before the bill closed is on no tender, and on no receipt.
+        // Money given back whole before the bill closed is listed only where the card would
+        // otherwise go below nothing.
         source.explains ||= !!(row.tenderId ?? source.row.tenderId) || source.row.amount < 0;
       }
     }
   }
   return rows.flatMap(({ row, given, explains }) =>
-    row.amount > 0 || explains ? [billTenderLineOf(row, given.filter((r) => !isTipUsed(r)))] : [],
+    row.amount > 0 || explains ? [billTenderLineOf(row, given)] : [],
   );
 }
 

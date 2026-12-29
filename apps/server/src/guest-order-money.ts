@@ -15,6 +15,10 @@ import { alias } from "drizzle-orm/sqlite-core";
 import { readBillFiling, pairFiling, filedFamilyOf } from "./cancellation-refund-value.js";
 import type { BillBalance } from "./bill-balance.js";
 
+/** What was used for the bill of the payment's tip, in cents. */
+const usedOf = ({ refunds }: BillBalance["payments"][number]) =>
+  refunds.reduce((sum, r) => (r.forBill ? sum + decimalToCents(r.tipAmount) : sum), 0);
+
 /** The bill's payments, a tip used for the bill counted as bill money of the payment it came from.
  * The payment made with it is left out, and money given back from that is listed on the first of
  * those. */
@@ -22,15 +26,14 @@ function tipsWherePaid({ payments }: BillBalance): BillBalance["payments"] {
   const first = payments.find((p) => p.refunds.some((r) => r.forBill));
   if (!first) return payments;
   const made = payments.filter((p) => p.fromTip);
-  const kept = made.reduce((sum, p) => sum + decimalToCents(p.tip), 0);
-  const back = made.flatMap((p) => p.refunds.map((r) => ({ ...r, method: r.method ?? "cash" })));
+  const kept = made.reduce((sum, p) => sum + decimalToCents(p.tip) - usedOf(p), 0);
+  const back = made
+    .flatMap((p) => p.refunds.filter((r) => !r.forBill))
+    .map((r) => ({ ...r, method: r.method ?? "cash" }));
   return payments.flatMap((p) => {
     if (p.fromTip) return [];
     const own = p.refunds.filter((r) => !r.forBill);
-    const used = p.refunds.reduce(
-      (sum, r) => (r.forBill ? sum + decimalToCents(r.tipAmount) : sum),
-      p === first ? -kept : 0,
-    );
+    const used = usedOf(p) - (p === first ? kept : 0);
     return {
       ...p,
       applied: centsToDecimal(decimalToCents(p.applied) + used),
