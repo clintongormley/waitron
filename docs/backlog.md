@@ -951,8 +951,7 @@ Not in any track until the standalone primary is done.
   2026-10-29).** Part of A1018 and Cloud's P6. The hosted start still waits for Cloud's launcher, part 4's declaration and activation, and year-sized timing qualification.
   [Detail](backlog/replication-cloud.md#a1188-someone-at-the-venue-can-start-the-venue-in-the-cloud-when-the-box-has-died-owner-2026-10-29)
 
-- **Remaining setup and failover gaps** (bundle of 4, size M). Decide what a returning spare
-  should show when another box refuses its request and it cannot verify that it was removed.
+- **Remaining setup and failover gaps** (bundle of 4, size M). A returning box can pass the startup check without learning it was removed.
   [Detail](backlog/replication-cloud.md#bundle-remaining-setup-and-failover-gaps)
 
 **The on-prem mirror.** Two local boxes with failover are built and checked on real boxes; this

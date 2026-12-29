@@ -683,8 +683,7 @@ Slice 3.
 ## Bundle: Remaining setup and failover gaps
 
 - **Setup replay, incomplete adoption and membership trust.** Check which replies a box can
-  trust when its list is out of date. Decide what a returning spare should show if it cannot
-  confirm its removal.
+  trust when its list is out of date. If an optional peer refuses the request without proof of removal, the returning box can log the refusal and continue without showing a waiting page.
   [Detail](replication-cloud.md#setup-replay-incomplete-adoption-and-membership-trust)
 - **Replication, membership & failover residuals.** Check simultaneous setup and joining,
   retirement and rejoining, restart after a wipe, address changes, certificates and payments.
