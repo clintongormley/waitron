@@ -1,3 +1,4 @@
+import "@waitron/ui/src/components/wt-banner.js";
 import { reportEntry } from "../problem-report.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
 import { packDownloadName } from "./recovery-pack-words.js";
@@ -633,7 +634,11 @@ export class RecoveryPackDialog extends LitElement {
   #shown(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
     const lead = t("master_key_shown.lead");
     return html`<p data-test="shown-lead">${lead}</p>
-      <p class="warning" data-test="shown-warning">${t("master_key_shown.warning")}</p>
+      <wt-banner tone="warning"
+        ><span slot="message" data-test="shown-warning"
+          >${t("master_key_shown.warning")}</span
+        ></wt-banner
+      >
       ${
         this.backupKeyUnchanged
           ? html`<p class="warning" data-test="backup-key-unchanged" role="alert">
@@ -658,6 +663,7 @@ export class RecoveryPackDialog extends LitElement {
         print: t("master_key_shown.print"),
         copy: t("master_key_shown.copy"),
         copied: t("master_key_shown.copied"),
+        downloaded: t("master_key_shown.downloaded"),
         copyFailed: t("master_key_shown.copy_failed"),
         printFailed: t("master_key_shown.print_failed"),
       }}

@@ -1,5 +1,6 @@
 import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import {
+  PACK_DOWNLOADED,
   PACK_WARNING,
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
@@ -100,6 +101,7 @@ export const finishEn = {
   "done.pack.heading": "Recovery pack",
   "done.pack.lead": SETUP_PACK_LEAD["en"],
   "done.pack.warning": PACK_WARNING["en"],
+  "done.pack.downloaded": PACK_DOWNLOADED["en"],
   "done.pack.key_name": PACK_KEY_LABEL["en"],
   "done.pack.download": "Download",
   "done.pack.print": "Print",
@@ -235,6 +237,7 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead": SETUP_PACK_LEAD["es"],
   "done.pack.warning": PACK_WARNING["es"],
+  "done.pack.downloaded": PACK_DOWNLOADED["es"],
   "done.pack.key_name": PACK_KEY_LABEL["es"],
   "done.pack.download": "Descargar",
   "done.pack.print": "Imprimir",
@@ -376,6 +379,7 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.pack.heading": "Paquet de recuperació",
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES"],
   "done.pack.warning": PACK_WARNING["ca-ES"],
+  "done.pack.downloaded": PACK_DOWNLOADED["ca-ES"],
   "done.pack.key_name": PACK_KEY_LABEL["ca-ES"],
   "done.pack.download": "Descarrega",
   "done.pack.print": "Imprimeix",
@@ -478,6 +482,7 @@ export const finishValencia = {
     "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
   "done.pack.warning": PACK_WARNING["ca-ES-valencia"],
+  "done.pack.downloaded": PACK_DOWNLOADED["ca-ES-valencia"],
   "done.pack.print": "Imprimix",
   "done.pack.copy_failed": "No s’ha pogut copiar la clau.",
   "done.joining.copy_waiting":

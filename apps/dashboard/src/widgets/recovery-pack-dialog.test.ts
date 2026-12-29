@@ -413,6 +413,9 @@ describe("the new master key", () => {
       expect(dialog.heading).toBe(heading);
       const root = el.shadowRoot!;
       expect(words(root.querySelector("[data-test=shown-lead]"))).toBe(lead);
+      expect(
+        root.querySelector('wt-banner[tone="warning"] [data-test=shown-warning]'),
+      ).toBeTruthy();
       expect(words(root.querySelector("[data-test=shown-warning]"))).toBe(warning);
       expect(root.querySelector("[data-test=backup-key-unchanged]")).toBeNull();
       expect(words(inBox(el, "master-key-name"))).toBe(name);
@@ -493,6 +496,7 @@ describe("the new master key", () => {
     const first = await shown();
     inBox(first.el, "download")!.click();
     await expect.poll(() => button(first.el, "key-continue")).not.toBeNull();
+    expect(words(inBox(first.el, "downloaded"))).toBe("Download started.");
     expect(clicked).toEqual([
       {
         href: expect.stringMatching(/^blob:/),

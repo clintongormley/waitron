@@ -37,6 +37,15 @@ export const SETUP_PACK_LEAD = {
     "Berreskuratze-pakete hau behar duzu segurtasun-kopiak irekitzeko. Gorde leku seguru batean, zerbitzaritik urrun.",
 } satisfies Record<PackCoverLocale | "eu-ES", string>;
 
+export const PACK_DOWNLOADED = {
+  en: "Download started.",
+  es: "Descarga iniciada.",
+  "ca-ES": "Descàrrega iniciada.",
+  "ca-ES-valencia": "Descàrrega iniciada.",
+  "gl-ES": "Descarga iniciada.",
+  "eu-ES": "Deskarga hasi da.",
+} satisfies Record<PackCoverLocale | "eu-ES", string>;
+
 export const PACK_WARNING = {
   en: "This recovery pack is shown only once.",
   es: "Este paquete de recuperación solo se muestra una vez.",

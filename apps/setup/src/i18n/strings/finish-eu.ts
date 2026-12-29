@@ -1,4 +1,5 @@
 import {
+  PACK_DOWNLOADED,
   PACK_WARNING,
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
@@ -101,6 +102,7 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.pack.heading": "Berreskuratze-paketea",
   "done.pack.lead": SETUP_PACK_LEAD["eu-ES"],
   "done.pack.warning": PACK_WARNING["eu-ES"],
+  "done.pack.downloaded": PACK_DOWNLOADED["eu-ES"],
   "done.pack.key_name": PACK_KEY_LABEL["eu-ES"],
   "done.pack.download": "Deskargatu",
   "done.pack.print": "Inprimatu",

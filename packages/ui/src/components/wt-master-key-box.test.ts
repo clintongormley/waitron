@@ -11,6 +11,7 @@ const COPY: MasterKeyBoxCopy = {
   print: "Print",
   copy: "Copy",
   copied: "Copied.",
+  downloaded: "Download started.",
   copyFailed: "Copy did not work.",
   printFailed: "Print did not open.",
 };
@@ -99,6 +100,9 @@ test("Download saves the PDF under its file name and says so", async () => {
     { href: "blob:pack", name: "waitron-recovery-pack-3.pdf", onPage: true },
   ]);
   expect(used).toEqual(["download"]);
+  expect(el.shadowRoot!.querySelector("[role=status]")?.textContent?.trim()).toBe(
+    "Download started.",
+  );
   expect(document.querySelectorAll("a[download]")).toHaveLength(0);
 });
 

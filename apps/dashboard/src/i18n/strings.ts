@@ -1,4 +1,5 @@
 import {
+  PACK_DOWNLOADED,
   PACK_WARNING,
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
@@ -2226,6 +2227,7 @@ export const en = {
   "master_key_shown.heading": "Recovery pack",
   "master_key_shown.lead": SETUP_PACK_LEAD["en"],
   "master_key_shown.warning": PACK_WARNING["en"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["en"],
   "master_key_shown.backup_key_unchanged":
     "The box took the new master key, but backups still use the old backup key.",
   "master_key_shown.key_name": PACK_KEY_LABEL["en"],
@@ -7826,6 +7828,7 @@ export const es: Record<StringKey, string> = {
   "master_key_shown.heading": "Paquete de recuperación",
   "master_key_shown.lead": SETUP_PACK_LEAD["es"],
   "master_key_shown.warning": PACK_WARNING["es"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["es"],
   "master_key_shown.backup_key_unchanged":
     "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior.",
   "master_key_shown.key_name": PACK_KEY_LABEL["es"],

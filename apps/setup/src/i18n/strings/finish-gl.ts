@@ -1,5 +1,6 @@
 import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import {
+  PACK_DOWNLOADED,
   PACK_WARNING,
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
@@ -100,6 +101,7 @@ export const finishGl: Record<keyof typeof finishEn, string> = {
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead": SETUP_PACK_LEAD["gl-ES"],
   "done.pack.warning": PACK_WARNING["gl-ES"],
+  "done.pack.downloaded": PACK_DOWNLOADED["gl-ES"],
   "done.pack.key_name": PACK_KEY_LABEL["gl-ES"],
   "done.pack.download": "Descarga",
   "done.pack.print": "Imprime",

@@ -69,6 +69,7 @@ describe("setup's Recovery pack step", () => {
       expect(text(el, "[data-test=pack-lead]")).toBe(
         "You need this recovery pack to open your backups. Keep it somewhere safe, away from the box.",
       );
+      expect(q(el, 'wt-banner[tone="warning"] [data-test=pack-warning]')).toBeTruthy();
       expect(text(el, "[data-test=pack-warning]")).toBe("This recovery pack is shown only once.");
       expect(text(el, "[data-test=master-key-name]")).toBe("Master key · made on 23 Nov 2026");
       expect(text(el, "[data-test=master-key]")).toBe(KEY);
@@ -220,6 +221,7 @@ describe("setup's Recovery pack step", () => {
     const { downloads, opened } = captureHandovers();
     const el = await mountStep({ onboardingIntent: "prepare" });
     await userEvent.click(q(el, "[data-test=download]")!);
+    expect(text(el, "[data-test=downloaded]")).toBe(finishEs["done.pack.downloaded"]);
     expect(downloads).toHaveLength(1);
     expect(downloads[0]!.name).toBe(
       `waitron-recovery-pack-${finishEs["mode_pill.prepare"]}-2026-11-23-QZJV.pdf`,

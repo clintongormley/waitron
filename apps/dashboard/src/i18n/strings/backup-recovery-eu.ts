@@ -1,4 +1,5 @@
 import {
+  PACK_DOWNLOADED,
   PACK_WARNING,
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
@@ -58,6 +59,7 @@ export const basqueBackupRecovery = {
   "master_key_shown.heading": "Berreskuratze-paketea",
   "master_key_shown.lead": SETUP_PACK_LEAD["eu-ES"],
   "master_key_shown.warning": PACK_WARNING["eu-ES"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["eu-ES"],
   "master_key_shown.backup_key_unchanged":
     "Waitron zerbitzariak gako nagusi berria onartu du, baina segurtasun-kopiek kopien gako zaharra erabiltzen dute oraindik.",
   "master_key_shown.key_name": PACK_KEY_LABEL["eu-ES"],

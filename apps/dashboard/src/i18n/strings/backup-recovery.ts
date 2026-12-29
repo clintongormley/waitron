@@ -1,4 +1,5 @@
 import {
+  PACK_DOWNLOADED,
   PACK_WARNING,
   PACK_KEY_LABEL,
   SETUP_PACK_LEAD,
@@ -20,6 +21,7 @@ export const catalanBackupRecovery = {
   "master_key_shown.heading": "Paquet de recuperació",
   "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES"],
   "master_key_shown.warning": PACK_WARNING["ca-ES"],
+  "master_key_shown.downloaded": PACK_DOWNLOADED["ca-ES"],
   "master_key_shown.backup_key_unchanged":
     "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
   "master_key_shown.key_name": PACK_KEY_LABEL["ca-ES"],
