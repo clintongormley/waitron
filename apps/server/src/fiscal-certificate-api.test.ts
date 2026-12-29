@@ -531,9 +531,8 @@ describe("POST /management-api/fiscal-certificate/validate", () => {
     [new Error("socket"), 500],
   ])("answers the seat's %s with its status", async (error, status) => {
     const venue = await setupVenue();
-    const seat = validating(() => Promise.reject(error));
-    const response = await validate(mount(seat), venue.manager.cookie);
-    expect(response.status).toBe(status);
+    const app = mount(validating(() => Promise.reject(error)));
+    expect((await validate(app, venue.manager.cookie)).status).toBe(status);
   });
 
   it("stops the check when the browser goes away", async () => {

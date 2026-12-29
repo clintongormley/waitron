@@ -103,31 +103,19 @@ function everything() {
   });
 }
 
+const expired = () => authority.issue({ notAfter: new Date("2026-09-30T22:30:00Z") });
+const early = () => authority.issue({ notBefore: new Date("2027-01-01T00:00:00Z") });
+const foreign = () => authority.issue({ organizationIdentifier: "VATES-B87654321" });
+const old = () => ({ ...RC4_CANDIDATE, pfx: Buffer.from(RC4_CANDIDATE.pfxBase64, "base64") });
 const UNREADABLE = { reason: "unreadable" };
 const fault = (text: string) => SOAP_FAULT_BODY.replace("Test fault", text);
 
 describe("validateCertificate", () => {
   it.each<[string, () => Stored, object]>([
-    [
-      "an expired certificate",
-      () => authority.issue({ notAfter: new Date("2026-09-30T22:30:00Z") }),
-      { reason: "expired", date: "2026-10-01" },
-    ],
-    [
-      "one not yet valid",
-      () => authority.issue({ notBefore: new Date("2027-01-01T00:00:00Z") }),
-      { reason: "not_yet_valid", date: "2027-01-01" },
-    ],
-    [
-      "one for another tax ID",
-      () => authority.issue({ organizationIdentifier: "VATES-B87654321" }),
-      { reason: "other_taxpayer" },
-    ],
-    [
-      "old encryption",
-      () => ({ ...RC4_CANDIDATE, pfx: Buffer.from(RC4_CANDIDATE.pfxBase64, "base64") }),
-      UNREADABLE,
-    ],
+    ["an expired certificate", expired, { reason: "expired", date: "2026-10-01" }],
+    ["one not yet valid", early, { reason: "not_yet_valid", date: "2027-01-01" }],
+    ["one for another tax ID", foreign, { reason: "other_taxpayer" }],
+    ["old encryption", old, UNREADABLE],
     ["no private key", () => authority.issue({ withKey: false }), UNREADABLE],
     ["a wrong passphrase", () => ({ ...good, passphrase: "other" }), UNREADABLE],
     ["too large a file", () => ({ ...good, pfx: randomBytes(101 * 1024) }), UNREADABLE],
@@ -172,8 +160,8 @@ describe("validateCertificate", () => {
     await record("i-2", "AA:01", "2026-10-02T09:00:00.000Z");
     for (const [reason, file] of Object.entries({
       valid: good,
-      expired: authority.issue({ notAfter: new Date("2026-09-30T22:30:00Z") }),
-      other_taxpayer: authority.issue({ organizationIdentifier: "VATES-B87654321" }),
+      expired: expired(),
+      other_taxpayer: foreign(),
       closed: authority.issue({ signedBy: "stranger" }),
     })) {
       const answer = await f.run({}, { expectedRevision: await store(file) });
@@ -227,10 +215,8 @@ describe("validateCertificate", () => {
   it("lets a new certificate be saved while AEAT is asked, and refuses the old answer", async () => {
     let release!: () => void;
     const hold = new Promise<void>((resolve) => (release = resolve));
-    const f = await fixture(good, {
-      hold,
-      onRequest: () => void store(authority.issue()).then(release),
-    });
+    const onRequest = () => void store(authority.issue()).then(release);
+    const f = await fixture(good, { hold, onRequest });
     await expect(f.run()).rejects.toMatchObject({ code: "fiscal.certificate_changed" });
   });
 

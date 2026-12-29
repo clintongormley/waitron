@@ -2,14 +2,9 @@ import { afterEach, beforeEach, expect, it } from "vitest";
 import { currentLocale, setLocale } from "@waitron/dashboard-kit";
 import { certificateAnswer } from "./certificate-answer.js";
 
-let locale = "";
-beforeEach(() => {
-  locale = currentLocale();
-  setLocale("en");
-});
-afterEach(() => {
-  setLocale(locale);
-});
+const locale = currentLocale();
+beforeEach(() => setLocale("en"));
+afterEach(() => setLocale(locale));
 
 const UNCHECKED = "warning Could not be checked";
 
@@ -32,12 +27,9 @@ it.each([
 });
 
 it("names AEAT's test service in Preparation, and only there", () => {
-  expect(certificateAnswer({ reason: "unreachable" }, true)?.sentence).toBe(
-    "Waitron could not reach AEAT's test service.",
-  );
-  expect(certificateAnswer({ reason: "closed" }, true)?.sentence).toBe(
-    "AEAT did not answer, so it may have refused this certificate.",
-  );
+  const said = (reason: string) => certificateAnswer({ reason }, true)?.sentence;
+  expect(said("unreachable")).toBe("Waitron could not reach AEAT's test service.");
+  expect(said("closed")).toBe("AEAT did not answer, so it may have refused this certificate.");
 });
 
 it.each(["check_failed", "future_reason", "constructor", "expired", "not_yet_valid"])(

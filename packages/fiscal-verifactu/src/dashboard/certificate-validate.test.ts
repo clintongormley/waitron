@@ -210,23 +210,19 @@ it("a reader signs in in place, and a permission lost later asks again", async (
   expect(error()).toBe("");
 });
 
+const past = { ...installed, stage: "expired" as const };
 it.each([
-  [{ ...installed, stage: "expired" as const }, "valid", "Expired on 14 Mar 2028", "fault"],
-  [installed, "not_yet_valid", "Valid from 14 Mar 2026", "fault"],
-  [null, "valid", "not recorded", ""],
-  [{ ...installed, stage: "expired" as const }, "not_accepted", "not recorded", "", true],
-])(
-  "says the certificate's own dates (%#)",
-  async (onBox, reason, line, look, unrecorded = false) => {
-    const { answer, words, panel } = await open({ card: { installed: onBox } });
-    await answer({ reason, date: "2026-03-14", unrecorded });
-    expect(words("dd")).toEqual([
-      onBox && !unrecorded ? "CASA DELGADO SL · B12345674" : line,
-      line,
-    ]);
-    expect(panel.shadowRoot!.querySelector("dd:last-child")!.className).toBe(look);
-  },
-);
+  [past, { reason: "valid" }, "Expired on 14 Mar 2028", "fault"],
+  [installed, { reason: "not_yet_valid" }, "Valid from 14 Mar 2026", "fault"],
+  [null, { reason: "valid" }, "not recorded", ""],
+  [past, { reason: "not_accepted", unrecorded: true }, "not recorded", ""],
+])("says the certificate's own dates (%#)", async (onBox, given, line, look) => {
+  const { answer, words, panel } = await open({ card: { installed: onBox } });
+  await answer({ ...given, date: "2026-03-14" });
+  const who = line === "not recorded" ? line : "CASA DELGADO SL · B12345674";
+  expect(words("dd")).toEqual([who, line]);
+  expect(panel.shadowRoot!.querySelector("dd:last-child")!.className).toBe(look);
+});
 
 it.each(["light", "dark"] as const)("has no accessibility violations (%s)", async (theme) => {
   setLocale(theme === "light" ? "en" : "es");
