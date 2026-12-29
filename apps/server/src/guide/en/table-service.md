@@ -1551,9 +1551,9 @@ not offer **Reopen bill**.
 In **Bills**, **Corrected receipt to print** or **Corrected invoice to print** beside the bill means it only needs
 closing.
 
-When you close the bill with the buttons on its screen, or a refund you make there closes it straight away, its
-receipt opens. A line above it says where the corrected receipt or invoice is going, or that nothing changed. If
-the document could not be sent, the till says so.
+When you close the bill with the buttons on its screen, its receipt opens. A line above it says where the
+corrected receipt or invoice is going, or that nothing changed. If the document could not be sent, the till says
+so.
 
 ## Answer "Has this table paid?" {#copied-bill}
 

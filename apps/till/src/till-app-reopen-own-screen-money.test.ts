@@ -333,7 +333,7 @@ describe("Refund on a finished table's reopened bill", () => {
       "Refunded €20.00 to the card. Receipt could not print.",
     ],
   ])("says above the receipt how it was refunded: %s", async (name, refund, went, over, words) => {
-    overpaid();
+    overpaidWithBooking();
     if (name.includes("could not be read")) box.bill = { ...box.bill, invoiceType: "F1" };
     const { el, api } = await openFromBills({
       refundBillPayment: vi.fn(async () => {
@@ -353,7 +353,7 @@ describe("Refund on a finished table's reopened bill", () => {
   });
 
   it("says nothing above the receipt when a waiting card refund closes the bill later", async () => {
-    overpaid();
+    overpaidWithBooking();
     const stream = liveReadFixture();
     const { el, api } = await openFromBills({
       readLiveEvents: stream.read,
@@ -536,7 +536,7 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     expect(api.closeZeroBill!).not.toHaveBeenCalled();
 
     press(el, '[data-foot="close-print"]');
-    await expect.poll(() => receipt(el)).not.toBeNull();
+    await expect.poll(() => said(el)).toBe("Bill closed. The corrected receipt is printing.");
     expect(api.closeZeroBill!).toHaveBeenCalledOnce();
     expect(receiptsRead(api)).toEqual(["sale-r"]);
   });

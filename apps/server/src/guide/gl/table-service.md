@@ -1667,9 +1667,8 @@ mostrador non ofrece **Reabre a conta**.
 En **Contas**, **Tícket corrixido por imprimir** ou **Factura corrixida por imprimir** ao lado da conta significa que
 só falta pechala.
 
-Cando pechas a conta cos botóns da súa pantalla, ou unha devolución que fas aí a pecha no momento, ábrese o seu
-tícket. Unha liña enriba di onde vai o tícket ou a factura corrixidos, ou que non cambiou nada. Se o documento non
-se puido enviar, o punto de venda indícao.
+Cando pechas a conta cos botóns da súa pantalla, ábrese o seu tícket. Unha liña enriba di onde vai o tícket ou a
+factura corrixidos, ou que non cambiou nada. Se o documento non se puido enviar, o punto de venda indícao.
 
 ## Responder a «Pagou esta mesa?» {#copied-bill}
 

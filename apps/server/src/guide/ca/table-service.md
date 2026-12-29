@@ -1552,9 +1552,9 @@ comanda de taulell no ofereix **Reobre el compte**.
 A **Comptes**, **Tiquet corregit per imprimir** o **Factura corregida per imprimir** al costat del compte vol dir que
 només falta tancar-lo.
 
-Quan tanques el compte amb els botons de la seva pantalla, o una devolució que hi fas el tanca a l’instant, se
-n’obre el tiquet. Una línia a sobre diu on va el tiquet o la factura corregits, o que no ha canviat res. Si el
-document no s’ha pogut enviar, el punt de venda ho indica.
+Quan tanques el compte amb els botons de la seva pantalla, se n’obre el tiquet. Una línia a sobre diu on va el
+tiquet o la factura corregits, o que no ha canviat res. Si el document no s’ha pogut enviar, el punt de venda ho
+indica.
 
 ## Respon «Aquesta taula ha pagat?» {#copied-bill}
 

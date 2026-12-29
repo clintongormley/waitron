@@ -537,7 +537,9 @@ describe("a finished table's reopened bill", () => {
       received: "30.00",
       overpaid: "0.00",
     });
-    expect((await openRowOf(bill.tabId))!.bill).toHaveProperty("offTable");
+    expect((await openRowOf(bill.tabId))!.bill).toMatchObject({
+      offTable: { correctionDue: true },
+    });
     expect(fiscalRecordCount(venue)).toBe(before);
 
     ok(await pressClose(venue, venue.cookie, bill.tabId));
