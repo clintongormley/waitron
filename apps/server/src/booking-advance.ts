@@ -223,7 +223,13 @@ export async function issueBookingAdvance(
     req.amount,
     req.receivedOn,
   );
-  const { invoice, receipt, printer, recipient } = await bookingDocument(tx, deps, cfg, req);
+  const { invoice, receipt, printer, recipient } = await bookingDocument(
+    tx,
+    deps,
+    cfg,
+    // The reader already took the money. Delivery can fail without undoing the invoice.
+    card ? { ...req, delivery: null } : req,
+  );
   const configured = await readSaleOperationDescription(tx, cfg, {
     kind: "department",
     departmentId: receipt.departmentId,
@@ -267,13 +273,14 @@ export async function issueBookingAdvance(
       today,
       recordedAt: reading.instant.toISOString(),
     });
-  if (req.delivery?.medium === "email")
+  if (req.delivery && (card || req.delivery.medium === "email"))
     await sendFiledInvoice(
       tx,
       deps,
       cfg,
       {
-        operation: "emailBookingPayment",
+        operation: req.delivery.medium === "email" ? "emailBookingPayment" : "printOnVenuePrinter",
+        waitsOn: req.delivery.medium === "print" ? req.delivery.printerId : undefined,
         requestKey: `issuance:${saleId}`,
         personId: req.operatorId,
       },
