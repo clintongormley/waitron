@@ -36,6 +36,7 @@ import {
   withCollectionNumber,
   joinCollectionNumber,
   releaseCollectionNumber,
+  numberOnLastOriginal,
 } from "./joined-receipt.js";
 import { formatOrderNumberSlip } from "./order-number-slip.js";
 import { readOrderStateCounts } from "./order-state-counts.js";
@@ -432,20 +433,8 @@ export async function enqueueCollectionTicket(
   await queueCollectionNumber(tx, printer, orderNumber, joinSale);
 }
 
-export async function enqueueReceiptReprint(
-  tx: Transaction,
-  cfg: OriginConfig,
-  ticket: TillSaleResult,
-  saleId: string,
-  language?: string,
-  personId?: string,
-): Promise<void> {
-  const printer = await resolveReceiptPrinter(tx, cfg.origin);
-  if (printer === undefined) throw new AppError("receipt.no_printer", {});
-  await enqueueReceiptCopy(tx, cfg, ticket, saleId, printer, language, personId);
-}
-
-/** A receipt copy is a document job; the cash drawer has its own audited job. */
+/** A receipt printed again, as a copy unless `receiptCopy` is false, is a document job; the cash drawer
+ * has its own audited job. */
 export async function enqueueReceiptCopy(
   tx: Transaction,
   cfg: Pick<TradingContext, "practiceMode">,
@@ -454,16 +443,20 @@ export async function enqueueReceiptCopy(
   printer: { id: string } & EscSetting,
   language?: string,
   personId?: string,
-): Promise<{ jobId: string } | undefined> {
-  const bytes = await buildReceiptBytes(tx, cfg, ticket, saleId, true, printer, language);
+  receiptCopy = true,
+): Promise<{ jobId: string; receiptCopy: boolean } | undefined> {
+  const bytes = await buildReceiptBytes(tx, cfg, ticket, saleId, receiptCopy, printer, language);
   if (bytes === undefined) return undefined;
-  const job = await enqueuePrintJob(tx, printer.id, bytes, null, {
+  const reprintDocument = receiptCopy ? undefined : await numberOnLastOriginal(tx, saleId);
+  const numbered = withCollectionNumber(reprintDocument, printer, bytes);
+  const job = await enqueuePrintJob(tx, printer.id, numbered, null, {
     saleId,
-    receiptCopy: true,
+    receiptCopy,
+    reprintDocument,
     pageLanguage: language ?? null,
   });
   await enrollExplicitInvoiceReceipt(tx, ticket, saleId, job.jobId, personId);
-  return job;
+  return { ...job, receiptCopy };
 }
 
 export async function requireReceiptBytes(

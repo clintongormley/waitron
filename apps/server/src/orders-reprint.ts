@@ -10,7 +10,7 @@ import {
 import type { FiscalBackend } from "@waitron/fiscal";
 import { AppError } from "@waitron/shared";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
-import { enqueueReceiptCopy } from "./receipt-print.js";
+import { enqueueReceiptAgain } from "./receipt-again.js";
 import type { TradingContext } from "./trading-context.js";
 import { saleOfOrder } from "./orders-sale.js";
 import { billCopiesOf, type ReceiptCopy } from "./receipt-version.js";
@@ -38,7 +38,7 @@ export async function reprintOrderReceipt(
     sale.saleId,
   );
   const copy = async ({ saleId, readTicket }: ReceiptCopy) => {
-    const made = await enqueueReceiptCopy(
+    const made = await enqueueReceiptAgain(
       tx,
       deps.tradingContext,
       await readTicket(),

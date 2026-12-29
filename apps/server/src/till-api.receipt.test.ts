@@ -822,7 +822,7 @@ describe("POST /api/sales/:id/receipt/handover (customer confirmation)", () => {
         })
       ).status,
     ).toBe(200);
-    await suite.db.update(printJobs).set({ status: "done" });
+    await suite.db.update(printJobs).set({ status: "done", receiptCopy: true });
     await refused();
     expect(
       (await app.request(`/api/sales/${orderId}/receipt`, { method: "POST", headers: { cookie } }))

@@ -94,6 +94,8 @@ async function setup(paid: boolean, takesOrders = true) {
       });
       await tx.update(devices).set({ receiptPrinterId }).where(eq(devices.id, deviceId));
     });
+    // The original, so that each reprint is a copy.
+    await app.request(`/api/sales/${id}/receipt`, { method: "POST", headers, body: "{}" });
   }
   return {
     venue,

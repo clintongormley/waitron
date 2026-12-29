@@ -28,6 +28,7 @@ import {
   saleVoids,
   unpaidDepartures,
   withTransaction,
+  workingOrders,
 } from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import {
@@ -511,9 +512,9 @@ function receiptEmailFailed(q: Transaction, saleId: SQLiteColumn): SQL {
   )!;
 }
 
-/** Whether a sale recorded as not delivered, or a receipt whose original's email failed, which
- * {@link neitherVoidedNorReissued} keeps, has no paper or original email that came or may yet, but
- * for a copy held at a switched-off printer. */
+/** Whether a sale recorded as not delivered, or a receipt whose original's email failed or whose
+ * print gave up, which {@link neitherVoidedNorReissued} keeps, has no paper or original email that
+ * came, may have or may yet, but for a copy held at a switched-off printer. */
 export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<boolean> {
   const [owed] = await tx
     .select({ id: sales.id })
@@ -521,7 +522,11 @@ export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<b
     .where(
       and(
         eq(sales.id, saleId),
-        or(recordedUndelivered(tx, sales.id), receiptEmailFailed(tx, sales.id)),
+        or(
+          recordedUndelivered(tx, sales.id),
+          receiptEmailFailed(tx, sales.id),
+          hasOriginalJob(tx, sales.id),
+        ),
         neitherVoidedNorReissued(tx, sales.id),
         noDeliveryDoneOrUnderway(tx, sales.id),
         noCompletedPrint(tx),
@@ -529,6 +534,28 @@ export async function owesFirstPaper(tx: Transaction, saleId: string): Promise<b
       ),
     );
   return owed !== undefined;
+}
+
+/** {@link owesFirstPaper}, but not for a full invoice, whose copies are refused until its original
+ * goes out, nor for an unpaid bill, whose original prints when it is paid, unless a print of it gave
+ * up and no staff recorded it as left unpaid. */
+export async function reprintsAsOriginal(tx: Transaction, saleId: string): Promise<boolean> {
+  const [due] = await tx
+    .select({ id: sales.id })
+    .from(sales)
+    .leftJoin(workingOrders, eq(workingOrders.id, sales.workingOrderId))
+    .where(
+      and(
+        eq(sales.id, saleId),
+        not(deliversAsFullInvoiceSql()),
+        or(
+          isNull(workingOrders.id),
+          eq(workingOrders.status, "settled"),
+          and(hasOriginalJob(tx, sales.id), not(leftUnpaidByStaff(tx, sales.id))),
+        ),
+      ),
+    );
+  return due !== undefined && (await owesFirstPaper(tx, saleId));
 }
 
 const originalJob = alias(printJobs, "owed_original_job");

@@ -22,7 +22,7 @@ import { requestEmailDelivery } from "./invoice-delivery-actions.js";
 import type { Logger } from "./logger.js";
 import { deliverOwedEarlier } from "./owed-earlier-documents.js";
 import { overrideToCheck, withCheck, withPinCheckAhead } from "./pin-check-ahead.js";
-import { enqueueReceiptReprint } from "./receipt-print.js";
+import { enqueueReceiptReprint } from "./receipt-again.js";
 import { billCopiesOf, billDocumentsOf, type ReceiptCopy } from "./receipt-version.js";
 import { requestCfg } from "./request-config.js";
 import type { TillApiDeps } from "./till-api-deps.js";
