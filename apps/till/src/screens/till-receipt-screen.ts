@@ -73,6 +73,7 @@ export function renderReceiptScreen(parts: {
       data-back-to-find-bill
       .heading=${parts.heading}
       .subtitle=${parts.found}
+      .subtitleEnd=${/( · [^·]*){1,2}$/.exec(parts.found)?.[0] ?? ""}
       .backLabel=${parts.backLabel}
       @wt-back=${parts.back}
     ></wt-top-bar>
@@ -94,6 +95,9 @@ function actionRow(test: string, icon: string, label: string, hint: string, pres
     ><wt-icon slot="leading" name=${icon}></wt-icon
   ></wt-choice-tile>`;
 }
+
+export const reopenRow = (press: () => void) =>
+  actionRow("reopen-bill", "undo", t("split.action"), "", press);
 
 export function refundRow(tenders: readonly RefundableTender[], press: () => void) {
   const left = refundLeft(tenders);

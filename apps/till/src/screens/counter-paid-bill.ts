@@ -1,7 +1,7 @@
 import { compareDecimal, decimal, type Decimal } from "@waitron/shared";
 import { isNetworkFailure } from "../api/client.js";
 import type { BillBalance } from "../api/payments-api.js";
-import { overpaidOf, paymentsHoldMoney, reservedOf } from "../state/bill-state.js";
+import { moneyMoves, overpaidOf, paymentsHoldMoney } from "../state/bill-state.js";
 import { PaidBillClose, saveInvoiceDelivery, type CloseWay } from "../state/close-paid-bill.js";
 import { CounterBillBalanceRead } from "../state/counter-overpaid.js";
 import { receiptSaved, saveReceiptForNothing } from "../state/counter-nothing-to-pay.js";
@@ -29,11 +29,7 @@ function mayClose(balance: BillBalance, total: string): boolean {
     balance.saleId === undefined &&
     !balance.cancelled &&
     balance.beingPaidOn === undefined &&
-    reservedOf(balance) === null &&
-    !balance.payments.some(
-      ({ state, refunds }) =>
-        state === "pending" || refunds.some((refund) => refund.state === "pending"),
-    ) &&
+    !moneyMoves(balance) &&
     !(isZero(total) && paymentsHoldMoney(balance.payments))
   );
 }

@@ -270,6 +270,7 @@ buttons that close the bill, or on **Pay** while money is still owed. An overpai
 Until the bill closes, you can correct the details or name another customer: choose **Change**, or **⋮** →
 **Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
 choose **Receipt instead**. Only your last choice is issued.
+If its table has finished, [do it from the receipt](table-service.md#print-bill) instead.
 
 Everything is issued when you close the bill with its buttons or with **Finish table**, or when a payment, a
 refund or extra money kept as a tip leaves it paid exactly
@@ -1519,6 +1520,25 @@ payments**. If its receipt or invoice is from an earlier business day, you also 
 corrective receipts and invoices**, or the PIN of someone who has it.
 To [close it](table-service.md#close-paid-bill) unchanged, choose **Close, no changes**.
 
+Once the table has finished, find the bill in [**Bills**](table-service.md#find-a-bill), open its receipt and
+choose **Reopen bill** there. You need the same permissions. The bill opens on a screen of its own, because its
+table is no longer open.
+
+- **To take money off,** tap a dish and choose **Discount…**, or open **⋮** and choose **Discount the bill**.
+  The **×** beside a discount given since you reopened the bill takes it off again, until any money has been
+  refunded.
+- **When the guests have paid too much,** the button at the bottom says **Refund** and the amount. Once the whole
+  amount has gone back, the bill closes by itself and its corrected receipt or invoice is issued.
+- **If you changed nothing,** choose **Close, no changes**. Going back to **Bills** also closes a bill you have
+  just reopened from its receipt.
+
+To make the receipt a full invoice, or to change the customer, do it from the receipt in **Bills** before you
+reopen the bill. If the bill is already open and you have changed nothing, choose **Close, no changes** first.
+
+While a card payment or refund on the bill is under way, you cannot change or close it. Until it is closed, the
+bill says **Reopened** in the **Open** list in **Bills**: tap it to carry on. The receipt of a Counter order does
+not offer **Reopen bill**.
+
 ## Answer "Has this table paid?" {#copied-bill}
 
 After an emergency switch or a restore, this box starts from a copy of the old box's data. A bill
@@ -2352,7 +2372,7 @@ dashboard.
 If this device has no printer assigned for the document, the print button closes the bill and then opens
 **Customer document**. Choose another printer there, or **Send by email** when it is offered.
 
-At a table, a bill that is open again while its receipt or invoice still stands has **Print corrected
+A table's bill that is open again while its receipt or invoice still stands has **Print corrected
 receipt** and **Email corrected receipt** instead, or **Print corrected invoice** and **Email corrected
 invoice**. Make every change first: one corrected document covers every change to the dishes and discounts. If nothing has changed,
 **Close, no changes** closes the bill without issuing anything. If a payment, a refund or extra
@@ -2422,6 +2442,7 @@ refunds, for example **Paid by Acme SL** or **Guests €5.00 · Acme SL €3.00*
 
 When several companies' payments are on the bill, Waitron chooses which to refund. To choose yourself,
 open **View payments** and choose **Refund** beside that company's payment.
+On a bill reopened after its table finished, **View payments** only shows the payments.
 
 **Keep the difference.** When the booking's payment is more than the bill still owes, the venue may
 have agreed with the company to keep the whole payment. Choose **Keep the difference**. You need

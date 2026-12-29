@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 import {
   invoiceSeries,
+  persons,
   readTaxpayer,
   saleLines,
   saleSettlements,
@@ -32,7 +33,7 @@ import { readReceiptPresentation } from "./receipt-presentation.js";
 import { readVersionLines } from "./restated-receipt-lines.js";
 import { readSalePayments } from "./sale-payments.js";
 import { receiptQr, type TillSaleResult } from "./till-sale.js";
-import { resolveTransactionScope } from "./find-bill-transactions.js";
+import { issuedByIdSql, resolveTransactionScope } from "./find-bill-transactions.js";
 import {
   hasStoredLines,
   readStoredOrder,
@@ -193,13 +194,24 @@ export async function readTransactionReceiptWithBill(
   cfg: TradingContext,
   saleId: string,
   settlement: { justSettled?: boolean } = {},
-): Promise<{ ticket: TillSaleResult; workingOrderId: string | null }> {
+): Promise<{
+  ticket: TillSaleResult;
+  workingOrderId: string | null;
+  billId?: string;
+  issuedBy: string | null;
+}> {
   const scope = await resolveTransactionScope(tx, saleId);
   const [issued] = await tx
-    .select({ sale: sales, code: invoiceSeries.code, settlementId: saleSettlements.id })
+    .select({
+      sale: sales,
+      code: invoiceSeries.code,
+      settlementId: saleSettlements.id,
+      issuedBy: persons.displayName,
+    })
     .from(sales)
     .innerJoin(invoiceSeries, eq(invoiceSeries.id, sales.seriesId))
     .leftJoin(saleSettlements, eq(saleSettlements.saleId, sales.id))
+    .leftJoin(persons, eq(persons.id, issuedByIdSql(sql`${sales}`)))
     .where(eq(sales.id, saleId));
   if (issued === undefined) throw new AppError("sale.not_found", { saleId });
   const { sale } = issued;
@@ -240,5 +252,10 @@ export async function readTransactionReceiptWithBill(
     ...(await readSalePayments(tx, sale, issued.settlementId !== null, settlement)),
     ...receiptQr(backend, filed?.verificationUrl),
   };
-  return { ticket, workingOrderId: sale.workingOrderId };
+  return {
+    ticket,
+    workingOrderId: sale.workingOrderId,
+    issuedBy: issued.issuedBy,
+    ...(sale.correctsSaleId !== null && groupId !== undefined ? { billId: groupId } : {}),
+  };
 }

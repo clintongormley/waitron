@@ -312,7 +312,7 @@ describe("the foot of a bill with nothing left to pay", () => {
     [{ correction: "receipt", print: false, email: false }, [["close", "Close bill", "primary"]]],
     [
       { correction: "unchanged", print: false, email: false },
-      [["close", "Close, no changes", "primary"]],
+      [["close", "Close, no changes", "secondary"]],
     ],
   ])("draws %o in place of Pay and Send", async (over, expected) => {
     const { el, closes } = await mountClosing(over);

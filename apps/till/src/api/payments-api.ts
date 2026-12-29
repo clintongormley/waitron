@@ -229,6 +229,11 @@ export interface AdvanceTicket {
 /** A ticket as the ticket view reads it. */
 export interface TransactionReceipt extends TillSaleResult {
   workingOrderId?: string;
+  /** On a correction, the bill it corrects. */
+  billId?: string;
+  /** The person who issued it, or who closed the reopened bill it corrects; absent when neither is
+   * recorded. */
+  issuedBy?: string;
   /** On a part payment's ticket, the table's bill that took it off; absent on any other ticket
    * and on a corrective. Shown on screen only. */
   takenOffBy?: TakenOffBy;

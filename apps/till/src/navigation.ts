@@ -27,7 +27,17 @@ export const tillPath: UrlPathConfig = {
 };
 
 export type TillDestination =
-  "schedule" | "station" | "expo" | "hours" | "hours-approval" | "find-bill";
+  "schedule" | "station" | "expo" | "hours" | "hours-approval" | "find-bill" | ReopenedBillKind;
+
+/** A reopened bill's own screen, which names its bill so its address does. */
+type ReopenedBillKind = `reopened-bill-${string}`;
+const REOPENED_BILL = "reopened-bill-";
+export const reopenedBillKind = (billId: string): ReopenedBillKind => `${REOPENED_BILL}${billId}`;
+export const reopenedBillOf = (kind: string | null | undefined): string | undefined =>
+  (kind?.startsWith(REOPENED_BILL) && kind.slice(REOPENED_BILL.length)) || undefined;
+
+export const isReopenedBillKind = (kind: string | undefined): kind is ReopenedBillKind =>
+  reopenedBillOf(kind) !== undefined;
 
 export function isTillDestination(value: string | null | undefined): value is TillDestination {
   return (
@@ -36,6 +46,7 @@ export function isTillDestination(value: string | null | undefined): value is Ti
     value === "expo" ||
     value === "hours" ||
     value === "hours-approval" ||
-    value === "find-bill"
+    value === "find-bill" ||
+    reopenedBillOf(value) !== undefined
   );
 }
