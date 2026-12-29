@@ -1,11 +1,18 @@
-import { expect, it } from "vitest";
+import { randomUUID } from "node:crypto";
+import { sql } from "drizzle-orm";
+import { expect, it, vi } from "vitest";
+import { BOOKINGS_PERMISSIONS } from "@waitron/bookings";
 import { listOpenIncidents } from "@waitron/core";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
+import { raiseAdvancesElsewhere } from "./bill-refund-alerts.js";
 import { sweepInvoiceCorrections } from "./invoice-correction-alerts.js";
 import { addDish } from "./testing/added-dish.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
-import { inTx } from "./testing/bill-venue.js";
+import { inTx, send } from "./testing/bill-venue.js";
+import { bookedParty } from "./testing/booked-party.js";
+import { bookingPaymentCredit } from "./testing/booking-payment-credit.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { chooseFullInvoice, markDelivered } from "./testing/full-invoice-give-back.js";
@@ -13,6 +20,7 @@ import {
   answerNotPaid,
   comesBack,
   provisionOldBox,
+  returnedTo,
   standInAgency,
   takeOverOnCopy,
 } from "./testing/taken-over-box.js";
@@ -20,6 +28,7 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
 import "./errors.js";
 
+registerModulePermissions(BOOKINGS_PERMISSIONS);
 const main = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 120_000,
@@ -198,3 +207,146 @@ it.each([
   for (const id of depositIds) expect(onAdvance.correctionsAgainst(id)).toEqual([]);
   expect(await openAlerts(now)).toEqual(cards.map(() => "invoice_correction.filing_refused"));
 });
+
+/** Mia's 15.00 table, her booking's 10.00, and another 15.00 table. */
+async function miasTable() {
+  const old = await provisionOldBox(main.db);
+  const dishes = Array<string>(3).fill("Small plate");
+  const party = { dishes, amount: "10.00", invoice: "ticket" } as const;
+  const { billId, advanceSaleId } = await bookedParty(old, "Set dinner", party);
+  return { old, billId, mia: advanceSaleId, other: await on(old).advances.seated(...dishes) };
+}
+type Booked = Awaited<ReturnType<typeof miasTable>>;
+
+async function takeOff({ venue }: AdvanceVenue, billId: string, advanceSaleId: string) {
+  const path = `/api/working-orders/${billId}/booking-payments`;
+  const body = { submissionId: randomUUID(), advanceSaleId };
+  expect((await send(venue.app, venue.cookie, "POST", path, body)).status).toBe(200);
+}
+
+const inBookings =
+  (outcome: "given_back" | "kept") =>
+  async ({ old: { venue }, mia }: Booked) => {
+    const { token } = await inTx(venue, (tx) =>
+      startManagementSession(tx, { method: "password", personId: venue.adminId }),
+    );
+    const of = [() => venue, () => token] as const;
+    await bookingPaymentCredit(...of).credit([mia], { outcome });
+  };
+
+/** Pays the rest of `billId`, 5.00, in cash. */
+const payRest = ({ old }: Booked, billId: string) => on(old).settled.pay(billId, "cash", "5.00");
+
+/** The old box closes `billId`, reopens it, takes every dish off, and gives the cash and then
+ * `back` of the booking's payment back, the rest kept as a tip. */
+async function emptied(at: Booked, billId: string, back: string, tip: string) {
+  const { settled, onAdvance, reopen, ok } = on(at.old);
+  const cashId = await payRest(at, billId);
+  await reopen(billId);
+  for (let dish = 0; dish < 3; dish++) await onAdvance.cancel(billId, "Small plate");
+  ok(await settled.refund(billId, cashId, "5.00", { overpaid: true }));
+  if (back !== "0.00") ok(await onAdvance.refundAdvance(billId, at.mia, back));
+  if (tip !== "0.00") ok(await keepAsTip(at.old, billId, tip));
+}
+const keepAsTip = ({ venue: { app, cookie } }: AdvanceVenue, billId: string, overpaid: string) => {
+  const path = `/api/working-orders/${billId}/overpaid/keep-as-tip`;
+  return send(app, cookie, "POST", path, { submissionId: randomUUID(), overpaid });
+};
+const usedElsewhere = (back: string, tip: string) => (at: Booked) =>
+  takeOff(at.old, at.other, at.mia).then(() => emptied(at, at.other, back, tip));
+const stillUsed = (at: Booked) =>
+  takeOff(at.old, at.other, at.mia).then(() => payRest(at, at.other));
+/** The old box takes 4.00 off the other table, which used the payment, and gives it back. */
+async function discounted(at: Booked) {
+  await stillUsed(at);
+  await on(at.old).reopen(at.other);
+  await on(at.old).onAdvance.discount(at.other, "Small plate", "4.00");
+  on(at.old).ok(await on(at.old).onAdvance.refundAdvance(at.other, at.mia, "4.00"));
+}
+
+/** Mia's bill still open on the spare with her 10.00 on it, once the old box, which had done `act`
+ * after the last copy, sent its records back. The payment went on her bill `before` that copy or after it. */
+async function backWhileOpen(act: (at: Booked) => Promise<unknown>, before = false) {
+  const at = await miasTable();
+  const { old, billId, mia } = at;
+  if (before) await takeOff(old, billId, mia);
+  const now = await takeOverOnCopy(old);
+  await act(at);
+  await answerNotPaid(now, billId);
+  if (!before) await takeOff(now, billId, mia);
+  expect(await returnedTo(now, old)).not.toContain(false);
+  return { now, billId, mia };
+}
+
+/** A minute before the switch, so after the last copy it was made on. */
+async function justBefore(act: () => Promise<unknown>) {
+  vi.useFakeTimers({ toFake: ["Date"], now: Date.now() - 60_000 });
+  await act().finally(() => vi.useRealTimers());
+}
+
+const givenBack = inBookings("given_back");
+it.each<[string, (at: Booked) => Promise<unknown>, asks: string, before?: true]>([
+  ["gave it back in Bookings", givenBack, "15.00"],
+  ["gave it back before the switch", (at) => justBefore(() => givenBack(at)), "15.00"],
+  ["used it, then gave it back", usedElsewhere("10.00", "0.00"), "15.00"],
+  ["gave it back off this bill", (at) => emptied(at, at.billId, "10.00", "0.00"), "15.00", true],
+  ["did nothing", async () => {}, "5.00"],
+  ["kept it in Bookings", inBookings("kept"), "5.00"],
+  ["used it, then kept it as a tip", usedElsewhere("0.00", "10.00"), "5.00"],
+  ["used it, gave 4.00 back and kept a tip", usedElsewhere("4.00", "6.00"), "9.00"],
+  ["used it and gave 4.00 back", discounted, "9.00"],
+  ["used it", stillUsed, "5.00"],
+])(
+  "asks, on an open bill, for what a booking's 10.00 no longer pays when the old box %s",
+  async (how, act, asks, before) => {
+    const { now, billId } = await backWhileOpen(act, before);
+    const { onAdvance, settled, billOf } = on(now);
+    const left = (15 - Number(asks)).toFixed(2);
+    const elsewhere = act === discounted || act === stillUsed;
+    expect(await onAdvance.balance(billId)).toMatchObject({
+      outstanding: asks,
+      overpaid: "0.00",
+      payments: [{ left, givenBack: act === discounted ? "4.00" : "0.00" }],
+    });
+    await settled.pay(billId, "cash", asks);
+    const kept = how.includes("kept");
+    expect(billOf(billId).status).toBe(kept ? "open" : "settled");
+    if (kept) await onAdvance.print(billId);
+    const { db } = now.venue;
+    for (const code of ["bill.advance_used_twice", "bill.advance_given_back"] as const)
+      await raiseAdvancesElsewhere(db, new Date(), code);
+    expect(await openAlerts(now)).toEqual(elsewhere ? ["bill.advance_used_twice"] : []);
+    const agency = standInAgency();
+    await agency.file(now);
+    // Both boxes used the 6.00 left on an 11.00 table, or the 10.00 on a 15.00 one.
+    expect(agency.holds(now)).toBe(elsewhere ? "20.00" : "15.00");
+  },
+);
+
+it.each(["the old box, before the last copy", "this box"])(
+  "still counts the 6.00 left of a payment once %s gave 4.00 of it back",
+  async (by) => {
+    const old = await provisionOldBox(main.db);
+    const billId = await on(old).advances.seated("Small plate", "Small plate", "Small plate");
+    await on(old).advances.advance(billId, "10.00");
+    await on(old).settled.pay(billId, "cash", "5.00");
+    // The 5.00 in cash first, then 4.00 of the payment.
+    const giveBack = async (box: AdvanceVenue) =>
+      on(box).advances.giveBack(await on(box).receipts.ownSale(billId), "9.00");
+    if (by !== "this box") await giveBack(old);
+    const now = await takeOverOnCopy(old);
+    const { db, cfg, adminId } = now.venue;
+    if (by === "this box") await giveBack(now);
+    const [was, is] = [old.venue.cfg.nodeId, cfg.nodeId];
+    // An earlier planned switch there and back.
+    for (const [rowid, from, to] of [[-2, was, is] as const, [-1, is, was] as const])
+      db.run(sql`insert into handover_activations (rowid, operation_id, scenario, source_node_id,
+        destination_node_id, evidence, person_id, activated_at) values (${rowid}, ${randomUUID()},
+        'controlled', ${from}, ${to}, '{}', ${adminId}, ${`2026-01-0${rowid + 3}T10:00:00.000Z`})`);
+    await on(now).reopen(billId);
+    expect(await on(now).onAdvance.balance(billId)).toMatchObject({
+      outstanding: "0.00",
+      payments: [{ left: "6.00" }, { applied: "5.00" }],
+    });
+  },
+);

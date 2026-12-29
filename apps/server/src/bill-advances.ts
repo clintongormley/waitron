@@ -18,6 +18,8 @@ import {
   invoiceSeries,
   standingDocumentId,
   givenUpAdvanceSql,
+  refundCameBackAt,
+  refundedByReplacedBoxSql,
   sales,
   refunds,
   workingOrders,
@@ -262,8 +264,9 @@ export interface AdvancePaymentMoney {
   fullInvoiceSaleId?: string;
   ticket: AdvanceTicket;
   /** What is left of its advance: the advance's total plus its correctives; once they bring it to
-   * zero, what its payment took less the refunds filed corrections gave back from it; nothing once
-   * the bill gave it up to another ({@link givenUpAdvanceSql}). */
+   * zero, what its payment took less the refunds filed corrections, or a replaced box whose records
+   * came back, gave back from it; nothing once the bill gave it up to another
+   * ({@link givenUpAdvanceSql}). */
   left: Decimal;
   /** Still part of the issued advance until the correction is filed. */
   waitingTip?: Decimal;
@@ -321,6 +324,7 @@ export async function readBillAdvances(
       },
       fullInvoiceCode: fullInvoiceSeries.code,
       givenUp: givenUpAdvanceSql(sql`${sales.id}`, sql`${billPayments.workingOrderId}`),
+      cameBack: refundedByReplacedBoxSql(sql`${sales.id}`, refundCameBackAt),
     })
     .from(billPayments)
     .innerJoin(billAdvances, eq(billAdvances.billPaymentId, billPayments.id))
@@ -389,6 +393,8 @@ export async function readBillAdvances(
     });
     credits.set(advance.workingOrderId, list);
     const givenBack = refundsBack.find((row) => row.saleId === advance.saleId);
+    const backedOut = compareDecimal(gross, ZERO) === 0;
+    const cameBack = backedOut ? advance.cameBack : 0;
     payments.set(advance.billPaymentId, {
       saleId: advance.saleId,
       keptPart: tookLessThanPaid(advance),
@@ -405,11 +411,11 @@ export async function readBillAdvances(
       // took it off.
       left: advance.givenUp
         ? ZERO
-        : compareDecimal(gross, ZERO) === 0
-          ? centsToDecimal(advance.applied - (givenBack?.filed ?? 0))
+        : backedOut
+          ? centsToDecimal(Math.max(0, advance.applied - (givenBack?.filed ?? 0) - cameBack))
           : gross,
       tipGivenBack: givenBack?.tips ?? 0,
-      givenBack: givenBack?.plain ?? 0,
+      givenBack: (givenBack?.plain ?? 0) - cameBack,
     });
   }
   return { credits, payments };

@@ -1429,6 +1429,28 @@ Guards: `packages/core/src/record-correction.two-boxes.test.ts`, `packages/db/sr
 and `apps/server/src/return-booking-payment-twice.test.ts`, weaker than the rule: named cases only,
 and of the limits only the split table's.
 
+### An open bill does not count a booking payment the old box gave back
+
+_2026-12-29 (A2614):_ once the correction that brought a payment's receipt to zero has come back,
+an open bill takes off what the payment took less what the old box refunded of it
+(`refundedByReplacedBoxSql` with `refundCameBackAt`). A refund counts once it is completed and came
+back, whenever the payment went on the bill. One already in the last copy does not: the bill counted
+it before the switch.
+
+Limits, for a €15.00 bill on the spare with a €10.00 booking payment on it:
+
+- The old box kept the €10.00 and the bill is still open: €5.00 is asked, and the bill then stays
+  open with nothing to pay. Print files €15.00, which is right.
+- The old box kept the €10.00 and the bill was already closed: €5.00 stands filed for a €15.00 meal,
+  and nobody is told.
+- The old box gave the €10.00 back and has not yet filed the correction, as with a reopened bill it
+  has not closed: €5.00 is asked until the correction comes back.
+- The bill stays open across a planned switch back to the old box: €5.00 is asked again there, and
+  after a later switch to the spare (run with the switches added by hand).
+
+Guards: `packages/db/src/correctives-of.test.ts` and `apps/server/src/return-deposit-refund.test.ts`,
+weaker than the rule: named cases only, and of the limits only the first.
+
 ## A quantity counts whole thousandths and a rate whole basis points, and neither is the money scale
 
 Task P6, 2026-09-21. Seven columns followed money out of `numeric`: two quantities

@@ -13,6 +13,7 @@ import {
   linkFromReceipt,
   movedOn,
   ownCorrectivesOf,
+  refundCameBackAt,
   refundedByReplacedBoxSql,
 } from "./correctives-of.js";
 import { withTransaction } from "./tenancy.js";
@@ -23,6 +24,7 @@ import { CORE_MIGRATIONS } from "./migrations.js";
 import { billReopenings } from "./schema/bill-reopenings.js";
 import { handoverActivations, handoverReturnBatches } from "./schema/handover/index.js";
 import { refunds } from "./schema/refunds.js";
+import { returnedRows } from "./schema/returned-rows.js";
 import { returnedSaleBills } from "./schema/returned-sale-bills.js";
 import { saleLines, saleSettlements, sales, tenders } from "./schema/sales.js";
 import { invoiceSeries } from "./schema/series.js";
@@ -833,5 +835,51 @@ describe("refundedByReplacedBoxSql", () => {
     switched(old, spare, 2);
     switched(spare, third, 3);
     expect(refunded(9)).toBe(400);
+  });
+
+  it("counts, by when they came back, only completed refunds this box was not copied with", async () => {
+    const { saleId, tenderId, personId, old, spare, switched } = await twoBoxes();
+    switched(old, spare, 2);
+    const at = (day: number) => `2026-11-0${day}T10:00:00.000Z`;
+    const refund = async (appliedAmount: number, day: number, backOn?: number, state = {}) => {
+      const [made] = await suite.db
+        .insert(refunds)
+        .values({
+          saleId,
+          tenderId,
+          nodeId: old,
+          appliedAmount,
+          submissionId: randomUUID(),
+          authorizedBy: personId,
+          requestedBy: personId,
+          source: "operator_script",
+          method: "cash",
+          state: "completed",
+          fingerprint: "refund",
+          reason: "Goodwill",
+          createdAt: at(day),
+          completedAt: at(5),
+          ...state,
+        })
+        .returning({ id: refunds.id });
+      if (backOn)
+        await suite.db.insert(returnedRows).values({ rowId: made!.id, returnedAt: at(backOn) });
+    };
+    const counted = sql`select ${refundedByReplacedBoxSql(sql`${saleId}`, refundCameBackAt)} as sum`;
+    const failed = { state: "failed", completedAt: null, failedAt: at(5) };
+    // Asked for before the switch, and completed only here.
+    await refund(1, 1);
+    await refund(20, 3, undefined, failed);
+    await refund(300, 3, undefined, { state: "pending", completedAt: null });
+    expect(suite.db.get(counted)).toEqual({ sum: 0 });
+    // Made after the last copy, before the switch.
+    await refund(4000, 1, 4);
+    // Came back waiting, and completed here.
+    await refund(50000, 3);
+    expect(suite.db.get(counted)).toEqual({ sum: 54000 });
+
+    const plan = suite.db.all<{ detail: string }>(sql`explain query plan ${counted}`);
+    const steps = plan.map(({ detail }) => detail);
+    expect(steps.filter((step) => /^SCAN r[rt]/.test(step))).toEqual([]);
   });
 });
