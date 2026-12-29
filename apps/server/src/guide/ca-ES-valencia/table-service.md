@@ -268,7 +268,7 @@ Per a passar el tiquet a factura completa, o per a canviar el client d’una fac
 seua taula i tria **⋮** → **Factura completa**. Introduïx les dades i tria **Fes servir la factura completa**, o
 **Canvia el client** si el compte ja té una factura completa. El compte continua obert i mostra el nom del client
 amb **Canvia**, damunt dels botons que tanquen el compte, o en **Cobra** mentre queden diners per pagar. Si s’ha
-pagat de més, el compte no mostra el nom. Fins que el compte no es tanque, pots corregir les dades o indicar un
+pagat de més, en la seua taula el compte no mostra el nom. Fins que el compte no es tanque, pots corregir les dades o indicar un
 altre client: tria **Canvia**, o una altra vegada **⋮** → **Factura completa**. Si al final el tiquet ha de continuar
 sent un tiquet, obri les dades de la mateixa manera i tria **Fes un tiquet**. Només s’emet l’última tria.
 Si la seua taula ja ha acabat, [fes-ho des

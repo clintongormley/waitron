@@ -266,7 +266,8 @@ If the bill has been reopened and its receipt or invoice still stands, naming a 
 To make the receipt a full invoice, or to change the customer of a full invoice, open the bill at its table and
 choose **⋮** → **Full invoice**. Enter the details and choose **Use full invoice**, or **Change customer** if the
 bill already has a full invoice. The bill stays open and shows the customer's name with **Change**, above the
-buttons that close the bill, or on **Pay** while money is still owed. An overpaid bill does not show the name.
+buttons that close the bill, or on **Pay** while money is still owed. At its table, an
+overpaid bill does not show the name.
 Until the bill closes, you can correct the details or name another customer: choose **Change**, or **⋮** →
 **Full invoice** again. If the receipt should stay a receipt after all, open the details in the same way and
 choose **Receipt instead**. Only your last choice is issued.

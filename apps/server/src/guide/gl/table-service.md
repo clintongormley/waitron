@@ -301,7 +301,7 @@ Se a conta se reabriu e o seu tícket ou a súa factura segue en vigor, indicar 
 Para converter o tícket en factura completa, ou para cambiar o cliente dunha factura completa, abre a conta na súa
 mesa e escolle **⋮** → **Factura completa**. Introduce os datos e escolle **Usa a factura completa**, ou **Cambia o
 cliente** se a conta xa ten factura completa. A conta segue aberta e mostra o nome do cliente con **Cambia**,
-enriba dos botóns que pechan a conta, ou en **Cobra** mentres quede algo por pagar. Se se pagou de máis, a conta
+enriba dos botóns que pechan a conta, ou en **Cobra** mentres quede algo por pagar. Se se pagou de máis, na súa mesa a conta
 non mostra o nome. Ata que a conta se peche, podes corrixir os datos ou indicar outro cliente: escolle **Cambia**,
 ou de novo **⋮** → **Factura completa**. Se ao final o tícket debe seguir sendo tícket, abre os datos do mesmo xeito
 e escolle **Usa un tícket**. Só se emite o último que escolliches.

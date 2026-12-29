@@ -11,7 +11,6 @@ import { readBillEditState } from "./bill-editing.js";
 import {
   fiscalRecordCount,
   inTx,
-  refundAsManager,
   seatedWith,
   send,
   statusOf,
@@ -298,7 +297,7 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     expect(await reopening(counter)).toMatchObject({ json: { code: "bill.not_at_table" } });
   });
 
-  it("lets a discount given since go, but not the receipt's own", async () => {
+  it("lists a discount given since as one that may go, but not the receipt's own", async () => {
     const party = await seatedWith(venue, "Octopus", "Croquettes", TORTE);
     ok(await discountDish(party.tabId, "Octopus", "5.00"));
     ok(await serve(venue, party, party.tabId));
@@ -314,7 +313,7 @@ describe("GET /api/working-orders/:id/reopening on a reopened bill", () => {
     expect(ok(await reopening(party.tabId))).toMatchObject({ removable: [given!.id] });
   });
 
-  it("lets no discount go once part of the money was refunded, but does after an earlier refund", async () => {
+  it("lists no discount as one that may go once part of the money was refunded, but does after an earlier refund", async () => {
     const bill = await finished();
     ok(await refund(bill.tabId, bill.cardId, "4.00"));
     await reopen(bill.tabId);
@@ -618,7 +617,7 @@ describe("a finished table's reopened bill", () => {
     const cookie = await cookieOfPersonHolding({ venue }, "payment.take");
     const closer = { ...venue, cookie };
     await changeThenPress(closer, bill.tabId, async () =>
-      ok(await refundAsManager(closer, bill.tabId, bill.cardId, "9.50", { overpaid: true })),
+      ok(await refundOverpaid(bill.tabId, bill.cardId, "9.50")),
     );
     const issuedBy = async (saleId: string) =>
       ok(await get(`/api/transactions/${saleId}/receipt`)).issuedBy;

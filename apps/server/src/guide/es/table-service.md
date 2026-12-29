@@ -279,7 +279,7 @@ Para pasar el ticket a factura completa, o para cambiar el cliente de una factur
 mesa y elige **⋮** → **Factura completa**. Introduce los datos y elige **Usar factura completa**, o **Cambiar
 cliente** si la cuenta ya tiene factura completa. La cuenta sigue abierta y muestra el nombre del cliente con
 **Cambiar**, encima de los botones que cierran la cuenta, o en **Cobrar** mientras quede dinero por pagar. Si se ha
-pagado de más, la cuenta no muestra el nombre. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
+pagado de más, en su mesa la cuenta no muestra el nombre. Hasta que la cuenta se cierre, puedes corregir los datos o indicar
 otro cliente: elige **Cambiar**, o de nuevo **⋮** → **Factura completa**. Si al final el ticket debe seguir siendo
 ticket, abre los datos de la misma forma y elige **Ticket en su lugar**. Solo se emite lo último que elegiste.
 Si su mesa ya ha terminado, [hazlo desde el
