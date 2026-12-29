@@ -336,7 +336,7 @@ it("the disk host is asked for exactly one slot to be added, and for none to be 
     },
   });
   const live = await (await practice.prepare()).finish();
-  // Practice's key beside live's box id would make the host remove practice's slot.
+  // Practice's key beside live's box id could make the host remove practice's slot, once it holds two.
   expect(slots).toEqual([{ boxId: live.nodeId, retire: false, current: "fresh-setup" }]);
 });
 

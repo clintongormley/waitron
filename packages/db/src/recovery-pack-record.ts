@@ -22,8 +22,9 @@ export interface PackRecord {
   copiesDigest?: string;
 }
 
-/** Nobody has downloaded, printed or copied this restaurant's own pack. `carriedKey` is the number of the master key that
- * Go live brought from practice: using its pack leaves `pending`, which only a later key ends. */
+/** Nobody has downloaded, printed or copied this restaurant's own pack. `carriedKey` is the number of
+ * the master key that Go live brought from practice: using its pack leaves `pending`, which only a
+ * later key ends. */
 type Pending = { pending: true; carriedKey?: number };
 
 // Setup can save the key even when drawing its PDF fails.

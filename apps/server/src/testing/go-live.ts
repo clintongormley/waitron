@@ -79,7 +79,8 @@ export async function nightHours(db: Database, date?: string) {
 
 type DiskHost = Required<Pick<LiveBuildDeps, "writeDiskMasterKey" | "writeDiskMasterSlot">>;
 
-/** The disk host's own rule: it adds a slot, or keeps one it holds and removes every other. */
+/** The disk host's rule, except that the real one may remove a slot to make room for a new one: it
+ * adds a slot, or keeps one it holds and removes every other. */
 export function diskHost(...held: string[]): DiskHost & { slots: string[] } {
   const slots = [...held];
   const write = async (slot: string, retire: boolean) => {
