@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { Socket } from "node:net";
+import { TLSSocket } from "node:tls";
 import { dirname, join } from "node:path";
 import type { Hono } from "hono";
 import { expect, it, vi } from "vitest";
@@ -14,7 +16,12 @@ import {
 } from "@waitron/node-db";
 import { hashPassword } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
-import { startAgainMarkerFor, writeStartAgainMarker } from "@waitron/provisioning";
+import {
+  START_AGAIN_SET_ASIDE_DIR,
+  setAsideDestinations,
+  startAgainMarkerFor,
+  writeStartAgainMarker,
+} from "@waitron/provisioning";
 import { loadBoxEnv } from "./box-env.js";
 import { runEntry, startServerOrFirstSetupResolution } from "./node-entry.js";
 import { FRESH, readRecoveryState, writeRecoveryState } from "./recovery-state.js";
@@ -118,6 +125,92 @@ async function failedApp(roots: Roots, lastErrorCode: string) {
   return deps.serveRecovery.mock.calls[0]![0];
 }
 const failedPage = async (roots: Roots, code: string) => shown(await failedApp(roots, code));
+
+it.each([
+  "provisioning.database_unreachable",
+  "server.config_missing",
+  "server.config_invalid",
+  "node.state_missing",
+  "node.membership_missing",
+  "restore.membership_invalid",
+])("a main box opens setup when a later start reports %s", async (code) => {
+  const app = await failedApp(await failedBox("production", true), code);
+  const reply = await app.request("/setup-api/first-setup/status");
+  expect(reply.status).toBe(200);
+  expect(await reply.json()).toMatchObject({ resolution: true });
+});
+
+it("a main box with a spare can recover its data here", async () => {
+  const app = await failedApp(
+    await failedBox("production", true, paired),
+    "provisioning.database_unreachable",
+  );
+  expect(await (await app.request("/setup-api/first-setup/status")).json()).toMatchObject({
+    resolution: true,
+    mayHaveSales: true,
+  });
+});
+
+it.each<[string, Arrange]>([
+  ["a spare", spare],
+  ["a spare taking over", all(spare, move(other, nodeId))],
+  ["a replaced box", superseded],
+  ["an unfinished source", move(nodeId, other)],
+  ["a source that stepped down", all(superseded, move(nodeId, other, "source_stepped_down"))],
+])("%s stays on the failed-start page without setup", async (_, arrange) => {
+  const app = await failedApp(
+    await failedBox("production", true, arrange),
+    "server.config_invalid",
+  );
+  expect((await app.request("/setup-api/first-setup/status")).status).toBe(404);
+  expect((await app.request("/recovery-api/status")).status).toBe(200);
+});
+
+it.each(["missing role", "damaged node database"])(
+  "a %s requires the other-box answer before either recovery choice can move the files",
+  async (scenario) => {
+    const roots = await failedBox("production", false);
+    const nodeFile = join(roots.venueDir, "node.db");
+    if (scenario === "damaged node database") await garbage(nodeFile);
+    const original = await readFile(nodeFile);
+    const app = await failedApp(roots, "node.state_missing");
+    const url = "https://box.test/setup-api/first-setup/resolution";
+    const inspection = await app.request(url);
+    expect(inspection.status).toBe(200);
+    const { inspectionId, revision, ownerGeneration } = await inspection.json();
+    const socket = new TLSSocket(new Socket());
+    try {
+      const send = (confirmed: boolean) =>
+        app.request(
+          url + "/recover",
+          {
+            method: "POST",
+            headers: { "Sec-Fetch-Site": "same-origin", "Content-Type": "application/json" },
+            body: JSON.stringify({
+              inspectionId,
+              revision,
+              ownerGeneration,
+              mayHaveSales: true,
+              confirmed,
+            }),
+          },
+          { incoming: { socket } },
+        );
+      expect(await (await send(false)).json()).toMatchObject({
+        error: { code: "restore.successor_unconfirmed", params: { successorNodeId: null } },
+      });
+      const file = join(roots.venueDir, "venue.db");
+      expect(existsSync(file)).toBe(true);
+      expect(await (await send(true)).json()).toEqual({ restarting: true });
+      expect(existsSync(file)).toBe(false);
+      const [folder] = await readdir(join(roots.stateDir, START_AGAIN_SET_ASIDE_DIR));
+      const saved = join(roots.stateDir, setAsideDestinations(folder!).venue, "node.db");
+      expect((await readFile(saved)).equals(original)).toBe(true);
+    } finally {
+      socket.destroy();
+    }
+  },
+);
 
 const UNUSABLE = "This box cannot be used.";
 const SPARE = "This is the spare box. The main box can keep working without it.";
@@ -231,7 +324,7 @@ it.each<[string, Arrange, Record<string, object>, ("production" | "preproduction
   [
     "a box without a recorded role",
     inNode((tx) => tx.delete(box)),
-    { "node.state_missing": page([], ...IF_OTHER), [VERSION]: BOTH },
+    { [UNKNOWN]: page([], ...IF_OTHER), [VERSION]: BOTH },
   ],
 ])("%s: the lines and the ways out", async (_, arrange, pages, stamp = "production") => {
   const roots = await failedBox(stamp, true, arrange);

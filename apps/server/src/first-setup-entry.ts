@@ -332,7 +332,7 @@ async function resolveLegacyFirstSetupEntry(
   };
 }
 
-async function resolutionApp(
+export async function resolutionApp(
   roots: FirstSetupRoots,
   environment: Readonly<Record<string, string | undefined>>,
   requestRestart?: () => void,

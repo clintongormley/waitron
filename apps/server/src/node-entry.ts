@@ -79,7 +79,9 @@ import { SPARE_SPACE_BYTES, releaseSpare, topUpSpare } from "./spare-space.js";
 import { errnoOf } from "./errno.js";
 import { createStartReports, type StartReports } from "./start-reports.js";
 import { START_FREE_SPACE_FLOOR, freeSpaceAtStart, lowestFreeBytes } from "./start-space.js";
-import { resolveFirstSetupEntry } from "./first-setup-entry.js";
+import { readStartFailureBox } from "./start-failure-box.js";
+import { setupAfterFailure } from "./start-failure-cause.js";
+import { resolutionApp, resolveFirstSetupEntry } from "./first-setup-entry.js";
 import { deleteOldBackupsAtStart } from "./start-backup-room.js";
 import { finishReplacedReset, readReplacedResetMarker, ArchiveFailure } from "./replaced-reset.js";
 import { redactSecrets } from "./redact-secrets.js";
@@ -572,6 +574,22 @@ async function runAdmittedEntry(
       baseEnv: deps.baseEnv,
       onFinished: async () => exit(0),
     };
+    if (setupAfterFailure(state)) {
+      const box = await readStartFailureBox(choice);
+      // An unknown role still has to answer the other-box question before either move.
+      // "none" includes an unfinished handover source.
+      if (box.is === "main" || box.is === "paired" || box.is === "unknown") {
+        const { app } = await resolutionApp(choice.roots, deps.baseEnv, () => exit(0), deps.log, {
+          ...choice.roots,
+          logDir,
+          statfs: deps.statfs,
+          reports,
+        });
+        await deps.serveRecovery(app, transport);
+        void reports.keepSending(BOOT_INCOMPLETE);
+        return;
+      }
+    }
     await deps.serveRecovery(
       recoveryApp({
         failedStart: choice,
