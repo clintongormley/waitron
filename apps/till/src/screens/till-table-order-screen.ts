@@ -1253,7 +1253,7 @@ export class TillTableOrderScreen extends LitElement {
     )
       void this.#takeOver.reveal();
     if (changed.has("finishRefused") && this.finishRefused)
-      void this.#revealFootNotice("[data-finish-refusal]");
+      void this.revealFootNotice("[data-finish-refusal]");
     if (changed.has("nameRefusal") && this.nameRefusal !== null) {
       this.naming = { value: this.nameRefusal.name, refusal: this.nameRefusal.message };
     }
@@ -1305,7 +1305,7 @@ export class TillTableOrderScreen extends LitElement {
   }
 
   // On a phone the Menu view hides the order foot.
-  async #revealFootNotice(selector: string): Promise<void> {
+  async revealFootNotice(selector: string): Promise<void> {
     if (!this.wide && this.view !== "order" && this.#draftStore !== null)
       await this.#viewScroll.showOrder();
     await this.updateComplete;

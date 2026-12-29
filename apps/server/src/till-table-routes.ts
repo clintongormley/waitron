@@ -485,27 +485,22 @@ export function mountTillTableRoutes(
       );
       const resolution = parseFinishCancellations(body);
       const approver = parseDrawerOverride(body.approver);
-      const ticked = (resolution.cancellations ?? []).filter((item) => item.refundHandoff === true);
-      // Taking a dish off a bill closed on the current trading day requires the
-      // operator's own `payment.take`, with no approver standing in, here before any PIN is checked
-      // and again by `reopenBill` inside the write. Earlier bills require only `sale.rectify` here.
-      if (
-        await anyReopensAsToday(
-          deps.db,
-          ticked.map((item) => item.lineId),
-          deps.clock.now().instant,
-        )
-      )
+      const ticked = (resolution.cancellations ?? []).filter((item) => item.removeCharge === true);
+      const today = await anyReopensAsToday(
+        deps.db,
+        ticked.map((item) => item.lineId),
+        deps.clock.now().instant,
+      );
+      if (today && approver === undefined)
         await authorize(deps.db, { sessionId: session.sessionId, permission: "payment.take" });
       const attempts = overridePinAttempts(pinThrottle, session.deviceId);
-      // Reopening also asks `sale.rectify` for an earlier day's bill, and taking a started dish off
-      // asks `adjustment.approve`: the one approver must hold whichever of the two the operator lacks.
       const lacking = async (permission: string) =>
         overrideToCheck(deps.db, { sessionId: session.sessionId, permission }, approver);
       const toCheck =
         ticked.length === 0
           ? undefined
-          : ((await lacking("sale.rectify")) ??
+          : ((today ? await lacking("payment.take") : undefined) ??
+            (await lacking("sale.rectify")) ??
             (ticked.some(
               (item) =>
                 item.expectedContext.stage === "started" || item.preparationStarted === true,

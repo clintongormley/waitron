@@ -44,6 +44,7 @@ import {
   text,
   OWED_PRINT,
 } from "../../test/bill-pay-app.js";
+import { sentCurrent } from "../../test/sent-row-fixtures.js";
 import { deferred } from "../../test/clock-app.js";
 import { appRefusal } from "../../test/order-refusal.js";
 import { BAR_PRINTER, roleOf } from "../../test/pay-equipment-fixtures.js";
@@ -1298,35 +1299,31 @@ it.each([
   expect(toast(el)).toBe(says);
 });
 
-const listed = { fullInvoice: false, saleId: "sale-corrected" };
-const full = { fullInvoice: true, saleId: "sale-corrected" };
-/** Finish table's answer: each bill it corrected, and whether it could only list the correction. */
+const receiptDue = { fullInvoice: false };
+const full = { fullInvoice: true };
+
 async function finishTable(
-  listed: Record<string, typeof full | undefined>,
+  correction: CorrectionDue | undefined,
   more: Record<string, unknown> = {},
-  paid = cardPaid(),
 ) {
-  const bills = Object.entries(listed);
-  const refunds = bills.map(([id, way]) => ({ billId: id, overpaid: "10.00", receiptListed: way }));
   const { el, api } = await openApp({
-    ...listedReads(listed["wo-4"]?.fullInvoice ? "R4" : undefined),
+    ...listedReads(correction?.fullInvoice ? "R4" : undefined),
     getDeviceEquipment: answers({ roles: unset }),
-    getInvoiceDeliveryOptions: answers(due()),
-    getBillBalance: vi.fn(async (id: string) => ({
-      ...paid,
-      status: "settled",
-      workingOrderId: id,
-    })),
+    getInvoiceDeliveryOptions: answers(due(correction)),
+    readCurrentOrders: async () => sentCurrent([]),
+    getBillBalance: answers({ ...cardPaid(), total: "0.00", received: "10.00" }),
     finishTable: vi
       .fn()
       .mockRejectedValueOnce({ code: "party.unserved_dishes", partyId: "v1", dishes: [] })
-      .mockResolvedValue({ state: "closed", refunds }),
+      .mockResolvedValue({ state: "open", changedBillIds: ["wo-4"] }),
     ...more,
   });
   emit(tableOrder(el), "finish-table");
   const choice = () => el.shadowRoot!.querySelector("till-finish-table-dialog");
   await expect.poll(choice).not.toBeNull();
   emit(choice()!, "finish-table-choice", { cancellations: [] });
+  await expect.poll(() => sheet(el)).not.toBeNull();
+  expect(tableOrder(el).orderId).toBe("wo-4");
   return { el, api };
 }
 
@@ -1334,38 +1331,36 @@ const notRefunded = "The card refund of €10.00 did not go through, so nothing 
 const sheetError = (el: TillApp) =>
   inSheet<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")?.error;
 
-it("emails a receipt Finish only listed once its refund is made, not after a failed one", async () => {
-  const left = over([reader], [{ ...cardOffer, paymentId: reader.id, maximum: "4.00" }], "4.00");
-  const refunds = cardRefunds(["failed", "pending"], left);
-  const { el, api } = await finishTable({ "wo-4": listed }, refunds);
+it("keeps the address on a declined card and sends it with the new refund", async () => {
+  const refunds = cardRefunds(["failed", "completed"], cardPaid());
+  const { el, api } = await finishTable(receiptDue, refunds);
   await chooseEmail(el, eva);
   await pressRefund(el);
   await expect.poll(() => sheetError(el)).toBe(notRefunded);
   expect(emailed(api)).toEqual([]);
   expect(address(el)!.value).toBe(eva);
-  expect(text(inSheet(el, "[data-refund-continue]"))).toContain("€4.00");
   await refundAndClose(el);
-  await flush(el, 6);
-  expect(emailed(api)).toEqual([["wo-4", eva]]);
-  expect(receipts()).toEqual([undefined, undefined]);
-  expect(new Set(sent.map(({ request }) => request.submissionId)).size).toBe(2);
+  expect(receipts()).toEqual([toEva, toEva]);
+  expect(numbers()).toBe(2);
+  expect(emailed(api)).toEqual([]);
   expect(documentWindow(el)).toBeNull();
   expect(api.printReceipt).not.toHaveBeenCalled();
 });
 
 it("asks about a full invoice's correction in its own words after Finish", async () => {
-  const { el, api } = await finishTable({ "wo-4": full });
+  const { el, api } = await finishTable(full);
   await expect.poll(() => text(inSheet(el, ".receipt-heading"))).toBe("Invoice correction");
   const button = segmentedButton(sheet(el)!.shadowRoot!, "wt-segmented-control", "email")!;
   expect(text(button)).toBe("Email invoice");
   await chooseEmail(el, eva);
   await pressRefund(el);
-  await expect.poll(() => emailed(api)).toEqual([["wo-4", eva]]);
+  expect(receipts()).toEqual([toEva]);
+  expect(emailed(api)).toEqual([]);
 });
 
-it("asks nothing after Finish delivered the receipt itself, and a failed refund stays open", async () => {
+it("asks nothing when no correction is due, and a failed refund stays open", async () => {
   const refunds = cardRefunds(["failed", "completed"], { ...cardPaid(), status: "settled" });
-  const { el, api } = await finishTable({ "wo-4": undefined }, refunds);
+  const { el, api } = await finishTable(undefined, refunds);
   await expect.poll(() => sheet(el)).not.toBeNull();
   await flush(el, 6);
   expect(inSheet(el, ".receipt-way, .receipt-unavailable")).toBeNull();
@@ -1373,91 +1368,31 @@ it("asks nothing after Finish delivered the receipt itself, and a failed refund 
   await expect.poll(() => sheetError(el)).toBe(notRefunded);
   expect(toast(el)).toBe("");
   await refundAndClose(el);
-  await expect.poll(() => toast(el)).toBe(doneCard);
+  expect(receipts()).toEqual([undefined, undefined]);
   await flush(el, 6);
   expect(emailed(api)).toEqual([]);
   expect(documentWindow(el)).toBeNull();
 });
 
-const finishList = (el: TillApp) => el.shadowRoot!.querySelector(".finish-refund-list");
-async function openFromList(el: TillApp) {
-  await expect.poll(() => finishList(el)).not.toBeNull();
-  finishList(el)!.querySelector<HTMLElement>("[data-finish-refund]")!.click();
-  await expect.poll(() => inSheet(el, "[data-refund-continue]")).not.toBeNull();
-  await flush(el);
-}
-async function refundNext(el: TillApp, press?: string) {
-  await openFromList(el);
-  await refundAndClose(el, press);
-}
-
-it.each([
-  { then: "only in the receipt's window", bills: { "wo-4": listed }, left: "" },
-  { then: "keeps the next bill's own", bills: { "wo-4": listed, "wo-5": undefined }, left: done },
-])("says a cash refund after Finish on Tables at once, then $then", async ({ bills, left }) => {
-  const email = deferred<object>();
-  const requestEmailDelivery = vi.fn(() => email.promise);
-  const { el } = await finishTable(bills, { requestEmailDelivery }, cashOverpaid());
-  if (left) await openFromList(el);
-  await chooseEmail(el, eva);
-  await pressRefund(el);
-  if (left) await refundNext(el);
-  await expect.poll(() => toast(el)).toBe(done);
-  email.reject({ code: "x" });
-  await expect.poll(() => outcome(el)).toBe(done);
-  expect(toast(el)).toBe(left);
-});
-
-it("says each refund after Finish once, on the list of bills left and then on Tables", async () => {
-  const bills = { "wo-4": listed, "wo-5": undefined, "wo-6": undefined, "wo-7": undefined };
-  const { el } = await finishTable(bills, unreadable, cashOverpaid());
-  const line = () =>
-    text(el.shadowRoot!.querySelector("[data-refund-outcome]:has(+ .finish-refund-list)"));
-  await refundNext(el);
-  await expect.poll(line).toBe(`${done} No receipt printer is assigned to this device.`);
-  expect(toast(el)).toBe("");
-  await refundNext(el);
-  await expect.poll(line).toBe(done);
-  expect(toast(el)).toBe("");
-  await refundNext(el, "[data-refund-close]");
-  await expect.poll(line).toBe("");
-  await refundNext(el);
-  await expect.poll(() => toast(el)).toBe(done);
-  expect(finishList(el)).toBeNull();
-});
-
-it("sends each bill Finish corrected its own way", async () => {
-  const { el, api } = await finishTable(
-    { "wo-4": listed, "wo-5": listed, "wo-6": listed },
-    { requestEmailDelivery: vi.fn().mockRejectedValueOnce({ code: "x" }).mockResolvedValue({}) },
-  );
-  const pick = async () => {
-    await openFromList(el);
-    await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
-    expect(address(el)).toBeNull();
-  };
-  const readWindow = async () => {
-    await expect.poll(() => said(el)).toBe("No receipt printer is assigned to this device.");
-    inWindow(el, "[data-settlement-done]")!.click();
-    await expect.poll(() => documentWindow(el)).toBeNull();
-  };
-  await pick();
-  await chooseEmail(el, eva);
-  await pressRefund(el);
-  await readWindow();
-  await pick();
-  await chooseEmail(el, ana);
-  await pressRefund(el);
-  await pick();
-  expect(documentWindow(el)).toBeNull();
-  holdFromPay(el, "wo-6");
-  await pressRefund(el);
-  await readWindow();
-  expect(emailed(api)).toEqual([
-    ["wo-4", eva],
-    ["wo-5", ana],
+it("keeps each bill’s email choice with its own refund", async () => {
+  const { el, api } = await openApp({
+    getPartyBills: answers([overpaidBill(), overpaidBill("wo-5", 2)]),
+    getBillBalance: vi.fn(async (id: string) => ({ ...cashOverpaid(), workingOrderId: id })),
+  });
+  await openRefund(el);
+  await typeAddress(el, eva);
+  await refundAndClose(el);
+  emit(tableOrder(el), "switch-bill", { workingOrderId: "wo-5" });
+  await expect.poll(() => tableOrder(el).orderId).toBe("wo-5");
+  await openRefund(el);
+  await expect.poll(() => address(el)?.value).toBe(ana);
+  await refundAndClose(el);
+  expect(
+    vi.mocked(api.refundBillPayment).mock.calls.map(([id, , request]) => [id, request.receipt]),
+  ).toEqual([
+    ["wo-4", toEva],
+    ["wo-5", { medium: "email", recipient: ana }],
   ]);
-  expect(receipts()).toEqual([undefined, undefined, undefined]);
 });
 
 const hardware = (el: TillApp) =>
@@ -1471,19 +1406,19 @@ const surfaces: [string, () => Promise<TillApp>][] = [
   ["a table", openAtTable],
   ["the Counter", () => openAtCounter(picking())],
   ["View payments", () => openAtCounter(picking(), null)],
-  ["Finish table", async () => (await finishTable({ "wo-4": undefined }, picking())).el],
+  ["Finish table", async () => (await finishTable(undefined, picking())).el],
 ];
 const setDeviceEquipment = vi.fn();
 function picking() {
   setDeviceEquipment.mockReset().mockResolvedValue({ roles: bar() });
   return { getDeviceEquipment: answers({ roles: unset }), setDeviceEquipment };
 }
-it.each(surfaces)("picks a receipt printer in the refund opened from %s", async (from, open) => {
+it.each(surfaces)("picks a receipt printer in the refund opened from %s", async (_, open) => {
   onTestFinished(resetPage);
   await pageAt(1280, 800);
   const el = await open();
   await expect.poll(() => hardware(el)?.noPrinter).toBe(true);
-  expect(sheet(el)!.panelInset > 0).toBe(from !== "Finish table");
+  expect(sheet(el)!.panelInset).toBeGreaterThan(0);
   expect(hardware(el)!.panelInset).toBe(0);
   const pick = { role: "receipt", id: BAR_PRINTER.id, takeOver: false, via: "list" };
   setDeviceEquipment.mockRejectedValueOnce({ code: "device.equipment_held", status: 409 });
@@ -1515,52 +1450,59 @@ const pickPrinter = async (el: TillApp) => {
 };
 
 it("keeps the address typed after Finish when staff then pick a printer", async () => {
-  const { el, api } = await finishTable({ "wo-4": listed }, picking());
+  const { el, api } = await finishTable({ ...receiptDue, emailedTo: ana }, picking());
   await chooseEmail(el, eva);
   await pickPrinter(el);
   await flush(el);
   expect(segmentedButton(sheet(el)!.shadowRoot!, "wt-segmented-control", "print")).not.toBeNull();
   expect(address(el)?.value).toBe(eva);
   await refundAndClose(el);
-  await expect.poll(() => emailed(api)).toEqual([["wo-4", eva]]);
+  expect(receipts()).toEqual([toEva]);
+  expect(emailed(api)).toEqual([]);
   expect(api.reprintTransaction).not.toHaveBeenCalled();
 });
 
-it.each([listed, full])("prints what Finish only listed on the printer picked: %o", async (way) => {
-  const { el, api } = await finishTable({ "wo-4": way }, picking());
-  await pickPrinter(el);
-  await refundAndClose(el);
-  await expect.poll(() => toast(el)).toBe(doneCard);
-  expect(vi.mocked(api.reprintTransaction).mock.calls).toEqual([["sale-corrected"]]);
-  expect(documentWindow(el)).toBeNull();
-});
+it.each([receiptDue, full])(
+  "leaves printing to the box on settlement after picking a printer: %o",
+  async (way) => {
+    const { el, api } = await finishTable(way, {
+      ...picking(),
+      refundBillPayment: answering({ way: "printed" }),
+    });
+    await pickPrinter(el);
+    await refundAndClose(el);
+    expect(sent).toHaveLength(1);
+    expect(api.reprintTransaction).not.toHaveBeenCalled();
+    expect(documentWindow(el)).toBeNull();
+  },
+);
 
 const given = (over = {}) => ({ getDeviceEquipment: answers({ roles: bar(over) }) });
 const printOn = (el: TillApp) => inWindow(el, "[data-undelivered] ~ [data-print-undelivered]");
 const onBar = ["sale-corrected", undefined, BAR_PRINTER.id];
-const refusedPrint = () => ({ reprintTransaction: vi.fn().mockRejectedValue({ code: "x" }) });
 it.each([
-  ["the box refuses the print", listed, "", refusedPrint, 1, "Receipt could not print"],
-  ["the email fails", listed, eva, refusedEmail, 0, "Receipt not sent"],
-  ["the box refuses a full invoice's", full, "", refusedPrint, 1, "Printing failed."],
-])(
-  "after Finish and a picked printer, when %s, the window says so",
-  async (_, way, to, over, prints, why) => {
-    const { el, api } = await finishTable({ "wo-4": way }, { ...picking(), ...over() });
-    await pickPrinter(el);
-    if (to) await chooseEmail(el, to);
-    await refundAndClose(el);
-    await expect.poll(() => said(el)).toBe(why);
-    const email = () => inWindow(el, '[data-print-undelivered] + [data-test="email-invoice"]');
-    const reprint = vi.mocked(api.reprintTransaction).mockImplementation(async () => {
-      await expect.poll(email).toHaveProperty("disabled", true);
-    });
-    expect([reprint.mock.calls.length, text(email())]).toEqual([prints, "Send by email"]);
-    printOn(el)!.click();
-    await expect.poll(() => said(el)).toBe("");
-    expect([reprint.mock.lastCall, printOn(el), email()]).toEqual([onBar, null, null]);
-  },
-);
+  ["the box refuses the print", receiptDue, "", "Receipt could not print"],
+  ["the email fails", receiptDue, eva, "Receipt could not print"],
+  ["the box refuses a full invoice's", full, "", "Printing failed."],
+])("after Finish and a picked printer, when %s, the window says so", async (_, way, to, why) => {
+  const { el, api } = await finishTable(
+    { ...way, emailedTo: ana },
+    { ...picking(), refundBillPayment: answering({ way: "listed", saleId: "sale-corrected" }) },
+  );
+  await pickPrinter(el);
+  if (to) await typeAddress(el, to);
+  else chooseWay(el, "print");
+  await refundAndClose(el);
+  await expect.poll(() => said(el)).toBe(why);
+  const email = () => inWindow(el, '[data-print-undelivered] + [data-test="email-invoice"]');
+  const reprint = vi.mocked(api.reprintTransaction).mockImplementation(async () => {
+    await expect.poll(email).toHaveProperty("disabled", true);
+  });
+  expect([reprint.mock.calls.length, text(email())]).toEqual([0, "Send by email"]);
+  printOn(el)!.click();
+  await expect.poll(() => said(el)).toBe("");
+  expect([reprint.mock.lastCall, printOn(el), email()]).toEqual([onBar, null, null]);
+});
 
 it("prints from its window a bill's first document the box could not deliver", async () => {
   const printReceipt = answers(undefined).mockResolvedValueOnce(0).mockRejectedValueOnce({});
@@ -1615,7 +1557,7 @@ it.each([
   ["with its printer switched off", given({ available: false })],
   ["that may not print", { ...given(), getTill: mayNotPrint }],
 ])("prints nothing after Finish on a till %s", async (_, over) => {
-  const { el, api } = await finishTable({ "wo-4": listed }, over);
+  const { el, api } = await finishTable({ ...receiptDue, emailedTo: ana }, over);
   await expect.poll(() => inSheet(el, ".receipt-way")).not.toBeNull();
   await refundAndClose(el);
   await flush(el, 6);

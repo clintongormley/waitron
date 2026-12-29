@@ -723,15 +723,15 @@ El justificant de cancel·lació de la cuina segueix la
 
 Per a cada plat enviat a cuina, tria **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat,
 no es cobra**. Si a cuina ja han indicat que l’han començat, només veuràs les dues últimes opcions.
-Els plats en espera i els que encara no has enviat es treuen d’entrada si en pots retornar l’import.
+Els plats en espera i els que encara no has enviat es treuen d’entrada.
 Respon en l’ordre que vulguis. Quan hagis respost per tots els plats d’un compte, comprova’n el total.
-Si veus **Queda per pagar**, pots triar **Cancel·la, es cobra** per a un plat que a cuina encara
+Si veus **Queda per pagar**, pots triar **Sense començar, es cobra** o **Cancel·la, es cobra** per a un plat que a cuina encara
 no hagin començat. No pots tancar la taula mentre quedi res per pagar en algun compte.
 
 Un sol **Motiu** s’aplica a tots els plats. D’entrada hi ha **No servit** si el local conserva aquest
 motiu. Quan treus tots els plats pagats, també es treuen els plats **De franc** que encara no hagis servit.
 
-Si no tens **Cobra pagaments**, després del rebuig pots triar **Cancel·la, es cobra**. El plat es queda al compte.
+Si no tens **Cobra pagaments**, en tornar de la pantalla del PIN pots triar **Sense començar, es cobra** o **Cancel·la, es cobra**. El plat es queda al compte.
 
 Si ja has retornat una part o tot l’import d’un plat, veuràs l’import retornat en lloc de les
 opcions. Tanca la taula i retorna la resta des del tiquet.
@@ -740,34 +740,19 @@ Si retornes una part del total del compte, cada plat pagat mostra la seva part.
 Quan treus un altre plat, l’import que es retorna pot baixar si un menú perd el descompte.
 Revisa cada compte per separat. Una devolució en un compte no paga el que es deu en un altre.
 
-Si treus plats, els clients poden perdre el descompte d’un menú i acabar pagant més.
-Per exemple, han pagat 14 € per dos menús amb descompte. Sense les dues sopes i el filet,
-el llobarro i l’aigua costen 21 €. Si vols mantenir el total en 14 €, tanca la finestra,
-tria **Reobre el compte** i cancel·la els tres plats alhora. Tria **Aplica un descompte al compte**
-i descompta 7 €. Tria **Treu-lo** per a cadascun dels dos descomptes de menú que ja
-no s’apliquen. Per tancar el compte en 14 €, tria **Imprimeix el tiquet corregit** o
-**Envia el tiquet corregit**.
+Si queda res per pagar, cobra l’import pendent o aplica un descompte.
 
-Comprova el total abans de triar **Cancel·la i retorna**. Si no hi ha res a retornar, tria **Cancel·la**.
-✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’avui, per fer servir **Cancel·la i retorna**
-et cal **Cobra pagaments**. El PIN d’una altra persona no serveix per a aquest permís.
+Tria **Cancel·la el plat** per treure’n l’import. La comanda queda oberta perquè puguis ajustar els descomptes.
+Si els clients han pagat de més, tria **Retorna** o conserva la diferència com a propina si tens aquesta opció.
+Liquida cada compte per separat. El tiquet rectificatiu s’emet quan tanques el compte.
+Si mantens tots els càrrecs, tria **Tanca la taula**.
+
+Si treus l’últim plat, s’obre **Devolució** amb tot l’import pagat.
+Després de la devolució, tria **Tanca la taula** quan marxin els clients.
+
+✕ (**Tanca**) deixa la taula oberta. Si el tiquet és de la jornada d’avui, per treure un plat et cal **Cobra pagaments**.
 Si és d’una jornada anterior, et cal **Emet rebuts i factures rectificatius** en lloc de **Cobra pagaments**.
-Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun dels dos
-últims permisos, una persona que tingui tots els que et falten introdueix el seu PIN.
-Si vas cobrar amb un mitjà que aquest dispositiu no admet, la finestra diu
-**Aquest dispositiu no pot retornar aquest pagament.**
-
-En tancar la taula, Waitron treu els plats que has triat retornar de cada compte pagat. Si l’últim
-tiquet es va enviar per correu i no es va imprimir, i el servidor pot enviar correus, envia el tiquet
-rectificatiu per correu; si no, l’imprimeix. Si no pot sortir de cap de les dues maneres, surt a
-**Avisos** al tauler fins que s’imprimeix o s’envia des de la finestra **Devolució** o **Document per al client**, o des de **Comptes**.
-A **Devolució**, tria un compte amb diners de més per tornar la diferència.
-Si només n’hi ha un, la finestra de devolució s’obre directament.
-Si part de la diferència és en un pagament amb el seu propi tiquet o factura, només la pots retornar.
-La taula continua oberta fins que ho fas; si hi ha diversos comptes, la llista surt a **Tanca la taula**.
-Si el pagament d’una reserva ha cobert part del compte, la taula també continua oberta
-fins que retornes la diferència o, si s’ofereix, la conserves com a propina. Si no es tanca sola després de la devolució, torna a triar
-**Tanca la taula**.
+Si ja ha començat la preparació del plat, et cal **Aprova descomptes**. Si et falta algun permís, una persona que tingui tots els que et falten introdueix el seu PIN.
 
 Si els clients s’esperaran i recolliran el menjar al taulell, tria **⋮ → Mou aquest compte → El
 taulell**. Pots moure així un compte pagat mentre quedin plats de cuina pendents. Un compte

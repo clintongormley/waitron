@@ -1934,7 +1934,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await invoicesOf(billId)).toEqual([]);
   });
 
-  it("Finish closes a cancelled-to-empty bill after the money is given back, without an invoice", async () => {
+  it("Giving the money back closes a cancelled-to-empty bill but leaves the table seated, without an invoice", async () => {
     const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes");
     const paymentId = await take(billId, "cash", "5.00");
     expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
@@ -1948,8 +1948,11 @@ describe("A1515 a bill left owing less than it was paid", () => {
     expect(await finish()).toMatchObject({ status: 409, json: { code: "bill.payments_received" } });
     expect(await giveBack(billId, paymentId, "5.00")).toMatchObject({
       status: 200,
-      json: { balance: { status: "open", received: "0.00" } },
+      json: { balance: { status: "settled", received: "0.00" } },
     });
+    expect(venue.db.all(sql`select state from parties where id = ${partyId}`)).toEqual([
+      { state: "open" },
+    ]);
     expect(await finish()).toMatchObject({ status: 200 });
     expect(await invoicesOf(billId)).toEqual([]);
   });
@@ -2077,7 +2080,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
   });
 
   it("closes an empty bill with only a kept tip and issues nothing", async () => {
-    const { tabId: billId } = await seatedWith(venue, "Croquettes");
+    const { tabId: billId, partyId } = await seatedWith(venue, "Croquettes");
     const paymentId = await take(billId, "cash", "5.00");
     expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, billId, 1)).toMatchObject({
       status: 200,
@@ -2089,10 +2092,13 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
     expect(await paymentOf(paymentId)).toEqual({ applied: "0.00", tip: "5.00" });
     expect(await invoicesOf(billId)).toEqual([]);
+    expect(venue.db.all(sql`select state from parties where id = ${partyId}`)).toEqual([
+      { state: "open" },
+    ]);
   });
 
   it("keeps the excess and issues a zero receipt for the complimentary dish", async () => {
-    const { billId } = await zeroBillHoldingMoney(venue);
+    const { billId, partyId } = await zeroBillHoldingMoney(venue);
     const [contribution] = venue.db.all<{ id: string }>(
       sql`select id from bill_payments where working_order_id = ${billId}`,
     );
@@ -2102,6 +2108,9 @@ describe("A1515 a bill left owing less than it was paid", () => {
     });
     expect(await paymentOf(contribution!.id)).toEqual({ applied: "0.00", tip: "15.00" });
     expect(await invoicesOf(billId)).toEqual(["0.00"]);
+    expect(venue.db.all(sql`select state from parties where id = ${partyId}`)).toEqual([
+      { state: "open" },
+    ]);
     const kepts = await inTx(venue, (tx) =>
       tx
         .select()

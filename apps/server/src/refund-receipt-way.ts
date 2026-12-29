@@ -94,14 +94,6 @@ export async function readClosingCorrection(
   };
 }
 
-/** {@link readClosingCorrection}'s, when it was only listed under Alerts. */
-export async function readListedCorrection(tx: Transaction, billId: string) {
-  const correction = await readClosingCorrection(tx, billId);
-  if (correction === undefined) return undefined;
-  const { way, ...listed } = correction;
-  return way === "listed" ? listed : undefined;
-}
-
 async function latestReopening(tx: Transaction, billId: string) {
   const [reopening] = await tx
     .select()

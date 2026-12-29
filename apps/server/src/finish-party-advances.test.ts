@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { eq, inArray, sql } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
+import { IssuanceRefusal } from "@waitron/core";
 import {
   advanceOutcomes,
   drawerEntries,
@@ -12,7 +13,7 @@ import {
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
-import { addDay, decimal } from "@waitron/shared";
+import { addDay, AppError, decimal } from "@waitron/shared";
 import { readBillBalance } from "./bill-balance.js";
 import { readBillEditState } from "./bill-editing.js";
 import { bookingAdvanceServices } from "./booking-advance.js";
@@ -20,6 +21,7 @@ import { parseTransactionsQuery } from "./find-bill-query.js";
 import { readFindTransactions } from "./find-bill-transactions.js";
 import { readOrderDetail } from "./orders-detail.js";
 import { tenderRefundBySubmission } from "./settled-bill-payable.js";
+import { gateSeatOnStartClock } from "./start-clock-gate.js";
 import { startOnlinePayment } from "./online-payment.js";
 import { REASONS } from "./testing/adjustment-venue.js";
 import { advanceBills, provisionAdvanceVenue, type AdvanceVenue } from "./testing/advance-bills.js";
@@ -32,6 +34,8 @@ import {
   type Answer,
 } from "./testing/bill-venue.js";
 import { bookedParty, issueBookingPayment, venueToday } from "./testing/booked-party.js";
+import { newDayCloseJob } from "./testing/day-close-job.js";
+import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { clockAt } from "./testing/deferred-close-fixture.js";
 import {
   adminTillCookie,
@@ -203,7 +207,7 @@ async function finishBody(
         expectedBillRevision: json.billRevision,
         expectedContext: json.context,
         preparationStarted: false,
-        refundHandoff: true,
+        removeCharge: true,
         reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.houseVoid)),
       });
     }
@@ -303,6 +307,97 @@ async function corrections(billId: string) {
 }
 
 describe("Finish with a dish never served", () => {
+  const day = dayCloseReopenedSteps(() => advanceVenue);
+  it.each(["manual close", "day close"])(
+    "keeps the cash refund when filing is refused and corrects once at %s",
+    async (how) => {
+      const { billId, partyId } = await paidTable(["cash 28.90"]);
+      const filed = fiscalRecordCount(venue());
+      ok(await finish(partyId, [billId], [CROQUETTES]));
+      const [payment] = (await balanceOf(billId)).payments;
+      const submissionId = randomUUID();
+      const giveBack = () => refund(billId, payment!.id, "7.80", { submissionId });
+      const record = vi.spyOn(venue().backend, "recordCorrection").mockRejectedValueOnce(
+        new IssuanceRefusal(new AppError("fiscal.fingerprint_mismatch", {}), {
+          origin: venue().cfg.origin,
+          detectedAt: new Date(),
+        }),
+      );
+      try {
+        ok(await giveBack());
+        expect(record).toHaveBeenCalledOnce();
+      } finally {
+        record.mockRestore();
+      }
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2110, declared: 2890 });
+      expect(await statusOf(venue(), billId)).toBe("open");
+      expect(fiscalRecordCount(venue())).toBe(filed);
+
+      const listed = await send(
+        venue().app,
+        venue().cookie,
+        "GET",
+        `/api/parties/${partyId}/bills`,
+      );
+      ok(listed);
+      expect(listed.json).toMatchObject([
+        { workingOrderId: billId, reopened: true, outstanding: "0.00", total: "21.10" },
+      ]);
+
+      if (how === "manual close") await steps.closeReopenedByPrint(billId);
+      else expect(await newDayCloseJob(venue(), await day.nextDayClose()).pass()).toBeNull();
+      const corrected = await day.correctionsOf(billId);
+      expect(corrected).toMatchObject([{ total: -780, leaves: 2110 }]);
+      ok(await giveBack());
+      await closedHolding(billId, 2110);
+      expect(await day.correctionsOf(billId)).toEqual(corrected);
+    },
+  );
+
+  it("corrects at day close without paying out, then refunds without another correction", async () => {
+    const pays = ["cash 28.90"];
+    const { billId, partyId } = await paidTable(pays);
+    ok(await finish(partyId, [billId], [CROQUETTES]));
+    expect(await newDayCloseJob(venue(), await day.nextDayClose()).pass()).toBeNull();
+    expect(bills.keptAndDeclared(billId)).toEqual({ kept: 2890, declared: 2110 });
+    const corrected = await day.correctionsOf(billId);
+    expect(corrected).toMatchObject([{ total: -780, leaves: 2110 }]);
+    await press(billId, pays, "cash: 7.80 of cash 28.90");
+    await closedHolding(billId, 2110);
+    expect(await day.correctionsOf(billId)).toEqual(corrected);
+  });
+
+  it("waits for clock confirmation after the reader refunds the dish, then files without paying twice", async () => {
+    const { billId, partyId } = await paidTable(["reader 28.90"]);
+    ok(await finish(partyId, [billId], [CROQUETTES]));
+    const [payment] = (await balanceOf(billId)).payments;
+    const { card, backend } = venue();
+    const before = card.refundCalls.length;
+    const filed = fiscalRecordCount(venue());
+    let confirmed = false;
+    const holds = () => !confirmed && card.refundCalls.length > before;
+    const app = venue().appWith({
+      backend: gateSeatOnStartClock(backend, holds),
+      clockUnconfirmed: holds,
+    });
+    const submissionId = randomUUID();
+    card.scriptNextRefund({ made: "completed", answer: "made" });
+    const giveBack = () => refund(billId, payment!.id, "7.80", { submissionId, app });
+    expect(await giveBack()).toMatchObject({ status: 200, json: { refund: { state: "pending" } } });
+    expect(card.refundCalls).toHaveLength(before + 1);
+    expect(await statusOf(venue(), billId)).toBe("open");
+    expect(fiscalRecordCount(venue())).toBe(filed);
+
+    confirmed = true;
+    expect(await giveBack()).toMatchObject({
+      status: 200,
+      json: { refund: { state: "completed" } },
+    });
+    expect(card.refundCalls).toHaveLength(before + 1);
+    await closedHolding(billId, 2110);
+    expect(await day.correctionsOf(billId)).toMatchObject([{ total: -780, leaves: 2110 }]);
+  });
+
   // Several presses are split by "; ". `filed` names the bill's own receipt first.
   it.each`
     pays                                           | unserved        | back                                                             | kept    | filed
@@ -323,14 +418,13 @@ describe("Finish with a dish never served", () => {
     };
     const pays = (row.pays as string).split(", ");
     const { billId, partyId } = await paidTable(pays, unserved);
-    const waits = back.includes("own");
-
     const overpaid = ((2890 - kept) / 100).toFixed(2);
-    expect(await finish(partyId, [billId], unserved)).toMatchObject({
-      json: { state: waits ? "open" : "closed", refunds: [{ billId, overpaid }] },
+    expect((await finish(partyId, [billId], unserved)).json).toEqual({
+      state: "open",
+      changedBillIds: [billId],
     });
-    expect(tableOf(partyId)).toBe(waits ? "open" : "closed");
-    expect(await balanceOf(billId)).toMatchObject({ status: waits ? "open" : "settled", overpaid });
+    expect(tableOf(partyId)).toBe("open");
+    expect(await balanceOf(billId)).toMatchObject({ status: "open", overpaid });
 
     const [first, ...more] = back.split("; ");
     await press(billId, pays, first!);
@@ -343,12 +437,30 @@ describe("Finish with a dish never served", () => {
     expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "0.00" });
     expect(bills.keptAndDeclared(billId)).toEqual({ kept, declared: kept });
     expect(await corrections(billId)).toEqual(filed);
-    if (waits) expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+    expect(tableOf(partyId)).toBe("open");
+    expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
     expect(tableOf(partyId)).toBe("closed");
     expect(await bills.integrityIssues()).toEqual([]);
   });
 
-  it("leaves the table open for one bill's refund and closes the other bill at once", async () => {
+  it("refunds the cancelled dish and a later discount together, correcting the receipt once", async () => {
+    const pays = ["cash 28.90"];
+    const { billId, partyId } = await paidTable(pays);
+    const filed = fiscalRecordCount(venue());
+    expect((await finish(partyId, [billId], [CROQUETTES])).json).toEqual({
+      state: "open",
+      changedBillIds: [billId],
+    });
+    expect(await balanceOf(billId)).toMatchObject({ overpaid: "7.80" });
+    ok(await steps.billDiscount(billId, "3.00"));
+    expect(await balanceOf(billId)).toMatchObject({ overpaid: "10.80" });
+    expect(fiscalRecordCount(venue())).toBe(filed);
+    await press(billId, pays, "cash: 10.80 of cash 28.90");
+    await closedHolding(billId, 1810);
+    expect(fiscalRecordCount(venue())).toBe(filed + 1);
+  });
+
+  it("keeps both bills open when one guest paid on account", async () => {
     const plain = await paidTable(["cash 28.90"]);
     const onAccount = await paidTable(["own cash 26.70", "cash 2.20"]);
     const { partyId } = plain;
@@ -363,19 +475,18 @@ describe("Finish with a dish never served", () => {
     const billIds = [plain.billId, onAccount.billId];
 
     const body = await finishBody(partyId, billIds, ({ name }) => name === CROQUETTES);
+    const filed = fiscalRecordCount(venue());
     const finished = await finishWith(partyId, body);
     ok(finished);
-    expect(finished.json).toEqual({
-      state: "open",
-      refunds: billIds.map((billId) => ({ billId, overpaid: "7.80" })),
-    });
+    expect.soft(finished.json).toEqual({ state: "open", changedBillIds: billIds });
     expect(await finishWith(partyId, body)).toEqual(finished);
     expect(await finishWith(partyId, { ...body, submissionId: randomUUID() })).toMatchObject({
       status: 409,
       json: { code: "party.out_of_date" },
     });
-    expect(await statusOf(venue(), plain.billId)).toBe("settled");
-    expect(await statusOf(venue(), onAccount.billId)).toBe("open");
+    for (const billId of billIds)
+      expect.soft(await balanceOf(billId)).toMatchObject({ status: "open", overpaid: "7.80" });
+    expect(fiscalRecordCount(venue())).toBe(filed);
     expect(tableOf(partyId)).toBe("open");
 
     await press(plain.billId, ["cash 28.90"], "cash: 7.80 of cash 28.90");
@@ -402,7 +513,7 @@ describe("Finish with a dish never served", () => {
     { missing: BREAD, served: "Bread roll", overpaid: "2.05", kept: 1855 },
     { missing: "Bread roll", served: BREAD, overpaid: "0.98", kept: 1962 },
   ])(
-    "files nothing on an unchanged close after Finish refunds $missing with 7% off the bill",
+    "files nothing on an unchanged close after refunding $missing with 7% off the bill",
     async ({ missing, served, overpaid, kept }) => {
       const id = await bills.seated(PAELLA, BREAD, "Bread roll");
       const partyId = await partyOf(id);
@@ -411,7 +522,7 @@ describe("Finish with a dish never served", () => {
       await pay(id, pays);
       ok(await serve(venue(), { partyId }, id, PAELLA, served));
       expect(await finish(partyId, [id], [missing])).toMatchObject({
-        json: { state: "closed", refunds: [{ billId: id, overpaid }] },
+        json: { state: "open", changedBillIds: [id] },
       });
       await press(id, pays, `cash: ${overpaid} of cash 20.60`);
       expect(bills.keptAndDeclared(id)).toEqual({ kept, declared: kept });
@@ -487,8 +598,9 @@ describe("Finish with a dish never served", () => {
     await dishBack(billId, CROQUETTES, "7.80");
     expect((await finish(partyId, [billId], [BREAD])).json).toEqual({
       state: "open",
-      refunds: [{ billId, overpaid: "2.20" }],
+      changedBillIds: [billId],
     });
+    expect((await balanceOf(billId)).overpaid).toBe("2.20");
     await press(billId, pays, "cash: 2.20 of own cash 21.10");
     const filed = fiscalRecordCount(venue());
     ok(await reopenInPlace(venue(), billId));
@@ -525,7 +637,8 @@ describe("Finish with a dish never served", () => {
       partyId,
       await finishBody(partyId, [billId], ({ index }) => index > 2),
     );
-    expect(finished.json).toEqual({ state: "open", refunds: [{ billId, overpaid: "40.00" }] });
+    expect(finished.json).toEqual({ state: "open", changedBillIds: [billId] });
+    expect((await balanceOf(billId)).overpaid).toBe("40.00");
     await press(billId, pays, "cash: 20.00 of cash 20.00 + 20.00 of own cash 30.00");
     expect(await statusOf(venue(), billId)).toBe("settled");
     expect(bills.keptAndDeclared(billId)).toEqual({ kept: 6000, declared: 6000 });
@@ -557,12 +670,13 @@ describe("Finish with a dish never served", () => {
         await closedHolding(billId, kept);
       }
 
-      it("gives the difference back at Finish, the guests' money before the booking's", async () => {
+      it("gives the difference back after Finish, the guests' money before the booking's", async () => {
         const { billId, partyId, body } = await table();
         expect((await finishWith(partyId, body)).json).toEqual({
           state: "open",
-          refunds: [{ billId, overpaid: over }],
+          changedBillIds: [billId],
         });
+        expect((await balanceOf(billId)).overpaid).toBe(over);
         await back(billId);
         const { payments } = await balanceOf(billId);
         // A refund that no correction was filed for is still counted in what is left, on its own
@@ -576,7 +690,7 @@ describe("Finish with a dish never served", () => {
 
       it("still charges the dishes when asked, and gives the difference back once reopened", async () => {
         const { billId, partyId, before, body, filed } = await table();
-        for (const dish of body.cancellations) dish.refundHandoff = false;
+        for (const dish of body.cancellations) dish.removeCharge = false;
         ok(await finishWith(partyId, body));
         expect(tableOf(partyId)).toBe("closed");
         expect(fiscalRecordCount(venue())).toBe(filed);
@@ -663,7 +777,7 @@ describe("a refund of a booking's payment", () => {
     if (served.length) ok(await serve(venue(), { partyId }, billId, ...served));
     const filed = fiscalRecordCount(venue());
     const finished = await finish(partyId, [billId], [unserved]);
-    expect(finished.json).toMatchObject({ state: "open", refunds: [{ billId }] });
+    expect(finished.json).toMatchObject({ state: "open", changedBillIds: [billId] });
     expect(fiscalRecordCount(venue())).toBe(filed);
     return table;
   }
@@ -765,7 +879,9 @@ describe("a refund of a booking's payment", () => {
       ]);
       expect(await drawers()).toBe(drawersBefore + 1);
       expect(fiscalRecordCount(venue())).toBe(filed);
+      expect(tableOf(partyId)).toBe("open");
       expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+      expect(tableOf(partyId)).toBe("closed");
       expect(await bills.integrityIssues()).toEqual([]);
     },
   );
@@ -892,6 +1008,36 @@ describe("a refund of a booking's payment", () => {
     await closedHolding(billId, 1000);
   });
 
+  it("checks the price before removing a dish when a booking kept the difference", async () => {
+    const { billId, partyId, advances } = await booked(["Side"], ["10.00"]);
+    await takeOff(billId, advances[0]!, {
+      keepDifference: true,
+      expectedKept: "4.00",
+      override: { personId: venue().adminId, pin: "1234" },
+    });
+    const listed = await finish(partyId, [billId], []);
+    expect(listed.json).toMatchObject({
+      code: "party.unserved_dishes",
+      params: { dishes: [{ needsFinishPreview: true }] },
+    });
+    const body = await finishBody(partyId, [billId], () => true);
+    const { lineId, quantity, expectedBillRevision } = body.cancellations[0]!;
+    const quote = await send(
+      venue().app,
+      venue().cookie,
+      "POST",
+      `/api/parties/${partyId}/finish/preview`,
+      {
+        ...body,
+        billId,
+        expectedBillRevision,
+        selected: [{ lineId, quantity }],
+      },
+    );
+    expect(quote.json).toMatchObject({ code: "advance.exceeds_bill" });
+    expect(await statusOf(venue(), billId)).toBe("settled");
+  });
+
   it.each([
     ["full", "R1 S 8.00"],
     ["ticket", "R5 S 8.00"],
@@ -981,8 +1127,9 @@ describe("a refund of a booking's payment", () => {
         ok(await serve(venue(), { partyId }, billId, PAELLA, BREAD));
         expect((await finish(partyId, [billId], [CROQUETTES])).json).toEqual({
           state: "open",
-          refunds: [{ billId, overpaid: over }],
+          changedBillIds: [billId],
         });
+        expect((await balanceOf(billId)).overpaid).toBe(over);
       } else {
         ok(await reopenInPlace(venue(), billId));
         ok(await steps.billDiscount(billId, over));
@@ -1081,7 +1228,7 @@ describe("a refund of a booking's payment", () => {
   it.each([
     { off: "a free dish", cash: "16.70", refunds: undefined },
     { off: "a dish, its payment already given back,", cash: "18.90", refunds: "2.20" },
-  ])("lets the table close as Finish takes off $off", async ({ cash, refunds }) => {
+  ])("checks the balance when Finish takes off $off", async ({ cash, refunds }) => {
     const { billId, partyId, advances } = await booked(DISHES, ["10.00"]);
     await takeOff(billId, advances[0]!);
     if (refunds === undefined) ok(await steps.discountDish(billId, BREAD, "2.20"));
@@ -1092,10 +1239,17 @@ describe("a refund of a booking's payment", () => {
       await press(billId, ["booking", "cash"], "outside_waitron: 10.00 of booking");
     }
     ok(await serve(venue(), { partyId }, billId, CROQUETTES, PAELLA));
-    expect((await finish(partyId, [billId], [BREAD])).json).toEqual({
-      state: "closed",
-      ...(refunds && { refunds: [{ billId, overpaid: refunds }] }),
+    const result = await finish(partyId, [billId], [BREAD]);
+    expect(result.json).toEqual({ state: "open", changedBillIds: [billId] });
+    expect(await balanceOf(billId)).toMatchObject({
+      status: "open",
+      overpaid: refunds ?? "0.00",
+      outstanding: refunds === undefined ? "0.00" : "-2.20",
     });
+    if (refunds === undefined) {
+      await steps.closeReopenedByPrint(billId);
+      expect((await finish(partyId, [billId], [])).json).toEqual({ state: "closed" });
+    }
   });
 
   it("no longer goes back outside Waitron once the bill has closed over it", async () => {
@@ -1398,8 +1552,8 @@ describe("Finish on a bill an earlier reopening closed again", () => {
       });
       const expectedRefunds = [{ billId, overpaid }];
       expect((await finishWith(partyId, { ...body, expectedRefunds })).json).toEqual({
-        state: "closed",
-        refunds: expectedRefunds,
+        state: "open",
+        changedBillIds: [billId],
       });
       const back = `cash: ${overpaid} of cash ${paid}`;
       expect(await waysOn(billId, [`cash ${paid}`])).toEqual([
@@ -1481,6 +1635,8 @@ describe("the ways offered to give an excess back", () => {
   it("still refuses a payment on account of a closed bill whose excess is on another", async () => {
     const { billId, partyId } = await paidTable(["own cash 20.00", "cash 8.90"]);
     ok(await finish(partyId, [billId], [CROQUETTES]));
+    await steps.closeReopenedByPrint(billId);
+    expect(await balanceOf(billId)).toMatchObject({ status: "settled", overpaid: "7.80" });
     const [onAccount] = (await balanceOf(billId)).payments;
     const code = async (amount: string) => (await refund(billId, onAccount!.id, amount)).json.code;
     expect(await code("7.80")).toBe("advance.taken_off_final_invoice");

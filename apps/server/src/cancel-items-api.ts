@@ -121,7 +121,7 @@ export function mountCancelItemsApi(
             const current = await admittedSession(tx, session);
             const cfg = sendingCfg(requestCfg(deps.cfg, current), c, current.device);
             await checkZones(tx, current, [{ partyId }]);
-            return cancelCompletingBill(tx, { fiscal, cfg }, (complete) =>
+            return cancelCompletingBill(tx, { fiscal, cfg, partyId }, (complete) =>
               cancelItems(
                 tx,
                 cfg,

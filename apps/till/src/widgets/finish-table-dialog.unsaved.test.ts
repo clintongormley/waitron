@@ -121,9 +121,7 @@ it.each(["Back", "Escape"])(
         '[data-answer="table.sent_not_started"]',
       )!.selected,
     ).toBe(true);
-    expect(form.shadowRoot!.querySelector("[data-confirm]")!.textContent).toContain(
-      "Cancel and refund",
-    );
+    expect(form.shadowRoot!.querySelector("[data-confirm]")!.textContent).toContain("Cancel dish");
     close(form);
     await question(app);
     q.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();

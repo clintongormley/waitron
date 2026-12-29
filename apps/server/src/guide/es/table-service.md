@@ -754,15 +754,15 @@ sigue el [ajuste de agrupación de la estación](kitchen-service.md#identical-di
 
 Para cada plato enviado a cocina, elige **Aún no se ha empezado**, **Empezado, se cobra** o
 **Empezado, no se cobra**. Si cocina ya lo ha marcado como empezado, solo verás las dos últimas
-opciones. Los platos en espera y los que aún no has enviado se quitan de entrada si puedes devolver su importe.
+opciones. Los platos en espera y los que aún no has enviado se quitan de entrada.
 Responde en el orden que quieras. Al responder por todos los platos de una cuenta, comprueba el total.
-Si ves **Queda por pagar**, puedes elegir **Cancelar, se cobra** para un plato que cocina aún
+Si ves **Queda por pagar**, puedes elegir **Sin empezar, se cobra** o **Cancelar, se cobra** para un plato que cocina aún
 no haya empezado. No puedes cerrar la mesa mientras quede algo por pagar en alguna cuenta.
 
 Un solo **Motivo** sirve para todos los platos. Empieza en **No servido** si tu local conserva
 ese motivo. Al quitar todos los platos pagados, también se quitan los platos **Por invitación** que aún no hayas servido.
 
-Si no tienes **Cobrar pagos**, tras el rechazo puedes elegir **Cancelar, se cobra**. El plato se queda en la cuenta.
+Si no tienes **Cobrar pagos**, al volver de la pantalla del PIN puedes elegir **Sin empezar, se cobra** o **Cancelar, se cobra**. El plato se queda en la cuenta.
 
 Si ya has devuelto parte o todo el importe de un plato, verás cuánto has devuelto en lugar de las
 opciones. Cierra la mesa y devuelve el importe restante desde el ticket.
@@ -771,32 +771,17 @@ Si devuelves parte del total de la cuenta, cada plato pagado muestra su parte.
 Al quitar otro plato, el importe que se devuelve puede bajar si un menú pierde su descuento.
 Revisa cada cuenta por separado. Una devolución en una cuenta no paga lo que se debe en otra.
 
-Al quitar platos, los clientes pueden perder el descuento de un menú y acabar pagando más.
-Por ejemplo, han pagado 14 € por dos menús con descuento. Sin las dos sopas y el solomillo,
-la lubina y el agua cuestan 21 €. Si quieres mantener el total en 14 €, cierra la ventana,
-elige **Reabrir cuenta** y cancela los tres platos juntos. Elige **Descuento en la cuenta**
-y descuenta 7 €. Elige **Quitarlo** para cada uno de los dos descuentos de menú que ya
-no se aplican. Para cerrar la cuenta en 14 €, elige **Imprimir ticket corregido** o
-**Enviar ticket corregido**.
+Si queda algo por pagar, cobra el importe pendiente o aplica un descuento.
 
-Comprueba el total antes de elegir **Cancelar y devolver**. Si no hay nada que devolver, elige **Cancelar**. ✕ (**Cerrar**) deja la mesa abierta. Para un plato que quitas cuyo ticket es de este día de trabajo,
-**Cancelar y devolver** necesita que tengas **Cobrar pagos** tú mismo; el PIN de otra persona no lo
-sustituye. Si el ticket es de un día de trabajo anterior, necesita en su lugar **Emitir tickets y
-facturas rectificativos**, y un plato que quitas cuya preparación ha
-empezado necesita **Aprobar descuentos**; si te falta alguno, una persona que tenga todos los que te
-faltan introduce su PIN. Si un pago se cobró de una forma que este dispositivo no
-acepta, la ventana dice **Este dispositivo no puede devolver este pago.**
+Elige **Cancelar plato** para quitar el importe. El pedido queda abierto para que puedas ajustar los descuentos.
+Si los clientes han pagado de más, elige **Devolver** o deja la diferencia de propina si se ofrece esa opción.
+Liquida cada cuenta por separado. El ticket corregido se emite al cerrar la cuenta.
+Si mantienes todos los cargos, elige **Cerrar mesa**.
 
-Cuando la mesa se cierra, a cada cuenta pagada se le quitan los platos que has elegido devolver, y su
-ticket corregido se envía por correo si el último ticket de la cuenta se envió así y no se imprimió, y
-el servidor puede enviar correo; si no, se imprime. Si no puede salir de ninguna de las dos formas,
-aparece en **Avisos** del panel hasta que se imprime o se envía desde la ventana **Devolución** o **Documento para el cliente**, o desde **Cuentas**. Una ventana **Devolución** muestra cada una de esas cuentas que ahora está
-pagada de más; elige una para devolver la diferencia. Si solo hay una, se abre directamente. Si parte
-de la diferencia está en un pago con su propio ticket o factura, solo puedes devolverla. La mesa sigue
-abierta hasta que lo haces; si hay varias cuentas, la lista aparece en **Cerrar mesa**.
-Si el pago de una reserva cubrió parte de la cuenta, la mesa también sigue abierta
-hasta que devuelves la diferencia o, si se ofrece, la dejas como propina. Si
-no se cierra sola después de la devolución, elige **Cerrar mesa** de nuevo.
+Si quitas el último plato, se abre **Devolución** con todo el importe pagado.
+Después de la devolución, elige **Cerrar mesa** cuando se vayan los clientes.
+
+✕ (**Cerrar**) deja la mesa abierta. Para quitar un plato del ticket de hoy, necesitas **Cobrar pagos**. Si el ticket es de un día de trabajo anterior, necesitas **Emitir tickets y facturas rectificativos** en su lugar. Si cocina ya ha empezado el plato, también necesitas **Aprobar descuentos**. Si te falta algún permiso, una persona que tenga todos los que te faltan introduce su PIN.
 
 Si los clientes van a esperar y recoger la comida en el mostrador, elige **⋮ → Mover esta cuenta →
 El mostrador**. Puedes mover así una cuenta pagada mientras queden platos de cocina por llegar. Una

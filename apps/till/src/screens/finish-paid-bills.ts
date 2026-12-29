@@ -1,4 +1,6 @@
+import { hasRemainingDish } from "../state/sent-panel.js";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
+import type { BillComposition } from "../state/bill-windows.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { InvoiceDeliveryOptions } from "../api/invoice-delivery-api.js";
 import type { BillBalance } from "../api/payments-api.js";
@@ -11,6 +13,7 @@ import {
   overpaidOf,
   owing,
   paidOpenBill,
+  shownBills,
 } from "../state/bill-state.js";
 import {
   PaidBillClose,
@@ -36,6 +39,50 @@ type Balances = Map<string, (BillBalance & { delivery?: InvoiceDeliveryOptions }
 const hasDishes = (app: PaidBillsApp, bill: PartyBill) =>
   !emptyOpenBill(bill, hasSentDishes(app.currentOrders(), bill.workingOrderId) ? 1 : 0, 0);
 
+function hasUnsent(app: PaidBillsApp, id: string): boolean {
+  return (
+    app.unsentOnScreen(id) ||
+    (id === app.bill.activeTabId && app.draftSync?.candidate != null) ||
+    !!app.draftSync?.partyDrafts.some((draft) => draft.billId === id && draft.lines.length > 0)
+  );
+}
+
+export async function showChangedBill(
+  host: FinishTableHost,
+  asked: BillComposition,
+  ids: string[],
+) {
+  const app = host.viewOptions;
+  const orders = app.currentOrders();
+  const changed = shownBills(host.partyBills).filter((bill) => ids.includes(bill.workingOrderId));
+  const empty =
+    orders &&
+    !app.currentOrdersUnread() &&
+    changed.find(
+      (bill) =>
+        overpaidOf(bill) !== null &&
+        !hasRemainingDish(orders, bill.workingOrderId) &&
+        !hasUnsent(app, bill.workingOrderId),
+    );
+  const id = (empty || changed[0])?.workingOrderId;
+  if (!id) return;
+  if (host.activeTabId !== id) await host.switchBill(id);
+  if (
+    host.activeTabId !== id ||
+    host.orderVisit() !== asked.visit ||
+    host.hasLeftParty(asked.partyId, asked.sent) ||
+    !host.orderShowing()
+  )
+    return;
+  if (empty) {
+    const excess = overpaidOf(empty)!;
+    await host.refund(excess, { finish: true, most: excess });
+  } else
+    await host.renderRoot
+      .querySelector("till-table-order-screen")
+      ?.revealFootNotice(".bill-order-totals");
+}
+
 /** The bills Finish table closes itself. */
 export function paidOpenBills(
   app: PaidBillsApp,
@@ -44,12 +91,11 @@ export function paidOpenBills(
 ): PartyBill[] {
   return bills.filter((bill) => {
     const id = bill.workingOrderId;
-    const unsent =
-      app.unsentOnScreen(id) ||
-      (id === app.bill.activeTabId && app.draftSync?.candidate != null) ||
-      app.draftSync?.partyDrafts.some((draft) => draft.billId === id && draft.lines.length > 0);
     return (
-      paidOpenBill(bill, balances.get(id), { dishes: hasDishes(app, bill), unsent: !!unsent }) &&
+      paidOpenBill(bill, balances.get(id), {
+        dishes: hasDishes(app, bill),
+        unsent: hasUnsent(app, id),
+      }) &&
       !app.paymentChecks().billPaymentHeld(id) &&
       !app.bill.renderRoot.querySelector("till-table-order-screen")?.paidBill?.changing(id) &&
       app.found.unanswered.get(id) === undefined

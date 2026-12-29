@@ -1,5 +1,4 @@
 import type { HardwareUnit } from "@waitron/shared";
-import type { ListedCorrection } from "./invoice-delivery-api.js";
 import type { CancelItemRequest, CancellationContext } from "./line-cancel-types.js";
 
 export interface UnservedDish {
@@ -20,10 +19,9 @@ export type FinishCancellation = Pick<
   | "expectedBillRevision"
   | "expectedContext"
   | "preparationStarted"
-  | "refundHandoff"
   | "reasonId"
   | "note"
-> & { lineId: string };
+> & { lineId: string; removeCharge?: boolean };
 
 export interface FinishTableResolution {
   submissionId: string;
@@ -32,9 +30,4 @@ export interface FinishTableResolution {
   approver?: CancelItemRequest["approver"];
 }
 
-export interface FinishTableAnswer {
-  /** `open`: the table stays open. Refund the bills over their total, then ask Finish again. */
-  state: "closed" | "open";
-  /** Each bill reopened to remove dishes, its overpayment, and its correction if only listed. */
-  refunds?: { billId: string; overpaid: string; receiptListed?: ListedCorrection }[];
-}
+export type FinishTableAnswer = { state: "open"; changedBillIds: string[] } | { state: "closed" };

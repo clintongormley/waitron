@@ -231,6 +231,7 @@ interface ReadyBill {
   figures: BillFigures;
   /** Cancelled, owing nothing, with the last of its money given back: it ends, and issues nothing. */
   cancelled: boolean;
+  emptyAt?: string;
 }
 
 export async function readyToIssue(
@@ -296,8 +297,14 @@ export async function readyToIssue(
   const cancelled = zero && order.cancelled;
   const unpaid = { outcome: { invoice: null, figures } };
   if (order.cancelled && !zero) return unpaid;
+  const at = options.keptAt ?? options.refundCompletedAt;
+  const emptyAt =
+    zero && !issued && !crediting && at !== undefined && !(await hasStoredLines(tx, workingOrderId))
+      ? at
+      : undefined;
   if (zero && options.keptAt === undefined) {
-    if (!options.closeZero && !advancesPaidAll && !issuedAfterRefund && !cancelled) return unpaid;
+    const closing = options.closeZero || advancesPaidAll || issuedAfterRefund || cancelled;
+    if (!closing && emptyAt === undefined) return unpaid;
     if ((!issuedAfterRefund || cancelled) && held.some(receivedHoldsMoney)) return unpaid;
   }
   if (compareDecimal(fundsOf(workingOrderId, due, held).received, due) !== 0) return unpaid;
@@ -321,6 +328,7 @@ export async function readyToIssue(
       held,
       figures,
       cancelled,
+      emptyAt,
     },
   };
 }
@@ -455,13 +463,8 @@ async function issueOrSettleWhenFullyPaid(
     return { invoice, figures };
   }
 
-  if (
-    zero &&
-    options.keptAt !== undefined &&
-    !crediting &&
-    !(await hasStoredLines(tx, workingOrderId))
-  ) {
-    await settleEmptyBill(tx, workingOrderId, options.keptAt, paid, deps.log);
+  if (found.ready.emptyAt !== undefined) {
+    await settleEmptyBill(tx, workingOrderId, found.ready.emptyAt, paid, deps.log);
     return { invoice: null, figures };
   }
 

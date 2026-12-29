@@ -18,7 +18,7 @@ import { readBillEditState } from "./bill-editing.js";
 import { refuseSourcesNotClosing } from "./bill-reopen-close.js";
 import { readBillsToCorrect } from "./bill-reopen-state.js";
 import { leaveOpenBillsForStaffTx } from "./bills-left-for-staff.js";
-import { readClosingCorrection, readListedCorrection } from "./refund-receipt-way.js";
+import { readClosingCorrection } from "./refund-receipt-way.js";
 import { paidUncorrected } from "./day-close-reopened.js";
 import type { AdvanceVenue } from "./testing/advance-bills.js";
 import {
@@ -702,11 +702,6 @@ describe("where a reopened bill's documents go when it closes with a customer wa
         fullInvoice: true,
         files: "new",
         way: "listed",
-      });
-      expect(await inTx(venue(), (tx) => readListedCorrection(tx, bill.tabId))).toEqual({
-        saleId,
-        fullInvoice: true,
-        files: "new",
       });
     },
   );

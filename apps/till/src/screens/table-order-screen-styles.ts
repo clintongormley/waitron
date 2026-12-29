@@ -498,6 +498,7 @@ export const tableOrderScreenStyles = css`
 
   /* A line revealed at the scroll area's foot stops above the stuck dock rather than under it.
      The dock's height depends on how its buttons lay out, so the screen measures it. */
+  .draft-pane .bill-order-totals,
   .round-bar till-basket::part(entry) {
     scroll-margin-block-end: var(--order-dock-size, 0px);
   }

@@ -724,15 +724,15 @@ for all of them. The kitchen's cancellation slip follows the
 
 For each dish sent to the kitchen, choose **Not started yet**, **Started, still charge** or
 **Started, don't charge**. If the kitchen has marked it started, only the last two apply.
-Held dishes and dishes you haven’t sent start with the charge removed when you can refund them.
+Held dishes and dishes you haven’t sent start with the charge removed.
 Answer the questions in any order. Once you’ve answered for every dish on a bill, check its total.
-If you see **Still to pay**, you can choose **Cancel, still charge** for a dish the kitchen hasn’t
+If you see **Still to pay**, you can choose **Not started, still charge** or **Cancel, still charge** for a dish the kitchen hasn’t
 started. You can’t finish the table while any bill still has money owing.
 
 One **Reason** covers every dish. It starts on **Not served** if your venue keeps that reason.
 An unserved dish marked **Given free** comes back with the paid dishes when you take them all off the bill.
 
-If you lack **Take payments**, you can choose **Cancel, still charge** after the refusal. The dish
+If you lack **Take payments**, you can choose **Not started, still charge** or **Cancel, still charge** when you go back from the PIN screen. The dish
 stays on the bill.
 
 If you’ve already refunded some or all of a dish, you see the amount returned instead of the
@@ -742,33 +742,20 @@ When you refund part of the whole bill, each paid dish shows its share.
 Taking another dish off can reduce the refund if a set menu loses its discount.
 Check each bill separately. A refund on one bill doesn’t pay off another.
 
-Taking dishes off can cost the guests more if they lose a set menu discount.
-Suppose they paid €14 for two discounted menus. Without the two soups and the sirloin,
-the sea bass and water alone cost €21. If you want to keep the total at €14,
-close the window, choose **Reopen bill** and cancel all three dishes together.
-Choose **Discount the bill** and take €7 off. Choose **Remove it** for each of the
-two menu discounts that no longer apply. Choose **Print corrected receipt** or
-**Email corrected receipt** to close the bill at €14.
+If there’s still money to pay, take payment or apply a discount.
 
-Check the total before you choose **Cancel and refund**. If nothing comes back, choose **Cancel**.
-✕ (**Close**) leaves the table open. For a dish you take off whose receipt is from today's business day,
-**Cancel and refund** needs **Take payments** of your own; nobody else's PIN can stand in for it. If
-the receipt is from an earlier business day it needs **Issue corrective receipts and invoices**
-instead, and a dish you take off whose preparation has started needs
-**Approve discounts**; if you lack either, one person who has every right you lack enters their PIN.
-When a payment was taken in a way this device does not take, the window says
-**This device cannot refund this payment.**
+Choose **Cancel dish** to take the charge off. The order stays open so you can adjust discounts.
+If the guests paid too much, choose **Refund** or keep the difference as a tip when offered.
+Settle each bill separately. The corrected receipt is issued when you close the bill.
+If you leave every charge on the bill, choose **Finish table**.
 
-When you finish the table, the dishes you chose to refund come off each paid bill. Its corrected
-receipt is emailed when the bill's latest receipt was emailed and not printed, and the box can send
-email; otherwise it prints. If it can go neither way, **Alerts** on the dashboard lists it until it is
-printed or emailed from the **Refund** or **Customer document** window, or from **Bills**. A **Refund** window lists
-each bill now paid over; choose one to refund the difference. When there is only one, it opens
-straight away. If part of the difference is in a payment with its own receipt or invoice, you can
-only refund it. The table stays open until you do; if there are several bills, the list is in **Finish table**.
-If a booking's payment paid part of the bill, the table also stays open until you refund the
-difference or, where offered, keep it as a tip. If it does not close by itself after the refund,
-choose **Finish table** again.
+If you remove the last dish, **Refund** opens for the whole amount paid. After the refund,
+choose **Finish table** when the guests leave.
+
+✕ (**Close**) leaves the table open. To take a dish off today's receipt,
+you need **Take payments**. For an earlier business day, you need **Issue corrective receipts and invoices**
+instead. If the kitchen has started the dish, you also need **Approve discounts**.
+If you lack any of these permissions, one person who has all the ones you lack enters their PIN.
 
 When the guests will wait and take their food from the counter, choose **⋮ → Move this bill → The
 counter**. You can move a paid bill this way while food from the kitchen is still to come. A bill

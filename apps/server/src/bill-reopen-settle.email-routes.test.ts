@@ -8,6 +8,7 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readBillEditState } from "./bill-editing.js";
 import { settleFromProviderRow } from "./bill-payments-loop.js";
+import { readClosingCorrection } from "./refund-receipt-way.js";
 import { readCancellationContext } from "./line-cancel-context.js";
 import { mountPaymentsApi } from "./payments-api.js";
 import {
@@ -90,8 +91,7 @@ const till = () => venue().appWith({ invoiceEmailAvailable });
 const dish = async (billId: string, name: string) =>
   (await dishesOf(venue(), billId)).find((row) => row.name === name)!;
 
-/** Presses Finish for the bill's table with Cancel and refund for each of its dishes, the same
- * press at each call. */
+/** Removes every charge through Finish with the same submission on replay. */
 async function finishOf({ tabId, partyId }: Pick<Bill, "tabId" | "partyId">) {
   const dishes = await dishesOf(venue(), tabId);
   const expectedBillRevision = await billRevisionOf(venue(), tabId);
@@ -105,7 +105,7 @@ async function finishOf({ tabId, partyId }: Pick<Bill, "tabId" | "partyId">) {
         expectedBillRevision,
         expectedContext: await readCancellationContext(tx, partyId, id),
         preparationStarted: false,
-        refundHandoff: true,
+        removeCharge: true,
         reasonId,
       });
     return { expectedEdits: [await readBillEditState(tx, tabId)], cancellations };
@@ -114,8 +114,6 @@ async function finishOf({ tabId, partyId }: Pick<Bill, "tabId" | "partyId">) {
   const request = { ...body, expectedPartyRevision, submissionId: randomUUID() };
   return () => send(till(), venue().cookie, "POST", `/api/parties/${partyId}/finish`, request);
 }
-
-const finishRefundingAll = async (bill: Bill): Promise<Answer> => (await finishOf(bill))();
 
 /** Each way the reopened bill closes, through the path that settles it: a change by staff, then the
  * button. */
@@ -212,16 +210,25 @@ describe("a reopened bill whose last receipt was emailed", () => {
 });
 
 describe("a paid bill whose receipt was emailed", () => {
-  it("has the corrected receipt of Finish table's Cancel and refund emailed at a till with no printer", async () => {
+  it("has the corrected receipt after cancelling and then refunding emailed at a till with no printer", async () => {
     const bill = await settledCardBill();
     const saleId = await ownSale(bill.tabId);
     await email(saleId, "guest@example.test");
     await takeTheTillsPrinter(venue());
 
-    const finished = await finishRefundingAll(bill);
+    const finish = await finishOf(bill);
+    const finished = await finish();
 
     ok(finished);
-    expect(finished.json.refunds).toEqual([{ billId: bill.tabId, overpaid: "30.00" }]);
+    expect(finished.json).toEqual({ state: "open", changedBillIds: [bill.tabId] });
+    expect(correctivesOf(saleId)).toEqual([]);
+    ok(
+      await refund(bill.tabId, bill.cardId, "30.00", {
+        overpaid: true,
+        app: till(),
+        submissionId: randomUUID(),
+      }),
+    );
     const corrections = correctivesOf(saleId);
     expect(corrections).toHaveLength(1);
     const [corrective] = corrections;
@@ -234,15 +241,15 @@ describe("a paid bill whose receipt was emailed", () => {
   });
 });
 
-describe("Finish table's Cancel and refund, telling the till about the corrected receipt", () => {
+describe("Refund after cancellation in Finish table", () => {
   it.each([
     ["a receipt listed with no printer", false, false, { fullInvoice: false }],
     ["a full invoice listed with no printer", true, false, { fullInvoice: true }],
-    ["nothing of a receipt it printed", false, true, undefined],
+    ["a printed receipt", false, true, undefined],
   ])("names %s, the same when sent again", async (_what, full, prints, listed) => {
     const bill = await seatedWith(venue(), "Octopus", "Croquettes");
     if (full) await chooseFullInvoice(venue(), bill.tabId);
-    await pay(bill.tabId, "cash", "30.00");
+    const paid = await pay(bill.tabId, "cash", "30.00");
     const saleId = await ownSale(bill.tabId);
     if (!prints) await takeTheTillsPrinter(venue());
     const finish = await finishOf(bill);
@@ -250,33 +257,46 @@ describe("Finish table's Cancel and refund, telling the till about the corrected
     const answer = await finish();
 
     ok(answer);
+    expect(answer.json).toEqual({ state: "open", changedBillIds: [bill.tabId] });
+    expect(correctivesOf(saleId)).toEqual([]);
+    const extra = { overpaid: true as const, app: till(), submissionId: randomUUID() };
+    const press = () => refund(bill.tabId, paid, "30.00", extra);
+    const returned = await press();
+    ok(returned);
     const [corrective] = correctivesOf(saleId);
-    const receiptListed = listed && { ...listed, saleId: corrective!.id };
-    const refunds = [
-      { billId: bill.tabId, overpaid: "30.00", ...(receiptListed && { receiptListed }) },
-    ];
-    expect(answer.json.refunds).toEqual(refunds);
+    const receipt = listed ? { way: "listed", saleId: corrective!.id } : { way: "printed" };
+    expect(returned.json.receipt).toEqual(receipt);
+    expect(await inTx(venue(), (tx) => readClosingCorrection(tx, bill.tabId))).toMatchObject({
+      fullInvoice: full,
+      saleId: corrective!.id,
+      way: receipt.way,
+    });
     expect(printersOf(corrective!.id)).toEqual(prints ? [{ printerId: v.printer1 }] : []);
     expect(await alertsOf(venue(), corrective!.id)).toEqual(prints ? [] : ["failed"]);
     if (!prints) await email(corrective!.id, "guest@example.test");
-    expect((await finish()).json.refunds).toEqual(refunds);
+    expect(await finish()).toEqual(answer);
+    expect((await press()).json.receipt).toEqual(receipt);
     expect(correctivesOf(saleId)).toHaveLength(1);
   });
 
-  /** The correction Finish, or a refund of a reopened bill's extra, only listed, on a till then given
+  /** The correction a refund only listed, on a till then given
    * a printer; `press` sends the same again and `reprint` prints what Print again queued. */
-  async function listedCorrection(full = false, byRefund = false) {
+  async function listedCorrection(full = false, discounted = false) {
     const bill = await seatedWith(venue(), "Octopus", "Croquettes");
     if (full) await chooseFullInvoice(venue(), bill.tabId);
     const paid = await pay(bill.tabId, "cash", "30.00");
     const own = await ownSale(bill.tabId);
-    if (byRefund) await reopenedWithDiscount(bill.tabId);
+    if (discounted) await reopenedWithDiscount(bill.tabId);
+    else {
+      const finish = await finishOf(bill);
+      ok(await finish());
+    }
     await takeTheTillsPrinter(venue());
     const extra = { overpaid: true as const, app: till(), submissionId: randomUUID() };
-    const press = byRefund ? () => refund(bill.tabId, paid, "9.50", extra) : await finishOf(bill);
+    const press = () => refund(bill.tabId, paid, discounted ? "9.50" : "30.00", extra);
     const first = (await press()).json.receipt;
     const { id: saleId } = correctivesOf(own)[0]!;
-    if (byRefund) expect(first).toEqual({ way: "listed", saleId });
+    expect(first).toEqual({ way: "listed", saleId });
     const { id: receiptPrinterId } = await receiptPrinter(venue());
     const { db, deviceId, cookie } = venue();
     await db.update(devices).set({ receiptPrinterId }).where(eq(devices.id, deviceId));
@@ -295,12 +315,12 @@ describe("Finish table's Cancel and refund, telling the till about the corrected
   it.each([false, true])(
     "prints a correction only listed as the original, then as copies (full invoice: %s)",
     async (full) => {
-      for (const byRefund of [false, true]) {
-        const { saleId, reprint, press } = await listedCorrection(full, byRefund);
+      for (const discounted of [false, true]) {
+        const { saleId, reprint, press } = await listedCorrection(full, discounted);
         expect(await alertsOf(venue(), saleId)).toEqual(["failed"]);
         expect(await reprint()).toEqual(paper(saleId, false));
         expect(await alertsOf(venue(), saleId)).toEqual([]);
-        if (byRefund) expect((await press()).json.receipt).toEqual({ way: "listed", saleId });
+        expect((await press()).json.receipt).toEqual({ way: "listed", saleId });
         expect(await reprint()).toEqual(paper(saleId, true));
       }
     },

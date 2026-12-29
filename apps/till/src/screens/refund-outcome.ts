@@ -57,36 +57,27 @@ const printerFault = (equipment: DeviceEquipment | null, full: boolean) =>
     full ? "document.no_receipt_printer_assigned_invoice" : "document.no_receipt_printer_assigned",
   );
 
-const listedToPrint = ({ found, receipt: chosen }: BillRefunding) =>
-  chosen !== "none" && chosen?.medium !== "email" ? found?.receiptListed : undefined;
-
 /** Sends what the refund leaves due and the box did not; resolves to what became of the document. */
 export async function deliverAfterRefund(
   open: BillRefunding,
   prior: BillBalance | null | undefined,
   { balance, receipt: did }: BillRefundResult,
-  app: Pick<RefundHost, "documentDelivery" | "equipment">,
-  { api, operatorSession, mayPrintReceipt }: RefundActions,
+  app: Pick<RefundHost, "documentDelivery">,
+  { operatorSession, mayPrintReceipt }: RefundActions,
 ): Promise<BillRefundResult["receipt"]> {
   const { documentDelivery } = app;
   const correctionDue = open.deliveryOptions?.correctionDue;
   if (open.receipt || correctionDue || did) documentDelivery.payEmail.clear(open.billId);
   const settled = prior && prior.status !== "settled" && balance.status === "settled";
-  const listed = open.found?.receiptListed && ({ way: "listed" } as const);
   const recipient = correctionDue ? undefined : chosenAddress(open);
-  if (recipient && (settled || listed)) {
+  if (recipient && settled) {
     documentDelivery.payEmail.set(open.billId, recipient, operatorSession);
     const send = async () => documentDelivery.printOwedReceipt(open.billId);
     return (await withinLimit(send, READ_LIMIT_MS)) ? undefined : { way: "listed" };
   }
-  const windowSays = (listed ?? did)?.way === "listed" && tellsUndelivered(open, mayPrintReceipt);
+  const windowSays = did?.way === "listed" && tellsUndelivered(open, mayPrintReceipt);
   if (settled) void documentDelivery.printOwedReceipt(open.billId, true, { says: !windowSays });
-  const toPrint = listedToPrint(open);
-  if (toPrint && mayPrintReceipt && !printerFault(app.equipment(), toPrint.fullInvoice)) {
-    const print = () => api.reprintTransaction(toPrint.saleId).then(() => true);
-    if (await withinLimit(print, READ_LIMIT_MS).catch(() => false)) return undefined;
-  }
-  return listed ?? did;
+  return did;
 }
 
 export function refundNoticeOf(
@@ -108,10 +99,9 @@ export function refundNoticeOf(
   };
 }
 
-/** The page's message once no window opens, less what Finish table or a found receipt has said. */
 export function refundMessage({ found }: BillRefunding, did: string, why?: string) {
   if (!why) return found ? undefined : did;
-  return found && !found.table ? why : `${did} ${why}`;
+  return found ? why : `${did} ${why}`;
 }
 
 /** Whether staff have yet to be told that the document is listed as not delivered. */
@@ -128,10 +118,10 @@ function undeliveredText(
   mayPrint: boolean,
   equipment: DeviceEquipment | null,
 ): string {
-  const { receipt: chosen, deliveryOptions, found } = open;
+  const { receipt: chosen, deliveryOptions } = open;
   const document = ticket
     ? documentOf(ticket)
-    : documentDue(found?.receiptListed ?? deliveryOptions?.correctionDue ?? { fullInvoice: false });
+    : documentDue(deliveryOptions?.correctionDue ?? { fullInvoice: false });
   const full = document !== "receipt";
   const unsent = t(UNSENT[document]);
   if (!mayPrint) {
@@ -141,7 +131,6 @@ function undeliveredText(
   }
   const role = equipment?.roles.find((each) => each.role === "receipt");
   const fault = printerFault(equipment, full);
-  if (!fault && found?.receiptListed && !listedToPrint(open)) return unsent;
   if (!fault) return t(full ? "invoice.print_failed" : "paid.receipt_failed");
   // The fault's own words for a printer that is off call the document a ticket.
   return full && fault.kind === "off"
@@ -157,7 +146,6 @@ export async function undeliveredDocument(
   refunded: string,
   app: RefundHost,
   actions: RefundActions,
-  closesTable?: Promise<boolean>,
 ) {
   const { api, operatorSession, mayPrintReceipt: mayPrint } = actions;
   const did = await delivered;
@@ -165,14 +153,9 @@ export async function undeliveredDocument(
   const ticket = await readPendingTicket(api, open.billId);
   if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
   const why = undeliveredText(open, ticket, mayPrint, app.equipment());
-  const moved =
-    open.surface === "table" &&
-    !open.found &&
-    actions.activeTabId !== open.billId &&
-    (!(await closesTable) || Boolean(actions.activeTabId));
-  if (api !== actions.api || operatorSession !== actions.operatorSession) return {};
-  if (ticket === null || moved) return { why };
-  const saleId = open.found?.receiptListed?.saleId ?? did.saleId;
+  const moved = open.surface === "table" && !open.found && actions.activeTabId !== open.billId;
+  if (ticket === null || moved) return { why, moved };
+  const saleId = did.saleId;
   const printer = app.equipment()?.roles.find(({ role }) => role === "receipt")?.resolved;
   const send = () =>
     saleId ? api.reprintTransaction(saleId, undefined, printer!.id) : api.printReceipt(open.billId);

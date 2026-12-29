@@ -47,9 +47,6 @@ export interface PayingOrder {
     invoice?: StoredInvoice & { failedCountedCard?: string; tables?: readonly string[] };
     /** Paid from a finished bill's receipt, whose own Make it a full invoice stands in for Pay's. */
     finished?: true;
-    /** The bill is a table's, named as one though opened without its table. */
-    table?: true;
-    receiptListed?: import("../api/invoice-delivery-api.js").ListedCorrection | undefined;
   };
   /** This Pay does not show the guest's bill again. */
   guestHandedBack?: boolean;

@@ -5,6 +5,11 @@ import { VENUE_SERVICE } from "./modules.js";
 import { recordTableSettlement } from "./till-sale.js";
 import type { TillSaleDeps } from "./working-order-context.js";
 
+export async function abandonBill(tx: Transaction, billId: string): Promise<void> {
+  await tx.update(workingOrders).set({ status: "abandoned" }).where(eq(workingOrders.id, billId));
+  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [billId]);
+}
+
 export async function settleEmptyBill(
   tx: Transaction,
   workingOrderId: string,

@@ -140,6 +140,7 @@ export async function cancelItem(
     /** Names the reason for an operator with no language of their own. */
     fallbackLocale: string;
     menuRegroup?: MenuRegroup;
+    reopeningApprover?: string | null;
     completeAdjustment?: (billId: string) => Promise<TillSaleResult | null | void>;
   } = { fallbackLocale: cfg.locale },
 ): Promise<CancelItemAnswer> {
@@ -432,6 +433,7 @@ export async function cancelItem(
               preparationStarted: ask.preparationStarted,
               recordedPreparationStarted: started,
               menuRegroup: policy.menuRegroup,
+              reopeningApprover: policy.reopeningApprover,
               paymentMode: "fixed-online-allowed",
               ...(ask.atFinish === true && { atFinish: true as const }),
             },

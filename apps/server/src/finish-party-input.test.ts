@@ -19,9 +19,9 @@ it.each([
     "preparationStarted",
   ],
   [
-    "a refund handoff that is not true or false",
-    [cancellation({ refundHandoff: 1 })],
-    "refundHandoff",
+    "a charge removal flag that is not true or false",
+    [cancellation({ removeCharge: 1 })],
+    "removeCharge",
   ],
   ["a note that is not text", [cancellation({ note: 5 })], "note"],
   ["a note over 500 characters", [cancellation({ note: "x".repeat(501) })], "note"],

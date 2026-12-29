@@ -18,12 +18,6 @@ const COUNTER_PANEL =
 
 /** The till app's own styles, after the shared notice and base styles it lists first. */
 export const tillAppStyles = css`
-  .finish-refund-list {
-    display: flex;
-    flex-direction: column;
-    gap: var(--wt-space-3);
-  }
-
   ${finishOverpaidStyles}
   ${tillAppLayoutStyles}
 

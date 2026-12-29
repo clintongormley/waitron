@@ -714,12 +714,11 @@ money, so on a till whose profile allows `take-orders` it needs neither `payment
 action (A2369, 2026-12-24; a reopened bill too, 2026-12-27); a till without `take-orders` still needs both. Reopening in place (`POST /api/working-orders/:id/reopen`) a
 bill whose receipt is from an earlier trading day also needs `sale.rectify`, the operator's or an
 approver's by PIN (O9, owner, 2026-12-08; tested in `apps/server/src/bill-reopen-api.test.ts`).
-Dishes removed at Finish table reopen their closed bill through the same `reopenBill`, which
-asks each bill its own: one closed on the current trading day, the operator's own `payment.take`,
-with no approver standing in; one closed on an earlier day, only `sale.rectify`, the operator's or
-an approver's by PIN (spec 2026-12-08-one-refund-window, its reopen rows; both tested in
-`apps/server/src/take-payment-permission.test.ts`, an approver's in
-`apps/server/src/finish-party-service.test.ts`). Guard:
+At Finish table, removing a dish reopens its bill through `reopenBill`. For a bill closed
+today, you need `payment.take`. For an earlier trading day, you need `sale.rectify` instead.
+In either case, someone who holds the missing permissions can approve with a PIN.
+See `apps/server/src/take-payment-permission.test.ts` and the manager and mixed-day cases in
+`apps/server/src/finish-party-service.test.ts`. Guard:
 `apps/server/src/take-payment-permission.test.ts`, weaker than its name — it covers only the
 routes it names, so another payment route that does not ask for the permission is seen by nothing;
 and since the test venue's roles all hold the permission, it makes the refusal by wrapping

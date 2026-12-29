@@ -10,7 +10,6 @@ import {
   type Transaction,
 } from "@waitron/db";
 import {
-  authorize,
   holds,
   readPersonAuthority,
   signedInPerson,
@@ -39,8 +38,7 @@ export interface ReopenOperator {
   personId: string;
   sessionId: string;
   attempts?: PinAttempts;
-  /** The operator's own permission, with no approver standing in, that a bill closed on the
-   * current trading day asks. */
+  /** Permission required to reopen a bill closed on the current trading day. */
   sameDay?: Permission;
 }
 
@@ -77,22 +75,22 @@ export async function reopenBill(
   expectedRevision: number,
   operator: ReopenOperator,
   approver?: Override,
-): Promise<{ partyId: string | null }> {
+): Promise<{ partyId: string | null; authorizedBy: string | null }> {
   await requireEconomicWrite(tx, cfg, deps.admission);
   const now = deps.clock.now();
   // An unconfirmed clock could date an earlier day's bill as today's.
   await deps.backend.refuseUntilRecordable(tx, now);
   const bill = await checkReopening(tx, billId, expectedRevision);
   const earlier = await receivedOnEarlierDay(tx, bill.sale.issuedAt, now.instant);
-  if (!earlier && operator.sameDay !== undefined)
-    await authorize(tx, { sessionId: operator.sessionId, permission: operator.sameDay });
-  const authorizedBy = earlier
-    ? await approverOf(
-        tx,
-        { sessionId: operator.sessionId, permission: "sale.rectify", override: approver },
-        operator.attempts,
-      )
-    : null;
+  const permission = earlier ? "sale.rectify" : operator.sameDay;
+  const authorizedBy =
+    permission === undefined
+      ? null
+      : await approverOf(
+          tx,
+          { sessionId: operator.sessionId, permission, override: approver },
+          operator.attempts,
+        );
 
   return openCheckedBill(tx, billId, bill, operator.personId, now.instant, authorizedBy);
 }
@@ -182,7 +180,7 @@ async function openCheckedBill(
     .where(eq(workingOrders.id, billId));
   await bumpRevisionKeepingPayment(tx, [billId]);
   if (bill.partyId !== null) await bumpPartyRevision(tx, bill.partyId);
-  return { partyId: bill.partyId };
+  return { partyId: bill.partyId, authorizedBy };
 }
 
 /**

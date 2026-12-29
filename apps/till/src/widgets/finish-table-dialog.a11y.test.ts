@@ -145,7 +145,6 @@ for (const locale of ["en-GB", "es-ES"]) {
         el.busy = false;
         el.refusal = locale === "en-GB" ? "Try again" : "Vuelve a intentarlo";
         el.refunds = {};
-        el.refundAtTill = true;
         await el.updateComplete;
         expect(root.querySelector("[data-removal]")).toBeNull();
         expect(root.querySelector("[role=group]")!.getAttribute("aria-label")).toBe(

@@ -2,7 +2,17 @@ import { deferred } from "../test/clock-app.js";
 import { sentCurrent, sentDish, sentGroup } from "../test/sent-row-fixtures.js";
 import { bill as setMenuBill } from "../test/set-menu-widgets.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
-import { balanceOf, cardPaymentOf, expectRefundRows, paymentOf } from "../test/bill-pay-app.js";
+import {
+  balanceOf,
+  cardPaymentOf,
+  expectRefundRows,
+  paymentOf,
+  openDialog,
+  takenOf,
+  typeCash,
+  takeBillPaymentFromDialog,
+  cash as cashForTest,
+} from "../test/bill-pay-app.js";
 import type { FinishTableResolution } from "./api/finish-table-types.js";
 import { switchToBill } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
 import { describe, expect, it, onTestFinished, vi } from "vitest";
@@ -32,6 +42,7 @@ import {
   table7,
   table9,
   tabBill,
+  tabLine,
   checkBill,
   saleResult,
   till,
@@ -742,11 +753,63 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     refundWindow(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
       'wt-price-input[name="amount"]',
     )!.value;
-  /** Finish's answer naming each `[billId, overpaid]` it reopened for dishes taken off. */
-  const closedOverpaid = (...bills: [string, string][]) => ({
-    state: "closed",
-    refunds: bills.map(([billId, overpaid]) => ({ billId, overpaid })),
-  });
+  const emptyBalance = (id: string, removed: boolean, excess = "5.50") =>
+    balanceOf({
+      workingOrderId: id,
+      status: removed ? "open" : "settled",
+      total: removed ? "0.00" : excess,
+      received: excess,
+      outstanding: removed ? "-" + excess : "0.00",
+      overpaid: removed ? excess : "0.00",
+      payments: [paymentOf({ id: "pay-" + id, applied: excess, tendered: excess })],
+    });
+  function emptiedBill(excess = "5.50") {
+    let removed = false;
+    const balance = () => emptyBalance("wo-4", removed, excess);
+    return {
+      remove() {
+        removed = true;
+        return { state: "open", changedBillIds: ["wo-4"] };
+      },
+      reads: {
+        getPartyBills: async () => [
+          { ...tabBill, ...balance(), hasPayments: true, reopened: removed },
+          { ...checkBill, status: "settled", outstanding: "0.00", hasPayments: true },
+        ],
+        readCurrentOrders: async () =>
+          sentCurrent(removed ? [] : [sentDish("line-1", { workingOrderId: "wo-4" })]),
+        getBillBalance: vi.fn(async (id: string) =>
+          id === "wo-4"
+            ? balance()
+            : balanceOf({ workingOrderId: id, status: "settled", outstanding: "0.00" }),
+        ),
+      },
+    };
+  }
+  function emptyPair() {
+    let removed = false;
+    const balance = (id: string) => ({
+      ...emptyBalance(id, removed, id === "wo-4" ? "5.50" : "3.00"),
+      saleId: "sale-" + id,
+    });
+    return {
+      remove() {
+        removed = true;
+        return { state: "open", changedBillIds: ["wo-4", "wo-check"] };
+      },
+      reads: {
+        readCurrentOrders: async () => sentCurrent([]),
+        getBillBalance: async (id: string) => balance(id),
+        getPartyBills: async () =>
+          [tabBill, checkBill].map((bill) => ({
+            ...bill,
+            ...balance(bill.workingOrderId),
+            hasPayments: true,
+            reopened: removed,
+          })),
+      },
+    };
+  }
   const balances = (overpaid: Record<string, string> = { "wo-4": "5.50", "wo-check": "5.50" }) =>
     vi.fn(async (billId: string) => overpaidBy(billId, overpaid[billId] ?? "0.00"));
   /** Gives back what the open refund window suggests, as staff confirm it. */
@@ -1010,16 +1073,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       "line-1",
       expect.objectContaining({ finish: true, signal: expect.any(AbortSignal) }),
     );
-    expect(api.getRefundableTenders).toHaveBeenCalledWith(
-      "sale-wo-4",
-      expect.objectContaining({ signal: expect.any(AbortSignal) }),
-    );
+    expect(api.getRefundableTenders).not.toHaveBeenCalled();
     expect(api.finishTable).toHaveBeenCalledOnce();
     expect(tableOrder(el)).not.toBeNull();
   });
 
   it("cancels the complete observed set and closes with every family editing observation", async () => {
-    const { el } = await mountFinish({ getRefundableTenders: vi.fn().mockResolvedValue([]) });
+    const value = consent();
+    delete value.refundValue;
+    const { el } = await mountFinish({ getCancellation: vi.fn().mockResolvedValue(value) });
     await openFinish(el);
     await choose(el);
     expect(api.finishTable).toHaveBeenCalledTimes(2);
@@ -1045,58 +1107,38 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(drafts.takeOverDraft).not.toHaveBeenCalled();
   });
 
-  it.each(["none", "pending", "tip-only"])(
-    "shows no refund choice for %s principal on this device",
-    async (kind) => {
-      const { el } = await mountFinish(
-        kind === "none"
-          ? {
-              getTill: vi.fn().mockResolvedValue(till),
-            }
-          : {
-              getRefundableTenders: vi.fn().mockResolvedValue([
-                {
-                  ...cash,
-                  ...(kind === "pending"
-                    ? { pendingRefundId: "pending" }
-                    : { appliedRemaining: "0.00" }),
-                },
-              ]),
-            },
-      );
-      const dialog = await openFinish(el);
-      expect(dialog).not.toBeNull();
-      expect(dialog!.refunds).toEqual({});
-      expect(dialog!.shadowRoot!.querySelector("[data-removal]")).toBeNull();
-      expect(dialog!.refundAtTill).toBe(kind === "none");
-      await choose(el);
-      expect(
-        (vi.mocked(api.finishTable).mock.calls[1]![3] as FinishTableResolution).cancellations[0],
-      ).not.toHaveProperty("refundHandoff");
-      expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
-    },
-  );
+  it("removes the charge even on a device that cannot give cash back", async () => {
+    const { el } = await mountFinish({ getTill: vi.fn().mockResolvedValue(till) });
+    const dialog = await openFinish(el);
+    expect(dialog!.refunds).toEqual({ "line-1": "5.50" });
+    expect(dialog!.shadowRoot!.querySelector("[data-removal]")).not.toBeNull();
+    expect(dialog!.shadowRoot!.textContent).not.toContain(t("cancel_item.refund_at_till"));
+    await choose(el, true);
+    expect(vi.mocked(api.finishTable).mock.calls[1]![3]!.cancellations[0]).toHaveProperty(
+      "removeCharge",
+      true,
+    );
+    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+  });
 
-  it.each(["getCancellation", "getRefundableTenders"])(
-    "retries a failed %s rather than assuming no refund",
-    async (method) => {
-      const read = vi
-        .fn()
-        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValue(method === "getCancellation" ? consent() : [cash]);
-      const { el } = await mountFinish({
-        [method]: read,
-        finishTable: vi.fn().mockRejectedValue(refusal()),
-      });
-      await openFinish(el);
-      expect(finishDialog(el)).toBeNull();
-      expect(banner(el)).not.toBeNull();
-      emit(tableOrder(el)!, "finish-table");
-      await flush(el, 8);
-      expect(finishDialog(el)).not.toBeNull();
-      expect(finishDialog(el)!.refunds).toEqual({ "line-1": "5.50" });
-    },
-  );
+  it("retries a failed cancellation read rather than assuming no refund", async () => {
+    const read = vi
+      .fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockResolvedValue(consent());
+    const { el } = await mountFinish({
+      getCancellation: read,
+      finishTable: vi.fn().mockRejectedValue(refusal()),
+    });
+    await openFinish(el);
+    expect(finishDialog(el)).toBeNull();
+    expect(banner(el)).not.toBeNull();
+    emit(tableOrder(el)!, "finish-table");
+    await flush(el, 8);
+    expect(finishDialog(el)).not.toBeNull();
+    expect(finishDialog(el)!.refunds).toEqual({ "line-1": "5.50" });
+  });
 
   it("retains a failed reason read and retries it in the dialog", async () => {
     const reasons = vi
@@ -1139,7 +1181,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     );
   });
 
-  it.each(["getCancellation", "getRefundableTenders", "listAdjustmentReasons"])(
+  it.each(["getCancellation", "listAdjustmentReasons"])(
     "drops late %s answers after API replacement",
     async (method) => {
       const pending = held();
@@ -1147,9 +1189,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await openFinish(el);
       el.api = stubApi();
       await flush(el);
-      pending.answer.settle(
-        method === "getCancellation" ? consent() : method === "getRefundableTenders" ? [cash] : [],
-      );
+      pending.answer.settle(method === "getCancellation" ? consent() : []);
       await flush(el, 6);
       expect(finishDialog(el)).toBeNull();
       expect(approval(el)).toBeNull();
@@ -1169,38 +1209,40 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(finishDialog(el)).not.toBeNull();
   });
 
-  it("opens today's refund window on the bill only after the table closes", async () => {
+  it("opens today's refund window on the bill only after the last dish comes off", async () => {
     const pending = held();
+    const bill = emptiedBill();
     const finish = vi
       .fn()
       .mockRejectedValueOnce(refusal())
       .mockImplementation(() => pending.call());
-    const getBillBalance = balances();
-    const { el } = await mountFinish({ finishTable: finish, getBillBalance });
+    const { getBillBalance } = bill.reads;
+    const { el } = await mountFinish({ finishTable: finish, ...bill.reads });
     await openFinish(el);
     await choose(el, true);
     expect(tableOrder(el)).not.toBeNull();
     const read = getBillBalance.mock.calls.length;
     expect(refundWindow(el)).toBeNull();
     expect(el.shadowRoot!.querySelector("[data-finish-refund]")).toBeNull();
-    pending.answer.settle(closedOverpaid(["wo-4", "5.50"]));
+    pending.answer.settle(bill.remove());
     await flush(el, 10);
-    expect(tableOrder(el)).toBeNull();
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
     await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
     expect(refundWindow(el)!.suggested).toBe("5.50");
-    expect(getBillBalance.mock.calls.slice(read).map(([id]) => id)).toEqual(["wo-4"]);
+    expect(getBillBalance.mock.calls.slice(read).map(([id]) => id)).toEqual(["wo-4", "wo-4"]);
     expect(api.refundBillPayment).not.toHaveBeenCalled();
     expect(api.getTransactionReceipt).not.toHaveBeenCalled();
   });
 
   it("asks approval to correct the bill from the main action and keeps a wrong PIN retryable without storing it", async () => {
+    const bill = emptiedBill();
     const finish = vi
       .fn()
       .mockRejectedValueOnce(refusal())
       .mockRejectedValueOnce({ code: "authorization.not_permitted", permission: "sale.rectify" })
       .mockRejectedValueOnce({ code: "pin.invalid" })
-      .mockResolvedValue(closedOverpaid(["wo-4", "5.50"]));
-    const { el } = await mountFinish({ finishTable: finish, getBillBalance: balances() });
+      .mockImplementation(bill.remove);
+    const { el } = await mountFinish({ finishTable: finish, ...bill.reads });
     await openFinish(el);
     await choose(el, true);
     expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.rectify", {
@@ -1213,7 +1255,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     );
     expect(api.getTransactionReceipt).not.toHaveBeenCalled();
     const first = finish.mock.calls[1]![3];
-    expect(first.cancellations[0].refundHandoff).toBe(true);
+    expect(first.cancellations[0].removeCharge).toBe(true);
     emit(approval(el)!, "override-confirm", { personId: "m1", pin: "1111" });
     await flush(el, 8);
     expect(approval(el)?.error).toEqual({ code: "pin.invalid", personId: "m1" });
@@ -1230,7 +1272,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
 
-  it("says a refusal of the operator's own Take payments, which no approver can stand in for, and keeps the table open", async () => {
+  it("asks for Take payments approval to remove a charge and keeps the table open until approved", async () => {
     const finish = vi
       .fn()
       .mockRejectedValueOnce(refusal())
@@ -1239,9 +1281,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await openFinish(el);
     await choose(el, true);
     expect(finish).toHaveBeenCalledTimes(2);
-    expect(api.listApprovers).not.toHaveBeenCalled();
-    expect(approval(el)).toBeNull();
-    expect(finishDialog(el)!.refusal).toBe("You don't have permission to take payments");
+    expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("payment.take", {
+      signal: expect.any(AbortSignal),
+    });
+    expect(approval(el)?.authorizers).toEqual([{ personId: "m1", displayName: "Marta" }]);
+    expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
     expect(tableOrder(el)).not.toBeNull();
   });
 
@@ -1443,9 +1487,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   it.each(["missing", "extra", "refund"])(
     "rejects a synthetic %s cancellation choice",
     async (fault) => {
-      const { el } = await mountFinish(
-        fault === "refund" ? { getTill: vi.fn().mockResolvedValue(till) } : {},
-      );
+      const value = consent();
+      if (fault === "refund") delete value.refundValue;
+      const { el } = await mountFinish({ getCancellation: vi.fn().mockResolvedValue(value) });
       await openFinish(el);
       const cancellation = {
         lineId: "line-1",
@@ -1453,7 +1497,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         expectedBillRevision: 0,
         expectedContext: dish().context,
         reasonId: "r-cancel",
-        ...(fault === "refund" ? { refundHandoff: true } : {}),
+        ...(fault === "refund" ? { removeCharge: true } : {}),
       };
       emit(finishDialog(el)!, "finish-table-choice", {
         cancellations:
@@ -1488,11 +1532,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(root.querySelector('[data-dish="line-2"] [data-removal]')).not.toBeNull();
     await choose(el, true);
     const [first, second] = finishTable.mock.calls[1]![3].cancellations;
-    expect(first.refundHandoff).not.toBe(true);
-    expect(second.refundHandoff).toBe(true);
+    expect(first.removeCharge).not.toBe(true);
+    expect(second.removeCharge).toBe(true);
   });
 
-  it("deduplicates receipt reads and offers each of two dishes on one sale its whole amount", async () => {
+  it("offers each of two dishes on one sale its whole amount", async () => {
     const rows = [dish(), dish("line-2")];
     const { el } = await mountFinish({
       finishTable: vi.fn().mockRejectedValue(refusal(rows)),
@@ -1504,10 +1548,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const dialog = await openFinish(el);
     expect(dialog).not.toBeNull();
     expect(dialog!.refunds).toEqual({ "line-1": "5.50", "line-2": "5.50" });
-    expect(api.getRefundableTenders).toHaveBeenCalledOnce();
+    expect(api.getRefundableTenders).not.toHaveBeenCalled();
   });
 
-  it("names on the button what the refund window then asks for, whatever this device can give back", async () => {
+  it("counts all dishes on the button and shows the amount on the bill, whatever this device can give back", async () => {
     const gross: Record<string, string> = {
       "line-1": "19.00",
       "line-2": "18.90",
@@ -1515,21 +1559,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     };
     const rows = Object.keys(gross).map(unserved);
     for (const row of rows) row.context.stage = "started";
-    /** The whole price of every dish sent to be refunded, as the box asks it back. */
-    let asked = "0.00";
+    const bill = emptiedBill("37.90");
     const finishTable = vi
       .fn()
       .mockRejectedValueOnce(refusal(rows))
-      .mockImplementation(async (_p, _r, _k, { cancellations }) => {
-        asked = cancellations
-          .filter((row: { refundHandoff?: true }) => row.refundHandoff)
-          .reduce((sum: number, row: { lineId: string }) => sum + Number(gross[row.lineId]), 0)
-          .toFixed(2);
-        return closedOverpaid(["wo-4", asked]);
-      });
+      .mockImplementation(bill.remove);
     const { el } = await mountFinish({
       finishTable,
-      getBillBalance: vi.fn(async (billId: string) => overpaidBy(billId, asked)),
+      ...bill.reads,
       getCancellation: vi.fn(async (_p: string, id: string) => ({
         ...consent(rows.find((row) => row.lineId === id)!),
         refundValue: { quantity: "1.000", gross: gross[id]! },
@@ -1548,20 +1585,24 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     };
     expect(tile("line-1", "cancel.started_no_charge")!.hint).toBeFalsy();
     expect(tile("line-2", "cancel.started_no_charge")!.hint).toBeFalsy();
-    expect(tile("line-3", "cancel.started_no_charge")).toBeNull();
+    expect(tile("line-3", "cancel.started_no_charge")!.hint).toBeFalsy();
+    await press("line-3", "cancel.started_charge");
     await press("line-2", "cancel.started_no_charge");
-    expect(await press("line-1", "cancel.started_charge")).toBe("Cancel and refund €18.90");
-    expect(await press("line-1", "cancel.started_no_charge")).toBe("Cancel and refund €37.90");
+    expect(await press("line-1", "cancel.started_charge")).toBe("Cancel 3 dishes");
+    expect(root.querySelector("dd")?.textContent).toBe("€18.90");
+    expect(await press("line-1", "cancel.started_no_charge")).toBe("Cancel 3 dishes");
+    expect(root.querySelector("dd")?.textContent).toBe("€37.90");
     await choose(el, true);
     expect(
       finishTable.mock.calls[1]![3].cancellations.map(
-        (row: { lineId: string; refundHandoff?: true }) => [row.lineId, row.refundHandoff],
+        (row: { lineId: string; removeCharge?: true }) => [row.lineId, row.removeCharge],
       ),
     ).toEqual([
       ["line-1", true],
       ["line-2", true],
       ["line-3", undefined],
     ]);
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
     await expect.poll(() => refundWindow(el)?.suggested).toBe("37.90");
   });
 
@@ -1572,26 +1613,33 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     row.context.components[0]!.servedQuantity = "0.000";
     return row;
   }
-  async function mountMenuFinish(rows: Dish[], overrides: Record<string, unknown>, grouped = rows) {
+  async function mountMenuFinish(
+    rows: Dish[],
+    overrides: Record<string, unknown> & {
+      getPartyBills?: ReturnType<typeof emptiedBill>["reads"]["getPartyBills"];
+    },
+    grouped = rows,
+  ) {
     return mountFinish({
       ...overrides,
-      getPartyBills: vi.fn().mockResolvedValue([
+      getPartyBills: async () => [
         {
           ...tabBill,
           status: "settled",
           outstanding: "0.00",
           hasPayments: true,
+          ...(await overrides.getPartyBills?.())?.[0],
           setMenus: {
             ...setMenuBill,
             dishes: grouped.map((row) => ({ ...setMenuBill.dishes[0]!, lineId: row.lineId })),
           },
         },
-      ]),
+      ],
       getCancellation: vi.fn(async (_p: string, id: string) => ({
         ...consent(rows.find((row) => row.lineId === id)),
         refundValue: { quantity: "1.000", gross: "0.00" },
       })),
-      getBillBalance: balances({ "wo-4": "19.00" }),
+      getBillBalance: overrides.getBillBalance ?? balances({ "wo-4": "19.00" }),
     });
   }
 
@@ -1600,10 +1648,11 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     async (served) => {
       const water = { ...unserved("water"), needsFinishPreview: true };
       const row = { ...unserved("soup"), needsFinishPreview: true };
+      const bill = emptiedBill("6.00");
       const finishTable = vi
         .fn()
         .mockRejectedValueOnce(refusal(served ? [row] : [row, water]))
-        .mockResolvedValue(closedOverpaid(["wo-4", "6.00"]));
+        .mockImplementation(bill.remove);
       const { el } = await mountFinish({
         finishTable,
         getCancellation: async (_party: string, id: string) =>
@@ -1614,14 +1663,33 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
                 refundValue: { quantity: "1.000", gross: "5.33" },
               },
         previewFinish: async () => ({ overpaid: "6.00" }),
-        getBillBalance: balances({ "wo-4": "6.00" }),
+        ...bill.reads,
+        readCurrentOrders: async () =>
+          sentCurrent(
+            served
+              ? [
+                  sentDish("water", {
+                    workingOrderId: "wo-4",
+                    netAmount: "0.00",
+                    servedQuantity: "1.000",
+                  }),
+                ]
+              : [],
+          ),
       });
       const root = (await openFinish(el))!.shadowRoot!;
-      expect(root.querySelector("[data-confirm]")!.textContent).toContain("6.00");
+      expect(root.querySelector("dl")?.textContent).toContain("6.00");
       await choose(el);
       expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
         { billId: "wo-4", overpaid: "6.00" },
       ]);
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
+      if (served) {
+        expect(refundWindow(el)).toBeNull();
+        expect(
+          tableOrder(el)!.shadowRoot!.querySelector("[data-give-back]")?.textContent,
+        ).toContain("6.00");
+      } else expect(refundWindow(el)?.suggested).toBe("6.00");
     },
   );
 
@@ -1636,7 +1704,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       [],
     );
     const root = (await openFinish(el))!.shadowRoot!;
-    expect(root.querySelector("[data-confirm]")!.textContent).toContain("6.00");
+    expect(root.querySelector("dl")?.textContent).toContain("6.00");
   });
 
   it.each([
@@ -1651,7 +1719,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const finishTable = vi
       .fn()
       .mockRejectedValueOnce(refusal(rows))
-      .mockResolvedValue(closedOverpaid());
+      .mockResolvedValue({ state: "closed" });
     const { el } = await mountMenuFinish(rows, {
       finishTable,
       previewFinish: async (_party: string, { selected }: { selected: Dish[] }) => {
@@ -1671,7 +1739,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(finishTable.mock.calls[1]![3].cancellations[0]).toEqual(
       expect.objectContaining({ lineId: "sirloin", reasonId: "r-cancel" }),
     );
-    expect(finishTable.mock.calls[1]![3].cancellations[0]).not.toHaveProperty("refundHandoff");
+    expect(finishTable.mock.calls[1]![3].cancellations[0]).not.toHaveProperty("removeCharge");
   });
 
   it("says a booking's payment is more than an ordinary bill, and lets the charge stay", async () => {
@@ -1697,7 +1765,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       previewFinish: async () => ({ overpaid: "11.10" }),
     });
     const root = (await openFinish(el))!.shadowRoot!;
-    expect(root.querySelector("[data-confirm]")!.textContent).toContain("11.10");
+    expect(root.querySelector("dl")?.textContent).toContain("11.10");
     await userEvent.click(
       root.querySelector("wt-step-sheet")!.shadowRoot!.querySelector("wt-icon-button")!,
     );
@@ -1722,15 +1790,108 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(tableOrder(el)?.party?.revision).toBe(4);
   });
 
-  it("adds ordinary and menu refunds but never offsets another bill's debt", async () => {
+  it.each([
+    ["a free dish remains on Bill 1", true, "wo-check", false],
+    ["both bills are empty and Bill 2 arrives first", false, "wo-4", false],
+    ["the cancelled portion stays on Bill 1", false, "wo-4", true],
+  ] as const)("opens Refund on the first empty bill if %s", async (_, free, expected, stored) => {
+    let removed = false;
+    const rows = [dish(), dish("line-2", "wo-check")];
+    const balance = (id: string) => emptyBalance(id, removed);
+    const { el } = await mountFinish({
+      finishTable: vi
+        .fn()
+        .mockRejectedValueOnce(refusal(rows))
+        .mockImplementation(async () => {
+          removed = true;
+          return { state: "open", changedBillIds: ["wo-4", "wo-check"] };
+        }),
+      getTabLines: async (id: string) => ({
+        lines: free && id === "wo-4" ? [{ ...tabLine, id: "free", unitPriceGross: "0.00" }] : [],
+        revision: 3,
+      }),
+      readCurrentOrders: async () =>
+        sentCurrent(
+          free
+            ? [
+                sentDish("free", {
+                  workingOrderId: "wo-4",
+                  netAmount: "0.00",
+                  servedQuantity: "1.000",
+                }),
+              ]
+            : stored && removed
+              ? [sentDish("line-1", { workingOrderId: "wo-4", cancelledQuantity: "1.000" })]
+              : [],
+        ),
+      getPartyBills: async () =>
+        (removed && !free ? [checkBill, tabBill] : [tabBill, checkBill]).map((bill) => ({
+          ...bill,
+          ...balance(bill.workingOrderId),
+          hasPayments: true,
+          reopened: removed,
+        })),
+      getBillBalance: async (id: string) => balance(id),
+    });
+    await openFinish(el);
+    await choose(el, true);
+    expect(tableOrder(el)?.orderId).toBe(expected);
+    expect(refundWindow(el)?.payment.id).toBe("pay-" + expected);
+    expect(refundWindow(el)?.suggested).toBe("5.50");
+    refundWindow(el)!.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
+    await expect.poll(() => refundWindow(el)).toBeNull();
+    expect(tableOrder(el)?.orderId).toBe(expected);
+    expect(tableOrder(el)!.shadowRoot!.querySelector("[data-give-back]")?.textContent).toContain(
+      "5.50",
+    );
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+    expect(api.finishTable).toHaveBeenCalledTimes(2);
+  });
+
+  it("returns to the changed bill when removing a dish leaves money to pay", async () => {
+    const row = { ...dish("line-2", "wo-check"), needsFinishPreview: true };
+    let removed = false;
+    const { el } = await mountFinish({
+      finishTable: vi
+        .fn()
+        .mockRejectedValueOnce(refusal([row]))
+        .mockImplementation(async () => {
+          removed = true;
+          return { state: "open", changedBillIds: ["wo-check"] };
+        }),
+      previewFinish: async () => ({ overpaid: "-7.00" }),
+      getPartyBills: async () => [
+        { ...tabBill, status: "settled", outstanding: "0.00", hasPayments: true },
+        {
+          ...checkBill,
+          status: removed ? "open" : "settled",
+          outstanding: removed ? "7.00" : "0.00",
+          hasPayments: true,
+        },
+      ],
+    });
+    await openFinish(el);
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
+    await choose(el, true);
+    expect(finishDialog(el)).toBeNull();
+    expect(tableOrder(el)?.orderId).toBe("wo-check");
+    const pay = tableOrder(el)!.shadowRoot!.querySelector("[data-pay-sheet] .foot-amount");
+    expect(pay?.textContent?.trim()).toBe("€7.00");
+    expect(refundWindow(el)).toBeNull();
+    expect(api.finishTable).toHaveBeenCalledTimes(2);
+  });
+
+  it("submits each quoted balance without offsetting another bill's debt", async () => {
     drafts.bills.add("wo-new");
     const rows = [
       { ...unserved("soup"), needsFinishPreview: true },
       { ...unserved("steak"), billId: "wo-check", needsFinishPreview: true },
       { ...unserved("water"), billId: "wo-new" },
     ];
+    const finishTable = vi.fn().mockRejectedValue(refusal(rows));
     const { el } = await mountFinish({
-      finishTable: vi.fn().mockRejectedValue(refusal(rows)),
+      finishTable,
+      listAdjustmentReasons: async () => [{ ...cancelReason, startsFinishTable: true }],
       getPartyBills: async () =>
         [tabBill, checkBill, { ...tabBill, workingOrderId: "wo-new" }].map((row, i) => ({
           ...row,
@@ -1754,11 +1915,18 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       "€7.00",
       "€8.00",
     ]);
-    expect(root.querySelector("wt-form-actions")!.error).toContain("Bill 2 · Still to pay €7.00");
+    expect(root.querySelector("wt-form-actions")!.error).toBe("");
     const action = root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!;
-    expect(action.textContent).toContain("€11.50");
-    expect(action.disabled).toBe(true);
+    expect(action.textContent?.trim()).toBe("Cancel 3 dishes");
+    expect(action.disabled).toBe(false);
     expect(root.querySelectorAll('[data-answer="cancel.paid_still_charge"]')).toHaveLength(1);
+    pastEarlyPress();
+    await userEvent.click(action);
+    await flush(el, 8);
+    expect(finishTable.mock.calls[1]![3].expectedRefunds).toEqual([
+      { billId: "wo-4", overpaid: "3.50" },
+      { billId: "wo-check", overpaid: "-7.00" },
+    ]);
   });
 
   it("withholds both totals until both bills answer and retries them together", async () => {
@@ -1774,12 +1942,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .mockResolvedValueOnce({ overpaid: "3.50" })
       .mockResolvedValueOnce({ overpaid: "8.00" })
       .mockResolvedValue({ overpaid: "3.50" });
+    const bill = emptiedBill("3.50");
     const finishTable = vi
       .fn()
       .mockRejectedValueOnce(refusal(rows))
-      .mockResolvedValue(closedOverpaid(["wo-4", "3.50"]));
+      .mockImplementation(bill.remove);
     const { el } = await mountFinish({
       finishTable,
+      ...bill.reads,
       previewFinish,
       getCancellation: async (_p: string, id: string) =>
         consent(rows.find((row) => row.lineId === id)),
@@ -1827,11 +1997,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       .mockImplementationOnce(() => pending.call())
       .mockRejectedValueOnce(new Error())
       .mockResolvedValue(both);
+    const bill = emptiedBill("19.00");
     const finishTable = vi
       .fn()
       .mockRejectedValueOnce(refusal(rows))
-      .mockResolvedValue(closedOverpaid(["wo-4", "19.00"]));
-    const { el } = await mountMenuFinish(rows, { finishTable, previewFinish });
+      .mockImplementation(bill.remove);
+    const { el } = await mountMenuFinish(rows, { finishTable, previewFinish, ...bill.reads });
     const root = (await openFinish(el))!.shadowRoot!;
     const remove = (id: string) =>
       root.querySelector<HTMLElementTagNameMap["wt-choice-tile"]>(
@@ -1861,7 +2032,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(remove("soup").selected).toBe(true);
     expect(remove("soup").hint).toBeFalsy();
     expect(remove("sirloin").hint).toBeFalsy();
-    expect(root.querySelector("[data-confirm]")!.textContent).toContain("€19.00");
+    expect([...root.querySelectorAll("dd")].map((node) => node.textContent)).toEqual(["€19.00"]);
     expect(previewFinish.mock.calls.at(-1)![1].selected.map((row: Dish) => row.lineId)).toEqual([
       "soup",
       "sirloin",
@@ -2000,12 +2171,15 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await choose(el, true);
     expect(finish.mock.calls[1]![3].cancellations[0]).toMatchObject({
       ...(fired ? { preparationStarted: false } : {}),
-      refundHandoff: true,
+      removeCharge: true,
     });
+    expect(approval(el)).not.toBeNull();
+    emit(approval(el)!, "override-cancel");
+    await flush(el);
     expect(card("cancel.paid_still_charge")).not.toBeNull();
     expect(card("cancel.paid_still_charge")!.textContent?.trim()).toBe("");
     expect(card("cancel.paid_still_charge")).toMatchObject({
-      label: "Cancel, still charge",
+      label: fired ? "Not started, still charge" : "Cancel, still charge",
       hint: "",
     });
     const root = finishDialog(el)!.shadowRoot!;
@@ -2033,10 +2207,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         .mock.calls.map(([billId, paymentId, request]) => ({ billId, paymentId, request }));
     const command = () =>
       vi.mocked(api.finishTable).mock.calls.at(-1)![3] as {
-        cancellations: { lineId: string; refundHandoff?: boolean; reasonId?: string }[];
+        cancellations: { lineId: string; removeCharge?: boolean; reasonId?: string }[];
       };
     const handedOff = () =>
-      command().cancellations.map((row) => [row.lineId, row.refundHandoff === true]);
+      command().cancellations.map((row) => [row.lineId, row.removeCharge === true]);
     async function closeWindow(el: TillApp) {
       const close = refundWindow(el)?.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]");
       close?.click();
@@ -2044,13 +2218,12 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       await flush(el, 4);
     }
     async function openBill(el: TillApp, billId: string) {
-      await expect
-        .poll(() => el.shadowRoot!.querySelector(`[data-finish-refund="${billId}"]`))
-        .not.toBeNull();
-      await userEvent.click(
-        el.shadowRoot!.querySelector<HTMLElement>(`[data-finish-refund="${billId}"]`)!,
-      );
-      await expect.poll(() => refundWindow(el)?.payment.id).toBe(`pay-${billId}`);
+      if (tableOrder(el)?.orderId !== billId) {
+        emit(tableOrder(el)!, "switch-bill", { workingOrderId: billId });
+        await flush(el, 8);
+        tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
+      }
+      await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-" + billId);
     }
 
     it("sends only the removed dishes, with their reason, and gives back the box's overpaid amount without a PIN", async () => {
@@ -2060,15 +2233,13 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         named("line-3", "Water", "1.000"),
       ];
       rows[2]!.context.stage = "started";
+      const bill = emptiedBill("16.50");
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal(rows))
-          .mockResolvedValue(closedOverpaid(["wo-4", "16.50"])),
+        finishTable: vi.fn().mockRejectedValueOnce(refusal(rows)).mockImplementation(bill.remove),
         getCancellation: vi.fn(async (_p: string, id: string) =>
           consent(rows.find((row) => row.lineId === id)!),
         ),
-        getBillBalance: balances({ "wo-4": "16.50" }),
+        ...bill.reads,
       });
       await openFinish(el);
       await userEvent.click(
@@ -2088,6 +2259,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         "r-cancel",
       ]);
       await expect.poll(() => refundWindow(el)?.suggested).toBe("16.50");
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
       expect(amount(el)).toBe("16.50");
       await giveBackOverpaid(el);
       await expect.poll(() => refundsSent()).toHaveLength(1);
@@ -2100,9 +2272,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       expect(api.giveBack).not.toHaveBeenCalled();
     });
 
-    it("opens the refund when the free floor arrives before Finish answers", async () => {
+    it("ignores a late open reply when the table is already free", async () => {
       const row = named("line-1", "Salad", "1.000");
-      const reply = deferred<ReturnType<typeof closedOverpaid>>();
+      const reply = deferred<ReturnType<ReturnType<typeof emptiedBill>["remove"]>>();
       const { el } = await mountFinish({
         finishTable: vi
           .fn()
@@ -2119,24 +2291,24 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       ]);
       window.dispatchEvent(new Event("focus"));
       await flush(el, 8);
-      reply.resolve(closedOverpaid(["wo-4", "5.50"]));
-      await expect.poll(() => refundWindow(el)?.suggested).toBe("5.50");
+      reply.resolve(emptiedBill().remove());
+      await flush(el, 8);
+      expect(refundWindow(el)).toBeNull();
+      expect(api.refundBillPayment).not.toHaveBeenCalled();
     });
 
     it("sends a free item listed first with its paid dish, in Finish table's order, and opens at the box's amount", async () => {
       const rows = [named("line-w", "Water", "1.000"), named("line-1", "Salad", "1.000")];
+      const bill = emptiedBill("8.67");
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal(rows))
-          .mockResolvedValue(closedOverpaid(["wo-4", "8.67"])),
+        finishTable: vi.fn().mockRejectedValueOnce(refusal(rows)).mockImplementation(bill.remove),
         getCancellation: vi.fn(async (_p: string, id: string) => {
           const row = rows.find((candidate) => candidate.lineId === id)!;
           return id === "line-w"
             ? freeWater(row, ["line-1"])
             : { ...consent(row), refundValue: { quantity: "1.000", gross: "8.67" } };
         }),
-        getBillBalance: balances({ "wo-4": "8.67" }),
+        ...bill.reads,
       });
       await openFinish(el);
       await choose(el, true);
@@ -2150,11 +2322,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
     it("sends a free item's Refund with its paid dish when the money left covers only the dish", async () => {
       const rows = [unserved("line-1"), unserved("line-w")];
+      const bill = emptiedBill("7.00");
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal(rows))
-          .mockResolvedValue(closedOverpaid(["wo-4", "7.00"])),
+        finishTable: vi.fn().mockRejectedValueOnce(refusal(rows)).mockImplementation(bill.remove),
         getCancellation: vi.fn(async (_p: string, id: string) => {
           const row = rows.find((candidate) => candidate.lineId === id)!;
           return id === "line-w"
@@ -2162,7 +2332,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             : { ...consent(row), refundValue: { quantity: "1.000", gross: "7.00" } };
         }),
         getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, appliedRemaining: "7.00" }]),
-        getBillBalance: balances({ "wo-4": "7.00" }),
+        ...bill.reads,
       });
       await openFinish(el);
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "7.00" });
@@ -2185,13 +2355,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const row = dish();
       row.context.components[0]!.cancelledQuantity = "1.000";
       const read = { ...consent(row), refundValue: { quantity: "3.000", gross: "9.00" } };
+      const bill = emptiedBill("3.00");
       const { el } = await mountFinish({
         finishTable: vi
           .fn()
           .mockRejectedValueOnce(refusal([row]))
-          .mockResolvedValue(closedOverpaid(["wo-4", "3.00"])),
+          .mockImplementation(bill.remove),
         getCancellation: vi.fn().mockResolvedValue(read),
-        getBillBalance: balances({ "wo-4": "3.00" }),
+        ...bill.reads,
       });
       await openFinish(el);
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "3.00" });
@@ -2203,13 +2374,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     describe("Finish's approval stays with Finish", () => {
       const twoSales = [dish(), dish("line-2", "wo-check")];
       function approvedFinish(more: Record<string, unknown> = {}) {
+        const pair = emptyPair();
         return mountFinish({
           finishTable: vi
             .fn()
             .mockRejectedValueOnce(refusal(twoSales))
             .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-            .mockResolvedValue(closedOverpaid(["wo-4", "5.50"], ["wo-check", "5.50"])),
-          getBillBalance: balances(),
+            .mockImplementation(pair.remove),
+          ...pair.reads,
           ...more,
         });
       }
@@ -2226,16 +2398,18 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         await approve(el);
         await openBill(el, "wo-4");
         expect(amount(el)).toBe("5.50");
+        expect(refundWindow(el)!.overpaid).toMatchObject({ excess: "5.50", excessOnly: true });
         await giveBackOverpaid(el);
         await expect.poll(() => refundsSent()).toHaveLength(1);
         await closeWindow(el);
         await openBill(el, "wo-check");
-        expect(amount(el)).toBe("5.50");
+        expect(amount(el)).toBe("3.00");
+        expect(refundWindow(el)!.overpaid).toMatchObject({ excess: "3.00", excessOnly: true });
         await giveBackOverpaid(el);
         await expect.poll(() => refundsSent()).toHaveLength(2);
         expect(refundsSent().map((sent) => [sent.billId, sent.request.appliedAmount])).toEqual([
           ["wo-4", "5.50"],
-          ["wo-check", "5.50"],
+          ["wo-check", "3.00"],
         ]);
         for (const sent of refundsSent()) expect(sent.request).not.toHaveProperty("override");
         expect(api.listApprovers).toHaveBeenCalledExactlyOnceWith("sale.rectify", {
@@ -2271,25 +2445,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         ]);
         expect(refundsSent()).toEqual([]);
       });
-
-      it("holds each window to its own bill's overpaid amount, and gives the other bill back without a PIN", async () => {
-        const { el } = await approvedFinish();
-        await approve(el);
-        await openBill(el, "wo-4");
-        expect(refundWindow(el)!.overpaid).toMatchObject({ excess: "5.50", excessOnly: true });
-        await giveBackOverpaid(el);
-        await expect.poll(() => refundsSent()).toHaveLength(1);
-        await closeWindow(el);
-        await openBill(el, "wo-check");
-        expect(refundWindow(el)!.overpaid).toMatchObject({ excess: "5.50", excessOnly: true });
-        await giveBackOverpaid(el);
-        await expect.poll(() => refundsSent()).toHaveLength(2);
-        expect(refundsSent()[1]).toMatchObject({
-          billId: "wo-check",
-          request: { appliedAmount: "5.50" },
-        });
-        expect(refundsSent()[1]!.request).not.toHaveProperty("override");
-      });
     });
   });
 
@@ -2306,10 +2461,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     const rest: Pay = { id: "rest", cents: 220 };
     const byCard: Pay[] = [{ ...account, card: true }, rest];
     const oneBill = (pays = [account, rest], extra = 780) => [{ id: "wo-4", pays, extra }];
-    /** The box, for bills each `extra` over once Finish takes a dish off: it leaves the table open
-     * until the bills paid on account are not over, and offers one payment that holds all of it,
-     * else ordinary ones first. `after` is how a refund ends: "unfiled", "pending" or, from a card
-     * reader, "failed". Another till then takes `more` off the first bill. */
     async function finished(
       bills: { id: string; pays: Pay[]; extra: number }[],
       {
@@ -2344,7 +2495,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             return { ...way, card, booking, paymentId, amount, maximum: amount };
           },
         );
-        const waits = box.after === "unfiled" || (left > 0 && pays.some(({ own }) => own));
+        const waits = box.after === "unfiled" || left !== 0;
         return balanceOf({
           workingOrderId: id,
           saleId: `sale-${id}`,
@@ -2352,7 +2503,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           total: euros(box.finished ? paid - extra : paid),
           received: euros(box.finished ? paid - extra + left : paid),
           outstanding: euros(box.finished ? -left : 0),
-          overpaid: euros(box.finished ? left : 0),
+          overpaid: euros(box.finished ? Math.max(left, 0) : 0),
           payments: pays.map(({ id: paymentId, cents, card, own, booking }) => ({
             ...(card
               ? cardPaymentOf({ entry: after === "failed" ? "reader" : "manual" })
@@ -2392,39 +2543,45 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         refunds.length = 0;
         return balance(id);
       };
-      const rows = bills.map(({ id }, index) => dish(`line-${index + 1}`, id));
+      const rows = bills.map(({ id, pays }, index) => ({
+        ...dish(`line-${index + 1}`, id),
+        needsFinishPreview: over.get(id)! < 0 || pays.some((pay) => pay.booking === "kept part"),
+      }));
       const { el } = await mountFinish({
+        readCurrentOrders: async () =>
+          sentCurrent(
+            bills.map(({ id }) =>
+              sentDish("other-" + id, { workingOrderId: id, servedQuantity: "1.000" }),
+            ),
+          ),
         getTill: async () => ({ ...till, capabilities: [...till.capabilities, ...may] }),
         getCancellation: vi.fn(async (_party: string, lineId: string) => {
           const row = rows.find((each) => each.lineId === lineId)!;
-          const gross = euros(2 * over.get(row.billId)!);
+          const gross = euros(Math.abs(2 * over.get(row.billId)!));
           return { ...consent(row), refundValue: { quantity: "2.000", gross } };
         }),
-        getRefundableTenders: vi.fn(async (saleId: string) =>
-          bills
-            .find(({ id }) => saleId === `sale-${id}`)!
-            .pays.filter(({ own }) => !own)
-            .map(({ cents, card }) => ({
-              ...cash,
-              appliedRemaining: euros(cents),
-              ...(card && { method: "card", manual: true }),
-            })),
-        ),
+        previewFinish: vi.fn().mockRejectedValue({
+          code: "advance.exceeds_bill",
+          advances: "10.00",
+          mealTotal: "2.00",
+        }),
         finishTable: vi.fn(async (...[, , , command]: unknown[]) => {
           if (!command && !box.finished) throw refusal(rows);
           box.finished = true;
           const open = bills.some(({ id }) => balance(id).status === "open");
           if (!command && open) throw { code: "party.bill_outstanding" };
-          const refunds = bills.map(({ id }) => ({ billId: id, overpaid: euros(over.get(id)!) }));
+          const changedBillIds = bills.map(({ id }) => id);
           if (more) over.set(bills[0]!.id, (bills[0]!.extra += more));
-          return open ? { state: "open", refunds } : { state: "closed" };
+          return open ? { state: "open", changedBillIds } : { state: "closed" };
         }),
         getPartyBills: vi.fn(async (partyId: string) =>
           partyId === "v7"
             ? [{ ...tabBill, workingOrderId: "wo-7", partyId }]
-            : bills.map(({ id }) => ({
+            : bills.map(({ id }, index) => ({
                 ...(id === "wo-4" ? tabBill : checkBill),
+                billNumber: index + 1,
                 ...balance(id),
+                reopened: box.after === "unfiled" && box.finished,
                 partyId,
                 hasPayments: true,
                 invoiceNumber: "A/45",
@@ -2473,23 +2630,113 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         el.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-toast"]>("[data-nfc-notice]");
       return notice?.open && notice.duration === 0 ? notice.message : "";
     };
-    /** Closed by the third ask of Finish, with nothing left on screen. */
-    async function expectClosed(el: TillApp) {
+
+    async function expectClosed(el: TillApp, calls = 3) {
       await expect.poll(() => tableOrder(el)).toBeNull();
-      expect(api.finishTable).toHaveBeenCalledTimes(3);
+      expect(api.finishTable).toHaveBeenCalledTimes(calls);
       expect(refundWindow(el) ?? sheet(el)).toBeNull();
     }
 
-    it("offers all of it, gives it back in one press and closes the table", async () => {
+    async function refundFromOrder(el: TillApp) {
+      await choose(el, true);
+      expect(refundWindow(el)).toBeNull();
+      expect(sheet(el)).toBeNull();
+      expect(api.refundBillPayment).not.toHaveBeenCalled();
+      const order = tableOrder(el)!.shadowRoot!;
+      order.querySelector<HTMLElement>("[data-overpaid] [data-give-back]")!.click();
+    }
+
+    it("opens Pay Bill 3 when Bill 2 also has a refund waiting", async () => {
+      drafts.bills.add("wo-third");
+      const { el, settle } = await finished(
+        [
+          { id: "wo-4", pays: [{ id: "first", cents: 1000 }], extra: -700 },
+          { id: "wo-check", pays: [{ id: "second", cents: 600 }], extra: 300 },
+          { id: "wo-third", pays: [{ id: "third", cents: 600 }], extra: -700 },
+        ],
+        {
+          previewFinish: async () => ({ overpaid: "-7.00" }),
+          previewBillPayment: vi.fn().mockResolvedValue(cashForTest("7.00", "0.00")),
+          takeBillPayment: vi.fn(async () =>
+            takenOf({ applied: "7.00", tendered: "7.00" }, settle("wo-4"), saleResult),
+          ),
+        },
+      );
+      await choose(el, true);
+      await openDialog(el, "rest");
+      await typeCash(el, "7");
+      await takeBillPaymentFromDialog(el);
+      await flush(el, 10);
+      const doc = el.shadowRoot!.querySelector("till-settlement-document-dialog")!;
+      const next = doc
+        .shadowRoot!.querySelector("till-paid-screen")!
+        .shadowRoot!.querySelector<HTMLElement>("[data-pay-next]")!;
+      expect(next.textContent).toContain("3");
+      next.click();
+      expect(api.takeBillPayment).toHaveBeenCalledOnce();
+      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-third");
+      await expect.poll(() => el.shadowRoot!.querySelector("till-bill-pay-dialog")).not.toBeNull();
+    });
+
+    it.each([true, false])("shows the next changed bill after refund, empty %s", async (empty) => {
+      const first = { id: "wo-4", pays: [{ id: "p1", cents: empty ? 550 : 850 }], extra: 550 };
+      const second = { id: "wo-check", pays: [{ id: "p2", cents: empty ? 300 : 600 }], extra: 300 };
+      const { el } = await finished(
+        [first, second],
+        empty ? { readCurrentOrders: async () => sentCurrent([]) } : {},
+      );
+      if (empty) await choose(el, true);
+      else await refundFromOrder(el);
+      await expect.poll(() => refundWindow(el)?.suggested).toBe("5.50");
+      await giveBackOverpaid(el);
+      await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-check");
+      if (empty) await expect.poll(() => refundWindow(el)?.suggested).toBe("3.00");
+      else {
+        expect(refundWindow(el)).toBeNull();
+        await expect
+          .poll(() => tableOrder(el)!.shadowRoot!.querySelector("[data-give-back]")?.textContent)
+          .toContain("3.00");
+      }
+      expect(sent()).toEqual([["wo-4", "p1", "5.50"]]);
+    });
+
+    it("shows Refund above the foot of a long order after cancellation", async () => {
+      const previous = [innerWidth, innerHeight] as const;
+      await page.viewport(390, 844);
+      try {
+        const { el } = await finished(oneBill(), {
+          readCurrentOrders: async () =>
+            sentCurrent(
+              Array.from({ length: 24 }, (_, i) =>
+                sentDish("served-" + i, { workingOrderId: "wo-4", servedQuantity: "1.000" }),
+              ),
+            ),
+        });
+        await choose(el, true);
+        const root = tableOrder(el)!.shadowRoot!;
+        const refund = root.querySelector("[data-overpaid] [data-give-back]")!;
+        expect(refund.textContent).toContain("7.80");
+        await expect
+          .poll(() => refund.getBoundingClientRect().bottom)
+          .toBeLessThanOrEqual(innerHeight);
+        const { left, top, width, height } = refund.getBoundingClientRect();
+        expect(root.elementFromPoint(left + width / 2, top + height / 2)).toBe(refund);
+      } finally {
+        await page.viewport(...previous);
+      }
+    });
+
+    it("leaves the remaining dishes on the order and gives back the excess only on request", async () => {
       const { el } = await finished(oneBill());
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "7.80" });
-      await choose(el, true);
+      await refundFromOrder(el);
       await expect.poll(() => refundWindow(el)?.suggested).toBe("7.80");
       expect(sheet(el)).toBeNull();
       await giveBackOverpaid(el);
-      await expectClosed(el);
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
+      expect(api.finishTable).toHaveBeenCalledTimes(2);
       expect(sent()).toEqual([["wo-4", "account", "7.80"]]);
-      await expect.poll(() => atTheTop(el)).toBe("Refunded €7.80 in cash.");
+      await expectRefundRows(el, [["Refunded in cash", "−€7.80"]]);
     });
 
     describe("paid by the company's booking", () => {
@@ -2507,7 +2754,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         const { el } = await finished(oneBill([booking], 800), { rights, may });
         expect(finishDialog(el)!.refunds).toEqual({ "line-1": "8.00" });
         expect(answersOn(el)).not.toContain("cancel.paid_still_charge");
-        await choose(el, true);
+        await refundFromOrder(el);
         await expect.poll(() => refundWindow(el)?.suggested).toBe("8.00");
         const root = refundWindow(el)!.shadowRoot!;
         const ways = () => [...root.querySelectorAll<HTMLOptionElement>("[data-way]")];
@@ -2515,34 +2762,49 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         await expect.poll(() => ways().map(({ selected }) => selected)).toEqual(opens);
         root.querySelector<HTMLElement>(`[data-way="${way}"]`)!.click();
         await giveBackOverpaid(el);
-        await expectClosed(el);
+        expect(api.finishTable).toHaveBeenCalledTimes(2);
         expect(sent()).toEqual([["wo-4", "booking", "8.00"]]);
         expect(vi.mocked(api.refundBillPayment).mock.calls[0]![2]).not.toHaveProperty(
           "cashInstead",
         );
-        await expect.poll(() => atTheTop(el)).toBe(`Refunded €8.00 ${said}.`);
+        await expectRefundRows(el, [[`Refunded ${said}`, "−€8.00"]]);
       });
 
-      it.each<[string, Pay, string[]]>([
-        ["after Keep the difference", { ...booking, booking: "kept part" }, ["take-cash"]],
-        ["for a guest on a device that takes no cash", { ...account, cents: 1000 }, []],
-      ])("keeps the dish charged %s", async (_, pay, may) => {
-        const { el } = await finished(oneBill([pay], 800), { may });
-        expect(finishDialog(el)!.refunds).toEqual({});
+      it("blocks removal after Keep the difference and lets the charge stay", async () => {
+        const { el } = await finished(oneBill([{ ...booking, booking: "kept part" }], 800));
+        const root = finishDialog(el)!.shadowRoot!;
+        expect(
+          root.querySelector<HTMLElementTagNameMap["wt-button"]>("[data-confirm]")!.disabled,
+        ).toBe(true);
+        expect(root.querySelector("wt-form-actions")!.error).toContain("€10.00");
+        expect(answersOn(el)).toContain("cancel.paid_still_charge");
+      });
+
+      it("allows removing a guest's dish on a device that takes no cash", async () => {
+        const { el } = await finished(oneBill([{ ...account, cents: 1000 }], 800), { may: [] });
+        expect(finishDialog(el)!.refunds).toEqual({ "line-1": "8.00" });
       });
     });
 
     it.each([
-      ["opens the corrected receipt that went no way, though the table closes first", false],
+      ["opens the corrected receipt that went no way, while the order stays open", false],
+      [
+        "opens the corrected receipt that went no way before moving to the next changed bill",
+        false,
+        true,
+      ],
       ["says at the top that the receipt went no way once another table is open", true],
-    ])("%s", async (_, another) => {
+    ])("%s", async (_, another, next = false) => {
       let read!: () => void;
       const getFiledTicket = () => new Promise((resolve) => (read = () => resolve(saleResult)));
-      const { el } = await finished(oneBill(), { after: "listed", getFiledTicket });
-      await choose(el, true);
+      const bills = oneBill();
+      if (next) bills.push({ id: "wo-check", pays: [{ id: "other", cents: 600 }], extra: 300 });
+      const { el } = await finished(bills, { after: "listed", getFiledTicket });
+      await refundFromOrder(el);
       await giveBackOverpaid(el);
-      await expectClosed(el);
       if (another) {
+        emit(tableOrder(el)!, "finish-table");
+        await expectClosed(el);
         emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
         await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-7");
         await expect.poll(() => vi.mocked(api.getPartyBills).mock.calls.at(-1)?.[0]).toBe("v7");
@@ -2557,52 +2819,91 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const did = "Refunded €7.80 in cash.";
       const shown = another ? [undefined, `${did} Receipt could not print`] : [did, ""];
       await expect.poll(() => [said(), atTheTop(el)]).toEqual(shown);
+      if (next) {
+        emit(el.shadowRoot!.querySelector("till-settlement-document-dialog")!, "settlement-close");
+        await expect.poll(() => tableOrder(el)?.orderId).toBe("wo-check");
+      }
     });
 
     it("offers the whole dish on a device that may not give money back to the payment on account", async () => {
       const { el } = await finished(oneBill(byCard), { may: ["take-cash"] });
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "7.80" });
-      await choose(el, true);
+      await refundFromOrder(el);
       await expect.poll(() => refundWindow(el)?.suggested).toBe("7.80");
     });
 
     it.each<[string, string[], Record<string, string>]>([
-      ["without", ["take-cash"], {}],
+      ["without", ["take-cash"], { "line-1": "7.80" }],
       ["with", ["take-cash", "hand-keyed-card-payment"], { "line-1": "7.80" }],
-    ])("%s the card right, counts a card payment on account by it", async (_, may, offered) => {
-      const { el } = await finished(oneBill([byCard[0]!, { ...rest, cents: 0 }]), { may });
-      expect(finishDialog(el)!.refunds).toEqual(offered);
-    });
+    ])(
+      "%s the card right, offers the whole dish paid by card on account",
+      async (_, may, offered) => {
+        const { el } = await finished(oneBill([byCard[0]!, { ...rest, cents: 0 }]), { may });
+        expect(finishDialog(el)!.refunds).toEqual(offered);
+      },
+    );
 
     it.each([
       ["its window is closed", 0, "7.80"],
       ["another till took 1.20 more off, opening no window", 120, "9.00"],
     ])("keeps the table open, with Refund and no Keep, when %s", async (_, more, over) => {
       const { el } = await finished(oneBill(), { more });
-      const reads = vi.mocked(api.getTabLines).mock.calls.length;
       await choose(el, true);
-      await expect.poll(() => refundWindow(el)?.suggested ?? said(el)[0]).toContain(over);
-      expect(vi.mocked(api.getTabLines).mock.calls.length).toBeGreaterThan(reads);
-      expect(refundWindow(el) === null).toBe(more > 0);
-      refundWindow(el)?.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
-      await expect.poll(() => inSheet(el, "[data-give-back]")?.disabled).toBe(false);
-      expect(said(el)).toEqual([`Bill 1 is overpaid by €${over}.`]);
-      expect(inSheet(el, "[data-keep-as-tip]")).toBeNull();
+      expect(refundWindow(el)).toBeNull();
+      const order = tableOrder(el)!.shadowRoot!;
+      if (!more) {
+        order.querySelector<HTMLElement>("[data-give-back]")!.click();
+        await expect.poll(() => refundWindow(el)?.suggested).toBe(over);
+        refundWindow(el)!.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
+        await expect.poll(() => refundWindow(el)).toBeNull();
+      }
+      expect(order.querySelector("[data-give-back]")?.textContent).toContain(over);
+      expect(order.querySelector("[data-keep-as-tip]")).toBeNull();
       expect(api.finishTable).toHaveBeenCalledTimes(2);
     });
 
-    it("lists the refund, saying nothing on the order, when the box has yet to file its correction", async () => {
-      const { el } = await finished(oneBill(), { after: "unfiled" });
-      await choose(el, true);
+    it("shows the cash refund and offers the corrected receipt when the box has yet to file", async () => {
+      const { el } = await finished(oneBill(), {
+        after: "unfiled",
+        may: ["take-cash", "print-receipt"],
+        getInvoiceDeliveryOptions: async () => ({
+          printers: [],
+          emailAvailable: true,
+          correctionDue: { fullInvoice: false },
+        }),
+      });
+      await refundFromOrder(el);
       await giveBackOverpaid(el);
       await expect.poll(() => refundWindow(el) ?? sheet(el)).toBeNull();
       await expectRefundRows(el, [["Refunded in cash", "−€7.80"]]);
+      const actions = () =>
+        [
+          ...tableOrder(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
+            "[data-order-foot-bar] [data-foot]",
+          ),
+        ]
+          .filter((button) => !button.disabled)
+          .map((button) => button.textContent!.trim());
+      await expect.poll(actions).toEqual(["Print corrected receipt", "Email corrected receipt"]);
+      expect(sent()).toEqual([["wo-4", "account", "7.80"]]);
       expect(api.finishTable).toHaveBeenCalledTimes(2);
     });
 
+    async function finishAgain(el: TillApp) {
+      await choose(el, true);
+      expect(refundWindow(el) ?? sheet(el)).toBeNull();
+      emit(tableOrder(el)!, "finish-table");
+      await expect.poll(() => sheet(el)).not.toBeNull();
+    }
+
+    async function refundAtFinish(el: TillApp) {
+      await finishAgain(el);
+      await press(el, "[data-give-back]");
+    }
+
     it("keeps the refund window open, saying so, when the card is declined", async () => {
       const { el } = await finished(oneBill(byCard), { after: "failed" });
-      await choose(el, true);
+      await refundAtFinish(el);
       await giveBackOverpaid(el);
       await expect.poll(sent).toEqual([["wo-4", "account", "7.80"]]);
       await expect
@@ -2616,7 +2917,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
 
     it("waits for a card refund with no answer, then finishes", async () => {
       const { el, settle } = await finished(oneBill(), { after: "pending" });
-      await choose(el, true);
+      await refundAtFinish(el);
       await giveBackOverpaid(el);
       await expect
         .poll(() => sheet(el)?.querySelector("[role=status]")?.textContent?.trim())
@@ -2625,14 +2926,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       settle("wo-4");
       await press(el, "[data-finish-retry]");
       await press(el, "[data-finish-settled]");
-      await expectClosed(el);
+      await expectClosed(el, 4);
     });
 
     it("gives back to one of two cards, then offers to keep what the other holds", async () => {
       const cards = [account, rest].map((pay) => ({ ...pay, cents: 1445, card: true as const }));
       const { el } = await finished(oneBill(cards, 1890));
       expect(finishDialog(el)!.refunds).toEqual({ "line-1": "18.90" });
-      await choose(el, true);
+      await refundAtFinish(el);
       await expect.poll(() => refundWindow(el)).not.toBeNull();
       const root = refundWindow(el)!.shadowRoot!;
       await expect.poll(() => root.querySelector('[data-way="account"]')).not.toBeNull();
@@ -2650,13 +2951,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       const first = sheet(el)!.querySelector(".finish-overpaid-bills")!.firstElementChild!;
       expect(first.textContent).toBe("The refund of €4.45 on the card terminal is recorded.");
       await press(el, "[data-keep-as-tip]");
-      await expectClosed(el);
+      await press(el, "[data-finish-settled]");
+      await expectClosed(el, 4);
     });
 
     it("lists two bills to give back on, and closes the table after the second", async () => {
       const plain = { id: "wo-check", pays: [{ id: "all", cents: 2890 }], extra: 780 };
       const { el } = await finished([...oneBill(), plain]);
-      await choose(el, true);
+      await finishAgain(el);
       await expect.poll(() => said(el).length).toBe(2);
       expect(refundWindow(el)).toBeNull();
       for (const [id, paid] of Object.entries({ "wo-4": "account", "wo-check": "all" })) {
@@ -2664,23 +2966,22 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         await giveBackOverpaid(el);
         await expect.poll(() => sent().at(-1)).toEqual([id, paid, "7.80"]);
       }
-      await expectClosed(el);
+      await press(el, "[data-finish-settled]");
+      await expectClosed(el, 4);
     });
   });
 
   describe("today's refund window on a bill Finish reopened", () => {
     it("opens it on the one bill the box names, at what it is now overpaid, and no receipt", async () => {
-      const getBillBalance = vi.fn(async (billId: string) => overpaidBy(billId, "5.50"));
+      const bill = emptiedBill();
+      const { getBillBalance } = bill.reads;
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal())
-          .mockResolvedValue({ state: "closed", refunds: [{ billId: "wo-4", overpaid: "5.50" }] }),
-        getBillBalance,
+        finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockImplementation(bill.remove),
+        ...bill.reads,
       });
       await openFinish(el);
       await choose(el, true);
-      expect(tableOrder(el)).toBeNull();
+      expect(tableOrder(el)?.orderId).toBe("wo-4");
       await expect.poll(() => refundWindow(el)).not.toBeNull();
       expect(getBillBalance).toHaveBeenCalledWith("wo-4");
       expect(refundWindow(el)!.payment.id).toBe("pay-wo-4");
@@ -2692,35 +2993,33 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     });
 
     it("names the bill Finish reopened, not the Counter's order", async () => {
+      const bill = emptiedBill();
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal())
-          .mockResolvedValue(closedOverpaid(["wo-4", "5.50"])),
-        getBillBalance: balances(),
+        finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockImplementation(bill.remove),
+        ...bill.reads,
       });
       await openFinish(el);
       await choose(el, true);
       await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
+      expect(tableOrder(el)?.party).toMatchObject({ displayName: "4", state: "open" });
       expect(refundWindow(el)!.overpaid!.bill).toBe(
-        fill(t("bill_refund.table_bill"), { bill: "4 · Bill 1" }),
+        fill(t("bill_refund.table_bill"), { bill: "Bill 1" }),
       );
     });
 
-    /** Finish answers `finished` for wo-4 while the balance the window reads says `live`, over two
-     * cash payments. */
     async function finishedAt(finished: string, live: string) {
+      const bill = emptiedBill(finished);
       const balance = overpaidBy("wo-4", live);
+      const latest = (8 + Number(live)).toFixed(2);
       const earlier = "2026-09-30T19:00:00.000Z";
       const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal())
-          .mockResolvedValue(closedOverpaid(["wo-4", finished])),
+        ...bill.reads,
+        finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockImplementation(bill.remove),
         getBillBalance: vi.fn(async () => ({
           ...balance,
+          status: "open",
           payments: [
-            ...balance.payments,
+            paymentOf({ id: "pay-wo-4", applied: latest, tendered: latest }),
             paymentOf({
               id: "pay-wo-4-b",
               submissionId: "sub-b",
@@ -2742,8 +3041,9 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       ["5.50", "8.00", "5.50"],
       ["5.50", "3.00", "3.00"],
     ] as const)
-      it(`offers at most ${most} when Finish said ${finished} and the bill now says ${live}, on either payment`, async () => {
+      it(`offers at most ${most} when the order showed ${finished} and the bill now says ${live}, on either payment`, async () => {
         const el = await finishedAt(finished, live);
+        expect(tableOrder(el)?.orderId).toBe("wo-4");
         expect(amount(el)).toBe(most);
         expect(refundWindow(el)!.overpaid).toMatchObject({ excess: most, excessOnly: true });
         emit(
@@ -2761,44 +3061,6 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
         const [billId, paymentId, sent] = vi.mocked(api.refundBillPayment).mock.calls[0]!;
         expect([billId, paymentId, sent.appliedAmount]).toEqual(["wo-4", "pay-wo-4-b", most]);
       });
-  });
-
-  it("offers every bill the box names after closing, opens the one pressed, then lists the rest", async () => {
-    const getBillBalance = vi.fn(async (billId: string) =>
-      overpaidBy(billId, billId === "wo-4" ? "5.50" : "3.00"),
-    );
-    const { el } = await mountFinish({
-      finishTable: vi
-        .fn()
-        .mockRejectedValueOnce(refusal([dish(), dish("line-2", "wo-check")]))
-        .mockResolvedValue({
-          state: "closed",
-          refunds: [
-            { billId: "wo-4", overpaid: "5.50" },
-            { billId: "wo-check", overpaid: "3.00" },
-          ],
-        }),
-      getBillBalance,
-    });
-    await openFinish(el);
-    await choose(el, true);
-    const choices = () => [...el.shadowRoot!.querySelectorAll<HTMLElement>("[data-finish-refund]")];
-    await expect.poll(() => choices().length).toBe(2);
-    expect(choices().map((row) => row.getAttribute("data-finish-refund"))).toEqual([
-      "wo-4",
-      "wo-check",
-    ]);
-    expect(refundWindow(el)).toBeNull();
-    await userEvent.click(choices()[1]!);
-    await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-check");
-    expect(amount(el)).toBe("3.00");
-    expect(choices()).toEqual([]);
-    refundWindow(el)!.shadowRoot!.querySelector<HTMLElement>("[data-refund-close]")!.click();
-    await expect.poll(() => refundWindow(el)).toBeNull();
-    await expect
-      .poll(() => choices().map((row) => row.getAttribute("data-finish-refund")))
-      .toEqual(["wo-4"]);
-    expect(api.getTransactionReceipt).not.toHaveBeenCalled();
   });
 
   it("reuses the exact command identity when an unanswered write is resent", async () => {
@@ -2927,15 +3189,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   });
 
   it("asks the same approver again without retaining the PIN when an approved answer is lost", async () => {
+    const bill = emptiedBill();
     let approved = 0;
     const finish = vi.fn(async (...args: unknown[]) => {
       if (args[3] === undefined) throw refusal();
       const command = args[3] as { approver?: { personId: string; pin: string } };
       if (command.approver === undefined) throw { code: "authorization.not_permitted" };
       if (++approved <= 3) throw new TypeError("Failed to fetch");
-      return closedOverpaid(["wo-4", "5.50"]);
+      return bill.remove();
     });
-    const { el } = await mountFinish({ finishTable: finish, getBillBalance: balances() });
+    const { el } = await mountFinish({ finishTable: finish, ...bill.reads });
     await openFinish(el);
     await choose(el, true);
     emit(approval(el)!, "override-confirm", { personId: "m1", pin: "7777" });
@@ -2962,6 +3225,7 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
       (finish.mock.calls[2]![3] as { submissionId: string }).submissionId,
     );
     await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
+    expect(tableOrder(el)?.orderId).toBe("wo-4");
     for (const storage of [localStorage, sessionStorage])
       for (const key of Object.keys(storage)) {
         expect(storage.getItem(key)).not.toContain("7777");
@@ -3019,11 +3283,10 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
   it("ignores a late bill balance after a new table is opened following Finish", async () => {
     const balance = held();
     let holding = false;
+    const bill = emptiedBill();
     const { el } = await mountFinish({
-      finishTable: vi
-        .fn()
-        .mockRejectedValueOnce(refusal())
-        .mockResolvedValue(closedOverpaid(["wo-4", "5.50"])),
+      finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockImplementation(bill.remove),
+      ...bill.reads,
       getBillBalance: vi.fn((billId: string) =>
         holding && billId === "wo-4" ? balance.call() : Promise.resolve(overpaidBy(billId, "0.00")),
       ),
@@ -3031,8 +3294,8 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     await openFinish(el);
     holding = true;
     await choose(el, true);
-    expect(balance.call).toHaveBeenCalledOnce();
-    emit(floor(el)!, "open-table", { tableId: "t7", seated: true });
+    expect(balance.call).toHaveBeenCalledTimes(2);
+    emit(tableOrder(el)!, "open-table", { tableId: "t7", seated: true });
     await flush(el, 8);
     balance.answer.settle(overpaidBy("wo-4", "5.50"));
     await flush(el, 10);
@@ -4232,75 +4495,22 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     },
   );
 
-  it("retains a failed refund choice after closing and opens it on an explicit retry", async () => {
-    let failNext = false;
-    const getBillBalance = vi.fn(async (billId: string) => {
-      if (failNext) {
-        failNext = false;
-        throw new TypeError("Failed to fetch");
-      }
-      return overpaidBy(billId, "5.50");
-    });
+  it("keeps Refund on the order when the automatic refund read fails", async () => {
+    const bill = emptiedBill();
     const { el } = await mountFinish({
-      finishTable: vi
-        .fn()
-        .mockRejectedValueOnce(refusal())
-        .mockResolvedValue(closedOverpaid(["wo-4", "5.50"])),
-      getBillBalance,
+      finishTable: vi.fn().mockRejectedValueOnce(refusal()).mockImplementation(bill.remove),
+      ...bill.reads,
     });
     await openFinish(el);
-    failNext = true;
-    const read = getBillBalance.mock.calls.length;
+    bill.reads.getBillBalance
+      .mockResolvedValueOnce(emptyBalance("wo-4", true))
+      .mockRejectedValueOnce(new TypeError("offline"));
     await choose(el, true);
-    expect(tableOrder(el)).toBeNull();
     expect(refundWindow(el)).toBeNull();
-    const choice = el.shadowRoot!.querySelector<HTMLElement>('[data-finish-refund="wo-4"]')!;
-    expect(choice).not.toBeNull();
-    const message = choice
-      .closest("wt-dialog")!
-      .shadowRoot!.querySelector(".footer > .form-message");
-    expect(message?.checkVisibility()).toBe(true);
-    expect(message?.textContent).toContain(t("bill_pay.balance_unavailable"));
-    await userEvent.click(choice);
-    await flush(el, 10);
-    expect(getBillBalance.mock.calls.slice(read).map(([id]) => id)).toEqual(["wo-4", "wo-4"]);
-    expect(el.shadowRoot!.querySelector("[data-finish-refund]")).toBeNull();
+    tableOrder(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!.click();
     await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
     expect(api.refundBillPayment).not.toHaveBeenCalled();
   });
-
-  it.each(["back", "close"] as const)(
-    "dismisses the remaining refund choices with %s without initiating a refund",
-    async (action) => {
-      let fail = false;
-      const getBillBalance = vi.fn(async (billId: string) => {
-        if (fail) throw {};
-        return overpaidBy(billId, "0.00");
-      });
-      const { el } = await mountFinish({
-        finishTable: vi
-          .fn()
-          .mockRejectedValueOnce(refusal())
-          .mockResolvedValue(closedOverpaid(["wo-4", "5.50"])),
-        getBillBalance,
-      });
-      await openFinish(el);
-      fail = true;
-      const read = getBillBalance.mock.calls.length;
-      await choose(el, true);
-      const choice = el.shadowRoot!.querySelector<HTMLElement>("[data-finish-refund]")!;
-      const dialog = choice.closest("wt-dialog")!;
-      expect(dialog).not.toBeNull();
-      if (action === "close") emit(dialog, "wt-close");
-      else await userEvent.click(dialog.querySelector<HTMLElement>('[slot="cancel"]')!);
-      await flush(el, 6);
-      expect(el.shadowRoot!.querySelector("[data-finish-refund]")).toBeNull();
-      expect(tableOrder(el)).toBeNull();
-      expect(getBillBalance.mock.calls.slice(read).map(([id]) => id)).toEqual(["wo-4"]);
-      expect(refundWindow(el)).toBeNull();
-      expect(api.refundBillPayment).not.toHaveBeenCalled();
-    },
-  );
 
   for (const locale of ["en", "es"] as const)
     for (const theme of ["light", "dark"] as const)
@@ -4312,15 +4522,16 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
           const documentBackground = document.documentElement.style.background;
           await page.viewport(width, 844);
           try {
+            const pair = emptyPair();
             const rows = [dish(), dish("line-2", "wo-check")];
             const finish = vi
               .fn()
               .mockRejectedValueOnce(refusal(rows))
               .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-              .mockResolvedValue(closedOverpaid(["wo-4", "5.50"], ["wo-check", "5.50"]));
+              .mockImplementation(pair.remove);
             const { el, host } = await mountFinish({
               finishTable: finish,
-              getBillBalance: balances(),
+              ...pair.reads,
             });
             host.setAttribute("data-theme", theme);
             document.body.style.background = getComputedStyle(host).backgroundColor;
@@ -4372,20 +4583,14 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
             });
             emit(approval(el)!, "override-confirm", { personId: "m1", pin: "7777" });
             await flush(el, 10);
-            expect([...el.shadowRoot!.querySelectorAll("[data-finish-refund]")]).toHaveLength(2);
-            const chooser = el
-              .shadowRoot!.querySelector("[data-finish-refund]")!
-              .closest("wt-dialog")!;
-            await expectNoA11yViolations(chooser);
-            for (const button of chooser.querySelectorAll<HTMLElementTagNameMap["wt-button"]>(
-              "wt-button",
-            )) {
-              const bounds = button.shadowRoot!.querySelector("button")!.getBoundingClientRect();
-              expect(bounds.left).toBeGreaterThanOrEqual(0);
-              expect(bounds.right).toBeLessThanOrEqual(width);
-            }
+            expect(tableOrder(el)?.orderId).toBe("wo-4");
+            expect(refundWindow(el)?.suggested).toBe("5.50");
+            await slidIn(slideOf(refundWindow(el)!).sheet);
+            await expectNoA11yViolations(refundWindow(el)!);
+            const refund = refundWindow(el)!.shadowRoot!.querySelector("[data-refund-continue]")!;
+            expect(refund.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
             await page.screenshot({
-              path: `__screenshots__/a773-finish-app/refund-bills-${locale}-${theme}-${width}.png`,
+              path: `__screenshots__/a773-finish-app/refund-${locale}-${theme}-${width}.png`,
             });
           } finally {
             setLocale("en");

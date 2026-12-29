@@ -16,12 +16,10 @@ import { staffPresentationName } from "@waitron/menu";
 import {
   AppError,
   centsToDecimal,
-  compareDecimal,
   decimal,
   decimalToThousandths,
   thousandthsToDecimal,
   stringToThousandths,
-  type Decimal,
   type ErrorCode,
 } from "@waitron/shared";
 import {
@@ -41,14 +39,10 @@ import {
 import { cancellationShares, type MenuRegroup } from "./working-order-removal.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { reopenBill } from "./bill-reopen.js";
-import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
-import { readBillBalance } from "./bill-balance.js";
-import { closeSettledReopenedBill } from "./bill-reopen-close.js";
-import { readListedCorrection, type ClosingCorrection } from "./refund-receipt-way.js";
-import { closedBillMoney } from "./closed-bill-money.js";
+import { afterStaffChange } from "./after-staff-change.js";
 import type { TillSaleDeps } from "./working-order-context.js";
-import type { OriginConfig, TradingContext } from "./trading-context.js";
-import { invalid, ZERO } from "./bill-allocation.js";
+import type { OriginConfig } from "./trading-context.js";
+import { invalid } from "./bill-allocation.js";
 import { readBillFigures, refuseBillHoldingMoney } from "./bill-payment-rows.js";
 import { readBillAdvances, refuseBelowAdvances } from "./bill-advances.js";
 import { reopenedMoneyAt } from "./reopened-bill-money.js";
@@ -78,7 +72,7 @@ export interface FinishCancellation {
   expectedBillRevision: number;
   expectedContext: CancellationContext;
   preparationStarted?: boolean;
-  refundHandoff?: boolean;
+  removeCharge?: boolean;
   reasonId?: string;
   note?: string;
 }
@@ -93,15 +87,7 @@ export type FinishPartyArgs = Parameters<typeof finishTable>[1] & {
   reopen?: { deps: TillSaleDeps; sessionId: string; sameDay: "payment.take" };
 };
 
-export interface FinishRefund {
-  billId: string;
-  overpaid: string;
-  receiptListed?: Omit<ClosingCorrection, "way" | "recipient">;
-}
-
-/** `open` when a bill comes to less than its payments on account and what was already given back: it
- * stays reopened until its refund closes it, and the table open until Finish is asked again. */
-export type FinishPartyAnswer = { state: "closed" | "open"; refunds?: FinishRefund[] };
+export type FinishPartyAnswer = { state: "closed" } | { state: "open"; changedBillIds: string[] };
 
 export async function finishPartyService(
   tx: Transaction,
@@ -187,7 +173,7 @@ async function finish(
   await checkFreeItemPairing(
     tx,
     dishes,
-    new Set(requested.filter((item) => item.refundHandoff === true).map((item) => item.lineId)),
+    new Set(requested.filter((item) => item.removeCharge === true).map((item) => item.lineId)),
   );
   for (const dish of dishes) {
     const item = byLine.get(dish.lineId)!;
@@ -202,7 +188,7 @@ async function finish(
   const reopened = new Map<string, UnservedDish[]>();
   for (const dish of dishes) {
     const item = byLine.get(dish.lineId)!;
-    if (item.refundHandoff !== true) continue;
+    if (item.removeCharge !== true) continue;
     reopened.set(dish.billId, [...(reopened.get(dish.billId) ?? []), dish]);
   }
   const reopening = reopened.size === 0 ? undefined : deviceReopening(cfg, args);
@@ -244,6 +230,7 @@ async function finish(
     dish: UnservedDish,
     outcome: "keep_charge" | "remove_charge",
     menuRegroup?: MenuRegroup,
+    reopeningApprover?: string | null,
   ) => {
     const item = byLine.get(dish.lineId)!;
     const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, dish.billId));
@@ -269,18 +256,19 @@ async function finish(
       },
       args.operatorId,
       attendance,
-      { fallbackLocale, menuRegroup },
+      { fallbackLocale, menuRegroup, reopeningApprover },
     );
   };
   for (const dish of dishes)
-    if (byLine.get(dish.lineId)!.refundHandoff !== true) await cancel(dish, "keep_charge");
-  const refunds: FinishRefund[] = [];
-  const waiting = new Map<string, Decimal>();
+    if (byLine.get(dish.lineId)!.removeCharge !== true) await cancel(dish, "keep_charge");
+  for (const quote of args.expectedRefunds ?? []) {
+    if (!reopened.has(quote.billId)) throw refused();
+  }
   if (reopening !== undefined) {
     const { deps, sessionId, sameDay, cfg: deviceCfg } = reopening;
     for (const [billId, ticked] of reopened) {
       const [bill] = await tx.select().from(workingOrders).where(eq(workingOrders.id, billId));
-      await reopenBill(
+      const { authorizedBy } = await reopenBill(
         tx,
         deps,
         deviceCfg,
@@ -295,75 +283,34 @@ async function finish(
         billId,
         ticked.map((d) => [{ id: d.lineId, quantity: stringToThousandths(d.quantity) }]),
       );
-      for (const [i, dish] of ticked.entries()) await cancel(dish, "remove_charge", shares?.[i]);
-      const { overpaid, waits } = await readFinishMoney(tx, deps, deviceCfg, billId);
-      if (waits || (overpaid > 0 && (await bookingCanGoBack(tx, billId))))
-        waiting.set(billId, centsToDecimal(overpaid));
-      // A discount that no longer holds is written as the preview priced it, not refused: a
-      // broken-up menu's own goes, and an amount is cut down to what is left.
-      else await closeSettledReopenedBill(tx, deps, deviceCfg, billId, args.operatorId, false);
-    }
-    const money = await closedBillMoney(tx, [...reopened.keys()]);
-    for (const billId of reopened.keys()) {
-      const left = waiting.get(billId);
-      if (left !== undefined) {
-        refunds.push({ billId, overpaid: left });
-        continue;
+      for (const [i, dish] of ticked.entries())
+        await cancel(dish, "remove_charge", shares?.[i], authorizedBy);
+      const overpaid = await readFinishMoney(tx, billId);
+      await afterStaffChange(tx, deps, deviceCfg, billId);
+      for (const quote of args.expectedRefunds ?? []) {
+        if (quote.billId === billId && quote.overpaid !== centsToDecimal(overpaid)) throw refused();
       }
-      const owed = money.get(billId)?.owed ?? 0;
-      if (owed > 0) throw new AppError("party.bill_outstanding", { partyId: args.partyId });
-      if (owed >= 0) continue;
-      const receiptListed = await readListedCorrection(tx, billId);
-      refunds.push({
-        billId,
-        overpaid: centsToDecimal(-owed),
-        ...(receiptListed && { receiptListed }),
-      });
     }
+    return { state: "open", changedBillIds: [...reopened.keys()] };
   }
-  for (const quote of args.expectedRefunds ?? []) {
-    const actual = refunds.find(({ billId }) => billId === quote.billId)?.overpaid ?? "0.00";
-    if (!reopened.has(quote.billId) || actual !== quote.overpaid) throw refused();
-  }
-  if (waiting.size > 0) return { state: "open", refunds };
-  const closed = await finishTable(
+  return finishTable(
     tx,
     { ...args, expectedPartyRevision: await partyRevision(tx, args.partyId) },
     attendance === undefined ? undefined : { recorder: attendance.recorder },
   );
-  return refunds.length === 0 ? closed : { ...closed, refunds };
 }
 
 function deviceReopening(cfg: OriginConfig, args: FinishPartyArgs) {
   const { origin } = cfg;
-  if (args.reopen === undefined || origin.source !== "device") throw invalid("refundHandoff");
+  if (args.reopen === undefined || origin.source !== "device") throw invalid("removeCharge");
   return { ...args.reopen, cfg: { ...cfg, origin } };
 }
 
-/** Whether any of a booking's payment on the reopened bill `billId` can still go back, which its
- * close would end. */
-async function bookingCanGoBack(tx: Transaction, billId: string): Promise<boolean> {
-  const { payments } = await readBillBalance(tx, billId, { now: null });
-  return payments.some(
-    ({ method, refundable }) =>
-      method === "booking_advance" && compareDecimal(refundable.applied, ZERO) > 0,
-  );
-}
-
-/** What the reopened bill `billId` is overpaid once its dishes are off, in cents, and whether it waits
- * for that refund: worth less than its payments on account and what was already given back, it cannot
- * close first. Refuses `advance.exceeds_bill`, and `bill.dish_holds_goodwill` as its close would. */
-export async function readFinishMoney(
-  tx: Transaction,
-  deps: TillSaleDeps,
-  cfg: TradingContext,
-  billId: string,
-): Promise<{ overpaid: number; waits: boolean }> {
+export async function readFinishMoney(tx: Transaction, billId: string): Promise<number> {
   await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
   const { due } = await readBillFigures(tx, billId, await readBillAdvances(tx, [billId]));
   const money = (await reopenedMoneyAt(tx, billId, due))!;
-  await refuseGoodwillGivenAway(tx, deps, cfg, billId);
-  return { overpaid: -money.owed, waits: money.due < 0 };
+  return -money.owed;
 }
 
 // Regrouping can dissolve a paid menu before the last dish comes back.
@@ -407,6 +354,9 @@ export async function needsFinishPreview(tx: Transaction, billId: string): Promi
     )
     .limit(1);
   if (discounted) return true;
+  // Only the box can price the selection against the part a booking must still cover.
+  const advances = await readBillAdvances(tx, [billId]);
+  if ([...advances.payments.values()].some((payment) => payment.keptPart)) return true;
   // A free dish's filed share reduces the paid dish's share, not its price on reopening.
   const { free } = await readShareHolders(tx, billId, sale.id);
   return free.length > 0;

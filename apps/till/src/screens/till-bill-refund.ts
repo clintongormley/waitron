@@ -258,11 +258,7 @@ export function renderBillRefunding(view: {
       : undefined;
   const bill = billLabel
     ? fill(
-        t(
-          open.surface === "table" || open.found?.table
-            ? "bill_refund.table_bill"
-            : "bill_refund.named_counter_order",
-        ),
+        t(open.surface === "table" ? "bill_refund.table_bill" : "bill_refund.named_counter_order"),
         {
           bill: billLabel,
         },
@@ -356,11 +352,10 @@ export interface RefundHost {
   billPayingNow(id: number): BillPaying | null;
   closeBillPaying(): void;
   holdingReload<T>(work: () => Promise<T>): Promise<T>;
-  refundClosed(id: string, payId: number | undefined, left: BillBalance | null): Promise<boolean>;
+  refundClosed(id: string, payId: number | undefined, left: BillBalance | null): Promise<void>;
   /** With `showDocument`, closing that document starts the sale. */
   newSaleAfterSettled(showDocument?: () => void): Promise<void>;
   showDocument(billId: string, ticket: TillSaleResult, document: SettlementDocument): void;
-  /** Says it on Finish table's list of bills left, else in a page message a new sale leaves up. */
   say(message: string): object;
   unsay(said: object | undefined): void;
   refreshCounter(): void;
@@ -376,6 +371,11 @@ export class BillRefunds {
 
   #openingBillRefund?: () => boolean;
   #billRefunds = 0;
+  #completing?: BillRefunding;
+
+  completing(billId: string | undefined): boolean {
+    return this.#completing !== undefined && this.#completing.billId === billId;
+  }
   /** The last refund sent that no result answered, which the same refund resends under its id. */
   #unansweredRefund: RefundSubmission | null = null;
   /** Counts sends: an earlier one answered late never changes {@link #unansweredRefund}. */
@@ -659,7 +659,7 @@ export class BillRefunds {
     const open = this.app.billRefunding!;
     const balance = refundBalance(open, this.app.billPaying);
     this.#unansweredRefund = stillUnanswered(this.#unansweredRefund, balance);
-    if (!balance || balance.cancelled || !(owing(balance) || open.found?.receiptListed)) return;
+    if (!balance || balance.cancelled || !owing(balance)) return;
     const api = this.actions.api;
     const read = () => readInvoiceDeliveryOptions(api, open.billId);
     const deliveryOptions = (await read()) ?? (this.#billRefundingNow(id) && (await read()));
@@ -760,7 +760,16 @@ export class BillRefunds {
         if (result.refund.state !== "completed" || parts.length === 1) {
           if (part.request.drawer && result.refund.state === "completed")
             rememberRefundDrawer(part.request.drawer);
-          await this.#onRefunded(open, now, result, returned, part.request.split);
+          // Switching bills before delivery answers would hide an unprinted corrected receipt.
+          this.#completing = open;
+          try {
+            await this.#onRefunded(open, now, result, returned, part.request.split);
+          } finally {
+            if (this.#completing === open) {
+              this.#completing = undefined;
+              this.app.element.requestUpdate();
+            }
+          }
           return;
         }
         returned = moneyPlus(returned, result.refund.appliedAmount);
@@ -861,7 +870,7 @@ export class BillRefunds {
     returned: string,
     split?: true,
   ): Promise<void> {
-    if ((open.found?.table || open.fromFinish) && result.refund.state === "failed") {
+    if (open.fromFinish && result.refund.state === "failed") {
       this.closeRefundApprovers();
       this.app.navigation.retirePayChild("refund-approval");
       const text = refundedText(refundNoticeOf(open, result));
@@ -882,8 +891,7 @@ export class BillRefunds {
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
     const did = refundedText(refunded);
-    const unsent = (closes?: Promise<boolean>) =>
-      undeliveredDocument(open, prior, delivered, did, this.app, this.actions, closes);
+    const unsent = () => undeliveredDocument(open, prior, delivered, did, this.app, this.actions);
     const current = open.live?.current ?? paying?.openingRefund;
     if (paying !== null && !paying.openingRefund)
       this.app.billPaying = { ...paying, balance: result.balance, taken: null, refunded };
@@ -896,9 +904,7 @@ export class BillRefunds {
         this.app.navigation.retireCounterPayments();
         this.app.closeBillPaying();
       }
-      const said = open.found?.table ? this.app.say(did) : undefined;
       const { show, why } = await unsent();
-      if (show) this.app.unsay(said);
       const sale = this.app.hasLeftCounterOrder(open.billId, open.visit)
         ? show?.()
         : this.app.newSaleAfterSettled(show && (() => show(true)));
@@ -912,14 +918,14 @@ export class BillRefunds {
     const listClosed =
       paying !== null && !paying.openingRefund && this.app.billPayingNow(paying.id) === null;
     const balance = listClosed ? null : result.balance;
-    const closes = this.app.refundClosed(open.billId, open.payId, balance);
+    const refresh = this.app.refundClosed(open.billId, open.payId, balance);
     const said = listClosed ? this.app.say(did) : undefined;
-    const { show, why } = await unsent(closes);
+    const { show, why, moved } = await unsent();
     if (show) this.app.unsay(said);
     if (show) return show();
-    const closed = await closes;
-    if (session !== this.actions.operatorSession || (!why && !closed)) return;
-    this.app.say(listClosed || closed ? [did, why].filter(Boolean).join(" ") : why!);
+    await refresh;
+    if (session !== this.actions.operatorSession || !why) return;
+    this.app.say(listClosed || moved ? [did, why].join(" ") : why);
   }
 
   async #onRefundRefused(

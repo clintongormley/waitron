@@ -122,12 +122,7 @@ import { cancelBelowPaidView, paidOn } from "./state/cancel-below-paid.js";
 import { cancelSheetView } from "./widgets/cancel-sheet-view.js";
 import { leavingSheet } from "./widgets/leaving-sheet.js";
 import { focusOutward, takesFocus } from "@waitron/ui/src/tabbable.js";
-import type {
-  Adjusting,
-  CancellingItem,
-  FinishRefunds,
-  FinishingTable,
-} from "./state/bill-windows.js";
+import type { Adjusting, CancellingItem, FinishingTable } from "./state/bill-windows.js";
 import { seatingError, unknownAfterRefusalBeforeRoute } from "./state/sale-refusals.js";
 import { TillApi, isNetworkFailure } from "./api/client.js";
 import { eventElement } from "./event-element.js";
@@ -752,7 +747,6 @@ export class TillApp extends TillStartup {
     this.#tableAllergy.stop();
     this.#tableAllergy.close();
     this.#finishTable.closeFinishTable();
-    this.#finishTable.closeFinishRefunds();
     this.#tableServiceActions.disconnect();
     this.#deviceSettings.closeZones();
     this.deviceSettingsOpen = false;
@@ -1939,7 +1933,6 @@ export class TillApp extends TillStartup {
   @state() private cancellingItem: CancellingItem | null = null;
   #cancelItems = 0;
   @state() private finishingTable: FinishingTable | null = null;
-  @state() private finishRefunds: FinishRefunds | null = null;
   #cancelItemRead?: CancellationOpening;
   /** The people who can approve the adjustment being confirmed; set, their PIN prompt is open. */
   @state() private adjustApprovers?: StaffMember[];
@@ -2385,7 +2378,10 @@ export class TillApp extends TillStartup {
       },
       closeRefundFromHistory: () => this.#refunds.closeBillRefunding(true),
       closeRefundApprovalFromHistory: () => this.#refunds.closeRefundApprovers(true),
-      closePayReceipt: (next, done) => this.#settlement.close(next, done),
+      closePayReceipt: (next, done) => {
+        if (typeof next === "string") this.#finishTable.payNextChosen();
+        this.#settlement.close(next, done);
+      },
       counterPaidOpen: () => this.#counterPaid.view() !== undefined,
       closeFoundDocument: () => this.#opening.clearFoundDocument(),
     },
@@ -2624,7 +2620,12 @@ export class TillApp extends TillStartup {
       this.payEquipmentErrors = {};
     }
     this.#paySheetWasOpen = sheetOpen;
-    this.#finishTable.sync();
+    this.#finishTable.sync(
+      this.billPaying !== null ||
+        this.billRefunding !== null ||
+        this.#refunds.completing(this.activeTabId) ||
+        this.settlementDocument != null,
+    );
     if (
       this.cancellingItem !== null &&
       !this.#itemCancellation.cancellationCurrent(this.cancellingItem)
@@ -4290,10 +4291,7 @@ export class TillApp extends TillStartup {
         app.result = ticket;
         app.#showTicket(billId, true, document);
       },
-      say: (message) =>
-        app.finishRefunds
-          ? (app.finishRefunds = { ...app.finishRefunds, refunded: message })
-          : (app.nfcNotice = { message, tone: "info", stays: true }),
+      say: (message) => (app.nfcNotice = { message, tone: "info", stays: true }),
       unsay: (said) => app.nfcNotice === said && (app.nfcNotice = null),
       rereadPayingOrder: app.#paymentChecks.rereadPayingOrder.bind(app.#paymentChecks),
 
@@ -4320,9 +4318,9 @@ export class TillApp extends TillStartup {
       openReceipt: (open, saleId) =>
         app.#requestLeave(() => app.#opening.openReceiptFromPay(open, saleId)),
       refundClosed: (id, payId, balance) => {
-        const closes = app.#finishTable.refundClosed(id, balance && app.refundedOn?.notice);
+        const refresh = app.#finishTable.refundClosed(id, balance && app.refundedOn?.notice);
         app.#closeWithoutPaying.refundClosed(payId, balance);
-        return closes;
+        return refresh;
       },
       refreshCounter: () => app.#counterBillBalance.refresh(),
       rereadBillPaying: (id, billId) => app.#payResults.rereadBillPaying(id, billId),
@@ -4822,12 +4820,6 @@ export class TillApp extends TillStartup {
         return app.#operatorSession;
       },
       orderVisit: () => app.#orderVisit,
-      get tenderRefundSession() {
-        return app.#opening.session;
-      },
-      get itemCancellation() {
-        return app.#itemCancellation;
-      },
       get api() {
         return app.api;
       },
@@ -4837,7 +4829,6 @@ export class TillApp extends TillStartup {
       get activeTabId() {
         return app.activeTabId;
       },
-      activeTabKey: () => app.activeTabKey,
       get orderParty() {
         return app.orderParty;
       },
@@ -4848,18 +4839,11 @@ export class TillApp extends TillStartup {
       get finishingTable() {
         return app.finishingTable;
       },
-      get finishRefunds() {
-        return app.finishRefunds;
-      },
-      billRefundOpen: () => app.billRefunding !== null,
       get renderRoot() {
         return app.renderRoot;
       },
       set finishingTable(value) {
         app.finishingTable = value;
-      },
-      set finishRefunds(value) {
-        app.finishRefunds = value;
       },
       set finishRefused(value: boolean) {
         app.finishRefused = value;
@@ -4871,15 +4855,16 @@ export class TillApp extends TillStartup {
       update: () => app.requestUpdate(),
       requestLeave: (proceed) => app.#requestLeave(proceed),
       switchBill: async (id) => {
-        if (await app.#billNavigation.switchToBill(id)) await app.#tableReads.loadTabLines();
+        if (await app.#billNavigation.switchToBill(id))
+          await Promise.all([app.#tableReads.loadTabLines(), app.#tableReads.loadBillBalance()]);
       },
-      refund: (excess, finish) =>
+      refund: (excess, options) =>
         app.#refunds.openRefund(
           excess,
-          finish && app.activeTabId !== undefined
+          options?.finish && app.activeTabId !== undefined
             ? { surface: "table", billId: app.activeTabId, visit: app.#orderVisit }
             : undefined,
-          { finish },
+          options,
         ),
       keepTip: (ask) => app.#onKeepAsTip(ask),
       rereadParty: () => app.#tableReads.retakePartyFromFloor(),
@@ -4896,12 +4881,8 @@ export class TillApp extends TillStartup {
       onTableClosed: (partyId, visit, sent) => app.#tableChecks.onTableClosed(partyId, visit, sent),
       rereadAmounts: (orderId, visit) => app.#tableReads.rereadAmounts(orderId, visit),
       loadPartyBills: () => app.#tableReads.loadPartyBills(),
-      paymentBillLabel: (billId) => app.#paymentBillLabel(billId),
-      refundMethodAllowed: (row) => app.#refundMethodAllowed(row),
       resend: (send, signal, live) => app.#box.resend(send, signal, live),
       refreshAfterWrite: (list, key) => app.#refreshAfterWrite(list, key),
-      openFoundRefund: (excess, order, current) =>
-        app.#refunds.openRefund(excess, order, { stillCurrent: current, most: excess }),
     };
     return {
       finish: new FinishTable(host),
@@ -5332,9 +5313,9 @@ export class TillApp extends TillStartup {
     );
   }
 
-  async #onKeepAsTip(ask: KeepAsTipAsk): Promise<boolean> {
+  async #onKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
     const billId = this.activeTabId;
-    if (billId === undefined) return false;
+    if (billId === undefined) return;
     const visit = this.#orderVisit;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
     this.overpaidBusy = true;
@@ -5357,7 +5338,6 @@ export class TillApp extends TillStartup {
     if (kept?.status === "settled") void this.#documentDelivery.printOwedReceipt(billId);
     if (!this.#tableChecks.hasLeftOrder(billId, visit))
       await this.#tableReads.rereadAmounts(billId, visit, kept);
-    return kept?.status === "settled";
   }
 
   async #onCounterKeepAsTip(ask: KeepAsTipAsk): Promise<void> {
@@ -6367,7 +6347,7 @@ export class TillApp extends TillStartup {
         @choose-bill-invoice=${(event: Event) => this.#invoiceRecipient.chooseTable(event)}
         @refund-excess=${(event: CustomEvent<BillRefundRefusal>) => this.#finishActions.refund(event.detail)}
         @table-give-back=${(event: CustomEvent<{ excess: string | null }>) => (this.activeTabId === undefined ? undefined : void this.#refunds.openRefund(event.detail.excess, { surface: "table", billId: this.activeTabId, visit: this.#orderVisit }))}
-        @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#finishTable.keepFromBill(event.detail)}
+        @keep-as-tip=${(event: CustomEvent<KeepAsTipAsk>) => void this.#onKeepAsTip(event.detail)}
         @counter-bill-pay=${(event: Event) => void this.#counterBillPay.onCounterBillPay(event, false, tenderAgreement(event))}
         @counter-balance-retry=${() => this.#counterBillBalance.retry()}
         @counter-give-back=${(event: CustomEvent<{ excess: string | null }>) => this.viewOptions.refundCounter(event.detail.excess)}

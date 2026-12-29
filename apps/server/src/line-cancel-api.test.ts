@@ -338,6 +338,9 @@ describe("the public cancellation read and command", () => {
     expect(
       await venue.db.select().from(workingOrderLines).where(eq(workingOrderLines.id, line!.id)),
     ).toEqual([]);
+    const after = await frozen();
+    expect(after.bills.find((bill) => bill.id === id)?.status).toBe("abandoned");
+    expect(after.sales.filter((sale) => sale.workingOrderId === id)).toEqual([]);
     const wrong = await send(
       venue.app,
       venue.cookie.staff,
@@ -918,6 +921,46 @@ describe("the public cancellation read and command", () => {
     ).toBe("2026-01-01T00:00:00.000Z");
     expect(await frozen()).toEqual(before);
   });
+
+  it.each(["groups", "finish"])(
+    "lets staff replace the wrong first dish or finish the seated table: %s",
+    async (action) => {
+      const p = await fixture("fire");
+      expect((await post(p, await bodyFor(p))).status).toBe(200);
+      const last = { ...p, parent: p.water };
+      const body = await bodyFor(last, { quantity: "1" });
+      const answer = await post(last, body);
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      const after = await frozen();
+      expect(after.sales.filter((sale) => sale.workingOrderId === p.billId)).toEqual([]);
+      expect(await post(last, body)).toEqual(answer);
+      const party = after.parties.find((row) => row.id === p.partyId)!;
+      const edit = await readBillEditState(venue.db, p.billId);
+      const result = await send(
+        venue.app,
+        venue.cookie.staff,
+        "POST",
+        `/api/parties/${p.partyId}/${action}`,
+        {
+          expectedPartyRevision: party.revision,
+          ...(action === "finish"
+            ? { expectedEdits: [edit] }
+            : {
+                expectedEdit: edit,
+                submissionId: randomUUID(),
+                groups: [
+                  { lines: [{ menuItemId: venue.item("Water"), quantity: "1" }], release: "fire" },
+                ],
+              }),
+        },
+      );
+      expect(result.status, JSON.stringify(result.json)).toBe(200);
+      expect(party.state).toBe("open");
+      if (action === "groups") expect(await rowsOf(venue, p.billId)).toHaveLength(1);
+      else
+        expect((await frozen()).parties.find((row) => row.id === p.partyId)?.state).toBe("closed");
+    },
+  );
 
   it("cancels an unpaid dish once and replays after its bill row has gone", async () => {
     const p = await fixture();

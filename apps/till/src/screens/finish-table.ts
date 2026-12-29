@@ -2,48 +2,35 @@ import type { TableServiceActions } from "./table-service-actions.js";
 import type { CurrentOrders } from "../api/kitchen-api.js";
 import type { CancelCreditHost } from "./cancel-credit.js";
 import { serveAtFinish } from "./serve-at-finish.js";
-import { dishRefund, finishWaitsOn, menuPricing, refundBudget } from "./finish-table-pricing.js";
+import { dishRefund, finishWaitsOn, menuPricing } from "./finish-table-pricing.js";
 import { finishRightLacking } from "./finish-right-lacking.js";
 import { failedTillRead } from "../state/first-read.js";
-import { paidTableFoot } from "./table-order-foot-options.js";
 import { html, nothing, type TemplateResult } from "lit";
 import { leavingSheet } from "../widgets/leaving-sheet.js";
-import { MONEY_SCALE, compareDecimal, decimal, subtractDecimal, toScale } from "@waitron/shared";
+import { MONEY_SCALE, compareDecimal, decimal, toScale } from "@waitron/shared";
 import { isNetworkFailure, type TillApi } from "../api/client.js";
-import type { FinishTableAnswer, UnservedDish } from "../api/finish-table-types.js";
+import type { UnservedDish } from "../api/finish-table-types.js";
 import type { PartyBill, TableParty } from "../api/floor-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { KeepAsTipAsk } from "../api/payments-api.js";
-import type { RefundableTender } from "../api/tender-refund-types.js";
-import type { BuiltInScreen } from "../built-in-screens.js";
 import { finishFreeItems } from "../finish-free-items.js";
 import { codeMessage, refusalForDisplay, freeItemAtFinishMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { t } from "../i18n/t.js";
-import { billNumberLabel, owing, overpaidOf, shownBills } from "../state/bill-state.js";
+import { billNumberLabel, owing, overpaidOf, shownBills, stillToPay } from "../state/bill-state.js";
 import { isPaymentsReceived, isTakePaymentRefusal } from "../state/bill-payment.js";
-import type {
-  BillComposition,
-  FinishRefunds,
-  FinishingTable,
-  FinishRight,
-  Sent,
-} from "../state/bill-windows.js";
+import type { BillComposition, FinishingTable, FinishRight, Sent } from "../state/bill-windows.js";
 import type { CounterError } from "../state/counter-error.js";
 import { DRAFT_REFUSALS, limited, TABLE_REQUEST_LIMIT_MS } from "../state/draft-sync.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
 import { isPartyOutOfDate } from "../state/refusal-errors.js";
-import type { TenderRefundSession } from "../state/tender-refund.js";
 import type { RefreshList } from "../state/till-app-types.js";
-import type { PayingOrder } from "../state/table-pay-quote.js";
 import { sameFinishContext, type ReadBills } from "../till-app-helpers.js";
 import { refusalField } from "../state/adjustment-refusal-field.js";
 import type { FinishTableChoice } from "../widgets/finish-table-dialog.js";
 import { afterApproverRefused } from "../widgets/supervisor-override-dialog.js";
 import { refundedText, type RefundNotice } from "../widgets/payment-taken.js";
-import type { ItemCancellation } from "./item-cancellation.js";
 import { finishOverpaidBlocks, finishOverpaidSheet } from "../widgets/finish-overpaid-sheet.js";
-import { finishRefundList } from "../widgets/finish-refund-list.js";
 import {
   type Undelivered,
   closePaidBills,
@@ -52,6 +39,7 @@ import {
   paidOpenBills,
   readBalances,
   sayUndelivered,
+  showChangedBill,
 } from "./finish-paid-bills.js";
 import type { TillApp } from "../till-app.js";
 
@@ -64,18 +52,11 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
   orderVisit(): number;
   readonly isConnected: boolean;
   readonly activeTabId: string | undefined;
-  activeTabKey(): BuiltInScreen | undefined;
   readonly orderParty: TableParty | null;
   readonly partyBills: readonly PartyBill[];
   settlementOnTable(): boolean;
-  readonly tenderRefundSession: TenderRefundSession | undefined;
-  readonly itemCancellation: Pick<
-    ItemCancellation,
-    "cancellationTenders" | "cancellationPaymentAvailable"
-  >;
   readonly renderRoot: HTMLElement | DocumentFragment;
   finishingTable: FinishingTable | null;
-  finishRefunds: FinishRefunds | null;
   set finishRefused(value: boolean);
   set errorKey(value: CounterError | undefined);
   readError(): CounterError | undefined;
@@ -85,8 +66,8 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
   update(): void;
   requestLeave(proceed: () => void | Promise<void>): void;
   switchBill(billId: string): Promise<void>;
-  refund(excess: string, finish?: true): Promise<true | void>;
-  keepTip(ask: KeepAsTipAsk): Promise<boolean>;
+  refund(excess: string, options?: { finish?: true; most?: string }): Promise<true | void>;
+  keepTip(ask: KeepAsTipAsk): Promise<void>;
   rereadParty(): Promise<boolean>;
   finishCurrent(composition: BillComposition): boolean;
   billComposition(billIds: string[]): BillComposition | null;
@@ -97,17 +78,12 @@ export interface FinishTableHost extends Pick<CancelCreditHost, "partyRequest"> 
   onTableClosed(partyId: string, visit: number, sent: Sent): Promise<void>;
   rereadAmounts(orderId: string, visit: number): Promise<void>;
   loadPartyBills(): Promise<ReadBills>;
-  paymentBillLabel(billId: string): string | undefined;
-  refundMethodAllowed(row: RefundableTender): boolean;
   resend<T>(
     send: (signal: AbortSignal) => Promise<T>,
     signal: AbortSignal,
     live: () => boolean,
   ): Promise<T>;
   refreshAfterWrite(list: RefreshList, key: StringKey): Promise<void>;
-  /** Opens today's refund window on a bill not on screen; true once it is open. */
-  openFoundRefund(excess: string, order: PayingOrder, current: () => boolean): Promise<true | void>;
-  billRefundOpen(): boolean;
 }
 
 interface OverpaidFinish {
@@ -115,8 +91,6 @@ interface OverpaidFinish {
   balances: Awaited<ReturnType<typeof readBalances>>;
   activity?: "reading" | "settling" | "closing";
   refunding: boolean;
-  /** Finish waits only for these bills, so settling the last one finishes the table. */
-  thenFinish?: true;
   /** What the refund just made says, until the next one is asked for. */
   refunded?: string;
   error: string | TemplateResult;
@@ -136,11 +110,35 @@ export class FinishTable {
 
   constructor(private readonly host: FinishTableHost) {}
 
-  sync(): void {
+  #changed?: { context: BillComposition; ids: string[]; paid?: string };
+
+  payNextChosen(): void {
+    // Pay Bill N reads the bills before switching. Do not start a second switch in that gap.
+    if (this.#changed && this.host.activeTabId) this.#changed.paid = this.host.activeTabId;
+  }
+
+  sync(paymentOpen: boolean): void {
+    const changed = this.#changed;
+    if (changed) {
+      const active = this.host.activeTabId;
+      if (!this.#overpaidCurrent(changed) || !active || !changed.ids.includes(active))
+        this.#changed = undefined;
+      else if (
+        active !== changed.paid &&
+        !paymentOpen &&
+        !this.#overpaid &&
+        !this.host.finishingTable &&
+        this.host.partyBills.some((b) => b.workingOrderId === active && b.status === "settled")
+      ) {
+        this.#changed = undefined;
+        const remaining = this.host.partyBills
+          .filter((b) => changed.ids.includes(b.workingOrderId) && stillToPay(b))
+          .map((b) => b.workingOrderId);
+        if (remaining.length) void this.#showChanged(changed.context, remaining);
+      }
+    }
     if (this.#overpaid !== undefined && !this.#overpaidCurrent(this.#overpaid))
       this.#overpaid = undefined;
-    if (this.host.finishRefunds !== null && !this.#finishRefundsCurrent(this.host.finishRefunds))
-      this.closeFinishRefunds();
     if (
       (this.host.finishingTable !== null &&
         !this.host.finishCurrent(this.host.finishingTable.composition)) ||
@@ -184,24 +182,6 @@ export class FinishTable {
     this.#finishOpening?.controller.abort();
     this.#finishOpening = undefined;
     this.host.finishingTable = null;
-  }
-
-  async keepFromBill(ask: KeepAsTipAsk): Promise<void> {
-    const asked = this.host.billComposition([]);
-    if (!(await this.host.keepTip(ask))) return;
-    const screen = this.host.renderRoot.querySelector("till-table-order-screen");
-    if (
-      screen &&
-      asked &&
-      this.host.finishCurrent(asked) &&
-      this.host.orderShowing() &&
-      this.host.readError() === undefined &&
-      this.host.partyBills.some(
-        (bill) => bill.workingOrderId === asked.billId && bill.status === "settled",
-      ) &&
-      paidTableFoot(screen, screen.draftStore ?? null)
-    )
-      await this.onFinishTable();
   }
 
   async onFinishTable(): Promise<void> {
@@ -253,7 +233,12 @@ export class FinishTable {
     if (live()) await this.host.onTableClosed(party.id, asked.visit, asked.sent);
   }
 
-  #overpaidCurrent(open: OverpaidFinish): boolean {
+  async #showChanged(context: BillComposition, ids: string[]) {
+    await showChangedBill(this.host, context, ids);
+    if (ids.length > 1 && this.#overpaidCurrent({ context })) this.#changed = { context, ids };
+  }
+
+  #overpaidCurrent(open: Pick<OverpaidFinish, "context">): boolean {
     const { api, partyId, session, visit } = open.context;
     return (
       this.host.isConnected &&
@@ -314,48 +299,13 @@ export class FinishTable {
       );
   }
 
-  async refundClosed(billId: string, made?: RefundNotice | null): Promise<boolean> {
+  async refundClosed(billId: string, made?: RefundNotice | null): Promise<void> {
     const open = this.#overpaid;
-    if (!open?.refunding || !open.balances.has(billId) || !this.#overpaidCurrent(open))
-      return false;
+    if (!open?.refunding || !open.balances.has(billId) || !this.#overpaidCurrent(open)) return;
     open.refunding = false;
     // The sheet says itself that a refund waits for its card.
     open.refunded = made?.state === "completed" ? refundedText(made) : undefined;
     await this.#refreshOverpaid(open);
-    return this.#finishOnceSettled(open);
-  }
-
-  async #finishOnceSettled(open: OverpaidFinish): Promise<boolean> {
-    if (!open.thenFinish || this.#overpaid !== open || !this.#overpaidCurrent(open)) return false;
-    if (open.retry || open.error !== "" || shownBills(this.host.partyBills).some(finishWaitsOn))
-      return false;
-    if ([...open.balances.values()].some((left) => overpaidOf(left ?? null) !== null)) return false;
-    this.#overpaid = undefined;
-    this.host.update();
-    // A bill still open with nothing over waits for the box to file its correction.
-    if (open.balances.size === 0) await this.onFinishTable();
-    return this.host.orderParty === null;
-  }
-
-  /** Finish took the dishes off and left the table open for the money to go back. Refund opens by
-   * itself only at an amount the box `answered`. */
-  async #refundThenFinish(
-    asked: BillComposition,
-    answered: FinishTableAnswer["refunds"],
-  ): Promise<void> {
-    const open = { ...overpaidFinish(asked), refunding: true, thenFinish: true as const };
-    this.#overpaid = open;
-    await this.#readAfterFinishRefused(asked.visit, true);
-    if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
-    await this.#refreshOverpaid(open);
-    if (this.#overpaid !== open) return;
-    const [only, ...others] = open.balances;
-    const excess = overpaidOf(only?.[1] ?? null);
-    const told = answered?.find(({ billId }) => billId === only?.[0])?.overpaid;
-    if (excess !== null && excess === told && others.length === 0 && !open.retry)
-      return this.#settleOverpaid(open, only![0], excess, "refund");
-    open.refunding = false;
-    this.host.update();
   }
 
   async #settleOverpaid(
@@ -382,7 +332,7 @@ export class FinishTable {
     if (this.host.activeTabId === id) {
       if (action === "refund") {
         open.refunding = true;
-        const opened = await this.host.refund(excess, true);
+        const opened = await this.host.refund(excess, { finish: true });
         if (opened && open.refunding) {
           open.activity = undefined;
           this.host.update();
@@ -394,7 +344,6 @@ export class FinishTable {
     if (this.#overpaid !== open || !this.#overpaidCurrent(open)) return;
     open.error = this.#takeError();
     await this.#refreshOverpaid(open);
-    await this.#finishOnceSettled(open);
   }
 
   #takeError(fallback?: string): string {
@@ -528,8 +477,6 @@ export class FinishTable {
     const current = () => this.#finishOpening === opening && this.host.finishCurrent(asked);
     const refunds: Record<string, string> = {};
     const menuBills = new Set<string>();
-    const budgets = new Map<string, ReturnType<typeof decimal>>();
-    let refundAtTill = false;
     const consents = new Map<string, CancellationRead>();
     try {
       for (const dish of observation.dishes) {
@@ -551,33 +498,17 @@ export class FinishTable {
         if (
           consent.alreadyRefunded !== undefined ||
           consent.saleId === undefined ||
-          (!preview && consent.refundValue === undefined) ||
-          this.host.tenderRefundSession === undefined
+          (!preview && consent.refundValue === undefined)
         )
           continue;
-        if (!budgets.has(consent.saleId)) {
-          const { budget, atTill } = await refundBudget(
-            this.host,
-            asked.api,
-            consent,
-            opening.controller.signal,
-          );
-          if (!current()) return;
-          refundAtTill ||= atTill;
-          budgets.set(consent.saleId, budget);
-        }
         if (preview) {
-          if (compareDecimal(budgets.get(consent.saleId)!, decimal("0")) > 0) {
-            menuBills.add(dish.billId);
-            refunds[dish.lineId] = "0.00";
-          }
+          menuBills.add(dish.billId);
+          refunds[dish.lineId] = "0.00";
           continue;
         }
-        const budget = budgets.get(consent.saleId)!;
         const amount = dishRefund(consent, dish);
-        if ([amount, budget].some((money) => compareDecimal(money, decimal("0")) <= 0)) continue;
-        refunds[dish.lineId] = toScale(amount, MONEY_SCALE);
-        budgets.set(consent.saleId, subtractDecimal(budget, amount));
+        if (compareDecimal(amount, decimal("0")) > 0)
+          refunds[dish.lineId] = toScale(amount, MONEY_SCALE);
       }
       if (!current() || !this.host.billCompositionUnchanged(asked)) return;
       this.host.finishingTable = {
@@ -590,7 +521,6 @@ export class FinishTable {
         refunds,
         menuBills: [...menuBills],
         freeItems: finishFreeItems(observation.dishes, consents),
-        refundAtTill,
         reasons: null,
         reasonsLoading: false,
         busy: false,
@@ -668,7 +598,7 @@ export class FinishTable {
           choice.quantity !== dish.quantity ||
           choice.expectedBillRevision !== dish.billRevision ||
           !sameFinishContext(choice.expectedContext, dish.context) ||
-          (choice.refundHandoff === true &&
+          (choice.removeCharge === true &&
             open.refunds[dish.lineId] === undefined &&
             !Object.hasOwn(open.freeItems, dish.lineId))
         );
@@ -718,34 +648,13 @@ export class FinishTable {
       );
       if (!this.host.finishCurrent(asked)) return;
       this.closeFinishTable();
-      if (answer.state === "open")
-        return void (await this.#refundThenFinish(asked, answer.refunds));
-      const bills = (answer.refunds ?? []).map((bill) => ({
-        ...bill,
-        label:
-          this.host.paymentBillLabel(bill.billId) ??
-          open.dishes.find((dish) => dish.billId === bill.billId)?.name ??
-          "",
-      }));
-      await this.host.onTableClosed(asked.partyId, asked.visit, asked.sent);
-      if (
-        bills.length > 0 &&
-        this.host.isConnected &&
-        this.host.api === asked.api &&
-        this.host.operatorSession === asked.session &&
-        this.host.orderParty === null
-      ) {
-        this.host.finishRefunds = {
-          api: asked.api,
-          session: asked.session,
-          visit: this.host.orderVisit(),
-          tab: this.host.activeTabKey(),
-          bills,
-          busy: false,
-          refusal: "",
-        };
-        if (bills.length === 1) await this.#openFinishRefund(bills[0]!);
+      if (answer.state === "open") {
+        this.#changed = undefined;
+        await this.host.rereadAmounts(asked.billId, asked.visit);
+        if (this.host.finishCurrent(asked)) await this.#showChanged(asked, answer.changedBillIds);
+        return;
       }
+      await this.host.onTableClosed(asked.partyId, asked.visit, asked.sent);
     } catch (error) {
       if (!this.host.finishCurrent(asked) || this.host.finishingTable?.composition !== asked)
         return;
@@ -784,7 +693,7 @@ export class FinishTable {
       } else if (
         lacking !== undefined &&
         approver === undefined &&
-        open.command!.cancellations.some((row) => row.refundHandoff)
+        open.command!.cancellations.some((row) => row.removeCharge)
       ) {
         await this.#askFinishApprover(open, [lacking]);
       } else if (
@@ -844,10 +753,6 @@ export class FinishTable {
     }
   }
 
-  closeFinishRefunds(): void {
-    this.host.finishRefunds = null;
-  }
-
   async #askFinishApprover(open: FinishingTable, rights: FinishRight[]): Promise<void> {
     const asked = open.composition;
     const limit = limited(TABLE_REQUEST_LIMIT_MS);
@@ -865,6 +770,7 @@ export class FinishTable {
         ...open,
         busy: false,
         approverRights: rights,
+        allowKeepCharge: open.allowKeepCharge === true || rights.includes("payment.take"),
         approval: { authorizers, error: null },
       };
     } catch {
@@ -873,6 +779,7 @@ export class FinishTable {
           ...open,
           busy: false,
           approverRights: rights,
+          allowKeepCharge: open.allowKeepCharge === true || rights.includes("payment.take"),
           command: open.unconfirmed ? open.command : undefined,
           refusal: codeMessage("server.internal"),
         };
@@ -902,46 +809,8 @@ export class FinishTable {
     );
   }
 
-  #finishRefundsCurrent(open: FinishRefunds): boolean {
-    return (
-      this.host.isConnected &&
-      this.host.api === open.api &&
-      this.host.operatorSession === open.session &&
-      this.host.orderVisit() === open.visit &&
-      this.host.activeTabKey() === open.tab &&
-      this.host.orderParty === null
-    );
-  }
-
-  async #openFinishRefund(bill: FinishRefunds["bills"][number]): Promise<void> {
-    const open = this.host.finishRefunds;
-    if (open === null || open.busy || !this.#finishRefundsCurrent(open)) return;
-    this.host.finishRefunds = { ...open, busy: true, refusal: "" };
-    this.host.errorKey = undefined;
-    const opened = await this.host.openFoundRefund(
-      bill.overpaid,
-      {
-        surface: "counter",
-        billId: bill.billId,
-        visit: open.session,
-        printed: true,
-        found: { ...bill, expectedEdit: null, table: true },
-      },
-      () => this.#finishRefundsCurrent(open),
-    );
-    if (this.host.finishRefunds === null || !this.#finishRefundsCurrent(open)) return;
-    const bills = open.bills.filter((row) => row.billId !== bill.billId);
-    const refusal = this.#takeError("server.internal");
-    this.host.finishRefunds = opened
-      ? bills.length === 0
-        ? null
-        : { ...open, bills, busy: false, refusal: "", refunded: undefined }
-      : { ...open, busy: false, refusal };
-  }
-
   render(): TemplateResult | typeof nothing {
     const open = this.host.finishingTable;
-    const handoff = this.host.finishRefunds;
     const serving =
       open &&
       serveAtFinish(this.host, open, (error) => this.#changedTable(open.composition, error));
@@ -961,7 +830,6 @@ export class FinishTable {
             .freeItems=${open.freeItems}
             .allowKeepCharge=${open.allowKeepCharge === true}
             .bills=${this.host.partyBills}
-            .refundAtTill=${open.refundAtTill}
             .reasons=${open.reasons}
             .defaultReasonId=${open.reasons?.find((reason) => reason.startsFinishTable)?.id ?? ""}
             .reasonsLoading=${open.reasonsLoading}
@@ -985,16 +853,6 @@ export class FinishTable {
                 };
             }}
           ></till-finish-table-dialog>`
-    }
-    ${
-      handoff === null || this.host.billRefundOpen()
-        ? nothing
-        : finishRefundList({
-            ...handoff,
-            ask: (bill) => void this.#openFinishRefund(bill),
-            busyNow: () => this.host.finishRefunds?.busy === true,
-            close: () => this.closeFinishRefunds(),
-          })
     }`;
   }
 }

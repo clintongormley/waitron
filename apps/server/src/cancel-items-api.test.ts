@@ -1,3 +1,4 @@
+import { insertPartyBill } from "./parties.js";
 import { expectClosedByButton, expectStillOpen } from "./testing/exactly-paid-fixture.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -809,6 +810,28 @@ describe("a request refused whole", () => {
     );
     expect(await everything()).toEqual(before);
   });
+
+  it.each(["draft", "copy", "only", "spare"])(
+    "removing every dish leaves the right bill open: %s",
+    async (kind) => {
+      const bill = await sent(["Pizza", "Burger"]);
+      if (kind !== "only") await inTx(venue, (tx) => insertPartyBill(tx, venue.cfg, bill.partyId));
+      if (kind === "draft") await draftBy(venue.staffId, bill);
+      if (kind === "copy")
+        await venue.db
+          .update(workingOrders)
+          .set({ beforeRestore: true })
+          .where(eq(workingOrders.id, bill.billId));
+      const before = await everything();
+      const answer = await post(await ask(bill.billId, bill.ids));
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(await stateOf(bill)).toMatchObject({
+        status: kind === "spare" ? "abandoned" : "open",
+        dishes: [],
+      });
+      expect((await everything()).drafts).toEqual(before.drafts);
+    },
+  );
 
   it("refuses while a colleague is editing the bill", async () => {
     const bill = await sent(["Pizza", "Burger"]);

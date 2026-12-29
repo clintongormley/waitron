@@ -106,7 +106,7 @@ async function finishedWaiting(old: AdvanceVenue): Promise<string> {
           expectedBillRevision: json.billRevision,
           expectedContext: json.context,
           preparationStarted: false,
-          refundHandoff: true,
+          removeCharge: true,
           reasonId: await inTx(v, (tx) => reasonIdOf(tx, REASONS.houseVoid)),
         },
       ],

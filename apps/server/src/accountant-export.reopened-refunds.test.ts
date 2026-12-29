@@ -103,7 +103,7 @@ async function finish(
       expectedBillRevision: json.billRevision,
       expectedContext: json.context,
       preparationStarted: false,
-      refundHandoff: true,
+      removeCharge: true,
       reasonId: await inTx(venue(), (tx) => reasonIdOf(tx, REASONS.houseVoid)),
     });
   }

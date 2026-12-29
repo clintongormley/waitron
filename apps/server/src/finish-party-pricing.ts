@@ -1,3 +1,4 @@
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
 import type { Transaction } from "@waitron/db";
 import { requireBodyUuid } from "@waitron/server-kit";
 import { AppError, centsToDecimal, thousandthsToDecimal } from "@waitron/shared";
@@ -84,7 +85,8 @@ export async function previewFinish(
         },
       );
     }
-    const { overpaid } = await readFinishMoney(tx, deps, cfg, billId);
+    const overpaid = await readFinishMoney(tx, billId);
+    await refuseGoodwillGivenAway(tx, deps, cfg, billId);
     return { overpaid: centsToDecimal(overpaid) };
   });
 }

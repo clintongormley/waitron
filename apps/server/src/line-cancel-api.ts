@@ -1,3 +1,4 @@
+import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { alreadyRefundedOnDish } from "./bill-reopen-change.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
 import { withIssuanceTransaction } from "@waitron/core";
@@ -25,10 +26,14 @@ import {
   parseReasonId,
   parseWithFree,
 } from "./line-cancel-input.js";
-import { parseBillEditExpected } from "./bill-editing.js";
+import { parseBillEditExpected, readBillEditState } from "./bill-editing.js";
 import { approverToCheck } from "./adjustments-api.js";
 import { requestLocale } from "./login-locale.js";
 import { invalid } from "./bill-allocation.js";
+import { billsHoldingMoney } from "./bill-payment-rows.js";
+import { hasStoredLines } from "./stored-order-lines.js";
+import { hasInvoice } from "./sent-order-open.js";
+import { abandonBill } from "./settle-empty-bill.js";
 import { afterStaffChange } from "./after-staff-change.js";
 import { asObject, submissionIdOf } from "./bill-payments-api.js";
 import { assertDeviceStillProven, assertProfileAction } from "./device-session.js";
@@ -37,7 +42,8 @@ import { readLineCancellations } from "./line-service-state.js";
 import { cancelItem, type CancelItemAsk } from "./line-cancel.js";
 import type { Logger } from "./logger.js";
 import { replayPrepayMadeHere, sendingCfg } from "./made-here.js";
-import { partyRevision } from "./parties.js";
+import { partyFamily, partyRevision } from "./parties.js";
+import { readFamilyBills } from "./party-close.js";
 import {
   freeItemRefund,
   freeItemsLeft,
@@ -79,6 +85,7 @@ export async function admittedSession(
 export async function cancelCompletingBill<T>(
   tx: Transaction,
   deps: {
+    partyId: string | null;
     fiscal: Parameters<typeof afterStaffChange>[1];
     cfg: Parameters<typeof afterStaffChange>[2];
   },
@@ -87,6 +94,22 @@ export async function cancelCompletingBill<T>(
   return cancel(async (billId) => {
     await afterStaffChange(tx, deps.fiscal, deps.cfg, billId);
     await replayPrepayMadeHere(tx, deps.cfg, billId);
+    if (
+      !(await hasStoredLines(tx, billId)) &&
+      !(await hasInvoice(tx, billId)) &&
+      (await unansweredCopiedBillRefusal(tx, [billId])) === null &&
+      !(await billsHoldingMoney(tx, [billId])).has(billId)
+    ) {
+      const edit = await readBillEditState(tx, billId);
+      if (edit.draftId === null && edit.editorId === null) {
+        // Staff can replace the wrong first dish on the same bill without reseating the table.
+        if (deps.partyId !== null) {
+          const bills = await readFamilyBills(tx, await partyFamily(tx, deps.partyId));
+          if (!bills.some((b) => b.id !== billId && b.status === "open")) return null;
+        }
+        await abandonBill(tx, billId);
+      }
+    }
     return null;
   });
 }
@@ -398,24 +421,27 @@ export function mountLineCancelApi(
                     attempts,
                   )
                 : undefined;
-            return cancelCompletingBill(tx, { fiscal, cfg }, (completeAdjustment) =>
-              cancelItem(
-                tx,
-                cfg,
-                target,
-                lineId,
-                {
-                  ...ask,
-                  admission: deps.admission,
-                  approver: withCheckUnder(ask.approver, checked, attempts),
-                  refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
-                },
-                session.personId,
-                deps.attendance === undefined
-                  ? undefined
-                  : { recorder: deps.attendance, clock: deps.clock },
-                { fallbackLocale: requestLocale(c, deps), completeAdjustment },
-              ),
+            return cancelCompletingBill(
+              tx,
+              { fiscal, cfg, partyId: counter ? null : id },
+              (completeAdjustment) =>
+                cancelItem(
+                  tx,
+                  cfg,
+                  target,
+                  lineId,
+                  {
+                    ...ask,
+                    admission: deps.admission,
+                    approver: withCheckUnder(ask.approver, checked, attempts),
+                    refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
+                  },
+                  session.personId,
+                  deps.attendance === undefined
+                    ? undefined
+                    : { recorder: deps.attendance, clock: deps.clock },
+                  { fallbackLocale: requestLocale(c, deps), completeAdjustment },
+                ),
             );
           },
           log,
