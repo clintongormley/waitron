@@ -512,6 +512,7 @@ export interface BillBalance {
   split?: GuestSplit;
   alreadyRefunded?: string;
   timeZone?: string;
+  tipToUse?: string;
   tipsUsed?: { id: string; at: string; by: string; amount: string }[];
   keeps?: { by: string; at: string; amount: string }[];
   refundDestinations?: { overpaid: RefundDestination[]; keptTip: RefundDestination[] };
@@ -846,6 +847,13 @@ export class PaymentsApi extends KitchenApi {
       { submissionId, people, paid },
       options.signal,
     );
+  }
+  useTip(
+    billId: string,
+    request: import("@waitron/ui").TipUseRequest,
+    options: ReadOptions = {},
+  ): Promise<BillBalance> {
+    return this.#request(`/api/working-orders/${billId}/use-tip`, "POST", request, options.signal);
   }
   keepOverpaidAsTip(
     billId: string,

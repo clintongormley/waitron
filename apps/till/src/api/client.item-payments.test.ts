@@ -105,6 +105,19 @@ describe("TillApi: Pay for items", () => {
     );
   });
 
+  it("uses the tip for the edited amount against the displayed debt", async () => {
+    const fetchStub = vi.fn().mockResolvedValue(jsonResponse(balance));
+    const signal = new AbortController().signal;
+    const request = { submissionId: "sub-7", amount: "1.25", outstanding: "3.00" };
+    await expect(new TillApi("", fetchStub).useTip("wo-4", request, { signal })).resolves.toEqual(
+      balance,
+    );
+    expect(fetchStub).toHaveBeenCalledWith(
+      "/api/working-orders/wo-4/use-tip",
+      expect.objectContaining({ method: "POST", body: JSON.stringify(request), signal }),
+    );
+  });
+
   it("keepOverpaidAsTip POSTs the submission id and the excess staff saw under the caller's signal and answers the balance", async () => {
     const fetchStub = vi.fn().mockResolvedValue(jsonResponse(balance));
     const signal = new AbortController().signal;

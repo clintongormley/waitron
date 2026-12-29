@@ -178,3 +178,9 @@ export function amountRemainder(
     >
   </div>`;
 }
+
+export interface TipUseRequest {
+  submissionId: string;
+  amount: string;
+  outstanding: string;
+}
