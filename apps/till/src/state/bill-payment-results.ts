@@ -14,7 +14,7 @@ import {
   reportCheckedCard,
   countedReceipt,
   settlementForPaidBill,
-  checkedFoundBill,
+  checkedSettledBill,
   followOffer,
 } from "./paid-settlement.js";
 import * as cards from "./settled-cards.js";
@@ -396,8 +396,8 @@ export class BillPaymentResults {
       this.app.billPayingNow(id)?.balance === balance
     )
       replaced?.(balance);
-    const found = checkedFoundBill(this.app.billPayingNow(id), balance, payment, taken);
-    if (found) return void (await this.#showSettledTicket(billId, found, payment));
+    const settled = checkedSettledBill(this.app.billPayingNow(id), balance, payment, taken);
+    if (settled) return void (await this.#showSettledTicket(billId, settled, payment));
     if (payment.state === "pending" || taken?.paymentId !== payment.id) return;
     const owedWas =
       open.found && open.balance ? moneyPlus(open.balance.outstanding, payment.applied) : undefined;
