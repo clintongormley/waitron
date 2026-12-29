@@ -713,8 +713,8 @@ describe("the snapshot is taken when the line is added, on every till filing pat
     const statements: string[] = [];
     const prepare = await sessionPrepareSpy(statements);
     try {
-      await reprintSale(deps(), v.cfg, id);
       await printSaleReceipt(deps(), v.cfg, id, "original");
+      await reprintSale(deps(), v.cfg, id);
       await pay();
     } finally {
       prepare.restore();
