@@ -211,7 +211,8 @@ it("shows the recorded refund once in Orders even when two ways can return the p
       payments: [
         {
           ...paid,
-          applied: "40.00",
+          applied: "35.00",
+          held: "5.00",
           tip: "2.00",
           method: "card",
           entry: "reader",

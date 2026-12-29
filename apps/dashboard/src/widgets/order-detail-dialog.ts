@@ -609,6 +609,7 @@ export class OrderDetailDialog extends LitElement {
               const editing = !this.card.terminal && !this.#submissionId;
               if (lower && editing && this.#fields(balance).paymentId) {
                 if (!this.card.typed) this.card = { ...this.card, amount: lower };
+                else if (!this.#fields(balance).valid) this.attempted = true;
               } else {
                 const tip = orderMoney.target(this.balance).kind === "keptTip";
                 this.#balanceChanged(true, undefined, tip);

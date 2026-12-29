@@ -331,6 +331,7 @@ export class TillBillRefundDialog extends LitElement {
   #leave?: LeaveCoordinator;
   #baseline?: RefundDraft;
   #paymentId?: string;
+  #openingLimit = "0.00";
   #appliedLimit: string | null = null;
   /** The last excess offered. Once an issued bill is no longer overpaid it still caps the amount,
    * tip excluded, and the field opens empty so the same excess is not offered twice. */
@@ -447,6 +448,7 @@ export class TillBillRefundDialog extends LitElement {
         this.#appliedLimit = typedAmount(this.refusal.applied);
     }
     if (this.overpaid) this.#excess = this.suggested;
+    if (switched) this.#openingLimit = this.#most();
     const returned = this.overpaid?.destinations && this.previous?.amount;
     if (returned && returned !== this.#returned) {
       this.#returned = returned;
@@ -505,9 +507,17 @@ export class TillBillRefundDialog extends LitElement {
     };
   }
 
+  #reduction() {
+    return subtractDecimal(decimal(this.#openingLimit), decimal(this.#most()));
+  }
+
   #opensOn(): string {
     if (this.overpaid || this.#excess !== null)
       return (this.overpaid && this.overpaid.excess !== "0.00" && this.suggested) || "";
+    if (this.suggested && compareDecimal(this.#reduction(), decimal("0")) > 0) {
+      const left = subtractDecimal(decimal(this.suggested), this.#reduction());
+      return compareDecimal(left, decimal("0")) > 0 ? toScale(left, MONEY_SCALE) : "";
+    }
     return this.#canGivePart(this.suggested) ? this.suggested : this.#left().total;
   }
 
@@ -733,7 +743,7 @@ export class TillBillRefundDialog extends LitElement {
   }
 
   #summary(payment: BillPaymentView): TemplateResult {
-    const { applied, tip } = payment;
+    const { applied, tip, held = "0.00" } = payment;
     const amount = (value: string) => html`<dd>${this.#money(value)}</dd>`;
     return html`<dl class="summary" data-refund-payment>
       <div>
@@ -742,7 +752,7 @@ export class TillBillRefundDialog extends LitElement {
       </div>
       <div>
         <dt>${t("bill_pay.paid")}</dt>
-        ${amount(applied)}
+        ${amount(moneyPlus(applied, held))}
       </div>
       ${
         isZeroDecimal(decimal(tip))
@@ -810,8 +820,7 @@ export class TillBillRefundDialog extends LitElement {
   #form(): { fields: TemplateResult; actions: TemplateResult } {
     const own = this.#feedback.attempted ? this.#ownErrors() : new Map<Field, string>();
     const { applied, tip, error } = this.#giving();
-    const typed = typedAmount(this.typedAmountValue ?? "");
-    if (error && typed && compareDecimal(decimal(typed), decimal(this.#most())) > 0)
+    if (error && this.typedAmountValue && compareDecimal(this.#reduction(), decimal("0")) > 0)
       own.set("amount", error);
     const errors = this.#fieldErrors(own);
     const giving = error ? null : moneyPlus(applied, tip);

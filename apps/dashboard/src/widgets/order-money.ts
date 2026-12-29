@@ -58,17 +58,13 @@ export function changed(before: RefundTarget, balance: OrderMoney | null) {
 
 export function lowerRefund(previous: OrderMoney, balance: OrderMoney) {
   const before = target(previous);
-  const next = target(balance);
-  if (
-    before.kind !== next.kind ||
-    stringToCents(next.amount) <= 0 ||
-    compareDecimal(decimal(next.amount), decimal(before.amount)) >= 0
-  )
-    return null;
+  const { kind, amount } = target(balance);
+  const cents = stringToCents(amount);
+  if (kind !== before.kind || cents <= 0 || cents >= stringToCents(before.amount)) return null;
   const completed = (bill: OrderMoney) =>
     bill.payments.flatMap((p) => p.refunds.filter((r) => r.state === "completed").map((r) => r.id));
   const seen = new Set(completed(previous));
-  return completed(balance).some((id) => !seen.has(id)) ? next.amount : null;
+  return completed(balance).some((id) => !seen.has(id)) ? amount : null;
 }
 
 export function stale(request: Settlement, balance: OrderMoney | null) {
@@ -243,7 +239,7 @@ export function cardFields(
     value: value.amount,
     disabled: busy,
     error:
-      valid || (!attempted && !(requested && compareDecimal(requested, decimal(overpaid)) > 0))
+      valid || !attempted
         ? ""
         : value.amount === ""
           ? ui.EMPTY_REQUIRED
@@ -271,10 +267,14 @@ export function cardFields(
     remainder,
     body: html`${history?.payments.map((p) =>
         p.refunds.some((r) => r.state === "completed")
-          ? html`<div data-refund-payment>
+          ? html`<div class="payments" data-refund-payment>
               ${history.payments.length > 1 ? (p.method === "booking_advance" ? words["bill_pay.method_booking"] : ui.refundMethodName(locale, p.method, p.cardLast4)) : nothing}
-              <div>${words["bill_pay.paid"]} ${formatMoney(p.applied, locale)}</div>
-              ${stringToCents(p.tip) ? html`<div>${words["bill_pay.tip"]} ${formatMoney(p.tip, locale)}</div>` : nothing}
+              <dl class="balance">
+                <div>
+                  ${ui.billTotalPair(words["bill_pay.paid"], ui.moneyPlus(p.applied, p.held ?? "0.00"), locale)}
+                </div>
+                ${stringToCents(p.tip) ? html`<div>${ui.billTotalPair(words["bill_pay.tip"], p.tip, locale)}</div>` : nothing}
+              </dl>
             </div>`
           : nothing,
       )}${field}

@@ -923,23 +923,21 @@ describe("till-bill-refund-dialog: how much and why", () => {
   );
 
   it.each([
-    ["6.00 and a 5.00 tip", "10.00", "5.00", "Paid by Card Paid €10.00 Tip €5.00"],
-    ["6.00 and no tip", "10.00", "0.00", "Paid by Card Paid €10.00"],
-  ])(
-    "shows the original payment after a partial refund leaving: %s",
-    async (_, applied, tip, shown) => {
-      const refunds = [
-        {
-          createdAt: "2026-09-30T20:10:00Z",
-          state: "completed",
-          appliedAmount: "4.00",
-          tipAmount: "0.00",
-        },
-      ];
-      const el = await mount({ payment: { ...cardWithTip, applied, tip, refunds } as never });
-      expect(text(root(el).querySelector("[data-refund-payment]"))).toBe(shown);
-    },
-  );
+    ["6.00 and a 5.00 tip", "10.00", "5.00", "Paid by Card Paid €10.00 Tip €5.00", undefined],
+    ["6.00 and no tip", "10.00", "0.00", "Paid by Card Paid €10.00", undefined],
+    ["money set aside at day close", "10.00", "0.00", "Paid by Card Paid €15.00", "5.00"],
+  ])("shows the original payment with %s", async (_, applied, tip, shown, held) => {
+    const refunds = [
+      {
+        createdAt: "2026-09-30T20:10:00Z",
+        state: "completed",
+        appliedAmount: "4.00",
+        tipAmount: "0.00",
+      },
+    ];
+    const el = await mount({ payment: { ...cardWithTip, applied, tip, held, refunds } as never });
+    expect(text(root(el).querySelector("[data-refund-payment]"))).toBe(shown);
+  });
 
   it("refunds only the whole of a payment with nothing but its tip left", async () => {
     const el = await mount({ payment: { ...cardWithTip, applied: "0.00", tip: "2.00" } });
@@ -1056,6 +1054,24 @@ describe("till-bill-refund-dialog: how much and why", () => {
       t("bill_refund.amount_invalid").replace("{amount}", money("20.00")),
     );
     expect(asked).toHaveLength(1);
+  });
+
+  it.each([
+    ["40.00", "10.00"],
+    ["30.00", ""],
+  ])("reduces a suggested excess when %s remains", async (applied, offered) => {
+    const el = await mount({ suggested: "20.00" });
+    el.payment = paymentOf({ applied });
+    await el.updateComplete;
+    expect(field(el, "amount")!.value).toBe(offered);
+  });
+
+  it("flags a typed amount that would now refund only part of the tip", async () => {
+    const el = await mount({ payment: cardWithTip });
+    await type(el, "amount", "32.00");
+    el.payment = { ...cardWithTip, applied: "30.00" };
+    await el.updateComplete;
+    expect(field(el, "amount")!.error).toBe(codeMessage("bill.refund_exceeds_payment"));
   });
 
   it("counts only what is left after earlier refunds", async () => {
