@@ -1,5 +1,5 @@
 import { page } from "vitest/browser";
-import { beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 import {
   banner,
   emit,
@@ -45,7 +45,13 @@ import {
   resetBox,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 
-beforeEach(resetBox);
+beforeEach(() => {
+  vi.setSystemTime(new Date("2026-10-17T10:00:00Z"));
+  resetBox();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 it.each<[string, Partial<BillRow>, string]>([
   ["overpaid", { total: "40.00" }, "€20.00 overpaid"],
@@ -759,7 +765,7 @@ it.each(["here, unchanged", "here, with a correction", "elsewhere"])(
       getTransactionReceipt: vi.fn(async () =>
         closed === "here, unchanged"
           ? { ...saleResult, issuedAt: PAID_AT, issuedBy: "Marcos" }
-          : { ...saleResult, issuedAt, issuedBy: "Lucía" },
+          : { ...saleResult, issuedAt, issuedBy: "Rosa" },
       ),
     });
     if (closed === "elsewhere") {
@@ -777,7 +783,7 @@ it.each(["here, unchanged", "here, with a correction", "elsewhere"])(
       timeZone: "Europe/Madrid",
     }).format(new Date(issuedAt));
     expect(receipt(el)!.shadowRoot!.querySelector("wt-top-bar")!.subtitle).toBe(
-      closed === "here, unchanged" ? "Table 12 · 15 Oct · Marcos" : `Table 12 · ${time} · Lucía`,
+      closed === "here, unchanged" ? "Table 12 · 15 Oct · Marcos" : `Table 12 · ${time} · Rosa`,
     );
   },
 );

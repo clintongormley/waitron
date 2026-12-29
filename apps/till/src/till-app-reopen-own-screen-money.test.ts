@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { deepActiveElement } from "@waitron/ui/src/tabbable.js";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { banner, emit, flush, saleResult, till } from "../test/party-app-fixture.js";
 import { liveReadFixture } from "../test/live-connection.js";
 import { deferred } from "../test/clock-app.js";
@@ -29,7 +30,13 @@ import { discountSheet, tapDiscountKind } from "./widgets/test-helpers.js";
 import { pastEarlyPress, usePressClock } from "./widgets/early-press.test-helpers.js";
 
 usePressClock();
-beforeEach(resetBox);
+beforeEach(() => {
+  vi.setSystemTime(new Date("2026-10-17T10:00:00Z"));
+  resetBox();
+});
+afterEach(() => {
+  vi.useRealTimers();
+});
 
 /** The bill once €20.00 has come off it: paid €60.00, of which `over` is still too much. */
 function overpaid(over = "20.00", refunds: Partial<BillRefundView>[] = []) {
@@ -557,6 +564,84 @@ describe("a discount on a finished table's reopened bill, step by step", () => {
     });
     removes(el)[0]![1].click();
     await expect.poll(() => checkSheet(el)?.view.withoutReplace).toBe(true);
+  });
+
+  const dishOf = (el: TillApp, name: string) =>
+    [...own(el)!.shadowRoot!.querySelectorAll<HTMLButtonElement>("[data-sent-row]")].find((dish) =>
+      dish.textContent.includes(name),
+    )!;
+  const focused = () => {
+    const active = deepActiveElement();
+    return active?.getAttribute("data-sent-row") ?? active?.className;
+  };
+  const openSheets = (el: TillApp) =>
+    [...own(el)!.shadowRoot!.querySelectorAll("[data-sent-dish-sheet]")].filter((menu) =>
+      menu.shadowRoot!.querySelector(":popover-open"),
+    ).length;
+
+  it("closes a dish's sheet once another till has made it free, and puts the focus on the title", async () => {
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ readLiveEvents: stream.read });
+    dishOf(el, "Red wine").click();
+    await expect.poll(() => openSheets(el)).toBe(1);
+    await flush(el);
+
+    given("20.00");
+    news(stream);
+    await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(true);
+    await flush(el);
+    expect(openSheets(el)).toBe(0);
+    expect(dishOf(el, "Red wine").getAttribute("aria-expanded")).toBe("false");
+    expect(focused()).toBe("order-table-title");
+
+    resetBox();
+    box.lines = [steak, glass];
+    news(stream);
+    await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(false);
+    await flush(el);
+    expect(openSheets(el)).toBe(0);
+    expect(dishOf(el, "Red wine").getAttribute("aria-expanded")).toBe("false");
+  });
+
+  it("leaves the focus where it is when another till makes a dish free", async () => {
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ readLiveEvents: stream.read });
+    dishOf(el, "Steak").focus();
+    given("20.00");
+    news(stream);
+    await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(true);
+    await flush(el);
+    expect(focused()).toBe("steak");
+  });
+
+  it("puts the focus on the title once this till has made a dish free", async () => {
+    const { el } = await openFromBills(discounts());
+    await giveFree(el, "Red wine");
+    await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(true);
+    await flush(el);
+    expect(openSheets(el)).toBe(0);
+    expect(focused()).toBe("order-table-title");
+  });
+
+  it("puts the focus on the title when Discount is left after another till made its dish free", async () => {
+    const stream = liveReadFixture();
+    const { el } = await openFromBills({ ...discounts(), readLiveEvents: stream.read });
+    dishOf(el, "Red wine").click();
+    await expect.poll(() => openSheets(el)).toBe(1);
+    dishOf(el, "Red wine")
+      .closest(".sent-row")!
+      .querySelector<HTMLElement>("[data-sent-line-comp]")!
+      .click();
+    await expect.poll(() => sheet(el)).not.toBeNull();
+    given("20.00");
+    news(stream);
+    await expect.poll(() => dishOf(el, "Red wine").disabled).toBe(true);
+    await flush(el);
+    expect(focused()).not.toBe("order-table-title");
+    emit(sheet(el)!, "adjust-close");
+    await expect.poll(() => sheet(el)).toBeNull();
+    await flush(el);
+    expect(focused()).toBe("order-table-title");
   });
 
   it.each(["the dish", "the bill's menu"])(
