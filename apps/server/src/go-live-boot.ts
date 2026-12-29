@@ -77,19 +77,21 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
   const saved = createGoLiveKeep(config, log);
   // Only steps made here belong to live. Practice may have an unread setup note of its own.
   const steps: SetupClockStep[] = [];
-  const setter = createSetupClockSet({
-    stateDir: config.stateDir,
-    host: deps.boxHost,
-    boot: { readBoot: deps.readBoot },
-    wall: deps.testClock?.wall ?? Date.now,
-    monotonic: steady,
-    log,
-    onNoted: (step) => steps.push(step),
-  });
+  let setter: ReturnType<typeof createSetupClockSet> | undefined;
+  const clockSetter = () =>
+    (setter ??= createSetupClockSet({
+      stateDir: config.stateDir,
+      host: deps.boxHost,
+      boot: { readBoot: deps.readBoot },
+      wall: deps.testClock?.wall ?? Date.now,
+      monotonic: steady,
+      log,
+      onNoted: (step) => steps.push(step),
+    }));
   const keep: typeof saved = {
-    clear: saved.clear,
+    clear: () => saved.clear(),
     async save(built) {
-      await setter.writePending();
+      await setter?.writePending();
       if (steps.length)
         await writeFileDurable(
           join(built.folder, SETUP_CLOCK_STEP_FILE),
@@ -139,7 +141,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       try {
         const person = await beforeClockCheck({ ...deps, cloud }, personId);
         const answer = await deps.inClockTurn(() =>
-          setter(measured, async () => ({ id: personId, name: person.displayName })),
+          clockSetter()(measured, async () => ({ id: personId, name: person.displayName })),
         );
         return { result: answer.status === "set" ? "set" : answer.reason };
       } finally {
