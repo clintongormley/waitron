@@ -719,8 +719,13 @@ it("reserves the unanswered booking charge on the seated bill", async () => {
       .update(bookings)
       .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
       .where(eq(bookings.id, id));
+    const [payment] = await suite.db
+      .select()
+      .from(billPayments)
+      .where(eq(billPayments.submissionId, submissionId));
     expect((await read(id)).json.booking).toHaveProperty("pendingReaderPayment", {
       billId: submissionId,
+      createdAt: payment!.createdAt,
       submissionId,
       amount: "10.00",
     });
