@@ -389,7 +389,7 @@ Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar fins a 
 Per a retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tinga este permís,
 fins i tot el mateix dia. També per a **Fora de Waitron**, si envies tu la propina. L’historial conserva tant la propina com la devolució.
 
-Obri una fila **Pagat de més** per a retornar l’import sobrant o deixar-lo tot de propina.
+Obri una fila **Pagat de més** per a retornar l’import sobrant o deixar-lo de propina. **Retorna** també inclou els pagaments amb tiquet o factura propis, com el d’una reserva, i el document corregit s’imprimix o s’envia per correu, o apareix en **Avisos** quan no es pot fer cap de les dues coses; com a propina només es pot conservar la resta. Per a retornar tot l’import al client de la reserva, tria **Reobri el compte** abans de prémer **Retorna**.
 
 Si la llista no es carrega, tria **Torna-ho a provar**. La busca i les dates triades es mantenen.
 
@@ -589,7 +589,8 @@ disponible per retornar.
 
 En la finestra de pagaments del compte, tria **Fes una devolució** al costat del pagament. La
 finestra **Retorna un pagament** et demana quant vols retornar i per què. El camp
-**Import per retornar** ja mostra l’import complet. Per a retornar menys, escriu l’import en el teclat numèric. La
+**Import per retornar** ja mostra l’import complet.
+Si ja s’ha retornat part del pagament, la finestra mostra cada devolució amb la data i l’hora. Per a retornar menys, escriu l’import en el teclat numèric. La
 propina només es pot retornar amb el pagament sencer. Tria el **Motiu** de la llista. Un motiu que necessita
 una nota et demana que l’escrigues, i la nota queda registrada com a motiu.
 
@@ -676,10 +677,9 @@ costat dels comensals que ja hi ha en la taula.
 
 ## Cancel·la un plat enviat en una taula {#cancel-sent-dish}
 
-Entre els plats enviats de la taula, toca el plat i tria **Cancel·la…**. Utilitza **−** en el full
-del plat per a començar a cancel·lar una porció. **Cancel·la…** en **Canvia el plat**, i
-**Cancel·la el plat…** quan la cuina ja ha començat un plat que volies canviar, obrin el mateix full
-**Cancel·la**. Quan en queda més d’un, tria primer **Quants**. Després toca una resposta:
+Entre els plats enviats de la taula, toca el plat i tria **Cancel·la el plat**. Utilitza **−** en el full
+del plat per a començar a cancel·lar una porció. En **Canvia el plat**, **Cancel·la el plat** obri el mateix
+full encara que la cuina ja haja començat a preparar el plat. Quan en queda més d’un, tria primer **Quants**. Després toca una resposta:
 
 - **Trau-lo del compte**, quan encara no ha passat a l’estació;
 - **Encara no s’ha començat**, **Ja començat, es cobra** o **Ja començat, no es cobra**, quan ha passat a
@@ -687,10 +687,8 @@ del plat per a començar a cancel·lar una porció. **Cancel·la…** en **Canvi
 - **Ja començat, es cobra** o **Ja començat, no es cobra**, quan l’estació el mostra començat.
 
 **Ja començat, es cobra** el manté en el compte, i l’estació deixa de preparar-lo. Les altres
-respostes el lleven del compte. **Trau-lo del
-compte** i **Encara no s’ha començat** envien la cancel·lació immediatament. **Ja començat, no es cobra**
-pregunta **Per què?** i necessita un motiu. **Ja començat, es cobra** pregunta **Per què?
-(opcional)**: toca un motiu, o **Sense motiu** al final de la llista. Un motiu que necessita una nota
+respostes el lleven del compte. Només **Ja començat, no es cobra** requerix un motiu.
+Per a les altres opcions, en **Per què? (opcional)** toca un motiu o **Sense motiu** al final de la llista. Un motiu que necessita una nota
 et demana **Afig unes paraules**: escriu-les i envia-les amb el botó. Qualsevol altre motiu envia la
 cancel·lació amb un toc. Llevar el cobrament d’un plat començat pot necessitar el PIN
 d’algú amb **Aprova descomptes**. Aleshores el full demana **Qui ho aprova** i el seu PIN.
@@ -703,24 +701,12 @@ Esc o un toc fora del full el tanca i deixa el plat com estava.
 
 Quan una taula ha pagat un plat que no arribarà, cancel·la’l perquè l’estació deixe de preparar-lo
 i el client puga recuperar els diners. Entre els plats enviats de la taula, toca el plat i tria
-**Cancel·la…**. En un compte pagat, només s’oferix per al que encara no s’ha servit.
+**Cancel·la el plat**. En un compte pagat, només s’oferix per al que encara no s’ha servit.
 
-El full **Cancel·la** funciona com per a [un plat sense pagar](table-service.md#cancel-sent-dish),
-amb les seues pròpies respostes. **Quants** arriba fins al nombre de plats que encara no s’han
-servit. Si el plat ha passat a l’estació però ningú l’ha marcat com a començat, respon primer a
-**La cuina ja l’ha començat a preparar?**. Després toca **Cancel·la, es cobra**, que manté el
-cobrament en el compte, o **Cancel·la i retorna** amb l’import. Totes dos pregunten **Per què?
-(opcional)**: toca un motiu, o **Sense motiu**. Si no
-tens **Fes devolucions en efectiu**, algú que ho tinga introduïx el seu PIN.
-
-Un plat de franc pot tornar amb l’últim plat pagat del compte: la resposta **Cancel·la i retorna**
-d’eixe plat el mostra aleshores en **També es retiren els plats de franc**, i l’import l’inclou.
-Si es cancel·la tot sol, un plat de franc no retorna res.
-
-**Cancel·la i retorna** només apareix quan este dispositiu pot retornar el pagament. Quan el client
-va pagar d’una manera que este dispositiu no accepta, el full diu **Este dispositiu no pot retornar
-este pagament.** Després de **Cancel·la i retorna**, la finestra **Devolució** del tiquet s’obri ja
-emplenada, com s’explica en [Retorna diners des d’un tiquet](table-service.md#give-money-back).
+Tria la mateixa resposta que per a [un plat sense pagar](table-service.md#cancel-sent-dish). **Quants** només compta les racions
+sense servir. Quan en lleves l’import, el compte queda obert perquè pugues ajustar els descomptes abans
+de tornar la diferència.
+Si lleves l’últim plat, s’obri **Devolució** amb tot l’import pagat.
 
 ## Tanca una taula pagada amb plats pendents {#finish-paid-table}
 
@@ -792,9 +778,7 @@ En un tiquet anterior, tria **Devolució**. **Què es retorna?** oferix tres opc
   utilitza’ls per a triar en quantes porcions es basa el descompte. **Import per retornar** comença
   amb el seu valor, i el pots reduir. Quan tornes a obrir la devolució, els plats amb diners pendents
   mostren la quantitat facturada i el descompte aplicat fins ara.
-  Si el plat encara no s’ha servit, cancel·la’l en la comanda si pots. Si un plat
-  té porcions cancel·lades i servides, retorna primer les cancel·lades. Torna a obrir la devolució
-  per a aplicar el descompte a les servides.
+  Si el plat encara no s’ha servit, cancel·la’l en la comanda si pots.
   Tria **Un import** per a retornar més del que valen els plats que has triat.
 - **Un import**. Escriu l’import en **Import per retornar** amb el teclat numèric, fins al saldo que
   es mostra.
@@ -807,9 +791,10 @@ Si Waitron indica que falten els articles del tiquet o de la factura, no pot reg
 
 En el tiquet d’una taula que va descomptar pagaments amb tiquet o factura propis, **Devolució** també
 pot retornar el que tenen eixos pagaments, després dels pagaments propis del tiquet. Els seus tiquets o
-factures es registren aleshores a zero, i el tiquet de la taula es rectifica sense ells. Si el pagament
-d’una reserva també ha pagat part del compte, **Devolució** només oferix els pagaments propis del
-tiquet.
+factures es registren aleshores a zero, i el tiquet de la taula es rectifica sense ells. Si el
+pagament d’una reserva també ha pagat part del compte, **Plats** i **Un import** només retornen els
+pagaments propis del tiquet. **Pagat de més** també retorna la part de la reserva en l’import pagat
+de més, i rectifica el tiquet o la factura de la reserva només per este import.
 
 Quan un client, o una empresa per la seua reserva, ha pagat part del compte amb un tiquet o factura
 propis, encara pots retornar eixe pagament després d’imprimir el compte, sempre que el compte no
@@ -847,14 +832,6 @@ devolució en eixe datàfon. Fes-la, marca **He retornat … en l’altre datàf
 devolució**. Si no tens **Fes devolucions en efectiu**, un responsable o encarregat aprova el
 registre amb el seu PIN. Consulta
 [Retorna un pagament amb targeta en un datàfon separat](table-service.md#separate-terminal).
-
-Després de cancel·lar un plat des de la comanda amb **Cancel·la i retorna**, la finestra s’obri en
-**Plats**, emplenada amb els plats cancel·lats, el seu import i el motiu de la cancel·lació, si se’n
-va donar un. En un tiquet, l’aprovació de la cancel·lació cobrix eixos diners. En una factura
-completa a nom d’un client, l’aprovació de la cancel·lació no cobrix els diners que van en una
-correcció de factura o en una factura d’anul·lació, que necessiten **Emet rebuts i factures
-rectificatius**. Mantín la finestra oberta per a aprofitar-la: una que obris després des del tiquet
-no s’obri emplenada.
 
 Quan una devolució a la targeta espera la companyia de la targeta, tria **Comprova-ho de nou** per a
 preguntar-li per eixa devolució, i **Retorna la resta** quan la finestra ho oferisca. Si no pots
@@ -1031,7 +1008,7 @@ en el seu full per a vore les opcions registrades.
 
 **Mou a un altre compte**, quan s’oferix, obri [**Mou plats**](table-service.md#move-dishes)
 amb el plat o el grup seleccionat. Per a moure una porció, desplega la fila amb la fletxa, toca la
-porció i tria **Mou a un altre compte**. **Aplica un descompte…** i **Cancel·la…** et deixen triar
+porció i tria **Mou a un altre compte**. **Aplica un descompte…** i **Cancel·la el plat** et deixen triar
 quants plats canviar. **Opcions** torna un plat en espera o encara no començat a **Comanda nova**
 per a canviar-lo i tornar-lo a enviar.
 Si l’estació ha començat el plat o respons **Ja ha començat**, consulta-ho amb la cuina. Després
@@ -2587,8 +2564,10 @@ tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes ser
 taula** per a llevar els plats que no han arribat ([Tanca una taula pagada amb plats
 pendents](table-service.md#finish-paid-table)) i retorna l’import de més. En efectiu, els diners que
 han pagat els mateixos comensals es retornen primer. En un compte reobert, **Fora de Waitron**
-retorna el que es va pagar per la reserva mentre en quede. Quan les opcions retornarien diners de
-persones diferents, cada una diu de qui són, per exemple **Pagat per Acme SL**.
+retorna el que es va pagar per la reserva mentre en quede. En un compte tancat, retorna primer la
+part de la reserva en l’import pagat de més i després la dels comensals. Si el compte també té
+diners dels comensals, cada opció diu de qui són, per exemple **Pagat per Acme SL** o **Comensals
+5,00 € · Acme SL 3,00 €**.
 
 Si en el compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per a triar-lo tu,
 obri **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’eixa empresa.

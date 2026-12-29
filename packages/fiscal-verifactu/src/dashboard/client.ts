@@ -8,7 +8,9 @@ import {
 export type CertificateKind = "sello" | "representante";
 
 export interface CertificateCardView {
+  /** True where the box may use a certificate; `practice` marks one whose sales are never sent. */
   filing: boolean;
+  practice?: true;
   revision: string | null;
   timeZone: string;
   installed: null | {
@@ -28,6 +30,8 @@ export interface CertificateCardView {
     source: "setup" | "dashboard";
     installedByName: string | null;
     lastAcceptedAt: string | null;
+    /** When AEAT accepted this certificate; absent when it was given at first setup. */
+    checkedAt?: string;
     /** When AEAT first refused this certificate; absent while it has not. */
     notAcceptedAt?: string;
   };

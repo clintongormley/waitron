@@ -1,8 +1,5 @@
 import { and, eq, inArray, sql } from "drizzle-orm";
 import {
-  adjustments,
-  adjustmentRefunds,
-  invoiceCorrectionRefunds,
   billPayments,
   correctivesOf,
   saleLines,
@@ -11,11 +8,9 @@ import {
   refunds as refundRows,
   type Transaction,
 } from "@waitron/db";
-import { decimal, centsToDecimal, decimalToCents, stringToThousandths } from "@waitron/shared";
+import { decimal, centsToDecimal, decimalToCents } from "@waitron/shared";
 import { shareByMenuPrice } from "@waitron/core";
-import { readLineCancellations } from "./line-service-state.js";
-import type { CancelledPart } from "./order-portions.js";
-import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
+import { correctionTargetLines } from "./cancelled-lines.js";
 import { alias } from "drizzle-orm/sqlite-core";
 import { readBillFiling, pairFiling, filedFamilyOf } from "./cancellation-refund-value.js";
 import type { BillBalance } from "./bill-balance.js";
@@ -118,7 +113,6 @@ export async function guestHistory(
   const corrections = balance.saleId
     ? await tx
         .select({
-          id: invoiceCorrections.id,
           allocation: invoiceCorrections.allocation,
           filedId: invoiceCorrections.correctiveSaleId,
           gross: invoiceCorrections.gross,
@@ -144,18 +138,7 @@ export async function guestHistory(
   const named = corrections.flatMap((row) => (row.lines && row.filedId ? [row.filedId] : []));
   const credits = new Map<string, number>();
   const open = corrections.find((row) => row.state === "open" && row.lines?.length);
-  const removed = new Map<
-    string,
-    { dish: CancelledPart; extras: CancelledPart[]; quantity: number }
-  >();
-  const cancels =
-    balance.saleId && viewer !== "collection"
-      ? await cancelsAndFreeByLine(tx, balance.saleId, (id) => id, {
-          filedLegs: true,
-          includePortions: false,
-        })
-      : undefined;
-  if (balance.saleId && (named.length || open || cancels?.cancelled.size)) {
+  if (balance.saleId && (named.length || open)) {
     const original = alias(saleLines, "original");
     const rows = !named.length
       ? []
@@ -175,7 +158,6 @@ export async function guestHistory(
       const id = filing.filed.find((line) => line.lineNo === row.lineNo)?.id;
       if (id) left.set(id, (left.get(id) ?? 0) - (row.gross ?? 0));
     }
-    const pending = new Map<string, number>();
     if (open) {
       const { toLine } = await correctionTargetLines(tx, balance.saleId);
       const picked = filing.filed.flatMap((line) => {
@@ -194,71 +176,16 @@ export async function guestHistory(
       const shares = open.allocation ? [] : shareByMenuPrice(centsToDecimal(open.gross), picked);
       for (const [i, line] of picked.entries()) {
         const amount = open.allocation?.[line.target]?.cents ?? decimalToCents(shares[i] ?? zero);
-        pending.set(line.id, amount);
         left.set(line.id, (left.get(line.id) ?? 0) + amount);
       }
     }
-    // Only the part of goodwill that did not pay for a cancellation is a separate reduction.
-    if (reduction && cancels?.cancelled.size) {
-      const goodwill = corrections.filter(
-        (row) => !row.lines && row.source !== "customer" && row.state === "filed",
-      );
-      const links = await tx
-        .select({ line: adjustments.lineId, amount: adjustmentRefunds.amount })
-        .from(adjustmentRefunds)
-        .innerJoin(adjustments, eq(adjustments.id, adjustmentRefunds.adjustmentId))
-        .innerJoin(
-          invoiceCorrectionRefunds,
-          eq(invoiceCorrectionRefunds.tenderRefundId, adjustmentRefunds.refundId),
-        )
-        .where(
-          inArray(
-            invoiceCorrectionRefunds.invoiceCorrectionId,
-            goodwill.map((row) => row.id),
-          ),
-        );
-      for (const link of links) {
-        const id = link.line && filedFamilyOf(filing, pairs, link.line)?.[0]?.rowId;
-        if (!id) continue;
-        reduction -= link.amount;
-        left.set(id, (left.get(id) ?? 0) + link.amount);
-      }
-    }
-    const quantities = new Map<string, number>();
-    for (const [id, cancel] of cancels?.cancelled ?? []) {
-      const members = cancels!.members.get(id)!;
-      const corrected = [...members].reduce((sum, key) => sum + (left.get(key) ?? 0), 0);
-      // A filed refund already reduced the receipt. An open one can cover a cancellation before its link is written.
-      const linked = cancels!.filedBack.get(id) ?? 0;
-      const off = decimalToCents(cancel.owed) + decimalToCents(cancel.back) - linked;
-      const waiting = [...members].reduce((sum, key) => sum + (pending.get(key) ?? 0), 0);
-      const extra = Math.max(0, off - waiting);
-      total -= extra;
-      for (const key of members) left.delete(key);
-      left.set(id, corrected + extra);
-      quantities.set(id, stringToThousandths(cancel.quantity));
-    }
-    const ids = [...pairs.familyOf.keys()];
-    const stopped = quantities.size
-      ? await readLineCancellations(tx, ids)
-      : new Map<string, number>();
-    // A single filed row can cover both the cancelled portion and one still being served.
-    ids.sort((a, b) => Number(stopped.has(b)) - Number(stopped.has(a)));
-    for (const id of ids) {
+    for (const id of pairs.familyOf.keys()) {
       const family = filedFamilyOf(filing, pairs, id) ?? [];
-      const key = family[0]?.rowId;
-      if (key && quantities.has(key)) {
-        const quantity = Math.min(quantities.get(key)!, stopped.get(id) ?? 0);
-        const [dish, ...extras] = pairs.familyOf.get(id)!;
-        if (quantity) removed.set(id, { dish: dish!, extras, quantity: quantity / 1000 });
-        quantities.set(key, quantities.get(key)! - quantity);
-      }
       for (const [index, { rowId, sold }] of family.entries()) {
-        const target = cancels?.partOf.get(rowId) ?? rowId;
-        const available = left.get(target) ?? 0;
+        const available = left.get(rowId) ?? 0;
         const take = Math.min(available, sold);
         if (take <= 0) continue;
-        left.set(target, available - take);
+        left.set(rowId, available - take);
         // Collection shows one combined price. The table shows each extra separately.
         const line = viewer === "collection" ? id : pairs.familyOf.get(id)![index]!.id;
         credits.set(line, (credits.get(line) ?? 0) + take);
@@ -267,12 +194,11 @@ export async function guestHistory(
   }
   return {
     credits,
-    removed,
     history: {
       timeZone: balance.timeZone,
       tips: centsToDecimal(tips),
       payments,
-      ...((balance.alreadyRefunded || corrections.length || removed.size) && {
+      ...((balance.alreadyRefunded || corrections.length) && {
         total: centsToDecimal(total),
       }),
       ...(reduction && { reduction: centsToDecimal(reduction) }),

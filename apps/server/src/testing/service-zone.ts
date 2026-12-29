@@ -3,7 +3,7 @@ import type { Transaction } from "@waitron/db";
 
 export async function createZone(
   tx: Transaction,
-  input: { name: string; displayOrder?: number },
+  input: { name: string },
 ): Promise<{ id: string }> {
   const existing = (await listDepartments(tx)).find((department) => department.active);
   const department =

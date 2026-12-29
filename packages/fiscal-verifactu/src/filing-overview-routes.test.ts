@@ -1,3 +1,6 @@
+import { eq } from "drizzle-orm";
+import { appendPendingAlta, seedPendingEnvios } from "../test/drain-fixtures.js";
+import { verifactuSubmissions } from "./schema/verifactu-submissions.js";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
 import { Hono } from "hono";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -228,15 +231,54 @@ it("reports the submission loop's state beside the overview", async () => {
   expect(await res.json()).toMatchObject({ filing: true, awaitingCertificate: true });
 });
 
-it("refuses a supervisor, who may view reports but not export them", async () => {
-  const res = await mount().request(PATH, {
-    headers: { cookie: await sessionCookie("supervisor") },
+const practiceDrain = {
+  filing: () => false,
+  practice: () => true,
+  awaitingCertificate: () => false,
+  wake: () => {},
+};
+
+it("marks practice exports and shows the latest generated time without changing submissions", async () => {
+  const app = mount(practiceDrain);
+  const headers = { cookie: await sessionCookie("manager") };
+  const report = async () => (await app.request(PATH + "?cases=all", { headers })).json();
+  expect(await report()).toMatchObject({ practice: true, progress: { lastConfirmedAt: null } });
+  const seed = await seedPendingEnvios(suite.db, { count: 1 });
+  const sending = await appendPendingAlta(suite.db, seed, 2, {
+    generadoEn: "2026-07-20T21:00:00Z",
   });
-  expect(res.status).toBe(403);
-  expect(await res.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
-  expect(readFilingOverview).not.toHaveBeenCalled();
-  expect(readFilingWarnings).not.toHaveBeenCalled();
+  await appendPendingAlta(suite.db, seed, 3, { generadoEn: "2026-07-20T20:00:00Z" });
+  await suite.db
+    .update(verifactuSubmissions)
+    .set({ estado: "enviando" })
+    .where(eq(verifactuSubmissions.registroId, sending.registroId));
+  expect(await report()).toMatchObject({
+    practice: true,
+    progress: {
+      counts: { pendiente: 0, enviando: 0, aceptado: 3 },
+      oldestWaitingGeneratedAt: null,
+      lastConfirmedAt: "2026-07-20T21:00:00.000Z",
+    },
+  });
+  const real = await (await mount().request(PATH, { headers })).json();
+  expect(real).not.toHaveProperty("practice");
+  expect(real).toMatchObject({
+    progress: { counts: { pendiente: 2, enviando: 1, aceptado: 0 }, lastConfirmedAt: null },
+  });
 });
+
+it.each([undefined, practiceDrain])(
+  "refuses a supervisor, who may view reports but not export them",
+  async (drain) => {
+    const res = await mount(drain).request(PATH, {
+      headers: { cookie: await sessionCookie("supervisor") },
+    });
+    expect(res.status).toBe(403);
+    expect(await res.json()).toMatchObject({ error: { code: "authorization.not_permitted" } });
+    expect(readFilingOverview).not.toHaveBeenCalled();
+    expect(readFilingWarnings).not.toHaveBeenCalled();
+  },
+);
 
 it("refuses a request with no management session", async () => {
   const res = await mount().request(PATH);

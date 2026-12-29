@@ -2,8 +2,10 @@ import { EMPTY_REQUIRED } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { render } from "lit";
 import { expect, it } from "vitest";
-import { cardFields } from "./order-money.js";
+import { cardFields, history, refundFields } from "./order-money.js";
 import { setLocale } from "../i18n/t.js";
+import type { OrderMoney } from "../api/orders-api.js";
+import { paidOrder } from "./order-detail-dialog.test-fixture.js";
 
 const first = { method: "card", paymentId: "a", maximum: "8.00", available: true } as const;
 const second = { ...first, paymentId: "b", maximum: "1.00" };
@@ -165,4 +167,86 @@ it("names the guests' money when the bill holds a booking's payment", () => {
   expect(
     [...root.querySelectorAll("wt-choice-tile")].map((tile) => tile.textContent?.trim()),
   ).toEqual(["Paid by guests", "Paid by guests", "Paid by guests"]);
+});
+
+it.each([
+  ["Acme SL", true, /^Booking payment · Acme SL\nBar drawer\n/],
+  [undefined, true, /^Booking payment\nBar drawer\n/],
+  ["Acme SL", false, /^Bar drawer\n/],
+])(
+  "says first whose booking's payment went back: %s, a guest paid too: %s",
+  (payer, both, words) => {
+    setLocale("en");
+    const at = "2026-12-28T20:01:00Z";
+    const { balance } = paidOrder();
+    const drawer = { name: "Bar", opening: "done" };
+    const refund = { state: "completed", method: "cash", appliedAmount: "3.00", tipAmount: "0.00" };
+    const refunds = [{ ...refund, id: "r", drawer, createdAt: at, completedAt: at }];
+    const guest = { ...balance.payments[0]!, method: "cash", refunds };
+    const booking = { ...guest, id: "q", method: "booking_advance", payer };
+    const root = document.createElement("div");
+    render(
+      history({
+        ...balance,
+        payments: both ? [guest, booking] : [booking],
+      } as unknown as OrderMoney),
+      root,
+    );
+    const rows = [...root.querySelectorAll("wt-menu-row")]
+      .filter((row) => row.label === "Refunded in cash")
+      .map((row) => row.description);
+    expect(rows.pop()).toMatch(words);
+    expect(rows).toEqual(both ? [expect.stringMatching(/^Bar drawer\n/)] : []);
+  },
+);
+
+it("shows the recorded refund once in Orders even when two ways can return the payment", () => {
+  setLocale("en");
+  const { balance } = paidOrder();
+  const paid = balance.payments[0]!;
+  const form = refundFields(
+    {
+      ...balance,
+      timeZone: "Europe/Madrid",
+      payments: [
+        {
+          ...paid,
+          applied: "35.00",
+          held: "5.00",
+          tip: "2.00",
+          method: "card",
+          entry: "reader",
+          state: "received",
+          refunds: [
+            {
+              id: "returned",
+              state: "completed",
+              appliedAmount: "10.00",
+              tipAmount: "0.00",
+              createdAt: paid.createdAt,
+              completedAt: "2025-01-02T20:14:00Z",
+            },
+          ],
+        },
+      ],
+      refundDestinations: {
+        overpaid: [
+          { ...first, paymentId: paid.id },
+          { ...first, method: "cash", paymentId: paid.id },
+        ],
+      },
+    },
+    null,
+    false,
+    () => {},
+    false,
+  );
+  const root = document.createElement("section");
+  render(form.body, root);
+  expect(
+    root.querySelector("[data-refund-payment]")?.textContent?.replace(/\s+/g, " ").trim(),
+  ).toBe("Total €30.00 Paid €40.00 Tip €2.00");
+  expect([...root.querySelectorAll("[data-refunded]")].map((line) => line.textContent)).toEqual([
+    expect.stringMatching(/€10.00 refunded.*21:14/),
+  ]);
 });

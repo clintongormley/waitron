@@ -1,3 +1,5 @@
+import { reopenForCancellation } from "./cancel-items.js";
+import { readFinishMoney } from "./finish-party-service.js";
 import { unansweredCopiedBillRefusal } from "./copied-bill-mark.js";
 import { alreadyRefundedOnDish } from "./bill-reopen-change.js";
 import { readStaffDishUnits } from "./staff-unit-names.js";
@@ -12,7 +14,7 @@ import {
   withTransaction,
   type Transaction,
 } from "@waitron/db";
-import { authorize, canUseDeviceProfile, type PinThrottle } from "@waitron/identity";
+import { canUseDeviceProfile, type PinThrottle } from "@waitron/identity";
 import { AppError, stringToThousandths, thousandthsToDecimal } from "@waitron/shared";
 import { staffPresentationName } from "@waitron/menu";
 import { readRawJsonBody, requireBodyUuid } from "@waitron/server-kit";
@@ -24,7 +26,6 @@ import {
   parseNote,
   parseOutcome,
   parseReasonId,
-  parseWithFree,
 } from "./line-cancel-input.js";
 import { parseBillEditExpected, readBillEditState } from "./bill-editing.js";
 import { approverToCheck } from "./adjustments-api.js";
@@ -54,12 +55,7 @@ import {
   rowRefundsIn,
   shareHoldersIn,
 } from "./cancellation-refund-value.js";
-import {
-  overrideToCheck,
-  withCheck,
-  withCheckUnder,
-  withPinCheckAhead,
-} from "./pin-check-ahead.js";
+import { withCheckUnder, withPinCheckAhead } from "./pin-check-ahead.js";
 import { requestCfg } from "./request-config.js";
 import { overridePinAttempts, requireRevision } from "./till-request-fields.js";
 import { type Run } from "./till-api-errors.js";
@@ -193,17 +189,14 @@ async function makeNowCancellations(
 function parseAsk(body: Record<string, unknown>, counter: boolean): CancelItemAsk {
   const outcome = parseOutcome(body);
   const preparationStarted = parseFlag(body, "preparationStarted");
-  const refundHandoff = parseFlag(body, "refundHandoff");
-  if (refundHandoff === true && outcome !== "keep_charge") throw invalid("refundHandoff");
+  if ("refundHandoff" in body) throw invalid("refundHandoff");
+  if ("withFree" in body) throw invalid("withFree");
   if (typeof body.quantity !== "string") throw invalid("quantity");
   const note = parseNote(body);
   const approver = parseApprover(body);
   const reasonId = parseReasonId(body);
   const lineIds = parseLineIds(body);
-  const withFree = parseWithFree(body.withFree);
   const expectedContext = parseCancellationContext(body.expectedContext);
-  if (refundHandoff === true && expectedContext.billStatus !== "settled")
-    throw invalid("refundHandoff");
   if (
     outcome === "remove_charge" &&
     (expectedContext.stage === "started" || preparationStarted === true) &&
@@ -214,7 +207,6 @@ function parseAsk(body: Record<string, unknown>, counter: boolean): CancelItemAs
     quantity: body.quantity,
     expectedEdit: counter ? null : parseBillEditExpected(body.expectedEdit),
     outcome,
-    refundHandoff,
     preparationStarted,
     ...(counter
       ? {}
@@ -227,7 +219,6 @@ function parseAsk(body: Record<string, unknown>, counter: boolean): CancelItemAs
     expectedBillRevision: requireRevision(body.expectedBillRevision, "expectedBillRevision"),
     expectedContext,
     ...(lineIds === undefined ? {} : { lineIds }),
-    ...(withFree === undefined ? {} : { withFree }),
     submissionId: submissionIdOf(body),
     reasonId,
     note,
@@ -375,12 +366,8 @@ export function mountLineCancelApi(
         .from(workingOrderLines)
         .where(eq(workingOrderLines.id, lineId));
       const toCheck =
-        ask.refundHandoff === true
-          ? await overrideToCheck(
-              deps.db,
-              { sessionId: session.sessionId, permission: "sale.refund" },
-              ask.approver,
-            )
+        ask.outcome === "remove_charge" && ask.expectedContext.billStatus === "settled"
+          ? ask.approver
           : ask.outcome !== "remove_charge" ||
               (ask.expectedContext.stage !== "started" && ask.preparationStarted !== true) ||
               line === undefined
@@ -409,18 +396,7 @@ export function mountLineCancelApi(
             const current = await admittedSession(tx, session);
             const cfg = sendingCfg(requestCfg(deps.cfg, current), c, current.device);
             await checkZones(tx, current, [counter ? { orderId: id } : { partyId: id }]);
-            const refund =
-              ask.refundHandoff === true
-                ? await authorize(
-                    tx,
-                    {
-                      sessionId: session.sessionId,
-                      permission: "sale.refund",
-                      override: withCheck(ask.approver, checked),
-                    },
-                    attempts,
-                  )
-                : undefined;
+            const approver = withCheckUnder(ask.approver, checked, attempts);
             return cancelCompletingBill(
               tx,
               { fiscal, cfg, partyId: counter ? null : id },
@@ -433,14 +409,31 @@ export function mountLineCancelApi(
                   {
                     ...ask,
                     admission: deps.admission,
-                    approver: withCheckUnder(ask.approver, checked, attempts),
-                    refundApprovedBy: refund?.viaOverride === true ? refund.authorizedBy : null,
+                    approver,
                   },
                   session.personId,
                   deps.attendance === undefined
                     ? undefined
                     : { recorder: deps.attendance, clock: deps.clock },
-                  { fallbackLocale: requestLocale(c, deps), completeAdjustment },
+                  {
+                    fiscal,
+                    fallbackLocale: requestLocale(c, deps),
+                    reopen: (billId, selected) =>
+                      reopenForCancellation(
+                        tx,
+                        cfg,
+                        { fiscal, sessionId: session.sessionId },
+                        billId,
+                        session.personId,
+                        { expectedBillRevision: ask.expectedBillRevision, approver },
+                        selected,
+                      ),
+                    completeAdjustment: async (billId) => {
+                      if (ask.expectedContext.billStatus === "settled")
+                        await readFinishMoney(tx, billId);
+                      return completeAdjustment(billId);
+                    },
+                  },
                 ),
             );
           },

@@ -489,9 +489,9 @@ it("opens the page with practice's own details, and asks what a press would", LO
     }));
     expect(got).toMatchObject({ cache: "no-store", body: { ...SHOWN, stripe: true } });
     expect(Object.keys(got.body).sort()).toEqual(["certificate", "legalName", "stripe", "taxId"]);
-    // The host adds `filing` to the card.
+    // The host adds `filing` to the card and, on a practice box, `practice`.
     const { certificate } = got.body as { certificate: object };
-    expect({ ...certificate, filing: card.filing }).toEqual(card);
+    expect({ ...certificate, filing: card.filing, practice: true }).toEqual(card);
     expect(held.asks).toEqual(["time", "cloud"]);
   });
 });

@@ -471,7 +471,7 @@ describe("goodwill on a bill reopened after its receipt took an advance off", ()
       `/api/transactions/${saleId}/give-back`,
     );
     const lines = (read.json as unknown as GiveBackView).lines;
-    const salad = lines.find((line) => line.cancelled === null && line.available)!;
+    const salad = lines.find((line) => line.available)!;
     expect(
       refusal(
         await previewGiveBack(saleId, {

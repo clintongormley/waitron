@@ -900,7 +900,8 @@ declare module "@waitron/shared" {
      * same party, is still open: the payment's credit could be owed to that bill. */
     "advance.party_bill_open": { workingOrderId: string };
     /** A refund of the advance `saleId` after the invoice `finalSaleId` took it off, unless it can
-     * correct both (`refuseUncorrectableAdvance`). `invoiceNumber` is `finalSaleId`'s own number, or
+     * correct both (`refuseUncorrectableAdvance`), or it gives back no more than the advance holds over
+     * its closed bill (`advanceExcesses`). `invoiceNumber` is `finalSaleId`'s own number, or
      * that of the full invoice it was since made; its own payments still hold `finalMoneyLeft`.
      * While its bill is not fully paid, that is what has been paid on it so far, and `reopenBill`
      * marks a table's bill, `finalNotFullyPaid` any other with something paid on it. */
@@ -1091,7 +1092,8 @@ declare module "@waitron/shared" {
     "tender.refund_outcome_unconfirmed": { refundId: string };
     "tender.attestation_contradicted": { refundId: string; evidence: "never_sent" };
     /** A bill refund of a payment that paid for its own ticket, an advance (`saleId`, numbered
-     * `invoiceNumber`): a payment on account is not refunded this way. Once an invoice took
+     * `invoiceNumber`): a payment on account is not refunded this way, except for an overpaid
+     * refund of what it holds over the bill. Once an invoice took
      * it off, `advance.taken_off_final_invoice` instead. */
     "bill.refund_of_advance": { paymentId: string; saleId: string; invoiceNumber: string };
     /**

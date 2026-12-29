@@ -179,11 +179,10 @@ export async function readRefundWithLost(window: {
   corrections: InvoiceCorrectionSession;
   refunds: TenderRefundSession;
   cancelCollectionId?: string;
-  fill: object | null;
 }): Promise<GiveBackView> {
   const { api, saleId, corrections, refunds } = window;
   const view = await api.readGiveBack(saleId, {});
-  if (view.underWay !== null || window.cancelCollectionId || window.fill !== null) return view;
+  if (view.underWay !== null || window.cancelCollectionId) return view;
   try {
     const lost =
       corrections.savedCashOn(saleId) ?? refunds.read(saleId)?.request.invoiceCorrectionId;

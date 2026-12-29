@@ -909,6 +909,7 @@ export function startTwoShares(venue: Pick<BillVenue, "db" | "clock">, billId: s
       null,
       venue.clock.now().instant,
       undefined,
+      undefined,
     ),
   );
 }

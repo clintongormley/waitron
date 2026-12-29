@@ -50,7 +50,7 @@ async function routed() {
     dayCutover: "06:00",
   });
   const cfg = {};
-  const zone = await seedZone(db, { name: "Room", displayOrder: 0 });
+  const zone = await seedZone(db, { name: "Room" });
   const made = await scoped(async (tx) => {
     const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
     await configureZone(tx, { zoneId: zone!.id, departmentId: restaurant });

@@ -26,7 +26,8 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   department_transfer_destinations: columns(`source_department_id destination_department_id`),
   departments: columns(`
     id name trading_name is_default active no_order_warn_minutes quiet_warn_minutes
-    needs_clearing late_send_needs_manager order_start paid_when collection_number
+    needs_clearing phone_orders phone_payment approve_every_order approval_dishes approval_cents
+    late_send_needs_manager paid_when collection_number
     print_trading_name dining dining_starts_as transfer_desk_profile_id operation_description
     receipt_text receipt_logo_image_id receipt_logo_rasters receipt_updated_at
     estimated_margin_bp created_at`),
@@ -46,8 +47,8 @@ export const MOVING_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   floor_plan_tables: columns(`id zone_id label short_name seats fixed part_of_table_id`),
   floor_plans: columns(`id zone_id set_id revision saved_at`),
   floor_zones: columns(`
-    id name display_order active created_at department_id is_counter_default order_start
-    paid_when collection_number table_pay_first table_ordering`),
+    id name active created_at department_id is_counter_default order_start
+    paid_when collection_number phone_payment approve_every_order table_pay_first table_ordering`),
   kitchen_courses: columns(`
     id name customer_names starter_key display_order held_until_fired fire_any_time
     warn_minutes active created_at`),
@@ -188,7 +189,8 @@ export const BOX_TABLES: Readonly<Record<string, readonly string[]>> = {
 export const BOX_COLUMNS: Readonly<Record<string, readonly string[]>> = {
   device_profiles: columns(`card_readers`),
   dining_tables: columns(`order_code_generation order_code_hash`),
-  floor_zones: columns(`order_device_id`),
+  departments: columns(`order_device_ids`),
+  floor_zones: columns(`order_device_ids`),
   persons: columns(`
     pin_hash password_hash totp_secret email_verified_at google_subject passkey_offered_at
     outside_passkey_offers outside_failures last_login_step`),

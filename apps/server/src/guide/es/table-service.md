@@ -411,7 +411,7 @@ Si la propina fue de 3 € en efectivo y 2 € con tarjeta, puedes devolver hast
 Para devolver efectivo necesitas **Dar devoluciones en efectivo** o el PIN de alguien que tenga ese permiso,
 incluso el mismo día. También para **Fuera de Waitron**, si envías tú la propina. El historial conserva tanto la propina como la devolución.
 
-Abre una fila **Pagado de más** para devolver el importe extra o dejarlo entero de propina.
+Abre una fila **Pagado de más** para devolver el importe extra o dejarlo de propina. **Devolver** también abarca los pagos con su propio ticket o factura, como el de una reserva, y el documento corregido se imprime o se envía por correo, o aparece en **Avisos** cuando no se puede hacer ninguna de las dos cosas; de propina solo se puede dejar el resto. Para devolver todo el importe al cliente de la reserva, elige **Reabrir cuenta** antes de pulsar **Devolver**.
 
 Si la lista no se carga, pulsa **Reintentar**. Se mantienen la búsqueda y la fecha elegida.
 
@@ -614,6 +614,7 @@ disponible para devolver.
 
 En la ventana de pagos de la cuenta, elige **Devolver** junto al pago. La ventana **Devolver un
 pago** te pide cuánto se devuelve y por qué. El campo **Importe a devolver** ya muestra el importe completo.
+Si ya se ha devuelto parte del pago, la ventana muestra cada devolución con su fecha y hora.
 Para devolver menos, escribe el importe en el teclado numérico. La propina solo se devuelve con el pago entero.
 Elige el **Motivo** de la lista. Un motivo que necesita una nota te pide que la escribas, y la nota queda registrada como motivo.
 
@@ -696,9 +697,9 @@ asignaciones junto con los comensales que ya están en la mesa.
 
 ## Cancelar un plato enviado en una mesa {#cancel-sent-dish}
 
-Entre los platos enviados de la mesa, toca el plato y elige **Cancelar…**. Usa **−** en la hoja
-del plato para empezar a cancelar una porción. **Cancelar…** en **Cambiar plato**, y **Cancelarlo en su lugar…** cuando la cocina
-ya ha empezado un plato que querías cambiar, abren la misma hoja **Cancelar**. Si queda más de uno
+Entre los platos enviados de la mesa, toca el plato y elige **Cancelar plato**. Usa **−** en la hoja
+del plato para empezar a cancelar una porción. En **Cambiar plato**, **Cancelar plato** abre la misma
+hoja aunque la cocina ya haya empezado a preparar el plato. Si queda más de uno
 de ese plato, elige primero **Cuántos**. Después toca una respuesta:
 
 - **Quitarlo de la cuenta**, cuando aún no ha pasado a la estación;
@@ -708,9 +709,8 @@ de ese plato, elige primero **Cuántos**. Después toca una respuesta:
 
 **Empezado, se cobra** lo mantiene en la cuenta, y la estación deja de prepararlo. Las demás
 respuestas lo quitan de la cuenta.
-**Quitarlo de la cuenta** y **Aún no se ha empezado** envían la cancelación al momento. **Empezado,
-no se cobra** pregunta **¿Por qué?** y necesita un motivo. **Empezado, se cobra** pregunta **¿Por
-qué? (opcional)**: toca un motivo, o **Sin motivo** al final de la lista. Un motivo que necesita una
+Solo **Empezado, no se cobra** exige un motivo.
+Para las demás opciones, en **¿Por qué? (opcional)** toca un motivo o **Sin motivo** al final de la lista. Un motivo que necesita una
 nota pasa a **Añade unas palabras**: escríbelas y envíalas con el botón. Cualquier otro motivo envía la
 cancelación con un toque. Quitar el cobro de un plato empezado puede requerir el
 PIN de alguien con **Aprobar descuentos**. La hoja pide entonces **Quién aprueba** y su PIN.
@@ -723,24 +723,12 @@ Esc o un toque fuera de la hoja la cierra y deja el plato como estaba.
 
 Cuando una mesa ha pagado un plato que no va a llegar, cancélalo para que la estación deje de
 prepararlo y el cliente pueda recuperar el dinero. Entre los platos enviados de la mesa, toca el plato
-y elige **Cancelar…**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
+y elige **Cancelar plato**. En una cuenta pagada solo se ofrece para lo que aún no se ha servido.
 
-La hoja **Cancelar** funciona como en [un plato sin pagar](table-service.md#cancel-sent-dish), con
-sus propias respuestas. **Cuántos** llega hasta los que aún no se han servido. Si el plato ha pasado
-a la estación pero nadie lo ha marcado como empezado, responde primero a **¿La cocina ya lo ha
-empezado?**. Después toca **Cancelar, se cobra**, que mantiene el cobro en la cuenta, o **Cancelar y
-devolver** con el importe. Las dos preguntan **¿Por qué? (opcional)**: toca un motivo, o **Sin
-motivo**. Si no tienes **Dar devoluciones en efectivo**,
-alguien que lo tenga introduce su PIN.
-
-Un plato por invitación puede volver con el último plato pagado de la cuenta: la respuesta
-**Cancelar y devolver** de ese plato lo muestra entonces en **Vuelve con él, por invitación** y el
-importe lo incluye. Cancelado solo, un plato por invitación no devuelve dinero.
-
-**Cancelar y devolver** solo aparece cuando este dispositivo puede devolver el pago. Si el cliente
-pagó de una forma que este dispositivo no acepta, la hoja dice **Este dispositivo no puede devolver
-este pago.** Después de **Cancelar y devolver**, la ventana **Devolución** del ticket se abre ya
-rellenada, como se explica en [Devolución desde un ticket](table-service.md#give-money-back).
+Elige la misma respuesta que para [un plato sin pagar](table-service.md#cancel-sent-dish). **Cuántos** solo cuenta las raciones
+sin servir. Al quitar el importe, la cuenta queda abierta para que puedas ajustar los descuentos antes
+de devolver la diferencia.
+Si quitas el último plato, se abre **Devolución** con todo el importe pagado.
 
 ## Cerrar una mesa pagada con platos aún por llegar {#finish-paid-table}
 
@@ -810,8 +798,7 @@ En un ticket anterior, elige **Devolución**. **¿Qué se devuelve?** ofrece tre
   úsalos para elegir en cuántas porciones se basa el descuento. **A devolver** se rellena con su
   valor y puedes reducirlo. Al volver a abrir la devolución, los platos con saldo muestran la
   cantidad facturada y lo que ya se ha descontado. Si el plato aún no se ha servido, cancélalo en el pedido si es posible.
-  Si un plato tiene porciones canceladas y servidas, devuelve primero las canceladas. Vuelve a abrir la
-  devolución para descontar las servidas. Elige **Un importe** para devolver más de lo que valen
+  Elige **Un importe** para devolver más de lo que valen
   los platos que has marcado.
 - **Un importe**. Escribe en **A devolver**, con el teclado numérico, el importe que elijas, hasta el
   saldo que aparece.
@@ -824,8 +811,10 @@ Si Waitron indica que faltan los artículos del ticket o de la factura, no puede
 
 En el ticket de una mesa que descontó pagos con su propio ticket o factura, **Devolución** también
 puede devolver lo que tienen esos pagos, después de los pagos propios del ticket. Sus tickets o
-facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Si el pago de una
-reserva también pagó parte de la cuenta, **Devolución** solo ofrece los pagos propios del ticket.
+facturas se registran entonces a cero y el ticket de la mesa se rectifica sin ellos. Si el pago de
+una reserva también pagó parte de la cuenta, **Platos** y **Un importe** solo devuelven los pagos
+propios del ticket. **Pagado de más** también devuelve la parte de la reserva en lo pagado de más, y
+rectifica el ticket o la factura de la reserva solo por ese importe.
 
 Cuando un cliente, o una empresa por su reserva, ha pagado parte de la cuenta con su propio ticket o
 factura, aún puedes devolver ese pago después de imprimir la cuenta, siempre que la cuenta no esté
@@ -864,13 +853,6 @@ datáfono. Hazlo, marca **He devuelto … en el datáfono aparte** y elige **Reg
 devolución**. Si no tienes **Dar devoluciones en efectivo**, un responsable o encargado aprueba
 registrarla con su PIN. Consulta
 [Devolver una tarjeta en un datáfono aparte](table-service.md#separate-terminal).
-
-Después de cancelar un plato desde el pedido con **Cancelar y devolver**, la ventana se abre en **Platos**, rellenada con los platos cancelados, su importe y el motivo de la cancelación, si se dio uno. En un
-ticket, la aprobación de la cancelación cubre ese dinero. En una factura completa a nombre de un cliente, la aprobación de la cancelación no
-cubre el dinero que va en una corrección de factura o una factura de anulación, que necesita **Emitir tickets y facturas
-rectificativos**.
-Mantén la ventana abierta para aprovecharla: una que abras después desde el ticket no viene
-rellenada.
 
 Cuando una devolución a tarjeta espera a la compañía de la tarjeta, elige **Comprobar de nuevo**
 para preguntarle por esa devolución, y **Devolver el resto** cuando la ventana lo ofrezca. Si no
@@ -1034,7 +1016,7 @@ en su hoja para ver las opciones registradas.
 
 **Mover a otra cuenta**, cuando aparece, abre [**Mover platos**](table-service.md#move-dishes)
 con el plato o el grupo seleccionado. Para mover una porción, despliega la fila con la flecha,
-toca la porción y elige **Mover a otra cuenta**. **Descuento…** y **Cancelar…** te dejan elegir
+toca la porción y elige **Mover a otra cuenta**. **Descuento…** y **Cancelar plato** te dejan elegir
 cuántos platos cambiar. **Opciones** devuelve un plato en espera o aún no empezado a **Nuevo pedido** para
 cambiarlo y enviarlo de nuevo. Si la estación ya lo ha empezado o respondes **Empezado**, consulta
 con la cocina. Luego elige **La cocina puede cambiarlo** para abrir **Cambiar plato**. El **+** en
@@ -2542,8 +2524,10 @@ del pago ([Devolución desde un ticket](table-service.md#give-money-back)). Si l
 pagada, usa **Cerrar mesa** para quitar los platos que no llegaron ([Cerrar una mesa pagada con
 platos aún por llegar](table-service.md#finish-paid-table)) y devuelve lo pagado de más. En efectivo, el
 dinero que pagaron los propios comensales se devuelve primero. En una cuenta reabierta, **Fuera de
-Waitron** devuelve lo que se pagó por la reserva mientras quede algo. Cuando las opciones devolverían
-dinero de personas distintas, cada una dice de quién es, por ejemplo **Pagado por Acme SL**.
+Waitron** devuelve lo que se pagó por la reserva mientras quede algo. En una cuenta cerrada,
+devuelve primero la parte de la reserva en lo pagado de más y después la de los comensales. Si la
+cuenta también tiene dinero de los comensales, cada opción dice de quién es, por ejemplo **Pagado
+por Acme SL** o **Comensales 5,00 € · Acme SL 3,00 €**.
 
 Si en la cuenta hay pagos de varias empresas, Waitron elige cuál devolver. Para elegirlo tú, abre
 **Ver pagos** y elige **Devolver** junto al pago de esa empresa.

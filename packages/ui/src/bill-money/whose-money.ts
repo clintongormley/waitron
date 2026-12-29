@@ -1,12 +1,24 @@
-import { centsToDecimal, stringToCents } from "@waitron/shared";
+import { html, type TemplateResult } from "lit";
+import {
+  addDecimal,
+  centsToDecimal,
+  decimal,
+  formatMoney,
+  stringToCents,
+  type Decimal,
+} from "@waitron/shared";
+import { dotParts } from "../dot-parts.js";
 import { billMoneyWords, fill } from "../i18n/bill-money-strings.js";
 import type { PAYMENT_METHODS } from "./history.js";
 import { refundMaximum, type RefundOffer } from "./way-lines.js";
 
-interface Paid {
-  id: string;
+interface Payer {
   method: keyof typeof PAYMENT_METHODS;
   payer?: string;
+  state?: string;
+}
+interface Paid extends Payer {
+  id: string;
   uncountedCash?: true;
 }
 
@@ -34,35 +46,55 @@ export function payoutParts<P extends Paid>(
   });
 }
 
-/** Whose money each way gives back of `requested`, named when the ways differ, or when it is the
- * guests' and `payments` includes a booking's payment. */
-export function whoseMoney(
-  offers: readonly RefundOffer[],
-  payments: readonly Paid[],
-  locale: string,
-  requested?: string | null,
-) {
+const payerOf = ({ method, payer }: Payer, words: ReturnType<typeof billMoneyWords>) =>
+  method === "booking_advance"
+    ? payer || words["bill_pay.method_booking"]
+    : words["refund_payout.guests"];
+
+function twoPayers(payments: readonly Payer[], words: ReturnType<typeof billMoneyWords>) {
+  const paid = payments.filter(({ state = "received" }) => state === "received");
+  return new Set(paid.map((payment) => payerOf(payment, words))).size > 1;
+}
+
+/** "Booking payment · Acme SL" for a booking's `payment`, on a bill that holds somebody else's too. */
+export function bookingPayment(payments: readonly Payer[], payment: Payer, locale: string) {
   const words = billMoneyWords(locale);
-  const names = offers.map((offer) => {
+  if (payment.method !== "booking_advance" || !twoPayers(payments, words)) return "";
+  return [words["bill_pay.method_booking"], payment.payer].filter(Boolean).join(" · ");
+}
+
+/** Each payer and what is theirs of `parts`, the first repaid first; nothing for a single payer. */
+export function payerAmounts(
+  parts: readonly { payment: Paid; amount: string }[],
+  locale: string,
+): TemplateResult | undefined {
+  const words = billMoneyWords(locale);
+  const payers = new Map<string, Decimal>();
+  for (const { payment, amount } of parts) {
+    const name = payerOf(payment, words);
+    payers.set(name, addDecimal(payers.get(name) ?? decimal("0.00"), decimal(amount)));
+  }
+  if (payers.size < 2) return undefined;
+  return html`${dotParts(
+    [...payers].map(([name, amount]) => `${name} ${formatMoney(amount, locale)}`),
+  )}`;
+}
+
+/** Whose money each way gives back of `requested`, on a bill that holds a booking's payment and
+ * somebody else's; `payments` are all the bill's. */
+export function whoseMoney(payments: readonly Paid[], locale: string, requested?: string | null) {
+  const words = billMoneyWords(locale);
+  const shared = twoPayers(payments, words);
+  return (offer: RefundOffer): TemplateResult | string => {
     const most = refundMaximum(offer.maximum, requested);
-    const from = payoutParts(payments, offer, most, "as-offered").flatMap(
-      ({ payment }) => payment ?? [],
-    );
-    if (!from.length) return "";
-    const booked = from.filter(({ method }) => method === "booking_advance");
-    const all = booked.length === from.length;
-    if (all && !booked.some((paid) => paid.payer)) return words["bill_pay.method_booking"];
-    const payer = [
-      ...new Set(booked.map((paid) => paid.payer || words["bill_pay.method_booking"])),
-    ].join(" · ");
-    if (all) return fill(words["refund_payout.paid_booking"], { payer });
-    return [words["refund_payout.paid_guests"], payer].filter(Boolean).join(" · ");
-  });
-  const differ = new Set(names.filter(Boolean)).size > 1;
-  const booked = payments.some(({ method }) => method === "booking_advance");
-  return (offer: RefundOffer) => {
-    const name = names[offers.indexOf(offer)]!;
-    return differ || (booked && name === words["refund_payout.paid_guests"]) ? name : "";
+    const parts = payoutParts(payments, offer, most, "as-offered").filter(({ payment }) => payment);
+    const first = parts[0]?.payment;
+    if (!shared || !first) return "";
+    const amounts = payerAmounts(parts, locale);
+    if (amounts) return amounts;
+    if (first.method !== "booking_advance") return words["refund_payout.paid_guests"];
+    if (!first.payer) return words["bill_pay.method_booking"];
+    return fill(words["refund_payout.paid_booking"], { payer: first.payer });
   };
 }
 

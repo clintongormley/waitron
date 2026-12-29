@@ -174,8 +174,6 @@ export const suite = useVenueDb({
         await tx.execute(
           sql`update floor_zones set department_id = ${department!.id}, is_counter_default = true where id = ${zone!.id}`,
         );
-        await tx.execute(sql`
-        update departments set order_start = 'counter' where id = ${department!.id}`);
         await tx.execute(
           sql`update floor_zones set order_start = 'counter' where id = ${zone!.id}`,
         );

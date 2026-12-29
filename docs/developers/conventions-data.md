@@ -5622,24 +5622,32 @@ the clock, then choose **Set up secure connection** on the HTTP page. If the aut
 in the future, follow the page's instructions to install the new one. Choose **Reconnect** if
 offered, then choose **Continue to Waitron** once the device trusts the certificate.
 
-## An envío to AEAT carries one taxpayer name
+## An envío to AEAT is headed with the saved legal name
 
-The envío's header (`Cabecera`) is built from its first record's name, and a legal-name change
-(owner A494) leaves records under the old and the new name waiting together. So `claimBatch`
-(`packages/fiscal-verifactu/src/drain.ts`) claims one name per envío and leaves the rest
-`pendiente`, with no incident; before AEAT's wait time has passed it sends nothing a name change
-would cut short of a full envío. Which name a record filed across a rename must carry is an open
-question for the asesor (Q37(d), S18 in the shortened list of `docs/compliance/asesor-questions.md`). Guard:
-`packages/fiscal-verifactu/src/drain.names.test.ts`.
+The envío's header (`Cabecera`) carries the legal name saved in `taxpayer` at the moment it is
+claimed, and every record inside keeps the name it was issued with. A legal-name change (owner A494)
+leaves records under the old and the new name waiting together, and one envío can carry both. Two
+lookups at AEAT are headed the same way: the one that reads what AEAT holds after a duplicate answer
+(`routeB`, `packages/fiscal-verifactu/src/drain.ts`) and the monthly check
+(`packages/fiscal-verifactu/src/reconcile.ts`). Until A2573 the header took its name from the
+first record, so an envío holding an older record went out under the old name after it was corrected.
+
+AEAT's test service accepted, for a company's tax number (run 52379134505, 2026-12-29), a header
+whose name had two letters swapped, and one envío whose two records' names differed by the same swap.
+Very different names, in the header or together in one envío, and a self-employed person's, were not
+tried. Which name a record filed across a rename must carry is Q37(d), S18 in the shortened list of
+`docs/compliance/asesor-questions.md`: the owner answered on 2026-11-18 that the name does not
+matter, and the asesor has not confirmed it. Guard: `packages/fiscal-verifactu/src/drain.names.test.ts`.
 
 A record AEAT answered with a technical fault of its own (`AGENCY_FAULT_CODES`,
 `packages/fiscal-verifactu/src/sent-again.ts`) stays `pendiente` with that code and, until its next try
-is due, holds back no later record, by order or by name. An unknown answer clears the code, and the
+is due, holds back no later record. An unknown answer clears the code, and the
 record holds its place again. Guard: `packages/fiscal-verifactu/src/sent-again.test.ts`.
 
-The due count also includes pending rows that a name boundary, or a cancellation being set aside, may
-leave out. Before the sending wait expires, the assembled batch must fill the cap; a partial batch
-rolls its claim transaction back. Guards: `drain.names.test.ts` and `drain.refusals.test.ts`.
+The due count also includes pending rows the claim leaves out, such as those of a chain the
+environment guard refused, or a cancellation being set aside. Before the sending wait expires, the
+assembled batch must fill the cap; a partial batch rolls its claim transaction back. Guards:
+`drain.names.test.ts` and `drain.refusals.test.ts`.
 
 ## Boot, the contained upgrade data checker and the bucket rebuild carry an ahead-of-image check
 

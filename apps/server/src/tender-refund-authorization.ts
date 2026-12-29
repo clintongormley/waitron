@@ -167,7 +167,7 @@ export async function withTenderRefundAuthorization<T>(
   operator: { personId: string; sessionId: string; attempts: PinAttempts },
   body: (
     tx: Transaction,
-    authorize: (cancelledBy?: string) => Promise<Authorization>,
+    authorize: () => Promise<Authorization>,
     checked: SecretCheck | undefined,
   ) => Promise<T>,
 ): Promise<T> {
@@ -210,26 +210,9 @@ export async function withTenderRefundAuthorization<T>(
       const override = withCheck(request.override, checked);
       return body(
         tx,
-        async (cancelledBy) => {
+        async () => {
           const of = await tenderRefundOf(tx, tender, clock.now().instant, request.tipAmount);
-          let authorization: Authorization;
-          try {
-            authorization = await authorizeRefund(tx, operator, override, of);
-          } catch (error) {
-            if (
-              error instanceof AppError &&
-              error.code === "authorization.not_permitted" &&
-              request.override === undefined &&
-              kind !== "hand-keyed-card" &&
-              cancelledBy !== undefined
-            )
-              return {
-                authorizedBy: cancelledBy,
-                permission: refundPermission(of),
-                viaOverride: cancelledBy !== operator.personId,
-              };
-            throw error;
-          }
+          const authorization = await authorizeRefund(tx, operator, override, of);
           if (kind === "hand-keyed-card" && request.manualConfirmed !== true)
             throw invalid("manualConfirmed");
           if (await guestRequest(tx)) {

@@ -2697,6 +2697,9 @@ row (watcher, 16 Dec 10:57); this PR reuses it in the payments sheet and the ref
 
 ### Task 5.1: the advance in the payments sheet and the refund window
 
+_28 December 2026 (A2546): Refund on a closed bill now gives back an advance's part of the extra and
+corrects the advance's receipt in the same step. Keep as tip for that part is still to build._
+
 **Files:**
 - Modify: `apps/server/src/bill-refunds.ts` (`refuseAdvanceRefund` gives way to lane F's correction
   for a refund through this route); `apps/till/src/widgets/bill-payments-sheet.ts` and

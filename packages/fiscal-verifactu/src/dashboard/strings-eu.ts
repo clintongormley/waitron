@@ -52,6 +52,7 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Hautatutako ziurtagiriaren fitxategiak tokiko egiaztapenak gainditu ditu. Ez da kontsultarik bidali sare bidez.",
   "aeat_certificate.diagnosis.local-finding":
     "Tokiko egiaztapenek arazo bat aurkitu dute hautatutako ziurtagiriaren fitxategian.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Ziurtagiri hau beste IFZ batena da.",
   "aeat_certificate.diagnosis.name-lookup-failed": "Ezin izan da helmugaren izena ebatzi.",
   "aeat_certificate.diagnosis.connection-refused": "Konexioa ukatu da.",
   "aeat_certificate.diagnosis.deadline-elapsed": "Egiaztatzeko denbora agortu da.",
@@ -98,16 +99,19 @@ export const eu: Record<AeatCertificateKey, string> = {
     "Ziurtagiri hau iraungitzear dago. Iraungitze-data: {date}. Eskatu orain berria FNMTri, zigilu elektroniko berria lortzeko asteak behar izan baitaitezke.",
   "aeat_certificate.warning_representante":
     "Ziurtagiri honen iraungitze-data {date} da. Eskuratu berria FNMTn ordurako.",
-  "aeat_certificate.urgent":
-    "Ziurtagiri hau {days} egun barru iraungiko da. Hortik aurrera, zerga-erregistroak zain geratuko dira ziurtagiri berri bat instalatu arte. Salmentek bere horretan jarraituko dute.",
-  "aeat_certificate.urgent_tomorrow":
-    "Ziurtagiri hau bihar iraungiko da ({time}). Hortik aurrera, zerga-erregistroak zain geratuko dira ziurtagiri berri bat instalatu arte. Salmentek bere horretan jarraituko dute.",
-  "aeat_certificate.urgent_today":
-    "Ziurtagiri hau gaur iraungiko da ({time}). Hortik aurrera, zerga-erregistroak zain geratuko dira ziurtagiri berri bat instalatu arte. Salmentek bere horretan jarraituko dute.",
+  "aeat_certificate.urgent": "Ziurtagiri hau {days} egun barru iraungiko da.",
+  "aeat_certificate.urgent_tomorrow": "Ziurtagiri hau bihar iraungiko da ({time}).",
+  "aeat_certificate.urgent_today": "Ziurtagiri hau gaur iraungiko da ({time}).",
+  "aeat_certificate.urgent_waits":
+    "Hortik aurrera, zerga-erregistroak zain geratuko dira ziurtagiri berri bat instalatu arte. Salmentek bere horretan jarraituko dute.",
   "aeat_certificate.expired":
     "Ziurtagiri hau iraungita dago. Iraungitze-data: {date}. Salmentek aurrera jarraitzen dute, baina zerga-erregistroak zain geratuko dira ziurtagiri berri bat instalatu arte.",
   "aeat_certificate.installed_line":
     "Ziurtagiria instalatu da. AEATk ziurtagiri honekin egindako egiaztapenari erantzun dio ({time}). Hurrengo bidalketan ziurtagiri hau erabiliko da.",
+  "aeat_certificate.practice.none_installed": "Ez dago ziurtagiririk instalatuta.",
+  "aeat_certificate.practice.installed_line":
+    "Ziurtagiria instalatu da. AEATk ziurtagiri hau onartu du.",
+  "aeat_certificate.practice.accepted": "AEATk onartua",
   "aeat_certificate.kind.sello": "Enpresaren zigilu elektronikoa (sello)",
   "aeat_certificate.kind.representante": "Ordezkaria (representante)",
   "aeat_certificate.dialog.title": "Ordeztu AEATren ziurtagiria",
@@ -155,18 +159,15 @@ export const eu: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.same": "Ziurtagiri hau instalatuta dago jada.",
   "aeat_certificate.refused.other_taxpayer":
     "Ziurtagiri honen IFZa {nif} da, eta ez {taxpayerNif}.",
-  "aeat_certificate.refused.unreachable":
-    "Waitron ezin izan da AEATrekin harremanetan jarri. Oraingo ziurtagiria ez da aldatu.",
+  "aeat_certificate.refused.unreachable": "Waitron ezin izan da AEATrekin harremanetan jarri.",
   "aeat_certificate.refused.closed":
-    "AEATk konexioa itxi du. Baliteke ziurtagiri hau baztertu izana. Oraingo ziurtagiria ez da aldatu.",
-  "aeat_certificate.refused.not_accepted":
-    "AEATk ez du ziurtagiri hau onartu. Oraingo ziurtagiria ez da aldatu.",
+    "AEATk konexioa itxi du. Baliteke ziurtagiri hau baztertu izana.",
+  "aeat_certificate.refused.not_accepted": "AEATk ez du ziurtagiri hau onartu.",
   "aeat_certificate.refused.aeat_refused":
-    "AEATk ziurtagiri hau baztertu du {taxpayerNif} IFZrako ({codigo}). Oraingo ziurtagiria ez da aldatu.",
+    "AEATk ziurtagiri hau baztertu du {taxpayerNif} IFZrako ({codigo}).",
   "aeat_certificate.refused.aeat_fault":
-    "AEATk errore batekin erantzun du: {faultCode} {faultReason}. Oraingo ziurtagiria ez da aldatu.",
-  "aeat_certificate.refused.aeat_http":
-    "AEATk HTTP {status} errorearekin erantzun du. Oraingo ziurtagiria ez da aldatu.",
+    "AEATk errore batekin erantzun du: {faultCode} {faultReason}.",
+  "aeat_certificate.refused.aeat_http": "AEATk HTTP {status} errorearekin erantzun du.",
   "aeat_certificate.refused.check_failed": "Eragiketak huts egin du, saiatu berriro.",
   "nav.fiscal_filing": "AEATri bidaltzea",
   "fiscal_filing.title": "AEATri bidaltzea",
@@ -174,6 +175,9 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.read_at": "Azken irakurketa: {time}",
   "fiscal_filing.refresh": "Freskatu",
   "fiscal_filing.export": "Esportatu kasu hauek zure zerga-aholkulariarentzat",
+  "fiscal_filing.practice":
+    "Praktikako salmentak ez zaizkio inoiz bidaltzen Zerga Agentziari. Txosten honetan onartuta ageri dira.",
+  "fiscal_filing.practice_accepted": "Praktika: onartuta ageri da.",
   "fiscal_filing.not_filing":
     "Waitron zerbitzari honek ez dio fakturazio-erregistrorik bidaltzen AEATri.",
   "fiscal_filing.awaiting_certificate": "Ezin da ezer bidali AEATren ziurtagiria instalatu arte.",
@@ -276,6 +280,23 @@ export const eu: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.resend.confirm":
     "Waitronek berriro bidaliko dio AEATri {number} ({date}), zenbaki, data eta zenbateko berberekin.",
   "fiscal_filing.put_right.resend.send": "Bidali berriro",
+  "fiscal_filing.again.line": "AEATren {code} kodearekin baztertutako {count} faktura",
+  "fiscal_filing.again.send": "Bidali {count} berriro",
+  "fiscal_filing.again.ask": "{count} faktura berriro bidali nahi dituzu?",
+  "fiscal_filing.again.ask_one": "Faktura 1 berriro bidali nahi duzu?",
+  "fiscal_filing.again.said": "AEATk {code} kodearekin baztertu ditu",
+  "fiscal_filing.again.said_one": "AEATk {code} kodearekin baztertu du",
+  "fiscal_filing.again.same": "Zenbaki, data eta zenbateko berberak dituzte.",
+  "fiscal_filing.again.same_one": "Zenbaki, data eta zenbateko berberak ditu.",
+  "fiscal_filing.again.may": "AEATk berriro bazter ditzake, arrazoiak hor jarraitzen badu.",
+  "fiscal_filing.again.may_one": "AEATk berriro bazter dezake, arrazoiak hor jarraitzen badu.",
+  "fiscal_filing.again.preparing": "Prestatzen: {done}/{total}…",
+  "fiscal_filing.again.left": "{total} fakturetatik {left} ez dira berriro bidali.",
+  "fiscal_filing.again.left_one": "{total} fakturetatik 1 ez da berriro bidali.",
+  "fiscal_filing.again.done": "{count} faktura berriro bidaliko zaizkio AEATri.",
+  "fiscal_filing.again.done_one": "Faktura 1 berriro bidaliko zaio AEATri.",
+  "fiscal_filing.again.gone":
+    "Faktura hauek dagoeneko berriro bidali dira edo aldatu egin dira. Ez da beste ezer bidali.",
   "fiscal_filing.put_right.replace.heading": "Zuzendu",
   "fiscal_filing.put_right.replace.intro":
     "AEATk faktura sinplifikatu hau baztertu du etorkizuneko data zuelako. Salmenta benetan noiz egin zen adieraztean, Waitronek ordezko tiket zuzentzaile bat jaulkiko du.",

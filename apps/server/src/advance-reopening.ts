@@ -98,7 +98,8 @@ async function refundApproved(
 /**
  * The approval `correction` files on when that is its refund's: one completed refund gave its whole
  * amount back, that refund's right was enough to open it ({@link refundApprovedCorrection}) and its
- * advance's bill is still unpaid. Undefined otherwise, as when the money came back in parts: its
+ * advance's bill is still unpaid; or a closed bill took it off, where the refund's right is enough on
+ * any day. Undefined otherwise, as when the money came back in parts: its
  * callers then file on another approval, though core would take the parts' sum
  * (`authorizeAdvanceRefund`).
  */
@@ -108,13 +109,19 @@ export async function approvalOfRefunds(
 ): Promise<{ advanceCorrectionId: string; billPaymentId: string } | undefined> {
   const { id, originalSaleId, gross } = correction;
   const ticket = await ticketTakingOff(tx, originalSaleId);
-  if (ticket === undefined || ticket.unpaidBillId === null) return undefined;
-  if (!(await refundApproved(tx, ticket.issuedAt, correction))) return undefined;
+  const bill = await billOfAdvance(tx, originalSaleId);
+  if (ticket === undefined || bill === undefined) return undefined;
+  if (ticket.unpaidBillId === null) {
+    const [{ status } = { status: undefined }] = await tx
+      .select({ status: workingOrders.status })
+      .from(workingOrders)
+      .where(eq(workingOrders.id, bill.workingOrderId));
+    if (status !== "settled") return undefined;
+  } else if (!(await refundApproved(tx, ticket.issuedAt, correction))) return undefined;
   const { refunds } = await readCorrectionLegs(tx, id);
   if (!refunds.some((one) => one.state === "completed" && one.appliedAmount === gross))
     return undefined;
-  const { billPaymentId } = (await billOfAdvance(tx, originalSaleId))!;
-  return { advanceCorrectionId: id, billPaymentId };
+  return { advanceCorrectionId: id, billPaymentId: bill.billPaymentId };
 }
 
 /**

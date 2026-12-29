@@ -30,12 +30,7 @@ import {
 import { readLineCancellations, serviceQuantities } from "./line-service-state.js";
 import { dishKitchenItems } from "./dish-kitchen.js";
 import { enqueueServiceCancellation, serviceCancellationFamilies } from "./line-service-cancel.js";
-import {
-  freeItemRefusal,
-  freeItemsLeft,
-  lastPaidDishes,
-  readShareHolders,
-} from "./cancellation-refund-value.js";
+import { freeItemRefusal, lastPaidDishes, readShareHolders } from "./cancellation-refund-value.js";
 import { cancellationShares, type MenuRegroup } from "./working-order-removal.js";
 import { cancelItem, type CancelItemCommand } from "./line-cancel.js";
 import { reopenBill } from "./bill-reopen.js";
@@ -392,9 +387,9 @@ export async function checkFreeItemPairing(
       [...back].every(
         ([lineId, quantity]) => listed.get(lineId) === quantity && ticked.has(lineId),
       );
-    const left = freeItemsLeft(free);
-    for (const { line } of left) {
-      if (!listed.has(line.id)) continue;
+    for (const { line, cancelled } of free) {
+      if (serviceQuantities(line.quantity, line.servedQuantity, cancelled).remaining === 0)
+        continue;
       if (ticked.has(line.id) && !returned) throw freeItemRefusal("free_item");
       if (!ticked.has(line.id) && returned) throw freeItemRefusal("not_listed");
     }

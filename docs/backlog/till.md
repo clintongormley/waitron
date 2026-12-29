@@ -25,13 +25,6 @@ In lane L’s two-box test, the copy already held the closed sale for 40.00 paid
 so both boxes let staff refund the same 10.00 (A2468, lane I).
 Receipt: `~/waitron-campaign-l/receipts/a2235/two-box-money.test.ts.txt`, 27 December 2026, 06:45, main `113625b125`.
 
-A refund whose answer was lost can be recorded twice when the page is reloaded, or from another till,
-with another amount or for another reason. Example: a guest paid 30.00 in cash, 10.00 is refunded outside
-Waitron and the answer is lost; after a reload staff refund the 10.00 again and 20.00 is recorded. To
-build: the refund window shows, under each payment, every refund already made on it with its time, at a
-table, in Bills and in Orders (watcher, 28 December 2026; left open by A2456, joins A2531). Run in a
-browser on main `346b5e1745` for a cash payment refunded outside Waitron; other ways were not tried.
-
 A cash refund of a card payment needs Give cash refunds, and so does any refund recorded outside Waitron. The till asks a
 holder's PIN only when the person lacks it. The till offers the cash choice for a card in both
 refund windows, including an open correction.
@@ -58,8 +51,9 @@ read does count.
 A reopened bill can come to less than an advance on it, and is then listed. Refund clears it, and
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
 `apps/server/src/bill-balance.ts`). Keep as tip is refused (`bill.below_advances`) while part of the
-extra lies in the advance. The day close closes such a bill (A2397); the advance's part then needs
-the bill reopened before a refund.
+extra lies in the advance. The day close closes such a bill (A2397), and Refund on the closed bill
+then covers the advance's part too (A2546). Still to build: Keep as tip for the whole extra (owner,
+26 December 2026, 13:18).
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 

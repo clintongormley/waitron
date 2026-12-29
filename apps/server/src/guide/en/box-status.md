@@ -29,6 +29,8 @@ payment details and personal information out of your description.
 
 If Waitron does not start, or stops by itself, the box shows a page that says so. Open it on another device, choose **Report a problem** at the top, then **Download report**. The file, in English, contains the error code, the Waitron version and the latest lines of the box’s log, or says why the log was left out.
 
+If the disk is full, look under **What is using the space** at the bottom of the page. The largest items come first.
+
 Open **System → Box status**, just above **Diagnostics**. Only people who can manage the system
 see it.
 

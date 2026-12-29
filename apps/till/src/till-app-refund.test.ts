@@ -167,7 +167,8 @@ describe("A737 post-invoice refund integration", () => {
       expect(extra()!.hasAttribute("disabled")).toBe(true);
     });
 
-    it("offers day-close money once before the remaining tip", async () => {
+    const parts = [{}, { overpaidInAdvances: "2.00" }];
+    it.each(parts)("offers day-close money once before the remaining tip %j", async (held) => {
       const cashOffer = { method: "cash" as const, paymentId: "pay-1", maximum: "7.00" };
       const destinations = [{ ...cashOffer, ...VIEW.choices.extra }];
       const billExtra = {
@@ -182,6 +183,7 @@ describe("A737 post-invoice refund integration", () => {
         saleId: "sale-1",
         dayClosed: true,
         overpaid: "7.00",
+        ...held,
         total: "48.00",
         received: "50.00",
         outstanding: "-7.00",
@@ -243,6 +245,96 @@ describe("A737 post-invoice refund integration", () => {
       expect(errors(el)).not.toContain(t("bill_pay.balance_unavailable"));
       expect(refundBillPayment).toHaveBeenCalledTimes(1);
     });
+
+    /** Closed at 7.00, a guest having paid 5.00 in cash and Acme's booking 10.00. */
+    const overAdvance = () => {
+      const guest = { paymentId: "guest", amount: "5.00" };
+      const acme = { paymentId: "acme", amount: "3.00" };
+      const way = { maximum: "8.00", available: true, reason: null };
+      const destinations = [
+        { ...way, method: "cash" as const, shares: [guest, acme] },
+        { ...way, method: "outside_waitron" as const, shares: [acme, guest] },
+      ];
+      const balance = balanceOf({
+        status: "settled",
+        saleId: "sale-1",
+        total: "7.00",
+        overpaid: "8.00",
+        overpaidInAdvances: "3.00",
+        payments: [
+          paymentOf({ id: "guest", method: "cash", applied: "5.00" }),
+          paymentOf({ id: "acme", method: "booking_advance", payer: "Acme SL", applied: "10.00" }),
+        ],
+        refundDestinations: { overpaid: destinations, keptTip: [] },
+      });
+      const receipt = { ...saleResult, invoiceType: "F2", workingOrderId: "wo-4" };
+      return {
+        getTransactionReceipt: vi.fn().mockResolvedValue(receipt),
+        getBillBalance: vi.fn(async () => balance),
+        getRefundableTenders: vi
+          .fn()
+          .mockResolvedValue([{ ...cash, appliedRemaining: "5.00", tipRemaining: "0.00" }]),
+      };
+    };
+
+    it.each([
+      ["cash", null, "8.00", "in cash.", "Guests €5.00 · Acme SL €3.00"],
+      ["cash", ["cellar"], "8.00", "in cash.", "Guests €5.00 · Acme SL €3.00"],
+      ["cash", null, "4.00", "in cash.", undefined],
+      ["outside_waitron", null, "8.00", "outside Waitron.", "Acme SL €3.00 · Guests €5.00"],
+    ])(
+      "says who gets what of a refund: %s, drawers %s, %s",
+      async (method, ids, typed, how, names) => {
+        const over = overAdvance();
+        const { refundDestinations, ...balance } = await over.getBillBalance();
+        const destinations = refundDestinations!.overpaid;
+        const bill = { workingOrderId: "wo-4", held: "0.00", inAdvances: true, overpaid: "8.00" };
+        const refundBillPayment = vi.fn(async (_: string, paymentId: string, ask: object) => ({
+          balance,
+          refund: { id: "r1", paymentId, method, ...ask, state: "completed" },
+        }));
+        if (names && !ids && method === "cash")
+          refundBillPayment
+            .mockImplementationOnce(refundBillPayment.getMockImplementation()!)
+            .mockRejectedValueOnce({ code: "drawer.no_printer", status: 400 });
+        const api = {
+          refundDrawers: async () => ids?.map((id) => ({ id, name: id })) ?? null,
+          readGiveBack: async () => ({
+            ...VIEW,
+            billExtra: { ...bill, pending: false, destinations },
+          }),
+        };
+        const right = ["payment.take", "sale.refund"];
+        const { el } = await open({ ...over, ...api, refundBillPayment }, "F2", undefined, right);
+        setLocale("en");
+        onTestFinished(() => {
+          setLocale("es-ES");
+          localStorage.removeItem("waitron-dashboard-document-printer:drawer");
+        });
+        const find = (tag: string, part: string) =>
+          el.shadowRoot!.querySelector(tag)?.shadowRoot?.querySelector<HTMLElement>(part);
+        const press = async (tag: string, part: string) => {
+          await expect.poll(() => find(tag, part)).toBeTruthy();
+          find(tag, part)!.click();
+          await flush(el);
+        };
+        await openGiveBack(el);
+        await press("till-give-back-dialog", "[data-choice=extra]");
+        await press("till-bill-refund-dialog", `[data-way=${method}]`);
+        const field = find("till-bill-refund-dialog", "[name=amount]")!;
+        const input = field.shadowRoot!.querySelector("input")!;
+        input.value = typed;
+        input.dispatchEvent(new Event("input", { bubbles: true, composed: true }));
+        const said = (part: string) => find("till-give-back-dialog", part)?.textContent.trim();
+        const refund = async () => {
+          if (find("till-bill-refund-dialog", "[data-refund-continue]"))
+            await press("till-bill-refund-dialog", "[data-refund-continue]");
+          return said("[data-pending-status]");
+        };
+        await expect.poll(refund).toBe(`Refunded €${typed} ${how}`);
+        expect(said("[data-refund-payers]")).toBe(names);
+      },
+    );
 
     it("opens one window on the receipt, with its sessions", async () => {
       const readGiveBack = vi.fn().mockResolvedValue(VIEW);

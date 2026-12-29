@@ -44,17 +44,16 @@ describe("floor_zones schema (columns and the dining_tables.zone_id FK)", () => 
     return inTx(async (tx) => {
       const [row] = await tx
         .insert(floorZones)
-        .values({ name, departmentId })
+        .values({ orderStart: "table", name, departmentId })
         .returning({ id: floorZones.id });
       return row!.id;
     });
   }
 
-  it("maps display_order and name through the Drizzle export", async () => {
+  it("stores the zone name without a manual position", async () => {
     const id = await seedZone("Dining room");
-    await inTx((tx) => tx.update(floorZones).set({ displayOrder: 5 }).where(eq(floorZones.id, id)));
     const [row] = await inTx((tx) => tx.select().from(floorZones).where(eq(floorZones.id, id)));
-    expect(row!.displayOrder).toBe(5);
+    expect(row).not.toHaveProperty("displayOrder");
     expect(row!.name).toBe("Dining room");
   });
 
@@ -126,38 +125,45 @@ describe("zone service rules on floor_zones", () => {
       values (${departmentId}, 'Restaurant', 'Restaurant', '2026-11-12T08:00:00.000Z')`);
   }
   async function zone() {
-    return write(sql`insert into floor_zones (id, name, created_at)
-      values (${zoneId}, 'Terrace', '2026-11-12T08:00:00.000Z')`);
+    return write(sql`insert into floor_zones (order_start, id, name, created_at)
+      values ('table', ${zoneId}, 'Terrace', '2026-11-12T08:00:00.000Z')`);
   }
   it("refuses a zone with no department", async () => {
     await expect(zone()).rejects.toThrow("NOT NULL constraint failed: floor_zones.department_id");
   });
   it("refuses a department that does not exist", async () => {
     await expect(
-      write(sql`insert into floor_zones (id, name, department_id, created_at)
-      values (${zoneId}, 'Terrace', ${departmentId}, '2026-11-12T08:00:00.000Z')`),
+      write(sql`insert into floor_zones (order_start, id, name, department_id, created_at)
+      values ('table', ${zoneId}, 'Terrace', ${departmentId}, '2026-11-12T08:00:00.000Z')`),
     ).rejects.toThrow("FOREIGN KEY constraint failed");
   });
   it.each([
-    ["order_start", "floor_zones_order_start_ck"],
-    ["paid_when", "floor_zones_paid_when_ck"],
-    ["collection_number", "floor_zones_collection_number_ck"],
-  ])("refuses an unknown %s", async (column, constraint) => {
+    ["unknown", null, null, "floor_zones_order_start_ck"],
+    ["table", "unknown", null, "floor_zones_paid_when_ck"],
+    ["table", null, "unknown", "floor_zones_collection_number_ck"],
+  ])("enforces %s / %s / %s with %s", async (service, paid, number, constraint) => {
     await department();
     await expect(
-      write(sql`insert into floor_zones (id, name, department_id, created_at, ${sql.identifier(column)})
-      values (${zoneId}, 'Terrace', ${departmentId}, '2026-11-12T08:00:00.000Z', 'unknown')`),
+      write(sql`insert into floor_zones (id, name, department_id, created_at, order_start, paid_when, collection_number)
+      values (${zoneId}, 'Terrace', ${departmentId}, '2026-11-12T08:00:00.000Z', ${service}, ${paid}, ${number})`),
     ).rejects.toThrow(constraint);
+  });
+  it("requires a service even when both payment rules are inherited", async () => {
+    await department();
+    await expect(
+      write(sql`insert into floor_zones (id, name, department_id, created_at)
+        values (${zoneId}, 'Terrace', ${departmentId}, '2026-11-12T08:00:00.000Z')`),
+    ).rejects.toThrow("NOT NULL constraint failed: floor_zones.order_start");
   });
   it("stores null overrides and permits every declared sale rule", async () => {
     await department();
-    await write(sql`insert into floor_zones (id, name, department_id, created_at)
-      values (${zoneId}, 'Terrace', ${departmentId}, '2026-11-12T08:00:00.000Z')`);
+    await write(sql`insert into floor_zones (order_start, id, name, department_id, created_at)
+      values ('table', ${zoneId}, 'Terrace', ${departmentId}, '2026-11-12T08:00:00.000Z')`);
     expect(
       (
         await suite.db.all(sql`select order_start, paid_when, collection_number from floor_zones`)
       )[0],
-    ).toEqual({ order_start: null, paid_when: null, collection_number: null });
+    ).toEqual({ order_start: "table", paid_when: null, collection_number: null });
     for (const [order, paid, number] of [
       ["table", "prepay", "none"],
       ["counter", "ticket_then_pay", "numbered"],
@@ -174,10 +180,10 @@ describe("zone service rules on floor_zones", () => {
   });
   it("allows one active counter default and reuses the mark after deletion", async () => {
     await department();
-    await write(sql`insert into floor_zones (id, name, department_id, is_counter_default, created_at)
-      values (${zoneId}, 'Terrace', ${departmentId}, 1, '2026-11-12T08:00:00.000Z')`);
-    const second = sql`insert into floor_zones (id, name, department_id, is_counter_default, created_at)
-      values ('66666666-6666-4666-8666-666666666666', 'Counter', ${departmentId}, 1, '2026-11-12T08:00:00.000Z')`;
+    await write(sql`insert into floor_zones (order_start, id, name, department_id, is_counter_default, created_at)
+      values ('counter', ${zoneId}, 'Terrace', ${departmentId}, 1, '2026-11-12T08:00:00.000Z')`);
+    const second = sql`insert into floor_zones (order_start, id, name, department_id, is_counter_default, created_at)
+      values ('counter', '66666666-6666-4666-8666-666666666666', 'Counter', ${departmentId}, 1, '2026-11-12T08:00:00.000Z')`;
     await expect(write(second)).rejects.toThrow(
       "UNIQUE constraint failed: floor_zones.is_counter_default",
     );

@@ -26,9 +26,12 @@ clave maestra.
 
 **Estado de los envíos** cuenta los registros del servidor según dónde están: pendientes,
 enviándose, aceptados, aceptados con errores, rechazados o apartados. **Pendiente más
-antiguo** y **Última aceptación** muestran si los registros siguen saliendo. Para volver a intentar
-los registros que esperan sin aguardar la pausa del servidor, usa **Reintentar ahora** en
+antiguo** y **Última aceptación** muestran si los registros siguen saliendo. **Rechazados** no
+incluye las facturas ya corregidas o enviadas de nuevo. Para volver a intentar los registros que
+esperan sin aguardar la pausa del servidor, usa **Reintentar ahora** en
 [Estado del servidor](box-status.md#retry-now).
+
+En Demostración y Preparación, las ventas de práctica nunca se envían a la AEAT. El informe las cuenta como aceptadas y **Última aceptación** muestra la hora del registro más reciente. Una factura con advertencia puede decir **Práctica: se muestra como aceptado.**
 
 Si la página dice que no se puede enviar nada hasta que se instale el certificado de la AEAT,
 instálalo en **Ajustes del local → Negocio**.
@@ -89,6 +92,10 @@ Usa **Cambiar cliente** en la caja.
 Si la AEAT responde con un error técnico propio, no se abre ningún caso y no hay que hacer nada: el
 servidor vuelve a enviar el registro por sí solo.
 
+Cuando dos o más facturas que ofrecen **Enviar de nuevo** se rechazaron con el mismo código, una
+línea encima de la lista dice cuántas son, con un solo botón, por ejemplo **Enviar 200 de nuevo**. Un
+administrador lo pulsa, y otra vez en la ventana, para enviarlas todas.
+
 Si la AEAT rechaza un ticket ya anulado en Waitron, su caso sigue abierto junto a un caso
 **Anulación apartada**, y Remisión a la AEAT no ofrece ninguna corrección para ninguno de los dos.
 
@@ -113,6 +120,8 @@ Una advertencia sale de la lista cuando su aviso se marca como resuelto en la ca
 **Avisos**. La exportación incluye todas las advertencias abiertas, no solo las de la pantalla.
 
 ## Exporta los casos {#export}
+
+En una exportación de práctica, los totales cuentan los registros como aceptados. Cada caso y aviso conserva el estado de envío guardado.
 
 **Exportar estos casos para tu asesor fiscal** vuelve a leer el servidor y descarga un archivo con
 todos los casos abiertos, no solo los 200 de la pantalla, junto con el resto de la página.

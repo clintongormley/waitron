@@ -1873,9 +1873,6 @@ describe("/api/zones + served route + /api/tables/state occupancy fields", () =>
     await suite.db.execute(
       sql`update floor_zones set department_id = ${department!.id} where id = ${zoneId}`,
     );
-    await suite.db.execute(
-      sql`update departments set order_start = 'table' where id = ${department!.id}`,
-    );
     await suite.db.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
     await withTransaction(suite.db, async (tx) => {
       await offerMenuThroughZone(tx, zoneId, waterProduct.menuId, { makeDefault: true });
@@ -2402,9 +2399,6 @@ describe("canonical modifier HTTP serialization", () => {
       .returning({ id: departments.id });
     await suite.db.execute(
       sql`update floor_zones set department_id = ${modifierDepartment!.id} where id = ${zoneId}`,
-    );
-    await suite.db.execute(
-      sql`update departments set order_start = 'table' where id = ${modifierDepartment!.id}`,
     );
     await suite.db.execute(sql`update floor_zones set order_start = 'table' where id = ${zoneId}`);
     await withTransaction(suite.db, async (tx) => {

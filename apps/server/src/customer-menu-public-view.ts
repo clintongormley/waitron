@@ -693,7 +693,7 @@ function tableReads(db: Database, now: () => Date, ring: KeyRing, options: Table
         const visit = await resolveVisit(tx, ring, pass, at.getTime(), billId);
         if (visit.error !== undefined) return visit;
         if (visit.billId !== billId) return { status: 409, error: "bill.closed", billId } as const;
-        await setGuestSplit(tx, press, pass, at, options.payment);
+        await setGuestSplit(tx, press, pass, at, visit.tableId, options.payment);
         return read(tx, pass, at, billId, language);
       }).catch(splitRefusal),
     table: (pass: string, billId?: string, language?: string) =>

@@ -10,6 +10,9 @@ it("shows a single available method as text without a choice", () => {
   const root = document.createElement("div");
   render(wayLines([cash], cash.id, "en-GB"), root);
   expect(root.querySelector("p[data-way=cash]")?.textContent).toBe("Cash");
+  expect(root.querySelector("[data-way-detail]")).toBeNull();
+  render(wayLines([{ ...cash, detail: "Paid by guests" }], cash.id, "en-GB"), root);
+  expect(root.querySelector("[data-way-detail]")?.textContent).toBe("Paid by guests");
   expect(root.querySelector("wt-choice-tile")).toBeNull();
 });
 
@@ -155,5 +158,88 @@ it("keeps a field below its method even when that is the only method", () => {
   for (const rows of [[outside], [outside, cash]]) {
     render(wayLines(rows, outside.id, "en-GB"), root);
     expect(root.querySelector("[data-way=outside_waitron] + input")).not.toBeNull();
+  }
+});
+
+it("puts completed refunds under the original choice once, including a card no longer offered", () => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  try {
+    vi.setSystemTime(new Date("2025-01-02T23:30:00Z"));
+    const root = document.createElement("section");
+    const refund = {
+      state: "completed",
+      appliedAmount: "2.00",
+      tipAmount: "0.50",
+      createdAt: "2025-01-02T10:00:00Z",
+      completedAt: "2025-01-02T12:00:00Z",
+    } as const;
+    const kept = {
+      ...refund,
+      appliedAmount: "0.00",
+      tipAmount: "1.25",
+      keptTipAmount: "1.25",
+      completedAt: "2025-01-03T00:14:00Z",
+    };
+    const payments = [
+      {
+        id: "a",
+        method: "card",
+        cardLast4: "1234",
+        refunds: [
+          kept,
+          { ...refund, method: "cash" },
+          { ...refund, state: "failed" },
+          { ...refund, state: "pending" },
+        ],
+      },
+      { id: "b", method: "card", cardLast4: "3456", refunds: [refund] },
+      {
+        id: "c",
+        method: "cash",
+        refunds: [
+          { ...refund, method: "outside_waitron", completedAt: null },
+          { ...refund, appliedAmount: "3.00" },
+        ],
+      },
+    ] as const;
+    const offers = [
+      { method: "cash", available: true, maximum: "5.00" },
+      { method: "card", paymentId: "a", available: true, maximum: "5.00" },
+      { method: "outside_waitron", available: true, maximum: "5.00" },
+    ] as const;
+    const draw = (locale: string, start: number) =>
+      render(
+        refundChoices(offers.slice(start), payments, {
+          locale,
+          chosen: "a",
+          choose: vi.fn(),
+          reason: vi.fn(),
+          history: { payments, timeZone: "Europe/Madrid" },
+        }),
+        root,
+      );
+    const lines = (way: string) =>
+      [...root.querySelectorAll(`[data-way="${way}"] [data-refunded]`)].map((line) =>
+        line.textContent!.replaceAll("\u00a0", " "),
+      );
+    draw("en-GB", 0);
+    expect(root.querySelector("[data-refunded]")!.textContent).toContain("\u00a0·");
+    expect(lines("a")).toEqual([
+      "€2.50 refunded in cash · Yesterday 13:00",
+      "€1.25 refunded · Today 01:14",
+    ]);
+    expect(lines("cash")).toEqual([
+      "€2.50 refunded outside Waitron · Yesterday 11:00",
+      "€2.50 refunded on card 3456 · Yesterday 13:00",
+      "€3.50 refunded · Yesterday 13:00",
+    ]);
+    expect(lines("outside_waitron")).toEqual([]);
+    draw("en-GB", 2);
+    expect(lines("outside_waitron")).toHaveLength(5);
+    expect(lines("outside_waitron")).toContain("€3.50 refunded in cash · Yesterday 13:00");
+    draw("es-ES", 1);
+    expect(lines("a")[1]).toContain("01:14");
+  } finally {
+    vi.useRealTimers();
   }
 });

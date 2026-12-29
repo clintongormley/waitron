@@ -24,7 +24,8 @@ import { findSubmission, requireRefundableBill } from "./bill-payments.js";
 import { issueIfFullyPaid } from "./bill-payment-settlement.js";
 import { readBillAdvances } from "./bill-advances.js";
 import {
-  advanceExcessCents,
+  advanceExcesses,
+  heldInAdvances,
   closedBillMoney,
   refundsOfPayments,
   undecidedPayments,
@@ -204,7 +205,7 @@ async function refuseAdvanceExcess(
   own: number,
 ): Promise<void> {
   if (decimalToCents(asked) <= own) return;
-  const excess = advanceExcessCents(tx, workingOrderId);
+  const excess = heldInAdvances(advanceExcesses(tx, workingOrderId));
   if (excess === 0) return;
   const advances = await readBillAdvances(tx, [workingOrderId]);
   throw new AppError("bill.below_advances", {

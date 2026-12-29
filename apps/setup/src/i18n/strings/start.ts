@@ -151,7 +151,7 @@ export const startEn = {
     "A practice box. Nothing is sent to the tax agency, so it is safe to explore and throw away.",
   "mode.prepare.heading": "Prepare your restaurant",
   "mode.prepare.copy":
-    "Enter your real menus, staff and layouts, then practise with test payments. Nothing is sent to the tax agency.",
+    "Enter your real menus, staff and layouts, then practise with test payments. Practice sales are never sent to the tax agency.",
   "mode.live.heading": "Start a new restaurant",
   "mode.live.copy": "Every sale is sent to the tax agency (AEAT). You can't change this later.",
   "mode.existing.heading": "Join or recover a restaurant",
@@ -360,7 +360,7 @@ export const startEs: Record<keyof typeof startEn, string> = {
     "Un servidor de práctica. No se envía nada a la AEAT, así que puedes explorarlo y descartarlo sin riesgo.",
   "mode.prepare.heading": "Prepara tu restaurante",
   "mode.prepare.copy":
-    "Introduce tus cartas, tu personal y tus planos reales, y practica con pagos de prueba. No se envía nada a la AEAT.",
+    "Introduce tus cartas, tu personal y tus planos reales, y practica con pagos de prueba. Las ventas de práctica nunca se envían a la AEAT.",
   "mode.live.heading": "Empezar un restaurante nuevo",
   "mode.live.copy": "Cada venta se envía a la AEAT. No podrás cambiarlo después.",
   "mode.existing.heading": "Unirse a un restaurante o recuperarlo",
@@ -575,7 +575,7 @@ export const startCa: Record<keyof typeof startEn, string> = {
     "Un servidor de pràctiques. No s’envia res a l’Agència Tributària. Pots provar-lo i descartar-lo amb tranquil·litat.",
   "mode.prepare.heading": "Prepara el teu restaurant",
   "mode.prepare.copy":
-    "Configura les cartes, el personal i els plànols del teu restaurant i practica amb pagaments de prova. No s’envia res a l’Agència Tributària.",
+    "Configura les cartes, el personal i els plànols del teu restaurant i practica amb pagaments de prova. Les vendes de pràctica no s’envien mai a l’Agència Tributària.",
   "mode.live.heading": "Inicia un restaurant nou",
   "mode.live.copy":
     "Cada venda s’envia a l’Agència Tributària (AEAT). Més endavant no ho podràs canviar.",

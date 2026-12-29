@@ -36,12 +36,13 @@ export class FiscalFilingClient {
     this.#request = request;
   }
 
-  /** `all` reads every open case, for the export the person asked for; the screen's reads are
-   * passive, so an open tab does not keep a session alive. */
-  read({ all }: { all: boolean }): Promise<FilingOverviewAnswer> {
-    return all
-      ? this.#request<FilingOverviewAnswer>(`${PATH}?cases=all`, "GET")
-      : this.#request<FilingOverviewAnswer>(PATH, "GET", undefined, { passive: true });
+  /** `all` reads every open case. The page's own reads, Refresh's too, are passive, so an open tab
+   * does not keep a session alive. */
+  read({ all }: { all: boolean }, passive = !all): Promise<FilingOverviewAnswer> {
+    const path = all ? `${PATH}?cases=all` : PATH;
+    return passive
+      ? this.#request<FilingOverviewAnswer>(path, "GET", undefined, { passive })
+      : this.#request<FilingOverviewAnswer>(path, "GET");
   }
 
   putRight(body: DescriptionCorrection | ReplacementInvoice): Promise<PutRightAnswer> {

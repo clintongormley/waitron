@@ -24,6 +24,8 @@ export interface FiscalCertificateApiDeps {
   nodeId: string;
   environment: DeploymentEnvironment;
   filing(): boolean;
+  /** Whether this box may use a certificate though its sales are never sent. */
+  practice(): boolean;
   now(): Date;
 }
 
@@ -55,6 +57,7 @@ export function mountFiscalCertificateApi(
     },
     "fiscal_certificate.failed",
   );
+  const mayUseCertificate = () => deps.filing() || deps.practice();
   app.get(path, (c) =>
     run(c, log, async () => {
       const managementSessionId = requireManagementSession(c);
@@ -69,7 +72,11 @@ export function mountFiscalCertificateApi(
         },
         deps.now(),
       );
-      return c.json({ filing: deps.filing(), ...card });
+      return c.json({
+        filing: mayUseCertificate(),
+        ...(deps.practice() ? { practice: true } : {}),
+        ...card,
+      });
     }),
   );
   app.post(
@@ -93,7 +100,7 @@ export function mountFiscalCertificateApi(
                 managementSessionId,
                 permission: "system.manage",
               });
-              if (!deps.filing()) throw new AppError("fiscal.certificate_not_used", {});
+              if (!mayUseCertificate()) throw new AppError("fiscal.certificate_not_used", {});
               await requireFreshManagementSignIn(tx, managementSessionId);
               return { personId: session.authorizedBy };
             },
@@ -154,7 +161,7 @@ export function mountFiscalCertificateApi(
             const { expiresAt } = await resolveManagementSession(tx, managementSessionId, {
               touch: false,
             });
-            if (!deps.filing()) throw new AppError("fiscal.certificate_not_used", {});
+            if (!mayUseCertificate()) throw new AppError("fiscal.certificate_not_used", {});
             return { personId: session.authorizedBy, expiresAt };
           };
           // Admission can refuse without calling the seat, so it needs its own no-drain

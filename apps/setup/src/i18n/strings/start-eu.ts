@@ -161,7 +161,7 @@ export const startEu: Record<keyof typeof startEn, string> = {
     "Praktikatzeko Waitron zerbitzaria. Ez zaio ezer bidaltzen Zerga Agentziari, lasai probatu eta gero baztertu dezakezu.",
   "mode.prepare.heading": "Prestatu zure jatetxea",
   "mode.prepare.copy":
-    "Sartu benetako kartak, langileak eta planoak, eta praktikatu probako ordainketekin. Ez zaio ezer bidaltzen Zerga Agentziari.",
+    "Sartu benetako kartak, langileak eta planoak, eta praktikatu probako ordainketekin. Praktikako salmentak ez zaizkio inoiz bidaltzen Zerga Agentziari.",
   "mode.live.heading": "Abiarazi jatetxe berri bat",
   "mode.live.copy":
     "Salmenta bakoitza Zerga Agentziari (AEAT) bidaltzen zaio. Gero ezin izango duzu aldatu.",

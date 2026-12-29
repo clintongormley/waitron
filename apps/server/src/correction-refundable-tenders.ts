@@ -27,7 +27,7 @@ export async function readSaleRefundableTenders(
     correctionId === undefined ||
     (await openCorrectionOf(tx, saleId)) !== correctionId.toLowerCase()
   )
-    return readRefundableTenders(tx, saleId);
+    return readRefundableTenders(tx, saleId, { closedBooking: false });
   const { sales: paying, tenders } = await readCorrectionPayments(tx, saleId);
   const held = await heldAdvanceSales(tx, paying, tenders);
   return tenders.map(({ saleId: paidOn, ...tender }) =>

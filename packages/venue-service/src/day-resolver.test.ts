@@ -67,8 +67,8 @@ async function venue(options: { oneSeason?: boolean } = {}) {
   const zones = await db
     .insert(floorZones)
     .values([
-      { name: "Dining room", displayOrder: 0, departmentId },
-      { name: "Terrace", displayOrder: 1, departmentId },
+      { orderStart: "table", name: "Dining room", departmentId },
+      { orderStart: "table", name: "Terrace", departmentId },
     ])
     .returning({ id: floorZones.id });
   if (options.oneSeason === true)
@@ -754,7 +754,7 @@ describe("special-day paint over the season", () => {
   it("reads special-day dates and their paint once, however many zones and days a call covers", async () => {
     const v = await venue();
     const third = await scoped(async (tx) => {
-      const zone = await seedZone(tx, { name: "Bar", displayOrder: 2 });
+      const zone = await seedZone(tx, { name: "Bar" });
       await configureZone(tx, { zoneId: zone!.id, departmentId: v.departmentId });
       return zone!.id;
     });

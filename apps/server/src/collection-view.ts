@@ -292,7 +292,7 @@ export async function guestCancelledDishes(
   tx: Transaction,
   orderId: string,
   guest: GuestLanguage,
-  table?: { lines: TabLine[]; removed?: Awaited<ReturnType<typeof guestHistory>>["removed"] },
+  table?: { lines: TabLine[] },
 ) {
   const events = await tx
     .select({ detail: orderEvents.detail })
@@ -304,7 +304,6 @@ export async function guestCancelledDishes(
     const [dish, ...extras] = detail.guestDish as [CancelledPart, ...CancelledPart[]];
     return [{ dish, extras, quantity: detail.voidedQuantity / 1000 }];
   });
-  if (table?.removed) removed.push(...table.removed.values());
   if (!removed.length) return [];
   const dishes = removed.map(({ dish }) => dish);
   const namesOf = await guestNamesOf(tx, dishes, guest);

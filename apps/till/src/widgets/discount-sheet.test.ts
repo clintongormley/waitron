@@ -235,7 +235,7 @@ it("a Free-only reason sends adjust-preview with oneTap on the tap, then stops o
     "The bill goes from €7.80 to €0.00",
   );
   expect(buttonText(el)).toBe("Make 1 Croquettes free ·\u00a0−\u2060€7.80");
-  expect(sheet(el).backLabel).toBe("Staff meal · 1 Croquettes");
+  expect(sheet(el).backLabel).toBe("Staff meal · Croquettes");
 });
 
 it("a one-tap Free that stopped on How much, after Back and the same reason, shows How much again and waits for its button", async () => {
@@ -259,7 +259,7 @@ it("a reason needing a note steps to few words, with a primary button, then to H
   const { el, previews } = await mount({ target: single });
   await tap(el, '[data-reason="Noted"]');
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
-  expect(sheet(el).backLabel).toBe("Noted · 1 Burger");
+  expect(sheet(el).backLabel).toBe("Noted · Burger");
   const confirm = find<HTMLElementTagNameMap["wt-button"]>(el, "[data-few-words-confirm]")!;
   expect(confirm.getAttribute("variant")).toBe("primary");
   expect(confirm.textContent!.trim()).toBe(t("adjust.continue"));
@@ -407,6 +407,48 @@ it("€ shows its typed field at once, and Enter asks its preview", async () => 
     { action: "discount_amount", reasonId: "Regular", note: null, amount: "3" },
   ]);
 });
+
+it("the button sends a typed € amount as one press, and a typed percentage as a question to read first", async () => {
+  const { el, previews, confirms } = await mount({ target: single });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, "[data-quick-more]");
+  await type(el, "percent", "15");
+  await tap(el, "[data-discount-confirm]");
+  await answer(el, preview({ reduction: "2.10" }));
+  await tap(el, discountKindRadio(el, "amount"));
+  await type(el, "amount", "3");
+  await tap(el, "[data-discount-confirm]");
+  expect(previews).toEqual([
+    { action: "discount_percent", reasonId: "Regular", note: null, percentBp: 1500 },
+    { action: "discount_amount", reasonId: "Regular", note: null, amount: "3", oneTap: true },
+  ]);
+  expect(confirms).toEqual([]);
+});
+
+it("picking another What tile with an € amount typed asks about it without sending it as one press", async () => {
+  const { el, previews } = await mount({ target: withExtras });
+  await tap(el, '[data-reason="Regular"]');
+  await tap(el, discountKindRadio(el, "amount"));
+  await type(el, "amount", "1");
+  await tap(el, '[data-discount-target="cheese"]');
+  expect(previews).toEqual([
+    { action: "discount_amount", reasonId: "Regular", note: null, amount: "1", lineId: "cheese" },
+  ]);
+});
+
+it.each(["adjustment.no_reduction", "adjustment.exceeds_amount"])(
+  "%s for an € amount sent as one press stays on How much with the amount typed",
+  async (code) => {
+    const { el } = await mount({ target: single });
+    await tap(el, '[data-reason="Regular"]');
+    await tap(el, discountKindRadio(el, "amount"));
+    await type(el, "amount", "3");
+    await tap(el, "[data-discount-confirm]");
+    await answer(el, null, code);
+    expect(sheetRefusal(sheet(el))).toBe(codeMessage(code));
+    expect(find(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "3");
+  },
+);
 
 it("a typed value fails its own check under the field, and asks nothing", async () => {
   const { el, previews } = await mount({ target: single });
@@ -1143,7 +1185,7 @@ it("names a set menu bare in Back, as its button does", async () => {
 it("Back from How much returns to the reasons, named for the reason and the dish", async () => {
   const { el, events } = await mount({ target: single });
   await tap(el, '[data-reason="Regular"]');
-  expect(sheet(el).backLabel).toBe("Regular · 1 Burger");
+  expect(sheet(el).backLabel).toBe("Regular · Burger");
   sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
   await settle(el);
   expect(find(el, "[data-discount-confirm]")).toBeNull();
@@ -1382,7 +1424,7 @@ describe("the approval step", () => {
       "3",
     );
     expect(buttonText(el)).toBe(before);
-    expect(sheet(el).backLabel).toBe("Regular · 1 Burger");
+    expect(sheet(el).backLabel).toBe("Regular · Burger");
     await tap(el, "[data-discount-confirm]");
     expect(previews).toHaveLength(1);
     expect(confirms).toEqual([

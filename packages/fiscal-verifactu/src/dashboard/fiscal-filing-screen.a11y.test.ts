@@ -256,6 +256,25 @@ describe.each(["light", "dark"] as const)("fiscal filing accessibility %s", (the
     expect(details.querySelector("[data-test=put-right]")!.textContent).toContain("Sign in");
     await expectNoA11yViolations(host);
   });
+
+  it("draws the line that sends a code's invoices again, its window, then a refusal there", async () => {
+    await page.viewport(1280, 1000);
+    const row = { ...FUTURE_DATE.cases[0]!, evidence: { codigo: 1179, mensaje: "NIF", csv: null } };
+    const submission = { ...row.submission!, codigoError: "1179" };
+    const cases = ["rec-1", "rec-2"].map((registroId) => ({ ...row, submission, registroId }));
+    const root = (await show(overview({ cases, totalCases: 2 }), theme)).shadowRoot!;
+    await expectNoA11yViolations(host);
+    root.querySelector<HTMLElement>("[data-code]")!.click();
+    const send = () => root.querySelector<HTMLElement>("[data-test=again-send]")!;
+    await vi.waitFor(() => expect(send()).toHaveProperty("loading", false));
+    expect(root.querySelector("[data-test=send-again]")).toHaveProperty("open", true);
+    await expectNoA11yViolations(host);
+    send().click();
+    const actions = root.querySelector("[data-test=send-again] wt-form-actions")!;
+    await vi.waitFor(() => expect(actions).not.toHaveProperty("error", ""));
+    await vi.waitFor(() => expect(send()).toHaveProperty("loading", false));
+    await expectNoA11yViolations(host);
+  });
 });
 
 /** Opens the case, edits its description and sends it, which the server refuses. */

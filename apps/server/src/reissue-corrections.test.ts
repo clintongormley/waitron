@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { sql } from "drizzle-orm";
 import { describe, expect, it } from "vitest";
-import { createAdjustmentReason, listAdjustmentReasons } from "@waitron/adjustments";
+import { listAdjustmentReasons } from "@waitron/adjustments";
 import { recordReplacement, recordSale, standingCredit } from "@waitron/core";
 import { readLiveSeriesIdTx, taxpayer } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
@@ -20,7 +20,6 @@ import type { GiveBackRequest } from "./give-back-plan.js";
 import type { GiveBackView } from "./give-back-read.js";
 import { readInvoiceDocument } from "./invoice-document.js";
 import { receiptFigures } from "./receipt-facts.js";
-import { REASONS } from "./testing/adjustment-venue.js";
 import { describeDepartmentOf, filedDescriptions } from "./testing/department-description.js";
 import * as fixture from "./testing/full-invoice-give-back.js";
 import { ask, type Part } from "./testing/full-invoice-give-back.js";
@@ -33,7 +32,6 @@ import { readTransactionReceipt } from "./transaction-receipt.js";
 
 let venue: BillVenue;
 let reasonId: string;
-let voidReasonId: string;
 /** The administrator, holding every right, signed in on the first till. */
 let adminCookie: string;
 
@@ -45,7 +43,6 @@ useVenueDb({
     venue = await provisionBillVenue(db);
     await inTx(venue, async (tx) => {
       reasonId = (await listAdjustmentReasons(tx))[0]!.id;
-      voidReasonId = (await createAdjustmentReason(tx, REASONS.houseVoid)).id;
       adminCookie = await fixture.adminTillCookie(tx, venue);
     });
   },
@@ -91,13 +88,10 @@ function filedNumberOf(saleId: string): string {
   )[0]!.n;
 }
 
-/** Every refund paid from `saleId`'s payments, in cents, oldest first, with the payment method
- * and the cancel it pays. */
 function refundsOf(saleId: string) {
-  return venue.db.all<{ applied: number; method: string; state: string; cancel: string | null }>(
+  return venue.db.all<{ applied: number; method: string; state: string }>(
     sql`
-    select r.applied_amount as applied, t.method as method, r.state as state,
-           (select a.adjustment_id from adjustment_refunds a where a.refund_id = r.id) as cancel
+    select r.applied_amount as applied, t.method as method, r.state as state
     from refunds r join tenders t on t.id = r.tender_id
     where r.sale_id = ${saleId} order by r.created_at`,
   );
@@ -224,8 +218,8 @@ describe("a refund after the swap", () => {
       expect.objectContaining({ total: -300, kind: "R1", names: filedNumberOf(invoiceSaleId) }),
     ]);
     expect(refundsOf(saleId)).toEqual([
-      { applied: 300, method: "card", state: "completed", cancel: null },
-      { applied: 300, method: "card", state: "completed", cancel: null },
+      { applied: 300, method: "card", state: "completed" },
+      { applied: 300, method: "card", state: "completed" },
     ]);
     const left = (await giveBackView(saleId)).lines.map((line) => [line.gross, line.left]);
     expect(left).toEqual([
@@ -313,8 +307,8 @@ describe("a correction opened from FF/12 itself", () => {
       expect.objectContaining({ total: -300, kind: "R1", names: filedNumberOf(invoiceSaleId) }),
     ]);
     expect(refundsOf(saleId)).toEqual([
-      { applied: 300, method: "card", state: "completed", cancel: null },
-      { applied: 300, method: "card", state: "completed", cancel: null },
+      { applied: 300, method: "card", state: "completed" },
+      { applied: 300, method: "card", state: "completed" },
     ]);
   });
 });
@@ -386,8 +380,8 @@ describe("the payment routes the Give back window calls with FF/12's id", () => 
       await send(venue.app, adminCookie, "GET", `/api/tender-refunds/${refundId}`),
     ).toMatchObject({ status: 200, json: { id: refundId, saleId } });
     expect(refundsOf(saleId)).toEqual([
-      { applied: 400, method: "cash", state: "completed", cancel: null },
-      { applied: 200, method: "card", state: "completed", cancel: null },
+      { applied: 400, method: "cash", state: "completed" },
+      { applied: 200, method: "card", state: "completed" },
     ]);
     expect(correctivesNaming(invoiceSaleId)).toEqual([
       expect.objectContaining({ total: -600, kind: "R1" }),
@@ -507,28 +501,33 @@ describe("Cancel and Reopen of FS/123's bill after the swap", () => {
   });
 });
 
-describe("a dish of FS/123 cancelled after the swap", () => {
-  it("is paired with its line on FF/12 by line number, and its money goes back on the R1 for that line", async () => {
-    const { billId, saleId, invoiceSaleId } = await swapped({ cash: "9.00" });
-    const cancelId = await fixture.refundableCancelFor(venue, billId, 2, voidReasonId);
-    const [beer, chips] = venue.db.all<{ id: string }>(
+describe("a portion refunded on FS/123 after the swap", () => {
+  it("files the R1 for one portion against the matching line of FF/12", async () => {
+    const { saleId, invoiceSaleId } = await swapped({ cash: "9.00" });
+    const [beer, pair] = venue.db.all<{ id: string }>(
       sql`select id from sale_lines where sale_id = ${invoiceSaleId} order by line_no`,
     );
 
     const { lines } = await giveBackView(saleId);
-    expect(lines).toEqual([
-      expect.objectContaining({ id: beer!.id, left: "0.00", cancelIds: [], cancelled: null }),
-      expect.objectContaining({
-        id: chips!.id,
-        cancelIds: [cancelId],
-        cancelled: expect.objectContaining({ owed: "3.00" }),
-      }),
+    expect(lines).toMatchObject([
+      { id: beer!.id, left: "0.00" },
+      { id: pair!.id, portionAmounts: ["3.00", "3.00"] },
     ]);
 
-    await givenBack(
-      saleId,
-      ask("dishes", "3.00", { lineIds: [chips!.id], fromCancel: [cancelId] }),
+    const pick = { lineIds: [pair!.id], portionCounts: { [pair!.id]: 1 } };
+    const preview = await send(
+      venue.app,
+      adminCookie,
+      "POST",
+      `/api/transactions/${saleId}/give-back/preview`,
+      ask("dishes", "6.00", pick),
     );
+    expect(preview.json).toMatchObject({
+      code: "management.request_invalid",
+      params: { field: "amount" },
+    });
+    await givenBack(saleId, ask("dishes", "3.00", pick));
+    expect((await giveBackView(saleId)).lines[1]!.left).toBe("3.00");
 
     expect(correctivesNaming(invoiceSaleId)).toEqual([
       expect.objectContaining({ total: -300, kind: "R1", names: filedNumberOf(invoiceSaleId) }),
@@ -536,10 +535,10 @@ describe("a dish of FS/123 cancelled after the swap", () => {
     const [r1] = correctivesNaming(invoiceSaleId);
     expect(
       venue.db.all(sql`select corrects_line_id as line from sale_lines where sale_id = ${r1!.id}`),
-    ).toEqual([{ line: chips!.id }]);
+    ).toEqual([{ line: pair!.id }]);
     expect(refundsOf(saleId)).toEqual([
-      { applied: 300, method: "cash", state: "completed", cancel: null },
-      { applied: 300, method: "cash", state: "completed", cancel: cancelId },
+      { applied: 300, method: "cash", state: "completed" },
+      { applied: 300, method: "cash", state: "completed" },
     ]);
   });
 });

@@ -1176,9 +1176,6 @@ describe("listTablesWithState (occupancy)", () => {
           tradingName: "Restaurant",
         })
         .returning({ id: departments.id });
-      await tx.execute(
-        sql`update departments set order_start = 'table' where id = ${department!.id}`,
-      );
       await tx.execute(sql`update floor_zones
         set department_id = ${department!.id}
         where id = ${zone.id}`);

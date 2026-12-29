@@ -17,6 +17,14 @@ export function fiscalDrainEnabled(policy: FiscalDrainPolicy): boolean {
   return policy.fiscalTestSubmissions;
 }
 
+/** A box in Preparation, which may use an AEAT certificate but never sends its practice sales. */
+export function isPreparationBox(box: {
+  environment: DeploymentEnvironment;
+  onboardingIntent?: OnboardingIntent | undefined;
+}): boolean {
+  return box.onboardingIntent === "prepare" && box.environment === "preproduction";
+}
+
 /**
  * The certificate's expiry alert and emails run only on a box whose policy files records
  * (`fiscalDrainEnabled`); the email loop also checks on each pass that this node is the primary.

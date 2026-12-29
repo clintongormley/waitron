@@ -337,12 +337,16 @@ it("a till deleted in practice is refused, and comes back under its own id when 
 it("a zone, a printer and a reader still come when the till they name does not", async () => {
   const { zoneId } = await wentLive();
   const naming = (db: Database) => [
-    row(db, "floor_zones", zoneId).order_device_id,
+    row(db, "floor_zones", zoneId).order_device_ids,
     row(db, "printers", PRINTERS.lost).held_by_device_id,
     row(db, "card_readers", READERS.lost).held_by_device_id,
   ];
-  expect(naming(source.db)).toEqual([TILLS.gone, TILLS.gone, TILLS.gone]);
-  expect(naming(target.db)).toEqual([null, null, null]);
+  expect(naming(source.db)).toEqual([JSON.stringify([TILLS.gone]), TILLS.gone, TILLS.gone]);
+  expect(naming(target.db)).toEqual(["[]", null, null]);
+  const departmentId = row(target.db, "floor_zones", zoneId).department_id as string;
+  expect(row(target.db, "departments", departmentId).order_device_ids).toBe(
+    JSON.stringify([TILLS.bar]),
+  );
 });
 
 it("only reads practice, and leaves no id naming a row that did not come", async () => {

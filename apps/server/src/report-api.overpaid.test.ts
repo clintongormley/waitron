@@ -317,7 +317,11 @@ it("moves a Dashboard Keep from all waiting days to the day of the meal", async 
       backend: venue.backend,
       cfg: venue.cfg,
       tradingContext: venue.cfg,
-      money: { admission: testTradingAdmission(), clock: clockAtIso("2026-11-23T12:00:00.000Z") },
+      money: {
+        admission: testTradingAdmission(),
+        clock: clockAtIso("2026-11-23T12:00:00.000Z"),
+        invoiceEmailAvailable: async () => false,
+      },
       invoiceEmailAvailable: async () => false,
     },
     () => {},

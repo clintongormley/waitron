@@ -225,7 +225,9 @@ export interface OrderDetailDto {
     givenBack?: true;
     rungBy: string | null;
     closedByBox?: true;
+    undelivered?: true;
   })[];
+  advanceInvoices?: OrderDetailDto["invoices"];
   /** Null unless the bill's receipt was made a full invoice, or its full invoice was moved to
    * another customer or invoiced again with the same customer's corrected details. */
   reissue: {

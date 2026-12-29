@@ -111,7 +111,6 @@ const FOLDED_APPEND_ONLY = [
   "menu_versions",
   "menu_version_images",
   "adjustments",
-  "adjustment_refunds",
   "adjustment_lines",
   "handover_activations",
 ] as const;
@@ -145,13 +144,6 @@ const ROWS: Record<(typeof FOLDED_APPEND_ONLY)[number], { insert: SQL[]; update:
             1000, 900, 100, 100, 'person-1', ${AT})`,
     ],
     update: sql`update adjustments set note = 'changed'`,
-  },
-  adjustment_refunds: {
-    insert: [
-      sql`insert into adjustment_refunds (id, adjustment_id, refund_id, amount, created_at)
-          values ('refund-link-1', 'adjustment-1', 'tender-refund-1', 100, ${AT})`,
-    ],
-    update: sql`update adjustment_refunds set amount = 50`,
   },
   adjustment_lines: {
     insert: [

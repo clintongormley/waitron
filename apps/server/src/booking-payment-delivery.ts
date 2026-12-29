@@ -26,7 +26,7 @@ export type BookingDocument = keyof VenuePrinterSet;
 
 /** The venue's own printers; none when its choice cannot be read, so that a payment can still be
  * recorded. */
-async function venuePrintersOrNone(tx: Transaction): Promise<VenuePrinterSet> {
+export async function venuePrintersOrNone(tx: Transaction): Promise<VenuePrinterSet> {
   try {
     return await readVenuePrinters(tx);
   } catch (error) {

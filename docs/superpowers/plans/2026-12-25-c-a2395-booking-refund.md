@@ -421,6 +421,7 @@ files:
 - docs/*
 ## 7. Stays as is, and left out
 - **Refund on a closed, paid bill's receipt** never offers booking money. Opened up, it credited the company's invoice to zero and moved the 8.00 left to the bill's ticket, which names nobody (ran). Staff reopen the bill instead, until A2456. What was *kept* does go back, from the payment's own receipt (PR 4). **No-show, Cancel and Refund… on the Dashboard** keep their words and behaviour (A2402).
+  _28 December 2026 (A2546): **Overpaid** on a closed bill's receipt now gives the booking's part back and corrects its receipt in the same step._
 - **Moving or splitting dishes off so that those left cost less than what the bill used of a booking's payment:** still refused. Also left out: refund to card (A2178); corrections of 0.00 (A2399); keeping a booking's excess as a tip.
 ## 8. Questions
 **Owner** (nothing open)

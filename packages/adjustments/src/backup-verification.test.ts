@@ -5,11 +5,6 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { seedPerson } from "@waitron/db/testing/seed.js";
 import { openBackupQuery, type BackupQuery } from "@waitron/store";
 import { validateBackupVerificationContribution } from "@waitron/module";
-import { seedVenueWithSeries } from "@waitron/reporting/test/fixtures.js";
-import {
-  seedRefundableSale,
-  seedTenderRefund,
-} from "@waitron/reporting/test/tender-refund-fixtures.js";
 import { ADJUSTMENTS_BACKUP_VERIFICATION as OWNER } from "./index.js";
 import { ADJUSTMENTS_TABLES } from "./classification.js";
 
@@ -104,28 +99,6 @@ async function corrupt(db: Database, statement: string) {
     for (const row of triggers) db.run(sql.raw(row.sql));
   }
 }
-/** A €3.00 link from one refund, under the same ids in each copy, to the seeded cancel. */
-async function seedRefundLink(db: Database) {
-  const venue = await seedVenueWithSeries(db);
-  const sale = await seedRefundableSale(db, venue, {
-    method: "cash",
-    applied: "10.00",
-    tip: "0.00",
-    at: "2026-10-20T08:00:00.000Z",
-    invoiceNumber: 1,
-  });
-  const refundId = await seedTenderRefund(db, sale, {
-    applied: "3.00",
-    tip: "0.00",
-    state: "completed",
-    createdAt: "2026-10-20T08:00:00.000Z",
-    at: "2026-10-20T08:00:00.000Z",
-  });
-  await corrupt(db, `update refunds set id='refund' where id='${refundId}'`);
-  db.run(
-    sql`insert into adjustment_refunds (id,adjustment_id,refund_id,amount,created_at) values ('link','adjustment','refund',300,'2026-10-20T08:00:00.000Z')`,
-  );
-}
 function hideTable(table: string) {
   return (q: BackupQuery): BackupQuery => ({
     async *rows(statement, values) {
@@ -144,7 +117,7 @@ describe("adjustment backup evidence", () => {
     expect(owner.data).toEqual({
       kind: "custom",
       tables: ADJUSTMENTS_CLASSIFICATION.map((c) => c.table),
-      immutableTables: ["adjustments", "adjustment_refunds", "adjustment_lines"],
+      immutableTables: ["adjustments", "adjustment_lines"],
       checks: ["data"],
     });
     expect([
@@ -218,7 +191,7 @@ describe("adjustment backup evidence", () => {
     expect((await run({ sourceSchema: 0 })).status).toBe("invalid");
   });
   it("accepts honest empty target-only data and refuses invented state", async () => {
-    for (const table of ["adjustment_refunds", "adjustments", "adjustment_reasons"])
+    for (const table of ["adjustments", "adjustment_reasons"])
       await corrupt(restored.db, `delete from "${table}"`);
     expect(await run({ absent: true, sourceSchema: 0 })).toEqual(passed);
     restored.db.run(
@@ -231,29 +204,31 @@ describe("adjustment backup evidence", () => {
     expect(await run()).toEqual(passed);
     expect(await run({ wrap: hideTable("working_orders") })).toEqual(passed);
   });
-  it("accepts a backup taken before three of the cancel columns, restored with their defaults", async () => {
-    const dropped = ["preparation_started", "refund_handoff", "refund_value"];
-    for (const column of dropped)
-      original.db.run(sql.raw(`alter table adjustments drop column ${column}`));
-    try {
-      expect(await run()).toEqual(passed);
-      await corrupt(restored.db, "update adjustments set charge_kept=1");
-      expect((await run()).status).toBe("invalid");
-    } finally {
-      original.db.run(sql`alter table adjustments add column preparation_started integer`);
-      original.db.run(
-        sql`alter table adjustments add column refund_handoff integer not null default 0`,
-      );
-      original.db.run(sql`alter table adjustments add column refund_value integer`);
-    }
+  it("accepts a missing preparation column only with its restored default", async () => {
+    const wrap = (q: BackupQuery): BackupQuery => ({
+      async *rows(statement, values) {
+        for await (const row of q.rows(statement, values)) {
+          const copy = { ...row };
+          delete copy.preparation_started;
+          yield copy;
+        }
+      },
+    });
+    expect(await run({ wrap })).toEqual(passed);
+    await corrupt(restored.db, "update adjustments set preparation_started=1");
+    expect((await run({ wrap })).status).toBe("invalid");
   });
-  it.each([
-    "update adjustment_refunds set amount=100",
-    "update adjustment_refunds set created_at='2026-10-21T00:00:00.000Z'",
-  ])("refuses a changed link from a refund to a cancel: %s", async (change) => {
-    for (const db of [original.db, restored.db]) await seedRefundLink(db);
+  it("preserves a cancellation with no reason and refuses a reason added on restore", async () => {
+    for (const db of [original.db, restored.db])
+      await corrupt(
+        db,
+        "update adjustments set preparation_started=0, reason_id=null, reason_name=null, policy_snapshot=null",
+      );
     expect(await run()).toEqual(passed);
-    await corrupt(restored.db, change);
+    await corrupt(
+      restored.db,
+      "update adjustments set reason_id='reason', reason_name='Current reason', policy_snapshot='{}'",
+    );
     expect((await run()).status).toBe("invalid");
   });
   it.each(["update adjustment_lines set line_id='other-line'", "delete from adjustment_lines"])(

@@ -1,3 +1,4 @@
+import { correctionUnavailable } from "./testing/correction-unavailable.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import type { Hono } from "hono";
@@ -8,7 +9,6 @@ import { sales, refunds, tenders } from "@waitron/db";
 import type { TrustedClock } from "@waitron/fiscal";
 import { inTx, provisionBillVenue, send, tabWith, type BillVenue } from "./testing/bill-venue.js";
 import { systemClock } from "./till-backend.js";
-import { refundableCancel } from "./testing/cancel-line.js";
 import "./errors.js";
 
 let venue: BillVenue;
@@ -76,8 +76,6 @@ function pay(app: Hono, billId: string, body: Record<string, unknown>) {
   return send(app, venue.cookie, "POST", `/api/working-orders/${billId}/payments`, body);
 }
 
-/** A Seafood rice bill paid whole at `ms`, which files its invoice, then its line cancelled for a
- * refund; answers the sale, its one tender and the cancel. */
 async function soldAt(ms: number, method: "cash" | "card") {
   const billId = await tabWith(venue, "Seafood rice");
   const paid = await pay(at(ms), billId, method === "cash" ? cashPart() : readerPart());
@@ -89,16 +87,13 @@ async function soldAt(ms: number, method: "cash" | "card") {
       .innerJoin(sales, eq(sales.id, tenders.saleId))
       .where(eq(sales.workingOrderId, billId)),
   );
-  return { ...tender!, cancellationId: await refundableCancel(venue.db, venue.cfg, billId, 1) };
+  correctionUnavailable(venue.backend);
+  return tender!;
 }
 
-const refundBody = (
-  { tenderId, cancellationId }: { tenderId: string; cancellationId: string },
-  submissionId: string = randomUUID(),
-) => ({
+const refundBody = ({ tenderId }: { tenderId: string }, submissionId: string = randomUUID()) => ({
   submissionId,
   tenderId,
-  cancellationIds: [cancellationId],
   appliedAmount: "5.00",
   tipAmount: "0.00",
   reason: "Overcharged",

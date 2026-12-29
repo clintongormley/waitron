@@ -224,6 +224,12 @@ it("gives the guests' money back, then two booking payments', in one press on on
   expect(outcome(el)).toBe("");
 });
 
+it("names the booking's customer when the guests' own extra is already a tip", async () => {
+  const payments = [booked({ payer: "Acme SL" }), guestCash];
+  const { el } = await openRefund(payments, [{ paymentId: "booking", amount: "3.00" }]);
+  expect(text(sheet(el)!.shadowRoot!.querySelector("[data-way-detail]"))).toBe("Paid by Acme SL");
+});
+
 it("takes a smaller amount from a guest's card payment before the booking's", async () => {
   const { el, sent } = await openRefund(
     [booked(), guestCard],

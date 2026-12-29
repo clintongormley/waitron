@@ -66,7 +66,7 @@ it("deleting a second counter makes the remaining counter inherit both rules", a
   });
 });
 
-it("deleting the counter zone clears its rules and passes the mark to its replacement", async () => {
+it("deleting the counter zone keeps its service, clears its overrides and passes the mark to its replacement", async () => {
   await run(async (tx) => {
     await seedVenue(tx);
     const department = await serviceDelete.createDepartment(tx, { name: "Dining" });
@@ -115,7 +115,7 @@ it("deleting the counter zone clears its rules and passes the mark to its replac
       active: false,
       departmentId: department.id,
       isCounterDefault: false,
-      orderStart: null,
+      orderStart: "counter",
       paidWhen: null,
       collectionNumber: null,
     });
@@ -145,9 +145,9 @@ async function fixture() {
     const zs = await tx
       .insert(floorZones)
       .values([
-        { ...cfg, name: "Alpha", displayOrder: 2, departmentId: ds[0]!.id },
-        { ...cfg, name: "Beta", displayOrder: 1, departmentId: ds[0]!.id },
-        { ...cfg, name: "Gamma", displayOrder: 0, departmentId: ds[1]!.id },
+        { orderStart: "table", ...cfg, name: "Alpha", departmentId: ds[0]!.id },
+        { orderStart: "table", ...cfg, name: "Beta", departmentId: ds[0]!.id },
+        { orderStart: "table", ...cfg, name: "Gamma", departmentId: ds[1]!.id },
       ])
       .returning();
     return {
@@ -718,7 +718,9 @@ describe("service deletion", () => {
           .where(eq(floorZones.id, f.alpha)),
       ),
     ).toEqual([{ name: "Alpha", active: false }]);
-    await run((tx) => tx.insert(floorZones).values({ name: "Alpha", departmentId: f.dining }));
+    await run((tx) =>
+      tx.insert(floorZones).values({ orderStart: "table", name: "Alpha", departmentId: f.dining }),
+    );
     expect(
       await refusal(run((tx) => serviceDelete.readZoneDeleteImpact(tx, noFloor, f.alpha, NOW))),
     ).toBe("service_zone.not_found");

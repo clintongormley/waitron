@@ -40,7 +40,7 @@ export function mountGuestSplitApi(app: Hono, deps: TillApiDeps, log: Logger, ru
           const bill = await readTillBill(tx, deps, billId, now);
           if (!bill.split) return bill;
           const set = { kind: "change", people, paid } as const;
-          await setGuestSplit(tx, { submissionId, billId, set }, null, now, undefined);
+          await setGuestSplit(tx, { submissionId, billId, set }, null, now, undefined, undefined);
           return readTillBill(tx, deps, billId, now);
         }),
       );

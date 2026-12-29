@@ -50,6 +50,16 @@ export class GuestPaymentRefusal extends Error {
 }
 
 export async function payingPhone(tx: Transaction, visit: PaymentVisit, now: Date, billId: string) {
+  const resolved = await resolvePayer(tx, visit, now, billId);
+  return resolved.phoneId;
+}
+
+export async function resolvePayer(
+  tx: Transaction,
+  visit: PaymentVisit,
+  now: Date,
+  billId: string,
+) {
   const resolved = await resolveVisit(tx, visit.ring, visit.pass, now.getTime(), billId);
   if (resolved.error) {
     if (resolved.status === 400) throw new GuestPaymentRefusal(401, "pass.invalid");
@@ -62,7 +72,7 @@ export async function payingPhone(tx: Transaction, visit: PaymentVisit, now: Dat
     (await paymentSendsDishes(tx, billId, resolved.partyId))
   )
     throw new GuestPaymentRefusal(409, "payment.not_offered");
-  return resolved.phoneId;
+  return resolved;
 }
 
 export async function refusePendingPhonePayment(tx: Transaction, phoneId: string) {
@@ -115,7 +125,8 @@ export function paymentTarget(
       cfg,
       ring,
       now: () => clock.now().instant,
-      payFirstAvailable: (tx: Transaction) => phonePaymentAvailable(tx, deps),
+      payFirstAvailable: (tx: Transaction, tableId: string) =>
+        phonePaymentAvailable(tx, deps, tableId),
     };
     return { visit, approvedOrder: { id: table.orderId, deps: order } };
   }

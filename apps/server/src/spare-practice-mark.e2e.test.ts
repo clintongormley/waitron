@@ -1,14 +1,26 @@
 // A practice main box and a spare that joins it over HTTPS, both started in this process, then the
-// spare's emergency switch, and a cash sale and a card sale on it. The spare's first copy is placed by the test,
-// where a real one comes from the spare's store. That store needs versitygw
-// (`node scripts/setup-s3-test-server.mjs`): without it the case is SKIPPED, or fails with CI=true
-// or WAITRON_REQUIRE_TEST_TOOLS=1.
+// spare's emergency switch, and a cash sale and a card sale on it, never sent to AEAT. The spare's
+// first copy is placed by the test, where a real one comes from the spare's store. That store needs
+// versitygw (`node scripts/setup-s3-test-server.mjs`): without it the case is SKIPPED, or fails with
+// CI=true or WAITRON_REQUIRE_TEST_TOOLS=1.
+import { savedSubmissionCounts } from "@waitron/fiscal-verifactu/test/write-path-fixtures.js";
+import { Hono } from "hono";
 import { randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { eq, sql } from "drizzle-orm";
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+  type MockInstance,
+} from "vitest";
 import { loadKeyRing } from "@waitron/credentials";
 import {
   deviceProfiles,
@@ -19,6 +31,7 @@ import {
   stampDeployment,
   withTransaction,
 } from "@waitron/db";
+import { FISCAL_ROUTES, FISCAL_SLOT } from "@waitron/fiscal-verifactu";
 import { readNodeMode } from "@waitron/node-db";
 import { cardReaders } from "@waitron/payments";
 import type { VenueRequest } from "@waitron/provisioning";
@@ -28,6 +41,15 @@ import { loadBoxEnv } from "./box-env.js";
 import { parseEnvFile } from "./env-file.js";
 import { PENDING_ADOPTION_FILE } from "./finish-adoption.js";
 import { PAIR_COPY_READY_FILE } from "./spare-copy.js";
+import {
+  CERTIFICATE_CARD,
+  SENDING_RUN_MS,
+  aeatNetwork,
+  expectOnlyTheCertificateCheck,
+  firstCertificate,
+  sendingRun,
+  standInForAeat,
+} from "./testing/aeat-stand-in.js";
 import { decodeTicket } from "./testing/decode-ticket.js";
 import { resolveVersitygw } from "./testing/s3-test-server.js";
 import { waitUntil } from "./testing/scenario-stages.js";
@@ -38,6 +60,7 @@ import {
   VENUE_M,
   WAIT_POLL_MS,
   boundedStart,
+  managementHeaders,
   readOutside,
   seedCounterTill,
   type TestBox,
@@ -53,6 +76,10 @@ vi.mock("./box-lookup.js", async (importOriginal) => ({
   ...(await importOriginal<typeof import("./box-lookup.js")>()),
   lookupBoxName: async () => ({ addresses: ["127.0.0.1"], remembered: false }),
 }));
+
+vi.mock("undici", async (original) =>
+  (await import("./testing/aeat-stand-in.js")).undiciWithoutNetwork(original),
+);
 
 // A source checkout carries no release date, without which no installation name is chosen.
 vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
@@ -84,8 +111,8 @@ const VENUE: VenueRequest = {
 const ON_READER = { method: "card", entry: "reader" };
 const UNTIMED_MS = 60_000;
 // M starts twice; S starts for setup, after joining, twice around its copy and once promoted; M's
-// record of its spare is waited for too.
-const TIMEOUT_MS = 9 * BOOT_MS + UNTIMED_MS;
+// record of its spare and two runs of S's sending job are waited for too.
+const TIMEOUT_MS = 9 * BOOT_MS + 2 * SENDING_RUN_MS + UNTIMED_MS;
 
 const waited = <T>(what: string, ms: number, probe: () => Promise<T | undefined>) =>
   waitUntil(what, ms, probe, undefined, WAIT_POLL_MS);
@@ -96,9 +123,30 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
   const pairs = new JoinPairs();
   beforeAll(() => pairs.open("waitron-spare-practice-"));
   afterAll(() => pairs.close("spare practice mark teardown failed"));
+  let drain: MockInstance<typeof FISCAL_SLOT.drain>;
+  beforeEach(() => {
+    standInForAeat();
+    drain = vi.spyOn(FISCAL_SLOT, "drain");
+  });
   afterEach(() => {
+    aeatNetwork.aeat = undefined;
+    vi.restoreAllMocks();
     vi.unstubAllGlobals();
   });
+
+  /** Asks `box`'s certificate card as its administrator; with a `body`, installs a certificate. */
+  async function certificateCard(box: TestBox, body?: object): Promise<Record<string, unknown>> {
+    const url = `https://127.0.0.1:${box.port}`;
+    const via = await pairs.viaNow(box.dirs);
+    const answer = await fetch(`${url}${CERTIFICATE_CARD}`, {
+      ...via,
+      headers: await managementHeaders(url, box.origin, via),
+      ...(body === undefined ? {} : { method: "POST", body: JSON.stringify(body) }),
+    });
+    const text = await answer.text();
+    expect(answer.status, text).toBe(200);
+    return JSON.parse(text) as Record<string, unknown>;
+  }
 
   /** Rings up one sale on `box` and answers the receipt its till shows, as JSON, and the printed one. */
   async function receiptOfASaleOn(
@@ -236,18 +284,23 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
   }
 
   it(
-    "it marks receipts as practice and charges the pretend reader, as the main box does",
+    "it marks receipts as practice and charges the pretend reader, as the main box does, and never sends its sales to AEAT",
     async (ctx) => {
       if (!versitygw.ok) {
         if (REQUIRED) throw new Error(`${versitygw.reason}. CI installs it with: ${INSTALL}`);
         return ctx.skip(`${versitygw.reason} — install with: ${INSTALL}`);
       }
+      const mounts = vi.spyOn(FISCAL_ROUTES, "mount");
       const pair = await pairs.start(
         mode,
         "preproduction",
         undefined,
         {
-          set: { WAITRON_VERSITYGW_BIN: versitygw.bin },
+          // Test submissions on, so the policy would let a spare that knew no mode send.
+          set: {
+            WAITRON_VERSITYGW_BIN: versitygw.bin,
+            WAITRON_FISCAL_TEST_SUBMISSIONS: "enabled",
+          },
           seams: { boxHost: synchronisedBoxHost() },
         },
         VENUE,
@@ -265,6 +318,21 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
         onboardingIntent: mode,
       });
       await boundedStart(boxM.start(), "M's start in practice");
+      async function checkReport(box: TestBox, accepted: number) {
+        const url = `https://127.0.0.1:${box.port}`;
+        const via = await pairs.viaNow(box.dirs);
+        const headers = await managementHeaders(url, box.origin, via);
+        const response = await fetch(url + "/management-api/fiscal-filing", { ...via, headers });
+        expect(await response.json()).toMatchObject({
+          practice: true,
+          filing: false,
+          progress: { counts: { pendiente: 0, aceptado: accepted } },
+        });
+        expect(
+          await readOutside(box.dirs.venue, async ({ venue }) => savedSubmissionCounts(venue)),
+        ).toEqual([{ state: "pendiente", n: accepted }]);
+        return headers;
+      }
       const onMain = await receiptOfASaleOn(boxM, till);
       expect(onMain.shown).toContain("Coffee");
       expect(onMain.shown).toContain(MARK);
@@ -274,6 +342,14 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
       expect(onMainCard.shown).toContain(MARK);
       expect(onMainCard.printed).toContain(MARK);
 
+      let checkedAt: unknown;
+      if (mode === "prepare") {
+        const installed = await certificateCard(boxM, firstCertificate(VENUE.taxId));
+        expect(installed).toMatchObject({ outcome: "installed" });
+        checkedAt = (installed.details as Record<string, unknown>).checkedAt;
+      }
+
+      const headers = await checkReport(boxM, 2);
       const joined = await pair.adopt();
       expect(joined.status, JSON.stringify(joined.body)).toBe(200);
       const spareId = parseEnvFile(
@@ -305,6 +381,14 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
       );
       expect(existsSync(join(dirsS.state, PENDING_ADOPTION_FILE))).toBe(false);
 
+      const spareContext = mounts.mock.calls.find(
+        ([, ctx]) => ctx.recordGeneration?.nodeId === spareId,
+      )?.[1];
+      // Exercise the mounted report without the public mirror gate.
+      const app = new Hono();
+      FISCAL_ROUTES.mount(app, spareContext!, () => {});
+      const mirrorReport = await app.request("/management-api/fiscal-filing", { headers });
+      expect(await mirrorReport.json()).toMatchObject({ practice: true, filing: false });
       await switchFrom(boxM, boxS, pair.m.nodeId, spareId);
       await waited("S to start as the main box", BOOT_MS, async () =>
         boxS.server === undefined || boxS.server === mirror ? undefined : true,
@@ -318,10 +402,25 @@ describe.each(["prepare", "demo"] as const)("a %s venue's spare takes over", (mo
       expect(onSpare.shown).toContain(MARK);
       expect(onSpare.printed).toContain("Coffee");
       expect(onSpare.printed).toContain(MARK);
+      // Read between the two sales, so the next run began with the first one recorded.
+      const before = await sendingRun(boxS.server!);
       const onSpareCard = await receiptOfASaleOn(boxS, till, ON_READER);
       expect(onSpareCard.shown).toContain(MARK);
       expect(onSpareCard.printed).toContain(MARK);
+      await checkReport(boxS, 4);
+      expect(drain).not.toHaveBeenCalled();
       expect(sumup.checkouts()).toEqual([]);
+
+      await sendingRun(boxS.server!, before);
+      expect(drain).not.toHaveBeenCalled();
+      const card = await certificateCard(boxS);
+      if (mode === "prepare") {
+        expect(card).toMatchObject({ filing: true, practice: true, installed: { checkedAt } });
+        expectOnlyTheCertificateCheck();
+      } else {
+        expect(card).toMatchObject({ filing: false });
+        expect(aeatNetwork.asked).toEqual([]);
+      }
     },
     TIMEOUT_MS,
   );

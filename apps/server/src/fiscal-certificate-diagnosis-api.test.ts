@@ -27,6 +27,7 @@ afterEach(() => vi.restoreAllMocks());
 async function fixture(
   options: {
     filing?: boolean | (() => boolean);
+    practice?: boolean;
     seat?: Pick<FiscalCertificateSeat, "read" | "install" | "diagnose" | "diagnoseInChild">;
     runner?: boolean;
   } = {},
@@ -64,6 +65,7 @@ async function fixture(
       environment: "preproduction",
       filing: () =>
         typeof options.filing === "function" ? options.filing() : (options.filing ?? true),
+      practice: () => options.practice ?? false,
       now: () => new Date(),
       ...(options.runner === false ? {} : { diagnosisRunner: runner }),
     },
@@ -139,6 +141,12 @@ describe("authorized certificate diagnosis HTTP boundary", () => {
       expect(f.children()).toBe(0);
     },
   );
+
+  it("runs where a Preparation box may use a certificate", async () => {
+    const f = await fixture({ filing: false, practice: true });
+    expect((await f.post()).status).toBe(200);
+    expect(f.children()).toBe(1);
+  });
 
   it.each([
     ["missing", 401, "management_session.required"],
@@ -368,6 +376,7 @@ describe("authorized certificate diagnosis HTTP boundary", () => {
           seat: FISCAL_SLOT.certificate!,
           diagnosisRunner: runner,
           filing: () => mode !== "not-filing",
+          practice: () => false,
           now: () => new Date(),
         },
         () => {},

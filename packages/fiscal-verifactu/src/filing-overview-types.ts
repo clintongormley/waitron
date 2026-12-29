@@ -5,8 +5,9 @@ import type { EnvioState, FilingCaseCause } from "./filing-states.js";
 
 export interface FilingProgress {
   counts: Record<EnvioState, number>;
-  /** The generation time of the oldest record still `pendiente` or `enviando`. */
+  /** Generation time of the oldest waiting or sending record. Null in practice. */
   oldestWaitingGeneratedAt: string | null;
+  /** In practice this is the newest generation time. */
   lastConfirmedAt: string | null;
 }
 
@@ -177,6 +178,7 @@ export interface FilingOverviewAnswer extends FilingOverview {
    * time zone, venue row or settings cannot be read — each of those logged as
    * `fiscal.filing_day_unread`. Any other error fails the read. */
   today: BoxToday | null;
+  practice?: true;
   filing: boolean;
   awaitingCertificate: boolean;
 }

@@ -54,6 +54,7 @@ export const gl: Record<AeatCertificateKey, string> = {
     "O ficheiro do certificado escollido superou as comprobacións locais. Non se enviou ningunha consulta pola rede.",
   "aeat_certificate.diagnosis.local-finding":
     "As comprobacións locais detectaron un problema co ficheiro do certificado escollido.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Este certificado corresponde a outro NIF.",
   "aeat_certificate.diagnosis.name-lookup-failed": "Non se puido resolver o nome do destino.",
   "aeat_certificate.diagnosis.connection-refused": "Rexeitouse a conexión.",
   "aeat_certificate.diagnosis.deadline-elapsed": "Esgotouse o tempo da comprobación.",
@@ -101,16 +102,19 @@ export const gl: Record<AeatCertificateKey, string> = {
     "Este certificado caduca o {date}. Solicita xa o novo á FNMT. Un selo novo pode tardar semanas.",
   "aeat_certificate.warning_representante":
     "Este certificado caduca o {date}. Consigue o novo da FNMT antes desa data.",
-  "aeat_certificate.urgent":
-    "Este certificado caduca dentro de {days} días. Despois, os rexistros fiscais quedarán á espera de que se instale un novo. As vendas non se verán afectadas.",
-  "aeat_certificate.urgent_tomorrow":
-    "Este certificado caduca mañá ás {time}. Despois, os rexistros fiscais quedarán á espera de que se instale un novo. As vendas non se verán afectadas.",
-  "aeat_certificate.urgent_today":
-    "Este certificado caduca hoxe ás {time}. Despois, os rexistros fiscais quedarán á espera de que se instale un novo. As vendas non se verán afectadas.",
+  "aeat_certificate.urgent": "Este certificado caduca dentro de {days} días.",
+  "aeat_certificate.urgent_tomorrow": "Este certificado caduca mañá ás {time}.",
+  "aeat_certificate.urgent_today": "Este certificado caduca hoxe ás {time}.",
+  "aeat_certificate.urgent_waits":
+    "Despois, os rexistros fiscais quedarán á espera de que se instale un novo. As vendas non se verán afectadas.",
   "aeat_certificate.expired":
     "Este certificado caducou o {date}. As vendas continúan, pero os rexistros fiscais quedan á espera de que instales un novo.",
   "aeat_certificate.installed_line":
     "Certificado instalado. A AEAT respondeu ás {time} a unha comprobación con este certificado. Usarase no próximo envío.",
+  "aeat_certificate.practice.none_installed": "Non hai ningún certificado instalado.",
+  "aeat_certificate.practice.installed_line":
+    "Certificado instalado. A AEAT aceptou este certificado.",
+  "aeat_certificate.practice.accepted": "Aceptado pola AEAT",
   "aeat_certificate.kind.sello": "Selo electrónico",
   "aeat_certificate.kind.representante": "Representante",
   "aeat_certificate.dialog.title": "Substitúe o certificado da AEAT",
@@ -156,18 +160,14 @@ export const gl: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.same": "Este certificado xa está instalado.",
   "aeat_certificate.refused.other_taxpayer":
     "Este certificado corresponde ao NIF {nif} e non ao {taxpayerNif}.",
-  "aeat_certificate.refused.unreachable":
-    "Waitron non puido contactar coa AEAT. Mantense o certificado actual.",
+  "aeat_certificate.refused.unreachable": "Waitron non puido contactar coa AEAT.",
   "aeat_certificate.refused.closed":
-    "A AEAT pechou a conexión. É posible que rexeitase este certificado. Mantense o certificado actual.",
-  "aeat_certificate.refused.not_accepted":
-    "A AEAT non aceptou este certificado. Mantense o certificado actual.",
+    "A AEAT pechou a conexión. É posible que rexeitase este certificado.",
+  "aeat_certificate.refused.not_accepted": "A AEAT non aceptou este certificado.",
   "aeat_certificate.refused.aeat_refused":
-    "A AEAT rexeitou este certificado para o NIF {taxpayerNif} ({codigo}). Mantense o certificado actual.",
-  "aeat_certificate.refused.aeat_fault":
-    "A AEAT respondeu cun erro {faultCode} {faultReason}. Mantense o certificado actual.",
-  "aeat_certificate.refused.aeat_http":
-    "A AEAT respondeu co erro HTTP {status}. Mantense o certificado actual.",
+    "A AEAT rexeitou este certificado para o NIF {taxpayerNif} ({codigo}).",
+  "aeat_certificate.refused.aeat_fault": "A AEAT respondeu cun erro {faultCode} {faultReason}.",
+  "aeat_certificate.refused.aeat_http": "A AEAT respondeu co erro HTTP {status}.",
   "aeat_certificate.refused.check_failed": "Non se puido completar a solicitude. Téntao de novo.",
   "nav.fiscal_filing": "Envío á AEAT",
   "fiscal_filing.title": "Envío á AEAT",
@@ -175,6 +175,9 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.read_at": "Última lectura · {time}",
   "fiscal_filing.refresh": "Actualiza",
   "fiscal_filing.export": "Exporta estes casos para a asesoría fiscal",
+  "fiscal_filing.practice":
+    "As vendas de práctica nunca se envían á AEAT. Este informe amósaas como aceptadas.",
+  "fiscal_filing.practice_accepted": "Práctica: amósase como aceptado.",
   "fiscal_filing.not_filing": "Este servidor non envía rexistros de facturación á AEAT.",
   "fiscal_filing.awaiting_certificate":
     "Non se pode enviar nada ata que se instale o certificado da AEAT.",
@@ -276,6 +279,23 @@ export const gl: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.resend.confirm":
     "Waitron volverá enviar {number} do {date} á AEAT, co mesmo número, a mesma data e os mesmos importes.",
   "fiscal_filing.put_right.resend.send": "Envía de novo",
+  "fiscal_filing.again.line": "{count} facturas rexeitadas co código {code} da AEAT",
+  "fiscal_filing.again.send": "Envía {count} de novo",
+  "fiscal_filing.again.ask": "Queres enviar {count} facturas de novo?",
+  "fiscal_filing.again.ask_one": "Queres enviar 1 factura de novo?",
+  "fiscal_filing.again.said": "A AEAT rexeitounas co código {code}",
+  "fiscal_filing.again.said_one": "A AEAT rexeitouna co código {code}",
+  "fiscal_filing.again.same": "Conservan os mesmos números, datas e importes.",
+  "fiscal_filing.again.same_one": "Conserva o mesmo número, data e importes.",
+  "fiscal_filing.again.may": "A AEAT pode volver rexeitalas se a causa continúa.",
+  "fiscal_filing.again.may_one": "A AEAT pode volver rexeitala se a causa continúa.",
+  "fiscal_filing.again.preparing": "Preparando {done} de {total}…",
+  "fiscal_filing.again.left": "{left} das {total} facturas non se enviaron de novo.",
+  "fiscal_filing.again.left_one": "1 das {total} facturas non se enviou de novo.",
+  "fiscal_filing.again.done": "{count} facturas enviaranse de novo á AEAT.",
+  "fiscal_filing.again.done_one": "1 factura enviarase de novo á AEAT.",
+  "fiscal_filing.again.gone":
+    "Estas facturas xa se enviaron de novo ou cambiaron. Non se enviou nada máis.",
   "fiscal_filing.put_right.replace.heading": "Corrixe",
   "fiscal_filing.put_right.replace.intro":
     "A AEAT rexeitou esta factura simplificada porque tiña unha data futura. Indica o día real da venda e Waitron emitirá un tícket rectificativo por substitución.",

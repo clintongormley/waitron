@@ -54,7 +54,6 @@ import {
   amountRefusal,
   blank,
   comparable,
-  cancelledDishes,
   collectionRefusal,
   copyDraft,
   offeredWays,
@@ -68,7 +67,6 @@ import {
   usable,
   type Draft,
   type Field,
-  type GiveBackFill,
 } from "./give-back-draft.js";
 import { failedTillRead, type FailedReadView } from "../state/first-read.js";
 import { APPROVER_REFUSALS } from "../state/late-send.js";
@@ -136,14 +134,14 @@ import {
 
 export type GiveBackApi = GiveBackUnderWayApi &
   Pick<TillApi, "readGiveBack" | "previewGiveBack" | "listAdjustmentReasons" | "listApprovers">;
-export type { GiveBackAsk, GiveBackFill };
+export type { GiveBackAsk };
 export type GiveBackCloseDetail = { destination: "find-bill" };
 
 @customElement("till-give-back-dialog")
 export class TillGiveBackDialog extends LitElement {
   static override styles = [baseStyles, typedAmountEntryStyles, giveBackDialogStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
-  @property({ attribute: false }) billStatus?: string | { error: string };
+  @property({ attribute: false }) billStatus?: import("./payment-taken.js").ReceiptRefundStatus;
   @property({ attribute: false }) refundBill!: (id: string, excess: string) => void;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
@@ -159,7 +157,6 @@ export class TillGiveBackDialog extends LitElement {
   @property({ type: Boolean }) fullInvoice = false;
   @property({ attribute: false }) receiptPrinter?: RoleEquipment;
   @property({ attribute: false }) cancelCollectionId?: string;
-  @property({ attribute: false }) fill: GiveBackFill | null = null;
   @state() private view: GiveBackView | null = null;
   @state() private loadRefusal: Refusal | null = null;
   @state() private reasons: AdjustmentReason[] | null = null;
@@ -192,9 +189,6 @@ export class TillGiveBackDialog extends LitElement {
   #lastStep = "";
   #lastHeld = false;
   #closeDestination?: GiveBackCloseDetail;
-  #filled = false;
-  /** The dishes the window opened ticked; the cancel's ids go only with exactly these. */
-  #filledLines: string[] = [];
   readonly #corrective = correctiveMemory();
   #scope?: DraftScope<Draft>;
   #leave?: LeaveCoordinator;
@@ -269,7 +263,7 @@ export class TillGiveBackDialog extends LitElement {
     this.loadRefusal = null;
     try {
       this.view = await readRefundWithLost(this);
-      this.#fillIn(this.view);
+      if (this.cancelCollectionId) this.#fillCollection(this.view);
       return this.view;
     } catch (error) {
       this.loadRefusal = readRefusalOf(error);
@@ -304,22 +298,12 @@ export class TillGiveBackDialog extends LitElement {
       ? way.extraLeft
       : "0.00";
   }
-  #fillIn(view: GiveBackView): void {
-    if (this.cancelCollectionId) {
-      this.loadRefusal = collectionRefusal(view);
-      if (this.loadRefusal) {
-        this.#toChoice();
-        this.view = null;
-      } else this.#choose("goodwill", { amount: view.ways[0]!.moneyLeft, extraOn: true });
-      return;
-    }
-    const fill = this.fill;
-    if (fill === null || this.#filled || this.step !== null || !view.choices.dishes.available)
-      return;
-    this.#filled = true;
-    const draft = cancelledDishes(view, fill);
-    this.#filledLines = draft.lineIds;
-    this.#choose("dishes", draft);
+  #fillCollection(view: GiveBackView): void {
+    this.loadRefusal = collectionRefusal(view);
+    if (this.loadRefusal) {
+      this.#toChoice();
+      this.view = null;
+    } else this.#choose("goodwill", { amount: view.ways[0]!.moneyLeft, extraOn: true });
   }
   #choose(purpose: GiveBackPurpose, filled: Partial<Draft> = {}): void {
     const offered = this.#offered(purpose);
@@ -389,9 +373,9 @@ export class TillGiveBackDialog extends LitElement {
     return this.#way() !== undefined && hasLines;
   }
   #request(): GiveBackRequest | null {
-    const { purpose, draft, fill, view } = this;
+    const { purpose, draft, view } = this;
     if (purpose === null || !this.#chosen() || this.#errors().has("amount")) return null;
-    const request = refundRequest(purpose, draft, this.#extra(), fill, this.#filledLines, view!);
+    const request = refundRequest(purpose, draft, this.#extra(), view!);
     if (purpose === "extra") request.amount = refundMaximum(this.#way()!.extraLeft, request.amount);
     if (this.cancelCollectionId) request.cancelCollectionId = this.cancelCollectionId;
     return request;

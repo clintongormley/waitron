@@ -1,6 +1,5 @@
 import { sheetRefusal } from "./widgets/test-helpers.js";
-import { openRefundMethod, refundBackButton } from "./widgets/give-back-dialog.test-helpers.js";
-import { appRefusal, appText } from "../test/order-refusal.js";
+import { appRefusal } from "../test/order-refusal.js";
 import { accessibleDialogs, actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import { deviceZonesFixture } from "../test/device-zones.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -34,19 +33,8 @@ import {
   closeTableMenu,
   openTableMenu,
 } from "./screens/till-table-order-screen.bill-switcher.test-helpers.js";
-import { decimal, formatMoney, sumDecimals } from "@waitron/shared";
-import {
-  UNDER_WAY,
-  VIEW,
-  completedFor,
-  previewFor,
-} from "./widgets/give-back-dialog.test-helpers.js";
-import type {
-  GiveBackRequest,
-  GiveBackView,
-  GiveBackWay,
-  GiveBackWrite,
-} from "./api/give-back-types.js";
+import { formatMoney } from "@waitron/shared";
+import { UNDER_WAY, VIEW } from "./widgets/give-back-dialog.test-helpers.js";
 import { currentLocale, setLocale, t } from "./i18n/t.js";
 import { codeMessage } from "./i18n/codes.js";
 import type { TillLockScreen } from "./screens/till-lock-screen.js";
@@ -54,7 +42,6 @@ import type { TillTableOrderScreen } from "./screens/till-table-order-screen.js"
 import type { TillFloorScreen } from "./screens/till-floor-screen.js";
 import type { WtStepSheet } from "@waitron/ui";
 import { composedContains, deepActiveElement } from "@waitron/ui/src/tabbable.js";
-import type { TillSupervisorOverrideDialog } from "./widgets/supervisor-override-dialog.js";
 import type { CapabilityFlag } from "./layout.js";
 import type { TillApi } from "./api/client.js";
 import type { FloorZone, PartyBill, TableParty, TableState } from "./api/floor-api.js";
@@ -326,14 +313,6 @@ async function mountApp(
     api,
     ...(activity ? { sessionActivity: activity as never } : {}),
   });
-}
-async function discardLeave(el: TillApp) {
-  const warning = el.shadowRoot!.querySelector("wt-unsaved-changes")!;
-  await expect.poll(() => warning.open).toBe(true);
-  await warning.updateComplete;
-  warning.shadowRoot!.querySelector<HTMLElement>("[data-choice=discard]")!.click();
-  await expect.poll(() => warning.open).toBe(false);
-  await flush(el);
 }
 
 async function flush(el: TillApp, rounds = 3): Promise<void> {
@@ -2469,13 +2448,15 @@ describe("till-app: service cancellation consent", () => {
     expect(cancelDialog(el)).toBeNull();
   });
 
-  it("No removes fired food directly without asking for a reason and preserves the original kitchen read", async () => {
+  it("No reason removes unstarted fired food and preserves the original kitchen read", async () => {
     const read = consent("open", "not_started");
     const methods = apiFor(read);
     const { el } = await mountApp(methods);
     await openTable4(el);
     await openCancel(el);
     await clickChoice(el, '[data-answer="table.sent_not_started"]');
+    expect(methods.cancelItem).not.toHaveBeenCalled();
+    await clickChoice(el, "[data-no-reason]");
     expect(methods.cancelItem).toHaveBeenCalledExactlyOnceWith(
       "v1",
       "line-1",
@@ -2491,7 +2472,7 @@ describe("till-app: service cancellation consent", () => {
       },
       expect.any(Object),
     );
-    expect(api.listAdjustmentReasons).not.toHaveBeenCalled();
+    expect(api.listAdjustmentReasons).toHaveBeenCalledTimes(1);
     expect(api.previewAdjustment).not.toHaveBeenCalled();
     expect(adjustmentSheet(el)).toBeNull();
     expect(cancelDialog(el)).toBeNull();
@@ -2522,7 +2503,7 @@ describe("till-app: service cancellation consent", () => {
       ["table.sent_not_started", "cancel.started_charge", "cancel.started_no_charge"],
     ],
     ["open", "started", ["cancel.started_charge", "cancel.started_no_charge"]],
-    ["settled", "started", ["cancel.paid_still_charge"]],
+    ["settled", "started", ["cancel.started_charge", "cancel.started_no_charge"]],
   ] as const)(
     "native Sent Cancel reads %s/%s consent before offering a money choice",
     async (status, stage, choices) => {
@@ -2875,7 +2856,7 @@ describe("till-app: service cancellation consent", () => {
     const widget = cancelDialog(el)!;
     expect(widget.shadowRoot!.querySelector("[data-few-words-confirm]")).toBeNull();
     expect(widget.shadowRoot!.querySelector("[data-reason]")).toBeNull();
-    await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
     expect(methods.cancelItem).toHaveBeenCalledTimes(2);
@@ -3087,7 +3068,7 @@ describe("till-app: service cancellation consent", () => {
     await openCancel(el);
     expect(cancelDialog(el)?.name).toBe("Recorded wine");
     expect(cancelDialog(el)?.consent?.context.billStatus).toBe("settled");
-    await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
+    await clickChoice(el, '[data-answer="cancel.started_charge"]');
     await chooseChargedReason(el);
     await clickChoice(el, "[data-few-words-confirm]");
     expect(cancelDialog(el)).toBeNull();
@@ -3450,7 +3431,43 @@ describe("till-app: service cancellation consent", () => {
     expect(replacement.cancelItem).not.toHaveBeenCalled();
   });
 
-  describe("paid cancellation refund handoff", () => {
+  it.each(["payment.take", "sale.rectify"])(
+    "asks for %s to reopen a paid bill without requesting a refund",
+    async (permission) => {
+      const read = consent("settled");
+      const cancelItem = vi
+        .fn()
+        .mockRejectedValueOnce({ code: "authorization.not_permitted", permission })
+        .mockResolvedValue({ revision: 4 });
+      const { el } = await mountApp(
+        apiFor(read, {
+          cancelItem,
+          getTransactionReceipt: vi.fn(),
+          listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
+        }),
+      );
+      await openTable4(el);
+      await openCancel(el);
+      emit(cancelDialog(el)!, "cancel-item-choice", offBillChoice(read));
+      await flush(el);
+      expect(api.previewAdjustment).not.toHaveBeenCalled();
+      expect(api.listApprovers).toHaveBeenCalledWith(permission, expect.anything());
+      expect(cancelItem.mock.calls[0]![2]).not.toHaveProperty("approver");
+      await pinPad(el, "7777");
+      await expect.poll(() => cancelDialog(el)).toBeNull();
+      expect(cancelItem).toHaveBeenCalledTimes(2);
+      expect(cancelItem.mock.calls[1]![2]).toMatchObject({
+        expectedContext: read.context,
+        outcome: "remove_charge",
+        reasonId: "r-mistake",
+        note: "Wrong dish",
+        approver: { personId: "m-1", pin: "7777" },
+      });
+      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
+    },
+  );
+
+  describe("paid cancellation and receipt lookup", () => {
     const paidReceipt: TillSaleResult = {
       receiptTrim: {},
       venueAddress: [],
@@ -3467,1526 +3484,45 @@ describe("till-app: service cancellation consent", () => {
       tender: { method: "cash", change: "0.00" },
       qr: "",
     };
-    const cash = {
-      tenderId: "11111111-1111-4111-8111-111111111111",
-      method: "cash",
-      last4: null,
-      appliedRemaining: "30.00",
-      tipRemaining: "2.00",
-      pendingRefundId: null,
-      manual: false,
-    };
-    const refunded = {
-      id: "22222222-2222-4222-8222-222222222222",
-      saleId: "own-sale",
-      tenderId: cash.tenderId,
-      state: "completed",
-      appliedAmount: "7.50",
-      tipAmount: "0.00",
-      createdAt: "2026-10-17T11:01:00.000Z",
-      completedAt: "2026-10-17T11:01:01.000Z",
-    };
-    const giving = (el: TillApp) => el.shadowRoot!.querySelector("till-give-back-dialog");
-    const cashWay: GiveBackWay = {
-      way: "cash",
-      last4: null,
-      manual: false,
-      moneyLeft: "30.00",
-      extraLeft: "2.00",
-      pending: false,
-      allowedHere: true,
-      reason: null,
-    };
-    /** The receipt as Give money back reads it: its wine cancelled with `owed` still to give back. */
-    const owedView = (
-      owed = "3.34",
-      ways: GiveBackWay[] = [cashWay],
-      cancelIds: string[] = [cancelId],
-    ): GiveBackView => ({
-      lines: [
-        {
-          id: "wine-line",
-          descriptions: { en: "Filed wine" },
-          quantity: "1.000",
-          gross: "30.00",
-          left: "30.00",
-          cancelled: { quantity: "1.000", owed, back: "0.00", waiting: "0.00" },
-          cancelIds,
-          partOf: null,
-          givenFree: false,
-          available: true,
-          reason: null,
-        },
-      ],
-      ways,
-      extraPaid: sumDecimals(ways.map((way) => decimal(way.extraLeft))),
-      underWay: null,
-      refundIds: [],
-      choices: {
-        dishes: { available: true, reason: null },
-        goodwill: { available: true, reason: null },
-        extra: { available: true, reason: null },
-      },
-    });
-    /** The window once it has opened on A dish, filled in. */
-    async function filledForm(el: TillApp) {
-      await expect
-        .poll(() => giving(el)?.shadowRoot!.querySelector("wt-price-input[name=amount]") ?? null)
-        .not.toBeNull();
-      await giving(el)!.updateComplete;
-      return giving(el)!;
-    }
-    const inForm = <T extends Element = HTMLElement>(el: TillApp, selector: string) =>
-      giving(el)!.shadowRoot!.querySelector<T>(selector);
-    const gaveBack = () => vi.mocked(api.giveBack).mock.calls.map((call) => call[1]);
-    /** Presses Give back once the preview makes Refund ready. */
-    async function giveBackNow(el: TillApp) {
-      const form = giving(el)!;
-      await openRefundMethod(form);
-      await expect
-        .poll(() => inForm<HTMLElementTagNameMap["wt-button"]>(el, "[data-submit]")?.variant)
-        .toBe("primary");
-      await form.updateComplete;
-      pastEarlyPress();
-      await userEvent.click(page.elementLocator(inForm(el, "[data-submit]")!));
-      await flush(el);
-    }
-    /** Gives €7.50 back with the cancel's reason, which asks for a note. */
-    async function submitGiveBack(el: TillApp) {
-      await filledForm(el);
-      const wine = inForm<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-        el,
-        'wt-dish-pick-row[data-line="wine-line"]',
-      )!;
-      if (!wine.checked) wine.shadowRoot!.querySelector("input")!.click();
-      await giving(el)!.updateComplete;
-      await typeAmount(el, "7.50");
-      emit(inForm(el, '[name="note"]')!, "wt-change", { value: "Wine returned; customer request" });
-      await giving(el)!.updateComplete;
-      await giveBackNow(el);
-    }
-    async function typeAmount(el: TillApp, value: string) {
-      const field = inForm<HTMLElementTagNameMap["wt-price-input"]>(
-        el,
-        "wt-price-input[name=amount]",
-      )!;
-      await field.updateComplete;
-      await userEvent.fill(page.elementLocator(field.shadowRoot!.querySelector("input")!), value);
-      await giving(el)!.updateComplete;
-    }
     const ticket = (el: TillApp) => el.shadowRoot!.querySelector("till-ticket-view");
     const paidMethods = (more: Record<string, unknown> = {}) =>
       apiFor(
         { ...consent("settled"), saleId: "own-sale" },
         {
-          getTill: vi
-            .fn()
-            .mockResolvedValue({ ...till, capabilities: [...till.capabilities, "take-cash"] }),
           getTransactionReceipt: vi.fn().mockResolvedValue(paidReceipt),
-          getRefundableTenders: vi.fn().mockResolvedValue([cash]),
-          refundTransaction: vi.fn().mockResolvedValue(refunded),
-          listRefundAuthorizers: vi.fn().mockResolvedValue([]),
-          readGiveBack: vi.fn().mockResolvedValue(owedView("3.34", [cashWay], [])),
-          previewGiveBack: vi.fn(async (_saleId: string, request: GiveBackRequest) =>
-            previewFor(request),
-          ),
-          giveBack: vi.fn(async (_saleId: string, body: GiveBackWrite) => completedFor(body)),
-          listApprovers: vi.fn().mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
-          ...more,
-        },
-      );
-    async function chooseRefund(el: TillApp) {
-      await openCancel(el);
-      await clickChoice(el, '[data-answer="cancel_item.refund"]');
-      await chooseChargedReason(el);
-      await clickChoice(el, "[data-few-words-confirm]");
-    }
-    beforeEach(() => {
-      for (const key of Object.keys(localStorage))
-        if (key.startsWith("waitron.tender-refund:")) localStorage.removeItem(key);
-    });
-    afterEach(() => {
-      for (const key of Object.keys(localStorage))
-        if (key.startsWith("waitron.tender-refund:")) localStorage.removeItem(key);
-    });
-
-    it("names the refused approver on Cancel item", async () => {
-      const { el } = await mountApp(
-        paidMethods({
-          cancelItem: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-          listRefundAuthorizers: vi
-            .fn()
-            .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
-        }),
-      );
-      await openTable4(el);
-      await chooseRefund(el);
-      await pinPad(el, "7777");
-      expect(cancelDialog(el)?.refusal).toBe(
-        "This person does not have permission to grant approval.",
-      );
-    });
-
-    it("asks a refund authorizer from the main paid action and sends the PIN only with cancellation", async () => {
-      const methods = paidMethods({
-        cancelItem: vi
-          .fn()
-          .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-          .mockResolvedValue({ revision: 4 }),
-        listRefundAuthorizers: vi
-          .fn()
-          .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      expect(approval(el)?.authorizers).toEqual([{ personId: "m-1", displayName: "Marta" }]);
-      expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({ refundHandoff: true });
-      expect(api.listApprovers).not.toHaveBeenCalled();
-      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-      await pinPad(el, "7777");
-      await expect.poll(() => giving(el)).not.toBeNull();
-      expect(location.pathname).not.toContain("/document/");
-      expect(methods.cancelItem).toHaveBeenCalledTimes(2);
-      expect(methods.cancelItem.mock.calls[1]![2]).toMatchObject({
-        refundHandoff: true,
-        approver: { personId: "m-1", pin: "7777" },
-      });
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(vi.mocked(api.giveBack)).not.toHaveBeenCalled();
-      expect(giving(el)!.fill).toEqual({ cancellationIds: [], reasonId: "r-mistake" });
-      for (const storage of [localStorage, sessionStorage])
-        for (const key of Object.keys(storage)) expect(storage.getItem(key)).not.toContain("7777");
-    });
-
-    it("opens the refund window with no reason chosen after Cancel and refund with No reason", async () => {
-      const methods = paidMethods();
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      await clickChoice(el, '[data-answer="cancel_item.refund"]');
-      await clickChoice(el, "[data-no-reason]");
-      await expect.poll(() => giving(el)).not.toBeNull();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(methods.cancelItem.mock.calls[0]![2]).not.toHaveProperty("reasonId");
-      expect(giving(el)!.fill).toEqual({ cancellationIds: [], reasonId: "" });
-      await filledForm(el);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=reason]")!.value,
-      ).toBe("");
-    });
-
-    it("keeps refund PIN refusals on the main action and permits a new PIN", async () => {
-      const methods = paidMethods({
-        cancelItem: vi
-          .fn()
-          .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-          .mockRejectedValueOnce({ code: "pin.invalid" })
-          .mockResolvedValue({ revision: 4 }),
-        listRefundAuthorizers: vi
-          .fn()
-          .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      expect(approval(el)).not.toBeNull();
-      await pinPad(el, "1111");
-      expect(approval(el)?.error?.code).toBe("pin.invalid");
-      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-      const prompt = approval(el)!;
-      for (const digit of "7777") {
-        await userEvent.click(
-          prompt
-            .shadowRoot!.querySelector("till-numeric-pad")!
-            .shadowRoot!.querySelector<HTMLElement>(`[data-key="${digit}"]`)!,
-        );
-        await prompt.updateComplete;
-      }
-      await press(el, prompt.shadowRoot!.querySelector<HTMLElement>(".authorize")!);
-      await expect.poll(() => giving(el)).not.toBeNull();
-      expect(methods.cancelItem).toHaveBeenCalledTimes(3);
-      expect(methods.cancelItem.mock.calls[2]![2]).toMatchObject({
-        approver: { personId: "m-1", pin: "7777" },
-      });
-    });
-
-    it("leaves paid cancellation open when refund approvers cannot load and retries the main action", async () => {
-      const methods = paidMethods({
-        cancelItem: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-        listRefundAuthorizers: vi
-          .fn()
-          .mockRejectedValueOnce(new Error("offline"))
-          .mockResolvedValue([]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      expect(cancelDialog(el)?.refusal).toBe(codeMessage("server.internal"));
-      expect(approval(el)).toBeNull();
-      await clickChoice(el, "[data-few-words-confirm]");
-      expect(approval(el)?.authorizers).toEqual([]);
-      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-    });
-
-    it("gives up reading refund approvers at the time limit and leaves paid cancellation open", async () => {
-      const methods = paidMethods({
-        cancelItem: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-        listRefundAuthorizers: vi.fn(
-          (options?: { signal?: AbortSignal }) =>
-            new Promise((_resolve, reject) =>
-              options?.signal?.addEventListener("abort", () =>
-                reject(new DOMException("aborted", "AbortError")),
-              ),
-            ),
-        ),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      await clickChoice(el, '[data-answer="cancel_item.refund"]');
-      await chooseChargedReason(el);
-      await cancelDialog(el)!.updateComplete;
-      vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-      try {
-        cancelDialog(el)!
-          .shadowRoot!.querySelector<HTMLElement>("[data-few-words-confirm]")!
-          .click();
-        await vi.advanceTimersByTimeAsync(TABLE_REQUEST_LIMIT_MS - 1);
-        await el.updateComplete;
-        expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
-        expect(cancelDialog(el)?.busy).toBe(true);
-
-        await vi.advanceTimersByTimeAsync(1);
-        await el.updateComplete;
-
-        expect(cancelDialog(el)?.busy).toBe(false);
-        expect(cancelDialog(el)?.refusal).toBe(codeMessage("server.internal"));
-        expect(approval(el)).toBeNull();
-        expect(methods.cancelItem).toHaveBeenCalledOnce();
-      } finally {
-        vi.useRealTimers();
-      }
-    });
-
-    it("ignores a refund authorizer read after closing and reopening cancellation", async () => {
-      let resolve!: (people: { personId: string; displayName: string }[]) => void;
-      const people = new Promise<{ personId: string; displayName: string }[]>((answer) => {
-        resolve = answer;
-      });
-      const methods = paidMethods({
-        cancelItem: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-        listRefundAuthorizers: vi.fn(() => people),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
-      emit(cancelDialog(el)!, "cancel-item-close");
-      await flush(el);
-      await openCancel(el);
-      resolve([{ personId: "m-1", displayName: "Marta" }]);
-      await flush(el);
-      expect(approval(el)).toBeNull();
-      expect(cancelDialog(el)?.busy).toBe(false);
-      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-    });
-
-    it("cancels the approval prompt without cancelling food or opening the refund screen", async () => {
-      const methods = paidMethods({
-        cancelItem: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-        listRefundAuthorizers: vi
-          .fn()
-          .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      expect(approval(el)).not.toBeNull();
-      emit(approval(el)!, "override-cancel");
-      await flush(el);
-      expect(approval(el)).toBeNull();
-      expect(cancelDialog(el)?.busy).toBe(false);
-      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-    });
-
-    it.each([
-      ["en", "light", 390],
-      ["en", "light", 1280],
-      ["en", "dark", 390],
-      ["en", "dark", 1280],
-      ["es", "light", 390],
-      ["es", "light", 1280],
-      ["es", "dark", 390],
-      ["es", "dark", 1280],
-    ] as const)(
-      "shows the main refund PIN prompt within the viewport (%s, %s, %i)",
-      async (locale, theme, width) => {
-        await page.viewport(width, 1100);
-        setLocale(locale);
-        const { el, host } = await mountApp(
-          paidMethods({
-            cancelItem: vi.fn().mockRejectedValue({ code: "authorization.not_permitted" }),
-            listRefundAuthorizers: vi
-              .fn()
-              .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
-          }),
-        );
-        host.dataset.theme = theme;
-        host.style.width = "100%";
-        await openTable4(el, locale === "es" ? "es-ES" : "en-GB");
-        await chooseRefund(el);
-        const prompt = approval(el)!;
-        await chooseApprover(prompt, "m-1");
-        const stepSheet = el
-          .shadowRoot!.querySelector("till-cancel-sheet")!
-          .shadowRoot!.querySelector("wt-step-sheet")!;
-        const panel = stepSheet.shadowRoot!.querySelector<HTMLElement>('[part="sheet"]')!;
-        await expect.poll(() => panel.getBoundingClientRect().height).toBeGreaterThan(0);
-        const rect = panel.getBoundingClientRect();
-        expect(rect.left).toBeGreaterThanOrEqual(0);
-        expect(rect.right).toBeLessThanOrEqual(width);
-        expect(rect.top).toBeGreaterThanOrEqual(0);
-        expect(rect.bottom).toBeLessThanOrEqual(window.innerHeight);
-        await expectNoA11yViolations(host);
-        await page.screenshot({
-          path: `__screenshots__/a773-refund-approval-${locale}-${theme}-${width}.png`,
-        });
-        expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-        expect(api.refundTransaction).not.toHaveBeenCalled();
-      },
-    );
-
-    it.each([
-      { method: "cash", manual: false, capability: "take-cash" },
-      { method: "card", manual: true, capability: "hand-keyed-card-payment" },
-      { method: "card", manual: false, capability: "integrated-card-payment" },
-    ] as const)(
-      "offers a paid $method refund only with $capability",
-      async ({ method, manual, capability }) => {
-        const methods = paidMethods({
-          getTill: vi.fn().mockResolvedValue({ ...till, capabilities: [capability] }),
-          getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, method, manual }]),
-        });
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await openCancel(el);
-        expect(
-          cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
-        ).not.toBeNull();
-        expect(api.getRefundableTenders).toHaveBeenCalledExactlyOnceWith(
-          "own-sale",
-          expect.any(Object),
-        );
-        expect(methods.cancelItem).not.toHaveBeenCalled();
-      },
-    );
-
-    it.each([
-      { method: "cash", manual: false, capabilities: ["hand-keyed-card-payment"] },
-      { method: "card", manual: true, capabilities: ["integrated-card-payment"] },
-      { method: "card", manual: false, capabilities: ["hand-keyed-card-payment"] },
-    ] as const)(
-      "keeps paid $method cancellation available without its refund capability ($manual)",
-      async ({ method, manual, capabilities }) => {
-        const methods = paidMethods({
-          getTill: vi.fn().mockResolvedValue({ ...till, capabilities }),
-          getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, method, manual }]),
-        });
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await openCancel(el);
-        const widget = cancelDialog(el)!;
-        expect(widget.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]')).toBeNull();
-        expect(widget.shadowRoot!.textContent).toContain("This device cannot refund this payment.");
-        emit(widget, "cancel-item-choice", {
-          lineId: "line-1",
-          quantity: "1",
-          outcome: "refund",
-          consent: widget.consent,
-        });
-        await flush(el);
-        expect(methods.cancelItem).not.toHaveBeenCalled();
-        await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
-        await chooseChargedReason(el);
-        await clickChoice(el, "[data-few-words-confirm]");
-        expect(methods.cancelItem).toHaveBeenCalledOnce();
-        expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({ outcome: "keep_charge" });
-        expect(api.refundTransaction).not.toHaveBeenCalled();
-        expect(api.listApprovers).not.toHaveBeenCalled();
-      },
-    );
-
-    it.each([
-      { appliedRemaining: "0.00", tipRemaining: "2.00", pendingRefundId: null },
-      { appliedRemaining: "30.00", tipRemaining: "0.00", pendingRefundId: "already-refunding" },
-    ])(
-      "offers no dish refund from unavailable principal ($appliedRemaining/$pendingRefundId)",
-      async (remaining) => {
-        const methods = paidMethods({
-          getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] }),
-          getRefundableTenders: vi.fn().mockResolvedValue([{ ...cash, ...remaining }]),
-        });
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await openCancel(el);
-        expect(
-          cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
-        ).toBeNull();
-        expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-refund-at-till]")).toBeNull();
-        expect(api.refundTransaction).not.toHaveBeenCalled();
-      },
-    );
-
-    it("can cancel and refund a mixed payment when one method is allowed", async () => {
-      const methods = paidMethods({
-        getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["hand-keyed-card-payment"] }),
-        getRefundableTenders: vi
-          .fn()
-          .mockResolvedValue([
-            cash,
-            { ...cash, tenderId: "manual-card", method: "card", manual: true },
-          ]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      expect(
-        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
-      ).not.toBeNull();
-      expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-refund-at-till]")).toBeNull();
-    });
-
-    it.each([
-      { capabilities: ["hand-keyed-card-payment"], allowed: "manual-card" },
-      { capabilities: ["integrated-card-payment"], allowed: "reader-card" },
-      { capabilities: ["take-cash"], allowed: cash.tenderId },
-    ])(
-      "offers only this device's payment methods after the mixed refund handoff ($allowed)",
-      async ({ capabilities, allowed }) => {
-        const methods = paidMethods({
-          getTill: vi.fn().mockResolvedValue({ ...till, capabilities }),
           getRefundableTenders: vi
             .fn()
-            .mockResolvedValue([
-              cash,
-              { ...cash, tenderId: "manual-card", method: "card", manual: true },
-              { ...cash, tenderId: "reader-card", method: "card", manual: false },
-            ]),
-          readGiveBack: vi.fn().mockResolvedValue(
-            owedView(
-              "3.34",
-              ["cash", "manual-card", "reader-card"].map((way) => ({
-                ...cashWay,
-                way,
-                allowedHere: way === (allowed === cash.tenderId ? "cash" : allowed),
-              })),
-            ),
-          ),
-        });
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await chooseRefund(el);
-        await filledForm(el);
-        const here = allowed === cash.tenderId ? "cash" : allowed;
-        const dish = inForm(el, 'wt-dish-pick-row[data-line="wine-line"]')!;
-        dish.shadowRoot!.querySelector("input")!.click();
-        emit(inForm(el, '[name="note"]')!, "wt-change", { value: "Wrong dish" });
-        await giving(el)!.updateComplete;
-        await openRefundMethod(giving(el)!);
-        expect(
-          [
-            ...giving(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
-              "[data-way]",
-            ),
-          ]
-            .filter((input) => !input.disabled)
-            .map((input) => input.dataset.way),
-        ).toEqual([here]);
-        expect(
-          inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, `[data-way="${here}"]`)!.selected,
-        ).toBe(true);
-        expect(api.refundTransaction).not.toHaveBeenCalled();
-        expect(vi.mocked(api.giveBack)).not.toHaveBeenCalled();
-        expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
-        expect(methods.cancelItem).toHaveBeenCalledOnce();
-      },
-    );
-
-    it("retries the cancellation payment read without guessing its refund choices", async () => {
-      const methods = paidMethods({
-        getRefundableTenders: vi
-          .fn()
-          .mockRejectedValueOnce({ code: "server.internal" })
-          .mockResolvedValue([cash]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
+            .mockRejectedValue(new Error("No payout lookup during cancellation")),
+          refundTransaction: vi.fn(),
+          ...more,
+        },
+      );
+    async function removeStarted(el: TillApp) {
       await openCancel(el);
-      expect(cancelDialog(el)).toBeNull();
-      expect(banner(el)?.textContent).toBe(codeMessage("server.internal"));
-      expect(methods.cancelItem).not.toHaveBeenCalled();
-      await openCancel(el);
-      expect(
-        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
-      ).not.toBeNull();
-      expect(banner(el)).toBeNull();
-      expect(api.getRefundableTenders).toHaveBeenCalledTimes(2);
-    });
-
-    it("retires a cancellation payment read when the API changes", async () => {
-      let answer!: (rows: (typeof cash)[]) => void;
-      const methods = paidMethods({
-        getRefundableTenders: vi.fn().mockImplementation(
-          () =>
-            new Promise<(typeof cash)[]>((resolve) => {
-              answer = resolve;
-            }),
-        ),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      expect(cancelDialog(el)).toBeNull();
-      const oldRead = vi.mocked(api.getRefundableTenders).mock.results[0]!.value;
-      el.api = stubApi(paidMethods());
-      await flush(el);
-      answer([cash]);
-      await oldRead;
-      await flush(el);
-      expect(cancelDialog(el)).toBeNull();
-      expect(methods.cancelItem).not.toHaveBeenCalled();
-      await openCancel(el);
-      expect(
-        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
-      ).not.toBeNull();
-    });
-
-    it("does not reopen old paid cancellation choices after leaving and returning to the bill", async () => {
-      let answer!: (rows: (typeof cash)[]) => void;
-      const methods = paidMethods({
-        getRefundableTenders: vi
-          .fn()
-          .mockImplementationOnce(
-            () =>
-              new Promise<(typeof cash)[]>((resolve) => {
-                answer = resolve;
-              }),
-          )
-          .mockResolvedValue([cash]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      const oldRead = vi.mocked(api.getRefundableTenders).mock.results[0]!.value;
-      emit(shell(el), "screen-select", { screen: "floor" });
-      await flush(el);
-      emit(floor(el), "open-table", { tableId: "t4", seated: true });
-      await flush(el);
-      answer([cash]);
-      await oldRead;
-      await flush(el);
-      expect(cancelDialog(el)).toBeNull();
-      await openCancel(el);
-      expect(
-        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
-      ).not.toBeNull();
-      expect(methods.cancelItem).not.toHaveBeenCalled();
-    });
-
-    it("reads the remaining payments again when cancellation facts change", async () => {
-      const read = { ...consent("settled"), saleId: "own-sale" };
-      const fresh = structuredClone(read);
-      fresh.context.components[0]!.cancelledQuantity = "0.500";
-      const methods = paidMethods({
-        getCancellation: vi.fn().mockResolvedValueOnce(read).mockResolvedValue(fresh),
-        getRefundableTenders: vi.fn().mockResolvedValueOnce([cash]).mockResolvedValue([]),
-        cancelItem: vi.fn().mockRejectedValue({ code: "tab.cancel_context_changed" }),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      expect(cancelDialog(el)?.consent).toEqual(fresh);
-      expect(
-        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
-      ).toBeNull();
-      expect(api.getRefundableTenders).toHaveBeenCalledTimes(2);
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-    });
-
-    it("stops the kitchen once, opens its filed transaction, and refunds only the explicitly confirmed amount", async () => {
+      await clickChoice(el, '[data-answer="cancel.started_no_charge"]');
+      await chooseChargedReason(el);
+      await clickChoice(el, "[data-few-words-confirm]");
+    }
+    it("removes a started paid dish with its reason without reading payment methods", async () => {
       const methods = paidMethods();
       const { el } = await mountApp(methods);
       await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => giving(el)).not.toBeNull();
+      await removeStarted(el);
+      await expect.poll(() => cancelDialog(el)).toBeNull();
       expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(methods.cancelItem.mock.calls[0]![2]).toEqual({
-        quantity: "1",
-        outcome: "keep_charge",
-        refundHandoff: true,
+      expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({
+        outcome: "remove_charge",
         reasonId: "r-mistake",
         note: "Wrong dish",
-        expectedPartyRevision: 3,
-        expectedBillRevision: 6,
-        expectedEdit: billEdit,
         expectedContext: consent("settled").context,
-        submissionId: expect.any(String),
       });
-      expect(api.getTransactionReceipt).toHaveBeenCalledWith("own-sale", expect.any(Object));
-      expect(api.getRefundableTenders).toHaveBeenCalledWith("own-sale", expect.any(Object));
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(ticket(el)?.result).toEqual(paidReceipt);
-      expect(vi.mocked(api.readGiveBack)).toHaveBeenCalledWith("own-sale", {});
-      expect(api.applyAdjustment).not.toHaveBeenCalled();
-      expect(vi.mocked(api.giveBack)).not.toHaveBeenCalled();
-      await submitGiveBack(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(gaveBack()[0]).toMatchObject({
-        request: {
-          purpose: "dishes",
-          lineIds: ["wine-line"],
-          amount: "7.50",
-          extra: "0.00",
-          way: "cash",
-        },
-        reasonId: "r-mistake",
-        note: "Wine returned; customer request",
-      });
-      expect(gaveBack()[0]!.request).not.toHaveProperty("fromCancel");
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(ticket(el)?.result).toEqual(paidReceipt);
-    });
-
-    const unserved: AdjustmentReason = {
-      ...mistake,
-      id: "r-unserved",
-      name: "Not served",
-      noteRequired: false,
-    };
-    const cancelId = "33333333-3333-4333-8333-333333333333";
-    const thirds = (): CancellationRead => {
-      const read = { ...consent("settled"), saleId: "own-sale" };
-      read.refundValue = { quantity: "3.000", gross: "10.00" };
-      read.context.components[0]!.quantity = "3.000";
-      read.context.components[0]!.kitchenQuantity = "3.000";
-      read.context.components[0]!.cancelledQuantity = "1.000";
-      return read;
-    };
-    const linkedMethods = (more: Record<string, unknown> = {}) =>
-      paidMethods({
-        getCancellation: vi.fn().mockResolvedValue(thirds()),
-        cancelItem: vi.fn().mockResolvedValue({
-          revision: 4,
-          refundLinks: [{ lineId: "line-1", adjustmentId: cancelId }],
-        }),
-        listAdjustmentReasons: vi.fn().mockResolvedValue([complaint, mistake, unserved]),
-        readGiveBack: vi.fn().mockResolvedValue(owedView()),
-        ...more,
-      });
-    async function cancelAndRefundOne(el: TillApp) {
-      await openCancel(el);
-      emit(cancelDialog(el)!, "cancel-item-choice", {
-        lineId: "line-1",
-        quantity: "1",
-        outcome: "refund",
-        consent: thirds(),
-        reasonId: "r-unserved",
-      });
-      await flush(el);
-      await filledForm(el);
-    }
-
-    it("opens Give money back on A dish with the cancelled dish ticked at what it is owed and the cancel's reason, and gives it back with the cancel's ids and no PIN", async () => {
-      const methods = linkedMethods();
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      expect(vi.mocked(api.readGiveBack)).toHaveBeenCalledWith("own-sale", {});
-      expect(inForm<HTMLElementTagNameMap["wt-top-bar"]>(el, "wt-top-bar")!.heading).toBe(
-        t("give_back.dishes"),
-      );
-      expect(
-        inForm<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-          el,
-          'wt-dish-pick-row[data-line="wine-line"]',
-        )!.checked,
-      ).toBe(true);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!.value,
-      ).toBe("3.34");
-      expect(
-        inForm<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=reason]")!.value,
-      ).toBe("r-unserved");
-      await openRefundMethod(giving(el)!);
-      expect(inForm(el, 'p[data-way="cash"]')!.textContent).toBe(t("tender.cash"));
-      await giveBackNow(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(gaveBack()[0]).toMatchObject({
-        request: {
-          purpose: "dishes",
-          lineIds: ["wine-line"],
-          amount: "3.34",
-          extra: "0.00",
-          way: "cash",
-          fromCancel: [cancelId],
-        },
-        reasonId: "r-unserved",
-        note: null,
-      });
-      expect(gaveBack()[0]).not.toHaveProperty("override");
-      expect(vi.mocked(api.listApprovers)).not.toHaveBeenCalled();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-    });
-
-    it("opens a grouped row's cancel with the amount the box says is owed and the cancel's ids", async () => {
-      // Three salads filed as one €28.13 row are worth 9.38, 9.38 and 9.37 each; the box says what
-      // cancelling one still owes, so the window starts at €9.37, not a third of €28.13.
-      const lineIds = ["line-1", "line-2", "line-3"];
-      const base = { ...consent("settled"), saleId: "own-sale" };
-      const read: CancellationRead = {
-        ...base,
-        refundValue: { quantity: "3.000", gross: "28.13" },
-        rowRefunds: ["9.37", "9.38", "9.38"],
-        context: {
-          ...base.context,
-          components: lineIds.map((lineId, i) => ({
-            ...base.context.components[0]!,
-            id: `kitchen-${i + 1}`,
-            lineId,
-          })),
-        },
-      };
-      const methods = linkedMethods({
-        getCancellation: vi.fn().mockResolvedValue(read),
-        readGiveBack: vi.fn().mockResolvedValue(owedView("9.37")),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      emit(tableOrder(el), "cancel-item", { lineId: "line-1", lineIds });
-      await flush(el);
-      emit(cancelDialog(el)!, "cancel-item-choice", {
-        lineId: "line-1",
-        quantity: "1",
-        outcome: "refund",
-        consent: read,
-        reasonId: "r-unserved",
-      });
-      await flush(el);
-      await filledForm(el);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!.value,
-      ).toBe("9.37");
-      await giveBackNow(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(gaveBack()[0]!.request).toMatchObject({
-        amount: "9.37",
-        fromCancel: [cancelId],
-      });
-    });
-
-    it("keeps the cancel's ids when the amount is raised above what is owed, leaving the cover to the box", async () => {
-      const methods = linkedMethods();
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      await typeAmount(el, "3.35");
-      await giveBackNow(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(gaveBack()[0]).toMatchObject({
-        request: { amount: "3.35", fromCancel: [cancelId] },
-        reasonId: "r-unserved",
-      });
-    });
-
-    it("keeps the cancel's ids with the extra paid on top", async () => {
-      const whole = { ...consent("settled"), saleId: "own-sale" };
-      const methods = linkedMethods({
-        getCancellation: vi.fn().mockResolvedValue(whole),
-        readGiveBack: vi.fn().mockResolvedValue(owedView("30.00")),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      emit(cancelDialog(el)!, "cancel-item-choice", {
-        lineId: "line-1",
-        quantity: "1",
-        outcome: "refund",
-        consent: whole,
-        reasonId: "r-unserved",
-      });
-      await flush(el);
-      await filledForm(el);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!.value,
-      ).toBe("30.00");
-      await openRefundMethod(giving(el)!);
-      emit(inForm(el, "wt-switch[name=extra]")!, "wt-change", { checked: true });
-      await giving(el)!.updateComplete;
-      await giveBackNow(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(gaveBack()[0]!.request).toMatchObject({
-        amount: "30.00",
-        extra: "2.00",
-        fromCancel: [cancelId],
-      });
-    });
-
-    it("sends the cancel's ids for an amount below what is owed", async () => {
-      const methods = linkedMethods();
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      await typeAmount(el, "3.00");
-      await giveBackNow(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(gaveBack()[0]!.request).toMatchObject({
-        amount: "3.00",
-        fromCancel: [cancelId],
-      });
-    });
-
-    const waterCancelId = "44444444-4444-4444-8444-444444444444";
-    const withWater = (): CancellationRead => {
-      const read = { ...consent("settled"), saleId: "own-sale" };
-      read.refundValue = { quantity: "1.000", gross: "8.33" };
-      read.withFree = [
-        { lineId: "water-1", name: "Water", quantity: "1.000", refundAmount: "1.67" },
-      ];
-      return read;
-    };
-
-    it("gives back the last paid dish with the free items that come back with it, sending both cancels' ids", async () => {
-      const methods = linkedMethods({
-        getCancellation: vi.fn().mockResolvedValue(withWater()),
-        cancelItem: vi.fn().mockResolvedValue({
-          revision: 4,
-          refundLinks: [
-            { lineId: "line-1", adjustmentId: cancelId },
-            { lineId: "water-1", adjustmentId: waterCancelId },
-          ],
-        }),
-        readGiveBack: vi
-          .fn()
-          .mockResolvedValue(owedView("10.00", [cashWay], [cancelId, waterCancelId])),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      emit(cancelDialog(el)!, "cancel-item-choice", {
-        lineId: "line-1",
-        quantity: "1",
-        outcome: "refund",
-        consent: withWater(),
-        reasonId: "r-unserved",
-        withFree: ["water-1"],
-      });
-      await flush(el);
-      await filledForm(el);
-      expect(methods.cancelItem.mock.calls[0]![2]).toMatchObject({
-        refundHandoff: true,
-        withFree: ["water-1"],
-      });
-      expect(
-        inForm<HTMLElementTagNameMap["wt-price-input"]>(el, "wt-price-input[name=amount]")!.value,
-      ).toBe("10.00");
-      await giveBackNow(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(gaveBack()[0]!.request).toMatchObject({
-        amount: "10.00",
-        fromCancel: [cancelId, waterCancelId],
-      });
-    });
-
-    it("reads the dish again when a free item should have come back with it, and says so", async () => {
-      const before = { ...withWater(), withFree: undefined };
-      const methods = linkedMethods({
-        getCancellation: vi.fn().mockResolvedValueOnce(before).mockResolvedValue(withWater()),
-        cancelItem: vi.fn().mockRejectedValue({
-          code: "tab.free_item_with_dish",
-          status: 409,
-          reason: "not_listed",
-        }),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      emit(cancelDialog(el)!, "cancel-item-choice", {
-        lineId: "line-1",
-        quantity: "1",
-        outcome: "refund",
-        consent: before,
-        reasonId: "r-unserved",
-      });
-      await flush(el);
-      await expect.poll(() => cancelDialog(el)?.consent?.withFree).toEqual(withWater().withFree);
-      expect(cancelDialog(el)!.refusal).toBe(
-        "A dish given free comes back with this one, so the amount has changed.",
-      );
-      expect(methods.getCancellation).toHaveBeenCalledTimes(2);
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-    });
-
-    it("explains a free item that was served instead of refunding", async () => {
-      const methods = linkedMethods({
-        getCancellation: vi.fn().mockResolvedValue(withWater()),
-        cancelItem: vi
-          .fn()
-          .mockRejectedValue({ code: "tab.free_item_with_dish", status: 409, reason: "served" }),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      emit(cancelDialog(el)!, "cancel-item-choice", {
-        lineId: "line-1",
-        quantity: "1",
-        outcome: "refund",
-        consent: withWater(),
-        reasonId: "r-unserved",
-        withFree: ["water-1"],
-      });
-      await flush(el);
-      await expect
-        .poll(() => cancelDialog(el)?.refusal)
-        .toBe("A dish given free with this one has been served, so it cannot come back with it.");
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-    });
-
-    it("reads the reasons for the filled window and retries a failed read, keeping the cancel's reason", async () => {
-      const listAdjustmentReasons = vi
-        .fn()
-        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-        .mockResolvedValue([complaint, mistake, unserved]);
-      const methods = linkedMethods({ listAdjustmentReasons });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(1);
-      await expect.poll(() => inForm(el, "[data-reasons-retry]")).not.toBeNull();
-      await userEvent.click(
-        page.elementLocator(inForm(el, "[data-reasons-retry] [data-first-read-retry]")!),
-      );
-      await flush(el);
-      expect(listAdjustmentReasons).toHaveBeenCalledTimes(2);
-      await expect.poll(() => inForm(el, "[data-reasons-retry]")).toBeNull();
-      expect(
-        inForm<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=reason]")!.value,
-      ).toBe("r-unserved");
-    });
-
-    it("says the payment this device cannot take cannot be given back here, choosing the one it can, and sends staff nowhere", async () => {
-      const keyed: GiveBackWay = {
-        ...cashWay,
-        way: "manual-card",
-        last4: "4401",
-        manual: true,
-        moneyLeft: "28.00",
-        extraLeft: "0.00",
-        allowedHere: false,
-      };
-      const methods = linkedMethods({
-        getTill: vi.fn().mockResolvedValue({ ...till, capabilities: ["take-cash"] }),
-        getRefundableTenders: vi.fn().mockResolvedValue([
-          { ...cash, appliedRemaining: "2.00" },
-          {
-            ...cash,
-            tenderId: "manual-card",
-            method: "card",
-            manual: true,
-            appliedRemaining: "28.00",
-          },
-        ]),
-        readGiveBack: vi
-          .fn()
-          .mockResolvedValue(owedView("3.34", [{ ...cashWay, moneyLeft: "2.00" }, keyed])),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      await openRefundMethod(giving(el)!);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="cash"]')!.selected,
-      ).toBe(true);
-      const card = inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="manual-card"]')!;
-      expect(card.disabled).toBe(true);
-      expect(card.selected).toBe(false);
-      expect(inForm(el, '[data-way-reason="manual-card"]')!.textContent!.trim()).toBe(
-        t("give_back.way_not_here"),
-      );
-      expect(giving(el)!.shadowRoot!.textContent).not.toContain(t("cancel_item.refund_at_till"));
-    });
-
-    it("offers every payment this device can take after a cancel, marking none unavailable", async () => {
-      const keyed: GiveBackWay = {
-        ...cashWay,
-        way: "manual-card",
-        manual: true,
-        moneyLeft: "28.00",
-      };
-      const methods = linkedMethods({
-        getTill: vi
-          .fn()
-          .mockResolvedValue({ ...till, capabilities: ["take-cash", "hand-keyed-card-payment"] }),
-        readGiveBack: vi
-          .fn()
-          .mockResolvedValue(owedView("3.34", [{ ...cashWay, moneyLeft: "2.00" }, keyed])),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      await openRefundMethod(giving(el)!);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="cash"]')!.disabled,
-      ).toBe(false);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-choice-tile"]>(el, '[data-way="manual-card"]')!.disabled,
-      ).toBe(false);
-      expect(inForm(el, "[data-way-reason]")).toBeNull();
-    });
-
-    it("marks only the payment this device cannot take when it can take two of the bill's three", async () => {
-      const methods = linkedMethods({
-        readGiveBack: vi.fn().mockResolvedValue(
-          owedView("3.34", [
-            { ...cashWay, moneyLeft: "2.00" },
-            { ...cashWay, way: "manual-card", manual: true, moneyLeft: "20.00" },
-            { ...cashWay, way: "reader-card", moneyLeft: "8.00", allowedHere: false },
-          ]),
-        ),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      await openRefundMethod(giving(el)!);
-      expect(
-        [
-          ...giving(el)!.shadowRoot!.querySelectorAll<HTMLElementTagNameMap["wt-choice-tile"]>(
-            "[data-way]",
-          ),
-        ].map((input) => [input.dataset.way, input.disabled]),
-      ).toEqual([
-        ["cash", false],
-        ["manual-card", false],
-        ["reader-card", true],
-      ]);
-      expect(
-        [...giving(el)!.shadowRoot!.querySelectorAll("[data-way-reason]")].map((row) =>
-          row.getAttribute("data-way-reason"),
-        ),
-      ).toEqual(["reader-card"]);
-      expect(giving(el)!.shadowRoot!.textContent).not.toContain(t("cancel_item.refund_at_till"));
-    });
-
-    it("reads the reasons again for the filled window, which then opens Give money back afresh from the receipt", async () => {
-      const listAdjustmentReasons = vi.fn().mockResolvedValue([complaint, mistake, unserved]);
-      const { el } = await mountApp(linkedMethods({ listAdjustmentReasons }));
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(1);
-      emit(giving(el)!, "give-back-close");
-      await flush(el);
-      expect(giving(el)).toBeNull();
-      await userEvent.click(
-        page.elementLocator(
-          ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!,
-        ),
-      );
-      await flush(el);
-      await expect.poll(() => listAdjustmentReasons.mock.calls.length).toBe(2);
-    });
-
-    it.each([
-      ["en-GB", "0.500", "0.5"],
-      ["es-ES", "0.500", "0,5"],
-      ["en-GB", "1.000", "1"],
-      ["es-ES", "1.000", "1"],
-    ] as const)(
-      "words the cancelled dish's quantity in the till's language (%s, %s)",
-      async (locale, quantity, shownQuantity) => {
-        setLocale(locale);
-        const view = owedView();
-        view.lines[0] = { ...view.lines[0]!, quantity };
-        const { el } = await mountApp(
-          linkedMethods({ readGiveBack: vi.fn().mockResolvedValue(view) }),
-        );
-        await openTable4(el, locale);
-        expect(currentLocale()).toBe(locale);
-        await openCancel(el);
-        emit(cancelDialog(el)!, "cancel-item-choice", {
-          lineId: "line-1",
-          quantity,
-          outcome: "refund",
-          consent: thirds(),
-          reasonId: "r-unserved",
-        });
-        await flush(el);
-        await filledForm(el);
-        const dish = inForm<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-          el,
-          'wt-dish-pick-row[data-line="wine-line"]',
-        )!;
-        expect([dish.quantity, dish.label, dish.amount]).toEqual([
-          "",
-          shownQuantity === "1" ? "Filed wine" : `Filed wine\u00a0×\u00a0${shownQuantity}`,
-          formatMoney("30.00", locale),
-        ]);
-      },
-    );
-
-    it("opens Give money back from the receipt afterwards with nothing filled in and no cancel's ids", async () => {
-      const methods = linkedMethods();
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await cancelAndRefundOne(el);
-      emit(giving(el)!, "give-back-close");
-      await flush(el);
-      expect(giving(el)).toBeNull();
-      await userEvent.click(
-        page.elementLocator(
-          ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!,
-        ),
-      );
-      await flush(el);
-      await expect.poll(() => inForm(el, "[data-what-for]")).not.toBeNull();
-      expect(inForm(el, "wt-price-input[name=amount]")).toBeNull();
-      inForm(el, "[data-choice=dishes]")!.click();
-      await giving(el)!.updateComplete;
-      expect(
-        inForm<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-          el,
-          'wt-dish-pick-row[data-line="wine-line"]',
-        )!.checked,
-      ).toBe(false);
-      expect(
-        inForm<HTMLElementTagNameMap["wt-combobox"]>(el, "wt-combobox[name=reason]")!.value,
-      ).toBe("");
-      inForm<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-        el,
-        'wt-dish-pick-row[data-line="wine-line"]',
-      )!
-        .shadowRoot!.querySelector("input")!
-        .click();
-      await giving(el)!.updateComplete;
-      await expect.poll(() => vi.mocked(api.previewGiveBack).mock.calls.length).toBeGreaterThan(0);
-      expect(vi.mocked(api.previewGiveBack).mock.lastCall![1]).not.toHaveProperty("fromCancel");
-    });
-
-    describe("server-held cancellation approval", () => {
-      const marta = [{ personId: "m-1", displayName: "Marta" }];
-      const prompt = (el: TillApp) =>
-        inForm<TillSupervisorOverrideDialog>(el, "till-supervisor-override-dialog");
-      /** The box's rule (D9): the cancel's approval covers only what the filled window sends with
-       * its cancel's ids, up to what is owed and no extra. */
-      const coveredByCancel = (request: GiveBackRequest) =>
-        request.fromCancel?.join() === cancelId &&
-        Number(request.amount) <= 3.34 &&
-        request.extra === "0.00";
-      const pinMethods = (more: Record<string, unknown> = {}) =>
-        linkedMethods({
-          cancelItem: vi
-            .fn()
-            .mockRejectedValueOnce({ code: "authorization.not_permitted" })
-            .mockResolvedValue({
-              revision: 4,
-              refundLinks: [{ lineId: "line-1", adjustmentId: cancelId }],
-            }),
-          listRefundAuthorizers: vi.fn().mockResolvedValue(marta),
-          previewGiveBack: vi.fn(async (_saleId: string, request: GiveBackRequest) => ({
-            ...previewFor(request),
-            needs: coveredByCancel(request) ? [] : ["sale.refund"],
-          })),
-          ...more,
-        });
-      async function cancelWithPin(el: TillApp, read: CancellationRead = thirds()) {
-        await openCancel(el);
-        emit(cancelDialog(el)!, "cancel-item-choice", {
-          lineId: "line-1",
-          quantity: "1",
-          outcome: "refund",
-          consent: read,
-          reasonId: "r-unserved",
-        });
-        await flush(el);
-        await expect.poll(() => approval(el)).not.toBeNull();
-        await pinPad(el, "7777");
-        await filledForm(el);
-        expect(vi.mocked(api.cancelItem).mock.calls[1]![2]).toMatchObject({
-          approver: { personId: "m-1", pin: "7777" },
-        });
-      }
-      async function approveIn(el: TillApp, pin: string) {
-        await expect.poll(() => prompt(el)).not.toBeNull();
-        emit(prompt(el)!, "override-confirm", { personId: "m-1", pin });
-        await flush(el);
-      }
-
-      it("sends no cancellation PIN with the money back and stores none", async () => {
-        let answer!: (outcome: ReturnType<typeof completedFor>) => void;
-        const giveBack = vi.fn(
-          () =>
-            new Promise<ReturnType<typeof completedFor>>((resolve) => {
-              answer = resolve;
-            }),
-        );
-        const methods = pinMethods({ giveBack });
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await cancelWithPin(el);
-        await giveBackNow(el);
-        await expect.poll(() => gaveBack()).toHaveLength(1);
-        expect(gaveBack()[0]!.request).toMatchObject({
-          amount: "3.34",
-          extra: "0.00",
-          fromCancel: [cancelId],
-        });
-        expect(gaveBack()[0]).not.toHaveProperty("override");
-        expect(prompt(el)).toBeNull();
-        expect(vi.mocked(api.listApprovers)).not.toHaveBeenCalled();
-        expect(api.listRefundAuthorizers).toHaveBeenCalledOnce();
-        expect(Object.keys(localStorage).some((key) => key.includes('"give-back"'))).toBe(true);
-        const pin = "7777";
-        for (const storage of [localStorage, sessionStorage]) {
-          for (const key of Object.keys(storage)) {
-            const raw = storage.getItem(key)!;
-            expect(key).not.toBe(pin);
-            expect(key).not.toContain(JSON.stringify(pin));
-            expect(raw).not.toBe(pin);
-            let containsPin = false;
-            try {
-              JSON.parse(raw, (name, value: unknown) => {
-                if (name === pin || value === pin || value === Number(pin)) containsPin = true;
-                return value;
-              });
-            } catch (error) {
-              if (!(error instanceof SyntaxError)) throw error;
-            }
-            expect(containsPin, key).toBe(false);
-          }
-        }
-        answer(completedFor(gaveBack()[0]!));
-        await expect.poll(() => inForm(el, "[data-outcome]")).not.toBeNull();
-        expect(giveBack).toHaveBeenCalledOnce();
-      });
-
-      it("asks for a PIN when the amount is raised by €0.01, still sending the cancel's ids", async () => {
-        const methods = pinMethods();
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await cancelWithPin(el);
-        await typeAmount(el, "3.35");
-        await giveBackNow(el);
-        await approveIn(el, "1234");
-        await expect.poll(() => gaveBack()).toHaveLength(1);
-        expect(vi.mocked(api.listApprovers)).toHaveBeenCalledWith(["sale.refund"], {
-          signal: expect.any(AbortSignal),
-        });
-        expect(gaveBack()[0]).toMatchObject({
-          request: { amount: "3.35", fromCancel: [cancelId] },
-          override: { personId: "m-1", pin: "1234" },
-        });
-      });
-
-      it("asks for a PIN when the extra paid on top is added", async () => {
-        const methods = pinMethods();
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await cancelWithPin(el);
-        await openRefundMethod(giving(el)!);
-        emit(inForm(el, "wt-switch[name=extra]")!, "wt-change", { checked: true });
-        await giving(el)!.updateComplete;
-        await giveBackNow(el);
-        await approveIn(el, "1234");
-        await expect.poll(() => gaveBack()).toHaveLength(1);
-        expect(gaveBack()[0]).toMatchObject({
-          request: { amount: "3.34", extra: "2.00", fromCancel: [cancelId] },
-          override: { personId: "m-1", pin: "1234" },
-        });
-      });
-
-      it("keeps a wrong PIN's refusal in the prompt, then sends the corrected one", async () => {
-        const giveBack = vi
-          .fn()
-          .mockRejectedValueOnce({ code: "pin.invalid" })
-          .mockImplementation(async (_saleId: string, body: GiveBackWrite) => completedFor(body));
-        const methods = pinMethods({ giveBack });
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await cancelWithPin(el);
-        await typeAmount(el, "3.35");
-        await giveBackNow(el);
-        await approveIn(el, "1111");
-        await expect.poll(() => prompt(el)?.error?.code).toBe("pin.invalid");
-        await approveIn(el, "1234");
-        await expect.poll(() => gaveBack()).toHaveLength(2);
-        expect(gaveBack()[1]).toMatchObject({
-          request: { amount: "3.35", fromCancel: [cancelId] },
-          override: { personId: "m-1", pin: "1234" },
-        });
-      });
-
-      it("asks for a PIN for a second give-back of the same receipt opened from the receipt", async () => {
-        const methods = pinMethods();
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await cancelWithPin(el);
-        await giveBackNow(el);
-        await expect.poll(() => gaveBack()).toHaveLength(1);
-        expect(gaveBack()[0]).not.toHaveProperty("override");
-        emit(giving(el)!, "give-back-close");
-        await flush(el);
-        await userEvent.click(
-          page.elementLocator(
-            ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!,
-          ),
-        );
-        await flush(el);
-        await expect.poll(() => inForm(el, "[data-choice=dishes]")).not.toBeNull();
-        inForm(el, "[data-choice=dishes]")!.click();
-        await giving(el)!.updateComplete;
-        inForm<HTMLElementTagNameMap["wt-dish-pick-row"]>(
-          el,
-          'wt-dish-pick-row[data-line="wine-line"]',
-        )!
-          .shadowRoot!.querySelector("input")!
-          .click();
-        await giving(el)!.updateComplete;
-        emit(inForm(el, "wt-combobox[name=reason]")!, "wt-change", { value: "r-unserved" });
-        await giving(el)!.updateComplete;
-        await giveBackNow(el);
-        await expect.poll(() => prompt(el)).not.toBeNull();
-        expect(gaveBack()).toHaveLength(1);
-        expect(vi.mocked(api.previewGiveBack).mock.lastCall![1]).not.toHaveProperty("fromCancel");
-      });
-
-      it("closes the window without giving anything back on sign-out", async () => {
-        const methods = pinMethods();
-        const { el } = await mountApp(methods);
-        await openTable4(el);
-        await cancelWithPin(el);
-        emit(ticket(el)!, "logout");
-        await flush(el);
-        expect(giving(el)).toBeNull();
-        expect(vi.mocked(api.giveBack)).not.toHaveBeenCalled();
-        expect(api.refundTransaction).not.toHaveBeenCalled();
-      });
-    });
-
-    it("offers Refund only when this paid dish maps to a filed sale", async () => {
-      const methods = paidMethods();
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await openCancel(el);
-      expect(
-        cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
-      ).not.toBeNull();
-      expect(methods.cancelItem).not.toHaveBeenCalled();
-    });
-
-    it("keeps money waiting for the card company through closing and reopening without cancelling the kitchen again", async () => {
-      const methods = paidMethods({
-        giveBack: vi.fn(async (_saleId: string, body: GiveBackWrite) => ({
-          ...completedFor(body),
-          parts: body.expected.map((part) => ({
-            kind: part.kind,
-            amount: part.amount,
-            state: "pending" as const,
-            refundId: refunded.id,
-          })),
-        })),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await submitGiveBack(el);
-      await expect.poll(() => inForm(el, "[data-outcome]")).not.toBeNull();
-      expect(inForm(el, "[data-outcome]")!.textContent).toContain(
-        t("give_back.pending").replace("{amount}", () => formatMoney("7.50", currentLocale())),
-      );
-      expect(inForm(el, "[data-check-again]")).not.toBeNull();
-      emit(giving(el)!, "give-back-close");
-      await flush(el);
-      expect(giving(el)).toBeNull();
-      const again = ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]");
-      expect(again).not.toBeNull();
-      await userEvent.click(page.elementLocator(again!));
-      await flush(el);
-      await expect.poll(() => giving(el)).not.toBeNull();
-      expect(giving(el)!.fill).toBeNull();
-      expect(vi.mocked(api.giveBack)).toHaveBeenCalledOnce();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(ticket(el)?.result).toEqual(paidReceipt);
-    });
-
-    it("sends a lost answer again with the saved request and never repeats kitchen cancellation", async () => {
-      const methods = paidMethods({
-        giveBack: vi
-          .fn()
-          .mockRejectedValueOnce(new TypeError("Failed to fetch"))
-          .mockImplementation(async (_saleId: string, body: GiveBackWrite) => completedFor(body)),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await submitGiveBack(el);
-      await expect.poll(() => inForm(el, "[data-send-again]")).not.toBeNull();
-      expect(inForm<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error).toBe(
-        t("give_back.lost"),
-      );
-      pastEarlyPress();
-      await userEvent.click(page.elementLocator(inForm(el, "[data-send-again]")!));
-      await flush(el);
-      await expect.poll(() => gaveBack()).toHaveLength(2);
-      expect(gaveBack()[1]).toEqual(gaveBack()[0]);
-      await expect.poll(() => inForm(el, "[data-outcome]")).not.toBeNull();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-    });
-
-    it("leaves a refused money back visibly refused while keeping the committed kitchen cancellation", async () => {
-      const methods = paidMethods({
-        giveBack: vi.fn().mockRejectedValue({ code: "tender.refund_exceeds_payment", status: 409 }),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await submitGiveBack(el);
-      await expect
-        .poll(() => inForm<HTMLElementTagNameMap["wt-form-actions"]>(el, "wt-form-actions")!.error)
-        .toContain(codeMessage("tender.refund_exceeds_payment"));
-      await userEvent.click(page.elementLocator(refundBackButton(giving(el)!)));
-      await expect
-        .poll(
-          () =>
-            giving(el)!.shadowRoot!.querySelector<HTMLElementTagNameMap["wt-price-input"]>(
-              "wt-price-input[name=amount]",
-            )?.error,
-        )
-        .toBe(codeMessage("tender.refund_exceeds_payment"));
-      expect(giving(el)!.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("");
-      expect(inForm(el, "[data-outcome]")).toBeNull();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(ticket(el)?.result).toEqual(paidReceipt);
-    });
-
-    it("does not open the transaction or send a refund when kitchen cancellation refuses", async () => {
-      const methods = paidMethods({
-        cancelItem: vi.fn().mockRejectedValue({ code: "working_order.out_of_date" }),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      expect(cancelDialog(el)?.refusal).toBe(codeMessage("working_order.out_of_date"));
+      expect(methods.cancelItem.mock.calls[0]![2]).not.toHaveProperty("refundHandoff");
+      expect(api.getRefundableTenders).not.toHaveBeenCalled();
       expect(api.getTransactionReceipt).not.toHaveBeenCalled();
       expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(giving(el)).toBeNull();
     });
 
-    it("rereads raced paid kitchen consent and requires another choice before navigating to a refund", async () => {
+    it("rereads raced paid kitchen consent and requires another choice before removing the charge", async () => {
       const fresh = { ...consent("settled", "not_started"), saleId: "own-sale" };
       const methods = paidMethods({
         getCancellation: vi
@@ -5000,24 +3536,24 @@ describe("till-app: service cancellation consent", () => {
       });
       const { el } = await mountApp(methods);
       await openTable4(el);
-      await chooseRefund(el);
+      await removeStarted(el);
       expect(cancelDialog(el)?.consent).toEqual(fresh);
-      expect(cancelDialog(el)!.shadowRoot!.querySelectorAll("[data-started]")).toHaveLength(2);
-      expect(cancelDialog(el)!.shadowRoot!.querySelector("[data-answer]")).toBeNull();
-      await clickChoice(el, '[data-started="no"]');
-      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      await clickChoice(el, '[data-answer="cancel_item.refund"]');
-      await chooseChargedReason(el);
-      await clickChoice(el, "[data-few-words-confirm]");
-      await expect.poll(() => giving(el)).not.toBeNull();
+      expect(cancelDialog(el)!.shadowRoot!.querySelectorAll("[data-answer]")).toHaveLength(3);
+      expect(methods.cancelItem).toHaveBeenCalledOnce();
+      await clickChoice(el, '[data-answer="table.sent_not_started"]');
+      await clickChoice(el, "[data-no-reason]");
+      await expect.poll(() => cancelDialog(el)).toBeNull();
       expect(methods.cancelItem.mock.calls[1]![2]).toMatchObject({
         expectedContext: fresh.context,
-        outcome: "keep_charge",
+        outcome: "remove_charge",
+        preparationStarted: false,
       });
+      expect(methods.cancelItem.mock.calls[1]![2]).not.toHaveProperty("refundHandoff");
+      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
+      expect(api.refundTransaction).not.toHaveBeenCalled();
     });
 
-    it("replays the same uncertain kitchen command before entering the separate refund flow", async () => {
+    it("replays the same uncertain kitchen command without refunding", async () => {
       const methods = paidMethods({
         cancelItem: vi
           .fn()
@@ -5026,88 +3562,12 @@ describe("till-app: service cancellation consent", () => {
       });
       const { el } = await mountApp(methods);
       await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => giving(el), { timeout: 4000 }).not.toBeNull();
+      await removeStarted(el);
+      await expect.poll(() => cancelDialog(el), { timeout: 4000 }).toBeNull();
       expect(methods.cancelItem).toHaveBeenCalledTimes(2);
       expect(methods.cancelItem.mock.calls[1]![2]).toEqual(methods.cancelItem.mock.calls[0]![2]);
-      expect(api.getTransactionReceipt).toHaveBeenCalledOnce();
+      expect(api.getTransactionReceipt).not.toHaveBeenCalled();
       expect(api.refundTransaction).not.toHaveBeenCalled();
-      await submitGiveBack(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(methods.cancelItem).toHaveBeenCalledTimes(2);
-    });
-
-    it("uses the existing refund manager PIN after stopping the kitchen without repeating that stop", async () => {
-      const methods = paidMethods({
-        previewGiveBack: vi.fn(async (_saleId: string, request: GiveBackRequest) => ({
-          ...previewFor(request),
-          needs: ["sale.refund"],
-        })),
-        listRefundAuthorizers: vi
-          .fn()
-          .mockResolvedValue([{ personId: "m-1", displayName: "Marta" }]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => giving(el)).not.toBeNull();
-      await submitGiveBack(el);
-      const prompt = () =>
-        inForm<TillSupervisorOverrideDialog>(el, "till-supervisor-override-dialog");
-      await expect.poll(() => prompt()).not.toBeNull();
-      expect(vi.mocked(api.listApprovers)).toHaveBeenCalledWith(["sale.refund"], {
-        signal: expect.any(AbortSignal),
-      });
-      emit(prompt()!, "override-confirm", { personId: "m-1", pin: "1234" });
-      await flush(el);
-      await expect.poll(() => gaveBack()).toHaveLength(1);
-      expect(gaveBack()[0]).toMatchObject({
-        override: { personId: "m-1", pin: "1234" },
-        request: { amount: "7.50" },
-      });
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(api.listRefundAuthorizers).not.toHaveBeenCalled();
-      for (const key of Object.keys(localStorage))
-        if (key.includes('"give-back"')) expect(localStorage.getItem(key)).not.toContain("1234");
-    });
-
-    it("opens the filed receipt without offering money back when no supported tender remains", async () => {
-      const methods = paidMethods({
-        getRefundableTenders: vi
-          .fn()
-          .mockResolvedValueOnce([cash])
-          .mockResolvedValue([{ ...cash, method: "voucher" }]),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => ticket(el)).not.toBeNull();
-      await flush(el);
-      expect(giving(el)).toBeNull();
-      expect(ticket(el)!.shadowRoot!.querySelector("[data-give-back]")).toBeNull();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-    });
-
-    it("offers Give money back on the paid receipt, closing it on leaving", async () => {
-      const readGiveBack = vi.fn(() => new Promise(() => {}));
-      const methods = paidMethods({ readGiveBack });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => giving(el)).not.toBeNull();
-      emit(giving(el)!, "give-back-close");
-      await flush(el);
-      expect(giving(el)).toBeNull();
-      const button = ticket(el)!.shadowRoot!.querySelector<HTMLElement>("[data-give-back]")!;
-      expect((button as HTMLElement & { label: string }).label).toBe(t("give_back.title"));
-      await userEvent.click(page.elementLocator(button));
-      await flush(el);
-      expect(giving(el)!.saleId).toBe("own-sale");
-      expect(readGiveBack).toHaveBeenCalledWith("own-sale", {});
-      emit(ticket(el)!, "back-to-find-bill");
-      await flush(el);
-      expect(giving(el)).toBeNull();
     });
 
     it("opens a money back under way chosen in Find bill on its receipt, even with nothing left to refund", async () => {
@@ -5165,101 +3625,6 @@ describe("till-app: service cancellation consent", () => {
       },
     );
 
-    it("reports a transaction load failure after the kitchen write without reopening a cancellation", async () => {
-      const methods = paidMethods({
-        getTransactionReceipt: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => appText(el)).toContain(t("find_bill.invoice_load_failed"));
-      expect(cancelDialog(el)).toBeNull();
-      expect(giving(el)).toBeNull();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(api.getRefundableTenders).toHaveBeenCalledExactlyOnceWith(
-        "own-sale",
-        expect.any(Object),
-      );
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-    });
-
-    it("ignores a paid receipt read answered after the waiter leaves the bill", async () => {
-      let answer!: (receipt: TillSaleResult) => void;
-      const methods = paidMethods({
-        getTransactionReceipt: vi.fn().mockImplementation(
-          () =>
-            new Promise<TillSaleResult>((resolve) => {
-              answer = resolve;
-            }),
-        ),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => api.getTransactionReceipt).toHaveBeenCalledOnce();
-      emit(shell(el), "screen-select", { screen: "floor" });
-      await flush(el);
-      answer(paidReceipt);
-      await flush(el);
-      expect(ticket(el)).toBeNull();
-      expect(giving(el)).toBeNull();
-      expect(api.getRefundableTenders).toHaveBeenCalledExactlyOnceWith(
-        "own-sale",
-        expect.any(Object),
-      );
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-    });
-
-    it("does not open an old refund after its tender read completes for a replaced API", async () => {
-      let answer!: (rows: (typeof cash)[]) => void;
-      const methods = paidMethods({
-        getRefundableTenders: vi
-          .fn()
-          .mockResolvedValueOnce([cash])
-          .mockImplementation(
-            () =>
-              new Promise<(typeof cash)[]>((resolve) => {
-                answer = resolve;
-              }),
-          ),
-      });
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => api.getRefundableTenders).toHaveBeenCalledTimes(2);
-      el.api = stubApi(paidMethods());
-      await flush(el);
-      answer([cash]);
-      await flush(el);
-      expect(giving(el)).toBeNull();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(el.api.refundTransaction).not.toHaveBeenCalled();
-    });
-
-    it("can discard an edited refund without undoing or repeating the kitchen cancellation", async () => {
-      const methods = paidMethods();
-      const { el } = await mountApp(methods);
-      await openTable4(el);
-      await chooseRefund(el);
-      await expect.poll(() => giving(el)).not.toBeNull();
-      const form = await filledForm(el);
-      await typeAmount(el, "1.00");
-      await userEvent.keyboard("{Escape}");
-      await expect.poll(() => el.shadowRoot!.querySelector("wt-unsaved-changes")?.open).toBe(true);
-      expect(giving(el)).toBe(form);
-      const closed = new Promise<void>((resolve) =>
-        form.addEventListener("give-back-close", () => resolve(), { once: true }),
-      );
-      await discardLeave(el);
-      await closed;
-      await flush(el);
-      expect(giving(el)).toBeNull();
-      expect(vi.mocked(api.giveBack)).not.toHaveBeenCalled();
-      expect(api.refundTransaction).not.toHaveBeenCalled();
-      expect(methods.cancelItem).toHaveBeenCalledOnce();
-      expect(ticket(el)?.result).toEqual(paidReceipt);
-    });
-
     it("keeps the payment choice available without inventing a sale for an unfiled paid bill", async () => {
       const methods = apiFor(consent("settled"));
       const { el } = await mountApp(methods);
@@ -5268,7 +3633,7 @@ describe("till-app: service cancellation consent", () => {
       expect(
         cancelDialog(el)!.shadowRoot!.querySelector('[data-answer="cancel_item.refund"]'),
       ).toBeNull();
-      await clickChoice(el, '[data-answer="cancel.paid_still_charge"]');
+      await clickChoice(el, '[data-answer="cancel.started_charge"]');
       await chooseChargedReason(el);
       await clickChoice(el, "[data-few-words-confirm]");
       expect(methods.cancelItem).toHaveBeenCalledOnce();
@@ -5958,7 +4323,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
 
   it("is named for the dish, and Back reopens the dish's ⋮ sheet", async () => {
     const el = await openSentDiscount();
-    expect(sheet(el)!.backLabel).toBe("1 Wine");
+    expect(sheet(el)!.backLabel).toBe("Wine");
     expect(sheet(el)!.anchor).toBe(
       sentPanel(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
     );
@@ -6096,6 +4461,206 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
         { orderId: "wo-4", command: { ...houseAsk, submissionId: expect.any(String) } },
       ]);
       await expect.poll(() => sheet(el)).toBeNull();
+    });
+  });
+
+  describe("a discount typed as an amount", () => {
+    const amounts = { ...complaint, actions: ["discount_percent", "discount_amount"] };
+    const five = { reduction: "5.00", nominalValue: "5.00" };
+    const exact = preview({ ...five, billTotal: { before: "30.00", after: "25.00" } });
+    async function typed(kind: "amount" | "percent", overrides: Record<string, unknown> = {}) {
+      const el = await openSentDiscount({
+        listAdjustmentReasons: vi.fn().mockResolvedValue([amounts]),
+        previewAdjustment: vi.fn().mockResolvedValue(exact),
+        ...overrides,
+      });
+      await tap(el, '[data-reason="r-complaint"]');
+      if (kind === "amount") await tapDiscountKind(el, "amount", flush);
+      else await tap(el, "[data-quick-more]");
+      await typeSheet(el, kind, "5");
+      return el;
+    }
+
+    it("comes off with one press when the box takes off exactly that and says nothing more", async () => {
+      const el = await typed("amount");
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el)).toBeNull();
+      expect(applied()).toEqual([
+        {
+          orderId: "wo-4",
+          command: {
+            ...ask,
+            action: "discount_amount",
+            amount: "5",
+            submissionId: expect.any(String),
+          },
+        },
+      ]);
+    });
+
+    it("comes off the whole bill with one press", async () => {
+      const { el } = await mountApp({
+        listAdjustmentReasons: vi.fn().mockResolvedValue([amounts]),
+        previewAdjustment: vi.fn().mockResolvedValue(exact),
+      });
+      emit(await openTable4(el), "adjust", {
+        kind: "comp",
+        target: { lineId: null, name: "Table 4", quantity: null, total: "30.00", unitTotal: null },
+      });
+      await flush(el);
+      await tap(el, '[data-reason="r-complaint"]');
+      await tapDiscountKind(el, "amount", flush);
+      await typeSheet(el, "amount", "5");
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el)).toBeNull();
+      expect(applied()).toEqual([
+        {
+          orderId: "wo-4",
+          command: {
+            ...ask,
+            lineId: null,
+            action: "discount_amount",
+            amount: "5",
+            submissionId: expect.any(String),
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      {
+        says: "a nearest amount that is not the one typed",
+        read: { reduction: "4.99", billTotal: { before: "30.00", after: "25.01" } },
+      },
+      {
+        says: "a set menu's discount it replaces",
+        read: {
+          ...five,
+          replaces: { action: "discount_percent", percentBp: 1000, amount: "2.00" },
+        },
+      },
+      {
+        says: "a bill that does not fall by the amount",
+        read: { ...five, billTotal: { before: "30.00", after: "26.00" } },
+      },
+      {
+        says: "a bill left with nothing to pay",
+        read: { ...five, billTotal: { before: "5.00", after: "0.00" } },
+      },
+    ])("waits for a second press to be read when the box answers $says", async ({ read }) => {
+      const answer = preview({
+        billTotal: exact.billTotal,
+        ...(read as Partial<AdjustmentPreview>),
+      });
+      const el = await typed("amount", {
+        previewAdjustment: vi.fn().mockResolvedValue(answer),
+      });
+      await tap(el, "[data-discount-confirm]");
+      await flush(el, 6);
+      expect(inSheet(el, "[data-discount-fact]")).not.toBeNull();
+      expect(applied()).toEqual([]);
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => applied().length).toBe(1);
+    });
+
+    it("waits for a second press when what the bill has taken cannot be read", async () => {
+      const el = await typed("amount", {
+        getBillBalance: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      await tap(el, "[data-discount-confirm]");
+      await flush(el, 6);
+      expect(sheet(el)!.busy).toBe(false);
+      expect(applied()).toEqual([]);
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => applied().length).toBe(1);
+    });
+
+    it("comes off with one press at a table whose bills could not be read, by what the box says is taken", async () => {
+      const el = await typed("amount", {
+        getPartyBills: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      vi.mocked(api.getBillBalance).mockClear();
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el)).toBeNull();
+      expect(applied()).toHaveLength(1);
+      expect(vi.mocked(api.getBillBalance).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(api.applyAdjustment).mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it("as a percentage, still shows what comes off and waits for a second press", async () => {
+      const el = await typed("percent");
+      await tap(el, "[data-discount-confirm]");
+      await flush(el, 6);
+      expect(inSheet(el, "[data-discount-off]")!.textContent).toBe("−\u2060€5.00");
+      expect(applied()).toEqual([]);
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => applied().length).toBe(1);
+    });
+
+    it("is applied once however fast the button is pressed again, before or while the box answers", async () => {
+      let asked!: (value: typeof exact) => void;
+      let sent!: (value: unknown) => void;
+      const el = await typed("amount", {
+        previewAdjustment: vi.fn(() => new Promise((resolve) => (asked = resolve))),
+        applyAdjustment: vi.fn(() => new Promise((resolve) => (sent = resolve))),
+      });
+      const confirm = confirmSheet(el);
+      pastEarlyPress();
+      confirm.click();
+      confirm.click();
+      await flush(el);
+      confirm.click();
+      expect(api.previewAdjustment).toHaveBeenCalledOnce();
+      asked(exact);
+      await expect.poll(() => applied().length).toBe(1);
+      confirm.click();
+      await flush(el);
+      confirm.click();
+      sent({ adjustmentIds: ["a-1"], revision: 7, party: { id: "v1", revision: 4 } });
+      await expect.poll(() => sheet(el)).toBeNull();
+      confirm.click();
+      await flush(el, 6);
+      expect(applied()).toHaveLength(1);
+      expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    });
+
+    it("sends the same submission again when its answer is lost, never a second discount", async () => {
+      const applyAdjustment = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue({
+          adjustmentIds: ["a-1"],
+          revision: 7,
+          party: { id: "v1", revision: 4 },
+        });
+      const el = await typed("amount", { applyAdjustment });
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el), { timeout: 10_000 }).toBeNull();
+      expect(applied()).toHaveLength(2);
+      expect(new Set(applied().map(({ command }) => command.submissionId)).size).toBe(1);
+    }, 20_000);
+
+    it.each(["previewAdjustment", "applyAdjustment"])(
+      "a refusal of %s after the one press shows on How much",
+      async (call) => {
+        const el = await typed("amount", {
+          [call]: vi.fn().mockRejectedValue({ code: "adjustment.exceeds_amount" }),
+        });
+        await tap(el, "[data-discount-confirm]");
+        await expect.poll(() => sheetMessage(el)).toBe(codeMessage("adjustment.exceeds_amount"));
+        expect(inSheet(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "5");
+        expect(applied()).toHaveLength(call === "applyAdjustment" ? 1 : 0);
+      },
+    );
+
+    it("asks for an approver's PIN on the one press when the box needs one, applying nothing", async () => {
+      const el = await typed("amount", {
+        previewAdjustment: vi.fn().mockResolvedValue({ ...exact, needsApproval: byReason }),
+      });
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => approval(el)).not.toBeNull();
+      expect(applied()).toEqual([]);
     });
   });
 

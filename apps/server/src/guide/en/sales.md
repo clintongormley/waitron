@@ -7,7 +7,7 @@ If Sales loses its connection to the box, choose **Try again** once to reload th
 
 **Overpaid** opens on **Not settled** and lists every bill still waiting, whatever dates you choose. Filter by **Status** to see **Kept as tip** for meals on the selected days, including who kept the tip and how much remains after refunds. Choose **All** to see both lists with separate totals.
 
-Open a closed bill in that list to keep the whole extra amount as a tip or refund some or all of it in cash, to a card or outside Waitron. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. Settle an open bill in **Bills** on a till.
+Open a closed bill in that list to keep the extra amount as a tip or refund some or all of it in cash, to a card or outside Waitron. Refund one card at a time. If you used a separate card terminal, make the refund on that terminal before you confirm it here. **Refund** also covers payments with their own receipt or invoice, such as a booking's, and the corrected document is printed or emailed, or listed under **Alerts** when it can be neither; keeping a tip covers only the rest. To give the whole amount back to the booking's customer, choose **Reopen bill** on a till before you press **Refund**. Settle an open bill in **Bills** on a till.
 
 Under **Cash from**, check which drawer you’ll take the money from. The selected drawer opens when Waitron records the refund. This browser remembers the last drawer you used. If the money comes from elsewhere, choose **Outside Waitron** instead of **Cash**. Waitron then only records the refund, and no drawer opens.
 
@@ -42,6 +42,8 @@ orders and unfinished ones.
 ## Open someone’s adjustments {#open-adjustment-entries}
 
 In **Adjustment report**, use **By person** to open someone’s entries. To compare two people side by side, open a row in a new tab from the browser’s link menu. A link from **From / To** opens on those dates. Choose **Close the list** to close the entries and keep the dates. When you open a row in place, browser Back closes the entries too.
+
+To see how much you refunded after cancelling a dish, open the bill in **Orders** and check **Payments**. One refund can cover several dishes.
 
 The report counts adjustments on bills opened on the business days you choose. A person’s rate is what their adjustments took off, as a share of the sales credited to them before adjustments.
 

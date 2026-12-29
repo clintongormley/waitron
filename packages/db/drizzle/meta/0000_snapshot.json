@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "45d9b905-b406-409e-b8f1-671b15a7158d",
+  "id": "bfe0db37-1e60-4a93-98d0-6680caaf990c",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "activity_log": {
@@ -5112,14 +5112,6 @@
           "notNull": true,
           "autoincrement": false
         },
-        "display_order": {
-          "name": "display_order",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": 0
-        },
         "active": {
           "name": "active",
           "type": "integer",
@@ -5154,7 +5146,7 @@
           "name": "order_start",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "paid_when": {
@@ -5171,6 +5163,20 @@
           "notNull": false,
           "autoincrement": false
         },
+        "phone_payment": {
+          "name": "phone_payment",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "approve_every_order": {
+          "name": "approve_every_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "table_pay_first": {
           "name": "table_pay_first",
           "type": "integer",
@@ -5179,8 +5185,8 @@
           "autoincrement": false,
           "default": false
         },
-        "order_device_id": {
-          "name": "order_device_id",
+        "order_device_ids": {
+          "name": "order_device_ids",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -5190,9 +5196,8 @@
           "name": "table_ordering",
           "type": "text",
           "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'off'"
+          "notNull": false,
+          "autoincrement": false
         },
         "today_business_day": {
           "name": "today_business_day",
@@ -5251,19 +5256,6 @@
         }
       },
       "foreignKeys": {
-        "floor_zones_order_device_id_devices_id_fk": {
-          "name": "floor_zones_order_device_id_devices_id_fk",
-          "tableFrom": "floor_zones",
-          "tableTo": "devices",
-          "columnsFrom": [
-            "order_device_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        },
         "floor_zones_today_set_id_floor_plan_sets_id_fk": {
           "name": "floor_zones_today_set_id_floor_plan_sets_id_fk",
           "tableFrom": "floor_zones",
@@ -18364,21 +18356,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "refund_handoff": {
-          "name": "refund_handoff",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
-        },
-        "refund_value": {
-          "name": "refund_value",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "reapplies_adjustment_id": {
           "name": "reapplies_adjustment_id",
           "type": "text",
@@ -18530,7 +18507,7 @@
         },
         "adjustments_reason_ck": {
           "name": "adjustments_reason_ck",
-          "value": "(\"adjustments\".\"reason_id\" is null) = (\"adjustments\".\"reason_name\" is null)\n          and (\"adjustments\".\"reason_id\" is null) = (\"adjustments\".\"policy_snapshot\" is null)\n          and (\"adjustments\".\"reason_id\" is not null or (\"adjustments\".\"action\" = 'cancel' and \"adjustments\".\"charge_kept\" = 1))"
+          "value": "(\"adjustments\".\"reason_id\" is null) = (\"adjustments\".\"reason_name\" is null)\n          and (\"adjustments\".\"reason_id\" is null) = (\"adjustments\".\"policy_snapshot\" is null)\n          and (\"adjustments\".\"reason_id\" is not null or (\"adjustments\".\"action\" = 'cancel' and\n            (\"adjustments\".\"charge_kept\" = 1 or (\"adjustments\".\"preparation_started\" is 0\n              and \"adjustments\".\"stage\" is not null and \"adjustments\".\"stage\" in ('unsent', 'held', 'fired')))))"
         },
         "adjustments_amounts_ck": {
           "name": "adjustments_amounts_ck",
@@ -18551,99 +18528,6 @@
         "adjustments_bill_level_ck": {
           "name": "adjustments_bill_level_ck",
           "value": "\"adjustments\".\"line_id\" is not null or (\"adjustments\".\"line_name\" is null and \"adjustments\".\"line_quantity\" is null\n          and \"adjustments\".\"line_list_unit_price\" is null and \"adjustments\".\"credited_to\" is null and \"adjustments\".\"quantity\" is null\n          and \"adjustments\".\"stage\" is null and \"adjustments\".\"action\" in ('discount_percent', 'discount_amount'))"
-        }
-      }
-    },
-    "adjustment_refunds": {
-      "name": "adjustment_refunds",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "text",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "adjustment_id": {
-          "name": "adjustment_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "refund_id": {
-          "name": "refund_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "amount": {
-          "name": "amount",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "adjustment_refunds_adjustment_refund_key": {
-          "name": "adjustment_refunds_adjustment_refund_key",
-          "columns": [
-            "adjustment_id",
-            "refund_id"
-          ],
-          "isUnique": true
-        },
-        "adjustment_refunds_refund_idx": {
-          "name": "adjustment_refunds_refund_idx",
-          "columns": [
-            "refund_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "adjustment_refunds_adjustment_fk": {
-          "name": "adjustment_refunds_adjustment_fk",
-          "tableFrom": "adjustment_refunds",
-          "tableTo": "adjustments",
-          "columnsFrom": [
-            "adjustment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        },
-        "adjustment_refunds_refund_fk": {
-          "name": "adjustment_refunds_refund_fk",
-          "tableFrom": "adjustment_refunds",
-          "tableTo": "refunds",
-          "columnsFrom": [
-            "refund_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "restrict",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "adjustment_refunds_amount_ck": {
-          "name": "adjustment_refunds_amount_ck",
-          "value": "\"adjustment_refunds\".\"amount\" > 0"
         }
       }
     },
@@ -19209,6 +19093,53 @@
           "autoincrement": false,
           "default": false
         },
+        "order_device_ids": {
+          "name": "order_device_ids",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "phone_orders": {
+          "name": "phone_orders",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "phone_payment": {
+          "name": "phone_payment",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "approve_every_order": {
+          "name": "approve_every_order",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
+        },
+        "approval_dishes": {
+          "name": "approval_dishes",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 40
+        },
+        "approval_cents": {
+          "name": "approval_cents",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": 40000
+        },
         "late_send_needs_manager": {
           "name": "late_send_needs_manager",
           "type": "integer",
@@ -19216,14 +19147,6 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
-        },
-        "order_start": {
-          "name": "order_start",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'counter'"
         },
         "paid_when": {
           "name": "paid_when",
@@ -19378,10 +19301,6 @@
         "departments_quiet_warn_minutes_ck": {
           "name": "departments_quiet_warn_minutes_ck",
           "value": "\"departments\".\"quiet_warn_minutes\" in (10, 15, 20, 30, 45, 60)"
-        },
-        "departments_order_start_ck": {
-          "name": "departments_order_start_ck",
-          "value": "\"departments\".\"order_start\" in ('table', 'counter')"
         },
         "departments_paid_when_ck": {
           "name": "departments_paid_when_ck",

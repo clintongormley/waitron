@@ -20,9 +20,9 @@ import type { Transaction } from "@waitron/db";
  * business day after the one it was opened on; money a day close set aside counts at once. Left out
  * while a card pays for its dishes on another open bill: if that fails, they come back to this one.
  * Also names, with no amount, each settled bill that staff reopened before today or a day close
- * reopened, and that is overpaid ({@link keptOverInvoicedSql}): {@link overpaidRelation} works out a
- * settled bill's extra itself, and finds by itself the bills with money set aside and those whose
- * advances hold more than they took off. */
+ * reopened, and that is overpaid ({@link keptOverInvoicedSql}), and each whose advances hold more than
+ * it took off: {@link overpaidRelation} works out a settled bill's extra itself, and finds by itself
+ * the bills with money set aside. */
 export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: Date) {
   const dayStartedAt = businessDayBounds(clock, businessDayAt(clock, now)).startAt;
   const { rows } = await tx.execute<{ bill: string }>(sql`
@@ -45,9 +45,17 @@ export async function openExcess(tx: Transaction, clock: BusinessDayClock, now: 
     join sales s on s.working_order_id = wo.id
     where wo.status = 'settled' and (br.reopened_by_close = 1 or br.reopened_at < ${dayStartedAt})
       and ${keptOverInvoicedSql(sql`s.id`, sql`wo.id`)}`);
+  // Not in {@link overpaidRelation}, where it takes the till's Bills near SQLite's limit of nested subqueries.
+  const { rows: overAdvances } = await tx.execute<{ id: string }>(sql`
+    select distinct ew.id from bill_advances ea
+    cross join bill_payments ep on ep.id = ea.bill_payment_id
+    cross join working_orders ew on ew.id = ep.working_order_id
+    left join sales es on es.working_order_id = ew.id
+    where ew.status = 'settled' and ${advanceExcessCentsSql(sql`es.id`, sql`ew.id`)} > 0`);
   return JSON.stringify([
     ...[...money].map(([id, { owed }]) => ({ id, cents: -owed })),
     ...closedAgain,
+    ...overAdvances,
   ]);
 }
 
@@ -58,12 +66,7 @@ export function overpaidRelation(open: string) {
       case when wo.status = 'settled' then ${wholeOverpaidSql(sql`s.id`, sql`wo.id`)}
         else (select value ->> 'cents' from json_each(${open}) where value ->> 'id' = wo.id) end as cents
     from (select working_order_id from bill_payments where held > 0 and state = 'received'
-      union select value ->> 'id' from json_each(${open})
-      union select ep.working_order_id from bill_advances ea
-        cross join bill_payments ep on ep.id = ea.bill_payment_id
-        cross join working_orders ew on ew.id = ep.working_order_id
-        left join sales es on es.working_order_id = ew.id
-        where ew.status = 'settled' and ${advanceExcessCentsSql(sql`es.id`, sql`ew.id`)} > 0) h
+      union select value ->> 'id' from json_each(${open})) h
     join working_orders wo on wo.id = h.working_order_id
     left join sales s on s.working_order_id = wo.id
     left join bill_reopenings br on br.working_order_id = wo.id and br.closed_at is null`;

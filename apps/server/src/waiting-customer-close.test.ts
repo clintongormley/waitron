@@ -29,6 +29,7 @@ import {
   statusOf,
   type Answer,
 } from "./testing/bill-venue.js";
+import { cancelItemHttp } from "./testing/cancel-line.js";
 import { newDayCloseJob } from "./testing/day-close-job.js";
 import { dayCloseReopenedSteps } from "./testing/day-close-reopened-steps.js";
 import { pressClose } from "./testing/exactly-paid-fixture.js";
@@ -274,6 +275,27 @@ const ENDS: {
     leaves: 3500,
   },
   {
+    then: "Croquettes are cancelled before preparation and 10.00 refunded",
+    first: async ({ tabId }) => {
+      await onAdvance.cancel(tabId, "Croquettes");
+      expect(
+        venue().db
+          .all(sql`select requested_by, reduction, preparation_started, reason_id from adjustments
+          where working_order_id = ${tabId} and action = 'cancel'`),
+      ).toEqual([
+        {
+          requested_by: venue().operatorId,
+          reduction: 1000,
+          preparation_started: 0,
+          reason_id: expect.any(String),
+        },
+      ]);
+    },
+    close: ({ tabId, paymentId }) => okd(settled.refund(tabId, paymentId, "10.00")),
+    dishes: [-1000, 2000],
+    leaves: 2000,
+  },
+  {
     then: "every dish is cancelled and 30.00 refunded",
     first: async ({ tabId }) => {
       for (const dish of ["Octopus", "Croquettes"]) await onAdvance.cancel(tabId, dish);
@@ -340,6 +362,28 @@ describe("a customer waiting on a reopened bill", () => {
         ok(await press(tabId, { ...sent, submissionId: randomUUID() }));
       }),
     ).toEqual([]);
+  });
+
+  it("allows No reason before preparation on a reopened invoice", async () => {
+    const { tabId } = await waitingOn("customer A to B");
+    const { db, app, cookie } = venue();
+    const dish = (await dishesOf(venue(), tabId)).find((line) => line.name === "Croquettes")!;
+    ok(await cancelItemHttp(db, app, cookie, tabId, dish.lineNo));
+    expect(await waitingFor(tabId)).toEqual(LIGHTHOUSE);
+    expect((await onAdvance.balance(tabId)).overpaid).toBe("10.00");
+    expect(
+      db.all(sql`select requested_by, reason_id, reason_name, policy_snapshot, reduction,
+      preparation_started from adjustments where working_order_id = ${tabId} and action = 'cancel'`),
+    ).toEqual([
+      {
+        requested_by: venue().operatorId,
+        reason_id: null,
+        reason_name: null,
+        policy_snapshot: null,
+        reduction: 1000,
+        preparation_started: 0,
+      },
+    ]);
   });
 
   it("takes a 10.00 dish moved to a new bill off first, then invoices that bill to the new customer", async () => {

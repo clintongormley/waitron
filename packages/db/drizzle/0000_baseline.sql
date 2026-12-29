@@ -774,23 +774,23 @@ CREATE TABLE `line_service_cancellations` (
 CREATE TABLE `floor_zones` (
 	`id` text PRIMARY KEY NOT NULL,
 	`name` text NOT NULL,
-	`display_order` integer DEFAULT 0 NOT NULL,
 	`active` integer DEFAULT true NOT NULL,
 	`created_at` text NOT NULL,
 	`department_id` text NOT NULL,
 	`is_counter_default` integer DEFAULT false NOT NULL,
-	`order_start` text,
+	`order_start` text NOT NULL,
 	`paid_when` text,
 	`collection_number` text,
+	`phone_payment` integer,
+	`approve_every_order` integer,
 	`table_pay_first` integer DEFAULT false NOT NULL,
-	`order_device_id` text,
-	`table_ordering` text DEFAULT 'off' NOT NULL,
+	`order_device_ids` text,
+	`table_ordering` text,
 	`today_business_day` text,
 	`today_revision` integer DEFAULT 0 NOT NULL,
 	`today_set_id` text,
 	`today_layout_revision` integer DEFAULT 0 NOT NULL,
 	`today_occurrence` text,
-	FOREIGN KEY (`order_device_id`) REFERENCES `devices`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`today_set_id`) REFERENCES `floor_plan_sets`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`department_id`) REFERENCES `departments`(`id`) ON UPDATE no action ON DELETE no action,
 	CONSTRAINT "floor_zones_order_start_ck" CHECK("floor_zones"."order_start" in ('table', 'counter')),
@@ -2827,8 +2827,6 @@ CREATE TABLE `adjustments` (
 	`by_guest` integer DEFAULT false NOT NULL,
 	`charge_kept` integer DEFAULT false NOT NULL,
 	`preparation_started` integer,
-	`refund_handoff` integer DEFAULT false NOT NULL,
-	`refund_value` integer,
 	`reapplies_adjustment_id` text,
 	`shared_from_bill_name` text,
 	`shared_from_percent_bp` integer,
@@ -2844,7 +2842,9 @@ CREATE TABLE `adjustments` (
 	CONSTRAINT "adjustments_reason_name_ck" CHECK(length(trim("adjustments"."reason_name")) > 0),
 	CONSTRAINT "adjustments_reason_ck" CHECK(("adjustments"."reason_id" is null) = ("adjustments"."reason_name" is null)
           and ("adjustments"."reason_id" is null) = ("adjustments"."policy_snapshot" is null)
-          and ("adjustments"."reason_id" is not null or ("adjustments"."action" = 'cancel' and "adjustments"."charge_kept" = 1))),
+          and ("adjustments"."reason_id" is not null or ("adjustments"."action" = 'cancel' and
+            ("adjustments"."charge_kept" = 1 or ("adjustments"."preparation_started" is 0
+              and "adjustments"."stage" is not null and "adjustments"."stage" in ('unsent', 'held', 'fired')))))),
 	CONSTRAINT "adjustments_amounts_ck" CHECK("adjustments"."after_amount" >= 0 and "adjustments"."after_amount" <= "adjustments"."before_amount"
           and "adjustments"."reduction" = "adjustments"."before_amount" - "adjustments"."after_amount" and "adjustments"."nominal_value" >= 0),
 	CONSTRAINT "adjustments_percent_ck" CHECK(("adjustments"."action" = 'discount_percent') = ("adjustments"."percent_bp" is not null)
@@ -2869,19 +2869,6 @@ CREATE INDEX `adjustments_order_reason_idx` ON `adjustments` (`working_order_id`
 CREATE INDEX `adjustments_requested_by_idx` ON `adjustments` (`requested_by`);--> statement-breakpoint
 CREATE INDEX `adjustments_approved_by_idx` ON `adjustments` (`approved_by`);--> statement-breakpoint
 CREATE INDEX `adjustments_reapplies_idx` ON `adjustments` (`reapplies_adjustment_id`);--> statement-breakpoint
-CREATE TABLE `adjustment_refunds` (
-	`id` text PRIMARY KEY NOT NULL,
-	`adjustment_id` text NOT NULL,
-	`refund_id` text NOT NULL,
-	`amount` integer NOT NULL,
-	`created_at` text NOT NULL,
-	FOREIGN KEY (`adjustment_id`) REFERENCES `adjustments`(`id`) ON UPDATE no action ON DELETE restrict,
-	FOREIGN KEY (`refund_id`) REFERENCES `refunds`(`id`) ON UPDATE no action ON DELETE restrict,
-	CONSTRAINT "adjustment_refunds_amount_ck" CHECK("adjustment_refunds"."amount" > 0)
-);
---> statement-breakpoint
-CREATE UNIQUE INDEX `adjustment_refunds_adjustment_refund_key` ON `adjustment_refunds` (`adjustment_id`,`refund_id`);--> statement-breakpoint
-CREATE INDEX `adjustment_refunds_refund_idx` ON `adjustment_refunds` (`refund_id`);--> statement-breakpoint
 CREATE TABLE `adjustment_lines` (
 	`id` text PRIMARY KEY NOT NULL,
 	`adjustment_id` text NOT NULL,
@@ -2976,8 +2963,13 @@ CREATE TABLE `departments` (
 	`no_order_warn_minutes` integer DEFAULT 5,
 	`quiet_warn_minutes` integer DEFAULT 20,
 	`needs_clearing` integer DEFAULT false NOT NULL,
+	`order_device_ids` text,
+	`phone_orders` integer DEFAULT false NOT NULL,
+	`phone_payment` integer DEFAULT false NOT NULL,
+	`approve_every_order` integer DEFAULT false NOT NULL,
+	`approval_dishes` integer DEFAULT 40 NOT NULL,
+	`approval_cents` integer DEFAULT 40000 NOT NULL,
 	`late_send_needs_manager` integer DEFAULT false NOT NULL,
-	`order_start` text DEFAULT 'counter' NOT NULL,
 	`paid_when` text DEFAULT 'prepay' NOT NULL,
 	`collection_number` text DEFAULT 'none' NOT NULL,
 	`print_trading_name` integer DEFAULT true NOT NULL,
@@ -2995,7 +2987,6 @@ CREATE TABLE `departments` (
 	FOREIGN KEY (`receipt_logo_image_id`) REFERENCES `media_images`(`id`) ON UPDATE no action ON DELETE restrict,
 	CONSTRAINT "departments_no_order_warn_minutes_ck" CHECK("departments"."no_order_warn_minutes" in (2, 5, 10, 15)),
 	CONSTRAINT "departments_quiet_warn_minutes_ck" CHECK("departments"."quiet_warn_minutes" in (10, 15, 20, 30, 45, 60)),
-	CONSTRAINT "departments_order_start_ck" CHECK("departments"."order_start" in ('table', 'counter')),
 	CONSTRAINT "departments_paid_when_ck" CHECK("departments"."paid_when" in ('prepay', 'ticket_then_pay')),
 	CONSTRAINT "departments_collection_number_ck" CHECK("departments"."collection_number" in ('none', 'numbered')),
 	CONSTRAINT "departments_dining_ck" CHECK("departments"."dining" in ('eat_in', 'takeaway', 'till_choice')),
@@ -3979,14 +3970,6 @@ BEFORE DELETE ON refunds
 FOR EACH ROW
 BEGIN
   SELECT raise(abort, 'a refund is never deleted');
-END;
---> statement-breakpoint
-CREATE TRIGGER adjustment_refunds_require_sale_refund
-BEFORE INSERT ON adjustment_refunds
-FOR EACH ROW
-WHEN EXISTS (SELECT 1 FROM refunds WHERE id = NEW.refund_id AND bill_payment_id IS NOT NULL)
-BEGIN
-  SELECT raise(abort, 'an adjustment refund must name a sale refund');
 END;
 --> statement-breakpoint
 -- A box that handed over returns invoices without their correction requests.

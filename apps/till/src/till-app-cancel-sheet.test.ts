@@ -156,7 +156,7 @@ afterEach(async () => {
 });
 
 describe("a table's sent dish cancels in a step sheet", () => {
-  it("opens from Cancel… in the dish's ⋮ sheet, named for the dish, and Back reopens the ⋮ sheet", async () => {
+  it("opens from Cancel dish in the dish's ⋮ sheet, named for the dish, and Back reopens the ⋮ sheet", async () => {
     await page.viewport(1280, 800);
     const el = await tableWithSentWine();
     await openSentDetails(panelOf(el), "line-1");
@@ -169,7 +169,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     );
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await cancelSheet(el)!.updateComplete;
-    expect(cancelSheet(el)!.backLabel).toBe("1 Vino");
+    expect(cancelSheet(el)!.backLabel).toBe("Vino");
     expect(cancelSheet(el)!.anchor).toBe(
       panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
     );
@@ -234,10 +234,10 @@ describe("a table's sent dish cancels in a step sheet", () => {
       .toMatchObject({ quantity: "200.000", outcome: "keep_charge" });
   });
 
-  it("asks no started question after Cancel it instead…, and Back reopens the dish's ⋮ sheet", async () => {
+  it("asks no started question after Cancel dish, and Back reopens the dish's ⋮ sheet", async () => {
     await page.viewport(1280, 800);
     const el = await tableWithSentWine();
-    // What Cancel it instead… on the Change dish window's started step sends, the dish's row open.
+    // What Cancel dish on the Change dish window's started step sends, the dish's row open.
     await openSentDetails(panelOf(el), "line-1");
     emitCancelItem(el, { lineId: "line-1", preparationStarted: true });
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
@@ -527,7 +527,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     expect(bar.bottom).toBeCloseTo(innerHeight, 0);
   });
 
-  it.each(["bill", "cancellation", "payments"] as const)(
+  it.each(["bill", "cancellation"] as const)(
     "after a cancel the box no longer finds, asks and says nothing more once staff open table 7 before the %s read answers",
     async (held) => {
       const read = cancellationStubs().getCancellation;
@@ -551,7 +551,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
           context: { ...one.context, billStatus: "settled" as const, components },
         });
       });
-      const getRefundableTenders = vi.fn(() => answer("payments", []));
+      const getRefundableTenders = vi.fn();
       const el = await tableWithSentWine({
         getCancellation,
         getRefundableTenders,
@@ -575,7 +575,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
       release!();
       await flush(el, 8);
       expect(getCancellation).toHaveBeenCalledTimes(held === "bill" ? 1 : 2);
-      expect(getRefundableTenders).toHaveBeenCalledTimes(held === "payments" ? 1 : 0);
+      expect(getRefundableTenders).not.toHaveBeenCalled();
       expect(cancelSheet(el)).toBeNull();
       expect(banner(el)).toBeNull();
     },
@@ -1268,8 +1268,8 @@ describe("a table's sent dish cancels in a step sheet", () => {
       }),
     });
     await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
-    await tapInSheet(el, "[data-no-reason]");
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
     await expect.poll(() => getCancellation.mock.calls.length).toBe(2);
     await flush(el);
     expect(cancelSheet(el)).toBeNull();
@@ -1291,8 +1291,8 @@ describe("a table's sent dish cancels in a step sheet", () => {
       }),
     });
     await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
-    await tapInSheet(el, "[data-no-reason]");
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(getCancellation).toHaveBeenCalledTimes(2);
     expect(banner(el)?.textContent).toContain(
@@ -1324,8 +1324,8 @@ describe("a table's sent dish cancels in a step sheet", () => {
     });
     emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
-    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
-    await tapInSheet(el, "[data-no-reason]");
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(banner(el)?.textContent).toContain(codeMessage("tab.cancel_context_changed"));
     expect(getCancellation).toHaveBeenCalledTimes(1);
@@ -1344,7 +1344,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     });
     emitCancelItem(el, { lineId: "line-1" });
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
-    await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
+    await tapInSheet(el, '[data-answer="cancel.started_charge"]');
     await tapInSheet(el, "[data-no-reason]");
     await expect
       .poll(() => sheetRefusal(stepSheet(el)))
@@ -1429,9 +1429,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
 
 describe("a table's dish cancel", () => {
   type Component = CancellationRead["context"]["components"][number];
-  /** The cancel read of a dish the kitchen has not been asked to make yet, so its one answer is
-   * Take it off the bill. */
-  function unfiredReads() {
+  function waitingReads(firedAt: string | null = null) {
     const read = portionReads();
     return async (target: unknown, lineId: string, options?: { lineIds?: string[] }) => {
       const one = await read(target, lineId, options);
@@ -1443,7 +1441,7 @@ describe("a table's dish cancel", () => {
           components: one.context.components.map((component: Component) => ({
             ...component,
             state: "queued" as const,
-            firedAt: null,
+            firedAt,
           })),
         },
       };
@@ -1466,20 +1464,88 @@ describe("a table's dish cancel", () => {
         workingOrderId: named,
       })
       .mockRejectedValue({ code: "tab.portions_too_many", status: 409 });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(said);
 
-    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.portions_too_many"));
+  });
+
+  it.each([
+    "bill.below_advances",
+    "bill.dish_holds_goodwill",
+    "bill.closed_at_zero",
+    "invoice_correction.already_open",
+  ] as const)("offers keeping the charge after %s on a phone", async (code) => {
+    await page.viewport(390, 844);
+    const cancelItem = vi.fn().mockRejectedValue({
+      code,
+      status: 409,
+      advances: "10.00",
+    });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
+    await openCancelSheet(el);
+    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
+    const sheet = stepSheet(el);
+    await expect
+      .poll(() => sheetRefusal(sheet))
+      .toBe(codeMessage(code, "en", { advances: "10.00" }));
+    const message = sheet.querySelector<HTMLElement>('[role="alert"]')!;
+    const choice = sheet.querySelector('[data-answer="cancel.off_bill"]')!;
+    expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+      choice.getBoundingClientRect().bottom,
+    );
+    expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+    expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+    expect(choice).toMatchObject({ disabled: true });
+    await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    expect(sentBody(cancelItem, 1)).toMatchObject({ outcome: "keep_charge", quantity: "1" });
+  });
+
+  it("offers keeping an unstarted charge only for the quantity the box refused", async () => {
+    const el = await tableWithSentWine({
+      getCancellation: vi.fn(waitingReads(fired)),
+      cancelItem: vi
+        .fn()
+        .mockRejectedValue({ code: "bill.below_advances", status: 409, advances: "10.00" }),
+    });
+    emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
+    await expect.poll(() => cancelSheet(el)).not.toBeNull();
+    const sheet = stepSheet(el);
+    const count = sheet.querySelector("wt-count-row")!;
+    const keep = () => sheet.querySelector('[data-answer="cancel.not_started_charge"]');
+    expect(keep()).toBeNull();
+    emit(count, "wt-count-change", { value: 2 });
+    await tapInSheet(el, '[data-answer="table.sent_not_started"]');
+    await tapInSheet(el, "[data-no-reason]");
+    await expect.poll(() => sheetRefusal(sheet)).toContain("10.00");
+    expect(keep()).toMatchObject({ disabled: false });
+    expect(sheet.querySelector('[data-answer="cancel.started_charge"]')).toMatchObject({
+      disabled: false,
+    });
+    expect(sheet.querySelector('[data-answer="cancel.started_no_charge"]')).toMatchObject({
+      disabled: true,
+    });
+    emit(count, "wt-count-change", { value: 1 });
+    await flush(el);
+    expect(keep()).toBeNull();
+    expect(sheet.querySelector('[data-answer="table.sent_not_started"]')).toMatchObject({
+      disabled: false,
+    });
+    expect(sheetRefusal(sheet)).toBe("");
   });
 
   it("sends once when the box takes the cancel", async () => {
     const cancelItem = vi.fn().mockResolvedValue({ revision: 2 });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(unfiredReads()), cancelItem });
+    const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
     await openCancelSheet(el);
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(cancelItem).toHaveBeenCalledTimes(1);
   });
@@ -1533,8 +1599,9 @@ describe("a table's dish cancel", () => {
   async function selectedWineAndWater(
     cancelItems: ReturnType<typeof vi.fn>,
     change?: (water: CancellationRead) => void | Promise<void>,
+    status: "open" | "settled" = "open",
   ) {
-    const read = portionReads();
+    const read = portionReads(() => status);
     const el = await tableWithSentWine({
       getCancellation: vi.fn(async (target, lineId, options) => {
         const one = await read(target, lineId, options);
@@ -1542,7 +1609,15 @@ describe("a table's dish cancel", () => {
         if (lineId === "water") await change?.(one);
         return one;
       }),
-      getPartyBills: vi.fn().mockResolvedValue([{ ...tabBill, revision: 1 }, checkBill]),
+      getPartyBills: vi.fn().mockResolvedValue([
+        {
+          ...tabBill,
+          revision: 1,
+          status,
+          ...(status === "settled" ? { hasPayments: true, outstanding: "0.00" } : {}),
+        },
+        checkBill,
+      ]),
       getTabLines: vi.fn().mockResolvedValue({
         lines: [sentWine, { ...sentWine, id: "water", lineNo: 2, name: "Water" }],
         revision: 1,
@@ -1595,7 +1670,7 @@ describe("a table's dish cancel", () => {
     panelOf(el).shadowRoot!.querySelector<HTMLElement>('[data-sent-select="water"]')!.click();
     resume();
     await flush(el);
-    expect(foot.querySelector("[data-selected-cancel]")?.textContent?.trim()).toBe("Cancel 1");
+    expect(foot.querySelector("[data-selected-cancel]")?.textContent?.trim()).toBe("Cancel dish");
     expect(cancelSheet(el)).toBeNull();
   });
 
@@ -1633,6 +1708,55 @@ describe("a table's dish cancel", () => {
       .toBe("Bill 2: This order already has a card payment in progress.");
   });
 
+  it("returns from the reason to a single keep option for a started and an unsent dish blocked by a booking", async () => {
+    const cancelItems = vi
+      .fn()
+      .mockRejectedValueOnce({
+        code: "advance.exceeds_bill",
+        advances: "10.00",
+        mealTotal: "5.00",
+        status: 409,
+      })
+      .mockResolvedValue({ revision: 4 });
+    const { el } = await selectedWineAndWater(cancelItems, (water) => {
+      water.context.stage = "not_started";
+      water.context.components[0]!.state = "queued";
+      water.context.components[0]!.firedAt = null;
+    });
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
+    await expect.poll(() => sheetRefusal(stepSheet(el))).toContain("€5.00");
+    await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
+    await tapInSheet(el, "[data-no-reason]");
+    expect(cancelItems.mock.calls[1]![1]).toMatchObject({ outcome: "keep_charge" });
+    expect(cancelItems.mock.calls[1]![2]).toHaveLength(2);
+  });
+
+  it("names the missing free dish on a refused paid selection", async () => {
+    const cancelItems = vi
+      .fn()
+      .mockRejectedValue({ code: "tab.free_item_with_dish", reason: "not_listed" });
+    const { el, foot } = await selectedWineAndWater(cancelItems, undefined, "settled");
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
+    await expect
+      .poll(() => foot.querySelector("[data-selection-foot] [role=alert]")?.textContent)
+      .toContain("This dish can only be cancelled together with the free dish.");
+  });
+
+  it("offers only cancellation for two ticked dishes on a settled bill", async () => {
+    const cancelItems = vi.fn().mockResolvedValue({ revision: 4 });
+    const { el, foot } = await selectedWineAndWater(cancelItems, undefined, "settled");
+    expect(foot.querySelector("[data-selected-station]")).toBeNull();
+    await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
+    await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
+    await expect.poll(() => cancelItems.mock.calls.length).toBe(1);
+    expect(cancelItems.mock.calls[0]![2].map((d: { lineId: string }) => d.lineId)).toEqual([
+      "line-1",
+      "water",
+    ]);
+  });
+
   it("gets one PIN for the selection and sends the same two dishes once", async () => {
     const cancelItems = vi
       .fn()
@@ -1651,6 +1775,9 @@ describe("a table's dish cancel", () => {
     await tapInSheet(el, '[data-answer="cancel.started_no_charge"]');
     await tapInSheet(el, '[data-reason="' + cancelReason.id + '"]');
     await expect.poll(() => approval(el)).not.toBeNull();
+    expect(
+      cancelSheet(el)!.shadowRoot!.querySelector("[data-approval-what]")!.textContent?.trim(),
+    ).toBe("Cancel 2 dishes · Vino · Water · Mistake");
     expect(api.listApprovers).toHaveBeenCalledWith("adjustment.approve", expect.anything());
     await authorise(el, "5678");
     await expect.poll(() => cancelSheet(el)).toBeNull();
@@ -1722,6 +1849,7 @@ describe("a table's dish cancel", () => {
     });
     await askedForPin(el);
     const sheet = cancelSheet(el)!;
+    expect(stepSheet(el).nameDetail).toContain(" · −\u2060€1.00 · Mistake");
     const pin = approval(el)!;
     const height = () =>
       stepSheetOf(sheet).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().height;
@@ -2143,12 +2271,13 @@ describe("a table's dish cancel", () => {
         revision: 1,
       }),
       readCurrentOrders: vi.fn().mockResolvedValue(twoDishes),
-      getCancellation: vi.fn(unfiredReads()),
+      getCancellation: vi.fn(waitingReads()),
       cancelItem,
     });
     emitCancelItem(el, { lineId: "line-1", lineIds: ["line-1", "line-2"] });
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+    await tapInSheet(el, "[data-no-reason]");
     await expect.poll(() => cancelSheet(el)).toBeNull();
     expect(sentBody(cancelItem, 0)).toMatchObject({
       lineIds: ["line-1", "line-2"],

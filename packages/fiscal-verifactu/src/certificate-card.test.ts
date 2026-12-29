@@ -98,7 +98,7 @@ async function recordDashboardInstall(): Promise<void> {
       validFrom: new Date("2026-01-01T00:00:00Z"),
       validUntil: new Date("2027-01-01T00:00:00Z"),
       checkedEndpoint: "https://example.test",
-      checkedAt: new Date("2026-10-10T08:00:00.000Z"),
+      checkedAt: new Date("2026-10-10T08:00:07.000Z"),
     }),
   );
 }
@@ -143,6 +143,7 @@ describe("readCertificateCard", () => {
       timeZone: "Europe/Madrid",
       installed: SETUP_INSTALLED,
     });
+    expect(card.installed).not.toHaveProperty("checkedAt");
     expect(nameOf).not.toHaveBeenCalled();
     const text = JSON.stringify(card);
     expect(text).not.toContain("ANA GARCIA");
@@ -172,6 +173,7 @@ describe("readCertificateCard", () => {
       stage: null,
       installedAt: "2026-10-10T08:00:00.000Z",
       source: "dashboard",
+      checkedAt: "2026-10-10T08:00:07.000Z",
       installedByName: "Marta Ruiz",
     });
     expect(nameOf).toHaveBeenCalledWith(seenTx, "p-1");

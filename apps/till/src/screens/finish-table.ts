@@ -134,7 +134,7 @@ export class FinishTable {
         const remaining = this.host.partyBills
           .filter((b) => changed.ids.includes(b.workingOrderId) && stillToPay(b))
           .map((b) => b.workingOrderId);
-        if (remaining.length) void this.#showChanged(changed.context, remaining);
+        if (remaining.length) void this.showChanged(changed.context, remaining);
       }
     }
     if (this.#overpaid !== undefined && !this.#overpaidCurrent(this.#overpaid))
@@ -233,7 +233,7 @@ export class FinishTable {
     if (live()) await this.host.onTableClosed(party.id, asked.visit, asked.sent);
   }
 
-  async #showChanged(context: BillComposition, ids: string[]) {
+  async showChanged(context: BillComposition, ids: string[]) {
     await showChangedBill(this.host, context, ids);
     if (ids.length > 1 && this.#overpaidCurrent({ context })) this.#changed = { context, ids };
   }
@@ -651,7 +651,7 @@ export class FinishTable {
       if (answer.state === "open") {
         this.#changed = undefined;
         await this.host.rereadAmounts(asked.billId, asked.visit);
-        if (this.host.finishCurrent(asked)) await this.#showChanged(asked, answer.changedBillIds);
+        if (this.host.finishCurrent(asked)) await this.showChanged(asked, answer.changedBillIds);
         return;
       }
       await this.host.onTableClosed(asked.partyId, asked.visit, asked.sent);

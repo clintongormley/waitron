@@ -20,11 +20,9 @@ import type { CapabilityFlag } from "../layout.js";
 import type { CounterError } from "../state/counter-error.js";
 import type { Drill, WholePayment } from "../state/till-app-types.js";
 import type { TillNavigation } from "../till-navigation.js";
-import type { ItemCancellation } from "./item-cancellation.js";
 import type { TillDeferredClose } from "./till-deferred-close.js";
 import type { HistoricalReceipt, TillDocumentDelivery } from "./till-document-delivery.js";
 import type { InvoiceCorrectionSession } from "../state/invoice-correction.js";
-import type { GiveBackFill } from "../widgets/give-back-dialog.js";
 import type { GiveBackSession } from "../state/give-back.js";
 import type { RefundableTender } from "../api/tender-refund-types.js";
 import type { TenderRefundSession } from "../state/tender-refund.js";
@@ -35,7 +33,6 @@ export type GivingBack = {
   session: GiveBackSession;
   corrections: InvoiceCorrectionSession;
   refunds: TenderRefundSession;
-  fill: GiveBackFill | null;
 };
 
 export interface FoundBillOpeningHost {
@@ -44,7 +41,6 @@ export interface FoundBillOpeningHost {
   operatorSession(): number;
   deferredClose(): TillDeferredClose;
   documentDelivery(): TillDocumentDelivery;
-  itemCancellation(): ItemCancellation;
   navigation(): TillNavigation;
   mayPrintReceipt(): boolean;
   deviceEquipment(): DeviceEquipment | null;

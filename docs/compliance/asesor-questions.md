@@ -3558,7 +3558,8 @@ This records a question; no enquiry has been sent.
 **A change of legal name (added 2026-10-11, A494).** A manager can now change the taxpayer's legal
 name, keeping the tax ID. Each record keeps the name it was written with, so a record written before
 the change but sent after it carries the old name, while a cancellation written after the change
-carries the new one, even for an invoice issued before it. An envío never mixes two names.
+carries the new one, even for an invoice issued before it. Since 2026-12-29 (A2573) one envío can
+carry records of both names, and its heading carries the name saved when it is sent.
 
 > **(d)** Si el restaurante cambia su razón social (mismo NIF), ¿qué nombre debe llevar un registro
 > generado antes del cambio pero remitido después: el que figura en la factura expedida o el que la

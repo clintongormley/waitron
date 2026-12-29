@@ -88,6 +88,9 @@ but prints it at the till that asked. When nothing was queued there, that till s
 rather than what is wrong with its own printer, and the opening till, if it reads the correction, names its own
 receipt printer's fault, when it has one, for a print never sent to it. The box does not record which till a
 filing's receipt was for.
+When a document can be neither printed nor emailed and the write of its "not delivered" record also fails, the
+filing stands, only the box's log says so, no alert is raised, and the order lists the document without "Not
+delivered." (run with that write refused, for the correction of a ticket and of a full invoice; `recordReceiptUndelivered`, `sendFiledCorrective`; A2546's review, 29 December 2026).
 Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f, 3l and 3m.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
@@ -237,8 +240,8 @@ For an earlier payment, it adds cash if the drawer has no saved count or if the 
 recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
 On the night staff take it off the bill in Pay (`POST
 /api/working-orders/:id/booking-payments`, a received bill payment of method `booking_advance` that
-moves no money). A take-off is final, but until that bill is paid, or once it is reopened, part of
-the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
+moves no money). A take-off is final, but until that bill is paid, once it is reopened, or, for
+what it holds over the bill, once it is closed, part of the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
 the bill takes off that amount
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)). When
 the meal comes to less, the bill's invoice comes to what the guests themselves paid on it, and either a `sale.rectify` holder keeps the
@@ -579,6 +582,9 @@ an unlisted invoice number is not proof that a number was unused.
 Evidence inspection and persistent-repair policy remain separate A1089 work.
 
 ### Task 8 staff refund and held-cancellation qualification, 2 November 2026
+
+**29 December 2026, A2421.** The test now uses a plain €12 refund before voiding the invoice.
+See `refundThenVoid` in the test below. The cancellation link described here has gone.
 
 `apps/server/src/fiscal-remedy.staff-refund.test.ts` uses a real provisioned venue. Through the
 till's routes it seats a party, orders a House salad and takes 12.00 in cash; it then cancels the
@@ -1050,15 +1056,6 @@ A802 slice 5b (#3108):
 
 - **Counting an earlier ordinary refund towards a correction:** the design's assignment of earlier
   refunds is not built, so such a refund stays unrelated.
-- **A refund of cancelled dishes files its corrective in the same step.** A758 §3.8 (revised
-  2026-10-19 for the owner's Q43 notes): a dish cancelled on a paid bill with its Refund tick on is
-  refunded through the ordinary refund, with no correction of its own. Owner decision (Q43 e,
-  2026-10-18): a refund of cancelled dishes should file their partial R5 in the same
-  step. §3.8.1 there has a worked example: €5.50 back at 10% is an R5 of −€5.50, base −€5.00, VAT
-  −€0.50. When this lands, the refund suites whose setups refund a named cancel (Task 7 of the
-  goodwill plan) start filing correctives, so their counts of filed records change. This stays open after #3108
-  for receipts. On a full invoice naming a customer, the cancelled dish's money goes on the R1 that
-  Give money back files (CORRECT-FULL-INVOICE PR 2b).
 
 Also open, from before A802:
 
@@ -1410,6 +1407,11 @@ refused (`sale.correction_breakdown_invalid`)._
 - _**One unpaid bill reopened on both boxes, without A2397's Cancel bill too (A2483; run, 28 December 2026).** Staff
   record a printed 30.00 bill as unpaid. After an emergency switch **Reopen bill** credits its receipt on this box,
   though the old box had already credited it after the last copy: 30.00, −30.00, −30.00 once its records are back._
+- _**A booking's payment refunded on both boxes around an emergency switch (A2546).** A closed bill of 7.00 is
+  3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
+  refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
+  box does see the old box's refund, it gives back nothing more of that payment, and what is left of it stays on
+  the Overpaid bills list until **Keep as tip** covers the whole extra._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
   bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
@@ -1422,9 +1424,9 @@ refused (`sale.correction_breakdown_invalid`)._
 - _**A bill that comes to less than its advances closes at the day close**, reopened or not: its receipt
   and corrections come to 0.00, the advances taking off no more than the meal
   ([A2397](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md)). The advance's own receipt
-  stays as it is until money goes back. The rest is on the Overpaid bills list, where **Keep as tip** is
-  refused for it and **Refund** needs the bill reopened first, until A2397's pull request 3a offers both
-  for the whole extra (owner, 26 December 2026, 13:18). An advance cut to nothing can be taken
+  stays as it is until money goes back. The rest is on the Overpaid bills list. **Refund** there gives it
+  back and corrects the advance's receipt (A2546). Still to build: **Keep as tip**, refused for it, is to
+  cover the whole extra too (owner, 26 December 2026, 13:18). An advance cut to nothing can be taken
   off again: whole at any close, and in part only by the day close, where the bill then comes to exactly
   0.00. Not every bill of a few cents closes: four Sides discounted to 0.16 in all, with an advance of 0.08,
   reopened and cut by 0.12, stay open every night (`sale.correction_breakdown_invalid`)._
@@ -1550,12 +1552,14 @@ lane L `questions.md`, "WATCHER 2026-11-23 13:47"). When the same ticket also ca
 discount, every line weighs its menu price, so that discount is shared too: the watcher's call
 following the owner's O1 rule ("its the proportions which matter", said about goodwill money back),
 not the owner's own answer (O3, "WATCHER 2026-11-23 16:05"); the owner landed #4166 on 2026-11-23 with it
-listed as the watcher's call. A free item comes back with the
-ticket's paid dishes, never on its own: the owner's words, on a €10 salad returned from a ticket
-with a free €2 water, "they would have to return both, and get the 10€ back" (O4, "WATCHER
-2026-11-23 14:17"). That it goes with the last paid dish, and that Cancel and refund of that dish
-is refused once the free item was served, pointing staff to Correct invoice, are the watcher's
-calls ("WATCHER 2026-11-23 15:17"), listed as such in #4166 when the owner landed it. (2026-11-25: the two buttons became one Give money back, PR 2 of [docs/superpowers/plans/2026-11-24-give-money-back.md](../superpowers/plans/2026-11-24-give-money-back.md).) Question 14 of the
+listed as the watcher's call. A waiting free item comes back with the
+last paid dishes, never on its own. On a €10 salad with a free €2 water the owner said
+"they would have to return both, and get the 10€ back" (O4, "WATCHER 2026-11-23 14:17").
+If staff already served the water, leave it on the bill for free. On the order and at Finish
+table, refund what was paid less the cost of the dishes left. The missing salad still gives
+€10 back. This replaces the served-water refusal in #4166
+([A2377](../superpowers/plans/2026-12-24-h-a2377-free-served.md), #7117 for Finish table,
+watcher 29 December 2026 at 01:49 for the order, A2421). Question 14 of the
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) asks the adviser to confirm.
 [Plan](../superpowers/plans/2026-11-19-adviser-goodwill-corrective.md).
 
@@ -1567,7 +1571,7 @@ Money given back as goodwill takes a corrective: the owner's "yes" to question 6
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) on 18 November, "yes and yes" on 21
 November, and "take this as confirmed" (lane L `questions.md`, "WATCHER 2026-11-21 18:17"). So
 **Refund a payment** refuses the payment money **Correct invoice** would give back now, and Correct
-invoice gives it back with a corrective (`refuseBeyondPlainRoom`, `apps/server/src/tender-refund-reservation.ts`).
+invoice gives it back with a corrective (`tender.refund_needs_correction` in `apps/server/src/tender-refund-reservation.ts`).
 (2026-12-14, A1950 PR 4a-i: a refund of a settled bill's payment, and from PR 2c-i a reopened one's, through the bill
 (`refundPayment`, `apps/server/src/bill-refunds.ts`) skips this check and may leave the bill owing,
 the owner's O14 of 8 December in [the one refund window spec](../superpowers/specs/2026-12-08-one-refund-window-design.md);
@@ -2024,6 +2028,9 @@ records go meanwhile. No case opens, so Send again is never offered for them: a 
 with the first if AEAT had kept it. Shown against the stand-in agency. AEAT's test service
 (28 December) accepted a record sent again unchanged once the cause of a refusal had gone (1112, 3002)
 and late records; that it treats these four codes the same is our conclusion._
+_2026-12-28 (A2571): when two or more invoices that **Send again** takes were refused with one AEAT
+code, one press sends them all (owner, 28 December 13:14 and 14:09), each as a request and a saved
+step of its own. "Refused" in Sending progress counts only invoices still refused (owner, 14:09)._
 
 A simplified invoice AEAT refused for a future date is put right by a replacement corrective
 invoice, R5 with `TipoRectificativa` "S", offered on any day (owner's picker, 2026-11-13 22:09, same
@@ -2275,9 +2282,7 @@ a line with no operation is not refused for that.
 - **What a legal-name change leaves reading the current name (A494, 2026-10-11).** On a venue with
   no tax regime, a reprinted receipt and an emailed invoice show the current name, since none is
   stored with them (`apps/server/src/receipt-print.ts`, `apps/server/src/invoice-document.ts`). The
-  card payment slip, the Modelo 303 export and the till's start-up read the current name. A
-  reconcile query across a rename takes its header name from whichever of its rows comes first
-  (`packages/fiscal-verifactu/src/reconcile.ts`).
+  card payment slip, the Modelo 303 export and the till's start-up read the current name.
 - **Full invoices by email or on A4: the owner's answers in place of the asesor's (2026-10-07, A231d's
   plan Task 0.1, so A231p could be built).** The owner dropped the enablement prerequisites on
   2026-10-27 (A948 above); the asesor is still asked to confirm these as [Q44](../compliance/asesor-questions.md#q44-sending-a-full-invoice-as-a-pdf-by-email-or-on-a4--the-owners-interim-answers-added-2026-10-07):

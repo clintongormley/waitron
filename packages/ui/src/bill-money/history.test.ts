@@ -277,6 +277,20 @@ it("puts the screen's note on its own line above when a refund that failed was m
   expect(draw(() => "Wrong dish")).toBe(`Wrong dish\n${draw()}`);
 });
 
+it.each([
+  ["Acme SL", undefined, "Booking payment · Acme SL\n"],
+  [undefined, undefined, "Booking payment\n"],
+  ["Acme SL", false, ""],
+])("says whose booking's payment went back, for %s and naming payers %s", (payer, names, said) => {
+  const booking = { ...card, method: "booking_advance", cardLast4: undefined, payer } as const;
+  const draw = (payments: (typeof booking | typeof card)[]) =>
+    rows(ui.paymentHistory({ payments }, "en-GB", "UTC", undefined, names))
+      .filter((row) => row.label.startsWith("Refunded"))
+      .map((row) => row.description.replace(/[^\n]*12:00 · by Pat$/, ""));
+  expect(draw([card, booking])).toEqual(["", said]);
+  expect(draw([booking])).toEqual([""]);
+});
+
 it("words a pending online payment apart from a pending card, in the screen's words when it has them", () => {
   const pending = { ...card, state: "pending", refunds: [] } as const;
   const payments = [

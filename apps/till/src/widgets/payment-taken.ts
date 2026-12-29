@@ -11,9 +11,23 @@ import type { StringKey } from "../i18n/strings.js";
 import { paymentSlipButton, type PaymentSlipAction, type SheetView } from "./pay-equipment.js";
 import { ignoreEarlyPress } from "./reason-steps.js";
 
+export interface RepaidPart {
+  payment: BillPaymentView;
+  amount: string;
+}
+
+/** What the receipt says of a refund of its bill's extra. */
+export interface ReceiptRefundStatus {
+  error?: string;
+  said?: string;
+  repaid?: RepaidPart[];
+}
+
 /** What a refund just did: the amount given back, how, and whether it was keyed on a separate card
  * terminal; a card refund may still be waiting for its provider, or have failed. */
 export interface RefundNotice {
+  /** Whose money a completed refund gave back, the first repaid first. */
+  repaid?: RepaidPart[];
   id?: string;
   refusalReason?: "provider_balance_unavailable";
   state: "completed" | "pending" | "failed";

@@ -28,6 +28,8 @@ export interface CertificateCard {
     source: "setup" | "dashboard";
     installedByName: string | null;
     lastAcceptedAt: string | null;
+    /** When AEAT accepted this certificate; absent when it was given at first setup. */
+    checkedAt?: string;
     /** Present only while AEAT's refusal names this install's certificate. */
     notAcceptedAt?: string;
   };
@@ -102,6 +104,7 @@ export async function readCertificateCard(
         source: row.source,
         installedByName,
         lastAcceptedAt: lastAccepted?.toISOString() ?? null,
+        ...(row.checkedAt === null ? {} : { checkedAt: row.checkedAt.toISOString() }),
         ...(notAcceptedAt === null ? {} : { notAcceptedAt: notAcceptedAt.toISOString() }),
       },
     };

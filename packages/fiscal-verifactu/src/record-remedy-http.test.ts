@@ -18,12 +18,16 @@ import {
 import { MANAGEMENT_COOKIE } from "@waitron/server-kit";
 import { AppError, jobOrigin, saleId as brandSaleId } from "@waitron/shared";
 import type { AltaInput } from "@waitron/verifactu";
+import { createFakeAeat } from "@waitron/verifactu/testing";
 import { setFreshManagementSignIn } from "../test/fresh-management-sign-in.js";
 import { TEST_MIGRATIONS } from "../test/migrations.js";
 import { recordTakeover } from "../test/takeover-fixture.js";
+import { staticResolver } from "../test/write-path-fixtures.js";
 import { VerifactuBackend } from "./backend.js";
 import { appendToChain, readChainHead } from "./chain.js";
+import { drain } from "./drain.js";
 import { listFilingCases, openFilingCase, recordCaseEvent } from "./filing-cases.js";
+import { readFilingOverview } from "./filing-overview.js";
 import { retainLookupConflict } from "./reconcile-conflicts.js";
 import { FISCAL_PERMISSIONS } from "./permissions.js";
 import { ACCEPTED_WITH_ERRORS_CORRECTION, type RemedyPolicy } from "./record-remedy.js";
@@ -1190,4 +1194,42 @@ it("refuses a production correction while no producer is set, writing nothing", 
   const res = await send(decision);
   expect(await res.json()).toMatchObject({ error: { code: "sif.producer_unset" } });
   expect(await snapshot()).toEqual(before);
+});
+
+it("200 invoices refused with one code and sent again through the route all go at the first pass", async () => {
+  // The refusal every test here starts with, put right and accepted before the 200.
+  expect((await send()).status).toBe(200);
+  const pass = (aeat: ReturnType<typeof createFakeAeat>) => {
+    const resolveClient = staticResolver(aeat.client());
+    return drain({ db: suite.db, resolveClient, environment, skipRetryMs: 300_000 }, instant);
+  };
+  const read = () =>
+    withTransaction(suite.db, (tx) => readFilingOverview(tx, { nodeId: node.nodeId, limit: 200 }));
+  const refusing = createFakeAeat({ serverNow: NOW });
+  for (let n = 2; n <= 201; n += 1) {
+    const sale = await seedSale(suite.db, node, n);
+    const alta = altaFor(node, sale, n, 2, environment);
+    await withTransaction(suite.db, async (tx) => {
+      const { id } = await appendToChain(tx, node.nodeId, alta);
+      await tx.insert(verifactuSubmissions).values({ registroId: id });
+    });
+    refusing.reject(`${alta.input.IDEmisorFactura}|A/${n}|20-07-2026`, 1179, "Refused");
+  }
+  await pass(refusing);
+  const { cases, progress } = await read();
+  expect(progress.counts).toMatchObject({ pendiente: 0, aceptado: 1, rechazado: 200 });
+
+  instant = new Date(NOW.getTime() + 3_600_000);
+  for (const { registroId, record } of cases.reverse()) {
+    const facts = { description: record.descripcionOperacion };
+    const decision = { kind: "record-correction", registroId, actionKey: registroId, facts };
+    const res = await sendUnder(undefined, { ...decision, reason: "Sent again unchanged." });
+    expect(res.status, await res.clone().text()).toBe(200);
+  }
+  expect((await read()).progress.counts).toMatchObject({ pendiente: 200, rechazado: 0 });
+
+  const sent = await pass(createFakeAeat({ serverNow: instant }));
+  expect(sent).toMatchObject({ batchesSent: 1, recordsSubmitted: 200, recordsAccepted: 200 });
+  const { counts } = (await read()).progress;
+  expect(counts).toMatchObject({ pendiente: 0, aceptado: 201, rechazado: 0 });
 });

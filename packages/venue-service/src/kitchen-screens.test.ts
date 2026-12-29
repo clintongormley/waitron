@@ -109,9 +109,6 @@ async function seedVenueWithStations() {
       name: "Counter",
       departmentId: restaurant.id,
     });
-    await tx.update(floorZones).set({ displayOrder: 2 }).where(eq(floorZones.id, dining.id));
-    await tx.update(floorZones).set({ displayOrder: 1 }).where(eq(floorZones.id, terrace.id));
-    await tx.update(floorZones).set({ displayOrder: 3 }).where(eq(floorZones.id, counter.id));
     return { dining: dining.id, terrace: terrace.id, counter: counter.id };
   });
   return {

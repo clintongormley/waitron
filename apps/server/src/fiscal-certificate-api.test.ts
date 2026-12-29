@@ -144,7 +144,10 @@ function fakeSeat(): FakeSeat {
 }
 
 const path = "/management-api/fiscal-certificate";
-function mount(seat: FakeSeat, options: { filing?: boolean; log?: Logger } = {}) {
+function mount(
+  seat: FakeSeat,
+  options: { filing?: boolean; practice?: boolean; log?: Logger } = {},
+) {
   const app = new Hono();
   mountFiscalCertificateApi(
     app,
@@ -155,6 +158,7 @@ function mount(seat: FakeSeat, options: { filing?: boolean; log?: Logger } = {})
       nodeId: "node-1",
       environment: "preproduction",
       filing: () => options.filing ?? true,
+      practice: () => options.practice ?? false,
       now: () => new Date("2026-10-18T10:00:00Z"),
     },
     options.log ?? (() => {}),
@@ -190,11 +194,26 @@ describe("GET /management-api/fiscal-certificate", () => {
     expect(seat.calls).toEqual(["read", "read.authorized"]);
   });
 
-  it("answers filing false on a box that does not send records", async () => {
+  it("answers filing false on a box that neither sends records nor is in Preparation", async () => {
     const venue = await setupVenue();
     const response = await get(mount(fakeSeat(), { filing: false }), venue.manager.cookie);
     expect(response.status).toBe(200);
     expect(await response.json()).toMatchObject({ filing: false, state: "card" });
+  });
+
+  it("answers filing and practice where a Preparation box may use a certificate", async () => {
+    const venue = await setupVenue();
+    const app = mount(fakeSeat(), { filing: false, practice: true });
+    const response = await get(app, venue.manager.cookie);
+    expect(await response.json()).toMatchObject({ filing: true, practice: true, state: "card" });
+  });
+
+  it("answers no practice field where the box neither files nor may use one in practice", async () => {
+    const venue = await setupVenue();
+    const app = mount(fakeSeat(), { filing: false, practice: false });
+    const card = await (await get(app, venue.manager.cookie)).json();
+    expect(card).toMatchObject({ filing: false });
+    expect(card).not.toHaveProperty("practice");
   });
 
   it("names a person through persons.displayName", async () => {
@@ -321,7 +340,7 @@ describe("POST /management-api/fiscal-certificate", () => {
     expect(seat.calls).toEqual([]);
   });
 
-  it("refuses fiscal.certificate_not_used on a box that does not send records", async () => {
+  it("refuses fiscal.certificate_not_used on a box that neither sends records nor is in Preparation", async () => {
     const venue = await setupVenue();
     await withTransaction(suite.db, (tx) =>
       setFreshManagementSignIn(tx, venue.manager.token, false),
@@ -337,6 +356,15 @@ describe("POST /management-api/fiscal-certificate", () => {
       error: { code: "fiscal.certificate_not_used", params: {} },
     });
     expect(seat.calls).toEqual(["install"]);
+  });
+
+  it("installs where a Preparation box may use a certificate", async () => {
+    const venue = await setupVenue();
+    const seat = fakeSeat();
+    const app = mount(seat, { filing: false, practice: true });
+    const response = await post(app, venue.manager.cookie, certificateBody);
+    expect(await response.json()).toEqual({ outcome: "installed", reason: "installed" });
+    expect(seat.calls).toEqual(["install", "install.checked", "install.written"]);
   });
 
   it("fiscal.certificate_changed from the seat is 409", async () => {

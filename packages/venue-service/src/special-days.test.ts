@@ -48,7 +48,7 @@ async function venue() {
     timeZone: "Europe/Madrid",
     dayCutover: "06:00",
   });
-  const zone = await seedZone(db, { name: "Dining room", displayOrder: 0 });
+  const zone = await seedZone(db, { name: "Dining room" });
   return scoped(async (tx) => {
     const restaurant = (await createDepartment(tx, { name: "Restaurant" })).id;
     const bar = (await createDepartment(tx, { name: "Bar" })).id;

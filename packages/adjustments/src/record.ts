@@ -36,7 +36,6 @@ export interface NewAdjustment {
   splits?: readonly AdjustmentSplit[];
   /** How much of the line the adjustment covered; null exactly when `line` is. */
   quantity: string | null;
-  /** Null only on a charge-keeping cancel given no reason (`adjustments_reason_ck`). */
   reason: { id: string; name: string; policy: AdjustmentPolicySnapshot } | null;
   action: AdjustmentAction;
   percentBp: number | null;
@@ -51,8 +50,6 @@ export interface NewAdjustment {
   byGuest?: boolean;
   chargeKept?: boolean;
   preparationStarted?: boolean | null;
-  refundHandoff?: boolean;
-  refundValue?: Decimal | null;
   /** The comp or discount this one gives again. */
   reappliesAdjustmentId?: string | null;
   /** On a share of another bill's whole-bill discount: that bill's name and its percentage. */
@@ -91,8 +88,6 @@ export async function recordAdjustment(tx: Transaction, row: NewAdjustment): Pro
       byGuest: row.byGuest ?? false,
       chargeKept: row.chargeKept ?? false,
       preparationStarted: row.preparationStarted ?? null,
-      refundHandoff: row.refundHandoff ?? false,
-      refundValue: row.refundValue == null ? null : decimalToCents(row.refundValue),
       reappliesAdjustmentId: row.reappliesAdjustmentId ?? null,
       sharedFromBillName: row.sharedFrom?.billName ?? null,
       sharedFromPercentBp: row.sharedFrom?.percentBp ?? null,

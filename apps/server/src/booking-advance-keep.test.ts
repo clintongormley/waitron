@@ -784,14 +784,18 @@ describe("Keep the difference on a booking's payment", () => {
     expect(await linesOn(billId)).toHaveLength(linesBefore.length + 1);
   });
 
-  it("once Keep has closed the bill, removing a dish is refused tab.not_open and nothing is written", async () => {
+  it("removing a dish below the kept booking payment leaves the bill closed and unchanged", async () => {
     const { billId, advanceSaleId } = await bookedParty(at, "Group menu", { quantity: "32" });
     expect((await keep(billId, advanceSaleId)).status).toBe(200);
     const before = written();
 
     const refused = await removeOne(billId);
 
-    expect(refused).toMatchObject({ status: 409, json: { code: "tab.not_open" } });
+    expect(refused).toEqual({
+      status: 409,
+      json: { code: "advance.exceeds_bill", params: { mealTotal: "775.00", advances: "800.00" } },
+    });
+    expect(await statusOf(venue, billId)).toBe("settled");
     expect(written()).toEqual(before);
   });
 

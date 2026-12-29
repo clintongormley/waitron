@@ -89,6 +89,8 @@ it("puts them after Items, and keeps Items, Invoices and Payments that hold some
   };
   const headings = (await sections(held)).map(([heading]) => heading);
   expect(headings).toEqual(["Items", FIRST[0], SECOND[0], "Invoices", "Payments"]);
+  const early = await sections({ advanceInvoices: held.invoices });
+  expect(early.map(([heading]) => heading)).toEqual([FIRST[0], SECOND[0], "Invoices"]);
   const discounts = [{ reasonName: "Regular", takes: "1.00" }] as OrderDetailDto["discounts"];
   expect((await sections({ discounts }))[0]![0]).toBe("Items");
 });

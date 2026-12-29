@@ -2064,7 +2064,8 @@ it("finds one kept tip across two payments without an invoice, within zone and s
   expect(await list({ type, staffId: venue.adminId })).toMatchObject({ total: 0 });
 });
 
-it("lists a bill's kept tip and what it was overpaid since as two rows, and finds the tip alone by its amount", async () => {
+/** A closed bill with 7.00 kept as a tip and 3.00 overpaid since. */
+async function tippedAndOverpaid() {
   const { partyId, tabId } = await seatedWith(venue, "Croquettes", "Octopus", "Small beer");
   const cancel = async (lineNo: number) =>
     expect(await cancelItemHttp(venue.db, venue.app, venue.cookie, tabId, lineNo)).toMatchObject({
@@ -2092,6 +2093,11 @@ it("lists a bill's kept tip and what it was overpaid since as two rows, and find
   ).toMatchObject({ status: 200 });
   await cancel(3);
   expect((await closeBillOnNextDay(venue, tabId)).outcome.kind).toBe("issued");
+  return tabId;
+}
+
+it("lists a bill's kept tip and what it was overpaid since as two rows, and finds the tip alone by its amount", async () => {
+  const tabId = await tippedAndOverpaid();
 
   const type = "overpaid";
   const { total, rows } = await list({ type });
@@ -2136,4 +2142,26 @@ it("finds a kept tip by who kept it and its amount together, and no other person
     status: 200,
     json: { total: 1, rows: [{ transactionId: wanted, amount: "5.00", amountMatch: "amount" }] },
   });
+});
+
+it("lists overpaid money and kept tips under every mix of zone limit, staff, search and dates", async () => {
+  await tippedAndOverpaid();
+  const [first, last] = (await list({ type: "overpaid" })).rows;
+  const days = { from: last!.issuedAt.slice(0, 10), to: first!.issuedAt.slice(0, 10) };
+  for (const allowed of [undefined, [venue.zoneId, venue.counterZone], [venue.counterZone]]) {
+    const inZones = allowed && ((id: SQL) => VENUE_SERVICE.orderInZones(id, allowed));
+    const hidden = allowed?.length === 1;
+    for (const staffId of [undefined, venue.operatorId, venue.adminId])
+      for (const q of ["", String(first!.orderNumber), "€7.00", "€3.00"])
+        for (const dates of [{ preset: "any" }, { preset: "custom", ...days }]) {
+          const asked = query({ type: "overpaid", q, ...(staffId && { staffId }), ...dates });
+          const { rows } = await inTx(venue, (tx) => readFindTransactions(tx, asked, inZones));
+          const found = rows.map(({ amount }) => `€${amount}`).sort();
+          const none = hidden || staffId === venue.adminId;
+          const all = ["€3.00", "€7.00"].filter((amount) => !q.startsWith("€") || q === amount);
+          expect.soft(found, JSON.stringify({ allowed, asked })).toEqual(none ? [] : all);
+        }
+    const { transactionStaff } = await inTx(venue, (tx) => readFindBillOptions(tx, inZones));
+    expect(transactionStaff.some(({ id }) => id === venue.operatorId)).toBe(!hidden);
+  }
 });

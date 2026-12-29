@@ -1,5 +1,5 @@
 import { putCredential, type KeyRing } from "@waitron/credentials";
-import { saveSettings, withTransaction, type Database } from "@waitron/db";
+import { departments, saveSettings, withTransaction, type Database } from "@waitron/db";
 import { PAYMENTS_SETTINGS, readPaymentsSettings } from "@waitron/payments";
 
 export function setTipsForTest(db: Database, tipsEnabled: boolean) {
@@ -21,11 +21,6 @@ export function setPhonePaymentForTest(db: Database, phonePayment: boolean, ring
         purpose: "payments.sumup",
         value: { apiKey: "synthetic", merchantCode: "MC" },
       });
-    const { doc, revision } = await readPaymentsSettings(tx);
-    await saveSettings(tx, PAYMENTS_SETTINGS, {
-      doc: { ...doc, phonePayment },
-      expectedRevision: revision,
-      personId: null,
-    });
+    await tx.update(departments).set({ phonePayment });
   });
 }

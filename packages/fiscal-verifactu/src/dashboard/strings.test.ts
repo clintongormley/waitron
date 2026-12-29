@@ -130,3 +130,57 @@ it.each([
     }
   },
 );
+
+it.each([
+  [
+    "en",
+    "No certificate installed.",
+    "Installed. AEAT accepted this certificate.",
+    "Accepted by AEAT",
+    "This certificate expires in 5 days.",
+  ],
+  [
+    "es",
+    "No hay ningún certificado instalado.",
+    "Instalado. La AEAT ha aceptado este certificado.",
+    "Aceptado por la AEAT",
+    "Este certificado caduca dentro de 5 días.",
+  ],
+  [
+    "ca-ES",
+    "No hi ha cap certificat instal·lat.",
+    "Certificat instal·lat. L’AEAT ha acceptat aquest certificat.",
+    "Acceptat per l’AEAT",
+    "Aquest certificat caduca d’aquí a 5 dies.",
+  ],
+  [
+    "ca-ES-valencia",
+    "No hi ha cap certificat instal·lat.",
+    "Certificat instal·lat. L’AEAT ha acceptat este certificat.",
+    "Acceptat per l’AEAT",
+    "Este certificat caduca d’ací a 5 dies.",
+  ],
+  [
+    "gl-ES",
+    "Non hai ningún certificado instalado.",
+    "Certificado instalado. A AEAT aceptou este certificado.",
+    "Aceptado pola AEAT",
+    "Este certificado caduca dentro de 5 días.",
+  ],
+  [
+    "eu-ES",
+    "Ez dago ziurtagiririk instalatuta.",
+    "Ziurtagiria instalatu da. AEATk ziurtagiri hau onartu du.",
+    "AEATk onartua",
+    "Ziurtagiri hau 5 egun barru iraungiko da.",
+  ],
+] as const)(
+  "words a Preparation box's certificate in %s",
+  (language, none, installed, row, days) => {
+    setLocale(language);
+    expect(t("aeat_certificate.practice.none_installed")).toBe(none);
+    expect(t("aeat_certificate.practice.installed_line")).toBe(installed);
+    expect(t("aeat_certificate.practice.accepted")).toBe(row);
+    expect(t("aeat_certificate.urgent", { days: 5 })).toBe(days);
+  },
+);

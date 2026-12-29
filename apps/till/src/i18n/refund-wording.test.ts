@@ -108,7 +108,7 @@ describe("Give money back replaces the two old buttons in the till's words", () 
     expect(es[key as keyof typeof es]).not.toMatch(OLD_ES);
   });
 
-  it.each(["cancel_item.refund_at_till", "cancel_item.free_served", "meal_end.unserved_no_mark"])(
+  it.each(["cancel_item.refund_at_till", "meal_end.unserved_no_mark"])(
     "%s names no corrective",
     (key) => {
       expect(en[key as keyof typeof en]).not.toMatch(/corrective/i);
@@ -192,10 +192,6 @@ describe("Devolución names the receipt's action in Spanish", () => {
     ["find_page.history_digits", "Devuelto a la tarjeta {card}"],
     ["bill_pay.given_back", "Devuelto: {amount}"],
     ["cancel_item.refund_at_till", "Este dispositivo no puede devolver este pago."],
-    [
-      "cancel_item.free_served",
-      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
-    ],
   ] as const)("%s", (key, wording) => {
     expect(es[key]).toBe(wording);
   });

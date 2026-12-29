@@ -1,3 +1,4 @@
+import { correctionUnavailable } from "./testing/correction-unavailable.js";
 import { TORTE } from "./testing/venue-dessert.js";
 import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
@@ -66,7 +67,6 @@ import {
   cancelReasonId,
   GIVE_AWAY_REASON,
   reasonIdOf,
-  refundableCancel,
   seedGivenAwayLine,
 } from "./testing/cancel-line.js";
 import {
@@ -387,10 +387,10 @@ async function soldWhole(method: "cash" | "card") {
   return { ...tender!, billId };
 }
 
-/** A Seafood rice bill paid whole, then its line cancelled for a refund to name. */
 async function soldForRefund(method: "cash" | "card") {
   const sold = await soldWhole(method);
-  return { ...sold, cancellationId: await refundableCancel(venue.db, venue.cfg, sold.billId, 1) };
+  correctionUnavailable(venue.backend);
+  return sold;
 }
 
 /** The id of a correction of `gross`, opened on a new whole-cash sale with the split it previewed. */
@@ -414,11 +414,10 @@ async function openedCorrection(gross: string): Promise<string> {
   );
 }
 
-function tenderRefund(saleId: string, tenderId: string, cancellationId: string) {
+function tenderRefund(saleId: string, tenderId: string) {
   const body = {
     submissionId: randomUUID(),
     tenderId,
-    cancellationIds: [cancellationId],
     appliedAmount: "5.00",
     tipAmount: "0.00",
     reason: "Overcharged",
@@ -636,16 +635,16 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
     return { send: resend, grows: ["lookups"] };
   },
   "a new connected card tender refund": async () => {
-    const { saleId, tenderId, cancellationId } = await soldForRefund("card");
+    const { saleId, tenderId } = await soldForRefund("card");
     return {
-      send: tenderRefund(saleId, tenderId, cancellationId),
+      send: tenderRefund(saleId, tenderId),
       grows: ["refunds", "refundSends"],
     };
   },
   "a new cash tender refund": async () => {
-    const { saleId, tenderId, cancellationId } = await soldForRefund("cash");
+    const { saleId, tenderId } = await soldForRefund("cash");
     return {
-      send: tenderRefund(saleId, tenderId, cancellationId),
+      send: tenderRefund(saleId, tenderId),
       grows: ["refunds", "drawerJobs"],
     };
   },
@@ -673,16 +672,16 @@ const moneyRoutes: Record<string, () => Promise<MoneyRoute>> = {
     };
   },
   "a pending connected card tender refund sent again": async () => {
-    const { saleId, tenderId, cancellationId } = await soldForRefund("card");
-    const resend = tenderRefund(saleId, tenderId, cancellationId);
+    const { saleId, tenderId } = await soldForRefund("card");
+    const resend = tenderRefund(saleId, tenderId);
     venue.card.scriptNextRefund({ made: false, answer: LOST });
     expect((await resend(venue.app)).json).toMatchObject({ state: "pending" });
     return { send: resend, grows: ["lookups"] };
   },
   "the retry of a pending tender refund": async () => {
-    const { saleId, tenderId, cancellationId } = await soldForRefund("card");
+    const { saleId, tenderId } = await soldForRefund("card");
     venue.card.scriptNextRefund({ made: false, answer: LOST });
-    const asked = await tenderRefund(saleId, tenderId, cancellationId)(venue.app);
+    const asked = await tenderRefund(saleId, tenderId)(venue.app);
     expect(asked.json).toMatchObject({ state: "pending" });
     const refundId = asked.json.id as string;
     return {
@@ -1080,8 +1079,8 @@ async function pendingRefund(kind: "bill" | "tender"): Promise<string> {
     expect(row!.state).toBe("pending");
     return row!.id;
   }
-  const { saleId, tenderId, cancellationId } = await soldForRefund("card");
-  await tenderRefund(saleId, tenderId, cancellationId)(venue.app);
+  const { saleId, tenderId } = await soldForRefund("card");
+  await tenderRefund(saleId, tenderId)(venue.app);
   const [row] = await inTx(venue, (tx) =>
     tx
       .select({ id: refunds.id, state: refunds.state })
@@ -1306,8 +1305,8 @@ async function unmadeRefund(kind: "bill" | "tender"): Promise<RefundWait> {
     expect((await resend(venue.app)).json).toMatchObject({ refund: { state: "pending" } });
     return { run: ({ app }) => resend(app) };
   }
-  const { saleId, tenderId, cancellationId } = await soldForRefund("card");
-  const asked = await tenderRefund(saleId, tenderId, cancellationId)(venue.app);
+  const { saleId, tenderId } = await soldForRefund("card");
+  const asked = await tenderRefund(saleId, tenderId)(venue.app);
   expect(asked.json).toMatchObject({ state: "pending" });
   const path = `/api/tender-refunds/${asked.json.id as string}/retry`;
   return { run: ({ app }) => as(app, "POST", path, { override: OVERRIDE() }) };
@@ -1334,8 +1333,8 @@ const refundWaits: Record<string, () => Promise<RefundWait>> = {
     return { run: ({ loop }) => recoverTenderRefunds(loop) };
   },
   "a new tender refund on the till": async () => {
-    const { saleId, tenderId, cancellationId } = await soldForRefund("card");
-    const ask = tenderRefund(saleId, tenderId, cancellationId);
+    const { saleId, tenderId } = await soldForRefund("card");
+    const ask = tenderRefund(saleId, tenderId);
     return {
       during: "sendRefund",
       run: ({ app }) => ask(app),

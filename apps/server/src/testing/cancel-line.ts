@@ -10,17 +10,26 @@ import {
   createAdjustmentReason,
   type AdjustmentReasonInput,
 } from "@waitron/adjustments";
-import { withTransaction, workingOrderLines, workingOrders } from "@waitron/db";
+import {
+  billPayments,
+  refunds,
+  sales,
+  tenders,
+  withTransaction,
+  workingOrderLines,
+  workingOrders,
+} from "@waitron/db";
 import type { Database, Transaction } from "@waitron/db";
 import { persons, registerModulePermissions } from "@waitron/identity";
-import { thousandthsToDecimal } from "@waitron/shared";
+import { decimal, decimalToCents, thousandthsToDecimal } from "@waitron/shared";
 import { cancelItem, type CancelItemAsk } from "../line-cancel.js";
 import { readCancellationContext } from "../line-cancel-context.js";
 import { partyRevision } from "../parties.js";
 import type { OrderAttendance } from "../working-order-context.js";
 import { applyAdjustment } from "../adjustments-apply.js";
 import type { TradingContext } from "../trading-context.js";
-import { send, type BillVenue } from "./bill-venue.js";
+import type { AdjustmentVenue } from "./adjustment-venue.js";
+import { refundAsManager, statusOf, send, type BillVenue } from "./bill-venue.js";
 
 // At import, before any test writes a role: a built-in role row keeps the permissions registered
 // when it was written (`ensureBuiltInRoles`), so registering later leaves the supervisor without
@@ -337,33 +346,32 @@ export async function cancelItemsRequest(
   });
 }
 
-/**
- * Cancels all of line `lineNo` of a settled bill keeping its charge, with the Refund tick, through
- * {@link cancelItem}, as Cancel and refund does; answers the cancel's id for a refund to name.
- */
-export async function refundableCancel(
-  db: Database,
-  cfg: TradingContext,
-  orderId: string,
-  lineNo: number,
-  operatorId?: string,
-): Promise<string> {
-  return withTransaction(db, async (tx) => {
-    const answer = await cancelItemForTest(
-      tx,
-      cfg,
-      orderId,
-      lineNo,
-      undefined,
-      operatorId,
-      undefined,
-      {
-        outcome: "keep_charge",
-        refundHandoff: true,
-      },
-    );
-    const linked = answer.refundLinks?.[0]?.adjustmentId;
-    if (linked === undefined) throw new Error(`cancel of line ${lineNo} named no refund link`);
-    return linked;
-  });
+export async function settleCancelledCash(venue: AdjustmentVenue, billId: string, amount: string) {
+  const payments = await venue.db
+    .select()
+    .from(billPayments)
+    .where(eq(billPayments.workingOrderId, billId));
+  expect(payments).toHaveLength(1);
+  const [receipt] = await venue.db.select().from(sales).where(eq(sales.workingOrderId, billId));
+  const result = await refundAsManager(
+    { app: venue.app, cookie: venue.cookie.manager, adminId: venue.managerId },
+    billId,
+    payments[0]!.id,
+    amount,
+    { overpaid: true, withoutPin: true },
+  );
+  expect(result.status, JSON.stringify(result.json)).toBe(200);
+  expect(result.json).toMatchObject({ refund: { state: "completed", appliedAmount: amount } });
+  expect(
+    await venue.db
+      .select({ applied: refunds.appliedAmount, state: refunds.state })
+      .from(refunds)
+      .innerJoin(tenders, eq(tenders.id, refunds.tenderId))
+      .where(eq(tenders.saleId, receipt!.id)),
+  ).toEqual([{ applied: decimalToCents(decimal(amount)), state: "completed" }]);
+  expect(await statusOf(venue, billId)).toBe("settled");
+  return venue.db
+    .select({ total: sales.total })
+    .from(sales)
+    .where(eq(sales.correctsSaleId, receipt!.id));
 }

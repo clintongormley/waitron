@@ -37,7 +37,7 @@ import {
   type OrderVenue,
 } from "./testing/order-venue.js";
 import { inTx, seatedWith, send } from "./testing/bill-venue.js";
-import { cancelItemForTest } from "./testing/cancel-line.js";
+import { correctionUnavailable } from "./testing/correction-unavailable.js";
 import { insertCorrective } from "./testing/replacement-fixture.js";
 import { testTradingAdmission } from "./testing/trading-admission.js";
 import { systemClock } from "./till-backend.js";
@@ -149,24 +149,11 @@ async function pendingCard() {
   return { ...t, refundId: result.json.id as string };
 }
 
-/** A seated party's €22.00 of Croquettes and House salad, paid in cash, then the Croquettes cancelled
- * keeping the charge with the Refund tick: a filed receipt naming no customer whose cancel still owes
- * €10.00. */
-async function paidWithCancelOwed() {
+it("reads refundable money for admitted staff, completes cash once and preserves the filed invoice", async () => {
   const party = await seatedWith(venue, "Croquettes", "House salad");
   expect((await collect(venue, party.tabId, "22.00")).status).toBe(200);
-  await inTx(venue, (tx) =>
-    cancelItemForTest(tx, venue.cfg, party.tabId, 1, "1", venue.supervisorId, undefined, {
-      outcome: "keep_charge",
-      refundHandoff: true,
-    }),
-  );
   const [sale] = await store.db.select().from(sales).where(eq(sales.workingOrderId, party.tabId));
-  return sale!.id;
-}
-
-it("reads refundable money for admitted staff, completes cash once and preserves the filed invoice", async () => {
-  const saleId = await paidWithCancelOwed();
+  const saleId = sale!.id;
   const [tender] = await store.db.select().from(tenders).where(eq(tenders.saleId, saleId));
   const before = await originalFacts(),
     prior = await effects();
@@ -185,6 +172,7 @@ it("reads refundable money for admitted staff, completes cash once and preserves
     ],
   });
   const req = ask(tender!.id);
+  correctionUnavailable(venue.backend);
   const selects = vi.spyOn(store.db, "select");
   let paid: Awaited<ReturnType<typeof create>>;
   try {

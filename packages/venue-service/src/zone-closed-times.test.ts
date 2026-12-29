@@ -40,16 +40,16 @@ async function venue() {
     });
     const cfg = {};
     const departmentId = (await createDepartment(db, { name: "Dining" })).id;
-    const zone = async (name: string, displayOrder: number, active = true) => {
-      const z = await seedZone(db, { name, displayOrder });
+    const zone = async (name: string, active = true) => {
+      const z = await seedZone(db, { name });
       await configureZone(db, { zoneId: z!.id, departmentId });
       if (!active)
         await db.update(floorZones).set({ active: false }).where(eq(floorZones.id, z!.id));
       return z!.id;
     };
-    const terrace = await zone("Room 10", 0);
-    const bar = await zone("Room 2", 1);
-    const disabled = await zone("Disabled", 0, false);
+    const terrace = await zone("Room 10");
+    const bar = await zone("Room 2");
+    const disabled = await zone("Disabled", false);
     return { cfg, departmentId, terrace, bar, disabled };
   });
 }

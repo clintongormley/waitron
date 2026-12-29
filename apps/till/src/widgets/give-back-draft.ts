@@ -23,13 +23,6 @@ export type Draft = {
   corrective: CorrectiveDelivery | null;
 };
 export type Field = "dishes" | "amount" | "reason" | "note";
-/** What Cancel and refund hands on: the window opens on A dish with the dishes
- * still owed on a cancel ticked, and sends the cancel ids so the cancel's approval covers what goes
- * back without a corrective (D9). */
-export interface GiveBackFill {
-  cancellationIds: string[];
-  reasonId: string;
-}
 export const blank = (): Draft => ({
   lineIds: [],
   portionCounts: {},
@@ -57,28 +50,10 @@ export const usable = (way: GiveBackWay) => way.reason === null && way.allowedHe
 /** The way that gives a booking's payment back by some means Waitron has no part in. */
 export const OUTSIDE_WAITRON = "outside_waitron";
 export const positive = (value: string) => compareDecimal(decimal(value), decimal("0")) > 0;
-/** What ticking `line` starts the amount at: a cancel's money still owed, otherwise what is left. */
 export function startOf(line: GiveBackLine, count?: number): string {
-  if (line.cancelled !== null && positive(line.cancelled.owed)) return line.cancelled.owed;
   if (count === undefined || line.portionAmounts === undefined) return line.left;
   const parts = sumDecimals(line.portionAmounts.slice(0, count).map(decimal));
   return compareDecimal(decimal(parts), decimal(line.left)) < 0 ? parts : line.left;
-}
-
-export function refundsCancellationFirst(
-  lines: readonly GiveBackLine[],
-  lineIds: readonly string[],
-) {
-  return lines.some((line) => {
-    const { cancelled } = line;
-    return (
-      lineIds.includes(line.id) &&
-      cancelled !== null &&
-      positive(cancelled.owed) &&
-      compareDecimal(decimal(cancelled.quantity), decimal(line.quantity)) < 0 &&
-      compareDecimal(decimal(cancelled.owed), decimal(line.left)) < 0
-    );
-  });
 }
 
 export function pickedTotal(
@@ -86,16 +61,7 @@ export function pickedTotal(
   draft: Pick<Draft, "lineIds" | "portionCounts">,
 ): string {
   const selected = lines.filter((line) => draft.lineIds.includes(line.id));
-  const cancelFirst = refundsCancellationFirst(selected, draft.lineIds);
-  return sumDecimals(
-    selected.map((line) =>
-      decimal(
-        cancelFirst
-          ? (line.cancelled?.owed ?? "0.00")
-          : startOf(line, draft.portionCounts[line.id]),
-      ),
-    ),
-  );
+  return sumDecimals(selected.map((line) => decimal(startOf(line, draft.portionCounts[line.id]))));
 }
 
 export function copyDraft(value: Draft): Draft {
@@ -160,13 +126,10 @@ export function refundLimit(
   // Cash already counts the booking's money that Outside Waitron would give back.
   const ways = view.ways.filter(({ way }) => way !== OUTSIDE_WAITRON);
   const left = sumDecimals(ways.map((way) => decimal(way.moneyLeft)));
-  if (purpose === "dishes") {
-    const cancelFirst = refundsCancellationFirst(view.lines, draft.lineIds);
-    if (cancelFirst || Object.keys(draft.portionCounts).length > 0) {
-      const picked = pickedTotal(view.lines, draft);
-      if (compareDecimal(decimal(picked), decimal(left)) < 0)
-        return { amount: picked, forDishes: !cancelFirst };
-    }
+  if (purpose === "dishes" && Object.keys(draft.portionCounts).length > 0) {
+    const picked = pickedTotal(view.lines, draft);
+    if (compareDecimal(decimal(picked), decimal(left)) < 0)
+      return { amount: picked, forDishes: true };
   }
   return { amount: left, forDishes: false };
 }
@@ -196,7 +159,7 @@ export function tickDish(
   const lineIds = checked ? [...others, line.id] : others;
   const portionCounts = { ...draft.portionCounts };
   delete portionCounts[line.id];
-  if (checked && line.cancelled === null) {
+  if (checked) {
     const count = line.portionAmounts?.length ?? (line.quantity === "1.000" ? 1 : 0);
     if (count > 0) portionCounts[line.id] = count;
   }
@@ -227,25 +190,14 @@ export function refundRequest(
   purpose: GiveBackPurpose,
   draft: Draft,
   extra: string,
-  fill: GiveBackFill | null,
-  filledLines: readonly string[],
   view: GiveBackView,
 ): GiveBackRequest {
-  const { lines, refundDestinations } = view;
+  const { refundDestinations } = view;
   const cash =
     draft.way === "cash" && refundDestinations?.[purpose].find((row) => row.way === "cash");
   const amount = typedMoney(draft.amount)!;
   const cashAmount = cash && purpose !== "extra" ? refundMaximum(cash.maximum, amount) : amount;
-  const portionCounts = refundsCancellationFirst(lines, draft.lineIds) ? {} : draft.portionCounts;
-  const fromCancel =
-    purpose === "dishes" &&
-    fill !== null &&
-    fill.cancellationIds.length > 0 &&
-    filledLines.length > 0 &&
-    draft.lineIds.length === filledLines.length &&
-    draft.lineIds.every((id) => filledLines.includes(id))
-      ? [...fill.cancellationIds]
-      : undefined;
+  const { portionCounts } = draft;
   return {
     purpose,
     ...(purpose === "dishes" ? { lineIds: [...draft.lineIds] } : {}),
@@ -255,24 +207,6 @@ export function refundRequest(
     extra,
     way: draft.way,
     ...(cash && { cashInstead: true }),
-    ...(fromCancel === undefined ? {} : { fromCancel }),
-  };
-}
-
-export function cancelledDishes(view: GiveBackView, fill: GiveBackFill) {
-  const owed = view.lines.filter(
-    (line) =>
-      line.partOf === null &&
-      line.available &&
-      line.cancelled !== null &&
-      positive(line.cancelled.owed) &&
-      line.cancelIds.length > 0 &&
-      line.cancelIds.every((id) => fill.cancellationIds.includes(id)),
-  );
-  return {
-    lineIds: owed.map((line) => line.id),
-    amount: owed.length === 0 ? "" : sumDecimals(owed.map((line) => decimal(line.cancelled!.owed))),
-    reasonId: fill.reasonId,
   };
 }
 

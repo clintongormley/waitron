@@ -98,7 +98,7 @@ export interface SentSheetChoice {
   keepOpen?: boolean;
 }
 
-/** Which part of a partly served row Cancel… or Discount… takes. */
+/** Which part of a partly served row Cancel dish or Discount… takes. */
 export interface SentPartStep {
   action: "void" | "comp";
   unserved: string;
@@ -178,7 +178,7 @@ export const CHOICES: Record<SentSheetAction, { icon: string; words: StringKey }
   comp: { icon: "menu-discount", words: "comp.title" },
   station: { icon: "menu-move", words: "table.move_station" },
   bill: { icon: "menu-move", words: "table.move_to_another_bill" },
-  void: { icon: "menu-remove", words: "table.void_line" },
+  void: { icon: "menu-remove", words: "cancel.one" },
 };
 
 const ORDER: readonly SentSheetAction[] = [
@@ -321,7 +321,7 @@ function parts(view: SentDishSheetView, part: SentPartStep): TemplateResult {
 }
 
 /** An opened sent row's More sheet: the dish's facts, then the actions the screen offers for it in
- * order, with Cancel… last; or, where Cancel… or Discount… may take either part
+ * order, with Cancel dish last; or, where Cancel dish or Discount… may take either part
  * of a partly served row and is tapped, which part it takes; or, after Change… on a fired dish,
  * whether the kitchen has started it, or what it can do once it has. */
 export function sentDishSheet(view: SentDishSheetView): TemplateResult {
@@ -436,7 +436,7 @@ export interface SentOffers {
 
 export type SentLineAction = "station" | "void" | "comp" | "void-served" | "comp-served";
 
-/** The sheet's choices for `offers`. Cancel… and Discount… go straight to their one part, or,
+/** The sheet's choices for `offers`. Cancel dish and Discount… go straight to their one part, or,
  * where both parts are offered, ask which (`ask`). */
 export function sentChoices(
   offers: SentOffers,

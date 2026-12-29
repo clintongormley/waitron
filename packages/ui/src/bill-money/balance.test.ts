@@ -59,6 +59,9 @@ it("shows the whole overpaid amount, and offers only what its advances do not ho
   expect(show(over).querySelector("[data-pay-overpaid] dd")?.textContent).toBe("€9.00");
   expect(ui.overpaidOf(over)).toBe("5.00");
   expect(ui.overpaidOf({ ...over, overpaidInAdvances: "9.00" })).toBeNull();
+  const offered = { overpaid: [{ method: "cash" as const, maximum: "7.00", available: true }] };
+  expect(ui.refundableOverpaid({ ...over, refundDestinations: offered })).toBe("7.00");
+  expect(ui.refundableOverpaid(over)).toBe("5.00");
 });
 
 it("counts received money including held money and tips, less completed refunds only", () => {

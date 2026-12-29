@@ -36,6 +36,7 @@ export interface CertificateDiagnosisChildOutput {
   category: CertificateDiagnosisResult["category"];
   httpStatus: number | null;
   localFinding: CertificateDiagnosisResult["localFinding"];
+  details?: { date: string };
 }
 
 export interface CertificateDiagnosisChildOverrides {
@@ -107,6 +108,7 @@ export async function runCertificateDiagnosisChild(
   const answer = (
     category: CertificateDiagnosisResult["category"],
     localFinding: CertificateDiagnosisResult["localFinding"] = null,
+    boundary?: Date,
   ): CertificateDiagnosisChildOutput => ({
     openedFingerprint,
     kind,
@@ -115,6 +117,7 @@ export async function runCertificateDiagnosisChild(
     category,
     httpStatus: observed.httpStatus,
     localFinding,
+    ...(boundary === undefined ? {} : { details: { date: localDate(boundary, input.timeZone) } }),
   });
   observe(observed);
   if (signal.aborted) return answer(categoryFor(null, signal, observed));
@@ -130,8 +133,10 @@ export async function runCertificateDiagnosisChild(
     openedFingerprint = opened.details.fingerprint;
     kind = input.material.certKind ?? opened.details.kind;
     const now = Date.parse(input.startedAt);
-    if (now >= opened.details.validUntil.getTime()) return answer("local-finding", "expired");
-    if (now < opened.details.validFrom.getTime()) return answer("local-finding", "not_yet_valid");
+    if (now >= opened.details.validUntil.getTime())
+      return answer("local-finding", "expired", opened.details.validUntil);
+    if (now < opened.details.validFrom.getTime())
+      return answer("local-finding", "not_yet_valid", opened.details.validFrom);
     if (
       opened.details.taxId !== null &&
       opened.details.taxId !== normaliseTaxId(input.taxpayer.taxId)

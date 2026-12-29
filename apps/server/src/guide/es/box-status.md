@@ -32,6 +32,8 @@ En un móvil, usa el botón con un bocadillo de diálogo y una exclamación.
 
 Si Waitron no arranca, o se detiene por sí solo, el servidor muestra una página que lo indica. Ábrela en otro dispositivo, elige **Informar de un problema** en la parte superior y después **Descargar informe**. El archivo, en inglés, incluye el código de error, la versión de Waitron y las últimas líneas del registro del servidor, o indica por qué se ha omitido el registro.
 
+Si el disco está lleno, consulta **Qué ocupa el espacio** al final de la página. Lo que más ocupa aparece primero.
+
 Abre **Sistema → Estado del servidor**, justo encima de **Diagnóstico**. Solo la ven las personas
 que pueden gestionar el sistema.
 

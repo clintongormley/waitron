@@ -146,7 +146,8 @@ export function parseOrdersQuery(query: (name: string) => string | undefined): {
 }
 
 export interface OrdersApiDeps {
-  money?: Pick<BillRefundDeps, "admission" | "clock" | "refundProviderFor" | "clockUnconfirmed">;
+  money?: Pick<BillRefundDeps, "admission" | "clock" | "refundProviderFor" | "clockUnconfirmed"> &
+    Required<Pick<BillRefundDeps, "invoiceEmailAvailable">>;
   db: Database;
   backend: FiscalBackend;
   cfg: { nodeId: string };
@@ -294,6 +295,7 @@ export function mountOrdersApi(app: Hono, deps: OrdersApiDeps, log: Logger): voi
             ...detail,
             timeZone: clock.timeZone,
             invoices: detail.invoices.map((invoice) => ({ ...invoice, ...reference(invoice) })),
+            advanceInvoices: detail.advanceInvoices?.map((own) => ({ ...own, ...reference(own) })),
             reissue: detail.reissue === null ? null : pair(detail.reissue),
             otherReissues: detail.otherReissues?.map(pair),
           };

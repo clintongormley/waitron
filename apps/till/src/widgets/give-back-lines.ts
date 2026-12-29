@@ -16,20 +16,11 @@ import type {
   GiveBackView,
   GiveBackWay,
 } from "../api/give-back-types.js";
-import { OUTSIDE_WAITRON, positive, refundsCancellationFirst, startOf } from "./give-back-draft.js";
+import { OUTSIDE_WAITRON, positive, startOf } from "./give-back-draft.js";
 import { sumOf, type GivenBack } from "./give-back-result.js";
 import type { Done } from "./give-back-steps.js";
 import { lineName } from "../screens/till-ticket-view.js";
 import { dishQuantityText } from "./dish-format.js";
-
-/** A cancelled dish's state: money still owed, money a card refund still waits on, or all back. */
-function cancelledLabel(line: GiveBackLine): string {
-  if (line.cancelled === null) return "";
-  if (positive(line.cancelled.owed)) return t("give_back.cancelled_owed");
-  return t(
-    positive(line.cancelled.waiting) ? "give_back.cancelled_waiting" : "give_back.cancelled_back",
-  );
-}
 
 export interface DishLinesOptions {
   dishError?: string;
@@ -42,42 +33,26 @@ export interface DishLinesOptions {
   reasonText: (reason: NonNullable<GiveBackLine["reason"]>) => string;
 }
 
-/** A dish's "Which dishes?": each dish to tick, its priced extras under it, a dish given free
- * shown but never ticked. */
 export function dishLines(view: GiveBackView, options: DishLinesOptions) {
-  const dishText = (line: GiveBackLine) =>
-    `${dishQuantityText(
-      lineName(line.descriptions, options.namesLocale),
-      line.quantity,
-      line,
-    )} · ${formatMoney(line.gross, currentLocale())}`;
-  const extrasOf = (dish: GiveBackLine) =>
-    view.lines
-      .filter((extra) => extra.partOf === dish.id)
-      .map((extra) => html`<p slot="details" data-extra-of=${dish.id}>${dishText(extra)}</p>`);
-  const cancelFirst = refundsCancellationFirst(view.lines, options.ticked);
   return html`<fieldset ${groupError(options.dishError ? "dishes-error" : undefined)}>
     <legend>
       <span data-which>${t("give_back.which")}</span
       ><span class="required" aria-hidden="true">*</span>
     </legend>
-    <p class="muted">${t(cancelFirst ? "give_back.cancel_first" : "give_back.use_cancel")}</p>
+    <p class="muted">${t("give_back.use_cancel")}</p>
     <div class="lines">
       ${view.lines
-        .filter(
-          (line) => line.partOf === null && (line.credited === undefined || positive(line.left)),
-        )
+        .filter((line) => line.credited === undefined || positive(line.left))
         .map((line) => {
           const label = lineName(line.descriptions, options.namesLocale);
           const credited = line.credited;
-          const cancellation = cancelledLabel(line);
           const discount =
             credited === undefined
               ? ""
               : fill(t("give_back.credited"), { amount: formatMoney(credited, currentLocale()) });
-          const description = line.givenFree ? t("give_back.given_free") : cancellation || discount;
+          const description = line.givenFree ? t("give_back.given_free") : discount;
           const checked = options.ticked.includes(line.id);
-          const count = cancelFirst ? undefined : options.portionCounts[line.id];
+          const count = options.portionCounts[line.id];
           const amounts = line.portionAmounts;
           const partial =
             checked && count !== undefined && amounts !== undefined && count < amounts.length;
@@ -108,15 +83,7 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
             .checked=${checked}
             .indeterminate=${partial}
             .disabled=${line.givenFree || !line.available}
-            .portionLabel=${
-              showRefund
-                ? t(
-                    positive(line.cancelled?.owed ?? "0.00")
-                      ? "give_back.refunding_portions"
-                      : "give_back.discount",
-                  )
-                : ""
-            }
+            .portionLabel=${showRefund ? t("give_back.discount") : ""}
             .portionAmount=${showRefund ? formatMoney(refund, currentLocale()) : ""}
             @wt-change=${(event: CustomEvent<{ checked: boolean }>) => {
               event.stopPropagation();
@@ -128,8 +95,6 @@ export function dishLines(view: GiveBackView, options: DishLinesOptions) {
                 ? html`<p slot="details" class="muted">${line.optionLabels.join(" · ")}</p>`
                 : nothing
             }
-            ${cancellation && discount ? html`<p slot="details" class="muted">${discount}</p>` : nothing}
-            ${extrasOf(line)}
             ${
               !checked || count === undefined || amounts === undefined || amounts.length < 2
                 ? nothing
@@ -170,7 +135,7 @@ export function billExtraRow(
   const total = formatMoney(bill.overpaid, currentLocale());
   const extra = subtractDecimal(decimal(bill.overpaid), decimal(bill.held));
   const detail =
-    positive(bill.held) && positive(extra)
+    !bill.inAdvances && positive(bill.held) && positive(extra)
       ? fill(t("give_back.day_close"), {
           total,
           held: formatMoney(bill.held, currentLocale()),

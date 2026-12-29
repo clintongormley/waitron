@@ -135,9 +135,9 @@ Se xa pediches que se prepare o prato e a estación aínda non o marcou como emp
 Se escolles **Empezado** ou se a estación xa o marcou así, verás que a cociña xa empezou a preparalo.
 Consúltao coa cociña. Escolle **A cociña pode cambialo** para abrir **Cambia o prato**. Aquí o prato
 conserva o prezo ao que se vendeu. Fai o cambio e preme **Cambia o prato** para envialo á estación.
-Tamén podes escoller **Cancélao…** para abrir o [panel **Cancela**](table-service.md#cancel-sent-dish).
+Tamén podes escoller **Cancela o prato** para abrir o [panel **Cancela**](table-service.md#cancel-sent-dish).
 Se unha fila agrupa varios pratos iguais, cambian todos xuntos. Para retirar da conta un ou varios
-pratos enviados, usa **Cancela…**, que abre o mesmo panel.
+pratos enviados, usa **Cancela o prato**, que abre o mesmo panel.
 
 Se queres desactivar a lista e conservar as ligazóns cos produtos, escolle **Desactiva** na xanela
 de confirmación. Para volver usala, acende o interruptor **Activa** no editor e garda a lista.

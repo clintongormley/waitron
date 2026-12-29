@@ -50,10 +50,6 @@ import {
   madridWithPeriodChanges,
   type MadridPeriodChange,
 } from "./testing/madrid-period-changes.js";
-import {
-  madridWithRenamedColumns,
-  type MadridColumnRenames,
-} from "./testing/madrid-renamed-columns.js";
 
 const unitNames: Record<string, Record<string, string>> = STARTER_UNIT_NAMES;
 /** The capture has a built-in unit's words in the venue's languages only; setup seeds them in all. */
@@ -426,7 +422,7 @@ const DROPPED_COLUMNS: MadridColumnDrops = {
   device_profile_admission_roles: ["role"],
   nodes: ["location_id"],
   adjustment_reasons: ["apply_roles", "approver_roles"],
-  adjustments: ["comped_extras"],
+  adjustments: ["comped_extras", "refund_handoff", "refund_value"],
   devices: ["location_id", "created_at"],
   working_orders: ["location_id"],
   refunds: ["location_id"],
@@ -459,9 +455,6 @@ const DROPPED_COLUMNS: MadridColumnDrops = {
   convenio_config: ["location_id"],
 };
 
-const RENAMED_COLUMNS: MadridColumnRenames = {
-  adjustment_refunds: { tender_refund_id: "refund_id" },
-};
 /** Tables added after the capture; the seed writes no row to them. */
 const SET_MENU_TABLES = [
   "set_menu_lines",
@@ -514,6 +507,7 @@ const ADDED_TABLES = [
 ];
 const REMOVED_TABLES_WITH_ROWS = ["location_catalogues", "locations", "service_steps"];
 const REMOVED_TABLES = [
+  "adjustment_refunds",
   "service_step_completions",
   "fiscal_certificate_reminders",
   "fiscal_allocations",
@@ -1149,9 +1143,6 @@ for (const locale of ["en", "es"] as const) {
         series.rows[id] = { ...row, id, code: "FR", purpose: "full_corrective", next_number: 1 };
       }
     }
-    expected.before = madridWithRenamedColumns(expected.before, RENAMED_COLUMNS);
-    expected.provisioned = madridWithRenamedColumns(expected.provisioned, RENAMED_COLUMNS);
-    expected.seeded = madridWithRenamedColumns(expected.seeded, RENAMED_COLUMNS);
     const phases = structuredClone(manifest.phases[locale]!);
     for (const phase of ["before", "provisioned", "seeded"] as const) {
       expect(phases[phase]!.invoice_series).toBe(phase === "before" ? 0 : 3);
@@ -2677,16 +2668,37 @@ for (const locale of ["en", "es"] as const) {
       );
       for (const row of Object.values(diningTable.rows)) row.taken_off_at = null;
       const floorZones = expected[phase].tables.floor_zones!;
+      floorZones.columns.find((column) => column.name === "order_start")!.notnull = 1;
       floorZones.columns.splice(
         floorZones.columns.findIndex((column) => column.name === "collection_number") + 1,
         0,
+        { name: "phone_payment", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
+        { name: "approve_every_order", type: "INTEGER", notnull: 0, dflt_value: null, pk: 0 },
         { name: "table_pay_first", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
       );
       for (const row of Object.values(floorZones.rows)) {
+        row.phone_payment = null;
+        row.approve_every_order = null;
         row.table_pay_first = 0;
         if (phase === "provisioned") row.order_start = "counter";
       }
       const department = expected[phase].tables.departments!;
+      department.columns.splice(
+        department.columns.findIndex((column) => column.name === "late_send_needs_manager"),
+        0,
+        { name: "phone_orders", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+        { name: "phone_payment", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+        { name: "approve_every_order", type: "INTEGER", notnull: 1, dflt_value: "false", pk: 0 },
+        { name: "approval_dishes", type: "INTEGER", notnull: 1, dflt_value: "40", pk: 0 },
+        { name: "approval_cents", type: "INTEGER", notnull: 1, dflt_value: "40000", pk: 0 },
+      );
+      for (const row of Object.values(department.rows)) {
+        row.phone_orders = 0;
+        row.phone_payment = 0;
+        row.approve_every_order = 0;
+        row.approval_dishes = 40;
+        row.approval_cents = 40000;
+      }
       const policyColumns = department.columns.splice(-7);
       department.columns.splice(
         department.columns.findIndex((column) => column.name === "release_reminder_minutes"),
@@ -2844,16 +2856,6 @@ for (const locale of ["en", "es"] as const) {
       expected[phase].tables.floor_zones!.foreignKeys = expected[phase].tables
         .floor_zones!.foreignKeys.reverse()
         .map((key, id) => ({ ...key, id }));
-      expected[phase].tables.floor_zones!.foreignKeys.push({
-        id: 2,
-        seq: 0,
-        table: "devices",
-        from: "order_device_id",
-        to: "id",
-        on_update: "NO ACTION",
-        on_delete: "NO ACTION",
-        match: "NONE",
-      });
       const stations = expected[phase].tables.kitchen_stations!;
       stations.columns.push({
         name: "when_closed_sends_to_station_id",
@@ -3513,8 +3515,9 @@ for (const locale of ["en", "es"] as const) {
           ["order_code_hash", "calling_at", "on_my_way_at"],
           null,
         ],
-        ["floor_zones", "today_business_day", ["table_ordering"], "off"],
-        ["floor_zones", "table_ordering", ["order_device_id"], null],
+        ["floor_zones", "today_business_day", ["table_ordering"], null],
+        ["floor_zones", "table_ordering", ["order_device_ids"], null],
+        ["departments", "phone_orders", ["order_device_ids"], null],
         ["parties", "bill_requested_at", ["sat_down_at", "allergy_job_at"], null],
         ["parties", "allergy_answer", ["table_joins"], null],
         ["party_tables", "joined_at", ["join_number"], 0],
@@ -3529,7 +3532,7 @@ for (const locale of ["en", "es"] as const) {
             name,
             type: value === 0 ? "INTEGER" : "TEXT",
             notnull: value === null ? 0 : 1,
-            dflt_value: value === "off" ? "'off'" : value === 0 ? "0" : null,
+            dflt_value: value === 0 ? "0" : null,
             pk: 0,
           })),
         );
@@ -3557,6 +3560,9 @@ for (const locale of ["en", "es"] as const) {
         );
         for (const row of Object.values(rows)) row[name] = 0;
       }
+      expected[phase] = madridWithDroppedColumns(expected[phase], {
+        floor_zones: ["display_order"],
+      });
       if (phase === "seeded") {
         const periods = madridWithPeriodChanges(expected.seeded, PERIOD_CHANGES[locale]);
         expected.seeded = periods.semantics;
@@ -3666,7 +3672,6 @@ for (const locale of ["en", "es"] as const) {
           department_id: departmentKeys[0]!,
           order_start: null,
           is_counter_default: 0,
-          display_order: 5,
         };
         Object.assign(counter, {
           today_business_day: null,
@@ -3678,9 +3683,7 @@ for (const locale of ["en", "es"] as const) {
         const departments = beforeOffers.tables.departments!.rows;
         for (const zone of Object.values(zones)) {
           zone.order_start ??= departments[String(zone.department_id)]!.order_start;
-          zone.display_order = 0;
         }
-        departments[departmentKeys[0]!]!.order_start = "counter";
         beforeOffers.tables.floor_zones!.rows = byName(zones);
         const moved = new Map<unknown, string>();
         const [diningWord, terraceWord, barWord] =
@@ -3740,13 +3743,17 @@ for (const locale of ["en", "es"] as const) {
         }
         phases.seeded!.floor_zones! += 1;
         const { semantics, added, removed } = madridWithSharedOffers(
-          beforeOffers,
+          madridWithDroppedColumns(beforeOffers, { departments: ["order_start"] }),
           historicalSeeded,
           declared,
         );
         expected.seeded = semantics;
         for (const [name, count] of Object.entries(added)) phases.seeded![name]! += count;
         for (const [name, count] of Object.entries(removed)) phases.seeded![name]! -= count;
+      } else {
+        expected[phase] = madridWithDroppedColumns(expected[phase], {
+          departments: ["order_start"],
+        });
       }
       expected[phase] = madridWithRenamedTables(expected[phase], { catalogues: "menus" });
       expected[phase] = madridWithDroppedColumns(expected[phase], {

@@ -956,9 +956,9 @@ export class TableOrderSentDishes {
                   data-sent-change-void
                   ?disabled=${disabled}
                   @click=${() =>
-                    // A below-minimum total cannot be saved, so Cancel… skips the draft prompt.
+                    // A below-minimum total cannot be saved, so Cancel dish skips the draft prompt.
                     this.#actOnSentLine(pending, "void-kitchen-started", true)}
-                  >${t("table.void_line")}</wt-button
+                  >${t("cancel.one")}</wt-button
                 ></till-modifier-picker
               >`,
             )
@@ -986,7 +986,7 @@ export class TableOrderSentDishes {
           >${t("table.submitted_close")}</wt-button
         >
         ${seed === undefined ? nothing : html`<wt-button data-sent-change variant=${changeReady ? "primary" : "secondary"} ?disabled=${!changeReady} @click=${() => this.#host.renderRoot.querySelector<TillModifierPicker>("[data-sent-change-fields]")?.confirm()}>${t("table.change_dish")}</wt-button>`}
-        ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}>${t("table.void_line")}</wt-button>` : nothing}
+        ${refusedVoid ? html`<wt-button variant="secondary" data-sent-change-refused-void ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "void-kitchen-started")}>${t("cancel.one")}</wt-button>` : nothing}
         ${refusedComp ? html`<wt-button variant="secondary" data-sent-change-refused-comp ?disabled=${disabled} @click=${() => this.#actOnSentLine(pending, "comp")}>${t("comp.title")}</wt-button>` : nothing}
       </wt-form-actions>
     </wt-dialog>`;

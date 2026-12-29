@@ -9,6 +9,10 @@ export const SERVER_BOOT_KEEPS = {
     reason: "uses Veri*Factu record fixtures, submission columns and the pending state",
     findings: 14,
   },
+  "apps/server/src/boot.practice-certificate.test.ts": {
+    reason: VERIFACTU_NAMES,
+    findings: 5,
+  },
   "apps/server/src/boot.promote-endpoint.test.ts": {
     reason: VERIFACTU_NAMES,
     findings: 4,

@@ -317,8 +317,8 @@ async function monthVenue() {
         weekday,
         slots: [{ periodId, startsAt, endsAt }],
       }));
-    const zone = async (name: string, displayOrder: number, departmentId: string) => {
-      const row = await seedZone(tx, { name, displayOrder });
+    const zone = async (name: string, departmentId: string) => {
+      const row = await seedZone(tx, { name });
       await configureZone(tx, { zoneId: row!.id, departmentId });
       return row!.id;
     };
@@ -338,9 +338,9 @@ async function monthVenue() {
       seasonId: seasons.Winter,
     });
     await replaceMenuWeek(tx, barDepartment, everyDay(barLunch, "13:00", "15:00"), AT, 1);
-    const terrace = await zone("Terrace", 1, diningDepartment);
-    const bar = await zone("Bar", 2, diningDepartment);
-    const counter = await zone("Counter", 3, barDepartment);
+    const terrace = await zone("Terrace", diningDepartment);
+    const bar = await zone("Bar", diningDepartment);
+    const counter = await zone("Counter", barDepartment);
     await replaceZoneClosedWeek(
       tx,
       terrace,
@@ -916,7 +916,7 @@ describe("a past day's range around a start change", () => {
         AFTER_RETURN,
         2,
       );
-      const zone = await seedZone(tx, { name: "Terrace", displayOrder: 1 });
+      const zone = await seedZone(tx, { name: "Terrace" });
       await configureZone(tx, { zoneId: zone!.id, departmentId: diningDepartment });
       await replaceZoneClosedWeek(
         tx,

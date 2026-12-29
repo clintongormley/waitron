@@ -1,3 +1,4 @@
+import { effectiveTableOrdering } from "@waitron/venue-service";
 import { guestCancelledDishes } from "./collection-view.js";
 import { canPayPrintedBill, hasOriginalPrint } from "./guest-payment.js";
 import { approvalTables } from "./guest-approval.js";
@@ -23,6 +24,7 @@ import {
   tableInService,
   diningTables,
   parties,
+  departments,
   floorZones,
   tableMerges,
   type Transaction,
@@ -88,7 +90,7 @@ export async function tableServiceHeader(
       comingAt: diningTables.onMyWayAt,
       place: floorZones.id,
       area: floorZones.name,
-      mode: floorZones.tableOrdering,
+      mode: effectiveTableOrdering,
       label: diningTables.label,
       today: diningTables.todayName,
       group: tableMerges.name,
@@ -96,6 +98,7 @@ export async function tableServiceHeader(
     })
     .from(diningTables)
     .innerJoin(floorZones, eq(floorZones.id, diningTables.zoneId))
+    .innerJoin(departments, eq(departments.id, floorZones.departmentId))
     .leftJoin(parties, visit.partyId === null ? sql`false` : eq(parties.id, visit.partyId))
     .leftJoin(tableMerges, eq(tableMerges.id, diningTables.mergeId))
     .where(eq(diningTables.id, visit.tableId));
@@ -197,7 +200,7 @@ export async function guestBillBalance(
   const balance = await readBillBalance(tx, billId, { now, showTimeZone: true });
   const { total, received, reserved, outstanding, payments, status, saleId, cancelled } = balance;
 
-  const { history, credits, removed } = await guestHistory(tx, balance, { phoneId });
+  const { history, credits } = await guestHistory(tx, balance, { phoneId });
   const details = await guestCourses(
     tx,
     billId,
@@ -214,7 +217,6 @@ export async function guestBillBalance(
     language,
     phoneId,
     credits,
-    removed,
   );
   if (phoneId) {
     const pending = await tx
@@ -284,12 +286,11 @@ async function guestCourses(
   language?: string,
   phoneId?: string,
   credits?: ReadonlyMap<string, number>,
-  removed?: Awaited<ReturnType<typeof guestHistory>>["removed"],
 ) {
   const guest = await readGuestLanguage(tx, language);
   const { locale, languages, fallback } = guest;
   const lines = await readBillLines(tx, billId, locale, phoneId, languages.defaultLanguage);
-  const cancelledDishes = await guestCancelledDishes(tx, billId, guest, { lines, removed });
+  const cancelledDishes = await guestCancelledDishes(tx, billId, guest, { lines });
   const history = cancelledDishes.length ? { cancelledDishes } : {};
   if (!lines.length) return { ...history, courses: [], setMenus: [], discount: "0.00" };
   const { setMenus: sets, setMenuCopies } = (await readBillsSetMenus(tx, [billId], "recorded")).get(
@@ -345,7 +346,7 @@ async function guestCourses(
       const free = decimalToCents(amount) === 0;
       if (setMenu && !free) chargedSets.add(setMenu);
       const cancelled = stringToThousandths(line.cancelledQuantity ?? "0");
-      const off = free ? cancelled : (removed?.get(line.id)?.quantity ?? 0) * 1000;
+      const off = free ? cancelled : 0;
       const quantity = (stringToThousandths(line.quantity) - off) / 1000;
       return {
         ...line,

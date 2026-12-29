@@ -24,8 +24,11 @@ to open its filing case. AEAT's own words, its fingerprint and the installation 
 
 **Sending progress** counts the box's records by where they are: waiting, sending, accepted,
 accepted with errors, refused or set aside. **Oldest waiting** and **Last accepted** show
-whether records are still going out. To try waiting records again without waiting for the box's
-pause, use **Retry now** on [Box status](box-status.md#retry-now).
+whether records are still going out. **Refused** leaves out an invoice once it has been put right
+or sent again. To try waiting records again without waiting for the box's pause, use **Retry now**
+on [Box status](box-status.md#retry-now).
+
+In Demo and Preparation, practice sales are never sent to the tax agency. The report counts them as accepted, and **Last accepted** shows the time of the newest record. An invoice with a warning may say **Practice: shown as accepted.**
 
 If the page says nothing can be sent until the tax agency's certificate is installed, install it in
 **Venue settings → Business**.
@@ -78,6 +81,10 @@ invoice again. Use **Change customer** on the till instead.
 When AEAT answers with a technical error of its own, no case opens and there is nothing to do: the box
 sends the record again by itself.
 
+When two or more invoices that offer **Send again** were refused with the same code, a line above the
+list says how many, with one button, for example **Send 200 again**. An administrator presses it,
+then again in the window, to send them all.
+
 When AEAT refuses a receipt already cancelled in Waitron, its case stays open beside a
 **Cancellation set aside** case, and Fiscal filing offers no fix for either.
 
@@ -101,6 +108,8 @@ A warning leaves the list once its alert is marked handled in the bell or on the
 The export carries every open warning, not only those on screen.
 
 ## Export the cases {#export}
+
+In a practice export, the totals count records as accepted. Individual cases and warnings keep the saved sending status.
 
 **Export these cases for your tax adviser** reads the box again and downloads one file with every
 open case, not only the 200 on screen, together with the rest of the page.

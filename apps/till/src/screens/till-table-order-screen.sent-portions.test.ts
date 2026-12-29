@@ -174,7 +174,7 @@ const s = (el: TillTableOrderScreen, selector: string) =>
     .shadowRoot!.querySelector<HTMLElement>(selector)!;
 const facts = (el: TillTableOrderScreen) =>
   sentFacts(el.shadowRoot!.querySelector<TillSentOrders>("till-sent-orders")!);
-/** Taps `action`'s Cancel… or Discount… in the open row's ⋮ sheet and then its served part. */
+/** Taps `action`'s Cancel dish or Discount… in the open row's ⋮ sheet and then its served part. */
 async function servedPart(el: TillTableOrderScreen, action: "void" | "comp") {
   await userEvent.click(s(el, `[data-sent-line-${action}]`));
   await el.updateComplete;
@@ -311,7 +311,7 @@ it("Fire on the course heading sends the selected group", async () => {
   expect(events).toEqual([{ groupId: "g3" }]);
 });
 
-it("A803 portion grouping: Cancel… on a grouped row names every member", async () => {
+it("A803 portion grouping: Cancel dish on a grouped row names every member", async () => {
   const el = await openGrouped("fired", {}, 3);
   const events = capture(el, "cancel-item");
   await openMore(el);
@@ -580,7 +580,7 @@ it("A803 portion grouping: a part-served row's Not served sends nothing once its
 });
 
 it.each(["open", "settled"] as const)(
-  "A803 portion grouping: Cancel… on a part-served row of a %s bill names only the portions left",
+  "A803 portion grouping: Cancel dish on a part-served row of a %s bill names only the portions left",
   async (status) => {
     const el = await openPartServed({ bills: [{ ...bill, status }] });
     const events = capture(el, "cancel-item");
@@ -649,7 +649,7 @@ it("A803 portion grouping: two served portions of a part-served row are voided a
   ]);
 });
 
-it("A803 portion grouping: a paid part-served row offers no Cancel… or Discount… of its served portion", async () => {
+it("A803 portion grouping: a paid part-served row offers no Cancel dish or Discount… of its served portion", async () => {
   const el = await openPartServed({ bills: [{ ...bill, status: "settled" }] });
   await openMore(el);
   expect(s(el, "[data-sent-line-void]")).not.toBeNull();
@@ -659,7 +659,7 @@ it("A803 portion grouping: a paid part-served row offers no Cancel… or Discoun
 });
 
 it.each(["paid", "another dish"] as const)(
-  "A803 portion grouping: a retained served Cancel… or Discount… sends nothing once %s",
+  "A803 portion grouping: a retained served Cancel dish or Discount… sends nothing once %s",
   async (change) => {
     for (const action of ["void", "comp"] as const) {
       const el = await openPartServed();
@@ -984,7 +984,7 @@ it("a retained which-part answer sends nothing once the sheet has closed", async
 });
 
 it.each([
-  ["void", "table.void_line"],
+  ["void", "cancel.one"],
   ["comp", "comp.title"],
 ] as const)(
   "the which-part step under %s… is headed by a Back to the dish's actions, first in tab order",

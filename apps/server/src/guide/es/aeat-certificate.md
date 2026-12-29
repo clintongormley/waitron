@@ -1,7 +1,7 @@
 # Elige un certificado que la configuración pueda usar
 
 Para un local español en modo real, elige tu archivo de certificado `.pfx` o `.p12` e introduce la
-contraseña que usaste al exportarlo. Demo y Preparación no piden este certificado.
+contraseña que usaste al exportarlo. La configuración no lo pide en Demo ni en Preparación.
 
 ## Revisa los datos del local {#venue-details}
 
@@ -34,19 +34,21 @@ nuevo**.
 Si se rechaza el certificado al terminar una configuración interrumpida, corrígelo primero. Después
 se te pedirá que confirmes de nuevo que eres quien inició la configuración antes de continuar.
 
-Si el servidor no pudo comprobar el certificado, pulsa **Siguiente** de nuevo en la configuración o **Guardar** de nuevo en el diálogo de sustitución. Si la comprobación no consigue terminar tras varios intentos, exporta de nuevo el certificado con cifrado moderno o elige otro archivo.
+Si el servidor no pudo comprobar el certificado, pulsa **Siguiente** de nuevo en la configuración o **Guardar** de nuevo en la ventana del certificado. Si la comprobación no consigue terminar tras varios intentos, exporta de nuevo el certificado con cifrado moderno o elige otro archivo.
 
 Si la configuración se detiene durante la activación, sigue [los pasos de recuperación](backup-recovery.md#interrupted-setup).
 
 ## Repite una comprobación en Ajustes del local {#dashboard-check}
 
-Abre **Ajustes del local → Negocio** para sustituir el certificado. Si se te pide al instalarlo, [confirma tu identidad](staff.md#account-access).
+Abre **Ajustes del local → Negocio** para instalar o sustituir el certificado. Si se te pide al instalarlo, [confirma tu identidad](staff.md#account-access).
 
-Si no se cargan los datos del certificado tras sustituirlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
+En un servidor de preparación puedes instalarlo cuando quieras; las ventas de práctica nunca se envían a la AEAT.
+
+Si no se cargan los datos del certificado tras instalarlo, pulsa **Reintentar** para consultar el certificado guardado sin volver a instalarlo.
 
 Si al sustituir un certificado aparece un error HTTP o un fallo inesperado en la comprobación,
-el certificado actual sigue instalado. Comprueba la conexión a internet o elige otro archivo en el
-diálogo. Pulsa **Guardar** para repetir la comprobación. Pulsa
+el certificado actual sigue instalado. Comprueba la conexión a internet o elige otro archivo en la
+ventana del certificado. Pulsa **Guardar** para repetir la comprobación. Pulsa
 **Cancelar** para parar sin sustituir el certificado actual. El código HTTP por sí solo no indica si esperar ayudará.
 
 Si la ficha del certificado dice que la AEAT no aceptó el certificado, los registros fiscales
@@ -55,9 +57,10 @@ esperan. Instala un certificado nuevo.
 ## Averigua qué ha observado una comprobación {#diagnosis}
 
 Si repetir Guardar no explica el fallo, abre **Diagnosticar conexión** desde la ficha del certificado
-en **Ajustes del local → Negocio** o desde una sustitución rechazada. Abrir el panel no envía ninguna consulta.
+en **Ajustes del local → Negocio** o después de que se rechace un certificado. Abrir el panel no envía ninguna consulta.
 Separa **Observado**, **Causa** y **Opciones**: un código HTTP o una conexión cerrada
-no determinan por sí solos por qué ha fallado la solicitud.
+no determinan por sí solos por qué ha fallado la solicitud. Si la comprobación encuentra qué le pasa
+al archivo, el panel lo dice y no muestra **Causa**.
 
 ## Elige qué vas a inspeccionar {#diagnosis-source}
 
@@ -65,11 +68,12 @@ Elige **Certificado instalado** para inspeccionar el archivo del certificado gua
 o **Sustitución elegida, sin instalar** para el archivo y la contraseña que elijas aquí.
 Pulsa **Usar este certificado** y luego **Volver a leer**. Esta acción comprueba el archivo del certificado elegido
 localmente, sin enviar una consulta de red. No sustituye tu archivo por el certificado instalado.
+Si no hay ningún certificado instalado, el panel pide directamente el archivo y su contraseña.
 
 El **Registro de instalación guardado** describe una instalación anterior. Su tipo y su fecha no
 son datos actuales verificados hasta que el panel indique que el archivo del certificado coincide con ese
-registro. Tras una inspección local satisfactoria, puedes ver el entorno configurado, la etiqueta
-del destino y el tipo de archivo del certificado.
+registro. Tras una inspección local satisfactoria, puedes ver el entorno configurado, el destino
+y el tipo de archivo del certificado.
 
 ## Identifícate al realizar la acción {#diagnosis-authority}
 
@@ -101,7 +105,7 @@ Vuelve a abrir el diagnóstico, pulsa **Usar este certificado** e inspecciona an
 certificado instalado y los registros fiscales. **Copiar datos observados** copia un resumen limitado
 del diagnóstico cuando lo eliges; excluye el archivo, la contraseña y los datos de identidad del certificado.
 
-Usa **Sustituir certificado** o **Cambiar archivo** para volver al editor separado.
-Solo **Guardar**, en ese editor, puede instalar una sustitución tras realizar sus propias comprobaciones.
+Usa **Instalar certificado**, **Sustituir certificado** o **Cambiar archivo** para volver al editor separado.
+Solo **Guardar**, en ese editor, puede instalar un certificado tras realizar sus propias comprobaciones.
 Este panel no repara la configuración de red del servidor ni un rechazo externo persistente.
 Su evidencia te ayuda a elegir el siguiente paso, pero otra comprobación idéntica no es una reparación.

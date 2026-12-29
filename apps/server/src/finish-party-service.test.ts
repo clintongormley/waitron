@@ -548,9 +548,10 @@ describe("finishing paid food service", () => {
     expect(JSON.stringify(after.commands)).not.toContain(`"${PINS.manager}"`);
   });
 
-  it("records no refund handoff for the dishes it takes off", async () => {
+  it("takes all three portions off without refunding the payment or recording the unused PIN holder", async () => {
     await letTheTillPrintReceipts({ db: venue.db, deviceId: venue.deviceId });
     const p = await fixture(true, "hold", false, false, "portions");
+    const before = await venue.db.select().from(refunds).orderBy(refunds.id);
     const body = await confirm(p);
     const answer = await post(
       p,
@@ -563,7 +564,10 @@ describe("finishing paid food service", () => {
     );
     expect(answer.status, JSON.stringify(answer.body)).toBe(200);
     const rows = (await snapshot(p)).adjustments.filter((row) => row.workingOrderId === p.billId);
-    expect(rows.filter((row) => row.refundHandoff)).toEqual([]);
+    expect(rows).toHaveLength(3);
+    for (const row of rows)
+      expect(row).toMatchObject({ action: "cancel", chargeKept: false, approvedBy: null });
+    expect(await venue.db.select().from(refunds).orderBy(refunds.id)).toEqual(before);
   });
 
   it("names the reopened bill's overpaid amount and keeps the charge of a dish not ticked", async () => {
@@ -598,7 +602,7 @@ describe("finishing paid food service", () => {
         reduction: 2400,
       }),
     ]);
-    expect(water).toMatchObject({ chargeKept: true, refundHandoff: false, approvedBy: null });
+    expect(water).toMatchObject({ chargeKept: true, reduction: 0, approvedBy: null });
     expect(await post(p, body)).toEqual(answer);
   });
 
@@ -977,7 +981,7 @@ describe("A773 requested lifecycle", () => {
       (row) => row.workingOrderId === p.billId && row.action === "cancel",
     );
     expect(cancels).toHaveLength(4);
-    for (const row of cancels) expect(row).toMatchObject({ reduction: 0, refundHandoff: false });
+    for (const row of cancels) expect(row).toMatchObject({ reduction: 0, chargeKept: true });
     // Matched by line position; ids and times differ between the two parties.
     const byPosition = (rows: typeof cancels, lines: Fixture["lines"]) =>
       lines.map((line) => {

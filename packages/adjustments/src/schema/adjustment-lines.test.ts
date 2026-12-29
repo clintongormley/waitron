@@ -61,8 +61,6 @@ async function discount(): Promise<string> {
       note: null,
       chargeKept: true,
       preparationStarted: false,
-      refundHandoff: false,
-      refundValue: null,
     }),
   );
 }

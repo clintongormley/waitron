@@ -2,7 +2,7 @@ import { setPhonePaymentForTest } from "./testing/payment-settings.js";
 import { Hono } from "hono";
 import { eq } from "drizzle-orm";
 import { beforeEach, expect, it, vi } from "vitest";
-import { floorZones } from "@waitron/db";
+import { departments, floorZones } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { hashPin, loginWithPin } from "@waitron/identity";
 import { seedPersons } from "@waitron/identity/test/person-rows.js";
@@ -13,6 +13,7 @@ import { mountTillApi } from "./till-api.js";
 import { SESSION_COOKIE } from "./till-session.js";
 import { deviceCookieForTest } from "./testing/enrol.js";
 import {
+  departmentOf,
   inTx,
   orderForParty,
   pay,
@@ -188,6 +189,28 @@ it("withholds the bill code when a pay-first room can only show the menu", async
   mountTill({ takesOnlinePayments: false });
   expect.soft(await rooms()).toEqual([]);
   expect(await (await ask(partyId, billId)).json()).toEqual(refused);
+  mountTill();
+  await v.db
+    .update(floorZones)
+    .set({ phonePayment: false })
+    .where(eq(floorZones.id, v.tables.zoneId));
+  expect(await rooms()).toEqual([]);
+  expect(await (await ask(partyId, billId)).json()).toEqual(refused);
+});
+
+it("offers bill codes and issues links for rooms inheriting department ordering", async () => {
+  const { zoneId } = v.tables;
+  const { partyId, tabId } = await seat(v, await v.table("Window"));
+  await orderForParty(v, partyId, ["Burger"], tabId);
+  expect(await (await ask(partyId, tabId)).json()).toEqual(refused);
+  await v.db
+    .update(departments)
+    .set({ phoneOrders: true })
+    .where(eq(departments.id, await departmentOf(v, zoneId)));
+  expect(await rooms()).toContainEqual(
+    expect.objectContaining({ id: zoneId, showsBillCodes: true }),
+  );
+  expect((await ask(partyId, tabId)).status).toBe(200);
 });
 
 it("marks a room only while its table ordering is on and the restaurant has its online address", async () => {

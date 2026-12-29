@@ -1,5 +1,11 @@
 import { clearLoneCounterOverrides } from "./operations-service-zones.js";
-import { refuseZoneRow, saveDepartmentZones } from "./department-routes.js";
+import {
+  phoneSettings,
+  zonePhoneSettings,
+  departmentSettingsModel,
+  refuseZoneRow,
+  saveDepartmentZones,
+} from "./department-routes.js";
 import {
   collectionDepartments,
   readCollectionManagement,
@@ -195,9 +201,11 @@ function zoneSettingsBody(body: Record<string, unknown>) {
     throw new AppError("management.request_invalid", { field: "tablePayFirst" });
   return {
     ...(tablePayFirst === undefined ? {} : { tablePayFirst }),
-    orderStart: requireSalePolicyField("orderStart", body.orderStart, true) as NonNullable<
-      ZoneServiceSettingsInput["orderStart"]
-    >,
+    orderStart: requireSalePolicyField(
+      "orderStart",
+      body.orderStart,
+      true,
+    ) as ZoneServiceSettingsInput["orderStart"],
     paidWhen: requireSalePolicyField(
       "paidWhen",
       body.paidWhen,
@@ -216,8 +224,20 @@ function departmentZones(value: unknown) {
   return value.map((row, zoneIndex) => {
     try {
       if (!isRecord(row)) throw new AppError("management.request_invalid", { field: "zones" });
-      onlyKeys(row, ["id", "name", "orderStart", "paidWhen", "collectionNumber", "tablePayFirst"]);
+      onlyKeys(row, [
+        "id",
+        "name",
+        "orderStart",
+        "paidWhen",
+        "collectionNumber",
+        "tablePayFirst",
+        "tableOrdering",
+        "phonePayment",
+        "orderDeviceIds",
+        "approveEveryOrder",
+      ]);
       return {
+        ...zonePhoneSettings(row),
         ...(row.id === undefined ? {} : { id: requireBodyUuid(row.id, "zoneId") }),
         name: requireName(row.name, "name"),
         ...zoneSettingsBody(row),
@@ -409,20 +429,8 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
       });
 
     const readModel = async (tx: Transaction) => ({
-      warningMinutesByDepartment: Object.fromEntries(
-        (
-          await tx
-            .select({
-              id: departments.id,
-              noOrderWarnMinutes: departments.noOrderWarnMinutes,
-              quietWarnMinutes: departments.quietWarnMinutes,
-            })
-            .from(departments)
-            .where(eq(departments.active, true))
-        ).map(({ id, ...minutes }) => [id, minutes]),
-      ),
+      ...(await departmentSettingsModel(tx)),
       departments: (await listDepartments(tx)).filter((department) => department.active),
-      zones: await listServiceZones(tx, { withActiveFlag: true }),
       collectionZoneIds: (await collectionDepartments(tx)).map(({ id }) => id),
       salePolicies: await listSalePolicies(tx),
       readiness: [
@@ -694,6 +702,12 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           "estimatedMargin",
           "noOrderWarnMinutes",
           "quietWarnMinutes",
+          "phoneOrders",
+          "phonePayment",
+          "orderDeviceIds",
+          "approveEveryOrder",
+          "approvalDishes",
+          "approvalCents",
           "zones",
         ]);
         if (body.needsClearing !== undefined && typeof body.needsClearing !== "boolean")
@@ -704,6 +718,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         )
           throw new AppError("management.request_invalid", { field: "lateSendNeedsManager" });
         const input: DepartmentEditInput = {
+          ...phoneSettings(body),
           name: requireName(body.name, "name"),
           tradingName: requireName(body.tradingName, "tradingName"),
           paidWhen: requireSalePolicyField(
@@ -753,14 +768,16 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
           input[field] = value;
         }
         const result = await gated(sessionId, async (tx) => {
-          await saveDepartmentEditSettings(tx, departmentId, input);
-          if (body.zones !== undefined)
-            await saveDepartmentZones(
-              tx,
-              departmentId,
-              departmentZones(body.zones),
-              ctx.phonePaymentAvailable,
-            );
+          const change = await saveDepartmentEditSettings(tx, departmentId, input);
+          await saveDepartmentZones(
+            tx,
+            departmentId,
+            body.zones === undefined ? [] : departmentZones(body.zones),
+            change.enabling,
+            change.paymentChanged,
+            ctx.phonePaymentAvailable,
+            change.addedTills,
+          );
           return readModel(tx);
         });
         return c.json(result);
@@ -768,7 +785,9 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
     );
 
     app.get("/management-api/venue-service/table-ordering", (c) =>
-      run(c, log, async () => c.json(await gated(requireManagementSession(c), tableOrderingAreas))),
+      run(c, log, async () =>
+        c.json(await gated(requireManagementSession(c), (tx) => tableOrderingAreas(tx))),
+      ),
     );
 
     app.put("/management-api/venue-service/table-ordering/:zoneId", (c) =>
@@ -956,7 +975,7 @@ export const VENUE_SERVICE_ROUTES: ModuleRoutes = {
         onlyKeys(body, ["departmentId"]);
         await gated(sessionId, async (tx) => {
           const departmentId = requireBodyUuid(body.departmentId, "departmentId");
-          await configureZone(tx, { zoneId, departmentId });
+          await configureZone(tx, { zoneId, departmentId }, ctx.phonePaymentAvailable);
         });
         return c.body(null, 204);
       }),

@@ -8,7 +8,7 @@ Si Ventas pierde la conexión con el servidor, pulsa **Reintentar** una vez para
 
 **Pagado de más** se abre en **Sin resolver** y muestra todas las cuentas pendientes, independientemente de las fechas que elijas. En **Estado**, elige **Dejado de propina** para ver quién dejó el importe de más como propina y cuánto queda tras las devoluciones en las cuentas de los días seleccionados. Elige **Todos** para ver ambos grupos con totales separados.
 
-Abre una cuenta cerrada de esa lista para dejar todo el importe pagado de más como propina o devolver una parte o todo en efectivo, a una tarjeta o fuera de Waitron. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. Una cuenta abierta se resuelve en **Cuentas** en una caja.
+Abre una cuenta cerrada de esa lista para dejar el importe pagado de más como propina o devolver una parte o todo en efectivo, a una tarjeta o fuera de Waitron. Haz la devolución a una tarjeta cada vez. Si usaste un datáfono independiente, haz la devolución en ese datáfono antes de confirmarla aquí. **Devolver** también abarca los pagos con su propio ticket o factura, como el de una reserva, y el documento corregido se imprime o se envía por correo, o aparece en **Avisos** cuando no se puede hacer ninguna de las dos cosas; de propina solo se puede dejar el resto. Para devolver todo el importe al cliente de la reserva, elige **Reabrir cuenta** en una caja antes de pulsar **Devolver**. Una cuenta abierta se resuelve en **Cuentas** en una caja.
 
 En **Origen del efectivo**, comprueba de qué cajón vas a sacar el dinero. El cajón elegido se abre cuando Waitron registra la devolución. Este navegador recuerda el último cajón que usaste. Si el dinero viene de otro sitio, elige **Fuera de Waitron** en vez de **Efectivo**. Waitron solo registra entonces la devolución y no se abre ningún cajón.
 
@@ -43,6 +43,8 @@ los pedidos de hoy y los que siguen sin terminar.
 ## Abre los ajustes de una persona {#open-adjustment-entries}
 
 En **Informe de ajustes**, usa **Por persona** para abrir los ajustes de alguien. Para comparar a dos personas, abre una fila en una pestaña nueva desde el menú del enlace del navegador. Si has elegido **Desde / Hasta**, el enlace abre esas fechas. Pulsa **Cerrar la lista** para cerrar los ajustes y mantener las fechas. Si abres la fila en la misma pestaña, también puedes volver atrás en el navegador.
+
+Para ver cuánto devolviste tras cancelar un plato, abre la cuenta en **Pedidos** y consulta **Pagos**. Una devolución puede incluir varios platos.
 
 El informe cuenta los ajustes de las cuentas abiertas en los días de negocio que elijas. La tasa de cada persona indica qué parte de las ventas que se le atribuyen, antes de los ajustes, se ha descontado con sus ajustes.
 

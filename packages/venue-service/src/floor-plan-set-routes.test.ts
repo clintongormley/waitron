@@ -121,19 +121,15 @@ async function casaMarina() {
       await createServiceZone(tx, {
         name: "Terrace",
         departmentId: restaurant,
-        displayOrder: 2,
       })
     ).id;
     const inside = (
       await createServiceZone(tx, {
         name: "Inside",
         departmentId: restaurant,
-        displayOrder: 1,
       })
     ).id;
-    const counter = (
-      await createServiceZone(tx, { name: "Counter", departmentId: bar, displayOrder: 0 })
-    ).id;
+    const counter = (await createServiceZone(tx, { name: "Counter", departmentId: bar })).id;
     for (const [zoneId, labels] of [
       [inside, ["1", "2", "3"]],
       [terrace, ["T1", "T2"]],

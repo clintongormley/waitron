@@ -9,7 +9,7 @@ tria **Torna-ho a provar** en **Historial de tancaments de calaix** per a tornar
 
 **Pagat de més** s’obre a **Pendent de resoldre** i mostra tots els comptes pendents, siguen quines siguen les dates que tries. A **Estat**, tria **Deixat de propina** per vore qui va deixar l’import de més com a propina i quant en queda després de les devolucions als comptes dels dies seleccionats. Tria **Tots** per vore tots dos grups amb totals separats.
 
-Obri un compte tancat de la llista per a conservar tot l’import pagat de més com a propina o retornar-ne una part o tot en efectiu, a una targeta o fora de Waitron. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací. Un compte obert es resol en **Comptes** en una caixa.
+Obri un compte tancat de la llista per a conservar l’import pagat de més com a propina o retornar-ne una part o tot en efectiu, a una targeta o fora de Waitron. Fes la devolució a una targeta cada vegada. Si vas usar un datàfon independent, fes la devolució en eixe datàfon abans de confirmar-la ací. **Retorna** també inclou els pagaments amb tiquet o factura propis, com el d’una reserva, i el document corregit s’imprimix o s’envia per correu, o apareix en **Avisos** quan no es pot fer cap de les dues coses; com a propina només es pot conservar la resta. Per a retornar tot l’import al client de la reserva, tria **Reobri el compte** en una caixa abans de prémer **Retorna**. Un compte obert es resol en **Comptes** en una caixa.
 
 A **Origen de l’efectiu**, comprova de quin calaix trauràs els diners. El calaix triat s’obri quan Waitron registra la devolució. Este navegador recorda l’últim calaix que vas usar. Si els diners venen d’un altre lloc, tria **Fora de Waitron** en lloc d’**Efectiu**. Waitron només registra llavors la devolució i no s’obri cap calaix.
 
@@ -48,6 +48,8 @@ persones de costat, obri una fila en una pestanya nova des del menú de l’enll
 Si has triat **Des de / Fins a**, l’enllaç s’obri amb estes dates. Tria **Tanca la llista**
 per a tancar els ajustos i conservar les dates. Si obris la fila en la mateixa pestanya, també
 pots tancar els ajustos tornant arrere en el navegador.
+
+Per a veure quant has retornat després de cancel·lar un plat, obri el compte en **Comandes** i consulta **Pagaments**. Una devolució pot incloure diversos plats.
 
 L’informe compta els ajustos dels comptes oberts durant les jornades que tries. La taxa de cada persona indica quina part de les vendes que se li atribuïxen abans dels ajustos s’ha descomptat amb els seus ajustos.
 

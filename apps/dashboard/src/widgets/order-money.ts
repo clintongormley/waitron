@@ -4,6 +4,7 @@ import { css, html, nothing } from "lit";
 import { styleMap } from "lit/directives/style-map.js";
 import {
   addDecimal,
+  sumDecimals,
   stringToCents,
   compareDecimal,
   decimal,
@@ -44,8 +45,8 @@ interface RefundTarget {
 }
 
 export function target(balance: OrderMoney): RefundTarget {
-  const own = ui.overpaidOf(balance);
-  if (own) return { kind: "overpaid", amount: own };
+  const extra = ui.refundableOverpaid(balance);
+  if (extra) return { kind: "overpaid", amount: extra };
   // The cash offer counts every share, less those SumUp returned unless only those are left.
   const total = balance.refundDestinations?.keptTip?.find((o) => o.method === "cash");
   return { kind: "keptTip", amount: total?.maximum ?? "0.00" };
@@ -54,6 +55,17 @@ export function target(balance: OrderMoney): RefundTarget {
 export function changed(before: RefundTarget, balance: OrderMoney | null) {
   const now = balance && target(balance);
   return before.kind !== now?.kind || before.amount !== now.amount;
+}
+
+export function lowerRefund(previous: OrderMoney, balance: OrderMoney) {
+  const before = target(previous);
+  const { kind, amount } = target(balance);
+  const cents = stringToCents(amount);
+  if (kind !== before.kind || cents <= 0 || cents >= stringToCents(before.amount)) return null;
+  const completed = (bill: OrderMoney) =>
+    bill.payments.flatMap((p) => p.refunds.filter((r) => r.state === "completed").map((r) => r.id));
+  const seen = new Set(completed(previous));
+  return completed(balance).some((id) => !seen.has(id)) ? amount : null;
 }
 
 export function stale(request: Settlement, balance: OrderMoney | null) {
@@ -86,6 +98,7 @@ export function refundFields(
     attempted,
     balance.drawers,
     tip,
+    balance,
   );
   const { cash, outside, paymentId } = fields;
   const payment = balance.payments.find((p) => p.id === paymentId);
@@ -97,7 +110,7 @@ export function refundFields(
         if (left <= 0) return false;
         left -= stringToCents(share.amount);
         const part = balance.payments.find((p) => p.id === share.paymentId);
-        return part?.method === "card" || part?.refundNeeds?.inCash === "sale.refund";
+        return part?.method !== "cash" || part.refundNeeds?.inCash === "sale.refund";
       }));
   return {
     ...fields,
@@ -135,12 +148,23 @@ export function refundFields(
 }
 
 export interface CardDraft {
+  typed?: boolean;
   drawer?: string;
   unavailable?: boolean;
   terminal?: boolean;
   confirmed?: boolean;
   paymentId: string;
   amount: string;
+}
+
+export function sameCardDraft(a: CardDraft, b: CardDraft) {
+  return (
+    a.paymentId === b.paymentId &&
+    a.drawer === b.drawer &&
+    ((!a.typed && !b.typed) || a.amount === b.amount) &&
+    !!a.terminal === !!b.terminal &&
+    !!a.confirmed === !!b.confirmed
+  );
 }
 
 export function cardFields(
@@ -156,6 +180,7 @@ export function cardFields(
   attempted = false,
   drawers: NonNullable<OrderMoney["drawers"]> = [],
   keptTip = false,
+  history?: OrderMoney,
 ) {
   const locale = currentLocale();
   const words = billMoneyWords(locale);
@@ -196,6 +221,7 @@ export function cardFields(
   const ways = ui.refundChoices(offers, payments, {
     locale,
     chosen: value.paymentId,
+    history,
     afterCash:
       cash && asksDrawer
         ? ui.cashFrom({
@@ -213,9 +239,14 @@ export function cardFields(
     choose: (offer) => {
       if (offer !== selected) change({ ...value, paymentId: key(offer) });
     },
-    detail: ui.whoseMoney(offers, payments, locale, asked),
+    detail: ui.whoseMoney(payments, locale, asked),
     reason: codeMessage,
   });
+  const received = history?.payments.filter((p) => p.state === "received") ?? [];
+  const tips = sumDecimals(received.map((p) => decimal(p.tip)));
+  const paid = sumDecimals(received.map((p) => ui.moneyPlus(p.applied, p.held ?? "0.00")));
+  const limit = { amount: formatMoney(decimal(overpaid), locale) };
+  const invalid = fill(words["bill_refund.amount_invalid"], limit);
   const { field } = ui.amountField({
     name: "refund",
     label: words["bill_refund.amount"],
@@ -223,15 +254,8 @@ export function cardFields(
     locale,
     value: value.amount,
     disabled: busy,
-    error:
-      valid || !attempted
-        ? ""
-        : value.amount === ""
-          ? ui.EMPTY_REQUIRED
-          : fill(words["bill_refund.amount_invalid"], {
-              amount: formatMoney(decimal(overpaid), locale),
-            }),
-    change: (event) => change({ ...value, amount: event.detail.value }),
+    error: valid || !attempted ? "" : value.amount === "" ? ui.EMPTY_REQUIRED : invalid,
+    change: (event) => change({ ...value, amount: event.detail.value, typed: true }),
   });
   return {
     value,
@@ -250,7 +274,18 @@ export function cardFields(
     manual,
     appliedAmount: amount,
     remainder,
-    body: html`${field}
+    announcement: value.typed && !valid ? invalid : fill(words["give_back.method_limit"], limit),
+    body: html`${
+        history && received.some((p) => p.refunds.some((r) => r.state === "completed"))
+          ? html`<div class="payments" data-refund-payment>
+              <dl class="balance">
+                ${keptTip ? nothing : html`<div>${ui.billTotalPair(words["bill_pay.total"], history.total, locale)}</div>`}
+                <div>${ui.billTotalPair(words["bill_pay.paid"], paid, locale)}</div>
+                ${stringToCents(tips) ? html`<div>${ui.billTotalPair(words["bill_pay.tip"], tips, locale)}</div>` : nothing}
+              </dl>
+            </div>`
+          : nothing
+      }${field}
       <div
         ?data-cash-room=${asksDrawer && !cash}
         style=${styleMap({ "--ways": String(available.length) })}
@@ -274,6 +309,9 @@ export function changedRefund(message: string, close: () => void) {
 
 export const moneyStyles = [
   css`
+    [data-refund-limit] {
+      ${ui.visuallyHiddenStyles}
+    }
     .read-kept > .first-read-notice.inline {
       margin-block-end: var(--wt-space-3);
     }
@@ -342,11 +380,12 @@ export function settlementButtons(
     (o) => o.available && (o.paymentId || o.shares?.length),
   );
   const amount = formatMoney(selected.amount, currentLocale());
+  const own = ui.overpaidOf(balance);
   return html`${available ? html`<wt-button data-refund-card variant="secondary" .disabled=${busy} @click=${refund}>${label("orders.detail.refund_card", { amount })}</wt-button>` : nothing}
   ${
-    selected.kind === "overpaid"
+    own
       ? html`<wt-button data-keep-tip variant="secondary" .disabled=${busy} @click=${keep}
-          >${label("orders.detail.keep_tip", { amount })}</wt-button
+          >${label("orders.detail.keep_tip", { amount: formatMoney(own, currentLocale()) })}</wt-button
         >`
       : nothing
   }`;

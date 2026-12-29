@@ -214,7 +214,7 @@ async function autumnVenue() {
     timeZone: "Europe/Madrid",
     dayCutover: "06:00",
   });
-  const zone = await seedZone(db, { name: "Terrace", displayOrder: 0 });
+  const zone = await seedZone(db, { name: "Terrace" });
   const stored = await db
     .insert(seasons)
     .values([

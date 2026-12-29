@@ -37,11 +37,13 @@ export class SentSelecting implements ReactiveController {
   #scope = "";
   #explain: "move" | "cancel" | false = false;
   #opening = false;
+  #picked(slice: SentSlice) {
+    if (slice.kind === "served" && this.#billStatus === "settled") return false;
+    return slice.kind !== "cancelled_charged" && this.picks.has(slice.row.lineId);
+  }
   foot() {
     const picks = this.picks;
-    const slices = this.slices().filter(
-      (s) => s.kind !== "cancelled_charged" && picks.has(s.row.lineId),
-    );
+    const slices = this.slices().filter((slice) => this.#picked(slice));
     const refusal = this.#refusal(slices);
     const move = () => {
       if (this.#opening || this.picks !== picks) return;
@@ -129,15 +131,19 @@ export class SentSelecting implements ReactiveController {
         aria-label=${fill(t(this.count === 1 ? "cancel.one" : "cancel.many"), { n })}
         .unavailable=${tooMany}
         @click=${cancel}
-        >${fill(t("cancel.count"), { n })}</wt-button
+        >${this.count === 1 ? t("cancel.one") : fill(t("cancel.count"), { n })}</wt-button
       >
-      <wt-button
-        data-selected-station
-        variant="secondary"
-        .unavailable=${Boolean(refusal)}
-        @click=${move}
-        >${t("station.pick")}</wt-button
-      >
+      ${
+        this.#billStatus === "open"
+          ? html`<wt-button
+              data-selected-station
+              variant="secondary"
+              .unavailable=${Boolean(refusal)}
+              @click=${move}
+              >${t("station.pick")}</wt-button
+            >`
+          : nothing
+      }
     </wt-foot-button-bar>`;
   }
 
@@ -173,13 +179,17 @@ export class SentSelecting implements ReactiveController {
     host.addController(this);
   }
 
+  get #billStatus() {
+    return this.host.bills.find((bill) => bill.workingOrderId === this.host.orderId)?.status;
+  }
+
   get available(): boolean {
-    const { party, bills, orderId, currentOrders } = this.host;
+    const { party, currentOrders } = this.host;
     return (
       party !== null &&
       currentOrders !== null &&
       !this.drafting() &&
-      bills.some((bill) => bill.workingOrderId === orderId && bill.status === "open")
+      (this.#billStatus === "open" || this.#billStatus === "settled")
     );
   }
 
@@ -214,7 +224,7 @@ export class SentSelecting implements ReactiveController {
   };
 
   readonly toggle = (ids: string[]): void => {
-    if (!this.available) return;
+    if (!ids.length || !this.available) return;
     const next = new Set(this.picks);
     const remove = ids.every((id) => next.has(id));
     for (const id of ids) {
@@ -227,14 +237,15 @@ export class SentSelecting implements ReactiveController {
   };
 
   hostUpdate(): void {
-    const scope = JSON.stringify([this.host.serviceVisit, this.host.party?.id, this.host.orderId]);
+    const { serviceVisit, party, orderId } = this.host;
+    const scope = JSON.stringify([serviceVisit, party?.id, orderId, this.#billStatus]);
     this.count = 0;
     if (this.active) {
       const live = new Set<string>();
       if (scope === this.#scope && this.available) {
         for (const slice of this.slices()) {
-          const { row, kind } = slice;
-          if (kind === "cancelled_charged" || !this.picks.has(row.lineId)) continue;
+          if (!this.#picked(slice)) continue;
+          const { row } = slice;
           if (hasWholePortions(row) || !live.has(row.lineId)) this.count += portions(slice);
           live.add(row.lineId);
         }

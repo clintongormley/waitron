@@ -496,7 +496,6 @@ describe("a bill sent to the counter waits there until handed over", () => {
       const { id: zoneId } = await createServiceZone(tx, {
         departmentId,
         name: "Atrium pickup counter",
-        displayOrder: 100,
         orderStart: "counter",
       });
       const [profile] = await seedDeviceProfiles(tx, {
@@ -557,28 +556,22 @@ describe("a bill sent to the counter waits there until handed over", () => {
     );
     const [pickup, later, departmentId] = await inTx(venue, async (tx) => {
       const { departmentId } = (await VENUE_SERVICE.findOrderContext(tx, billId))!;
-      const zone = (name: string, displayOrder: number) =>
-        createServiceZone(tx, { departmentId, name, displayOrder, orderStart: "counter" });
-      const retired = await zone("Annex retired pickup", -30);
+      const zone = (name: string) =>
+        createServiceZone(tx, { departmentId, name, orderStart: "counter" });
+      const retired = await zone("Annex retired pickup");
       await tx.update(floorZones).set({ active: false }).where(eq(floorZones.id, retired.id));
       const other = await createDepartment(tx, { name: "Other pickup department" });
       await createServiceZone(tx, {
         departmentId: other.id,
         name: "Annex other counter",
-        displayOrder: -20,
         orderStart: "counter",
       });
       await createServiceZone(tx, {
         departmentId,
         name: "Annex tables before counters",
-        displayOrder: -15,
         orderStart: "table",
       });
-      return [
-        await zone("First pickup", -10),
-        await zone("Later pickup", 10),
-        departmentId,
-      ] as const;
+      return [await zone("First pickup"), await zone("Later pickup"), departmentId] as const;
     });
     const sendFrom = (zoneId: string, path: string, body: Record<string, unknown> = {}) =>
       withZones([zoneId], async () =>
@@ -694,13 +687,11 @@ describe("a bill sent to the counter waits there until handed over", () => {
         departmentId,
         name: "First counter for presented bills",
         orderStart: "counter",
-        displayOrder: -40,
       });
       const chosen = await createServiceZone(tx, {
         departmentId,
         name: "West counter for presented bill",
         orderStart: "counter",
-        displayOrder: 20,
       });
       await moveBill(
         tx,

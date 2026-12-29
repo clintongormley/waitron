@@ -69,12 +69,19 @@ export function mountFilingOverview(
       const limit = c.req.query("cases") === "all" ? null : DEFAULT_FILING_CASE_LIMIT;
       const overview = await withTransaction(ctx.db, async (tx) => {
         await authorizeManager(tx, { managementSessionId, permission: "report.export" });
+        const practice = ctx.fiscalDrain?.practice?.() ? { practice: true as const } : {};
         const read = await readFilingOverview(tx, {
+          ...practice,
           nodeId: ctx.recordGeneration?.nodeId ?? null,
           limit,
         });
         const warnings = await readFilingWarnings(tx, { limit });
-        return { ...read, warnings, today: await boxToday(tx, ctx.recordGeneration, log) };
+        return {
+          ...read,
+          ...practice,
+          warnings,
+          today: await boxToday(tx, ctx.recordGeneration, log),
+        };
       });
       return c.json(
         {

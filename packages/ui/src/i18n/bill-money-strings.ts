@@ -4,12 +4,18 @@ export function billMoneyWords(locale: string) {
     case "es-ES":
       return {
         "tender_refund.failed": "La devolución ha fallado. Este intento no ha devuelto dinero.",
+        "give_back.refunded_card": "{amount} devueltos a la tarjeta {card}",
+        "give_back.refunded_card_any": "{amount} devueltos a la tarjeta",
+        "give_back.refunded_cash": "{amount} devueltos en efectivo",
+        "give_back.refunded_outside": "{amount} devueltos fuera de Waitron",
+        "give_back.refunded_any": "{amount} devueltos",
         "bill_refund.amount": "Importe a devolver",
         "bill_refund.amount_invalid": "El importe debe ser mayor que 0 y de hasta {amount}.",
         "refund.provider_balance_unavailable":
           "El proveedor de pagos aún no puede hacer esta devolución.",
         "give_back.amount": "A devolver",
         "refund_payout.paid_guests": "Pagado por los comensales",
+        "refund_payout.guests": "Comensales",
         "refund_payout.paid_booking": "Pagado por {payer}",
         "bill_refund.record_outside": "Registrar {amount} devueltos",
         "give_back.cash_from": "Origen del efectivo",
@@ -70,6 +76,11 @@ export function billMoneyWords(locale: string) {
     case "ca-ES-valencia":
     case "ca-ES":
       return {
+        "give_back.refunded_card": "Retornat a la targeta {card}: {amount}",
+        "give_back.refunded_card_any": "Retornat a la targeta: {amount}",
+        "give_back.refunded_cash": "Retornat en efectiu: {amount}",
+        "give_back.refunded_outside": "Retornat fora de Waitron: {amount}",
+        "give_back.refunded_any": "Retornat: {amount}",
         "bill_refund.amount": "Import per retornar",
         "bill_refund.amount_invalid": "L’import ha de ser superior a 0 i de fins a {amount}.",
         "refund.provider_balance_unavailable":
@@ -80,6 +91,7 @@ export function billMoneyWords(locale: string) {
             : "No s’ha pogut fer la devolució. Aquest intent no ha retornat cap import.",
         "give_back.amount": "Import per retornar",
         "refund_payout.paid_guests": "Pagat pels comensals",
+        "refund_payout.guests": "Comensals",
         "refund_payout.paid_booking": "Pagat per {payer}",
         "bill_refund.record_outside": "Registra {amount} retornats",
         "give_back.cash_from": "Origen de l’efectiu",
@@ -155,6 +167,11 @@ export function billMoneyWords(locale: string) {
         "give_back.terminal_done": "Devolvín {amount} no outro datáfono",
         "give_back.terminal_explain":
           "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
+        "give_back.refunded_any": "{amount} devoltos",
+        "give_back.refunded_card": "{amount} devoltos á tarxeta {card}",
+        "give_back.refunded_card_any": "{amount} devoltos á tarxeta",
+        "give_back.refunded_cash": "{amount} devoltos en efectivo",
+        "give_back.refunded_outside": "{amount} devoltos fóra de Waitron",
         "bill_refund.amount": "Importe que se devolve",
         "bill_refund.amount_invalid": "O importe debe ser maior ca 0 e de ata {amount}.",
         "refund.provider_balance_unavailable":
@@ -165,6 +182,7 @@ export function billMoneyWords(locale: string) {
         "give_back.change_amount": "Non se pode devolver este importe deste xeito.",
         "give_back.uw_left": "Quedan {amount} por devolver.",
         "refund_payout.paid_guests": "Pagado polos comensais",
+        "refund_payout.guests": "Comensais",
         "refund_payout.paid_booking": "Pagado por {payer}",
         "bill_refund.record_outside": "Rexistra {amount} devoltos",
         "give_back.cash_from": "Orixe do efectivo",
@@ -218,6 +236,11 @@ export function billMoneyWords(locale: string) {
       };
     case "eu-ES":
       return {
+        "give_back.refunded_card": "{amount} itzulita · {card} txartelera",
+        "give_back.refunded_card_any": "{amount} txartelera itzulita",
+        "give_back.refunded_cash": "{amount} eskudirutan itzulita",
+        "give_back.refunded_outside": "{amount} Waitronetik kanpo itzulita",
+        "give_back.refunded_any": "{amount} itzulita",
         "bill_refund.amount": "Itzuli beharreko zenbatekoa",
         "bill_refund.amount_invalid":
           "Zenbatekoak 0 baino handiagoa izan behar du, eta gehienez {amount}.",
@@ -226,6 +249,7 @@ export function billMoneyWords(locale: string) {
         "tender_refund.failed": "Itzulketak huts egin du. Saiakera honetan ez da dirurik itzuli.",
         "give_back.amount": "Itzultzekoa",
         "refund_payout.paid_guests": "Ordaintzaileak: mahaikideak",
+        "refund_payout.guests": "Mahaikideak",
         "refund_payout.paid_booking": "Ordaintzailea: {payer}",
         "bill_refund.record_outside": "Erregistratu itzulitako {amount}",
         "give_back.cash_from": "Eskudiruaren jatorria",
@@ -284,12 +308,18 @@ export function billMoneyWords(locale: string) {
       };
     default:
       return {
+        "give_back.refunded_card": "{amount} refunded on card {card}",
+        "give_back.refunded_card_any": "{amount} refunded on the card",
+        "give_back.refunded_cash": "{amount} refunded in cash",
+        "give_back.refunded_outside": "{amount} refunded outside Waitron",
+        "give_back.refunded_any": "{amount} refunded",
         "bill_refund.amount": "Amount to refund",
         "bill_refund.amount_invalid": "The amount must be over 0 and up to {amount}.",
         "refund.provider_balance_unavailable": "The card provider cannot refund this yet.",
         "tender_refund.failed": "The refund failed. No money was refunded by this attempt.",
         "give_back.amount": "Refund",
         "refund_payout.paid_guests": "Paid by guests",
+        "refund_payout.guests": "Guests",
         "refund_payout.paid_booking": "Paid by {payer}",
         "bill_refund.record_outside": "Record {amount} refunded",
         "give_back.cash_from": "Cash from",

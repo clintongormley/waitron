@@ -347,7 +347,7 @@ function expectKitchenStep(el: TillTableOrderScreen, panel: TillSentOrders, reca
     "The kitchen can change it",
   );
   expect(inSheet(panel, '[data-sent-change-kitchen="cancel"]')?.getAttribute("label")).toBe(
-    "Cancel it instead…",
+    "Cancel dish",
   );
   expect(inSheet(panel, "[data-sent-change-question]")).toBeNull();
   expect(inSheet(panel, "[data-sent-action]")).toBeNull();
@@ -385,7 +385,7 @@ it("opens the Change dish window from The kitchen can change it, its save saying
   expect(changes.map(({ patch }) => patch.kitchenAgreed)).toEqual([true]);
 });
 
-it("cancels the dish from Cancel it instead…, passing on that the kitchen has started it", async () => {
+it("cancels the dish from Cancel dish, passing on that the kitchen has started it", async () => {
   const { el, panel } = await openFlan(firedFlan());
   const cancels: unknown[] = [];
   el.addEventListener("cancel-item", (event) => cancels.push((event as CustomEvent).detail));
@@ -613,7 +613,7 @@ it("says the kitchen has started the dish when it started during the app's comma
   expectKitchenStep(el, panel, []);
 });
 
-it("says the kitchen has started the dish, offering Cancel it instead… alone, when the bill took a payment while the dish was on its way back", async () => {
+it("says the kitchen has started the dish, offering Cancel dish alone, when the bill took a payment while the dish was on its way back", async () => {
   const { el, panel, settle } = await recallWhileBusy();
   // What the app reads again before it answers: the bill now holding a payment.
   el.bills = [{ ...bill, hasPayments: true, holdsMoney: true }];
@@ -891,7 +891,7 @@ it("draws the refusal as the shared line below the answers, and the question as 
   }
 });
 
-it("offers Cancel… on the question step, in place of its answers, once the box says the dish cannot go back", async () => {
+it("offers Cancel dish on the question step, in place of its answers, once the box says the dish cannot go back", async () => {
   const { el, panel, recalls } = await openFlan(firedFlan());
   await tap(el, panel, "[data-sent-line-change]");
   await tap(el, panel, '[data-sent-change-answer="not-started"]');
@@ -1023,7 +1023,7 @@ async function refusedFrom(
 }
 
 it.each(["keyboard", "mouse"] as const)(
-  "moves focus to the held dish's Cancel…, never Fire now, once the box says it cannot go back (%s)",
+  "moves focus to the held dish's Cancel dish, never Fire now, once the box says it cannot go back (%s)",
   async (by) => {
     const opened = await openFlan();
     const { panel } = opened;
@@ -1041,7 +1041,7 @@ it.each(["keyboard", "mouse"] as const)(
   },
 );
 
-it("moves focus to Cancel… on the question step once the box says the fired dish cannot go back", async () => {
+it("moves focus to Cancel dish on the question step once the box says the fired dish cannot go back", async () => {
   const opened = await openFlan(firedFlan());
   const { el, panel } = opened;
   await tap(el, panel, "[data-sent-line-change]");
@@ -1051,7 +1051,7 @@ it("moves focus to Cancel… on the question step once the box says the fired di
   await expect.poll(() => deepActive()).toBe(inSheet(panel, "[data-sent-line-void]"));
 });
 
-it("moves focus to Cancel…, never the dish's first action, on Back from the question step the box refused", async () => {
+it("moves focus to Cancel dish, never the dish's first action, on Back from the question step the box refused", async () => {
   const opened = await openFlan(firedFlan());
   const { el, panel } = opened;
   await tap(el, panel, "[data-sent-line-change]");
@@ -1112,7 +1112,7 @@ it("moves focus to Change… when a live update takes the question away from a f
   expect(deepActive()).toBe(inSheet(panel, "[data-sent-line-change]"));
 });
 
-it("moves focus to Cancel… when a live update takes the question and Change… away from a focused answer", async () => {
+it("moves focus to Cancel dish when a live update takes the question and Change… away from a focused answer", async () => {
   const { el, panel } = await openFlan(firedFlan());
   await tap(el, panel, "[data-sent-line-change]");
   inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!.focus();
@@ -1133,7 +1133,7 @@ it("moves focus to the sheet itself when a live update leaves it no control that
   const { el, panel } = await openFlan(firedFlan());
   await tap(el, panel, "[data-sent-line-change]");
   inSheet<WtAnswerRow>(panel, '[data-sent-change-answer="not-started"]')!.focus();
-  // The bill takes a payment, so Change… goes, while New order saves, so Cancel… waits.
+  // The bill takes a payment, so Change… goes, while New order saves, so Cancel dish waits.
   el.bills = [{ ...bill, holdsMoney: true }];
   el.draftStore!.sending = true;
   await el.updateComplete;

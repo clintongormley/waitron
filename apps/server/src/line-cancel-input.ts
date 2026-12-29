@@ -50,23 +50,13 @@ export function parseCancellationContext(raw: unknown): CancellationContext {
   };
 }
 
-/** The free items a Cancel and refund names as coming back with it, by line id; absent when unsent. */
-export function parseWithFree(raw: unknown): string[] | undefined {
-  if (raw === undefined) return undefined;
-  if (!Array.isArray(raw)) throw invalid("withFree");
-  return raw.map((id: unknown) => requireBodyUuid(id, "withFree").toLowerCase());
-}
-
 type Body = Record<string, unknown>;
 
 export function parseOutcome(body: Body): CancelItemAsk["outcome"] {
   return oneOf(body.outcome, ["remove_charge", "keep_charge"], "outcome");
 }
 
-export function parseFlag(
-  body: Body,
-  field: "preparationStarted" | "refundHandoff",
-): boolean | undefined {
+export function parseFlag(body: Body, field: "preparationStarted"): boolean | undefined {
   const value = body[field];
   if (value !== undefined && typeof value !== "boolean") throw invalid(field);
   return value;

@@ -24,16 +24,9 @@ export interface GiveBackLine extends GiveBackAvailability {
   unitName?: Record<string, string>;
   hardwareUnit?: HardwareUnit;
   gross: string;
-  /** A cancelled dish's line counts its priced extras' lines too, so it can exceed `gross`. */
   left: string;
-  /** `waiting`: the part of `back` a card refund still waits on the card company for. */
-  cancelled: { quantity: string; owed: string; back: string; waiting: string } | null;
-  /** The cancels on this dish whose money is not all given back yet. */
-  cancelIds: string[];
-  /** The cancelled dish's line this priced extra's line is given back with; never ticked itself. */
-  partOf: string | null;
   givenFree: boolean;
-  /** This dish’s share of filed corrections, excluding cancellation refunds. */
+  /** This dish’s share of filed corrections. */
   credited?: string;
   /** Exact amounts to add as portions are picked. */
   portionAmounts?: string[];
@@ -64,6 +57,8 @@ export interface GiveBackView {
     pending: boolean;
     workingOrderId: string;
     held: string;
+    /** A payment with its own receipt holds some of `overpaid`. */
+    inAdvances?: boolean;
     overpaid: string;
     destinations: import("./payments-api.js").RefundDestination[];
   };
@@ -91,8 +86,6 @@ export interface GiveBackRequest {
   cashInstead?: true;
   /** Cash payable now out of amount, excluding any separate extra. Omit for the full amount. */
   cashAmount?: string;
-  /** The cancels the window was opened filled in with. */
-  fromCancel?: string[];
   cancelCollectionId?: string;
   /** Where the corrective full invoice goes. */
   correctiveDelivery?: PressedCorrectiveDelivery;
@@ -127,7 +120,7 @@ export type GiveBackAllocation = Record<string, { count: number; cents: number }
 
 /** The write compares every field of each part, the ids included, with what it plans again. */
 export type GiveBackPart =
-  | { kind: "refund"; amount: string; way: string; cancellationIds?: string[] }
+  | { kind: "refund"; amount: string; way: string }
   | { kind: "extra"; amount: string; way: string }
   | {
       kind: "correction";

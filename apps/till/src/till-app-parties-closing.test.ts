@@ -1209,6 +1209,39 @@ describe("till-app: Finish table confirms paid unserved dishes", () => {
     expect(finishDialog(el)).not.toBeNull();
   });
 
+  it("opens ordinary Refund after Order removes the last paid dish without moving money", async () => {
+    const bill = emptiedBill();
+    const read = consent();
+    Object.assign(read.context.components[0]!, {
+      quantity: "1.000",
+      kitchenQuantity: "1.000",
+      servedQuantity: "0.000",
+    });
+    read.refundValue = { quantity: "1.000", gross: "5.50" };
+    const { el } = await mountFinish({
+      ...bill.reads,
+      getCancellation: async () => read,
+      cancelItem: async () => {
+        bill.remove();
+        return { revision: 4 };
+      },
+    });
+    emit(await openPartyTable(el, "t4"), "cancel-item", { lineId: "line-1" });
+    await flush(el);
+    const sheet = el.shadowRoot!.querySelector("till-cancel-sheet")!;
+    expect(refundWindow(el)).toBeNull();
+    emit(sheet, "cancel-item-choice", {
+      lineId: "line-1",
+      quantity: "1",
+      outcome: "remove_charge",
+      consent: read,
+    });
+    await expect.poll(() => refundWindow(el)?.payment.id).toBe("pay-wo-4");
+    expect(refundWindow(el)!.suggested).toBe("5.50");
+    expect(api.refundBillPayment).not.toHaveBeenCalled();
+    expect(api.getTransactionReceipt).not.toHaveBeenCalled();
+  });
+
   it("opens today's refund window on the bill only after the last dish comes off", async () => {
     const pending = held();
     const bill = emptiedBill();

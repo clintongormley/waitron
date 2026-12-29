@@ -32,6 +32,7 @@ import type {
 import type { PayRefusal, PayTaken } from "../widgets/bill-pay-dialog.js";
 import type { ShownPayRequest } from "../widgets/bill-pay-confirmation.js";
 import type { CancelCreditDone, CancelCreditRefusal } from "../widgets/cancel-credit-dialog.js";
+import type { RepaidPart } from "../widgets/payment-taken.js";
 import type { SeatedRead } from "../widgets/table-targets.js";
 import type { AgreedTip } from "./agreed-tip.js";
 import type {
@@ -293,7 +294,13 @@ export interface DeferredSend {
 export interface BillRefunding extends PayingOrder {
   id: number;
   payId?: number;
-  live?: { balance: BillBalance; current: () => boolean; cashReturned?: string };
+  live?: {
+    balance: BillBalance;
+    current: () => boolean;
+    cashReturned?: string;
+    /** Whose money made up `cashReturned`. */
+    repaid?: RepaidPart[];
+  };
   payment: BillPaymentView;
   /** An amount to offer as the part given back: the excess a refused move named. */
   suggested: string | null;

@@ -251,6 +251,38 @@ describe("readFilingOverview", () => {
     });
   });
 
+  it("counts as refused only what is still refused: an invoice sent again counts where its new record is, and once if refused again", async () => {
+    const seeded = await seedPendingEnvios(suite.db, { count: 2 });
+    const [again, replaced] = seeded.registroIds as [string, string];
+    const refuse = async (id: string) => {
+      await setEnvio(id, { estado: "rechazado" });
+      await openCase(id, "fiscal.registro_rechazado", "2026-07-21T09:00:00.000Z");
+    };
+    const counts = async () =>
+      (await inTx((tx) => readFilingOverview(tx, { nodeId: null, limit: 200 }))).progress.counts;
+    for (const id of seeded.registroIds) await refuse(id);
+    expect(await counts()).toMatchObject({ pendiente: 0, rechazado: 2 });
+
+    // Its case stays open, as when an old box that sent it again hands the refusal back.
+    const secondVersion = await appendCorrection(suite.db, again, 5);
+    // Replaced by an invoice with a number of its own.
+    await inTx(async (tx) =>
+      recordCaseEvent(tx, {
+        caseRegistroId: replaced,
+        actionKey: "put-right",
+        kind: "resolved",
+        personId: await seedPerson(tx, { id: PERSON }),
+        action: "Put right for the test",
+        remedyRegistroId: null,
+        now: OBSERVED_AT,
+      }),
+    );
+    expect(await counts()).toMatchObject({ pendiente: 1, rechazado: 0 });
+
+    await refuse(secondVersion);
+    expect(await counts()).toMatchObject({ pendiente: 0, rechazado: 1 });
+  });
+
   it("lists the open cases newest first", async () => {
     const { seeded, installation, refused, diverged, cancellation } = await seedOverview();
 

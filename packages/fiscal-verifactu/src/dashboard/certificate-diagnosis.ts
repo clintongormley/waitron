@@ -1,7 +1,11 @@
 import { LitElement, css, html, nothing, type PropertyValues, type TemplateResult } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
 import { baseStyles, formMessage, formMessageStyles } from "@waitron/ui";
-import { subscribeLocale, type DashboardPermissionContinuation } from "@waitron/dashboard-kit";
+import {
+  currentLocale,
+  subscribeLocale,
+  type DashboardPermissionContinuation,
+} from "@waitron/dashboard-kit";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
@@ -21,7 +25,7 @@ import {
   type DiagnosisCandidate,
 } from "./certificate-diagnosis-state.js";
 import { certificatePasswordVisibility, t, type AeatCertificateKey } from "./strings.js";
-import { day, time } from "./dates.js";
+import { calendarDay, day, time } from "./dates.js";
 
 @customElement("dashboard-aeat-certificate-diagnosis")
 export class AeatCertificateDiagnosis extends LitElement {
@@ -69,6 +73,8 @@ export class AeatCertificateDiagnosis extends LitElement {
   @property({ attribute: false }) permissionContinuation?: DashboardPermissionContinuation;
   @property({ attribute: false }) candidate: DiagnosisCandidate | null = null;
   @property() source: "installed" | "candidate" = "installed";
+  /** Opened over the install window, whose chosen file the last button returns to. */
+  @property({ attribute: false }) fromEditor = false;
   @property({ attribute: false }) readOnly = false;
   @state() private copyOutcome: "copied" | "failed" | undefined;
   #controller?: DiagnosisState;
@@ -117,7 +123,11 @@ export class AeatCertificateDiagnosis extends LitElement {
     this.#locale?.();
     super.disconnectedCallback();
   }
+  get #nothingInstalled(): boolean {
+    return this.savedCard.revision === null;
+  }
   protected override willUpdate(changed: PropertyValues<this>): void {
+    if (this.#nothingInstalled) this.source = "candidate";
     if (changed.has("candidate") || changed.has("source") || changed.has("savedCard")) this.#open();
   }
   #open(): void {
@@ -211,10 +221,10 @@ export class AeatCertificateDiagnosis extends LitElement {
     return t(`aeat_certificate.diagnosis.${result.category}` as AeatCertificateKey);
   }
   #candidateFields(busy: boolean): TemplateResult {
-    return html`<p>${t("aeat_certificate.diagnosis.no_candidate")}</p>
+    return html`${this.#nothingInstalled ? nothing : html`<p>${t("aeat_certificate.diagnosis.no_candidate")}</p>`}
       <wt-file-input
-        compact
         name="diagnosis-certificate-file"
+        .locale=${currentLocale()}
         accept=".pfx,.p12"
         required
         label=${t("aeat_certificate.dialog.file_label")}
@@ -248,6 +258,7 @@ export class AeatCertificateDiagnosis extends LitElement {
       view = controller?.view,
       result = view?.result,
       busy = view?.busy ?? false;
+    const finding = result ? this.#finding(result) : null;
     const saved = result
       ? result.saved
       : this.savedCard.installed
@@ -265,19 +276,23 @@ export class AeatCertificateDiagnosis extends LitElement {
       <div class="body">
         <p>${t("aeat_certificate.diagnosis.intro")}</p>
         ${!this.savedCard.filing ? html`<p>${t("aeat_certificate.not_filing")}</p>` : nothing}
-        <wt-combobox
-          name="diagnosis-source"
-          search="never"
-          label=${t("aeat_certificate.diagnosis.source")}
-          .value=${this.source}
-          .options=${(["installed", "candidate"] as const).map((value) => ({ value, label: t(`aeat_certificate.diagnosis.${value}`) }))}
-          @wt-change=${(event: CustomEvent<{ value: "installed" | "candidate" }>) => {
-            event.stopPropagation();
-            this.#controller?.invalidateSource();
-            this.source = event.detail.value;
-            this.#open();
-          }}
-        ></wt-combobox>
+        ${
+          this.#nothingInstalled
+            ? nothing
+            : html`<wt-combobox
+                name="diagnosis-source"
+                search="never"
+                label=${t("aeat_certificate.diagnosis.source")}
+                .value=${this.source}
+                .options=${(["installed", "candidate"] as const).map((value) => ({ value, label: t(`aeat_certificate.diagnosis.${value}`) }))}
+                @wt-change=${(event: CustomEvent<{ value: "installed" | "candidate" }>) => {
+                  event.stopPropagation();
+                  this.#controller?.invalidateSource();
+                  this.source = event.detail.value;
+                  this.#open();
+                }}
+              ></wt-combobox>`
+        }
         ${this.source === "candidate" ? this.#candidateFields(busy) : nothing}
         <dl>
           <dt>${t("aeat_certificate.diagnosis.saved")}</dt>
@@ -290,7 +305,9 @@ export class AeatCertificateDiagnosis extends LitElement {
             ${result ? t(`aeat_certificate.diagnosis.${result.environment}`) : t("aeat_certificate.diagnosis.unread")}
           </dd>
           <dt>${t("aeat_certificate.diagnosis.destination")}</dt>
-          <dd>${result?.endpointLabel ?? t("aeat_certificate.diagnosis.unread")}</dd>
+          <dd>
+            ${result?.endpointLabel && result.kind ? `${t(`aeat_certificate.diagnosis.${result.environment}`)} · ${t(`aeat_certificate.kind.${result.kind}`)}` : t("aeat_certificate.diagnosis.unread")}
+          </dd>
           <dt>${t("aeat_certificate.diagnosis.kind")}</dt>
           <dd>
             ${result?.kind ? t(`aeat_certificate.kind.${result.kind}`) : t("aeat_certificate.diagnosis.unread")}
@@ -304,12 +321,16 @@ export class AeatCertificateDiagnosis extends LitElement {
             ? html`<section aria-labelledby="diagnosis-observed">
                   <h3 id="diagnosis-observed">${t("aeat_certificate.diagnosis.observed")}</h3>
                   <p>${this.#observation(result)}</p>
-                  ${result.localFinding ? html`<p>${this.#finding(result.localFinding)}</p>` : nothing}
+                  ${finding ? html`<p>${finding}</p>` : nothing}
                 </section>
-                <section aria-labelledby="diagnosis-cause">
-                  <h3 id="diagnosis-cause">${t("aeat_certificate.diagnosis.cause")}</h3>
-                  <p>${t("aeat_certificate.diagnosis.cause_unknown")}</p>
-                </section>`
+                ${
+                  finding
+                    ? nothing
+                    : html`<section aria-labelledby="diagnosis-cause">
+                        <h3 id="diagnosis-cause">${t("aeat_certificate.diagnosis.cause")}</h3>
+                        <p>${t("aeat_certificate.diagnosis.cause_unknown")}</p>
+                      </section>`
+                }`
             : nothing
         }
         <section aria-labelledby="diagnosis-choices">
@@ -369,7 +390,7 @@ export class AeatCertificateDiagnosis extends LitElement {
                 );
                 void this.shadowRoot!.querySelector("wt-dialog")!.requestClose("cancel");
               }}
-              >${t(this.source === "candidate" ? "aeat_certificate.diagnosis.edit" : this.savedCard.revision === null ? "aeat_certificate.install" : "aeat_certificate.replace")}</wt-button
+              >${t(this.#editLabel())}</wt-button
             >
           </div>
         </section>
@@ -392,9 +413,21 @@ export class AeatCertificateDiagnosis extends LitElement {
     this.#stop();
     return Promise.resolve(true);
   };
-  #finding(finding: NonNullable<CertificateDiagnosisResult["localFinding"]>): string {
-    if (finding === "missing" || finding === "unusable")
-      return t("aeat_certificate.diagnosis.no_candidate");
+  #editLabel(): AeatCertificateKey {
+    if (this.#nothingInstalled && !this.fromEditor) return "aeat_certificate.install";
+    return this.source === "candidate"
+      ? "aeat_certificate.diagnosis.edit"
+      : "aeat_certificate.replace";
+  }
+  #finding({ localFinding: finding, details }: CertificateDiagnosisResult): string | null {
+    if (finding === null) return null;
+    if (finding === "other_taxpayer") return t("aeat_certificate.diagnosis.other_taxpayer");
+    if (finding === "expired" || finding === "not_yet_valid")
+      return details
+        ? t(`aeat_certificate.refused.${finding}`, { date: calendarDay(details.date) })
+        : null;
+    if (finding === "missing") return t("aeat_certificate.practice.none_installed");
+    if (finding === "unusable") return t("aeat_certificate.refused.unreadable");
     return t(`aeat_certificate.refused.${finding}` as AeatCertificateKey);
   }
 }

@@ -26,8 +26,11 @@ Necessites la clau mestra.
 A **Estat dels enviaments** veuràs quants registres del servidor hi ha en cada estat. Poden estar
 pendents, en curs, acceptats, acceptats amb errors, rebutjats o apartats.
 **Pendent més antic** i **Últim acceptat** t’indiquen si es continuen enviant registres.
+**Rebutjats** no inclou les factures ja corregides o tornades a enviar.
 Per a tornar a enviar els pendents sense esperar que acabe la pausa del servidor, tria
 **Torna-ho a provar ara** a [Estat del servidor](box-status.md#retry-now).
+
+En Demostració i Preparació, les vendes de pràctica no s’envien mai a l’Agència Tributària. L’informe les compta com a acceptades i **Últim acceptat** mostra l’hora del registre més recent. Una factura amb un avís pot dir **Pràctica: es mostra com a acceptat.**
 
 Si la pàgina indica que no es pot enviar res fins que s’instal·le el certificat de l’AEAT,
 instal·la’l a **Ajustos del local → Negoci**.
@@ -87,6 +90,10 @@ en la caixa.
 Si l’AEAT respon amb un error tècnic propi, no s’obri cap cas i no cal fer res: el servidor torna a
 enviar el registre per si sol.
 
+Quan dos factures o més que oferixen **Torna a enviar** s’han rebutjat amb el mateix codi, una línia
+damunt de la llista diu quantes són, amb un sol botó, per exemple **Torna a enviar-ne 200**. Un
+administrador el prem, i una altra vegada en la finestra, per a enviar-les totes.
+
 Si l’AEAT rebutja un tiquet ja anul·lat a Waitron, el cas queda obert al costat d’un cas
 d’**Anul·lació apartada**. Enviament fiscal no oferix cap correcció per a cap dels dos casos.
 
@@ -111,6 +118,8 @@ Quan marques un avís com a resolt a la campana o a la pàgina **Avisos**, desap
 L’exportació inclou tots els avisos oberts, fins i tot els que no veus a la pantalla.
 
 ## Exporta els casos {#export}
+
+En una exportació de pràctica, els totals compten els registres com a acceptats. Cada cas i avís conserva l’estat d’enviament guardat.
 
 **Exporta els casos per a l’assessor fiscal** torna a llegir les dades del servidor i descarrega
 un sol fitxer amb tots els casos oberts, fins i tot els que no ixen entre els 200 de la pantalla,

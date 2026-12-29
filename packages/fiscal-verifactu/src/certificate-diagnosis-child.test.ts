@@ -319,6 +319,30 @@ describe("isolated certificate work", () => {
     );
   });
 
+  it.each([
+    ["expired", "2026-10-16", { notAfter: new Date("2026-10-15T22:30:00Z") }],
+    ["not_yet_valid", "2026-11-03", { notBefore: new Date("2026-11-02T23:30:00Z") }],
+  ] as const)(
+    "answers the venue's calendar day of an %s file",
+    async (localFinding, date, dates) => {
+      const issued = authority.issue({ commonName: "dated", ...dates });
+      const result = await run({
+        ...input,
+        material: { pfxBase64: issued.pfx.toString("base64"), passphrase: issued.passphrase },
+      });
+      expect(result).toEqual({
+        openedFingerprint: issued.fingerprint,
+        kind: "representante",
+        completedAt: expect.any(String),
+        stage: "local",
+        category: "local-finding",
+        httpStatus: null,
+        localFinding,
+        details: { date },
+      });
+    },
+  );
+
   it("accepts the exact validity start and does not refuse a previously seen fingerprint", async () => {
     const value = {
       ...input,

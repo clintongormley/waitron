@@ -7,7 +7,7 @@ Se Vendas perde a conexión co servidor, escolle **Téntao de novo** unha vez pa
 
 **Pago de máis** ábrese en **Sen resolver** e mostra todas as contas pendentes, sexan cales sexan as datas que elixas. En **Estado**, escolle **Deixado de propina** para ver quen deixou o importe de máis como propina e canto queda tras as devolucións nas contas dos días seleccionados. Escolle **Todos** para ver os dous grupos con totais separados.
 
-Abre unha conta pechada da lista para deixar todo o importe pagado de máis como propina ou devolver unha parte ou todo en efectivo, a unha tarxeta ou fóra de Waitron. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. Unha conta aberta resólvese en **Contas** nun punto de venda.
+Abre unha conta pechada da lista para deixar o importe pagado de máis como propina ou devolver unha parte ou todo en efectivo, a unha tarxeta ou fóra de Waitron. Fai a devolución a unha tarxeta de cada vez. Se usaches un datáfono independente, fai a devolución nese datáfono antes de confirmala aquí. **Devolve** tamén abrangue os pagamentos con tícket ou factura propios, como o dunha reserva, e o documento corrixido imprímese ou envíase por correo, ou aparece en **Avisos** cando non se pode facer ningunha das dúas cousas; de propina só se pode deixar o resto. Para devolver todo o importe ao cliente da reserva, escolle **Reabre a conta** nun punto de venda antes de premer **Devolve**. Unha conta aberta resólvese en **Contas** nun punto de venda.
 
 En **Orixe do efectivo**, comproba de que caixón vas sacar os cartos. O caixón escollido ábrese cando Waitron rexistra a devolución. Este navegador lembra o último caixón que usaches. Se os cartos veñen doutro sitio, escolle **Fóra de Waitron** en vez de **Efectivo**. Waitron só rexistra entón a devolución e non se abre ningún caixón.
 
@@ -42,6 +42,8 @@ os pedidos de hoxe e os que seguen sen rematar.
 ## Consulta os axustes dunha persoa {#open-adjustment-entries}
 
 No **Informe de axustes**, abre os axustes de cada persoa en **Por persoa**. Para comparar dúas persoas en paralelo, abre unha fila nunha lapela nova desde o menú da ligazón do navegador. Se usas **Desde / Ata**, a ligazón conserva as datas. Escolle **Pecha a lista** para pechar os axustes e conservar as datas. Se abres a fila na mesma lapela, tamén podes pechar os axustes co botón Atrás do navegador.
+
+Para ver canto devolviches tras cancelar un prato, abre a conta en **Pedidos** e consulta **Pagamentos**. Unha devolución pode incluír varios pratos.
 
 O informe conta os axustes das contas abertas nas xornadas que escollas. A taxa de cada persoa indica que parte das vendas que se lle atribúen, antes dos axustes, se descontou cos seus axustes.
 

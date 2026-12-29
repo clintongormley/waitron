@@ -38,7 +38,7 @@ beforeEach(() => {
       sql`insert into departments (id, name, trading_name, created_at) values ('department', 'Current department', 'Current business', '2026-10-20T08:00:00.000Z'),('other','Other department','Other business','2026-10-20T08:00:00.000Z')`,
     );
     db.run(
-      sql`insert into floor_zones (id,name,department_id,created_at) values ('zone','Room','department','2026-10-20T08:00:00.000Z')`,
+      sql`insert into floor_zones (order_start, id,name,department_id,created_at) values ('table', 'zone','Room','department','2026-10-20T08:00:00.000Z')`,
     );
     db.run(
       sql`insert into menus (id,name,created_at,updated_at) values ('menu','Current menu','2026-10-20T08:00:00.000Z','2026-10-20T08:00:00.000Z')`,

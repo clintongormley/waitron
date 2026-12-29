@@ -54,6 +54,7 @@ export const ca: Record<AeatCertificateKey, string> = {
     "El fitxer del certificat triat ha superat les comprovacions locals. No s’ha fet cap consulta per la xarxa.",
   "aeat_certificate.diagnosis.local-finding":
     "Les comprovacions locals han detectat un problema amb el fitxer del certificat triat.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Aquest certificat correspon a un altre NIF.",
   "aeat_certificate.diagnosis.name-lookup-failed":
     "No s’ha pogut resoldre el nom de la destinació.",
   "aeat_certificate.diagnosis.connection-refused": "S’ha rebutjat la connexió.",
@@ -102,16 +103,19 @@ export const ca: Record<AeatCertificateKey, string> = {
     "Aquest certificat caduca el {date}. Demana ara el nou a la FNMT. Un segell electrònic nou pot trigar setmanes.",
   "aeat_certificate.warning_representante":
     "Aquest certificat caduca el {date}. Aconsegueix el nou de la FNMT abans d’aquesta data.",
-  "aeat_certificate.urgent":
-    "Aquest certificat caduca d’aquí a {days} dies. Després, els registres fiscals quedaran pendents fins que s’instal·li un certificat nou. Les vendes continuaran.",
-  "aeat_certificate.urgent_tomorrow":
-    "Aquest certificat caduca demà a les {time}. Després, els registres fiscals quedaran pendents fins que s’instal·li un certificat nou. Les vendes continuaran.",
-  "aeat_certificate.urgent_today":
-    "Aquest certificat caduca avui a les {time}. Després, els registres fiscals quedaran pendents fins que s’instal·li un certificat nou. Les vendes continuaran.",
+  "aeat_certificate.urgent": "Aquest certificat caduca d’aquí a {days} dies.",
+  "aeat_certificate.urgent_tomorrow": "Aquest certificat caduca demà a les {time}.",
+  "aeat_certificate.urgent_today": "Aquest certificat caduca avui a les {time}.",
+  "aeat_certificate.urgent_waits":
+    "Després, els registres fiscals quedaran pendents fins que s’instal·li un certificat nou. Les vendes continuaran.",
   "aeat_certificate.expired":
     "Aquest certificat ha caducat el {date}. Les vendes continuen, però els registres fiscals queden pendents fins que instal·lis un certificat nou.",
   "aeat_certificate.installed_line":
     "Certificat instal·lat. L’AEAT ha respost a una comprovació amb aquest certificat a les {time}. El proper enviament el farà servir.",
+  "aeat_certificate.practice.none_installed": "No hi ha cap certificat instal·lat.",
+  "aeat_certificate.practice.installed_line":
+    "Certificat instal·lat. L’AEAT ha acceptat aquest certificat.",
+  "aeat_certificate.practice.accepted": "Acceptat per l’AEAT",
   "aeat_certificate.kind.sello": "Segell electrònic",
   "aeat_certificate.kind.representante": "Representant",
   "aeat_certificate.dialog.title": "Substitueix el certificat de l’AEAT",
@@ -157,18 +161,15 @@ export const ca: Record<AeatCertificateKey, string> = {
   "aeat_certificate.refused.same": "Aquest certificat ja està instal·lat.",
   "aeat_certificate.refused.other_taxpayer":
     "Aquest certificat correspon al NIF {nif}, no al {taxpayerNif}.",
-  "aeat_certificate.refused.unreachable":
-    "Waitron no ha pogut contactar amb l’AEAT. El certificat actual no ha canviat.",
+  "aeat_certificate.refused.unreachable": "Waitron no ha pogut contactar amb l’AEAT.",
   "aeat_certificate.refused.closed":
-    "L’AEAT ha tancat la connexió i pot haver rebutjat aquest certificat. El certificat actual no ha canviat.",
-  "aeat_certificate.refused.not_accepted":
-    "L’AEAT no ha acceptat aquest certificat. El certificat actual no ha canviat.",
+    "L’AEAT ha tancat la connexió i pot haver rebutjat aquest certificat.",
+  "aeat_certificate.refused.not_accepted": "L’AEAT no ha acceptat aquest certificat.",
   "aeat_certificate.refused.aeat_refused":
-    "L’AEAT ha rebutjat aquest certificat per al NIF {taxpayerNif} ({codigo}). El certificat actual no ha canviat.",
+    "L’AEAT ha rebutjat aquest certificat per al NIF {taxpayerNif} ({codigo}).",
   "aeat_certificate.refused.aeat_fault":
-    "L’AEAT ha respost amb un error ({faultCode} {faultReason}). El certificat actual no ha canviat.",
-  "aeat_certificate.refused.aeat_http":
-    "L’AEAT ha respost amb l’error HTTP {status}. El certificat actual no ha canviat.",
+    "L’AEAT ha respost amb un error ({faultCode} {faultReason}).",
+  "aeat_certificate.refused.aeat_http": "L’AEAT ha respost amb l’error HTTP {status}.",
   "aeat_certificate.refused.check_failed":
     "No s’ha pogut completar la sol·licitud. Torna-ho a provar.",
   "nav.fiscal_filing": "Enviament fiscal",
@@ -177,6 +178,9 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.read_at": "Última lectura: {time}",
   "fiscal_filing.refresh": "Actualitza",
   "fiscal_filing.export": "Exporta els casos per a l’assessor fiscal",
+  "fiscal_filing.practice":
+    "Les vendes de pràctica no s’envien mai a l’Agència Tributària. Aquest informe les mostra com a acceptades.",
+  "fiscal_filing.practice_accepted": "Pràctica: es mostra com a acceptat.",
   "fiscal_filing.not_filing": "Aquest servidor no envia registres de facturació a l’AEAT.",
   "fiscal_filing.awaiting_certificate":
     "No es pot enviar res fins que s’instal·li el certificat de l’AEAT.",
@@ -279,6 +283,24 @@ export const ca: Record<AeatCertificateKey, string> = {
   "fiscal_filing.put_right.resend.confirm":
     "Waitron tornarà a enviar {number} del {date} a l’AEAT, amb el mateix número, la mateixa data i els mateixos imports.",
   "fiscal_filing.put_right.resend.send": "Torna a enviar",
+  "fiscal_filing.again.line": "{count} factures rebutjades amb el codi {code} de l’AEAT",
+  "fiscal_filing.again.send": "Torna a enviar-ne {count}",
+  "fiscal_filing.again.ask": "Vols tornar a enviar {count} factures?",
+  "fiscal_filing.again.ask_one": "Vols tornar a enviar 1 factura?",
+  "fiscal_filing.again.said": "L’AEAT les ha rebutjades amb el codi {code}",
+  "fiscal_filing.again.said_one": "L’AEAT l’ha rebutjada amb el codi {code}",
+  "fiscal_filing.again.same": "Conserven els mateixos números, dates i imports.",
+  "fiscal_filing.again.same_one":
+    "Conserva el mateix número, la mateixa data i els mateixos imports.",
+  "fiscal_filing.again.may": "L’AEAT pot tornar a rebutjar-les si la causa continua.",
+  "fiscal_filing.again.may_one": "L’AEAT pot tornar a rebutjar-la si la causa continua.",
+  "fiscal_filing.again.preparing": "S’estan preparant: {done} de {total}…",
+  "fiscal_filing.again.left": "{left} de les {total} factures no s’han tornat a enviar.",
+  "fiscal_filing.again.left_one": "1 de les {total} factures no s’ha tornat a enviar.",
+  "fiscal_filing.again.done": "{count} factures es tornaran a enviar a l’AEAT.",
+  "fiscal_filing.again.done_one": "1 factura es tornarà a enviar a l’AEAT.",
+  "fiscal_filing.again.gone":
+    "Aquestes factures ja s’han tornat a enviar o han canviat. No s’ha enviat res més.",
   "fiscal_filing.put_right.replace.heading": "Corregeix",
   "fiscal_filing.put_right.replace.intro":
     "L’AEAT ha rebutjat aquesta factura simplificada perquè tenia una data futura. Quan indiquis el dia real de la venda, Waitron emetrà un tiquet rectificatiu que la substituirà.",
@@ -461,6 +483,7 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "Obrir este tauler no envia res a l’AEAT. «Torna a llegir» comprova el fitxer triat sense contactar amb l’AEAT. «Comprova» fa una sola consulta de lectura a l’AEAT. No envia registres ni instal·la res.",
   "aeat_certificate.diagnosis.no_candidate":
     "Tria el fitxer de substitució i introduïx-ne la contrasenya. No s’utilitza mai el certificat instal·lat en lloc seu.",
+  "aeat_certificate.diagnosis.other_taxpayer": "Este certificat correspon a un altre NIF.",
   "aeat_certificate.matches": "coincidix amb el negoci",
   "aeat_certificate.does_not_match": "no coincidix amb el negoci",
   "aeat_certificate.not_accepted_on": "L’AEAT no ha acceptat este certificat el {date}.",
@@ -474,16 +497,17 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
     "Este certificat caduca el {date}. Demana ara el nou a la FNMT. Un segell electrònic nou pot trigar setmanes.",
   "aeat_certificate.warning_representante":
     "Este certificat caduca el {date}. Aconseguix el nou de la FNMT abans d’esta data.",
-  "aeat_certificate.urgent":
-    "Este certificat caduca d’ací a {days} dies. Després, els registres fiscals quedaran pendents fins que s’instal·le un certificat nou. Les vendes continuaran.",
-  "aeat_certificate.urgent_tomorrow":
-    "Este certificat caduca demà a les {time}. Després, els registres fiscals quedaran pendents fins que s’instal·le un certificat nou. Les vendes continuaran.",
-  "aeat_certificate.urgent_today":
-    "Este certificat caduca hui a les {time}. Després, els registres fiscals quedaran pendents fins que s’instal·le un certificat nou. Les vendes continuaran.",
+  "aeat_certificate.urgent": "Este certificat caduca d’ací a {days} dies.",
+  "aeat_certificate.urgent_tomorrow": "Este certificat caduca demà a les {time}.",
+  "aeat_certificate.urgent_today": "Este certificat caduca hui a les {time}.",
+  "aeat_certificate.urgent_waits":
+    "Després, els registres fiscals quedaran pendents fins que s’instal·le un certificat nou. Les vendes continuaran.",
   "aeat_certificate.expired":
     "Este certificat ha caducat el {date}. Les vendes continuen, però els registres fiscals queden pendents fins que instal·les un certificat nou.",
   "aeat_certificate.installed_line":
     "Certificat instal·lat. L’AEAT ha respost a una comprovació amb este certificat a les {time}. El proper enviament el farà servir.",
+  "aeat_certificate.practice.installed_line":
+    "Certificat instal·lat. L’AEAT ha acceptat este certificat.",
   "aeat_certificate.dialog.title": "Substituïx el certificat de l’AEAT",
   "aeat_certificate.dialog.file_drop": "Deixa anar ací el fitxer del certificat",
   "aeat_certificate.dialog.save": "Guarda",
@@ -504,11 +528,13 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "aeat_certificate.refused.other_taxpayer":
     "Este certificat correspon al NIF {nif}, no al {taxpayerNif}.",
   "aeat_certificate.refused.closed":
-    "L’AEAT ha tancat la connexió i pot haver rebutjat este certificat. El certificat actual no ha canviat.",
-  "aeat_certificate.refused.not_accepted":
-    "L’AEAT no ha acceptat este certificat. El certificat actual no ha canviat.",
+    "L’AEAT ha tancat la connexió i pot haver rebutjat este certificat.",
+  "aeat_certificate.refused.not_accepted": "L’AEAT no ha acceptat este certificat.",
   "aeat_certificate.refused.aeat_refused":
-    "L’AEAT ha rebutjat este certificat per al NIF {taxpayerNif} ({codigo}). El certificat actual no ha canviat.",
+    "L’AEAT ha rebutjat este certificat per al NIF {taxpayerNif} ({codigo}).",
+  "fiscal_filing.practice":
+    "Les vendes de pràctica no s’envien mai a l’Agència Tributària. Este informe les mostra com a acceptades.",
+  "fiscal_filing.practice_accepted": "Pràctica: es mostra com a acceptat.",
   "fiscal_filing.not_filing": "Este servidor no envia registres de facturació a l’AEAT.",
   "fiscal_filing.awaiting_certificate":
     "No es pot enviar res fins que s’instal·le el certificat de l’AEAT.",
@@ -544,6 +570,8 @@ export const valencia: Partial<Record<AeatCertificateKey, string>> = {
   "fiscal_filing.put_right.intro":
     "L’AEAT ha rebutjat la descripció de l’operació d’este registre. Quan envies el registre amb la descripció corregida, la factura conservarà el número i els imports.",
   "fiscal_filing.put_right.stop": "Para",
+  "fiscal_filing.again.gone":
+    "Estes factures ja s’han tornat a enviar o han canviat. No s’ha enviat res més.",
   "fiscal_filing.put_right.replace.heading": "Corregix",
   "fiscal_filing.put_right.replace.intro":
     "L’AEAT ha rebutjat esta factura simplificada perquè tenia una data futura. Quan indiques el dia real de la venda, Waitron emetrà un tiquet rectificatiu que la substituirà.",

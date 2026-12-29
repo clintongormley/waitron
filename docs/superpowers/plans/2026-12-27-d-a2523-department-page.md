@@ -266,6 +266,8 @@ files:
 
 **PR first line — Rebuild the core starting database.** This is the only rebuild. Go-live transfer requires watcher review as fiscal work. Remove department `order_start` and obsolete zone ordering, require zone service in `floor-zones.ts`. Run `pnpm --filter @waitron/server migration-baseline rebuild --set core` and the five checks in `.claude/rules/data.md:396–403`. Count generated files separately.
 
+**28 December 2026.** [#7635](https://github.com/clintongormley/waitron/pull/7635) replaces the blanket exclusion below for slices 3a and 3b. Reuse its phone payment check. When you enable phone orders for a department, leave a Pay before sending zone off if guests cannot pay by phone. Show why on its row. Refuse an explicit conflict. Neither enabling the department again nor restoring phone payment turns that zone on automatically (watcher, Lane E, 15:32).
+
 - [ ] Store ordering, phone payment, approval and eligible tills by department with zone overrides. Keep Pay before sending zones off on department enable. Reject explicit conflicts both ways. Counter conversion disables ordering. Test inheritance, device deletion and imports in `operations-table-ordering` and transfer tests. In `guest-send` check First waits at unseated tables or above either department ten-minute limit (quantity, amount), #7529’s paid-table case and Every always waiting. Check payment isolation in `guest-payment` and routing in till alerts.
 
 <details><summary>Added lines · 500-950 product, 350-750 tests</summary>
@@ -300,6 +302,8 @@ files:
 </details>
 
 ## Slice 3b · Online table orders tab
+
+**28 December 2026, watcher at 21:27.** Before you show the controls, retire the venue-wide approval and phone payment settings and their routes. Show the Every order reason on the till and update all five guides. Keep Any till when a zone loses its last named till.
 
 - [ ] Show `table-codes-page` after Table service. Keep print/replace and Cloud, SumUp and email checks. Test hidden access, department defaults, By zone overrides, errors opening the right tab and section, and Every hiding limits. In `wt-combobox` test Any till and named tills clearing each other. Update both shared component guides.
 
