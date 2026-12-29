@@ -1,3 +1,4 @@
+import { releasePaidTableRound } from "./till-sale.js";
 import { readBillBalance } from "./bill-balance.js";
 import { phonePaymentAvailable } from "./table-payment.js";
 import { checkoutChanges } from "./guest-pay-first-settlement.js";
@@ -362,22 +363,27 @@ function tableAnswer<T>(work: () => Promise<T>) {
   });
 }
 
-async function roundBalance(
+async function roundBalance(...args: Parameters<typeof prepaidRound>) {
+  const round = await prepaidRound(...args);
+  return round ? { owed: round.owed } : {};
+}
+
+async function prepaidRound(
   tx: Transaction,
   partyId: string | null | undefined,
   total: string,
   pending?: NonNullable<typeof guestTableOrders.$inferSelect.pending>,
 ) {
-  if (!partyId) return {};
+  if (!partyId) return;
   const seat = await tx
     .select({ id: workingOrders.id })
     .from(workingOrders)
     .innerJoin(billPayments, eq(billPayments.workingOrderId, workingOrders.id))
     .where(firstRoundSeat(tx, partyId, pending))
     .get();
-  if (!seat) return {};
+  if (!seat) return;
   const { outstanding } = await readBillBalance(tx, seat.id, { total: decimal(total), now: null });
-  return { owed: decimalToCents(outstanding) > 0 ? outstanding : "0.00" };
+  return { billId: seat.id, owed: decimalToCents(outstanding) > 0 ? outstanding : "0.00" };
 }
 
 export function checkTableOrder(deps: TableDeps, pass: string, value: unknown) {
@@ -444,11 +450,16 @@ export function placeTableOrder(
               ...row,
               pending: { ...pending, partyId: prepared.partyId, approved: true },
             });
-            return {
-              state: "pay",
+            return approvedRound(
+              tx,
+              deps,
+              order,
+              prepared.partyId,
               submissionId,
-              ...(await roundBalance(tx, prepared.partyId, order.quote.total)),
-            } as const;
+              pass,
+              at,
+              language,
+            );
           }
           await tx.insert(guestTableOrders).values({ ...row, pending });
           return { state: "waiting", submissionId } as const;
@@ -538,7 +549,7 @@ export function acceptTableOrder(
           .update(guestTableOrders)
           .set({ pending: { ...row.pending, body: seated, partyId, approved: true } })
           .where(key);
-        return { state: "pay", submissionId } as const;
+        return approvedRound(tx, deps, checked, partyId, submissionId, pass, at);
       }
       const result = await sendQuoted(tx, deps, checked, pass, at);
       await tx
@@ -548,6 +559,29 @@ export function acceptTableOrder(
       return result;
     }),
   );
+}
+
+async function approvedRound(
+  tx: Transaction,
+  deps: TableDeps,
+  order: Awaited<ReturnType<typeof quoteTableOrder>>,
+  partyId: string | null,
+  submissionId: string,
+  pass: string,
+  at: Date,
+  language?: string,
+) {
+  const round = await prepaidRound(tx, partyId, order.quote.total);
+  if (!partyId || round?.owed !== "0.00")
+    return { state: "pay", submissionId, ...(round && { owed: round.owed }) } as const;
+
+  const { billId } = round;
+  const result = await sendQuoted(tx, deps, order, pass, at, language, { partyId, billId });
+  await tx
+    .update(guestTableOrders)
+    .set({ sentAt: at.toISOString(), pending: null, acceptedBillId: billId })
+    .where(eq(guestTableOrders.submissionId, submissionId));
+  return result;
 }
 
 async function prepareParty(
@@ -792,8 +826,9 @@ async function sendQuoted(
   pass: string,
   at: Date,
   language?: string,
+  covered?: { partyId: string; billId: string },
 ) {
-  const { partyId, billId: existing } = await prepareParty(tx, deps, order, at);
+  const { partyId, billId: existing } = covered ?? (await prepareParty(tx, deps, order, at));
   const billId =
     existing ??
     (await insertPartyBill(
@@ -803,6 +838,8 @@ async function sendQuoted(
     ));
   if (order.billName) await VENUE_SERVICE.setBillName(tx, billId, order.billName);
   const { ids: lineIds } = await placeQuoted(tx, deps, order, partyId, billId);
+  if (covered && (await releasePaidTableRound(tx, deps.cfg, billId)))
+    refuse(409, "order.changed", order.quote);
   const result = await tableSummary(deps.ring, deps)(tx, pass, at, billId, language);
   if ("error" in result) refuse(409, "bill.closed", { billId });
   return { table: result.table, lineIds };
