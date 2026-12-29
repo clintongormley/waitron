@@ -1,6 +1,6 @@
 import "../src/till-app.js";
 import { cash, wholeCard, stubApi, flush, lock, resetBillPayDrafts } from "./bill-pay-app.js";
-import { afterEach, beforeEach, expect, vi } from "vitest";
+import { afterEach, beforeEach, expect, vi, type Mock } from "vitest";
 import { BUILD_CHANGED_EVENT } from "@waitron/diagnostics";
 import { cleanupWidgets, mountWidget } from "../src/widgets/test-helpers.js";
 import type { TillApp } from "../src/till-app.js";
@@ -43,7 +43,10 @@ beforeEach(() => {
 });
 afterEach(cleanupWidgets);
 
-export function idleActivity() {
+export function idleActivity(): Record<
+  "configure" | "noteInteraction" | "reacquire" | "start" | "stop",
+  Mock
+> {
   return {
     configure: vi.fn(),
     noteInteraction: vi.fn(),
