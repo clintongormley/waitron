@@ -23,11 +23,16 @@ import { useVenueDb, type VenueDbOptions } from "@waitron/db/testing/venue-db.js
 import { filedInvoiceOf, filedInvoiceXml } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import type { ModuleRouteContext } from "@waitron/module";
+import { alertsOf } from "./testing/undelivered-alerts.js";
+import type { BookingDocumentDelivery, ModuleRouteContext } from "@waitron/module";
 import { MANAGEMENT_COOKIE, type Logger } from "@waitron/server-kit";
 import { AppError, decimal } from "@waitron/shared";
 import { createDepartment, createServiceZone } from "@waitron/venue-service";
-import { bookingAdvanceServices, prepareBookingReaderPayment } from "./booking-advance.js";
+import {
+  issueBookingAdvance,
+  bookingAdvanceServices,
+  prepareBookingReaderPayment,
+} from "./booking-advance.js";
 import { ALL_MODULES, enabledCustomerBookings, enabledTableRemovals } from "./modules.js";
 import { moduleCoreServices } from "./parties.js";
 import { inTx, provisionBillVenue, type BillVenue } from "./testing/bill-venue.js";
@@ -574,6 +579,65 @@ describe("emailing a booking's receipt made a full invoice", () => {
       },
     });
     expect(written()).toEqual(before);
+  });
+});
+
+describe("a confirmed booking card payment", () => {
+  async function issue(moved: string, delivery: BookingDocumentDelivery) {
+    const bookingId = await booking(null);
+    return inTx(venue, (tx) =>
+      issueBookingAdvance(
+        tx,
+        {
+          admission: testTradingAdmission(),
+          backend: venue.backend,
+          clock: clockAtIso(RECORDED_AT),
+          invoiceEmailAvailable: () => Promise.resolve(true),
+        },
+        venue.cfg,
+        {
+          bookingId,
+          tableId: null,
+          bookingDate: "2026-12-14",
+          partySize: 40,
+          amount: decimal("9.00"),
+          operatorId: venue.adminId,
+          invoice: { kind: "ticket" },
+          delivery,
+          card: {
+            createdAt: moved,
+            providerCheckoutStartedAt: null,
+            resolutionOutcome: moved < RECORDED_AT ? "captured" : null,
+            settledAt: moved < RECORDED_AT ? RECORDED_AT : moved,
+          },
+        },
+      ),
+    );
+  }
+
+  it("lists the paid receipt as undelivered when its printer has gone", async () => {
+    const { saleId } = await issue(RECORDED_AT, { medium: "print", printerId: randomUUID() });
+    expect(await alertsOf(venue, saleId)).toEqual(["failed"]);
+  });
+
+  it.each([
+    ["recovered after day close", "2026-12-05T23:30:00.000Z", "2026-12-06", RECORDED_AT],
+    ["still in today's takings", "2026-12-07T10:00:00.000Z", null, "2026-12-07T10:00:00.000Z"],
+    ["reader ahead into tomorrow", "2026-12-07T23:01:00.000Z", null, RECORDED_AT],
+  ] as const)("dates the receipt and card tender when %s", async (_, moved, day, reported) => {
+    const { saleId } = await issue(moved, { medium: "email", recipient: "ana@example.com" });
+    expect(filedInvoiceOf(venue.db, saleId)).toMatchObject({
+      issuedOn: "07-12-2026",
+      total: "9.00",
+    });
+    const { sale, paid } = await storedSale(saleId);
+    expect(sale.supplyDay).toBe(day);
+    expect(paid).toEqual([
+      { method: "card", amount: 900, tipAmount: 0, settledAt: reported, billPaymentId: null },
+    ]);
+    expect(
+      await venue.db.select().from(advancePlaces).where(eq(advancePlaces.advanceSaleId, saleId)),
+    ).toEqual([]);
   });
 });
 

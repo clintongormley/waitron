@@ -16,7 +16,14 @@ import {
 } from "@waitron/db";
 import { correctionTargetsFor, recordSale, withIssuanceTransaction } from "@waitron/core";
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { prepareIssueClock, type FiscalBackend, type TrustedClock } from "@waitron/fiscal";
+import { civilDateOf } from "@waitron/reporting";
+import { cardSaleMoment, reportedAt, type CardTiming } from "./sale-day.js";
+import {
+  readIssueZone,
+  issueClockIn,
+  type FiscalBackend,
+  type TrustedClock,
+} from "@waitron/fiscal";
 import type {
   BookingAdvanceServices,
   CustomerBookings,
@@ -67,7 +74,10 @@ export interface BookingAdvanceDeps {
   invoiceEmailAvailable?: (tx: Transaction) => Promise<boolean>;
 }
 
-function bookingLineText(locale: string, req: IssueBookingAdvanceRequest): string {
+function bookingLineText(
+  locale: string,
+  req: Pick<IssueBookingAdvanceRequest, "bookingDate" | "partySize">,
+): string {
   return receiptLabelsFor(locale)
     .paymentOnAccountForBooking.replace("{date}", () => receiptDayNumeric(req.bookingDate, locale))
     .replace("{guests}", () => String(req.partySize));
@@ -94,11 +104,12 @@ async function receiptFacts(tx: Transaction, tableId: string | null) {
 
 async function bookingIssueTime(tx: Transaction, deps: BookingAdvanceDeps, cfg: SaleOriginConfig) {
   await requireEconomicWrite(tx, cfg, deps.admission);
-  const clock = await prepareIssueClock(tx, cfg, deps.clock);
+  const zone = await readIssueZone(tx, cfg);
+  const clock = issueClockIn(zone, deps.clock);
   const reading = clock.now();
   await deps.backend.refuseUntilRecordable(tx, reading);
   deps.backend.assertRecordableAt(reading);
-  return { clock, reading };
+  return { clock, reading, zone };
 }
 
 async function bookingDocument(
@@ -157,25 +168,34 @@ export async function prepareBookingReaderPayment(
   return { tableId, bookingDate, partySize };
 }
 
-/**
- * A booking's payment before its day: one line of `amount` at the dine-in rate of the day it
- * arrived, filed from the dashboard with that day as its operation date, settled by one `other`
- * tender at the recording moment. A `req.delivery` this box cannot use is refused before anything is
- * filed; a filed payment whose document then reaches nobody stays filed, its document listed.
- */
+type CapturedBookingAdvance = Omit<
+  IssueBookingAdvanceRequest,
+  "place" | "note" | "receivedOn" | "delivery"
+> & {
+  card: CardTiming & { settledAt: string };
+  delivery: BookingDocumentDelivery;
+};
+
 export async function issueBookingAdvance(
   tx: Transaction,
   deps: BookingAdvanceDeps,
   cfg: SaleOriginConfig,
-  req: IssueBookingAdvanceRequest,
+  req: IssueBookingAdvanceRequest | CapturedBookingAdvance,
 ): Promise<{ saleId: string }> {
-  const { clock, reading } = await bookingIssueTime(tx, deps, cfg);
+  const { clock, reading, zone } = await bookingIssueTime(tx, deps, cfg);
   const today = localCalendarDate(reading.instant, reading.offsetMinutes);
-  if (req.receivedOn > today) {
+  let moved: Date | null = null;
+  let receivedOn: string;
+  if ("card" in req) {
+    const chargedAt = cardSaleMoment(req.card) ?? req.card.settledAt;
+    moved = new Date(Math.min(Date.parse(chargedAt), reading.instant.getTime()));
+    receivedOn = civilDateOf(moved, zone);
+  } else receivedOn = req.receivedOn;
+  if (receivedOn > today) {
     throw new AppError("management.request_invalid", { field: "receivedOn" });
   }
 
-  const printerId = req.place === "outside_waitron" ? null : req.place;
+  const printerId = "card" in req || req.place === "outside_waitron" ? null : req.place;
   if (
     printerId !== null &&
     !(await readRefundDrawers(tx)).some((drawer) => drawer.id === printerId)
@@ -191,9 +211,15 @@ export async function issueBookingAdvance(
     (locale) => bookingLineText(locale, req),
     language.invoiceLocales,
     req.amount,
-    req.receivedOn,
+    receivedOn,
   );
-  const { invoice, receipt, printer, recipient } = await bookingDocument(tx, deps, cfg, req);
+  // After capture, a lost delivery route belongs on the undelivered list.
+  const { invoice, receipt, printer, recipient } = await bookingDocument(
+    tx,
+    deps,
+    cfg,
+    "card" in req ? { ...req, delivery: null } : req,
+  );
   const configured = await readSaleOperationDescription(tx, cfg, {
     kind: "department",
     departmentId: receipt.departmentId,
@@ -210,23 +236,26 @@ export async function issueBookingAdvance(
     vatBreakdown: priced.vatBreakdown,
     clock: pinnedAt(clock, reading),
     operatorId: req.operatorId,
-    operationDate: req.receivedOn,
+    operationDate: receivedOn,
     settlement: {
       kind: "immediate",
       tenders: [
         {
-          method: "other",
+          method: moved ? "card" : "other",
           amount: req.amount,
           tipAmount: "0.00",
           cashTendered: null,
-          settledAt: reading.instant,
+          settledAt: moved
+            ? new Date(await reportedAt(tx, moved, reading.instant))
+            : reading.instant,
         },
       ],
     },
   });
-  await tx
-    .insert(advancePlaces)
-    .values({ advanceSaleId: saleId, printerId, note: printerId === null ? req.note : null });
+  if (!("card" in req))
+    await tx
+      .insert(advancePlaces)
+      .values({ advanceSaleId: saleId, printerId, note: printerId === null ? req.note : null });
   if (printerId !== null)
     await recordBookingCash(tx, {
       printerId,
@@ -234,17 +263,17 @@ export async function issueBookingAdvance(
       nodeId: cfg.nodeId,
       personId: req.operatorId,
       amount: req.amount,
-      receivedOn: req.receivedOn,
+      receivedOn,
       today,
       recordedAt: reading.instant.toISOString(),
     });
-  if (req.delivery?.medium === "email")
+  if (req.delivery && ("card" in req || req.delivery.medium === "email"))
     await sendFiledInvoice(
       tx,
       deps,
       cfg,
       {
-        operation: "emailBookingPayment",
+        operation: req.delivery.medium === "email" ? "emailBookingPayment" : "printOnVenuePrinter",
         requestKey: `issuance:${saleId}`,
         personId: req.operatorId,
       },
