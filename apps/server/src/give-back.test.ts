@@ -668,10 +668,12 @@ describe("readGiveBack: the lines", () => {
       quantity: "1.000",
       gross: "18.50",
       left: "18.50",
-      cancelled: null,
       givenFree: false,
     });
-    for (const name of FIVE.slice(1)) expect(lineOf(view, name).cancelled).toBeNull();
+    for (const line of view.lines) {
+      expect(line).not.toHaveProperty("cancelled");
+      expect(line).not.toHaveProperty("partOf");
+    }
     expect(view.lines).toHaveLength(5);
   });
 
@@ -1163,7 +1165,6 @@ describe("readGiveBack: a receipt replaced after AEAT refused it", () => {
       optionLabels: ["No onion"],
       left: "18.50",
       available: true,
-      cancelled: null,
     });
     expect(view.choices.goodwill).toEqual({ available: true, reason: null });
   });
@@ -3759,7 +3760,7 @@ describe("POST …/give-back on a card reader", () => {
         expect(await refundRowsOf(saleId)).toMatchObject([
           { method: "cash", appliedAmount: 1850, state: "completed" },
         ]);
-        expect(lineOf(await read(saleId), "Paella").cancelled).toBeNull();
+        expect(lineOf(await read(saleId), "Paella")).not.toHaveProperty("cancelled");
       }
       expectRefusedUnwritten(answer, code, before);
       expect(answer.status).toBe(409);

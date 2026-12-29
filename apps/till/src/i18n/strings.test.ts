@@ -1082,6 +1082,8 @@ describe("Give money back's words", () => {
   it("keeps the approved words for the extra and the dishes, in both languages", () => {
     for (const catalogue of Object.values(catalogues)) {
       expect(catalogue).not.toHaveProperty(["give_back.extra_hint"]);
+      expect(catalogue).not.toHaveProperty(["give_back.cancelled_owed"]);
+      expect(catalogue).not.toHaveProperty(["give_back.cancelled_back"]);
       expect(catalogue).not.toHaveProperty(["bill_pay.zero_menu_confirm"]);
     }
     const keys = [
@@ -1089,16 +1091,12 @@ describe("Give money back's words", () => {
       "give_back.extra",
       "give_back.extra_too",
       "give_back.extra_amount",
-      "give_back.cancelled_owed",
-      "give_back.cancelled_back",
     ] as const;
     expect(keys.map((key) => [en[key], es[key]])).toEqual([
       ["What is the refund for?", "¿Qué se devuelve?"],
       ["Overpaid", "Pagado de más"],
       ["Refund the overpaid amount too ({amount})", "Devolver también lo pagado de más ({amount})"],
       ["Extra to refund", "Pagado de más a devolver"],
-      ["Cancelled, not served", "Cancelado, no servido"],
-      ["Cancelled, refunded", "Cancelado, dinero devuelto"],
     ]);
   });
 

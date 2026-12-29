@@ -179,7 +179,6 @@ export const galicianCorrections = {
   "give_back.back_to": "Pagamento que se devolve",
   "give_back.busy":
     "Unha devolución deste tícket aínda está pendente de resposta do servidor. Non se enviou nada máis.",
-  "give_back.cancel_first": "Devolve primeiro o importe das racións canceladas.",
   "give_back.cancellation_done_emailed":
     "Enviouse a {email} a factura de anulación para {customer} ({amount}).",
   "give_back.cancellation_done_emailing":
@@ -205,10 +204,6 @@ export const galicianCorrections = {
     "Factura de anulación: imprímese na impresora de tíckets · {printer}",
   "give_back.cancellation_printing_on_receipt_not_a4":
     "A factura de anulación está a imprimirse en papel de tícket en lugar de papel A4.",
-  "give_back.cancelled_back": "Cancelado, importe devolto",
-  "give_back.cancelled_owed": "Cancelado, sen servir",
-  "give_back.cancelled_waiting":
-    "Cancelado, devolución pendente de resposta do provedor da tarxeta",
   "give_back.changed_while_checking": "A devolución cambiou mentres se comprobaba.",
   "give_back.check_again": "Comproba de novo",
   "give_back.reopened_bill": "A conta segue aberta. Non se emitiu o documento de devolución.",
@@ -282,7 +277,6 @@ export const galicianCorrections = {
   "give_back.refunded_cash": "{amount} devoltos en efectivo",
   "give_back.refunded_outside": "{amount} devoltos fóra de Waitron",
   "give_back.refunded_terminal": "{amount} devoltos no outro datáfono",
-  "give_back.refunding_portions": "Por devolver",
   "give_back.rest": "Quedan {amount} por devolver ata que responda o provedor da tarxeta.",
   "give_back.rest_failed":
     "O provedor da tarxeta non fixo a primeira devolución e non se enviou o resto. Non se devolveu nada máis.",

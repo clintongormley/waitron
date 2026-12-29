@@ -763,7 +763,7 @@ describe("Dishes", () => {
     expect(stepper("burger").value).toBe(1);
   });
 
-  it("names a weighed dish and its weighed extra with their amounts in grams", async () => {
+  it("names two weighed dishes with their amounts in grams", async () => {
     const kg = { unitName: { en: "kg" }, hardwareUnit: "kg" as const, portionAmounts: undefined };
     const line = { ...PORTION_LINES[0]!, ...kg, gross: "4.00", left: "4.00" };
     const { el } = await mount(
@@ -775,14 +775,14 @@ describe("Dishes", () => {
             id: "cheese",
             descriptions: { en: "Cheese" },
             quantity: "0.050",
-            partOf: "ham",
           },
         ],
       }),
     );
     await choose(el, "dishes");
     expect(dish(el, "ham")!.label).toBe("Ham\u00a0200\u00a0g");
-    expect(text(root(el).querySelector('[data-extra-of="ham"]'))).toBe("Cheese 50 g · €4.00");
+    expect(dish(el, "cheese")!.label).toBe("Cheese\u00a050\u00a0g");
+    expect(dish(el, "cheese")!.amount).toBe("€4.00");
   });
 
   it("shows the selected dish's editable amount in the Refund field and on Next", async () => {
@@ -836,7 +836,7 @@ describe("Dishes", () => {
     expect(gap).toBeLessThan(12);
   });
 
-  it("lists the dishes with only what Waitron knows, extras under their dish", async () => {
+  it("lists receipt lines with their prices and options", async () => {
     const lines = LINES.map((line) =>
       line.id === "croquetas" ? { ...line, optionLabels: ["Medium", "No onion"] } : line,
     );
@@ -855,15 +855,15 @@ describe("Dishes", () => {
       ]),
     ).toEqual([
       ["", "Croquetas\u00a0×\u00a02", "", "€8.00"],
-      ["", "Paella", "Cancelled, not served", "€18.50"],
-      ["", "Salad", "Cancelled, refunded", "€9.50"],
+      ["", "Paella", "", "€20.00"],
+      ["", "Salad", "", "€9.50"],
     ]);
     const croquetas = dish(el, "croquetas")!;
     expect(text(croquetas.querySelector('[slot="details"]'))).toBe("Medium · No onion");
     const paella = dish(el, "paella")!;
     expect(paella.getBoundingClientRect().top).toBe(croquetas.getBoundingClientRect().bottom);
-    expect(text(paella.querySelector("[data-extra-of=paella]"))).toBe("Aioli · €1.50");
-    expect(dish(el, "aioli")).toBeNull();
+    expect(dish(el, "aioli")!.amount).toBe("€1.50");
+    expect(dish(el, "aioli")!.disabled).toBe(true);
     expect(dish(el, "cake")).toBeNull();
     const cake = freeDish(el, "cake");
     expect([cake.quantity, cake.label, cake.amount, cake.description]).toEqual([
@@ -925,56 +925,7 @@ describe("Dishes", () => {
     expect(words.getBoundingClientRect().right).toBeLessThan(balance.getBoundingClientRect().left);
   });
 
-  it("says a cancelled dish's money is waiting while a card refund of it waits for the card company", async () => {
-    const salad = VIEW.lines.find((line) => line.id === "salad")!;
-    const waiting = { ...salad, cancelled: { ...salad.cancelled!, waiting: "4.00" } };
-    const { el } = await mount(
-      withView({ lines: VIEW.lines.map((line) => (line.id === "salad" ? waiting : line)) }),
-    );
-    await choose(el, "dishes");
-    expect(dish(el, "salad")!.description).toBe("Cancelled, refund waiting for the card company");
-    expect(dish(el, "paella")!.description).toBe("Cancelled, not served");
-  });
-
-  it("quotes the cancellation refund first on a row with money still on served portions", async () => {
-    const lines = VIEW.lines.map((line) =>
-      line.id === "paella"
-        ? { ...line, quantity: "2.000", gross: "40.00", left: "36.00", credited: "4.00" }
-        : line.id === "croquetas"
-          ? PORTION_LINES[0]!
-          : line,
-    );
-    const api = withView({ lines });
-    api.previewGiveBack.mockImplementation(async (_saleId, request) => ({
-      ...previewFor(request),
-      parts: [
-        {
-          kind: "correction",
-          amount: request.amount,
-          way: "cash",
-          lineIds: ["paella"],
-          allocation: { paella: { count: 0, cents: 2000 } },
-        },
-      ],
-    }));
-    const { el } = await mount(api);
-    await choose(el, "dishes");
-    await tick(el, "croquetas");
-    await vi.waitFor(() =>
-      expect(api.previewGiveBack.mock.lastCall?.[1].portionCounts).toEqual({ croquetas: 3 }),
-    );
-    await tick(el, "paella");
-    expect(amountField(el).value).toBe("20.00");
-    const paella = dish(el, "paella")!;
-    expect(paella.description).toBe("Cancelled, not served");
-    expect(text(paella)).toContain("Discounted €4.00");
-    expect(text(root(el))).toContain("Refund the cancelled portions first.");
-    await vi.waitFor(() => expect(dish(el, "paella")!.portionAmount).toBe("€20.00"));
-    expect(dish(el, "paella")!.portionLabel).toBe("Refunding");
-    expect(api.previewGiveBack.mock.lastCall?.[1].portionCounts).toBeUndefined();
-  });
-
-  it("fills the amount from what is left, a cancelled dish from what it is owed, and keeps an edit", async () => {
+  it("fills the amount from what is left, and keeps an edit", async () => {
     const { el } = await mount();
     await choose(el, "dishes");
     await tick(el, "croquetas");
@@ -1061,7 +1012,7 @@ describe("Dishes", () => {
     expect(wayText(el, "card-1")).toBe("Card ending 4242 · up to €11.00");
   });
 
-  it("lists a dish given free's priced extras under it", async () => {
+  it("lists a priced extra separately from a free dish", async () => {
     const { el } = await mount(
       withView({
         lines: [
@@ -1070,13 +1021,13 @@ describe("Dishes", () => {
             ...VIEW.lines[2]!,
             id: "cake-cream",
             descriptions: { en: "Cream", es: "Nata" },
-            partOf: "cake",
           },
         ],
       }),
     );
     await choose(el, "dishes");
-    expect(text(freeDish(el, "cake").querySelector("[data-extra-of=cake]"))).toBe("Cream · €1.50");
+    expect(freeDish(el, "cake").amount).toBe("€0.00");
+    expect(dish(el, "cake-cream")!.amount).toBe("€1.50");
   });
 });
 
@@ -2394,6 +2345,7 @@ describe("Give back", () => {
       request: {
         purpose: "dishes",
         lineIds: ["paella"],
+        portionCounts: { paella: 1 },
         amount: "20.00",
         extra: "0.00",
         way: "cash",
@@ -2451,8 +2403,8 @@ describe("in Spanish", () => {
     await choose(el, "dishes");
     expect(text(root(el).querySelector("[data-which]"))).toBe(said("give_back.which"));
     expect(text(root(el))).toContain(said("give_back.use_cancel"));
-    expect(dish(el, "paella")!.description).toBe(said("give_back.cancelled_owed"));
-    expect(dish(el, "salad")!.description).toBe(said("give_back.cancelled_back"));
+    expect(dish(el, "paella")!.description).toBe("");
+    expect(dish(el, "salad")!.description).toBe("");
     expect(freeDish(el, "cake").description).toBe(said("give_back.given_free"));
     expect(amountField(el).label).toBe(said("give_back.amount"));
     await tick(el, "croquetas");
@@ -2469,16 +2421,6 @@ describe("in Spanish", () => {
         .label.replace(/\s+/g, " "),
     ).toBe(said("give_back.extra_too", "3.00"));
     expect(text(submit(el))).toBe(said("give_back.submit", "8.00"));
-  });
-
-  it("words a cancelled dish's money still waiting for the card company", async () => {
-    const salad = VIEW.lines.find((line) => line.id === "salad")!;
-    const waiting = { ...salad, cancelled: { ...salad.cancelled!, waiting: "9.50" } };
-    const { el } = await mount(
-      withView({ lines: VIEW.lines.map((line) => (line.id === "salad" ? waiting : line)) }),
-    );
-    await choose(el, "dishes");
-    expect(dish(el, "salad")!.description).toBe(es["give_back.cancelled_waiting"]);
   });
 
   it("words Check again and its answer while a card refund waits", async () => {
@@ -5731,6 +5673,7 @@ describe("choosing a dish for a refund", () => {
     expect(api.previewGiveBack).toHaveBeenLastCalledWith("sale-1", {
       purpose: "dishes",
       lineIds: ["paella"],
+      portionCounts: { paella: 1 },
       amount: "20.00",
       extra: "0.00",
       way: "cash",
@@ -5747,6 +5690,7 @@ describe("choosing a dish for a refund", () => {
       request: {
         purpose: "dishes",
         lineIds: ["paella"],
+        portionCounts: { paella: 1 },
         amount: "20.00",
         extra: "0.00",
         way: "cash",

@@ -24,14 +24,9 @@ export interface GiveBackLine extends GiveBackAvailability {
   unitName?: Record<string, string>;
   hardwareUnit?: HardwareUnit;
   gross: string;
-  /** A cancelled dish's line counts its priced extras' lines too, so it can exceed `gross`. */
   left: string;
-  /** `waiting`: the part of `back` a card refund still waits on the card company for. */
-  cancelled: { quantity: string; owed: string; back: string; waiting: string } | null;
-  /** The cancelled dish's line this priced extra's line is given back with; never ticked itself. */
-  partOf: string | null;
   givenFree: boolean;
-  /** This dish’s share of filed corrections, excluding cancellation refunds. */
+  /** This dish’s share of filed corrections. */
   credited?: string;
   /** Exact amounts to add as portions are picked. */
   portionAmounts?: string[];

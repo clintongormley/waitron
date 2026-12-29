@@ -583,6 +583,9 @@ Evidence inspection and persistent-repair policy remain separate A1089 work.
 
 ### Task 8 staff refund and held-cancellation qualification, 2 November 2026
 
+**29 December 2026, A2421.** The test now uses a plain €12 refund before voiding the invoice.
+See `refundThenVoid` in the test below. The cancellation link described here has gone.
+
 `apps/server/src/fiscal-remedy.staff-refund.test.ts` uses a real provisioned venue. Through the
 till's routes it seats a party, orders a House salad and takes 12.00 in cash; it then cancels the
 dish with Cancel and refund (the Refund tick, `refundableCancel` in
@@ -1568,7 +1571,7 @@ Money given back as goodwill takes a corrective: the owner's "yes" to question 6
 [19 November sheet](../compliance/2026-11-19-adviser-meeting.md) on 18 November, "yes and yes" on 21
 November, and "take this as confirmed" (lane L `questions.md`, "WATCHER 2026-11-21 18:17"). So
 **Refund a payment** refuses the payment money **Correct invoice** would give back now, and Correct
-invoice gives it back with a corrective (`refuseBeyondPlainRoom`, `apps/server/src/tender-refund-reservation.ts`).
+invoice gives it back with a corrective (`tender.refund_needs_correction` in `apps/server/src/tender-refund-reservation.ts`).
 (2026-12-14, A1950 PR 4a-i: a refund of a settled bill's payment, and from PR 2c-i a reopened one's, through the bill
 (`refundPayment`, `apps/server/src/bill-refunds.ts`) skips this check and may leave the bill owing,
 the owner's O14 of 8 December in [the one refund window spec](../superpowers/specs/2026-12-08-one-refund-window-design.md);

@@ -77,8 +77,6 @@ export interface GiveBackLine extends Availability, Partial<StaffUnit> {
   quantity: string;
   gross: string;
   left: string;
-  cancelled: null;
-  partOf: null;
   givenFree: boolean;
   /** This dish’s share of filed corrections. */
   credited?: string;
@@ -723,8 +721,6 @@ export async function readFacts(
       ...filedLineUnit(line, quantity),
       gross: centsToDecimal(line.lineGross ?? 0),
       left: corrected?.left ?? centsToDecimal(line.lineGross ?? 0),
-      cancelled: null,
-      partOf: null,
       givenFree: free.has(line.id),
     };
     const checked = lineAvailability(view, waits, money);
