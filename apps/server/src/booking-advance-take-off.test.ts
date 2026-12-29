@@ -1,3 +1,4 @@
+import { seedWorkingOrder } from "@waitron/db/testing/seed.js";
 import { readOrderRevision } from "./working-order-context.js";
 import { readBillEditState } from "./bill-editing.js";
 import { saveDraftForTest } from "./testing/draft-command-fixture.js";
@@ -34,6 +35,7 @@ import { closedBillMoney } from "./closed-bill-money.js";
 import { readReceiptPayments } from "./receipt-payments.js";
 import { advanceBills, type AdvanceVenue } from "./testing/advance-bills.js";
 import {
+  strandedPending,
   startTwoShares,
   withTablePayFirst,
   inTx,
@@ -703,6 +705,21 @@ describe("Taking a booking's payment off a bill completes the booking", () => {
     );
     return row!.status;
   }
+
+  it("applies the first €50 and keeps the booking open for the second reader reply", async () => {
+    const { billId, bookingId, advanceSaleId } = await bookedPartyAt(at, "Set dinner", {
+      quantity: "4",
+      invoice: "ticket",
+      amount: "50.00",
+    });
+    const order = await seedWorkingOrder(venue.db, { advanceBookingId: bookingId });
+    await strandedPending(venue, order.id, 5000);
+    expect(await takeOff(billId, advanceSaleId)).toMatchObject({
+      status: 200,
+      json: { outstanding: "90.00" },
+    });
+    expect(await bookingStatus(bookingId)).toBe("booked");
+  });
 
   it("K7: taking €40.00 off the bill moves the booked booking to completed, and files nothing beyond today's take-off", async () => {
     const { billId, bookingId, advanceSaleId } = await anaLopez();
