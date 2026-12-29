@@ -3342,8 +3342,7 @@ async function bootServer(
   health.adminPaused = () => shutdown.status().phase !== "idle";
   const goLive = createServerGoLive({
     readBoot: boxBoot.readBoot,
-    boxHost,
-    inClockTurn: correction.inTurn,
+    correction,
     practice: { venue: db, node: store.node },
     practiceNodeId: node.nodeId,
     environment: env,

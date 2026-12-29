@@ -1,4 +1,7 @@
 import "./errors.js";
+import { join } from "node:path";
+import { GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE } from "@waitron/store";
+import { removeFileDurable } from "./fs-atomic.js";
 import { codeOf } from "@waitron/server-kit";
 import { AppError, isAppError } from "@waitron/shared";
 import type { AdminShutdown, GoLiveStop } from "./admin-shutdown.js";
@@ -83,7 +86,10 @@ export function createGoLive(deps: GoLiveDeps) {
       });
       const ended = await stop.done;
       if (ended.result === "failed") throw ended.error;
-      if (ended.result === "cancelled") refuseGoLive("cancelled");
+      if (ended.result === "cancelled") {
+        await removeFileDurable(join(config.stateDir, GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE));
+        refuseGoLive("cancelled");
+      }
       return built;
     } catch (error) {
       await undo(prepared, stop).catch((failure: unknown) =>

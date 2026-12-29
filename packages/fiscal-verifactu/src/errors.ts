@@ -488,7 +488,7 @@ declare module "@waitron/shared" {
      * box's clock, and for a `setup` step by the server at the venue's first full start that is
      * neither a mirror nor fenced.
      * `confirmationId` is the step's confirmation, null when the step was not verified (`verified`
-     * false, `unverified` true) or its source is `setup`. `person` is the administrator's or staff member's
+     * false, `unverified` true), its source is `setup`, or Live received the step from Preparation. `person` is the administrator's or staff member's
      * display name, and `deviceId` and `device` the till's id and label when the reading came from
      * one, else null. `before` and `after` are ISO 8601 instants, each with its own offset;
      * `stepMs` the measured step, `direction` its sign. `byAdmin` and `byStaff` say which person

@@ -34,7 +34,6 @@ export function goLiveClock(steady: () => number, wall: () => number, readBoot: 
       const reading = measure(session, sent, onBox);
       if (reading.result === "unavailable") return reading.reason;
       if (!Number.isFinite(new Date(reading.instantMs).getTime())) return "target_invalid";
-      held = undefined;
       return deviceClockSetRequest(reading);
     },
     confirm(session: string, sent: Record<string, unknown>, onBox: boolean) {
@@ -57,6 +56,9 @@ export function goLiveClock(steady: () => number, wall: () => number, readBoot: 
         },
       };
       return { result: "confirmed", deviceMs, serverMs };
+    },
+    forget() {
+      held = undefined;
     },
     peek,
     take(session: string) {

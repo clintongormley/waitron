@@ -1,9 +1,14 @@
 import "./errors.js";
 import { join } from "node:path";
-import { SETUP_CLOCK_STEP_FILE } from "@waitron/store";
-import { writeFileDurable } from "./fs-atomic.js";
-import { createSetupClockSet, type SetupClockStep } from "./setup-clock-set.js";
-import type { BoxHostClient } from "./box-host-client.js";
+import { SETUP_CLOCK_STEP_FILE, GO_LIVE_DIR } from "@waitron/store";
+import { writeFileDurable, mkdirDurable } from "./fs-atomic.js";
+import {
+  appendClockStep,
+  noteEntry,
+  readSetupClockSteps,
+  type SetupClockStep,
+} from "./setup-clock-set.js";
+import type { clockCorrection } from "./clock-correction.js";
 import { goLiveClock } from "./go-live-clock.js";
 import type { BootReading } from "./boot-reader.js";
 import type { ServerResponse } from "node:http";
@@ -43,8 +48,7 @@ export type ServerGoLiveDeps = Omit<GoLiveDeps, "cloud" | "shutdown" | "onWait">
   certificate: Pick<FiscalCertificateSeat, "read"> | undefined;
   shutdown: Pick<AdminShutdown, "status" | "stopFor">;
   readBoot: () => BootReading;
-  boxHost: BoxHostClient;
-  inClockTurn<T>(fn: () => Promise<T>): Promise<T>;
+  correction: Pick<ReturnType<typeof clockCorrection>, "set" | "steps">;
   restart: () => void;
   /** How long the page has to say that it holds the pack. */
   packWaitMs?: number;
@@ -75,24 +79,34 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       (waitEnds = remainingMs === undefined ? undefined : steady() + remainingMs),
   });
   const saved = createGoLiveKeep(config, log);
-  // Only steps made here belong to live. Practice may have an unread setup note of its own.
-  const steps: SetupClockStep[] = [];
-  let setter: ReturnType<typeof createSetupClockSet> | undefined;
-  const clockSetter = () =>
-    (setter ??= createSetupClockSet({
-      stateDir: config.stateDir,
-      host: deps.boxHost,
-      boot: { readBoot: deps.readBoot },
-      wall: deps.testClock?.wall ?? Date.now,
-      monotonic: steady,
-      log,
-      onNoted: (step) => steps.push(step),
-    }));
+  const folder = join(config.stateDir, GO_LIVE_DIR);
+  let pending: SetupClockStep | undefined;
+  let writing: Promise<boolean> | undefined;
+  async function writeStep(step: SetupClockStep) {
+    try {
+      await mkdirDurable(folder, 0o700);
+      await appendClockStep(folder, step);
+      pending = undefined;
+      return true;
+    } catch (error) {
+      log("warn", "go_live.clock_note_failed", { errorCode: errnoOf(error) ?? codeOf(error) });
+      return false;
+    } finally {
+      writing = undefined;
+    }
+  }
+  function flushStep() {
+    return pending ? (writing ??= writeStep(pending)) : true;
+  }
+  async function requireStep() {
+    if (!(await flushStep())) throw new AppError("clock.set_refused", { reason: "pending_step" });
+  }
   const keep: typeof saved = {
     clear: () => saved.clear(),
     async save(built) {
-      await setter?.writePending();
-      if (steps.length)
+      await requireStep();
+      const steps = await readSetupClockSteps(folder);
+      if (steps?.length)
         await writeFileDurable(
           join(built.folder, SETUP_CLOCK_STEP_FILE),
           JSON.stringify(steps),
@@ -139,11 +153,26 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       if (typeof measured === "string") return { result: measured };
       setting = true;
       try {
+        const { correction } = deps;
+        const stepsSeen = correction.steps();
         const person = await beforeClockCheck({ ...deps, cloud }, personId);
-        const answer = await deps.inClockTurn(() =>
-          clockSetter()(measured, async () => ({ id: personId, name: person.displayName })),
-        );
-        return { result: answer.status === "set" ? "set" : answer.reason };
+        if (!(await flushStep())) return { result: "pending_step" };
+        const { reading, ...request } = measured;
+        const answer = await correction.set({
+          ...request,
+          reason: "start",
+          source: "admin",
+          stepsSeen,
+          witnesses: [],
+          admin: { personId, personName: person.displayName, reading },
+          requester: { source: "admin", person: personId },
+          forLive(step) {
+            clock.forget();
+            pending = noteEntry(step);
+          },
+        });
+        if (!(await flushStep())) return { result: "pending_step" };
+        return { result: answer.set ? "set" : answer.reason };
       } finally {
         setting = false;
       }
@@ -177,6 +206,7 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
     async look() {
       refuseWhileRunning();
       assertPreparation(config);
+      await requireStep();
       return readDetails(deps);
     },
     start(request: GoLiveRun): void {

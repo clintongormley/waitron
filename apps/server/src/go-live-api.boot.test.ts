@@ -68,6 +68,7 @@ const held = vi.hoisted(() => ({
   onBox: false,
   bootId: "boot" as string | null,
   beforeWrite: undefined as (() => void) | undefined,
+  setting: undefined as (() => Promise<void>) | undefined,
   step: 0,
   looks: 0,
   asks: [] as string[],
@@ -99,6 +100,18 @@ vi.mock("./go-live.js", async (original) => {
 vi.mock("./go-live-keep.js", async (original) => {
   const { createGoLiveKeep: real } = await original<typeof import("./go-live-keep.js")>();
   return { createGoLiveKeep: ((...asked) => held.keep ?? real(...asked)) satisfies typeof real };
+});
+vi.mock("./clock-correction.js", async (original) => {
+  const actual = await original<typeof import("./clock-correction.js")>();
+  const clockCorrection: typeof actual.clockCorrection = (deps) =>
+    actual.clockCorrection({
+      ...deps,
+      wall: () => clock.wall(),
+      monotonic: () => clock.monotonic(),
+      boot: { readBoot: () => ({ id: held.bootId, ms: clock.monotonic() }) },
+      clock: { now: () => ({ ...deps.clock.now(), instant: new Date(clock.wall()) }) },
+    });
+  return { ...actual, clockCorrection };
 });
 vi.mock("./go-live-boot.js", async (original) => {
   const { createServerGoLive: real } = await original<typeof import("./go-live-boot.js")>();
@@ -201,12 +214,15 @@ async function served(
   const write = (line: unknown) => written.push(String(line)) > 0;
   const out = vi.spyOn(process.stdout, "write").mockImplementation(write);
   let app!: Hono;
+  let adjustment = 0;
+  const wall = clock.wall;
+  clock.wall = () => wall() + adjustment;
   const boxHost = synchronisedBoxHost();
   boxHost.clockStatus = async () => clockServiceAnswer(!held.offline);
   boxHost.setClock = async ({ targetMs }) => {
     const beforeMs = clock.wall();
-    held.step += targetMs - beforeMs;
-    clock.set(targetMs);
+    await held.setting?.();
+    adjustment += targetMs - beforeMs;
     return { available: true, beforeMs, afterMs: clock.wall() };
   };
   const server = await startServer(await box.boxEnv(), base, {
@@ -532,6 +548,7 @@ it(
       const reason = refusal("go_live.refused", { reason: "money_open", ...open });
       expect(await press("failed")).toEqual(failed({ phase: "idle" }, reason));
       expect(await page(owner)).toEqual(pageSays({ refusal: reason.error }));
+      expect(await confirmTime(31_000, "set")).toEqual({ status: 409, body: reason });
     });
     expect(written).toMatch(/"reason":"money_open"/);
     for (const secret of ["Terrace 4", "18.40"]) expect(written).not.toContain(secret);
@@ -796,11 +813,11 @@ const clockPost = (cookie: string, action: string, body: object = {}) =>
     headers: { cookie, ...JSON_TYPE },
     body: JSON.stringify(body),
   });
-async function confirmTime(offset = 0, action = "confirm") {
-  const challenge = await clockPost(owner, "challenge");
+async function confirmTime(offset = 0, action = "confirm", cookie = owner) {
+  const challenge = await clockPost(cookie, "challenge");
   expect(challenge.status).toBe(200);
   const { challengeId } = challenge.body as { challengeId: string };
-  return clockPost(owner, action, {
+  return clockPost(cookie, action, {
     challengeId,
     instantMs: clock.wall() + offset,
     confirmed: true,
@@ -965,6 +982,8 @@ it(
     await practice.close();
     await served(async () => {
       expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
+      expect(await confirmTime(0, "set", other)).toMatchObject({ body: { result: "agrees" } });
+      expect(await page(owner)).toMatchObject({ body: SHOWN });
       expect((await box.answer(PATH, pressed(other))).status).toBe(202);
       expect(await ended("failed")).toMatchObject(
         refusal("go_live.refused", { reason: "time_not_synchronised" }),
@@ -1007,16 +1026,25 @@ it.each(["reboot", "slow stop"])(
 );
 
 it("takes this device’s time, asks again and alerts the change once in live", LONG, async () => {
-  held.offline = true;
   const note = join(box.stateDir, SETUP_CLOCK_STEP_FILE);
+  const carried = join(box.stateDir, GO_LIVE_DIR, SETUP_CLOCK_STEP_FILE);
   await served(async () => {
-    await writeFile(note, JSON.stringify([{ id: "practice-only" }]));
+    held.offline = true;
     const before = clock.wall();
     expect(await confirmTime(31_000, "set")).toMatchObject({
       status: 200,
       body: { result: "set" },
     });
     expect(clock.wall()).toBe(before + 31_000);
+    const got = await box.read("/management-api/alerts", { headers: { cookie: owner } });
+    expect(got).toMatchObject({
+      alerts: expect.arrayContaining([expect.objectContaining({ code: "clock.corrected" })]),
+    });
+    expect(existsSync(carried)).toBe(true);
+    expect(await page(owner)).toEqual(needsTime);
+  });
+  await served(async () => {
+    await writeFile(note, JSON.stringify([{ id: "practice-only" }]));
     expect(await page(owner)).toEqual(needsTime);
     expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
     await press("saved");
@@ -1025,13 +1053,24 @@ it("takes this device’s time, asks again and alerts the change once in live", 
   expect(alerts.filter((code) => code === "clock.corrected")).toHaveLength(1);
   expect(alerts).toContain("clock.unconfirmed");
   expect(existsSync(note)).toBe(false);
+  expect(existsSync(carried)).toBe(false);
   const started = await box.openBox();
   try {
     const rows = await started.venue
       .select()
       .from(incidents)
       .where(eq(incidents.code, "clock.corrected"));
-    expect(rows).toMatchObject([{ params: { verified: true, stepMs: 31_000 } }]);
+    expect(rows).toMatchObject([
+      {
+        params: {
+          verified: true,
+          stepMs: 31_000,
+          source: "admin",
+          byAdmin: true,
+          confirmationId: null,
+        },
+      },
+    ]);
   } finally {
     await started.close();
   }
@@ -1054,8 +1093,53 @@ it(
       held.onBox = true;
       expect(await confirmTime(31_000, "set")).toMatchObject({ body: { result: "same_machine" } });
       held.onBox = false;
+      expect(await confirmTime(Number.MAX_SAFE_INTEGER - clock.wall(), "set")).toMatchObject({
+        body: { result: "target_invalid" },
+      });
       expect(await confirmTime(30_000, "set")).toMatchObject({ body: { result: "agrees" } });
       expect(clock.wall()).toBe(before);
     });
   },
 );
+
+it("holds off Go live while the host sets the clock backwards", LONG, async () => {
+  held.offline = true;
+  await served(async () => {
+    const before = clock.wall();
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => (release = resolve));
+    const started = new Promise<void>((resolve) => {
+      held.setting = () => {
+        resolve();
+        return wait;
+      };
+    });
+    const setting = confirmTime(-45_000, "set");
+    try {
+      await Promise.race([started, setting]);
+      expect(await box.answer(PATH, pressed(owner))).toEqual(running);
+      expect(await clockPost(owner, "challenge")).toEqual(running);
+    } finally {
+      held.setting = undefined;
+      release();
+    }
+    expect(await setting).toMatchObject({ body: { result: "set" } });
+    expect(clock.wall()).toBe(before - 45_000);
+  });
+});
+
+it("keeps a failed clock note for retry before the press", LONG, async () => {
+  held.offline = true;
+  await served(async () => {
+    const folder = join(box.stateDir, GO_LIVE_DIR);
+    await fs.mkdir(folder, { recursive: true });
+    const note = join(folder, SETUP_CLOCK_STEP_FILE);
+    await writeFile(note, "{");
+    expect(await confirmTime(31_000, "set")).toMatchObject({ body: { result: "pending_step" } });
+    expect(await confirmTime()).toMatchObject({ body: { result: "confirmed" } });
+    expect((await box.answer(PATH, pressed(owner))).status).toBe(409);
+    await rm(note);
+    await press("saved");
+  });
+  expect(await liveAlerts()).toContain("clock.corrected");
+});

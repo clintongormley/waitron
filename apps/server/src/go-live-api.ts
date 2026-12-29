@@ -7,6 +7,7 @@ import {
   requireFreshManagementSignIn,
   resolveManagementSession,
 } from "@waitron/identity";
+import { isAppError } from "@waitron/shared";
 import { createErrorBoundary, requireManagementSession } from "@waitron/server-kit";
 import { GO_LIVE_PACK_RECEIVED_PATH } from "./admin-shutdown.js";
 import { parseEmailSettings } from "./email-settings-api.js";
@@ -30,6 +31,7 @@ const run = createErrorBoundary(
     "authorization.not_permitted": 403,
     "node.operation_page_required": 403,
     "go_live.refused": 409,
+    "clock.set_refused": 409,
     "box.shutdown_in_progress": 409,
   },
   "go_live.failed",
@@ -94,7 +96,14 @@ export function mountGoLiveApi(
     run(c, log, async () => {
       const { personId, sessionRowId } = await proven(c);
       const sent = asObject(await readFirstFiscalBody(c, 1024), "body");
-      return c.json(await goLive.setTime(personId, sessionRowId, sent, fromBox(c)));
+      try {
+        return c.json(await goLive.setTime(personId, sessionRowId, sent, fromBox(c)));
+      } catch (error) {
+        // A refusal can name an open table and amount. Keep those out of the request log.
+        if (!isAppError(error) || error.code !== "go_live.refused") throw error;
+        c.set("refusalCode", error.code);
+        return c.json({ error: { code: error.code, params: error.params } }, 409);
+      }
     }),
   );
   app.post(`${GO_LIVE_PATH}/clock/confirm`, (c) =>

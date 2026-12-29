@@ -5117,7 +5117,8 @@ Built by A798-B slice 9b ([plan](https://github.com/clintongormley/waitron/blob/
 The app's container cannot set the clock, so a small root program on the box's own system, outside
 the container — the **host service** — sets it, switches its time synchronisation back on, or restarts the time service, when the server asks. The box sets its clock
 inside a stop it already has (before 28-10-2024, `clock.unusable`), and, from a till's time or an administrator's own device, while a start waits for its time to be
-confirmed ([below](#every-start-confirms-the-boxs-time-before-it-trades)), from the setup,
+confirmed ([below](#every-start-confirms-the-boxs-time-before-it-trades)), from the Go live
+page in Preparation while the time service is unsynchronised, from the setup,
 restore and handover pages' clock step, and from the done screen or waiting page while a restore's
 start waits for its time. It opens no stop of its own.
 
@@ -5226,6 +5227,9 @@ clients read an empty socket path as the default, `/run/waitron-box/box.sock`.
 **Who may set it** (`apps/server/src/clock-correction.ts`, one correction per server, built in
 `boot.ts`; setup mode builds its own, in the last item):
 
+- an administrator with fresh `node.manage` proof in Preparation, from a different device, sends
+  `POST /api/box/go-live/clock/set` after `POST /api/box/go-live/clock/challenge` when the two
+  clocks disagree and the time service is unsynchronised. See [Go live](#restore-and-promotion-start-a-new-chain-under-a-new-installation-name).
 - a person with `node.manage`, from their own device, while the clock reads before 28-10-2024 or the start
   waits for its time, sends `POST /api/box/clock-set` (`apps/server/src/box-health-api.ts`), after
   `POST /api/box/clock-challenge`;
@@ -7021,9 +7025,13 @@ boot id still matches and the clock has moved with uptime to within one second. 
 server loses it. Live checks again on its first start.
 
 When the clocks disagree, the Go live API accepts a separate request to set the box from the
-administrator’s device. The administrator must confirm the time again. The server notes the step
-in Preparation and copies the steps it noted during this process into the live build. A restart
-of Preparation before the switch leaves the note with Preparation. See “takes this device’s time”
+administrator’s device. This also applies if the time service confirmed Preparation’s start
+but has since lost synchronisation (watcher, 29 December 2026, 05:51). The administrator must
+confirm the time again. Preparation raises its own alert. The server keeps a copy for Live in
+`go-live/setup-clock-step.json` across restarts and copies it into the live build without
+Preparation’s history id. A failed note write is retried at the next set or press. A restart
+before it is written loses the copy. Cancelling during shutdown removes the copy.
+See “takes this device’s time”
 and the “Go live clock” cases in
 `apps/server/src/go-live-api.boot.test.ts` and the refusal without confirmation in
 `apps/server/src/go-live-refusals.test.ts`. The
@@ -7433,6 +7441,8 @@ These excerpts retain the root instruction receipts from `CLAUDE.md` at
 2026-11-12 (A1420 PR 5) the clock entry's first rule was replaced by the one that took its place in `CLAUDE.md`.
 
 ### Who may confirm or set the clock
+
+**2026-12-29, A2370:** [Who may set the clock](#the-box-sets-its-own-clock) includes the Go live check in Preparation.
 
 **2026-11-21, os13:** the two refund recovery loops named in the excerpt below now run as one.
 See [the current clock gate](#every-start-confirms-the-boxs-time-before-it-trades).
