@@ -395,6 +395,8 @@ _25 December 2026 (A2361; the watcher, 06:58, not an owner decision): it now doe
 discount on a dish that still costs something, set menu or not. The dishes chosen come off together, as cancelling
 them before paying would. If that would leave money owing, some of them stay charged._
 
+**29 December 2026.** See [one Cancel at a table](../plans/2026-12-29-f-a2361-printed-unpaid.md) for printed and never-printed unpaid bills with a set-menu discount.
+
 ### 6.7 Set menus
 
 - The grouping runs on undiscounted prices and never looks at discounts, except that a dish with

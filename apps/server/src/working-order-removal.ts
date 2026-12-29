@@ -506,7 +506,11 @@ export async function cancellationShares(
 
 // A menu can lose its discount if we rebuild it before the last cancellation.
 export async function regroupTogether(tx: Transaction, billId: string, ids: string[]) {
-  return ids.length > 1 && (await paidMenuRows(tx, billId, ids)).some((row) => row.role !== null);
+  if (ids.length < 2) return false;
+  const paid = await paidMenuRows(tx, billId, ids);
+  if (paid.length) return paid.some((row) => row.role !== null);
+  const discounts = await readPendingDiscounts(tx, [billId]);
+  return discounts.some((discount) => discount.setMenuLineId !== null);
 }
 
 // Payment folds discounts into stored prices. Regrouping an untouched menu would

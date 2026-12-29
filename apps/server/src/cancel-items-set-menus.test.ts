@@ -7,6 +7,8 @@ import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { createPrinter } from "@waitron/printing";
 import { attachPrinterToStation } from "./station-printers.js";
+import { REASONS } from "./testing/adjustment-venue.js";
+import { holdDiscount } from "./testing/bill-discounts.js";
 import { send } from "./testing/bill-venue.js";
 import {
   CANCEL_REASON,
@@ -115,6 +117,47 @@ describe("cancelling several dishes of a bill with set menus", () => {
     const { rows, total } = await specGrouping(spec, bill.tabId);
     expect(total).toBe(rows.reduce((sum, { price }) => sum + price, 0));
   });
+
+  it.each(["Daily", "bill"])(
+    "records three started Soups with a discount on the %s",
+    async (target) => {
+      const { venue } = spec;
+      const { tabId } = await soupsAndHake();
+      const soups = await soupsOf(tabId);
+      const menu = soups.find((s) => s.setMenuLineId !== null)!;
+      const pair = soups.filter((s) => s.setMenuLineId === null).map((s) => s.id);
+      const reasonId = await inTx(venue, (tx) => reasonIdOf(tx, CANCEL_REASON));
+      await inTx(venue, async (tx) =>
+        holdDiscount(
+          tx,
+          {
+            reasonId: { complaint: await reasonIdOf(tx, REASONS.house) },
+            staffId: venue.operator.personId,
+          },
+          target === "bill"
+            ? { workingOrderId: tabId }
+            : {
+                workingOrderId: tabId,
+                setMenuId: spec.daily.menuId,
+                setMenuName: "Daily menu",
+                setMenuLineId: menu.setMenuLineId,
+              },
+        ),
+      );
+      const answer = await cancel(tabId, [menu.id, pair], { preparationStarted: true, reasonId });
+      expect(answer.status, JSON.stringify(answer.json)).toBe(200);
+      expect(await soupsOf(tabId)).toEqual([]);
+      expect((await specGrouping(spec, tabId)).total).toBe(1400);
+      const records = await recordsOf(tabId);
+      if (target === "bill") {
+        expect(records.map(({ quantity }) => quantity)).toEqual([1000, 1000, 1000]);
+        return;
+      }
+      expect(records).toHaveLength(2);
+      expect(records).toContainEqual(expect.objectContaining({ quantity: 1000, reduction: 600 }));
+      expect(records).toContainEqual(expect.objectContaining({ quantity: 2000, reduction: 600 }));
+    },
+  );
 
   it.each([
     { preparationStarted: undefined, records: 0 },

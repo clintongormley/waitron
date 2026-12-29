@@ -1254,6 +1254,82 @@ it.each([
   },
 );
 
+it.each([
+  { printed: true, soup: 0, daily: "12.00" },
+  { printed: true, soup: 1, daily: "12.00" },
+  { printed: false, soup: 0, daily: "12.00" },
+  { printed: true, soup: 0, daily: 0 },
+  { printed: true, soup: 1, daily: 0 },
+  { printed: false, soup: 0, daily: 0 },
+  { printed: false, soup: 1, daily: 0 },
+])(
+  "one table Cancel keeps the Special with Soup $soup removed, printed $printed, Daily discount $daily",
+  async ({ printed, soup, daily }) => {
+    const reopened = printed ? await reopenedDaily(dbOf.db, daily, 0, null, mixedMenus) : undefined;
+    const bill = reopened ?? (await dailyBill(dbOf.db, daily, 0, undefined, mixedMenus));
+    const { venue, tabId, app, cookie, rows, spec } = bill;
+    const total = () => inTx(venue, async (tx) => toScale(await storedOrderTotal(tx, tabId), 2));
+    expect(await total()).toBe(daily ? "14.00" : "26.00");
+    const chosen = rows.filter((r) => r.productId === spec.productIds.Soup)[soup]!.id;
+    const steak = rows.find((r) => r.productId === spec.productIds.Sirloin)!.id;
+    const special = rows.filter((r) => r.setMenuRole === "set_menu")[1]!.id;
+    const req = await cancelItemsRequest(
+      venue.db,
+      tabId,
+      soup === 0 ? [chosen, steak] : [steak, chosen],
+    );
+    const result = await send(app, cookie, "POST", req.path, req.body);
+    expect(result.status, JSON.stringify(result.json)).toBe(200);
+    expect(await total()).toBe("7.00");
+    expect(await statusOf(venue, tabId)).toBe("open");
+    const menus = await inTx(venue, (tx) => readPendingDiscounts(tx, [tabId]));
+    expect(menus).toMatchObject([
+      ...(daily ? [{ setMenuLineId: null, amount: 1200 }] : []),
+      { setMenuLineId: special, amount: 1500 },
+    ]);
+    if (soup === 0) {
+      const records = await venue.db
+        .select({ id: adjustments.lineId, amount: adjustments.reduction })
+        .from(adjustments)
+        .where(eq(adjustments.action, "cancel"));
+      if (printed) {
+        expect(records).toHaveLength(2);
+        expect(records).toContainEqual({ id: chosen, amount: 100 });
+        expect(records).toContainEqual({ id: steak, amount: 1800 });
+      } else expect(records).toEqual([]);
+    }
+    const issued = await venue.db.select().from(sales);
+    if (!printed) {
+      expect(issued).toEqual([]);
+      return;
+    }
+    expect(issued).toMatchObject([{ total: daily ? 1400 : 2600 }]);
+    if (daily && soup === 0 && reopened) {
+      const removed = await send(
+        app,
+        cookie,
+        "DELETE",
+        `/api/working-orders/${tabId}/discounts/${menus[0]!.id}`,
+        {
+          submissionId: randomUUID(),
+          expectedRevision: await inTx(venue, (tx) => readOrderRevision(tx, tabId)),
+          expectedEdit: await inTx(venue, (tx) => readBillEditState(tx, tabId)),
+        },
+      );
+      expect(removed.status, JSON.stringify(removed.json)).toBe(200);
+      expect(await reopened.post("close-reopened", { how: "print" })).toMatchObject({
+        closedReceipt: { corrected: true, how: "printed" },
+      });
+      expect(
+        await venue.db
+          .select({ restatedTotal: sales.restatedTotal })
+          .from(sales)
+          .where(eq(sales.correctsSaleId, issued[0]!.id)),
+      ).toEqual([{ restatedTotal: 700 }]);
+    }
+  },
+);
+
 it("Reopen then Cancel leaves the Special and Water at 7.00", async () => {
   const { venue, tabId, app, cookie, rows, spec } = await reopenedDaily(
     dbOf.db,
