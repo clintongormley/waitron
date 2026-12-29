@@ -16,6 +16,7 @@ import {
   billPayments,
   invoiceDeliveries,
   printers,
+  printJobs,
   readVenueClock,
   sales,
   workingOrders,
@@ -685,49 +686,68 @@ it("reserves the unanswered booking charge on the seated bill", async () => {
   expect((await cash(tabId, "18.00")).status).toBe(200);
 });
 
-it("never offers or accepts Count as paid on either bill for a booking advance", async () => {
-  const id = await book();
-  const order = await seedWorkingOrder(suite.db, {
-    source: "device",
-    deviceId: venue.deviceId,
-    nodeId: venue.cfg.nodeId,
-    advanceBookingId: id,
-    advanceBookingDate: day,
-    advancePartySize: 4,
-    advanceTableId: terrace,
-    invoiceDelivery: { medium: "receipt", printerId: venue.printerId },
-  });
-
-  const billPaymentId = await strandedPending(venue, order.id, 1000);
-  await inTx(venue, (tx) =>
-    insertAttempting(tx, {
-      provider: "stripe",
-      readerDispatchedAt: new Date(venue.clock.now().instant.getTime() - 61000),
-      billPaymentId,
-      origin: venue.cfg.origin,
+it.each(["meal", "booking"])(
+  "allows replacement from the %s but refuses Count as paid on both bills",
+  async (source) => {
+    const id = await book();
+    const order = await seedWorkingOrder(suite.db, {
+      source: "device",
+      deviceId: venue.deviceId,
       nodeId: venue.cfg.nodeId,
-      workingOrderId: workingOrderId(order.id),
-      amount: centsToDecimal(1000),
-      paymentRef: randomUUID(),
-    }),
-  );
-  const { tableId, tabId } = await seatedWith(venue, TORTE);
-  await suite.db
-    .update(bookings)
-    .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
-    .where(eq(bookings.id, id));
-  const { submissionId } = (await paymentRows(venue, order.id))[0]!;
-  for (const billId of [tabId, order.id]) {
-    const url = `/api/working-orders/${billId}/payments`;
-    const { json } = await send(venue.app, venue.cookie, "GET", url);
-    expect(json.payments).toMatchObject([{ submissionId }]);
-    expect.soft(json.payments).not.toHaveProperty("0.canChoose");
-    expect
-      .soft(await send(venue.app, venue.cookie, "POST", `${url}/${submissionId}/count-paid`))
-      .toMatchObject({ status: 200, json: { outcome: "unavailable" } });
-  }
-  expect(await suite.db.select().from(sales)).toEqual([]);
-});
+      advanceBookingId: id,
+      advanceBookingDate: day,
+      advancePartySize: 4,
+      advanceTableId: terrace,
+      invoiceDelivery: { medium: "receipt", printerId: venue.printerId },
+    });
+
+    const billPaymentId = await strandedPending(venue, order.id, 1000);
+    await inTx(venue, (tx) =>
+      insertAttempting(tx, {
+        provider: "stripe",
+        readerDispatchedAt: new Date(venue.clock.now().instant.getTime() - 61000),
+        billPaymentId,
+        origin: venue.cfg.origin,
+        nodeId: venue.cfg.nodeId,
+        workingOrderId: workingOrderId(order.id),
+        amount: centsToDecimal(1000),
+        paymentRef: randomUUID(),
+      }),
+    );
+    const { tableId, tabId } = await seatedWith(venue, TORTE);
+    serveSent(venue, tabId);
+    await suite.db
+      .update(bookings)
+      .set({ status: "seated", tableId, tabId, bookingDate: venueToday() })
+      .where(eq(bookings.id, id));
+    const { submissionId } = (await paymentRows(venue, order.id))[0]!;
+    for (const billId of [tabId, order.id]) {
+      const url = `/api/working-orders/${billId}/payments`;
+      const { json } = await send(venue.app, venue.cookie, "GET", url);
+      expect(json.payments).toMatchObject([{ submissionId }]);
+      expect.soft(json.payments).toMatchObject([{ canChoose: true, replaceOnly: true }]);
+      expect
+        .soft(await send(venue.app, venue.cookie, "POST", `${url}/${submissionId}/count-paid`))
+        .toMatchObject({ status: 200, json: { outcome: "unavailable" } });
+    }
+    expect(await suite.db.select().from(sales)).toEqual([]);
+    const url = `/api/working-orders/${source === "meal" ? tabId : order.id}/payments`;
+    expect(
+      await send(venue.app, venue.cookie, "POST", `${url}/${submissionId}/replace`),
+    ).toMatchObject({ status: 200, json: { outcome: "replace" } });
+    expect(
+      (await send(venue.app, venue.cookie, "GET", `/api/working-orders/${tabId}/payments`)).json,
+    ).toMatchObject({ reserved: "0.00", outstanding: "18.00" });
+    const { cash } = advanceBills(() => ({ venue, offerFor: venue.offerFor }));
+    const paid = await cash(tabId, "18.00");
+    expect(paid.json.invoice).toMatchObject({ total: "18.00" });
+    const printed = await send(venue.app, venue.cookie, "POST", `/api/sales/${tabId}/receipt`, {});
+    expect(printed.status, JSON.stringify(printed.json)).toBeLessThan(300);
+    expect(
+      await suite.db.select().from(printJobs).where(eq(printJobs.kind, "document")),
+    ).toHaveLength(1);
+  },
+);
 
 async function closeDay(billId: string) {
   const venueClock = await inTx(venue, readVenueClock);
