@@ -6099,6 +6099,206 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
     });
   });
 
+  describe("a discount typed as an amount", () => {
+    const amounts = { ...complaint, actions: ["discount_percent", "discount_amount"] };
+    const five = { reduction: "5.00", nominalValue: "5.00" };
+    const exact = preview({ ...five, billTotal: { before: "30.00", after: "25.00" } });
+    async function typed(kind: "amount" | "percent", overrides: Record<string, unknown> = {}) {
+      const el = await openSentDiscount({
+        listAdjustmentReasons: vi.fn().mockResolvedValue([amounts]),
+        previewAdjustment: vi.fn().mockResolvedValue(exact),
+        ...overrides,
+      });
+      await tap(el, '[data-reason="r-complaint"]');
+      if (kind === "amount") await tapDiscountKind(el, "amount", flush);
+      else await tap(el, "[data-quick-more]");
+      await typeSheet(el, kind, "5");
+      return el;
+    }
+
+    it("comes off with one press when the box takes off exactly that and says nothing more", async () => {
+      const el = await typed("amount");
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el)).toBeNull();
+      expect(applied()).toEqual([
+        {
+          orderId: "wo-4",
+          command: {
+            ...ask,
+            action: "discount_amount",
+            amount: "5",
+            submissionId: expect.any(String),
+          },
+        },
+      ]);
+    });
+
+    it("comes off the whole bill with one press", async () => {
+      const { el } = await mountApp({
+        listAdjustmentReasons: vi.fn().mockResolvedValue([amounts]),
+        previewAdjustment: vi.fn().mockResolvedValue(exact),
+      });
+      emit(await openTable4(el), "adjust", {
+        kind: "comp",
+        target: { lineId: null, name: "Table 4", quantity: null, total: "30.00", unitTotal: null },
+      });
+      await flush(el);
+      await tap(el, '[data-reason="r-complaint"]');
+      await tapDiscountKind(el, "amount", flush);
+      await typeSheet(el, "amount", "5");
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el)).toBeNull();
+      expect(applied()).toEqual([
+        {
+          orderId: "wo-4",
+          command: {
+            ...ask,
+            lineId: null,
+            action: "discount_amount",
+            amount: "5",
+            submissionId: expect.any(String),
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      {
+        says: "a nearest amount that is not the one typed",
+        read: { reduction: "4.99", billTotal: { before: "30.00", after: "25.01" } },
+      },
+      {
+        says: "a set menu's discount it replaces",
+        read: {
+          ...five,
+          replaces: { action: "discount_percent", percentBp: 1000, amount: "2.00" },
+        },
+      },
+      {
+        says: "a bill that does not fall by the amount",
+        read: { ...five, billTotal: { before: "30.00", after: "26.00" } },
+      },
+      {
+        says: "a bill left with nothing to pay",
+        read: { ...five, billTotal: { before: "5.00", after: "0.00" } },
+      },
+    ])("waits for a second press to be read when the box answers $says", async ({ read }) => {
+      const answer = preview({
+        billTotal: exact.billTotal,
+        ...(read as Partial<AdjustmentPreview>),
+      });
+      const el = await typed("amount", {
+        previewAdjustment: vi.fn().mockResolvedValue(answer),
+      });
+      await tap(el, "[data-discount-confirm]");
+      await flush(el, 6);
+      expect(inSheet(el, "[data-discount-fact]")).not.toBeNull();
+      expect(applied()).toEqual([]);
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => applied().length).toBe(1);
+    });
+
+    it("waits for a second press when what the bill has taken cannot be read", async () => {
+      const el = await typed("amount", {
+        getBillBalance: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      await tap(el, "[data-discount-confirm]");
+      await flush(el, 6);
+      expect(sheet(el)!.busy).toBe(false);
+      expect(applied()).toEqual([]);
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => applied().length).toBe(1);
+    });
+
+    it("comes off with one press at a table whose bills could not be read, by what the box says is taken", async () => {
+      const el = await typed("amount", {
+        getPartyBills: vi.fn().mockRejectedValue(new TypeError("Failed to fetch")),
+      });
+      vi.mocked(api.getBillBalance).mockClear();
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el)).toBeNull();
+      expect(applied()).toHaveLength(1);
+      expect(vi.mocked(api.getBillBalance).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(api.applyAdjustment).mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it("as a percentage, still shows what comes off and waits for a second press", async () => {
+      const el = await typed("percent");
+      await tap(el, "[data-discount-confirm]");
+      await flush(el, 6);
+      expect(inSheet(el, "[data-discount-off]")!.textContent).toBe("−\u2060€5.00");
+      expect(applied()).toEqual([]);
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => applied().length).toBe(1);
+    });
+
+    it("is applied once however fast the button is pressed again, before or while the box answers", async () => {
+      let asked!: (value: typeof exact) => void;
+      let sent!: (value: unknown) => void;
+      const el = await typed("amount", {
+        previewAdjustment: vi.fn(() => new Promise((resolve) => (asked = resolve))),
+        applyAdjustment: vi.fn(() => new Promise((resolve) => (sent = resolve))),
+      });
+      const confirm = confirmSheet(el);
+      pastEarlyPress();
+      confirm.click();
+      confirm.click();
+      await flush(el);
+      confirm.click();
+      expect(api.previewAdjustment).toHaveBeenCalledOnce();
+      asked(exact);
+      await expect.poll(() => applied().length).toBe(1);
+      confirm.click();
+      await flush(el);
+      confirm.click();
+      sent({ adjustmentIds: ["a-1"], revision: 7, party: { id: "v1", revision: 4 } });
+      await expect.poll(() => sheet(el)).toBeNull();
+      confirm.click();
+      await flush(el, 6);
+      expect(applied()).toHaveLength(1);
+      expect(api.previewAdjustment).toHaveBeenCalledOnce();
+    });
+
+    it("sends the same submission again when its answer is lost, never a second discount", async () => {
+      const applyAdjustment = vi
+        .fn()
+        .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+        .mockResolvedValue({
+          adjustmentIds: ["a-1"],
+          revision: 7,
+          party: { id: "v1", revision: 4 },
+        });
+      const el = await typed("amount", { applyAdjustment });
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => sheet(el), { timeout: 10_000 }).toBeNull();
+      expect(applied()).toHaveLength(2);
+      expect(new Set(applied().map(({ command }) => command.submissionId)).size).toBe(1);
+    }, 20_000);
+
+    it.each(["previewAdjustment", "applyAdjustment"])(
+      "a refusal of %s after the one press shows on How much",
+      async (call) => {
+        const el = await typed("amount", {
+          [call]: vi.fn().mockRejectedValue({ code: "adjustment.exceeds_amount" }),
+        });
+        await tap(el, "[data-discount-confirm]");
+        await expect.poll(() => sheetMessage(el)).toBe(codeMessage("adjustment.exceeds_amount"));
+        expect(inSheet(el, 'wt-price-input[name="amount"]')).toHaveProperty("value", "5");
+        expect(applied()).toHaveLength(call === "applyAdjustment" ? 1 : 0);
+      },
+    );
+
+    it("asks for an approver's PIN on the one press when the box needs one, applying nothing", async () => {
+      const el = await typed("amount", {
+        previewAdjustment: vi.fn().mockResolvedValue({ ...exact, needsApproval: byReason }),
+      });
+      await tap(el, "[data-discount-confirm]");
+      await expect.poll(() => approval(el)).not.toBeNull();
+      expect(applied()).toEqual([]);
+    });
+  });
+
   it("issues the invoice when a discount closes the table's bill, and reads the bill again", async () => {
     const receipt: TillSaleResult = {
       receiptTrim: {},

@@ -258,6 +258,14 @@ also offers the dish's extras still charged and not already free, as a table's d
 discount open this sheet; an extra has no Discount… of its own, and its Cancel keeps the adjustment
 window until 6b-2.
 
+**2026-12-29 (A2602):** the button under a typed € amount takes the discount off on the first press
+when the box would take off exactly that amount and the sheet has nothing more to show. It stops for
+a second press where a one-tap Free stops, with one difference: when the till's own lists do not
+hold the bill (a Counter order missing from the parked orders, or a table whose bills could not be
+read), Free stops, but a typed amount goes by what the box says the bill has taken, and stops only
+if that cannot be read or leaves nothing to pay. A percentage keeps its two
+presses, and Enter in the amount field still only asks the box.
+
 ### 4. Change… takes the dish back to New order (owner)
 
 Phone 1 dropped "Change dish" for sent dishes. Reading the code afterwards: today's Change dish edits
