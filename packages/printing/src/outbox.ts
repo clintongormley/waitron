@@ -192,6 +192,7 @@ export function originalPrintDoneOrTrying(
 }
 
 const mayHaveLeftPaper = or(
+  eq(printJobs.status, "printing"),
   sql`json_extract(${printJobs.reprintDocument}, '$.mayHavePrinted') is not null`,
   and(
     isNotNull(printJobs.claimedAt),
