@@ -37,7 +37,7 @@ Se se rexeita o certificado ao rematar unha configuración interrompida, corríx
 Antes de continuar, Waitron pedirache que volvas confirmar que o local é teu.
 
 Se o servidor non puido comprobar o certificado, preme outra vez **Seguinte** na configuración
-ou **Garda** na xanela do certificado. Se a comprobación segue sen rematar, exporta de novo
+ou **Valida de novo** na xanela do certificado. Se a comprobación segue sen rematar, exporta de novo
 o certificado cun cifrado moderno ou escolle outro ficheiro.
 
 Se a configuración se detén durante a activación, segue [os pasos de recuperación](backup-recovery.md#interrupted-setup).
@@ -47,6 +47,8 @@ Se a configuración se detén durante a activación, segue [os pasos de recupera
 Abre **Axustes do local → Negocio** para instalar ou substituír o certificado. Se se che pide ao
 instalalo, [confirma o inicio de sesión](staff.md#account-access).
 
+Escolle o ficheiro, introduce o contrasinal e preme **Continúa**. Revisa o nome ou razón social e o NIF e preme **Valida o certificado**. A xanela segue aberta mentres Waitron consulta a AEAT. Cando vexas **Válido**, preme **Garda** para instalar o certificado.
+
 Nun servidor de preparación podes instalalo cando queiras. As vendas de práctica nunca se envían
 á AEAT.
 
@@ -55,7 +57,7 @@ para ler o certificado gardado sen volver instalalo.
 
 Se ao substituír o certificado a AEAT responde cun erro ou a comprobación falla de xeito
 inesperado, o certificado actual segue instalado. Escolle outro ficheiro na xanela ou preme
-**Garda** para repetir a comprobación. Preme **Cancela** para saír sen substituír o certificado.
+**Valida de novo** para repetir a comprobación. Preme **Cancela** para saír sen substituír o certificado.
 
 Se a ficha indica que a AEAT non aceptou o certificado, os rexistros fiscais quedan á espera.
 Instala un certificado novo.

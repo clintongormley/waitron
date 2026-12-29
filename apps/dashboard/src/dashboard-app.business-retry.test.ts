@@ -230,9 +230,18 @@ it("Install reads first and refreshes the Business name only after explicit Save
   await userEvent.click(button()!);
   await expect.poll(() => button()?.textContent?.trim()).toBe("Save");
   expect(save).not.toHaveBeenCalled();
+  save.mockRejectedValueOnce({
+    code: "sif.identity_change_waiting",
+    params: { reason: "second_clock_missing" },
+  });
+  await userEvent.click(button()!);
+  await expect
+    .poll(() => dialog()?.querySelector<HTMLElementTagNameMap["wt-input"]>("[name=taxId]")?.error)
+    .toBe("The tax ID has not been changed. The box could not check its time.");
+  expect(button()?.textContent?.trim()).toBe("Save");
   await userEvent.click(button()!);
   await expect.poll(() => dialog()).toBeUndefined();
-  expect(save.mock.calls[0]![0]).toEqual({
+  expect(save.mock.calls.at(-1)![0]).toEqual({
     expected: { legalName: "Issuer SL", taxId: "B12345674" },
     legalName: "New Company",
     taxId: "B12345674",
@@ -269,9 +278,20 @@ it("Business Change keeps a typed name through Install and Back and saves withou
   expect(dialog()!.querySelector("wt-file-input")).toBeTruthy();
   await userEvent.click(dialog()!.querySelector("[slot=cancel]")!);
   expect(name()?.value).toBe("Changed");
+  save.mockRejectedValueOnce({
+    code: "venue.detail_invalid",
+    params: { field: "legalName", reason: "fiscal_format" },
+  });
+  await userEvent.click(button());
+  await expect
+    .poll(() => name()?.error)
+    .toBe("Use at most 120 characters, without control characters.");
+  await userEvent.fill(name()!.shadowRoot!.querySelector("input")!, "Changed Ltd");
+  expect(name()?.error).toBe("");
+  await userEvent.fill(name()!.shadowRoot!.querySelector("input")!, "Changed");
   await userEvent.click(button());
   await expect.poll(() => dialog()).toBeUndefined();
-  expect(save.mock.calls[0]![0]).toEqual({
+  expect(save.mock.calls.at(-1)![0]).toEqual({
     expected: { legalName: "Issuer SL", taxId: "B12345674" },
     legalName: "Changed",
     taxId: "B12345674",

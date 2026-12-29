@@ -321,10 +321,10 @@ en **Departaments**, en el tauler.
 
 ## Configura les dades del negoci per a les factures {#business-details}
 
-Obri **Ajustos del local → Negoci**. Per a actualitzar la teua raó social, tria **Canvia** al costat de **Nom o raó social**
+Obri **Ajustos del local → Negoci**. Per a actualitzar la teua raó social, tria **Canvia** al costat de **Nom o raó social i NIF**
 després de registrar el nom nou en l’Agència Tributària.
 
-Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **NIF** mentre encara
+Si has fet les proves amb un NIF incorrecte, tria **Canvia** al costat de **Nom o raó social i NIF** mentre encara
 estigues en Preparació.
 Les factures anteriors conserven el NIF antic.
 

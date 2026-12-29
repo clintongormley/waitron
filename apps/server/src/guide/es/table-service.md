@@ -335,9 +335,9 @@ texto que busca y la sugerencia que elijas, si eliges alguna.
 ## Configurar los datos del negocio para las facturas {#business-details}
 
 Abre **Ajustes del local → Negocio**. Para actualizar la razón social, elige **Cambiar** junto a
-**Razón social** después de inscribir la nueva razón social en la Agencia Tributaria.
+**Razón social y NIF** después de inscribir la nueva razón social en la Agencia Tributaria.
 
-Si has hecho las pruebas con un NIF incorrecto, elige **Cambiar** junto a **NIF** mientras sigas
+Si has hecho las pruebas con un NIF incorrecto, elige **Cambiar** junto a **Razón social y NIF** mientras sigas
 en Preparación.
 Las facturas anteriores conservan el NIF antiguo.
 

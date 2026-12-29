@@ -141,6 +141,7 @@ export class AeatCertificateDialog extends LitElement {
   #opened?: Extract<CertificateRead, { outcome: "read" }>;
   #edits: Partial<TaxDetails> = {};
   #answer?: CertificateCheck;
+  #detailError?: { field: keyof TaxDetails; message: string };
   #operation?: AbortController;
 
   #draft(): Draft {
@@ -149,6 +150,7 @@ export class AeatCertificateDialog extends LitElement {
 
   #reset() {
     this.#operation?.abort();
+    this.#detailError = undefined;
     this.#opened = undefined;
     this.#edits = {};
     this.#answer = undefined;
@@ -231,6 +233,7 @@ export class AeatCertificateDialog extends LitElement {
   async #advance(window: TaxWindow, details?: TaxDetails) {
     if (this.busy) return;
     this.refusal = undefined;
+    this.#detailError = undefined;
     if (!details) {
       this.feedback.press();
       if (this.#fields.failsOwnChecks) {
@@ -317,6 +320,10 @@ export class AeatCertificateDialog extends LitElement {
       }
     } catch (error) {
       if (signal.aborted) return;
+      if (window.wasSignInCancelled?.(error)) {
+        if (this.step === "result" && !saving) this.step = "details";
+        return;
+      }
       const permission = refusedPermission(error);
       if (auth && (permission === "system.manage" || permission === "venue.configure")) {
         if (this.step === "result" && !saving) this.step = "details";
@@ -324,6 +331,13 @@ export class AeatCertificateDialog extends LitElement {
         return;
       }
       const code = codeOf(error);
+      if (details) {
+        this.#detailError = window.taxRefusal?.(error);
+        if (this.#detailError) {
+          this.step = "details";
+          return;
+        }
+      }
       if (VAULT_MAY_HAVE_CHANGED.has(code)) {
         this.dispatchEvent(
           new CustomEvent("aeat-certificate-changed", { bubbles: true, composed: true }),
@@ -414,8 +428,11 @@ export class AeatCertificateDialog extends LitElement {
                 details,
                 read: facts,
                 busy: this.busy,
+                refusal: this.#detailError,
                 unknownId: this.#answer?.reason === "tax_id_unknown",
                 change: (edit) => {
+                  if (this.#detailError && this.#detailError.field in edit)
+                    this.#detailError = undefined;
                   if (edit.taxId !== undefined) this.#answer = undefined;
                   Object.assign(this.#edits, edit);
                   this.#scope?.changed();

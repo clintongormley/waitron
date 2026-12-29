@@ -320,10 +320,10 @@ in **Departments**, in the dashboard.
 
 ## Set your business details for invoices {#business-details}
 
-Open **Venue settings → Business**. To update your legal name, choose **Change** next to **Legal name**
+Open **Venue settings → Business**. To update your legal name, choose **Change** next to **Legal name and tax ID**
 after registering the new name with the tax agency.
 
-If you practised with the wrong tax ID, choose **Change** next to **Tax ID** while you’re still
+If you practised with the wrong tax ID, choose **Change** next to **Legal name and tax ID** while you’re still
 in Preparation.
 Earlier invoices keep the old tax ID.
 

@@ -36,7 +36,7 @@ Si es rebutja el certificat quan acabes una configuració interrompuda, corregix
 Abans de continuar, l’assistent et tornarà a demanar que confirmes que vas iniciar la configuració.
 
 Si el servidor no ha pogut comprovar el certificat, torna a prémer **Següent** a l’assistent o
-**Guarda** a la finestra del certificat. Si la comprovació no acaba després de diversos intents,
+**Torna a validar** a la finestra del certificat. Si la comprovació no acaba després de diversos intents,
 torna a exportar el certificat amb un xifratge modern o tria un altre fitxer.
 
 Si la configuració es para durant l’activació, seguix [els passos de recuperació](backup-recovery.md#interrupted-setup).
@@ -46,6 +46,8 @@ Si la configuració es para durant l’activació, seguix [els passos de recuper
 Obri **Ajustos del local → Negoci** per a instal·lar o substituir el certificat. Si se’t demana en
 instal·lar-lo, [confirma l’inici de sessió](staff.md#account-access).
 
+Tria el fitxer, introduïx la contrasenya i prem **Continua**. Revisa el nom o raó social i el NIF i prem **Valida el certificat**. La finestra continua oberta mentre Waitron consulta l’AEAT. Quan veges **Vàlid**, prem **Guarda** per a instal·lar el certificat.
+
 En un servidor de preparació pots instal·lar-lo quan vulgues. Les vendes de pràctica no s’envien
 mai a l’Agència Tributària.
 
@@ -54,7 +56,7 @@ llegir el certificat guardat sense haver de tornar a instal·lar-lo.
 
 Si en substituir el certificat l’AEAT respon amb un error o la comprovació falla de manera
 inesperada, el certificat actual continua instal·lat. Tria un altre fitxer a la finestra o prem
-**Guarda** per a repetir la comprovació. Prem **Cancel·la** per a eixir sense substituir el certificat
+**Torna a validar** per a repetir la comprovació. Prem **Cancel·la** per a eixir sense substituir el certificat
 actual.
 
 Si la fitxa indica que l’AEAT no ha acceptat el certificat, els registres fiscals queden
