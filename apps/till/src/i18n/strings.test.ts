@@ -1063,29 +1063,16 @@ describe("Print the bill's refused wording", () => {
   );
 });
 
-describe("the Cancel sheet's line for free items coming back with the last paid dish", () => {
-  it.each([
-    ["en-GB", "Comes back with it, given free: {dishes}"],
-    ["es-ES", "Vuelve con él, por invitación: {dishes}"],
-  ])("names them in %s", (locale, line) => {
-    expect(catalogues[locale]?.["cancel_item.with_free"]).toBe(line);
+describe("the Finish table lines on a dish given free", () => {
+  it("omits the retired cancellation prompts in every language", () => {
+    for (const catalogue of Object.values(catalogues)) {
+      expect("cancel_item.with_free" in catalogue).toBe(false);
+      expect("cancel_item.free_served" in catalogue).toBe(false);
+    }
   });
-});
-
-describe("the Finish table and Cancel sheet lines on a dish given free", () => {
   it.each([
     ["en-GB", "finish_table.free_kept", "Given free: no refund"],
     ["es-ES", "finish_table.free_kept", "Por invitación: no se devuelve dinero"],
-    [
-      "en-GB",
-      "cancel_item.free_served",
-      "A dish given free with this one has been served, so it cannot come back with it.",
-    ],
-    [
-      "es-ES",
-      "cancel_item.free_served",
-      "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
-    ],
   ])("reads in %s for %s", (locale, key, line) => {
     expect(catalogues[locale]?.[key as StringKey]).toBe(line);
   });

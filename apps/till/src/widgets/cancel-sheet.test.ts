@@ -5,7 +5,7 @@ import { actionSheetPart, slidIn } from "@waitron/ui/src/test-helpers.js";
 import type { AdjustmentReason } from "../api/payments-api.js";
 import type { CancellationRead } from "../api/line-cancel-types.js";
 import type { CancelItemChoice } from "../state/cancel-answers.js";
-import { fill, setLocale, t } from "../i18n/t.js";
+import { setLocale, t } from "../i18n/t.js";
 import { sheetRefusal, cleanupWidgets, mountWidget } from "./test-helpers.js";
 import {
   chooseApprover,
@@ -125,7 +125,7 @@ async function stepCount(el: TillCancelSheet, step: 1 | -1) {
 it("Not started yet waits for an optional reason before sending", async () => {
   const read = consent();
   const { el, calls } = await mount({ consent: read });
-  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+  expect(sheet(el).heading).toBe(t("cancel.one"));
   expect(labels(el)).toEqual([
     t("table.sent_not_started"),
     t("cancel.started_charge"),
@@ -197,7 +197,7 @@ it("Started, don't charge asks why, and a reason sends its id", async () => {
   await tap(el, answer("cancel.started_no_charge"));
   expect(calls).toEqual([]);
   expect(sheet(el).heading).toBe(t("cancel.why"));
-  expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · 1 Croquetas`);
+  expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · Croquetas`);
   expect(labels(el)).toEqual(["House", "Other"]);
   await tap(el, '[data-reason="house"]');
   expect(calls).toEqual([
@@ -253,7 +253,7 @@ it("a reason needing a note steps to a few words, which sends the trimmed note",
   await tap(el, '[data-reason="other"]');
   expect(calls).toEqual([]);
   expect(sheet(el).heading).toBe(t("cancel.few_words"));
-  expect(sheet(el).backLabel).toBe("Other · 1 Croquetas");
+  expect(sheet(el).backLabel).toBe("Other · Croquetas");
   await tap(el, "[data-few-words-confirm]");
   expect(calls).toEqual([]);
   expect(root(el).querySelector("wt-input")!.error).toBe(EMPTY_REQUIRED);
@@ -297,13 +297,7 @@ it.each(["en", "es"] as const)(
     });
     expect(root(el).querySelector("[data-whole-quantity]")!.textContent!.trim()).toBe("250 ml");
     await tap(el, answer("cancel.started_no_charge"));
-    expect(sheet(el).backLabel).toBe(
-      fill(t("cancel.answer_back"), {
-        answer: t("cancel.started_no_charge"),
-        n: "250 ml",
-        dish: "Juice",
-      }),
-    );
+    expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · Juice\u00a0250\u00a0ml`);
     await tap(el, '[data-reason="other"]');
     expect(root(el).querySelector("[data-few-words-confirm]")!.textContent!.trim()).toBe(
       t("cancel.one"),
@@ -324,7 +318,7 @@ it("says grams for a dish in Waitron's kilograms on a paid bill", async () => {
   });
   expect(root(el).querySelector("[data-whole-quantity]")!.textContent!.trim()).toBe("200 g");
   await tap(el, answer("cancel.started_no_charge"));
-  expect(sheet(el).backLabel).toContain("200 g");
+  expect(sheet(el).backLabel).toBe("Started, don't charge · Ham\u00a0200\u00a0g");
 });
 
 it("asks for the reasons when it steps to them before they have loaded", async () => {
@@ -348,7 +342,7 @@ it("Back from the reasons returns to the answers", async () => {
   await tap(el, answer("cancel.started_charge"));
   sheet(el).shadowRoot!.querySelector<HTMLElement>(".back")!.click();
   await settle(el);
-  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+  expect(sheet(el).heading).toBe(t("cancel.one"));
   expect(sheet(el).backLabel).toBe("Croquetas");
   expect(events).toEqual([]);
 });
@@ -531,7 +525,7 @@ it("a reason's name holding a slot's spelling is shown as typed", async () => {
   const { el } = await mount({ reasons: [odd] });
   await tap(el, answer("cancel.started_no_charge"));
   await tap(el, '[data-reason="odd"]');
-  expect(sheet(el).backLabel).toBe("Burnt {n} {dish} · 1 Croquetas");
+  expect(sheet(el).backLabel).toBe("Burnt {n} {dish} · Croquetas");
 });
 
 it("a changed read returns the sheet to the answers, drawn from it", async () => {
@@ -539,7 +533,7 @@ it("a changed read returns the sheet to the answers, drawn from it", async () =>
   await tap(el, answer("cancel.started_no_charge"));
   el.consent = { ...consent("open", "started"), revision: 5 };
   await settle(el);
-  expect(sheet(el).heading).toBe(t("table.cancel_line"));
+  expect(sheet(el).heading).toBe(t("cancel.one"));
   expect(labels(el)).toEqual([t("cancel.started_charge"), t("cancel.started_no_charge")]);
 });
 
@@ -626,6 +620,14 @@ describe("the approval step", () => {
     await settle(el);
   }
 
+  it("shows the paid portion on the approval line", async () => {
+    const { el } = await mount({ consent: paid() });
+    await tap(el, answer("cancel.started_no_charge"));
+    await tap(el, '[data-reason="house"]');
+    await askApproval(el);
+    expect(what(el)).toBe("Cancel dish · Croquetas · −\u2060€3.33 · House");
+  });
+
   it.each(["en", "es"] as const)(
     "draws Approval needed and what is approved in place of the step, with nothing else (%s)",
     async (locale) => {
@@ -642,7 +644,7 @@ describe("the approval step", () => {
       await tap(el, '[data-reason="house"]');
       el.refusal = "Not now";
       await askApproval(el);
-      const words = `${t("cancel.started_no_charge")} · 1 Croquetas · House`;
+      const words = `${t("cancel.one")} · Croquetas · House`;
       expect(sheet(el).heading).toBe(t("override.title"));
       expect(what(el)).toBe(words);
       expect(sheet(el).nameDetail).toBe(words);
@@ -661,7 +663,7 @@ describe("the approval step", () => {
     await tap(el, answer("cancel.started_charge"));
     await tap(el, "[data-no-reason]");
     await askApproval(el);
-    expect(what(el)).toBe(`${t("cancel.started_charge")} · 1 Croquetas`);
+    expect(what(el)).toBe(`${t("cancel.one")} · Croquetas · €0.00`);
   });
 
   it("goes back to the reasons it came from when the approval goes", async () => {
@@ -673,7 +675,7 @@ describe("the approval step", () => {
     expect(step(el)).toBeNull();
     expect(sheet(el).heading).toBe(t("cancel.why"));
     expect(labels(el)).toContain("House");
-    expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · 1 Croquetas`);
+    expect(sheet(el).backLabel).toBe(`${t("cancel.started_no_charge")} · Croquetas`);
   });
 
   it("goes back to Why? (optional) after No reason", async () => {
@@ -697,7 +699,7 @@ describe("the approval step", () => {
     await settle(el);
     await tap(el, "[data-few-words-confirm]");
     await askApproval(el);
-    expect(what(el)).toBe(`${t("cancel.started_no_charge")} · 1 Croquetas · Other`);
+    expect(what(el)).toBe(`${t("cancel.one")} · Croquetas · Other`);
     await dropApproval(el);
     expect(sheet(el).heading).toBe(t("cancel.few_words"));
     expect(root(el).querySelector<HTMLElement & { value: string }>("wt-input")!.value).toBe(

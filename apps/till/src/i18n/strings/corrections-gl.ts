@@ -46,12 +46,9 @@ export const galicianCorrections = {
     "O pagamento fíxose noutro datáfono e Waitron non o pode devolver. Devolve {amount} nese datáfono e confírmao aquí.",
   "bill_refund.title": "Devolve un pagamento",
   "bill_refund.unconfirmed": "Non houbo resposta e pode que se fixese a devolución.",
-  "cancel_item.free_served":
-    "Xa se serviu un prato de balde que ía con este e non se pode retirar.",
   "cancel_item.refund": "Cancela e devolve {amount}",
   "cancel_item.refund_at_till": "Este dispositivo non pode devolver este pagamento.",
   "cancel_item.unavailable": "Este prato non se pode cancelar aquí.",
-  "cancel_item.with_free": "Tamén se retiran os pratos de balde: {dishes}",
   "close_without_paying.approve_cancel": "Cancela {bill}.",
   "close_without_paying.approve_unpaid": "Rexistra {amount} sen pagar en {bill}.",
   "close_without_paying.cancel": "Cancela {bill}",

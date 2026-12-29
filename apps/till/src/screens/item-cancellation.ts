@@ -356,6 +356,7 @@ export class ItemCancellation {
         refusal: "",
         approval: {
           choice: structuredClone(choice),
+          reduction: preview.reduction,
           authorizers,
           error: null,
         },
@@ -817,7 +818,9 @@ export class ItemCancellation {
         refusal: belowPaid === null ? said : "",
         belowPaid,
         refusalField:
-          code === "bill.below_advances" || code === "advance.exceeds_bill"
+          code === "bill.below_advances" ||
+          code === "advance.exceeds_bill" ||
+          code === "bill.dish_holds_goodwill"
             ? "payment"
             : field === "quantity" || field === "reason" || field === "note"
               ? field

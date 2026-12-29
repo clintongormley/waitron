@@ -169,7 +169,7 @@ describe("a table's sent dish cancels in a step sheet", () => {
     );
     await expect.poll(() => cancelSheet(el)).not.toBeNull();
     await cancelSheet(el)!.updateComplete;
-    expect(cancelSheet(el)!.backLabel).toBe("1 Vino");
+    expect(cancelSheet(el)!.backLabel).toBe("Vino");
     expect(cancelSheet(el)!.anchor).toBe(
       panelOf(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
     );
@@ -1474,33 +1474,36 @@ describe("a table's dish cancel", () => {
     await expect.poll(() => sheetRefusal(stepSheet(el))).toBe(codeMessage("tab.portions_too_many"));
   });
 
-  it("shows the amount already receipted below the cancellation choices on a phone", async () => {
-    await page.viewport(390, 844);
-    const cancelItem = vi.fn().mockRejectedValue({
-      code: "bill.below_advances",
-      status: 409,
-      advances: "10.00",
-    });
-    const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
-    await openCancelSheet(el);
-    await tapInSheet(el, '[data-answer="cancel.off_bill"]');
-    await tapInSheet(el, "[data-no-reason]");
-    const sheet = stepSheet(el);
-    await expect
-      .poll(() => sheetRefusal(sheet))
-      .toBe(codeMessage("bill.below_advances", "en", { advances: "10.00" }));
-    const message = sheet.querySelector<HTMLElement>('[role="alert"]')!;
-    const choice = sheet.querySelector('[data-answer="cancel.off_bill"]')!;
-    expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
-      choice.getBoundingClientRect().bottom,
-    );
-    expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
-    expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
-    expect(choice).toMatchObject({ disabled: true });
-    await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
-    await tapInSheet(el, "[data-no-reason]");
-    expect(sentBody(cancelItem, 1)).toMatchObject({ outcome: "keep_charge", quantity: "1" });
-  });
+  it.each(["bill.below_advances", "bill.dish_holds_goodwill"] as const)(
+    "offers keeping the charge after %s on a phone",
+    async (code) => {
+      await page.viewport(390, 844);
+      const cancelItem = vi.fn().mockRejectedValue({
+        code,
+        status: 409,
+        advances: "10.00",
+      });
+      const el = await tableWithSentWine({ getCancellation: vi.fn(waitingReads()), cancelItem });
+      await openCancelSheet(el);
+      await tapInSheet(el, '[data-answer="cancel.off_bill"]');
+      await tapInSheet(el, "[data-no-reason]");
+      const sheet = stepSheet(el);
+      await expect
+        .poll(() => sheetRefusal(sheet))
+        .toBe(codeMessage(code, "en", { advances: "10.00" }));
+      const message = sheet.querySelector<HTMLElement>('[role="alert"]')!;
+      const choice = sheet.querySelector('[data-answer="cancel.off_bill"]')!;
+      expect(message.getBoundingClientRect().top).toBeGreaterThanOrEqual(
+        choice.getBoundingClientRect().bottom,
+      );
+      expect(message.scrollWidth).toBeLessThanOrEqual(message.clientWidth);
+      expect(message.getBoundingClientRect().bottom).toBeLessThanOrEqual(innerHeight);
+      expect(choice).toMatchObject({ disabled: true });
+      await tapInSheet(el, '[data-answer="cancel.paid_still_charge"]');
+      await tapInSheet(el, "[data-no-reason]");
+      expect(sentBody(cancelItem, 1)).toMatchObject({ outcome: "keep_charge", quantity: "1" });
+    },
+  );
 
   it("offers keeping an unstarted charge only for the quantity the box refused", async () => {
     const el = await tableWithSentWine({
@@ -1807,6 +1810,7 @@ describe("a table's dish cancel", () => {
     });
     await askedForPin(el);
     const sheet = cancelSheet(el)!;
+    expect(stepSheet(el).nameDetail).toContain(" · −\u2060€1.00 · Mistake");
     const pin = approval(el)!;
     const height = () =>
       stepSheetOf(sheet).shadowRoot!.querySelector(".sheet")!.getBoundingClientRect().height;

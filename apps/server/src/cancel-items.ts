@@ -10,7 +10,7 @@ import {
   type CancellationContext,
 } from "./line-cancel-context.js";
 import { cancellationShares } from "./working-order-removal.js";
-import { cancelItem, requireBlockingAdvance, type CancelItemAsk } from "./line-cancel.js";
+import { cancelItem, requireBlockedRemoval, type CancelItemAsk } from "./line-cancel.js";
 import { checkPartyRevision, partyRevision, runServiceCommand } from "./parties.js";
 import type { BillEditExpected } from "./order-drafts.js";
 import type { TillSaleResult } from "./till-sale.js";
@@ -218,12 +218,13 @@ export async function cancelItems(
             !cancelsStarted(expectedContext, ask.preparationStarted),
         );
       if (selectionBlocked) {
-        await requireBlockingAdvance(
+        await requireBlockedRemoval(
           tx,
           cfg,
           billId,
           operatorId,
           dishes.flatMap(portions).filter(({ quantity }) => quantity > 0),
+          policy.fiscal,
         );
       }
       let reopeningApprover: string | null = null;

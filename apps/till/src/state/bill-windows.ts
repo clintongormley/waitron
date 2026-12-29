@@ -63,6 +63,7 @@ export interface CancellingItem {
   belowPaid?: ListedDiscount[] | null;
   approval?: {
     choice: CancelItemChoice;
+    reduction?: string;
     authorizers: StaffMember[];
     error: ApproverRefusal | null;
   };

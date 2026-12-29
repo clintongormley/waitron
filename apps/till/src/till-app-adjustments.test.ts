@@ -4323,7 +4323,7 @@ describe("a sent dish's Discount… opens the Discount sheet", () => {
 
   it("is named for the dish, and Back reopens the dish's ⋮ sheet", async () => {
     const el = await openSentDiscount();
-    expect(sheet(el)!.backLabel).toBe("1 Wine");
+    expect(sheet(el)!.backLabel).toBe("Wine");
     expect(sheet(el)!.anchor).toBe(
       sentPanel(el).shadowRoot!.querySelector("li[data-open] [data-sent-more]"),
     );

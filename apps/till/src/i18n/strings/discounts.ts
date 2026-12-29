@@ -36,7 +36,6 @@ export const catalanDiscounts = {
   "cancel.why_optional": "Per què? (opcional)",
   "cancel.no_reason": "Sense motiu",
   "cancel.few_words": "Afegeix unes paraules",
-  "cancel.answer_back": "{answer} · {n} {dish}",
 
   "adjust.whole_bill": "Tot el compte",
   "adjust.quantity": "Quants",
@@ -274,7 +273,6 @@ export const galicianDiscounts = {
   "cancel.why_optional": "Por que? (opcional)",
   "cancel.no_reason": "Sen motivo",
   "cancel.few_words": "Engade unhas palabras",
-  "cancel.answer_back": "{answer} · {n} {dish}",
 
   "adjust.whole_bill": "Toda a conta",
   "adjust.quantity": "Cantos",
@@ -422,7 +420,6 @@ export const basqueDiscounts = {
   "cancel.why_optional": "Zergatik? (aukerakoa)",
   "cancel.no_reason": "Arrazoirik gabe",
   "cancel.few_words": "Idatzi hitz batzuk",
-  "cancel.answer_back": "{answer} · {n} {dish}",
   "comp.title": "Deskontua…",
   "comp.free": "Doan",
   "comp.what": "Zeri",

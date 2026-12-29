@@ -55,9 +55,6 @@ export const catalanCorrections = {
   "finish_table.free_kept": "De franc: no es retornen diners",
   "cancel_item.refund_at_till": "Aquest dispositiu no pot retornar aquest pagament.",
   "cancel_item.refund": "Cancel·la i retorna {amount}",
-  "cancel_item.with_free": "També es retiren els plats de franc: {dishes}",
-  "cancel_item.free_served":
-    "Ja s’ha servit un plat de franc que anava amb aquest i no es pot retirar.",
   "cancel_item.unavailable": "Aquest plat no es pot cancel·lar aquí.",
   "tender_refund.refresh_failed":
     "S’ha registrat la devolució, però no s’han pogut actualitzar els saldos dels pagaments.",
@@ -513,8 +510,6 @@ export const valencianCorrections = {
     "No s’ha pogut confirmar un pagament d’este compte. Pot ser que s’haja fet.",
   "deferred_close.already_closed": "Este compte ja està tancat amb pagament ajornat.",
   "cancel_item.refund_at_till": "Este dispositiu no pot retornar este pagament.",
-  "cancel_item.free_served":
-    "Ja s’ha servit un plat de franc que anava amb este i no es pot retirar.",
   "cancel_item.unavailable": "Este plat no es pot cancel·lar ací.",
   "give_back.use_cancel": "Si el plat encara no s’ha servit, cancel·la’l en la comanda si pots.",
   "give_back.dish_limit": "Es pot retornar un màxim de {amount} per a estos plats.",

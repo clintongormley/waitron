@@ -179,9 +179,6 @@ export const en = {
   "finish_table.free_kept": "Given free: no refund",
   "cancel_item.refund_at_till": "This device cannot refund this payment.",
   "cancel_item.refund": "Cancel and refund {amount}",
-  "cancel_item.with_free": "Comes back with it, given free: {dishes}",
-  "cancel_item.free_served":
-    "A dish given free with this one has been served, so it cannot come back with it.",
   "cancel_item.unavailable": "This dish cannot be cancelled here.",
 
   "device_zones.title": "Zones on this device",
@@ -1358,7 +1355,6 @@ export const en = {
   "cancel.why_optional": "Why? (optional)",
   "cancel.no_reason": "No reason",
   "cancel.few_words": "Add a few words",
-  "cancel.answer_back": "{answer} · {n} {dish}",
   // Integrated card terminal
   "card.collecting": "Tap or insert card…",
   "card.cancel": "Cancel",
@@ -3381,9 +3377,6 @@ export const es: Record<StringKey, string> = {
   "finish_table.free_kept": "Por invitación: no se devuelve dinero",
   "cancel_item.refund_at_till": "Este dispositivo no puede devolver este pago.",
   "cancel_item.refund": "Cancelar y devolver {amount}",
-  "cancel_item.with_free": "Vuelve con él, por invitación: {dishes}",
-  "cancel_item.free_served":
-    "Un plato por invitación que iba con este ya se ha servido, así que no puede volver con él.",
   "cancel_item.unavailable": "Este plato no se puede cancelar aquí.",
 
   "device_zones.title": "Zonas en este dispositivo",
@@ -4560,7 +4553,6 @@ export const es: Record<StringKey, string> = {
   "cancel.why_optional": "¿Por qué? (opcional)",
   "cancel.no_reason": "Sin motivo",
   "cancel.few_words": "Añade unas palabras",
-  "cancel.answer_back": "{answer} · {n} {dish}",
   "card.collecting": "Acerca o inserta la tarjeta…",
   "card.cancel": "Cancelar",
   "card.capture_warning": "Se solicitaron {requested} al lector y cobró {actual}.",

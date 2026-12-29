@@ -802,6 +802,30 @@ describe("a refund of a booking's payment", () => {
     return { billId, partyId: await partyOf(billId), advances };
   }
 
+  it.each([false, true])(
+    "keeps an unstarted dish charged after a partial goodwill refund, reopened %s",
+    async (reopened) => {
+      const v = venue();
+      const billId = await bills.seated("Side");
+      await steps.pay(billId, "cash", "6.00");
+      await bills.giveBack(await bills.restId(billId), "2.00");
+      if (reopened) ok(await reopenInPlace(v, billId));
+      const before = fiscalRecordCount(v);
+      expect(await cancelItemHttp(v.db, v.app, v.cookie, billId, 1)).toMatchObject({
+        status: 409,
+        json: { code: "bill.dish_holds_goodwill" },
+      });
+      ok(
+        await cancelItemHttp(v.db, v.app, v.cookie, billId, 1, undefined, {
+          outcome: "keep_charge",
+          preparationStarted: false,
+        }),
+      );
+      expect(bills.keptAndDeclared(billId)).toEqual({ kept: 400, declared: 400 });
+      expect(fiscalRecordCount(v)).toBe(before);
+    },
+  );
+
   it.each([
     { route: "Order", source: "none", cash: "22.50", filed: ["R5 S 16.50"] },
     {

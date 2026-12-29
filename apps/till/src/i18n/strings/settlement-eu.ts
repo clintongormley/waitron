@@ -369,9 +369,6 @@ export const basqueSettlement = {
   "deferred_close.issue_receipt": "Jaulki tiketa eta itxi",
   "cancel_item.refund_at_till": "Gailu honek ezin du ordainketa hau itzuli.",
   "cancel_item.refund": "Utzi bertan behera eta itzuli {amount}",
-  "cancel_item.with_free": "Honekin batera itzuliko da, doan emandakoa: {dishes}",
-  "cancel_item.free_served":
-    "Plater honekin batera doan emandako plater bat zerbitzatu da eta ezin da honekin batera itzuli.",
   "cancel_item.unavailable": "Ezin da plater hau hemen bertan behera utzi.",
   "receipt_screen.print_again": "Inprimatu berriro",
   "receipt_screen.language": "Hizkuntza",

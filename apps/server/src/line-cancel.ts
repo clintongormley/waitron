@@ -56,6 +56,8 @@ import {
 import { isReopenedIn, requireReopenedBillParty } from "./reopened-party-guard.js";
 import { readRows } from "./adjustment-rows.js";
 import { withWriteUndone } from "./undone-write.js";
+import { refuseGoodwillGivenAway } from "./bill-reopen-goodwill.js";
+import type { TillSaleDeps } from "./working-order-context.js";
 import { refuseBelowAdvances } from "./bill-advances.js";
 import { assertTabOpen, storedOrderTotal } from "./stored-order-lines.js";
 import {
@@ -102,48 +104,47 @@ export type CancelItemAnswer = {
 };
 
 // A smaller selection may fit again. Price the whole removal with its menu and bill discounts.
-export async function requireBlockingAdvance(
+export async function requireBlockedRemoval(
   tx: Transaction,
   cfg: TradingContext,
   billId: string,
   operatorId: string,
   selected: { id: string; quantity: number }[],
+  fiscal?: TillSaleDeps,
 ) {
   try {
-    await refuseBelowAdvances(
-      tx,
-      billId,
-      () =>
-        withWriteUndone(tx, async () => {
-          const rows = await readRows(tx, billId);
-          for (const [index, { id, quantity }] of selected.entries()) {
-            const target = voidTargetOf(rows.find((row) => row.id === id)!);
-            await removeFromLine(
-              tx,
-              cfg,
-              billId,
-              target,
-              quantity === target.quantity ? null : quantity,
-              operatorId,
-              undefined,
-              false,
-              "VOID",
-              {
-                kitchenTold: true,
-                allowBelowAdvances: true,
-                paymentMode: "fixed-online-allowed",
-                menuRegroup: { last: index === selected.length - 1 },
-              },
-            );
-          }
-          return storedOrderTotal(tx, billId);
-        }),
-      "adjustment",
-    );
+    await withWriteUndone(tx, async () => {
+      const rows = await readRows(tx, billId);
+      for (const [index, { id, quantity }] of selected.entries()) {
+        const target = voidTargetOf(rows.find((row) => row.id === id)!);
+        await removeFromLine(
+          tx,
+          cfg,
+          billId,
+          target,
+          quantity === target.quantity ? null : quantity,
+          operatorId,
+          undefined,
+          false,
+          "VOID",
+          {
+            kitchenTold: true,
+            allowBelowAdvances: true,
+            paymentMode: "fixed-online-allowed",
+            menuRegroup: { last: index === selected.length - 1 },
+          },
+        );
+      }
+      await refuseBelowAdvances(tx, billId, () => storedOrderTotal(tx, billId), "adjustment");
+      if (fiscal && (await isReopenedIn(tx, null, billId)))
+        await refuseGoodwillGivenAway(tx, fiscal, cfg, billId);
+    });
   } catch (error) {
     if (
       error instanceof AppError &&
-      (error.code === "bill.below_advances" || error.code === "advance.exceeds_bill")
+      (error.code === "bill.below_advances" ||
+        error.code === "advance.exceeds_bill" ||
+        error.code === "bill.dish_holds_goodwill")
     )
       return;
     throw error;
@@ -162,6 +163,7 @@ export async function cancelItem(
   policy: {
     /** Names the reason for an operator with no language of their own. */
     fallbackLocale: string;
+    fiscal?: TillSaleDeps;
     selectionBlocked?: boolean;
     menuRegroup?: MenuRegroup;
     reopeningApprover?: string | null;
@@ -305,12 +307,13 @@ export async function cancelItem(
         !policy.selectionBlocked
       ) {
         if (context.billStatus !== "open" || ask.atFinish) throw invalid("outcome");
-        await requireBlockingAdvance(
+        await requireBlockedRemoval(
           tx,
           cfg,
           bill!.id,
           operatorId,
           taken.map(({ dish, off }) => ({ id: dish.id, quantity: off })),
+          policy.fiscal,
         );
       }
       const groupIds = [...new Set(dishes.flatMap((dish) => dish.groupId ?? []))];

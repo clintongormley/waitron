@@ -101,9 +101,8 @@ export function servedOfText(
     .replace("{quantity}", sentQuantityText(dish, quantity));
 }
 
-/** `name` after the count `n`, "2 Croquettes", or bare with no count. */
 export function countedNameText(n: string | null, name: string): string {
-  return n === null ? name : `${quantityText(n)} ${name}`;
+  return n === null ? name : dishQuantityText(name, n);
 }
 
 export function dishQuantityText(

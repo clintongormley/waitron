@@ -416,6 +416,7 @@ export function mountLineCancelApi(
                     ? undefined
                     : { recorder: deps.attendance, clock: deps.clock },
                   {
+                    fiscal,
                     fallbackLocale: requestLocale(c, deps),
                     reopen: (billId, selected) =>
                       reopenForCancellation(
