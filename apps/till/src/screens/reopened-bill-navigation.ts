@@ -9,26 +9,36 @@ import { moneyMoves, overpaidOf } from "../state/bill-state.js";
 import { PaidBillClose, type CloseWay, type PaidBillCloseTill } from "../state/close-paid-bill.js";
 import { heldInvoiceOf } from "../state/held-invoice.js";
 import { shownInvoiceFor } from "../state/pay-invoice-choice.js";
-import { ReopenedBillSession } from "../state/reopened-bill-session.js";
+import { ReopenedBillSession, type OwnScreenBill } from "../state/reopened-bill-session.js";
 import { counterZeroTender, type PayingOrder } from "../state/table-pay-quote.js";
 import { receiptSubtitle } from "./find-bill-row.js";
 import type { AdjustDetail } from "./till-table-order-screen.js";
 import type { TillApp } from "../till-app.js";
 import { renderCloseEmailDialog } from "../widgets/invoice-email-dialog.js";
+import type { RefundDid } from "./refund-outcome.js";
 import { tablePaidBillTill } from "./table-paid-bill.js";
 import { reopenedBillName } from "./till-reopened-bill-screen.js";
 
-/** How the box closed the bill, and where its corrected document goes. */
-function closedWords(correction?: ClosingCorrection): string {
-  const { way, fullInvoice, recipient } = correction ?? {};
+/** Where the corrected document goes. */
+function documentWords({ way, fullInvoice, recipient }: Omit<ClosingCorrection, "saleId">): string {
   const document = fullInvoice ? "invoice" : "receipt";
-  const goes =
-    way === "printed"
-      ? t(`close_paid.${document}_printing`)
-      : way === "emailed"
-        ? fill(t(`close_paid.${document}_emailing`), { email: recipient ?? "" })
-        : t(fullInvoice ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent") + ".";
-  return `${t("close_paid.closed")} ${correction ? goes : t("close_paid.nothing_changed")}`;
+  return way === "printed"
+    ? t(`close_paid.${document}_printing`)
+    : way === "emailed"
+      ? fill(t(`close_paid.${document}_emailing`), { email: recipient ?? "" })
+      : t(fullInvoice ? "invoice.corrective_not_delivered" : "paid.receipt_not_sent") + ".";
+}
+
+/** How the box closed the bill, and where its corrected document goes. */
+const closedWords = (correction?: ClosingCorrection) =>
+  `${t("close_paid.closed")} ${correction ? documentWords(correction) : t("close_paid.nothing_changed")}`;
+
+/** The same after a refund; `why` says what stopped its document. */
+function refundedWords(did: RefundDid, bill: OwnScreenBill["bill"], why?: string): string {
+  if (why) return `${did.said} ${why.replace(/\.?$/, ".")}`;
+  if (!did.receipt) return did.said;
+  const fullInvoice = did.fullInvoice ?? bill.invoiceType === "F1";
+  return `${did.said} ${documentWords({ ...did.receipt, fullInvoice })}`;
 }
 
 /** Opens, reads, closes and leaves the reopened bill of a finished table on its own screen. */
@@ -148,12 +158,19 @@ export class ReopenedBillNavigation {
     const visit = this.app.bill.operatorSession;
     const stillCurrent = () => this.session === session;
     // The read alone opens the receipt, unless its document needs a window of its own.
-    const refunded: NonNullable<PayingOrder["found"]>["refunded"] = async (sent) => {
+    const refunded: NonNullable<PayingOrder["found"]>["refunded"] = async (sent, did) => {
       this.#refunded = true;
-      const { show, why } = await sent.finally(() => (this.#refunded = false));
-      if (show && stillCurrent()) this.#toBills();
-      if (show) return show();
-      if (why) refunds.app.say(why);
+      try {
+        const { show, why } = await sent;
+        const current = stillCurrent();
+        if (show && current) this.#toBills();
+        if (show) return show();
+        if (did.balance.status === "settled" && current)
+          this.#closed = refundedWords(did, bill!.bill, why);
+        else if (why) refunds.app.say(why);
+      } finally {
+        this.#refunded = false;
+      }
       await session.read();
     };
     const found = { expectedEdit: null, label, refunded } as const;

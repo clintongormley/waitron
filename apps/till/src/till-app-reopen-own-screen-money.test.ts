@@ -16,12 +16,14 @@ import {
   card,
   foot,
   inOwn,
+  line,
   openFromBills,
   own,
   press,
   receipt,
   reopenAfterFinish,
   resetBox,
+  said,
   wine,
 } from "./till-app-reopen-own-screen.test-helpers.js";
 import { codeMessage } from "./i18n/codes.js";
@@ -177,6 +179,7 @@ describe("Refund on a finished table's reopened bill", () => {
       expect(window(el)).toBeNull();
       expect(own(el)).toBeNull();
       expect(banner(el)).toBeNull();
+      expect(said(el)).toBe("Refunded €20.00 to the card. The corrected receipt is printing.");
       emit(receipt(el)!, "back-to-find-bill");
       await expect.poll(() => billsShown(el)).toBe(true);
     },
@@ -280,6 +283,95 @@ describe("Refund on a finished table's reopened bill", () => {
     expect(receiptsRead(api)).toEqual(["sale-r"]);
     expect(window(el)).toBeNull();
     expect(bills(el)).not.toBeNull();
+    await flush(el, 6);
+    expect(line(el)).toBeNull();
+  });
+
+  const invoice = { emailAvailable: true, printers: [], correctionDue: { fullInvoice: true } };
+  const emailed = { way: "emailed", recipient: "acme@example.com" } as const;
+  it.each<[string, Partial<BillRefundView>, BillRefundResult["receipt"], object | null, string]>([
+    [
+      "by card, emailed",
+      {},
+      emailed,
+      {},
+      "Refunded €20.00 to the card. The corrected receipt is being emailed to acme@example.com.",
+    ],
+    [
+      "in cash, printed",
+      { method: "cash" },
+      { way: "printed" },
+      {},
+      "Refunded €20.00 in cash. The corrected receipt is printing.",
+    ],
+    [
+      "outside Waitron, printed as an invoice",
+      { method: "outside_waitron" },
+      { way: "printed" },
+      { getInvoiceDeliveryOptions: vi.fn().mockResolvedValue(invoice) },
+      "Refunded €20.00 outside Waitron. The corrected invoice is printing.",
+    ],
+    [
+      "by card, emailed as an invoice, when the ways to send it could not be read",
+      {},
+      emailed,
+      { getInvoiceDeliveryOptions: vi.fn().mockRejectedValue(new Error("down")) },
+      "Refunded €20.00 to the card. The corrected invoice is being emailed to acme@example.com.",
+    ],
+    [
+      "by card, without the box saying where the document went",
+      {},
+      undefined,
+      {},
+      "Refunded €20.00 to the card.",
+    ],
+    [
+      "by card, its document neither sent nor read",
+      {},
+      { way: "listed", saleId: "sale-r" },
+      { getFiledTicket: vi.fn().mockRejectedValue(new Error("down")) },
+      "Refunded €20.00 to the card. Receipt could not print.",
+    ],
+  ])("says above the receipt how it was refunded: %s", async (name, refund, went, over, words) => {
+    overpaid();
+    if (name.includes("could not be read")) box.bill = { ...box.bill, invoiceType: "F1" };
+    const { el, api } = await openFromBills({
+      refundBillPayment: vi.fn(async () => {
+        closedByRefund();
+        return answer(refundOf(refund), { receipt: went });
+      }),
+      ...over,
+    });
+    await openRefund(el);
+    await sendRefund(el);
+
+    await expect.poll(() => said(el)).toBe(words);
+    await expect.poll(() => receipt(el)!.shadowRoot!.activeElement).toBe(line(el));
+    expect(line(el)!.getAttribute("role")).toBe("status");
+    expect(banner(el)).toBeNull();
+    expect(receiptsRead(api)).toEqual(["sale-r"]);
+  });
+
+  it("says nothing above the receipt when a waiting card refund closes the bill later", async () => {
+    overpaid();
+    const stream = liveReadFixture();
+    const { el, api } = await openFromBills({
+      readLiveEvents: stream.read,
+      refundBillPayment: vi.fn(async () =>
+        answer(refundOf({ state: "pending", completedAt: null })),
+      ),
+    });
+    await openRefund(el);
+    await sendRefund(el);
+    await expect.poll(() => window(el)).toBeNull();
+    await flush(el, 6);
+    expect(receiptsRead(api)).toEqual([]);
+    closedByRefund();
+    news(stream);
+
+    await expect.poll(() => receipt(el)).not.toBeNull();
+    await flush(el, 6);
+    expect(line(el)).toBeNull();
   });
 });
 

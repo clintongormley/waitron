@@ -58,6 +58,9 @@ export function billRefunding(
   };
 }
 
+/** A saved refund: what it gave back, in words, and its document's kind, if the box has said. */
+export type RefundDid = BillRefundResult & { said: string; fullInvoice: boolean | undefined };
+
 const chosenAddress = ({ receipt: chosen }: BillRefunding) =>
   typeof chosen === "object" && chosen.medium === "email" ? chosen.recipient : undefined;
 

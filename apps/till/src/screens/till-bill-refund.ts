@@ -910,7 +910,12 @@ export class BillRefunds {
       if (paying !== null) this.app.closeBillPaying();
       this.app.refundedOn = { notice: refunded, current };
     }
-    if (open.found?.refunded) return void open.found.refunded(unsent());
+    if (open.found?.refunded)
+      return void open.found.refunded(unsent(), {
+        ...result,
+        said: refundedText({ ...refunded, emailedTo: undefined }),
+        fullInvoice: open.deliveryOptions?.correctionDue?.fullInvoice,
+      });
     if (open.surface === "counter" && result.balance.status === "settled") {
       if (paying?.paymentsOnly) {
         this.app.navigation.retireCounterPayments();
