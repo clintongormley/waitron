@@ -732,6 +732,14 @@ it("refuses a retained accept action after its request disappears from the snaps
   el.snapshot = { ...el.snapshot, incoming: [], notifications: [] };
   await el.updateComplete;
   expect(el.shadowRoot!.querySelector("[data-current-tab]")).toBeNull();
+  await expect
+    .poll(() =>
+      el
+        .shadowRoot!.querySelector("wt-dialog")
+        ?.shadowRoot?.querySelector(".footer > .form-message[role=alert]")
+        ?.textContent?.trim(),
+    )
+    .toBe("This transfer request is no longer pending.");
   save.click();
   expect(writes).toEqual([]);
 });

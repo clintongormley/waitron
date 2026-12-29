@@ -535,11 +535,16 @@ export class TillDepartmentTransfers extends LitElement {
       changed.has("api") ||
       (this.action === "request" && (changed.has("currentTabId") || !this.#canRequest())) ||
       (changed.has("open") && !this.open) ||
-      (this.selected !== undefined && this.snapshot.receivingAllowed !== true) ||
-      (this.selected !== undefined &&
-        !this.snapshot.incoming.some((row) => row.id === this.selected))
+      (this.selected !== undefined && this.snapshot.receivingAllowed !== true)
     ) {
       this.#clearDetail();
+    } else if (
+      this.selected !== undefined &&
+      !this.snapshot.incoming.some((row) => row.id === this.selected)
+    ) {
+      const saving = this.#saving;
+      this.#clearDetail();
+      if (!saving) this.actionError = codeMessage("department_transfer.not_pending");
     }
     const entry = this.entry;
     if (
