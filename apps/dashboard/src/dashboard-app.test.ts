@@ -10710,8 +10710,13 @@ describe("dashboard-app: safe mode", () => {
     expect(overview(el)).not.toBeNull();
     expect(el.reload).not.toHaveBeenCalled();
     expect(bar!.getAttribute("action-label")).toBe(t("update.reload"));
-    bar!.shadowRoot!.querySelector("wt-button")!.click();
-    expect(el.reload).toHaveBeenCalledOnce();
+    const link = bar!.shadowRoot!.querySelector("wt-button")!.shadowRoot!.querySelector("a");
+    expect(link?.getAttribute("href")).toBe("/");
+    getMe.mockRejectedValue({ code: "connection.failed" });
+    await expect
+      .poll(() => bar!.getAttribute("message"), { timeout: 3500 })
+      .toBe(t("box_status.restart.done"));
+    expect(bar!.shadowRoot!.querySelector("wt-button")).toBeNull();
     getMe.mockResolvedValue(meResponse);
     await expect.poll(() => bar!.isConnected, { timeout: 3500 }).toBe(false);
   });
