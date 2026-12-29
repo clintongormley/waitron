@@ -1,8 +1,8 @@
 import { receiptLabelsFor } from "@waitron/country-packs";
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { Hono } from "hono";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { BOOKINGS_PERMISSIONS, BOOKINGS_ROUTES, bookingAdvances } from "@waitron/bookings";
 import {
   advancePlaces,
@@ -20,6 +20,12 @@ import {
   tenders,
 } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
+import {
+  decodeRegistroRow,
+  fromRegistroRow,
+  type RegistroRow,
+} from "@waitron/fiscal-verifactu/src/registro-row.js";
+import { serializeEnvio, type RegistroAlta } from "@waitron/verifactu";
 import { filedInvoiceOf } from "@waitron/fiscal-verifactu/test/invoice-records.js";
 import { registerModulePermissions, startManagementSession } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
@@ -71,37 +77,38 @@ let app: Hono;
 let cookie: string;
 let emailWorks = true;
 
-useVenueDb({
-  resetPerTest: false,
+const suite = useVenueDb({
   migrations: migrationOptionsFor(manifestSets(), null),
   timeoutMs: 60_000,
-  setup: async (db) => {
-    venue = await provisionBillVenue(db);
-    await inTx(venue, async (tx) => {
-      await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
-      await setReceiptContact(tx, "sala@example.test");
-    });
-    const core = {
-      ...moduleCoreServices(
-        venue.cfg,
-        enabledTableRemovals(ALL_MODULES),
-        () => new Date(RECORDED_AT),
-      ),
-      bookingAdvances: bookingAdvanceServices(venue.cfg, {
-        admission: testTradingAdmission(),
-        backend: venue.backend,
-        clock: clockAtIso(RECORDED_AT),
-        invoiceEmailAvailable: () => Promise.resolve(emailWorks),
-      }),
-    };
-    const ctx: ModuleRouteContext = { db, cfg: {}, core };
-    app = new Hono();
-    BOOKINGS_ROUTES.mount(app, ctx, noopLog);
-    const session = await inTx(venue, (tx) =>
-      startManagementSession(tx, { method: "password", personId: venue.adminId }),
-    );
-    cookie = `${MANAGEMENT_COOKIE}=${session.token}`;
-  },
+});
+
+beforeEach(async () => {
+  const db = suite.db;
+  venue = await provisionBillVenue(db);
+  await inTx(venue, async (tx) => {
+    await tx.update(taxpayer).set({ taxpayerDomicile: "Calle Fiscal 8, Madrid" });
+    await setReceiptContact(tx, "sala@example.test");
+  });
+  const core = {
+    ...moduleCoreServices(
+      venue.cfg,
+      enabledTableRemovals(ALL_MODULES),
+      () => new Date(RECORDED_AT),
+    ),
+    bookingAdvances: bookingAdvanceServices(venue.cfg, {
+      admission: testTradingAdmission(),
+      backend: venue.backend,
+      clock: clockAtIso(RECORDED_AT),
+      invoiceEmailAvailable: () => Promise.resolve(emailWorks),
+    }),
+  };
+  const ctx: ModuleRouteContext = { db, cfg: {}, core };
+  app = new Hono();
+  BOOKINGS_ROUTES.mount(app, ctx, noopLog);
+  const session = await inTx(venue, (tx) =>
+    startManagementSession(tx, { method: "password", personId: venue.adminId }),
+  );
+  cookie = `${MANAGEMENT_COOKIE}=${session.token}`;
 });
 
 afterEach(() => {
@@ -264,6 +271,42 @@ describe("a booking payment (E1)", () => {
         .from(bookingAdvances)
         .where(eq(bookingAdvances.bookingId, bookingId)),
     ).toEqual([{ advanceSaleId: saleId, by: venue.adminId }]);
+  });
+
+  it.each([
+    [
+      "deposit",
+      { kind: "ticket" },
+      "d31af5a5d14621710ef5b66eb029ccfd22d7912acdc6dda0fd37ee55995fce1a",
+    ],
+    [
+      "advance",
+      { kind: "ticket" },
+      "d31af5a5d14621710ef5b66eb029ccfd22d7912acdc6dda0fd37ee55995fce1a",
+    ],
+    [
+      "deposit",
+      { kind: "full", recipient: ACME },
+      "8af174add13cf0d9a01aefb25bc04b04ba4d9cf20048a17c61558bc00ddc05d0",
+    ],
+    [
+      "advance",
+      { kind: "full", recipient: ACME },
+      "8af174add13cf0d9a01aefb25bc04b04ba4d9cf20048a17c61558bc00ddc05d0",
+    ],
+  ] as const)("preserves the filing XML for %s %j", async (purpose, invoice, expected) => {
+    const id = await booking(await tableIn());
+    const res = await record(id, { ...payment(invoice), purpose });
+    expect(res.status).toBe(201);
+    const { saleId } = res.json as { saleId: string };
+    const [row] = venue.db.all<RegistroRow>(
+      sql`select * from verifactu_records where sale_id = ${saleId}`,
+    );
+    const xml = serializeEnvio(
+      { ObligadoEmision: { NombreRazon: row!.nombre_razon_emisor, NIF: row!.id_emisor_factura } },
+      [{ RegistroAlta: fromRegistroRow(decodeRegistroRow(row!)) as RegistroAlta }],
+    );
+    expect(createHash("sha256").update(xml).digest("hex")).toBe(expected);
   });
 
   it("files a deposit and an advance payment that differ only in purpose as the same sale: lines, operation description and totals", async () => {
