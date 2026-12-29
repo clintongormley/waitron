@@ -58,7 +58,7 @@ export interface LiveBuildDeps {
   writeDiskMasterKey?: WriteDiskMasterKey;
   turns: PracticeSlotDeps["turns"];
   writeDiskMasterSlot?: PracticeSlotDeps["writeDiskMasterSlot"];
-  /** Where practice remembers that its certificate was not accepted. */
+  /** Where practice remembers whether its certificate was not accepted. */
   certificate?: Pick<FiscalCertificateSeat, "refusal"> | undefined;
   log: Logger;
   now: () => Date;
@@ -298,6 +298,8 @@ export async function prepareLive(
       const { status } = test;
       throw new AppError("go_live.refused", { reason: "fiscal_test", status, rejectionCodes });
     }
+    if (tested && test.status === "accepted")
+      await withTransaction(practice.venue, (tx) => refusal!.clear(tx));
     const owner = await chooseNames(deps, host, claimed, venue.fiscalTerritory, signal);
     return {
       ...{ folder, practiceNodeId, nodeId, close },

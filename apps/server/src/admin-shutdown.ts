@@ -46,8 +46,7 @@ type ShutdownOutcome =
 
 export interface GoLiveStop {
   done: Promise<ShutdownOutcome>;
-  /** True when this stop is over; false when the closing server left it unfinished. */
-  cancel(): Promise<boolean>;
+  cancel(): Promise<void>;
 }
 
 export type ShutdownDecision = "retry" | "keep-waiting" | "shut-down-anyway";
@@ -329,9 +328,7 @@ export function createAdminShutdown(deps: {
       return {
         done: current.settled.then(() => current.outcome),
         async cancel() {
-          if (attempt !== current) return true;
-          await controls.cancel();
-          return attempt !== current;
+          if (attempt === current) await controls.cancel();
         },
       };
     },

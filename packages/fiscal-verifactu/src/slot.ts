@@ -11,7 +11,11 @@ import { runningIdentity } from "./software-identity.js";
 import { aeatClientResolver, aeatEndpointFor, mtlsFetch } from "./aeat-transport.js";
 import { certificateAlerts } from "./certificate-alerts.js";
 import { latestInstall } from "./certificate-record.js";
-import { currentCertificateRefusedAt, markCertificateRefused } from "./certificate-refusal.js";
+import {
+  clearCertificateRefusal,
+  currentCertificateRefusedAt,
+  markCertificateRefused,
+} from "./certificate-refusal.js";
 import { queueReminders, currentReminderInstall, wordReminder } from "./certificate-reminders.js";
 import { readCertificateCard } from "./certificate-card.js";
 import { installCertificate } from "./certificate-install.js";
@@ -183,6 +187,7 @@ export const FISCAL_SLOT: FiscalContribution = {
     refusal: {
       installed: async (tx, nodeId) => (await latestInstall(tx, nodeId))?.fingerprint ?? null,
       mark: markCertificateRefused,
+      clear: clearCertificateRefusal,
     },
     alerts: certificateAlerts,
     reminders: { queue: queueReminders, current: currentReminderInstall, word: wordReminder },

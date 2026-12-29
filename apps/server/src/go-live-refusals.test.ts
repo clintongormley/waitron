@@ -132,9 +132,9 @@ const said = (asked: Promise<void>) =>
   );
 const answer = (over: Partial<GoLiveRefusalDeps> = {}) =>
   outcome(assertMayGoLive({ ...deps, ...over }, person));
-it("refuses somebody who may manage the system but not the boxes", async () => {
+it("refuses somebody who may manage the boxes but is no Administrator", async () => {
   await preparationBox();
-  await confineTo(suite.db, person, ["system.manage"]);
+  await confineTo(suite.db, person, ["node.manage"]);
   expect(await said(assertMayGoLive(deps, person))).toEqual([
     "person_not_allowed",
     { person: "Alice" },
@@ -435,15 +435,18 @@ it("a new start of the business day saved between two reads of practice never fa
 });
 
 it.each([
-  { login: false, switchedOff: false, expected: false },
-  { login: true, switchedOff: false, expected: true },
-  { login: true, switchedOff: true, expected: false },
+  { login: false, switchedOff: null, expected: false },
+  { login: true, switchedOff: null, expected: true },
+  { login: true, switchedOff: "Stripe", expected: false },
+  { login: true, switchedOff: "payments", expected: false },
 ])("Stripe with login $login, switched off $switchedOff: $expected", async (given) => {
   await preparationBox();
   const value = { secretKey: "k", webhookSecret: "w", successUrl: "s", cancelUrl: "c" };
   const login = { purpose: "payments.stripe", value, personId: null } as const;
   if (given.login) await withTransaction(suite.db, (tx) => putCredential(tx, ring, login));
-  if (given.switchedOff)
+  if (given.switchedOff === "payments")
+    await writeModuleConfig(suite.db, { overrides: new Map([["payments", false]]) }, null);
+  if (given.switchedOff === "Stripe")
     await withTransaction(suite.db, async (tx) => {
       const { doc, revision } = await readPaymentsSettings(tx);
       const off = { ...doc, providers: { ...doc.providers, stripe: false } };

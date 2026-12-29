@@ -7942,15 +7942,19 @@ only this copy brings is listed as `box` in `scripts/transferred-fields.ts`.
 
 `createGoLive` (`apps/server/src/go-live.ts`) runs the whole of it, started by `POST /api/box/go-live`
 (`go-live-api.ts`); no screen calls that yet. These routes need `node.manage`, and the
-press a proof given after the sign-in, not by it nor by a recovery code. Live is made from
+press a proof given after the sign-in, not by it nor by a recovery code. The page and the run also
+refuse anybody without the built-in Administrator role (`person_not_allowed`). Live is made from
 practice's own business details as they are at the press. The request says which name and tax ID
 the page showed (`shown`), only to be refused `details_changed` when practice's differ; no other
 detail in it is read. `GET /api/box/go-live/page` gives what that page opens with: practice's name
 and tax ID, the certificate card and whether Stripe is on, or the refusal that a run's first look
-or the press's reading and check of the details would give. While a run is on or saved it says only that, and
-asks neither Cloud nor the time service. A refusal can say more than its reason
+or the press's reading and check of the details would give. It leaves out the look's last question,
+whether files can move between the box's folders (`venue_folder`): asking makes and moves folders, and two at once can collide.
+While a run is on or saved it says only that, and asks neither Cloud nor the time service. A refusal can say more than its reason
 (`go-live-refused.ts`): the one detail that changed, the open payment or refund, who may not go live,
-or how many bytes Free up space would free. A run ended by a full disk fails as `space_low`. The log
+or how many bytes Free up space would free. A run ended by the engine's full-disk code 13, `storage.disk_full` or
+`ENOSPC` fails as `space_low`, at first without the bytes, which are filled in once counted; the
+engine's codes 10 and 14, which a full disk can also raise, stay unknown errors. The log
 gets no name, amount or table. While a run is on,
 `GET /api/box/go-live` also gives its step: `checking`, `waiting` with the time left, or `saving`.
 The shutdown status carries `goLive: true` while the stop is a Go live's. A run checks that practice may go live, has `prepareLive` build and wait while practice sells, stops
@@ -7971,8 +7975,10 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   folder starts empty and is readable by its owner only".
 - A run only reads practice's database (no test checks all of it), but for one mark: when no
   certificate was sent and the tax agency's test ends in `fiscal.certificate_not_accepted`, the
-  installed certificate that was tested gets the date, which its card shows. The agency's reason is
-  not kept. Tests: "the tax agency does not accept practice's
+  installed certificate that was tested is marked with the date, which the page's address gives as
+  `certificate.installed.notAcceptedAt`. The Dashboard's certificate card does not show it in
+  Preparation. A later test that accepts the installed certificate removes the mark. The agency's
+  reason is not kept. Tests: "the tax agency does not accept practice's
   certificate: its card says since when" and "the installed certificate is not marked when %s".
 - Practice's disk key stays. Test: "the disk host is asked for exactly one slot to be added, and for
   none to be removed".
@@ -8000,7 +8006,7 @@ does not show a write the disk lost or tore, a cut inside one step, or the real 
   caller's `clear`, closes live's database, then `discardLive`, in that order and before practice
   sells again; a Cancel on the shutdown page after a failed `clear` runs all three. What
   `discardLive` cannot delete stays, with a line in the log. With no stop, `close()` and
-  `discardLive` run by themselves. Nothing is deleted when `clear` fails or the closing server leaves
+  `discardLive` run by themselves. Nothing more is deleted when `clear` fails, and nothing at all when the closing server leaves
   the stop unfinished. Tests: "a failure at %s leaves practice selling and nothing behind (%s)", "a
   clear that fails: practice stays stopped, another run is refused, and the live folder is kept until
   Cancel on the page" and "the server closes after a failed save: nothing is deleted". The disk takes

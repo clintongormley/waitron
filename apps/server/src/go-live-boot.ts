@@ -17,7 +17,7 @@ import type { BuiltLive } from "./go-live-build.js";
 import { createGoLiveKeep } from "./go-live-keep.js";
 import { removePackNote } from "./go-live-pack-note.js";
 import {
-  assertMayGoLive,
+  assertMayOpen,
   assertPreparation,
   checkedForLive,
   readDetails,
@@ -93,13 +93,13 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
       if (run.status === "running" || run.status === "saved") return { running: true };
       if (config.onboardingIntent === "live") return { live: true };
       try {
-        await assertMayGoLive({ ...deps, cloud }, personId);
+        await assertMayOpen({ ...deps, cloud }, personId);
         const details = await readDetails(deps);
         checkedForLive(details);
         const { legalName, taxId } = details.venue;
         const { practiceNodeId: nodeId, practice, now } = deps;
         const db = practice.venue;
-        const seat = { db, nodeId, authorize: async () => {}, nameOf };
+        const seat = { db, nodeId, authorize: null, nameOf };
         const certificate = (await deps.certificate?.read(seat, now())) ?? null;
         return { legalName, taxId, certificate, stripe: await stripeOn(db) };
       } catch (error) {
@@ -125,18 +125,22 @@ export function createServerGoLive(deps: ServerGoLiveDeps) {
           if (!restarting)
             timer = setTimeout(() => restartAfterResponse(undefined, restartOnce, log), packWaitMs);
         },
-        async (error: unknown) => {
-          const full = diskIsFull(error) && (await tooLittleSpace(deps));
-          const cause = full ? new AppError("go_live.refused", full) : error;
+        (error: unknown) => {
+          const full = diskIsFull(error);
+          const noRoom = { reason: "space_low", freeable: null } as const;
+          const cause = full ? new AppError("go_live.refused", noRoom) : error;
           const { code, params } = isAppError(cause)
             ? cause
             : { code: "server.internal", params: {} };
-          run = { status: "failed", error: { code, params } };
+          const ended = { code, params };
+          run = { status: "failed", error: ended };
           log("warn", "go_live.failed", {
             errorCode: errnoOf(error) ?? codeOf(error),
             reason: (params as { reason?: unknown }).reason,
             logReason: isAppError(error) ? error.reason : undefined,
           });
+          // Counting can be slow, and by its end another run may have begun.
+          if (full) void tooLittleSpace(deps).then((counted) => (ended.params = counted));
         },
       );
     },

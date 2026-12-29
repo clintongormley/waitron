@@ -292,6 +292,16 @@ describe("readCertificateCard", () => {
     expect(authorize).toHaveBeenCalledTimes(1);
     expect(nameOf).not.toHaveBeenCalled();
   });
+
+  it("without authorize it only reads: a change waiting to be delivered still waits", async () => {
+    await seedTaxpayerNodeSif(suite.db);
+    await sealSetup(TAXPAYER_A.nodeId);
+    const authorised = await readCertificateCard(depsFor(TAXPAYER_A.nodeId), NOW);
+    await suite.db.execute(sql`insert into change_log (id, payload) values ('1', '{}')`);
+    const seat = depsFor(TAXPAYER_A.nodeId, { authorize: null });
+    expect(await readCertificateCard(seat, NOW)).toEqual(authorised);
+    expect((await suite.db.execute(sql`select id from change_log`)).rows).toHaveLength(1);
+  });
 });
 
 describe("the refused-certificate mark on the card", () => {

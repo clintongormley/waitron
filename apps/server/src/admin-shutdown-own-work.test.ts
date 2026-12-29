@@ -59,7 +59,7 @@ it("a stop with its own work runs that check, save and clear, and never powers o
   const first = shutdown.stopFor(broken);
   expect(await first.done).toEqual({ result: "failed", error: failure });
   expect(broken.check).toHaveBeenCalledOnce();
-  expect(await first.cancel()).toBe(true);
+  await first.cancel();
   expect(broken.clear).toHaveBeenCalledOnce();
 
   jobs.length = 0;
@@ -110,9 +110,9 @@ it("Cancel on the page, then a new Shut down, while a failed Go live is tidying 
   clearing.open();
   await cancelledOnPage;
   shutdown.start(actor);
-  expect(await tidying).toBe(true);
+  await tidying;
   await vi.waitFor(() => expect(shutdown.status().phase).toBe("download"));
-  expect(await stop.cancel()).toBe(true);
+  await stop.cancel();
   expect(shutdown.status().phase).toBe("download");
   expect(removed).not.toHaveBeenCalled();
   expect(work.clear).toHaveBeenCalledOnce();
@@ -134,7 +134,7 @@ it.each(["check", "save"] as const)(
   },
 );
 
-it("while the server closes, a failed save is still told and cancel answers that the stop is not over", async () => {
+it("while the server closes, a failed save is still told and cancel leaves the box stopped", async () => {
   const { shutdown, jobs } = box();
   const saving = gate();
   const release = gate();
@@ -151,7 +151,8 @@ it("while the server closes, a failed save is still told and cancel answers that
   release.open();
   await closed;
   expect(await stop.done).toEqual({ result: "failed", error: failure });
-  expect(await stop.cancel()).toBe(false);
+  await stop.cancel();
+  expect(shutdown.status()).toMatchObject({ phase: "paused", goLive: true });
   expect(work.clear).not.toHaveBeenCalled();
   expect(jobs).not.toContain("resumed");
 });

@@ -19,9 +19,10 @@ export type GoLiveRefusal =
 declare module "@waitron/shared" {
   interface ErrorParams {
     /** `field` is null when several details changed, or one with no name here. `amount` and `place`
-     * (the table, else the order's number, else null) are there for one payment or refund only.
-     * `freeable` is in bytes. `fiscal_test` is the tax agency's answer to the test sale: its codes
-     * only, since its messages can name the taxpayer. */
+     * (the table or the order's own label, else its number, else null) are there for one payment or
+     * refund only. `freeable` is in bytes, null until counted or when it cannot be.
+     * `fiscal_test` is the tax agency's answer to the test sale: its codes only, since its messages
+     * can name the taxpayer. */
     "go_live.refused":
       | { reason: GoLiveRefusal }
       | { reason: "details_changed"; field: "address" | "legal_name" | "tax_id" | null }

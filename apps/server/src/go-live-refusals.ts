@@ -8,6 +8,7 @@ import {
   billPayments,
   persons,
   readNodeMembership,
+  readSettings,
   readVenueClock,
   refunds,
   sales,
@@ -17,7 +18,7 @@ import {
   type VenueDatabase,
   workingOrders,
 } from "@waitron/db";
-import { holds, readPersonAuthority } from "@waitron/identity";
+import { readPersonAuthority } from "@waitron/identity";
 import { enabledModules } from "@waitron/module";
 import { readNodeModeRow } from "@waitron/node-db";
 import { IN_PROGRESS_PAYMENT_STATES, payments, readPaymentsSettings } from "@waitron/payments";
@@ -47,7 +48,7 @@ import type { LeftoverSurvey } from "./free-space-now.js";
 import { refuseGoLive, type GoLiveRefused } from "./go-live-refused.js";
 import { hasOnlyPrimary } from "./membership-fence.js";
 import { readModuleConfig } from "./module-config.js";
-import { ALL_MODULES } from "./modules.js";
+import { ALL_MODULES, MODULES_SETTINGS } from "./modules.js";
 import {
   changeUnfinished,
   notServingPrimary,
@@ -81,10 +82,8 @@ export interface GoLiveRefusalDeps {
 /** The person making the live restaurant, refused unless an active administrator with an email. */
 export async function personGoingLive(practice: Database, personId: string) {
   const [person] = await practice.select().from(persons).where(eq(persons.id, personId));
-  if (
-    person?.status !== "active" ||
-    !holds(await readPersonAuthority(practice, personId), "node.manage")
-  )
+  // Making live needs the built-in Administrator role, not only the right.
+  if (person?.status !== "active" || !(await readPersonAuthority(practice, personId)).admin)
     refuseGoLive({ reason: "person_not_allowed", person: person?.displayName ?? null });
   const { email } = person;
   if (email === null) refuseGoLive("person_no_email");
@@ -185,8 +184,8 @@ export function assertPreparation(config: GoLiveRefusalDeps["config"]): void {
   if (config.onboardingIntent !== "prepare" || config.devMode) refuseGoLive("not_preparation");
 }
 
-/** Refuses what must not go live. Asked before the wait and again once practice has stopped. */
-export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
+/** Refuses all that reading alone can tell must not go live. */
+export async function assertMayOpen(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
   const { practice, config } = deps;
   assertPreparation(config);
   refuseUnreleasedBuild("production", deps.release ?? builtRelease());
@@ -203,8 +202,13 @@ export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string)
   if (!(await deps.timeServiceSynchronised())) refuseGoLive("time_not_synchronised");
   if (!cloudDisconnected(await deps.cloud.status())) refuseGoLive("cloud_connected");
   if (await spaceLow(deps)) refuseGoLive(await tooLittleSpace(deps));
-  // The swap cannot move a file between two disks.
-  await probeEnvironmentMove(config, deps.moveIo).catch((error: unknown) => {
+}
+
+/** Refuses what must not go live. Asked before the wait and again once practice has stopped. */
+export async function assertMayGoLive(deps: GoLiveRefusalDeps, personId: string): Promise<void> {
+  await assertMayOpen(deps, personId);
+  // The swap cannot move a file between two disks. This moves folders, so two at once can collide.
+  await probeEnvironmentMove(deps.config, deps.moveIo).catch((error: unknown) => {
     if (codeOf(error) !== "setup.start_again_set_aside_unavailable") throw error;
     refuseGoLive("venue_folder");
   });
@@ -233,10 +237,11 @@ export function checkedForLive({ venue: details }: PracticeDetails) {
   return { venue, contribution: checkVenueDetails(venue, "live") };
 }
 
-/** Whether practice has a Stripe login and Stripe is switched on. */
+/** Whether practice has a Stripe login, and card payments and Stripe are switched on. */
 export async function stripeOn(db: Database): Promise<boolean> {
   const { providers } = (await readPaymentsSettings(db)).doc;
-  if (providers[STAYING_PAYMENT_PROVIDER] === false) return false;
+  const { modules } = (await readSettings(db, MODULES_SETTINGS)).doc;
+  if (modules.payments === false || providers[STAYING_PAYMENT_PROVIDER] === false) return false;
   return credentialProvisioned(db, "payments.stripe");
 }
 

@@ -410,7 +410,7 @@ it.each<[string, string, (person: string) => Promise<unknown>]>([
     async () => source.db.update(persons).set({ status: "suspended" }),
   ],
   [
-    "who may no longer manage the system",
+    "who is no longer an administrator",
     "person_not_allowed",
     async (person) => source.db.delete(personRoles).where(eq(personRoles.personId, person)),
   ],
@@ -530,6 +530,11 @@ it("the tax agency does not accept practice's certificate: its card says since w
   });
   const notAcceptedAt = new Date(clock.wall()).toISOString();
   expect(await practice.card()).toMatchObject({ notAcceptedAt });
+  agency.accepts = true;
+  await (await practice.prepare({ aeatCert: CERTIFICATE })).close();
+  expect(await practice.card()).toMatchObject({ notAcceptedAt });
+  await (await practice.prepare({ aeatCert: undefined })).close();
+  expect(await practice.card()).not.toHaveProperty("notAcceptedAt");
 });
 
 it.each<[string, string, unknown, ((install: () => Promise<string>) => Promise<unknown>)?]>([

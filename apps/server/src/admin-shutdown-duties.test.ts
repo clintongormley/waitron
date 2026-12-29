@@ -331,7 +331,7 @@ it("cancel after a failed check runs its clear, then practice's jobs and refunds
     },
   });
   expect(await stop.done).toMatchObject({ result: "failed" });
-  expect(await stop.cancel()).toBe(true);
+  await stop.cancel();
   expect(passesAtClear).toBe(0);
   expect(resumeRefunds).toHaveBeenCalledOnce();
   await vi.waitFor(() => expect(pass).toHaveBeenCalled());

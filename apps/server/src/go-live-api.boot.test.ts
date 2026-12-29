@@ -1,6 +1,7 @@
 // The routes that start Go live, on the real server. The tax agency is `testing/go-live-agency.ts`.
 import { randomUUID } from "node:crypto";
 import { cpSync, existsSync } from "node:fs";
+import * as fs from "node:fs/promises";
 import { chmod, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import type { ServerResponse } from "node:http";
 import { Socket } from "node:net";
@@ -50,7 +51,8 @@ vi.mock("@waitron/fiscal-verifactu/src/hour-release.js", () => ({
 }));
 /** What a test puts in place of the wait for a name and of the save, and what it holds each question
  * about the time service with. `confirming` is the first answer to a page that says it has the
- * pack. `looks` counts the reads of practice's details, and `asks` names each outside service asked. */
+ * pack. `looks` counts the reads of practice's details, and `asks` names each outside service asked
+ * and each folder moved to try the disk. `survey` holds the count of what can be freed. */
 const held = vi.hoisted(() => ({
   wait: undefined as ((ms: number) => Promise<void>) | undefined,
   timeAsked: undefined as (() => Promise<void>) | undefined,
@@ -59,6 +61,7 @@ const held = vi.hoisted(() => ({
   confirming: undefined as ServerResponse | undefined,
   looks: 0,
   asks: [] as string[],
+  survey: undefined as Promise<void> | undefined,
 }));
 vi.mock("./go-live-refusals.js", async (original) => {
   const real = await original<typeof import("./go-live-refusals.js")>();
@@ -89,6 +92,8 @@ vi.mock("./go-live-boot.js", async (original) => {
     const made = real({
       ...{ ...deps, packWaitMs: held.packWaitMs },
       timeServiceSynchronised: () => (held.asks.push("time"), deps.timeServiceSynchronised()),
+      moveIo: { ...fs, rename: (from, to) => (held.asks.push("move"), fs.rename(from, to)) },
+      leftovers: async () => (await held.survey, deps.leftovers()),
       cloud: {
         async status() {
           held.asks.push("cloud");
@@ -143,7 +148,7 @@ const restarts: { note: boolean; answered: boolean }[] = [];
 const noteThere = () => existsSync(join(box.stateDir, GO_LIVE_PACK_NOTE_FILE));
 beforeEach(async () => {
   const unset = { timeAsked: undefined, keep: undefined, packWaitMs: undefined };
-  Object.assign(held, { ...unset, confirming: undefined });
+  Object.assign(held, { ...unset, confirming: undefined, survey: undefined });
   held.wait = async (ms) => clock.advance(ms);
   restarts.length = 0;
   clock = createHourTestClock(Math.floor(Date.now() / 60_000) * 60_000);
@@ -220,6 +225,7 @@ it("makes the live restaurant after one press, and answers the press first", LON
     const { length } = held.asks;
     const pages = [await page(owner)];
     const asked = held.asks.slice(length);
+    const firstLook = held.asks.slice(0, length);
     release(); // Before the checks: the server cannot close while a run is held.
     expect(again).toEqual(running);
     expect(looks).toBeGreaterThan(0);
@@ -229,6 +235,8 @@ it("makes the live restaurant after one press, and answers the press first", LON
       status: "saved",
       shutdown: { phase: "ready", goLive: true },
     });
+    const looksMoved = [firstLook, held.asks.slice(length)];
+    expect(looksMoved).toEqual(Array(2).fill(expect.arrayContaining(["move"])));
     expect(await taken()).toBe(503);
     pages.push(await page(owner));
     expect(pages).toEqual([pageSays({ running: true }), pageSays({ running: true })]);
@@ -317,14 +325,11 @@ it(
       expect(await box.answer(PATH, pressed(owner, wrongEmail))).toEqual(
         refused(400, "email.settings_invalid", { field: "port" }),
       );
-      const changed = (field: string | null) =>
-        refused(409, "go_live.refused", { reason: "details_changed", field });
+      const changed = refused(409, "go_live.refused", { reason: "details_changed", field: null });
       const wrongShown: [unknown, object][] = [
         [undefined, refused(400, "setup.request_invalid", { field: "shown" })],
         [{ taxId: venue.taxId }, refused(400, "setup.request_invalid", { field: "legalName" })],
-        [{ ...SHOWN, taxId: "B12345674" }, changed("tax_id")],
-        [{ legalName: "Roble SL", taxId: "B12345674" }, changed(null)],
-        [{ ...SHOWN, legalName: "Roble SL" }, changed("legal_name")],
+        [{ legalName: "Roble SL", taxId: "B12345674" }, changed],
       ];
       for (const [shown, answer] of wrongShown)
         expect(await box.answer(PATH, pressed(owner, { ...DETAILS, shown }))).toEqual(answer);
@@ -506,10 +511,16 @@ it("gives a failed save's state to the page, and its cause to the log only", LON
   const written = await served(async () => {
     expect(await press("failed")).toEqual(failed({ phase: "idle" }, refusal("box_host.busy")));
     held.keep!.save = () => Promise.reject(new Error("wrapped", { cause: cause("ENOSPC") }));
-    const spaceLow = { reason: "space_low", freeable: 700 };
-    expect(await press("failed")).toEqual(
-      failed({ phase: "idle" }, refusal("go_live.refused", spaceLow)),
-    );
+    const noRoom = (freeable: number | null) =>
+      failed({ phase: "idle" }, refusal("go_live.refused", { reason: "space_low", freeable }));
+    let counted!: () => void;
+    held.survey = new Promise((resolve) => (counted = resolve));
+    try {
+      expect(await press("failed")).toEqual(noRoom(null));
+    } finally {
+      counted();
+    }
+    await vi.waitFor(async () => expect((await read(owner)).body).toEqual(noRoom(700)));
     held.keep!.save = () => Promise.reject(cause("EACCES"));
     held.keep!.clear = () => Promise.reject(cause("EROFS"));
     const paused = { phase: "paused", errorCode: "unknown", goLive: true };
