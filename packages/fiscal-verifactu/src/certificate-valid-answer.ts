@@ -11,25 +11,33 @@ export interface ValidAnswer {
   checkedEndpoint: string;
 }
 
+interface Kept {
+  answer: ValidAnswer | null;
+  at: number;
+}
+
 const LASTS_MS = 15 * 60_000;
-const answers = new WeakMap<Database, Map<string, { answer: ValidAnswer; at: number }>>();
+const people = new WeakMap<Database, Map<string, Kept>>();
+
+/** Forgets the person's answer. Only the check that began last fills what is read, so an older one
+ * that ends later is not remembered. */
+export function beginCheck(db: Database, personId: string): Kept {
+  const kept: Kept = { answer: null, at: 0 };
+  people.set(db, (people.get(db) ?? new Map<string, Kept>()).set(personId, kept));
+  return kept;
+}
 
 /** Keeps that AEAT accepted a certificate, in memory alone: never the file or its passphrase. */
-export function rememberValidAnswer(
-  db: Database,
-  personId: string,
-  answer: ValidAnswer,
-  now: () => number = steadyNow,
-): void {
-  const people = answers.get(db) ?? new Map();
-  answers.set(db, people.set(personId, { answer, at: now() }));
+export function rememberValidAnswer(kept: Kept, answer: ValidAnswer, at = steadyNow()): void {
+  kept.answer = answer;
+  kept.at = at;
 }
 
 export function readValidAnswer(db: Database, personId: string): ValidAnswer | null {
-  const kept = answers.get(db)?.get(personId);
+  const kept = people.get(db)?.get(personId);
   return kept === undefined || steadyNow() - kept.at >= LASTS_MS ? null : kept.answer;
 }
 
 export function forgetValidAnswer(db: Database, personId: string): void {
-  answers.get(db)?.delete(personId);
+  people.get(db)?.delete(personId);
 }

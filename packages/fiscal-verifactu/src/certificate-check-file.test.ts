@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { credentialRevision, loadKeyRing, putCredential } from "@waitron/credentials";
-import { withTransaction } from "@waitron/db";
+import { taxpayer, withTransaction } from "@waitron/db";
+import { seedPerson } from "@waitron/db/testing/seed.js";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { AppError } from "@waitron/shared";
 import { SOAP_ENDPOINTS } from "@waitron/verifactu";
@@ -21,6 +22,7 @@ import { mtlsFetch } from "./aeat-transport.js";
 import { checkCertificate, type CheckDeps } from "./certificate-check-file.js";
 import { installCertificate } from "./certificate-install.js";
 import { openCertificate } from "./certificate-open.js";
+import { latestInstall } from "./certificate-record.js";
 import { readValidAnswer } from "./certificate-valid-answer.js";
 import { sealAeatSecret } from "./provisioning-secret.js";
 
@@ -85,6 +87,12 @@ async function fixture(answer: Partial<Answer> = {}) {
   return { check, server, browser, deps };
 }
 
+/** Keeps AEAT's answer back until `release`. */
+function held() {
+  let release!: () => void;
+  const hold = new Promise<void>((resolve) => (release = resolve));
+  return { hold, release };
+}
 const remembered = () => readValidAnswer(suite.db, "ana");
 const writes = () => suite.db.all(sql`select total_changes() as n`);
 const store = (file: File) =>
@@ -114,14 +122,37 @@ describe("checkCertificate", () => {
     expect(remembered() !== null).toBe(reason === "valid");
   });
 
-  it("today's Install still answers aeat_fault for an unknown tax ID", async () => {
-    const f = await fixture(fault(4104));
-    const answer = await installCertificate(
-      { ...f.deps, authorize: async () => ({ personId: "ana" }) },
-      { ...bodyOf(personFile), expectedRevision: null },
+  const install = (deps: CheckDeps, file: File) =>
+    installCertificate(
+      { ...deps, authorize: async () => ({ personId: "ana" }) },
+      { ...bodyOf(file), expectedRevision: null },
       NOW,
     );
+
+  it("today's Install still answers aeat_fault for an unknown tax ID", async () => {
+    const f = await fixture(fault(4104));
+    const answer = await install(f.deps, personFile);
     expect(answer).toMatchObject({ outcome: "refused", reason: "aeat_fault" });
+  });
+
+  it.each([
+    ["a company's file", personFile],
+    ["an adviser's, which names no tax ID", authority.issue(personalSubject)],
+  ])("Install refuses %s when the tax ID is changed while AEAT answers", async (_name, file) => {
+    await seedPerson(suite.db, { id: "ana", displayName: "Ana" });
+    const { hold, release } = held();
+    const onRequest = () =>
+      void withTransaction(suite.db, (tx) => tx.update(taxpayer).set({ taxId: "B12345674" })).then(
+        release,
+      );
+    const f = await fixture({ hold, onRequest });
+    expect(await install(f.deps, file)).toEqual({
+      outcome: "refused",
+      reason: "other_taxpayer",
+      field: "file",
+      details: { nif: "89890001K", taxpayerNif: "B12345674" },
+    });
+    expect(await latestInstall(suite.db, TAXPAYER_A.nodeId)).toBeNull();
   });
 
   it("answers closed and unreachable when no answer came", async () => {
@@ -155,14 +186,20 @@ describe("checkCertificate", () => {
 
   it("remembers the revision it opened when another certificate is installed meanwhile", async () => {
     const revision = await store(companyFile);
-    let release!: () => void;
-    const hold = new Promise<void>((resolve) => (release = resolve));
+    const { hold, release } = held();
     let newer: string | null = null;
     const onRequest = () => void store(personFile).then((now) => ((newer = now), release()));
     const f = await fixture({ hold, onRequest });
     await f.check(null);
     expect(newer).not.toBe(revision);
     expect(remembered()?.certificate).toEqual({ revision });
+  });
+
+  it("a check that ends after a newer one was refused remembers nothing", async () => {
+    const { hold, release } = held();
+    const f = await fixture({ hold, onRequest: () => void f.check(personFile).then(release) });
+    await expect(f.check()).resolves.toEqual({ reason: "valid" });
+    expect(remembered()).toBeNull();
   });
 
   it("a company's certificate for another tax ID and an already installed file never reach AEAT", async () => {
@@ -209,7 +246,7 @@ describe("checkCertificate", () => {
     vi.mocked(openCertificate).mockClear();
     await expect(f.check(companyFile, live)).rejects.toMatchObject({
       code: "sif.identity_change_waiting",
-      params: { reason: "live" },
+      params: { reason: "live", field: "taxId" },
     });
     expect(openCertificate).not.toHaveBeenCalled();
     expect(f.server.requests()).toBe(1);

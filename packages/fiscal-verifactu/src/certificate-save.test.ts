@@ -19,7 +19,7 @@ import { openCertificate } from "./certificate-open.js";
 import { latestInstall } from "./certificate-record.js";
 import { prepareCertificateSave } from "./certificate-save.js";
 import {
-  forgetValidAnswer,
+  beginCheck,
   readValidAnswer,
   rememberValidAnswer,
   type ValidAnswer,
@@ -57,10 +57,9 @@ const bodyOf = ({ pfx, passphrase }: Candidate, expectedRevision: string | null 
 
 const remember = (over: Partial<ValidAnswer> = {}, minutesAgo = 0) =>
   rememberValidAnswer(
-    suite.db,
-    "ana",
+    beginCheck(suite.db, "ana"),
     { ...answer, ...over },
-    () => steadyNow() - minutesAgo * 60_000,
+    steadyNow() - minutesAgo * 60_000,
   );
 type Over = Partial<ReturnType<typeof deps>>;
 const prepare = (body: unknown = bodyOf(file), over: Over = {}, who = asked) =>
@@ -84,7 +83,7 @@ beforeEach(async () => {
 
 describe("prepareCertificateSave", () => {
   it("installs the checked file with the check's own time and address, and then forgets the answer", async () => {
-    rememberValidAnswer(suite.db, "luis", answer);
+    rememberValidAnswer(beginCheck(suite.db, "luis"), answer);
     const prepared = await prepare();
     expect(await installed()).toBeNull();
     await withTransaction(suite.db, (tx) => prepared.write(tx, "ana"));
@@ -108,7 +107,7 @@ describe("prepareCertificateSave", () => {
   });
 
   it.each<[string, () => unknown, unknown?, typeof asked?]>([
-    ["none", () => forgetValidAnswer(suite.db, "ana")],
+    ["none", () => beginCheck(suite.db, "ana")],
     ["one for another file", () => {}, bodyOf(otherFile)],
     ["one of another person", () => {}, bodyOf(file), { ...asked, personId: "eva" }],
     ["one that holds for another name", () => remember({ boundName: "Ana Pérez" })],

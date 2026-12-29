@@ -9,7 +9,7 @@ import { checkWithAuthority, type CheckResult, type CheckTransport } from "./cer
 import { normaliseTaxId } from "./certificate-file.js";
 import { checkLocally, venueTimeZone } from "./certificate-install.js";
 import { latestInstall } from "./certificate-record.js";
-import { forgetValidAnswer, rememberValidAnswer } from "./certificate-valid-answer.js";
+import { beginCheck, rememberValidAnswer } from "./certificate-valid-answer.js";
 import { openStored, readMaterial } from "./certificate-validate.js";
 import "./errors.js";
 
@@ -66,12 +66,12 @@ export async function checkCertificate(
   // `withWriteLock`, not `withTransaction`, which would drain waiting change-log rows.
   const read = await db.withWriteLock(async () => {
     const asked = await deps.authorize(db);
-    forgetValidAnswer(db, asked.personId);
     const saved = await readTaxpayer(db);
     if (environment === "production" && asked.taxId !== normaliseTaxId(saved?.taxId ?? ""))
-      throw new AppError("sif.identity_change_waiting", { reason: "live" });
+      throw new AppError("sif.identity_change_waiting", { reason: "live", field: "taxId" });
     return {
       asked,
+      kept: beginCheck(db, asked.personId),
       timeZone: await venueTimeZone(db),
       installedFingerprint: (await latestInstall(db, deps.nodeId))?.fingerprint ?? null,
       material: file === null ? await readMaterial(deps) : null,
@@ -80,7 +80,7 @@ export async function checkCertificate(
   });
   signal.throwIfAborted();
   const { asked, timeZone } = read;
-  const { personId, legalName, taxId } = asked;
+  const { legalName, taxId } = asked;
 
   const opened = await (file === null
     ? openInstalled(read, taxId, now, signal)
@@ -107,7 +107,7 @@ export async function checkCertificate(
 
   const id = getCountryPack("ES")?.taxIdentifier?.validate(taxId);
   const nameBound = environment !== "production" && id?.valid === true && id.kind !== "entity";
-  rememberValidAnswer(db, personId, {
+  rememberValidAnswer(read.kept, {
     certificate: opened.certificate,
     taxId,
     ...(nameBound ? { boundName: legalName } : {}),

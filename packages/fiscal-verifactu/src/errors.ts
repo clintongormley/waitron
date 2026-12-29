@@ -87,7 +87,7 @@ declare module "@waitron/shared" {
      * note names the change (./producer-change.ts). */
     "sif.producer_changed": Record<string, never>;
     /** A new installation for a changed producer cannot open yet (./identity-change.ts). */
-    "sif.identity_change_waiting": { reason: string };
+    "sif.identity_change_waiting": { reason: string; field?: "taxId" };
 
     /**
      * Thrown by `appendToChain` (./chain.ts) once `MAX_APPEND_ATTEMPTS` attempts have each lost a

@@ -24,7 +24,7 @@ import {
   parseCandidate,
   refused,
 } from "./certificate-candidate.js";
-import type { CertificateDetails } from "./certificate-file.js";
+import { normaliseTaxId, type CertificateDetails } from "./certificate-file.js";
 import { latestInstall, recordInstall } from "./certificate-record.js";
 import "./errors.js";
 
@@ -205,7 +205,8 @@ export async function installCertificate(
   // (./certificate-install.concurrency.test.ts records one). One read transaction authorises and
   // reads what the checks need; the checks and the live check run with none; one short write
   // transaction authorises again, since a session may have ended meanwhile, and refuses if the
-  // vault changed after the card was read, or if the certificate has expired since the local check.
+  // vault changed after the card was read, if the certificate has expired since the local check, or if
+  // the tax ID is no longer the one that was checked.
   const read = await withTransaction(deps.db, async (tx) => {
     await deps.authorize(tx);
     const taxpayer = await readTaxpayer(tx);
@@ -252,8 +253,16 @@ export async function installCertificate(
   };
   const result = await withTransaction(deps.db, async (tx) => {
     const { personId } = await deps.authorize(tx);
+    const checkedFor = normaliseTaxId(read.taxpayer.taxId);
+    const taxpayerNif = normaliseTaxId((await readTaxpayer(tx))?.taxId ?? "");
+    if (taxpayerNif !== checkedFor)
+      return refused("other_taxpayer", "file", {
+        nif: local.details.taxId ?? checkedFor,
+        taxpayerNif,
+      });
     return writeInstall(tx, { ...deps, clock }, install, personId);
   });
+  if ("answer" in result) return refuse(result.answer);
   if (!("revision" in result))
     return refuse(refused(result.reason, "file", { date: result.date }).answer);
   finishInstall(deps, install, result.revision);
