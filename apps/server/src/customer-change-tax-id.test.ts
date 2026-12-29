@@ -75,8 +75,27 @@ const filedSince = (rowid: number) =>
     .map(({ id }) => filedInvoiceOf(venue.db, id))
     .map(({ total, issuerTaxId, corrects }) => [total, issuerTaxId, corrects[0]?.issuerTaxId]);
 
+/** A press moves the invoice to Lighthouse: its credit, then the new invoice, all under `issuer`. */
+async function expectMoved(saleId: string, total: string, issuer: string) {
+  const from = fixture.lastSaleRowid(venue);
+  expect.soft((await change(saleId, LIGHTHOUSE)).json.kind).toBe("reissued");
+  expect.soft(filedSince(from)).toEqual([
+    [`-${total}`, issuer, issuer],
+    [total, issuer, undefined],
+  ]);
+}
+
+/** Gives 4.00 of the invoice back on the refund form. */
+async function refundFour(saleId: string, reasonId: string) {
+  const path = `/api/transactions/${saleId}/give-back`;
+  const [wine] = (await send(venue.app, admin, "GET", path)).json.lines as { id: string }[];
+  const ask = gb.ask("dishes", "4.00", { lineIds: [wine!.id] });
+  const body = await gb.giveBackBody(venue, admin, saleId, ask, reasonId);
+  expect((await send(venue.app, admin, "POST", path, body)).status).toBe(200);
+}
+
 /** Venue settings → Business → Tax ID, in Preparation. */
-async function changeTaxId() {
+async function changeTaxId(expected = OLD, taxId = NEW) {
   const instantMs = Date.now() - 60_000;
   const spy = vi.spyOn(release, "readHourRelease").mockReturnValue({
     instantMs,
@@ -96,27 +115,23 @@ async function changeTaxId() {
   const deps = { db: venue.db, fiscal: FISCAL_SLOT, taxIdChange };
   mountVenueSettingsApi(app, deps as Parameters<typeof mountVenueSettingsApi>[1], () => {});
   const path = "/management-api/venue-details/tax-id";
-  const saved = await send(app, venue.adminDashboard, "PUT", path, { expected: OLD, taxId: NEW });
+  const saved = await send(app, venue.adminDashboard, "PUT", path, { expected, taxId });
   expect(saved.status, JSON.stringify(saved.json)).toBe(200);
 }
 
-it("changes no customer on an invoice of the old tax ID, and still gives its money back", async () => {
+it("changes no customer on an invoice last issued under another tax ID, and still gives its money back", async () => {
   const never = await invoiced();
   const moved = await invoiced();
   const waits = await invoiced();
   const refunded = await invoiced();
-  let from = fixture.lastSaleRowid(venue);
-  expect((await change(moved.saleId, LIGHTHOUSE)).json.kind).toBe("reissued");
-  expect(filedSince(from)).toEqual([
-    ["-42.00", OLD, OLD],
-    ["42.00", OLD, undefined],
-  ]);
+  const restated = await invoiced();
+  await expectMoved(moved.saleId, "42.00", OLD);
   await fixture.reopenInPlace(venue, waits.billId, { cookie: admin });
   expect((await change(waits.saleId, LIGHTHOUSE, { reopened: true })).json.kind).toBe("waiting");
 
   await changeTaxId();
 
-  from = fixture.lastSaleRowid(venue);
+  let from = fixture.lastSaleRowid(venue);
   const refused = { status: 409, json: { code: "customer_change.tax_id_changed" } };
   expect.soft((await formOf(never.saleId)).refusal).toEqual(refused.json);
   expect.soft(await change(never.saleId, LIGHTHOUSE), "first move").toMatchObject(refused);
@@ -125,12 +140,8 @@ it("changes no customer on an invoice of the old tax ID, and still gives its mon
   expect.soft(filedSince(from)).toEqual([]);
 
   // Money still goes back, on the refund form and at a reopened bill's close.
-  const path = `/api/transactions/${refunded.saleId}/give-back`;
-  const [wine] = (await send(venue.app, admin, "GET", path)).json.lines as { id: string }[];
   const reasonId = await inTx(venue, cancelReasonId);
-  const ask = gb.ask("dishes", "4.00", { lineIds: [wine!.id] });
-  const body = await gb.giveBackBody(venue, admin, refunded.saleId, ask, reasonId);
-  expect((await send(venue.app, admin, "POST", path, body)).status).toBe(200);
+  for (const { saleId } of [refunded, restated]) await refundFour(saleId, reasonId);
   await fixture.reopenInPlace(venue, refunded.billId, { cookie: admin });
   const salad = (await fixture.dishesOf(venue, refunded.billId)).at(-1)!;
   const approval = { reasonId, approver: { personId: venue.adminId, pin: "1234" } };
@@ -146,11 +157,15 @@ it("changes no customer on an invoice of the old tax ID, and still gives its mon
   expect((await fixture.printReopened(venue, waits.billId)).status).toBe(200);
   expect(await statusOf(venue, waits.billId)).toBe("settled");
 
-  const after = await invoiced();
+  await expectMoved((await invoiced()).saleId, "42.00", NEW);
+
+  // Each refund issued a latest version under the new tax ID; that version's issuer decides.
+  await expectMoved(refunded.saleId, "26.00", NEW); // 42.00 less 4.00 and the salad.
+  vi.setSystemTime(Date.now() + 120_000); // One minute takes one tax ID change.
+  onTestFinished(() => void vi.useRealTimers());
+  await changeTaxId(NEW, OLD);
   from = fixture.lastSaleRowid(venue);
-  expect((await change(after.saleId, LIGHTHOUSE)).json.kind).toBe("reissued");
-  expect(filedSince(from)).toEqual([
-    ["-42.00", NEW, NEW],
-    ["42.00", NEW, undefined],
-  ]);
+  expect.soft((await formOf(restated.saleId)).refusal, "switched back").toEqual(refused.json);
+  expect.soft(await change(restated.saleId, LIGHTHOUSE), "switched back").toMatchObject(refused);
+  expect.soft(filedSince(from)).toEqual([]);
 });

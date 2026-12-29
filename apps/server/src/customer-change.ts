@@ -111,8 +111,9 @@ export interface CustomerChangeFiled {
 /** The refusal a change of `ids`' customer meets now, whatever its history: a bill of the invoice
  * copied from the old box whose table's payment is still unanswered, as the old box may already
  * have credited it; then an open give-back; then, unless a customer waits already (`waits`), who may
- * still be changed, an invoice issued under another tax ID than the restaurant's, or, on one the
- * authority refused, a document it has still to answer; then a pending card refund; null when none. */
+ * still be changed, an invoice last issued under another tax ID than the restaurant's, or, on one
+ * the authority refused, a document it has still to answer; then a pending card refund; null when
+ * none. */
 async function standingRefusal(
   tx: Transaction,
   deps: Pick<CustomerChangeDeps, "backend">,
@@ -133,14 +134,15 @@ async function standingRefusal(
   return pendingRefundRefusal(ids.saleId, await readRefundableTenders(tx, ids.contactId));
 }
 
-/** Whether the invoice `saleId` stands as names an issuer tax ID other than the restaurant's now,
- * which its credit would name. */
+/** Whether the latest version of the invoice `saleId`, which a credit would name, was issued under a
+ * tax ID other than the restaurant's now. */
 async function issuedUnderAnotherTaxId(
   tx: Transaction,
   { backend }: Pick<CustomerChangeDeps, "backend">,
   saleId: SaleId,
 ): Promise<boolean> {
-  const filed = await backend.filedReceiptFor(tx, await correctionTargetFor(tx, saleId));
+  const latest = await latestVersionOf(tx, await correctionTargetFor(tx, saleId));
+  const filed = await backend.filedReceiptFor(tx, latest);
   return filed?.issuer !== undefined && filed.issuer.taxId !== (await readTaxpayer(tx))?.taxId;
 }
 
@@ -254,7 +256,8 @@ const latestNumberOf = async (tx: Transaction, saleId: SaleId) =>
  * table's payment is unanswered (`copied_bill.unanswered`), when the till showed the bill reopened and
  * it no longer is, or showed another latest number (`bill.changed`), while a give-back is open or a card
  * refund pending on the invoice, or when the way chosen is not offered to `actor.device`; core refuses details that
- * change nothing. On an invoice the authority refused, {@link standingRefusal} refuses first.
+ * change nothing. On an invoice the authority refused, or one last issued under another tax ID than the
+ * restaurant's, {@link standingRefusal} refuses first unless a customer waits already.
  */
 export async function changeCustomer(
   tx: Transaction,

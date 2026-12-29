@@ -762,7 +762,7 @@ declare module "@waitron/shared" {
     "customer_change.give_back_open": { saleId: string; correctionId: string };
     /** The authority refused a document of the invoice and has another still to answer. */
     "customer_change.unanswered": { saleId: string };
-    /** The invoice was issued under a tax ID the restaurant has since changed. */
+    /** The invoice's latest version was issued under another tax ID than the restaurant's. */
     "customer_change.tax_id_changed": { saleId: string };
     /** The payments a correction of the invoice pays from, its own and those of the advances it
      * took off, hold less money still refundable than the correction would give back. */
