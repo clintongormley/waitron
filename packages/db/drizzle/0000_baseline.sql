@@ -22,6 +22,11 @@ CREATE TABLE `day_cutover_changes` (
 	CONSTRAINT "day_cutover_changes_time_ck" CHECK(length("day_cutover_changes"."day_cutover") = 8 and "day_cutover_changes"."day_cutover" glob '[0-2][0-9]:[0-5][0-9]:00' and substr("day_cutover_changes"."day_cutover", 1, 2) <= '23')
 );
 --> statement-breakpoint
+CREATE TABLE `day_reports` (
+	`end_at` text PRIMARY KEY NOT NULL,
+	`written_at` text NOT NULL
+);
+--> statement-breakpoint
 CREATE TABLE `settings` (
 	`module` text PRIMARY KEY NOT NULL,
 	`version` integer NOT NULL,
