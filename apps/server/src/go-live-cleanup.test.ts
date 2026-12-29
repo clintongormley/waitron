@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { removePackRecord, savePackRecord, withTransaction } from "@waitron/db";
 import { useVenueDb } from "@waitron/db/testing/venue-db.js";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
 import { readGoLiveSwap, writeGoLiveSwap } from "@waitron/provisioning";
@@ -27,7 +28,6 @@ vi.mock("./disk-root.js", async (original) => {
 
 const live = useVenueDb({ migrations: migrationOptionsFor(manifestSets(), null) });
 const [PRACTICE, NEW, SWAP] = ["go-live/practice", "go-live/live", "go-live/swap.json"];
-const NOTE = "go-live/pack-not-received.json";
 const TEN_MINUTES = 600_000;
 const PRACTICE_KEY = "0123456789abcdef";
 const log = vi.fn();
@@ -216,18 +216,11 @@ it.each<[string, () => Promise<unknown>, string[], string?]>([
   expect(await keyFiles()).toEqual([keyOf(slot)]);
 });
 
-const alerts = () =>
-  recoveryPackAlertSource(stateDir).read({ tx: live.db as never, now: new Date() });
+const alerts = () => recoveryPackAlertSource.read({ tx: live.db as never, now: new Date() });
 
-it.each<[string, (keyId: string) => string]>([
-  ["names live's key", (masterKeyId) => JSON.stringify({ masterKeyId })],
-  ["names no key", () => "{}"],
-  ["names an empty key", () => JSON.stringify({ masterKeyId: "" })],
-  ["names part of live's key", (keyId) => JSON.stringify({ masterKeyId: keyId.slice(0, 8) })],
-  ["is damaged", () => "not json"],
-])("leaves practice's slot, and says so, while the note of a lost pack %s", async (_, note) => {
+it("leaves practice's slot, and says so, while nobody has saved live's pack", async () => {
   const slot = await newKey();
-  await writeFile(at(NOTE), note(keyOf(slot)));
+  await withTransaction(live.db, (tx) => savePackRecord(tx, { pending: true }));
   await runUntil(2);
   expect(there()).toEqual([]);
   expect(host.slots).toEqual([`practice-box/${PRACTICE_KEY}`, slot]);
@@ -239,16 +232,17 @@ it.each<[string, (keyId: string) => string]>([
   ]);
 });
 
-it("forgets a lost pack once a new master key is saved, though that comes in the job's turn", async () => {
-  const lost = await newKey();
-  await writeFile(at(NOTE), JSON.stringify({ masterKeyId: keyOf(lost) }));
+it("forgets a lost pack once a new one is saved, though that comes in the job's turn", async () => {
+  await newKey();
+  await withTransaction(live.db, (tx) => savePackRecord(tx, { pending: true }));
   let running!: Promise<void>;
   const slot = await newKey(async () => {
     expect(await alerts()).toHaveLength(1);
     running = runUntil(2);
     await vi.waitFor(() => expect(there()).toEqual([SWAP]));
-    // Long enough for a look at the note that waits for no turn.
+    // Long enough for a look at the record that waits for no turn.
     await sleep(100);
+    await withTransaction(live.db, removePackRecord);
   });
   await running;
   expect(await alerts()).toEqual([]);

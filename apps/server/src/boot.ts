@@ -3264,7 +3264,7 @@ async function bootServer(
     }),
     upgradeAlertSource({ status: upgrades.status, release }),
     backupSource,
-    recoveryPackAlertSource(config.stateDir),
+    recoveryPackAlertSource,
     storageAlertSource({ space: freeSpace, disk: diskFull }),
     staffNoticeAlertSource(readModuleNotices),
     sealedStateAlertSource(sealedStateStatus),

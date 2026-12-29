@@ -310,7 +310,9 @@ export function mountBackupRecoveryPackMakeApi(
             // A Preparation page left open through a Go live reports practice's pack here.
             if (!doc.pending || doc.carriedKey === keyNumber) return;
             if (!("number" in doc)) return removePackRecord(tx);
-            const { pending: _pending, carriedKey: _carriedKey, ...record } = doc;
+            const record = { ...doc };
+            delete record.pending;
+            delete record.carriedKey;
             await saveSettings(tx, RECOVERY_PACK_SETTINGS, {
               doc: record,
               expectedRevision: revision,

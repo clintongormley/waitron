@@ -7,7 +7,6 @@ import { GO_LIVE_DIR, GO_LIVE_NEW_DIR, GO_LIVE_SWAP_FILE } from "@waitron/store"
 import { errnoOf } from "./errno.js";
 import { failedAtFolderSync, removeFileDurable } from "./fs-atomic.js";
 import type { GoLiveKeep } from "./go-live.js";
-import { removePackNote, writePackNote } from "./go-live-pack-note.js";
 import { refuseGoLive } from "./go-live-refused.js";
 import type { Logger } from "./logger.js";
 import { clearRestartMark, writeRestartMark } from "./stop-mark.js";
@@ -46,7 +45,6 @@ export function createGoLiveKeep(
         await mkdir(at(GO_LIVE_DIR), { recursive: true, mode: 0o700 });
         // An earlier try may have made it and not reached the disk.
         await io.reachDisk(stateDir);
-        await writePackNote(stateDir, folder);
         await flushTree(folder, io);
         await io.rename(folder, live);
         for (const parent of [dirname(folder), at(GO_LIVE_DIR)]) await io.reachDisk(parent);
@@ -67,7 +65,6 @@ export function createGoLiveKeep(
       await removeFileDurable(at(GO_LIVE_SWAP_FILE));
       await clearRestartMark(stateDir);
       await rm(live, { recursive: true, force: true });
-      await removePackNote(stateDir);
       begun = false;
     },
   };
