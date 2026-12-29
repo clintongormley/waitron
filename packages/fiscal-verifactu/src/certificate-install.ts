@@ -104,16 +104,17 @@ type Local =
   | { ok: true; details: CertificateDetails; pfxBase64: string; material: CertMaterial }
   | { ok: false; answer: InstallAnswer };
 
-async function checkLocally(
-  body: InstallBody,
+export async function checkLocally(
+  body: Pick<InstallBody, "pfxBase64" | "passphrase">,
   read: { taxId: string; timeZone: string; installedFingerprint: string | null },
   now: Date,
+  signal?: AbortSignal,
 ): Promise<Local> {
   const checked = await checkCandidate(
     body,
     { taxId: read.taxId, timeZone: read.timeZone, notFingerprint: read.installedFingerprint },
     now,
-    { prepare: true },
+    { prepare: true, ...(signal === undefined ? {} : { signal }) },
   );
   if (!checked.ok) return checked;
   const { details, pfx } = checked;

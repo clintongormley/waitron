@@ -123,6 +123,29 @@ export interface FiscalCertificateSeat {
     body: unknown,
     now: Date,
   ): Promise<{ readonly reason: string; readonly date?: string; readonly unrecorded?: true }>;
+  /** Asks the authority whether a file, or the installed certificate when the body carries none, may
+   * file for a name and tax ID that need not be the saved ones. It writes nothing; an accepted
+   * answer is kept in memory for that person, for 15 minutes. `authorize` runs before the file is
+   * opened, and answers who asks and the tidied, checked name and tax ID. Aborting `signal`
+   * rejects. */
+  check?(
+    deps: {
+      db: Database;
+      ring: KeyRing;
+      nodeId: string;
+      environment: DeploymentEnvironment;
+      signal: AbortSignal;
+      authorize(tx: Transaction): Promise<{ personId: string; legalName: string; taxId: string }>;
+      clock(): Date;
+    },
+    body: unknown,
+    now: Date,
+  ): Promise<{
+    readonly reason: string;
+    readonly field?: "taxId";
+    readonly date?: string;
+    readonly nameBound?: true;
+  }>;
   /** Remembers that the authority did not accept a certificate, for the card to say. */
   refusal?: {
     /** Names the certificate of the newest install that `nodeId` finds, or null; `mark` takes it. */

@@ -32,20 +32,40 @@ function parseBody(raw: unknown): string | null {
   return expectedRevision;
 }
 
+/** The stored certificate, or null when what is stored cannot be used. */
+export async function readMaterial(
+  deps: Pick<ValidateDeps, "db" | "ring">,
+): Promise<CertMaterial | null> {
+  try {
+    const stored = await tryGetCredential(deps.db, deps.ring, ref);
+    if (stored === null) throw new AppError("credentials.missing", ref);
+    return certMaterialFrom(stored, ref);
+  } catch (error) {
+    if (!isAppError(error) || error.code === "credentials.missing") throw error;
+    return null;
+  }
+}
+
 async function readStored(deps: ValidateDeps) {
   const taxpayer = await readTaxpayer(deps.db);
   if (taxpayer === null) throw new Error("taxpayer is empty: there is nobody to check against");
   const timeZone = await venueTimeZone(deps.db);
-  let material: CertMaterial | null = null;
-  try {
-    const stored = await tryGetCredential(deps.db, deps.ring, ref);
-    if (stored === null) throw new AppError("credentials.missing", ref);
-    material = certMaterialFrom(stored, ref);
-  } catch (error) {
-    if (!isAppError(error) || error.code === "credentials.missing") throw error;
-  }
+  const material = await readMaterial(deps);
   const recorded = (await latestInstall(deps.db, deps.nodeId))?.fingerprint;
   return { taxpayer, timeZone, material, recorded };
+}
+
+/** Opens the stored certificate as filing does, ready to ask AEAT with; null when it does not open. */
+export async function openStored(material: CertMaterial, signal?: AbortSignal) {
+  // Without `rewriteOld`: filing opens the stored file as it is, so a rewritten copy could pass here
+  // and still fail there.
+  const opened = await openCertificate(material.pfx, material.passphrase, {
+    prepare: true,
+    ...(signal === undefined ? {} : { signal }),
+  });
+  if (!opened.ok || !opened.identity) return null;
+  prepareCandidate(material, opened.identity, opened.details.fingerprint);
+  return opened.details;
 }
 
 async function examine(
@@ -54,18 +74,14 @@ async function examine(
   now: Date,
 ): Promise<CertificateValidation> {
   if (material === null) return { reason: "unreadable" };
-  // Without `rewriteOld`: filing opens the stored file as it is, so a rewritten copy could pass here
-  // and still fail there.
-  const opened = await openCertificate(material.pfx, material.passphrase, { prepare: true });
-  if (!opened.ok || !opened.identity) return { reason: "unreadable" };
-  const unrecorded = recorded !== undefined && recorded !== opened.details.fingerprint;
+  const details = await openStored(material);
+  if (details === null) return { reason: "unreadable" };
+  const unrecorded = recorded !== undefined && recorded !== details.fingerprint;
   const say = (answer: CertificateValidation): CertificateValidation =>
     unrecorded ? { ...answer, unrecorded } : answer;
-  const badDate = dateFault(opened.details, timeZone, now);
+  const badDate = dateFault(details, timeZone, now);
   if (badDate !== null) return say(badDate);
-  if (taxpayerFault(opened.details, taxpayer.taxId) !== null)
-    return say({ reason: "other_taxpayer" });
-  prepareCandidate(material, opened.identity, opened.details.fingerprint);
+  if (taxpayerFault(details, taxpayer.taxId) !== null) return say({ reason: "other_taxpayer" });
   const checked = await checkWithAuthority({
     material,
     taxpayer,
@@ -78,7 +94,7 @@ async function examine(
     },
   });
   if (!checked.ok) return say({ reason: checked.reason });
-  return say(dateFault(opened.details, timeZone, deps.clock()) ?? { reason: "valid" });
+  return say(dateFault(details, timeZone, deps.clock()) ?? { reason: "valid" });
 }
 
 /** Checks the stored certificate as filing would use it, and changes nothing. */
