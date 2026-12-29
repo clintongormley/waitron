@@ -25,9 +25,9 @@ receipt or credit that a till cannot print (it may not print receipts, has no re
 print could not be queued) is emailed to the address its receipt was emailed to, else listed as not delivered
 (`deliverPartialCorrective`, `apps/server/src/partial-corrective.ts`; "where the correction a person's card leg
 files goes", `apps/server/src/invoice-correction-alerts.test.ts`). In a venue with neither a receipt printer
-nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, the Refund sheet offers
-print or email for the correction of a reopened bill and fills in the known address (#6981), and for a bill's first receipt that
-the refund issues (#7012); staff can also pick a receipt printer there (#7077). Left for part 3e: the same choice on
+nor email set up that alert never clears, as it has no "handled" button. On a till with no receipt printer, staff choose print or email at Close for the bill’s first receipt or
+correction after a refund. On a bill with a booking payment, Refund still offers the choice for the document
+it issues (#6981, #7012) and lets staff pick a receipt printer (#7077). Left for part 3e: the same choice on
 Close without paying; and an email choice for a receipt
 (`apps/server/src/give-back-plan.ts` refuses it). The
 first print of a receipt or correction listed as not delivered is its original (#7077; owner, 2026-12-24 10:26), but **Print again** gives a copy

@@ -306,8 +306,7 @@ non mostra o nome. Ata que a conta se peche, podes corrixir os datos ou indicar 
 ou de novo **⋮** → **Factura completa**. Se ao final o tícket debe seguir sendo tícket, abre os datos do mesmo xeito
 e escolle **Usa un tícket**. Só se emite o último que escolliches.
 
-Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento, unha
-devolución ou os cartos de máis que se deixan de propina a deixan pagada xusto
+Todo se emite cando pechas a conta cos seus botóns ou con **Pecha a mesa**, ou cando un pagamento cobre o saldo pendente
 ([Pechar unha conta sen nada por pagar](table-service.md#close-paid-bill)). Se ninguén a pecha, Waitron
 normalmente emíteo todo ao rematar o día de traballo. Se antes cancelas todos os pratos, só se emite a corrección a cero
 e o novo cliente non recibe factura.
@@ -2553,8 +2552,7 @@ Nunha mesa, se unha conta volve estar aberta e o seu tícket ou a súa factura s
 **Imprime o tícket corrixido** e **Envía o tícket corrixido**, ou **Imprime a factura corrixida** e
 **Envía a factura corrixida**. Fai antes todos os cambios: un só documento corrixido recolle todos os
 cambios de pratos e descontos.
-Se non cambiou nada, **Pecha sen cambios** pecha a conta sen emitir nada. Se un pagamento, unha
-devolución ou os cartos de máis que se deixan de propina deixan a conta pagada xusto, péchase soa.
+Se non cambiou nada, **Pecha sen cambios** pecha a conta sen emitir nada. Un pagamento que cobre o saldo pendente pecha a conta.
 
 Se nesa conta hai [un novo cliente](table-service.md#full-invoice) que agarda a súa factura, os botóns son
 **Imprime a factura** e **Envía a factura**. Ao pechar a conta emítese a factura nova e corríxese ou anúlase
@@ -2568,6 +2566,10 @@ a súa mesa a outra nin mover os seus comensais a outra zona.
 Estes botóns non aparecen mentres a conta ten pratos sen enviar, agás nun mostrador que cobra antes de
 enviar, onde tamén envían os pratos. Tampouco aparecen mentres hai un pagamento con tarxeta ou unha
 devolución en curso nin nunha conta de 0,00 € que só ten unha propina.
+
+Se non queda nada por pagar despois de devolver os cartos de máis ou deixalos de propina, pecha a conta.
+Ao pechala, escolle como entregar o tícket ou a factura. Se descontaches o pagamento dunha reserva, a conta
+péchase soa ao devolver todo o exceso ou deixalo de propina.
 
 ## Descontar o pagamento dunha reserva {#booking-payment}
 

@@ -283,8 +283,7 @@ pagado de más, la cuenta no muestra el nombre. Hasta que la cuenta se cierre, p
 otro cliente: elige **Cambiar**, o de nuevo **⋮** → **Factura completa**. Si al final el ticket debe seguir siendo
 ticket, abre los datos de la misma forma y elige **Ticket en su lugar**. Solo se emite lo último que elegiste.
 
-Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro, una
-devolución o el dinero de más que se deja de propina la dejan pagada justo
+Todo se emite cuando cierras la cuenta con sus botones o con **Cerrar mesa**, o cuando un cobro cubre el saldo pendiente
 ([Cerrar una cuenta sin nada por pagar](table-service.md#close-paid-bill)). Si nadie la cierra, Waitron
 normalmente lo emite todo al terminar el día de trabajo. Si antes cancelas todos los platos, solo se emite la corrección a
 cero y el nuevo cliente no recibe factura.
@@ -2476,8 +2475,7 @@ En una mesa, si una cuenta vuelve a estar abierta y su ticket o factura sigue en
 **Imprimir ticket corregido** y **Enviar ticket corregido**, o **Imprimir factura corregida** y
 **Enviar factura corregida**. Haz antes todos los cambios: un solo documento corregido recoge todos los
 cambios de platos y descuentos.
-Si no ha cambiado nada, **Cerrar sin cambios** cierra la cuenta sin emitir nada. Si un cobro, una
-devolución o el dinero de más que se deja de propina dejan la cuenta pagada justo, se cierra sola.
+Si no ha cambiado nada, **Cerrar sin cambios** cierra la cuenta sin emitir nada. Un cobro que cubre el saldo pendiente cierra la cuenta.
 
 Si en esa cuenta hay [un nuevo cliente](table-service.md#full-invoice) que espera su factura, los botones son
 **Imprimir factura** y **Enviar factura**. Al cerrar la cuenta se emite la factura nueva y se corrige o anula
@@ -2491,6 +2489,10 @@ unir su mesa a otra ni mover a sus clientes a otra zona.
 Estos botones no aparecen mientras la cuenta tiene platos sin enviar, salvo en un mostrador que cobra
 antes de enviar, donde también envían los platos. Tampoco aparecen mientras hay un pago con tarjeta o
 una devolución en curso ni en una cuenta de 0,00 € que solo tiene una propina.
+
+Si no queda nada por pagar después de devolver el dinero de más o dejarlo de propina, cierra la cuenta.
+Al cerrarla, elige cómo entregar el ticket o la factura. Si descontaste un pago de una reserva, la cuenta
+se cierra sola al devolver todo el exceso o dejarlo de propina.
 
 ## Descontar el pago de una reserva {#booking-payment}
 
