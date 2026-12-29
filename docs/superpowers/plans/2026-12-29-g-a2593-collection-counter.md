@@ -4,7 +4,7 @@
 
 Searched #7738 at `3ac0992c9a` for `collectFrom`, `collectionDepartments`, `readOrderHeaders`, `kitchenCard`, `queueCollectionNumber` and `orderSummary`.
 
-- **29** · Share `collection-view.ts` lines 137–156. Count enabled collection places with `collectionDepartments` in `packages/venue-service/src/collection-management.ts`. Other zones can have walk-in counters.
+- **29** · Share the rule in `collection-view.ts` lines 137–156. Show the name if `collectionDepartments` in `packages/venue-service/src/collection-management.ts` lists another collection department. A paid Deli order still needs its name if Deli stops taking orders while the restaurant continues. A restaurant order then needs no name.
 - **28** · `customer-menu-public.ts` → `customer-menu-public-view.ts` → `collectionOrderView` already supplies the department and priced dishes while payment waits. `main.ts` draws saved dish names from `guest-basket.ts` through `collection-checkout.ts`. Keep those for unanswered sends.
 
 ## Current design
@@ -24,11 +24,12 @@ Owner approvals in `DESIGN.md` Current drawings and Patterns, December 2026
 
 Run files singly in their app with `pnpm exec vitest run --maxWorkers=2 src/<file>`. Watch each test fail on the missing facts, then fix and rerun.
 
-- [ ] **Two counters share one kitchen** in `collection-view.test.ts`. Use `addDeli` from `testing/collection-lunch.ts`. Pay and release both orders. Match Station, Pass, ticket, bag and reprints by number. Expect “Deli” after a rename, distinct from “Deli counter”. **One counter and walk-ins keep their headings**. In `order-number-slip.test.ts` check long names on 58 and 80 mm rolls.
-- [ ] In new `collection-counter-names.ts`, read scheduled orders together by ID. Prefer the first matching line’s saved department name, then its current name. Preserve #7738’s guest links after switch-off. Only with multiple enabled places, supply Station’s `label`, Pass’s `billName` on boards, the ticket’s `tableLabel` and the bag department under To collect. Leave stored bill names alone.
-- [ ] **A declined card keeps the order** in `customer-menu-app.test.ts`. Return and retry the same payment. Check Collect from Deli, × 1 and × 2 with distinct prices, choices and total. Omit the place with one counter. Move `orderSummary` into `collection-received.ts` to keep `main.ts` within 1,000 lines. Pass the current waiting order through retry, showing each dish once.
+- [ ] **Two counters share one kitchen** in `collection-view.test.ts`. Call `settings` before `addDeli` from `testing/collection-lunch.ts`, pass each department ID to `order`, pay and release. Match Station, Pass, ticket and correction by number. Keep “Deli” after rename or switch-off before release, distinct from “Deli counter”. Check unchanged single-counter and walk-in headings. Extend the bag release case in `bill-payments-loop.test.ts` through reprint and check long names on both widths in `order-number-slip.test.ts`.
+- [ ] In new `collection-counter-names.ts`, read scheduled orders together by ID. Prefer the first matching line’s saved department name, then its current name. Apply the guest rule above to Station’s `label`, Pass’s board `billName`, ticket `tableLabel` and an optional bag department under To collect. Keep stored bill names and plain number slips intact.
+- [ ] **A declined card keeps the order** in `customer-menu-app.test.ts`. Give `waitingOrder` dishes and a total. Check Collect from Deli, × 1 and × 2 with distinct prices, choices and one total on retry, payment already in progress and a linked return without saved checkout. Keep each case’s controls. Omit the place with one counter.
+- [ ] Move `orderSummary` into `collection-received.ts` to keep `main.ts` within 1,000 lines. For a decline with a waiting order, use its total and only `orderDishes` inside `collection-details`. Keep the separate amount-change summary unchanged so it never pairs a revised balance with earlier prices. Leave payment-only links without an order alone.
 
-Update both guides in five languages. No new controls or data stores. Leave payment handling and fiscal code alone. Rebase only A2593 onto main after #7738 lands. Lane P checks fresh pictures for 28, 29a and 29b against the current kitchen screen, ticket and bag slip before the watcher’s landing check.
+Update both guides in five languages. Leave payment handling and fiscal code alone. Rebase only A2593 after #7738 lands. Flag the bag line in the PR’s `Design rule change` for lane P. Lane P checks fresh pictures for 28, 29a and 29b before the landing request.
 
 <details><summary>One PR · Added lines and files</summary>
 
@@ -46,6 +47,7 @@ files:
 - apps/customer-menu/src/main.ts
 - apps/customer-menu/src/collection-received.ts
 - apps/server/src/collection-view.test.ts
+- apps/server/src/bill-payments-loop.test.ts
 - apps/server/src/order-number-slip.test.ts
 - apps/customer-menu/src/customer-menu-app.test.ts
 - apps/server/src/guide/*/kitchen-service.md
