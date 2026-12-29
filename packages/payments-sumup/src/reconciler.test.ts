@@ -6,6 +6,8 @@ import { decimal, deviceOrigin } from "@waitron/shared";
 import {
   PAYMENTS_MIGRATIONS,
   CheckoutAmountMismatch,
+  captureAttempting,
+  insertAttempting,
   insertCapturedPayment,
   insertInitiated,
   insertFailedPayment,
@@ -137,6 +139,64 @@ describe("SumUp audit", () => {
       expect(lookup.mock.calls).toEqual([[{ id: "charge" }]]);
     },
   );
+
+  it("checks a bill and a booking awaiting its receipt without treating the booking as abandoned", async () => {
+    const { deviceId, nodeId, workingOrderId } = await seedWorkingOrder(suite.db, freshNif());
+    const common = {
+      provider: "sumup",
+      origin: deviceOrigin(deviceId),
+      nodeId,
+      amount: decimal("10.00"),
+      settledAt: new Date("2026-07-01T12:00:00Z"),
+    };
+    await withTransaction(suite.db, async (tx) => {
+      await insertCapturedPayment(tx, {
+        ...common,
+        workingOrderId,
+        paymentRef: "bill",
+        externalRef: "bill-charge",
+      });
+      const attempt = { ...common, paymentRef: "booking" };
+      await insertAttempting(tx, {
+        ...attempt,
+        bookingId: crypto.randomUUID(),
+        submissionId: crypto.randomUUID(),
+        bookingDocument: {
+          bookingDate: "2026-07-03",
+          partySize: 2,
+          tableId: null,
+          invoice: { kind: "ticket" },
+          delivery: { medium: "email", recipient: "ana@example.com" },
+        },
+      });
+      await captureAttempting(tx, { ...attempt, externalRef: "booking-charge" });
+    });
+    const client = new FakeSumUp();
+    vi.spyOn(client, "findTransaction").mockImplementation(async (query) =>
+      "id" in query && query.id === "booking-charge"
+        ? {
+            id: "booking-charge",
+            amount: common.amount,
+            status: "SUCCESSFUL",
+            currency: "EUR",
+            timestamp: common.settledAt.toISOString(),
+          }
+        : null,
+    );
+    const result = await new SumUpReconciler({
+      db: suite.db,
+      resolveClient: async () => client,
+      incidents: captureAlerts.raise,
+      heldAlerts,
+    }).reconcile(period, now);
+    expect(result.checked).toBe(2);
+    expect(result.unsettled.map((row) => row.paymentRef)).toEqual(["bill"]);
+    expect(result.chargeAudit?.matches).toContainEqual({
+      paymentRef: "booking",
+      providerRefunded: false,
+    });
+    expect(result.orphan).toEqual([]);
+  });
 
   it("counts an outside charge only in its own day", async () => {
     const client = new FakeSumUp();

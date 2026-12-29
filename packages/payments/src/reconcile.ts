@@ -223,6 +223,7 @@ export function classify(
     }
 
     const orphan =
+      row.workingOrderId !== null &&
       row.saleId === null &&
       row.workingOrderStatus !== "open" &&
       row.workingOrderStatus !== "placed";
@@ -544,7 +545,7 @@ function incidentFor(
       payments: group.map(({ row }) => ({
         paymentRef: row.paymentRef,
         amount: row.amount,
-        workingOrderId: row.workingOrderId,
+        workingOrderId: row.workingOrderId!,
       })),
     });
   }
@@ -554,8 +555,8 @@ function incidentFor(
       payments: group.map(({ row }) => ({
         paymentRef: row.paymentRef,
         amount: row.amount,
-        workingOrderId: row.workingOrderId,
-        workingOrderStatus: row.workingOrderStatus,
+        workingOrderId: row.workingOrderId!,
+        workingOrderStatus: row.workingOrderStatus!,
         // The claim loop sets an entry for every orphan that is not held.
         remediation: remediation.get(row.paymentRef)!,
       })),

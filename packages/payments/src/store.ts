@@ -808,8 +808,8 @@ export interface ReconcilableRow {
   settledAt: string | null;
   createdAt: string;
   auditedAt: string;
-  workingOrderId: string;
-  workingOrderStatus: "open" | "placed" | "settled" | "abandoned";
+  workingOrderId: string | null;
+  workingOrderStatus: "open" | "placed" | "settled" | "abandoned" | null;
   reconcileRemediatedAt: string | null;
   /** The payment has a hold, with or without an outcome. */
   held: boolean;
@@ -849,7 +849,7 @@ export async function listReconcilable(
         holdResolved: sql<boolean>`${payments.holdOutcome} is not null`.mapWith(Boolean),
       })
       .from(payments)
-      .innerJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId));
+      .leftJoin(workingOrders, eq(workingOrders.id, payments.workingOrderId));
 
   const captured = (
     await auditable().where(
