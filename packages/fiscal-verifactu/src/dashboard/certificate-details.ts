@@ -1,3 +1,7 @@
+import { html, type TemplateResult } from "lit";
+import "@waitron/ui/src/components/wt-input.js";
+import "@waitron/ui/src/components/wt-button.js";
+import { t } from "./strings.js";
 import type { TaxDetails } from "@waitron/dashboard-kit";
 import type { CertificateRead } from "./client.js";
 
@@ -22,4 +26,79 @@ export function certificateDetails(
     taxId: saved.taxId || holder.taxId || "",
     ...edits,
   };
+}
+
+interface DetailFields {
+  saved: TaxDetails;
+  details: TaxDetails;
+  read?: Suggestion;
+  mode: "preparation" | "live" | "demo";
+  labels: { name: string; live: string; note: string };
+  busy: boolean;
+  change(edit: Partial<TaxDetails>): void;
+}
+
+export function detailFields({
+  saved,
+  details,
+  labels,
+  change,
+  mode,
+  read,
+  busy,
+}: DetailFields): TemplateResult {
+  const other = read?.holder.taxId && read.holder.taxId !== details.taxId;
+  const locked = mode !== "preparation" || read?.holder.kind === "company";
+  const renamed = saved.legalName !== details.legalName;
+  const reason =
+    mode === "live"
+      ? labels.live
+      : mode === "demo"
+        ? t("aeat_certificate.dialog.demo")
+        : locked && read?.holder.taxId === details.taxId
+          ? t("aeat_certificate.dialog.from_certificate")
+          : "";
+  const changedId =
+    saved.taxId && details.taxId && saved.taxId !== details.taxId
+      ? t("aeat_certificate.dialog.changed_id", { a: saved.taxId, b: details.taxId })
+      : "";
+  const edit = (key: keyof TaxDetails) => (event: CustomEvent<{ value: string }>) => {
+    event.stopPropagation();
+    change({ [key]: event.detail.value });
+  };
+  return html` ${
+      other
+        ? html`<p>${t("aeat_certificate.validate.other_taxpayer")}</p>
+            ${
+              mode === "preparation"
+                ? html`<wt-button
+                    variant="secondary"
+                    ?disabled=${busy}
+                    @click=${() => change(certificateDetails(saved, details, read, true))}
+                    >${t("aeat_certificate.dialog.use_holder")}</wt-button
+                  >`
+                : null
+            }`
+        : null
+    }
+    <wt-input
+      name="legalName"
+      required
+      ?disabled=${busy}
+      label=${labels.name}
+      .value=${details.legalName}
+      .helpText=${renamed && saved.legalName ? t("aeat_certificate.dialog.saved", { value: saved.legalName }) : ""}
+      @wt-change=${edit("legalName")}
+    ></wt-input>
+    <wt-input
+      name="taxId"
+      label=${t("aeat_certificate.tax_id")}
+      ?required=${!locked}
+      ?readonly=${locked}
+      ?disabled=${busy}
+      .value=${details.taxId}
+      .helpText=${[reason, changedId].filter(Boolean).join(" ")}
+      @wt-change=${edit("taxId")}
+    ></wt-input>
+    ${mode === "live" && renamed ? html`<p>${labels.note}</p>` : null}`;
 }
