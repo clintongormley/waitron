@@ -1,3 +1,4 @@
+import { TillUseTip } from "../screens/till-use-tip.js";
 import { ref } from "lit/directives/ref.js";
 import type { BillPayEntry } from "./bill-pay-entry.js";
 import { paymentStatusText } from "@waitron/ui/src/bill-money/part-paid.js";
@@ -425,6 +426,7 @@ export function closedBillHistory(
   id: string | undefined,
   paymentId?: string,
   openPay?: (bill: BillBalance) => void,
+  tipRefusal?: (code: string) => void,
 ) {
   if (!id) return;
   const show = (element?: Element) => {
@@ -433,13 +435,25 @@ export function closedBillHistory(
   const showDebt = (section?: Element) => {
     if (section && !paymentId)
       requestAnimationFrame(() =>
-        section.querySelector("[data-pay-outstanding]")?.scrollIntoView({ block: "nearest" }),
+        (
+          section.querySelector("[data-use-tip]") ?? section.querySelector("[data-pay-outstanding]")
+        )?.scrollIntoView({ block: "nearest" }),
       );
   };
   let bill: BillBalance | null | undefined;
   let stage: FirstReadStage | "quiet" = "quiet";
   let retrying = false;
   let view: { requestUpdate(): void } | undefined;
+  const tip = tipRefusal
+    ? new TillUseTip(
+        api,
+        () => view?.requestUpdate(),
+        (latest) => {
+          bill = latest;
+        },
+        tipRefusal,
+      )
+    : undefined;
   const read = async () => {
     retrying = bill === null;
     view?.requestUpdate();
@@ -482,7 +496,7 @@ export function closedBillHistory(
     if (bill === undefined) return fieldLoading(stage);
     if (!bill.payments.length) return html``;
     return html`<section class="payments closed-history" ${ref(showDebt)}>
-      ${billPayBalance(bill)}
+      ${billPayBalance(bill)} ${tip?.render(bill)}
       <h3>${t("bill_pay.payments")}</h3>
       ${
         paymentId
@@ -506,7 +520,7 @@ export function closedBillHistory(
       }
     </section>`;
   };
-  return Object.assign(draw, { payButton });
+  return Object.assign(draw, { payButton, refreshTip: () => bill && tip?.refresh(bill) });
 }
 
 /** Whether the receipt Refund opens for a booking's payment refuses it: a receipt took the payment

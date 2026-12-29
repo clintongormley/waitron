@@ -267,6 +267,10 @@ export class FoundBillOpening {
       );
   }
 
+  refreshTip() {
+    return this.#history?.refreshTip();
+  }
+
   async #readRefundableTenders(afterRefund = false, paymentId?: string): Promise<void> {
     const receipt = this.host.historicalReceipt;
     if (receipt?.kind !== "invoice") return;
@@ -276,7 +280,6 @@ export class FoundBillOpening {
     const result = this.host.result();
     const bill = receipt.workingOrderId ?? result?.workingOrderId ?? result?.billId;
     const pay = collection.payAgainFrom(this.host, this);
-    this.#history = closedBillHistory(api, bill, paymentId, pay);
     this.reopen.read(receipt, bill);
     const current = () =>
       this.host.isConnected() &&
@@ -284,6 +287,17 @@ export class FoundBillOpening {
       this.host.operatorSession() === session &&
       this.host.api() === api &&
       read === this.#tenderRefundRead;
+    this.#history = closedBillHistory(
+      api,
+      bill,
+      paymentId,
+      pay,
+      receipt.returnTo === "find-bill" && this.host.permissions().includes("payment.take")
+        ? (code) => {
+            if (current()) this.host.setErrorKey(code === "use_tip.unconfirmed" ? code : { code });
+          }
+        : undefined,
+    );
     try {
       const tenders = await api.getRefundableTenders(receipt.saleId, {});
       if (current()) this.host.setRefundableTenders(tenders);

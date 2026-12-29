@@ -647,7 +647,9 @@ export class TillApp extends TillStartup {
     refreshMakeNow: () => this.#refreshMakeNow(),
     draftReadDone: () => this.#tableDraftFlow.readDone,
     refreshDraft: () => this.#tableDraftFlow.refresh(),
-    rereadBills: () => this.#tableReads.rereadBillsOnTimer(),
+    rereadBills: async () => {
+      await Promise.all([this.#tableReads.rereadBillsOnTimer(), this.#opening.refreshTip()]);
+    },
     rereadOrder: () => this.#tableReads.rereadOpenTableOrder(),
     watchPrint: (live) => this.#tablePrint.watch(live),
     stopPrint: () => this.#tablePrint.stop(),

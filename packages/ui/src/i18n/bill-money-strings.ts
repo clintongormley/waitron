@@ -57,6 +57,8 @@ export function billMoneyWords(locale: string) {
         "find_page.tip_digits": "Propina devuelta a la tarjeta {card}",
         "find_page.tip_kept": "{amount} de propina",
         "use_tip.title": "Usar la propina",
+        "use_tip.unconfirmed":
+          "Usar la propina no obtuvo respuesta, así que puede que se haya hecho.",
         "use_tip.amount": "Importe a usar",
         "use_tip.submit": "Usar {amount} de la propina",
         "use_tip.left": "Quedan {amount} por pagar.",
@@ -139,6 +141,10 @@ export function billMoneyWords(locale: string) {
         "find_page.tip_digits": "Propina retornada a la targeta {card}",
         "find_page.tip_kept": "{amount} de propina",
         "use_tip.title": "Fes servir la propina",
+        "use_tip.unconfirmed":
+          locale === "ca-ES-valencia"
+            ? "El servidor no ha respost. És possible que la propina s’haja fet servir."
+            : "El servidor no ha respost. És possible que la propina s’hagi fet servir.",
         "use_tip.amount": "Import per utilitzar",
         "use_tip.submit": "Fes servir {amount} de la propina",
         "use_tip.left": "Queden {amount} per pagar.",
@@ -229,6 +235,7 @@ export function billMoneyWords(locale: string) {
         "find_page.tip_digits": "Propina devolta á tarxeta {card}",
         "find_page.tip_kept": "{amount} de propina",
         "use_tip.title": "Usar a propina",
+        "use_tip.unconfirmed": "O servidor non respondeu. Pode que a propina se usase.",
         "use_tip.amount": "Importe que se usa",
         "use_tip.submit": "Usar {amount} da propina",
         "use_tip.left": "Quedan {amount} por pagar.",
@@ -306,6 +313,8 @@ export function billMoneyWords(locale: string) {
         "find_page.tip_digits": "Eskupekoa {card} txartelera itzulita",
         "find_page.tip_kept": "{amount} eskupeko gisa utzita",
         "use_tip.title": "Erabili eskupekoa",
+        "use_tip.unconfirmed":
+          "Eskupekoa erabiltzeko eskaerak ez du erantzunik jaso. Baliteke eskupekoa erabili izana.",
         "use_tip.amount": "Erabili beharreko zenbatekoa",
         "use_tip.submit": "Erabili eskupekoaren {amount}",
         "use_tip.left": "Oraindik {amount} falta dira ordaintzeko.",
@@ -381,6 +390,7 @@ export function billMoneyWords(locale: string) {
         "find_page.tip_digits": "Tip refunded to card {card}",
         "find_page.tip_kept": "{amount} kept as tip",
         "use_tip.title": "Use the tip",
+        "use_tip.unconfirmed": "Use the tip got no answer, so it may have been done.",
         "use_tip.amount": "Amount to use",
         "use_tip.submit": "Use {amount} of the tip",
         "use_tip.left": "{amount} left to pay.",

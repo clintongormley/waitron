@@ -10,6 +10,7 @@ import {
   type WtStepSheetDismissReason,
   baseStyles,
   EMPTY_REQUIRED,
+  formMessage,
   refundFooter,
   refundStepStyles,
   submitOnEnter,
@@ -69,6 +70,7 @@ export class TillBillUseTipDialog extends LitElement {
       }
     `,
   ];
+  @property() error = "";
   @property() limit = "0.00";
   @property() outstanding = "0.00";
   @property({ type: Boolean }) busy = false;
@@ -195,26 +197,26 @@ export class TillBillUseTipDialog extends LitElement {
         <div class="body"><span role="status">${this.#notice}</span>${entry.field}${entry.pad}</div>
       </div>
       ${refundFooter(
-        html`<wt-form-actions>
-          <p slot="above" data-left-room>
-            ${left && !isZeroDecimal(decimal(left)) ? t("use_tip.left").replace("{amount}", money(left)) : "\u00a0"}
-          </p>
-          <wt-button
-            slot="cancel"
-            @click=${() => void this.#dismiss("cancel")}
-            variant="secondary"
-            .disabled=${this.busy}
-            >${t("action.cancel")}</wt-button
-          >
-          <wt-button
-            variant="primary"
-            ${ignoreEarlyPress()}
-            .loading=${this.busy}
-            .disabled=${this.busy || !!error}
-            @click=${this.#submit}
-            >${amount ? t("use_tip.submit").replace("{amount}", money(amount)) : title}</wt-button
-          >
-        </wt-form-actions>`,
+        html`${this.error ? formMessage(this.error) : null}<wt-form-actions>
+            <p slot="above" data-left-room>
+              ${left && !isZeroDecimal(decimal(left)) ? t("use_tip.left").replace("{amount}", money(left)) : "\u00a0"}
+            </p>
+            <wt-button
+              slot="cancel"
+              @click=${() => void this.#dismiss("cancel")}
+              variant="secondary"
+              .disabled=${this.busy}
+              >${t("action.cancel")}</wt-button
+            >
+            <wt-button
+              variant="primary"
+              ${ignoreEarlyPress()}
+              .loading=${this.busy}
+              .disabled=${this.busy || !!error}
+              @click=${this.#submit}
+              >${amount ? t("use_tip.submit").replace("{amount}", money(amount)) : title}</wt-button
+            >
+          </wt-form-actions>`,
       )}
     </wt-step-sheet>`;
   }
