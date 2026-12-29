@@ -385,13 +385,73 @@ describe("stopped when the page opens", () => {
     if (!href) expect(choice(m)).toBeNull();
   });
 
-  it("offers the Network tab instead of time confirmation when both services are unreachable", async () => {
+  it("offers the Box tab for Network instead of time confirmation when both services are unreachable", async () => {
     const m = await stopped(refused("no_internet"));
     expect(redLine(m)).toBe(
       "Going live cannot start. The box is not connected to the internet. Nothing has changed.",
     );
     expect(choice(m).textContent!.trim()).toBe("Connect the box to the internet");
-    expect(choice(m).href).toBe("/box-status?view=box");
+    expect(choice(m).href).toBe("/box-status/view/box");
+  });
+
+  it.each([false, true])(
+    "keeps the certificate through a time check, details changed: %s",
+    async (changed) => {
+      const refusal = refused("time_not_synchronised");
+      const m = await opened(noCertificate, async () => Promise.reject(refusal));
+      m.read.mockResolvedValueOnce({ refusal });
+      if (changed) m.read.mockResolvedValueOnce({ ...noCertificate, legalName: "New name" });
+      Object.assign(m.el.api, {
+        goLiveClockChallenge: async () => ({ boxAt: Date.now(), challengeId: "fresh" }),
+        confirmGoLiveClock: async () => ({ result: "confirmed" }),
+      });
+      await send(m);
+      await vi.waitFor(() => expect(m.find(".refusal-action wt-button")).not.toBeNull());
+      await userEvent.click(m.find(".refusal-action wt-button"));
+      await vi.waitFor(() => expect(choice(m).textContent!.trim()).toBe("Confirm the time"));
+      await userEvent.click(choice(m));
+      await vi.waitFor(() => expect(m.read).toHaveBeenCalledTimes(3));
+      expect(native(password(m)).value).toBe("secret");
+      expect(file(m).files[0]?.name).toBe("live.p12");
+      expect(tick(m).checked).toBe(!changed);
+      expect(m.press).toHaveBeenCalledOnce();
+    },
+  );
+
+  it("replaces a failed clock read with the next refusal", async () => {
+    const refusal = refused("time_not_synchronised");
+    const m = await opened(noCertificate, async () => Promise.reject(refused("another_box")));
+    m.press.mockRejectedValueOnce(refusal);
+    m.read.mockResolvedValueOnce({ refusal });
+    await send(m);
+    await vi.waitFor(() => expect(m.find(".refusal-action wt-button")).not.toBeNull());
+    m.el.api.goLiveClockChallenge = vi.fn().mockRejectedValue(new Error("offline"));
+    await userEvent.click(m.find(".refusal-action wt-button"));
+    await vi.waitFor(() => expect(m.el.shadowRoot!.textContent).toContain(GENERAL));
+    await userEvent.click(button(m));
+    await vi.waitFor(() =>
+      expect(m.el.shadowRoot!.textContent).toContain("This restaurant has another box."),
+    );
+  });
+
+  it("asks again if both clocks jumped since the readings shown", async () => {
+    const { m, confirmGoLiveClock } = await checkClock(0);
+    const now = Date.now();
+    const jump = vi.spyOn(Date, "now").mockReturnValue(now + 3600000);
+    try {
+      await userEvent.click(choice(m));
+      expect(confirmGoLiveClock).not.toHaveBeenCalled();
+      expect(choice(m).textContent!.trim()).toBe("Confirm the time");
+    } finally {
+      jump.mockRestore();
+    }
+  });
+
+  it("names a clock operation already in progress", async () => {
+    const { m } = await checkClock(0);
+    m.el.api.confirmGoLiveClock = vi.fn().mockRejectedValue(refused("running"));
+    await userEvent.click(choice(m));
+    expect(m.el.shadowRoot!.textContent).toContain("The box is busy.");
   });
 
   it("asks again on confirmation and returns to the details without starting Go live", async () => {
@@ -451,7 +511,9 @@ describe("stopped when the page opens", () => {
 
   it("does not offer confirmation when the clocks are 31 seconds apart", async () => {
     const { m } = await checkClock(31_000);
-    expect(choice(m).textContent!.trim()).toBe("Check again");
+    expect(m.find("wt-form-actions > [variant=secondary]:not([slot])").textContent!.trim()).toBe(
+      "Check again",
+    );
     expect(m.el.shadowRoot!.textContent).toContain(cannot("The two times do not match."));
   });
 
@@ -467,6 +529,7 @@ describe("stopped when the page opens", () => {
     expect(button?.textContent?.trim()).toBe("Use this device's time");
     await userEvent.click(button);
     await vi.waitFor(() => expect(choice(m).textContent!.trim()).toBe("Confirm the time"));
+    expect(m.el.shadowRoot!.textContent).not.toContain("Nothing has changed");
     expect(set).toHaveBeenCalledWith("second", expect.any(Number));
     expect(confirmGoLiveClock).not.toHaveBeenCalled();
     expect(m.find("[data-test=set-clock]")).toBeNull();
@@ -577,11 +640,14 @@ describe("stopped when the page opens", () => {
 
   it("keeps rejected times rejected if sign-in is cancelled on Check again", async () => {
     const { m } = await checkClock(31_000);
+    expect(choice(m).textContent!.trim()).toBe("Use this device's time");
     const check = vi.fn().mockRejectedValue({ code: "management_session.proof_required" });
     m.el.api.goLiveClockChallenge = check;
-    await userEvent.click(choice(m));
+    await userEvent.click(m.find("wt-form-actions > [variant=secondary]:not([slot])"));
     await vi.waitFor(() => expect(check).toHaveBeenCalledOnce());
-    expect(choice(m).textContent!.trim()).toBe("Check again");
+    expect(m.find("wt-form-actions > [variant=secondary]:not([slot])").textContent!.trim()).toBe(
+      "Check again",
+    );
     expect(m.el.shadowRoot!.textContent).toContain(cannot("The two times do not match."));
   });
 
@@ -610,7 +676,10 @@ describe("stopped when the page opens", () => {
       await vi.waitFor(() => expect(focused(m)).toBe(m.find("h1")));
       expect(choice(m)).toBeNull();
       expect(m.find('wt-button[variant="link"]')).toBeNull();
-    } else expect(choice(m).textContent!.trim()).toBe("Check again");
+    } else
+      expect(m.find("wt-form-actions > :not([slot]):last-child").textContent!.trim()).toBe(
+        "Check again",
+      );
   });
 
   it("says only why, with Cancel and the choice, and sends nothing", async () => {

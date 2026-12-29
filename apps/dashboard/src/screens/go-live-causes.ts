@@ -5,12 +5,13 @@ import { codeMessage } from "../i18n/codes.js";
 import type { StringKey } from "../i18n/strings.js";
 import { TABLE_LABEL } from "../i18n/strings/go-live.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
+import { boxStatusAddress } from "../navigation.js";
 import { LEAST_TO_FREE } from "../least-to-free.js";
 
 export const DETAILS = "/venue-settings/view/business";
 /** Each action's words, and its own page where it has one. */
 const ACTIONS = {
-  connect: ["go_live.connect", "/box-status?view=box"],
+  connect: ["go_live.connect", boxStatusAddress()],
   try_again: ["cloud.try_again"],
   start_again: ["cloud.restart"],
   check_card_payments: ["nav.check_card_payments", "/check-card-payments"],

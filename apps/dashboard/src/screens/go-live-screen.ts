@@ -34,6 +34,7 @@ import {
   clockDoneWords,
   readBoxTime,
   SESSION_IDLE_MS,
+  setRefusalReason,
   setRefusal,
   STILL_SHOWN_WITHIN_MS,
 } from "./box-status-clock.js";
@@ -320,6 +321,14 @@ export class GoLiveScreen extends LitElement {
       if (generation !== this.#generation) return;
       if ("running" in page) return this.#follow({ ...run, status: "running" });
       if ("live" in page) return await this.#opened(pressed);
+      if (
+        this.form &&
+        "legalName" in page &&
+        (this.form.legalName !== page.legalName || this.form.taxId !== page.taxId)
+      ) {
+        this.understood = false;
+        this.#scope?.changed();
+      }
       this.form = "legalName" in page ? page : undefined;
       if ("refusal" in page) this.refused = page.refusal;
       else if (!this.form) this.failedRead = { error: page };
@@ -447,6 +456,7 @@ export class GoLiveScreen extends LitElement {
   async #press(): Promise<void> {
     if (this.busy || !this.form) return;
     this.#feedback.press();
+    this.clockError = undefined;
     this.refused = undefined;
     this.fieldRefused = false;
     if (this.#invalid) {
@@ -544,7 +554,8 @@ export class GoLiveScreen extends LitElement {
     try {
       const { clock } = await this.api.getBoxHealth();
       if (generation !== this.#generation) return;
-      if (clock.waiting?.cause === "start") {
+      this.refused = undefined;
+      if (clock.waiting && clock.waiting.cause !== "identity_change") {
         const { challengeId, reading } = await readBoxTime(this.api);
         if (generation !== this.#generation) return;
         const shown = this.clocks;
@@ -552,9 +563,17 @@ export class GoLiveScreen extends LitElement {
         this.clocks = { box: reading.boxAt, at };
         this.clockError = undefined;
         this.timeState = reading.agrees ? undefined : "different";
-        if (action === "set" && !reading.agrees)
-          await this.api.clockSet({ challengeId, deviceAt: Date.now() });
-        else if (
+        if (action === "set" && !reading.agrees) {
+          const { stepMs } = await this.api.clockSet({ challengeId, deviceAt: Date.now() });
+          if (generation !== this.#generation) return;
+          if (Math.abs(stepMs) > SESSION_IDLE_MS) {
+            this.clocks = undefined;
+            this.clockError = () => clockDoneWords("set-sign-in");
+            return;
+          }
+          this.busy = false;
+          return await this.#liveTime(opened);
+        } else if (
           action === true &&
           reading.agrees &&
           shown &&
@@ -569,14 +588,28 @@ export class GoLiveScreen extends LitElement {
     } catch (error) {
       if (generation !== this.#generation) return;
       this.clocks = undefined;
-      this.clockError = () => setRefusal(error);
+      if (setRefusalReason(error) === "agrees") {
+        this.busy = false;
+        return await this.#liveTime(opened);
+      }
+      if (lacksTheRight(codeOf(error))) this.refused = asRefusal(error);
+      this.clockError = () => (this.refused ? lostTheRight().text : setRefusal(error));
     } finally {
       if (generation === this.#generation) {
         this.busy = false;
         this.checkingLive = this.live ? undefined : opened;
         this.run = undefined;
+        if (!this.live) await this.#focusHeading();
       }
     }
+  }
+
+  async #resume(page?: GoLivePage) {
+    if (!this.form) return this.#load(false, page);
+    this.clocks = undefined;
+    this.clockError = this.refused = undefined;
+    await this.#read(false, page);
+    await this.#focusHeading();
   }
 
   async #checkTime(confirm: boolean | "set" = false): Promise<void> {
@@ -589,18 +622,19 @@ export class GoLiveScreen extends LitElement {
         const page = await this.api.getGoLivePage();
         if (generation !== this.#generation) return;
         if (!("refusal" in page) || this.#cause(page.refusal).action !== "check_time")
-          return await this.#load(false, page);
+          return await this.#resume(page);
       }
       const { challengeId, boxAt } = await this.api.goLiveClockChallenge();
       if (generation !== this.#generation) return;
+      const shown = this.clocks;
       const device = Date.now();
       this.clockError = undefined;
       this.clocks = { box: boxAt, at: performance.now() };
       this.timeState = Math.abs(boxAt - device) > 30_000 ? "different" : undefined;
       if (confirm === "set" && this.timeState === "different") {
-        this.clocks = undefined;
         const { result } = await this.api.setGoLiveClock(challengeId, device);
         if (generation !== this.#generation) return;
+        this.clocks = undefined;
         if (result === "set" && Math.abs(boxAt - device) > SESSION_IDLE_MS) {
           this.clockError = () => clockDoneWords("set-sign-in");
         } else if (result === "set" || result === "agrees" || result === "synchronised") {
@@ -620,10 +654,16 @@ export class GoLiveScreen extends LitElement {
             });
         return await this.#focusHeading();
       }
-      if (confirm !== true || this.timeState) return await this.#focusHeading();
+      if (
+        confirm !== true ||
+        this.timeState ||
+        !shown ||
+        Math.abs(boxAt - (shown.box + this.clocks.at - shown.at)) > STILL_SHOWN_WITHIN_MS
+      )
+        return await this.#focusHeading();
       const { result } = await this.api.confirmGoLiveClock(challengeId, device);
       if (generation !== this.#generation) return;
-      if (result === "confirmed") return await this.#load();
+      if (result === "confirmed") return await this.#resume();
       if (result === "same_machine") {
         this.timeState = "box";
         await this.#focusHeading();
@@ -646,7 +686,8 @@ export class GoLiveScreen extends LitElement {
         await this.#focusHeading();
         return;
       }
-      this.clockError = () => this.#cause(refusal).text;
+      this.clockError = () =>
+        paramsOf(error)?.reason === "running" ? t("go_live.clock_busy") : this.#cause(refusal).text;
     } finally {
       if (generation === this.#generation) this.busy = false;
     }
@@ -657,6 +698,7 @@ export class GoLiveScreen extends LitElement {
     const both = this.timeState === "both";
     const different = this.timeState === "different";
     const seconds = different || both;
+    const offerSet = different && !this.clockError;
     const confirm = !this.timeState && !this.clockError;
     const words = (key: Parameters<typeof boxTimeWord>[1]) => boxTimeWord(currentLocale(), key);
     const reason = onBox ? words("box_time.on_box") : different ? t("go_live.time_wrong") : "";
@@ -688,13 +730,13 @@ export class GoLiveScreen extends LitElement {
             >`
       }
       <wt-form-actions .stacked=${this.stacked}>
-        ${different && !this.clockError ? html`<wt-button data-test="set-clock" variant="secondary" ?disabled=${this.busy} @click=${() => this.#checkTime("set")}>${t("go_live.set_time")}</wt-button>` : nothing}
+        ${offerSet ? html`<wt-button data-test="set-clock" variant="primary" ?loading=${this.busy} @click=${() => this.#checkTime("set")}>${t("go_live.set_time")}</wt-button>` : nothing}
         ${this.checkingLive ? nothing : this.#cancelButton()}
         ${
           onBox
             ? nothing
             : html`<wt-button
-                variant="primary"
+                variant=${offerSet ? "secondary" : "primary"}
                 ?loading=${this.busy}
                 @click=${() => this.#checkTime(confirm)}
                 >${confirm ? t("go_live.confirm_time") : words("box_time.check_again")}</wt-button
@@ -732,7 +774,7 @@ export class GoLiveScreen extends LitElement {
     const back = helps
       ? { slot: "cancel", variant: "secondary" as const }
       : { slot: nothing, variant: "primary" as const };
-    return html`<wt-form-actions .error=${error} .stacked=${this.stacked}
+    return html`<wt-form-actions .error=${this.clockError?.() || error} .stacked=${this.stacked}
       ><wt-button
         data-test="back"
         slot=${back.slot}
@@ -757,8 +799,9 @@ export class GoLiveScreen extends LitElement {
       ? readStateCopy(currentLocale()).unreachable
       : this.clockError?.() || refusal;
     const link = html`<a href=${DETAILS}>${t("go_live.change")}</a>`;
-    return html`<p>${t(certificate === null ? "go_live.lead_no_agency" : "go_live.lead")}</p>
-      <p class="business"><strong>${legalName}</strong> ${t("venue_details.tax_id")} ${taxId}</p>
+    return html`<p class="business">
+        <strong>${legalName}</strong> ${t("venue_details.tax_id")} ${taxId}
+      </p>
       ${
         certificatePart && certificate !== null
           ? certificatePart.render(
@@ -827,15 +870,20 @@ export class GoLiveScreen extends LitElement {
           this.clocks
             ? this.#times(this.clocks)
             : html`<wt-form-actions .error=${this.clockError?.()}>
-                <wt-button
-                  variant="primary"
-                  ?loading=${this.busy}
-                  @click=${() => this.#checkTime()}
-                >
-                  ${boxTimeWord(currentLocale(), "box_time.check_again")}
-                </wt-button></wt-form-actions
-              >`
+                ${
+                  this.refused
+                    ? this.#action("sign_in_administrator", "primary")
+                    : html`<wt-button
+                        variant="primary"
+                        ?loading=${this.busy}
+                        @click=${() => this.#checkTime()}
+                      >
+                        ${boxTimeWord(currentLocale(), "box_time.check_again")}
+                      </wt-button>`
+                }
+              </wt-form-actions>`
         }`;
+    const lead = this.form?.certificate === null ? "go_live.lead_no_agency" : "go_live.lead";
     const heading = this.run || this.ended ? "go_live.running_title" : "go_live.title";
     return html`<h1 ${ref(this.#watch)}>${t(heading)}</h1>
       ${this.#firstRead.render()}
@@ -853,11 +901,12 @@ export class GoLiveScreen extends LitElement {
               : this.failedRead
                 ? dashboardReadNotice(this.failedRead.error, () => this.#load(true))
                 : this.form
-                  ? this.#form(this.form)
+                  ? html`<p>${t(lead)}</p>`
                   : this.refused
                     ? this.#refusal(this.#cause(this.refused))
                     : nothing
-      }`;
+      }
+      ${this.form ? html`<div ?hidden=${!!this.clocks}>${this.#form(this.form)}</div>` : nothing}`;
   }
 }
 

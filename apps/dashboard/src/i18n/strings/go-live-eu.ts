@@ -8,8 +8,8 @@ export const basqueGoLive = {
     "Waitron zerbitzariak ezin izan du ordua Internet bidez egiaztatu. Bi orduak zuzenak badira, berretsi jarraitzeko.",
   "go_live.box_time": "Waitron zerbitzariaren ordua",
   "go_live.device_time": "Gailu honen ordua",
-  "go_live.time_needed":
-    "Ezin da «Zerbitzuan» modura pasatu ordua berretsi arte. Ez da ezer aldatu.",
+  "go_live.clock_busy": "Zerbitzaria lanpetuta dago.",
+  "go_live.time_needed": "Ezin da «Zerbitzuan» modura pasatu ordua berretsi arte.",
   "go_live.confirm_time": "Berretsi ordua",
   "go_live.title": "Pasatu «Zerbitzuan» modura",
   "go_live.lead":

@@ -12,8 +12,8 @@ export const englishGoLive = {
     "The box could not check its time over the internet. If both times are right, confirm them to carry on.",
   "go_live.box_time": "Time on the box",
   "go_live.device_time": "Time on this device",
-  "go_live.time_needed":
-    "Going live cannot start until the time is confirmed. Nothing has changed.",
+  "go_live.clock_busy": "The box is busy.",
+  "go_live.time_needed": "Going live cannot start until the time is confirmed.",
   "go_live.confirm_time": "Confirm the time",
   "go_live.title": "Go live",
   "go_live.lead":
@@ -87,8 +87,8 @@ export const spanishGoLive = {
     "El servidor no ha podido comprobar su hora por internet. Si las dos horas son correctas, confírmalas para continuar.",
   "go_live.box_time": "Hora del servidor",
   "go_live.device_time": "Hora de este dispositivo",
-  "go_live.time_needed":
-    "No se puede pasar a En vivo hasta que se confirme la hora. No ha cambiado nada.",
+  "go_live.clock_busy": "El servidor está ocupado.",
+  "go_live.time_needed": "No se puede pasar a En vivo hasta que se confirme la hora.",
   "go_live.confirm_time": "Confirmar la hora",
   "go_live.title": "Pasar a En vivo",
   "go_live.lead": "En vivo, todas las ventas son reales y se envían a Hacienda a nombre de:",
@@ -165,8 +165,8 @@ export const catalanGoLive = {
     "El servidor no ha pogut comprovar l’hora per internet. Si totes dues hores són correctes, confirma-les per continuar.",
   "go_live.box_time": "Hora del servidor",
   "go_live.device_time": "Hora d’aquest dispositiu",
-  "go_live.time_needed":
-    "No es pot passar a En servei fins que es confirmi l’hora. No ha canviat res.",
+  "go_live.clock_busy": "El servidor està ocupat.",
+  "go_live.time_needed": "No es pot passar a En servei fins que es confirmi l’hora.",
   "go_live.confirm_time": "Confirma l’hora",
   "go_live.title": "Passa a En servei",
   "go_live.lead":
@@ -241,8 +241,8 @@ export const valencianGoLive = {
   "go_live.time_intro":
     "El servidor no ha pogut comprovar l’hora per internet. Si les dos hores són correctes, confirma-les per a continuar.",
   "go_live.device_time": "Hora d’este dispositiu",
-  "go_live.time_needed":
-    "No es pot passar a En servei fins que es confirme l’hora. No ha canviat res.",
+  "go_live.clock_busy": "El servidor està ocupat.",
+  "go_live.time_needed": "No es pot passar a En servei fins que es confirme l’hora.",
   "go_live.stripe":
     "Els teus lectors de targetes deixen de funcionar fins que tornes a connectar Stripe.",
   "go_live.another_box": "este restaurant té un altre servidor.",

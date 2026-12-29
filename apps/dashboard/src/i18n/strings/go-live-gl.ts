@@ -7,8 +7,8 @@ export const galicianGoLive = {
     "O servidor non puido comprobar a hora por internet. Se as dúas horas son correctas, confírmaas para continuar.",
   "go_live.box_time": "Hora do servidor",
   "go_live.device_time": "Hora deste dispositivo",
-  "go_live.time_needed":
-    "Non se pode pasar a En servizo ata que se confirme a hora. Non cambiou nada.",
+  "go_live.clock_busy": "O servidor está ocupado.",
+  "go_live.time_needed": "Non se pode pasar a En servizo ata que se confirme a hora.",
   "go_live.confirm_time": "Confirma a hora",
   "go_live.title": "Pasa a En servizo",
   "go_live.lead":

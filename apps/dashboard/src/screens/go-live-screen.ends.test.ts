@@ -296,6 +296,51 @@ describe("a press whose answer is lost", () => {
 });
 
 describe("the restaurant is live", () => {
+  it("shows a failed clock read after a failed run", async () => {
+    const refusal = refused("time_not_synchronised");
+    const m = await mount(failed(refusal), {}, { refusal });
+    m.el.api.goLiveClockChallenge = vi.fn().mockRejectedValue(LOST);
+    await vi.waitFor(() => expect(m.main()?.textContent?.trim()).toBe("Check the time"));
+    await userEvent.click(m.main());
+    expect(m.line()).toBe(GENERAL);
+  });
+
+  it.each(["waiting", "signed out", "rights", "agrees"])(
+    "checks Live again after a jump: %s",
+    async (outcome) => {
+      const signIn = vi.fn(async () => "stopped");
+      const m = await mount(saved, {
+        permissionContinuation: { signIn } as unknown as Continuation,
+      });
+      let offset = 3600000;
+      Object.assign(m.el.api, {
+        getBoxHealth: async () => ({ clock: { waiting: { cause: "clock_jumped" } } }),
+        clockChallenge: async () => ({
+          challengeId: "new",
+          boxAt: new Date(Date.now() - offset).toISOString(),
+        }),
+        clockSet: async () => {
+          offset = 0;
+          if (outcome === "rights") throw NO_RIGHT;
+          if (outcome === "agrees")
+            throw { code: "clock.set_refused", params: { reason: "agrees" } };
+          return { stepMs: outcome === "signed out" ? 3600000 : 120000 };
+        },
+      });
+      await m.end({ live: true });
+      expect(m.pack()).toBeNull();
+      expect(m.el.shadowRoot!.textContent).toContain("The two times do not match.");
+      await userEvent.click(m.find("[data-test=set-clock]"));
+      expect(m.pack()).toBeNull();
+      if (outcome === "rights") {
+        expect(m.el.shadowRoot!.activeElement).toBe(m.find("h2"));
+        await userEvent.click(m.main());
+        expect(signIn).toHaveBeenCalledWith(expect.objectContaining({ permission: "node.manage" }));
+      } else if (outcome === "signed out") expect(m.line()).toContain("Sign in again");
+      else expect(m.buttons()).toEqual(["primary Confirm the time"]);
+    },
+  );
+
   it("asks again on Live and confirms only a fresh reading before offering the pack", async () => {
     const m = await mount(saved);
     const clockConfirm = vi.fn(async () => ({}));
@@ -334,7 +379,9 @@ describe("the restaurant is live", () => {
       .mockResolvedValue({ stepMs: 120_000 });
     let count = 0;
     Object.assign(m.el.api, {
-      getBoxHealth: async () => ({ clock: { waiting: { cause: "start" } } }),
+      getBoxHealth: async () => ({
+        clock: clockSet.mock.calls.length ? {} : { waiting: { cause: "start" } },
+      }),
       clockChallenge: async () => ({
         challengeId: String(++count),
         boxAt: new Date(Date.now() - 120_000).toISOString(),
