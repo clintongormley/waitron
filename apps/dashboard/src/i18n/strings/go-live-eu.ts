@@ -68,4 +68,9 @@ export const basqueGoLive = {
   "go_live.step_done": "Eginda:",
   "go_live.step_working": "Abian:",
   "go_live.step_waiting": "Hasi gabe:",
+  "go_live.is_live": "{name} «Zerbitzuan» moduan dago orain",
+  "go_live.next_pack": "Hurrengoa: berreskuratze-paketea",
+  "go_live.to_dashboard": "Joan Kontrol-panelera",
+  "go_live.pack_unsaved":
+    "Berreskuratze-paketea ez da deskargatu, inprimatu edo kopiatu. Segurtasun-kopiak irekitzeko behar duzu.",
 };
