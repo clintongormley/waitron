@@ -2,6 +2,7 @@ import { sql } from "drizzle-orm";
 import {
   cameBackSql,
   correctivesOf,
+  documentCancelledBy,
   movedOn,
   newestVersionFirst,
   type Transaction,
@@ -56,6 +57,7 @@ export const differsUnsaid = (tx: Transaction) =>
     group by back.working_order_id`);
 
 /** A credit and its invoice are one issue; an invoice since moved to another customer is none.
+ * Every move is recorded against the first sale, so walk back to the document where the boxes parted.
  * Rank before excluding handled alerts so handling one document cannot change which invoice the others name. */
 export function issuedByBothBoxes(tx: Transaction) {
   return tx.all<{
@@ -106,7 +108,12 @@ export function issuedByBothBoxes(tx: Transaction) {
       b.code as returnedCode, f.invoice_number as returnedNumber,
       c.code as standingCode, s.invoice_number as standingNumber
     from ranked r
-    join sales o on o.id = r.original join invoice_series a on a.id = o.series_id
+    join sales o on o.id = iif(r.kind <> 'invoice', r.original, (with recursive line(id, moves) as (
+        select r.id, 0 union all select r.standing, 0
+        union all select ${documentCancelledBy(sql`link.credit_sale_id`)}, line.moves + 1
+          from line join sale_reissues link on link.invoice_sale_id = line.id
+      ) select id from line group by id having count(*) = 2 order by min(moves) limit 1))
+    join invoice_series a on a.id = o.series_id
     join sales f on f.id = r.id join invoice_series b on b.id = f.series_id
     join sales s on s.id = r.standing join invoice_series c on c.id = s.series_id
     where r.id <> r.standing and not exists (

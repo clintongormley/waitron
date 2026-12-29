@@ -464,6 +464,41 @@ it("names each box's last invoice once when this box moved the bill twice and th
   expect(await alerts(spare)).toMatchObject([{ params: { invoiceInvoice: true, ...numbers } }]);
 });
 
+it.each([
+  ["a receipt's full invoice", 1, false, [1, 1], ["Invoice", "F/1", "F/2", "NX/1"]],
+  ["the second of two shared moves", 2, false, [1, 2], ["Invoice", "F/2", "F/3", "NX/2"]],
+  ["a shared invoice since replaced", 2, true, [2, 1], ["Invoice", "F/2", "F/4", "NX/1"]],
+  ["the receipt", 0, false, [2, 3], ["Receipt", "A/1", "F/2", "NX/3"]],
+] as const)(
+  "names %s where the two boxes' moves parted",
+  async (_, shared, replaced, [byOld, byThis], [event, original, returned, standing]) => {
+    const { venue, saleId, billId } = await sold("receipt");
+    const bakery = { ...LIGHTHOUSE, taxId: "B65410011", legalName: "Corner Bakery SL" };
+    const moved = async (box: BillVenue, from: string, start: number, moves: number) => {
+      let id = from;
+      for (let nth = start; nth < start + moves; nth++)
+        id =
+          nth === 0
+            ? (await sale.makeFullInvoice(box.app, box.cookie, id)).invoiceSaleId
+            : await moveTo({ venue: box }, id, nth % 2 ? LIGHTHOUSE : bakery);
+      return id;
+    };
+    const parting = await moved(venue, saleId, 0, shared);
+    if (replaced) await replaceRefused(venue, parting);
+    const spare = await takeOver(venue, "N", undefined, true);
+    await inTx(spare, (tx) =>
+      tx.insert(invoiceSeries).values({ nodeId: spare.cfg.nodeId, code: "NX", purpose: "full" }),
+    );
+    await moved(venue, parting, shared, byOld);
+    await moved(spare, parting, shared, byThis);
+
+    await comesBack(venue, spare);
+
+    const params = { [`invoice${event}`]: true, orderId: billId, original, returned, standing };
+    expect((await alerts(spare)).map((alert) => alert.params)).toEqual([params]);
+  },
+);
+
 it("refunds on the third box after changing the customer on the second box’s invoice", async () => {
   const { venue, saleId } = await sold("receipt");
   const second = await takeOver(venue, "N", undefined, true);

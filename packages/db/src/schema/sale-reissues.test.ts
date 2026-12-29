@@ -722,6 +722,16 @@ describe("sale_reissues — the pair check on a full invoice moved to another cu
     expect(insertReissue(await move(root, root, BETA, GAMMA, old))).toHaveLength(1);
   });
 
+  it("refuses a taken-over box's credit naming a customer only another invoice names", async () => {
+    const old = await seedNode(suite.db);
+    const root = await insertSale({ ...CUSTOMER, nodeId: old });
+    await rename(await insertSale({ ...BETA, nodeId: old }), GAMMA, old);
+    await takeOver(old, nodeId);
+    for (const elsewhere of [BETA, GAMMA])
+      await expectRefused(await move(root, root, elsewhere, CUSTOMER, old), PAIR_REFUSAL);
+    expect(insertReissue(await move(root, root, CUSTOMER, BETA, old))).toHaveLength(1);
+  });
+
   it.each([
     ["first", "the rename"],
     ["first", "the move"],
