@@ -175,7 +175,10 @@ export async function provisionCancelInvoiceVenue(db: Database): Promise<CancelI
 
 /** A till session cookie, on the first till's device, for a new person whose only role grants
  * `permission`. */
-export async function cookieOfPersonHolding(v: CancelInvoiceVenue, permission: string) {
+export async function cookieOfPersonHolding(
+  v: Pick<CancelInvoiceVenue, "venue">,
+  permission: string,
+) {
   const { venue } = v;
   const pin = "2468";
   const name = `Only ${permission} ${randomUUID()}`;
