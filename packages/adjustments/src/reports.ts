@@ -339,9 +339,10 @@ async function readReportRows(tx: Transaction, window: SQL) {
       creditedTo: adjustments.creditedTo,
       byGuest: adjustments.byGuest,
       chargeKept: adjustments.chargeKept,
-      // `readCreditedSales` leaves out an abandoned bill's lines, and those `removedLine` names,
-      // which a line Close without paying took off is not: it keeps its charge.
-      lineCounted: sql<number | null>`${LINE_UNCHANGED} and ${workingOrders.status} <> 'abandoned'`,
+      skipCancelCredit: sql<
+        number | null
+      >`(${LINE_UNCHANGED} and ${workingOrders.status} <> 'abandoned')
+        or (${adjustments.preparationStarted} = 0 and ${removedLine(adjustments.lineId)})`,
     })
     .from(adjustments)
     .innerJoin(workingOrders, eq(workingOrders.id, adjustments.workingOrderId))
@@ -452,8 +453,7 @@ interface PersonAccumulator extends Accumulator {
  * them at their prices before any adjustment, and the list value of each cancellation whose line
  * was credited to them, since a cancelled line has left the bill; a cancel that kept the charge, or
  * by which Close without paying took a dish off a printed bill not abandoned since, left its line
- * counted, so it adds nothing. Who issued the invoice plays no part, and neither do invoices or
- * their voids.
+ * counted. An unstarted dish removed from a reopened bill earns no sales credit.
  */
 export async function computeAdjustmentReport(
   tx: Transaction,
@@ -487,7 +487,7 @@ export async function computeAdjustmentReport(
   for (const row of rows) {
     reasonNames.set(row.reasonId, row.newestReasonName);
     tallyRow(overall, row);
-    if (row.action === "cancel" && !row.chargeKept && row.lineCounted !== 1)
+    if (row.action === "cancel" && !row.chargeKept && row.skipCancelCredit !== 1)
       credit(row.creditedTo, row.nominalValue);
     if (row.byGuest) {
       tallyRow(guests, row);
