@@ -14334,7 +14334,7 @@ describe("the setup recovery pack at sign-in", () => {
         pdf: new Blob(["pack"]),
         number: 2,
         madeAt: "2026-12-22T09:00:00.000Z",
-        masterKey: { key: "sample key", name: "Key 2" },
+        masterKey: { key: "sample key", name: "2026-11-23 · QZJV" },
       }),
       markRecoveryPackReceived: vi.fn().mockResolvedValue(undefined),
       reportSetupPackUse: vi.fn().mockResolvedValue(true),
@@ -14511,7 +14511,7 @@ describe("the setup recovery pack at sign-in", () => {
     await expect
       .poll(() => root.querySelector("[data-test=shown-lead]")?.textContent)
       .toBe(
-        "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
+        "You need this recovery pack to open your backups. Keep it somewhere safe, away from the box.",
       );
     expect(api.makeRecoveryPack).toHaveBeenCalledWith(
       expect.objectContaining({ newMasterKey: true, pendingOnly: true }),

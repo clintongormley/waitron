@@ -1,5 +1,10 @@
 import { NEW_TAB_LINK_LABELS } from "@waitron/shared";
-import { SETUP_PACK_LEAD, SETUP_PACK_MODE } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import {
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+  SETUP_PACK_MODE,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 // The provisioning, reset and done screens, and the mode pill they share with the review screen.
 
 export const finishEn = {
@@ -94,8 +99,8 @@ export const finishEn = {
   "done.pack.permission": "You do not have permission to make a recovery pack.",
   "done.pack.heading": "Recovery pack",
   "done.pack.lead": SETUP_PACK_LEAD["en"],
-  "done.pack.warning": "This is the only time the master key is shown.",
-  "done.pack.key_name": "Master key · {name}",
+  "done.pack.warning": PACK_WARNING["en"],
+  "done.pack.key_name": PACK_KEY_LABEL["en"],
   "done.pack.download": "Download",
   "done.pack.print": "Print",
   "done.pack.copy": "Copy",
@@ -229,8 +234,8 @@ export const finishEs: Record<keyof typeof finishEn, string> = {
   "done.pack.permission": "No tienes permiso para crear un paquete de recuperación.",
   "done.pack.heading": "Paquete de recuperación",
   "done.pack.lead": SETUP_PACK_LEAD["es"],
-  "done.pack.warning": "Esta es la única vez que se muestra la clave maestra.",
-  "done.pack.key_name": "Clave maestra · {name}",
+  "done.pack.warning": PACK_WARNING["es"],
+  "done.pack.key_name": PACK_KEY_LABEL["es"],
   "done.pack.download": "Descargar",
   "done.pack.print": "Imprimir",
   "done.pack.copy": "Copiar",
@@ -370,8 +375,8 @@ export const finishCa: Record<keyof typeof finishEn, string> = {
   "done.pack.permission": "No tens permís per crear un paquet de recuperació.",
   "done.pack.heading": "Paquet de recuperació",
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES"],
-  "done.pack.warning": "La clau mestra només es mostra aquesta vegada.",
-  "done.pack.key_name": "Clau mestra · {name}",
+  "done.pack.warning": PACK_WARNING["ca-ES"],
+  "done.pack.key_name": PACK_KEY_LABEL["ca-ES"],
   "done.pack.download": "Descarrega",
   "done.pack.print": "Imprimeix",
   "done.pack.copy": "Copia",
@@ -472,7 +477,7 @@ export const finishValencia = {
   "done.devices.print_agent":
     "L’agent d’impressió d’este servidor es reconnecta automàticament. Si un agent d’un altre ordinador es va configurar amb una adreça IP, canvia l’adreça del servidor en la pàgina de l’agent, en el port 9110 d’aquell ordinador.",
   "done.pack.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
-  "done.pack.warning": "La clau mestra només es mostra esta vegada.",
+  "done.pack.warning": PACK_WARNING["ca-ES-valencia"],
   "done.pack.print": "Imprimix",
   "done.pack.copy_failed": "No s’ha pogut copiar la clau.",
   "done.joining.copy_waiting":

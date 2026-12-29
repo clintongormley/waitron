@@ -22,7 +22,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { masterKeyFieldWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
-import { packCoverLocaleFor, SETUP_PACK_LEAD } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { packCoverLocaleFor, packKeyDate } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { MAX_PACK_PDF } from "@waitron/recovery-pack/src/pack-file.js";
 import { loadRecoveryPackReader } from "@waitron/recovery-pack/src/load-pack-reader.js";
 import type { DashboardApi } from "../api/client.js";
@@ -631,9 +631,7 @@ export class RecoveryPackDialog extends LitElement {
   }
 
   #shown(shown: { key: string; name: string; url: string; fileName: string }): TemplateResult {
-    const lead = this.#setupOffer
-      ? SETUP_PACK_LEAD[packCoverLocaleFor(currentLocale())]
-      : t("master_key_shown.lead");
+    const lead = t("master_key_shown.lead");
     return html`<p data-test="shown-lead">${lead}</p>
       <p class="warning" data-test="shown-warning">${t("master_key_shown.warning")}</p>
       ${
@@ -654,7 +652,8 @@ export class RecoveryPackDialog extends LitElement {
       .pdfUrl=${shown.url}
       fileName=${shown.fileName}
       .copy=${{
-        name: (name: string) => fill("master_key_shown.key_name", { name }),
+        name: (name: string) =>
+          fill("master_key_shown.key_name", { date: packKeyDate(name, currentLocale()) }),
         download: t("master_key_shown.download"),
         print: t("master_key_shown.print"),
         copy: t("master_key_shown.copy"),

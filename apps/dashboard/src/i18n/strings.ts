@@ -1,3 +1,8 @@
+import {
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { basqueLanguageSettings } from "./strings/language-settings-eu.js";
 import { basqueVenueSettings } from "./strings/venue-settings-eu.js";
 import { basqueAppearance } from "./strings/appearance-eu.js";
@@ -2219,12 +2224,11 @@ export const en = {
   "master_key_dialog.make": "Make a new master key",
   "master_key_dialog.stop": "Stop",
   "master_key_shown.heading": "Recovery pack",
-  "master_key_shown.lead":
-    "Download or print the recovery pack, then keep it somewhere safe, away from this box.",
-  "master_key_shown.warning": "This is the only time the master key is shown.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["en"],
+  "master_key_shown.warning": PACK_WARNING["en"],
   "master_key_shown.backup_key_unchanged":
     "The box took the new master key, but backups still use the old backup key.",
-  "master_key_shown.key_name": "Master key · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["en"],
   "master_key_shown.download": "Download",
   "master_key_shown.print": "Print",
   "master_key_shown.copy": "Copy",
@@ -7820,12 +7824,11 @@ export const es: Record<StringKey, string> = {
   "master_key_dialog.make": "Crear una clave maestra nueva",
   "master_key_dialog.stop": "Parar",
   "master_key_shown.heading": "Paquete de recuperación",
-  "master_key_shown.lead":
-    "Descarga o imprime el paquete de recuperación y guárdalo en un lugar seguro, lejos de este servidor.",
-  "master_key_shown.warning": "Esta es la única vez que se muestra la clave maestra.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["es"],
+  "master_key_shown.warning": PACK_WARNING["es"],
   "master_key_shown.backup_key_unchanged":
     "El servidor ya usa la clave maestra nueva, pero las copias siguen usando la clave de las copias anterior.",
-  "master_key_shown.key_name": "Clave maestra · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["es"],
   "master_key_shown.download": "Descargar",
   "master_key_shown.print": "Imprimir",
   "master_key_shown.copy": "Copiar",

@@ -16,7 +16,7 @@ import "@waitron/ui/src/components/wt-form-actions.js";
 import "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
-import { recoveryPackFileName } from "@waitron/recovery-pack/src/i18n/pack-words.js";
+import { packKeyDate, recoveryPackFileName } from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { modePill } from "../mode-pill.js";
 import type { JoinCopyStage, SetupApi } from "../api/client.js";
 import { LocaleChangeController } from "../i18n/locale-controller.js";
@@ -717,7 +717,8 @@ export class SetupDoneScreen extends LitElement {
         .fileName=${recoveryPackFileName(this.onboardingIntent && t(`mode_pill.${this.onboardingIntent}`), this.masterKeyName)}
         .pdfUrl=${this.#recoveryPackUrl}
         .copy=${{
-          name: (name: string) => format("done.pack.key_name", { name }),
+          name: (name: string) =>
+            format("done.pack.key_name", { date: packKeyDate(name, currentLocale()) }),
           download: t("done.pack.download"),
           print: t("done.pack.print"),
           copy: t("done.pack.copy"),

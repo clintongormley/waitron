@@ -1,3 +1,8 @@
+import {
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import { DASHBOARD_NAMES, NEW_TAB_LINK_LABELS } from "@waitron/shared";
 import type { finishEn } from "./finish.js";
 
@@ -94,10 +99,9 @@ export const finishEu: Record<keyof typeof finishEn, string> = {
   "done.pack.expired": "Zure saioa iraungi da.",
   "done.pack.permission": "Ez duzu berreskuratze-paketea sortzeko baimenik.",
   "done.pack.heading": "Berreskuratze-paketea",
-  "done.pack.lead":
-    "Deskargatu, inprimatu edo kopiatu gako nagusia eta gorde leku seguru batean, Waitron zerbitzari honetatik urrun.",
-  "done.pack.warning": "Oraingo hau da gako nagusia erakutsiko den aldi bakarra.",
-  "done.pack.key_name": "Gako nagusia · {name}",
+  "done.pack.lead": SETUP_PACK_LEAD["eu-ES"],
+  "done.pack.warning": PACK_WARNING["eu-ES"],
+  "done.pack.key_name": PACK_KEY_LABEL["eu-ES"],
   "done.pack.download": "Deskargatu",
   "done.pack.print": "Inprimatu",
   "done.pack.copy": "Kopiatu",

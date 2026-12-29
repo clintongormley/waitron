@@ -1,3 +1,8 @@
+import {
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 import type { StringKey } from "../strings.js";
 
 export const catalanBackupRecovery = {
@@ -13,12 +18,11 @@ export const catalanBackupRecovery = {
   "master_key_dialog.make": "Crea una clau mestra nova",
   "master_key_dialog.stop": "Atura",
   "master_key_shown.heading": "Paquet de recuperació",
-  "master_key_shown.lead":
-    "Descarrega o imprimeix el paquet de recuperació i guarda’l en un lloc segur, lluny d’aquest servidor.",
-  "master_key_shown.warning": "La clau mestra només es mostra ara.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES"],
+  "master_key_shown.warning": PACK_WARNING["ca-ES"],
   "master_key_shown.backup_key_unchanged":
     "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
-  "master_key_shown.key_name": "Clau mestra · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["ca-ES"],
   "master_key_shown.download": "Descarrega",
   "master_key_shown.print": "Imprimeix",
   "master_key_shown.copy": "Copia",
@@ -156,8 +160,7 @@ export const valencianBackupRecovery = {
   "master_key_dialog.text":
     "Fes-ho només si has perdut la clau mestra o si algú que no l’hauria de tindre l’ha pogut vore. Les còpies anteriors encara necessiten la clau antiga. Guarda el paquet antic i tots els anteriors mentres conserves alguna còpia de seguretat que puga necessitar alguna d’estes claus. La clau nova es mostra una sola vegada, en un paquet de recuperació nou.",
   "master_key_dialog.stop": "Para",
-  "master_key_shown.lead":
-    "Descarrega o imprimix el paquet de recuperació i guarda’l en un lloc segur, lluny d’este servidor.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["ca-ES-valencia"],
   "master_key_shown.backup_key_unchanged":
     "El servidor ha adoptat la clau mestra nova, però les còpies encara fan servir la clau de les còpies antiga.",
   "master_key_shown.print": "Imprimix",

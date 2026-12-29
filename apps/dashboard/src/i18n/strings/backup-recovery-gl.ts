@@ -1,3 +1,8 @@
+import {
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 export const galicianBackupRecovery = {
   "action.decrease": "Reduce {label}",
   "action.increase": "Aumenta {label}",
@@ -50,12 +55,11 @@ export const galicianBackupRecovery = {
   "master_key_dialog.make": "Crea unha chave mestra nova",
   "master_key_dialog.stop": "Detén",
   "master_key_shown.heading": "Paquete de recuperación",
-  "master_key_shown.lead":
-    "Descarga ou imprime o paquete de recuperación e gárdao nun lugar seguro, lonxe deste servidor.",
-  "master_key_shown.warning": "Esta é a única vez que se mostra a chave mestra.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["gl-ES"],
+  "master_key_shown.warning": PACK_WARNING["gl-ES"],
   "master_key_shown.backup_key_unchanged":
     "O servidor aceptou a nova chave mestra, pero as copias de seguridade aínda usan a chave de copia antiga.",
-  "master_key_shown.key_name": "Chave mestra · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["gl-ES"],
   "master_key_shown.download": "Descarga",
   "master_key_shown.print": "Imprime",
   "master_key_shown.copy": "Copia",

@@ -1,3 +1,5 @@
+import { formatAbsoluteDate } from "@waitron/shared/src/date-time.js";
+
 export type PackLocale = "en" | "es";
 export type PartKind = "bucket";
 
@@ -22,16 +24,40 @@ export function recoveryPackFileName(mode?: string, keyName?: string, number?: n
   );
 }
 
-export const SETUP_PACK_LEAD: Record<PackCoverLocale, string> = {
-  en: "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
-  es: "Descarga, imprime o copia la clave maestra y guárdala en un lugar seguro, lejos de este servidor.",
+export const SETUP_PACK_LEAD = {
+  en: "You need this recovery pack to open your backups. Keep it somewhere safe, away from the box.",
+  es: "Necesitas este paquete de recuperación para abrir tus copias de seguridad. Guárdalo en un lugar seguro, lejos del servidor.",
   "ca-ES":
-    "Descarrega, imprimeix o copia la clau mestra i guarda-la en un lloc segur, lluny d’aquest servidor.",
+    "Necessites aquest paquet de recuperació per obrir les còpies de seguretat. Guarda’l en un lloc segur, lluny del servidor.",
   "ca-ES-valencia":
-    "Descarrega, imprimix o copia la clau mestra i guarda-la en un lloc segur, lluny d’este servidor.",
+    "Necessites este paquet de recuperació per a obrir les còpies de seguretat. Guarda’l en un lloc segur, lluny del servidor.",
   "gl-ES":
-    "Descarga, imprime ou copia a chave mestra e gárdaa nun lugar seguro, lonxe deste servidor.",
-};
+    "Necesitas este paquete de recuperación para abrir as copias de seguridade. Gárdao nun lugar seguro, lonxe do servidor.",
+  "eu-ES":
+    "Berreskuratze-pakete hau behar duzu segurtasun-kopiak irekitzeko. Gorde leku seguru batean, zerbitzaritik urrun.",
+} satisfies Record<PackCoverLocale | "eu-ES", string>;
+
+export const PACK_WARNING = {
+  en: "This recovery pack is shown only once.",
+  es: "Este paquete de recuperación solo se muestra una vez.",
+  "ca-ES": "Aquest paquet de recuperació només es mostra una vegada.",
+  "ca-ES-valencia": "Este paquet de recuperació només es mostra una vegada.",
+  "gl-ES": "Este paquete de recuperación só se amosa unha vez.",
+  "eu-ES": "Berreskuratze-pakete hau behin bakarrik erakusten da.",
+} satisfies Record<PackCoverLocale | "eu-ES", string>;
+
+export const PACK_KEY_LABEL = {
+  en: "Master key · made on {date}",
+  es: "Clave maestra · creada el {date}",
+  "ca-ES": "Clau mestra · creada el {date}",
+  "ca-ES-valencia": "Clau mestra · creada el {date}",
+  "gl-ES": "Chave mestra · creada o {date}",
+  "eu-ES": "Gako nagusia · {date}n sortua",
+} satisfies Record<PackCoverLocale | "eu-ES", string>;
+
+export function packKeyDate(name: string, locale: string): string {
+  return formatAbsoluteDate(name.slice(0, 10), locale);
+}
 
 export function isPackCoverLocale(locale: unknown): locale is PackCoverLocale {
   return COVER_LOCALES.some((candidate) => locale === candidate);

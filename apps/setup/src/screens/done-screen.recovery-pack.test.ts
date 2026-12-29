@@ -67,12 +67,10 @@ describe("setup's Recovery pack step", () => {
       const el = await mountStep({ onboardingIntent });
       expect(text(el, "h1")).toBe("Recovery pack");
       expect(text(el, "[data-test=pack-lead]")).toBe(
-        "Download, print or copy the master key, then keep it somewhere safe, away from this box.",
+        "You need this recovery pack to open your backups. Keep it somewhere safe, away from the box.",
       );
-      expect(text(el, "[data-test=pack-warning]")).toBe(
-        "This is the only time the master key is shown.",
-      );
-      expect(text(el, "[data-test=master-key-name]")).toBe("Master key · 2026-11-23 · QZJV");
+      expect(text(el, "[data-test=pack-warning]")).toBe("This recovery pack is shown only once.");
+      expect(text(el, "[data-test=master-key-name]")).toBe("Master key · made on 23 Nov 2026");
       expect(text(el, "[data-test=master-key]")).toBe(KEY);
       expect(text(el, "[data-test=download]")).toBe("Download");
       expect(text(el, "[data-test=print]")).toBe("Print");
@@ -256,7 +254,7 @@ describe("setup's Recovery pack step", () => {
     expect(text(el, "h1")).toBe(finishEs["done.pack.heading"]);
     expect(text(el, "[data-test=pack-lead]")).toBe(finishEs["done.pack.lead"]);
     expect(text(el, "[data-test=pack-warning]")).toBe(finishEs["done.pack.warning"]);
-    expect(text(el, "[data-test=master-key-name]")).toBe("Clave maestra · 2026-11-23 · QZJV");
+    expect(text(el, "[data-test=master-key-name]")).toBe("Clave maestra · creada el 23 nov 2026");
     expect(text(el, "[data-test=download]")).toBe("Descargar");
     expect(text(el, "[data-test=print]")).toBe("Imprimir");
     expect(text(el, "[data-test=copy]")).toBe("Copiar");
@@ -307,7 +305,7 @@ it("asks again after a refusal and hands over the confirmed replacement on Setup
   q(el, "[data-test=make-pack]")!.click();
   await expect.poll(() => text(el, "[data-test=master-key]")).toBe(KEY);
   expect(make).toHaveBeenLastCalledWith({ email, password: "correct" }, "en");
-  expect(text(el, "[data-test=master-key-name]")).toContain(KEY_NAME);
+  expect(text(el, "[data-test=master-key-name]")).toContain("23 Nov 2026");
   expect(q(el, "[data-test=download]")).toBeTruthy();
   await expect.poll(() => keyAtLogout).toBe(KEY);
   expect(el.shadowRoot!.querySelector("wt-form-actions")?.error).toBe("Sign-out failed.");
@@ -397,7 +395,7 @@ it("previews the Basque recovery pack controls with the issued key and its name"
   setLocale("eu-ES");
   const el = await mountStep();
   expect(text(el, "h1")).toBe("Berreskuratze-paketea");
-  expect(text(el, "[data-test=master-key-name]")).toBe("Gako nagusia · " + KEY_NAME);
+  expect(text(el, "[data-test=master-key-name]")).toBe("Gako nagusia · 2026 aza. 23(a)n sortua");
   expect(text(el, "[data-test=master-key]")).toBe(KEY);
   expect(text(el, "[data-test=download]")).toBe("Deskargatu");
   expect(text(el, "[data-test=print]")).toBe("Inprimatu");

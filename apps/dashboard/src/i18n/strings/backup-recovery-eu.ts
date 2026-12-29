@@ -1,3 +1,8 @@
+import {
+  PACK_WARNING,
+  PACK_KEY_LABEL,
+  SETUP_PACK_LEAD,
+} from "@waitron/recovery-pack/src/i18n/pack-words.js";
 export const basqueBackupRecovery = {
   "action.decrease": "Txikitu {label}",
   "action.increase": "Handitu {label}",
@@ -51,12 +56,11 @@ export const basqueBackupRecovery = {
   "master_key_dialog.make": "Sortu gako nagusi berria",
   "master_key_dialog.stop": "Gelditu",
   "master_key_shown.heading": "Berreskuratze-paketea",
-  "master_key_shown.lead":
-    "Deskargatu edo inprimatu berreskuratze-paketea eta gorde leku seguruan, Waitron zerbitzari honetatik urrun.",
-  "master_key_shown.warning": "Gako nagusia oraingo honetan bakarrik erakutsiko da.",
+  "master_key_shown.lead": SETUP_PACK_LEAD["eu-ES"],
+  "master_key_shown.warning": PACK_WARNING["eu-ES"],
   "master_key_shown.backup_key_unchanged":
     "Waitron zerbitzariak gako nagusi berria onartu du, baina segurtasun-kopiek kopien gako zaharra erabiltzen dute oraindik.",
-  "master_key_shown.key_name": "Gako nagusia · {name}",
+  "master_key_shown.key_name": PACK_KEY_LABEL["eu-ES"],
   "master_key_shown.download": "Deskargatu",
   "master_key_shown.print": "Inprimatu",
   "master_key_shown.copy": "Kopiatu",
