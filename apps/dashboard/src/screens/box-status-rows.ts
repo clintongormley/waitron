@@ -187,6 +187,7 @@ export function boxStatusRows(
   alerts: readonly AlertView[],
   intent?: "demo" | "prepare" | "live",
   scheduled?: BackupStatusView | null,
+  safeMode = false,
 ): { rows: PartRow[]; other: number; checksUnavailable: boolean } {
   const parts = PART_ORDER.filter(
     (id) =>
@@ -238,7 +239,7 @@ export function boxStatusRows(
     const rowAlerts = alertsOn.get(id)!;
     if (id === "bucket" && (scheduled !== undefined || stream !== health.stream)) {
       const summary = scheduled
-        ? boxBackupSummary(scheduled, stream, rowAlerts, intent === "demo")
+        ? boxBackupSummary(scheduled, stream, rowAlerts, intent === "demo", safeMode)
         : undefined;
       const extra = rowAlerts.find(
         (a) => !summary || !toldByBackups(a.code) || cloudConnectionEnded(a),

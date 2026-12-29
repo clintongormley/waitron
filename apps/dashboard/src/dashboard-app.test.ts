@@ -10649,16 +10649,13 @@ describe("dashboard-app: session signals", () => {
 
 describe("dashboard-app: optional pages", () => {
   const pages =
-    "payments cloud bookings ways-to-order modules backup backup/view/scheduled invalid email smtp";
+    "payments disabled cloud bookings box-status modules backup backup/view/scheduled invalid email smtp";
   it.each(pages.split(" "))("explains %s in safe mode", async (screen) => {
-    const collection = DASHBOARD_MODULES.find((m) => m.collection)!.collection!;
-    const before = collection.available;
-    collection.available = true;
-    onTestFinished(() => void (collection.available = before));
     const { frontReads, scheduled, place, CLOUD_ENDED } =
       await import("./testing/backup-answers-fixture.js");
     const mode = screen === "smtp" ? "smtp" : "unconfigured";
-    const route = ["smtp", "invalid"].includes(screen) ? "email" : screen;
+    const route =
+      screen === "disabled" ? "payments" : ["smtp", "invalid"].includes(screen) ? "email" : screen;
     history.replaceState(null, "", "/" + route);
     const settings = screen === "invalid" ? { server: "smtp.test" } : null;
     const stopped = { category: "module", enabled: true, applied: false };
@@ -10669,13 +10666,16 @@ describe("dashboard-app: optional pages", () => {
           ...meResponse,
           sessionDefault: "en-GB",
           safeMode: true,
-          stoppedModules: screen === "cloud" ? [] : ["bookings", "payments"],
+          permissions: [...meResponse.permissions, "payments.providers.manage"],
+          stoppedModules: screen === "disabled" ? [] : ["bookings", "payments"],
           modules: ["venue-service"],
         }),
         listModules: async () => [
           ...["bookings", "payments"].map((id) => ({ id, ...stopped })),
           { id: "stripe", category: "card-provider", enabled: true },
         ],
+        getBoxHealth: async () => boxHealthSample(),
+        listReaders: async () => [],
         listPaymentProviders: async () => [],
         getEmailInbox: async () => ({ mode, count: 0, messages: [] }),
         getEmailSettings: async () => ({ mode, editable: true, settings }),
@@ -10685,8 +10685,19 @@ describe("dashboard-app: optional pages", () => {
     });
     await flush(el);
     expect(navItem(el, route.split("/")[0]!)?.getAttribute("aria-current")).toBe("page");
-    if (screen === "backup") expect(page.getByText(t("backup.run_now")).elements()).toHaveLength(0);
-    if (screen === "cloud") expect(navItem(el, "bookings")).toBeNull();
+    const root = el.shadowRoot!;
+    if (screen === "disabled") {
+      expect(navItem(el, "bookings")).toBeNull();
+      expect(root.querySelector("dashboard-payments-screen")).not.toBeNull();
+      return;
+    }
+    if (screen === "box-status") {
+      const box = root.querySelector("dashboard-box-status-screen")!.shadowRoot!;
+      await expect
+        .poll(() => box.querySelector("[data-test=row-bucket]")?.textContent)
+        .toContain("Up to date");
+      return;
+    }
     const off = page.getByText("Off in safe mode.", { exact: true });
     if (route === "email" && screen !== "email") {
       const key = screen === "smtp" ? "email.smtp" : "email.settings.invalid_sender";
@@ -10695,10 +10706,25 @@ describe("dashboard-app: optional pages", () => {
       return;
     }
     await expect.element(off.first(), { timeout: 1500 }).toBeVisible();
-    const heading = el.shadowRoot!.querySelector("main h1");
-    if (heading) expect(getComputedStyle(heading).marginTop).toBe("0px");
+    if (screen === "backup") {
+      expect(page.getByText(t("backup.run_now")).elements()).toHaveLength(0);
+      const backup = root.querySelector("dashboard-backup-screen")!.shadowRoot!;
+      const front = backup.querySelector("dashboard-backup-front")!.shadowRoot!;
+      expect(
+        front.querySelector("[data-test=backup-first-line]")!.parentElement!.querySelector(".act"),
+      ).toBeNull();
+    }
+    if (screen === "email")
+      expect(off.first().element().parentElement?.textContent).toContain("Waitron Cloud");
+    if (["payments", "cloud", "bookings"].includes(screen)) {
+      const style = getComputedStyle(el.shadowRoot!.querySelector("main h1")!);
+      expect([style.marginTop, style.fontSize]).toEqual(["0px", "22px"]);
+    }
     if (screen === "modules") {
       expect(off.elements()).toHaveLength(3);
+      const modules = root.querySelector("dashboard-modules-screen")!.shadowRoot!;
+      const table = modules.querySelector("wt-data-table")!.shadowRoot!;
+      expect(table.querySelector("[data-test=switch-stripe]")).toBeNull();
       expect(page.getByText("Waiting for restart").elements()).toHaveLength(0);
     }
     for (const key of ["backup.fault.cloud_disconnected.first", "email.unconfigured"] as const)

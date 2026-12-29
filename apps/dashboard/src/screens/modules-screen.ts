@@ -471,6 +471,7 @@ export class ModulesScreen extends LitElement {
   }
   #canSwitchProvider(row: ModuleRow): boolean {
     return (
+      !this.safeMode &&
       this.#hasPanel(row) &&
       this.canManageProviders &&
       this.menu?.find((module) => module.id === "payments" && module.category === "module")

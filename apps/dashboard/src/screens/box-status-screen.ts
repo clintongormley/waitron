@@ -113,6 +113,7 @@ export class BoxStatusScreen extends LitElement {
 
   @property({ attribute: false }) api!: DashboardApi;
   @property({ attribute: false }) canOpen: (screen: string) => boolean = () => false;
+  @property({ type: Boolean }) safeMode = false;
   @property({ attribute: false }) onboardingIntent?: "demo" | "prepare" | "live";
   get practice() {
     return this.onboardingIntent === "demo" || this.onboardingIntent === "prepare";
@@ -964,6 +965,7 @@ export class BoxStatusScreen extends LitElement {
       alerts ?? [],
       this.onboardingIntent,
       this.scheduled,
+      this.safeMode,
     );
     const kept = this.#keptUnderPanel();
     const phase = this.#stopping?.phase;

@@ -529,6 +529,7 @@ export function boxBackupSummary(
   copy: StreamSettingsView["status"],
   alerts: readonly AlertView[],
   demo: boolean,
+  safeMode = false,
 ) {
   const stream: CopyStatus = { status: copy, configured: "stateSince" in copy };
   const { faults, places, continuous, stopped, streamFaults } = orderedFaults(
@@ -536,6 +537,8 @@ export function boxBackupSummary(
     stream,
     alerts.filter(({ code }) => copyOrRun(code)),
     demo,
+    undefined,
+    safeMode,
   );
   const times = [...places.map((place) => place.lastBackupAt), continuous.time].filter(
     (time): time is string => time !== null,
@@ -562,6 +565,7 @@ function orderedFaults(
   alerts: readonly AlertView[],
   demo: boolean,
   pack?: RecoveryPackStatus,
+  safeMode = false,
 ) {
   const own = ownFaults(status, stream);
   const bell: Told[] = alerts.filter(
@@ -573,7 +577,7 @@ function orderedFaults(
   const ofStream = own.some(isOfStream) ? own : bell;
   const canRetry = canRetryStream(stream.status);
   const all = placesOf(status);
-  const places = answers.safeMode ? all.filter((p) => p.id !== "cloud") : all;
+  const places = safeMode ? all.filter((p) => p.id !== "cloud") : all;
   const paused = places.length !== all.length;
   const cloud = places.find(cloudEnded);
   const ended = !demo && disconnectedCopy(stream, cloud);
@@ -679,7 +683,7 @@ function orderedFaults(
       ofCopy(amber(first(`stream_starting${spareOf(stream.status)}`), null)),
     ),
   ];
-  return { faults, continuous, places, onlyOnBox, stopped, ongoing, streamFaults };
+  return { faults, continuous, places, onlyOnBox, stopped, ongoing, streamFaults, paused };
 }
 
 /**
@@ -701,12 +705,13 @@ export function backupFaults(answers: BackupAnswers): BackupFront | undefined {
       canDownload: false,
     };
 
-  const { faults, continuous, places, onlyOnBox, stopped, ongoing } = orderedFaults(
+  const { faults, continuous, places, onlyOnBox, stopped, ongoing, paused } = orderedFaults(
     status,
     stream,
     alerts.alerts,
     demo,
     pack,
+    answers.safeMode,
   );
   const inCopy = (fault: Fault) =>
     fault.ofCopy === true && !demo && continuous.word !== "not_configured";

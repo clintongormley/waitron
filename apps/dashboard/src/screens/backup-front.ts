@@ -369,7 +369,7 @@ export class BackupFrontPage extends LitElement {
       return html`<dashboard-backup-download class="act" .api=${this.api}
         >${buttons}${started}</dashboard-backup-download
       >`;
-    if (!status.enabled && front.button === null) return nothing;
+    if ((!status.enabled || paused) && front.button === null && started === nothing) return nothing;
     return html`<div class="act">
       <div class="buttons">${buttons}</div>
       ${started}

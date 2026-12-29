@@ -34,7 +34,7 @@ beforeEach(async () => {
     return cookies as [string, string, string];
   });
 });
-function app(enabled: readonly string[] = ["payments"], isPrimary = true) {
+function app(enabled: readonly string[] = ["payments"], isPrimary = true, safeMode = false) {
   const app = new Hono();
   mountModulesApi(
     app,
@@ -43,6 +43,7 @@ function app(enabled: readonly string[] = ["payments"], isPrimary = true) {
       modules: ALL_MODULES,
       enabled,
       providers: CARD_PROVIDERS,
+      safeMode,
       isPrimary: () => isPrimary,
       migrationsRoot: null,
     },
@@ -136,6 +137,10 @@ it("saves Bookings for the next restart, preserving the other overrides and appl
     applied: true,
     revision: 2,
   });
+  const headers = { cookie: admin };
+  const safe = await app([], true, true).request("/management-api/modules", { headers });
+  const stripe = expect.objectContaining({ id: "stripe", enabled: false });
+  expect(await safe.json()).toContainEqual(stripe);
   const stale = await switchBookings(admin, true, 1);
   expect(stale.status).toBe(409);
   expect(await stale.json()).toMatchObject({ error: { code: "settings.out_of_date" } });

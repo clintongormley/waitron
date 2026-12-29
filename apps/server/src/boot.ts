@@ -1119,6 +1119,7 @@ async function bootServer(
     );
   }
 
+  // TRADING MODE — a venue is bound.
   //
   // Logged rather than thrown: a certificate folder left readable is no reason to stop selling.
   try {
@@ -2835,6 +2836,7 @@ async function bootServer(
     },
     log,
   );
+  // Filled by the supervisor's sweep.
   const backupOutcomes: BackupOutcomeHolder = { failed: new Map() };
   const stagingTurn = createStagingTurn();
   const backupRoom = createBackupRoomHooks({
@@ -2870,6 +2872,7 @@ async function bootServer(
     environment: config.environment,
     stateDir: config.stateDir,
     jitterSeed: tradingContext.nodeId,
+    // The venue's wall clock, so a wall-clock schedule fires in the venue's local time.
     // Read with no transaction of its own: the alerts route reads the backup status inside one.
     readClock: () => resolveVenueClock(db, tradingContext.nodeId),
     cloudTarget: createCloudArchiveTarget({
@@ -3990,6 +3993,7 @@ async function bootServer(
   };
   undoOnFailure.push(closeCustomer);
 
+  // After every mount above, so the app is complete before it binds.
   const server = startTradingListener(config, app, now, log);
   undoOnFailure.push(() => closeListener(server));
 

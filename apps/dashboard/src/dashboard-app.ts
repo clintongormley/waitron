@@ -48,7 +48,6 @@ import { live } from "lit/directives/live.js";
 import { repeat } from "lit/directives/repeat.js";
 import {
   baseStyles,
-  pageTitleStyles,
   belongsToComposition,
   iconButtonStyles,
   ThemeChoiceController,
@@ -501,7 +500,6 @@ export class DashboardApp extends LitElement {
     alertToastStyles,
     dashboardReadNoticeStyles,
     baseStyles,
-    pageTitleStyles,
     FirstListRead.styles,
     emptyReadMessageStyles,
     iconButtonStyles,
@@ -509,9 +507,6 @@ export class DashboardApp extends LitElement {
     sidebarHeadingStyles,
     dashboardAppStyles,
     css`
-      h1 {
-        margin-top: 0;
-      }
       .account-settings::part(dialog) {
         height: fit-content;
       }
@@ -1465,6 +1460,7 @@ export class DashboardApp extends LitElement {
     this.#watchVenueTheme();
   }
 
+  /** Runs `close`; focus that was inside `toast` goes back to where it was before the toast. */
   #closeToast(toast: Element | null, close: () => void): void {
     const hadFocus = toast?.matches(":focus-within") === true;
     close();
@@ -2989,6 +2985,7 @@ export class DashboardApp extends LitElement {
     );
   }
 
+  /** A session re-probe keeps the already resolved screen beneath the profile modal. */
   #applyRequestedScreen(requested: string | null): void {
     if (this.tradingAdmission.state !== "ready") {
       this.profileOpen = false;
@@ -3033,6 +3030,7 @@ export class DashboardApp extends LitElement {
     }
   }
 
+  /** A pushed navigation, so the browser's Back button closes the modal. */
   #openProfile(): void {
     this.#url.write({ dashboard: "profile" }, false);
   }
@@ -3108,6 +3106,7 @@ export class DashboardApp extends LitElement {
     });
   }
 
+  /** `#permittedNav` narrowed by the search; `pages` is undefined when none is left. */
   #shownNav(): { group: NavGroup; current: boolean; pages?: NavPage[] }[] {
     const searchHidden = this.#searchHidden();
     return this.#permittedNav().map(({ group, pages }) => {
@@ -3402,6 +3401,8 @@ export class DashboardApp extends LitElement {
     </div>`;
   }
 
+  /** The folded sidebar: one icon per section with a page this person may open. The search does
+   * not narrow it. A section's panel follows its icon, so Tab moves from the icon into it. */
   #strip(): TemplateResult {
     const sections = this.#permittedNav().filter(({ pages }) => pages.length > 0);
     return html`<nav class="strip" aria-label=${t("nav.sections")}>
@@ -3463,6 +3464,8 @@ export class DashboardApp extends LitElement {
     }
   }
 
+  /** Items are plain `.nav-item` buttons, not `wt-button`: a long list reads as navigation, not a
+   * stack of buttons. */
   #nav(): TemplateResult {
     const searching = this.navSearch.trim() !== "";
     const sections = this.#shownNav();
@@ -3870,6 +3873,7 @@ export class DashboardApp extends LitElement {
         ></dashboard-device-profiles-screen>`;
       case "box-status":
         return html`<dashboard-box-status-screen
+          .safeMode=${this.safeMode}
           .onboardingIntent=${this.onboardingIntent}
           .api=${this.api}
           .canOpen=${this.#canOpenScreen}
