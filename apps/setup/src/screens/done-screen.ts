@@ -14,7 +14,7 @@ import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-choice-row.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-master-key-box.js";
+import { packWarningStyles } from "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-spinner.js";
 import { helpLinkStyles, introStyles, statusStyles } from "../form-styles.js";
 import { packKeyDate, recoveryPackFileName } from "@waitron/recovery-pack/src/i18n/pack-words.js";
@@ -53,6 +53,7 @@ export class SetupDoneScreen extends LitElement {
   static override styles = [
     helpLinkStyles,
     baseStyles,
+    packWarningStyles,
     pageTitleStyles,
     statusStyles,
     introStyles,

@@ -459,6 +459,9 @@ describe("the new master key", () => {
       expect(
         root.querySelector('wt-banner[tone="warning"] [data-test=shown-warning]'),
       ).toBeTruthy();
+      const warningText = el.shadowRoot!.querySelector("[data-test=shown-warning]")!;
+      expect(getComputedStyle(warningText).fontWeight).toBe("400");
+      expect(getComputedStyle(warningText.closest("wt-banner")!).borderRadius).toBe("8px");
       expect(words(root.querySelector("[data-test=shown-warning]"))).toBe(warning);
       expect(root.querySelector("[data-test=backup-key-unchanged]")).toBeNull();
       expect(words(inBox(el, "master-key-name"))).toBe(name);
@@ -809,6 +812,9 @@ describe("confirming the new master key", () => {
         locale,
       );
       expect(words(el.shadowRoot!.querySelector("[data-test=not-known]"))).toBe(text);
+      expect(
+        el.shadowRoot!.querySelector("[data-test=not-known] wt-banner[tone=warning]"),
+      ).toBeTruthy();
       expect(el.shadowRoot!.querySelector("[data-test=not-known]")!.getAttribute("role")).toBe(
         "alert",
       );

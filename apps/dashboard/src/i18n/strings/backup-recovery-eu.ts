@@ -59,9 +59,9 @@ export const basqueBackupRecovery = {
   "todo.cards_action": "Konektatu hornitzaile bat",
   "todo.stripe": "Txartel-irakurgailuek ez dute funtzionatuko Stripe konektatu arte.",
   "todo.stripe_action": "Konektatu Stripe",
-  "todo.email": "Zerbitzariak ezin ditu ordainagiriak posta elektronikoz bidali.",
+  "todo.email": "Waitron zerbitzariak ezin ditu ordainagiriak posta elektronikoz bidali.",
   "todo.email_action": "Konfiguratu posta elektronikoa",
-  "todo.backups": "Ez dago segurtasun-kopiarik zerbitzari honetatik kanpo.",
+  "todo.backups": "Ez dago segurtasun-kopiarik Waitron zerbitzari honetatik kanpo.",
   "todo.backups_action": "Konfiguratu segurtasun-kopiak",
   "master_key_dialog.taken":
     "Norbaitek berreskuratze-pakete bat deskargatu, inprimatu edo kopiatu du dagoeneko.",

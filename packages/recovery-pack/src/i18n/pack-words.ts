@@ -34,7 +34,7 @@ export const SETUP_PACK_LEAD = {
   "gl-ES":
     "Necesitas este paquete de recuperación para abrir as copias de seguridade. Gárdao nun lugar seguro, lonxe do servidor.",
   "eu-ES":
-    "Berreskuratze-pakete hau behar duzu segurtasun-kopiak irekitzeko. Gorde leku seguru batean, zerbitzaritik urrun.",
+    "Berreskuratze-pakete hau behar duzu segurtasun-kopiak irekitzeko. Gorde leku seguru batean, Waitron zerbitzaritik urrun.",
 } satisfies Record<PackCoverLocale | "eu-ES", string>;
 
 export const PACK_DOWNLOADED = {

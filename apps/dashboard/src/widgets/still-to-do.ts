@@ -1,6 +1,6 @@
 import { LitElement, css, html, nothing } from "lit";
 import { customElement, property, state } from "lit/decorators.js";
-import { baseStyles, formMessageStyles, formMessage } from "@waitron/ui";
+import { baseStyles, ListRefusalActions } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-card.js";
 import "@waitron/ui/src/components/wt-button.js";
 import type { DashboardApi } from "../api/client.js";
@@ -30,7 +30,7 @@ const destinations = {
 export class StillToDo extends LitElement {
   static override styles = [
     baseStyles,
-    formMessageStyles,
+    ListRefusalActions.styles,
     pageToastStyles,
     css`
       :host {
@@ -56,6 +56,7 @@ export class StillToDo extends LitElement {
       }
       section {
         display: grid;
+        row-gap: var(--wt-space-1);
         padding-block: var(--wt-space-3);
       }
       section + section {
@@ -71,8 +72,14 @@ export class StillToDo extends LitElement {
         margin: 0;
       }
       @container (min-width: 46rem) {
+        .rows {
+          display: grid;
+          grid-template-columns: 1fr 2fr fit-content(50%);
+          column-gap: var(--wt-space-2);
+        }
         section {
-          grid-template-columns: 1fr 2fr 2fr;
+          grid-column: 1 / -1;
+          grid-template-columns: subgrid;
         }
       }
     `,
@@ -86,6 +93,10 @@ export class StillToDo extends LitElement {
   @state() private removed?: OpenTask;
   @state() private busy = false;
   @state() private failure = "";
+  readonly #refusal = new ListRefusalActions(this, "wt-card", () => {
+    this.failure = "";
+    if (!this.rows.length) this.#focus();
+  });
   #read = 0;
   #lastDismiss = -Infinity;
   #dismiss(event: MouseEvent, row: OpenTask) {
@@ -158,33 +169,36 @@ export class StillToDo extends LitElement {
   }
   override render() {
     const removed = this.removed;
+    const refusal = this.#refusal.render(this.failure, t("action.close"));
     return html`
       ${
         this.rows.length
           ? html`<wt-card>
               <h2 slot="header">${t("todo.title")}</h2>
-              ${repeat(
-                this.rows,
-                (row) => row,
-                (row) =>
-                  html`<section data-task=${row}>
-                    <strong>${t(titles[row])}</strong>
-                    <p>${t(`todo.${row}`)}</p>
-                    <div class="actions">
-                      <wt-button
-                        variant="secondary"
-                        data-test=${row}
-                        @click=${() => (row === "pack" ? this.downloadPack() : this.navigate(destinations[row]))}
-                        >${t(`todo.${row}_action`)}</wt-button
-                      >
-                      ${row === "pack" || row === "tills" ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${(event: MouseEvent) => this.#dismiss(event, row)}>${t("servers.join_dismiss")}</wt-button>`}
-                    </div>
-                  </section>`,
-              )}
+              ${refusal}
+              <div class="rows">
+                ${repeat(
+                  this.rows,
+                  (row) => row,
+                  (row) =>
+                    html`<section data-task=${row}>
+                      <strong>${t(titles[row])}</strong>
+                      <p>${t(`todo.${row}`)}</p>
+                      <div class="actions">
+                        <wt-button
+                          variant="secondary"
+                          data-test=${row}
+                          @click=${() => (row === "pack" ? this.downloadPack() : this.navigate(destinations[row]))}
+                          >${t(`todo.${row}_action`)}</wt-button
+                        >
+                        ${row === "pack" || row === "tills" ? nothing : html`<wt-button variant="ghost" data-test="dismiss" aria-label=${t("servers.join_dismiss") + ": " + t(titles[row])} ?disabled=${this.busy} @click=${(event: MouseEvent) => this.#dismiss(event, row)}>${t("servers.join_dismiss")}</wt-button>`}
+                      </div>
+                    </section>`,
+                )}
+              </div>
             </wt-card>`
-          : nothing
+          : refusal
       }
-      ${this.failure ? formMessage(this.failure) : nothing}
       ${
         removed
           ? html`<wt-toast

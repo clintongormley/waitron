@@ -1,3 +1,4 @@
+import { createFreshSignInGate } from "./api/fresh-sign-in.js";
 import { boxHealthSample } from "./screens/box-status.test-helpers.js";
 import { PHONE_NETWORK } from "@waitron/shared/src/i18n/link-labels.js";
 import { qrSvg } from "@waitron/shared/src/qr.js";
@@ -14414,10 +14415,16 @@ describe("Still to do on live Overview", () => {
     vi.mocked(api.dismissTask).mockRejectedValue({ code: "server.internal" });
     const root = tasks(el)!;
     root.querySelector<HTMLElement>("[data-test=dismiss]")!.click();
-    await expect.poll(() => root.querySelector("[role=alert]")?.textContent?.trim()).toBeTruthy();
+    const refusal = () =>
+      root.querySelector<HTMLElementTagNameMap["wt-banner"]>(
+        'wt-banner[role=alert][variant="floating-dismissible"]',
+      );
+    await expect.poll(() => refusal()?.message).toBeTruthy();
     expect(root.querySelector("[data-test=email]")).toBeTruthy();
     expect(root.activeElement).toBe(root.querySelector("[data-test=dismiss]"));
     expect(root.querySelector("wt-toast")).toBeNull();
+    emit(refusal()!, "wt-close", {});
+    await expect.poll(refusal).toBeNull();
   });
 
   it.each([
@@ -14479,8 +14486,44 @@ describe("Still to do on live Overview", () => {
     expect(dialog()?.isOpen).toBeFalsy();
   });
 
+  it("returns to Overview quietly when confirmation is cancelled", async () => {
+    const { api, el, dialog } = await enter(true);
+    const prompt = vi.fn(async () => false);
+    const gate = createFreshSignInGate({ sessionGeneration: () => 0, prompt });
+    const request = gate.wrap(async () => {
+      throw { status: 403, code: "management_session.proof_required" };
+    });
+    vi.mocked(api.makeRecoveryPack).mockImplementation(() =>
+      request("/api/backup/recovery-pack", "POST"),
+    );
+    pressPack(el);
+    await flush(el);
+    expect(prompt).toHaveBeenCalledOnce();
+    expect(dialog()?.isOpen).toBeFalsy();
+    expect(tasks(el)?.querySelector("[data-test=pack]")).toBeTruthy();
+  });
+
+  it.each([new Error("offline"), { status: 429, code: "recovery.rate_limited" }])(
+    "retries the Overview download in one press after %s",
+    async (failure) => {
+      const { api, el, dialog } = await enter(true);
+      vi.mocked(api.makeRecoveryPack).mockRejectedValue(failure);
+      pressPack(el);
+      await flush(el);
+      const root = dialog()!.shadowRoot!;
+      expect(root.querySelector("wt-form-actions")?.error).toBeTruthy();
+      const retry = root.querySelector<HTMLElement>("[data-test=make-pack]")!;
+      expect(retry.textContent?.trim()).toBe(t("todo.pack_action"));
+      retry.click();
+      expect(api.makeRecoveryPack).toHaveBeenCalledTimes(2);
+      expect(api.makeRecoveryPack).toHaveBeenLastCalledWith(
+        expect.objectContaining({ pendingOnly: true }),
+      );
+    },
+  );
+
   it.each(["makeRecoveryPack", "markRecoveryPackReceived"] as const)(
-    "offers only Stop if another device took the pack before %s",
+    "offers only Close if another device took the pack before %s",
     async (operation) => {
       const { api, dialog, el } = await enter(true);
       setLocale("en-GB");
@@ -14498,6 +14541,7 @@ describe("Still to do on live Overview", () => {
       const panel = root.querySelector("wt-dialog")!.shadowRoot!.querySelector("dialog")!;
       expect(panel.getBoundingClientRect().width).toBeGreaterThan(300);
       expect(root.querySelectorAll("wt-button")).toHaveLength(1);
+      expect(root.querySelector("[data-test=cancel-pack]")?.textContent?.trim()).toBe("Close");
       root.querySelector<HTMLElement>("[data-test=cancel-pack]")!.click();
       await expect.poll(() => dialog()?.isOpen ?? false).toBe(false);
     },
@@ -14671,6 +14715,15 @@ describe("Still to do on live Overview", () => {
       expect(sentence.right).toBeLessThanOrEqual(left("pack"));
       expect(left("pack")).toBe(left("email"));
       expect(left("cards")).toBe(left("email"));
+      const row = root.querySelector("section")!;
+      const end = Math.max(
+        ...[...root.querySelectorAll(".actions")].map(
+          (actions) => actions.lastElementChild!.getBoundingClientRect().right,
+        ),
+      );
+      expect.soft(end).toBeCloseTo(row.getBoundingClientRect().right, 0);
+      await page.viewport(390, 900);
+      expect(getComputedStyle(row).rowGap).toBe("4px");
     } finally {
       await page.viewport(...before);
     }
@@ -14711,4 +14764,10 @@ describe("Still to do on live Overview", () => {
     expect(overview(staff.el)).toBeTruthy();
     expect(staff.api.getStillToDo).not.toHaveBeenCalled();
   });
+});
+
+it("Basque pack and open tasks name the Waitron box", () => {
+  setLocale("eu-ES");
+  for (const key of ["master_key_shown.lead", "todo.email", "todo.backups"] as const)
+    expect.soft(t(key)).toContain("Waitron zerbitzari");
 });

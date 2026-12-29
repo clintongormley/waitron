@@ -255,7 +255,7 @@ function outsideBoxOrBackup(method: string, path: string): boolean {
         ) ||
         /^backup\/(apply|run-now|disable|rotate|check|download|recovery-pack)$/.test(operation) ||
         /^backup\/stream\/(test|restart)$/.test(operation) ||
-        /^backup\/recovery-pack\/(pending|used|[0-9]+\/received)$/.test(operation) ||
+        /^backup\/recovery-pack\/(used|[0-9]+\/received)$/.test(operation) ||
         /^backup\/download\/[a-f0-9-]+\/cancel$/.test(operation)
       );
     case "PUT":

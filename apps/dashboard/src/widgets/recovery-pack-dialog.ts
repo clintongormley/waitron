@@ -1,3 +1,4 @@
+import { wasSignInCancelled } from "../api/fresh-sign-in.js";
 import "@waitron/ui/src/components/wt-banner.js";
 import { reportEntry } from "../problem-report.js";
 import { divertToPhone } from "@waitron/ui/src/phone-action.js";
@@ -20,7 +21,7 @@ import {
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-dialog.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
-import "@waitron/ui/src/components/wt-master-key-box.js";
+import { packWarningStyles } from "@waitron/ui/src/components/wt-master-key-box.js";
 import "@waitron/ui/src/components/wt-master-key-input.js";
 import { masterKeyFieldWords } from "@waitron/recovery-pack/src/i18n/master-key-field.js";
 import { packCoverLocaleFor, packKeyDate } from "@waitron/recovery-pack/src/i18n/pack-words.js";
@@ -66,6 +67,7 @@ type Draft = { key: string; unkept: boolean };
 export class RecoveryPackDialog extends LitElement {
   static override styles = [
     baseStyles,
+    packWarningStyles,
     css`
       :host {
         display: contents;
@@ -76,13 +78,6 @@ export class RecoveryPackDialog extends LitElement {
       }
       p {
         margin: 0 0 var(--wt-space-3);
-      }
-      .warning {
-        margin: var(--wt-space-3) 0;
-        padding: var(--wt-space-3) var(--wt-space-4);
-        border-inline-start: var(--wt-space-1) solid var(--wt-color-warning);
-        border-radius: var(--wt-radius-sm);
-        background: var(--wt-color-surface);
       }
     `,
   ];
@@ -290,6 +285,10 @@ export class RecoveryPackDialog extends LitElement {
       );
     } catch (error) {
       if (generation !== this.#generation) return;
+      if (this.#overview && wasSignInCancelled(error)) {
+        this.#close();
+        return;
+      }
       if (answeredByBox(error)) {
         this.busy = false;
         const code = codeOf(error, "server.internal");
@@ -306,6 +305,11 @@ export class RecoveryPackDialog extends LitElement {
       }
       await this.#readStatus(api, generation);
       if (generation !== this.#generation) return;
+      if (this.#overview) {
+        this.busy = false;
+        this.refusal = t("recovery_pack_dialog.lost_new_key");
+        return;
+      }
       this.lostMasterKey = newMasterKey;
       this.step = "lost";
       this.busy = false;
@@ -444,7 +448,8 @@ export class RecoveryPackDialog extends LitElement {
       this.#unconfirmed = null;
       this.#forgetShown();
       this.lostMasterKey = true;
-      this.step = "not-kept";
+      this.step = this.#overview ? "form" : "not-kept";
+      if (this.#overview) this.refusal = t("recovery_pack_dialog.not_kept");
     } else {
       this.backupKeyUnchanged =
         answer === null || typeof answer === "string"
@@ -604,9 +609,13 @@ export class RecoveryPackDialog extends LitElement {
         this.step === "not-known" && this.shown
           ? html`${keyed(
               this.settled,
-              html`<p class="warning" data-test="not-known" role="alert" tabindex="-1">
-                ${t(this.diskRefusal ? `recovery_pack_dialog.disk_host_${this.diskRefusal}` : "recovery_pack_dialog.not_known")}
-              </p>`,
+              html`<div data-test="not-known" role="alert" tabindex="-1">
+                <wt-banner tone="warning" role="presentation"
+                  ><span slot="message">
+                    ${t(this.diskRefusal ? `recovery_pack_dialog.disk_host_${this.diskRefusal}` : "recovery_pack_dialog.not_known")}
+                  </span></wt-banner
+                >
+              </div>`,
             )}
             ${this.#keyBox(this.shown)}`
           : nothing
@@ -726,14 +735,14 @@ export class RecoveryPackDialog extends LitElement {
           variant="secondary"
           ?disabled=${this.busy}
           @click=${leave}
-          >${t("master_key_dialog.stop")}</wt-button
+          >${t(this.#overview ? "action.close" : "master_key_dialog.stop")}</wt-button
         >
         <wt-button
           data-test="retry-pack"
           variant="primary"
           ?disabled=${this.busy}
           @click=${() => this.#confirmAgain()}
-          >${t("recovery_pack_dialog.try_again")}</wt-button
+          >${t(this.#overview ? "todo.pack_action" : "recovery_pack_dialog.try_again")}</wt-button
         >
       </wt-form-actions>`;
     if (this.step === "lost" || this.step === "not-kept")
@@ -764,7 +773,7 @@ export class RecoveryPackDialog extends LitElement {
         variant="secondary"
         ?disabled=${this.#making}
         @click=${leave}
-        >${t(master ? "master_key_dialog.stop" : this.step === "checked" ? "action.close" : "action.cancel")}</wt-button
+        >${t(this.#overview ? "action.close" : master ? "master_key_dialog.stop" : this.step === "checked" ? "action.close" : "action.cancel")}</wt-button
       >
       ${
         this.step === "check-secrets"
@@ -801,7 +810,7 @@ export class RecoveryPackDialog extends LitElement {
                 variant=${this.#overview ? "primary" : master ? "danger" : this.busy || this.key !== "" ? "primary" : "secondary"}
                 ?disabled=${this.busy || (!master && this.key === "")}
                 @click=${() => void this.#make()}
-                >${t(master ? "master_key_dialog.make" : this.kind === "check" ? "backup_check.submit" : "recovery_pack_dialog.make")}</wt-button
+                >${t(this.#overview ? "todo.pack_action" : master ? "master_key_dialog.make" : this.kind === "check" ? "backup_check.submit" : "recovery_pack_dialog.make")}</wt-button
               >`
       }
     </wt-form-actions>`;

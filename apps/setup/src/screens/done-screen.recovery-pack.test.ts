@@ -70,6 +70,9 @@ describe("setup's Recovery pack step", () => {
         "You need this recovery pack to open your backups. Keep it somewhere safe, away from the box.",
       );
       expect(q(el, 'wt-banner[tone="warning"] [data-test=pack-warning]')).toBeTruthy();
+      const warningText = el.shadowRoot!.querySelector("[data-test=pack-warning]")!;
+      await expect.poll(() => getComputedStyle(warningText).fontWeight).toBe("400");
+      expect(getComputedStyle(warningText.closest("wt-banner")!).borderRadius).toBe("8px");
       expect(text(el, "[data-test=pack-warning]")).toBe("This recovery pack is shown only once.");
       expect(text(el, "[data-test=master-key-name]")).toBe("Master key · made on 23 Nov 2026");
       expect(text(el, "[data-test=master-key]")).toBe(KEY);

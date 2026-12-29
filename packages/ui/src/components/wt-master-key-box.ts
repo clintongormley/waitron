@@ -5,6 +5,16 @@ import { baseStyles } from "../base-styles.js";
 import { saveFileUrl } from "../save-file.js";
 import "./wt-button.js";
 
+export const packWarningStyles = css`
+  wt-banner[tone="warning"] {
+    border-radius: var(--wt-radius-md);
+    margin-bottom: var(--wt-space-3);
+  }
+  wt-banner [slot="message"] {
+    font-weight: normal;
+  }
+`;
+
 /** Every word the box shows, in the screen's language. `name` writes the whole line above the key. */
 export type MasterKeyBoxCopy = {
   name: (name: string) => string;
