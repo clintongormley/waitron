@@ -1,3 +1,4 @@
+import type { ActingConfig } from "./acting-person.js";
 import { isDeviceConfig } from "./trading-context.js";
 import { handleCorrectionAlerts } from "./correction-incidents.js";
 import { isReopenedIn, refuseReopenedBills } from "./reopened-party-guard.js";
@@ -73,7 +74,7 @@ import type { OrderZoneCondition } from "./zone-access.js";
 import { readSalePlaces, saleScopeInZones } from "./find-bill-transactions.js";
 import type { SalePlace } from "./find-bill-types.js";
 import {
-  deliverPartialCorrective,
+  deliverCorrection,
   filePartialCorrective,
   readCorrectionReceiptPrint,
   splitOf,
@@ -163,7 +164,7 @@ const ZERO = decimal("0.00");
  * The checks both the preview and Open run, in order, so the preview refuses what Open refuses
  * about the invoice with the same code. Answers what correcting `selection.gross` would file and
  * the money still refundable over every payment on the invoice. `reopenedAdvanceBack`, set for a
- * refund of an advance on a reopened bill, or of one being taken off, is the cents its open
+ * refund of an advance on a reopened or closed bill, or of one being taken off, is the cents its open
  * correction has given back, which `selection.gross` counts too; 0 when it has none.
  */
 export async function checkCorrectionOpenable(
@@ -424,7 +425,7 @@ export async function insertCorrection(
     | { cfg: CustomerRequestConfig }
     | {
         deps: InvoiceCorrectionDeps;
-        cfg: DeviceRequestConfig;
+        cfg: ActingConfig;
         actor: { personId: string; authorization: Authorization };
       },
   saleId: SaleId,
@@ -476,7 +477,7 @@ export async function insertCorrection(
  * transaction: a failed read leaves it out of the answer and never undoes the request. */
 export async function readFiledCorrective(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   correction: InvoiceCorrectionRow,
 ): Promise<SentCorrective | null> {
   const correctiveSaleId = correction.correctiveSaleId;
@@ -498,7 +499,7 @@ export async function readFiledCorrective(
 export async function readInvoiceCorrection(
   tx: Transaction,
   backend: FiscalBackend,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   correctionId: string,
 ): Promise<InvoiceCorrectionView> {
   const { view, row, back, pending } = await summaryOf(tx, correctionId);
@@ -658,20 +659,20 @@ export async function listWaitingCardRefunds(
  * after the filing checks run again, and marks the correction filed. The one place a correction's
  * corrective is filed. When its refunds took money from an advance not yet backed out
  * (`correctionSelectionFor`), every advance not yet backed out is first credited to zero
- * (`creditStandingAdvances`) in the same transaction. An R1 is sent by
- * `sendFiledCorrective`, whoever files it, the way the correction holds. An R5 goes out as
- * `deliverPartialCorrective` sends it. A printed, unpaid bill that took the corrected advance off is
- * corrected in the same transaction ({@link correctBillOfAdvance}).
+ * (`creditStandingAdvances`) in the same transaction. The corrective goes out as
+ * `deliverCorrection` sends it, whoever files it. A printed, unpaid bill that took the corrected
+ * advance off is corrected in the same transaction ({@link correctBillOfAdvance}).
  */
 export async function fileCorrectionIn(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
-  cfg: DeviceRequestConfig | CustomerRequestConfig,
+  cfg: ActingConfig | CustomerRequestConfig,
   correctionId: string,
   authz: RecordCorrectionInput["authz"],
   /** Null when filed automatically. */
   endedBy: string | null,
-  /** The device of the person at a till waiting on this filing; null for a background pass. */
+  /** The device of the person at a till waiting on this filing; null for the Dashboard or a
+   * background pass. */
   askedAt: DeviceOrigin | null,
   expectedSplit?: readonly SplitLine[],
 ): Promise<SaleId> {
@@ -743,17 +744,12 @@ export async function fileCorrectionIn(
       recordedBy: correction.requestedBy,
     });
   const deliveryCfg = askedAt === null ? cfg : { ...cfg, origin: askedAt };
-  await deliverPartialCorrective(
-    tx,
-    deps,
-    deliveryCfg,
-    { saleId: correctiveSaleId, fullInvoice },
-    {
-      ...correction,
-      requestedBy: correction.requestedBy ?? endedBy,
-      personAsked: askedAt !== null,
-    },
-  );
+  await deliverCorrection(tx, deps, deliveryCfg, correction, {
+    saleId: correctiveSaleId,
+    fullInvoice,
+    requestedBy: correction.requestedBy ?? endedBy,
+    personAsked: askedAt !== null,
+  });
   if (
     isDeviceConfig(deliveryCfg) &&
     correction.requestedBy !== null &&
@@ -796,7 +792,7 @@ export async function fileInvoiceCorrectionNow(
 export async function closeInvoiceCorrection(
   tx: Transaction,
   deps: InvoiceCorrectionEndDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   correctionId: string,
   actor: { personId: string },
 ): Promise<InvoiceCorrectionView> {
@@ -833,7 +829,8 @@ export async function closeInvoiceCorrection(
     });
   // Refused when issuing the table's invoice is refused (`clock.unconfirmed`, say); retrying once
   // that cause clears issues it.
-  await issueAdvanceBill(tx, deps, cfg, correction.originalSaleId, actor.personId);
+  if (isDeviceConfig(cfg))
+    await issueAdvanceBill(tx, deps, cfg, correction.originalSaleId, actor.personId);
   return readInvoiceCorrection(tx, deps.backend, cfg, correctionId);
 }
 

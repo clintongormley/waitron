@@ -10,6 +10,9 @@ it("shows a single available method as text without a choice", () => {
   const root = document.createElement("div");
   render(wayLines([cash], cash.id, "en-GB"), root);
   expect(root.querySelector("p[data-way=cash]")?.textContent).toBe("Cash");
+  expect(root.querySelector("[data-way-detail]")).toBeNull();
+  render(wayLines([{ ...cash, detail: "Paid by guests" }], cash.id, "en-GB"), root);
+  expect(root.querySelector("[data-way-detail]")?.textContent).toBe("Paid by guests");
   expect(root.querySelector("wt-choice-tile")).toBeNull();
 });
 

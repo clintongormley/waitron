@@ -750,6 +750,11 @@ describe("the overpaid refund's main button names only the amount", () => {
     offer("cash", share("guest", "5.00"), share("booking", "3.00")),
     offer("outside_waitron", share("booking", "8.00")),
   );
+  const bookingsPart = over(
+    [acme],
+    offer("cash", share("booking", "8.00")),
+    offer("outside_waitron", share("booking", "8.00")),
+  );
   const cashAndCard = over(
     [guest, card],
     offer("cash", share("card", "3.00"), share("guest", "5.00")),
@@ -762,13 +767,23 @@ describe("the overpaid refund's main button names only the amount", () => {
       "two people's money",
       "",
       { payment: guest, overpaid: twoPeople },
-      ["*Cash 8 Paid by guests · Acme SL", "Outside Waitron 8 Paid by Acme SL"],
+      ["*Cash 8 Guests €5.00 · Acme SL €3.00", "Outside Waitron 8 Paid by Acme SL"],
     ],
     [
       "the guest's part of it",
       "4",
       { payment: guest, overpaid: twoPeople },
       ["*Cash 4 Paid by guests", "Outside Waitron 4 Paid by Acme SL"],
+    ],
+    [
+      "what is a booking's once the guests' extra is a tip",
+      "3",
+      {
+        payment: acme,
+        takesCash: true,
+        overpaid: { ...(bookingsPart as object), onBill: [guest, acme] } as never,
+      },
+      ["Cash 3 Paid by Acme SL", "*Outside Waitron 3 Paid by Acme SL"],
     ],
     [
       "a card alone with no drawer",
@@ -801,7 +816,7 @@ describe("the overpaid refund's main button names only the amount", () => {
         payment: guest,
         overpaid: { ...(twoPeople as object), payments: [guest, booking] } as never,
       },
-      ["*Cash 8 Paid by guests · Booking payment", "Outside Waitron 8 Booking payment"],
+      ["*Cash 8 Guests €5.00 · Booking payment €3.00", "Outside Waitron 8 Booking payment"],
     ],
   ])("offers for %s %s", async (_, typed, props, expected) => {
     const overpaid = props.overpaid && { ...props.overpaid, excess: "8.00", bill: "Bill 1" };

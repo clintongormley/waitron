@@ -1905,6 +1905,37 @@ it("shows the original and the refund above the corrected total", async () => {
   );
 });
 
+it("lists a booking payment's invoice and its correction first, outside the bill's sums", async () => {
+  const [invoice, corrective] = [detail.invoices[0]!, detail.invoices[1]!];
+  const recipient = { taxId: "B1", legalName: "Acme SL", countryCode: "ES", address: "Calle 1" };
+  const correction = { ...corrective, number: "FR/1", total: "-3.00", rungBy: null };
+  const { root } = await shownGuest({
+    invoices: [
+      { ...invoice, total: "5.00", orderAmount: "15.00" },
+      { ...corrective, total: "-8.00" },
+    ],
+    advanceInvoices: [
+      { ...invoice, number: "F/2", total: "10.00", invoiceType: "F1", recipient, rungBy: null },
+      { ...correction, undelivered: true },
+      { ...correction, number: "FR/2", total: "-1.00" },
+    ],
+  });
+  const list = [...root.querySelectorAll("section")].find(
+    (section) => section.querySelector("h3")?.textContent === "Invoices",
+  )!;
+  const lines = [...list.querySelectorAll("li")].map((li) => li.textContent!.replace(/\s+/g, " "));
+  expect(lines).toEqual([
+    expect.stringMatching(/^ Full invoice F\/2 · .* · €10\.00.*Acme SL · B1/),
+    expect.stringMatching(/^ Invoice correction FR\/1 · .* · −\u2060?€3\.00 ?Not delivered\. $/),
+    expect.stringMatching(/^ Invoice correction FR\/2 · .* · −\u2060?€1\.00 $/),
+    expect.stringContaining("A/12"),
+    expect.stringContaining("R/2"),
+  ]);
+  expect(root.querySelector("dl.balance")!.textContent!.replace(/\s/g, "")).toBe(
+    "Original€15.00Difference−\u2060€8.00",
+  );
+});
+
 const guestHeadings = (root: ShadowRoot) =>
   [...root.querySelectorAll("section:has(> dl.details) > h3")].map((h) => h.textContent);
 const guestFacts = (root: ShadowRoot) =>

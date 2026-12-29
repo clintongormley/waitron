@@ -70,6 +70,7 @@ const NOT_RECORDED = new Set([
   "fiscal.remedy_request_invalid",
   "filing_case.action_mismatch",
   "filing_case.not_found",
+  "invoice_correction.automatic_filing_failed",
   "order.payment_in_flight",
   "payment.not_found",
   "restore.record_alert_failed",

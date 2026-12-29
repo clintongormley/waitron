@@ -22,11 +22,16 @@ import {
   saleId as brandSaleId,
 } from "@waitron/shared";
 import { refusePlainRefundOfAdvance } from "./advance-taken-off.js";
-import { ownOverpaid, readBillBalance, type BillBalance } from "./bill-balance.js";
+import {
+  ownOverpaid,
+  readBillBalance,
+  refundableOverpaid,
+  type BillBalance,
+} from "./bill-balance.js";
 import type { RefundProviderFor } from "./bill-refunds.js";
 import { filedLineUnit, type StaffUnit } from "./staff-unit-names.js";
 import { cancelsAndFreeByLine, correctionTargetLines } from "./cancelled-lines.js";
-import { closedBillMoney } from "./closed-bill-money.js";
+import { advanceExcesses, closedBillMoney } from "./closed-bill-money.js";
 import { assertTakesTender, type DeviceBinding } from "./device-session.js";
 import {
   earlierPaymentHolding,
@@ -119,6 +124,8 @@ export interface GiveBackView {
     pending: boolean;
     workingOrderId: string;
     held: Decimal;
+    /** A payment with its own receipt holds some of `overpaid`. */
+    inAdvances: boolean;
     overpaid: Decimal;
     destinations: NonNullable<BillBalance["refundDestinations"]>["overpaid"];
   };
@@ -507,19 +514,22 @@ async function closedOverpaidCents(
     .where(eq(sales.id, saleId));
   if (bill?.status !== "settled") return { overpaid: 0 };
   const overpaid = Math.max(0, -((await closedBillMoney(tx, [bill.id])).get(bill.id)?.owed ?? 0));
-  if (!includeHeld || bill.source !== "business_day_close") return { overpaid };
+  if (!includeHeld) return { overpaid };
+  const inAdvances = advanceExcesses(tx, bill.id).length > 0;
+  if (bill.source !== "business_day_close" && !inAdvances) return { overpaid };
   const balance = await readBillBalance(tx, bill.id, { now: null });
-  if (!balance.dayClosed || balance.saleId !== saleId) return { overpaid };
-  const own = ownOverpaid(balance);
+  if (!(balance.dayClosed || inAdvances) || balance.saleId !== saleId) return { overpaid };
+  const pending = balance.payments.some((payment) =>
+    payment.refunds.some((refund) => refund.state === "pending"),
+  );
   return {
     overpaid,
     billExtra: {
       workingOrderId: bill.id,
-      held: centsToDecimal(decimalToCents(own) - overpaid),
-      overpaid: own,
-      pending: balance.payments.some((payment) =>
-        payment.refunds.some((refund) => refund.state === "pending"),
-      ),
+      held: centsToDecimal(decimalToCents(ownOverpaid(balance)) - overpaid),
+      inAdvances,
+      overpaid: pending ? balance.overpaid : refundableOverpaid(balance),
+      pending,
       destinations: balance.refundDestinations?.overpaid ?? [],
     },
   };

@@ -140,6 +140,7 @@ export function ordersFor(venue: BillVenue) {
         admission: testTradingAdmission(),
         clock: venue.clock,
         refundProviderFor: (name) => venue.pool.get(name),
+        invoiceEmailAvailable: () => Promise.resolve(false),
       },
       invoiceEmailAvailable: () => Promise.resolve(false),
       customerBookings: enabledCustomerBookings(ALL_MODULES),

@@ -1,3 +1,4 @@
+import type { ActingConfig } from "./acting-person.js";
 import "./errors.js";
 import { and, desc, eq, inArray, or, sql } from "drizzle-orm";
 import { correctionTargetFor, formatInvoiceNumber, latestVersionOf } from "@waitron/core";
@@ -743,7 +744,7 @@ export interface SentCorrective {
  * as the till's delivery read does. */
 export async function readSentCorrective(
   tx: Transaction,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   correction: { id: string; delivery: InvoiceCorrectionDelivery | null },
   correctiveSaleId: string,
 ): Promise<SentCorrective | null> {
@@ -761,7 +762,8 @@ export async function readSentCorrective(
   if (sale === undefined || sale.customerTaxId === null) return null;
   const status = await readInvoiceDeliveries(tx, correctiveSaleId, {
     emailAvailable: false,
-    includeInvoiceRecipientEmail: await deviceMayPrintReceipts(tx, cfg.origin.deviceId),
+    includeInvoiceRecipientEmail:
+      isDeviceConfig(cfg) && (await deviceMayPrintReceipts(tx, cfg.origin.deviceId)),
   });
   const originals = status?.history.filter((attempt) => attempt.designation === "original") ?? [];
   const delivery = originals.find((attempt) => attempt.status === "sent") ?? originals[0] ?? null;

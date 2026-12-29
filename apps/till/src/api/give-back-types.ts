@@ -64,6 +64,8 @@ export interface GiveBackView {
     pending: boolean;
     workingOrderId: string;
     held: string;
+    /** A payment with its own receipt holds some of `overpaid`. */
+    inAdvances?: boolean;
     overpaid: string;
     destinations: import("./payments-api.js").RefundDestination[];
   };

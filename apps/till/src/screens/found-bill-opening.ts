@@ -27,6 +27,7 @@ import { deliversAsFullInvoice, standsAsFullInvoice } from "./ticket-delivery.js
 import { InvoiceCorrectionSession } from "../state/invoice-correction.js";
 import { receiptPrinterOf } from "../widgets/give-back-steps.js";
 import "../widgets/give-back-dialog.js";
+import type { ReceiptRefundStatus } from "../widgets/payment-taken.js";
 import type { GiveBackCloseDetail, GiveBackFill } from "../widgets/give-back-dialog.js";
 import { GiveBackSession } from "../state/give-back.js";
 import {
@@ -362,7 +363,7 @@ export class FoundBillOpening {
     };
   }
 
-  renderGiveBack(refund: (id: string, excess: string) => void, note?: string | { error: string }) {
+  renderGiveBack(refund: (id: string, excess: string) => void, note?: ReceiptRefundStatus) {
     const open = this.host.givingBack;
     if (!open) return nothing;
     const receipt = this.host.result();

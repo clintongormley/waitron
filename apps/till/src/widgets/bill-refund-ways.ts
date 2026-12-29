@@ -62,7 +62,7 @@ export function refundChoices(
     requested,
     afterCash: chosen === "cash" ? afterCash : undefined,
     reason: (code) => cashPayoutRefusal(code) ?? codeMessage(code),
-    detail: whoseMoney(offers, payments, currentLocale(), requested),
+    detail: whoseMoney(payments, currentLocale(), requested),
   });
 }
 
@@ -78,6 +78,8 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
       busy: boolean;
       overpaid?: {
         payments: readonly P[];
+        /** Every payment on the bill, to name whose money each way gives back. */
+        onBill?: readonly P[];
         destinations?: readonly RefundDestination[];
       };
     },
@@ -154,7 +156,7 @@ export class BillRefundWays<P extends Paid = BillPaymentView> {
     const { payment, overpaid, busy } = this.host;
     return refundChoices(
       this.offers(most),
-      this.#payments,
+      overpaid?.onBill ?? this.#payments,
       this.way === "card" ? payment.id : this.way,
       busy,
       (offer) => {

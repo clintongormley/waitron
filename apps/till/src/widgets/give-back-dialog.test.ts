@@ -1617,6 +1617,20 @@ describe("Refund method", () => {
     }
   });
 
+  it.each([
+    [undefined, ["Overpaid", "", "€8.00 overpaid: €5.00 when the day closed and €3.00 since."]],
+    [true, ["Overpaid", "€8.00", ""]],
+  ])(
+    "shows the amount alone when a payment with its own receipt holds some: %s",
+    async (inAdvances, drawn) => {
+      const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "8.00", inAdvances };
+      const billExtra = { ...bill, pending: false, destinations: [] };
+      const { el } = await mount(withView({ billExtra }));
+      const row = choice(el, "extra")!;
+      expect([row.label, row.hint, text(row)]).toEqual(drawn);
+    },
+  );
+
   it("offers no extra switch while bill excess remains", async () => {
     const bill = { workingOrderId: "wo-4", held: "5.00", overpaid: "5.00" };
     const billExtra = { ...bill, pending: false, destinations: [] };

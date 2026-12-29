@@ -44,6 +44,7 @@ import {
   type InvoiceDeliveryAttempt,
   type InvoiceDeliveryStatus,
   readInvoiceDeliveries,
+  readReceiptEmailDeliveries,
   type PrinterOffer,
 } from "./invoice-delivery-status.js";
 import { readTakenOffByBox, type TakenOffByBox } from "./closed-by-box.js";
@@ -104,6 +105,8 @@ export interface OrderInvoice extends OrderInvoiceReference {
   givenBack?: true;
   rungBy: string | null;
   closedByBox?: true;
+  /** Set on a payment's correction that was not printed or emailed and is not on its way. */
+  undelivered?: true;
 }
 
 /** A receipt made a full invoice, or a full invoice moved to another customer or invoiced again
@@ -194,6 +197,8 @@ export interface OrderDetail {
   /** An open bill's pending discounts, which its lines' totals do not yet take off. */
   discounts: PendingDiscountView[];
   invoices: OrderInvoice[];
+  /** Payments' own receipts and invoices, with their corrections: apart, as `invoices` is summed. */
+  advanceInvoices?: OrderInvoice[];
   otherReissues?: OrderReissue[];
   /** Null unless the bill's receipt was made a full invoice, or its full invoice was moved to
    * another customer or invoiced again with the same customer's corrected details. */
@@ -250,6 +255,7 @@ export async function readOrderDetail(
     lines: row.kind === "bill" ? await readBillLines(tx, id) : await readSaleLines(tx, id),
     discounts: row.kind === "bill" ? off.discountsOf(id) : [],
     invoices: row.saleId === null ? [] : await readInvoices(tx, row.saleId),
+    ...(row.kind === "bill" ? await readAdvanceInvoices(tx, id) : {}),
     ...(row.saleId === null ? { reissue: null } : await readReissues(tx, row.saleId)),
     tenders: row.saleId === null ? [] : await readTenders(tx, row.saleId),
     payments: row.kind === "bill" ? await readBillPayments(tx, id, row.saleId) : [],
@@ -627,6 +633,25 @@ async function readInvoices(tx: Transaction, saleId: string): Promise<OrderInvoi
       rungBy: invoice.rungBy,
     })),
   ];
+}
+
+async function readAdvanceInvoices(tx: Transaction, billId: string) {
+  const advances = await tx
+    .select({ id: sales.id })
+    .from(billAdvances)
+    .innerJoin(sales, eq(sales.id, billAdvances.advanceSaleId))
+    .where(eq(billAdvances.workingOrderId, billId))
+    .orderBy(sales.issuedAt, sql`${sales}.rowid`);
+  const advanceInvoices: OrderInvoice[] = [];
+  for (const { id } of advances) advanceInvoices.push(...(await readInvoices(tx, id)));
+  for (const invoice of advanceInvoices) {
+    if (invoice.kind === "invoice") continue;
+    const sent = await readReceiptEmailDeliveries(tx, invoice.saleId, { emailAvailable: false });
+    const late = sent.history.some((attempt) => attempt.lateSuccess);
+    if (sent.current?.status === "failed" && !sent.originalCompleted && !late)
+      invoice.undelivered = true;
+  }
+  return advances.length ? { advanceInvoices } : {};
 }
 
 async function readReissues(tx: Transaction, saleId: string) {

@@ -6,7 +6,12 @@ import "@waitron/ui/src/components/wt-step-sheet.js";
 import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance } from "../api/payments-api.js";
 import { codeMessage } from "../i18n/codes.js";
-import { billNumberLabel, overpaidOf, reservedOf } from "../state/bill-state.js";
+import {
+  billNumberLabel,
+  overpaidOf,
+  refundableOverpaid,
+  reservedOf,
+} from "../state/bill-state.js";
 import { liveRefundPayments } from "../screens/till-bill-refund.js";
 import { currentLocale, fill, t } from "../i18n/t.js";
 import {
@@ -71,6 +76,7 @@ interface OverpaidBlock {
   waiting: boolean;
   status: string;
   refund?: () => void;
+  refundable?: string | null;
   keep?: () => void;
 }
 
@@ -83,6 +89,7 @@ export function overpaidSettlementBlock(
     ${
       block.refund || block.keep
         ? overpaidActions(block.excess, {
+            displayAmount: block.refundable,
             busy: block.busy,
             onGiveBack: block.refund,
             onKeepAsTip: block.keep,
@@ -133,6 +140,7 @@ export function finishOverpaidBlocks(
         waiting: waiting !== "",
         busy: options.disabled || waiting !== "",
         refund: refund ? options.ask(id, excess, "refund") : undefined,
+        refundable: refundableOverpaid(balance ?? null),
         keep:
           refund && options.takesPayment && excessCanBeTip(balance!, excess)
             ? options.ask(id, excess, "keep")

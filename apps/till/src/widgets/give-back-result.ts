@@ -6,6 +6,7 @@ import {
   subtractDecimal,
   sumDecimals,
 } from "@waitron/shared";
+import { payerAmounts } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-amount-block.js";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-form-actions.js";
@@ -62,7 +63,7 @@ export interface RefundEnding {
   mark: boolean;
   heading: string;
   /** Detail lines in the normal text colour, then the muted ones. */
-  now: string[];
+  now: (string | TemplateResult)[];
   details: (string | TemplateResult | symbol)[];
 }
 
@@ -136,6 +137,18 @@ export const cashToHandOver = (amount: string, replayed = false) =>
   fill(t(replayed ? "give_back.uw_cash_check" : "give_back.uw_cash_given"), {
     amount: money(amount),
   });
+
+/** Names no single customer when `parts` belong to more than one payer: it lists what each gets. */
+export function cashForPayers(
+  parts: Parameters<typeof payerAmounts>[0],
+  replayed: boolean,
+): RefundEnding["now"] {
+  const amount = sumOf(parts.map((part) => part.amount));
+  const names = payerAmounts(parts, currentLocale());
+  if (!names) return [cashToHandOver(amount, replayed)];
+  const give = fill(t("give_back.cash_given"), { amount: money(amount) });
+  return [replayed ? cashToHandOver(amount, true) : give, names];
+}
 
 export function cancellationLines(left: string, returned?: string) {
   const lines = [t("counter.collection_cancelled")];

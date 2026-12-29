@@ -51,6 +51,18 @@ it.each([
 });
 
 it.each([
+  ["en-GB", "Guests", "Give {amount} in cash."],
+  ["es-ES", "Comensales", "Da {amount} en efectivo."],
+  ["ca-ES", "Comensals", "Dona {amount} en efectiu."],
+  ["ca-ES-valencia", "Comensals", "Dona {amount} en efectiu."],
+  ["gl-ES", "Comensais", "Entrega {amount} en efectivo."],
+  ["eu-ES", "Mahaikideak", "Eman {amount} eskudirutan."],
+])("names two payers' money and tells staff to give it in %s", (locale, guests, give) => {
+  expect(t("refund_payout.guests", locale)).toBe(guests);
+  expect(t("give_back.cash_given", locale)).toBe(give);
+});
+
+it.each([
   [
     "en-GB",
     "Record {amount} refunded",

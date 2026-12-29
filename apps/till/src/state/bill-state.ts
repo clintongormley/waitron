@@ -1,5 +1,5 @@
 import { overpaidOf, reservedOf } from "@waitron/ui";
-export { overpaidOf, reservedOf } from "@waitron/ui";
+export { overpaidOf, refundableOverpaid, reservedOf } from "@waitron/ui";
 import type { HeldOrder } from "../api/orders-api.js";
 import {
   MONEY_SCALE,
@@ -65,8 +65,8 @@ export function awaitsReceipt(status: PartyBill["status"], issued: string | unde
   return status === "open" || (status === "placed" && issued === undefined);
 }
 
-/** All a listed bill is overpaid, its advances' part too, or null: what a screen shows, while what it
- * offers to give back or keep is {@link overpaidOf}. */
+/** All a listed bill is overpaid, its advances' part too, or null: what a screen shows, while
+ * Refund offers {@link refundableOverpaid} and Keep as tip {@link overpaidOf}. */
 export function wholeOverpaidOf(bill: Pick<PartyBill, "overpaid" | "wholeOverpaid">) {
   return bill.wholeOverpaid ?? overpaidOf(bill);
 }

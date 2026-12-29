@@ -164,6 +164,7 @@ export const basqueRefunds = {
   "give_back.cancellation_number": "Baliogabetze-faktura · {number}",
   "give_back.uw_back": "Orain arte itzulitakoa: {back} / {gross}.",
   "give_back.uw_cash_given": "Eman bezeroari {amount} eskudirutan.",
+  "give_back.cash_given": "Eman {amount} eskudirutan.",
   "give_back.uw_cash_check": "Egiaztatu bezeroak {amount} eskudirutan jaso duela.",
   "give_back.uw_no_cash": "Gailu honek ezin du eskudirutan itzulketarik egin.",
   "give_back.uw_card_unread": "Ezin izan da txartelaren ordainketa irakurri. Ez da ezer bidali.",

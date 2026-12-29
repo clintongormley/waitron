@@ -253,33 +253,60 @@ const closedReopening = (c: SQL, back: SQL) =>
   sql`(${back}.sale_id is not null
     or exists (select 1 from bill_reopenings br where br.corrective_sale_id = ${c}.id))`;
 
-/** What each of the settled bill `bill`'s advances holds, in cents, over what the bill's sale `sale`
- * and the corrections its reopenings filed take off for it, added up; a deduction reversed outside a
- * reopening still counts, as in {@link owedCentsSql}. A booking's payment counts for no more than
- * the bill took of it. */
-export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
-  return sql`coalesce((select sum(max(0, min(
+/** What the advance `av`, paid by `ap`, is for in cents over what the settled bill's sale `sale` and
+ * the corrections its reopenings filed take off for it; a deduction reversed outside a reopening
+ * still counts, as in {@link owedCentsSql}. A booking's payment counts for no more than the bill took
+ * of it. `less` is what the advance no longer holds although its receipts still say it does. */
+function overBillSql(sale: SQL, less: SQL): SQL {
+  return sql`max(0, min(
           av.total + coalesce((select sum(ac.total) from sales ac
-            where ${correctivesOf(sql`ac`, sql`av.id`)}), 0),
+            where ${correctivesOf(sql`ac`, sql`av.id`)}), 0) - ${less},
           case when ap.method = 'booking_advance' then ap.applied else av.total end)
         + coalesce((select sum(dl.line_gross) from sale_lines dl
           cross join sales dc on dc.id = dl.sale_id
           left join returned_sale_bills db on db.sale_id = dc.id
           where dl.deducts_sale_id = av.id and (dc.id = ${sale} or (${correctivesOf(sql`dc`, sale)}
-            and ${closedReopening(sql`dc`, sql`db`)}))), 0)))
+            and ${closedReopening(sql`dc`, sql`db`)}))), 0))`;
+}
+
+/** What the advance `av` has given back toward its own corrections not filed, in cents. */
+const unfiledBackSql = sql`coalesce((select sum(ur.applied_amount) from invoice_corrections uc
+            join invoice_correction_refunds ul on ul.invoice_correction_id = uc.id
+            join refunds ur on ur.id = ul.tender_refund_id
+            where uc.original_sale_id = av.id and uc.state <> 'filed' and +ur.state = 'completed'), 0)`;
+
+/** The money each of the settled bill `bill`'s advances holds over it ({@link overBillSql}), added up. */
+export function advanceExcessCentsSql(sale: SQL, bill: SQL): SQL {
+  return sql`coalesce((select sum(${overBillSql(sale, unfiledBackSql)})
         from bill_payments ap join bill_advances ba on ba.bill_payment_id = ap.id
         join sales av on av.id = ba.advance_sale_id where ap.working_order_id = ${bill}), 0)`;
 }
 
-/** What the settled bill `billId`'s advances hold over it ({@link advanceExcessCentsSql}); 0 for a
- * bill not settled. */
-export function advanceExcessCents(tx: Transaction, billId: string): number {
-  const row = tx.get<{ excess: number }>(sql`
-    select ${advanceExcessCentsSql(sql`s.id`, sql`wo.id`)} as excess
-    from working_orders wo left join sales s on s.working_order_id = wo.id
-    where wo.id = ${billId} and wo.status = 'settled'`);
-  return row?.excess ?? 0;
+/** What one of a settled bill's advances has over the bill, in cents: the money it holds (`held`), and
+ * what its receipts say (`declared`), which is more while a refund's correction is not filed. */
+export interface AdvanceExcess {
+  paymentId: string;
+  held: number;
+  declared: number;
 }
+
+/** Each {@link AdvanceExcess} of the bill `billId`; none for a bill not settled. */
+export function advanceExcesses(tx: Transaction, billId: string): AdvanceExcess[] {
+  return tx
+    .all<AdvanceExcess>(
+      sql`
+    select ap.id as "paymentId", ${overBillSql(sql`s.id`, unfiledBackSql)} as held,
+      ${overBillSql(sql`s.id`, sql`0`)} as declared
+    from working_orders wo left join sales s on s.working_order_id = wo.id
+    join bill_payments ap on ap.working_order_id = wo.id
+    join bill_advances ba on ba.bill_payment_id = ap.id join sales av on av.id = ba.advance_sale_id
+    where wo.id = ${billId} and wo.status = 'settled'`,
+    )
+    .filter(({ declared }) => declared > 0);
+}
+
+export const heldInAdvances = (excesses: readonly AdvanceExcess[]) =>
+  excesses.reduce((sum, { held }) => sum + held, 0);
 
 /** All the settled bill `bill` is overpaid, in cents: its own payments' part and its advances'. */
 export const wholeOverpaidSql = (sale: SQL, bill: SQL) =>

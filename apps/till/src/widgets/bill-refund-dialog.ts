@@ -261,6 +261,7 @@ export class TillBillRefundDialog extends LitElement {
     excess: string;
     bill: string;
     payments: readonly BillPaymentView[];
+    onBill?: readonly BillPaymentView[];
     destinations?: readonly RefundDestination[];
     excessOnly?: boolean;
   };

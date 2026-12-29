@@ -1,6 +1,8 @@
 import type { Transaction } from "@waitron/db";
 import type { Authorization } from "@waitron/identity";
-import { decimalToCents, type Decimal, type SaleId } from "@waitron/shared";
+import { AppError, decimalToCents, type Decimal, type SaleId } from "@waitron/shared";
+import type { ActingConfig } from "./acting-person.js";
+import { emergencyRefundTenders } from "./closed-bill-money.js";
 import {
   correctionSelection,
   openCorrectionOf,
@@ -14,21 +16,23 @@ import {
   type InvoiceCorrectionDeps,
 } from "./invoice-corrections.js";
 import { fingerprint } from "./parties.js";
-import type { DeviceRequestConfig } from "./trading-context.js";
+import "./errors.js";
 
 /**
- * The open correction that a refund of `ask.gross` on the advance `saleId` of a reopened bill, or
- * of one being taken off, goes toward, checked for that refund: the advance's own when it has one,
- * else a new one. The opening checks run over all the money it will have given back.
+ * The open correction that a refund of `ask.gross` on the advance `saleId` of a reopened or closed
+ * bill, or of one being taken off, goes toward, checked for that refund: the advance's own when it
+ * has one, else a new one. The opening checks run over all the money it will have given back.
  */
 export async function openReopenedAdvanceCorrection(
   tx: Transaction,
   deps: InvoiceCorrectionDeps,
-  cfg: DeviceRequestConfig,
+  cfg: ActingConfig,
   saleId: SaleId,
   ask: { submissionId: string; gross: Decimal; reason: string },
   actor: { personId: string; authorization: Authorization },
 ): Promise<CorrectionRead> {
+  const [tenderId] = emergencyRefundTenders(tx, [saleId]);
+  if (tenderId !== undefined) throw new AppError("tender.refunded_on_another_box", { tenderId });
   const reading = deps.clock.now();
   const left = decimalToCents(ask.gross);
   const openId = await openCorrectionOf(tx, saleId);

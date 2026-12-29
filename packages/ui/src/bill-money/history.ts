@@ -14,6 +14,7 @@ import {
   type BillMoneyBalance,
   type BillMoneyPayment,
 } from "./balance.js";
+import { bookingPayment } from "./whose-money.js";
 
 export const PAYMENT_METHODS = {
   cash: "tender.cash",
@@ -51,6 +52,7 @@ export interface HistoryPayment extends BillMoneyPayment {
 }
 
 export type DisplayPayment = Omit<HistoryPayment, "refunds"> & {
+  payer?: string;
   refunds: readonly Omit<HistoryRefund, "id">[];
 };
 
@@ -65,6 +67,8 @@ export function paymentHistory<P extends DisplayPayment>(
     refundNote?: (refund: P["refunds"][number], keptTipOnly: boolean) => string;
     refund: (payment: P, refund: P["refunds"][number], row: TemplateResult) => TemplateResult;
   },
+  /** False on a page guests see, which never says who paid. */
+  namesPayers = true,
 ) {
   const words = billMoneyWords(locale);
   const t = (key: keyof typeof words) => words[key];
@@ -162,7 +166,12 @@ export function paymentHistory<P extends DisplayPayment>(
             : t(kept ? "find_page.tip_card" : "find_page.history_card");
       const completed = refund.state === "completed";
       const waiting = refund.state === "pending";
-      const note = host?.refundNote?.(refund, Boolean(kept));
+      const note = [
+        namesPayers && bookingPayment(balance.payments, payment, locale),
+        host?.refundNote?.(refund, Boolean(kept)),
+      ]
+        .filter(Boolean)
+        .join("\n");
       const summary = completed
         ? entry(
             at,

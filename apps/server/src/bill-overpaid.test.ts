@@ -1003,7 +1003,7 @@ describe("A1515 a bill left owing less than it was paid", () => {
         backend: venue.backend,
         cfg: venue.cfg,
         tradingContext: venue.cfg,
-        money: { admission, clock: venue.clock },
+        money: { admission, clock: venue.clock, invoiceEmailAvailable: async () => false },
         invoiceEmailAvailable: async () => false,
       },
       () => {},

@@ -393,7 +393,7 @@ If the tip was €3 in cash and €2 by card, you can refund up to €5 in cash 
 A cash refund needs **Give cash refunds** or the PIN of someone who has it, even on the same day. So does **Outside Waitron**, for a tip you send back yourself.
 The original tip and the refund both stay in the history.
 
-Open an **Overpaid** row to refund the extra or keep it all as a tip.
+Open an **Overpaid** row to refund the extra or keep it as a tip. **Refund** also covers payments with their own receipt or invoice, such as a booking's, and the corrected document is printed or emailed, or listed under **Alerts** when it can be neither; keeping a tip covers only the rest. To give the whole amount back to the booking's customer, choose **Reopen bill** before you press **Refund**.
 
 If the list fails to load, choose **Try again**. Your search and date choice stay in place.
 
@@ -797,8 +797,10 @@ If Waitron says the items on the receipt or invoice are missing, it cannot recor
 
 On a table's receipt that took off payments with their own receipt or invoice, **Refund** can also
 refund what those payments hold, after the receipt's own payments. Their receipts or invoices are then
-filed at zero, and the table's receipt is restated without them. If a booking's payment also paid part
-of the bill, **Refund** offers only the receipt's own payments.
+filed at zero, and the table's receipt is restated without them. If a booking's payment also paid
+part of the bill, **Dishes** and **An amount** refund only the receipt's own payments. **Overpaid**
+also refunds the booking's part of the extra, and corrects the booking's receipt or invoice by that
+amount only.
 
 When a guest, or a company for its booking, has paid part of a bill with a receipt or invoice of
 their own, you can still refund that payment after the bill is printed, as long as the bill is not
@@ -2424,8 +2426,9 @@ paid, choose **Refund** beside the payment in **Pay**: it opens the payment's ow
 table** to take off the dishes that never came ([Finish a paid table with food still to
 come](table-service.md#finish-paid-table)), and refund the extra. In cash, money the guests paid
 themselves goes back first. On a reopened bill, **Outside Waitron** refunds what was paid for the
-booking while any of it is left. When the choices would refund different people's money, each one says
-whose, for example **Paid by Acme SL**.
+booking while any of it is left. On a closed bill, it refunds the booking's part of the extra first,
+then the guests'. When the bill also holds the guests' money, each choice says whose money it
+refunds, for example **Paid by Acme SL** or **Guests €5.00 · Acme SL €3.00**.
 
 When several companies' payments are on the bill, Waitron chooses which to refund. To choose yourself,
 open **View payments** and choose **Refund** beside that company's payment.

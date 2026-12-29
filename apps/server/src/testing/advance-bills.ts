@@ -190,6 +190,7 @@ export function advanceBills(current: () => AdvanceVenue) {
     billId: string,
     amount: string,
     entry: "manual" | "reader" = "manual",
+    invoice?: object | false,
   ): Promise<string> {
     const earlier = await advancesOf(billId);
     const paid = await cash(billId, amount, {
@@ -197,6 +198,7 @@ export function advanceBills(current: () => AdvanceVenue) {
       method: "card",
       entry,
       tendered: undefined,
+      ...(invoice && { invoice }),
     });
     expect(paid.status, JSON.stringify(paid.json)).toBe(200);
     return (await advancesOf(billId)).find((id) => !earlier.includes(id))!;

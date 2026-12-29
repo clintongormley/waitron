@@ -88,6 +88,9 @@ but prints it at the till that asked. When nothing was queued there, that till s
 rather than what is wrong with its own printer, and the opening till, if it reads the correction, names its own
 receipt printer's fault, when it has one, for a print never sent to it. The box does not record which till a
 filing's receipt was for.
+When a document can be neither printed nor emailed and the write of its "not delivered" record also fails, the
+filing stands, only the box's log says so, no alert is raised, and the order lists the document without "Not
+delivered." (run with that write refused, for the correction of a ticket and of a full invoice; `recordReceiptUndelivered`, `sendFiledCorrective`; A2546's review, 29 December 2026).
 Trace every issuing path and close each gap. Left open by A2011 parts 1, 2, 3a, 3b, 3f, 3l and 3m.
 
 ## Structured B2B invoices before the applicable 2027 or 2028 date
@@ -237,8 +240,8 @@ For an earlier payment, it adds cash if the drawer has no saved count or if the 
 recount or finish in drawer sequence falls before that business day ([payment place](../superpowers/plans/2026-12-27-a2402-payment-place.md)).
 On the night staff take it off the bill in Pay (`POST
 /api/working-orders/:id/booking-payments`, a received bill payment of method `booking_advance` that
-moves no money). A take-off is final, but until that bill is paid, or once it is reopened, part of
-the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
+moves no money). A take-off is final, but until that bill is paid, once it is reopened, or, for
+what it holds over the bill, once it is closed, part of the payment can go back, in cash or outside Waitron: the payment's own document is corrected to what is left of it, and
 the bill takes off that amount
 ([A2395 plan](../superpowers/plans/2026-12-25-c-a2395-booking-refund.md)). When
 the meal comes to less, the bill's invoice comes to what the guests themselves paid on it, and either a `sale.rectify` holder keeps the
@@ -1410,6 +1413,11 @@ refused (`sale.correction_breakdown_invalid`)._
 - _**One unpaid bill reopened on both boxes, without A2397's Cancel bill too (A2483; run, 28 December 2026).** Staff
   record a printed 30.00 bill as unpaid. After an emergency switch **Reopen bill** credits its receipt on this box,
   though the old box had already credited it after the last copy: 30.00, −30.00, −30.00 once its records are back._
+- _**A booking's payment refunded on both boxes around an emergency switch (A2546).** A closed bill of 7.00 is
+  3.00 over in a booking's payment. The old box gives the 3.00 back, and the new box, which has not seen that
+  refund, gives it back again: 4.00 is held and filed for a 7.00 meal, and the venue has lost 3.00. When the new
+  box does see the old box's refund, it gives back nothing more of that payment, and what is left of it stays on
+  the Overpaid bills list until **Keep as tip** covers the whole extra._
 - _**Which day the correction counts on.** Sales & takings counts it on the day staff reopened the bill. When the
   box itself reopens a printed or paid bill at the day close, to take off a dish never sent, it counts on the day of the
   bill's receipt (A2397; the watcher, 27 December), so both are on one day. In either case the
@@ -1422,9 +1430,9 @@ refused (`sale.correction_breakdown_invalid`)._
 - _**A bill that comes to less than its advances closes at the day close**, reopened or not: its receipt
   and corrections come to 0.00, the advances taking off no more than the meal
   ([A2397](../superpowers/plans/2026-12-25-a2397-day-end-closes-every-bill.md)). The advance's own receipt
-  stays as it is until money goes back. The rest is on the Overpaid bills list, where **Keep as tip** is
-  refused for it and **Refund** needs the bill reopened first, until A2397's pull request 3a offers both
-  for the whole extra (owner, 26 December 2026, 13:18). An advance cut to nothing can be taken
+  stays as it is until money goes back. The rest is on the Overpaid bills list. **Refund** there gives it
+  back and corrects the advance's receipt (A2546). Still to build: **Keep as tip**, refused for it, is to
+  cover the whole extra too (owner, 26 December 2026, 13:18). An advance cut to nothing can be taken
   off again: whole at any close, and in part only by the day close, where the bill then comes to exactly
   0.00. Not every bill of a few cents closes: four Sides discounted to 0.16 in all, with an advance of 0.08,
   reopened and cut by 0.12, stay open every night (`sale.correction_breakdown_invalid`)._

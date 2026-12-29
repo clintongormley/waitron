@@ -2,8 +2,10 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { userEvent } from "vitest/browser";
 import { render } from "lit";
 import { decimal, formatMoney } from "@waitron/shared";
+import type { PartyBill } from "../api/floor-api.js";
 import type { BillBalance, BillRefundView } from "../api/payments-api.js";
 import { currentLocale, setLocale } from "../i18n/t.js";
+import { finishOverpaidBlocks, overpaidSettlementBlock } from "../widgets/finish-overpaid-sheet.js";
 import { beingPaidNotice, billOrderTotals } from "./bill-money-notice.js";
 import {
   holdPressClock,
@@ -95,6 +97,24 @@ describe("bill money notices", () => {
     overpaid({ balance: balance({ ...closed, overpaid: "20.00", overpaidInAdvances: "20.00" }) });
     expect(text(host.querySelector("dl"))).toContain("Overpaid €20.00");
     expect(host.querySelector("[data-keep-as-tip]")).toBeNull();
+  });
+
+  it("refunds a closed bill's whole extra and keeps only what its advances do not hold", () => {
+    const cash = { method: "cash", maximum: "8.00", available: true, reason: null } as const;
+    const closed = balance({
+      ...{ status: "settled", overpaid: "8.00", overpaidInAdvances: "3.00" },
+      refundDestinations: { overpaid: [{ ...cash, paymentId: card("15.00").id }], keptTip: [] },
+    });
+    const buttons = () => [...host.querySelectorAll("wt-button")].map(text).slice(0, 2);
+    const asked = overpaid({ balance: closed });
+    expect(buttons()).toEqual(["Refund €8.00", "Keep €5.00 as tip"]);
+    host.querySelectorAll<HTMLElement>("wt-button").forEach((button) => button.click());
+    expect(asked.slice(0, 2)).toEqual(["give back 8.00", "keep 5.00 as tip"]);
+    const options = { takesPayment: true, disabled: false, ask: () => () => {} };
+    const bill = { workingOrderId: "wo-4", billNumber: 1 } as PartyBill;
+    const { blocks } = finishOverpaidBlocks([bill], new Map([["wo-4", closed]]), options);
+    render(overpaidSettlementBlock(blocks[0]!), host);
+    expect(buttons()).toEqual(["Refund €8.00", "Keep €5.00 as tip"]);
   });
 
   it("shows earlier goodwill above net Paid on a reopened table", () => {

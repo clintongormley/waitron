@@ -58,8 +58,9 @@ read does count.
 A reopened bill can come to less than an advance on it, and is then listed. Refund clears it, and
 offers the advance when the other payments cannot cover the extra (`refundDestinations`,
 `apps/server/src/bill-balance.ts`). Keep as tip is refused (`bill.below_advances`) while part of the
-extra lies in the advance. The day close closes such a bill (A2397); the advance's part then needs
-the bill reopened before a refund.
+extra lies in the advance. The day close closes such a bill (A2397), and Refund on the closed bill
+then covers the advance's part too (A2546). Still to build: Keep as tip for the whole extra (owner,
+26 December 2026, 13:18).
 [Design](../superpowers/specs/2026-12-02-overpaid-bills-simpler-design.md);
 [earlier design](../superpowers/specs/2026-11-24-overpaid-open-bills-design.md).
 

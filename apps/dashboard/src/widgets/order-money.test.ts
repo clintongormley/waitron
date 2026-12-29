@@ -2,8 +2,10 @@ import { EMPTY_REQUIRED } from "@waitron/ui";
 import { billMoneyWords } from "@waitron/ui/src/i18n/bill-money-strings.js";
 import { render } from "lit";
 import { expect, it } from "vitest";
-import { cardFields } from "./order-money.js";
+import { cardFields, history } from "./order-money.js";
 import { setLocale } from "../i18n/t.js";
+import type { OrderMoney } from "../api/orders-api.js";
+import { paidOrder } from "./order-detail-dialog.test-fixture.js";
 
 const first = { method: "card", paymentId: "a", maximum: "8.00", available: true } as const;
 const second = { ...first, paymentId: "b", maximum: "1.00" };
@@ -166,3 +168,34 @@ it("names the guests' money when the bill holds a booking's payment", () => {
     [...root.querySelectorAll("wt-choice-tile")].map((tile) => tile.textContent?.trim()),
   ).toEqual(["Paid by guests", "Paid by guests", "Paid by guests"]);
 });
+
+it.each([
+  ["Acme SL", true, /^Booking payment · Acme SL\nBar drawer\n/],
+  [undefined, true, /^Booking payment\nBar drawer\n/],
+  ["Acme SL", false, /^Bar drawer\n/],
+])(
+  "says first whose booking's payment went back: %s, a guest paid too: %s",
+  (payer, both, words) => {
+    setLocale("en");
+    const at = "2026-12-28T20:01:00Z";
+    const { balance } = paidOrder();
+    const drawer = { name: "Bar", opening: "done" };
+    const refund = { state: "completed", method: "cash", appliedAmount: "3.00", tipAmount: "0.00" };
+    const refunds = [{ ...refund, id: "r", drawer, createdAt: at, completedAt: at }];
+    const guest = { ...balance.payments[0]!, method: "cash", refunds };
+    const booking = { ...guest, id: "q", method: "booking_advance", payer };
+    const root = document.createElement("div");
+    render(
+      history({
+        ...balance,
+        payments: both ? [guest, booking] : [booking],
+      } as unknown as OrderMoney),
+      root,
+    );
+    const rows = [...root.querySelectorAll("wt-menu-row")]
+      .filter((row) => row.label === "Refunded in cash")
+      .map((row) => row.description);
+    expect(rows.pop()).toMatch(words);
+    expect(rows).toEqual(both ? [expect.stringMatching(/^Bar drawer\n/)] : []);
+  },
+);

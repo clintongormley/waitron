@@ -38,6 +38,7 @@ import {
 import {
   overpaidOf,
   owing,
+  refundableOverpaid,
   refundNeedsApproval,
   refusedRight,
   type RefundRight,
@@ -62,6 +63,7 @@ import {
   refundApproval,
   refundParts,
   refundReceiptOf,
+  repaidParts,
   refundReceiptRequest,
   rereadAfterRefusal,
   stillUnanswered,
@@ -109,7 +111,7 @@ export function liveRefundRefusal(balance: BillBalance) {
 
 /** What the bill is paid over, but never more than `most`. */
 function excessUpTo(balance: BillBalance | null, most: string | undefined): string | null {
-  const excess = overpaidOf(balance);
+  const excess = refundableOverpaid(balance);
   if (excess === null || most === undefined) return excess;
   return compareDecimal(decimal(excess), decimal(most)) <= 0 ? excess : most;
 }
@@ -186,7 +188,7 @@ export function directBillRefund(
   if (refusal !== null) return { error: "sale.error" };
   if (balance.payments.some(({ refunds }) => refunds.some(({ state }) => state === "pending")))
     return { error: { code: "bill.refund_in_progress" } };
-  if (overpaidOf(balance) === null) return { error: { code: "bill.not_overpaid" } };
+  if (refundableOverpaid(balance) === null) return { error: { code: "bill.not_overpaid" } };
   const payments = liveRefundPayments(balance);
   const source = balance.refundDestinations?.overpaid.find(
     (offer) => offer.available && offer.paymentId,
@@ -250,6 +252,7 @@ export function renderBillRefunding(view: {
   const overpaid = open.live
     ? {
         payments: liveRefundPayments(open.live.balance),
+        onBill: open.live.balance.payments,
         destinations: offers?.length ? offers : undefined,
         excess: excess ?? "0.00",
       }
@@ -782,7 +785,15 @@ export class BillRefunds {
           payment: parts[1]!.payment,
           suggested: remaining,
           asked: { ...parts[1]!.request, appliedAmount: remaining },
-          live: { ...now.live!, balance: result.balance, cashReturned: returned },
+          live: {
+            ...now.live!,
+            balance: result.balance,
+            cashReturned: returned,
+            repaid: [
+              ...(now.live!.repaid ?? []),
+              { payment: part.payment, amount: result.refund.appliedAmount },
+            ],
+          },
         };
       }
     });
@@ -890,6 +901,8 @@ export class BillRefunds {
     if (split) refunded.amount = open.asked!.appliedAmount;
     if (refunded.method === "cash" && returned !== "0.00" && refunded.state === "completed")
       refunded.amount = moneyPlus(returned, refunded.amount);
+    if (refunded.state === "completed")
+      refunded.repaid = [...(open.live?.repaid ?? []), ...repaidParts(open)];
     const did = refundedText(refunded);
     const unsent = () => undeliveredDocument(open, prior, delivered, did, this.app, this.actions);
     const current = open.live?.current ?? paying?.openingRefund;

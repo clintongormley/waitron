@@ -389,7 +389,7 @@ Si la propina era de 3 € en efectiu i 2 € amb targeta, pots retornar fins a 
 Per a retornar efectiu necessites **Fes devolucions en efectiu** o el PIN d’algú que tinga este permís,
 fins i tot el mateix dia. També per a **Fora de Waitron**, si envies tu la propina. L’historial conserva tant la propina com la devolució.
 
-Obri una fila **Pagat de més** per a retornar l’import sobrant o deixar-lo tot de propina.
+Obri una fila **Pagat de més** per a retornar l’import sobrant o deixar-lo de propina. **Retorna** també inclou els pagaments amb tiquet o factura propis, com el d’una reserva, i el document corregit s’imprimix o s’envia per correu, o apareix en **Avisos** quan no es pot fer cap de les dues coses; com a propina només es pot conservar la resta. Per a retornar tot l’import al client de la reserva, tria **Reobri el compte** abans de prémer **Retorna**.
 
 Si la llista no es carrega, tria **Torna-ho a provar**. La busca i les dates triades es mantenen.
 
@@ -807,9 +807,10 @@ Si Waitron indica que falten els articles del tiquet o de la factura, no pot reg
 
 En el tiquet d’una taula que va descomptar pagaments amb tiquet o factura propis, **Devolució** també
 pot retornar el que tenen eixos pagaments, després dels pagaments propis del tiquet. Els seus tiquets o
-factures es registren aleshores a zero, i el tiquet de la taula es rectifica sense ells. Si el pagament
-d’una reserva també ha pagat part del compte, **Devolució** només oferix els pagaments propis del
-tiquet.
+factures es registren aleshores a zero, i el tiquet de la taula es rectifica sense ells. Si el
+pagament d’una reserva també ha pagat part del compte, **Plats** i **Un import** només retornen els
+pagaments propis del tiquet. **Pagat de més** també retorna la part de la reserva en l’import pagat
+de més, i rectifica el tiquet o la factura de la reserva només per este import.
 
 Quan un client, o una empresa per la seua reserva, ha pagat part del compte amb un tiquet o factura
 propis, encara pots retornar eixe pagament després d’imprimir el compte, sempre que el compte no
@@ -2587,8 +2588,10 @@ tiquet](table-service.md#give-money-back)). Si el compte ja està pagat, fes ser
 taula** per a llevar els plats que no han arribat ([Tanca una taula pagada amb plats
 pendents](table-service.md#finish-paid-table)) i retorna l’import de més. En efectiu, els diners que
 han pagat els mateixos comensals es retornen primer. En un compte reobert, **Fora de Waitron**
-retorna el que es va pagar per la reserva mentre en quede. Quan les opcions retornarien diners de
-persones diferents, cada una diu de qui són, per exemple **Pagat per Acme SL**.
+retorna el que es va pagar per la reserva mentre en quede. En un compte tancat, retorna primer la
+part de la reserva en l’import pagat de més i després la dels comensals. Si el compte també té
+diners dels comensals, cada opció diu de qui són, per exemple **Pagat per Acme SL** o **Comensals
+5,00 € · Acme SL 3,00 €**.
 
 Si en el compte hi ha pagaments de diverses empreses, Waitron tria quin es retorna. Per a triar-lo tu,
 obri **Mostra els pagaments** i tria **Fes una devolució** al costat del pagament d’eixa empresa.

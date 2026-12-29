@@ -143,7 +143,7 @@ export type GiveBackCloseDetail = { destination: "find-bill" };
 export class TillGiveBackDialog extends LitElement {
   static override styles = [baseStyles, typedAmountEntryStyles, giveBackDialogStyles];
   @query("wt-dialog") private refundDialog?: WtDialog;
-  @property({ attribute: false }) billStatus?: string | { error: string };
+  @property({ attribute: false }) billStatus?: import("./payment-taken.js").ReceiptRefundStatus;
   @property({ attribute: false }) refundBill!: (id: string, excess: string) => void;
   @property({ attribute: false }) api!: GiveBackApi;
   @property({ attribute: false }) session!: GiveBackSession;
