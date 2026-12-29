@@ -262,6 +262,10 @@ it("makes the live restaurant after one press, and answers the press first", LON
   });
   await served(async () => {
     expect(await read(owner)).toEqual(IDLE);
+    const issued = await clockPost(owner, "challenge");
+    expect(issued.status).toBe(200);
+    const { challengeId } = issued.body as { challengeId: string };
+    const setClock = vi.fn(async () => {});
     const both = await Promise.all([1, 2].map(() => box.answer(PATH, pressed(owner))));
     expect(both.sort((a, b) => a.status - b.status)).toEqual([
       { status: 202, body: { status: "running", step: "checking", shutdown: { phase: "idle" } } },
@@ -274,10 +278,21 @@ it("makes the live restaurant after one press, and answers the press first", LON
     const looked = held.looks - looks;
     const { length } = held.asks;
     const challenge = await clockPost(owner, "challenge");
+    held.setting = setClock;
+    held.offline = true;
+    const set = await clockPost(owner, "set", {
+      challengeId,
+      instantMs: clock.wall() + 45_000,
+      confirmed: true,
+    });
+    held.setting = undefined;
+    held.offline = false;
     const pages = [await page(owner)];
     const asked = held.asks.slice(length);
     const firstLook = held.asks.slice(0, length);
     release(); // Before the checks: the server cannot close while a run is held.
+    expect(set).toEqual(running);
+    expect(setClock).not.toHaveBeenCalled();
     expect(challenge).toEqual(running);
     expect(again).toEqual(running);
     expect(looks).toBeGreaterThan(0);

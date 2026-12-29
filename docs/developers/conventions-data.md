@@ -7031,8 +7031,8 @@ confirm the time again. Preparation raises its own alert. The server keeps a cop
 `go-live/setup-clock-step.json` across restarts and copies it into the live build without
 Preparation’s history id. A failed note write is retried at the next set or press. A restart
 before it is written loses the copy. Pressing Cancel during shutdown removes the copy.
-If the clock moves by over a second and the host cannot verify the change, Preparation waits
-for confirmation again, even if the internet confirmed its start.
+If the clock moves by over a second and the host cannot verify the change, Preparation’s
+start counts as unconfirmed again. Practice sales continue.
 See “takes this device’s time”
 and the “Go live clock” cases in
 `apps/server/src/go-live-api.boot.test.ts` and the refusal without confirmation in
