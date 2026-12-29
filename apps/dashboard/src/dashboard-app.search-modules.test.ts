@@ -1318,24 +1318,41 @@ it.each([
     const minutes = () => editor()!.querySelector("wt-number-stepper")!;
     view = { ...view, revision: 4, doc: { ...view.doc, limit: 10 } };
     await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "25");
-    const form = deep(root, "department-settings") as HTMLElementTagNameMap["department-settings"];
-    expect(form.hasUnsavedChanges).toBe(true);
-    const department = deep(root, "department-page")!.shadowRoot!;
-    const save = () => department.querySelector<HTMLElement>("wt-form-actions [data-test=save]");
+    const form = () =>
+      deep(root, "department-settings") as HTMLElementTagNameMap["department-settings"];
+    expect(form().hasUnsavedChanges).toBe(true);
+    const department = () => deep(root, "department-page")!.shadowRoot!;
+    const save = () => department().querySelector<HTMLElement>("wt-form-actions [data-test=save]");
     expect(save()).not.toBeNull();
     await userEvent.click(save()!);
     await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[1]?.value).toBe("10");
     await userEvent.click(save()!);
     await expect.poll(() => view.doc.preparationMinutes).toBe(25);
     expect(location.pathname).toBe(address);
-    await expect.poll(() => form.hasUnsavedChanges).toBe(false);
+    await expect.poll(() => form().hasUnsavedChanges).toBe(false);
     expect(minutes().value).toBe("25");
     if (change) {
+      const limit = () => editor()!.querySelectorAll("wt-number-stepper")[1]!;
+      await userEvent.fill(limit().shadowRoot!.querySelector("input")!, "9");
+      const question = root.querySelector("wt-unsaved-changes")!;
+      for (const choice of ["keep", "discard"]) {
+        root.querySelector<HTMLElement>("[data-test=nav-venue-operations]")!.click();
+        await expect.poll(() => question.open).toBe(true);
+        await userEvent.click(question.shadowRoot!.querySelector(`[data-choice=${choice}]`)!);
+        await expect.poll(() => question.open).toBe(false);
+        if (choice === "keep") {
+          expect(location.pathname).toBe(address);
+          expect(limit().value).toBe("9");
+        }
+      }
+      await expect.poll(() => location.pathname).toBe("/venue-operations");
+      history.back();
+      await expect.poll(() => editor()?.querySelectorAll("wt-number-stepper")[1]?.value).toBe("10");
       await userEvent.fill(minutes().shadowRoot!.querySelector("input")!, "30");
-      expect(form.hasUnsavedChanges).toBe(true);
+      expect(form().hasUnsavedChanges).toBe(true);
     }
     await userEvent.click(
-      department.querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!,
+      department().querySelector<HTMLElement>('wt-form-actions [slot="cancel"]')!,
     );
     await expect.poll(() => location.pathname).toBe("/venue-operations");
   },
@@ -1384,9 +1401,13 @@ const withZonesOn = (names: string[], other = request) =>
     return other(path, method, body, options);
   }) as DashboardRequest;
 
-it.each([false, true])(
-  "opens the department phone link only with table ordering available (%s)",
-  async (available) => {
+it.each([
+  [false, true],
+  [true, false],
+  [true, true],
+])(
+  "opens the department phone link with availability %s and edit rights %s",
+  async (available, edit) => {
     if (available) openOnlineOrdering("tableCodes");
     const department = "/venue-operations/department/deli";
     const room = { id: "bar", name: "Bar", departmentId: "deli", departmentName: "Deli" };
@@ -1399,15 +1420,16 @@ it.each([false, true])(
     const settings = { ...venue, phoneByDepartment: { deli: phone }, salePolicies };
     const { el } = await mount({
       path: department + "/view/phone",
-      waitForScreen: "department-settings",
+      permissions: edit ? ["venue.view", "venue.configure"] : ["venue.view"],
+      waitForScreen: edit ? "department-settings" : "department-viewer",
       request: withZonesOn(["Bar"], (async (path, ...args) =>
         path === "/management-api/venue-service"
           ? settings
           : request(path, ...args)) as DashboardRequest),
     });
     const panel = () => deep(el.shadowRoot!, "dashboard-table-codes-page");
-    if (!available) {
-      await expect.poll(() => location.pathname).toBe(department);
+    if (!available || !edit) {
+      await expect.poll(() => location.pathname).toBe(edit ? department : "/venue-operations");
       expect(panel()).toBeNull();
       expect(deep(el.shadowRoot!, 'button[data-key="phone"]')).toBeNull();
       return;

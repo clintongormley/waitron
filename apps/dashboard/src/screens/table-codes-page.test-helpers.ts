@@ -49,7 +49,7 @@ export const readPrinters: TableCodesProvider["readPrinters"] = async () => [
 /** The page with Bar and Terrace on, Garden off and Kiosk paid first, over a box holding `codes`. */
 export async function openPaper({
   codes = { bar: ["1", "2", "3"], terrace: ["20", "21"] } as Record<string, string[]>,
-  departmentId,
+  departmentId = "restaurant",
   lastSavedZoneId = null as string | null,
   permissionContinuation = undefined as DashboardPermissionContinuation | undefined,
   theme = undefined as Theme | undefined,
@@ -94,6 +94,7 @@ export async function openPaper({
     {
       provider,
       departmentId,
+      phoneDraft: { phone: phoneDefaults, zones: [] },
       lastSavedZoneId,
       permissionContinuation,
     },

@@ -10,12 +10,9 @@ import {
   EMPTY_REQUIRED,
   navigationGuardFor,
   pageTitleStyles,
-  type DataTableColumn,
 } from "@waitron/ui";
 import "@waitron/ui/src/components/wt-button.js";
 import "@waitron/ui/src/components/wt-combobox.js";
-import "@waitron/ui/src/components/wt-data-table.js";
-import { phoneRowLabelled } from "@waitron/ui/src/components/wt-data-table-phone-row.js";
 import {
   makeT,
   signInInPlace,
@@ -30,14 +27,10 @@ import {
 import { fill, t } from "../i18n/t.js";
 import { leftToBrowser } from "../navigation.js";
 import {
-  dashboardReadError,
   dashboardReadNotice,
   dashboardReadNoticeStyles,
 } from "../widgets/dashboard-read-notice.js";
 import { customerMenuLink } from "../widgets/customer-menu-link.js";
-import "../widgets/status-dot.js";
-import type { StatusDotTone } from "../widgets/status-dot.js";
-import { titleRowStyles } from "../widgets/title-row.js";
 import { FirstListRead } from "../widgets/first-list-read.js";
 import { PanelRetry } from "./panel-retry.js";
 import { centsToDecimal } from "@waitron/shared";
@@ -55,39 +48,30 @@ import { CARRIED_PAPER, type CarriedPaper, type PaperUse } from "./table-codes-p
 
 const CLOUD_PATH = "/cloud";
 
-/** Venue-service names its own page and an empty list of zones; its words are registered with the provider this page needs. */
-const venueWord = makeT<
-  | "nav.departments_zones"
-  | "venue.no_department_zones"
-  | "venue.by_zone"
-  | "venue.same_as_department"
->();
+const venueWord = makeT<"venue.by_zone" | "venue.same_as_department">();
 
 const needsPayment = (zone: TableCodesZone, payment?: TableCodesAvailability) =>
   zone.paidBeforeSending && !(zone.phonePayment && payment?.card && payment.email);
 
-export const takingOrders = (payment?: TableCodesAvailability) => (zone: TableCodesZone) =>
+const takingOrders = (payment?: TableCodesAvailability) => (zone: TableCodesZone) =>
   zone.mode !== "off" && !needsPayment(zone, payment);
 
-export function watchZones(
+function watchZones(
   provider: TableCodesProvider,
   publish: Parameters<TableCodesProvider["watch"]>[0],
   paymentChanged: (payment: TableCodesAvailability) => void,
-  departmentId?: string,
+  departmentId: string,
 ) {
   let stopPayment: (() => void) | undefined;
   let latest: TableCodesView | null = null;
   let paymentError: unknown;
   const stop = provider.watch((all, error) => {
-    const view =
-      all && departmentId !== undefined
-        ? { ...all, zones: all.zones.filter((zone) => zone.departmentId === departmentId) }
-        : all;
+    const view = all && {
+      ...all,
+      zones: all.zones.filter((zone) => zone.departmentId === departmentId),
+    };
     latest = view;
-    if (
-      !view ||
-      (departmentId === undefined && !view.zones.some((zone) => zone.paidBeforeSending))
-    ) {
+    if (!view) {
       stopPayment?.();
       stopPayment = undefined;
       paymentError = undefined;
@@ -107,11 +91,8 @@ export function watchZones(
   };
 }
 
-export const needsCloud = (address: TableCodesAddress) =>
+const needsCloud = (address: TableCodesAddress) =>
   address === "disconnected" || address === "not_ready";
-
-const acceptedOn = ({ devices, deviceId }: TableCodesZone) =>
-  devices.find(({ id }) => id === deviceId)?.name ?? t("table_codes.any_till");
 
 @customElement("dashboard-table-codes-page")
 export class TableCodesPage extends LitElement {
@@ -121,17 +102,10 @@ export class TableCodesPage extends LitElement {
     FirstListRead.styles,
     approvalLimitStyles,
     pageTitleStyles,
-    titleRowStyles,
     dashboardReadNoticeStyles,
     css`
       :host {
         display: block;
-      }
-      wt-data-table[phone-rows]::part(phone-row-end) {
-        flex: none;
-        max-inline-size: 55%;
-        text-align: end;
-        text-wrap: wrap;
       }
       .read-failure {
         margin-block-end: var(--wt-space-3);
@@ -170,10 +144,6 @@ export class TableCodesPage extends LitElement {
         align-items: center;
         gap: var(--wt-space-3);
       }
-      :host > .foot {
-        display: flex;
-        margin-block-start: var(--wt-space-5);
-      }
     `,
   ];
 
@@ -191,7 +161,7 @@ export class TableCodesPage extends LitElement {
   @state() private readError?: { error: unknown };
   /** The Print or Replace window, and what it opens on. */
   @state() private paper?: CarriedPaper;
-  readonly #retry = new PanelRetry(this, "wt-data-table, .read-failure", () => this.#watch());
+  readonly #retry = new PanelRetry(this, ".read-failure", () => this.#watch());
   readonly #loading = new FirstListRead(
     this,
     () => this.departmentId !== undefined && !this.readError && (!this.view || !this.payment),
@@ -207,6 +177,8 @@ export class TableCodesPage extends LitElement {
   /** Settles at the watch's first answer, or when it stops without one. */
   #watch(): Promise<void> {
     this.#stop?.();
+    const departmentId = this.departmentId;
+    if (departmentId === undefined) return Promise.resolve();
     return new Promise((settle) => {
       const stop =
         this.provider &&
@@ -221,7 +193,7 @@ export class TableCodesPage extends LitElement {
           (payment) => {
             this.payment = payment;
           },
-          this.departmentId,
+          departmentId,
         );
       this.#stop = () => {
         stop?.();
@@ -248,7 +220,7 @@ export class TableCodesPage extends LitElement {
 
   override updated() {
     if (this.#addressFocused && !this.renderRoot.querySelector(".choose-address"))
-      this.renderRoot.querySelector<HTMLElement>("h1, h2[tabindex]")?.focus();
+      this.renderRoot.querySelector<HTMLElement>("h2[tabindex]")?.focus();
   }
 
   #restored = false;
@@ -307,20 +279,6 @@ export class TableCodesPage extends LitElement {
     await this.#open(path);
   };
 
-  #state(zone: TableCodesZone) {
-    if (zone.paidBeforeSending && !this.payment) return "—";
-    const [tone, text]: [StatusDotTone, string] = needsPayment(zone, this.payment)
-      ? ["hollow", t("table_codes.needs_payment")]
-      : this.#isOn(zone)
-        ? this.#needsCloud
-          ? ["hollow", t("table_codes.needs_cloud")]
-          : ["success", t("table_codes.on")]
-        : zone.tableCount === 0
-          ? ["hollow", t("table_codes.no_tables")]
-          : ["muted", t("table_codes.off")];
-    return html`<dashboard-status-dot tone=${tone}></dashboard-status-dot>${text}`;
-  }
-
   get #needsCloud() {
     return !!this.view && needsCloud(this.view.address);
   }
@@ -338,56 +296,10 @@ export class TableCodesPage extends LitElement {
         >
       </div>`;
     return this.view?.zones.some(this.#isOn)
-      ? html`<wt-button
-          variant=${this.departmentId === undefined ? "primary" : "secondary"}
-          @click=${this.#openPrint}
+      ? html`<wt-button variant="secondary" @click=${this.#openPrint}
           >${t("table_codes.print")}</wt-button
         >`
       : nothing;
-  }
-
-  #zones() {
-    const { view } = this;
-    const columns: DataTableColumn<TableCodesZone>[] = [
-      { key: "zone", label: t("table_codes.zone"), cell: ({ name }) => name },
-      {
-        key: "guests",
-        label: t("table_codes.guests"),
-        cell: (zone) => this.#state(zone),
-      },
-      ...(view?.zones.some(this.#isOn)
-        ? [
-            {
-              key: "accept",
-              label: t("table_codes.accept"),
-              cell: (zone: TableCodesZone) => (this.#isOn(zone) ? acceptedOn(zone) : "—"),
-            },
-          ]
-        : []),
-    ];
-    return html`<wt-data-table
-      aria-label=${t("table_codes.title")}
-      .emptyMessage=${venueWord("venue.no_department_zones")}
-      .rows=${view?.zones ?? []}
-      .columns=${columns}
-      .loading=${!view && !this.readError}
-      .readError=${this.readError && { ...dashboardReadError(this.readError.error, t("table_codes.load_failed")), retry: this.#retry.start }}
-      .rowKey=${({ id }: TableCodesZone) => id}
-      .phoneRow=${(zone: TableCodesZone) => ({
-        title: zone.name,
-        end: this.#state(zone),
-        detail: this.#isOn(zone)
-          ? phoneRowLabelled(t("table_codes.first_orders"), acceptedOn(zone))
-          : nothing,
-      })}
-      >${
-        view?.zones.length === 0
-          ? html`<wt-button slot="empty-action" variant="secondary" href="/venue-operations"
-              >${venueWord("nav.departments_zones")}</wt-button
-            >`
-          : nothing
-      }</wt-data-table
-    >`;
   }
 
   #paperWindow() {
@@ -692,22 +604,14 @@ export class TableCodesPage extends LitElement {
   }
 
   override render() {
-    if (this.departmentId !== undefined)
-      return html`${
-        this.readError
-          ? html`<div class="read-failure">
-              ${dashboardReadNotice(this.readError.error, this.#retry.start, t("table_codes.settings_load_failed"), this.#retry.out)}
-            </div>`
-          : nothing
-      }${this.#phoneSettings()}${this.#paperWindow()}`;
-
-    return html`<div class="heading">
-        <h1 tabindex="-1">${t("table_codes.title")}</h1>
-        ${this.#paper()}
-      </div>
-      ${this.#addressReminder()}
-      <h2>${t("table_codes.from_phones")}</h2>
-      ${this.#zones()}${this.#replace()}${this.#paperWindow()}`;
+    if (this.departmentId === undefined) return nothing;
+    return html`${
+      this.readError
+        ? html`<div class="read-failure">
+            ${dashboardReadNotice(this.readError.error, this.#retry.start, t("table_codes.settings_load_failed"), this.#retry.out)}
+          </div>`
+        : nothing
+    }${this.#phoneSettings()}${this.#paperWindow()}`;
   }
 }
 

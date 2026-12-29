@@ -4,6 +4,7 @@ import { page, userEvent } from "vitest/browser";
 import { cleanupWidgets, expectNoA11yViolations } from "../widgets/test-helpers.js";
 import {
   openPaper,
+  phoneDefaults,
   paperWindow,
   readPrinters,
   words,
@@ -31,8 +32,6 @@ const zones = (list: TableCodesZone[], address: TableCodesAddress = "ready"): Op
     return () => {};
   },
 });
-const table = ({ root }: Opened) => root.querySelector("wt-data-table")!.shadowRoot!;
-
 const shows = (tag: string, text: string) => (opened: Opened) =>
   expect
     .poll(() => {
@@ -60,7 +59,7 @@ const printers = async (opened: Opened) => {
 const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
   "while the zones load": [
     { watch: () => () => {} },
-    (opened) => expect.poll(() => table(opened).querySelector("wt-placeholder")).toBeTruthy(),
+    (opened) => expect.poll(() => opened.root.querySelector("[data-test=loading]")).toBeTruthy(),
   ],
   "after a failed read": [
     {
@@ -71,16 +70,12 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     },
     (opened) =>
       expect
-        .poll(() =>
-          words(
-            opened.root.querySelector("wt-data-table")!.shadowRoot!.querySelector("[role=alert]")!,
-          ),
-        )
+        .poll(() => opened.root.querySelector(".read-failure")?.textContent)
         .toContain("could not be loaded"),
   ],
   "with no zones": [
     zones([]),
-    (opened) => expect(opened.root.querySelector("[slot=empty-action]")).toBeTruthy(),
+    (opened) => expect(opened.root.querySelector("wt-disclosure")).toBeNull(),
   ],
   "with every kind of zone": [
     zones([
@@ -89,7 +84,19 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
       zone("Garden", { mode: "off", tableCount: 0 }),
       zone("Kiosk", { paidBeforeSending: true }),
     ]),
-    (opened) => expect.poll(() => table(opened).querySelectorAll("tbody tr").length).toBe(4),
+    async ({ el, root }) => {
+      el.phoneDraft = {
+        phone: phoneDefaults,
+        zones: ["Bar", "Terrace", "Garden", "Kiosk"].map((name) => ({
+          id: name.toLowerCase(),
+          name,
+          tablePayFirst: name === "Kiosk",
+          tableOrdering: name === "Bar" ? "on" : "off",
+        })),
+      };
+      await el.updateComplete;
+      expect(root.querySelectorAll("wt-disclosure")).toHaveLength(4);
+    },
   ],
   "without Cloud": [
     zones([zone("Bar"), zone("Terrace", { mode: "off" })], "disconnected"),
@@ -99,9 +106,7 @@ const states: Record<string, [Options, ...((opened: Opened) => unknown)[]]> = {
     zones([zone("Bar")], "disconnected"),
     async (opened) => {
       await page.viewport(1280, 800);
-      await expect
-        .poll(() => words(table(opened).querySelectorAll("tbody td")[1]!))
-        .toBe("Needs Cloud");
+      expect(opened.pageButton("Connect to Cloud")).toBeTruthy();
     },
   ],
   "while the Print window loads": [
