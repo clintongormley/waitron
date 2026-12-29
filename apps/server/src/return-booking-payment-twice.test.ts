@@ -184,6 +184,28 @@ it("asks for it when the old box used it on a table opened after the last copy",
   expect(await shown(now, billId)).toMatchObject(paidUp);
 });
 
+it("asks for nothing when the old box split the table and used it on the new bill", async () => {
+  const { old, billId, payments } = await twoTables();
+  const now = await takeOverOnCopy(old);
+  const half = await on(old).moveToNewBill(billId, 3);
+  await on(old).moveDish(billId, half, 2);
+  await paidWith(old, half, payments, "0.00");
+  await pay(old, billId, "5.00", "cash");
+  await answerNotPaid(now, billId);
+  await paidWith(now, billId, payments);
+  papersGone(now);
+  await returnedTo(now, old);
+  const agency = standInAgency();
+  expect(await agencyHolds(now, agency)).toBe("20.00");
+  const filed = totals(now);
+
+  await on(now).reopen(billId);
+  expect(await shown(now, billId)).toMatchObject({ total: "15.00", ...paidUp });
+  on(now).ok(await on(now).onAdvance.close(billId));
+  expect(totals(now)).toEqual(filed);
+  expect(await agencyHolds(now, agency)).toBe("20.00");
+});
+
 it("shows nothing left of the booking payment on the bill that gave it up", async () => {
   const { now, billId, mia } = await usedTwice();
   const left = async () =>
