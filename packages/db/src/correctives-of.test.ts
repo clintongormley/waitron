@@ -700,6 +700,22 @@ describe("advanceGivenUp", () => {
     expect(await mine.givenUp()).toBe(true);
   });
 
+  it("counts no receipt of a box replaced again while only part of its latest return is back", async () => {
+    const { bill, cameBack, nodeId } = await anAdvance();
+    const mine = await bill();
+    await mine.reopen();
+    await cameBack();
+    await (
+      await returning(nodeId)
+    )("first", 0, 1);
+    expect(await mine.givenUp()).toBe(true);
+    const again = await returning(nodeId);
+    await again("second", 0, 2);
+    expect(await mine.givenUp()).toBe(false);
+    await again("second", 1, 2);
+    expect(await mine.givenUp()).toBe(true);
+  });
+
   it("counts a receipt of a box whose records are all back, another box's only partly", async () => {
     const { bill, cameBack, nodeId } = await anAdvance();
     const mine = await bill();
