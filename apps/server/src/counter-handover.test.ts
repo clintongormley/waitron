@@ -7,6 +7,8 @@ import { testTradingAdmission } from "./testing/trading-admission.js";
 import { placeOrder } from "./testing/order-writer-fixture.js";
 import { departmentOf } from "./testing/party-venue.js";
 import {
+  createDepartment,
+  departmentTransferRequests,
   readProfileServiceAccess,
   setProfileServiceAccess,
   setRoutingCell,
@@ -239,6 +241,49 @@ describe("handing over a counter order sent without payment", () => {
       expect(await orderRow(id)).toEqual(before);
     },
   );
+
+  it("withdraws a pending transfer when the counter hands over the paid food", async () => {
+    const id = await placed("ticket_then_pay", TORTE);
+    await collectCash(id);
+    const sourceDepartmentId = await departmentOf(venue, zones.ticket_then_pay);
+    await inTx(venue, async (tx) => {
+      const destination = await createDepartment(tx, { name: randomUUID() });
+      await tx.insert(departmentTransferRequests).values({
+        tabId: id,
+        sourceDepartmentId,
+        destinationDepartmentId: destination.id,
+        senderId: venue.operatorId,
+      });
+    });
+    await markCollected({ db: venue.db }, venue.cfg, id);
+    expect(
+      await inTx(venue, (tx) =>
+        tx
+          .select()
+          .from(departmentTransferRequests)
+          .where(eq(departmentTransferRequests.tabId, id)),
+      ),
+    ).toMatchObject([{ status: "withdrawn" }]);
+  });
+
+  it("refuses counter handover once a paid bill belongs to a table", async () => {
+    const id = await tabWith(venue, "Seafood rice");
+    await placeOrder(
+      { ...deps(), admission: testTradingAdmission() },
+      venue.cfg,
+      id,
+      venue.operatorId,
+    );
+    await collectCash(id);
+    const before = await orderRow(id);
+    expect(before.status).toBe("settled");
+    expect(before.partyId).not.toBeNull();
+    expect(ticketItemCount(id)).toBeGreaterThan(0);
+    await expect(markCollected({ db: venue.db }, venue.cfg, id)).rejects.toMatchObject({
+      code: "working_order.not_settled",
+    });
+    expect(await orderRow(id)).toEqual(before);
+  });
 
   it("refuses a second handover of a settled order (working_order.already_collected)", async () => {
     const id = await placed("ticket_then_pay", TORTE);

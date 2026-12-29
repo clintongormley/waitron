@@ -481,6 +481,7 @@ async function handOver(
   const [order] = await tx
     .select({
       status: workingOrders.status,
+      partyId: workingOrders.partyId,
       releasedAt: collectionSchedule.releasedAt,
       cancelledAt: collectionSchedule.cancelledAt,
       collectedAt: workingOrders.collectedAt,
@@ -488,7 +489,7 @@ async function handOver(
     .from(workingOrders)
     .leftJoin(collectionSchedule, eq(collectionSchedule.orderId, workingOrders.id))
     .where(eq(workingOrders.id, id));
-  if (order?.status !== "settled" || order.cancelledAt !== null) {
+  if (order?.status !== "settled" || order.partyId !== null || order.cancelledAt !== null) {
     throw new AppError("working_order.not_settled", { workingOrderId: id });
   }
   // Refused here, before the trigger that allows `collected_at` only NULL → non-null refuses it
@@ -522,6 +523,7 @@ async function handOver(
     .update(workingOrders)
     .set({ collectedAt: nowIso() })
     .where(and(eq(workingOrders.id, id), isNull(workingOrders.collectedAt)));
+  await VENUE_SERVICE.withdrawPendingDepartmentTransfers(tx, [id]);
   await captureKitchenActivity(tx, attendance, attendance?.personId, [id]);
 }
 
