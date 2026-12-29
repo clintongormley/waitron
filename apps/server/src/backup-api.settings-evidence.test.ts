@@ -24,8 +24,6 @@ import {
 } from "@waitron/credentials";
 import { hashPassword, hashPin } from "@waitron/identity";
 import { manifestSets, migrationOptionsFor } from "@waitron/migrations";
-import { planVenue } from "@waitron/provisioning";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
 import {
   ARCHIVE_PURPOSE,
   archiveNamespace,
@@ -44,6 +42,7 @@ import { mountManagementApi } from "./management-api.js";
 import { ALL_MODULES } from "./modules.js";
 import { BACKUP_SETTINGS } from "./backup-settings-document.js";
 import { TOTP_KEY_RING } from "./testing/authenticator.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 const PASSWORD = "correct horse";
 const MANAGER_EMAIL = "manager@x.com";
@@ -180,35 +179,14 @@ function buildApp(sup: BackupSupervisor, sc: Scenario, extra: Partial<BackupApiD
 }
 
 async function setupVenue(): Promise<void> {
-  await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: "76000001K",
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: ["es-ES"],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "admin@x.com",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  await provisionTestVenue(suite.db, {
+    taxId: "76000001K",
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+      email: "admin@x.com",
+    },
+  });
   await withTransaction(suite.db, async (tx) => {
     await seedPersons(tx, {
       displayName: "The Manager",

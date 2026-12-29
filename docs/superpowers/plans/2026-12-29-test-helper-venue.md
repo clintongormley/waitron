@@ -47,3 +47,30 @@ files:
 ```
 
 **Later batches** — Leave `chain-height.test.ts` out of batch two (watcher, 29 December 2026 at 14:32). Check `break-glass-command` and `tabs.filing` first. Group other calls by differences such as administrator email. Leave custom module sets, transfers and first setup out. Keep “Test-helper debt” open for the remaining suites and separate fiscal mirror work. Scope about 15 files per PR, one open at a time. Request landing through the watcher. Pause whenever an owner item is ready.
+
+## Second PR · Server suites using the same helper
+
+Keep each distinct legal name, room name and administrator email in its suite.
+
+```text
+Land-check:
+product: 0-0
+tests: 115-150
+files:
+- apps/server/src/backup-api.route.test.ts
+- apps/server/src/backup-api.settings-evidence.proof.test.ts
+- apps/server/src/backup-api.settings-evidence.test.ts
+- apps/server/src/break-glass-command.test.ts
+- apps/server/src/current-orders.test.ts
+- apps/server/src/menu-api.full-manifest.test.ts
+- apps/server/src/menu-patch-open-lines.test.ts
+- apps/server/src/served.test.ts
+- apps/server/src/stream-api.route.test.ts
+- apps/server/src/tabs.filing.test.ts
+- apps/server/src/till-api.deliveries.test.ts
+- apps/server/src/till-api.sell-published.test.ts
+- apps/server/src/till-sale-integrated.db.test.ts
+- apps/server/src/till-sale-tender-block.test.ts
+- apps/server/src/working-order.pay-and-dispatch.test.ts
+- docs/superpowers/plans/2026-12-29-test-helper-venue.md
+```

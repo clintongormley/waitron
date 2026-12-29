@@ -44,8 +44,6 @@ import type { AvailableProduct } from "@waitron/menu";
 import { VerifactuBackend } from "@waitron/fiscal-verifactu";
 import type { FiscalBackend, TrustedClock } from "@waitron/fiscal";
 import { createPinThrottle, hashPassword, hashPin } from "@waitron/identity";
-import { applyHistoricalTestVenue as applyVenue } from "@waitron/provisioning/testing/allocated-venue";
-import { planVenue } from "@waitron/provisioning";
 import type { VenueResult } from "@waitron/provisioning";
 import { BILL_CANCELLED_REASON } from "@waitron/adjustments";
 import {
@@ -67,7 +65,6 @@ import { listOutstandingSales } from "@waitron/core";
 import { addDecimal, decimal, nodeId as brandNodeId, rawCentsToDecimal } from "@waitron/shared";
 import type { Decimal } from "@waitron/shared";
 import { deploymentEnvironment } from "./config.js";
-import { ALL_MODULES } from "./modules.js";
 import { readSaleLetterhead } from "./sale-letterhead.js";
 import type { OrderFlow } from "./testing/bill-payment-fixture.js";
 import type { DeviceRequestConfig } from "./trading-context.js";
@@ -98,6 +95,7 @@ import {
   openTillSession,
 } from "./testing/session-device.js";
 import { setMadeHere } from "./testing/made-here-fixture.js";
+import { provisionTestVenue } from "./testing/provision-test-venue.js";
 
 describe("counter handover timing", () => {
   it("never treats the retired invoice-first mode as pay-after-sending", () => {
@@ -111,7 +109,7 @@ describe("counter handover timing", () => {
   });
 });
 
-// The working-order verbs driven on a venue provisioned through `applyVenue`, with a real
+// The working-order verbs driven on a venue, with a real
 // `VerifactuBackend` on the settle path, so a case here can follow an order through
 // pay/place/collect to the record it files and on to the kitchen queue.
 //
@@ -207,35 +205,13 @@ interface SeededVenue {
  * products' takeaway rate is 21.00.
  */
 async function setupVenue(opts: { takeaway?: boolean } = {}): Promise<SeededVenue> {
-  const venue = await applyVenue(
-    planVenue(
-      {
-        country: "ES",
-        taxId: nextNif(),
-        legalName: "Deli Test SL",
-        name: "Main room",
-        fiscalTerritory: "ES-common",
-        invoiceLocales: [LOCALE],
-        addressLine1: "Calle Mayor 1",
-        addressLine2: null,
-        postalCode: "28013",
-        city: "Madrid",
-        province: "Madrid",
-        timeZone: "Europe/Madrid",
-        dayCutover: "05:00",
-        seriesCode: "A",
-        correctiveSeriesCode: "R",
-        admin: {
-          displayName: "Administrator",
-          pinHash: hashPin("1234"),
-          passwordHash: hashPassword("dashPass123"),
-          email: "owner@example.test",
-        },
-      },
-      ALL_MODULES,
-    ),
-    { db: suite.db, modules: ALL_MODULES },
-  );
+  const venue = await provisionTestVenue(suite.db, {
+    taxId: nextNif(),
+    admin: {
+      pinHash: hashPin("1234"),
+      passwordHash: hashPassword("dashPass123"),
+    },
+  });
 
   const cfg = await deviceRequestCfg(suite.db, tillConfigFromVenue(venue));
   const [department] = await suite.db.select().from(departments);
